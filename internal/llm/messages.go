@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"context"
@@ -9,12 +9,10 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// anthropicURL is the address of Anthropic's own API; tests change it.
-var anthropicURL = "https://api.anthropic.com"
+// AnthropicURL is the address of Anthropic's own API; tests change it.
+var AnthropicURL = "https://api.anthropic.com"
 
 // anthropicVersion is the version of the Messages API Automan speaks.
 const anthropicVersion = "2026-10-21"
@@ -32,7 +30,7 @@ const anthropicVersion = "2026-10-21"
 //
 // At an address of the person's, a service that speaks the Messages API
 // may know none of the betas, so it gets the plain API with the cache
-// markers alone; Automan clears old screens itself (lmClearOld), unless
+// markers alone; Automan clears old screens itself (ClearOld), unless
 // the model is a Claude model, whose thinking an edited history would
 // lose.
 
@@ -122,23 +120,23 @@ type anResponse struct {
 }
 
 // anthropicOfficial reports whether m is at Anthropic's own address.
-func anthropicOfficial(m llm.Model) bool {
-	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(anthropicURL, "/")
+func anthropicOfficial(m Model) bool {
+	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(AnthropicURL, "/")
 }
 
 // anthropicTrims reports whether Automan clears the old screens of a
 // conversation with m itself.
-func anthropicTrims(m llm.Model) bool {
+func anthropicTrims(m Model) bool {
 	return !anthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
 }
 
 // sendMessages sends the conversation over the Messages API.
-func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
+func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 	m := r.Model
 	official := anthropicOfficial(m)
 	base := m.BaseURL
 	if base == "" {
-		base = anthropicURL
+		base = AnthropicURL
 	}
 	req := anRequest{
 		Model:     m.Name,
@@ -185,7 +183,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, e
 		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
-	t := &lmTurn{Tokens: llm.Tokens{
+	t := &Turn{Tokens: Tokens{
 		Input:      resp.Usage.InputTokens,
 		Output:     resp.Usage.OutputTokens,
 		CacheRead:  resp.Usage.CacheReadInputTokens,
@@ -196,7 +194,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, e
 		if err != nil {
 			return nil, err
 		}
-		t.Message = lmMessage{Role: lmRoleAssistant, Raw: raw, API: apiMessages}
+		t.Message = Message{Role: RoleAssistant, Raw: raw, API: apiMessages}
 	}
 	switch resp.StopReason {
 	case "refusal":
@@ -221,7 +219,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, e
 		case "text":
 			texts = append(texts, b.Text)
 		case "tool_use":
-			cl := lmCall{ID: b.ID, Name: b.Name}
+			cl := Call{ID: b.ID, Name: b.Name}
 			if len(b.Input) > 0 {
 				if err := json.Unmarshal(b.Input, &cl.Args); err != nil {
 					cl.Bad = "The arguments are not a JSON object: " + err.Error()
@@ -256,7 +254,7 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // anMessages are the messages of a request: the results of the calls and
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
-func anMessages(msgs []lmMessage) []anMessage {
+func anMessages(msgs []Message) []anMessage {
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -268,10 +266,10 @@ func anMessages(msgs []lmMessage) []anMessage {
 	}
 	for _, m := range msgs {
 		switch m.Role {
-		case lmRoleAssistant:
+		case RoleAssistant:
 			flush()
 			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m)})
-		case lmRoleTool:
+		case RoleTool:
 			user = append(user, toolResult(m))
 			inUser = true
 		default:
@@ -288,7 +286,7 @@ func anMessages(msgs []lmMessage) []anMessage {
 
 // anAssistant is the content of the model's turn: the blocks it came
 // back as, or, for a message that has none, built from its text and calls.
-func anAssistant(m lmMessage) []any {
+func anAssistant(m Message) []any {
 	var blocks []json.RawMessage
 	if len(m.Raw) > 0 {
 		if json.Unmarshal(m.Raw, &blocks) == nil {
@@ -370,7 +368,7 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-func toolResult(m lmMessage) *anToolResult {
+func toolResult(m Message) *anToolResult {
 	tr := &anToolResult{Type: "tool_result", ToolUseID: m.CallID, IsError: m.IsError}
 	if m.Cleared {
 		tr.Content = []any{anText{Type: "text", Text: cleared}}
@@ -383,7 +381,7 @@ func toolResult(m lmMessage) *anToolResult {
 	return tr
 }
 
-func imageBlocks(images []lmImage) []any {
+func imageBlocks(images []Image) []any {
 	var out []any
 	for _, im := range images {
 		mt := im.MIME
@@ -399,11 +397,11 @@ func imageBlocks(images []lmImage) []any {
 
 // clearOldMessages clears the old tool results of a conversation with a
 // service that does not do it itself, once they grow past keepChars.
-func clearOldMessages(msgs []lmMessage) {
+func clearOldMessages(msgs []Message) {
 	var tools []int
 	size := 0
 	for i, m := range msgs {
-		if m.Role != lmRoleTool {
+		if m.Role != RoleTool {
 			continue
 		}
 		tools = append(tools, i)

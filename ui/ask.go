@@ -64,7 +64,7 @@ type askState struct {
 
 	// The check of the model (PilotChecker): the last result, the model
 	// it was of (checkSig), and the model being checked, "" when none.
-	check    *pilot.CheckResult
+	check    *llm.CheckResult
 	checkFor string
 	checkRun string
 
@@ -1024,7 +1024,7 @@ func (a *app) runCheck(cfg pilot.Config) {
 				return // another check started since
 			}
 			st.checkRun, st.check, st.checkFor = "", &r, sig
-			if r.Problem == pilot.CheckNoKey || r.Problem == pilot.CheckBadKey {
+			if r.Problem == llm.CheckNoKey || r.Problem == llm.CheckBadKey {
 				a.forgetKey(cfg.KeyName())
 			}
 			st.usageAt = time.Time{} // the check used a few tokens
@@ -1041,7 +1041,7 @@ func (a *app) askCheckRow(c *mg.Context, cfg pilot.Config) {
 	p := pal(c)
 	st := &a.ask
 	sig := checkSig(cfg)
-	var res *pilot.CheckResult
+	var res *llm.CheckResult
 	if st.checkFor == sig {
 		res = st.check
 	}
@@ -1080,33 +1080,33 @@ func (a *app) askCheckRow(c *mg.Context, cfg pilot.Config) {
 }
 
 // checkText says how a check went, in the language shown.
-func checkText(r pilot.CheckResult) string {
+func checkText(r llm.CheckResult) string {
 	switch r.Problem {
 	case "":
 		return locales.SettingsAskCheckOK(strconv.FormatFloat(float64(r.Millis)/1000, 'f', 1, 64))
-	case pilot.CheckNoModel:
+	case llm.CheckNoModel:
 		return locales.CheckNoModel()
-	case pilot.CheckNoKey:
+	case llm.CheckNoKey:
 		return locales.CheckNoKey()
-	case pilot.CheckBadKey:
+	case llm.CheckBadKey:
 		return locales.CheckBadKey()
-	case pilot.CheckNoCredit:
+	case llm.CheckNoCredit:
 		return locales.CheckNoCredit()
-	case pilot.CheckNotFound:
+	case llm.CheckNotFound:
 		return locales.CheckNotFound()
-	case pilot.CheckBusy:
+	case llm.CheckBusy:
 		return locales.CheckBusy()
-	case pilot.CheckNoTools:
+	case llm.CheckNoTools:
 		if r.Status != 0 {
 			// The service refused the request: the model never answered.
 			return locales.CheckToolsUnsupported()
 		}
 		return locales.CheckNoTools()
-	case pilot.CheckToolsAPI:
+	case llm.CheckToolsAPI:
 		return locales.CheckToolsAPI()
-	case pilot.CheckUnreachable:
+	case llm.CheckUnreachable:
 		return locales.CheckUnreachable()
-	case pilot.CheckBadAnswer:
+	case llm.CheckBadAnswer:
 		return locales.CheckBadAnswer()
 	}
 	return locales.CheckRejected()
@@ -1114,8 +1114,8 @@ func checkText(r pilot.CheckResult) string {
 
 // checkDetail is what the service said of a failed check, with its HTTP
 // status; empty when it said nothing worth showing.
-func checkDetail(r pilot.CheckResult) string {
-	if r.OK || r.Detail == "" || r.Problem == pilot.CheckNoTools && r.Status == 0 {
+func checkDetail(r llm.CheckResult) string {
+	if r.OK || r.Detail == "" || r.Problem == llm.CheckNoTools && r.Status == 0 {
 		return ""
 	}
 	if r.Status != 0 {

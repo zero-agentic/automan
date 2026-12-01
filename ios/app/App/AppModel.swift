@@ -574,7 +574,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Checks the model of the settings with one tiny request
-    /// (pilot.Check), with the service's key; the core does not keep it.
+    /// (llm.Check), with the service's key; the core does not keep it.
     /// Takes up to a minute.
     func check() async -> CheckOutcome {
         var req = TaskSettings.request

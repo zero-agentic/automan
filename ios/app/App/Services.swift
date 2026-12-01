@@ -101,7 +101,7 @@ struct ModelService: Decodable, Identifiable, Hashable {
     static func byID(_ id: String) -> ModelService? { all.first { $0.id == id } }
 }
 
-/// How a model answered a check (pilot.CheckResult).
+/// How a model answered a check (llm.CheckResult).
 struct CheckResult: Decodable, Equatable {
     var ok: Bool
     /// One of no_model, no_key, bad_key, no_credit, not_found, busy,

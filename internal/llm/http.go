@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"bytes"
@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Old screens leave the conversation when it grows past keepChars: the
@@ -40,7 +38,7 @@ func post(ctx context.Context, hc *http.Client, url string, header http.Header, 
 		if err == nil || !retry || try == 2 {
 			return data, err
 		}
-		var ae *llm.APIError
+		var ae *APIError
 		if errors.As(err, &ae) && ae.RetryAfter > 0 && ae.RetryAfter <= 30*time.Second {
 			wait = ae.RetryAfter
 		}
@@ -72,7 +70,7 @@ func postOnce(ctx context.Context, hc *http.Client, url string, header http.Head
 		return nil, true, err
 	}
 	if resp.StatusCode/100 != 2 {
-		ae := &llm.APIError{Status: resp.StatusCode, Message: errorMessage(data)}
+		ae := &APIError{Status: resp.StatusCode, Message: errorMessage(data)}
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
 			ae.RetryAfter = time.Duration(s) * time.Second
 		}

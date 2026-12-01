@@ -45,7 +45,7 @@ class SettingsActivity : Activity() {
     private var open: Open? = null // the dialog opened last, to open again with the screen
     private var checkRun = "" // the model a check runs for (checkSig), or ""
     private var checkFor = "" // the model the last check was of
-    private var checkResult: JSONObject? = null // the core's pilot.CheckResult, or {"problem":"core_down"}
+    private var checkResult: JSONObject? = null // the core's llm.CheckResult, or {"problem":"core_down"}
     private var usage: List<ModelUsage.Row> = emptyList()
     private var usageReads = 0
 
@@ -404,7 +404,7 @@ class SettingsActivity : Activity() {
         },
     )
 
-    // The model's check: one tiny request, in the core (pilot.Check).
+    // The model's check: one tiny request, in the core (llm.Check).
 
     /** The model a check is of. */
     private fun checkSig(): String = settings.service + "\n" + settings.address() + "\n" + settings.model()

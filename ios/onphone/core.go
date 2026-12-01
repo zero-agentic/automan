@@ -22,7 +22,7 @@
 //	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Automan reads it; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
 //	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
-//	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (pilot.CheckResult; a minute at most)
+//	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (llm.CheckResult; a minute at most)
 //	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
 //	{"cmd":"memories"}, {"cmd":"memory_add","text":"..."}, {"cmd":"memory_edit","id":"...","text":"..."},
 //	{"cmd":"memory_delete","id":"..."}, {"cmd":"memory_delete_all"} → {"ok":true,"memories":[...]}  (standalone.MemoryState, newest first)
@@ -237,7 +237,7 @@ type reply struct {
 	More    bool                  `json:"more,omitempty"`
 	Info    *Info                 `json:"info,omitempty"`
 	ID      string                `json:"id,omitempty"` // steer: the new message's
-	Check   *pilot.CheckResult    `json:"check,omitempty"`
+	Check   *llm.CheckResult      `json:"check,omitempty"`
 	Usage   *[]llm.UsageRow       `json:"usage,omitempty"`
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]standalone.MemoryState `json:"memories,omitempty"`

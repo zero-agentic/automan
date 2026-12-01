@@ -453,7 +453,7 @@ func TestContinueOpenAI(t *testing.T) {
 			return toolCall("c2", finishName, map[string]any{"outcome": "done", "summary": "Looked again."})
 		},
 	}
-	cfg := Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}
+	cfg := Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: llm.AnthropicURL + "/v1"}
 	if st := h.run(t, cfg, "Look around"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}

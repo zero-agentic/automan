@@ -162,7 +162,7 @@ type Pilot interface {
 // pilot.Runner.Check does: one tiny request with one tool. Check blocks;
 // the client calls it off the main thread.
 type PilotChecker interface {
-	Check(ctx context.Context, cfg pilot.Config) pilot.CheckResult
+	Check(ctx context.Context, cfg pilot.Config) llm.CheckResult
 }
 
 // PilotUsage is a Pilot that counts the tokens its model used, as

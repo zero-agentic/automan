@@ -33,7 +33,7 @@ import (
 //	{"cmd":"history","before":<ms>,"limit":20}          → {"ok":true,"history":[...],"more":true}
 //	                                                      (History: PastTask, newest first; both fields optional)
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
-//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; pilot.CheckResult)
+//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; llm.CheckResult)
 //	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
 //	{"cmd":"steer","text":"..."}                        → {"ok":true,"id":"m1"}  (Steer: to the running task)
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
@@ -113,7 +113,7 @@ type reply struct {
 	ID      string     `json:"id,omitempty"`    // steer: the new message's
 	Video   *videoInfo `json:"video,omitempty"` // video: the stream that follows
 	// Check is how a model answered the check command.
-	Check *pilot.CheckResult `json:"check,omitempty"`
+	Check *llm.CheckResult `json:"check,omitempty"`
 	// Usage answers the usage command; an empty list is [].
 	Usage *[]llm.UsageRow `json:"usage,omitempty"`
 	// The schedules' commands (schedules.go).

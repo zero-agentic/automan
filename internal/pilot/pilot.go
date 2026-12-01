@@ -726,7 +726,7 @@ type run struct {
 	// for its next request, and carryGuide the guides and notes that were
 	// to follow them.
 	conv       *conversation
-	carry      []lmMessage
+	carry      []llm.Message
 	carryGuide string
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
@@ -923,7 +923,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 	}()
 
-	var tools []lmTool
+	var tools []llm.Tool
 	if conv != nil {
 		tools = conv.tools
 	}
@@ -942,7 +942,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				b, _ := json.Marshal(t.InputSchema)
 				json.Unmarshal(b, &s)
 			}
-			tools = append(tools, lmTool{Name: t.Name, Description: t.Description, Schema: s})
+			tools = append(tools, llm.Tool{Name: t.Name, Description: t.Description, Schema: s})
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
@@ -995,7 +995,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 
 	var text string
 	if conv == nil {
-		conv = &conversation{model: cfg.LLM(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: lmNewSession()}
+		conv = &conversation{model: cfg.LLM(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: llm.NewSession()}
 		ru.mu.Lock()
 		ru.conv = conv
 		ru.mu.Unlock()
@@ -1048,7 +1048,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 	ru.mu.Unlock()
 	// rest are the calls of the model's last turn without an answer: when
 	// the task ends before they run, they get one with the next request.
-	var rest []lmCall
+	var rest []llm.Call
 	// guide are the guides and notes of the screens of the last turn
 	// (guideFor), which go after their results as Automan's own text: not a
 	// tool's result, so they stay when old results are cleared. They are
@@ -1056,7 +1056,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 	// for go with the next stretch's first.
 	var guide []string
 	defer func() {
-		carry := append([]lmMessage(nil), results...)
+		carry := append([]llm.Message(nil), results...)
 		for _, c := range rest {
 			carry = append(carry, notRun(c))
 		}
@@ -1117,15 +1117,15 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 			case c.Name == finishName:
 				return ru.finish(ctx, cs, c)
 			case c.Bad != "":
-				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: invalid_argument\n" + c.Bad, IsError: true})
+				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: invalid_argument\n" + c.Bad, IsError: true})
 				continue
 			case leftOut[c.Name] || !has(conv.tools, c.Name):
-				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: unknown_tool\nThere is no tool " + c.Name + ".", IsError: true})
+				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: unknown_tool\nThere is no tool " + c.Name + ".", IsError: true})
 				continue
 			case c.Name == rememberName:
 				// Not a step: it changes nothing on the phone.
 				r := ru.remember(c)
-				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: r, IsError: strings.HasPrefix(r, "error: ")})
+				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: r, IsError: strings.HasPrefix(r, "error: ")})
 				continue
 			}
 			if end := ru.limit(); end != Running {
@@ -1137,7 +1137,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 			if ctx.Err() != nil || res.status == "stopped" {
 				return ru.stoppedEnd()
 			}
-			results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: res.text, Images: res.images, IsError: res.isError})
+			results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: res.text, Images: res.images, IsError: res.isError})
 			if g := ru.guideFor(res.text); g != "" {
 				guide = append(guide, g)
 			}
@@ -1149,11 +1149,11 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 
 // notRun is the answer to a call of the model's that never ran because the
 // task ended first, sent if the person continues the task.
-func notRun(c lmCall) lmMessage {
+func notRun(c llm.Call) llm.Message {
 	if c.Name == finishName {
-		return lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "settled\nThe task ended here."}
+		return llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "settled\nThe task ended here."}
 	}
-	return lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: not_run\nThe task ended before this call finished, so it may not have run. " +
+	return llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: not_run\nThe task ended before this call finished, so it may not have run. " +
 		"Look at the screen before you do anything else.", IsError: true}
 }
 
@@ -1170,7 +1170,7 @@ func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End
 }
 
 // finish ends the task with the model's own outcome and summary.
-func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c lmCall) (End, string) {
+func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c llm.Call) (End, string) {
 	outcome, _ := c.Args["outcome"].(string)
 	summary, _ := c.Args["summary"].(string)
 	summary = strings.TrimSpace(summary)
@@ -1249,7 +1249,7 @@ func (ru *run) count(u llm.Tokens, cfg Config) {
 // phoneResult is a tool's result as the model gets it, with its status.
 type phoneResult struct {
 	text       string
-	images     []lmImage
+	images     []llm.Image
 	isError    bool
 	status     string // settled, approval_pending, …, or the error's code
 	approvalID string
@@ -1316,7 +1316,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 		case *sdk.TextContent:
 			texts = append(texts, c.Text)
 		case *sdk.ImageContent:
-			p.images = append(p.images, lmImage{Data: c.Data, MIME: c.MIMEType})
+			p.images = append(p.images, llm.Image{Data: c.Data, MIME: c.MIMEType})
 		}
 	}
 	p.text = strings.Join(texts, "\n")
@@ -1335,7 +1335,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 	return p
 }
 
-func has(tools []lmTool, name string) bool {
+func has(tools []llm.Tool, name string) bool {
 	for _, t := range tools {
 		if t.Name == name {
 			return true

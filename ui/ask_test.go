@@ -437,15 +437,15 @@ func TestDescribePilot(t *testing.T) {
 func TestCheckText(t *testing.T) {
 	const said = "Function tools with reasoning effort are not supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."
 	for _, c := range []struct {
-		r            pilot.CheckResult
+		r            llm.CheckResult
 		text, detail string
 	}{
-		{pilot.CheckResult{Problem: pilot.CheckNoTools, Detail: "Ready!"},
+		{llm.CheckResult{Problem: llm.CheckNoTools, Detail: "Ready!"},
 			"The model answered but didn't use a tool. Automan works through tools, so choose a model that uses them.", ""},
-		{pilot.CheckResult{Problem: pilot.CheckNoTools, Status: 400, Detail: "this model does not support tools"},
+		{llm.CheckResult{Problem: llm.CheckNoTools, Status: 400, Detail: "this model does not support tools"},
 			"The service says this model can't use tools. Automan works through tools, so choose a model that uses them.",
 			"HTTP 400 · this model does not support tools"},
-		{pilot.CheckResult{Problem: pilot.CheckToolsAPI, Status: 400, Detail: said},
+		{llm.CheckResult{Problem: llm.CheckToolsAPI, Status: 400, Detail: said},
 			"The service lets this model use tools only through OpenAI's Responses API, or with its reasoning turned off, and this address has no Responses API. Choose another model, or an address that offers the Responses API.",
 			"HTTP 400 · " + said},
 	} {
@@ -837,14 +837,14 @@ type checkingPilot struct {
 	rows    []llm.UsageRow
 }
 
-func (f *checkingPilot) Check(_ context.Context, cfg pilot.Config) pilot.CheckResult {
+func (f *checkingPilot) Check(_ context.Context, cfg pilot.Config) llm.CheckResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, cfg)
 	if cfg.Model == "bad-model" {
-		return pilot.CheckResult{Problem: pilot.CheckNotFound, Status: 404, Detail: "no such model"}
+		return llm.CheckResult{Problem: llm.CheckNotFound, Status: 404, Detail: "no such model"}
 	}
-	return pilot.CheckResult{OK: true, Millis: 1200}
+	return llm.CheckResult{OK: true, Millis: 1200}
 }
 
 func (f *checkingPilot) Usage(since string) []llm.UsageRow {

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Scheduled is how a scheduled task differs from one the person starts
@@ -45,7 +47,7 @@ const conditionMet = "condition_met"
 
 // finishFor is the finish tool of a task: with condition_met when it has a
 // condition.
-func finishFor(s *Scheduled) lmTool {
+func finishFor(s *Scheduled) llm.Tool {
 	if s == nil || s.Condition == "" {
 		return finishTool
 	}

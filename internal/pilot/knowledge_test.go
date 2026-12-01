@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +16,6 @@ import (
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -1189,33 +1187,6 @@ func TestMemoryFileAppID(t *testing.T) {
 	}
 	if c, err := m2.add(Said, "Likes oat milk in coffee", screen.App{Name: "Calculator", ID: demo.Calc}); err != nil || c.App != "" || c.AppID != "" {
 		t.Fatalf("add of a said note = %+v, %v", c, err)
-	}
-}
-
-// Notes about an app are Automan's own text, like guides: clearing old
-// results to save space leaves them.
-func TestClearOldKeepsNotes(t *testing.T) {
-	big := strings.Repeat("x", 40_000)
-	notes := appNotes("Calculator", []Memory{{Kind: Learned, Text: "Clear with AC before a new sum"}})
-	msgs := []lmMessage{{Role: lmRoleAssistant, API: apiChat}, toolMsg("0", big), {Role: lmRoleUser, Text: notes}}
-	for i := 1; i < 8; i++ {
-		msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), lmMessage{Role: lmRoleUser})
-	}
-	for _, m := range []llm.Model{
-		{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
-		{Provider: llm.OpenAI, Name: "m"},
-	} {
-		msgs := slices.Clone(msgs)
-		lmClearOld(m, msgs, false)
-		if !msgs[1].Cleared || msgs[2].Cleared || msgs[2].Text != notes {
-			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.Provider, msgs[1].Cleared, msgs[2])
-		}
-	}
-	// What the model reads: the result is cleared, the notes are there.
-	lmClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
-	sent, _ := chatMessages(lmRequest{Messages: msgs})
-	if sent[2].(oaMessage).Content != cleared || sent[3].(oaMessage).Content != notes {
-		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)
 	}
 }
 

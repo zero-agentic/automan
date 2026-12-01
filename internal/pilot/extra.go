@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Extra is what the person gave with a task besides its words: that it is
@@ -92,10 +94,10 @@ func (x Extra) prompt() string {
 }
 
 // images are x's pictures as the models take them.
-func (x Extra) images() []lmImage {
-	var out []lmImage
+func (x Extra) images() []llm.Image {
+	var out []llm.Image
 	for _, im := range x.Images {
-		out = append(out, lmImage{Data: im.Data, MIME: im.MIME})
+		out = append(out, llm.Image{Data: im.Data, MIME: im.MIME})
 	}
 	return out
 }

@@ -6,12 +6,14 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // finishName is the tool that ends a task: the model's own phone_release.
 const finishName = "finish"
 
-var finishTool = lmTool{
+var finishTool = llm.Tool{
 	Name: finishName,
 	Description: "End the task: done when you did what the person asked, failed when you could not or should not. " +
 		"The summary is what the person reads in Automan afterwards.",

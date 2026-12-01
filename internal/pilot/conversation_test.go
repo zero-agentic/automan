@@ -16,21 +16,21 @@ type testConv struct {
 	apis *llm.APIs
 }
 
-func newTestConv(cfg Config, key string, hc *http.Client, system string, tools []lmTool, apis *llm.APIs) *testConv {
+func newTestConv(cfg Config, key string, hc *http.Client, system string, tools []llm.Tool, apis *llm.APIs) *testConv {
 	return &testConv{
-		conversation: &conversation{model: cfg.LLM(), system: system, tools: tools, session: lmNewSession()},
+		conversation: &conversation{model: cfg.LLM(), system: system, tools: tools, session: llm.NewSession()},
 		key:          key, hc: hc, apis: apis,
 	}
 }
 
-func (c *testConv) send(ctx context.Context, results []lmMessage, text string) (*lmTurn, error) {
+func (c *testConv) send(ctx context.Context, results []llm.Message, text string) (*llm.Turn, error) {
 	return c.conversation.send(ctx, c.hc, c.apis, c.key, results, text)
 }
 
 // attach keeps pictures for the person's next message with words.
-func (c *testConv) attach(images ...lmImage) { c.pending = append(c.pending, images...) }
+func (c *testConv) attach(images ...llm.Image) { c.pending = append(c.pending, images...) }
 
 // toolResult is a tool message for a call.
-func toolMsg(id, text string, images ...lmImage) lmMessage {
-	return lmMessage{Role: lmRoleTool, CallID: id, Text: text, Images: images}
+func toolMsg(id, text string, images ...llm.Image) llm.Message {
+	return llm.Message{Role: llm.RoleTool, CallID: id, Text: text, Images: images}
 }

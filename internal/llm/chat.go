@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"context"
@@ -11,8 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // A conversation over an OpenAI-compatible Chat Completions API
@@ -98,9 +96,9 @@ func isOpenCode(base string) bool {
 	return h == "opencode.ai" || strings.HasSuffix(h, ".opencode.ai")
 }
 
-// lmNewSession is a random ID for one task's conversation, for
-// lmRequest.Session.
-func lmNewSession() string {
+// NewSession is a random ID for one task's conversation, for
+// Request.Session.
+func NewSession() string {
 	var b [16]byte
 	rand.Read(b[:])
 	return "automan-" + hex.EncodeToString(b[:])
@@ -124,7 +122,7 @@ func parameters(s map[string]any) map[string]any {
 	return p
 }
 
-func imageParts(images []lmImage) []oaPart {
+func imageParts(images []Image) []oaPart {
 	var out []oaPart
 	for _, im := range images {
 		mime := im.MIME
@@ -138,13 +136,13 @@ func imageParts(images []lmImage) []oaPart {
 }
 
 // sendChat sends the conversation over Chat Completions.
-func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r lmRequest) (*oaResponse, bool, error) {
+func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r Request) (*oaResponse, bool, error) {
 		return postChat(ctx, hc, r)
 	})
 	if err != nil {
 		if noImages {
-			return &lmTurn{NoImages: true}, err
+			return &Turn{NoImages: true}, err
 		}
 		return nil, err
 	}
@@ -153,7 +151,7 @@ func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	t := &lmTurn{NoImages: noImages, Tokens: llm.Tokens{
+	t := &Turn{NoImages: noImages, Tokens: Tokens{
 		Input:     max(0, resp.Usage.PromptTokens-cached),
 		Output:    resp.Usage.CompletionTokens,
 		CacheRead: cached,
@@ -170,13 +168,13 @@ func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error
 	if content != "" {
 		m.Content = content
 	}
-	msg := lmMessage{Role: lmRoleAssistant, Text: content, API: apiChat}
+	msg := Message{Role: RoleAssistant, Text: content, API: apiChat}
 	for i := range m.ToolCalls {
 		if m.ToolCalls[i].Type == "" {
 			m.ToolCalls[i].Type = "function"
 		}
 		tc := m.ToolCalls[i]
-		cl := lmCall{ID: tc.ID, Name: tc.Function.Name}
+		cl := Call{ID: tc.ID, Name: tc.Function.Name}
 		args := strings.TrimSpace(tc.Function.Arguments)
 		if args == "" {
 			args = "{}"
@@ -196,7 +194,7 @@ func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error
 }
 
 // postChat sends the conversation of r; pictures says it carried some.
-func postChat(ctx context.Context, hc *http.Client, r lmRequest) (resp *oaResponse, pictures bool, err error) {
+func postChat(ctx context.Context, hc *http.Client, r Request) (resp *oaResponse, pictures bool, err error) {
 	msgs, pictures := chatMessages(r)
 	var tools []oaTool
 	for _, t := range r.Tools {
@@ -216,7 +214,7 @@ func postChat(ctx context.Context, hc *http.Client, r lmRequest) (resp *oaRespon
 	}
 	base := r.Model.BaseURL
 	if base == "" {
-		base = llm.DefaultOpenAIURL
+		base = DefaultOpenAIURL
 	}
 	data, err := post(ctx, hc, base+"/chat/completions", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {
@@ -245,14 +243,14 @@ func openAIHeader(key, session, base string) http.Header {
 
 // chatMessages are the messages of a request, the system prompt first;
 // pictures says whether the request sends any of this send's.
-func chatMessages(r lmRequest) (out []any, pictures bool) {
+func chatMessages(r Request) (out []any, pictures bool) {
 	out = []any{oaMessage{Role: "system", Content: r.System}}
 	last := lastAssistant(r.Messages)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
-		case lmRoleAssistant:
+		case RoleAssistant:
 			out = append(out, chatAssistant(r.Messages[u.i]))
-		case lmRoleTool:
+		case RoleTool:
 			m := r.Messages[u.i]
 			content := m.Text
 			if m.Cleared {
@@ -289,7 +287,7 @@ func chatMessages(r lmRequest) (out []any, pictures bool) {
 // chatAssistant is the model's turn as the request sends it back: its
 // message as it came, or, for one that has none, built from its text and
 // calls.
-func chatAssistant(m lmMessage) any {
+func chatAssistant(m Message) any {
 	if len(m.Raw) > 0 {
 		return m.Raw
 	}

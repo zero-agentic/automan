@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"context"
@@ -6,24 +6,22 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// lmSend sends the conversation of r and returns the model's turn. The
+// Send sends the conversation of r and returns the model's turn. The
 // conversation stays with the caller, who adds r's messages and the turn
-// to it (lmTurn): a request is the same whatever happened before it, so
+// to it (Turn): a request is the same whatever happened before it, so
 // the conversation can go on after a failure, be kept, and be sent again.
 //
 // Which API a conversation uses is decided by the model's service and
 // address, and by apis for the OpenAI-compatible ones that need the
 // Responses API; once the model has answered, by the API of its answer.
 // apis may be nil, and learns what a conversation on Chat Completions finds
-// out (lmTurn.Replace). The API key is in no error returned.
+// out (Turn.Replace). The API key is in no error returned.
 //
 // It sends r's fields as given: a model that is not normalized is sent as
 // it stands.
-func lmSend(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
+func Send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
 	t, err := send(ctx, hc, apis, r)
 	if err != nil {
 		err = redact(err, r.Key)
@@ -31,8 +29,8 @@ func lmSend(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (
 	return t, err
 }
 
-func send(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
-	if r.Model.Provider != llm.OpenAI {
+func send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
+	if r.Model.Provider != OpenAI {
 		return sendMessages(ctx, hc, r)
 	}
 	switch lastAPI(r.Messages) {
@@ -52,23 +50,23 @@ func send(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*l
 // Completions, which moves to the Responses API when Chat Completions
 // refuses the model's tools and points there, before the model answered
 // any turn. Responses then gets the person's turns whole, as one message,
-// and the conversation goes on there (lmTurn.Replace).
-func sendChatFirst(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
+// and the conversation goes on there (Turn.Replace).
+func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
 	t, err := sendChat(ctx, hc, r)
-	if err == nil || !needsResponses(err) || slices.ContainsFunc(r.Messages, func(m lmMessage) bool { return m.Role == lmRoleTool }) {
+	if err == nil || !needsResponses(err) || slices.ContainsFunc(r.Messages, func(m Message) bool { return m.Role == RoleTool }) {
 		return t, err
 	}
 	var texts []string
-	var images []lmImage
+	var images []Image
 	for _, m := range r.Messages {
 		if m.Text != "" {
 			texts = append(texts, m.Text)
 		}
 		images = append(images, m.Images...)
 	}
-	first := lmMessage{Role: lmRoleUser, Text: strings.Join(texts, "\n\n"), Images: images}
+	first := Message{Role: RoleUser, Text: strings.Join(texts, "\n\n"), Images: images}
 	rr := r
-	rr.Messages, rr.NoImages = []lmMessage{first}, false
+	rr.Messages, rr.NoImages = []Message{first}, false
 	rt, rerr := sendResponses(ctx, hc, rr)
 	switch {
 	case rerr == nil:
@@ -84,7 +82,7 @@ func sendChatFirst(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmReq
 }
 
 // lastAPI is the API of the model's last turn, empty when it has none.
-func lastAPI(msgs []lmMessage) string {
+func lastAPI(msgs []Message) string {
 	if i := lastAssistant(msgs); i >= 0 {
 		return msgs[i].API
 	}
@@ -93,9 +91,9 @@ func lastAPI(msgs []lmMessage) string {
 
 // lastAssistant is the index of the model's last turn, -1 when it has
 // none.
-func lastAssistant(msgs []lmMessage) int {
+func lastAssistant(msgs []Message) int {
 	for i := len(msgs) - 1; i >= 0; i-- {
-		if msgs[i].Role == lmRoleAssistant {
+		if msgs[i].Role == RoleAssistant {
 			return i
 		}
 	}
@@ -105,9 +103,9 @@ func lastAssistant(msgs []lmMessage) int {
 // failed is the result of a request that failed after a retry without
 // pictures happened: the turn says so, as the conversation is to send none
 // from now on.
-func failed(noImages bool, err error) (*lmTurn, error) {
+func failed(noImages bool, err error) (*Turn, error) {
 	if noImages {
-		return &lmTurn{NoImages: true}, err
+		return &Turn{NoImages: true}, err
 	}
 	return nil, err
 }
@@ -116,13 +114,13 @@ func failed(noImages bool, err error) (*lmTurn, error) {
 // as it carried pictures (likely a model that takes no images: the
 // screens' text will do), it sends it again without them. noImages says
 // it did.
-func postWithoutPictures[T any](r lmRequest, post func(lmRequest) (*T, bool, error)) (resp *T, noImages bool, err error) {
+func postWithoutPictures[T any](r Request, post func(Request) (*T, bool, error)) (resp *T, noImages bool, err error) {
 	resp, pictures, err := post(r)
-	var ae *llm.APIError
+	var ae *APIError
 	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
 		again := r
 		again.Messages = slices.Clone(r.Messages)
-		lmDropImages(again.Messages)
+		DropImages(again.Messages)
 		again.NoImages = true
 		resp, _, err = post(again)
 		return resp, true, err
@@ -137,7 +135,7 @@ func postWithoutPictures[T any](r lmRequest, post func(lmRequest) (*T, bool, err
 // send. A unit of the person's is that message, and the results before
 // it, if any.
 type wireUnit struct {
-	role lmRole
+	role Role
 	i    int   // the message; for the person's unit, its User message
 	run  []int // the results the unit's pictures come from
 	// none says the unit of the person's has no message: a run of results
@@ -147,22 +145,22 @@ type wireUnit struct {
 }
 
 // wireUnits are the units of msgs in order.
-func wireUnits(msgs []lmMessage) []wireUnit {
+func wireUnits(msgs []Message) []wireUnit {
 	var out []wireUnit
 	var run []int
 	flush := func(i int) {
 		if len(run) > 0 {
-			out = append(out, wireUnit{role: lmRoleUser, i: i, run: run, none: true})
+			out = append(out, wireUnit{role: RoleUser, i: i, run: run, none: true})
 			run = nil
 		}
 	}
 	for i, m := range msgs {
 		switch m.Role {
-		case lmRoleTool:
-			out = append(out, wireUnit{role: lmRoleTool, i: i})
+		case RoleTool:
+			out = append(out, wireUnit{role: RoleTool, i: i})
 			run = append(run, i)
-		case lmRoleUser:
-			out = append(out, wireUnit{role: lmRoleUser, i: i, run: run})
+		case RoleUser:
+			out = append(out, wireUnit{role: RoleUser, i: i, run: run})
 			run = nil
 		default:
 			flush(i)
@@ -179,13 +177,13 @@ func wireUnits(msgs []lmMessage) []wireUnit {
 type wireUser struct {
 	text   string
 	parts  bool
-	run    []lmImage // the results' pictures
-	shared []lmImage // the person's
+	run    []Image // the results' pictures
+	shared []Image // the person's
 }
 
 // wireUserOf returns what u says, and whether it says anything.
-func wireUserOf(msgs []lmMessage, u wireUnit, noImages bool) (w wireUser, ok bool) {
-	var m lmMessage
+func wireUserOf(msgs []Message, u wireUnit, noImages bool) (w wireUser, ok bool) {
+	var m Message
 	if !u.none {
 		m = msgs[u.i]
 	}
@@ -216,33 +214,33 @@ func wireUserOf(msgs []lmMessage, u wireUnit, noImages bool) (w wireUser, ok boo
 	return w, true
 }
 
-// lmClearOld clears the old results and pictures of a conversation with m
+// ClearOld clears the old results and pictures of a conversation with m
 // once it grows past keepChars, for a service that does not clear them
 // itself (Anthropic's own API does, with context editing): all the
 // results but the last keepResults, all at once, so that a prompt cache
 // keeps working until the next time. It sets Cleared on the messages, and
 // only that stays: the caller runs it before every request, it decides
 // anew whether the conversation is too big, and a flag is never taken back.
-func lmClearOld(m llm.Model, msgs []lmMessage, noImages bool) {
+func ClearOld(m Model, msgs []Message, noImages bool) {
 	switch {
-	case m.Provider == llm.OpenAI:
+	case m.Provider == OpenAI:
 		clearOldWire(msgs, noImages)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
 	}
 }
 
-// clearOldWire is lmClearOld for Chat Completions and Responses: the
+// clearOldWire is ClearOld for Chat Completions and Responses: the
 // results before the last keepResults, and the messages with pictures
 // among them, become cleared.
-func clearOldWire(msgs []lmMessage, noImages bool) {
+func clearOldWire(msgs []Message, noImages bool) {
 	responses := lastAPI(msgs) == apiResponses
 	units := wireUnits(msgs)
 	var tools []int
 	size := 0
 	for _, u := range units {
 		switch u.role {
-		case lmRoleTool:
+		case RoleTool:
 			tools = append(tools, u.i)
 			if responses {
 				size += len(toolOutput(msgs[u.i]))
@@ -257,7 +255,7 @@ func clearOldWire(msgs []lmMessage, noImages bool) {
 			default:
 				size += len(m.Text)
 			}
-		case lmRoleUser:
+		case RoleUser:
 			if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
 				size += imageChars * (len(w.run) + len(w.shared))
 			}
@@ -270,9 +268,9 @@ func clearOldWire(msgs []lmMessage, noImages bool) {
 				break
 			}
 			switch {
-			case u.role == lmRoleTool:
+			case u.role == RoleTool:
 				msgs[u.i].Cleared = true
-			case u.role == lmRoleUser && !u.none:
+			case u.role == RoleUser && !u.none:
 				if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
 					msgs[u.i].Cleared = true
 				}
@@ -284,7 +282,7 @@ func clearOldWire(msgs []lmMessage, noImages bool) {
 	// the person's. Their number stays, for it decides whether the message
 	// exists.
 	for _, u := range units {
-		if u.role != lmRoleUser || u.none || !msgs[u.i].Cleared {
+		if u.role != RoleUser || u.none || !msgs[u.i].Cleared {
 			continue
 		}
 		msgs[u.i].Images = forgetPictures(msgs[u.i].Images)
@@ -295,23 +293,23 @@ func clearOldWire(msgs []lmMessage, noImages bool) {
 }
 
 // forgetPictures is images without their bytes.
-func forgetPictures(images []lmImage) []lmImage {
-	if !slices.ContainsFunc(images, func(im lmImage) bool { return im.Data != nil }) {
+func forgetPictures(images []Image) []Image {
+	if !slices.ContainsFunc(images, func(im Image) bool { return im.Data != nil }) {
 		return images
 	}
-	out := make([]lmImage, len(images))
+	out := make([]Image, len(images))
 	for i, im := range images {
 		out[i].MIME = im.MIME
 	}
 	return out
 }
 
-// lmDropImages marks the messages that have pictures as dropped, after a
-// service refused them (lmTurn.NoImages): they are sent as text from now
+// DropImages marks the messages that have pictures as dropped, after a
+// service refused them (Turn.NoImages): they are sent as text from now
 // on, with a note that the pictures could not be sent.
-func lmDropImages(msgs []lmMessage) {
+func DropImages(msgs []Message) {
 	for _, u := range wireUnits(msgs) {
-		if u.role != lmRoleUser || u.none {
+		if u.role != RoleUser || u.none {
 			continue
 		}
 		if w, ok := wireUserOf(msgs, u, false); ok && w.parts {
@@ -325,7 +323,7 @@ func redact(err error, key string) error {
 	if key == "" || !strings.Contains(err.Error(), key) {
 		return err
 	}
-	var ae *llm.APIError
+	var ae *APIError
 	if errors.As(err, &ae) {
 		c := *ae
 		c.Message = strings.ReplaceAll(c.Message, key, "…")

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -181,8 +180,8 @@ func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 	}
 	h := &harness{g: g, dev: dev, api: &fakeAPI{t: t}, keys: map[string]string{llm.Anthropic: testKey, llm.OpenAI: testKey}}
 	srv := httptest.NewServer(h.api)
-	old := anthropicURL
-	anthropicURL = srv.URL
+	old := llm.AnthropicURL
+	llm.AnthropicURL = srv.URL
 	h.r = New(Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(),
 		Key: func(ctx context.Context, provider string) (string, error) {
 			if k := h.keys[provider]; k != "" {
@@ -193,7 +192,7 @@ func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 	t.Cleanup(func() {
 		h.r.Close()
 		srv.Close()
-		anthropicURL = old
+		llm.AnthropicURL = old
 		g.Close()
 	})
 	// The demo phone shows up after the first discovery.
@@ -621,7 +620,7 @@ func TestLimits(t *testing.T) {
 		// A model whose prices Automan does not know: a budget of tokens.
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
-		st := h.run(t, Config{Model: "glm-5", BaseURL: anthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
+		st := h.run(t, Config{Model: "glm-5", BaseURL: llm.AnthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
 		if st.End != CostLimit || st.Priced || st.Cost != 0 || st.Tokens < 3000 {
 			t.Fatalf("status: %+v", st)
 		}
@@ -741,7 +740,7 @@ func TestCustomAnthropicAddress(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 		return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "ok"}))
 	}}
-	st := h.run(t, Config{Model: "kimi-k3", BaseURL: anthropicURL + "/anthropic/"}, "Something")
+	st := h.run(t, Config{Model: "kimi-k3", BaseURL: llm.AnthropicURL + "/anthropic/"}, "Something")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -757,59 +756,6 @@ func TestCustomAnthropicAddress(t *testing.T) {
 	}
 	if sys, _ := r.body["system"].([]any); len(sys) != 1 || !strings.Contains(fmt.Sprint(sys[0]), "cache_control") {
 		t.Fatalf("system: %v", sys)
-	}
-}
-
-func TestFallbacksOnlyWhereSupported(t *testing.T) {
-	for model, want := range map[string]bool{"claude-opus-5-5": true, "claude-opus-5": true, "claude-fable-5-2": true,
-		"claude-sonnet-5-5": true, "claude-fable-5-1": true, "claude-sonnet-5": false, "claude-haiku-5-5": false, "claude-opus-5-5-20261101": true} {
-		var betas string
-		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-			betas = r.Header.Get("Anthropic-Beta")
-			return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-				Body: io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`))}, nil
-		})}
-		c := newTestConv(Config{Model: model}.Normalize(), testKey, hc, "s", nil, nil)
-		if _, err := c.send(context.Background(), nil, "hi"); err != nil {
-			t.Fatal(err)
-		}
-		got := strings.Contains(betas, "server-side-fallback")
-		if got != want {
-			t.Errorf("%s: fallbacks %v, want %v", model, got, want)
-		}
-	}
-}
-
-// The model's blocks go back as they came, less null fields; before the
-// last fallback block, only text and the fallback blocks go back.
-func TestEcho(t *testing.T) {
-	var in []json.RawMessage
-	for _, b := range []string{
-		`{"type":"thinking","thinking":"a","signature":"s1"}`,
-		`{"type":"text","text":"first","citations":null}`,
-		`{"type":"tool_use","id":"t1","name":"phone_observe","input":{}}`,
-		`{"type":"fallback","model":"claude-opus-5"}`,
-		`{"type":"thinking","thinking":"b","signature":"s2"}`,
-		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
-	} {
-		in = append(in, json.RawMessage(b))
-	}
-	var got []string
-	for _, b := range echo(in) {
-		got = append(got, string(b.(json.RawMessage)))
-	}
-	want := []string{
-		`{"text":"first","type":"text"}`,
-		`{"type":"fallback","model":"claude-opus-5"}`,
-		`{"type":"thinking","thinking":"b","signature":"s2"}`,
-		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("echo:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	// Without a fallback, everything goes back.
-	if n := len(echo(in[:3])); n != 3 {
-		t.Errorf("echo without a fallback kept %d of 3 blocks", n)
 	}
 }
 
@@ -839,7 +785,7 @@ func TestOpenAI(t *testing.T) {
 		},
 	}
 	h.keys[llm.OpenAI] = "sk-openai-test"
-	st := h.run(t, Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}, "Open Dinely")
+	st := h.run(t, Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: llm.AnthropicURL + "/v1"}, "Open Dinely")
 	if st.End != Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -865,171 +811,6 @@ func TestOpenAI(t *testing.T) {
 	tm, _ := msgs[3].(map[string]any)
 	if asst["role"] != "assistant" || asst["reasoning_content"] != "thinking…" || tm["role"] != "tool" || tm["tool_call_id"] != "c1" {
 		t.Fatalf("messages: %v", msgs)
-	}
-}
-
-func TestOpenCodeSession(t *testing.T) {
-	// OpenCode Go refuses a request without x-opencode-session, which must
-	// stay the same through a task's conversation; other services get none.
-	var got []string
-	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		got = append(got, r.Header.Get("x-opencode-session"))
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-			Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))}, nil
-	})}
-	cfg := Config{Provider: llm.OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
-	o := newTestConv(cfg, "k", hc, "sys", nil, nil)
-	for range 2 {
-		if _, err := o.send(context.Background(), nil, "hi"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(got) != 2 || got[0] == "" || got[0] != got[1] {
-		t.Fatalf("sessions %q", got)
-	}
-	if o2 := newTestConv(cfg, "k", hc, "sys", nil, nil); o2.session == o.session {
-		t.Fatal("two tasks share a session")
-	}
-	got = nil
-	o = newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
-	if _, err := o.send(context.Background(), nil, "hi"); err != nil || len(got) != 1 || got[0] != "" {
-		t.Fatalf("err %v, sessions %q", err, got)
-	}
-}
-
-func TestOpenAIExtraContent(t *testing.T) {
-	// Gemini's OpenAI-compatible API signs each tool call and refuses the
-	// next request when the call comes back without its signature (#105).
-	const extra = `{"google":{"thought_signature":"c2ln"}}`
-	var posts []string
-	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		data, _ := io.ReadAll(r.Body)
-		posts = append(posts, string(data))
-		body := `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`
-		if len(posts) == 1 {
-			body = `{"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"c1","type":"function",` +
-				`"function":{"name":"phone_apps","arguments":"{}"},"extra_content":` + extra + `}]},"finish_reason":"tool_calls"}]}`
-		}
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-			Body: io.NopCloser(strings.NewReader(body))}, nil
-	})}
-	o := newTestConv(Config{Provider: llm.OpenAI, Model: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
-	tn, err := o.send(context.Background(), nil, "open the apps")
-	if err != nil || len(tn.Message.Calls) != 1 {
-		t.Fatalf("first turn: %+v, %v", tn, err)
-	}
-	if _, err := o.send(context.Background(), []lmMessage{toolMsg("c1", "apps")}, ""); err != nil {
-		t.Fatal(err)
-	}
-	if len(posts) != 2 || !strings.Contains(posts[1], `"extra_content":`+extra) {
-		t.Fatalf("the second request lost the signature: %s", posts[len(posts)-1])
-	}
-	if strings.Contains(posts[0], "extra_content") {
-		t.Fatalf("extra_content where no service sent one: %s", posts[0])
-	}
-}
-
-type roundTrip func(*http.Request) (*http.Response, error)
-
-func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-func TestOpenAIImages(t *testing.T) {
-	// A model that takes no images: the request goes again without them,
-	// and later ones carry none.
-	var posts []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, _ := io.ReadAll(r.Body)
-		posts = append(posts, string(data))
-		if strings.Contains(string(data), "image_url") {
-			w.WriteHeader(400)
-			w.Write([]byte(`{"error":{"message":"image input is not supported"}}`))
-			return
-		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
-	}))
-	defer srv.Close()
-	o := newTestConv(Config{Provider: llm.OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.msgs = append(o.msgs, lmMessage{Role: lmRoleAssistant, Calls: []lmCall{{ID: "c1"}}, API: apiChat})
-	tr, err := o.send(context.Background(), []lmMessage{toolMsg("c1", "settled", lmImage{Data: []byte{1, 2, 3}, MIME: "image/jpeg"})}, "")
-	if err != nil || tr.Message.Text != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
-		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
-	}
-	o.msgs = append(o.msgs, lmMessage{Role: lmRoleAssistant, Calls: []lmCall{{ID: "c2"}}, API: apiChat})
-	if _, err := o.send(context.Background(), []lmMessage{toolMsg("c2", "settled", lmImage{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
-		t.Fatalf("err %v, posts %d", err, len(posts))
-	}
-}
-
-func TestOpenAIRetries(t *testing.T) {
-	n := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n++
-		if n == 1 {
-			w.Header().Set("Retry-After", "0")
-			w.WriteHeader(429)
-			w.Write([]byte(`{"error":{"message":"slow down"}}`))
-			return
-		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
-	}))
-	defer srv.Close()
-	o := newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text != "ok" || n != 2 {
-		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
-	}
-	o = newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
-	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(404)
-		w.Write([]byte(`{"error":"no such model"}`))
-	})
-	if _, err := o.send(context.Background(), nil, "hi"); err == nil || err.Error() != "the API answered 404 Not Found: no such model" {
-		t.Fatalf("err %v", err)
-	}
-}
-
-func TestClearOld(t *testing.T) {
-	big := strings.Repeat("x", 40_000)
-	tools := func(n int) []lmMessage {
-		var msgs []lmMessage
-		for i := range n {
-			msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), lmMessage{Role: lmRoleUser})
-		}
-		return msgs
-	}
-	clearedOf := func(msgs []lmMessage) (out []int) {
-		for i, m := range msgs {
-			if m.Cleared {
-				out = append(out, i)
-			}
-		}
-		return out
-	}
-
-	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
-	if !anthropicTrims(custom) {
-		t.Fatal("no trimming for a model of another maker")
-	}
-	msgs := tools(6)
-	lmClearOld(custom, msgs, false)
-	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
-		t.Fatalf("cleared %v", got)
-	}
-	if claude := (llm.Model{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}); anthropicTrims(claude) {
-		t.Fatal("a Claude model's history edited")
-	}
-
-	// Chat Completions: all but the last five results, none before the
-	// size passes keepChars.
-	chat := llm.Model{Provider: llm.OpenAI, Name: "m"}
-	msgs = tools(6)
-	lmClearOld(chat, msgs, false)
-	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
-		t.Fatalf("cleared %v", got)
-	}
-	msgs = tools(4)
-	lmClearOld(chat, msgs, false)
-	if got := clearedOf(msgs); len(got) != 0 {
-		t.Fatalf("cleared %v of 4 results", got)
 	}
 }
 

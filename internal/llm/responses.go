@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"context"
@@ -8,14 +8,12 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The Responses API (<base>/responses), which OpenAI's newer models need
 // to call tools (GPT-6 Astra, 6.1 Sol and 6.1 Terra). Automan keeps the
 // history itself and sends it whole each time, with store false, as it
-// does on Chat Completions: so old screens can leave it (lmClearOld) and
+// does on Chat Completions: so old screens can leave it (ClearOld) and
 // nothing stays on the service. Screenshots go in a message of the person's
 // after the tool results, as on Chat Completions.
 //
@@ -91,7 +89,7 @@ type rResponse struct {
 	} `json:"usage"`
 }
 
-func rImageParts(images []lmImage) []rPart {
+func rImageParts(images []Image) []rPart {
 	var out []rPart
 	for _, im := range images {
 		mime := im.MIME
@@ -105,13 +103,13 @@ func rImageParts(images []lmImage) []rPart {
 }
 
 // sendResponses sends the conversation over the Responses API.
-func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r lmRequest) (*rResponse, bool, error) {
+func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r Request) (*rResponse, bool, error) {
 		return postResponses(ctx, hc, r)
 	})
 	if err != nil {
 		if noImages {
-			return &lmTurn{NoImages: true}, err
+			return &Turn{NoImages: true}, err
 		}
 		return nil, err
 	}
@@ -123,7 +121,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, 
 		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	t := &lmTurn{NoImages: noImages, Tokens: llm.Tokens{
+	t := &Turn{NoImages: noImages, Tokens: Tokens{
 		Input:     max(0, resp.Usage.InputTokens-cached),
 		Output:    resp.Usage.OutputTokens,
 		CacheRead: cached,
@@ -134,7 +132,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, 
 	}
 	var texts []string
 	items := []json.RawMessage{}
-	msg := lmMessage{Role: lmRoleAssistant, API: apiResponses}
+	msg := Message{Role: RoleAssistant, API: apiResponses}
 	for _, raw := range resp.Output {
 		var o rOutput
 		if json.Unmarshal(raw, &o) != nil {
@@ -151,7 +149,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, 
 				}
 			}
 		case "function_call":
-			cl := lmCall{ID: o.CallID, Name: o.Name}
+			cl := Call{ID: o.CallID, Name: o.Name}
 			args := strings.TrimSpace(o.Arguments)
 			if args == "" {
 				args = "{}"
@@ -208,7 +206,7 @@ func withoutID(raw json.RawMessage, typ string) json.RawMessage {
 
 // postResponses sends the conversation of r; pictures says it carried
 // some.
-func postResponses(ctx context.Context, hc *http.Client, r lmRequest) (resp *rResponse, pictures bool, err error) {
+func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResponse, pictures bool, err error) {
 	input, pictures := responsesInput(r)
 	var tools []rTool
 	for _, t := range r.Tools {
@@ -227,7 +225,7 @@ func postResponses(ctx context.Context, hc *http.Client, r lmRequest) (resp *rRe
 	}
 	base := r.Model.BaseURL
 	if base == "" {
-		base = llm.DefaultOpenAIURL
+		base = DefaultOpenAIURL
 	}
 	data, err := post(ctx, hc, base+"/responses", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {
@@ -242,7 +240,7 @@ func postResponses(ctx context.Context, hc *http.Client, r lmRequest) (resp *rRe
 
 // toolOutput is a tool message's output as Responses takes it: its text,
 // with the error's prefix, and "ok" for an empty one, which it needs.
-func toolOutput(m lmMessage) string {
+func toolOutput(m Message) string {
 	if m.Cleared {
 		return cleared
 	}
@@ -258,13 +256,13 @@ func toolOutput(m lmMessage) string {
 
 // responsesInput is the input of a request; pictures says whether it sends
 // any of this send's.
-func responsesInput(r lmRequest) (out []any, pictures bool) {
+func responsesInput(r Request) (out []any, pictures bool) {
 	last := lastAssistant(r.Messages)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
-		case lmRoleAssistant:
+		case RoleAssistant:
 			out = append(out, responsesAssistant(r.Messages[u.i])...)
-		case lmRoleTool:
+		case RoleTool:
 			m := r.Messages[u.i]
 			out = append(out, rItem{Type: "function_call_output", CallID: m.CallID, Output: toolOutput(m)})
 		default:
@@ -295,7 +293,7 @@ func responsesInput(r lmRequest) (out []any, pictures bool) {
 // responsesAssistant are the items of the model's turn as the request
 // sends them back: as they came, or, for a message that has none, built
 // from its text and calls.
-func responsesAssistant(m lmMessage) []any {
+func responsesAssistant(m Message) []any {
 	var items []json.RawMessage
 	if len(m.Raw) > 0 && json.Unmarshal(m.Raw, &items) == nil {
 		out := make([]any, len(items))

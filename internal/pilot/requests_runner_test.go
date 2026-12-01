@@ -9,10 +9,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/golden"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // TestRecordedRunner records what the fake service receives from a whole
-// task, as TestRecordedRequests does for the models alone: it guards what
+// task, as llm's TestRecordedRequests does for the models alone: it guards what
 // the loop adds to each request (the results of the calls, its own text,
 // the guides, the person's messages and pictures) and what it carries
 // from one stretch of a task to the next. The task goes through a first
@@ -24,20 +27,20 @@ import (
 // are left out of the recording, and so is the time the first message
 // holds.
 func TestRecordedRunner(t *testing.T) {
-	for _, k := range kinds {
+	for _, k := range runnerKinds {
 		t.Run(k.name, func(t *testing.T) { recordRunner(t, k) })
 	}
 }
 
 var timeLine = regexp.MustCompile(`It is [^"\\]* on their computer\.`)
 
-func recordRunner(t *testing.T, k kind) {
+func recordRunner(t *testing.T, k runnerKind) {
 	h := newHarness(t)
-	cfg := k.cfg(anthropicURL)
+	cfg := k.cfg(llm.AnthropicURL)
 	if k.responses {
 		h.r.opt.APIs.SetResponses(cfg.LLM())
 	}
-	say := func(a answer) any { return json.RawMessage(k.reply(a).body) }
+	say := func(a answer) any { return json.RawMessage(k.reply(a)) }
 	observe := map[string]any{"screenshot": true}
 	args := func(v any) string { return mustJSON(v) }
 	h.api.turns = []func(string, *http.Request) any{
@@ -71,7 +74,7 @@ func recordRunner(t *testing.T, k kind) {
 			return say(answer{calls: []acall{{id: "call_7", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}})
 		},
 	}
-	if err := h.r.StartWith(cfg, "pixel", "Open Calculator & look at it", Extra{Images: []Image{{Data: png.Data, MIME: png.MIME}}}); err != nil {
+	if err := h.r.StartWith(cfg, "pixel", "Open Calculator & look at it", Extra{Images: []Image{{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Error || !st.Continuable {
@@ -95,7 +98,7 @@ func recordRunner(t *testing.T, k kind) {
 		fmt.Fprintf(&out, "=== request %d\nPOST %s\n", i+1, r.path)
 		var names []string
 		for name := range r.header {
-			if !slices.Contains(ignoredHeaders, name) {
+			if !slices.Contains(golden.IgnoredHeaders, name) {
 				names = append(names, name)
 			}
 		}
@@ -107,9 +110,9 @@ func recordRunner(t *testing.T, k kind) {
 			t.Errorf("request %d: the key is in the body", i+1)
 		}
 		body := timeLine.ReplaceAllString(r.raw, "It is <time> on their computer.")
-		fmt.Fprintf(&out, "\n%s\n\n", prettyJSON(t, leaveOut(t, []byte(body))))
+		fmt.Fprintf(&out, "\n%s\n\n", golden.Pretty(t, leaveOut(t, []byte(body))))
 	}
-	compareGolden(t, goldenDir+"/runner-"+k.name+".txt", out.String())
+	golden.Compare(t, "testdata/requests"+"/runner-"+k.name+".txt", out.String())
 }
 
 // leaveOut is a request's body without the system prompt and the tools,
@@ -173,4 +176,123 @@ func jsonAsIs(v any) []byte {
 		panic(err)
 	}
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
+}
+
+// The replies of the fake service, one API's style each.
+
+// answer is a model's turn, which a reply says in an API's own shape.
+type answer struct {
+	text  string
+	think string
+	calls []acall
+}
+
+type acall struct {
+	id, name string
+	args     string // a JSON object; empty is {}
+}
+
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+func (c acall) arguments() string {
+	if c.args == "" {
+		return "{}"
+	}
+	return c.args
+}
+
+func anthropicReply(a answer) string {
+	var content []any
+	if a.think != "" {
+		content = append(content, map[string]any{"type": "thinking", "thinking": a.think, "signature": "sig-" + a.think})
+	}
+	if a.text != "" {
+		content = append(content, map[string]any{"type": "text", "text": a.text, "citations": nil})
+	}
+	for _, c := range a.calls {
+		content = append(content, map[string]any{"type": "tool_use", "id": c.id, "name": c.name, "input": json.RawMessage(c.arguments())})
+	}
+	stop := "end_turn"
+	if len(a.calls) > 0 {
+		stop = "tool_use"
+	}
+	return mustJSON(map[string]any{
+		"id": "msg_1", "type": "message", "role": "assistant", "content": content, "stop_reason": stop,
+		"usage": map[string]any{"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
+	})
+}
+
+func chatReply(a answer) string {
+	msg := map[string]any{"role": "assistant", "content": nil}
+	if a.text != "" {
+		msg["content"] = a.text
+	}
+	if a.think != "" {
+		msg["reasoning_content"] = a.think
+	}
+	finish := "stop"
+	var calls []any
+	for _, c := range a.calls {
+		calls = append(calls, map[string]any{"id": c.id, "type": "function", "function": map[string]any{"name": c.name, "arguments": c.arguments()}})
+		finish = "tool_calls"
+	}
+	if calls != nil {
+		msg["tool_calls"] = calls
+	}
+	return mustJSON(map[string]any{
+		"choices": []any{map[string]any{"message": msg, "finish_reason": finish}},
+		"usage":   map[string]any{"prompt_tokens": 10, "completion_tokens": 5},
+	})
+}
+
+func responsesReply(a answer) string {
+	var out []any
+	if a.think != "" {
+		out = append(out, map[string]any{"type": "reasoning", "id": "rs_" + a.think, "summary": []any{}, "encrypted_content": "enc-" + a.think})
+	}
+	if a.text != "" {
+		out = append(out, map[string]any{"type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+			"content": []any{map[string]any{"type": "output_text", "text": a.text, "annotations": []any{}}}})
+	}
+	for _, c := range a.calls {
+		out = append(out, map[string]any{"type": "function_call", "id": "fc_" + c.id, "call_id": c.id, "name": c.name,
+			"arguments": c.arguments(), "status": "completed"})
+	}
+	return mustJSON(map[string]any{
+		"status": "completed", "output": out,
+		"usage": map[string]any{"input_tokens": 10, "output_tokens": 5},
+	})
+}
+
+// runnerKind is one way a task reaches a service.
+type runnerKind struct {
+	name  string
+	cfg   func(base string) Config
+	reply func(answer) string
+	// responses starts the task on the Responses API, which the APIs
+	// of the Runner remember for the service.
+	responses bool
+}
+
+var runnerKinds = []runnerKind{
+	{name: "anthropic", reply: anthropicReply,
+		cfg: func(string) Config { return Config{Service: llm.Anthropic, Model: "claude-opus-5-5"}.Normalize() }},
+	{name: "anthropic-custom", reply: anthropicReply,
+		cfg: func(base string) Config {
+			return Config{Service: llm.CustomAnthropic, Model: "glm-5", BaseURL: base}.Normalize()
+		}},
+	{name: "chat", reply: chatReply,
+		cfg: func(base string) Config {
+			return Config{Service: llm.CustomOpenAI, Model: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
+		}},
+	{name: "responses", reply: responsesReply, responses: true,
+		cfg: func(base string) Config {
+			return Config{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
+		}},
 }

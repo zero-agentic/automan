@@ -1,16 +1,11 @@
 package pilot
 
 import (
-	"context"
 	"encoding/base64"
 	"errors"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 func TestExtraPrompt(t *testing.T) {
@@ -110,36 +105,5 @@ func TestStartWith(t *testing.T) {
 	}
 	if err := h.r.StartWith(Config{}, "pixel", "Too much", Extra{Images: make([]Image, MaxImages+1)}); !errors.Is(err, ErrExtra) {
 		t.Fatalf("too many pictures: %v", err)
-	}
-}
-
-// OpenAI-compatible APIs get the picture as an image_url part with the
-// text; a model that takes none gets the text and a note.
-func TestOpenAIAttach(t *testing.T) {
-	var posts []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, _ := io.ReadAll(r.Body)
-		posts = append(posts, string(data))
-		if strings.Contains(string(data), "image_url") {
-			w.WriteHeader(400)
-			w.Write([]byte(`{"error":{"message":"image input is not supported"}}`))
-			return
-		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
-	}))
-	defer srv.Close()
-	o := newTestConv(Config{Provider: llm.OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.attach(lmImage{Data: []byte{1, 2}, MIME: "image/png"})
-	if _, err := o.send(context.Background(), nil, "The task"); err != nil {
-		t.Fatal(err)
-	}
-	if len(posts) != 2 || !strings.Contains(posts[0], `"image_url":{"url":"data:image/png;base64,AQI="}`) || !strings.Contains(posts[0], "The task") {
-		t.Fatalf("posts: %q", posts)
-	}
-	if strings.Contains(posts[1], "image_url") || !strings.Contains(posts[1], `The task\n[The pictures could not be sent`) {
-		t.Fatalf("again: %s", posts[1])
-	}
-	if len(o.pending) != 0 {
-		t.Fatal("pictures still pending")
 	}
 }
