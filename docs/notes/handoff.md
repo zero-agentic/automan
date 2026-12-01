@@ -51,16 +51,12 @@ The lead used Opus; the subagents Sonnet 5.5 at high effort.
 3. **Secrets** in `zero-agentic/automan` (none set yet; `gh` is logged in with admin): `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`; `NOTARY_API_KEY`, `NOTARY_API_KEY_ID`, `NOTARY_API_ISSUER` (or `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`); `COMPANION_KEYSTORE`, `COMPANION_KEYSTORE_PASSWORD`. The owner runs `scripts/companion-key.sh <folder outside the repo>` for the last two and keeps the files it writes (they are the only copy of the Android signing key). [RELEASING.md](../RELEASING.md) has the steps.
 4. **Release 0.0.1** with `scripts/release.sh tag -push` once the secrets are set. No CI run has been seen on the repo yet; watch the first.
 
-### Repository
-
-5. **Old worktrees.** Phase 2's four worktrees under `.claude/worktrees/` (`agent-a11c1d37…`, `agent-a5060f04…`, `agent-a7af717f…`, `agent-ad37d380…`) and their branches are merged and can go (`git worktree remove`, `git branch -D`). Not removed: the owner was asked and did not answer.
-
 ### Left from the rename
 
-6. `assets/readme/*` screenshots and GIFs, and `social-preview.png`, still show Pinky's window.
-7. The client's watermelon accent (selection, focus ring) is unchanged; the new orange logo sits near the amber "Needs you" hue ([client.md](client.md)).
-8. The iOS app was not built after the rename (no XcodeGen on the machine used); its Swift files were only read.
-9. `automanctl` is not on the Mac's PATH after install; the docs give its full path.
+5. `assets/readme/*` screenshots and GIFs, and `social-preview.png`, still show Pinky's window.
+6. The client's watermelon accent (selection, focus ring) is unchanged; the new orange logo sits near the amber "Needs you" hue ([client.md](client.md)).
+7. The iOS app was not built after the rename (no XcodeGen on the machine used); its Swift files were only read.
+8. `automanctl` is not on the Mac's PATH after install; the docs give its full path.
 
 ## Known issues
 
