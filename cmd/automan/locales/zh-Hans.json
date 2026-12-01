@@ -872,6 +872,7 @@
   "gwOutcomeDone": "完成",
   "gwOutcomeExpired": "超时",
   "gwOutcomeFailed": "失败",
+  "gwOutcomeInterrupted": "已中断",
   "gwOutcomeOffline": "手机离线",
   "gwOutcomePartial": "部分完成",
   "gwOutcomeStopped": "已停止",

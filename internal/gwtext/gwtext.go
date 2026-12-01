@@ -561,6 +561,7 @@ var outcomes = map[string]func() string{
 	"done": locales.GwOutcomeDone, "failed": locales.GwOutcomeFailed, "partial": locales.GwOutcomePartial,
 	"cancelled": locales.GwOutcomeCancelled, "stopped": locales.GwOutcomeStopped, "expired": locales.GwOutcomeExpired,
 	"disconnected": locales.GwOutcomeDisconnected, "offline": locales.GwOutcomeOffline, "paused": locales.GwOutcomePaused,
+	gateway.OutcomeInterrupted: locales.GwOutcomeInterrupted,
 }
 
 // stepText says a step's first line as the gateway wrote it.

@@ -872,6 +872,7 @@
   "gwOutcomeDone": "完了",
   "gwOutcomeExpired": "タイムアウト",
   "gwOutcomeFailed": "失敗",
+  "gwOutcomeInterrupted": "中断済み",
   "gwOutcomeOffline": "スマホがオフライン",
   "gwOutcomePartial": "一部完了",
   "gwOutcomeStopped": "停止済み",

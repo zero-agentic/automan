@@ -375,6 +375,10 @@ const (
 	OutcomeDisconnected = "disconnected" // the agent's session closed
 	OutcomeOffline      = "offline"      // the phone did not come back in time
 	OutcomePaused       = "paused"       // the person paused Automan's connection to the phone (pause.go)
+	// OutcomeInterrupted: Automan closed or crashed while its own agent did
+	// the task (MarkInterrupted). Only a start gives it, to a task that the
+	// start had ended; its state stays failed.
+	OutcomeInterrupted = "interrupted"
 )
 
 // outcomeGatewayStopped is the outcome of a task that ran when the gateway

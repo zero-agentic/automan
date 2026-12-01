@@ -221,7 +221,7 @@ func (g *Gateway) Tasks() []TaskView {
 // it runs. The caller holds g.mu.
 func (g *Gateway) taskViewLocked(t *task) TaskView {
 	v := TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
-		State: t.state, Started: t.started, Ended: t.ended, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly}
+		State: t.state, Started: t.started, Ended: t.ended, Outcome: t.outcome, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly}
 	if t.ended.IsZero() && t.agent != "" {
 		scope := g.opt.DefaultScope
 		if st, ok := g.agents[t.agent]; ok {
@@ -321,7 +321,7 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 			return nil, err
 		}
 		v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
-			State: TaskState(t.State), Started: t.Started, Ended: t.Ended}
+			State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
 		for _, st := range steps {
 			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
 				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
@@ -964,6 +964,27 @@ func (g *Gateway) HasTask(ctx context.Context, id string) (bool, error) {
 	g.rec.flush() // a task that ended a moment ago may not be written yet
 	_, ok, err := g.store.Task(ctx, id)
 	return ok, err
+}
+
+// MarkInterrupted records the outcome OutcomeInterrupted for the tasks among
+// ids that the start of this gateway ended because an Automan before it
+// closed or crashed while they ran (outcome "gateway stopped"): Automan's own
+// agent calls it at its start, with the tasks whose conversation was cut off,
+// after New. Every other task keeps its outcome, as does one that ended
+// another way. History keeps the change.
+func (g *Gateway) MarkInterrupted(ctx context.Context, ids []string) error {
+	if g.store == nil || len(ids) == 0 {
+		return nil
+	}
+	g.rec.flush()
+	n, err := g.store.RelabelOutcome(ctx, ids, outcomeGatewayStopped, OutcomeInterrupted)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		g.emit(Event{Kind: EventTasks})
+	}
+	return nil
 }
 
 // AgentView is an agent in Settings.

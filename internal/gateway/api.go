@@ -141,7 +141,11 @@ type TaskView struct {
 	State      TaskState
 	Started    time.Time
 	Ended      time.Time // zero while running
-	Steps      []StepView
+	// Outcome is how the task ended, as history keeps it ("done", "stopped",
+	// OutcomeInterrupted, ...); empty while it runs and for a task whose
+	// history has no outcome.
+	Outcome string
+	Steps   []StepView
 	// ReadOnly is set when the agent asked to run the task read-only
 	// (phone_connect read_only), whatever its scope.
 	ReadOnly bool

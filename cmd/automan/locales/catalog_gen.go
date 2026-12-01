@@ -15583,6 +15583,24 @@ func (msgs Messages) GwOutcomeFailed() string {
 	return Catalog.Format(msgs.locale, "gwOutcomeFailed", nil)
 }
 
+// GwOutcomeInterrupted says "interrupted"
+// in the language the app shows.
+//
+// How a task ended, inside gwStepFinished: Automan closed or stopped
+// working while its own agent did the task. Shown only in other languages;
+// in English the gateway's own words show.
+func GwOutcomeInterrupted() string { return In(i18n.Locale()).GwOutcomeInterrupted() }
+
+// GwOutcomeInterrupted says "interrupted"
+// in the language of msgs.
+//
+// How a task ended, inside gwStepFinished: Automan closed or stopped
+// working while its own agent did the task. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwOutcomeInterrupted() string {
+	return Catalog.Format(msgs.locale, "gwOutcomeInterrupted", nil)
+}
+
 // GwOutcomeOffline says "offline"
 // in the language the app shows.
 //

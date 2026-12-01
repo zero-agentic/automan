@@ -5756,6 +5756,10 @@
   "@gwOutcomeFailed": {
     "description": "How a task ended, inside gwStepFinished: failed. Shown only in other languages; in English the gateway's own words show."
   },
+  "gwOutcomeInterrupted": "interrupted",
+  "@gwOutcomeInterrupted": {
+    "description": "How a task ended, inside gwStepFinished: Automan closed or stopped working while its own agent did the task. Shown only in other languages; in English the gateway's own words show."
+  },
   "gwOutcomeOffline": "offline",
   "@gwOutcomeOffline": {
     "description": "How a task ended, inside gwStepFinished: offline. Shown only in other languages; in English the gateway's own words show."

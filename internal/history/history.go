@@ -433,6 +433,27 @@ func (s *Store) EndAllowedSteps(ctx context.Context, waiting, unsure string, all
 	return int(n), nil
 }
 
+// RelabelOutcome gives the ended tasks among ids whose outcome is from the
+// outcome to, and leaves every other task as it is, a task that has not
+// ended and one that ended otherwise included. It returns how many tasks it
+// changed. Their state and end stay.
+func (s *Store) RelabelOutcome(ctx context.Context, ids []string, from, to string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, chunk := range chunks(ids, 500) {
+		in, args := inList(chunk)
+		res, err := s.db.ExecContext(ctx, `UPDATE tasks SET outcome = ? WHERE outcome = ? AND ended_at != 0 AND id IN (`+in+`)`,
+			append([]any{to, from}, args...)...)
+		if err != nil {
+			return n, err
+		}
+		c, _ := res.RowsAffected()
+		n += int(c)
+	}
+	return n, nil
+}
+
 // Step is one tool call of a task.
 type Step struct {
 	TaskID     string
