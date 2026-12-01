@@ -1,6 +1,6 @@
 # Agent harness: Automan's own agents, after pi
 
-Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; nothing here is built yet. Each phase below ends in a release and updates this note with what was built.
+Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; phase 1 (`internal/llm`) is built, the rest is not. Each phase below ends in a release and updates this note with what was built.
 
 Automan's own agent, Ask Automan (`internal/pilot`), does one task on one phone. This note plans turning it into a layered agent system modelled on [pi](https://github.com/badlogic/pi-mono): a model layer, a generic agent core, and a harness with agent definitions, persisted transcripts, skills, templates and sub-agents. On top of it Automan gets its own orchestrator, which splits a task into sub-tasks that each control one phone, so that batch work on many phones needs no outside agent.
 
@@ -57,12 +57,12 @@ Other inputs are columns too: a username, a one-time setup code, an invitation l
 
 ## What exists today
 
-`internal/pilot` (about 5,500 lines without tests) holds three layers in one package:
+`internal/pilot` held three layers in one package (about 5,500 lines without tests). Phase 1 moved the first two rows, as the table says; the rest is still in `pilot`:
 
 | Concern | Files | Notes |
 | --- | --- | --- |
-| Model APIs | `claude.go`, `openai.go`, `responses.go`, `apis.go`, `model.go` | `model` interface: `send(ctx, results, text) (*turn, error)`, `setKey`. Anthropic Messages over plain HTTP (no SDK), OpenAI Chat Completions and Responses. One request, one answer: nothing streams. Each `model` keeps its conversation in its API's own shape (`claude.history`, `openAI.history`). Cache markers, context editing at Anthropic, trimming of old screens elsewhere. |
-| Services, prices, usage | `services.go`, `price.go`, `usage.go`, `check.go`, `genservices/` | 18 entries in Settings › Agents › Ask Automan (16 services and two custom addresses). `go generate ./internal/pilot` writes the list for the phone apps. Usage by day, service and model. |
+| Model APIs | `internal/llm`: `messages.go`, `chat.go`, `responses.go`, `apis.go`, `http.go`, `send.go` | Moved in phase 1. Anthropic Messages over plain HTTP (no SDK), OpenAI Chat Completions and Responses. One request, one answer: nothing streams. `llm.Send` is stateless: the caller keeps the `[]llm.Message` (see Layer 1). Cache markers, context editing at Anthropic, trimming of old screens elsewhere. |
+| Services, prices, usage | `internal/llm`: `services.go`, `price.go`, `usage.go`, `check.go`, `genservices/` | Moved in phase 1. 18 entries in Settings › Agents › Ask Automan (16 services and two custom addresses). `go generate ./internal/llm` writes the list for the phone apps. Usage by day, service and model. |
 | The loop | `pilot.go` (`run.work`, `run.loop`, `run.call`) | Opens an in-memory MCP session to Automan's own `mcp.Server`, calls `phone_connect` and `phone_release` itself, gives the model the server's tools minus `leftOut` (`phone_connect`, `phone_release`, `phone_app`, `phone_device`, `phone_files`, `phone_logs`, `phone_task_*`; an unattended run also loses `phone_handoff`) plus `finish` and `remember`, repeats `approval_pending` with its `approval_id` itself, ends on `stopped`. Tools run one at a time. |
 | Steering and Continue | `pilot.go`, `agents.go` | `Steer`, `Edit`, `Withdraw` (pending messages read before the next request), `Continue`, `ContinueQuoting`, `SteerFor`. |
 | Context | `knowledge.go`, `memory.go`, `prompt.go`, `extra.go` | Person-approved notes; app guides (package `guides`) injected once after the app's first screen; the system prompt is built in code and is the same for every task with the same step limit, memory switch and schedule rules, so its cache is shared. |
@@ -160,13 +160,13 @@ Dependency direction, enforced by a new test that reads the packages' imports wi
 
 ## Layer 1: `internal/llm`
 
-The model code moves out of `internal/pilot` and changes shape once: today each `model` keeps its conversation; in `llm` the caller keeps the messages and every request carries them, as in `pi-ai`. What is sent to each service does not change.
+Built in phase 1. The model code moved out of `internal/pilot` and changed shape once: before, each `model` kept its conversation; in `llm` the caller keeps the messages and every request carries them, as in `pi-ai`. What is sent to each service did not change: the recorded requests (`internal/llm/testdata/requests`, written from the code before the move) match byte for byte.
 
 ```go
 package llm
 
 // Model is one model of one service, as a task uses it (the model half of
-// today's pilot.Config; the limits go to agent.Limits).
+// pilot.Config; the limits stay there until they go to agent.Limits).
 type Model struct {
     Service  string // "anthropic", "deepseek", …; Service, by ID
     Provider string // Anthropic or OpenAI: the API's style
@@ -174,19 +174,24 @@ type Model struct {
     BaseURL  string
 }
 
+func (m Model) Normalize() Model
 func (m Model) KeyName() string
 func (m Model) KeyOptional() bool
 func (m Model) Priced() bool
 
+type Role string // RoleUser, RoleAssistant, RoleTool
+
 type Message struct {
-    Role    Role            // User, Assistant, Tool
+    Role    Role
     Text    string
-    Images  []Image
-    Calls   []Call          // Assistant: the tools it called
-    CallID  string          // Tool: the call it answers
-    IsError bool            // Tool
-    Cleared bool            // Tool: an old result, sent as "cleared"
-    Raw     json.RawMessage // Assistant: the API's own blocks, sent back as they came
+    Images  []Image // User: the pictures the person shared; Tool: the result's screenshots
+    Calls   []Call  // Assistant: the tools it called
+    CallID  string  // Tool: the call it answers
+    IsError bool    // Tool
+    Cleared bool    // an old result, or a message with pictures, sent as "cleared"
+    Dropped bool    // User: its pictures (or those of the results before it) were not sent
+    Raw     json.RawMessage // Assistant: the API's own message, sent back as it came
+    API     string  // Assistant: "messages", "chat" or "responses"
 }
 
 type Request struct {
@@ -200,35 +205,48 @@ type Request struct {
 }
 
 type Turn struct {
-    Message  Message // the model's turn, to append
+    Message  Message   // the model's turn
     Refused  bool
-    Usage    Usage
-    NoImages bool // the service refused images in this request: send none from now on
+    Tokens   Tokens    // what the request used
+    NoImages bool      // the service refused images in this request: send none from now on
+    Replace  []Message // Chat Completions moved to Responses: the conversation from now on
 }
 
 // Send sends the conversation and returns the model's turn.
 func Send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error)
+
+func ClearOld(m Model, msgs []Message, noImages bool)
+func DropImages(msgs []Message)
+func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string) (CheckResult, Tokens)
 ```
 
-`Service`, `ServiceModel`, `Services`, `KeyName`, `APIs`, `Usage`, `UsageRow`, `Check` and the prices move as they are; `go generate ./internal/llm` writes the phone apps' service files.
+`Service`, `ServiceModel`, `Services`, `KeyName`, `APIs`, `Usage`, `UsageRow`, `CheckResult`, `APIError` and the prices live in `llm` too; `go generate ./internal/llm` writes the phone apps' service files. `llm` imports nothing of Automan's, and a test fails if it does.
 
-What each `model` keeps today becomes a field, so a conversation can be saved and sent again byte for byte:
+How a conversation goes, which the caller (today `pilot`'s `conversation`, tomorrow the agent loop) follows:
 
-| Today | In `llm` |
+- Every send adds the results of the model's calls (a `RoleTool` message each), then one `RoleUser` message that ends the send: the text, empty when there is none, with the pictures the person shared. After the model answers, the caller adds `Turn.Message` when its `Role` is not empty, also when `Send` returned an error.
+- The caller runs `ClearOld` before each request, then `Send`. If `Turn.NoImages`, it keeps it, calls `DropImages` and sends `Request.NoImages` from then on. If `Turn.Replace` is set, that is the conversation now, and `Turn.Message` follows it.
+- `Send` follows the API of the last assistant message (`Message.API`); only a conversation without one asks `APIs` and the model's name. A send after one that failed adds to the unanswered turn: at Anthropic, user messages that follow each other are joined.
+
+What each `model` kept before became a field, so a conversation can be saved and sent again byte for byte:
+
+| Before | In `llm` |
 | --- | --- |
-| The model's blocks, kept to send back: thinking and `fallback` blocks at Anthropic (`echo`), `reasoning_content`, Responses items | `Message.Raw`. It belongs to one API, so a conversation stays on the service and model it began with, as Continue does today. |
-| Old results cleared in place, all at once, so the cache breaks once per trim (`clearOld`) | `Message.Cleared`, set by `llm.ClearOld`, which the caller runs before a request, and kept in the transcript. A flag is never taken back, and nothing is computed anew for each request: that would move the cut, and break the cache, at every step. |
-| A send after one that failed adds to the unanswered turn | `Send` joins user messages that follow each other. |
-| `noImages`, after a service refused images | `Turn.NoImages` out, `Request.NoImages` in. |
+| The model's blocks, kept to send back: thinking and `fallback` blocks at Anthropic (`echo`), `reasoning_content`, Responses items | `Message.Raw` (Messages: the echoed blocks; Chat: the whole assistant message; Responses: the kept items), with `Message.API`. It belongs to one API, so a conversation stays on the service and model it began with, as Continue does. |
+| Old results cleared in place, all at once, so the cache breaks once per trim (`clearOld`) | `Message.Cleared`, set by `ClearOld`, which the caller runs before every request: it decides anew whether the conversation is past `keepChars`, and only its flags are kept; a flag is never taken back. The bytes of pictures that will not be sent again are freed. A saved conversation keeps the flags, so it is sent as it was. |
+| A send after one that failed adds to the unanswered turn | The messages stay as they are, and a send adds to them. At Anthropic, user messages that follow each other are joined when the request is built. |
+| `noImages`, after a service refused images | `Turn.NoImages` out, `Request.NoImages` in, `Message.Dropped` marks what was not sent (`DropImages`). |
 | Pictures the person shared, waiting for their next message (`attach`) | `Message.Images` of that message. |
-| Chat Completions first, the Responses API when the service points there before any turn was answered (`chatFirst`) | Inside `Send`, when the conversation has no model's turn yet; `APIs` remembers, as today. |
+| Chat Completions first, the Responses API when the service points there before any turn was answered (`chatFirst`) | Inside `Send`, when the conversation has no model's turn yet; `APIs` remembers, as before; `Turn.Replace` carries the conversation to Responses. |
 | `setKey` | `Request.Key`. |
 
-Stays as it is: cache markers, context editing and server-side fallbacks at Anthropic's address, trimming elsewhere (`keepChars`, `keepResults`, counted the same way), effort `medium` at Anthropic for the models with prices, three tries after a rate limit or a server's error (`post`), the key never in an error (`redact`).
+Stays as it was: cache markers, context editing and server-side fallbacks at Anthropic's address, trimming elsewhere (`keepChars`, `keepResults`, counted the same way), effort `medium` at Anthropic for the models with prices, three tries after a rate limit or a server's error (`post`), the key never in an error (`redact`).
+
+For phase 2: `Message.Raw` holds JSON that must come back byte for byte, and Responses' user and tool items are written with HTML escaping (`<` as `\u003c`), as before the move; a transcript that stores `Raw` or the messages must not re-encode them with another escaping setting.
 
 Not in this phase: streaming. A request with `stream: true` is another request and another parser for each of the three APIs, and the scenario does not need the model's text as it is written. Phase 4 adds it for the orchestrator's text if the job view needs it ([decided](#risks-and-open-questions)).
 
-Tests: today's `claude`, `openai`, `responses`, `services`, `price`, `usage` and `check` tests move with the code. Before the move, one commit adds a test that records what the fake servers receive (bodies and headers, the key left out) for scripted conversations on the three APIs; after the move the same files must match byte for byte.
+Tests: the golden test `TestRecordedRequests` (`internal/llm/requests_golden_test.go`, files in `testdata/requests`; `-update` rewrites them) records what fake servers receive for scripted conversations on the three APIs; `pilot`'s `TestRecordedRunner` records a whole task through the Runner. `internal/golden` holds what the two share. The services, prices, usage and check tests moved with the code.
 
 ## Layer 2: `internal/agent`
 
@@ -720,7 +738,7 @@ Each phase is a release (`CHANGELOG.md` and `CHANGELOG.zh-CN.md` bullets when pe
 
 | Phase | Builds | Done when |
 | --- | --- | --- |
-| 1. `internal/llm` | Model APIs, services, prices, usage and the check out of `pilot`, with the caller keeping the messages | `pilot` holds no provider code and its loop keeps `[]llm.Message`. The recorded requests of before the move match byte for byte on the three APIs, for: a task of 10 steps, trimming past `keepChars`, a service that refuses images, a failed request followed by Continue, a server-side fallback, Chat Completions moving to Responses. `llm` imports nothing of Automan's. `usage.json`, `model-apis.json` and saved settings read as before. `TestServicesFiles` passes from `internal/llm` |
+| 1. `internal/llm` (built) | Model APIs, services, prices, usage and the check out of `pilot`, with the caller keeping the messages | `pilot` holds no provider code and its loop keeps `[]llm.Message`. The recorded requests of before the move match byte for byte on the three APIs, for: a task of 10 steps, trimming past `keepChars`, a service that refuses images, a failed request followed by Continue, a server-side fallback, Chat Completions moving to Responses. `llm` imports nothing of Automan's. `model-usage.json`, `model-apis.json` and saved settings read as before. `TestServicesFiles` passes from `internal/llm` |
 | 2. `internal/agent` + `internal/transcript` + `harness.Runner` with `operator` | Generic loop, hooks, events; JSONL transcripts with resume; results as the history keeps them, for Automan's own MCP sessions; every caller of `pilot` moved; `pilot` deleted | No file imports `internal/pilot`. The behaviour tests of `pilot`, `ui`, `standalone`, `ios/onphone` and `mcp` pass with only names changed, and phase 1's recorded requests still match. A test stops a Runner mid-task, opens another on the same folder, and Continue's next request holds the whole conversation. Another fills every password field a scripted task meets and finds none of the typed texts in any transcript file. The import test passes |
 | 3. Definitions, skills, templates | Agent definitions (built-in and the person's), skills (the person's, about an app, guides listed, `skill` tool), templates | The built-in `operator`'s requests match phase 1's records but for the skills list and the `skill` tool. Tests: a definition that asks for `phone_connect` or drops Automan's rules is refused or corrected; a person's skill is read with `skill`; a skill about an app follows that app's first screen once. Settings › Agents lists definitions and skills (UI test and screenshots) |
 | 4. Jobs, datasets, secrets, grants, orchestrator, task center | `internal/dataset`, `phone_type {column}`, masking, `phone_app {clear}`, `Grant`, the job runner, `batch`, `subagent`, `wait`, the orchestrator definition, compaction, task center screens | `go test` runs the scenario on 4 demo phones (`internal/demo`) with a scripted model and a 20-row dataset in `secret.Memory`: 20 rows done, one retried. None of the 40 secret values is in any request the fake model received, transcript file, history row, `jobs.json`, export, saved file's name, log line or notification. The other tests listed below pass. A free-form goal runs on 3 demo phones. The owner runs the scenario once on 4 phones or emulators of theirs: [WORKING.md](../WORKING.md) keeps agents from signing in, installing or clearing data on the owner's phones |
