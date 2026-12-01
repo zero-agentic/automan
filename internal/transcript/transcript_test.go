@@ -1,0 +1,662 @@
+package transcript
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/zero-agentic/automan/internal/agent"
+	"github.com/zero-agentic/automan/internal/llm"
+)
+
+var png = []byte("\x89PNG\r\n\x1a\n-a picture the person shared-")
+
+func testHeader() Header {
+	return Header{Agent: "operator", Device: "3e8be48e", Task: "t_1", Words: "open Clock",
+		Model:  Model{Service: "anthropic", Provider: "anthropic", Name: "glm-5", BaseURL: "http://example.invalid"},
+		Limits: Limits{Steps: 100, TimeMS: 20 * 60 * 1000, Cost: 2}, Session: "sess", Created: time.Date(2026, 12, 1, 9, 41, 2, 0, time.UTC)}
+}
+
+func create(t *testing.T, h Header) (*Transcript, string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "transcripts")
+	tr, err := Create(dir, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tr.Close() })
+	return tr, dir
+}
+
+func appendAll(t *testing.T, tr *Transcript, entries ...Entry) {
+	t.Helper()
+	for _, e := range entries {
+		if err := tr.Append(e); err != nil {
+			t.Fatalf("append %s: %v", e.Type, err)
+		}
+	}
+	if err := tr.Sync(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func user(id string, kind agent.Kind, text string, images ...llm.Image) agent.Message {
+	return agent.Message{ID: id, Kind: kind, Message: llm.Message{Role: llm.RoleUser, Text: text, Images: images}}
+}
+
+func assistant(id, text string, calls ...llm.Call) agent.Message {
+	return agent.Message{ID: id, Kind: agent.KindAssistant, Message: llm.Message{Role: llm.RoleAssistant, Text: text, Calls: calls}}
+}
+
+func result(id, callID, text string, images ...llm.Image) agent.Message {
+	return agent.Message{ID: id, Kind: agent.KindToolResult, Message: llm.Message{Role: llm.RoleTool, CallID: callID, Text: text, Images: images}}
+}
+
+func msgs(ms ...agent.Message) []Entry {
+	var out []Entry
+	for _, m := range ms {
+		out = append(out, MessageEntry(m))
+	}
+	return out
+}
+
+func idsOf(ms []agent.Message) []string {
+	var out []string
+	for _, m := range ms {
+		out = append(out, m.ID)
+	}
+	return out
+}
+
+func readLines(t *testing.T, path string) [][]byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.SplitAfter(bytes.TrimSuffix(b, []byte("\n")), []byte("\n"))
+}
+
+// A conversation written as the harness writes it comes back as the wire
+// the agent needs.
+func TestWriteAndLoad(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	tap := llm.Call{ID: "c1", Name: "phone_tap", Args: map[string]any{"x": float64(1), "intent": "Open <Clock> & go"}}
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "Open Clock", llm.Image{Data: png, MIME: "image/png"}))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(
+		assistant("m2", "ok", tap),
+		result("m3", "c1", "settled\nClock", llm.Image{Data: []byte("a screenshot")}),
+		user("m4", agent.KindGuide, "About Clock"),
+	)...)
+	appendAll(t, tr, SendEntry("m4", []string{"m4"}))
+	appendAll(t, tr, msgs(
+		assistant("m5", "done"),
+		agent.Message{ID: "m6", Kind: agent.KindSaid, From: "person", Quotes: []string{"done"}, Message: llm.Message{Role: llm.RoleUser, Text: "and the alarm?"}},
+	)...)
+	appendAll(t, tr, SendEntry("m6", []string{"m6"}))
+	appendAll(t, tr, msgs(user("m7", agent.KindNote, "a note nobody sent"))...)
+
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWire := []llm.Message{
+		{Role: llm.RoleUser, Text: "Open Clock", Images: []llm.Image{{Data: png, MIME: "image/png"}}},
+		{Role: llm.RoleAssistant, Text: "ok", Calls: []llm.Call{tap}},
+		{Role: llm.RoleTool, CallID: "c1", Text: "settled\nClock"},
+		{Role: llm.RoleUser, Text: "About Clock"},
+		{Role: llm.RoleAssistant, Text: "done"},
+		{Role: llm.RoleUser, Text: "and the alarm?"},
+	}
+	if !reflect.DeepEqual(l.Snapshot.Wire, wantWire) {
+		t.Errorf("wire:\n got %+v\nwant %+v", l.Snapshot.Wire, wantWire)
+	}
+	if got := l.Snapshot.IDs; !slices.Equal(got, []string{"m1", "m2", "m3", "m4", "m5", "m6"}) {
+		t.Errorf("ids %v", got)
+	}
+	if got := idsOf(l.Snapshot.Messages); !slices.Equal(got, []string{"m1", "m2", "m3", "m4", "m5", "m6", "m7"}) {
+		t.Errorf("log %v", got)
+	}
+	if got := idsOf(l.Unsent); !slices.Equal(got, []string{"m7"}) {
+		t.Errorf("unsent %v", got)
+	}
+	said := l.Snapshot.Messages[5]
+	if said.Kind != agent.KindSaid || said.From != "person" || !slices.Equal(said.Quotes, []string{"done"}) {
+		t.Errorf("said %+v", said)
+	}
+	if l.Snapshot.Session != "sess" || l.Snapshot.NoImages {
+		t.Errorf("snapshot %+v", l.Snapshot)
+	}
+	if h := l.Header; h.ID != tr.Header().ID || h.Words != "open Clock" || h.Model.Name != "glm-5" || h.Limits.Steps != 100 || h.Version != Version || !h.Created.Equal(testHeader().Created) {
+		t.Errorf("header %+v", h)
+	}
+	if l.Turns != 2 || l.Results != 1 || l.Ended {
+		t.Errorf("info %+v", l.Info)
+	}
+}
+
+// The model's blocks come back byte for byte, whatever they hold.
+func TestRawIsByteIdentical(t *testing.T) {
+	signed := `[{"type":"thinking","thinking":"a < b && c > d","signature":"EqQBCkYIBxgC+/aZ=="},{"type":"text","text":"x<y &\u2028\u003c 😀 \u2029 <>&"},{"type":"tool_use","id":"t","name":"n","input":{"k":"<&>"}}]`
+	spaced := `{ "a" : "<", "b" : [ 1, 2 ] }`
+	for name, raw := range map[string]string{"signed": signed, "spaced": spaced} {
+		t.Run(name, func(t *testing.T) {
+			tr, _ := create(t, testHeader())
+			a := assistant("m2", "t")
+			a.Raw, a.API = json.RawMessage(raw), "messages"
+			appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+			appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+			appendAll(t, tr, msgs(a)...)
+			want := raw
+			if name == "spaced" {
+				var b bytes.Buffer
+				if err := json.Compact(&b, []byte(raw)); err != nil {
+					t.Fatal(err)
+				}
+				want = b.String()
+			}
+			file, _ := os.ReadFile(tr.Path())
+			if !bytes.Contains(file, []byte(want)) {
+				t.Errorf("the file does not hold the raw bytes:\n%s", file)
+			}
+			l, err := Load(tr.Path(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(l.Snapshot.Wire[1].Raw); got != want {
+				t.Errorf("raw %s, want %s", got, want)
+			}
+			if l.Snapshot.Wire[1].API != "messages" {
+				t.Errorf("api %q", l.Snapshot.Wire[1].API)
+			}
+		})
+	}
+}
+
+// The request built from a loaded conversation is the one built from the
+// live one, with the model's own blocks (signed thinking included) as the
+// API gave them.
+func TestLoadedRequestEqualsLive(t *testing.T) {
+	var bodies [][]byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, b)
+		fmt.Fprint(w, `{"content":[{"type":"thinking","thinking":"hm <b> & c","signature":"EqQBCkYI+/=="},`+
+			`{"type":"text","text":"a < b & c > d   😀"},`+
+			`{"type":"tool_use","id":"toolu_1","name":"phone_tap","input":{"x":1,"label":"<ok> & more"}}],`+
+			`"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":7}}`)
+	}))
+	defer srv.Close()
+	model := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: srv.URL}
+	send := func(msgs []llm.Message) *llm.Turn {
+		t.Helper()
+		turn, err := llm.Send(t.Context(), srv.Client(), nil, llm.Request{Model: model, Key: "k", System: "sys",
+			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Schema: map[string]any{"type": "object"}}}, Messages: msgs, Session: "sess"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return turn
+	}
+
+	first := llm.Message{Role: llm.RoleUser, Text: "Open <Clock> & go", Images: []llm.Image{{Data: png, MIME: "image/png"}}}
+	turn := send([]llm.Message{first})
+	live := []llm.Message{first, turn.Message,
+		{Role: llm.RoleTool, CallID: "toolu_1", Text: "settled <ok> & 'q'"},
+		{Role: llm.RoleUser, Text: "next"}}
+	send(live)
+
+	tr, _ := create(t, testHeader())
+	taskMsg := user("m1", agent.KindTask, first.Text, first.Images...)
+	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: turn.Message}
+	appendAll(t, tr, msgs(taskMsg)...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(asst, result("m3", "toolu_1", "settled <ok> & 'q'"), user("m4", agent.KindSaid, "next"))...)
+	appendAll(t, tr, SendEntry("m4", []string{"m4"}))
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send(l.Snapshot.Wire)
+	if len(bodies) != 3 {
+		t.Fatalf("%d requests", len(bodies))
+	}
+	if !bytes.Equal(bodies[1], bodies[2]) {
+		t.Errorf("the requests differ:\n live  %s\n  load %s", bodies[1], bodies[2])
+	}
+	if !bytes.Contains(bodies[2], []byte("EqQBCkYI+/==")) || !bytes.Contains(bodies[2], []byte("<ok> & more")) {
+		t.Errorf("the model's blocks are not in the request: %s", bodies[2])
+	}
+}
+
+// Clear and state marks come back on the messages they name, and a cleared
+// message of the person's has no picture bytes.
+func TestClearAndStateMarks(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "c1", Name: "t"}), result("m3", "c1", "r1"))...)
+	appendAll(t, tr, SendEntry("m4", nil))
+	appendAll(t, tr, msgs(assistant("m5", "", llm.Call{ID: "c2", Name: "t"}), result("m6", "c2", "r2"))...)
+	appendAll(t, tr, ClearEntry([]string{"m3", "m1"}))
+	appendAll(t, tr, SendEntry("m7", nil))
+	appendAll(t, tr, StateEntry(true, []string{"m7"}))
+
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cleared, dropped []string
+	for i, m := range l.Snapshot.Wire {
+		if m.Cleared {
+			cleared = append(cleared, l.Snapshot.IDs[i])
+		}
+		if m.Dropped {
+			dropped = append(dropped, l.Snapshot.IDs[i])
+		}
+	}
+	if !slices.Equal(cleared, []string{"m1", "m3"}) || !slices.Equal(dropped, []string{"m7"}) || !l.Snapshot.NoImages {
+		t.Errorf("cleared %v dropped %v noImages %v", cleared, dropped, l.Snapshot.NoImages)
+	}
+	if got := l.Snapshot.Wire[0].Images; !reflect.DeepEqual(got, []llm.Image{{MIME: "image/png"}}) {
+		t.Errorf("the cleared message keeps %+v", got)
+	}
+	if got := l.Snapshot.Messages[0].Images; !reflect.DeepEqual(got, []llm.Image{{MIME: "image/png"}}) {
+		t.Errorf("the log's message keeps %+v", got)
+	}
+	if !l.Snapshot.Messages[2].Cleared {
+		t.Error("the cleared result is not marked in the log")
+	}
+	// A send without parts is still a user message.
+	if m := l.Snapshot.Wire[3]; m.Role != llm.RoleUser || m.Text != "" {
+		t.Errorf("an empty send: %+v", m)
+	}
+}
+
+// Several gateway tasks per transcript: the header's, then each task entry.
+func TestTaskEntries(t *testing.T) {
+	tr, dir := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, TaskEntry("t_2"), TaskEntry("t_2"), TaskEntry("t_3"), TaskEntry("t_1"))
+	want := []string{"t_1", "t_2", "t_3"}
+	info, err := Stat(tr.Path())
+	if err != nil || !slices.Equal(info.Tasks, want) {
+		t.Errorf("stat %v %v", info.Tasks, err)
+	}
+	l, err := Load(tr.Path(), nil)
+	if err != nil || !slices.Equal(l.Tasks, want) {
+		t.Errorf("load %v %v", l.Tasks, err)
+	}
+	if infos, err := List(dir, time.Time{}); err != nil || len(infos) != 1 || !slices.Equal(infos[0].Tasks, want) {
+		t.Errorf("list %+v %v", infos, err)
+	}
+	if err := tr.Append(TaskEntry("")); err == nil {
+		t.Error("a task entry without an id was accepted")
+	}
+}
+
+func TestEndDetection(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	check := func(name string, ended bool, end string) {
+		t.Helper()
+		info, err := Stat(tr.Path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Ended != ended || info.End != end {
+			t.Errorf("%s: ended %v %q", name, info.Ended, info.End)
+		}
+		l, err := Load(tr.Path(), nil)
+		if err != nil || l.Ended != ended {
+			t.Errorf("%s: load ended %v %v", name, l.Ended, err)
+		}
+	}
+	check("header only", false, "")
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	check("running", false, "")
+	appendAll(t, tr, EndEntry("done", "all <done>"))
+	check("done", true, "done")
+	info, _ := Stat(tr.Path())
+	if info.Summary != "all <done>" || info.Last.IsZero() {
+		t.Errorf("info %+v", info)
+	}
+	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
+	check("continued", false, "")
+	appendAll(t, tr, EndEntry("interrupted", ""))
+	check("dismissed", true, "interrupted")
+}
+
+// A summary may be in a transcript: it is read as a part of a send.
+func TestSummaryKind(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(
+		user("m1", agent.KindSummary, "Earlier: Clock was opened."),
+		user("m2", agent.KindSaid, "next"),
+	)...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1", "m2"}))
+	var got []agent.Kind
+	l, err := Load(tr.Path(), func(parts []agent.Message) llm.Message {
+		var texts []string
+		for _, p := range parts {
+			got = append(got, p.Kind)
+			texts = append(texts, p.Text)
+		}
+		return llm.Message{Role: llm.RoleUser, Text: strings.Join(texts, " | ")}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []agent.Kind{agent.KindSummary, agent.KindSaid}) {
+		t.Errorf("parts %v", got)
+	}
+	if m := l.Snapshot.Wire[0]; m.Text != "Earlier: Clock was opened. | next" {
+		t.Errorf("wire %+v", m)
+	}
+	if k := l.Snapshot.Messages[0].Kind; k != agent.KindSummary {
+		t.Errorf("kind %q", k)
+	}
+}
+
+// A turn the crash cut between its calls and their results is left out.
+func TestIncompleteTurnIsLeftOut(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "a", Name: "t"}), result("m3", "a", "ra"))...)
+	appendAll(t, tr, SendEntry("m4", nil))
+	appendAll(t, tr, msgs(assistant("m5", "", llm.Call{ID: "b", Name: "t"}, llm.Call{ID: "c", Name: "t"}), result("m6", "b", "rb"))...)
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Snapshot.IDs; !slices.Equal(got, []string{"m1", "m2", "m3", "m4"}) {
+		t.Errorf("ids %v", got)
+	}
+	if got := idsOf(l.Snapshot.Messages); !slices.Equal(got, []string{"m1", "m2", "m3"}) {
+		t.Errorf("log %v", got)
+	}
+	// The turn is whole once both of its calls have an answer.
+	appendAll(t, tr, msgs(result("m7", "c", "rc"))...)
+	l, err = Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Snapshot.IDs; !slices.Equal(got, []string{"m1", "m2", "m3", "m4", "m5", "m6", "m7"}) {
+		t.Errorf("ids %v", got)
+	}
+}
+
+// A last line cut anywhere is dropped, by Load and by the next Open.
+func TestCutLastLine(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(assistant("m2", "I will <tap> & go"))...)
+	good, _ := os.ReadFile(tr.Path())
+	appendAll(t, tr, msgs(user("m3", agent.KindSaid, "and then? <this> is the line that is cut"))...)
+	tr.Close()
+	full, _ := os.ReadFile(tr.Path())
+	if !bytes.HasPrefix(full, good) {
+		t.Fatal("the file is not append only")
+	}
+
+	for cut := len(good); cut <= len(full); cut++ {
+		path := filepath.Join(t.TempDir(), "x.jsonl")
+		if err := os.WriteFile(path, full[:cut], 0o600); err != nil {
+			t.Fatal(err)
+		}
+		wantLast := "m2"
+		if cut == len(full) {
+			wantLast = "m3"
+		}
+		l, err := Load(path, nil)
+		if err != nil {
+			t.Fatalf("cut at %d: %v", cut, err)
+		}
+		if got := idsOf(l.Snapshot.Messages); got[len(got)-1] != wantLast {
+			t.Fatalf("cut at %d: log %v", cut, got)
+		}
+		info, err := Stat(path)
+		if err != nil || info.Turns != 1 {
+			t.Fatalf("cut at %d: stat %+v %v", cut, info, err)
+		}
+
+		// Open cuts the stub off, and what is appended next is a line.
+		tr2, err := Open(path)
+		if err != nil {
+			t.Fatalf("cut at %d: open: %v", cut, err)
+		}
+		appendAll(t, tr2, msgs(user("m9", agent.KindNote, "after"))...)
+		tr2.Close()
+		l, err = Load(path, nil)
+		if err != nil {
+			t.Fatalf("cut at %d: after open: %v", cut, err)
+		}
+		if got := idsOf(l.Snapshot.Messages); got[len(got)-1] != "m9" || len(got) != map[string]int{"m2": 3, "m3": 4}[wantLast] {
+			t.Fatalf("cut at %d: log %v", cut, got)
+		}
+		for _, line := range readLines(t, path) {
+			if !json.Valid(line) {
+				t.Fatalf("cut at %d: not a line: %q", cut, line)
+			}
+		}
+	}
+
+	// A last line with its newline that is not JSON is dropped too; one in
+	// the middle is an error.
+	path := filepath.Join(t.TempDir(), "x.jsonl")
+	os.WriteFile(path, append(slices.Clone(good), "{garbage}\n"...), 0o600)
+	if l, err := Load(path, nil); err != nil || len(l.Snapshot.Messages) != 2 {
+		t.Errorf("garbage last line: %v", err)
+	}
+	os.WriteFile(path, append(append(slices.Clone(good), "{garbage}\n"...), full[len(good):]...), 0o600)
+	if _, err := Load(path, nil); err == nil {
+		t.Error("a bad line in the middle was accepted")
+	}
+	// No header.
+	os.WriteFile(path, []byte(`{"type":"end","end":"done"}`+"\n"), 0o600)
+	if _, err := Stat(path); err == nil {
+		t.Error("a file without a header was accepted")
+	}
+}
+
+func TestPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no unix permissions")
+	}
+	tr, dir := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}))...)
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	for path, want := range map[string]os.FileMode{
+		dir: 0o700, filepath.Dir(tr.Path()): 0o700, tr.Path(): 0o600, files: 0o700, filepath.Join(files, "1.png"): 0o600,
+	} {
+		st, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Mode().Perm() != want {
+			t.Errorf("%s: %v, want %v", path, st.Mode().Perm(), want)
+		}
+	}
+}
+
+// Pictures the person shared are files next to the transcript, numbered on
+// across an Open, and go with Remove.
+func TestPicturesAndRemove(t *testing.T) {
+	tr, dir := create(t, testHeader())
+	jpg := llm.Image{Data: []byte("jpeg bytes")}
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}, jpg))...)
+	tr.Close()
+	tr, err := Open(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	appendAll(t, tr, msgs(user("m2", agent.KindSaid, "more", llm.Image{Data: []byte("gif"), MIME: "image/gif"}))...)
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	entries, _ := os.ReadDir(files)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"1.png", "2.jpg", "3.gif"}) {
+		t.Fatalf("files %v", names)
+	}
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Snapshot.Messages[0].Images; !reflect.DeepEqual(got, []llm.Image{{Data: png, MIME: "image/png"}, {Data: jpg.Data}}) {
+		t.Errorf("pictures %+v", got)
+	}
+	if got := l.Snapshot.Messages[1].Images; !reflect.DeepEqual(got, []llm.Image{{Data: []byte("gif"), MIME: "image/gif"}}) {
+		t.Errorf("pictures %+v", got)
+	}
+
+	// A picture that is gone is reported, not an error.
+	os.Remove(filepath.Join(files, "2.jpg"))
+	l, err = Load(tr.Path(), nil)
+	if err != nil || !slices.Equal(l.Lost, []string{"2.jpg"}) || len(l.Snapshot.Messages[0].Images) != 1 {
+		t.Errorf("lost %v %v", l.Lost, err)
+	}
+
+	tr.Close()
+	if err := Remove(tr.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if err := Remove(tr.Path()); err != nil {
+		t.Errorf("removing twice: %v", err)
+	}
+	if _, err := os.Stat(files); err == nil {
+		t.Error("the pictures stay")
+	}
+	if infos, err := List(dir, time.Time{}); err != nil || len(infos) != 0 {
+		t.Errorf("list %+v %v", infos, err)
+	}
+	if err := Remove(filepath.Join(dir, "x.txt")); err == nil {
+		t.Error("removed what is not a transcript")
+	}
+}
+
+func TestListSince(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "transcripts")
+	var made []string
+	for i, created := range []time.Time{
+		time.Date(2026, 9, 30, 23, 0, 0, 0, time.UTC), time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC),
+	} {
+		h := testHeader()
+		h.Created, h.ID = created, fmt.Sprintf("s_%d", i)
+		tr, err := Create(dir, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr.Close()
+		made = append(made, tr.Path())
+	}
+	if _, err := Create(dir, Header{ID: "s_0", Created: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}); err == nil {
+		t.Error("created a transcript over another")
+	}
+	// A broken file is named in the error and the rest is listed.
+	os.WriteFile(filepath.Join(dir, "2026-11", "s_bad.jsonl"), []byte("{}\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "2026-11", "notes.txt"), []byte("x"), 0o600)
+	infos, err := List(dir, time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC))
+	if err == nil || !strings.Contains(err.Error(), "s_bad.jsonl") {
+		t.Errorf("error %v", err)
+	}
+	var got []string
+	for _, i := range infos {
+		got = append(got, i.Path)
+	}
+	if !slices.Equal(got, []string{made[2], made[1]}) {
+		t.Errorf("listed %v", got)
+	}
+	if infos, _ := List(dir, time.Time{}); len(infos) != 3 {
+		t.Errorf("all: %d", len(infos))
+	}
+	if infos, err := List(filepath.Join(dir, "none"), time.Time{}); err != nil || infos != nil {
+		t.Errorf("no folder: %v %v", infos, err)
+	}
+}
+
+func TestAppendErrors(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	for _, e := range []Entry{{Type: "bogus"}, {Type: TypeMessage, ID: "m1", Kind: "weird"}, {Type: TypeMessage, Kind: agent.KindTask},
+		{Type: TypeSend}, {Type: TypeClear}, {Type: TypeEnd}} {
+		if err := tr.Append(e); err == nil {
+			t.Errorf("accepted %+v", e)
+		}
+	}
+	if err := tr.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Append(EndEntry("done", "")); err != ErrClosed {
+		t.Errorf("after Close: %v", err)
+	}
+	if err := tr.Sync(); err != ErrClosed {
+		t.Errorf("sync after Close: %v", err)
+	}
+	if _, err := Create(t.TempDir(), Header{ID: "../x"}); err == nil {
+		t.Error("an id with a slash")
+	}
+}
+
+// Entries from several goroutines are whole lines.
+func TestConcurrentAppend(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	var wg sync.WaitGroup
+	for g := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 50 {
+				if err := tr.Append(MessageEntry(user(fmt.Sprintf("m%d-%d", g, i), agent.KindNote, strings.Repeat("<&>", 100)))); err != nil {
+					t.Error(err)
+				}
+				if i%10 == 0 {
+					tr.Sync()
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	l, err := Load(tr.Path(), nil)
+	if err != nil || len(l.Snapshot.Messages) != 400 {
+		t.Fatalf("%d messages, %v", len(l.Snapshot.Messages), err)
+	}
+}
+
+// Open then Append continues the same file and the same pictures counter.
+func TestOpenContinues(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, EndEntry("done", "ok"))
+	tr.Close()
+	tr, err := Open(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	if tr.Header().Words != "open Clock" {
+		t.Errorf("header %+v", tr.Header())
+	}
+	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
+	l, err := Load(tr.Path(), nil)
+	if err != nil || l.Ended || len(l.Snapshot.Messages) != 2 {
+		t.Errorf("%+v %v", l, err)
+	}
+	if _, err := Open(filepath.Join(t.TempDir(), "none.jsonl")); err == nil {
+		t.Error("opened what is not there")
+	}
+}
