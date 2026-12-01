@@ -1,8 +1,8 @@
 # Agent harness: Automan's own agents, after pi
 
-Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; phase 1 (`internal/llm`) is built, the rest is not. Each phase below ends in a release and updates this note with what was built.
+Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; phases 1 (`internal/llm`) and 2 (`internal/agent`, `internal/transcript`, `internal/harness`) are built, the rest is not. Each phase below ends in a release and updates this note with what was built. Where a section says "today" it means the code before phase 2 unless it names the package; Layer 2, Transcripts and the Runner below say what exists.
 
-Automan's own agent, Ask Automan (`internal/pilot`), does one task on one phone. This note plans turning it into a layered agent system modelled on [pi](https://github.com/badlogic/pi-mono): a model layer, a generic agent core, and a harness with agent definitions, persisted transcripts, skills, templates and sub-agents. On top of it Automan gets its own orchestrator, which splits a task into sub-tasks that each control one phone, so that batch work on many phones needs no outside agent.
+Automan's own agent, Ask Automan (`internal/harness`, once `internal/pilot`), does one task on one phone. This note plans turning it into a layered agent system modelled on [pi](https://github.com/badlogic/pi-mono): a model layer, a generic agent core, and a harness with agent definitions, persisted transcripts, skills, templates and sub-agents. On top of it Automan gets its own orchestrator, which splits a task into sub-tasks that each control one phone, so that batch work on many phones needs no outside agent.
 
 Two words in this note: a **gateway session** is an agent's connection to the gateway (`gateway.Session`, as today); a **transcript** is a conversation with a model, kept in a file (`internal/transcript`, new). The package is not called `session`, which `gateway.Session` and the history's sessions table already use.
 
@@ -33,7 +33,7 @@ Two words in this note: a **gateway session** is an agent's connection to the ga
 - **Batch work on many phones from Automan alone.** The person gives a goal or a set of steps, a dataset (one row per sub-task) and some phones; Automan hands each row to a sub-agent that controls one phone, runs them in parallel, and reports back.
 - **Secret values never reach a model.** Passwords, tokens and keys from a dataset are typed by Automan at the moment of typing; the models, Activity, history, transcripts, screenshots and exports never hold them. [Masking](#masking) says where this is certain and where it is best effort.
 - **The safety model stays.** Every phone action still goes through `gateway.Session` and the rules in `internal/policy`. No hook of the agent core decides whether an action is allowed. A batch is authorized once, for a narrow scope, and payments, messages, the phone's passcode and blocked apps keep their rules.
-- **Runs on the phone too.** `internal/standalone` (the Android core) and `ios/onphone` import `internal/pilot` today. The new packages hold no cgo (`CGO_ENABLED=0 go build ./...` passes on the computer) and build into both cores (`scripts/androidcore.sh`, `ios/build.sh`, which link them with cgo through `internal/standalone/libcore` and `ios/core`).
+- **Runs on the phone too.** `internal/standalone` (the Android core) and `ios/onphone` import `internal/harness` (phase 2; they imported `internal/pilot`). The new packages hold no cgo (`CGO_ENABLED=0 go build ./...` passes on the computer) and build into both cores (`scripts/androidcore.sh`, `ios/build.sh`, which link them with cgo through `internal/standalone/libcore` and `ios/core`).
 
 ## The scenario
 
@@ -57,34 +57,35 @@ Other inputs are columns too: a username, a one-time setup code, an invitation l
 
 ## What exists today
 
-`internal/pilot` held three layers in one package (about 5,500 lines without tests). Phase 1 moved the first two rows, as the table says; the rest is still in `pilot`:
+`internal/pilot` held three layers in one package (about 5,500 lines without tests). Phase 1 moved the model code to `internal/llm`; phase 2 renamed the package `internal/harness`, took the loop out of it into `internal/agent`, and added `internal/transcript`. The table says where each concern is now:
 
 | Concern | Files | Notes |
 | --- | --- | --- |
 | Model APIs | `internal/llm`: `messages.go`, `chat.go`, `responses.go`, `apis.go`, `http.go`, `send.go` | Moved in phase 1. Anthropic Messages over plain HTTP (no SDK), OpenAI Chat Completions and Responses. One request, one answer: nothing streams. `llm.Send` is stateless: the caller keeps the `[]llm.Message` (see Layer 1). Cache markers, context editing at Anthropic, trimming of old screens elsewhere. |
 | Services, prices, usage | `internal/llm`: `services.go`, `price.go`, `usage.go`, `check.go`, `genservices/` | Moved in phase 1. 18 entries in Settings › Agents › Ask Automan (16 services and two custom addresses). `go generate ./internal/llm` writes the list for the phone apps. Usage by day, service and model. |
-| The loop | `pilot.go` (`run.work`, `run.loop`, `run.call`) | Opens an in-memory MCP session to Automan's own `mcp.Server`, calls `phone_connect` and `phone_release` itself, gives the model the server's tools minus `leftOut` (`phone_connect`, `phone_release`, `phone_app`, `phone_device`, `phone_files`, `phone_logs`, `phone_task_*`; an unattended run also loses `phone_handoff`) plus `finish` and `remember`, repeats `approval_pending` with its `approval_id` itself, ends on `stopped`. Tools run one at a time. |
-| Steering and Continue | `pilot.go`, `agents.go` | `Steer`, `Edit`, `Withdraw` (pending messages read before the next request), `Continue`, `ContinueQuoting`, `SteerFor`. |
+| The loop | `internal/agent` (`agent.go`, `loop.go`): the generic loop. `internal/harness` (`operator.go`, `tools.go`, `end.go`): the phone operator on it | The harness opens an in-memory MCP session to Automan's own `mcp.Server`, calls `phone_connect` and `phone_release` itself, gives the model the server's tools minus `leftOut` (`phone_connect`, `phone_release`, `phone_app`, `phone_device`, `phone_files`, `phone_logs`, `phone_task_*`; an unattended run also loses `phone_handoff`) plus `finish` and `remember`, repeats `approval_pending` with its `approval_id` itself, ends on `stopped`. Every tool is `Sequential`: calls run one at a time. |
+| Steering and Continue | `internal/agent` (`Steer`, `Edit`, `Withdraw`, `Pending`), `internal/harness/pilot.go`, `agents.go` | The Runner's `Steer`, `Edit`, `Withdraw` (pending messages read before the next request), `Continue`, `ContinueQuoting`, `SteerFor`. A new `agent.Agent` serves each stretch (first run or Continue), made from the last one's `Snapshot`. |
+| Transcripts | `internal/transcript`; `internal/harness` (`record.go`, `resume.go`) | One JSONL file for each task of the person's (and of an agent's, which is never restored): written as the agent's events arrive, read back at start for a task that was cut off. |
 | Context | `knowledge.go`, `memory.go`, `prompt.go`, `extra.go` | Person-approved notes; app guides (package `guides`) injected once after the app's first screen; the system prompt is built in code and is the same for every task with the same step limit, memory switch and schedule rules, so its cache is shared. |
 | Agents' tasks | `agents.go` | `StartFor`, `Task`, `Tasks`, `Wait`, `Cancel`, `SteerFor`; `ForAgents` adapts the Runner to `mcp.Tasks` (`internal/mcp/tasks.go`). |
 | Schedules | `scheduled.go` | `StartScheduled`. `internal/schedule` imports nothing of Automan's: its `Host` (`ui/schedules.go`, `internal/standalone/schedules.go`) starts the task. |
 
-Limits of today's design, which this plan removes:
+Limits of the design before phase 2, which this plan removes (the first is removed for the person's own tasks):
 
-- The conversation lives in memory: a restart loses it, and only a phone's latest task can continue.
+- The conversation lived in memory: a restart lost it, and only a phone's latest task could continue. Now a task that Automan's closing or a crash cut off continues after the restart (an agent's task, `phone_task_run`, does not), and a task that ended before the restart still cannot.
 - The loop knows only phone tools; there is no way to give an agent other tools.
 - One kind of agent, one system prompt; no skills, no templates.
 - No orchestration: running tasks on several phones means an outside agent calling `phone_task_run` for each.
 - Secret values reach the model: an agent types a password as `phone_type { text }`. Automan masks what it keeps only for password and one-time-code fields (`internal/gateway/secret.go`); a token typed into an ordinary field stays in plain text in the step, the history's screen text and its screenshots.
 
-Callers of `internal/pilot` today: `cmd/automan/app.go`, `ui/ask.go`, `ui/run.go`, `ui/memory.go`, `ui/schedules.go`, `internal/standalone/{control,core,history,memory,schedules,state}.go`, `ios/onphone/core.go`.
+Callers of `internal/harness`: `cmd/automan/app.go`, `ui/ask.go`, `ui/activity.go`, `ui/run.go`, `ui/memory.go`, `ui/schedules.go`, `internal/standalone/{control,core,history,memory,schedules,state}.go`, `ios/onphone/core.go`.
 
 ### What the plan builds on, and what is missing
 
 Checked in the code; each line is something a later section depends on.
 
-- **Results are text.** A tool's result reaches the loop as rendered text and an optional JPEG through the in-memory MCP session (`mcp/render.go`, `pilot.parse`). The loop reads the status from the first line. It never sees a `screen.Screen`.
-- **One place builds what an agent reads.** `Gateway.agentView` and `screenResult` (`gateway/pipeline.go`) make the lease's view of each screen, and the diff against the last one. Nothing there masks by value today: the comment in `secret.go` says the agent's own result keeps the screen as it reads, field included.
+- **Results are text.** A tool's result reaches the loop as rendered text and an optional JPEG through the in-memory MCP session (`mcp/render.go`, `harness.parse`). The loop reads the status from the first line. It never sees a `screen.Screen`.
+- **One place builds what an agent reads.** `Gateway.agentView` and `screenResult` (`gateway/pipeline.go`) make the lease's view of each screen, and the diff against the last one. Nothing there masks by value today: the comment in `secret.go` says the agent's own result keeps the screen as it reads, field included. Since phase 2 a result to Automan's own session carries a second form, `Result.Kept`, which is what the history would keep (see [Transcripts](#transcripts-internaltranscript)).
 - **One-time codes are the precedent for masking.** With "Hide codes from agents" on, reads come with codes masked (`policy.MaskScreen`), the agent's screenshot is covered where reads place a code and where OCR of the picture finds one, and no screenshot is returned when a code cannot be placed (`gateway/codes.go`).
 - **History masks by field.** `hideTyped` and `credentialPlaces` mask password and code fields. History keeps no screen text of a blocked app the person allowed for the task.
 - **Who a gateway session is comes from the MCP server alone.** `mcp.Server.agentLocked` builds the `gateway.AgentInfo` of Automan's own sessions (`Trusted`, `Pilot`, `Continue`, `Unattended`); an outside client cannot set these. New fields are additive.
@@ -156,7 +157,7 @@ Dependency direction, enforced by a new test that reads the packages' imports wi
 - `gateway` and `policy` import none of the new packages. The gateway learns of grants and secret values through an interface in `gateway.Options`, as it learns of the unlock window's PIN.
 - Nothing below `harness` imports `mcp`, `gateway` or `ui`.
 
-`internal/pilot` goes away once its callers use `harness` (phase 2). No compatibility shim: callers move in the same commit.
+Built in phase 2: `internal/pilot` is gone and its callers use `harness`, with no compatibility shim. `agent`, `transcript` and `harness` each have an `imports_test.go` that reads the package's imports and fails on an edge not listed here (`harness` allows `dataset` already, which does not exist yet; its test reads non-test imports only, the other two read test imports too).
 
 ## Layer 1: `internal/llm`
 
@@ -166,7 +167,7 @@ Built in phase 1. The model code moved out of `internal/pilot` and changed shape
 package llm
 
 // Model is one model of one service, as a task uses it (the model half of
-// pilot.Config; the limits stay there until they go to agent.Limits).
+// harness.Config; the limits stay there and become agent.Limits for each stretch).
 type Model struct {
     Service  string // "anthropic", "deepseek", …; Service, by ID
     Provider string // Anthropic or OpenAI: the API's style
@@ -231,7 +232,7 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 
 `Service`, `ServiceModel`, `Services`, `KeyName`, `Usage`, `UsageRow`, `CheckResult`, `APIError` and the prices live in `llm` too; `go generate ./internal/llm` writes the phone apps' service files. `llm` imports nothing of Automan's, and a test fails if it does.
 
-How a conversation goes, which the caller follows. Today `pilot`'s `conversation` does; in phase 2 this sequence lives in one place, `internal/agent`, which owns the conversation, and `pilot` and its copy go away:
+How a conversation goes, which the caller follows. Since phase 2 this sequence lives in one place, `internal/agent`, which owns the conversation (`pilot`'s `conversation` is gone):
 
 - Every send adds the results of the model's calls (a `RoleTool` message each), then one `RoleUser` message that ends the send: the text, empty when there is none, with the pictures the person shared. After the model answers, the caller adds `Turn.Message` when its `Role` is not empty, also when `Send` returned an error.
 - The caller runs `ClearOld` before each request, then `Send`. If `Turn.NoImages`, it keeps it, calls `DropImages` and sends `Request.NoImages` from then on. If `Turn.Replace` is set, that is the conversation now, and `Turn.Message` follows it.
@@ -255,19 +256,22 @@ For phase 2: `Message.Raw` holds JSON that must come back byte for byte, and Res
 
 Not in this phase: streaming. A request with `stream: true` is another request and another parser for each of the three APIs, and the scenario does not need the model's text as it is written. Phase 4 adds it for the orchestrator's text if the job view needs it ([decided](#risks-and-open-questions)).
 
-Tests: the golden test `TestRecordedRequests` (`internal/llm/requests_golden_test.go`, files in `testdata/requests`; `-update` rewrites them) records what fake servers receive for scripted conversations on the three APIs; `pilot`'s `TestRecordedRunner` records a whole task through the Runner. `internal/golden` holds what the two share. The services, prices, usage and check tests moved with the code.
+Tests: the golden test `TestRecordedRequests` (`internal/llm/requests_golden_test.go`, files in `testdata/requests`; `-update` rewrites them) records what fake servers receive for scripted conversations on the three APIs; `harness`'s `TestRecordedRunner` records a whole task through the Runner. `internal/golden` holds what the two share. The services, prices, usage and check tests moved with the code.
 
 ## Layer 2: `internal/agent`
 
-A generic loop, modelled on `pi-agent-core`'s `Agent`. It knows nothing of phones, files or the gateway.
+Built in phase 2. A generic loop, modelled on `pi-agent-core`'s `Agent`. It knows nothing of phones, files, MCP or the gateway: it imports the standard library and `internal/llm` only (`imports_test.go`).
+
+An `Agent` keeps two views of one conversation. The log (`Messages`) is what happened, as the person reads it: every message has an id, a kind and a sender. The wire is what the model is given (`[]llm.Message`), in the order the APIs need: the results of the model's calls, then one user message that `Config.Compose` makes of everything sent with them. The agent owns the wire, so that `llm.ClearOld`, `llm.DropImages` and `Turn.Replace`, which change messages and never take a flag back, work on one slice for the agent's life. Per `Run` the limits start anew.
 
 ```go
 package agent
 
 type Tool struct {
     Spec       llm.Tool
-    Sequential bool // a turn that calls it runs all its calls one at a time
-    Free       bool // not a step: finish, remember, skill
+    Sequential bool   // a turn that calls it runs all its calls one at a time
+    Free       bool   // not a step: no limit check, no ToolStart or ToolEnd (finish, remember)
+    NotRun     string // the result of a call that never ran; empty is the error "not_run"
     Run        func(ctx context.Context, c llm.Call) (Result, error)
 }
 
@@ -276,21 +280,24 @@ type Result struct {
     Images    []llm.Image
     IsError   bool
     Waited    time.Duration // spent waiting for the person: the time limit leaves it out
-    Terminate bool          // end the run after this call (finish, a stopped phone)
-    Details   any           // for the harness and the window, never sent to the model
+    Terminate bool          // end the run after this call; the call's own result is discarded
+    Details   any           // for AfterTool and the subscribers, never sent to the model
 }
 
+// Kind: KindTask, KindResume, KindSaid, KindGuide, KindNote, KindNudge,
+// KindAssistant, KindToolResult, KindSummary.
 type Message struct {
-    ID   string
-    Kind Kind   // Task, Said, Assistant, ToolResult, Guide, Note, Summary
-    From string // Task and Said: "" for the person, else the agent's name, or "orchestrator"
-    At   time.Time
+    ID     string // "m<n>", counted by the agent; one given to Run, Steer or a hook keeps its own
+    Kind   Kind
+    From   string // KindSaid: "" for the person, else the agent that handed the task over
+    At     time.Time
+    Quotes []string
     llm.Message
 }
 
 type Limits struct {
     Steps int           // calls of tools that are not Free
-    Time  time.Duration // without Result.Waited
+    Time  time.Duration // from the start of Run, without Result.Waited
     Cost  float64       // US dollars; tokens at a million to the dollar for a model without prices
 }
 
@@ -298,99 +305,175 @@ type Config struct {
     Model    llm.Model
     System   string
     Tools    []Tool
-    Limits   Limits
-    Messages []Message // the conversation so far, for a continued or resumed run
-    Key      func(ctx context.Context) (string, error)
-    Send     func(ctx context.Context, r llm.Request) (*llm.Turn, error)
+    Limits   Limits // a zero field is no limit
+    Session  string
+    Snapshot *Snapshot // the conversation to go on from, for a Continue or a restart
 
-    // ToLLM makes the request's messages: it joins the person's messages,
-    // guides and notes after the tool results as one text, and puts a
-    // summary in place of what it replaces.
-    ToLLM func([]Message) []llm.Message
-    // AfterTool sees each result before the model does, and returns
-    // messages to add after the turn's results (a guide, notes).
+    Key  func(ctx context.Context) (string, error) // once per Run; its error ends it Failed
+    Send func(ctx context.Context, r llm.Request) (*llm.Turn, error) // required
+
+    // Compose makes the user message of a send from its parts (task, resume,
+    // said, guide, note, nudge, summary), in the order they were added.
+    Compose func(parts []Message) llm.Message
+    // AfterTool sees each result before the model does and returns the
+    // guides and notes to send with the next request.
     AfterTool func(ctx context.Context, c llm.Call, r *Result) []Message
-    // FinishTurn runs after a turn without calls. It may queue a
-    // follow-up (the operator's nudge) or end the run.
-    FinishTurn func(ctx context.Context, t *llm.Turn) Decision
+    // FinishTurn runs after a turn without calls and with nothing steered.
+    FinishTurn func(ctx context.Context, t *llm.Turn) Decision // {FollowUp []Message; Stop bool}
 }
 
-func New(cfg Config) *Agent
+// Snapshot is the agent's state, for another agent to go on from.
+type Snapshot struct {
+    Wire     []llm.Message // with Cleared and Dropped, pictures as kept
+    IDs      []string      // the id of each Wire message
+    Messages []Message     // the log
+    NoImages bool
+    Session  string
+}
+
+func New(cfg Config) *Agent // panics when Send is nil
 
 // Run adds first to the conversation and works until the run ends.
-// Cancelling ctx aborts it.
+// Cancelling ctx aborts it. A second Run at once is Failed with ErrRunning.
 func (a *Agent) Run(ctx context.Context, first ...Message) End
-func (a *Agent) Steer(m Message)    // read with the next request
-func (a *Agent) FollowUp(m Message) // read when the agent would otherwise stop
-func (a *Agent) Pending() []Message // queued, not read yet
-func (a *Agent) Edit(id, text string) error
-func (a *Agent) Withdraw(id string) error
+func (a *Agent) Steer(m Message) Message // read with the next request; returns it with its id
+func (a *Agent) FollowUp(m Message)      // read when the agent would otherwise stop
+func (a *Agent) Pending() []Message      // steered, not read yet
+func (a *Agent) Edit(id, text string) error   // ErrNoMessage, ErrRead
+func (a *Agent) Withdraw(id string) error     // the same
 func (a *Agent) Messages() []Message
+func (a *Agent) Snapshot() Snapshot
 func (a *Agent) Subscribe(f func(Event)) (cancel func())
 ```
 
-`End` is why a run ended: `Terminated` (a tool said so), `Idle` (a turn without calls and nothing queued), `Aborted`, `Steps`, `Time`, `Cost`, `Refused`, or `Failed` with the error. The harness turns it into today's `pilot.End` values (`done`, `failed`, `stopped`, `cancelled`, `steps`, `time`, `cost`, `refused`, `no_key`, `bad_key`, `error`), which `phone_task_*` and the phone apps already know.
+`End` is `{Reason, Err}`, and `Reason` says why a run ended: `Terminated` (a tool said so), `Idle` (a turn without calls, nothing queued and `FinishTurn` had nothing to add), `Aborted`, `Steps`, `Time`, `Cost`, `Refused`, or `Failed` with the error (a `Send` error comes back as it is, so `errors.As` finds `*llm.APIError`). The harness turns it into its own `End` (`harness/end.go`): `done`, `failed`, `stopped`, `cancelled`, `steps`, `time`, `cost`, `refused`, `no_key`, `bad_key`, `error` and `interrupted`, which `phone_task_*` and the phone apps already know. `Terminated` is the model's `finish` (its outcome) or a stopped phone tool; `Idle` is the model writing to the person twice without going on.
 
-Events: `TurnStart`, `MessageAdded` (every message, as it joins the conversation), `ToolStart`, `ToolEnd`, `TurnEnd` (with the usage), `RunEnd`. Subscribers are called on the loop's goroutine, in order, and the loop goes on when they return. The harness writes the transcript file in a subscriber, so an entry is on disk before the next request or tool call.
+Events, delivered by value on the goroutine of `Run`, in order, so that the loop goes on when subscribers return: `MessageAdded` (every message, as it joins the log, once; a Snapshot's messages do not fire), `Cleared` (ids `llm.ClearOld` newly marked, before `TurnStart`), `TurnStart` (the wire's user message `ID` and the `Parts` it was composed of), `ToolStart`, `ToolEnd` (the final `Result`, `Details` included, before the result's `MessageAdded`), `State` (the service refused pictures: `NoImages` and the ids newly `Dropped`), `TurnEnd` (the `Turn` and the send's error), `RunEnd`. The harness writes the transcript in a subscriber, so an entry is on disk before the next request.
 
 The loop, per turn:
 
-1. Check the limits. Take the steering queue (today's pending messages) and add it after the last tool results, as its own text, never inside a tool result (today's rule).
-2. `llm.ClearOld` marks old results `Cleared` when the conversation passes `keepChars` and the service does not clear them itself. Then `ToLLM`, then `Send` with the remaining time.
-3. Count usage; check the limits.
-4. Run the turn's calls. A call with bad arguments or of an unknown tool gets an error result without running. If any called tool is `Sequential`, the calls run one at a time in the model's order; otherwise together. Results go back in the model's order. Phone tools are `Sequential`.
-5. With no calls: when the steering queue has messages, go on (the person's words are the answer); else `FinishTurn`; then take one follow-up message, or end.
+1. Check the limits against this Run's own counters. A limit reached ends the Run with `Steps`, `Time` or `Cost`.
+2. Take the steering queue, in arrival order, each message with a `MessageAdded`.
+3. Compose the send: the results of the last turn's calls (one `RoleTool` message each, in the model's order), then one `RoleUser` message, `Compose` of the parts: the first messages (the first turn of the Run), the guides, notes and follow-ups no send has carried yet, then the steered messages, as their own text, never inside a tool result. A send with no parts still adds a user message.
+4. `llm.ClearOld` runs, and the ids newly cleared are announced; then `Send`, with a context that ends when the time limit does.
+5. `Turn.Replace`, if set, becomes the wire; then `Turn.Message` is added (also when `Send` failed); then, if `Turn.NoImages`, `llm.DropImages` runs and `State` fires. Usage counts towards `Cost`.
+6. Errors and a refusal end the Run (`Aborted` or `Failed`, `Refused`); a time limit reached while the context lives ends it with `Time`.
+7. No calls: with steered messages waiting, go on (the person's words are the answer). Otherwise `FinishTurn`: `Stop` ends the Run `Idle`, its `FollowUp` messages go with the next send; then one `FollowUp` of the queue; else `Idle`.
+8. Calls, in the model's order. A call with bad arguments or of an unknown tool gets an error result and counts as no step. A Free tool runs without a limit check. For any other tool the limits are checked first, then `ToolStart`, `Run`, `AfterTool`, `ToolEnd`. If any call of the turn is to a `Sequential` tool they run one at a time, else together; the results join the log in the model's order either way.
+9. A Run that ends with calls unanswered still answers them (the results that ran, then each tool's `NotRun` answer), so the conversation is whole for the next request. The guides and notes left unsent go with the next Run.
 
-When a run ends mid-turn, the calls that never ran get a `not_run` result ("it may not have run; look at the screen"), as `notRun` does today, so the conversation is whole for Continue.
-
-Today's behaviour that moves into the operator's tools and hooks in the harness, not the core:
+What moved into the operator's tools and hooks in the harness, not the core:
 
 - Repeating `approval_pending` with its `approval_id` while the person decides (inside the phone tool's `Run`; the wait goes into `Result.Waited`).
-- Ending at once on `stopped`, with no further model call (`Result.Terminate`).
-- Guides and notes after a screen of an app (`guideFor`, in `AfterTool`), carried over when a stretch ends (`carryGuide`).
-- The nudge, once, when the model writes instead of calling a tool (`FinishTurn`).
+- Ending at once on `stopped` (`Result.Terminate`).
+- Guides and notes after a screen of an app (`AfterTool`, `stretch.after`), carried over when a stretch ends.
+- The nudge, once, when the model writes instead of calling a tool (`FinishTurn`, `stretch.finishTurn`).
+- `finish` and `remember` are `Free`: not steps.
+
+One agent for each stretch. `harness.run.agentFor` makes a new `agent.Agent` for the first run of a task and for each Continue, from the last agent's `Snapshot()` plus its pending messages; after a restart, from the transcript. A Continue in the same process therefore goes through the same Snapshot path as a restart. The agent's clock starts at `Run`; what the stretch spent before that (the key, the MCP session, `phone_connect`), but for what it waited for the person, comes off `Limits.Time`, at least one nanosecond, so the time limit still counts from when the stretch resumed.
+
+Not built: `KindSummary` exists for the transcript, and the loop never makes one (compaction is phase 4).
+
+Tests: `internal/agent` (`loop_test.go`: turn order with parallel and sequential tools, each limit, Free tools, bad and unknown calls, `Waited` left out of the time, `Terminate` alone and among parallel calls, abort mid-tool and mid-send, composition order, steering, `FinishTurn` and follow-ups, edit and withdraw, many goroutines steering; `wire_test.go`: cleared and dropped marks written back and announced, `Replace`, a failed send followed by another, `Snapshot` round trip and copy; `equiv_test.go`: its requests equal those of the conversation type it replaced), and `imports_test.go`.
 
 ## Transcripts: `internal/transcript`
 
-What the model read, kept as a tree of entries in a JSONL file, as pi does.
+Built in phase 2. What the model read, kept in a JSONL file, one line for each entry, in the order it happened. It is a flat list, not pi's tree: no entry names a parent, a task has one branch, and branching from an earlier step is not built. `transcript` imports `agent` and `llm`, and the harness, which feeds it, is the one that knows what may be written.
 
 ```jsonc
-{"type":"transcript","version":1,"id":"s_9f2c","agent":"operator","model":{"service":"anthropic","name":"claude-opus-5-5"},"created":"2026-12-01T09:41:02+08:00","task":"t_4b1e09c2","job":"j_71aa","row":7,"device":"3e8be48e"}
-{"type":"message","id":"e1","parent":null,"kind":"task","from":"","text":"…"}
-{"type":"message","id":"e2","parent":"e1","kind":"assistant","calls":[…],"raw":[…],"usage":{…}}
-{"type":"message","id":"e3","parent":"e2","kind":"tool_result","call":"c1","text":"settled · Pixel 9\n…"}
-{"type":"clear","id":"e30","parent":"e29","through":"e21"}
-{"type":"end","id":"e41","parent":"e40","end":"done","summary":"…"}
+{"type":"transcript","version":1,"id":"s_9f2c1a77b0e4","agent":"operator","created":"2026-12-01T09:41:02+08:00","device":"3e8be48e","task":"t_4b1e09c2","words":"Set an alarm for 7:00","model":{"service":"anthropic","provider":"anthropic","name":"claude-opus-5-5","base_url":"https://api.anthropic.com"},"limits":{"steps":100,"time_ms":1200000,"cost":2},"no_memory":false,"session":"…","apps":[],"read_only":false,"scheduled":{"unattended":false,"condition":""},"by":""}
+{"type":"message","kind":"task","id":"m1","at":"2026-12-01T09:41:03+08:00","text":"<task>Set an alarm for 7:00</task>\n\n…the phone's first screen…"}
+{"type":"send","id":"m1","at":"2026-12-01T09:41:03+08:00","parts":["m1"]}
+{"type":"message","kind":"assistant","id":"m2","at":"2026-12-01T09:41:07+08:00","text":"Opening Clock.","calls":[{"id":"c1","name":"phone_tap","args":{"ref":12}}],"raw":[…],"api":"messages","usage":{"in":3120,"out":86,"cache_read":2900}}
+{"type":"message","kind":"tool_result","id":"m3","at":"2026-12-01T09:41:09+08:00","text":"settled · Pixel 9\n…","call":"c1","screens":1}
+{"type":"message","kind":"said","id":"m4","at":"2026-12-01T09:41:20+08:00","text":"7:00 on weekdays only"}
+{"type":"clear","at":"2026-12-01T09:42:31+08:00","ids":["m1","m3"]}
+{"type":"state","at":"2026-12-01T09:42:31+08:00","no_images":true,"dropped":["m3"]}
+{"type":"task","at":"2026-12-01T10:15:00+08:00","task":"t_77d0aa31"}
+{"type":"end","at":"2026-12-01T10:16:40+08:00","end":"done","summary":"The alarm is set for 7:00 on weekdays."}
 ```
+
+| Entry | Holds |
+| --- | --- |
+| header (`transcript`) | Everything the harness needs to rebuild the task's system prompt and tools after a restart: the task's words, the model, the limits of the first stretch, whether notes were used, the apps and read-only scope, the schedule's `unattended` and `condition`, whether it is about the screen, and `by` (the agent that handed the task over, empty for the person's). The prompt and the tools themselves come from code and are not kept. `task` is the gateway task of the first stretch |
+| `message` | One message of the log. `kind` is `task`, `resume` (the message that continues a task), `said` (the person's, or an agent's, with `from`, and the passages they quoted), `guide`, `note`, `nudge`, `assistant` (`text`, `calls`, `raw`, `api`, `usage`), `tool_result` (`call`, `text`, `error`, `screens`) or `summary` (read back; nothing writes one yet) |
+| `send` | The request: its `id` is the wire's user message, `parts` the messages `Compose` made it of. The results before it are the `tool_result` messages since the last `send` |
+| `clear` | The wire messages `llm.ClearOld` newly marked as cleared |
+| `state` | The service refused pictures (`no_images`), and the messages marked `dropped` |
+| `task` | A later stretch of the transcript runs as another gateway task (after a restart) |
+| `end` | The task ended, with the harness's end and its summary |
 
 ```go
 package transcript
 
 func Create(dir string, h Header) (*Transcript, error)
-func Open(path string) (*Transcript, error)
-func (t *Transcript) Append(e Entry) error      // one line, synced
-func (t *Transcript) Messages() []agent.Message // the last entry's branch, cleared results marked
-func (t *Transcript) Ended() (agent.End, bool)
+func Open(path string) (*Transcript, error)      // to append; cuts off a last line a crash cut short
+func (t *Transcript) Append(e Entry) error       // one line, one write; not yet on disk
+func (t *Transcript) Sync() error                // makes what was appended survive a crash
+func (t *Transcript) Close() error
+
+func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, error) // Snapshot, Unsent, Lost
+func Stat(path string) (Info, error)             // Tasks, Ended, End, Turns, Results, Tokens: without the conversation
+func List(dir string, since time.Time) ([]Info, error) // newest first
+func Remove(path string) error                   // the file and its pictures
+
+func MessageEntry(m agent.Message) Entry         // also SendEntry, ClearEntry, StateEntry, TaskEntry, EndEntry
 ```
 
-- One file per transcript in `transcripts/<yyyy-mm>/<transcript id>.jsonl` in Automan's data folder, readable only by the user; on the phone, in the core's data folder. The first line names the gateway's task (`task`), once the phone is connected. A last line cut off by a crash is dropped on reading.
-- Every entry names its parent. The branch in use ends at the file's last entry. Continue from an earlier step would add a branch; it is not built in these phases.
+- **Where**: `transcripts/<yyyy-mm>/<transcript id>.jsonl` in Automan's data folder (`cmd/automan/app.go`), files 0600 and folders 0700. The pictures the person shared with a task (`Extra.Images`) are files in `<id>.files` next to it, deleted with it; an entry names them and never holds their bytes. The Android and iOS cores keep no transcripts in phase 2.
+- **Format**: lines are written with HTML escaping off and the model's own blocks (`raw`) as they came, compacted: `Load` returns them byte for byte. The wire is not stored. `Load` rebuilds it from the `send` entries and the harness's `compose`, so an agent started from `Loaded.Snapshot` builds the same next request as the one that wrote the file (`TestLoadedRequestEqualsLive`).
+- **A crash**: a last line cut off is dropped on reading and cut off by the next `Open`. A turn of the model whose calls were not all answered, and what follows it, is left out of `Load`, so the conversation ends at a result or at the person's message and the next request is valid. A message that no send had taken (`Unsent`) is kept in the log and handed to the next run.
+- **When it is written**: the harness creates the transcript after `phone_connect`, when the gateway's task id is known (`record.go`). It holds the model's turn back until its calls have their results, because whether a call was secret is known only from its result, then writes the turn and its results together. It syncs at each `send` and at the end of a run. A write error stops writing for that stretch and is logged once; the task goes on.
+- **Tasks**: a Continue that runs as another gateway task (after a restart, below) adds a `task` entry. `Info.Tasks` lists the header's task and these, each once.
 - **What a transcript never holds**, so that it holds no more than the history does:
-  - Screenshots. An entry says only that there was one. A resumed task gets the screen anew from `phone_connect`, and old pictures are the first thing trimming clears.
-  - Text typed into a password or code field. The MCP server gives Automan's own sessions, next to each result, the same result as the history keeps it (`hideTyped`; empty for a blocked app the person allowed for the task) and says when the call was a secret one. The harness writes that form, and the call's `text` as the mask. The model's own blocks (`raw`) get the same replacement.
-  - A dataset's secret values. The model never has them: a call that types one reads `{"column":"API Token"}`, and its results arrive masked ([masking](#masking)).
-- Pictures the person shared with a task (`Extra.Images`) are files next to the transcript, deleted with it.
-- **Resume**: on start, a task whose transcript has no `end` entry shows as interrupted in Activity. Nothing runs again by itself. Continue rebuilds the conversation from the file, with the transcript's own model. This replaces today's in-memory `model` and its "only the latest task" limit.
-- **Retention**: a transcript is deleted when its gateway task is gone from the history (pruned by age, deleted in Activity, or with Delete all); the harness checks at start and once a day. An orchestrator's transcript, which has no gateway task, goes with its job.
-- **Compaction** comes with the orchestrator (phase 4), the first conversation that clearing old results does not keep small. When the conversation is still past `keepChars` after clearing, the harness asks the same model for a summary of the oldest turns and adds a `summary` entry; `ToLLM` then sends the summary in their place. The entries stay. The summary passes the job's mask before it is written, like every text of the model's (below).
+  - Screenshots. A tool result says only how many there were (`screens`). A resumed task gets the screen anew from `phone_connect`.
+  - Text typed into a password or code field. The MCP server gives Automan's own session, next to each result, the result as the history keeps it (`hideTyped`; no notification; no screen of a blocked app the person allowed for the task) and says when the call was a secret one: `_meta.automan` = `{kept, secret, secret_steps}` (`mcp.KeptMeta`, `gateway.Result.Kept`; no other session, over HTTP or stdio, gets it). The harness writes `kept` as the result's text and the call's `text` as the mask `••••••`; a key tapped on a passcode keypad loses `ref`, `x` and `y`; in a `phone_batch` only its secret steps change. The model's own blocks (`raw`) of a turn with such a call are left out of the entry. The harness also remembers, for the life of the run, each text it masked (three characters or more), and takes it out of every later entry.
+  - The lines of a `phone_read_list`. History keeps the swipe steps and none of the text a read returned, so the result's text could hold what history does not, and a typed code with it. Its kept form holds each section's lines with the password or code field's own line masked, the OCR lines inside its bounds masked, and every line scrubbed of the field's text (`gateway.TestKeptHidesTypedSecretsInAListRead`). This is the one result whose text history keeps no form of; the agent's own result is unchanged.
+  - A notification (D6), and the pictures of a result.
+  - The first message holds the phone's first screen in the kept form, not as the model read it.
+- **The guarantee and its limits.** A transcript holds no more than the history, which is not "no secret":
+  - The task's own words stay as the person wrote them, in the header's `words` and the `task` and `said` entries. A password in them is in the transcript, as history keeps it in the task's title.
+  - A secret in the model's words in an earlier turn than the call that types it is written: that turn's entry was on disk before anything said the text was a secret. In the same turn as the call it is scrubbed. The history has the same hole for the model's own note.
+  - Text of fewer than three characters is masked in the call that types it, and is not searched for in other entries.
+  - A token or key typed into an ordinary field is in the transcript as it is in the history. Datasets (phase 4) change this for typed columns, not for these.
+- **Resume**, after Automan closed or crashed (`harness/resume.go`). A task that ended is closed by an `end` entry. When Automan closes while a task runs, it writes none (the person did not stop the task), and a crash cannot. When the next Runner starts (`restore`), it looks in this month's and last month's folders and holds, for each phone, the newest operator transcript that has no `end`, started by the person (`by` empty; an agent's task is not restored), as the phone's last task: `Status.End` is `Interrupted` and `Continuable` is true, with the steps and tokens counted from the file, the cost recomputed from the model's prices, and no step list. The notes the task suggested and the guides it had are not restored, so a guide may be sent once more. The gateway ended the task at its own start; the Runner tells it which of those were cut off (`Tasks.MarkInterrupted`), and the gateway relabels their outcome `gateway stopped` (a crash) or `disconnected` (a clean quit, whose own agent ended first) as `interrupted`.
+  - Nothing runs again by itself. Continue loads the transcript, builds the stretch's tools and prompt from the header, and goes on as a new gateway task with the transcript's own model and key name: the transcript gets a `task` entry, a `resume` message with the phone's screen now, and the conversation as it was. A wire that ends at a request the crash left (the model had not answered) gets the continuing text as a second user message; `llm` joins them for Anthropic.
+  - Dismiss, or a new task on that phone, ends the transcript with `end: interrupted`, so no later start offers it again.
+- **Retention**: a sweep at start and once a day deletes a transcript, with its pictures, when all of its gateway tasks are gone (`Tasks.HasTask`: pruned by age, deleted in Activity, or Delete all). It never deletes one a run still holds, one written in the last minute, one with no task, or one it could not ask about. An orchestrator's transcript, which has no gateway task, will go with its job.
+- **Compaction** comes with the orchestrator (phase 4), the first conversation that clearing old results does not keep small. When the conversation is still past `keepChars` after clearing, the harness asks the same model for a summary of the oldest turns and adds a `summary` entry; `Compose` then sends the summary in their place. The entries stay. The summary passes the job's mask before it is written, like every text of the model's. Not built.
 
 Activity and the history stay what the person reads (`gateway` steps). The transcript is what the model read; it backs Continue and resume. It is not part of what `phone_release { export: true }` gives an agent: it holds the person's notes.
+
+Tests: `internal/transcript` (write and read back, `Raw` byte for byte, a loaded conversation sends what the live one did, clear and state marks, `task` entries, `end` detection, a summary kind, a turn cut by a crash, a last line cut, permissions, pictures and `Remove`, `List` since a month, appends from many goroutines, `Open` continues, and a property test that no picture's bytes reach a line); `internal/harness` (`transcript_test.go`: a scripted model types a password the task does not hold, in `phone_type` and in a batch, and mentions it in its own text, and a test greps every file under the folder, including `.files`, for the text, its escaped forms and its base64; transcripts change no request; an entry is on disk before the next request; Stop writes an `end`; `resume_test.go`: a Runner stopped mid-task, another opened on the same folder, `Status` says `Interrupted` and Continue's next request holds the whole conversation, also with a file cut mid-line; Dismiss; a new task; the newest task of each phone; the sweep); `internal/gateway` (`kept_test.go`, `interrupted_test.go`); `internal/mcp` (`kept_test.go`).
 
 ## Layer 3: `internal/harness`
 
 ### Runner
 
-`harness.Runner` replaces `pilot.Runner` for every caller.
+Built in phase 2: `harness.Runner` replaces `pilot.Runner` for every caller, with the signatures `pilot.Runner` had, keyed by the phone (the owner's decision of 2026-12-01: the ID-keyed API below comes in phases 3 and 4). It runs on the agent core: each task is a `harness.run` whose stretches each make a new `agent.Agent` (Layer 2), and whose transcript is written by the recorder of `record.go`.
+
+```go
+// As built (internal/harness): one running task per phone, found by its device id.
+func New(o Options) *Runner // Options adds TranscriptDir and Tasks (resume.go: HasTask, MarkInterrupted)
+
+func (r *Runner) Start(cfg Config, device, task string) error
+func (r *Runner) StartWith(cfg Config, device, task string, x Extra) error
+func (r *Runner) StartScheduled(cfg Config, device, task string, s Scheduled) error
+func (r *Runner) StartFor(cfg Config, req Request) (Status, error)    // a task an agent hands over, by Status.ID
+func (r *Runner) Steer(device, text string) (Message, error)
+func (r *Runner) Edit(device, id, text string) error
+func (r *Runner) Withdraw(device, id string) error
+func (r *Runner) Continue(device, text string) error                  // also for an Interrupted task
+func (r *Runner) ContinueQuoting(device, text string, quotes []string) error
+func (r *Runner) Stop(device string)
+func (r *Runner) StopAll()
+func (r *Runner) Status(device string) (Status, bool)
+func (r *Runner) Dismiss(device string)                               // an Interrupted task ends for good
+```
+
+`Keep`, `Drop`, `Memories`, `Usage`, `Check`, `CheckWith`, `Close`, `ForAgents` and the agents' `Task`, `Tasks`, `Wait`, `Cancel`, `SteerFor` are as they were. `Message` is the Runner's own struct (`ID, Text, At, From, Quotes`), not `agent.Message`, so that the window's code builds it as before; `messageOf` converts. A task Automan's closing or a crash cut off is held, after the next start, as the phone's last task with `End == Interrupted` (see [Transcripts](#transcripts-internaltranscript)); the window shows it in the Ask box and in Activity, each with Continue and Dismiss.
+
+The target, which phases 3 and 4 build. It keys tasks by ID because an orchestrator's sub-tasks are several at once and are not found by a phone. This block is not what exists:
 
 ```go
 type Runner struct{ /* … */ }
@@ -421,7 +504,7 @@ type Request struct {
     Apps      []string
     ReadOnly  bool
     NoMemory  bool
-    Extra     Extra             // screen question, shared text and images (today's pilot.Extra)
+    Extra     Extra             // screen question, shared text and images (harness.Extra, as pilot.Extra was)
     Scheduled *Scheduled
     Model     *llm.Model        // overrides the definition's
     Limits    *agent.Limits
@@ -720,14 +803,14 @@ type Jobs interface {
 
 All call `harness.Runner`; none keeps its own loop.
 
-| Entry point | Today | After |
+| Entry point | Now | After |
 | --- | --- | --- |
-| Window: Ask Automan, schedules | `pilot.Runner.Start…` | `Runner.Start{Agent: "operator"}` |
+| Window: Ask Automan, schedules | `harness.Runner.Start…` (phase 2; was `pilot`) | `Runner.Start{Agent: "operator"}` |
 | Window: task center | none | the job runner, or `Runner.Start{Agent: "orchestrator"}` |
-| MCP `phone_task_*` | `pilot.Runner.StartFor` … | unchanged tools; `Runner.Start{Agent: "operator", From: agent}` |
+| MCP `phone_task_*` | `harness.Runner.StartFor` … | unchanged tools; `Runner.Start{Agent: "operator", From: agent}` |
 | `automanctl task` | MCP | unchanged |
-| Android core control socket | `pilot` | `harness`, the operator only |
-| iOS on-phone core | `pilot` | `harness`, the operator only |
+| Android core control socket | `harness` (phase 2) | `harness`, the operator only |
+| iOS on-phone core | `harness` (phase 2) | `harness`, the operator only |
 
 ## The window
 
@@ -743,20 +826,19 @@ UI rules for these screens: selection is a full-row or full-block fill, never a 
 
 ## Phases
 
-Each phase is a release (`CHANGELOG.md` and `CHANGELOG.zh-CN.md` bullets when people see a change; none for phase 1). `make check` passes and both phone cores build at the end of each.
+Each phase is a release (`CHANGELOG.md` and `CHANGELOG.zh-CN.md` bullets when people see a change; none for phase 1, two for phase 2). `make check` passes and both phone cores build at the end of each.
 
 | Phase | Builds | Done when |
 | --- | --- | --- |
 | 1. `internal/llm` (built) | Model APIs, services, prices, usage and the check out of `pilot`, with the caller keeping the messages | `pilot` holds no provider code and its loop keeps `[]llm.Message`. The recorded requests of before the move match byte for byte on the three APIs, for: a task of 10 steps, trimming past `keepChars`, a service that refuses images, a failed request followed by Continue, a server-side fallback, Chat Completions moving to Responses. `llm` imports nothing of Automan's. `model-usage.json`, `model-apis.json` and saved settings read as before. `TestServicesFiles` passes from `internal/llm` |
-| 2. `internal/agent` + `internal/transcript` + `harness.Runner` with `operator` | Generic loop, hooks, events; JSONL transcripts with resume; results as the history keeps them, for Automan's own MCP sessions; every caller of `pilot` moved; `pilot` deleted | No file imports `internal/pilot`. The behaviour tests of `pilot`, `ui`, `standalone`, `ios/onphone` and `mcp` pass with only names changed, and phase 1's recorded requests still match. A test stops a Runner mid-task, opens another on the same folder, and Continue's next request holds the whole conversation. Another fills every password field a scripted task meets and finds none of the typed texts in any transcript file. The import test passes |
+| 2. `internal/agent` + `internal/transcript` + `harness.Runner` with `operator` (built) | Generic loop, hooks, events; JSONL transcripts with resume; results as the history keeps them, for Automan's own MCP sessions; every caller of `pilot` moved; `pilot` deleted | No file imports `internal/pilot`. The behaviour tests of `pilot`, `ui`, `standalone`, `ios/onphone` and `mcp` pass with only names changed, and phase 1's recorded requests still match. A test stops a Runner mid-task, opens another on the same folder, and Continue's next request holds the whole conversation. Another fills every password field a scripted task meets and finds none of the typed texts in any transcript file. The import test passes. Built with these differences from the plan, each on purpose: (a) the Runner keeps its device-keyed signatures, and `Request`, agent definitions and the ID-keyed API wait for phases 3 and 4; `pilot.go` still holds `Config`, `Status`, `Runner` and `run`, and `harness.Message` is its own struct; (b) in `agent`, `Config.Compose` stands for `ToLLM`, `Config.Snapshot` for `Messages`, and `Cleared` and `State` are events of their own; each stretch makes a new agent from the last one's `Snapshot` and the time already spent comes off its `Limits.Time`; (c) a transcript is a flat list with `send` entries and no `parent`, and the wire is rebuilt from it; (d) the person's Interrupted task shows in the Ask box and in Activity, the gateway records a new outcome `interrupted` for it (`Gateway.MarkInterrupted`, which also relabels `disconnected`, the outcome of a clean quit), and Continue after a restart is a new gateway task; closing Automan writes no `end`; (e) tasks agents hand Automan (`phone_task_run`) keep a transcript and are not restored; the phone cores keep none; notifications are not written; (f) a `phone_read_list` result has a kept form of its own, masked; a `finish` call with arguments that cannot be read gets `invalid_argument` and the model may retry (it used to end the task as failed with no summary); a time limit that ends a task between the model's answer and its calls used to leave calls without results, which the model's service refused on Continue; the agent now answers them as not run (`TestLoopContinueAfterALimit` runs both cases). Phase 2's recorded requests (`TestRecordedRunner`, `TestRecordedRequests`) are unchanged |
 | 3. Definitions, skills, templates | Agent definitions (built-in and the person's), skills (the person's, about an app, guides listed, `skill` tool), templates | The built-in `operator`'s requests match phase 1's records but for the skills list and the `skill` tool. Tests: a definition that asks for `phone_connect` or drops Automan's rules is refused or corrected; a person's skill is read with `skill`; a skill about an app follows that app's first screen once. Settings › Agents lists definitions and skills (UI test and screenshots) |
 | 4. Jobs, datasets, secrets, grants, orchestrator, task center | `internal/dataset`, `phone_type {column}`, masking, `phone_app {clear}`, `Grant`, the job runner, `batch`, `subagent`, `wait`, the orchestrator definition, compaction, task center screens | `go test` runs the scenario on 4 demo phones (`internal/demo`) with a scripted model and a 20-row dataset in `secret.Memory`: 20 rows done, one retried. None of the 40 secret values is in any request the fake model received, transcript file, history row, `jobs.json`, export, saved file's name, log line or notification. The other tests listed below pass. A free-form goal runs on 3 demo phones. The owner runs the scenario once on 4 phones or emulators of theirs: [WORKING.md](../WORKING.md) keeps agents from signing in, installing or clearing data on the owner's phones |
 | 5. The rest of the window | Devices table and wall, control view, Settings, per the redesign | UI tests for each screen; screenshots in `docs/notes/screenshots/` |
 
 Tests to add, beyond moving today's:
 
-- `agent`: turn order with parallel and sequential tools, steering and follow-up timing, abort mid-tool, each limit, `Waited` left out of the time, `Terminate`, `not_run` results.
-- `transcript`: write and read back, a file cut mid-line, cleared marks kept, no screenshots, no typed passwords, a summary in place of its turns.
+- `agent` and `transcript` (built, phase 2): turn order with parallel and sequential tools, steering and follow-up timing, abort mid-tool, each limit, `Waited` left out of the time, `Terminate`, `not_run` results; write and read back, a file cut mid-line, cleared marks kept, no screenshots, no typed passwords. Still to add for `transcript`: a summary in place of its turns (compaction).
 - `harness`: definition parsing and the kind rules; one cached prefix for two sub-tasks of a job; skill discovery and `skill`; a sub-agent has no orchestrator tools; stop cascades; the job runner's `Queue` and `Fixed`, a busy phone waited for, a phone going offline, a stopped sub-task taking its phone out, retry on another phone, no retry after Stop, the total limit; a job interrupted by a restart starts nothing until Resume; a summary with tags and instructions in it reaches the orchestrator as data.
 - `dataset`: save and read back, a secret file that does not open without the key, a cell too large for one keychain item, kinds guessed, a secret cell under 4 characters refused.
 - `gateway`: `phone_type {column}` resolved, refused without a job row, refused in an app outside the grant; masking in elements, OCR lines, events, messages, `phone_read_list` and diffs; another row's value masked; screenshots covered, and withheld when a value cannot be placed; history's text and pictures masked for an ordinary field.
@@ -777,9 +859,13 @@ Tests to add, beyond moving today's:
 
 - **Masking is best effort** past exact text, as [Masking](#masking) lists. Mitigation: withhold screenshots with values that cannot be placed; say the limits where the person grants; recommend test accounts.
 - **Phase 1 is more than a move.** Turning the conversation inside out is where a request could change by a byte. The recorded requests are the guard; they are made from today's code first, in a commit of their own.
-- **Phase 2 is a large move** (the loop and all callers at once). Keep it a move: behaviour tests unchanged, the recorded requests of phase 1.
+- **Phase 2 was a large move** (the loop and all callers at once), kept a move: the behaviour tests kept their bodies and changed names only, the recorded requests of phase 1 still match, and the loop was pinned by tests in a commit of its own before it moved. What it changed on purpose is listed in the phase table. What remains of it:
+  - **A transcript holds more than people may expect.** It holds the task's own words, the model's words and the lines of a list it read, as the history holds the first two. A password the person put in the task, or the model wrote before it typed it, is in the file ([the limits](#transcripts-internaltranscript)). Files are readable by the user only, and go when the history lets their task go. Nothing else keeps them; a person who deletes the data folder's `transcripts` loses only the ability to continue.
+  - **Only the newest cut-off task of each phone comes back.** An older one on the same phone keeps its transcript (swept when its task goes) and its gateway outcome stays `gateway stopped` or `disconnected`; Activity shows it without Continue.
+  - **The outcome `interrupted` depends on the order at start.** The gateway ends unfinished tasks in `New`; the Runner then relabels those whose transcript has no `end`. A Runner without the gateway (`Options.Tasks` nil) restores tasks and marks none.
+  - **A restored task's totals are estimates.** Steps are the count of results in the file, cost is recomputed from the model's prices at the last entry's time, and the step list is empty until the task goes on.
 - **A secret typed in the wrong place.** Within the grant's apps the model chooses the field. Text on a screen could talk it into typing the password into a search box or a web page the app shows. The grant keeps this inside the app; it cannot tell one field of the app from another.
-- **Android and iOS cores** run the harness on the phone: transcript files in the core's data folder, and the iPhone's core in a network extension with little memory, so transcripts are read from the file for Continue and not kept in memory between tasks.
+- **Android and iOS cores** run the harness on the phone and keep no transcripts in phase 2 (`TranscriptDir` is empty there; a task that Automan on the phone loses is lost, as before). When they do, the files go in the core's data folder, and the iPhone's core in a network extension with little memory should read them for Continue and not keep them in memory between tasks.
 - **Abuse.** Batch sign-ins on many phones is also how fake-account farms work. Automan keeps its rules (no CAPTCHAs solved, no device fingerprint changes, no proxies per phone) and does not add features whose only use is evading a platform's limits.
 - **Decided** by the owner on 2026-12-01:
   - Streaming: none in phases 1 to 3, so that requests stay the same. Phase 4 adds it for the orchestrator's text only if the job view needs it.

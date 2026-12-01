@@ -4,4 +4,6 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+- A task Automan was doing when it closed or crashed now shows as Interrupted, in Ask Automan and in Activity, and you can continue it.
+- Continuing a task that ended at its time limit while Automan was about to act no longer fails.
 - Pinky is now Automan, with a new name and a new icon. Automan starts over at version 0.0.1 and does not update an installed Pinky: install Automan, and Automan for Android, anew.
