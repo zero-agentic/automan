@@ -1,0 +1,2027 @@
+# 1 the task with a picture
+
+=== request 1
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwQF"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 2 a result
+
+=== request 2
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwQF"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 3 a result and a message, refused, then sent again without pictures
+
+=== request 3
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwQF"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}},
+        {"type": "text", "text": "Keep it short."}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 4
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 4 a result
+
+=== request 5
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 5 a result
+
+=== request 6
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 6 a result
+
+=== request 7
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 7 a result
+
+=== request 8
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_6", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":6}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>",
+      "tool_call_id": "call_6"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 8 a result
+
+=== request 9
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_6", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":6}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>",
+      "tool_call_id": "call_6"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_7", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":7}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 7\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 902db4b565c3>",
+      "tool_call_id": "call_7"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 9 a result
+
+=== request 10
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": "<task>Open Settings & read the version.</task>\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_6", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":6}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>",
+      "tool_call_id": "call_6"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_7", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":7}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 7\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 902db4b565c3>",
+      "tool_call_id": "call_7"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_8", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":8}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 8\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 696a914df1c3>",
+      "tool_call_id": "call_8"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 10 another conversation: the task
+
+=== request 11
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 11 a result with a screenshot, refused, and the retry refused too
+
+=== request 12
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwQF"}}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 13
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 12 continued: no pictures
+
+=== request 14
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 13 a result
+
+=== request 15
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 14 a result
+
+=== request 16
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 15 a result
+
+=== request 17
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 16 a result
+
+=== request 18
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_1b"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 17 a result
+
+=== request 19
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1b"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_6", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":6}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>",
+      "tool_call_id": "call_6"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 18 a result
+
+=== request 20
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_1", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1"
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_1b"
+    },
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {"role": "user", "content": "<task>Continue.</task>"},
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_2", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":2}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "[Removed to save space. Call phone_observe to see the screen again.]",
+      "tool_call_id": "call_2"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>",
+      "tool_call_id": "call_3"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_4", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":4}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>",
+      "tool_call_id": "call_4"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_5", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":5}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>",
+      "tool_call_id": "call_5"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_6", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":6}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>",
+      "tool_call_id": "call_6"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {"id": "call_7", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":7}"}}
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "screen 7\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 902db4b565c3>",
+      "tool_call_id": "call_7"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}

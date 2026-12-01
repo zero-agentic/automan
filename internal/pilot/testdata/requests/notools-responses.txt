@@ -1,0 +1,48 @@
+# 1 the task
+
+=== request 1
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": null
+}
+
+# 2 another message
+
+=== request 2
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "content": [{"annotations": [], "text": "Hello.", "type": "output_text"}],
+      "role": "assistant",
+      "status": "completed",
+      "type": "message"
+    },
+    {"role": "user", "content": "And?"}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": null
+}

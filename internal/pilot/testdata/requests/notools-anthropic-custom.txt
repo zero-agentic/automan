@@ -1,0 +1,55 @@
+# 1 the task
+
+=== request 1
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    }
+  ]
+}
+
+# 2 another message
+
+=== request 2
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {"role": "assistant", "content": [{"text": "Hello.", "type": "text"}]},
+    {"role": "user", "content": [{"type": "text", "text": "And?"}]}
+  ]
+}

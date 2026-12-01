@@ -70,6 +70,14 @@ type answer struct {
 	think string // Messages: a thinking block; Chat: reasoning_content; Responses: a reasoning item
 	calls []acall
 	raw   []string // Messages only: the content's blocks as they are
+	// refuse makes the model decline: Messages' stop reason refusal, Chat's
+	// content_filter, a refusal part in Responses' message.
+	refuse bool
+	// stop is Messages' stop reason, when it is not the one the calls say.
+	stop string
+	// other is an output item of a tool Automan does not offer, all
+	// Responses has to say.
+	other bool
 }
 
 type acall struct {
@@ -115,7 +123,12 @@ func anthropicReply(a answer) reply {
 		}
 	}
 	stop := "end_turn"
-	if len(a.calls) > 0 {
+	switch {
+	case a.stop != "":
+		stop = a.stop
+	case a.refuse:
+		stop = "refusal"
+	case len(a.calls) > 0:
 		stop = "tool_use"
 	}
 	return reply{200, mustJSON(map[string]any{
@@ -133,6 +146,9 @@ func chatReply(a answer) reply {
 		msg["reasoning_content"] = a.think
 	}
 	finish := "stop"
+	if a.refuse {
+		finish = "content_filter"
+	}
 	var calls []any
 	for _, c := range a.calls {
 		tc := map[string]any{"id": c.id, "type": "function", "function": map[string]any{"name": c.name, "arguments": c.arguments()}}
@@ -163,6 +179,13 @@ func responsesReply(a answer) reply {
 	for _, c := range a.calls {
 		out = append(out, map[string]any{"type": "function_call", "id": "fc_" + c.id, "call_id": c.id, "name": c.name,
 			"arguments": c.arguments(), "status": "completed"})
+	}
+	if a.refuse {
+		out = append(out, map[string]any{"type": "message", "id": "msg_2", "role": "assistant", "status": "completed",
+			"content": []any{map[string]any{"type": "refusal", "refusal": "I can't help with that."}}})
+	}
+	if a.other {
+		out = append(out, map[string]any{"type": "web_search_call", "id": "ws_1", "status": "completed"})
 	}
 	return reply{200, mustJSON(map[string]any{
 		"status": "completed", "output": out,
@@ -210,6 +233,9 @@ type env struct {
 	hc   *http.Client
 	apis *APIs
 	srv  *httptest.Server
+	// tools are the conversation's tools; recTools unless a scenario says
+	// otherwise.
+	tools []tool
 
 	mu       sync.Mutex
 	queue    []reply
@@ -219,7 +245,7 @@ type env struct {
 }
 
 func newEnv(t *testing.T, k kind) *env {
-	e := &env{t: t, kind: k, key: recKey1, sessions: map[string]string{}}
+	e := &env{t: t, kind: k, key: recKey1, tools: recTools, sessions: map[string]string{}}
 	e.srv = httptest.NewServer(http.HandlerFunc(e.serve))
 	t.Cleanup(e.srv.Close)
 	e.setBase(e.srv.URL, e.srv.Client())
@@ -247,7 +273,7 @@ func (e *env) resetAPIs() {
 
 // newModel builds a conversation as the Runner does.
 func (e *env) newModel() model {
-	m, err := newModel(e.cfg, e.key, e.hc, recSystem, recTools, e.apis)
+	m, err := newModel(e.cfg, e.key, e.hc, recSystem, e.tools, e.apis)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -301,13 +327,6 @@ func (e *env) attach(m model, images ...image) {
 		e.t.Fatalf("%T takes no pictures to attach", m)
 	}
 	a.attach(images)
-}
-
-// note puts a line of the test's own in the recording.
-func (e *env) note(format string, args ...any) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	fmt.Fprintf(&e.out, "\n# "+format+"\n", args...)
 }
 
 // ignoredHeaders are set by Go's HTTP client, not by the code under test.
@@ -420,23 +439,27 @@ func shorten(raw []byte) string {
 // golden compares the recording with the scenario's file, or writes it.
 func (e *env) golden(scenario string) {
 	e.t.Helper()
-	got := strings.TrimPrefix(e.out.String(), "\n")
-	path := filepath.Join(goldenDir, scenario+"-"+e.kind.name+".txt")
+	compareGolden(e.t, filepath.Join(goldenDir, scenario+"-"+e.kind.name+".txt"), strings.TrimPrefix(e.out.String(), "\n"))
+}
+
+// compareGolden compares got with the file at path, or writes it.
+func compareGolden(t *testing.T, path, got string) {
+	t.Helper()
 	if *update {
 		if err := os.MkdirAll(goldenDir, 0o755); err != nil {
-			e.t.Fatal(err)
+			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
-			e.t.Fatal(err)
+			t.Fatal(err)
 		}
 		return
 	}
 	want, err := os.ReadFile(path)
 	if err != nil {
-		e.t.Fatalf("%v (go test ./internal/pilot -run TestRecordedRequests -update writes it)", err)
+		t.Fatalf("%v (go test ./internal/pilot -run TestRecordedRequests -update writes it)", err)
 	}
 	if string(want) != got {
-		e.t.Errorf("%s: the requests changed (-recorded, +now):\n%s", path, lineDiff(string(want), got))
+		t.Errorf("%s: the requests changed (-recorded, +now):\n%s", path, lineDiff(string(want), got))
 	}
 }
 
@@ -767,6 +790,222 @@ func scenarioNoKey(e *env) {
 	e.golden("nokey")
 }
 
+// bigScreen is the text of a screen that takes a good part of keepChars.
+func bigScreen(i int) string {
+	return fmt.Sprintf("screen %d\n", i) + strings.Repeat("row of a long list of items\n", 1400)
+}
+
+// A turn with two results straddles the cut of the trim: while the
+// conversation grows, the cut moves from before the pair to between its
+// two results, then past them. The turn's pictures stay with the message
+// after its results, whichever of them is cleared.
+func scenarioTrimStraddle(e *env) {
+	m := e.newModel()
+	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "3 a result", []result{res("call_2", bigScreen(2), jpg)}, "", e.ans(answer{calls: []acall{
+		{id: "call_3", name: "phone_observe"}, {id: "call_3b", name: "phone_tap", args: `{"ref":1}`}}}))
+	e.ok(m, "4 two results, one with a screenshot", []result{res("call_3", bigScreen(3), jpg), res("call_3b", bigScreen(33))}, "",
+		e.ans(answer{calls: callsOf(4)}))
+	for i := 4; i <= 7; i++ {
+		a := answer{calls: callsOf(i + 1)}
+		if i == 7 {
+			a = answer{text: "That is all."}
+		}
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+	}
+	e.golden("trimstraddle")
+}
+
+// The pictures the person shared with the task go when the conversation is
+// trimmed, but their words stay (Chat Completions and Responses; the
+// others do not clear what the person wrote).
+func scenarioTrimShared(e *env) {
+	m := e.newModel()
+	e.attach(m, png, jpg)
+	e.ok(m, "1 the task with two pictures", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	for i := 1; i <= 7; i++ {
+		a := answer{calls: callsOf(i + 1)}
+		if i == 7 {
+			a = answer{text: "That is all."}
+		}
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+	}
+	e.golden("trimshared")
+}
+
+// Pictures refused after some were taken, then the conversation trimmed:
+// what was dropped stays text, what came after has no pictures. The
+// second conversation has the retry refused too.
+func scenarioTrimDropped(e *env) {
+	refuse := errReply(http.StatusBadRequest, "image input is not supported")
+	m := e.newModel()
+	e.attach(m, png)
+	e.ok(m, "1 the task with a picture", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "3 a result and a message, refused, then sent again without pictures",
+		[]result{res("call_2", bigScreen(2), jpg)}, "Keep it short.", refuse, e.ans(answer{calls: callsOf(3)}))
+	for i := 3; i <= 8; i++ {
+		a := answer{calls: callsOf(i + 1)}
+		if i == 8 {
+			a = answer{text: "That is all."}
+		}
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+	}
+
+	m = e.newModel()
+	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	e.fails(m, "11 a result with a screenshot, refused, and the retry refused too",
+		[]result{res("call_1", bigScreen(1), jpg), res("call_1b", "settled", png)}, "", refuse, refuse)
+	e.ok(m, "12 continued: no pictures", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
+	for i := 2; i <= 7; i++ {
+		a := answer{calls: callsOf(i + 1)}
+		if i == 7 {
+			a = answer{text: "That is all."}
+		}
+		e.ok(m, fmt.Sprintf("%d a result", i+11), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+	}
+	e.golden("trimdropped")
+}
+
+// A request fails and the task continues, with a message and with only
+// results, while the conversation grows past keepChars.
+func scenarioFailTrim(e *env) {
+	bad := errReply(http.StatusUnauthorized, "invalid api key")
+	m := e.newModel()
+	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.fails(m, "3 results with screenshots, the request fails",
+		[]result{res("call_2", bigScreen(2), jpg), res("call_2b", bigScreen(22), png)}, "", bad)
+	e.ok(m, "4 continued with a message", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(3)}))
+	for i := 3; i <= 6; i++ {
+		e.ok(m, fmt.Sprintf("%d a result", i+2), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(answer{calls: callsOf(i + 1)}))
+	}
+
+	m = e.newModel()
+	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	e.fails(m, "11 results with screenshots, the request fails",
+		[]result{res("call_1", bigScreen(1), jpg), res("call_1b", bigScreen(11), jpg)}, "", bad)
+	e.ok(m, "12 continued with a result only", []result{fail("call_1c", "error: not_run\nThe task ended first.")}, "", e.ans(answer{calls: callsOf(2)}))
+	for i := 2; i <= 6; i++ {
+		a := answer{calls: callsOf(i + 1)}
+		if i == 6 {
+			a = answer{text: "That is all."}
+		}
+		e.ok(m, fmt.Sprintf("%d a result", i+11), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+	}
+	e.golden("failtrim")
+}
+
+// A model that declines, in the first turn and later, and the task
+// continued. Anthropic keeps the declining turn in the conversation; the
+// others do not.
+func scenarioRefusal(e *env) {
+	m := e.newModel()
+	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	tr := e.ok(m, "2 a result; the model declines", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{refuse: true, text: "I can't help with that."}))
+	if !tr.refused {
+		e.t.Error("the turn is not refused")
+	}
+	e.ok(m, "3 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "4 a result", []result{res("call_2", "settled")}, "", e.ans(answer{text: "Done."}))
+
+	m = e.newModel()
+	e.ok(m, "5 another conversation: the model declines the task", nil, recTask, e.ans(answer{refuse: true, text: "No."}))
+	e.ok(m, "6 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(1)}))
+	e.ok(m, "7 a result", []result{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.golden("refusal")
+}
+
+// Answers with nothing in them, then the nudge. Messages keeps no turn
+// without content, so the nudge joins the turn before it; Chat
+// Completions keeps a turn with no content; Responses keeps no turn
+// whose items it did not ask for.
+func scenarioEmpty(e *env) {
+	m := e.newModel()
+	e.ok(m, "1 the task; the answer is empty", nil, recTask, e.ans(answer{other: true}))
+	e.ok(m, "2 the nudge", nil, "Go on or finish.", e.ans(answer{calls: callsOf(1)}))
+	e.ok(m, "3 a result; the answer is empty", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{other: true}))
+	e.ok(m, "4 the nudge", nil, "Go on or finish.", e.ans(answer{other: true}))
+	e.ok(m, "5 a message of the person's", nil, "Do the other thing.", e.ans(answer{text: "Done."}))
+	e.golden("empty")
+}
+
+// Messages ends a turn that outgrew the model's context: the turn is in
+// the conversation, and the task can continue.
+func scenarioWindow(e *env) {
+	m := e.newModel()
+	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
+	err := e.fails(m, "2 a result; the turn outgrew the context", []result{res("call_1", "settled")}, "",
+		e.ans(answer{text: "Too much.", stop: "model_context_window_exceeded"}))
+	if !strings.Contains(err.Error(), "outgrew") {
+		e.t.Errorf("error: %v", err)
+	}
+	e.ok(m, "3 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
+	e.golden("window")
+}
+
+// Chat Completions that points at the Responses API: after the move the
+// conversation goes on there with the person's turn as one item, and a
+// conversation that began on Chat Completions stays there when the
+// service is learned to use Responses meanwhile.
+func scenarioChatFirstAfter(e *env) {
+	refuse := errReply(http.StatusBadRequest, issueMessage)
+	m := e.newModel()
+	e.fails(m, "1 a refusal for another reason", nil, "First words.", errReply(http.StatusBadRequest, "bad request"))
+	e.attach(m, png, jpg)
+	e.ok(m, "2 continued with pictures: Chat Completions refuses the tools, Responses answers with both messages", nil, "More words.",
+		refuse, responsesReply(answer{think: "r1", text: "On it.", calls: callsOf(1)}))
+	e.ok(m, "3 a result on Responses", []result{res("call_1", "ready", jpg)}, "Steer: be brief.",
+		responsesReply(answer{calls: callsOf(2)}))
+	e.ok(m, "4 a result", []result{res("call_2", "ready")}, "", responsesReply(answer{calls: callsOf(3)}))
+	e.ok(m, "5 a result with a screenshot", []result{res("call_3", "ready", png)}, "", responsesReply(answer{text: "Done."}))
+
+	e.resetAPIs()
+	m = e.newModel()
+	e.ok(m, "6 a conversation that starts on Chat Completions", nil, "Third task.", chatReply(answer{calls: callsOf(1)}))
+	e.apis.setResponses(e.cfg)
+	e.ok(m, "7 the service learned Responses meanwhile: this conversation stays", []result{res("call_1", "ready", jpg)}, "",
+		chatReply(answer{calls: callsOf(2)}))
+	e.ok(m, "8 a result", []result{res("call_2", "ready")}, "", chatReply(answer{text: "Done."}))
+	m = e.newModel()
+	e.ok(m, "9 the next conversation starts on Responses", nil, "Fourth task.", responsesReply(answer{text: "Hi."}))
+	e.golden("chatfirstafter")
+}
+
+// What the model wrote goes back as it came, with <, > and & as they
+// are. Messages: blocks with and without null fields, and what the
+// service wrote as escapes stays as escapes.
+func scenarioEscapes(e *env) {
+	const text = "a <b> & c\u2028d </e>"
+	m := e.newModel()
+	call := acall{id: "call_1", name: "phone_tap", args: `{"ref":1,"note":"<&>\u2028"}`, extra: `{"google":{"note":"<&>"}}`}
+	rp := e.ans(answer{think: "think <x> & y", text: text, calls: []acall{call}})
+	if e.kind.name == "anthropic" || e.kind.name == "anthropic-custom" {
+		// The body as a service may write it: literal characters, a block
+		// with a null field and one without.
+		rp = reply{200, `{"id":"msg_1","type":"message","role":"assistant","stop_reason":"tool_use",` +
+			`"content":[{"type":"thinking","thinking":"think <x> & y","signature":"s<>"},` +
+			`{"type":"text","text":"a <b> & c` + "\u2028" + `d </e>","citations":null},` +
+			`{"type":"text","text":"esc <b> & \u2028 \u003c"},` +
+			`{"type":"tool_use","id":"call_1","name":"phone_tap","input":{"ref":1,"note":"<&>` + "\u2028" + `"}}],` +
+			`"usage":{"input_tokens":10,"output_tokens":5}}`}
+	}
+	e.ok(m, "1 the task; the answer has <, > and &", nil, "<task>Look & <think>.</task>", rp)
+	e.ok(m, "2 a result", []result{res("call_1", "settled <ok> & done", jpg)}, "", e.ans(answer{text: "<done/>"}))
+	e.golden("escapes")
+}
+
+// A conversation without tools: the tools are null for Chat Completions
+// and Responses, left out for Messages.
+func scenarioNoTools(e *env) {
+	e.tools = nil
+	m := e.newModel()
+	e.ok(m, "1 the task", nil, recTask, e.ans(answer{text: "Hello."}))
+	e.ok(m, "2 another message", nil, "And?", e.ans(answer{text: "Bye."}))
+	e.golden("notools")
+}
+
 var recordedScenarios = []struct {
 	name  string
 	run   func(*env)
@@ -781,6 +1020,16 @@ var recordedScenarios = []struct {
 	{"shared", scenarioShared, nil},
 	{"opencode", scenarioOpenCode, []string{"chat", "responses"}},
 	{"nokey", scenarioNoKey, nil},
+	{"trimstraddle", scenarioTrimStraddle, []string{"anthropic-custom", "chat", "responses"}},
+	{"trimshared", scenarioTrimShared, []string{"anthropic-custom", "chat", "responses"}},
+	{"trimdropped", scenarioTrimDropped, []string{"chat", "responses"}},
+	{"failtrim", scenarioFailTrim, []string{"anthropic-custom", "chat", "responses"}},
+	{"refusal", scenarioRefusal, nil},
+	{"empty", scenarioEmpty, nil},
+	{"window", scenarioWindow, []string{"anthropic", "anthropic-custom"}},
+	{"chatfirstafter", scenarioChatFirstAfter, []string{"chat"}},
+	{"escapes", scenarioEscapes, nil},
+	{"notools", scenarioNoTools, nil},
 }
 
 func TestRecordedRequests(t *testing.T) {
@@ -793,6 +1042,9 @@ func TestRecordedRequests(t *testing.T) {
 			want[sc.name+"-"+k.name+".txt"] = true
 			t.Run(sc.name+"/"+k.name, func(t *testing.T) { sc.run(newEnv(t, k)) })
 		}
+	}
+	for _, k := range kinds {
+		want["runner-"+k.name+".txt"] = true // TestRecordedRunner's
 	}
 	// A file no scenario writes is a scenario that was dropped.
 	files, _ := filepath.Glob(filepath.Join(goldenDir, "*"))
