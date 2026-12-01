@@ -36,6 +36,7 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // Defaults of a Config.
@@ -305,6 +306,9 @@ type Options struct {
 	// tools only through the Responses API; nil remembers them while the
 	// Runner runs.
 	APIs *llm.APIs
+	// TranscriptDir is the folder where each task keeps a transcript of its
+	// conversation (internal/transcript, record.go); empty keeps none.
+	TranscriptDir string
 }
 
 // Runner runs Automan's own agent, one task a phone at a time.
@@ -394,6 +398,7 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 		defer r.wg.Done()
 		defer cancel()
 		end, summary := ru.work(ctx)
+		ru.finishRecord(end, summary)
 		ru.mu.Lock()
 		now := time.Now()
 		ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
@@ -698,6 +703,12 @@ type run struct {
 	seq    int
 	specs  []llm.Tool
 	system string
+	// session is the model API's session id of the task (llm.NewSession).
+	session string
+	// rec is the task's transcript, nil when it keeps none, and tr that
+	// transcript open for the stretch that runs (record.go).
+	rec *record
+	tr  *transcript.Transcript
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
 	// all of the task's stretches: the app of the last screen, the latest

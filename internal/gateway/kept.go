@@ -66,6 +66,13 @@ func keepResult(r *Result) {
 		// of: keep none.
 		k.Screen, k.Diff, k.Full = nil, nil, false
 	}
+	if r.Scan != nil {
+		// The lines of a read are of the screens it passed; the history keeps
+		// none of them, and a field's text may be in one.
+		sv := *r.Scan
+		sv.Sections = sv.keptSections
+		k.Scan = &sv
+	}
 	r.Kept = &k
 }
 

@@ -152,6 +152,9 @@ func runApp(args []string) error {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
 		},
 		Describe: ui.DescribePilot,
+		// Each task keeps a transcript of its conversation here, on this
+		// computer only.
+		TranscriptDir: filepath.Join(dirs.Data, "transcripts"),
 		// What it used, by day, service and model, on this computer only.
 		Usage:    llm.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
 		Memories: memories,

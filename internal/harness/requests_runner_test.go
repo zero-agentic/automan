@@ -34,8 +34,10 @@ func TestRecordedRunner(t *testing.T) {
 
 var timeLine = regexp.MustCompile(`It is [^"\\]* on their computer\.`)
 
-func recordRunner(t *testing.T, k runnerKind) {
-	h := newHarness(t)
+func recordRunner(t *testing.T, k runnerKind) { recordRunnerOn(t, k, newHarness(t)) }
+
+// recordRunnerOn is recordRunner on a harness the caller made.
+func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	cfg := k.cfg(llm.AnthropicURL)
 	if k.responses {
 		h.r.opt.APIs.SetResponses(cfg.LLM())

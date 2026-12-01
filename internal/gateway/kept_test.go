@@ -335,3 +335,39 @@ func TestHasTask(t *testing.T) {
 	}
 	has(g, res.Task, false)
 }
+
+// phone_read_list's lines are of the screens it passes, which the history
+// keeps none of; the transcript keeps them without the text typed into a
+// field, while the agent's own result reads it.
+func TestKeptHidesTypedSecretsInAListRead(t *testing.T) {
+	ctx := context.Background()
+	g, hd := keptGateway(t)
+	s := pilotSession(t, g, "Sign in to the test account")
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	obs := s.Observe(ctx, ObserveRequest{})
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, obs, "Verification code"), Text: leakCode}), StatusSettled)
+	// A line OCR read from the field's pixels, and a line of the page that
+	// repeats the code.
+	hd.setObserve(func(sc *screen.Screen) {
+		sc.Elements = append(sc.Elements,
+			screen.Element{Role: screen.RoleInput, Label: "Verification code, " + leakCode, Content: leakCode, Source: screen.SourceTree,
+				Bounds: screen.Rect{X: 100, Y: 1150, W: 800, H: 120}},
+			screen.Element{Role: screen.RoleText, Label: leakCode, Source: screen.SourceOCR, Bounds: screen.Rect{X: 120, Y: 1180, W: 300, H: 50}},
+			screen.Element{Role: screen.RoleText, Label: "Sent " + leakCode + " by SMS", Source: screen.SourceTree,
+				Bounds: screen.Rect{X: 100, Y: 1400, W: 800, H: 60}})
+	})
+	res := s.ReadList(ctx, ReadListRequest{Area: &screen.Rect{X: 0, Y: 900, W: 1080, H: 900}, MaxScreens: 1})
+	if res.IsError() || res.Scan == nil || res.Kept == nil || res.Kept.Scan == nil {
+		t.Fatalf("read list: %+v", res)
+	}
+	if got := scanText(res.Scan); !strings.Contains(got, leakCode) {
+		t.Fatalf("the agent's own read lost the code:\n%s", got)
+	}
+	got := scanText(res.Kept.Scan)
+	if strings.Contains(got, leakCode) || !strings.Contains(got, SecretMask) || !strings.Contains(got, "Sent "+SecretMask+" by SMS") {
+		t.Errorf("kept read:\n%s", got)
+	}
+	if res.Kept.Scan.Lines != res.Scan.Lines || res.Kept.Scan.Pages != res.Scan.Pages {
+		t.Errorf("kept scan %+v, scan %+v", res.Kept.Scan, res.Scan)
+	}
+}

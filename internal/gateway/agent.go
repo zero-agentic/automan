@@ -332,6 +332,10 @@ type ScanView struct {
 	OutputBytes  int
 	Sections     []ScanPage
 	Continuation string
+	// keptSections are Sections as the transcript of Automan's own agent
+	// may keep them (Result.Kept): no text typed into a password or code
+	// field.
+	keptSections []ScanPage
 	// gap says why a read stopped at a gap (gapNote), for the message.
 	gap string
 	// notes are further sentences for the message: where the read

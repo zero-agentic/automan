@@ -35,6 +35,9 @@ type stretch struct {
 	idle string
 	// finished is how the model's finish call ended the task, once it did.
 	finished *finished
+	// shown and kept are the phone's screen the stretch's first message
+	// carries, as the model read it and as the transcript keeps it.
+	shown, kept string
 }
 
 // work runs the task, or its next stretch after Continue, to its end.
@@ -177,6 +180,14 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		taskID = ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
 		ru.update(func(s *Status) { s.TaskID = taskID })
 	}
+	if first {
+		ru.mu.Lock()
+		ru.session = llm.NewSession()
+		ru.mu.Unlock()
+		ru.createRecord(taskID, ru.session, memory, sch)
+	} else {
+		ru.reopenRecord(taskID)
+	}
 
 	var msg agent.Message
 	if first {
@@ -215,7 +226,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		text = joinText(text, ru.guideFor(res.text))
 		msg = agent.Message{Kind: agent.KindResume, Message: llm.Message{Text: text}}
 	}
-	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key}
+	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key, shown: res.text, kept: res.keptText()}
 	end := ru.agentFor(s).Run(ctx, msg)
 	return ru.endOf(ctx, cs, s, end)
 }
@@ -255,11 +266,14 @@ func (ru *run) agentFor(s *stretch) *agent.Agent {
 		c.Snapshot = &snap
 		pending = append(last.Pending(), pending...)
 	} else {
-		c.Session = llm.NewSession()
+		c.Session = ru.session
 	}
 	a := agent.New(c)
 	for _, m := range pending {
 		a.Steer(m)
+	}
+	if ru.tr != nil {
+		a.Subscribe(newRecorder(ru.rec, ru.tr, s.shown, s.kept).on)
 	}
 	a.Subscribe(s.on)
 	ru.agent = a

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // The tools of the MCP server the model does not get: phone_connect and
@@ -116,6 +118,9 @@ type phoneResult struct {
 	approvalID string
 	// waited is how long the call waited for the person.
 	waited time.Duration
+	// kept is what Automan's own session says of the result for the
+	// transcript (mcp.KeptMeta); nil when it said nothing.
+	kept *mcp.KeptMeta
 }
 
 // message is what a result says after its status line.
@@ -172,6 +177,31 @@ func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, arg
 	}
 }
 
+// keptOf is the result's _meta under mcp.MetaKey, nil when it has none.
+func keptOf(res *sdk.CallToolResult) *mcp.KeptMeta {
+	v, ok := res.Meta[mcp.MetaKey]
+	if !ok {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var k mcp.KeptMeta
+	if json.Unmarshal(b, &k) != nil {
+		return nil
+	}
+	return &k
+}
+
+// keptText is the result's text as the transcript keeps it.
+func (p phoneResult) keptText() string {
+	if p.kept != nil {
+		return p.kept.Kept
+	}
+	return p.text
+}
+
 func parse(res *sdk.CallToolResult) phoneResult {
 	var p phoneResult
 	var texts []string
@@ -184,6 +214,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 		}
 	}
 	p.text = strings.Join(texts, "\n")
+	p.kept = keptOf(res)
 	p.isError = res.IsError
 	first, _, _ := strings.Cut(p.text, "\n")
 	parts := strings.Split(first, " · ")

@@ -1,0 +1,417 @@
+package harness
+
+import (
+	"encoding/json"
+	"log"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/zero-agentic/automan/internal/agent"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/transcript"
+)
+
+// operatorName is the transcript header's agent: Automan's own.
+const operatorName = "operator"
+
+// A task of Automan's own agent keeps a transcript (internal/transcript),
+// so that it can be continued after Automan closed or crashed. It holds
+// what the model read and wrote, and no more than the history keeps of what
+// the phone showed: the result of each call is the one Automan's own MCP
+// session gave for it (mcp.KeptMeta), which has no text typed into a
+// password or code field and no notification; the text such a call typed is
+// in no entry, whoever writes it again (record.secrets); and no picture of
+// the phone is, only the pictures the person shared. What the person wrote
+// themselves, the task's words and their messages, stays as they wrote it,
+// as it does in the history's title for the task.
+
+// record is the transcript of one task, across its stretches.
+type record struct {
+	// path is the transcript's file.
+	path string
+	// secrets are the texts the task's calls typed into password and code
+	// fields, which no later entry may hold. They are not kept: a task
+	// that Automan restarted begins with none, and what was written
+	// before holds only the mask.
+	secrets []string
+	// tasks are the gateway tasks the transcript ran as.
+	tasks []string
+}
+
+func (rec *record) addSecret(text string) {
+	text = strings.TrimSpace(text)
+	if len([]rune(text)) >= 3 && !slices.Contains(rec.secrets, text) {
+		rec.secrets = append(rec.secrets, text)
+	}
+}
+
+// scrub takes the secrets out of s.
+func (rec *record) scrub(s string) string {
+	for _, secret := range rec.secrets {
+		s = strings.ReplaceAll(s, secret, gateway.SecretMask)
+	}
+	return s
+}
+
+// scrubAny takes the secrets out of every string of v, a decoded JSON
+// value, which it returns (maps and slices are changed in place).
+func (rec *record) scrubAny(v any) any {
+	switch v := v.(type) {
+	case string:
+		return rec.scrub(v)
+	case map[string]any:
+		for k, x := range v {
+			v[k] = rec.scrubAny(x)
+		}
+		return v
+	case []any:
+		for i, x := range v {
+			v[i] = rec.scrubAny(x)
+		}
+		return v
+	}
+	return v
+}
+
+// holds reports whether a JSON value, decoded, holds a secret in any of its
+// strings or keys. A value that is not JSON holds one if it has any at all:
+// it cannot be told.
+func (rec *record) holds(raw json.RawMessage) bool {
+	if len(raw) == 0 || len(rec.secrets) == 0 {
+		return false
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return true
+	}
+	var walk func(any) bool
+	walk = func(v any) bool {
+		switch v := v.(type) {
+		case string:
+			return rec.scrub(v) != v
+		case map[string]any:
+			for k, x := range v {
+				if rec.scrub(k) != k || walk(x) {
+					return true
+				}
+			}
+		case []any:
+			return slices.ContainsFunc(v, walk)
+		}
+		return false
+	}
+	return walk(v)
+}
+
+// clone copies a decoded JSON value.
+func clone(v any) any {
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[k] = clone(x)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = clone(x)
+		}
+		return out
+	}
+	return v
+}
+
+// createRecord starts the transcript of a task that has connected to its
+// phone, as the gateway's task taskID. It keeps none, and says so in the
+// log, when the folder fails.
+func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled) {
+	dir := ru.r.opt.TranscriptDir
+	if dir == "" {
+		return
+	}
+	ru.mu.Lock()
+	cfg := ru.st.Config
+	h := transcript.Header{
+		Agent: operatorName, Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
+		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL},
+		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
+		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
+		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
+	}
+	ru.mu.Unlock()
+	if sch != nil {
+		h.Scheduled = transcript.Scheduled{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
+	}
+	tr, err := transcript.Create(dir, h)
+	if err != nil {
+		log.Printf("harness: no transcript for the task on %s: %v", h.Device, err)
+		return
+	}
+	ru.mu.Lock()
+	ru.tr, ru.rec = tr, &record{path: tr.Path(), tasks: []string{taskID}}
+	ru.mu.Unlock()
+}
+
+// reopenRecord opens the transcript of a task that goes on (Continue) to
+// append to it, as the gateway's task taskID: a task that differs from
+// those it ran as is a new entry. A transcript that cannot be opened is
+// kept no more.
+func (ru *run) reopenRecord(taskID string) {
+	ru.mu.Lock()
+	rec := ru.rec
+	ru.mu.Unlock()
+	if rec == nil {
+		return
+	}
+	tr, err := transcript.Open(rec.path)
+	if err == nil && taskID != "" && !slices.Contains(rec.tasks, taskID) {
+		if err = tr.Append(transcript.TaskEntry(taskID)); err == nil {
+			rec.tasks = append(rec.tasks, taskID)
+		} else {
+			tr.Close()
+		}
+	}
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
+	if err != nil {
+		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
+		ru.rec = nil
+		return
+	}
+	ru.tr = tr
+}
+
+// finishRecord writes the end of a stretch, when it ended the task, and
+// closes the transcript. Closing Automan ends the stretch with no end of
+// its own: the person did not stop the task, and the next start shows it as
+// interrupted.
+func (ru *run) finishRecord(end End, summary string) {
+	ru.mu.Lock()
+	tr, rec, stopped := ru.tr, ru.rec, ru.stopped
+	ru.tr = nil
+	ru.mu.Unlock()
+	if tr == nil {
+		return
+	}
+	defer tr.Close()
+	if end == Stopped && !stopped && ru.r.ctx.Err() != nil {
+		return
+	}
+	if err := tr.Append(transcript.EndEntry(string(end), rec.scrub(summary))); err != nil {
+		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
+		return
+	}
+	tr.Sync()
+}
+
+// recorder writes the events of a stretch's agent to the transcript. It
+// holds the model's turn back until its calls have their results (a call
+// is secret only by its result), then writes the turn and its results, so
+// that an entry is on disk before the next request.
+type recorder struct {
+	rec *record
+	tr  *transcript.Transcript
+	// shown and kept are the phone's screen the stretch's first message
+	// carries, as the model read it and as the transcript keeps it.
+	shown, kept string
+
+	held    *agent.Message
+	usage   *transcript.Usage
+	ended   bool
+	results []agent.Message
+	seen    map[string]seenResult
+	broken  bool
+}
+
+// seenResult is what a call came to, from its ToolEnd.
+type seenResult struct {
+	text string
+	res  phoneResult
+}
+
+func newRecorder(rec *record, tr *transcript.Transcript, shown, kept string) *recorder {
+	return &recorder{rec: rec, tr: tr, shown: strings.TrimSpace(shown), kept: strings.TrimSpace(kept), seen: map[string]seenResult{}}
+}
+
+// on is the agent's subscriber.
+func (c *recorder) on(e agent.Event) {
+	switch e := e.(type) {
+	case agent.MessageAdded:
+		c.message(e.Message)
+	case agent.Cleared:
+		c.force()
+		c.append(transcript.ClearEntry(e.IDs))
+	case agent.TurnStart:
+		c.force()
+		c.append(transcript.SendEntry(e.ID, e.Parts))
+		c.sync()
+	case agent.State:
+		c.append(transcript.StateEntry(e.NoImages, e.Dropped))
+	case agent.TurnEnd:
+		c.usage, c.ended = transcript.UsageOf(e.Turn.Tokens), true
+		c.maybe()
+	case agent.ToolEnd:
+		res, _ := e.Result.Details.(phoneResult)
+		c.seen[e.Call.ID] = seenResult{text: e.Result.Text, res: res}
+	case agent.RunEnd:
+		c.force()
+		c.sync()
+	}
+}
+
+func (c *recorder) message(m agent.Message) {
+	switch m.Kind {
+	case agent.KindAssistant:
+		c.force()
+		c.held, c.usage, c.ended, c.results = &m, nil, false, nil
+	case agent.KindToolResult:
+		if c.held == nil {
+			c.append(c.resultEntry(m))
+			return
+		}
+		c.results = append(c.results, m)
+		c.maybe()
+	default:
+		c.force()
+		c.append(c.personEntry(m))
+	}
+}
+
+// maybe writes the held turn once the request ended and every call has its
+// result.
+func (c *recorder) maybe() {
+	if c.held != nil && c.ended && len(c.results) >= len(c.held.Calls) {
+		c.force()
+	}
+}
+
+// force writes the held turn, with the results it has.
+func (c *recorder) force() {
+	if c.held == nil {
+		return
+	}
+	m := *c.held
+	e := transcript.MessageEntry(m)
+	e.Usage = c.usage
+	e.Calls, e.Raw = c.calls(m)
+	e.Text = c.rec.scrub(m.Text)
+	if len(e.Raw) == 0 || c.rec.holds(m.Raw) || e.Text != m.Text {
+		e.Raw = nil
+	}
+	results := c.results
+	c.held, c.results = nil, nil
+	c.append(e)
+	for _, r := range results {
+		c.append(c.resultEntry(r))
+	}
+}
+
+// calls returns the calls of the model's turn as the transcript keeps them:
+// the text a secret call typed is the mask (and the key it tapped on a
+// passcode keypad is gone), and the text is a secret from now on. The
+// turn's raw blocks go when they held a call that changed, whatever the
+// length of the text.
+func (c *recorder) calls(m agent.Message) ([]transcript.Call, json.RawMessage) {
+	raw := m.Raw
+	out := make([]transcript.Call, len(m.Calls))
+	for i, call := range m.Calls {
+		args := clone(call.Args).(map[string]any)
+		if args == nil {
+			args = map[string]any{}
+		}
+		k := c.seen[call.ID].res.kept
+		changed := false
+		if call.Name == "phone_batch" {
+			if steps, _ := args["steps"].([]any); k != nil {
+				for _, j := range k.SecretSteps {
+					if j >= 0 && j < len(steps) {
+						step, _ := steps[j].(map[string]any)
+						tool, _ := step["tool"].(string)
+						changed = c.hide(step, tool) || changed
+					}
+				}
+			}
+		} else if k != nil && k.Secret {
+			changed = c.hide(args, call.Name)
+		}
+		if changed {
+			raw = nil
+		}
+		out[i] = transcript.Call{ID: call.ID, Name: call.Name, Args: args, Bad: call.Bad}
+	}
+	for i := range out {
+		out[i].Args = c.rec.scrubAny(out[i].Args).(map[string]any)
+	}
+	return out, raw
+}
+
+// hide masks what a secret step, of the tool (phone_tap or tap, ...), types,
+// and drops which key of a passcode keypad it taps, as the gateway does for
+// the history (gateway.hideSecret). It reports whether it changed anything.
+func (c *recorder) hide(args map[string]any, tool string) bool {
+	changed := false
+	if text, _ := args["text"].(string); text != "" {
+		c.rec.addSecret(text)
+		args["text"] = gateway.SecretMask
+		changed = true
+	}
+	if strings.TrimPrefix(tool, "phone_") == "tap" {
+		for _, k := range []string{"ref", "x", "y"} {
+			if _, ok := args[k]; ok {
+				delete(args, k)
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+// resultEntry is a tool result as the transcript keeps it: the result the
+// MCP session says to keep, when the model read that very result.
+func (c *recorder) resultEntry(m agent.Message) transcript.Entry {
+	e := transcript.MessageEntry(m)
+	text := m.Text
+	if s, ok := c.seen[m.CallID]; ok && s.text == m.Text && s.res.kept != nil {
+		text = s.res.kept.Kept
+	}
+	e.Text = c.rec.scrub(text)
+	return e
+}
+
+// personEntry is the entry of a message that is not the model's or a tool's:
+// the person's words stay as they wrote them, the first screen is as the
+// transcript keeps it, and Automan's own text holds no secret.
+func (c *recorder) personEntry(m agent.Message) transcript.Entry {
+	e := transcript.MessageEntry(m)
+	switch m.Kind {
+	case agent.KindTask, agent.KindResume:
+		if c.shown != "" && c.kept != c.shown {
+			e.Text = strings.ReplaceAll(e.Text, c.shown, c.kept)
+		}
+		if m.Kind == agent.KindResume {
+			e.Text = c.rec.scrub(e.Text)
+		}
+	case agent.KindSaid:
+	default:
+		e.Text = c.rec.scrub(e.Text)
+	}
+	return e
+}
+
+func (c *recorder) append(e transcript.Entry) {
+	if c.broken {
+		return
+	}
+	if err := c.tr.Append(e); err != nil {
+		c.broken = true
+		log.Printf("harness: transcript %s: %v", filepath.Base(c.rec.path), err)
+	}
+}
+
+func (c *recorder) sync() {
+	if !c.broken {
+		c.tr.Sync()
+	}
+}

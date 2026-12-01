@@ -66,6 +66,9 @@ type Limits struct {
 
 // Scheduled says what a scheduled task needs to be set up again.
 type Scheduled struct {
+	// On says the task was scheduled at all (a schedule's, run now or on
+	// time), which the system prompt tells the model.
+	On         bool   `json:"on,omitempty"`
 	Unattended bool   `json:"unattended"`
 	Condition  string `json:"condition"`
 }
@@ -82,14 +85,17 @@ type Header struct {
 	Device  string    `json:"device"`
 	// Task is the gateway task of the first stretch. Later stretches that
 	// run as another task have a TypeTask entry.
-	Task      string    `json:"task"`
-	Words     string    `json:"words"`
-	Model     Model     `json:"model"`
-	Limits    Limits    `json:"limits"`
-	NoMemory  bool      `json:"no_memory"`
-	Session   string    `json:"session"`
-	Apps      []string  `json:"apps"`
-	ReadOnly  bool      `json:"read_only"`
+	Task     string   `json:"task"`
+	Words    string   `json:"words"`
+	Model    Model    `json:"model"`
+	Limits   Limits   `json:"limits"`
+	NoMemory bool     `json:"no_memory"`
+	Session  string   `json:"session"`
+	Apps     []string `json:"apps"`
+	ReadOnly bool     `json:"read_only"`
+	// Screen says the task is about the screen the phone showed as it
+	// started (the task's own screen, not a background display).
+	Screen    bool      `json:"screen,omitempty"`
 	Scheduled Scheduled `json:"scheduled"`
 	By        string    `json:"by"`
 }

@@ -163,6 +163,12 @@ type harness struct {
 
 func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil, gopts...)
+}
+
+// newHarnessWith is newHarness with a change to the Runner's options.
+func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.Options)) *harness {
+	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	pol := policy.Default()
 	for cat, e := range demo.PolicyApps() {
@@ -182,13 +188,17 @@ func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 	srv := httptest.NewServer(h.api)
 	old := llm.AnthropicURL
 	llm.AnthropicURL = srv.URL
-	h.r = New(Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(),
+	ro := Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(),
 		Key: func(ctx context.Context, provider string) (string, error) {
 			if k := h.keys[provider]; k != "" {
 				return k, nil
 			}
 			return "", secret.ErrNotFound
-		}})
+		}}
+	if ropts != nil {
+		ropts(&ro)
+	}
+	h.r = New(ro)
 	t.Cleanup(func() {
 		h.r.Close()
 		srv.Close()

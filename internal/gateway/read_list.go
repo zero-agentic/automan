@@ -672,7 +672,7 @@ func (st *readState) take(s *screen.Screen, first bool) bool {
 		// screen of its own.
 		page--
 	}
-	if !appendScanLines(view, page, fresh, req.Direction) {
+	if !appendScanLines(view, page, fresh, req.Direction, scanMasker(s)) {
 		view.Truncated = true
 		view.Stop = "output_limit"
 		if view.Lines == 0 {
@@ -1057,11 +1057,45 @@ func tail(lines []viewportLine, n int) []viewportLine {
 	return lines
 }
 
-func appendScanLines(view *ScanView, page int, lines []viewportLine, direction string) bool {
+// scanMasker returns what shows a line of a read of s as the transcript may
+// keep it: the text typed into a password or code field hidden from the
+// field's own line, from the lines OCR read from its pixels and from every
+// other line (hideTyped hides it from the field and the OCR lines only).
+// nil when s has no such field.
+func scanMasker(s *screen.Screen) func(viewportLine) string {
+	var fields []*screen.Element
+	for i := range s.Elements {
+		if typedSecret(&s.Elements[i]) {
+			fields = append(fields, &s.Elements[i])
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return func(l viewportLine) string {
+		text := l.Text
+		for _, e := range fields {
+			switch {
+			case l.Bounds == e.Bounds:
+				text = maskContent(maskContent(text, e.Content), cleanViewportText(e.Content))
+			case l.Source == screen.SourceOCR && e.Bounds.Contains(l.Bounds.Center()):
+				text = SecretMask
+			}
+			text = scrubSecret(scrubSecret(text, e.Content), cleanViewportText(e.Content))
+		}
+		return text
+	}
+}
+
+// appendScanLines adds the lines of a new screen to view's section for the
+// page. mask, when not nil, makes the form of each line the transcript
+// keeps (view.keptSections, which mirrors Sections).
+func appendScanLines(view *ScanView, page int, lines []viewportLine, direction string, mask func(viewportLine) string) bool {
 	if len(lines) == 0 {
 		return true
 	}
 	out := make([]string, 0, len(lines))
+	kept := make([]string, 0, len(lines))
 	bytes := view.OutputBytes
 	clippedAny := false
 	for _, line := range lines {
@@ -1069,12 +1103,18 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 		if text == "" {
 			continue
 		}
+		keptText := text
+		if mask != nil {
+			keptText = strings.TrimSpace(mask(line))
+		}
 		text, clipped := truncateRunesMarked(text, 1000)
+		keptText, _ = truncateRunesMarked(keptText, 1000)
 		clippedAny = clippedAny || clipped
 		if bytes+len(text)+3 > readListOutputBytes {
 			return false
 		}
 		out = append(out, text)
+		kept = append(kept, keptText)
 		bytes += len(text) + 3
 	}
 	view.OutputBytes = bytes
@@ -1082,11 +1122,13 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 		view.Truncated = true
 	}
 	if len(out) > 0 {
-		section := ScanPage{Number: page, Lines: out}
+		section, keptSection := ScanPage{Number: page, Lines: out}, ScanPage{Number: page, Lines: kept}
 		if direction == "down" {
 			view.Sections = append([]ScanPage{section}, view.Sections...)
+			view.keptSections = append([]ScanPage{keptSection}, view.keptSections...)
 		} else {
 			view.Sections = append(view.Sections, section)
+			view.keptSections = append(view.keptSections, keptSection)
 		}
 		view.Lines += len(out)
 	}
