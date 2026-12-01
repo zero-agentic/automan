@@ -23,7 +23,12 @@ package agent
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // TokensPerDollar is the cost budget of a model whose prices llm does not
@@ -45,12 +50,72 @@ var (
 // from any goroutine, except that two Runs must not overlap. Subscribers
 // and the hooks of Config run on the goroutine of Run, one at a time.
 type Agent struct {
-	// The loop's fields are added when the loop is built.
+	cfg Config
+
+	// mu guards the fields below. It is never held while a hook, a
+	// subscriber, a tool or Send runs.
+	mu      sync.Mutex
+	running bool
+	seq     int
+	// wire, ids: the conversation as the model is given it, and the id of
+	// each message (Snapshot). Tool results join the wire when their call is
+	// answered, so that it ends at the last answer or at the last send.
+	wire []llm.Message
+	ids  []string
+	// log is the conversation as the person reads it; byID finds a message
+	// of it.
+	log  []Message
+	byID map[string]int
+	// sends maps the id of a user message of the wire to the ids of the log
+	// messages that Compose made it of, so that what clearing frees is freed
+	// in the log as well.
+	sends    map[string][]string
+	noImages bool
+	session  string
+	// queue holds the messages of Steer, follow those of FollowUp, and tail
+	// the parts that wait for the next send: guides, notes and follow-ups
+	// that no send has carried yet.
+	queue  []Message
+	follow []Message
+	tail   []Message
+	subs   []*subscription
+}
+
+type subscription struct {
+	f   func(Event)
+	off atomic.Bool
 }
 
 // New returns an agent that starts with c.Snapshot, or an empty
 // conversation. It panics when c.Send is nil.
-func New(c Config) *Agent { panic("not built") }
+func New(c Config) *Agent {
+	if c.Send == nil {
+		panic("agent: Config.Send is nil")
+	}
+	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session}
+	if s := c.Snapshot; s != nil {
+		a.wire = slices.Clone(s.Wire)
+		a.ids = slices.Clone(s.IDs)
+		for len(a.ids) < len(a.wire) {
+			a.ids = append(a.ids, "")
+		}
+		a.ids = a.ids[:len(a.wire)]
+		a.log = slices.Clone(s.Messages)
+		for i, m := range a.log {
+			a.byID[m.ID] = i
+			a.seen(m.ID)
+		}
+		for _, id := range a.ids {
+			a.seen(id)
+		}
+		a.noImages = s.NoImages
+		if s.Session != "" {
+			a.session = s.Session
+		}
+		a.tail = a.unsent()
+	}
+	return a
+}
 
 // Run sends first, and whatever else waits to be sent, to the model and goes
 // on until the run ends (End). It blocks. The loop of a turn:
@@ -110,7 +175,22 @@ func New(c Config) *Agent { panic("not built") }
 //
 // Run reports the end through RunEnd as well. It returns End{Failed,
 // ErrRunning} at once when another Run is going.
-func (a *Agent) Run(ctx context.Context, first ...Message) End { panic("not built") }
+func (a *Agent) Run(ctx context.Context, first ...Message) End {
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return End{Reason: Failed, Err: ErrRunning}
+	}
+	a.running = true
+	a.mu.Unlock()
+	r := &run{a: a, ctx: ctx, start: time.Now()}
+	end := r.loop(first)
+	a.emit(RunEnd{End: end})
+	a.mu.Lock()
+	a.running = false
+	a.mu.Unlock()
+	return end
+}
 
 // Steer adds m to the messages the model reads with its next request and
 // returns it with its id ("m<n>", from the agent's own counter), Kind
@@ -118,42 +198,101 @@ func (a *Agent) Run(ctx context.Context, first ...Message) End { panic("not buil
 // the person wrote; Config.Compose makes the model's text of it. A message
 // stays pending until a turn takes it; taking it fires MessageAdded. Steer
 // does not fire an event itself, and may be called while no Run is going.
-func (a *Agent) Steer(m Message) Message { panic("not built") }
+func (a *Agent) Steer(m Message) Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	m = a.given(m)
+	if m.Kind == "" {
+		m.Kind = KindSaid
+	}
+	a.queue = append(a.queue, m)
+	return m
+}
 
 // FollowUp queues m (given an id as Steer does) for a turn that ends with no
 // calls and no steering: one message per such turn, in order, after
 // Config.FinishTurn had nothing to say. It fires MessageAdded when taken.
-func (a *Agent) FollowUp(m Message) { panic("not built") }
+func (a *Agent) FollowUp(m Message) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	m = a.given(m)
+	if m.Kind == "" {
+		m.Kind = KindSaid
+	}
+	a.follow = append(a.follow, m)
+}
 
 // Pending returns the messages of Steer that no request has taken yet, in
 // arrival order. It never returns a message that was taken.
-func (a *Agent) Pending() []Message { panic("not built") }
+func (a *Agent) Pending() []Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.queue)
+}
 
 // Edit replaces the text of the pending message id. ErrNoMessage when
 // there is no such message, ErrRead when it was taken already. An empty
 // text is the caller's to refuse: the agent stores whatever it is given.
-func (a *Agent) Edit(id, text string) error { panic("not built") }
+func (a *Agent) Edit(id, text string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	i, err := a.pending(id)
+	if err != nil {
+		return err
+	}
+	a.queue[i].Text = text
+	return nil
+}
 
 // Withdraw removes the pending message id, with the same errors as Edit.
-func (a *Agent) Withdraw(id string) error { panic("not built") }
+func (a *Agent) Withdraw(id string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	i, err := a.pending(id)
+	if err != nil {
+		return err
+	}
+	a.queue = slices.Delete(a.queue, i, i+1)
+	return nil
+}
 
 // Messages returns a copy of the log: every message that joined the
 // conversation (those of a Snapshot's Messages first), in the order of
 // their MessageAdded.
-func (a *Agent) Messages() []Message { panic("not built") }
+func (a *Agent) Messages() []Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.log)
+}
 
 // Snapshot returns a copy of the agent's state as Config.Snapshot takes
 // it: the wire with its Cleared and Dropped marks, the id of each wire
 // message, the log, NoImages and the session. A New agent given this
 // Snapshot builds the same next request as this one.
-func (a *Agent) Snapshot() Snapshot { panic("not built") }
+func (a *Agent) Snapshot() Snapshot {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
+		NoImages: a.noImages, Session: a.session}
+}
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,
 // until the returned cancel is called (it may be called more than once).
 // A subscriber must not block, and must not call Run. Subscribers are
 // called in the order they subscribed. Events of a Run that began before
 // Subscribe are not replayed.
-func (a *Agent) Subscribe(f func(Event)) (cancel func()) { panic("not built") }
+func (a *Agent) Subscribe(f func(Event)) (cancel func()) {
+	s := &subscription{f: f}
+	a.mu.Lock()
+	a.subs = append(a.subs, s)
+	a.mu.Unlock()
+	return func() {
+		s.off.Store(true)
+		a.mu.Lock()
+		a.subs = slices.DeleteFunc(a.subs, func(o *subscription) bool { return o == s })
+		a.mu.Unlock()
+	}
+}
 
 // Limits are what a Run may use; the first one reached ends it. A zero
 // field is no limit. The caller's defaults are its own business.
