@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/transcript"
@@ -33,6 +34,14 @@ func restartHarness(t *testing.T, data, dir string) *harness {
 // closes. It returns the requests the fake service had by then.
 func cutOff(t *testing.T, h *harness, x Extra) []request {
 	t.Helper()
+	return cutOffBy(t, h, func() error {
+		return h.r.StartWith(Config{}, "pixel", "Add my usual lunch to the cart", x)
+	})
+}
+
+// cutOffBy is cutOff for a task that start begins.
+func cutOffBy(t *testing.T, h *harness, start func() error) []request {
+	t.Helper()
 	closed := make(chan struct{})
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
@@ -50,7 +59,7 @@ func cutOff(t *testing.T, h *harness, x Extra) []request {
 			return nil
 		},
 	}
-	if err := h.r.StartWith(Config{}, "pixel", "Add my usual lunch to the cart", x); err != nil {
+	if err := start(); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -259,11 +268,12 @@ func TestDismissInterruptedTask(t *testing.T) {
 	if _, ok := h2.r.Status("pixel"); ok {
 		t.Fatal("dismissed, and still there")
 	}
-	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Interrupted) {
-		t.Fatalf("transcript: %+v", info)
-	}
 	if err := h2.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {
 		t.Errorf("Continue after Dismiss: %v", err)
+	}
+	h2.r.Close() // the end is written off the caller's goroutine; Close waits for it
+	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Interrupted) {
+		t.Fatalf("transcript: %+v", info)
 	}
 	h3 := restartHarness(t, data, dir)
 	if st, ok := h3.r.Status("pixel"); ok {
@@ -284,6 +294,7 @@ func TestNewTaskEndsTheInterruptedOne(t *testing.T) {
 	if st := h.run(t, Config{}, "Look at the phone"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
+	h.r.Close() // the old task's end is written off the caller's goroutine; Close waits for it
 	infos, err := transcript.List(dir, time.Time{})
 	if err != nil || len(infos) != 2 {
 		t.Fatalf("transcripts: %d, %v", len(infos), err)
@@ -380,7 +391,7 @@ func (f *fakeTasks) marked() []string {
 // The sweep deletes a transcript, with its pictures, when every task it ran
 // as is gone from the gateway and it is older than a minute; it keeps the
 // others: a task that lives, a task it cannot ask about, one just written,
-// one Status holds, and one with no task.
+// one Status holds, and, of those with no task, one that is open and not a day old.
 func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().Add(-time.Hour)
@@ -414,6 +425,12 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	recent := write("recent", time.Now(), true, "t_gone4")
 	held = write("held", old, false, "t_gone5") // the last task of a phone, cut off: Status holds it
 	none := write("none", old, true)
+	// With no task to ask the gateway about: a transcript ended, or open for
+	// a day, goes unless Status holds it; the newest of a phone is held.
+	staleHeld := write("dup", time.Now().Add(-2*time.Hour), false)
+	stale := write("dup", time.Now().Add(-26*time.Hour), false)
+	youngHeld := write("dup2", time.Now().Add(-time.Hour), false)
+	young := write("dup2", time.Now().Add(-2*time.Hour), false)
 
 	tasks := &fakeTasks{live: map[string]bool{"t_alive": true}, fail: map[string]bool{"t_fail": true}}
 	r := New(Options{TranscriptDir: dir, Tasks: tasks})
@@ -423,9 +440,15 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	r.sweep(context.Background())
 
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
-	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "held": held, "none": none} {
+	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "held": held,
+		"staleHeld": staleHeld, "youngHeld": youngHeld, "young": young} {
 		if !exists(path) {
 			t.Errorf("%s was deleted", name)
+		}
+	}
+	for name, path := range map[string]string{"none": none, "stale": stale} {
+		if exists(path) {
+			t.Errorf("%s was kept", name)
 		}
 	}
 	if exists(strings.TrimSuffix(gone, ".jsonl") + ".files") {
@@ -460,5 +483,223 @@ func TestSweepNeedsTheGateway(t *testing.T) {
 	r.Close()
 	if _, err := os.Stat(tr.Path()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// cutContinue continues the restored task on h with text, and Automan closes
+// while the model's request is in flight.
+func cutContinue(t *testing.T, h *harness, text string) {
+	t.Helper()
+	closed := make(chan struct{})
+	h.api.turns = []func(string, *http.Request) any{
+		func(_ string, r *http.Request) any {
+			go func() {
+				h.r.Close()
+				close(closed)
+			}()
+			<-r.Context().Done()
+			return nil
+		},
+	}
+	if err := h.r.Continue("pixel", text); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-closed:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the Runner did not close")
+	}
+	h.g.Flush()
+}
+
+// A person's message sent before the agent exists gets an id the transcript
+// does not have yet, after any number of restarts.
+func TestRestartTwiceKeepsMessageIDsApart(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	cutOff(t, restartHarness(t, data, dir), Extra{})
+	cutContinue(t, restartHarness(t, data, dir), "First words")
+	cutContinue(t, restartHarness(t, data, dir), "Second words")
+
+	h := restartHarness(t, data, dir)
+	h.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
+	if err := h.r.Continue("pixel", "Third words"); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	req := h.api.requests()
+	if len(req) != 1 {
+		t.Fatalf("%d requests", len(req))
+	}
+	last := messagesOf(t, req[0])
+	for _, w := range []string{"First words", "Second words", "Third words"} {
+		if !strings.Contains(strings.Join(last, "\n"), w) {
+			t.Errorf("%q is not in the conversation", w)
+		}
+	}
+	info := onlyTranscript(t, dir)
+	if _, err := transcript.Load(info.Path, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A scheduled run nobody watched, cut off by a restart, comes back as
+// Interrupted with its schedule as it started. Continue is the person's, so
+// it makes the run theirs as it does in one process (TestScheduledContinue):
+// the model is told, the phone unlocks for it, and its tools and prompt are
+// those of the run as it started.
+func TestScheduledRunCutOffByARestart(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	h1 := restartHarness(t, data, dir)
+	cutOffBy(t, h1, func() error {
+		return h1.r.StartScheduled(Config{}, "pixel", "Check the price", Scheduled{Unattended: true, Condition: "it is under 10"})
+	})
+	if info := onlyTranscript(t, dir); info.Ended || !info.Header.Scheduled.On || !info.Header.Scheduled.Unattended || info.Header.Scheduled.Condition != "it is under 10" {
+		t.Fatalf("transcript: %+v", info)
+	}
+
+	h2 := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir }, func(o *gateway.Options) {
+		o.DataDir = data
+		o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) { return demo.PIN, nil }
+	})
+	if err := h2.g.OpenUnlockWindow("pixel", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	h2.dev.SetLocked(true)
+	st, ok := h2.r.Status("pixel")
+	if !ok || st.End != Interrupted || !st.Continuable || st.Scheduled == nil || !st.Scheduled.Unattended || st.Scheduled.Condition != "it is under 10" {
+		t.Fatalf("status after the restart: %+v, %v", st, ok)
+	}
+	if on, err := h2.dev.Locked(context.Background()); !on || err != nil {
+		t.Fatalf("the restart touched the phone: %v, %v", on, err)
+	}
+
+	h2.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t3", finishName, map[string]any{
+				"outcome": "done", "summary": "The price is 12.", conditionMet: false}))
+		},
+	}
+	if err := h2.r.Continue("pixel", "Go on"); err != nil {
+		t.Fatal(err)
+	}
+	st = h2.wait(t)
+	if st.End != Done || st.Met != nil || st.Scheduled == nil || st.Scheduled.Unattended || st.Scheduled.Condition != "" {
+		t.Fatalf("status after Continue: %+v, scheduled %+v", st, st.Scheduled)
+	}
+	req := h2.api.requests()
+	if len(req) != 1 {
+		t.Fatalf("%d requests", len(req))
+	}
+	if sys := fmt.Sprint(req[0].body["system"]); !strings.Contains(sys, "This task was scheduled") || !strings.Contains(sys, "there is no phone_handoff") {
+		t.Errorf("the system prompt is not the scheduled run's:\n%s", sys)
+	}
+	tools, _ := req[0].body["tools"].([]any)
+	for _, tl := range tools {
+		if tl, _ := tl.(map[string]any); tl["name"] == "phone_handoff" {
+			t.Error("phone_handoff offered to a run that started unattended")
+		}
+	}
+	last := messagesOf(t, req[0])
+	if text := last[len(last)-1]; !strings.Contains(text, "The person has continued it") || !strings.Contains(text, "Go on") {
+		t.Errorf("the continuing message:\n%s", text)
+	}
+	if on, _ := h2.dev.Locked(context.Background()); on {
+		t.Error("still locked for the task the person continued")
+	}
+	if s := windowSteps(h2.task(t)); len(s) != 1 || !strings.HasPrefix(s[0], "Unlocked without asking (until ") {
+		t.Errorf("steps once continued: %q", s)
+	}
+}
+
+// Dismiss returns, and the status is gone, while the transcript's end is
+// still being written; Close waits for the write.
+func TestDismissDoesNotWaitForTheFile(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	cutOff(t, restartHarness(t, data, dir), Extra{})
+	h := restartHarness(t, data, dir)
+
+	release, entered := make(chan struct{}), make(chan struct{})
+	real := endInterrupted
+	endInterrupted = func(path string) {
+		close(entered)
+		<-release
+		real(path)
+	}
+	t.Cleanup(func() { endInterrupted = real })
+
+	done := make(chan struct{})
+	go func() {
+		h.r.Dismiss("pixel")
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Dismiss waits for the transcript")
+	}
+	if _, ok := h.r.Status("pixel"); ok {
+		t.Error("dismissed, and still there")
+	}
+	<-entered
+	if info := onlyTranscript(t, dir); info.Ended {
+		t.Fatalf("the end was written before it was let go: %+v", info)
+	}
+
+	closed := make(chan struct{})
+	go func() {
+		h.r.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+		t.Fatal("Close did not wait for the transcript")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not return")
+	}
+	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Interrupted) {
+		t.Fatalf("transcript: %+v", info)
+	}
+}
+
+// A Continue that fails ends the transcript with its error; dismissing the
+// task afterwards adds no second end.
+func TestDismissAfterAFailedContinueAddsNoEnd(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	cutOff(t, restartHarness(t, data, dir), Extra{})
+	// A line the harness cannot read back, after the last good one.
+	f, err := os.OpenFile(onlyTranscript(t, dir).Path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"type":"message","kind":"weird","id":"m99","at":"2026-12-01T09:00:00Z"}` + "\n")
+	f.Close()
+
+	h := restartHarness(t, data, dir)
+	if err := h.r.Continue("pixel", "Go on"); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.End != Error {
+		t.Fatalf("status: %+v", st)
+	}
+	h.r.Dismiss("pixel")
+	h.r.Close()
+	ends := 0
+	for _, l := range transcriptLines(t, dir) {
+		if l["type"] == transcript.TypeEnd {
+			ends++
+			if l["end"] != string(Error) {
+				t.Errorf("end %v", l)
+			}
+		}
+	}
+	if ends != 1 {
+		t.Fatalf("%d ends", ends)
 	}
 }

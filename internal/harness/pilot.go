@@ -23,7 +23,6 @@
 package harness
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -399,7 +398,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	r.launch(ctx, cancel, ru)
 	r.mu.Unlock()
 	if old != nil {
-		old.abandon()
+		r.abandon(old)
 	}
 	r.notify()
 	return ru, nil
@@ -678,7 +677,7 @@ func (r *Runner) Dismiss(device string) {
 	}
 	r.mu.Unlock()
 	if gone != nil {
-		gone.abandon()
+		r.abandon(gone)
 	}
 	r.notify()
 }
@@ -732,10 +731,8 @@ type run struct {
 	rec *record
 	tr  *transcript.Transcript
 	// restored is set for a task made from its transcript at start, until
-	// Continue loads it (resume.go); earlyID is the prefix of the ids of the
-	// messages sent before the agent exists, "m" unless restored.
+	// Continue loads it (resume.go).
 	restored *restored
-	earlyID  string
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
 	// all of the task's stretches: the app of the last screen, the latest
@@ -786,8 +783,7 @@ func (ru *run) addLocked(text, from string, quotes []string) Message {
 		m = ru.agent.Steer(m)
 	} else {
 		ru.seq++
-		prefix := cmp.Or(ru.earlyID, "m")
-		m.ID, m.Kind, m.At = fmt.Sprintf("%s%d", prefix, ru.seq), agent.KindSaid, time.Now()
+		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", ru.seq), agent.KindSaid, time.Now()
 		ru.early = append(ru.early, m)
 	}
 	ru.changedLocked()

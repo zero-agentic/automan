@@ -137,3 +137,49 @@ func TestKeptMetaOnlyForTheBuiltinSession(t *testing.T) {
 		t.Errorf("type over HTTP has _meta %+v", res.Meta)
 	}
 }
+
+// A result of Automan's own agent that the gateway made no kept form for (the
+// SDK refused the arguments) still carries one: no more than its status, and
+// secret when the call may have typed. Other sessions get none.
+func TestKeptMetaForAResultTheGatewayDidNotMake(t *testing.T) {
+	h := keptHarness(t)
+	own := h.builtin(t)
+	long := strings.Repeat(keptPassword, 2000)
+	res := callResult(t, own, "phone_type", map[string]any{"text": long})
+	if !res.IsError {
+		t.Fatalf("a text over the limit was accepted: %s", textOf(res))
+	}
+	m := meta(t, res)
+	if m == nil || m["secret"] != true || strings.Contains(m["kept"].(string), keptPassword) || m["kept"] == "" {
+		t.Fatalf("type: text\n%.200s\n_meta %+v", textOf(res), res.Meta)
+	}
+	res = callResult(t, own, "phone_batch", map[string]any{"steps": []map[string]any{
+		{"tool": "tap", "ref": 1}, {"tool": "type", "text": keptPassword}, {"tool": "tap", "ref": 2}, {"tool": "tap", "ref": "x"},
+	}})
+	if !res.IsError {
+		t.Fatalf("a bad step was accepted: %s", textOf(res))
+	}
+	m = meta(t, res)
+	steps, _ := m["secret_steps"].([]any)
+	if m == nil || strings.Contains(m["kept"].(string), keptPassword) || len(steps) != 3 || steps[0] != float64(1) || steps[2] != float64(3) {
+		t.Fatalf("batch: text\n%.200s\n_meta %+v", textOf(res), res.Meta)
+	}
+
+	c := h.connect(t, "claude-code")
+	if res := callResult(t, c.cs, "phone_type", map[string]any{"text": long}); meta(t, res) != nil {
+		t.Errorf("a refused call over stdio has _meta %+v", res.Meta)
+	}
+}
+
+func TestMaybeSecretSteps(t *testing.T) {
+	steps := []any{
+		map[string]any{"tool": "tap", "ref": 1.0}, map[string]any{"tool": "phone_type", "text": "x"},
+		map[string]any{"tool": "tap", "ref": 2.0}, map[string]any{"tool": "swipe"}, "bad", map[string]any{"tool": "type"},
+	}
+	if got := MaybeSecretSteps(steps); len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 5 {
+		t.Errorf("secret steps %v", got)
+	}
+	if got := MaybeSecretSteps(nil); got != nil {
+		t.Errorf("secret steps of none: %v", got)
+	}
+}

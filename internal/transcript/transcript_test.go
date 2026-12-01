@@ -651,12 +651,59 @@ func TestOpenContinues(t *testing.T) {
 	if tr.Header().Words != "open Clock" {
 		t.Errorf("header %+v", tr.Header())
 	}
+	if !tr.Ended() {
+		t.Error("an ended transcript opened as not ended")
+	}
 	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
+	if tr.Ended() {
+		t.Error("still ended after a message")
+	}
+	appendAll(t, tr, EndEntry("done", "again"))
+	if !tr.Ended() {
+		t.Error("not ended after an end")
+	}
 	l, err := Load(tr.Path(), nil)
-	if err != nil || l.Ended || len(l.Snapshot.Messages) != 2 {
+	if err != nil || !l.Ended || len(l.Snapshot.Messages) != 2 {
 		t.Errorf("%+v %v", l, err)
 	}
 	if _, err := Open(filepath.Join(t.TempDir(), "none.jsonl")); err == nil {
 		t.Error("opened what is not there")
+	}
+}
+
+// Open cuts a stub a crash left, through a handle that may append only
+// (which on Windows may not set the end of the file), and Stat tells the
+// highest message number for the next id.
+func TestOpenCutsTheStub(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"), assistant("m7", "ok"))...)
+	appendAll(t, tr, SendEntry("m9", []string{"m1"}))
+	appendAll(t, tr, msgs(user("e12", agent.KindSaid, "words"))...)
+	tr.Close()
+	good, err := os.ReadFile(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(tr.Path(), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"type":"message","kind":"said","id":"m40","at":"2026`)
+	f.Close()
+
+	if info, err := Stat(tr.Path()); err != nil || info.Seq != 9 {
+		t.Fatalf("stat: %+v, %v", info, err)
+	}
+	tr2, err := Open(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr2.Close()
+	if cut, _ := os.ReadFile(tr.Path()); !bytes.Equal(cut, good) {
+		t.Fatalf("the stub stays: %q", cut[len(good):])
+	}
+	appendAll(t, tr2, msgs(user("m10", agent.KindNote, "after"))...)
+	if info, err := Stat(tr.Path()); err != nil || info.Seq != 10 {
+		t.Fatalf("stat after: %+v, %v", info, err)
 	}
 }

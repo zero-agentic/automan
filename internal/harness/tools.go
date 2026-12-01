@@ -194,14 +194,6 @@ func keptOf(res *sdk.CallToolResult) *mcp.KeptMeta {
 	return &k
 }
 
-// keptText is the result's text as the transcript keeps it.
-func (p phoneResult) keptText() string {
-	if p.kept != nil {
-		return p.kept.Kept
-	}
-	return p.text
-}
-
 func parse(res *sdk.CallToolResult) phoneResult {
 	var p phoneResult
 	var texts []string

@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"fmt"
 	"image/jpeg"
 	"strings"
@@ -46,6 +48,87 @@ type KeptMeta struct {
 	Kept        string `json:"kept"`
 	Secret      bool   `json:"secret,omitempty"`
 	SecretSteps []int  `json:"secret_steps,omitempty"`
+}
+
+// MaybeSecretSteps are the steps of a phone_batch's arguments that may carry
+// a secret when the gateway could not say which (a result without a kept
+// form): every type step and every tap after one, as a passcode keypad is
+// tapped. Steps are as the call's JSON decoded them.
+func MaybeSecretSteps(steps []any) []int {
+	var out []int
+	typed := false
+	for i, v := range steps {
+		step, _ := v.(map[string]any)
+		switch tool, _ := step["tool"].(string); strings.TrimPrefix(tool, "phone_") {
+		case "type":
+			out = append(out, i)
+			typed = true
+		case "tap":
+			if typed {
+				out = append(out, i)
+			}
+		}
+	}
+	return out
+}
+
+// firstText is the text of the first text content of res.
+func firstText(res *sdk.CallToolResult) string {
+	for _, c := range res.Content {
+		if t, ok := c.(*sdk.TextContent); ok {
+			return t.Text
+		}
+	}
+	return ""
+}
+
+// keepSafely makes every tool result of Automan's own agent's session carry
+// a kept form (KeptMeta), so that the transcript never has to guess: a
+// result the gateway made none for (the SDK's own errors, a call that ended
+// before its screen was read) is kept as its status line alone ("error:
+// internal" for an error), and is secret when the call may have typed.
+func (s *Server) keepSafely(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		res, err := next(ctx, method, req)
+		call, ok := req.(*sdk.CallToolRequest)
+		out, isResult := res.(*sdk.CallToolResult)
+		if err != nil || !ok || !isResult || out == nil {
+			return res, err
+		}
+		if _, kept := out.Meta[MetaKey]; kept {
+			return res, err
+		}
+		s.mu.Lock()
+		_, builtin := s.builtin[call.Session]
+		s.mu.Unlock()
+		if !builtin {
+			return res, err
+		}
+		m := KeptMeta{}
+		switch {
+		case out.IsError:
+			// The text of an error of the SDK's may quote what was sent.
+			m.Kept = "error: internal"
+		default:
+			m.Kept, _, _ = strings.Cut(firstText(out), "\n")
+		}
+		switch call.Params.Name {
+		case "phone_type":
+			m.Secret = true
+		case "phone_batch":
+			var in struct {
+				Steps []any `json:"steps"`
+			}
+			if json.Unmarshal(call.Params.Arguments, &in) == nil {
+				m.SecretSteps = MaybeSecretSteps(in.Steps)
+			}
+		}
+		if out.Meta == nil {
+			out.Meta = sdk.Meta{}
+		}
+		out.Meta[MetaKey] = m
+		return res, err
+	}
 }
 
 func keptMeta(res *gateway.Result) sdk.Meta {

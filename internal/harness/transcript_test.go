@@ -16,6 +16,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -387,5 +388,70 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 	info := onlyTranscript(t, dir)
 	if !info.Ended || info.End != string(Stopped) {
 		t.Fatalf("transcript: %+v", info)
+	}
+}
+
+// A call whose result never got a kept form (it failed, or a Stop cut it off
+// while it typed) is written as if it was secret: the typed text is the
+// mask, for phone_type and for the type steps of a phone_batch (and the taps
+// after one, which may press a passcode keypad).
+func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
+	const code = "482913"
+	tr, err := transcript.Create(t.TempDir(), transcript.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	rec := &record{path: tr.Path()}
+	c := newRecorder(rec, tr, "", "")
+
+	turn := func(id string, calls ...llm.Call) {
+		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: llm.Message{Role: llm.RoleAssistant, Calls: calls}}})
+		c.on(agent.TurnEnd{Turn: &llm.Turn{}})
+		for _, call := range calls {
+			c.on(agent.MessageAdded{Message: agent.Message{ID: "r" + call.ID, Kind: agent.KindToolResult,
+				Message: llm.Message{Role: llm.RoleTool, CallID: call.ID, IsError: true, Text: "error: internal\ncontext canceled"}}})
+		}
+	}
+	turn("1", llm.Call{ID: "c1", Name: "phone_type", Args: map[string]any{"ref": 7.0, "text": code}})
+	turn("2", llm.Call{ID: "c2", Name: "phone_batch", Args: map[string]any{"steps": []any{
+		map[string]any{"tool": "tap", "ref": 3.0},
+		map[string]any{"tool": "type", "text": code + "9"},
+		map[string]any{"tool": "tap", "ref": 4.0},
+	}}})
+	c.on(agent.RunEnd{})
+
+	b, err := os.ReadFile(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), code) {
+		t.Fatalf("the typed text is in the transcript:\n%s", b)
+	}
+	var typed, batch transcript.Call
+	l, err := transcript.Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range l.Snapshot.Messages {
+		for _, call := range m.Calls {
+			switch call.ID {
+			case "c1":
+				typed = transcript.Call{Args: call.Args}
+			case "c2":
+				batch = transcript.Call{Args: call.Args}
+			}
+		}
+	}
+	if typed.Args["text"] != gateway.SecretMask {
+		t.Errorf("phone_type args %v", typed.Args)
+	}
+	steps, _ := batch.Args["steps"].([]any)
+	if len(steps) != 3 || steps[1].(map[string]any)["text"] != gateway.SecretMask || steps[0].(map[string]any)["ref"] == nil ||
+		steps[2].(map[string]any)["ref"] != nil {
+		t.Errorf("phone_batch steps %v", steps)
+	}
+	if got := rec.secrets; len(got) != 2 {
+		t.Errorf("secrets %v", got)
 	}
 }

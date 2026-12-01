@@ -43,6 +43,10 @@ const (
 	// begun, which the gateway may not have written yet, is not taken for
 	// gone.
 	sweepAfter = time.Minute
+	// noTaskAfter is how long a transcript with no task, which the gateway
+	// cannot say is gone, may lie open (a task cut off that nobody continued
+	// or dismissed) before the sweep deletes it.
+	noTaskAfter = 24 * time.Hour
 )
 
 // restored says a run was made from a transcript at start: it holds no
@@ -114,14 +118,17 @@ func (r *Runner) restoredRun(in transcript.Info) *run {
 	}
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},
 		rec: &record{path: in.Path, tasks: in.Tasks}, restored: &restored{path: in.Path, sched: sch},
-		// Ids the agent's own count must not meet: the transcript has its m<n>.
-		earlyID: "e"}
+		// The messages sent before the agent exists are numbered above the
+		// transcript's own.
+		seq: in.Seq}
 }
 
 // abandon is what happens to a run that is forgotten (Dismiss, or a new
 // task on its phone): a task that was cut off and never continued ends, as
-// interrupted, so that no later start offers it again.
-func (ru *run) abandon() {
+// interrupted, so that no later start offers it again. The file work goes on
+// a goroutine of its own, which Close waits for, so that the caller (the
+// person's window) does not wait for the disk.
+func (r *Runner) abandon(ru *run) {
 	ru.mu.Lock()
 	rs := ru.restored
 	ru.restored = nil
@@ -129,14 +136,35 @@ func (ru *run) abandon() {
 	if rs == nil {
 		return
 	}
-	tr, err := transcript.Open(rs.path)
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		endInterrupted(rs.path)
+		return
+	}
+	r.wg.Add(1)
+	r.mu.Unlock()
+	go func() {
+		defer r.wg.Done()
+		endInterrupted(rs.path)
+	}()
+}
+
+// endInterrupted appends the end of a task that was cut off to its
+// transcript, unless the transcript ended already (a Continue that failed
+// wrote its own). It is a variable for the tests to slow down.
+var endInterrupted = func(path string) {
+	tr, err := transcript.Open(path)
 	if err != nil {
-		log.Printf("harness: transcript %s: %v", filepath.Base(rs.path), err)
+		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
 		return
 	}
 	defer tr.Close()
+	if tr.Ended() {
+		return
+	}
 	if err := tr.Append(transcript.EndEntry(string(Interrupted), "")); err != nil {
-		log.Printf("harness: transcript %s: %v", filepath.Base(rs.path), err)
+		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
 	}
 }
 
@@ -160,7 +188,8 @@ func (r *Runner) sweeping() {
 // sweep deletes the transcripts, with their pictures, whose tasks the
 // gateway has all let go (Tasks.HasTask), but not one of a task Status still
 // holds, one written in the last minute, or one whose tasks it could not ask
-// about. A transcript with no task is kept.
+// about. A transcript with no task, which the gateway cannot be asked
+// about, goes when it has ended or has lain open for a day.
 func (r *Runner) sweep(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
@@ -174,7 +203,10 @@ func (r *Runner) sweep(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if held[in.Path] || time.Since(in.Last) < sweepAfter || len(in.Tasks) == 0 {
+		if held[in.Path] || time.Since(in.Last) < sweepAfter {
+			continue
+		}
+		if len(in.Tasks) == 0 && !in.Ended && time.Since(in.Last) < noTaskAfter {
 			continue
 		}
 		gone := true

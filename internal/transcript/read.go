@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,6 +37,9 @@ type Info struct {
 	Summary string
 	// Last is the time of the last entry (the header's when there is none).
 	Last time.Time
+	// Seq is the highest number N among the ids "mN" of the messages and
+	// sends: a new message of the conversation must be numbered above it.
+	Seq int
 	// Turns and Results count the model's turns and the tool results, and
 	// Tokens sums their usage.
 	Turns, Results int
@@ -193,7 +197,10 @@ func (s *infoScan) line(b []byte) error {
 		if !slices.Contains(s.info.Tasks, e.Task) {
 			s.info.Tasks = append(s.info.Tasks, e.Task)
 		}
+	case TypeSend:
+		s.info.Seq = max(s.info.Seq, seqOf(b))
 	case TypeMessage:
+		s.info.Seq = max(s.info.Seq, seqOf(b))
 		switch {
 		case bytes.HasPrefix(b, []byte(`{"type":"message","kind":"assistant"`)):
 			var e struct {
@@ -211,6 +218,25 @@ func (s *infoScan) line(b []byte) error {
 		}
 	}
 	return nil
+}
+
+// seqOf is N of the id "mN" of a message or send line, 0 when it has no such
+// id. The id is among the first fields, so only the start of the line is read.
+func seqOf(line []byte) int {
+	head := line[:min(len(line), 96)]
+	_, rest, ok := bytes.Cut(head, []byte(`"id":"m`))
+	if !ok {
+		return 0
+	}
+	end := bytes.IndexByte(rest, '"')
+	if end < 0 {
+		return 0
+	}
+	n, err := strconv.Atoi(string(rest[:end]))
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 func (s *infoScan) done() (Info, error) {

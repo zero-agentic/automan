@@ -236,7 +236,11 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		text = joinText(text, ru.guideFor(res.text))
 		msg = agent.Message{Kind: agent.KindResume, Message: llm.Message{Text: text}}
 	}
-	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key, shown: res.text, kept: res.keptText()}
+	keptScreen := res.text
+	if res.kept != nil {
+		keptScreen = res.kept.Kept
+	}
+	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key, shown: res.text, kept: keptScreen}
 	a, err := ru.agentFor(s)
 	if err != nil {
 		return ru.ended(ctx, cs, err)

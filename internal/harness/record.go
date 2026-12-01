@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -17,12 +18,13 @@ const operatorName = "operator"
 
 // A task of Automan's own agent keeps a transcript (internal/transcript),
 // so that it can be continued after Automan closed or crashed. It holds
-// what the model read and wrote, and no more than the history keeps of what
-// the phone showed: the result of each call is the one Automan's own MCP
+// what the model read and wrote, the screen text included, which the history
+// does not keep in full: the result of each call is the one Automan's own MCP
 // session gave for it (mcp.KeptMeta), which has no text typed into a
 // password or code field and no notification; the text such a call typed is
-// in no entry, whoever writes it again (record.secrets); and no picture of
-// the phone is, only the pictures the person shared. What the person wrote
+// in no entry, whoever writes it again (record.secrets), and a call whose
+// result has no kept form is taken for a secret one if it typed; and no
+// picture of the phone is, only the pictures the person shared. What the person wrote
 // themselves, the task's words and their messages, stays as they wrote it,
 // as it does in the history's title for the task.
 
@@ -321,19 +323,31 @@ func (c *recorder) calls(m agent.Message) ([]transcript.Call, json.RawMessage) {
 		if args == nil {
 			args = map[string]any{}
 		}
+		// A call whose result has no kept form (the call failed, or Stop
+		// cut it off) is judged by what it asked for: any type may have
+		// typed a secret.
 		k := c.seen[call.ID].res.kept
+		if k == nil {
+			k = &mcp.KeptMeta{}
+			switch call.Name {
+			case "phone_type":
+				k.Secret = true
+			case "phone_batch":
+				steps, _ := args["steps"].([]any)
+				k.SecretSteps = mcp.MaybeSecretSteps(steps)
+			}
+		}
 		changed := false
 		if call.Name == "phone_batch" {
-			if steps, _ := args["steps"].([]any); k != nil {
-				for _, j := range k.SecretSteps {
-					if j >= 0 && j < len(steps) {
-						step, _ := steps[j].(map[string]any)
-						tool, _ := step["tool"].(string)
-						changed = c.hide(step, tool) || changed
-					}
+			steps, _ := args["steps"].([]any)
+			for _, j := range k.SecretSteps {
+				if j >= 0 && j < len(steps) {
+					step, _ := steps[j].(map[string]any)
+					tool, _ := step["tool"].(string)
+					changed = c.hide(step, tool) || changed
 				}
 			}
-		} else if k != nil && k.Secret {
+		} else if k.Secret {
 			changed = c.hide(args, call.Name)
 		}
 		if changed {

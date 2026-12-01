@@ -77,6 +77,7 @@ func (s *Server) newSDK(remote bool) *sdk.Server {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "automan", Title: "Automan", Version: s.version},
 		&sdk.ServerOptions{Instructions: Instructions, Capabilities: &sdk.ServerCapabilities{}})
 	s.addTools(srv, remote)
+	srv.AddReceivingMiddleware(s.keepSafely)
 	s.mu.Lock()
 	srv.AddReceivingMiddleware(s.middleware...)
 	s.mu.Unlock()

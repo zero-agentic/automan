@@ -121,6 +121,7 @@ type Transcript struct {
 	size     int64 // the length of the file's good part
 	pictures int   // the number of the last picture saved
 	err      error // a failure that left the file in doubt
+	ended    bool  // the last entry is a TypeEnd
 }
 
 // Create makes the transcript of h in dir (the transcripts folder), which
@@ -165,7 +166,9 @@ func Create(dir string, h Header) (*Transcript, error) {
 }
 
 // Open opens the transcript at path to append to it, as Continue does after
-// a restart. A last line cut off by a crash is cut off the file first.
+// a restart. A last line cut off by a crash is cut off the file first, by
+// path and not through the handle: on Windows a handle opened with
+// os.O_APPEND has no right to set the end of the file.
 func Open(path string) (*Transcript, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_APPEND, 0)
 	if err != nil {
@@ -173,20 +176,21 @@ func Open(path string) (*Transcript, error) {
 	}
 	s := &infoScan{}
 	kept, err := scan(f, s.line)
-	if err == nil && s.info.Header.ID == "" {
-		err = ErrNoHeader
+	var info Info
+	if err == nil {
+		info, err = s.done()
 	}
 	if err == nil {
 		var st os.FileInfo
 		if st, err = f.Stat(); err == nil && st.Size() > kept {
-			err = f.Truncate(kept)
+			err = os.Truncate(path, kept)
 		}
 	}
 	if err != nil {
 		f.Close()
 		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
-	t := &Transcript{path: path, header: s.info.Header, f: f, size: kept}
+	t := &Transcript{path: path, header: info.Header, f: f, size: kept, ended: info.Ended}
 	if names, err := os.ReadDir(filesDir(path)); err == nil {
 		for _, n := range names {
 			if i, err := strconv.Atoi(strings.TrimSuffix(n.Name(), filepath.Ext(n.Name()))); err == nil {
@@ -243,14 +247,23 @@ func (t *Transcript) Append(e Entry) error {
 	n, err := t.f.Write(line)
 	if err != nil {
 		if n > 0 {
-			if terr := t.f.Truncate(t.size); terr != nil {
+			if terr := os.Truncate(t.path, t.size); terr != nil {
 				t.err = fmt.Errorf("transcript: %s: %w", filepath.Base(t.path), errors.Join(err, terr))
 			}
 		}
 		return err
 	}
 	t.size += int64(n)
+	t.ended = e.Type == TypeEnd
 	return nil
+}
+
+// Ended reports whether the last entry is a TypeEnd (Info.Ended), counting
+// what was appended since Open.
+func (t *Transcript) Ended() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.ended
 }
 
 // Sync makes what was appended survive a crash.
