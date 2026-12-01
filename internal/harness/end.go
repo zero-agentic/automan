@@ -30,6 +30,9 @@ const (
 	// Cancelled: the agent that handed Automan the task (Status.By)
 	// cancelled it (Runner.Cancel).
 	Cancelled End = "cancelled"
+	// Interrupted: Automan closed or crashed while the task ran; its
+	// transcript has no end, and the person may continue it.
+	Interrupted End = "interrupted"
 )
 
 // endOf is how the task ends after the agent's run did, with the summary
