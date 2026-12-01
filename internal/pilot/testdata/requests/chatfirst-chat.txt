@@ -1,0 +1,649 @@
+# 1 Chat Completions refuses the tools, Responses answers
+
+=== request 1
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {
+      "role": "user",
+      "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwQF"}},
+        {"type": "text", "text": "First words."}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 2
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_text", "text": "First words."}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 2 the conversation stays on Responses
+
+=== request 3
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_text", "text": "First words."}
+      ]
+    },
+    {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "ready"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 3 the next conversation of the service starts on Responses
+
+=== request 4
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [{"role": "user", "content": "Second task."}],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 4 Chat Completions refuses, Responses fails for a reason of its own
+
+=== request 5
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "First words."}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 6
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [{"role": "user", "content": "First words."}],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 5 continued: Responses gets both messages
+
+=== request 7
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "First words."},
+    {"role": "user", "content": "More words."}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 8
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [{"role": "user", "content": "First words.\n\nMore words."}],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 6 a refusal for another reason
+
+=== request 9
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "Hi."}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 7 continued on Chat Completions
+
+=== request 10
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "Hi."},
+    {"role": "user", "content": "Hi again."}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 8 no Responses API at the address
+
+=== request 11
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "Hello."}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+=== request 12
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [{"role": "user", "content": "Hello."}],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "kimi-k2",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+# 1 the task
+
+=== request 1
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Content-Type: application/json
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    }
+  ]
+}
+
+# 2 a result
+
+=== request 2
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Content-Type: application/json
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "settled"}]}]
+    }
+  ]
+}

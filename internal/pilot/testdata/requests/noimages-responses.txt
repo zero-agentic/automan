@@ -1,0 +1,456 @@
+# 1 the task
+
+=== request 1
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 2 a screenshot, taken
+
+=== request 2
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 3 a screenshot with a message, refused, then sent again without pictures
+
+=== request 3
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "arguments": "{\"ref\":2}",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {"type": "input_text", "text": "Keep it short."}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+=== request 4
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "arguments": "{\"ref\":2}",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 4 the person's picture and a screenshot, none sent
+
+=== request 5
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "arguments": "{\"ref\":2}",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "arguments": "{\"ref\":3}",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
+    {"role": "user", "content": "Hurry."}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 5 a result
+
+=== request 6
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {
+      "arguments": "{\"ref\":1}",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
+    {
+      "arguments": "{\"ref\":2}",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
+    {
+      "role": "user",
+      "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
+    },
+    {
+      "arguments": "{\"ref\":3}",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
+    {"role": "user", "content": "Hurry."},
+    {
+      "arguments": "{\"ref\":4}",
+      "call_id": "call_4",
+      "name": "phone_tap",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_4", "output": "settled"}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}

@@ -1,0 +1,447 @@
+# 1 the task with two pictures
+
+=== request 1
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    }
+  ]
+}
+
+# 2 a picture, a screenshot and a message
+
+=== request 2
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "text", "text": "Here is another picture."}
+      ]
+    }
+  ]
+}
+
+# 3 a picture and a message, no screenshot
+
+=== request 3
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "text", "text": "Here is another picture."}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "settled"}]},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}},
+        {"type": "text", "text": "And one more."}
+      ]
+    }
+  ]
+}
+
+# 4 a picture waits: there is no message
+
+=== request 4
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "text", "text": "Here is another picture."}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "settled"}]},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}},
+        {"type": "text", "text": "And one more."}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_3",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+# 5 the picture goes with the next message
+
+=== request 5
+POST /v1/messages
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+X-Api-Key: <KEY 1>
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
+        {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_1",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "text", "text": "Here is another picture."}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "settled"}]},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}},
+        {"type": "text", "text": "And one more."}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_3",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "call_4", "content": [{"type": "text", "text": "settled"}]},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
+        {"type": "text", "text": "The one from before."}
+      ]
+    }
+  ]
+}
