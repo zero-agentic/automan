@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 func TestExtraPrompt(t *testing.T) {
@@ -126,7 +128,7 @@ func TestOpenAIAttach(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Config{Provider: OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o := newTestConv(Config{Provider: llm.OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
 	o.attach(lmImage{Data: []byte{1, 2}, MIME: "image/png"})
 	if _, err := o.send(context.Background(), nil, "The task"); err != nil {
 		t.Fatal(err)

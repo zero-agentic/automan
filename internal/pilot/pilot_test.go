@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -21,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -179,7 +179,7 @@ func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{g: g, dev: dev, api: &fakeAPI{t: t}, keys: map[string]string{Anthropic: testKey, OpenAI: testKey}}
+	h := &harness{g: g, dev: dev, api: &fakeAPI{t: t}, keys: map[string]string{llm.Anthropic: testKey, llm.OpenAI: testKey}}
 	srv := httptest.NewServer(h.api)
 	old := anthropicURL
 	anthropicURL = srv.URL
@@ -725,7 +725,7 @@ func TestStartErrors(t *testing.T) {
 	if err := r.Start(Config{}, "pixel", "  "); err != ErrNoTask {
 		t.Fatalf("no task: %v", err)
 	}
-	if err := r.Start(Config{Service: CustomOpenAI}, "pixel", "Do it"); err != ErrNoModel {
+	if err := r.Start(Config{Service: llm.CustomOpenAI}, "pixel", "Do it"); err != ErrNoModel {
 		t.Fatalf("no model: %v", err)
 	}
 	r.Close()
@@ -838,8 +838,8 @@ func TestOpenAI(t *testing.T) {
 			return toolCall("c2", finishName, map[string]any{"outcome": "done", "summary": "Opened Dinely."})
 		},
 	}
-	h.keys[OpenAI] = "sk-openai-test"
-	st := h.run(t, Config{Service: CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}, "Open Dinely")
+	h.keys[llm.OpenAI] = "sk-openai-test"
+	st := h.run(t, Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}, "Open Dinely")
 	if st.End != Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -877,7 +877,7 @@ func TestOpenCodeSession(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))}, nil
 	})}
-	cfg := Config{Provider: OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
+	cfg := Config{Provider: llm.OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
 	o := newTestConv(cfg, "k", hc, "sys", nil, nil)
 	for range 2 {
 		if _, err := o.send(context.Background(), nil, "hi"); err != nil {
@@ -891,7 +891,7 @@ func TestOpenCodeSession(t *testing.T) {
 		t.Fatal("two tasks share a session")
 	}
 	got = nil
-	o = newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
+	o = newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
 	if _, err := o.send(context.Background(), nil, "hi"); err != nil || len(got) != 1 || got[0] != "" {
 		t.Fatalf("err %v, sessions %q", err, got)
 	}
@@ -913,7 +913,7 @@ func TestOpenAIExtraContent(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
-	o := newTestConv(Config{Provider: OpenAI, Model: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
+	o := newTestConv(Config{Provider: llm.OpenAI, Model: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
 	if err != nil || len(tn.Message.Calls) != 1 {
 		t.Fatalf("first turn: %+v, %v", tn, err)
@@ -948,7 +948,7 @@ func TestOpenAIImages(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Config{Provider: OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o := newTestConv(Config{Provider: llm.OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
 	o.msgs = append(o.msgs, lmMessage{Role: lmRoleAssistant, Calls: []lmCall{{ID: "c1"}}, API: apiChat})
 	tr, err := o.send(context.Background(), []lmMessage{toolMsg("c1", "settled", lmImage{Data: []byte{1, 2, 3}, MIME: "image/jpeg"})}, "")
 	if err != nil || tr.Message.Text != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
@@ -973,11 +973,11 @@ func TestOpenAIRetries(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o := newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
 	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text != "ok" || n != 2 {
 		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
 	}
-	o = newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
+	o = newTestConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		w.Write([]byte(`{"error":"no such model"}`))
@@ -1005,7 +1005,7 @@ func TestClearOld(t *testing.T) {
 		return out
 	}
 
-	custom := lmModel{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
+	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
 	if !anthropicTrims(custom) {
 		t.Fatal("no trimming for a model of another maker")
 	}
@@ -1014,13 +1014,13 @@ func TestClearOld(t *testing.T) {
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
-	if claude := (lmModel{Provider: Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}); anthropicTrims(claude) {
+	if claude := (llm.Model{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}); anthropicTrims(claude) {
 		t.Fatal("a Claude model's history edited")
 	}
 
 	// Chat Completions: all but the last five results, none before the
 	// size passes keepChars.
-	chat := lmModel{Provider: OpenAI, Name: "m"}
+	chat := llm.Model{Provider: llm.OpenAI, Name: "m"}
 	msgs = tools(6)
 	lmClearOld(chat, msgs, false)
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
@@ -1033,33 +1033,12 @@ func TestClearOld(t *testing.T) {
 	}
 }
 
-func TestPrices(t *testing.T) {
-	for model, want := range map[string]float64{"claude-opus-5-5": 4, "claude-opus-5": 5, "claude-sonnet-5-5-20261001": 2, "claude-haiku-5-5": 0.10} {
-		// Per million tokens, counted on 10,000.
-		p, ok := priceOf(lmModel{Provider: Anthropic, Name: model})
-		if got := p.cost(lmTokens{Input: 10_000}) * 100; !ok || math.Abs(got-want) > 1e-9 {
-			t.Errorf("%s: %v %v", model, got, ok)
-		}
-	}
-	// Haiku 5.5 costs 5 times as much once a prompt is over 100K tokens.
-	p, _ := priceOf(lmModel{Provider: Anthropic, Name: "claude-haiku-5-5"})
-	if got := p.cost(lmTokens{Input: 50_000, CacheRead: 60_000}); math.Abs(got-(50_000*0.50+60_000*0.05)/1e6) > 1e-9 {
-		t.Errorf("Haiku 5.5 above 100K tokens: %v", got)
-	}
-	if _, ok := priceOf(lmModel{Provider: OpenAI, Name: "claude-opus-5-5"}); ok {
-		t.Error("priced over another API")
-	}
-	if _, ok := priceOf(lmModel{Provider: Anthropic, Name: "glm-5"}); ok {
-		t.Error("priced an unknown model")
-	}
-}
-
 func TestNormalize(t *testing.T) {
 	c := Config{Service: " openai-compatible ", Model: " m ", BaseURL: "https://x/v1/ "}.Normalize()
-	if c.Provider != OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
+	if c.Provider != llm.OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
 		t.Fatalf("%+v", c)
 	}
-	if c := (Config{}).Normalize(); c.Provider != Anthropic || c.Model != DefaultModel {
+	if c := (Config{}).Normalize(); c.Provider != llm.Anthropic || c.Model != llm.DefaultModel {
 		t.Fatalf("%+v", c)
 	}
 }

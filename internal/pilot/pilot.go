@@ -28,41 +28,30 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Providers: the API a model is reached through.
-const (
-	// Anthropic is the Messages API: Anthropic's own, or a service that
-	// speaks it at an address of the person's.
-	Anthropic = "anthropic"
-	// OpenAI is the OpenAI API family: Chat Completions, which
-	// OpenAI-compatible services speak, and the Responses API (apis.go).
-	OpenAI = "openai"
-)
-
 // Defaults of a Config.
 const (
-	DefaultModel     = "claude-opus-5-5"
-	DefaultMaxSteps  = 100
-	DefaultMaxTime   = 20 * time.Minute
-	DefaultMaxCost   = 2.0
-	DefaultOpenAIURL = "https://api.openai.com/v1"
+	DefaultMaxSteps = 100
+	DefaultMaxTime  = 20 * time.Minute
+	DefaultMaxCost  = 2.0
 )
 
 // Config is how a task runs: the model and the limits.
 type Config struct {
-	// Service is the service Settings chose (Services, by ID); empty is
-	// Anthropic. Normalize sets Provider from it, and BaseURL and Model
+	// Service is the service Settings chose (llm.Services, by ID); empty
+	// is Anthropic. Normalize sets Provider from it, and BaseURL and Model
 	// when they are empty.
 	Service string
-	// Provider is the API the service speaks, Anthropic or OpenAI, as
-	// Normalize sets it.
+	// Provider is the API the service speaks, llm.Anthropic or llm.OpenAI,
+	// as Normalize sets it.
 	Provider string
-	// Model is the model's name; empty is DefaultModel with Anthropic. An
-	// OpenAI-compatible API needs one.
+	// Model is the model's name; empty is llm.DefaultModel with Anthropic.
+	// An OpenAI-compatible API needs one.
 	Model string
 	// BaseURL is the API's address; empty is the provider's own. For the
 	// Messages API it is what ANTHROPIC_BASE_URL is to Claude Code (the
@@ -82,27 +71,15 @@ type Config struct {
 	NoMemory bool
 }
 
+// LLM is the model of c, as it is.
+func (c Config) LLM() llm.Model {
+	return llm.Model{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL}
+}
+
 // Normalize fills in the defaults.
 func (c Config) Normalize() Config {
-	c.Service = strings.TrimSpace(c.Service)
-	c.Model = strings.TrimSpace(c.Model)
-	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
-	if c.Service == "" {
-		c.Service = Anthropic
-	}
-	c.Provider = Anthropic
-	if s, ok := lookup(c.Service); ok {
-		c.Provider = s.API
-		if c.BaseURL == "" {
-			c.BaseURL = s.BaseURL
-		}
-		if c.Model == "" && len(s.Models) > 0 {
-			c.Model = s.Models[0].ID
-		}
-	}
-	if c.Model == "" && c.Provider == Anthropic {
-		c.Model = DefaultModel
-	}
+	m := c.LLM().Normalize()
+	c.Service, c.Provider, c.Model, c.BaseURL = m.Service, m.Provider, m.Name, m.BaseURL
 	if c.MaxSteps <= 0 {
 		c.MaxSteps = DefaultMaxSteps
 	}
@@ -115,28 +92,17 @@ func (c Config) Normalize() Config {
 	return c
 }
 
-// KeyName is the name the service's API key is saved under (KeyName),
+// KeyName is the name the service's API key is saved under (llm.KeyName),
 // which Options.Key is asked for.
-func (c Config) KeyName() string { return KeyName(c.Service) }
+func (c Config) KeyName() string { return c.LLM().KeyName() }
 
 // KeyOptional reports whether the service may be used without a key: a
 // server on the person's own computer.
-func (c Config) KeyOptional() bool {
-	s, ok := lookup(c.Service)
-	return ok && s.KeyOptional
-}
+func (c Config) KeyOptional() bool { return c.LLM().KeyOptional() }
 
 // Priced reports whether Automan knows the model's prices, so that the
 // cost limit is in dollars; otherwise it is a budget of tokens.
-func (c Config) Priced() bool {
-	_, ok := priceOf(c.llm())
-	return ok
-}
-
-// llm is the model of c.
-func (c Config) llm() lmModel {
-	return lmModel{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL}
-}
+func (c Config) Priced() bool { return c.LLM().Priced() }
 
 // TokenLimit is the cost limit in tokens, for a model whose prices Automan
 // does not know: US$1 a million.
@@ -339,7 +305,7 @@ type Options struct {
 	HTTPClient *http.Client
 	// Usage counts the tokens each request used (and checks, Check), by
 	// day, service and model; nil counts nothing.
-	Usage *Usage
+	Usage *llm.Usage
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories
@@ -349,7 +315,7 @@ type Options struct {
 	// APIs remembers the OpenAI-compatible services and models that call
 	// tools only through the Responses API; nil remembers them while the
 	// Runner runs.
-	APIs *APIs
+	APIs *llm.APIs
 }
 
 // Runner runs Automan's own agent, one task a phone at a time.
@@ -374,7 +340,7 @@ func New(o Options) *Runner {
 		o.HTTPClient = http.DefaultClient
 	}
 	if o.APIs == nil {
-		o.APIs = OpenAPIs("")
+		o.APIs = llm.OpenAPIs("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}
@@ -420,7 +386,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, read: map[string]bool{}, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
-	_, ru.st.Priced = priceOf(cfg.llm())
+	ru.st.Priced = cfg.Priced()
 	r.runs[req.Device] = ru
 	if ru.st.By != "" {
 		r.keepLocked(ru)
@@ -622,7 +588,7 @@ func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) 
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the
 // Runner counts none.
-func (r *Runner) Usage(since string) []UsageRow { return r.opt.Usage.Rows(since) }
+func (r *Runner) Usage(since string) []llm.UsageRow { return r.opt.Usage.Rows(since) }
 
 // Stop ends the task on a phone at once, cancelling a model request in
 // flight. Stop the gateway's task first (gateway.API.Stop): a task whose
@@ -1029,7 +995,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 
 	var text string
 	if conv == nil {
-		conv = &conversation{model: cfg.llm(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: lmNewSession()}
+		conv = &conversation{model: cfg.LLM(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: lmNewSession()}
 		ru.mu.Lock()
 		ru.conv = conv
 		ru.mu.Unlock()
@@ -1116,7 +1082,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversati
 		// the conversation now even when the request failed: a continued
 		// task's next request adds to it.
 		results, text, guide = nil, "", nil
-		if t != nil && (err == nil || t.Tokens != (lmTokens{})) {
+		if t != nil && (err == nil || t.Tokens != (llm.Tokens{})) {
 			ru.count(t.Tokens, cfg)
 		}
 		if end := ru.limit(); ctx.Err() == nil && end == TimeLimit {
@@ -1196,9 +1162,9 @@ func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End
 	if ctx.Err() != nil {
 		return ru.stoppedEnd()
 	}
-	var ae *apiError
-	if errors.As(err, &ae) && ae.status == http.StatusUnauthorized {
-		return ru.end(cs, BadKey, ae.message)
+	var ae *llm.APIError
+	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
+		return ru.end(cs, BadKey, ae.Message)
 	}
 	return ru.end(cs, Error, err.Error())
 }
@@ -1269,12 +1235,13 @@ func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc)
 // know.
 const tokensPerDollar = 1_000_000
 
-func (ru *run) count(u lmTokens, cfg Config) {
-	ru.r.opt.Usage.add(time.Now(), cfg, u)
+func (ru *run) count(u llm.Tokens, cfg Config) {
+	now := time.Now()
+	ru.r.opt.Usage.Add(now, cfg.LLM(), u)
 	ru.update(func(s *Status) {
 		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if p, ok := priceOf(cfg.llm()); ok {
-			s.Cost += p.at(time.Now()).cost(u)
+		if cost, ok := cfg.LLM().Cost(now, u); ok {
+			s.Cost += cost
 		}
 	})
 }

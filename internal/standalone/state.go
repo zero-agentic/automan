@@ -53,8 +53,8 @@ type DeviceState struct {
 type AgentState struct {
 	Task  string `json:"task"`
 	Model string `json:"model"`
-	// Service is the task's model service (pilot.Services), and KeyName
-	// the name its key is saved under (pilot.KeyName): the key continue
+	// Service is the task's model service (llm.Services), and KeyName
+	// the name its key is saved under (llm.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
 	Service     string  `json:"service,omitempty"`
 	KeyName     string  `json:"key_name,omitempty"`

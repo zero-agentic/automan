@@ -15,6 +15,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -69,7 +70,7 @@ type askState struct {
 
 	// usage is what the model used in the last 30 days (PilotUsage), read
 	// off the main thread at usageAt.
-	usage     []pilot.UsageRow
+	usage     []llm.UsageRow
 	usageAt   time.Time
 	usageBusy bool
 }
@@ -92,7 +93,7 @@ const (
 // modelName is a model as the person reads it: the name its service
 // gives it, or its ID.
 func modelName(cfg pilot.Config) string {
-	if svc, ok := pilot.ServiceByID(cfg.Service); ok {
+	if svc, ok := llm.ServiceByID(cfg.Service); ok {
 		for _, m := range svc.Models {
 			if m.ID == cfg.Model {
 				return m.Label()
@@ -105,23 +106,23 @@ func modelName(cfg pilot.Config) string {
 // modelLine is the model of the box: its name, and its service's unless
 // the service is Anthropic's or one the person typed.
 func modelLine(cfg pilot.Config) string {
-	svc, ok := pilot.ServiceByID(cfg.Service)
-	if !ok || svc.Custom || svc.ID == pilot.Anthropic || cfg.Model == "" {
+	svc, ok := llm.ServiceByID(cfg.Service)
+	if !ok || svc.Custom || svc.ID == llm.Anthropic || cfg.Model == "" {
 		return modelName(cfg)
 	}
 	return modelName(cfg) + " · " + serviceLabel(svc)
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
-func serviceLabel(s pilot.Service) string {
+func serviceLabel(s llm.Service) string {
 	switch {
-	case s.ID == pilot.CustomOpenAI:
+	case s.ID == llm.CustomOpenAI:
 		return locales.SettingsAskServiceOpenAI()
-	case s.ID == pilot.CustomAnthropic:
+	case s.ID == llm.CustomAnthropic:
 		return locales.SettingsAskServiceAnthropic()
-	case s.Region == pilot.RegionChina:
+	case s.Region == llm.RegionChina:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionChina())
-	case s.Region == pilot.RegionGlobal:
+	case s.Region == llm.RegionGlobal:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionGlobal())
 	}
 	return s.Name
@@ -761,7 +762,7 @@ func (a *app) askSettings(c *mg.Context) {
 	st := &a.ask
 	s := &a.settings
 	cfg := s.PilotConfig()
-	svc, _ := pilot.ServiceByID(cfg.Service)
+	svc, _ := llm.ServiceByID(cfg.Service)
 	col := mg.Column(c.Key("ask-settings")).Gap(10).Label(locales.AskTitle())
 	if st.scroll {
 		st.scroll = false
@@ -772,7 +773,7 @@ func (a *app) askSettings(c *mg.Context) {
 		group(c).Children(func() {
 			a.toggleRow(c, "ask-on", locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, &s.AskAutoman)
 			settingRow(c, locales.SettingsAskService(), locales.SettingsAskServiceDesc(), false, func() {
-				list := pilot.Services()
+				list := llm.Services()
 				labels := make([]string, len(list))
 				cur := ""
 				for i, l := range list {
@@ -801,7 +802,7 @@ func (a *app) askSettings(c *mg.Context) {
 	})
 }
 
-func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
+func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
 	p := pal(c)
 	st := &a.ask
 	store := a.secrets()
@@ -901,7 +902,7 @@ func (a *app) removeKey(name string) {
 	}()
 }
 
-func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
+func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
 	st := &a.ask
 	s := &a.settings
 	set := func(v string) {
@@ -912,7 +913,7 @@ func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 	}
 	desc := locales.SettingsAskModelDesc()
 	switch {
-	case svc.ID == pilot.Anthropic:
+	case svc.ID == llm.Anthropic:
 		desc = locales.SettingsAskModelClaude()
 	case len(svc.Models) > 0:
 		desc = locales.SettingsAskModelSuggested()
@@ -959,14 +960,14 @@ func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 	})
 }
 
-func (a *app) askURLRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
+func (a *app) askURLRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
 	st := &a.ask
 	s := &a.settings
 	var desc string
 	switch {
-	case svc.ID == pilot.CustomAnthropic:
+	case svc.ID == llm.CustomAnthropic:
 		desc = locales.SettingsAskURLDescAnthropic()
-	case svc.ID == pilot.CustomOpenAI:
+	case svc.ID == llm.CustomOpenAI:
 		desc = locales.SettingsAskURLDescOpenAI()
 	case svc.Local:
 		desc = locales.SettingsAskURLDescLocal()
@@ -1128,7 +1129,7 @@ const usageRefresh = 10 * time.Second
 
 // usageRows are the rows of the last 30 days (PilotUsage), as last read;
 // it reads them again off the main thread when they are old.
-func (a *app) usageRows() ([]pilot.UsageRow, bool) {
+func (a *app) usageRows() ([]llm.UsageRow, bool) {
 	pu, ok := a.opt.Pilot.(PilotUsage)
 	if !ok {
 		return nil, false
@@ -1148,14 +1149,14 @@ func (a *app) usageRows() ([]pilot.UsageRow, bool) {
 }
 
 // usageSince sums the rows of the days from since on.
-func usageSince(rows []pilot.UsageRow, since string) pilot.UsageTotal {
-	var in []pilot.UsageRow
+func usageSince(rows []llm.UsageRow, since string) llm.UsageTotal {
+	var in []llm.UsageRow
 	for _, r := range rows {
 		if r.Day >= since {
 			in = append(in, r)
 		}
 	}
-	return pilot.Total(in)
+	return llm.Total(in)
 }
 
 // usageToday is what the model used today, for the box; false when
@@ -1251,9 +1252,9 @@ func (a *app) askUsage(c *mg.Context) {
 }
 
 // usageWho is the service and model of a row: "DeepSeek · deepseek-chat".
-func usageWho(r pilot.UsageRow) string {
+func usageWho(r llm.UsageRow) string {
 	who := r.Host
-	if svc, ok := pilot.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
+	if svc, ok := llm.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
 	if who == "" {

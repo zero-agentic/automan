@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // issueMessage is what OpenAI's API answers on Chat Completions to a
@@ -38,7 +40,7 @@ func TestCheckErrorKinds(t *testing.T) {
 		{429, "Function tools: slow down", CheckBusy},
 		{404, "no such model", CheckNotFound},
 	} {
-		r := checkError(&apiError{status: c.status, message: c.message})
+		r := checkError(&llm.APIError{Status: c.status, Message: c.message})
 		if r.Problem != c.problem || r.Status != c.status || r.Detail != c.message {
 			t.Errorf("%d %q: %+v, want %s", c.status, c.message, r, c.problem)
 		}
@@ -120,9 +122,9 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	const key = "sk-fallback-test"
 	f := newFakeOpenAI(t, refuseTools, respondCall)
 	path := filepath.Join(t.TempDir(), "model-apis.json")
-	r := New(Options{HTTPClient: f.srv.Client(), APIs: OpenAPIs(path), Usage: OpenUsage("")})
+	r := New(Options{HTTPClient: f.srv.Client(), APIs: llm.OpenAPIs(path), Usage: llm.OpenUsage("")})
 	defer r.Close()
-	cfg := Config{Service: CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}
+	cfg := Config{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}
 	res := r.CheckWith(context.Background(), cfg, key)
 	if !res.OK {
 		t.Fatalf("check: %+v", res)
@@ -162,7 +164,7 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), `"model":"gpt-6.1-terra"`) {
 		t.Fatalf("file: %s, %v", data, err)
 	}
-	r2 := New(Options{HTTPClient: f.srv.Client(), APIs: OpenAPIs(path)})
+	r2 := New(Options{HTTPClient: f.srv.Client(), APIs: llm.OpenAPIs(path)})
 	defer r2.Close()
 	if res := r2.CheckWith(context.Background(), cfg, key); !res.OK {
 		t.Fatalf("second check: %+v", res)
@@ -186,10 +188,10 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	// person reads what Chat Completions said, never that the model
 	// answered without a tool.
 	f := newFakeOpenAI(t, refuseTools, nil)
-	apis := OpenAPIs("")
+	apis := llm.OpenAPIs("")
 	r := New(Options{HTTPClient: f.srv.Client(), APIs: apis})
 	defer r.Close()
-	cfg := Config{Service: CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL}
+	cfg := Config{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL}
 	res := r.CheckWith(context.Background(), cfg, "k")
 	if res.OK || res.Problem != CheckToolsAPI || res.Status != 400 || res.Detail != issueMessage {
 		t.Fatalf("%+v", res)
@@ -197,7 +199,7 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	if got := f.paths(); len(got) != 2 || got[1] != "/responses" {
 		t.Fatalf("requests: %v", got)
 	}
-	if apis.responses(cfg.Normalize().llm()) {
+	if apis.Responses(cfg.Normalize().LLM()) {
 		t.Error("remembered a Responses API that is not there")
 	}
 
@@ -206,7 +208,7 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	f = newFakeOpenAI(t, refuseTools, func(map[string]any) (int, string) {
 		return 400, `{"error":{"message":"Unsupported parameter: 'store'"}}`
 	})
-	res = Check(context.Background(), Config{Service: CustomOpenAI, Model: "m", BaseURL: f.srv.URL}, "k", f.srv.Client())
+	res = Check(context.Background(), Config{Service: llm.CustomOpenAI, Model: "m", BaseURL: f.srv.URL}, "k", f.srv.Client())
 	if res.Problem != CheckRejected || res.Detail != "Unsupported parameter: 'store'" {
 		t.Fatalf("%+v", res)
 	}
@@ -233,8 +235,8 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	// Settings that never chose a model keep GPT-5.6 Terra, on Chat
 	// Completions.
 	for _, cfg := range []Config{
-		{Service: OpenAI},
-		{Service: OpenAI, BaseURL: DefaultOpenAIURL + "/"},
+		{Service: llm.OpenAI},
+		{Service: llm.OpenAI, BaseURL: llm.DefaultOpenAIURL + "/"},
 	} {
 		cfg = cfg.Normalize()
 		if cfg.Model != "gpt-5.6-terra" {
@@ -247,11 +249,11 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	// The GPT-6 models start on Responses at OpenAI's address, with the
 	// preset or the custom entry.
 	for _, cfg := range []Config{
-		{Service: OpenAI, Model: "gpt-6.1-terra"},
-		{Service: OpenAI, Model: "gpt-6.1-sol"},
-		{Service: OpenAI, Model: "gpt-6-astra"},
-		{Service: OpenAI, Model: "gpt-6-luna"},
-		{Service: CustomOpenAI, Model: "gpt-6.1-sol", BaseURL: DefaultOpenAIURL},
+		{Service: llm.OpenAI, Model: "gpt-6.1-terra"},
+		{Service: llm.OpenAI, Model: "gpt-6.1-sol"},
+		{Service: llm.OpenAI, Model: "gpt-6-astra"},
+		{Service: llm.OpenAI, Model: "gpt-6-luna"},
+		{Service: llm.CustomOpenAI, Model: "gpt-6.1-sol", BaseURL: llm.DefaultOpenAIURL},
 	} {
 		if p, _ := firstPath(t, cfg.Normalize()); p != "/v1/responses" {
 			t.Fatalf("%+v: %s", cfg, p)
@@ -262,16 +264,16 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	for _, cfg := range []Config{
 		{Service: "deepseek"},
 		{Service: "openrouter", Model: "gpt-6.1-terra"},
-		{Service: CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: "https://relay.example/v1"},
+		{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: "https://relay.example/v1"},
 	} {
 		if p, _ := firstPath(t, cfg.Normalize()); !strings.HasSuffix(p, "/chat/completions") {
 			t.Fatalf("%+v: %s", cfg, p)
 		}
 	}
 	// OpenCode's services get their session header on Responses too.
-	cfg := Config{Provider: OpenAI, Model: "m", BaseURL: "https://opencode.ai/zen/v1"}
-	apis := OpenAPIs("")
-	apis.setResponses(cfg.llm())
+	cfg := Config{Provider: llm.OpenAI, Model: "m", BaseURL: "https://opencode.ai/zen/v1"}
+	apis := llm.OpenAPIs("")
+	apis.SetResponses(cfg.LLM())
 	var session string
 	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		session = r.Header.Get("x-opencode-session")
@@ -304,7 +306,7 @@ func TestResponsesConversation(t *testing.T) {
 		return 200, `{"status":"failed","error":{"code":"server_error","message":"boom"},"output":[]}`
 	})
 	tools := []lmTool{{Name: "phone_tap", Description: "Tap.", Schema: map[string]any{"$schema": "x", "type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}}}}}
-	r := responsesConv(Config{Provider: OpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}, f.srv.Client(), tools)
+	r := responsesConv(Config{Provider: llm.OpenAI, Model: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}, f.srv.Client(), tools)
 	r.attach(lmImage{Data: []byte{1, 2, 3}, MIME: "image/png"})
 	tr, err := r.send(ctx, nil, "Open Settings.")
 	if err != nil {
@@ -313,7 +315,7 @@ func TestResponsesConversation(t *testing.T) {
 	if calls := tr.Message.Calls; len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "ready" || calls[0].Args["word"] != "ready" {
 		t.Fatalf("calls %+v", tr.Message.Calls)
 	}
-	if tr.Tokens != (lmTokens{Input: 600, Output: 50, CacheRead: 400}) {
+	if tr.Tokens != (llm.Tokens{Input: 600, Output: 50, CacheRead: 400}) {
 		t.Errorf("usage %+v", tr.Tokens)
 	}
 	req := f.last()
@@ -338,7 +340,7 @@ func TestResponsesConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr.Message.Text != "All done." || len(tr.Message.Calls) != 0 || tr.Tokens != (lmTokens{Input: 1000, Output: 5, CacheRead: 1000}) {
+	if tr.Message.Text != "All done." || len(tr.Message.Calls) != 0 || tr.Tokens != (llm.Tokens{Input: 1000, Output: 5, CacheRead: 1000}) {
 		t.Errorf("turn %+v", tr)
 	}
 	in = f.last().body["input"].([]any)
@@ -389,7 +391,7 @@ func TestResponsesErrorOutput(t *testing.T) {
 	f := newFakeOpenAI(t, nil, func(map[string]any) (int, string) {
 		return 200, `{"status":"completed","output":[{"type":"function_call","call_id":"c1","name":"phone_tap","arguments":"{\"x\":"}]}`
 	})
-	r := responsesConv(Config{Provider: OpenAI, Model: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
+	r := responsesConv(Config{Provider: llm.OpenAI, Model: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
 	tr, err := r.send(context.Background(), nil, "go")
 	if err != nil || len(tr.Message.Calls) != 1 || tr.Message.Calls[0].Bad == "" {
 		t.Fatalf("%+v %v", tr, err)
@@ -411,7 +413,7 @@ func TestChatFirstFallback(t *testing.T) {
 	// conversation stays there.
 	ctx := context.Background()
 	f := newFakeOpenAI(t, refuseTools, respondCall)
-	apis := OpenAPIs("")
+	apis := llm.OpenAPIs("")
 	cfg := Config{Service: "openrouter", Model: "openai/gpt-6.1-terra", BaseURL: f.srv.URL}.Normalize()
 	m := newTestConv(cfg, "k", f.srv.Client(), "sys", []lmTool{checkTool}, apis)
 	m.attach(lmImage{Data: []byte{1}, MIME: "image/png"})
@@ -428,7 +430,7 @@ func TestChatFirstFallback(t *testing.T) {
 	if len(parts) != 2 || parts[0].(map[string]any)["type"] != "input_image" || parts[1].(map[string]any)["text"] != "First words." {
 		t.Errorf("first turn: %v", parts)
 	}
-	if !apis.responses(cfg.llm()) {
+	if !apis.Responses(cfg.LLM()) {
 		t.Error("not remembered")
 	}
 	if _, err := m.send(ctx, []lmMessage{toolMsg("call_1", "ready")}, ""); err != nil {
@@ -455,7 +457,7 @@ func TestChatFirstFallback(t *testing.T) {
 		return 200, respToolCall
 	})
 	cfg.BaseURL = f.srv.URL
-	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenAPIs(""))
+	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, llm.OpenAPIs(""))
 	if _, err := m.send(ctx, nil, "First words."); err == nil || !strings.Contains(err.Error(), "store") {
 		t.Fatalf("err %v", err)
 	}
@@ -470,7 +472,7 @@ func TestChatFirstFallback(t *testing.T) {
 	// A refusal for another reason stays on Chat Completions.
 	f = newFakeOpenAI(t, func(map[string]any) (int, string) { return 400, `{"error":{"message":"bad request"}}` }, respondCall)
 	cfg.BaseURL = f.srv.URL
-	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenAPIs(""))
+	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, llm.OpenAPIs(""))
 	if _, err := m.send(ctx, nil, "Hi."); err == nil {
 		t.Fatal("no error")
 	}
@@ -481,7 +483,7 @@ func TestChatFirstFallback(t *testing.T) {
 
 // responsesConv is a conversation that starts on the Responses API.
 func responsesConv(cfg Config, hc *http.Client, tools []lmTool) *testConv {
-	apis := OpenAPIs("")
-	apis.setResponses(cfg.llm())
+	apis := llm.OpenAPIs("")
+	apis.SetResponses(cfg.LLM())
 	return newTestConv(cfg, "k", hc, "sys", tools, apis)
 }

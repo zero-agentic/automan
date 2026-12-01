@@ -3,6 +3,8 @@ package pilot
 import (
 	"context"
 	"net/http"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // testConv is a conversation for tests that sends the way the loop does,
@@ -11,12 +13,12 @@ type testConv struct {
 	*conversation
 	key  string
 	hc   *http.Client
-	apis *APIs
+	apis *llm.APIs
 }
 
-func newTestConv(cfg Config, key string, hc *http.Client, system string, tools []lmTool, apis *APIs) *testConv {
+func newTestConv(cfg Config, key string, hc *http.Client, system string, tools []lmTool, apis *llm.APIs) *testConv {
 	return &testConv{
-		conversation: &conversation{model: cfg.llm(), system: system, tools: tools, session: lmNewSession()},
+		conversation: &conversation{model: cfg.LLM(), system: system, tools: tools, session: lmNewSession()},
 		key:          key, hc: hc, apis: apis,
 	}
 }

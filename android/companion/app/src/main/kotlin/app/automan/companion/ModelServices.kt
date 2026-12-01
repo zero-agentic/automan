@@ -6,8 +6,8 @@ import org.json.JSONObject
 
 /**
  * The services that run the model of Automan on the phone, as desktop
- * Automan offers them (internal/pilot/services.go). The list is the core's,
- * written into assets/model_services.json by `go generate ./internal/pilot`;
+ * Automan offers them (internal/llm/services.go). The list is the core's,
+ * written into assets/model_services.json by `go generate ./internal/llm`;
  * the pilot package's tests fail when the file is out of date.
  */
 object ModelServices {
@@ -17,7 +17,7 @@ object ModelServices {
         val label: String get() = name.ifEmpty { id }
     }
 
-    /** A service: pilot.Service. */
+    /** A service: llm.Service. */
     data class Service(
         val id: String,
         val name: String,
@@ -30,7 +30,7 @@ object ModelServices {
         val local: Boolean, // a server the person runs, such as Ollama
         val priced: List<String>, // the starts of the model names whose prices Automan knows here
     ) {
-        /** The name the key of this service is saved under in Secrets (pilot.KeyName). */
+        /** The name the key of this service is saved under in Secrets (llm.KeyName). */
         val keyName: String get() = if (custom) api else id
 
         /** The model a task uses when the person chose none (pilot.Config.Normalize). */

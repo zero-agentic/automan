@@ -1,9 +1,9 @@
 import Foundation
 
-/// A model service Settings offers (internal/pilot.Service): the API it
+/// A model service Settings offers (internal/llm.Service): the API it
 /// speaks, its address and the models to suggest. The list comes from
-/// ModelServices.json, which `go generate ./internal/pilot` writes from
-/// internal/pilot/services.go, so that Settings has it while the core may
+/// ModelServices.json, which `go generate ./internal/llm` writes from
+/// internal/llm/services.go, so that Settings has it while the core may
 /// not run.
 struct ModelService: Decodable, Identifiable, Hashable {
     struct Model: Decodable, Hashable {
@@ -55,7 +55,7 @@ struct ModelService: Decodable, Identifiable, Hashable {
         }
     }
 
-    /// The name its API key is saved under (pilot.KeyName): its id, or the
+    /// The name its API key is saved under (llm.KeyName): its id, or the
     /// API's name for the two custom entries, as all keys were before
     /// there were services.
     var keyName: String { isCustom ? api : id }
@@ -148,7 +148,7 @@ struct CheckResult: Decodable, Equatable {
     }
 }
 
-/// What one model of one service used on one day (pilot.UsageRow).
+/// What one model of one service used on one day (llm.UsageRow).
 struct UsageRow: Decodable, Equatable {
     var day: String
     var service: String

@@ -1,14 +1,11 @@
 package pilot
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The OpenAI API family has two ways to talk to a model: Chat
@@ -28,8 +25,8 @@ import (
 // the Responses API: a GPT-6 model at OpenAI's own address (GPT-6 Astra
 // and Luna, 6.1 Sol and 6.1 Terra), which OpenAI documents as calling tools
 // only through it, or on Chat Completions only without reasoning.
-func usesResponses(m lmModel) bool {
-	if m.Provider != OpenAI || (m.BaseURL != "" && m.BaseURL != DefaultOpenAIURL) {
+func usesResponses(m llm.Model) bool {
+	if m.Provider != llm.OpenAI || (m.BaseURL != "" && m.BaseURL != llm.DefaultOpenAIURL) {
 		return false
 	}
 	return strings.HasPrefix(strings.ToLower(m.Name), "gpt-6")
@@ -42,15 +39,15 @@ func usesResponses(m lmModel) bool {
 // To use function tools, use /v1/responses or set reasoning_effort to
 // 'none'.").
 func needsResponses(err error) bool {
-	var ae *apiError
-	if !errors.As(err, &ae) || ae.status < 400 || ae.status >= 500 {
+	var ae *llm.APIError
+	if !errors.As(err, &ae) || ae.Status < 400 || ae.Status >= 500 {
 		return false
 	}
-	switch ae.status {
+	switch ae.Status {
 	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusTooManyRequests:
 		return false
 	}
-	m := strings.ToLower(ae.message)
+	m := strings.ToLower(ae.Message)
 	if strings.Contains(m, "/responses") || strings.Contains(m, "responses api") {
 		return true
 	}
@@ -88,111 +85,14 @@ func toolsUnsupported(msg string) bool {
 
 // noEndpoint reports whether the address has no Responses API.
 func noEndpoint(err error) bool {
-	var ae *apiError
+	var ae *llm.APIError
 	if !errors.As(err, &ae) {
 		return false
 	}
-	switch ae.status {
+	switch ae.Status {
 	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
 		return true
 	}
-	m := strings.ToLower(ae.message)
-	return ae.status == http.StatusBadRequest && (strings.Contains(m, "invalid url") || strings.Contains(m, "unknown url"))
-}
-
-// APIs remembers the OpenAI-compatible services and models that call
-// tools only through the Responses API, as Chat Completions said, so that
-// their next tasks and checks start there. It keeps them in a small JSON
-// file on this device. A nil *APIs remembers nothing.
-type APIs struct {
-	path string
-
-	mu     sync.Mutex
-	list   []apiChoice
-	loaded bool
-}
-
-// apiChoice is a service, its address and a model that use the
-// Responses API.
-type apiChoice struct {
-	Service string `json:"service"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
-}
-
-type apisFile struct {
-	Version   int         `json:"version"`
-	Responses []apiChoice `json:"responses"`
-}
-
-// OpenAPIs remembers in the file at path; empty keeps it in memory. The
-// file is read when first needed.
-func OpenAPIs(path string) *APIs { return &APIs{path: path} }
-
-func choiceOf(m lmModel) apiChoice {
-	return apiChoice{Service: m.Service, BaseURL: m.BaseURL, Model: m.Name}
-}
-
-// responses reports whether the service and model m use the Responses
-// API.
-func (a *APIs) responses(m lmModel) bool {
-	if a == nil {
-		return false
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.load()
-	return slices.Contains(a.list, choiceOf(m))
-}
-
-// setResponses remembers that the service and model m use the Responses
-// API.
-func (a *APIs) setResponses(m lmModel) {
-	if a == nil {
-		return
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.load()
-	c := choiceOf(m)
-	if slices.Contains(a.list, c) {
-		return
-	}
-	a.list = append(a.list, c)
-	a.save()
-}
-
-func (a *APIs) load() {
-	if a.loaded {
-		return
-	}
-	a.loaded = true
-	if a.path == "" {
-		return
-	}
-	data, err := os.ReadFile(a.path)
-	if err != nil {
-		return
-	}
-	var f apisFile
-	if json.Unmarshal(data, &f) == nil {
-		a.list = f.Responses
-	}
-}
-
-// save writes the file; a failure only costs asking Chat Completions
-// first again.
-func (a *APIs) save() {
-	if a.path == "" {
-		return
-	}
-	data, err := json.Marshal(apisFile{Version: 1, Responses: a.list})
-	if err != nil {
-		return
-	}
-	_ = os.MkdirAll(filepath.Dir(a.path), 0o700)
-	tmp := a.path + ".tmp"
-	if os.WriteFile(tmp, data, 0o600) == nil {
-		_ = os.Rename(tmp, a.path)
-	}
+	m := strings.ToLower(ae.Message)
+	return ae.Status == http.StatusBadRequest && (strings.Contains(m, "invalid url") || strings.Contains(m, "unknown url"))
 }

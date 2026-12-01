@@ -19,6 +19,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -167,7 +168,7 @@ type PilotChecker interface {
 // PilotUsage is a Pilot that counts the tokens its model used, as
 // pilot.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {
-	Usage(since string) []pilot.UsageRow
+	Usage(since string) []llm.UsageRow
 }
 
 // PilotQuoting is a Pilot that continues a task with passages of Automan's
@@ -236,7 +237,7 @@ type Settings struct {
 	// agent a task (Options.Pilot).
 	AskAutoman bool
 	// PilotService is the service Automan's own agent reaches its model
-	// through (pilot.Services, by ID). Each service keeps its own model
+	// through (llm.Services, by ID). Each service keeps its own model
 	// and address in PilotModels and PilotURLs, so switching back finds
 	// them; empty ones are the service's defaults (pilot.Config.Normalize).
 	// The API keys are in the system's keychain (secret.ModelKeyAccount of
@@ -257,10 +258,10 @@ type Settings struct {
 // PilotConfig is the pilot.Config of the settings.
 func (s Settings) PilotConfig() pilot.Config {
 	svc := s.PilotService
-	if _, ok := pilot.ServiceByID(svc); !ok {
+	if _, ok := llm.ServiceByID(svc); !ok {
 		// A service this version does not offer (one a later version
 		// added, or one it dropped): the default one.
-		svc = pilot.Anthropic
+		svc = llm.Anthropic
 	}
 	cfg := pilot.Config{
 		Service: svc, Model: s.PilotModels[svc], BaseURL: s.PilotURLs[svc],
@@ -324,7 +325,7 @@ func DefaultSettings() Settings {
 		IOSWiFi:       true,
 		StopADBOnQuit: true,
 		AskAutoman:    true,
-		PilotService:  pilot.Anthropic,
+		PilotService:  llm.Anthropic,
 		PilotMaxSteps: pilot.DefaultMaxSteps, PilotMaxMinutes: int(pilot.DefaultMaxTime / time.Minute), PilotMaxCost: pilot.DefaultMaxCost,
 	}
 }

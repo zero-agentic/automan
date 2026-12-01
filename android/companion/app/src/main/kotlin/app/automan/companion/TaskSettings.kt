@@ -34,7 +34,7 @@ class TaskSettings(private val context: Context) {
         else -> s.name
     }
 
-    /** The name the service's key is saved under in Secrets (pilot.KeyName). */
+    /** The name the service's key is saved under in Secrets (llm.KeyName). */
     fun keyName(id: String = service): String = svc(id).keyName
 
     /** Whether the service may run with no key: a server the person runs. */

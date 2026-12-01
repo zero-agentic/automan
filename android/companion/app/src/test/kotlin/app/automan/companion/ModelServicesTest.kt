@@ -9,7 +9,7 @@ import java.io.File
 
 class ModelServicesTest {
 
-    // The list desktop Automan generates into the app (go generate ./internal/pilot).
+    // The list desktop Automan generates into the app (go generate ./internal/llm).
     private val list = ModelServices.parse(File("src/main/assets/model_services.json").readText())
 
     private fun svc(id: String) = list.first { it.id == id }

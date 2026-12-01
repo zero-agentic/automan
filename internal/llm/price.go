@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"maps"
@@ -102,7 +102,7 @@ func deepseekPeak(t time.Time) bool {
 }
 
 // priceTable is the price table of the service of m, if Automan has one.
-func priceTable(m lmModel) map[string]price {
+func priceTable(m Model) map[string]price {
 	if t, ok := servicePrices[m.Service]; ok {
 		return t
 	}
@@ -120,7 +120,7 @@ func priceTable(m lmModel) map[string]price {
 // priceOf returns the prices of the model m, if Automan knows them: for
 // Claude models on the Messages API, and for the models of the services in
 // servicePrices.
-func priceOf(m lmModel) (price, bool) {
+func priceOf(m Model) (price, bool) {
 	t := priceTable(m)
 	best := ""
 	for name := range t {
@@ -137,7 +137,7 @@ func priceOf(m lmModel) (price, bool) {
 // pricedModels are the starts of the model names whose prices Automan knows
 // on s (Service.PricedModels).
 func pricedModels(s Service) []string {
-	t := priceTable(lmModel{Service: s.ID, Provider: s.API})
+	t := priceTable(Model{Service: s.ID, Provider: s.API})
 	return slices.Sorted(maps.Keys(t))
 }
 
@@ -153,7 +153,7 @@ func (p price) at(t time.Time) price {
 }
 
 // cost is what a request cost, in US dollars.
-func (p price) cost(u lmTokens) float64 {
+func (p price) cost(u Tokens) float64 {
 	if p.long != nil && u.Input+u.CacheRead+u.CacheWrite > p.longPrompt {
 		p = *p.long
 	}

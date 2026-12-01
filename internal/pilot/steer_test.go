@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // lastUser is the blocks of a Messages API request's last message, which
@@ -452,7 +453,7 @@ func TestContinueOpenAI(t *testing.T) {
 			return toolCall("c2", finishName, map[string]any{"outcome": "done", "summary": "Looked again."})
 		},
 	}
-	cfg := Config{Service: CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}
+	cfg := Config{Service: llm.CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}
 	if st := h.run(t, cfg, "Look around"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -478,7 +479,7 @@ func TestContinueOpenAI(t *testing.T) {
 func TestCannotContinue(t *testing.T) {
 	// A task that never reached the model has nothing to continue.
 	h := newHarness(t)
-	delete(h.keys, Anthropic)
+	delete(h.keys, llm.Anthropic)
 	if st := h.run(t, Config{}, "Look around"); st.End != NoKey || st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}

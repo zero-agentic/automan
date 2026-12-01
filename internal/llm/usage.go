@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"cmp"
@@ -61,15 +61,16 @@ type usageFile struct {
 	Rows    []UsageRow `json:"rows"`
 }
 
-// add counts a request's usage at t.
-func (u *Usage) add(t time.Time, cfg Config, us lmTokens) {
-	if u == nil || us == (lmTokens{}) {
+// Add counts the usage of a request to the model m at t, which is the
+// time of its price too. A request that used nothing is not counted.
+func (u *Usage) Add(t time.Time, m Model, us Tokens) {
+	if u == nil || us == (Tokens{}) {
 		return
 	}
-	cfg = cfg.Normalize()
-	row := UsageRow{Day: t.Local().Format(time.DateOnly), Service: cfg.Service, Model: cfg.Model}
-	if s, ok := lookup(cfg.Service); !ok || s.Custom {
-		row.Host = host(cfg.BaseURL)
+	m = m.Normalize()
+	row := UsageRow{Day: t.Local().Format(time.DateOnly), Service: m.Service, Model: m.Name}
+	if s, ok := lookup(m.Service); !ok || s.Custom {
+		row.Host = host(m.BaseURL)
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -87,7 +88,7 @@ func (u *Usage) add(t time.Time, cfg Config, us lmTokens) {
 	r.Output += us.Output
 	r.CacheRead += us.CacheRead
 	r.CacheWrite += us.CacheWrite
-	if p, ok := priceOf(cfg.llm()); ok {
+	if p, ok := priceOf(m); ok {
 		r.Cost += p.at(t).cost(us)
 	} else {
 		r.Unpriced += us.Input + us.Output + us.CacheRead + us.CacheWrite

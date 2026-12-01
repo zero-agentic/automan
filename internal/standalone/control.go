@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -33,7 +34,7 @@ import (
 //	                                                      (History: PastTask, newest first; both fields optional)
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
 //	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; pilot.CheckResult)
-//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (pilot.UsageRow, newest first)
+//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
 //	{"cmd":"steer","text":"..."}                        → {"ok":true,"id":"m1"}  (Steer: to the running task)
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
@@ -114,7 +115,7 @@ type reply struct {
 	// Check is how a model answered the check command.
 	Check *pilot.CheckResult `json:"check,omitempty"`
 	// Usage answers the usage command; an empty list is [].
-	Usage *[]pilot.UsageRow `json:"usage,omitempty"`
+	Usage *[]llm.UsageRow `json:"usage,omitempty"`
 	// The schedules' commands (schedules.go).
 	Schedules []schedule.Schedule `json:"schedules,omitempty"`
 	NextMS    int64               `json:"next_ms,omitempty"`
@@ -303,7 +304,7 @@ func (c *Core) handle(r request) reply {
 	case "usage":
 		rows := c.Usage(r.Since)
 		if rows == nil {
-			rows = []pilot.UsageRow{}
+			rows = []llm.UsageRow{}
 		}
 		return reply{OK: true, Usage: &rows}
 	case "schedules", "schedule_save", "schedule_preview", "schedule_delete", "schedule_pause", "schedule_run",

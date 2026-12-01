@@ -24,6 +24,7 @@ import (
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -152,11 +153,11 @@ func runApp(args []string) error {
 		},
 		Describe: ui.DescribePilot,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    pilot.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
+		Usage:    llm.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
 		Memories: memories,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
-		APIs: pilot.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),
+		APIs: llm.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked

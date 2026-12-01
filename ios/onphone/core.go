@@ -23,7 +23,7 @@
 //	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
 //	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
 //	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (pilot.CheckResult; a minute at most)
-//	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (pilot.UsageRow, newest first)
+//	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
 //	{"cmd":"memories"}, {"cmd":"memory_add","text":"..."}, {"cmd":"memory_edit","id":"...","text":"..."},
 //	{"cmd":"memory_delete","id":"..."}, {"cmd":"memory_delete_all"} → {"ok":true,"memories":[...]}  (standalone.MemoryState, newest first)
 //	{"cmd":"keep","index":0} / {"cmd":"drop","index":0} → {"ok":true}  (a note the task suggested: AgentState.Suggested)
@@ -57,6 +57,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/standalone"
@@ -237,7 +238,7 @@ type reply struct {
 	Info    *Info                 `json:"info,omitempty"`
 	ID      string                `json:"id,omitempty"` // steer: the new message's
 	Check   *pilot.CheckResult    `json:"check,omitempty"`
-	Usage   *[]pilot.UsageRow     `json:"usage,omitempty"`
+	Usage   *[]llm.UsageRow       `json:"usage,omitempty"`
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]standalone.MemoryState `json:"memories,omitempty"`
 }
@@ -320,7 +321,7 @@ func (c *Core) handle(r request) reply {
 	case "usage":
 		rows := c.sc.Usage(r.Since)
 		if rows == nil {
-			rows = []pilot.UsageRow{}
+			rows = []llm.UsageRow{}
 		}
 		return reply{OK: true, Usage: &rows}
 	case "memories", "memory_add", "memory_edit", "memory_delete", "memory_delete_all":

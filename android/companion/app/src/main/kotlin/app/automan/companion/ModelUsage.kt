@@ -8,13 +8,13 @@ import java.util.Locale
 
 /**
  * What Automan's agent on the phone used, as the core counts it by day,
- * service and model (pilot.Usage, the control socket's usage command),
+ * service and model (llm.Usage, the control socket's usage command),
  * and how the screens say it, as desktop Automan does (ui/ask.go: askUsage,
  * amountText, usageWho). It stays on the phone.
  */
 object ModelUsage {
 
-    /** A day's use of one model on one service: pilot.UsageRow. */
+    /** A day's use of one model on one service: llm.UsageRow. */
     data class Row(
         val day: String, // 2006-01-02, the phone's day
         val service: String,

@@ -45,7 +45,7 @@ struct AgentState: Decodable, Equatable {
     var task: String
     var model: String
     /// The task's model service, the name its key is saved under
-    /// (pilot.KeyName) and whether it needs one: the key continue sends.
+    /// (llm.KeyName) and whether it needs one: the key continue sends.
     var service: String?
     var key_name: String?
     var key_optional: Bool?

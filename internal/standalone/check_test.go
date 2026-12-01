@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 )
 
@@ -23,11 +24,11 @@ func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("usage before: %+v", r)
 	}
 	// Nothing to send without a key; the service is the person's own.
-	r := ctl.do(map[string]any{"cmd": "check", "service": pilot.CustomAnthropic, "base_url": h.url, "model": "fake"})
+	r := ctl.do(map[string]any{"cmd": "check", "service": llm.CustomAnthropic, "base_url": h.url, "model": "fake"})
 	if !r.OK || r.Check == nil || r.Check.OK || r.Check.Problem != pilot.CheckNoKey {
 		t.Fatalf("check without a key: %+v", r)
 	}
-	r = ctl.do(map[string]any{"cmd": "check", "service": pilot.CustomAnthropic, "base_url": h.url, "model": "fake", "key": "sk-check"})
+	r = ctl.do(map[string]any{"cmd": "check", "service": llm.CustomAnthropic, "base_url": h.url, "model": "fake", "key": "sk-check"})
 	if !r.OK || r.Check == nil || !r.Check.OK {
 		t.Fatalf("check: %+v", r)
 	}
@@ -41,7 +42,7 @@ func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
 	if !r.OK || r.Usage == nil || len(*r.Usage) != 1 {
 		t.Fatalf("usage: %+v", r)
 	}
-	if u := (*r.Usage)[0]; u.Day != today || u.Service != pilot.CustomAnthropic || u.Model != "fake" || u.Requests != 1 ||
+	if u := (*r.Usage)[0]; u.Day != today || u.Service != llm.CustomAnthropic || u.Model != "fake" || u.Requests != 1 ||
 		u.Input != 100 || u.Output != 10 {
 		t.Errorf("row: %+v", u)
 	}

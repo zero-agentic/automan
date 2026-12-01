@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Old screens leave the conversation when it grows past keepChars: the
@@ -29,21 +30,6 @@ const (
 // 1,500 tokens a phone's screenshot takes.
 const imageChars = 6000
 
-// apiError is an error the API answered with.
-type apiError struct {
-	status     int
-	message    string
-	retryAfter time.Duration
-}
-
-func (e *apiError) Error() string {
-	s := fmt.Sprintf("the API answered %d %s", e.status, http.StatusText(e.status))
-	if e.message != "" {
-		s += ": " + e.message
-	}
-	return s
-}
-
 // post sends a request's body to an API and returns the answer's body,
 // trying twice more after a rate limit, a server's error or a dropped
 // connection.
@@ -54,9 +40,9 @@ func post(ctx context.Context, hc *http.Client, url string, header http.Header, 
 		if err == nil || !retry || try == 2 {
 			return data, err
 		}
-		var ae *apiError
-		if errors.As(err, &ae) && ae.retryAfter > 0 && ae.retryAfter <= 30*time.Second {
-			wait = ae.retryAfter
+		var ae *llm.APIError
+		if errors.As(err, &ae) && ae.RetryAfter > 0 && ae.RetryAfter <= 30*time.Second {
+			wait = ae.RetryAfter
 		}
 		select {
 		case <-ctx.Done():
@@ -86,9 +72,9 @@ func postOnce(ctx context.Context, hc *http.Client, url string, header http.Head
 		return nil, true, err
 	}
 	if resp.StatusCode/100 != 2 {
-		ae := &apiError{status: resp.StatusCode, message: errorMessage(data)}
+		ae := &llm.APIError{Status: resp.StatusCode, Message: errorMessage(data)}
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
-			ae.retryAfter = time.Duration(s) * time.Second
+			ae.RetryAfter = time.Duration(s) * time.Second
 		}
 		return nil, resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, ae
 	}

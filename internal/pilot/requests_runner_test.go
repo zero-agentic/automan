@@ -35,7 +35,7 @@ func recordRunner(t *testing.T, k kind) {
 	h := newHarness(t)
 	cfg := k.cfg(anthropicURL)
 	if k.responses {
-		h.r.opt.APIs.setResponses(cfg.llm())
+		h.r.opt.APIs.SetResponses(cfg.LLM())
 	}
 	say := func(a answer) any { return json.RawMessage(k.reply(a).body) }
 	observe := map[string]any{"screenshot": true}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -224,7 +225,7 @@ func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester
 		})
 	}
 	if keyed {
-		saveTestKey(t, ta, pilot.Anthropic)
+		saveTestKey(t, ta, llm.Anthropic)
 	}
 	return ta, fp, mg.NewTester(ta.view, 1280, 820)
 }
@@ -280,7 +281,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEnter)
 	frameUntil(t, ta, tt, "Saved")
-	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(pilot.Anthropic))
+	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(llm.Anthropic))
 	if err != nil || key != "sk-ant-secret" {
 		t.Fatalf("keychain has %q, %v", key, err)
 	}
@@ -298,8 +299,8 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	}
 
 	// An OpenAI-compatible service needs a model too.
-	saveTestKey(t, ta, pilot.OpenAI)
-	ta.settings.PilotService = pilot.CustomOpenAI
+	saveTestKey(t, ta, llm.OpenAI)
+	ta.settings.PilotService = llm.CustomOpenAI
 	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 }
 
@@ -321,8 +322,8 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 		t.Fatalf("started %v", fp.started)
 	}
 	st := fp.started[0]
-	if st.device != id || st.task != "Check the battery level" || st.cfg.Provider != pilot.Anthropic ||
-		st.cfg.Model != pilot.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != pilot.DefaultMaxTime {
+	if st.device != id || st.task != "Check the battery level" || st.cfg.Provider != llm.Anthropic ||
+		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != pilot.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
 	if ta.ask.draft != "" {
@@ -462,7 +463,7 @@ func TestAskAutomanAllPhones(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	fp := newFakePilot()
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, pilot.Anthropic)
+	saveTestKey(t, ta, llm.Anthropic)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
 	if err := ta.api.StopAll(); err != nil {
 		t.Fatal(err)
@@ -833,7 +834,7 @@ type checkingPilot struct {
 	*fakePilot
 	mu      sync.Mutex
 	checked []pilot.Config
-	rows    []pilot.UsageRow
+	rows    []llm.UsageRow
 }
 
 func (f *checkingPilot) Check(_ context.Context, cfg pilot.Config) pilot.CheckResult {
@@ -846,10 +847,10 @@ func (f *checkingPilot) Check(_ context.Context, cfg pilot.Config) pilot.CheckRe
 	return pilot.CheckResult{OK: true, Millis: 1200}
 }
 
-func (f *checkingPilot) Usage(since string) []pilot.UsageRow {
+func (f *checkingPilot) Usage(since string) []llm.UsageRow {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []pilot.UsageRow
+	var out []llm.UsageRow
 	for _, r := range f.rows {
 		if r.Day >= since {
 			out = append(out, r)
@@ -867,7 +868,7 @@ func (f *checkingPilot) checks() []pilot.Config {
 func TestAskAutomanServices(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, false)
 	today := time.Now().Format(time.DateOnly)
-	cp := &checkingPilot{fakePilot: fp, rows: []pilot.UsageRow{
+	cp := &checkingPilot{fakePilot: fp, rows: []llm.UsageRow{
 		{Day: today, Service: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
 	}}
 	ta.app.opt.Pilot = cp
@@ -913,18 +914,18 @@ func TestAskAutomanServices(t *testing.T) {
 
 func TestPilotConfig(t *testing.T) {
 	s := DefaultSettings()
-	if c := s.PilotConfig(); c.Service != pilot.Anthropic || c.Model != pilot.DefaultModel || c.KeyName() != pilot.Anthropic {
+	if c := s.PilotConfig(); c.Service != llm.Anthropic || c.Model != llm.DefaultModel || c.KeyName() != llm.Anthropic {
 		t.Fatalf("%+v", c)
 	}
-	s.PilotService = pilot.CustomOpenAI
-	s.setPilotModel(pilot.CustomOpenAI, "glm-5")
-	s.setPilotURL(pilot.CustomOpenAI, "https://open.example/v1")
-	if c := s.PilotConfig(); c.Provider != pilot.OpenAI || c.Model != "glm-5" || c.BaseURL != "https://open.example/v1" || c.KeyName() != pilot.OpenAI {
+	s.PilotService = llm.CustomOpenAI
+	s.setPilotModel(llm.CustomOpenAI, "glm-5")
+	s.setPilotURL(llm.CustomOpenAI, "https://open.example/v1")
+	if c := s.PilotConfig(); c.Provider != llm.OpenAI || c.Model != "glm-5" || c.BaseURL != "https://open.example/v1" || c.KeyName() != llm.OpenAI {
 		t.Fatalf("%+v", c)
 	}
 	// A service this version does not offer falls back to the default.
 	s.PilotService = "gone"
-	if c := s.PilotConfig(); c.Service != pilot.Anthropic {
+	if c := s.PilotConfig(); c.Service != llm.Anthropic {
 		t.Fatalf("%+v", c)
 	}
 	s.PilotService = "kimi-cn"
@@ -950,7 +951,7 @@ func TestAskAutomanLimitFits(t *testing.T) {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			ta.settings.setPilotModel(pilot.Anthropic, "a-model-automan-has-no-prices-for")
+			ta.settings.setPilotModel(llm.Anthropic, "a-model-automan-has-no-prices-for")
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
 			for _, w := range []int{960, 1280, 1920} {

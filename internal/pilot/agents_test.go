@@ -13,6 +13,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // agent is an MCP client of the harness's server, an agent on the
@@ -311,24 +312,24 @@ func TestAgentTaskUnavailable(t *testing.T) {
 	}
 	// No key.
 	h.agent(t, "x", Config{}, true)
-	delete(h.keys, Anthropic)
+	delete(h.keys, llm.Anthropic)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "no API key") {
 		t.Fatalf("no key:\n%s", text)
 	}
 	// No model: a custom OpenAI-compatible service has no default one.
-	h.agent(t, "x", Config{Service: CustomOpenAI}, true)
+	h.agent(t, "x", Config{Service: llm.CustomOpenAI}, true)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "no model") {
 		t.Fatalf("no model:\n%s", text)
 	}
 	// No such phone.
 	h.agent(t, "x", Config{}, true)
-	h.keys[Anthropic] = testKey
+	h.keys[llm.Anthropic] = testKey
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {
 		t.Fatalf("no such phone:\n%s", text)
 	}
 	// A service's key is saved under its own name, not under its API's:
 	// with DeepSeek's key and no OpenAI one, the task gets past the key.
-	delete(h.keys, Anthropic)
+	delete(h.keys, llm.Anthropic)
 	h.keys["deepseek"] = testKey
 	h.agent(t, "x", Config{Service: "deepseek"}, true)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {

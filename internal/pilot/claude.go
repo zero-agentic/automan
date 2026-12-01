@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // anthropicURL is the address of Anthropic's own API; tests change it.
@@ -120,13 +122,13 @@ type anResponse struct {
 }
 
 // anthropicOfficial reports whether m is at Anthropic's own address.
-func anthropicOfficial(m lmModel) bool {
+func anthropicOfficial(m llm.Model) bool {
 	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(anthropicURL, "/")
 }
 
 // anthropicTrims reports whether Automan clears the old screens of a
 // conversation with m itself.
-func anthropicTrims(m lmModel) bool {
+func anthropicTrims(m llm.Model) bool {
 	return !anthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
 }
 
@@ -154,7 +156,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, e
 	if official {
 		// The conversation itself: the cache moves to its last block.
 		req.CacheControl = ephemeral
-		if _, known := priceOf(m); known {
+		if m.Priced() {
 			req.OutputConfig = &anOutput{Effort: "medium"}
 		}
 		req.ContextManagement = &anContext{Edits: []anEdit{{
@@ -183,7 +185,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, e
 		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
-	t := &lmTurn{Tokens: lmTokens{
+	t := &lmTurn{Tokens: llm.Tokens{
 		Input:      resp.Usage.InputTokens,
 		Output:     resp.Usage.OutputTokens,
 		CacheRead:  resp.Usage.CacheReadInputTokens,

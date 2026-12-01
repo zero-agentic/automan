@@ -3,6 +3,8 @@ package pilot
 import (
 	"context"
 	"net/http"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // conversation is a task's conversation with its model: what the model
@@ -11,7 +13,7 @@ import (
 // person can continue it (Runner.Continue). The key is not part of it: each
 // stretch of the task reads it again.
 type conversation struct {
-	model  lmModel
+	model  llm.Model
 	system string
 	tools  []lmTool
 	msgs   []lmMessage
@@ -29,7 +31,7 @@ type conversation struct {
 // to the conversation, sends it and adds the model's turn. A send after
 // one that failed adds to the same conversation: the model never answered
 // that turn.
-func (c *conversation) send(ctx context.Context, hc *http.Client, apis *APIs, key string, results []lmMessage, text string) (*lmTurn, error) {
+func (c *conversation) send(ctx context.Context, hc *http.Client, apis *llm.APIs, key string, results []lmMessage, text string) (*lmTurn, error) {
 	c.msgs = append(c.msgs, results...)
 	u := lmMessage{Role: lmRoleUser, Text: text}
 	if text != "" {

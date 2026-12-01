@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -1200,9 +1201,9 @@ func TestClearOldKeepsNotes(t *testing.T) {
 	for i := 1; i < 8; i++ {
 		msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), lmMessage{Role: lmRoleUser})
 	}
-	for _, m := range []lmModel{
-		{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
-		{Provider: OpenAI, Name: "m"},
+	for _, m := range []llm.Model{
+		{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
+		{Provider: llm.OpenAI, Name: "m"},
 	} {
 		msgs := slices.Clone(msgs)
 		lmClearOld(m, msgs, false)
@@ -1211,7 +1212,7 @@ func TestClearOldKeepsNotes(t *testing.T) {
 		}
 	}
 	// What the model reads: the result is cleared, the notes are there.
-	lmClearOld(lmModel{Provider: OpenAI, Name: "m"}, msgs, false)
+	lmClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
 	sent, _ := chatMessages(lmRequest{Messages: msgs})
 	if sent[2].(oaMessage).Content != cleared || sent[3].(oaMessage).Content != notes {
 		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)

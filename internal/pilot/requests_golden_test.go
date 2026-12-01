@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // TestRecordedRequests drives conversations (testConv, which sends as the
@@ -209,18 +211,18 @@ type kind struct {
 
 var kinds = []kind{
 	{name: "anthropic", official: true, reply: anthropicReply,
-		cfg: func(string) Config { return Config{Service: Anthropic, Model: "claude-opus-5-5"}.Normalize() }},
+		cfg: func(string) Config { return Config{Service: llm.Anthropic, Model: "claude-opus-5-5"}.Normalize() }},
 	{name: "anthropic-custom", reply: anthropicReply,
 		cfg: func(base string) Config {
-			return Config{Service: CustomAnthropic, Model: "glm-5", BaseURL: base}.Normalize()
+			return Config{Service: llm.CustomAnthropic, Model: "glm-5", BaseURL: base}.Normalize()
 		}},
 	{name: "chat", reply: chatReply,
 		cfg: func(base string) Config {
-			return Config{Service: CustomOpenAI, Model: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
+			return Config{Service: llm.CustomOpenAI, Model: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
 		}},
 	{name: "responses", reply: responsesReply, responses: true,
 		cfg: func(base string) Config {
-			return Config{Service: CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
+			return Config{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
 		}},
 }
 
@@ -232,7 +234,7 @@ type env struct {
 	key  string
 	cfg  Config
 	hc   *http.Client
-	apis *APIs
+	apis *llm.APIs
 	srv  *httptest.Server
 	// tools are the conversation's tools; recTools unless a scenario says
 	// otherwise.
@@ -266,9 +268,9 @@ func (e *env) setBase(base string, hc *http.Client) {
 
 // resetAPIs forgets which services use the Responses API.
 func (e *env) resetAPIs() {
-	e.apis = OpenAPIs("")
+	e.apis = llm.OpenAPIs("")
 	if e.kind.responses {
-		e.apis.setResponses(e.cfg.llm())
+		e.apis.SetResponses(e.cfg.LLM())
 	}
 }
 
@@ -958,7 +960,7 @@ func scenarioChatFirstAfter(e *env) {
 	e.resetAPIs()
 	m = e.newModel()
 	e.ok(m, "6 a conversation that starts on Chat Completions", nil, "Third task.", chatReply(answer{calls: callsOf(1)}))
-	e.apis.setResponses(e.cfg.llm())
+	e.apis.SetResponses(e.cfg.LLM())
 	e.ok(m, "7 the service learned Responses meanwhile: this conversation stays", []lmMessage{res("call_1", "ready", jpg)}, "",
 		chatReply(answer{calls: callsOf(2)}))
 	e.ok(m, "8 a result", []lmMessage{res("call_2", "ready")}, "", chatReply(answer{text: "Done."}))

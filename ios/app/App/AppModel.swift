@@ -25,7 +25,7 @@ final class AppModel: ObservableObject {
     /// The five latest tasks that ended, for the task screen's Activity.
     @Published private(set) var recent: [PastTask] = []
     /// What the model used in the last 30 days, newest first, as the core
-    /// last said (pilot.UsageRow).
+    /// last said (llm.UsageRow).
     @Published private(set) var usage: [UsageRow] = []
     @Published private(set) var paired = Pairing.load() != nil
     /// Pairing from this iPhone itself (iOS 27), while it runs.

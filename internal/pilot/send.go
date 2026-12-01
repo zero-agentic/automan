@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // lmSend sends the conversation of r and returns the model's turn. The
@@ -21,7 +23,7 @@ import (
 //
 // It sends r's fields as given: a model that is not normalized is sent as
 // it stands.
-func lmSend(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmTurn, error) {
+func lmSend(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
 	t, err := send(ctx, hc, apis, r)
 	if err != nil {
 		err = redact(err, r.Key)
@@ -29,8 +31,8 @@ func lmSend(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmT
 	return t, err
 }
 
-func send(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmTurn, error) {
-	if r.Model.Provider != OpenAI {
+func send(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
+	if r.Model.Provider != llm.OpenAI {
 		return sendMessages(ctx, hc, r)
 	}
 	switch lastAPI(r.Messages) {
@@ -40,7 +42,7 @@ func send(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmTur
 		return sendChat(ctx, hc, r)
 	}
 	// The model has answered nothing yet.
-	if usesResponses(r.Model) || apis.responses(r.Model) {
+	if usesResponses(r.Model) || apis.Responses(r.Model) {
 		return sendResponses(ctx, hc, r)
 	}
 	return sendChatFirst(ctx, hc, apis, r)
@@ -51,7 +53,7 @@ func send(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmTur
 // refuses the model's tools and points there, before the model answered
 // any turn. Responses then gets the person's turns whole, as one message,
 // and the conversation goes on there (lmTurn.Replace).
-func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest) (*lmTurn, error) {
+func sendChatFirst(ctx context.Context, hc *http.Client, apis *llm.APIs, r lmRequest) (*lmTurn, error) {
 	t, err := sendChat(ctx, hc, r)
 	if err == nil || !needsResponses(err) || slices.ContainsFunc(r.Messages, func(m lmMessage) bool { return m.Role == lmRoleTool }) {
 		return t, err
@@ -70,7 +72,7 @@ func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r lmRequest
 	rt, rerr := sendResponses(ctx, hc, rr)
 	switch {
 	case rerr == nil:
-		apis.setResponses(r.Model)
+		apis.SetResponses(r.Model)
 		rt.Replace = rr.Messages
 		return rt, nil
 	case noEndpoint(rerr):
@@ -116,8 +118,8 @@ func failed(noImages bool, err error) (*lmTurn, error) {
 // it did.
 func postWithoutPictures[T any](r lmRequest, post func(lmRequest) (*T, bool, error)) (resp *T, noImages bool, err error) {
 	resp, pictures, err := post(r)
-	var ae *apiError
-	if pictures && errors.As(err, &ae) && ae.status == http.StatusBadRequest && !toolsRefused(ae.message) {
+	var ae *llm.APIError
+	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
 		again := r
 		again.Messages = slices.Clone(r.Messages)
 		lmDropImages(again.Messages)
@@ -221,9 +223,9 @@ func wireUserOf(msgs []lmMessage, u wireUnit, noImages bool) (w wireUser, ok boo
 // keeps working until the next time. It sets Cleared on the messages, and
 // only that stays: the caller runs it before every request, it decides
 // anew whether the conversation is too big, and a flag is never taken back.
-func lmClearOld(m lmModel, msgs []lmMessage, noImages bool) {
+func lmClearOld(m llm.Model, msgs []lmMessage, noImages bool) {
 	switch {
-	case m.Provider == OpenAI:
+	case m.Provider == llm.OpenAI:
 		clearOldWire(msgs, noImages)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
@@ -323,10 +325,10 @@ func redact(err error, key string) error {
 	if key == "" || !strings.Contains(err.Error(), key) {
 		return err
 	}
-	var ae *apiError
+	var ae *llm.APIError
 	if errors.As(err, &ae) {
 		c := *ae
-		c.message = strings.ReplaceAll(c.message, key, "…")
+		c.Message = strings.ReplaceAll(c.Message, key, "…")
 		return &c
 	}
 	return errors.New(strings.ReplaceAll(err.Error(), key, "…"))

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The Responses API (<base>/responses), which OpenAI's newer models need
@@ -121,7 +123,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, 
 		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	t := &lmTurn{NoImages: noImages, Tokens: lmTokens{
+	t := &lmTurn{NoImages: noImages, Tokens: llm.Tokens{
 		Input:     max(0, resp.Usage.InputTokens-cached),
 		Output:    resp.Usage.OutputTokens,
 		CacheRead: cached,
@@ -225,7 +227,7 @@ func postResponses(ctx context.Context, hc *http.Client, r lmRequest) (resp *rRe
 	}
 	base := r.Model.BaseURL
 	if base == "" {
-		base = DefaultOpenAIURL
+		base = llm.DefaultOpenAIURL
 	}
 	data, err := post(ctx, hc, base+"/responses", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {

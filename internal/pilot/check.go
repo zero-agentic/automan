@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // CheckResult is how a model answered Check.
@@ -77,7 +79,7 @@ func Check(ctx context.Context, cfg Config, key string, hc *http.Client) CheckRe
 }
 
 // check is Check, with what the request used. apis is as lmSend's.
-func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *APIs) (CheckResult, lmTokens) {
+func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *llm.APIs) (CheckResult, llm.Tokens) {
 	start := time.Now()
 	cfg = cfg.Normalize()
 	key = strings.TrimSpace(key)
@@ -88,19 +90,19 @@ func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *A
 	}
 	switch {
 	case cfg.Model == "":
-		return done(CheckResult{Problem: CheckNoModel}), lmTokens{}
+		return done(CheckResult{Problem: CheckNoModel}), llm.Tokens{}
 	case key == "" && !cfg.KeyOptional():
-		return done(CheckResult{Problem: CheckNoKey}), lmTokens{}
+		return done(CheckResult{Problem: CheckNoKey}), llm.Tokens{}
 	}
 	if hc == nil {
 		hc = http.DefaultClient
 	}
 	ctx, cancel := context.WithTimeout(ctx, checkWait)
 	defer cancel()
-	t, err := lmSend(ctx, hc, apis, lmRequest{Model: cfg.llm(), Key: key, System: checkSystem, Tools: []lmTool{checkTool},
+	t, err := lmSend(ctx, hc, apis, lmRequest{Model: cfg.LLM(), Key: key, System: checkSystem, Tools: []lmTool{checkTool},
 		Messages: []lmMessage{{Role: lmRoleUser, Text: checkText}}, Session: lmNewSession()})
 	if err != nil {
-		return done(checkError(err)), lmTokens{}
+		return done(checkError(err)), llm.Tokens{}
 	}
 	if len(t.Message.Calls) == 0 {
 		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text))}), t.Tokens
@@ -110,7 +112,7 @@ func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *A
 
 // checkError is the problem of a failed request.
 func checkError(err error) CheckResult {
-	var ae *apiError
+	var ae *llm.APIError
 	if !errors.As(err, &ae) {
 		var se *json.SyntaxError
 		if errors.As(err, &se) || strings.Contains(err.Error(), "not JSON") {
@@ -120,21 +122,21 @@ func checkError(err error) CheckResult {
 	}
 	// A request the service refused is never a model that answered
 	// without a tool: Detail keeps what the service said.
-	r := CheckResult{Status: ae.status, Detail: short(ae.message)}
+	r := CheckResult{Status: ae.Status, Detail: short(ae.Message)}
 	switch {
-	case ae.status == http.StatusUnauthorized || ae.status == http.StatusForbidden:
+	case ae.Status == http.StatusUnauthorized || ae.Status == http.StatusForbidden:
 		r.Problem = CheckBadKey
-	case ae.status == http.StatusPaymentRequired:
+	case ae.Status == http.StatusPaymentRequired:
 		r.Problem = CheckNoCredit
 	case needsResponses(ae):
 		// Chat Completions pointed at the Responses API, which the
 		// address did not have (chatFirst).
 		r.Problem = CheckToolsAPI
-	case ae.status == http.StatusNotFound:
+	case ae.Status == http.StatusNotFound:
 		r.Problem = CheckNotFound
-	case ae.status == http.StatusTooManyRequests || ae.status >= 500:
+	case ae.Status == http.StatusTooManyRequests || ae.Status >= 500:
 		r.Problem = CheckBusy
-	case toolsUnsupported(ae.message):
+	case toolsUnsupported(ae.Message):
 		// "does not support tools", "function calling is not enabled"
 		r.Problem = CheckNoTools
 	default:
@@ -172,6 +174,6 @@ func (r *Runner) Check(ctx context.Context, cfg Config) CheckResult {
 func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) CheckResult {
 	cfg = cfg.Normalize()
 	res, u := check(ctx, cfg, key, r.opt.HTTPClient, r.opt.APIs)
-	r.opt.Usage.add(time.Now(), cfg, u)
+	r.opt.Usage.Add(time.Now(), cfg.LLM(), u)
 	return res
 }

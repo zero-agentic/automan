@@ -1,4 +1,4 @@
-package pilot
+package llm
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 // Service is a model service Settings offers: the API it speaks, its
 // address and the models to suggest. Desktop Automan reads Services; the
 // phone apps read the same list from a file generated from it
-// (ServicesJSON, `go generate ./internal/pilot`), since their settings
+// (ServicesJSON, `go generate ./internal/llm`), since their settings
 // screens open while the core may not run. Every address and API style
 // here was checked against the service's own documentation
 // (docs/notes/model-services.md cites them).
@@ -258,7 +258,7 @@ type servicesFile struct {
 // generate` writes (gen_services.go).
 func ServicesJSON() []byte {
 	f := servicesFile{
-		Comment:  "Generated from internal/pilot/services.go by `go generate ./internal/pilot`. Do not edit.",
+		Comment:  "Generated from internal/llm/services.go by `go generate ./internal/llm`. Do not edit.",
 		Services: Services(),
 	}
 	var b bytes.Buffer

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The messages of a send are the person's text, if any, after the results
@@ -34,15 +36,15 @@ func toolRuns(api string, sizes ...int) []lmMessage {
 // The old results go once the conversation is over keepChars, not at it,
 // and what goes stays gone.
 func TestClearOldBoundary(t *testing.T) {
-	custom := lmModel{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
+	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
 	for _, tc := range []struct {
 		name  string
-		model lmModel
+		model llm.Model
 		api   string
 	}{
 		{"messages", custom, apiMessages},
-		{"chat", lmModel{Provider: OpenAI, Name: "m"}, apiChat},
-		{"responses", lmModel{Provider: OpenAI, Name: "m"}, apiResponses},
+		{"chat", llm.Model{Provider: llm.OpenAI, Name: "m"}, apiChat},
+		{"responses", llm.Model{Provider: llm.OpenAI, Name: "m"}, apiResponses},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			at := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
@@ -72,9 +74,9 @@ func TestClearOldBoundary(t *testing.T) {
 		})
 	}
 	// The services that clear old results themselves are left alone.
-	for _, m := range []lmModel{
-		{Provider: Anthropic, Name: "claude-opus-5-5"},
-		{Provider: Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"},
+	for _, m := range []llm.Model{
+		{Provider: llm.Anthropic, Name: "claude-opus-5-5"},
+		{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"},
 	} {
 		msgs := toolRuns(apiMessages, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000)
 		lmClearOld(m, msgs, false)
@@ -102,7 +104,7 @@ func TestClearOldStraddle(t *testing.T) {
 	// 7 results; the cut is the 3rd, 2b: the first two results go, with the
 	// message that carried the first one's picture, and 2b stays, with the
 	// message of its turn, which still has the picture of 2.
-	lmClearOld(lmModel{Provider: OpenAI, Name: "m"}, msgs, false)
+	lmClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
 	if got := clearedAt(msgs); !slices.Equal(got, []int{1, 2, 4}) {
 		t.Fatalf("cleared %v", got)
 	}
@@ -123,7 +125,7 @@ func TestClearOldForgetsPictures(t *testing.T) {
 	for _, id := range []string{"1", "2", "3", "4", "5", "6", "7"} {
 		msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(id, big, jpg), lmMessage{Role: lmRoleUser})
 	}
-	lmClearOld(lmModel{Provider: OpenAI, Name: "m"}, msgs, false)
+	lmClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
 	for i, m := range msgs {
 		switch {
 		case m.Role == lmRoleTool && m.Cleared && (len(m.Images) != 1 || m.Images[0].Data != nil || m.Images[0].MIME != "image/jpeg"):

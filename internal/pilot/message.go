@@ -1,18 +1,14 @@
 package pilot
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/zero-agentic/automan/internal/llm"
+)
 
 // The shapes of a conversation with a model, which the caller keeps: every
 // request carries the messages so far (lmRequest), and the model's turn
 // comes back to be added to them (lmTurn).
-
-// lmModel is one model of one service, as a task uses it.
-type lmModel struct {
-	Service  string // "anthropic", "deepseek", …; Service, by ID
-	Provider string // Anthropic or OpenAI: the API's style
-	Name     string // "claude-opus-5-5"
-	BaseURL  string
-}
 
 // lmRole says who a message is from.
 type lmRole string
@@ -50,14 +46,6 @@ type lmCall struct {
 	Name string
 	Args map[string]any
 	Bad  string
-}
-
-// lmTokens is what a request used, in tokens.
-type lmTokens struct {
-	Input      int64 // input not read from or written to the cache
-	Output     int64
-	CacheRead  int64
-	CacheWrite int64
 }
 
 // lmMessage is a message of the conversation.
@@ -98,7 +86,7 @@ type lmMessage struct {
 // lmRequest is what Send sends: the conversation, and what it needs to
 // reach the model.
 type lmRequest struct {
-	Model    lmModel
+	Model    llm.Model
 	Key      string
 	System   string
 	Tools    []lmTool
@@ -119,7 +107,7 @@ type lmTurn struct {
 	// called.
 	Message lmMessage
 	Refused bool
-	Tokens  lmTokens
+	Tokens  llm.Tokens
 	// NoImages says the service refused images in this request, which
 	// went again without them: send none from now on, and lmDropImages the
 	// conversation. It is set also when Send returned an error.

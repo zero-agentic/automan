@@ -107,7 +107,7 @@ func main() {
 		fs := flag.NewFlagSet("start", flag.ExitOnError)
 		task := fs.String("task", "", "the task")
 		key := fs.String("key", "fake", "the API key (a fake one for fakemodel)")
-		service := fs.String("service", "", "the service's ID (internal/pilot/services.go); empty: anthropic")
+		service := fs.String("service", "", "the service's ID (internal/llm/services.go); empty: anthropic")
 		base := fs.String("base-url", "", "the API's address")
 		model := fs.String("model", "", "the model")
 		steps := fs.Int("max-steps", 0, "step limit")
@@ -184,7 +184,7 @@ func main() {
 		}
 	case "model":
 		fs := flag.NewFlagSet("model", flag.ExitOnError)
-		service := fs.String("service", "anthropic", "the service's ID (internal/pilot/services.go)")
+		service := fs.String("service", "anthropic", "the service's ID (internal/llm/services.go)")
 		base := fs.String("base-url", "", "the API's address (empty: the service's default)")
 		model := fs.String("model", "", "the model")
 		_ = fs.Parse(args)

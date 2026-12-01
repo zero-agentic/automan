@@ -27,6 +27,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -161,10 +162,10 @@ func New(o Options) (*Core, error) {
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "model-usage.json")
 		}
-		popt.Usage = pilot.OpenUsage(path)
+		popt.Usage = llm.OpenUsage(path)
 	}
 	if popt.APIs == nil && o.DataDir != "" {
-		popt.APIs = pilot.OpenAPIs(filepath.Join(o.DataDir, "model-apis.json"))
+		popt.APIs = llm.OpenAPIs(filepath.Join(o.DataDir, "model-apis.json"))
 	}
 	if popt.Memories == nil {
 		path := ""
@@ -258,7 +259,7 @@ func (c *Core) device() (gateway.DeviceView, bool) {
 // StartRequest starts a task.
 type StartRequest struct {
 	Task string `json:"task"`
-	// Service is the service Settings chose (pilot.Services); empty is
+	// Service is the service Settings chose (llm.Services); empty is
 	// Anthropic.
 	Service  string  `json:"service"`
 	Model    string  `json:"model"`
@@ -525,8 +526,8 @@ func (c *Core) Check(r StartRequest) pilot.CheckResult {
 }
 
 // Usage is what Automan's agent used on this phone, by day, service and
-// model, from since on (pilot.Usage.Rows).
-func (c *Core) Usage(since string) []pilot.UsageRow { return c.pilot.Usage(since) }
+// model, from since on (llm.Usage.Rows).
+func (c *Core) Usage(since string) []llm.UsageRow { return c.pilot.Usage(since) }
 
 // Dismiss forgets the ended task.
 func (c *Core) Dismiss() {

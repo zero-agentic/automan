@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // A conversation over an OpenAI-compatible Chat Completions API
@@ -151,7 +153,7 @@ func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	t := &lmTurn{NoImages: noImages, Tokens: lmTokens{
+	t := &lmTurn{NoImages: noImages, Tokens: llm.Tokens{
 		Input:     max(0, resp.Usage.PromptTokens-cached),
 		Output:    resp.Usage.CompletionTokens,
 		CacheRead: cached,
@@ -214,7 +216,7 @@ func postChat(ctx context.Context, hc *http.Client, r lmRequest) (resp *oaRespon
 	}
 	base := r.Model.BaseURL
 	if base == "" {
-		base = DefaultOpenAIURL
+		base = llm.DefaultOpenAIURL
 	}
 	data, err := post(ctx, hc, base+"/chat/completions", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {

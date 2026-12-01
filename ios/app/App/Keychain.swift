@@ -33,7 +33,7 @@ enum Keychain {
     }
 
     /// The account of a model service's API key, by the name it is saved
-    /// under (ModelService.keyName, pilot.KeyName): the service's id, or
+    /// under (ModelService.keyName, llm.KeyName): the service's id, or
     /// the API's name for the custom entries, as keys were named before
     /// there were services.
     static func keyAccount(_ keyName: String) -> String { "key." + keyName }
