@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 func TestParseByHand(t *testing.T) {
@@ -109,7 +109,7 @@ func (m *markFake) whose(serial string) string {
 	return "phone"
 }
 
-// newByHandFake is newNetFake with Pinky's phone checks on, Tailscale not
+// newByHandFake is newNetFake with Automan's phone checks on, Tailscale not
 // installed on the computer, and the phone on a cable.
 func newByHandFake(t *testing.T) (*fakeADB, *fakePhone, *markFake, *Provider) {
 	oldLook, oldUp := netLook, upWait
@@ -245,7 +245,7 @@ func TestSetAwayAtNotOnPhone(t *testing.T) {
 }
 
 // TestSetAwayAtIdentity: a device that answers at the address under the
-// phone's serial, without Pinky's mark, is not taken for the phone.
+// phone's serial, without Automan's mark, is not taken for the phone.
 func TestSetAwayAtIdentity(t *testing.T) {
 	f, ph, m, p := newByHandFake(t)
 	ctx := context.Background()
@@ -280,7 +280,7 @@ func TestSetAwayAtIdentity(t *testing.T) {
 
 // TestSetAwayAtUserspace: a VPN app that runs Tailscale in userspace
 // (sing-box) shows its own address on tun0, not the tailnet's. The phone
-// answers at the tailnet address with Pinky's mark, so it is set up; what
+// answers at the tailnet address with Automan's mark, so it is set up; what
 // answers there without the mark is not.
 func TestSetAwayAtUserspace(t *testing.T) {
 	f, ph, m, p := newByHandFake(t)

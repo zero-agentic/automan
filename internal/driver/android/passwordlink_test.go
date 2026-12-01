@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 const originOSFingerprint = "synthetic-originos-fingerprint.xml"

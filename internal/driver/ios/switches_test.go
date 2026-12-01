@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // switchWDA answers the WebDriverAgent routes the switches use, as the

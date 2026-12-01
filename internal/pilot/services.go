@@ -8,7 +8,7 @@ import (
 )
 
 // Service is a model service Settings offers: the API it speaks, its
-// address and the models to suggest. Desktop Pinky reads Services; the
+// address and the models to suggest. Desktop Automan reads Services; the
 // phone apps read the same list from a file generated from it
 // (ServicesJSON, `go generate ./internal/pilot`), since their settings
 // screens open while the core may not run. Every address and API style
@@ -44,7 +44,7 @@ type Service struct {
 	// Local is a server that usually runs on the person's computer; on a
 	// phone its address is the computer's on the network, not localhost.
 	Local bool `json:"local,omitempty"`
-	// PricedModels are the models whose prices Pinky knows on this
+	// PricedModels are the models whose prices Automan knows on this
 	// service, by the start of their names, as priceOf matches them; with
 	// one of them the cost limit is in dollars. Filled in by Services.
 	PricedModels []string `json:"priced_models,omitempty"`
@@ -80,9 +80,9 @@ const (
 
 // services is the list Settings offers, in its order: Anthropic and
 // OpenAI first, then the others by name, local servers, then the custom
-// entries. Every service here speaks its API with Pinky's tools and
+// entries. Every service here speaks its API with Automan's tools and
 // takes screenshots as images, as its documentation says; each suggested
-// model reads images and calls tools through the API Pinky speaks to it:
+// model reads images and calls tools through the API Automan speaks to it:
 // the Responses API for OpenAI's GPT-6 models, Chat Completions for the
 // rest (apis.go). All of it as of 2026-11-14.
 var services = []Service{
@@ -97,7 +97,7 @@ var services = []Service{
 	{
 		// GPT-6 Astra, 6.1 Sol and 6.1 Terra call tools only through the
 		// Responses API, and GPT-6 Luna on Chat Completions only without
-		// reasoning, so Pinky speaks Responses to the GPT-6 models and
+		// reasoning, so Automan speaks Responses to the GPT-6 models and
 		// Chat Completions to the others (usesResponses). GPT-5.6 Terra,
 		// on Chat Completions, stays the default: Responses has not been
 		// run against a live key yet, and a person who never chose a

@@ -26,7 +26,7 @@ type UsageRow struct {
 	Output     int64  `json:"output"`
 	CacheRead  int64  `json:"cache_read,omitempty"`
 	CacheWrite int64  `json:"cache_write,omitempty"`
-	// Cost is in US dollars, for the requests whose prices Pinky knew;
+	// Cost is in US dollars, for the requests whose prices Automan knew;
 	// Unpriced counts the tokens of the others.
 	Cost     float64 `json:"cost,omitempty"`
 	Unpriced int64   `json:"unpriced,omitempty"`
@@ -41,7 +41,7 @@ func (r UsageRow) Priced() bool { return r.Unpriced == 0 }
 // UsageKeepDays is how many days Usage keeps.
 const UsageKeepDays = 180
 
-// Usage counts the tokens Pinky's own agent uses, by day, service and
+// Usage counts the tokens Automan's own agent uses, by day, service and
 // model, in a small JSON file on this device only. Nothing of it leaves
 // the device. A nil *Usage counts nothing.
 type Usage struct {
@@ -181,7 +181,7 @@ func (u *Usage) save() {
 type UsageTotal struct {
 	Tokens   int64
 	Cost     float64 // US dollars, of the priced tokens
-	Unpriced int64   // tokens whose prices Pinky did not know
+	Unpriced int64   // tokens whose prices Automan did not know
 	Requests int
 }
 

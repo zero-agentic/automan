@@ -1,7 +1,7 @@
 #!/bin/sh
-# Builds the FFmpeg libraries Pinky ships (make ffmpeg, scripts/dist.sh): a
+# Builds the FFmpeg libraries Automan ships (make ffmpeg, scripts/dist.sh): a
 # minimal LGPL build of FFmpeg 9 with shared libraries, holding only what
-# Pinky uses.
+# Automan uses.
 #
 #   scripts/ffmpeg.sh <prefix> [arm64|amd64|windows-amd64|linux-amd64]
 #
@@ -9,7 +9,7 @@
 # amd64 picks the Mac's processor, so a Mac with Apple silicon builds the
 # Intel libraries too; x86_64 needs nasm (brew install nasm) for FFmpeg's
 # assembly, or FFMPEG_NO_ASM=1 for a slower build without it.
-# windows-amd64 (Pinky.exe's DLLs, cross-compiled with mingw-w64) and
+# windows-amd64 (Automan.exe's DLLs, cross-compiled with mingw-w64) and
 # linux-amd64 are built in a Linux container (Docker), the same on a Mac and
 # on GitHub's runners: the Linux libraries with Ubuntu 20.04's glibc, 2.31,
 # so that they load on the Linux systems of the last five years or so.
@@ -160,16 +160,16 @@ windows-amd64 | linux-amd64)
 					(cd /tmp/openh264 &&
 						make -j"$(nproc)" OS=mingw_nt ARCH=x86_64 \
 							CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ \
-							AR=x86_64-w64-mingw32-ar PREFIX=/opt/pinky-openh264 >/dev/null &&
+							AR=x86_64-w64-mingw32-ar PREFIX=/opt/automan-openh264 >/dev/null &&
 						make OS=mingw_nt ARCH=x86_64 \
 							CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ \
-							AR=x86_64-w64-mingw32-ar PREFIX=/opt/pinky-openh264 install-static >/dev/null)
+							AR=x86_64-w64-mingw32-ar PREFIX=/opt/automan-openh264 install-static >/dev/null)
 					# OpenH264 is C++, and its .pc names the C++ runtime
 					# (-lstdc++): FFmpeg then links with the C++ compiler,
 					# which the flags below keep that runtime static, so
 					# libstdc++-6.dll stays out of the imports of the
 					# DLLs below.
-					export PKG_CONFIG_PATH=/opt/pinky-openh264/lib/pkgconfig
+					export PKG_CONFIG_PATH=/opt/automan-openh264/lib/pkgconfig
 					echo "Built OpenH264 from $OPENH264"
 				fi
 				status=0
@@ -211,7 +211,7 @@ need_nasm() {
 
 case $target in
 windows-amd64)
-	# Pinky.exe's DLLs, with D3D11VA, which FFmpeg reaches through
+	# Automan.exe's DLLs, with D3D11VA, which FFmpeg reaches through
 	# d3d11.dll at run time, and the compiler's helpers linked in, so that
 	# they import nothing but Windows' own DLLs and one another (checked
 	# below). FFmpeg uses Windows' threads, not winpthreads.
@@ -242,8 +242,8 @@ linux-amd64)
 *)
 	case $(uname -s) in
 	Darwin)
-		# Pinky.app runs on macOS 12 and later (minimumSystemVersion in
-		# cmd/pinky/mygo.json). The libraries are found through @rpath,
+		# Automan.app runs on macOS 12 and later (minimumSystemVersion in
+		# cmd/automan/mygo.json). The libraries are found through @rpath,
 		# which make app points at Contents/Frameworks; the header padding
 		# lets install_name_tool rewrite their load commands.
 		min=12.0
@@ -295,11 +295,11 @@ cd "$tree"
 stage=$src/stage
 rm -rf "$stage"
 # shellcheck disable=SC2086 # the flags are split on purpose
-./configure --prefix=/opt/pinky-ffmpeg $flags
+./configure --prefix=/opt/automan-ffmpeg $flags
 make -j"$jobs"
 make install DESTDIR="$stage"
 rm -rf "$prefix"
-mv "$stage/opt/pinky-ffmpeg" "$prefix"
+mv "$stage/opt/automan-ffmpeg" "$prefix"
 rm -rf "$stage"
 
 case $target in
@@ -336,7 +336,7 @@ esac
 
 cp COPYING.LGPLv2.1 "$prefix/COPYING.LGPLv2.1"
 {
-	echo "FFmpeg $VERSION, built for Pinky under the LGPL 2.1 (see COPYING.LGPLv2.1), for $what."
+	echo "FFmpeg $VERSION, built for Automan under the LGPL 2.1 (see COPYING.LGPLv2.1), for $what."
 	echo "Source: $URL"
 	echo "SHA-256: $SHA256"
 	if [ "$target" = windows-amd64 ]; then

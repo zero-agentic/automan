@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {

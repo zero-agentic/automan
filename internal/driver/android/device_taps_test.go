@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestDeviceTapsLand taps the dialer's 5 key many times, in batches with
 // different disturbances, and counts the digits that arrived: a lost tap
 // is a missing digit. It runs on emulators only (it presses keys in the
-// phone app hundreds of times, never the call button). PINKY_TAPS sets the
+// phone app hundreds of times, never the call button). AUTOMAN_TAPS sets the
 // taps per batch (40).
 func TestDeviceTapsLand(t *testing.T) {
 	d, _ := openTestDevice(t)
@@ -27,7 +27,7 @@ func TestDeviceTapsLand(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
-	n := envInt("PINKY_TAPS", 40)
+	n := envInt("AUTOMAN_TAPS", 40)
 
 	pkg := ""
 	openDialer := func() screen.Point {

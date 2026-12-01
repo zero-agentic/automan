@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Removing a phone from Pinky (the client's Remove this phone). The phone
+// Removing a phone from Automan (the client's Remove this phone). The phone
 // leaves the list with its record and its settings and, when the person
 // asks, its history; its saved PIN is the client's to delete, as the client
 // keeps it in the keychain. The gateway remembers that the person removed
@@ -41,10 +41,10 @@ var ErrHistoryNotDeleted = errors.New("the phone was removed, but its history co
 // dropping its connections, and deleting its history.
 const removeTimeout = time.Minute
 
-// RemoveDevice removes a phone from Pinky. Its task, if one runs, stops as
+// RemoveDevice removes a phone from Automan. Its task, if one runs, stops as
 // with Stop; the phone's connection closes, and its connections over the
 // network that the driver can drop go too (driver.Forgetter); its record
-// and settings (background displays, its read-only switch, how Pinky
+// and settings (background displays, its read-only switch, how Automan
 // connects to it) are deleted. A phone the providers list over the network
 // stays off the list until the person pairs it again or plugs it in. It
 // returns ErrUnknownDevice for a phone the gateway does not list, and an
@@ -157,7 +157,7 @@ func (g *Gateway) dropSettingsLocked(id string) {
 
 // forgetSettings deletes what is saved about a phone that left the list
 // without the person removing it (an emulator that went away, discover):
-// its record and settings, its read-only switch, how Pinky connects to it,
+// its record and settings, its read-only switch, how Automan connects to it,
 // and approvals about it that no task holds. Its history stays, and it is
 // not kept off the list.
 func (g *Gateway) forgetSettings(p driver.Provider, id string) {
@@ -213,7 +213,7 @@ func (g *Gateway) unremove(id string) {
 	if g.removed[id] {
 		g.addedBackLocked(id)
 	}
-	// Paired or connected by address: the person wants Pinky to use it.
+	// Paired or connected by address: the person wants Automan to use it.
 	if g.resumeLocked(id) {
 		g.log.Info("paused device connected again: resuming", "device", id)
 	}

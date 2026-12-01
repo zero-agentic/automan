@@ -9,18 +9,18 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/traffic"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/traffic"
 )
 
 // Read network traffic (docs/notes/traffic-capture.md): a switch per phone
 // in Settings › Phones, off by default, that lets agents read the web
 // requests the phone makes during their tasks (phone_traffic), through
-// Pinky's own proxy. With it on, the person can open the phone's setup:
-// the proxy setup link (a PAC file), Pinky's certificate, the steps on the
-// phone and how to undo them, the hosts Pinky never decrypts, and on
+// Automan's own proxy. With it on, the person can open the phone's setup:
+// the proxy setup link (a PAC file), Automan's certificate, the steps on the
+// phone and how to undo them, the hosts Automan never decrypts, and on
 // Android the switch that routes the phone through its cable. The gateway
 // serves the setup files whenever the switch is on, so opening the setup
 // changes nothing there.
@@ -195,7 +195,7 @@ func (a *app) setTrafficRoute(d gateway.DeviceView, on bool) {
 	}()
 }
 
-// setTrafficBlocklist saves the hosts Pinky never decrypts for a phone.
+// setTrafficBlocklist saves the hosts Automan never decrypts for a phone.
 func (a *app) setTrafficBlocklist(d gateway.DeviceView, hosts []string) {
 	ts, ok := a.api.(trafficSetuper)
 	id, name := d.Info.ID, d.Info.Name

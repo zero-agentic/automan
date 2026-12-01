@@ -9,18 +9,18 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios/cryptex"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios/cryptex"
 	"howett.net/plist"
 )
 
 // Developer disk images on this computer.
 //
-// iPhones on iOS 17 and later get the developer services Pinky uses (the
+// iPhones on iOS 17 and later get the developer services Automan uses (the
 // screen stream, touch and keys, the accessibility services, instruments)
 // from Apple's developer disk image: one image for every iOS from 17 on,
 // which Xcode installs in /Library/Developer/DeveloperDiskImages/iOS_DDI.
-// Pinky does not ship Apple's files. It uses an image already on the
+// Automan does not ship Apple's files. It uses an image already on the
 // computer and mounts it on the phone itself (mount.go), so Xcode never has
 // to be opened.
 
@@ -34,15 +34,15 @@ type diskImage struct {
 
 // Where a disk image was found.
 const (
-	sourceEnv    = driver.DiskImageFromEnv    // PINKY_DDI
-	sourcePinky  = driver.DiskImageFromFolder // Pinky's own folder
-	sourceXcode  = driver.DiskImageFromXcode  // installed by Xcode
-	sourceMirror = driver.DiskImageFromMirror // downloaded from the third-party mirror (mirror.go)
+	sourceEnv     = driver.DiskImageFromEnv    // AUTOMAN_DDI
+	sourceAutoman = driver.DiskImageFromFolder // Automan's own folder
+	sourceXcode   = driver.DiskImageFromXcode  // installed by Xcode
+	sourceMirror  = driver.DiskImageFromMirror // downloaded from the third-party mirror (mirror.go)
 )
 
 // ddiEnv names a developer disk image folder to use instead of the others:
 // an iOS_DDI folder (as Xcode installs it) or the Restore folder inside one.
-const ddiEnv = "PINKY_DDI"
+const ddiEnv = "AUTOMAN_DDI"
 
 // xcodeDDI is where Xcode 16 and later install the iOS developer disk image,
 // on first launch. Tests change it.
@@ -52,14 +52,14 @@ var xcodeDDI = "/Library/Developer/DeveloperDiskImages/iOS_DDI"
 var errNoDiskImage = errors.New("no developer disk image on this computer")
 
 // diskImageDirs are the folders findDiskImage looks in, in order. ownDir is
-// Pinky's own folder for images ("" for none).
+// Automan's own folder for images ("" for none).
 func diskImageDirs(ownDir string) []struct{ dir, source string } {
 	var out []struct{ dir, source string }
 	if v := strings.TrimSpace(os.Getenv(ddiEnv)); v != "" {
 		out = append(out, struct{ dir, source string }{v, sourceEnv})
 	}
 	if ownDir != "" {
-		out = append(out, struct{ dir, source string }{filepath.Join(ownDir, "iOS_DDI"), sourcePinky})
+		out = append(out, struct{ dir, source string }{filepath.Join(ownDir, "iOS_DDI"), sourceAutoman})
 	}
 	if runtime.GOOS == "darwin" {
 		out = append(out, struct{ dir, source string }{xcodeDDI, sourceXcode})
@@ -68,7 +68,7 @@ func diskImageDirs(ownDir string) []struct{ dir, source string } {
 }
 
 // findDiskImage returns the newest usable developer disk image in the
-// folders diskImageDirs lists, the official copies. PINKY_DDI, when set, is
+// folders diskImageDirs lists, the official copies. AUTOMAN_DDI, when set, is
 // the only folder looked in, so a wrong path is reported rather than passed
 // over. Only when there is no official copy does it take the one the person
 // downloaded from the third-party mirror.
@@ -81,7 +81,7 @@ func findDiskImage(ownDir string) (diskImage, error) {
 // official copy Apple refused gives way to another one, then to the
 // mirror's download. When Apple refused every image here, it returns the
 // mirror's download if there is one, else the newest official copy, for
-// the mount to report; PINKY_DDI's image is returned either way.
+// the mount to report; AUTOMAN_DDI's image is returned either way.
 func findDiskImageAvoiding(ownDir string, refused func(diskImage) bool) (diskImage, error) {
 	if refused == nil {
 		refused = func(diskImage) bool { return false }

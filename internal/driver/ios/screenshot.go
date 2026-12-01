@@ -101,7 +101,7 @@ func shotTimeouts(conn string) (instruments, capture time.Duration) {
 }
 
 // The instruments screenshot channel, opened as go-ios's ScreenshotService
-// opens it, and asked with Pinky's deadline instead of its 5 s.
+// opens it, and asked with Automan's deadline instead of its 5 s.
 const (
 	instrumentsScreenshot = "com.apple.instruments.server.services.screenshot"
 	instrumentsRemote     = "com.apple.instruments.remoteserver"

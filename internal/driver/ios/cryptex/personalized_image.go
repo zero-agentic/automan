@@ -1,6 +1,6 @@
 // Copied from github.com/danielpaulus/go-ios v1.3.3-0.20261103131045-6910f3b585ad, ios/imagemounter/personalized_image.go,
 // under go-ios's MIT License (LICENSE in this folder). See README.md for what
-// Pinky changed.
+// Automan changed.
 
 package cryptex
 

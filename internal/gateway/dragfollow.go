@@ -7,8 +7,8 @@ import (
 	"image"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Following a home screen's page during a drag. Pixel Launcher (and other
@@ -172,7 +172,7 @@ func (f *dragFollow) run(ctx context.Context, dr driver.DragReplanner, g driver.
 			return nil
 		}
 		f.moved, f.dropped = true, found.To
-		f.note = fmt.Sprintf("The launcher shrank the home screen page when it picked the app up; Pinky let go at %d,%d, where %d,%d had moved.",
+		f.note = fmt.Sprintf("The launcher shrank the home screen page when it picked the app up; Automan let go at %d,%d, where %d,%d had moved.",
 			found.To.X, found.To.Y, f.to.X, f.to.Y)
 		return dropAt(route.Stops[1:], found.To)
 	})
@@ -181,7 +181,7 @@ func (f *dragFollow) run(ctx context.Context, dr driver.DragReplanner, g driver.
 }
 
 func (f *dragFollow) fail(why string) {
-	f.note = fmt.Sprintf("The launcher may have shrunk the home screen page when it picked the app up, but Pinky could not see where %d,%d went (%s), so it let go there as given. Observe to check where the app landed.",
+	f.note = fmt.Sprintf("The launcher may have shrunk the home screen page when it picked the app up, but Automan could not see where %d,%d went (%s), so it let go there as given. Observe to check where the app landed.",
 		f.to.X, f.to.Y, why)
 }
 

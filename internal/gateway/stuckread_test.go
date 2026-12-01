@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // stuckAX is what the iOS driver's screen reads fail with while the
@@ -18,7 +18,7 @@ import (
 // read's own error last. The error wraps nothing, though the read's own
 // wrapped a deadline.
 const stuckAX = "the iPhone's accessibility service (axauditd) has stopped answering: screen reads have failed for 3m12s, " +
-	"while screenshots and taps still work. Restarting Pinky or reconnecting the iPhone does not bring it back; " +
+	"while screenshots and taps still work. Restarting Automan or reconnecting the iPhone does not bring it back; " +
 	"only restarting the iPhone does. Do not try to restart the iPhone yourself: call phone_handoff and ask the person " +
 	"to restart it, then read the screen again (last error: accessibility daemon: context deadline exceeded)"
 

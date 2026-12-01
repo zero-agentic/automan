@@ -13,7 +13,7 @@ const serveJSON = `{
   "TCP": {"443": {"HTTPS": true}, "8443": {"HTTPS": true}},
   "Web": {
     "macbook.tail1234.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:7465"}}},
-    "macbook.tail1234.ts.net:8443": {"Handlers": {"/files/": {"Path": "/Users/someone/Public"}, "/pinky": {"Proxy": "localhost:7466"}}}
+    "macbook.tail1234.ts.net:8443": {"Handlers": {"/files/": {"Path": "/Users/someone/Public"}, "/automan": {"Proxy": "localhost:7466"}}}
   },
   "Foreground": {
     "abc": {
@@ -31,8 +31,8 @@ func TestParseServe(t *testing.T) {
 	want := []ServeWeb{
 		{URL: "http://macbook.tail1234.ts.net:8080", Proxy: "3000"},
 		{URL: "https://macbook.tail1234.ts.net", Proxy: "http://127.0.0.1:7465"},
+		{URL: "https://macbook.tail1234.ts.net:8443/automan", Proxy: "localhost:7466"},
 		{URL: "https://macbook.tail1234.ts.net:8443/files", Proxy: ""},
-		{URL: "https://macbook.tail1234.ts.net:8443/pinky", Proxy: "localhost:7466"},
 	}
 	if len(s.Web) != len(want) {
 		t.Fatalf("web = %+v", s.Web)
@@ -47,7 +47,7 @@ func TestParseServe(t *testing.T) {
 		"localhost:7465":   "https://macbook.tail1234.ts.net",
 		"0.0.0.0:7465":     "https://macbook.tail1234.ts.net",
 		":7465":            "https://macbook.tail1234.ts.net",
-		"127.0.0.1:7466":   "https://macbook.tail1234.ts.net:8443/pinky",
+		"127.0.0.1:7466":   "https://macbook.tail1234.ts.net:8443/automan",
 		"127.0.0.1:3000":   "http://macbook.tail1234.ts.net:8080",
 		"127.0.0.1:9999":   "",
 		"192.168.1.5:7465": "", // it forwards to 127.0.0.1, where nothing listens

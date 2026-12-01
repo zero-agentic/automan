@@ -9,23 +9,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // TestEmulatorUnlock locks the emulator and unlocks it through the
 // gateway with its PIN, as Unlock with Touch ID does: on AOSP's PIN pad,
 // which takes the PIN as key events. Our emulators only:
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh emulator-5560 env PINKY_EMULATOR=emulator-5560 PINKY_TEST_PIN=1234 /tmp/pinky-gw/gateway.test -test.run TestEmulatorUnlock -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_EMULATOR=emulator-5560 AUTOMAN_TEST_PIN=1234 /tmp/automan-gw/gateway.test -test.run TestEmulatorUnlock -test.v
 func TestEmulatorUnlock(t *testing.T) {
 	id := emulatorID(t)
-	if os.Getenv("PINKY_TEST_PIN") == "" {
-		t.Skip("set PINKY_TEST_PIN to the emulator's PIN")
+	if os.Getenv("AUTOMAN_TEST_PIN") == "" {
+		t.Skip("set AUTOMAN_TEST_PIN to the emulator's PIN")
 	}
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}

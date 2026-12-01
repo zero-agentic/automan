@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 const emulatorMediaPlayerDump = ` 0 registered handlers:

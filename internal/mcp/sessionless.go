@@ -11,14 +11,14 @@ import (
 	"time"
 )
 
-// Clients that send no session id. Pinky is a stateful Streamable HTTP
+// Clients that send no session id. Automan is a stateful Streamable HTTP
 // server: initialize returns an Mcp-Session-Id, which the requests after
 // it carry. Some clients cannot keep it (Grok Bot's connector sends fixed
-// headers only, GitHub DIYgod/pinky#10): they initialize, then send every
+// headers only, GitHub zero-agentic/automan#10): they initialize, then send every
 // request without an id, which the SDK would take as the start of a new
 // session and refuse ("invalid during session initialization").
 //
-// For such requests Pinky keeps a session of its own per client, told
+// For such requests Automan keeps a session of its own per client, told
 // apart by User-Agent, and sends them into it, as a client that kept the
 // id would. It initializes that session with what the client's own
 // initialize asked (its name, so the person sees and approves the agent by
@@ -29,14 +29,14 @@ import (
 
 const sessionIDHeader = "Mcp-Session-Id"
 
-// defaultProtocol is the version a session Pinky opens for a client asks
+// defaultProtocol is the version a session Automan opens for a client asks
 // for when the client's own initialize is not known.
 const defaultProtocol = "2025-06-18"
 
 // sessionless keeps the sessions of clients that send no session id.
 type sessionless struct {
 	mu      sync.Mutex
-	sticky  map[string]string       // User-Agent → the session Pinky keeps for it
+	sticky  map[string]string       // User-Agent → the session Automan keeps for it
 	inits   map[string][]initRecord // User-Agent → its recent initializes without an id
 	claimed map[string]time.Time    // session ids that clients sent, when last
 }
@@ -65,7 +65,7 @@ func (sl *sessionless) reset() {
 
 // serveWithoutID serves a POST that carries no session id. It reports
 // whether it answered the request; otherwise the caller passes r on, with
-// the session id set when Pinky keeps a session for the client.
+// the session id set when Automan keeps a session for the client.
 func (h *HTTP) serveWithoutID(w http.ResponseWriter, r *http.Request) bool {
 	body, ok := peekBody(r)
 	if !ok {
@@ -89,7 +89,7 @@ func (h *HTTP) serveWithoutID(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if method == "notifications/initialized" {
-		// Pinky initialized the session it keeps itself.
+		// Automan initialized the session it keeps itself.
 		w.WriteHeader(http.StatusAccepted)
 		return true
 	}
@@ -97,7 +97,7 @@ func (h *HTTP) serveWithoutID(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
-// keptSession returns the session Pinky keeps for the client with this
+// keptSession returns the session Automan keeps for the client with this
 // User-Agent, opening one when it has none, or "" when it cannot.
 func (h *HTTP) keptSession(r *http.Request, agent string) string {
 	sl := h.sl
@@ -141,7 +141,7 @@ func (h *HTTP) openSession(r *http.Request, params json.RawMessage) string {
 		h.handler.ServeHTTP(rec, req)
 		return rec.header
 	}
-	sid := send("", map[string]any{"jsonrpc": "2.0", "id": "pinky-initialize", "method": "initialize", "params": params}).Get(sessionIDHeader)
+	sid := send("", map[string]any{"jsonrpc": "2.0", "id": "automan-initialize", "method": "initialize", "params": params}).Get(sessionIDHeader)
 	if sid != "" {
 		send(sid, map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 	}
@@ -249,7 +249,7 @@ func jsonrpcMethod(body []byte) (string, json.RawMessage) {
 	return "", nil
 }
 
-// headerRecorder takes a response Pinky sends itself, keeping the headers.
+// headerRecorder takes a response Automan sends itself, keeping the headers.
 type headerRecorder struct {
 	header http.Header
 	code   int

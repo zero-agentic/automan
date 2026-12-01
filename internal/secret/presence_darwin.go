@@ -57,7 +57,7 @@ type presenceResult struct {
 }
 
 // confirmPresence asks the person to confirm with Touch ID or the Mac's
-// password. reason completes the system's sentence "Pinky is trying to
+// password. reason completes the system's sentence "Automan is trying to
 // …". It returns ErrCancelled when they cancel or fail, and ctx's error
 // when ctx ends first, which takes the prompt away.
 func confirmPresence(ctx context.Context, reason string) error {

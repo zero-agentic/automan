@@ -1,4 +1,4 @@
-// Package gateway is the core of Pinky. It holds every device connection,
+// Package gateway is the core of Automan. It holds every device connection,
 // runs the action pipeline (lease, policy, approval, execute, settle,
 // record) and tells clients what changed.
 package gateway
@@ -8,9 +8,9 @@ import (
 	"image"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // API is what the desktop client and remote consoles use. Agents never get
@@ -50,7 +50,7 @@ type DeviceStatus string
 // Device statuses, in the order the UI ranks them.
 const (
 	DeviceNeedsYou DeviceStatus = "needs_you"
-	// DeviceNeedsSetup: the phone is connected, but Pinky cannot open it
+	// DeviceNeedsSetup: the phone is connected, but Automan cannot open it
 	// until the person does a step, on the phone or on the computer: its
 	// driver lists it as StateUnauthorized or StateNeedsSetup, and
 	// Info.Setup and Info.Detail say which step.
@@ -60,7 +60,7 @@ const (
 	DeviceWorking    DeviceStatus = "working"
 	DeviceIdle       DeviceStatus = "idle"
 	DeviceOffline    DeviceStatus = "offline"
-	// DeviceConnecting: Pinky is opening the phone, which is listed and
+	// DeviceConnecting: Automan is opening the phone, which is listed and
 	// ready, or opening it again over its other connection as it moves
 	// between its cable and Wi-Fi; it is online in a moment. Info.State
 	// reads offline until then, as for a phone that is not open.
@@ -81,12 +81,12 @@ type DeviceView struct {
 	// Features says what the phone's driver offers, so the client shows
 	// only the controls that work. All false while the phone is offline.
 	Features Features
-	// Paused is set while the person paused Pinky's connection to the
+	// Paused is set while the person paused Automan's connection to the
 	// phone (Gateway.PauseDevice): it shows offline, with StatusLine
-	// "Paused", and Pinky does not open it until they resume it or plug
+	// "Paused", and Automan does not open it until they resume it or plug
 	// it in again.
 	Paused bool
-	// Streaming is set while the phone sends its screen to Pinky right
+	// Streaming is set while the phone sends its screen to Automan right
 	// now: a mirror or a recording watches it, or the driver keeps
 	// capturing it (an iPhone's display stream, which iOS shows as screen
 	// sharing, stops a while after the last look or input).
@@ -98,7 +98,7 @@ type DeviceView struct {
 	// is then "Screen off".
 	ScreenOff bool
 	// UnlockUntil is when the phone's unlock window ends, zero while it has
-	// none: until then Pinky enters its PIN when an agent's step finds it
+	// none: until then Automan enters its PIN when an agent's step finds it
 	// locked (Gateway.OpenUnlockWindow).
 	UnlockUntil time.Time
 	// UnlockRefused is set once the phone did not accept the PIN an unlock
@@ -112,7 +112,7 @@ type DeviceView struct {
 type Features struct {
 	Unlock     bool // driver.Unlocker: unlock from the computer
 	Background bool // driver.Backgrounder: agents can work on a background display
-	Files      bool // driver.Files: the phone's Pinky folder
+	Files      bool // driver.Files: the phone's Automan folder
 	Companion  bool // driver.CompanionInstaller: an Android companion app to install
 	Pinch      bool // driver.MultiToucher: the person pinches on the mirror (Touch2)
 	Rotate     bool // driver.Switcher, or the helper to move to (helperneed.go): the person turns the screen from the ⋯ menu (SetDeviceSwitch)
@@ -168,11 +168,11 @@ type StepView struct {
 	Target screen.Rect
 	Point  screen.Point
 	// Quotes are, on the step of a message from the person (PersonStep),
-	// the passages of Pinky's reply they quoted with it, in order
+	// the passages of Automan's reply they quoted with it, in order
 	// (Gateway.PersonSaidQuoting); nil on every other step. The client
 	// shows them with the step, in a quote's style. Text reads right
 	// without them: "You said: “…”" with the person's own words only, or
-	// "You quoted Pinky's reply" when they wrote nothing else. Args keeps
+	// "You quoted Automan's reply" when they wrote nothing else. Args keeps
 	// them too, as "quotes", so they come back from the history.
 	Quotes []string `json:",omitempty"`
 }
@@ -189,8 +189,8 @@ const (
 	// with the note, Deny = decline, TakeOver = take over).
 	NeedHandoff NeedKind = "handoff"
 	// NeedSetup: a task waits for the person to do a step on the phone
-	// itself before Pinky can go on, such as entering the iPhone's
-	// passcode before the WebDriverAgent helper starts. Pinky shows it by
+	// itself before Automan can go on, such as entering the iPhone's
+	// passcode before the WebDriverAgent helper starts. Automan shows it by
 	// itself, whether or not the agent calls phone_handoff, and it goes
 	// once the phone is ready; there is nothing to answer.
 	NeedSetup NeedKind = "setup"

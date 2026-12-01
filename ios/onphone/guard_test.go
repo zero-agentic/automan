@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Input is refused while Pinky's app is in front, as an action that was
+// Input is refused while Automan's app is in front, as an action that was
 // not done.
-func TestGateRefusesWhilePinkyIsInFront(t *testing.T) {
+func TestGateRefusesWhileAutomanIsInFront(t *testing.T) {
 	g := newGate(policy.IPhoneApp)
 	if err := g.check(); err != nil {
 		t.Fatal(err)
@@ -30,11 +30,11 @@ func TestGateRefusesWhilePinkyIsInFront(t *testing.T) {
 	}
 }
 
-// A read learns the app the task works in, never Pinky's or the home
-// screen; it names Pinky's app where the driver could not; and another app
-// read well after Pinky's app said it came to the front means it left.
+// A read learns the app the task works in, never Automan's or the home
+// screen; it names Automan's app where the driver could not; and another app
+// read well after Automan's app said it came to the front means it left.
 func TestGateLearnsFromReads(t *testing.T) {
-	g := newGate("com.example.pinky")
+	g := newGate("com.example.automan")
 	read := func(id string, start time.Time) screen.App {
 		s := &screen.Screen{App: screen.App{ID: id}}
 		g.saw(s, start)
@@ -42,34 +42,34 @@ func TestGateLearnsFromReads(t *testing.T) {
 	}
 	read("com.apple.calculator", time.Now())
 	read(springboard, time.Now())
-	for _, self := range []string{"com.example.pinky", "com.example.pinky.tunnel", "cc.diygod.pinky.standalone",
-		"pinky.abcde12345"} {
+	for _, self := range []string{"com.example.automan", "com.example.automan.tunnel", "app.automan.iphone.standalone",
+		"automan.abcde12345"} {
 		if app := read(self, time.Now()); app.ID != policy.IPhoneApp {
 			t.Errorf("%s read as %+v", self, app)
 		}
 	}
-	read("com.example.pinkyfan", time.Now())
+	read("com.example.automanfan", time.Now())
 	read("", time.Now())
-	if got := g.lastApp(); got != "com.example.pinkyfan" {
+	if got := g.lastApp(); got != "com.example.automanfan" {
 		t.Fatalf("last app = %q", got)
 	}
-	if !policy.IsPinkyScreen(screen.App{ID: policy.IPhoneApp}) {
-		t.Fatal("the policy does not hide Pinky's app")
+	if !policy.IsAutomanScreen(screen.App{ID: policy.IPhoneApp}) {
+		t.Fatal("the policy does not hide Automan's app")
 	}
 
 	g.setUI(true)
 	if app := read("", time.Now()); app.ID != policy.IPhoneApp {
-		t.Fatalf("Pinky's screen unnamed: %+v", app)
+		t.Fatalf("Automan's screen unnamed: %+v", app)
 	}
-	// Started before Pinky's app came to the front: the app it found is
+	// Started before Automan's app came to the front: the app it found is
 	// old news.
 	read("com.apple.Preferences", time.Now().Add(-time.Second))
 	if !g.uiActive() {
-		t.Fatal("an old read cleared Pinky's app")
+		t.Fatal("an old read cleared Automan's app")
 	}
 	read("com.apple.Preferences", time.Now().Add(staleUI+time.Second))
 	if g.uiActive() {
-		t.Fatal("a later read of another app kept Pinky's app in front")
+		t.Fatal("a later read of another app kept Automan's app in front")
 	}
 	if got := g.lastApp(); got != "com.apple.Preferences" {
 		t.Fatalf("last app = %q", got)
@@ -101,7 +101,7 @@ func TestGuardTakesNoPictures(t *testing.T) {
 	if opt.MayCapture == nil || opt.MayCapture(&screen.Screen{App: screen.App{ID: "com.apple.calculator"}}) {
 		t.Fatal("treeOnly allows a picture")
 	}
-	d := &Guard{g: newGate("cc.example.pinky")}
+	d := &Guard{g: newGate("cc.example.automan")}
 	if _, err := d.Screenshot(context.Background()); !errors.Is(err, driver.ErrUnsupported) {
 		t.Fatalf("Screenshot: %v, want ErrUnsupported", err)
 	}

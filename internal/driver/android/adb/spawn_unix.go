@@ -9,7 +9,7 @@ import (
 )
 
 // serverCommand is the server's command: the pipe is its file descriptor
-// 3, and it runs in a session of its own, so that it outlives Pinky and
+// 3, and it runs in a session of its own, so that it outlives Automan and
 // gets none of its signals.
 func serverCommand(path, listen string, reply *os.File) (*exec.Cmd, error) {
 	cmd := exec.Command(path, "-L", listen, "fork-server", "server", "--reply-fd", "3")
@@ -19,7 +19,7 @@ func serverCommand(path, listen string, reply *os.File) (*exec.Cmd, error) {
 }
 
 // captureStderr: the server points its standard error at its log file
-// once it runs (dup2), which closes Pinky's pipe.
+// once it runs (dup2), which closes Automan's pipe.
 const captureStderr = true
 
 // hideWindow is for Windows.

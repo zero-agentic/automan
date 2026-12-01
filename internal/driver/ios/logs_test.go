@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/ostrace"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 const (
@@ -24,34 +24,34 @@ const (
 )
 
 func TestLookupResult(t *testing.T) {
-	m := map[string]any{"Status": "Complete", "LookupResult": map[string]any{"dev.pinky.example": map[string]any{
-		"CFBundleIdentifier": "dev.pinky.example", "CFBundleExecutable": "Example", "Path": testDir + "/",
-		"Entitlements": map[string]any{"get-task-allow": true, "application-identifier": "TEAM.dev.pinky.example"},
+	m := map[string]any{"Status": "Complete", "LookupResult": map[string]any{"dev.automan.example": map[string]any{
+		"CFBundleIdentifier": "dev.automan.example", "CFBundleExecutable": "Example", "Path": testDir + "/",
+		"Entitlements": map[string]any{"get-task-allow": true, "application-identifier": "TEAM.dev.automan.example"},
 	}}}
-	b, ok := lookupResult(m, "dev.pinky.example")
-	if !ok || b.Path != testDir || b.Executable != "Example" || !b.Dev || b.ID != "dev.pinky.example" {
+	b, ok := lookupResult(m, "dev.automan.example")
+	if !ok || b.Path != testDir || b.Executable != "Example" || !b.Dev || b.ID != "dev.automan.example" {
 		t.Fatalf("%+v %v", b, ok)
 	}
-	m["LookupResult"].(map[string]any)["dev.pinky.example"].(map[string]any)["Entitlements"] = map[string]any{}
-	if b, _ := lookupResult(m, "dev.pinky.example"); b.Dev {
+	m["LookupResult"].(map[string]any)["dev.automan.example"].(map[string]any)["Entitlements"] = map[string]any{}
+	if b, _ := lookupResult(m, "dev.automan.example"); b.Dev {
 		t.Error("a build without get-task-allow is a development build")
 	}
 	// App Store, TestFlight and ad hoc builds say false.
-	m["LookupResult"].(map[string]any)["dev.pinky.example"].(map[string]any)["Entitlements"] = map[string]any{"get-task-allow": false}
-	if b, _ := lookupResult(m, "dev.pinky.example"); b.Dev {
+	m["LookupResult"].(map[string]any)["dev.automan.example"].(map[string]any)["Entitlements"] = map[string]any{"get-task-allow": false}
+	if b, _ := lookupResult(m, "dev.automan.example"); b.Dev {
 		t.Error("a build with get-task-allow false is a development build")
 	}
 	if _, ok := lookupResult(m, "com.someone.else"); ok {
 		t.Error("found an app that is not there")
 	}
-	if _, ok := lookupResult(map[string]any{"Status": "Complete"}, "dev.pinky.example"); ok {
+	if _, ok := lookupResult(map[string]any{"Status": "Complete"}, "dev.automan.example"); ok {
 		t.Error("found an app in an empty answer")
 	}
 }
 
 func TestLookupRefusesHelper(t *testing.T) {
 	if _, err := lookupBundle(context.Background(), goios.DeviceEntry{}, "com.facebook.WebDriverAgentRunner.xctrunner"); err == nil {
-		t.Fatal("looked up Pinky's helper")
+		t.Fatal("looked up Automan's helper")
 	}
 }
 
@@ -83,8 +83,8 @@ func TestEntryLine(t *testing.T) {
 		tag   string
 	}{
 		{ostrace.LogEntry{Level: ostrace.LogLevelDefault, ImageName: testExe}, driver.LevelInfo, "Example"},
-		{ostrace.LogEntry{Level: ostrace.LogLevelInfo, Label: &ostrace.LogLabel{Subsystem: "dev.pinky.example", Category: "net"}}, driver.LevelInfo, "dev.pinky.example:net"},
-		{ostrace.LogEntry{Level: ostrace.LogLevelDebug, Label: &ostrace.LogLabel{Subsystem: "dev.pinky.example"}}, driver.LevelDebug, "dev.pinky.example"},
+		{ostrace.LogEntry{Level: ostrace.LogLevelInfo, Label: &ostrace.LogLabel{Subsystem: "dev.automan.example", Category: "net"}}, driver.LevelInfo, "dev.automan.example:net"},
+		{ostrace.LogEntry{Level: ostrace.LogLevelDebug, Label: &ostrace.LogLabel{Subsystem: "dev.automan.example"}}, driver.LevelDebug, "dev.automan.example"},
 		{ostrace.LogEntry{Level: ostrace.LogLevelError, ImageName: "/usr/lib/libobjc.A.dylib"}, driver.LevelError, "libobjc.A.dylib"},
 		{ostrace.LogEntry{Level: ostrace.LogLevelFault}, driver.LevelFatal, ""},
 		{ostrace.LogEntry{Level: ostrace.LogLevelUserAction}, driver.LevelInfo, ""},
@@ -231,7 +231,7 @@ func TestFollower(t *testing.T) {
 		{PID: 10, Timestamp: base, Level: ostrace.LogLevelDefault, Message: "started", Filename: testExe},
 		{PID: 11, Timestamp: base, Message: "another process's line"},
 		{PID: 10, Timestamp: base.Add(time.Second), Message: "from a binary outside the app", Filename: otherExe},
-		{PID: 10, Timestamp: base.Add(2 * time.Second), Level: ostrace.LogLevelError, Message: "request failed", Label: &ostrace.LogLabel{Subsystem: "dev.pinky.example", Category: "net"}},
+		{PID: 10, Timestamp: base.Add(2 * time.Second), Level: ostrace.LogLevelError, Message: "request failed", Label: &ostrace.LogLabel{Subsystem: "dev.automan.example", Category: "net"}},
 		{PID: 10, Timestamp: base.Add(3 * time.Second), Level: ostrace.LogLevelDebug, Message: "tapped Buy"},
 	} {
 		s.ch <- e
@@ -253,7 +253,7 @@ func TestFollower(t *testing.T) {
 	if res := f.query(driver.LogQuery{Since: base.Add(time.Second)}); len(res.Lines) != 3 {
 		t.Errorf("since: %+v", res.Lines)
 	}
-	if res := f.query(driver.LogQuery{Level: driver.LevelError}); len(res.Lines) != 1 || res.Lines[0].Tag != "dev.pinky.example:net" {
+	if res := f.query(driver.LogQuery{Level: driver.LevelError}); len(res.Lines) != 1 || res.Lines[0].Tag != "dev.automan.example:net" {
 		t.Errorf("errors: %+v", res.Lines)
 	}
 	if res := f.query(driver.LogQuery{Filter: "buy"}); len(res.Lines) != 1 || res.Lines[0].Text != "tapped Buy" {
@@ -344,7 +344,7 @@ func TestFollowerTrim(t *testing.T) {
 	}
 }
 
-// The string-table lookups Pinky's screen reads cause are left out and
+// The string-table lookups Automan's screen reads cause are left out and
 // counted unless the filter names CFBundle, and never push the app's own
 // lines out.
 func TestFollowerReadNoise(t *testing.T) {
@@ -428,18 +428,18 @@ func TestFollowerReadNoise(t *testing.T) {
 func TestAppLogsLaunched(t *testing.T) {
 	var a appLogs
 	phone := newLogPhoneFake(map[int]string{})
-	a.launched("dev.pinky.example", 42) // no follower yet: nothing happens
-	f := a.follower("dev.pinky.example", testDir, phone.source())
-	if a.follower("dev.pinky.example", testDir, phone.source()) != f {
+	a.launched("dev.automan.example", 42) // no follower yet: nothing happens
+	f := a.follower("dev.automan.example", testDir, phone.source())
+	if a.follower("dev.automan.example", testDir, phone.source()) != f {
 		t.Fatal("a second follower for one app")
 	}
-	a.launched("dev.pinky.example", 42)
+	a.launched("dev.automan.example", 42)
 	waitUntil(t, "the launched process's stream", func() bool { return slices.Contains(phone.openedPIDs(), 42) })
 	a.stopAll()
 	if !phone.stream(42).isClosed() {
 		t.Error("stopAll left a stream open")
 	}
-	a.launched("dev.pinky.example", 43)
+	a.launched("dev.automan.example", 43)
 	time.Sleep(20 * time.Millisecond)
 	if slices.Contains(phone.openedPIDs(), 43) {
 		t.Error("followed a launch after stopAll")
@@ -475,7 +475,7 @@ func readFixture(t *testing.T, name string) []byte {
 	return b
 }
 
-var exampleBundle = appBundle{ID: "dev.pinky.example", Path: testDir, Executable: "Example"}
+var exampleBundle = appBundle{ID: "dev.automan.example", Path: testDir, Executable: "Example"}
 
 func TestCrashFileTime(t *testing.T) {
 	for _, c := range []struct {
@@ -556,7 +556,7 @@ func TestParseIPS(t *testing.T) {
 		t.Fatalf("%v %+v", ok, r)
 	}
 
-	if _, ok := parseIPS([]byte(`{"bundleID":"dev.pinky.example","bug_type":"298","timestamp":"2026-11-09 10:00:00.00 +0800"}`+"\n{}"), exampleBundle); ok {
+	if _, ok := parseIPS([]byte(`{"bundleID":"dev.automan.example","bug_type":"298","timestamp":"2026-11-09 10:00:00.00 +0800"}`+"\n{}"), exampleBundle); ok {
 		t.Error("read a report that is no crash")
 	}
 	if _, ok := parseIPS([]byte("not a report"), exampleBundle); ok {

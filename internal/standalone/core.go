@@ -1,17 +1,17 @@
-// Package standalone is Pinky's core on the phone it drives, with no
+// Package standalone is Automan's core on the phone it drives, with no
 // computer (docs/notes/android-app.md, docs/notes/standalone-phone.md). On
-// Android it runs inside the accessibility service of Pinky's app
+// Android it runs inside the accessibility service of Automan's app
 // (android/companion) and holds what the desktop app holds: the gateway
-// with its rules, approvals and steps, the MCP server, and Ask Pinky's
+// with its rules, approvals and steps, the MCP server, and Ask Automan's
 // agent loop (internal/pilot), which drives the phone through the local
 // driver (internal/driver/android/local). It knows nothing of Android
-// itself, so that Pinky on an iPhone can use it too.
+// itself, so that Automan on an iPhone can use it too.
 //
 // The app's own screens talk to it over a control socket that only the
 // app's own uid may open (control.go): they start a task, follow its steps
 // and needs, answer approvals and stop it. The agent has no way to reach
-// that socket: it only has the MCP tools, and the gateway blocks Pinky's
-// own screens (policy.IsPinkyScreen).
+// that socket: it only has the MCP tools, and the gateway blocks Automan's
+// own screens (policy.IsAutomanScreen).
 package standalone
 
 import (
@@ -25,13 +25,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/schedule"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Options set up a Core.
@@ -61,7 +61,7 @@ type Options struct {
 	// unless set, Memories are set by the Core.
 	Pilot pilot.Options
 	// Claims is who drives the phone: the core claims it while a task
-	// runs, and starts none while Pinky on a computer holds it. Nil claims
+	// runs, and starts none while Automan on a computer holds it. Nil claims
 	// nothing.
 	Claims Claims
 	// Shell is the app's adb connection to its own phone, for background
@@ -73,7 +73,7 @@ type Options struct {
 	Log             *slog.Logger
 }
 
-// Core is Pinky on the phone.
+// Core is Automan on the phone.
 type Core struct {
 	opt    Options
 	log    *slog.Logger
@@ -105,7 +105,7 @@ type Core struct {
 
 // Errors of the control commands.
 var (
-	ErrNoDevice = errors.New("standalone: the phone is not ready: turn on Pinky in Accessibility settings")
+	ErrNoDevice = errors.New("standalone: the phone is not ready: turn on Automan in Accessibility settings")
 	ErrNoKey    = errors.New("standalone: type the model's API key")
 )
 
@@ -173,7 +173,7 @@ func New(o Options) (*Core, error) {
 		}
 		mem, err := pilot.OpenMemories(path)
 		if err != nil {
-			// A file Pinky cannot read: tasks run without notes rather
+			// A file Automan cannot read: tasks run without notes rather
 			// than not at all, and the file stays for the person.
 			o.Log.Error("memory", "err", err)
 			mem, _ = pilot.OpenMemories("")
@@ -269,8 +269,8 @@ type StartRequest struct {
 	MaxMin   int     `json:"max_minutes"`
 	MaxCost  float64 `json:"max_cost"`
 	// What the person gave with the task besides its words (pilot.Extra):
-	// a question about the screen the phone shows as it starts (Pinky's
-	// floating entry), and what they shared into Pinky from another app.
+	// a question about the screen the phone shows as it starts (Automan's
+	// floating entry), and what they shared into Automan from another app.
 	Screen bool         `json:"screen,omitempty"`
 	Shared string       `json:"shared,omitempty"`
 	Images []StartImage `json:"images,omitempty"`
@@ -301,7 +301,7 @@ func (r StartRequest) Config() pilot.Config {
 }
 
 // Start starts the person's task on the phone. The task claims the phone
-// first, so Start fails with ErrComputer while Pinky on a computer uses it;
+// first, so Start fails with ErrComputer while Automan on a computer uses it;
 // the checks that need no phone come before, so that a mistake in the form
 // claims nothing.
 func (c *Core) Start(r StartRequest) error { return c.start(r, nil) }
@@ -525,7 +525,7 @@ func (c *Core) Check(r StartRequest) pilot.CheckResult {
 	return c.pilot.CheckWith(ctx, r.Config(), r.Key)
 }
 
-// Usage is what Pinky's agent used on this phone, by day, service and
+// Usage is what Automan's agent used on this phone, by day, service and
 // model, from since on (pilot.Usage.Rows).
 func (c *Core) Usage(since string) []pilot.UsageRow { return c.pilot.Usage(since) }
 

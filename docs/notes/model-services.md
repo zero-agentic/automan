@@ -1,23 +1,23 @@
-# Model services: the presets Ask Pinky offers
+# Model services: the presets Ask Automan offers
 
-Settings › Agents › Ask Pinky on the computer, and Pinky's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/pilot/services.go`, the only copy. `go generate ./internal/pilot` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
+Settings › Agents › Ask Automan on the computer, and Automan's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/pilot/services.go`, the only copy. `go generate ./internal/pilot` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
 
-Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14). Pinky speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
+Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14). Automan speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
 
 ### Chat Completions or Responses (`internal/pilot/apis.go`)
 
-- At OpenAI's own address (`https://api.openai.com/v1`, the `openai` preset or the custom entry with that address), a model whose name starts with `gpt-6` (GPT-6 Astra and Luna, 6.1 Sol, 6.1 Terra) starts on the Responses API (`internal/pilot/responses.go`, `usesResponses`): OpenAI documents them as calling tools only through it, or on Chat Completions only without reasoning. Every other model there, GPT-5.6 Terra among them, stays on Chat Completions as before: Responses has been run against fake servers only, not a live key, so nobody whose Ask Pinky works today moves to it.
-- Every other model and OpenAI-compatible address starts on Chat Completions. When Chat Completions refuses the request and its message points at `/responses` or the Responses API, or at the model's reasoning together with tools (OpenAI's "Function tools with reasoning effort are not supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."), Pinky sends the same first turn to `<base_url>/responses`. If that answers, the conversation stays there and `pilot.APIs` remembers the service, address and model in `model-apis.json` in the data directory (desktop and the phones' core alike), so later tasks and checks start on Responses. If the address has no Responses API (404, 405, 501, "Invalid URL"), the person gets Chat Completions' message with the check's `tools_api` problem.
-- Responses requests: `instructions` (the system prompt), `input` (Pinky's own history, sent whole), `tools` as `{"type":"function","name","description","parameters","strict":false}` (strict validation refuses Pinky's optional arguments, and the API tries it when `strict` is left out), `tool_choice: "auto"`, `store: false`. Tool results go as `function_call_output` items (text), screenshots as `input_image` data URLs in a user message after them, as on Chat Completions. The model's output items go back as they came less the `id` of messages and calls (nothing is stored to find by it); reasoning items go back with their `encrypted_content`, which the API returns by default, and are left out without it. Usage is `input_tokens` less `input_tokens_details.cached_tokens`, the cached tokens, and `output_tokens`. A refusal part or `incomplete_details.reason: "content_filter"` ends the task as Refused; `status: "failed"` is an error with the service's message.
+- At OpenAI's own address (`https://api.openai.com/v1`, the `openai` preset or the custom entry with that address), a model whose name starts with `gpt-6` (GPT-6 Astra and Luna, 6.1 Sol, 6.1 Terra) starts on the Responses API (`internal/pilot/responses.go`, `usesResponses`): OpenAI documents them as calling tools only through it, or on Chat Completions only without reasoning. Every other model there, GPT-5.6 Terra among them, stays on Chat Completions as before: Responses has been run against fake servers only, not a live key, so nobody whose Ask Automan works today moves to it.
+- Every other model and OpenAI-compatible address starts on Chat Completions. When Chat Completions refuses the request and its message points at `/responses` or the Responses API, or at the model's reasoning together with tools (OpenAI's "Function tools with reasoning effort are not supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."), Automan sends the same first turn to `<base_url>/responses`. If that answers, the conversation stays there and `pilot.APIs` remembers the service, address and model in `model-apis.json` in the data directory (desktop and the phones' core alike), so later tasks and checks start on Responses. If the address has no Responses API (404, 405, 501, "Invalid URL"), the person gets Chat Completions' message with the check's `tools_api` problem.
+- Responses requests: `instructions` (the system prompt), `input` (Automan's own history, sent whole), `tools` as `{"type":"function","name","description","parameters","strict":false}` (strict validation refuses Automan's optional arguments, and the API tries it when `strict` is left out), `tool_choice: "auto"`, `store: false`. Tool results go as `function_call_output` items (text), screenshots as `input_image` data URLs in a user message after them, as on Chat Completions. The model's output items go back as they came less the `id` of messages and calls (nothing is stored to find by it); reasoning items go back with their `encrypted_content`, which the API returns by default, and are left out without it. Usage is `input_tokens` less `input_tokens_details.cached_tokens`, the cached tokens, and `output_tokens`. A refusal part or `incomplete_details.reason: "content_filter"` ends the task as Refused; `status: "failed"` is an error with the service's message.
 - No reasoning-effort setting: the Responses route covers what `reasoning_effort: "none"` would, without giving up reasoning.
 
 ## What a preset holds
 
 - `id`: the service in settings and in usage, and the name its key is saved under (`KeyName`). The two custom entries (`anthropic-compatible`, `openai-compatible`) keep the key names of before there were services, `anthropic` and `openai`, so nobody's saved key is lost.
 - `region`: `china` or `global` for a service with a mainland China address and an international one. Their keys are not interchangeable (Qwen, Kimi, SiliconFlow and Zhipu each say so), so each region is its own entry with its own key.
-- `models`: the suggested models, the default first. Each reads images and calls tools through the API Pinky speaks to it (Responses for OpenAI's GPT-6 models, Chat Completions for the rest), as its service documents. The person may type any other.
+- `models`: the suggested models, the default first. Each reads images and calls tools through the API Automan speaks to it (Responses for OpenAI's GPT-6 models, Chat Completions for the rest), as its service documents. The person may type any other.
 - `key_optional`, `local`: Ollama and LM Studio run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
-- `priced_models`: the models whose prices Pinky knows on that service (`internal/pilot/price.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens.
+- `priced_models`: the models whose prices Automan knows on that service (`internal/pilot/price.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens.
 
 Settings saved before there were services map to one (`ServiceFor`): Anthropic or OpenAI at their own address, or the custom entry for an address the person typed, even a service's own address, so the key saved for it still applies. One change in behaviour: OpenAI with no address used to need a model typed; it is now the OpenAI preset with its default model.
 
@@ -40,31 +40,31 @@ Settings saved before there were services map to one (`ServiceFor`): Anthropic o
 | `openai-compatible` | Chat | typed | typed | none |
 | `anthropic-compatible` | Messages | typed | typed (default `claude-opus-5-5`) | Anthropic's, for Claude models |
 
-Pinky speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, Ollama, LM Studio): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
+Automan speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, Ollama, LM Studio): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
 
 ### Anthropic
 
 - Address and Messages API: standard. Models and prices: https://platform.claude.com/docs/en/about-claude/models/overview, https://platform.claude.com/docs/en/about-claude/pricing.
 - Opus 5.5 $4 / $0.20 cache read / $20, 5-minute cache write $5; Sonnet 5.5 $2 / $0.10 / $10, write $2.50; Haiku 5.5 $0.10 / $0.01 / $0.50 up to 100K-token prompts, $0.50 / $0.05 / $2.50 above; Fable 5.2 $8 / $0.20 / $40.
-- Its OpenAI compatibility layer is "not considered a long-term or production-ready solution" and refuses forced tool use for current models (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), so Pinky uses the Messages API.
+- Its OpenAI compatibility layer is "not considered a long-term or production-ready solution" and refuses forced tool use for current models (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), so Automan uses the Messages API.
 
 ### OpenAI
 
 - https://developers.openai.com/api/docs/models, pricing https://developers.openai.com/api/docs/pricing.
 - GPT-6.1 Sol and GPT-6.1 Terra: "Tool calling requires the Responses API" (https://developers.openai.com/api/docs/models/gpt-6.1-sol, https://developers.openai.com/api/docs/models/gpt-6.1-terra); the function-calling guide says the same of GPT-6 Astra (https://developers.openai.com/api/docs/guides/function-calling). GPT-6 Luna calls functions on Chat Completions only with `reasoning_effort: "none"` (https://developers.openai.com/api/docs/models/gpt-6-luna).
-- So Pinky speaks the Responses API to the GPT-6 models at OpenAI's own address, and Chat Completions to the others. The preset's default stays `gpt-5.6-terra`, which supports Chat Completions, function calling and images with no such restriction (https://developers.openai.com/api/docs/models/gpt-5.6-terra), $2 / $0.20 / $12: Responses has not been run against a live key yet, so the proven model stays the default, and a person who never chose a model keeps the one they have. After it the preset suggests `gpt-6.1-terra`, "a fast, efficient model for visual reasoning, precise computer use" that reads images (https://developers.openai.com/api/docs/models/gpt-6.1-terra), $1 / $0.05 / $5, and `gpt-6.1-sol` (images, $2 / $0.10 / $10), both on Responses. Astra ($10 / $1 / $50) and Luna ($0.10 / $0.01 / $0.50) are priced for a person who types one. Prompts over 272K tokens cost more; Pinky's stay far below. The pricing page also lists cache writes (30 minutes at 1.25× input); Pinky sets no cache breakpoints, so it counts none.
+- So Automan speaks the Responses API to the GPT-6 models at OpenAI's own address, and Chat Completions to the others. The preset's default stays `gpt-5.6-terra`, which supports Chat Completions, function calling and images with no such restriction (https://developers.openai.com/api/docs/models/gpt-5.6-terra), $2 / $0.20 / $12: Responses has not been run against a live key yet, so the proven model stays the default, and a person who never chose a model keeps the one they have. After it the preset suggests `gpt-6.1-terra`, "a fast, efficient model for visual reasoning, precise computer use" that reads images (https://developers.openai.com/api/docs/models/gpt-6.1-terra), $1 / $0.05 / $5, and `gpt-6.1-sol` (images, $2 / $0.10 / $10), both on Responses. Astra ($10 / $1 / $50) and Luna ($0.10 / $0.01 / $0.50) are priced for a person who types one. Prompts over 272K tokens cost more; Automan's stay far below. The pricing page also lists cache writes (30 minutes at 1.25× input); Automan sets no cache breakpoints, so it counts none.
 
 ### DeepSeek
 
 - https://api-docs.deepseek.com/, models and prices https://api-docs.deepseek.com/quick_start/pricing, Chat Completions https://api-docs.deepseek.com/api/create-chat-completion.
 - `deepseek-flash` (V4.1 Flash) reads images; `deepseek-v4-pro` does not, so it is priced but not suggested.
-- `required` and named `tool_choice` return 400 in thinking mode, the default; Pinky sends `auto`.
-- Prices, peak (01:00–04:00 and 06:00–10:00 UTC, Monday to Friday) and off-peak at half: Flash $0.30 / $0.006 / $1.20 at peak, V4 Pro $1.32 / $0.044 / $3.96. Chinese public holidays are off-peak, which Pinky does not know: it counts them as peak, so it may overstate cost slightly.
+- `required` and named `tool_choice` return 400 in thinking mode, the default; Automan sends `auto`.
+- Prices, peak (01:00–04:00 and 06:00–10:00 UTC, Monday to Friday) and off-peak at half: Flash $0.30 / $0.006 / $1.20 at peak, V4 Pro $1.32 / $0.044 / $3.96. Chinese public holidays are off-peak, which Automan does not know: it counts them as peak, so it may overstate cost slightly.
 
 ### Google Gemini
 
 - OpenAI compatibility (still in beta): https://aistudio.google.com/docs/openai. Models: https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-hydrogen, https://aistudio.google.com/docs/models/gemini-4-carbon. Pricing: https://aistudio.google.com/docs/pricing.
-- Hydrogen $1.50 / $0.075 / $7.50; Carbon and Argon $2 / $0.10 / $10 through 2026-11-30, then $4 / $0.20 / $20 (Pinky switches on that date); 3.5 Flash-Lite $0.30 / $0.03 / $2.50.
+- Hydrogen $1.50 / $0.075 / $7.50; Carbon and Argon $2 / $0.10 / $10 through 2026-11-30, then $4 / $0.20 / $20 (Automan switches on that date); 3.5 Flash-Lite $0.30 / $0.03 / $2.50.
 
 ### Kimi (Moonshot)
 
@@ -74,7 +74,7 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 ### OpenRouter
 
 - https://openrouter.ai/docs/quickstart, tool calling https://openrouter.ai/docs/guides/features/tool-calling. Model pages: https://openrouter.ai/anthropic/claude-sonnet-5.5, https://openrouter.ai/google/gemini-4-hydrogen.
-- Prices vary by the provider OpenRouter routes to, so Pinky counts tokens.
+- Prices vary by the provider OpenRouter routes to, so Automan counts tokens.
 
 ### Qwen (Alibaba Cloud Model Studio)
 
@@ -90,7 +90,7 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 ### Volcengine Ark
 
 - https://docs.volcengine.com/docs/82379/1330626; the model field takes a model ID (no endpoint ID needed), tools and images https://docs.volcengine.com/docs/82379/1494384; models https://docs.volcengine.com/docs/82379/1330310 (each suggested one reads images and calls functions).
-- Prices are in CNY only (https://docs.volcengine.com/docs/82379/1544106), so Pinky counts tokens.
+- Prices are in CNY only (https://docs.volcengine.com/docs/82379/1544106), so Automan counts tokens.
 
 ### Zhipu GLM (Z.ai / BigModel)
 
@@ -101,12 +101,12 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 
 ### Ollama and LM Studio
 
-- Ollama https://docs.ollama.com/api/openai-compatibility: the local server ignores the key; `tool_choice` is unsupported (Pinky's `auto` is the default anyway); images as base64 only, which is how Pinky sends them.
+- Ollama https://docs.ollama.com/api/openai-compatibility: the local server ignores the key; `tool_choice` is unsupported (Automan's `auto` is the default anyway); images as base64 only, which is how Automan sends them.
 - LM Studio https://lmstudio.ai/docs/developer/openai-compat, tools https://lmstudio.ai/docs/developer/openai-compat/tools, auth (off by default) https://lmstudio.ai/docs/developer/core/authentication.
 
 ## Check on save
 
-Saving a key, a model or an address checks it (`pilot.Check`; Settings also has Check now): one request with one tool, `ready`, and the instruction to call it, about 300 tokens. It reports whether the model answered with a tool call, else a problem the screens say in the person's language: no model, no key, bad key (401, 403), no credit (402), not found (404), busy (429, 5xx), refused, no tools (answered in words, or an error that says the model takes no tools; Settings on the computer and the phone apps word the two apart by the HTTP status), tools only through the Responses API (`tools_api`: Chat Completions pointed there and the address had none), unreachable, or an answer Pinky could not read. A request the service refused never reads as a model that answered without a tool: an error that only mentions tools (a schema it refused) is "refused", with its words. The service's own words go with it, never the key (`redact`). Desktop runs it in the app; the phones send `{"cmd":"check", key, service, …}` to the core's control socket, which uses the key once and keeps no copy. A check's tokens count in usage.
+Saving a key, a model or an address checks it (`pilot.Check`; Settings also has Check now): one request with one tool, `ready`, and the instruction to call it, about 300 tokens. It reports whether the model answered with a tool call, else a problem the screens say in the person's language: no model, no key, bad key (401, 403), no credit (402), not found (404), busy (429, 5xx), refused, no tools (answered in words, or an error that says the model takes no tools; Settings on the computer and the phone apps word the two apart by the HTTP status), tools only through the Responses API (`tools_api`: Chat Completions pointed there and the address had none), unreachable, or an answer Automan could not read. A request the service refused never reads as a model that answered without a tool: an error that only mentions tools (a schema it refused) is "refused", with its words. The service's own words go with it, never the key (`redact`). Desktop runs it in the app; the phones send `{"cmd":"check", key, service, …}` to the core's control socket, which uses the key once and keeps no copy. A check's tokens count in usage.
 
 ## Usage
 
@@ -116,6 +116,6 @@ Chat Completions usage is read from `prompt_tokens_details.cached_tokens`, Respo
 
 ## Left open
 
-- Kimi, BigModel, SiliconFlow and Volcengine prices in a form Pinky can use (USD by API ID).
+- Kimi, BigModel, SiliconFlow and Volcengine prices in a form Automan can use (USD by API ID).
 - The Responses API was checked against fake servers only, not a live OpenAI key: whether every OpenAI-compatible relay that forwards `/responses` takes `store: false` and reasoning items back as they came.
 - Links to each service's key page in Settings.

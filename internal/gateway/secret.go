@@ -5,15 +5,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // What an agent types into a password or one-time-code field, and the keys
 // it taps on an app's hidden passcode keypad, are never kept or shown in
 // plain text, wherever the person allowed the typing (Settings › Safety,
-// on virtual phones and on phones) and when Pinky refused it. prep.secret
+// on virtual phones and on phones) and when Automan refused it. prep.secret
 // marks such an action, and then:
 //
 //   - its step in Activity, live and in history, its approval card and the
@@ -49,7 +49,7 @@ func hideSecret(a Action) Action {
 	return a
 }
 
-// shown returns the action and call as Pinky keeps and shows them: for a
+// shown returns the action and call as Automan keeps and shows them: for a
 // secret action (prep.secret), the text masked and taken out of the intent.
 // An action on a password or code field that holds text has that text taken
 // out of its intent too: the agent may quote the field as it read it ("Tap
@@ -174,7 +174,7 @@ func credentialPlaces(w, h int, reads ...*screen.Screen) (boxes []image.Rectangl
 // step that types it; these are taken out of every step's intent, a step's
 // own included (scrubSecrets).
 //
-// Before the steps run, Pinky can tell only a type step by ref into a field
+// Before the steps run, Automan can tell only a type step by ref into a field
 // of the screen the agent last read: the text for an ordinary field there
 // is taken as ordinary and stays. A step without ref, or with one that
 // screen lacks, may reach a password or code field on a screen the batch

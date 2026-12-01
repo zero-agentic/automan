@@ -7,14 +7,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Unlock without asking (issue #231). Unlocking from the computer (wake.go)
 // asks the person to confirm each unlock. For long tasks they may instead
-// confirm once to let Pinky unlock one phone for agents' tasks for 1, 4, 8,
+// confirm once to let Automan unlock one phone for agents' tasks for 1, 4, 8,
 // 12 or 24 hours: an unlock window, per phone and off by default.
 //
 // Opening one (OpenUnlockWindow) takes the phone's saved PIN from
@@ -25,20 +25,20 @@ import (
 // it runs out; when the person ends it (EndUnlockWindow); when they turn
 // Settings › Unlock from this computer off (EndUnlockWindows) or change or
 // delete the phone's PIN (the client ends the window then); when the phone
-// is removed; when Pinky stops (Close; an automatic update waits for the
+// is removed; when Automan stops (Close; an automatic update waits for the
 // window to end, ui/update.go); and when the phone does not accept the PIN.
 //
 // It is used in one case only: an agent's step needs the phone's own
 // screen and finds it locked, where the agent got device_locked before.
-// Pinky enters the PIN there and goes on with the step; a phone_handoff
+// Automan enters the PIN there and goes on with the step; a phone_handoff
 // that asks for nothing but the unlock (unlockOnly) is answered the same
-// way, at once. Tasks of Ask Pinky count as any agent's, and so does every
+// way, at once. Tasks of Ask Automan count as any agent's, and so does every
 // agent the person lets use the phone: an agent's name is what its client
 // says, so the window is the phone's, not an agent's. It is not used while
 // no task runs on the phone, while the person has taken it over or paused
 // it, while an approval waits for them on it, for an agent that may only
 // watch, for a task on a background display (background.go), or for a run
-// nobody started (a schedule's, AgentInfo.Unattended): Pinky never unlocks
+// nobody started (a schedule's, AgentInfo.Unattended): Automan never unlocks
 // a phone for a schedule. The PIN goes in as from the computer: only on
 // the lock screen, with no agent action meanwhile and nothing of the PIN
 // pad recorded. Every unlock, done or failed, is a step of the task. A
@@ -62,11 +62,11 @@ const windowActWait = 10 * time.Second
 
 // windowFailedNote tells the agent why it got device_locked although an
 // unlock window was open.
-const windowFailedNote = "Pinky could not unlock the phone with its saved PIN, so unlocking without asking has ended."
+const windowFailedNote = "Automan could not unlock the phone with its saved PIN, so unlocking without asking has ended."
 
 // windowStaleMessage answers an action that was about to run when the
 // phone locked, and that an unlock window unlocked (windowStale).
-const windowStaleMessage = "The phone locked just before the action, and Pinky unlocked it with its saved PIN, as the person allows for now. Nothing was done. Look at the screen and decide again."
+const windowStaleMessage = "The phone locked just before the action, and Automan unlocked it with its saved PIN, as the person allows for now. Nothing was done. Look at the screen and decide again."
 
 // unlockWindow is a phone's open unlock window. Guarded by g.mu.
 type unlockWindow struct {
@@ -83,7 +83,7 @@ type windowResult int
 
 const (
 	windowUnused   windowResult = iota // no window applies: the phone stays locked
-	windowUnlocked                     // Pinky entered the PIN and the phone is unlocked
+	windowUnlocked                     // Automan entered the PIN and the phone is unlocked
 	windowNoNeed                       // the phone turned out to be unlocked already: nothing was entered
 	windowFailed                       // the phone stayed locked, and the window ended
 )
@@ -103,7 +103,7 @@ const (
 
 // OpenUnlockWindow opens an unlock window of length for the phone, one of
 // UnlockWindowLengths, once the person confirms (Options.UnlockWindowPIN),
-// in place of one that is open. It returns ErrNoUnlock for a phone Pinky
+// in place of one that is open. It returns ErrNoUnlock for a phone Automan
 // cannot unlock from the computer, and the PIN source's error, such as
 // secret.ErrCancelled, when the person did not confirm.
 func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error {
@@ -382,7 +382,7 @@ func (g *Gateway) recordWindowUnlock(l *lease, start, until time.Time, err error
 	case errors.Is(err, driver.ErrLocked):
 		st.Text, st.Status = "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended", "wrong_pin"
 	case errors.Is(err, driver.ErrPINNotEntered):
-		st.Text, st.Status = "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"
+		st.Text, st.Status = "Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"
 	case err != nil:
 		st.Text, st.Status = "Unlocking without asking failed. Unlock without asking has ended", string(ErrInternal)
 	}

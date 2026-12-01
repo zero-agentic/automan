@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // fakeApp speaks the claims part of the companion protocol on TCP, as the
@@ -133,7 +133,7 @@ func (a *fakeApp) serve(c *fakeConn) {
 			case req.By != companion.ByPhone:
 				perr = &companion.Error{Code: "bad_request", Message: "by " + req.By}
 			case a.computer != nil:
-				perr = &companion.Error{Code: companion.CodeBusy, Message: "Pinky on a computer is using the phone", Claim: *a.computer}
+				perr = &companion.Error{Code: companion.CodeBusy, Message: "Automan on a computer is using the phone", Claim: *a.computer}
 			default:
 				a.claimer, a.task = c, req.Task
 				a.claims++
@@ -249,7 +249,7 @@ func TestClaims(t *testing.T) {
 	}()
 	computer := func() (string, bool, bool) { return cl.Computer() }
 
-	// A computer's claim keeps Pinky on the phone from starting a task, and
+	// A computer's claim keeps Automan on the phone from starting a task, and
 	// Stop on the pill ends it.
 	app.computerClaims(&companion.Claim{By: companion.ByComputer, Task: "Order lunch"})
 	eventually(t, "the computer's claim shows", func() bool {
@@ -264,7 +264,7 @@ func TestClaims(t *testing.T) {
 	}
 	eventually(t, "the computer's claim ends", func() bool { _, _, ok := computer(); return !ok })
 
-	// An older desktop Pinky's claim shows too, and cannot be stopped.
+	// An older desktop Automan's claim shows too, and cannot be stopped.
 	app.computerClaims(&companion.Claim{By: companion.ByComputer, Implicit: true})
 	eventually(t, "the implicit claim shows", func() bool {
 		task, stoppable, ok := computer()

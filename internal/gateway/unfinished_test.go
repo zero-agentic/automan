@@ -5,22 +5,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// TestTaskOfAPinkyThatCrashed: a task that ran when Pinky was killed has
-// no end in the history. The next Pinky ends it at its last step, as a
+// TestTaskOfAAutomanThatCrashed: a task that ran when Automan was killed has
+// no end in the history. The next Automan ends it at its last step, as a
 // gateway that stopped in order does (failed, "gateway stopped"), so that
 // Activity shows no task that runs for ever and Export all has it.
-func TestTaskOfAPinkyThatCrashed(t *testing.T) {
+func TestTaskOfAAutomanThatCrashed(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	g1, _ := newTestGateway(t, func(o *Options) { o.DataDir = dir })
 	s, _ := connect(t, g1, "Lunch")
 	mustStatus(t, s.Observe(ctx, ObserveRequest{}), StatusSettled)
 	g1.Flush()
-	// Killed here: g1 writes nothing more before the next Pinky starts.
+	// Killed here: g1 writes nothing more before the next Automan starts.
 
 	g2, _ := newTestGateway(t, func(o *Options) { o.DataDir = dir })
 	stored, err := g2.History(ctx, HistoryQuery{})
@@ -59,11 +59,11 @@ func TestTaskOfAPinkyThatCrashed(t *testing.T) {
 
 }
 
-// TestApprovalOfAPinkyThatCrashed: an approval that waited for the person
-// when Pinky was killed can no longer be answered. The next Pinky takes it
+// TestApprovalOfAAutomanThatCrashed: an approval that waited for the person
+// when Automan was killed can no longer be answered. The next Automan takes it
 // back, as a gateway that stopped in order does, so that the task's step
 // in Activity does not wait for the person for ever.
-func TestApprovalOfAPinkyThatCrashed(t *testing.T) {
+func TestApprovalOfAAutomanThatCrashed(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	g1, _ := newTestGateway(t, func(o *Options) { o.DataDir = dir; o.MaxBlock = 20 * time.Millisecond })
@@ -97,11 +97,11 @@ func TestApprovalOfAPinkyThatCrashed(t *testing.T) {
 	}
 }
 
-// TestAllowedActionOfAPinkyThatCrashed: the person allowed an action, and
-// Pinky was killed while it ran. Nobody knows whether it happened. The next
-// Pinky says so on the task's step, which would otherwise wait for the
+// TestAllowedActionOfAAutomanThatCrashed: the person allowed an action, and
+// Automan was killed while it ran. Nobody knows whether it happened. The next
+// Automan says so on the task's step, which would otherwise wait for the
 // person for ever, and keeps the answer the person gave.
-func TestAllowedActionOfAPinkyThatCrashed(t *testing.T) {
+func TestAllowedActionOfAAutomanThatCrashed(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	g1, hd := newHookGateway(t, func(o *Options) { o.DataDir = dir })

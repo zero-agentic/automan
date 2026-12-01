@@ -12,16 +12,16 @@ import (
 	mg "github.com/egoist/mygo/ui"
 	"rsc.io/qr"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Pairing an Android phone over Wi-Fi, by QR code or by pairing code
 // (Developer options › Wireless debugging). The gateway's StartPairing
 // gives the text of the QR code and waits for the phone; PairWithCode
 // pairs with the address and code the phone shows. A phone that paired
-// but that Pinky cannot find on the network gets a connect step, which
+// but that Automan cannot find on the network gets a connect step, which
 // takes the address Wireless debugging shows (ConnectWiFi).
 
 // pairStuckAfter is how long a QR pairing waits for the phone before the
@@ -160,7 +160,7 @@ func (a *app) pairWithCode() {
 	}()
 }
 
-// connectWiFi connects to a phone that paired but that Pinky could not
+// connectWiFi connects to a phone that paired but that Automan could not
 // find on the network, at the address Wireless debugging shows.
 func (a *app) connectWiFi() {
 	st := &a.add.pair
@@ -257,7 +257,7 @@ func checkPairAddr(addr string) string {
 
 // pairError says in plain words why pairing failed, by QR code (qr) or by
 // pairing code, from the reason the driver gives (driver.ErrPairRejected
-// and the rest). A QR pairing never blames a code: Pinky made it.
+// and the rest). A QR pairing never blames a code: Automan made it.
 func pairError(err error, qr bool) string {
 	msg := strings.ToLower(err.Error())
 	pick := func(code, scan string) string {
@@ -323,7 +323,7 @@ const localNetworkSettings = "x-apple.systempreferences:com.apple.preference.sec
 
 // pairStuck says, once a QR pairing has waited long, what may be wrong
 // and what to do next, with buttons for the pairing code and, on a Mac
-// that keeps Pinky off the local network, its settings. It reports
+// that keeps Automan off the local network, its settings. It reports
 // whether it showed.
 func (a *app) pairStuck(c *mg.Context) bool {
 	p := pal(c)
@@ -359,7 +359,7 @@ func (a *app) pairStuck(c *mg.Context) bool {
 		mg.Text(c, title).FontSize(fsHeadline).FontWeight(fwSemibold)
 		mg.Text(c, text).FontSize(fsBody).LineHeight(1.45)
 		mg.Row(c).Gap(10).Wrap().Children(func() {
-			// Allowing Pinky is the fix there; the code goes around it.
+			// Allowing Automan is the fix there; the code goes around it.
 			if settings && button(c, locales.PairingOpenLocalNetwork(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 				openURL(c, localNetworkSettings, func(error) {})
 			}

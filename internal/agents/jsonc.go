@@ -17,7 +17,7 @@ import (
 // after it: everything but that member must read the same, or the change is
 // refused.
 
-// errNotJSON says a file is not JSON that Pinky can change safely.
+// errNotJSON says a file is not JSON that Automan can change safely.
 type errNotJSON struct {
 	line, col int // where, from 1; 0 when not known
 	msg       string
@@ -614,7 +614,7 @@ func setJSONMember(src []byte, path []string, key string, value any) ([]byte, er
 		return nil, errors.New("the change did not read back")
 	}
 	if !reflect.DeepEqual(without(after, path, key, before), without(before, path, key, before)) {
-		return nil, errors.New("the change would alter more than Pinky's entry")
+		return nil, errors.New("the change would alter more than Automan's entry")
 	}
 	return out, nil
 }
@@ -746,7 +746,7 @@ func deleteJSONMember(src []byte, path []string, key string) (out []byte, change
 		return nil, false, errors.New("the entry is still there")
 	}
 	if !reflect.DeepEqual(after, without(before, path, key, before)) {
-		return nil, false, errors.New("the change would alter more than Pinky's entry")
+		return nil, false, errors.New("the change would alter more than Automan's entry")
 	}
 	return out, true, nil
 }

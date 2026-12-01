@@ -13,10 +13,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // This file is the gateway's agent-facing side. The MCP server opens one
@@ -37,26 +37,26 @@ type AgentInfo struct {
 	// its task (resume.go). Agents on this computer, whose client may drop
 	// a session and start a new one.
 	Reconnect bool
-	// Trusted marks Pinky's own agent, which the person starts with a task
-	// in Pinky's window: it needs no New agent approval, as the person just
+	// Trusted marks Automan's own agent, which the person starts with a task
+	// in Automan's window: it needs no New agent approval, as the person just
 	// asked for it. Its scope and everything else work as any agent's.
 	Trusted bool
-	// Continue is, for Pinky's own agent (Pilot), the id of a task of its
+	// Continue is, for Automan's own agent (Pilot), the id of a task of its
 	// that ended which the session's phone_connect continues: the person
 	// gave the task a new message (pilot.Runner.Continue). The task
 	// runs again as the same task, in Activity and the history, with its
 	// steps so far; a task the gateway no longer has, or one on another
 	// phone, starts afresh.
 	Continue string
-	// Pilot marks a session of Pinky's own agent (internal/pilot): one the
+	// Pilot marks a session of Automan's own agent (internal/pilot): one the
 	// person started (Trusted), or one doing a task another agent handed
-	// it, under that agent's name and without Trusted. Only Pinky's MCP
+	// it, under that agent's name and without Trusted. Only Automan's MCP
 	// server sets it; it lets the session continue a task (Continue) and
 	// take the person's messages (PersonSaid), and changes nothing else.
 	Pilot bool
-	// Unattended marks a run nobody started: a scheduled task of Pinky's
+	// Unattended marks a run nobody started: a scheduled task of Automan's
 	// own agent that ran by itself. An unlock window never unlocks the
-	// phone for it (unlockwindow.go). Only Pinky's MCP server sets it.
+	// phone for it (unlockwindow.go). Only Automan's MCP server sets it.
 	Unattended bool
 }
 
@@ -75,7 +75,7 @@ const (
 	StatusPaused    Status = "paused"
 	StatusStopped   Status = "stopped"
 	StatusLocked    Status = "device_locked"
-	// StatusNeedsSetup: the phone is connected, but Pinky cannot use it
+	// StatusNeedsSetup: the phone is connected, but Automan cannot use it
 	// until the person does a step on it or on the computer (trust this
 	// computer, allow USB debugging, Developer Mode, …); Result.Setup names
 	// the step and the message says what to do. The lease waits with it.
@@ -89,11 +89,11 @@ type ErrorCode string
 // arguments and misused approval ids, internal covers gateway failures.
 const (
 	ErrDeviceOffline ErrorCode = "device_offline"
-	// ErrDevicePaused: the person paused Pinky's connection to the phone
-	// in Pinky (pause.go); it is unusable until they resume it.
+	// ErrDevicePaused: the person paused Automan's connection to the phone
+	// in Automan (pause.go); it is unusable until they resume it.
 	ErrDevicePaused ErrorCode = "device_paused"
-	// ErrDeviceBusy: Pinky on the phone (the Android app's on-phone
-	// mode), or Pinky on another computer, holds the phone for a task of
+	// ErrDeviceBusy: Automan on the phone (the Android app's on-phone
+	// mode), or Automan on another computer, holds the phone for a task of
 	// its own (onphone.go); nothing was done.
 	ErrDeviceBusy      ErrorCode = "device_busy"
 	ErrLeaseHeld       ErrorCode = "lease_held"
@@ -134,7 +134,7 @@ type Result struct {
 	Task       string    // phone_connect: the task id
 	Folder     string    // phone_files: the folder on the computer
 	Files      []FileView
-	Saved      []SavedFile  // files written for the agent on Pinky's computer (save.go)
+	Saved      []SavedFile  // files written for the agent on Automan's computer (save.go)
 	Log        string       // phone_logs: the log lines or crash reports, as text
 	Switches   []SwitchView // phone_device
 	About      *PhoneAbout  // phone_device's read: the phone's model, system, battery and storage
@@ -206,7 +206,7 @@ type ConnectRequest struct {
 	// Connection asks for a way to connect the phone for this task, as
 	// TaskConnection reads it: "helper" (the iPhone's WebDriverAgent
 	// helper, which shares no screen), "coredevice", or "auto"/"" for
-	// Pinky's choice (taskconn.go).
+	// Automan's choice (taskconn.go).
 	Connection string
 }
 
@@ -215,7 +215,7 @@ type ReleaseRequest struct {
 	Call
 	Outcome string // done, failed, partial or cancelled
 	Summary string
-	// Export saves the task's report in the phone's folder on Pinky's
+	// Export saves the task's report in the phone's folder on Automan's
 	// computer once it ends (save.go).
 	Export bool
 }
@@ -229,7 +229,7 @@ type ObserveRequest struct {
 	// does, however complete the tree looks (ocrAll).
 	OCR bool
 	// Save saves the screenshot under this name in the phone's folder on
-	// Pinky's computer (save.go), with or without Screenshot.
+	// Automan's computer (save.go), with or without Screenshot.
 	Save string
 }
 
@@ -591,13 +591,13 @@ func (g *Gateway) deviceListLocked() string {
 // on Wi-Fi (driver.SetupNotOnWiFi), as the Phone screen explains it.
 const notSeenHelp = "Not seen on Wi-Fi: the phone may be asleep (unlock it), on another Wi-Fi network than this computer, " +
 	"or on one that keeps devices apart, as guest networks and some routers do. " +
-	"A VPN on the computer or the phone can hide it too, and so can Pinky not being allowed on the local network " +
+	"A VPN on the computer or the phone can hide it too, and so can Automan not being allowed on the local network " +
 	"(System Settings › Privacy & Security › Local Network). Plugging it in works on any network."
 
 // NoPhoneMessage tells an agent that no phone is online, with the phones
 // of devs that are offline and what their status lines say.
 func NoPhoneMessage(devs []DeviceView) string {
-	msg, help := "No phone is connected to Pinky.", ""
+	msg, help := "No phone is connected to Automan.", ""
 	var known []string
 	for _, d := range devs {
 		if d.Status != DeviceOffline && d.Status != DeviceConnecting {
@@ -814,13 +814,13 @@ func setupResultLocked(d *device, first string) *Result {
 	case driver.SetupPreparing:
 		msg += " Nothing for the person to do: wait a few seconds, then call phone_observe."
 	case driver.SetupUpdate:
-		msg += " Pinky cannot use the phone until the person updates it: tell them, and end the task."
+		msg += " Automan cannot use the phone until the person updates it: tell them, and end the task."
 	case driver.SetupUSBDriver:
 		msg += " Ask the person to install the driver with phone_handoff. Afterwards the phone shows up under another device id: call phone_connect again."
 	case driver.SetupPasscode:
-		msg += " Pinky shows the person a card in Needs you asking for it, but iOS stops asking after a while: call phone_handoff now to wait until they entered it (say so in reason); the handoff ends by itself once the phone is ready."
+		msg += " Automan shows the person a card in Needs you asking for it, but iOS stops asking after a while: call phone_handoff now to wait until they entered it (say so in reason); the handoff ends by itself once the phone is ready."
 	case driver.SetupPhoneChanged:
-		msg += " Pinky will not use it until the person trusts it on its page in Pinky or plugs the phone in: tell them, and end the task."
+		msg += " Automan will not use it until the person trusts it on its page in Automan or plugs the phone in: tell them, and end the task."
 	case driver.SetupMediaInUse:
 		msg += " The person may be on a call: ask them with phone_handoff to end it or close that app when they can, saying why; the handoff ends by itself once the phone is ready."
 	case driver.SetupDeviceService:
@@ -842,20 +842,20 @@ func setupResultLocked(d *device, first string) *Result {
 // device service lost (driver.SetupDeviceService): only a person at the
 // computer can bring it back, with an administrator's password, so an agent
 // nobody watches must not wait for it.
-const deviceServiceHelp = "Only a person at this computer can fix it: they click Restart device service on the phone's page in Pinky " +
-	"and enter the computer's administrator password, which Pinky cannot do for them (Pinky shows them a card in Needs you and a notification). " +
+const deviceServiceHelp = "Only a person at this computer can fix it: they click Restart device service on the phone's page in Automan " +
+	"and enter the computer's administrator password, which Automan cannot do for them (Automan shows them a card in Needs you and a notification). " +
 	"If nobody is at the computer, as in a scheduled or unattended run, do not wait for it: release it with phone_release and use another phone, " +
 	"or end the task saying the phone needs the device service restarted. " +
 	"Otherwise ask them with phone_handoff; it ends by itself once the phone is back. " +
-	"To have Pinky restart it by itself next time, without the password, they can turn on Restart device service without a password in Settings › Phones."
+	"To have Automan restart it by itself next time, without the password, they can turn on Restart device service without a password in Settings › Phones."
 
 // ownHotspotHelp is what an agent can do about a phone the computer's
 // device service does not reach because the computer is on the phone's own
-// Personal Hotspot, and that does not answer Pinky there either
+// Personal Hotspot, and that does not answer Automan there either
 // (driver.SetupOwnHotspot): restarting the service does not help, and only
 // a person can bring the phone back.
 const ownHotspotHelp = "This computer is on the phone's own Personal Hotspot, where the computer's device service does not reach the phone, " +
-	"and the phone does not answer Pinky over the hotspot either; restarting the service does not help. " +
+	"and the phone does not answer Automan over the hotspot either; restarting the service does not help. " +
 	"Ask the person with phone_handoff to plug the phone in with a cable, " +
 	"or to put the computer and the phone on the same other Wi-Fi network, saying why; the handoff ends by itself once the phone is ready. " +
 	"If nobody is at the computer, as in a scheduled or unattended run, do not wait for it: release it with phone_release and use another phone, or end the task."
@@ -954,24 +954,24 @@ func (g *Gateway) reopenLocked(s *Session, d *device) *task {
 	return nil
 }
 
-// PersonSaid adds what the person told Pinky's own agent during its task
+// PersonSaid adds what the person told Automan's own agent during its task
 // on a phone to the task's steps, as the agent's model reads it: a message
 // typed while the task ran, or the one that continued it. It is ErrNoTask
-// when Pinky's own agent runs no task on the phone. It approves nothing.
+// when Automan's own agent runs no task on the phone. It approves nothing.
 func (g *Gateway) PersonSaid(deviceID, text string) error {
 	return g.said(deviceID, "", text, nil)
 }
 
 // PersonSaidQuoting is PersonSaid for a message with the passages of
-// Pinky's reply the person quoted with it, to continue its task: the step
+// Automan's reply the person quoted with it, to continue its task: the step
 // has them in StepView.Quotes and its Args, apart from the person's own
 // words, which may be empty when they wrote nothing else (the step's Text
-// is then "You quoted Pinky's reply"). Empty passages count as none.
+// is then "You quoted Automan's reply"). Empty passages count as none.
 func (g *Gateway) PersonSaidQuoting(deviceID, text string, quotes []string) error {
 	return g.said(deviceID, "", text, quotes)
 }
 
-// AgentSaid is PersonSaid for a message from the agent that handed Pinky's
+// AgentSaid is PersonSaid for a message from the agent that handed Automan's
 // own agent the task (AgentInfo.Pilot), by its name: the step says the
 // agent said it, never the person.
 func (g *Gateway) AgentSaid(deviceID, agent, text string) error {
@@ -1021,9 +1021,9 @@ func (g *Gateway) said(deviceID, agent, text string, quotes []string) error {
 const PersonStep = "person_message"
 
 // youQuoted is the Text of the step of a message from the person that
-// only quotes Pinky's reply, with no words of their own
+// only quotes Automan's reply, with no words of their own
 // (PersonSaidQuoting).
-const youQuoted = "You quoted Pinky's reply"
+const youQuoted = "You quoted Automan's reply"
 
 // quotesOf are the passages a step of the person's message quoted, read
 // from its Args (PersonSaidQuoting): nil for any other step.
@@ -1040,9 +1040,9 @@ func quotesOf(tool, args string) []string {
 	return a.Quotes
 }
 
-// ErrNoTask is PersonSaid's for a phone where Pinky's own agent runs no
+// ErrNoTask is PersonSaid's for a phone where Automan's own agent runs no
 // task.
-var ErrNoTask = errors.New("gateway: Pinky runs no task on this phone")
+var ErrNoTask = errors.New("gateway: Automan runs no task on this phone")
 
 func appendUniq(list []string, s string) []string {
 	for _, x := range list {
@@ -1131,7 +1131,7 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 	g.recoverLost(ctx, l)
 	g.mu.Lock()
 	if waitingLocked(l.dev) {
-		res := setupResultLocked(l.dev, fmt.Sprintf("Connected to %s for “%s”. The phone is connected but waits for a step before Pinky can use it.",
+		res := setupResultLocked(l.dev, fmt.Sprintf("Connected to %s for “%s”. The phone is connected but waits for a step before Automan can use it.",
 			l.dev.name(), l.task.title))
 		res.Task = l.task.id
 		g.mu.Unlock()
@@ -1234,13 +1234,13 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 	switch {
 	case out.State == approval.Open:
 		return &Result{Status: StatusPending, ApprovalID: id, Rule: "New agent",
-			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Pinky. Repeat phone_connect with approval_id %q.", s.agent.Name, id)}
+			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Automan. Repeat phone_connect with approval_id %q.", s.agent.Name, id)}
 	case out.State == approval.Used && out.Decision.Allows():
 		g.allowAgent(s.agent)
 		return nil
 	}
 	return &Result{Status: StatusDenied, Rule: "New agent", Note: denyNote(out),
-		Message: "The person did not allow this agent to use Pinky."}
+		Message: "The person did not allow this agent to use Automan."}
 }
 
 func denyNote(out approval.Outcome) string {
@@ -1373,7 +1373,7 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 		outcome = "cancelled"
 	}
 	if req.Export && g.opt.DataDir == "" {
-		return errResult(ErrUnsupported, "This Pinky keeps no data folder, so it cannot save the task's report. Release without export.")
+		return errResult(ErrUnsupported, "This Automan keeps no data folder, so it cannot save the task's report. Release without export.")
 	}
 	g.mu.Lock()
 	var ls []*lease
@@ -1488,10 +1488,10 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 	if strings.TrimSpace(req.Save) != "" {
 		name, why := shotName(req.Save)
 		if why != "" {
-			return errResult(ErrInvalidArgument, "%q cannot be a file name in the phone's folder on Pinky's computer: %s.", req.Save, why)
+			return errResult(ErrInvalidArgument, "%q cannot be a file name in the phone's folder on Automan's computer: %s.", req.Save, why)
 		}
 		if s.g.opt.DataDir == "" {
-			return errResult(ErrUnsupported, "This Pinky keeps no data folder, so it cannot save files.")
+			return errResult(ErrUnsupported, "This Automan keeps no data folder, so it cannot save files.")
 		}
 		save = name
 	}
@@ -2157,7 +2157,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {
 	g.mu.Lock()
 	if waitingLocked(l.dev) {
-		res := setupResultLocked(l.dev, fmt.Sprintf("The person handed control back, but %s still waits for a step before Pinky can use it.", l.dev.name()))
+		res := setupResultLocked(l.dev, fmt.Sprintf("The person handed control back, but %s still waits for a step before Automan can use it.", l.dev.name()))
 		res.Note = note
 		g.mu.Unlock()
 		return g.finish(l, res)
@@ -2198,13 +2198,13 @@ func (g *Gateway) unlockedHandoffResult(ctx context.Context, l *lease, r windowR
 	res := g.screenResult(l, cur, true)
 	g.startShot(l.dev, cur)
 	res.Status = StatusSettled
-	res.Message = "Pinky unlocked the phone with its saved PIN, as the person allows for now. Nobody was asked; go on with the task."
+	res.Message = "Automan unlocked the phone with its saved PIN, as the person allows for now. Nobody was asked; go on with the task."
 	if r == windowNoNeed {
 		res.Message = "The phone is no longer locked. Nobody was asked; go on with the task."
 	}
 	if cur.Locked {
 		res.Status = StatusLocked
-		res.Message = "Pinky unlocked the phone with its saved PIN, but it is locked again. Call phone_handoff so the person can unlock it."
+		res.Message = "Automan unlocked the phone with its saved PIN, but it is locked again. Call phone_handoff so the person can unlock it."
 	}
 	return g.finish(l, res)
 }

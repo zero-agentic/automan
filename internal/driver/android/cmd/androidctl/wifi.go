@@ -9,10 +9,10 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // Wi-Fi commands: they need no phone selected, and talk to the adb server

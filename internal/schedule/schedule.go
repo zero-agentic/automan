@@ -1,11 +1,11 @@
-// Package schedule is scheduled tasks for Pinky's own agent
+// Package schedule is scheduled tasks for Automan's own agent
 // (internal/pilot): a task the person sets to run at a time, once or
 // again and again, optionally telling them only when a condition holds
 // ("every day at 8, check the weather; tell me only if it will rain").
 //
 // It knows when a schedule is due, keeps the schedules and their last runs
 // in a file, and decides what to tell the person about a run. Running the
-// task is the host's: desktop Pinky (ui) and Pinky on the phone
+// task is the host's: desktop Automan (ui) and Automan on the phone
 // (internal/standalone) each check their phone, start the agent and say
 // the result in their own way (Host). docs/notes/schedules.md has the
 // design and the policy for runs nobody watches.
@@ -40,12 +40,12 @@ const (
 // Intervals are the hours Interval may repeat every.
 var Intervals = []int{1, 2, 3, 4, 6, 8, 12}
 
-// Schedule is a task for Pinky's own agent at set times.
+// Schedule is a task for Automan's own agent at set times.
 type Schedule struct {
 	ID string `json:"id"`
-	// Task is the person's words, as they would type them into Ask Pinky.
+	// Task is the person's words, as they would type them into Ask Automan.
 	Task string `json:"task"`
-	// Device is the phone it runs on, for desktop Pinky; Pinky on the
+	// Device is the phone it runs on, for desktop Automan; Automan on the
 	// phone leaves it empty.
 	Device string `json:"device,omitempty"`
 	Repeat string `json:"repeat"`
@@ -104,7 +104,7 @@ type Run struct {
 	// Notify says the person is told of this run (Store.Finish).
 	Notify bool `json:"notify,omitempty"`
 	// Missed counts the earlier times that were due and missed with it,
-	// while Pinky was not running.
+	// while Automan was not running.
 	Missed int `json:"missed,omitempty"`
 
 	Steps  int     `json:"steps,omitempty"`
@@ -121,14 +121,14 @@ const (
 
 // Why a run was skipped. Busy and InUse wait a while first (Host.Check).
 const (
-	SkipNotRunning = "not_running" // Pinky was not running when it was due
+	SkipNotRunning = "not_running" // Automan was not running when it was due
 	SkipLocked     = "locked"      // the phone was locked, or its screen off
 	SkipOffline    = "offline"     // the phone was not connected or not ready
-	SkipBusy       = "busy"        // another task, or Pinky on a computer, had the phone
+	SkipBusy       = "busy"        // another task, or Automan on a computer, had the phone
 	SkipInUse      = "in_use"      // the person was using the phone
 	SkipNoKey      = "no_key"      // no API key, or no model, to run with
-	SkipNoPhone    = "no_phone"    // the schedule's phone is no longer Pinky's
-	SkipOff        = "off"         // the person turned Pinky's own agent off
+	SkipNoPhone    = "no_phone"    // the schedule's phone is no longer Automan's
+	SkipOff        = "off"         // the person turned Automan's own agent off
 )
 
 // Errors of Validate. The hosts say them in the person's language.

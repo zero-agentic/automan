@@ -11,12 +11,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// A phone's checkup: item by item, what Pinky needs on the phone and on
+// A phone's checkup: item by item, what Automan needs on the phone and on
 // this computer, checked for real by the gateway and the phone's driver,
 // with what to do about each item that does not work. It shows on the
 // phone's page in place of the mirror (from ⋯, Settings › Phones, or a
@@ -249,7 +249,7 @@ func sortedChecks(in []driver.Check) []driver.Check {
 	return out
 }
 
-// checkItem is one item: its mark, its name, what Pinky found and, for one
+// checkItem is one item: its mark, its name, what Automan found and, for one
 // that failed or has a limit, what to do.
 func (a *app) checkItem(c *mg.Context, d gateway.DeviceView, v gateway.CheckupView, ck driver.Check, last, short bool) {
 	p := pal(c)
@@ -322,7 +322,7 @@ func checkMark(c *mg.Context, st driver.CheckStatus) {
 // checkWords is an item in the person's words.
 type checkWords struct {
 	title string
-	text  string   // what Pinky found
+	text  string   // what Automan found
 	steps []string // what to do, in order
 	path  string   // where, as a menu path
 	note  string
@@ -447,7 +447,7 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 				w.text = locales.CheckCompanionPublicKey()
 			}
 		case driver.FixTurnOnCompanionByHand:
-			// The phone ignores Pinky's change to its accessibility
+			// The phone ignores Automan's change to its accessibility
 			// settings (vivo's OriginOS 6): the text says so and the note
 			// says where the switch is. An install's error would only say
 			// the same again, so it does not replace the note.
@@ -492,7 +492,7 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 		}
 	case driver.CheckWiFi:
 		if d.Info.Platform == driver.IOS {
-			// From what Pinky knows of the phone's Wi-Fi connection
+			// From what Automan knows of the phone's Wi-Fi connection
 			// (gateway.WiFiCheck).
 			w.text, w.detail = iphoneWiFiText(d, ck), true
 			if d.Info.WiFi.Connections == driver.WiFiConnectionsTurnedOn && ck.Status != driver.CheckFail {
@@ -638,7 +638,7 @@ func checkTitle(id string) string {
 	return id
 }
 
-// checkAction is an item's button, where Pinky can fix it.
+// checkAction is an item's button, where Automan can fix it.
 func (a *app) checkAction(c *mg.Context, d gateway.DeviceView, ck driver.Check) {
 	if d.Info.Platform == driver.IOS && a.iphoneCheckAction(c, d, ck) {
 		return // checkup_iphone.go

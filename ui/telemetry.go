@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/telemetry"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/telemetry"
 )
 
 // usageStatsByDefault is whether usage statistics and crash reports start
@@ -19,7 +19,7 @@ const usageStatsByDefault = true
 // telState is the client's side of usage statistics, crash reports and
 // feedback.
 type telState struct {
-	sharedOpen bool // "What Pinky shares"
+	sharedOpen bool // "What Automan shares"
 	sharedText string
 
 	fb feedbackState
@@ -45,7 +45,7 @@ func (a *app) openShared() {
 	a.t.sharedOpen, a.t.sharedText = true, text
 }
 
-// telemetryDialogs are "What Pinky shares" and Send Feedback.
+// telemetryDialogs are "What Automan shares" and Send Feedback.
 func (a *app) telemetryDialogs(c *mg.Context) {
 	if a.tel() == nil {
 		return

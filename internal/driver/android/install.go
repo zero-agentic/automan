@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // adbRunner lets the companion client use the driver's adb client instead
@@ -71,7 +71,7 @@ func (r adbRunner) Install(ctx context.Context, apk string) error {
 	defer f.Close()
 	var b [6]byte
 	_, _ = rand.Read(b[:])
-	remote := "/data/local/tmp/pinky-companion-" + hex.EncodeToString(b[:]) + ".apk"
+	remote := "/data/local/tmp/automan-companion-" + hex.EncodeToString(b[:]) + ".apk"
 	if err := r.c.Push(ctx, r.serial, f, remote, 0o644, time.Now()); err != nil {
 		return wrapErr(err)
 	}
@@ -99,7 +99,7 @@ var errNoCompanionAPK = errors.New("android: no companion APK found")
 // companionAPKCandidates lists where FindCompanionAPK looks, in order.
 func companionAPKCandidates() []string {
 	var c []string
-	if p := os.Getenv("PINKY_COMPANION_APK"); p != "" {
+	if p := os.Getenv("AUTOMAN_COMPANION_APK"); p != "" {
 		c = append(c, p)
 	}
 	if exe, err := os.Executable(); err == nil {
@@ -108,9 +108,9 @@ func companionAPKCandidates() []string {
 		}
 		dir := filepath.Dir(exe)
 		c = append(c,
-			filepath.Join(dir, "pinky-android.apk"),
-			// Pinky.app/Contents/MacOS/pinky -> Pinky.app/Contents/Resources
-			filepath.Join(dir, "..", "Resources", "pinky-android.apk"),
+			filepath.Join(dir, "automan-android.apk"),
+			// Automan.app/Contents/MacOS/automan -> Automan.app/Contents/Resources
+			filepath.Join(dir, "..", "Resources", "automan-android.apk"),
 		)
 	}
 	if wd, err := os.Getwd(); err == nil {
@@ -119,9 +119,9 @@ func companionAPKCandidates() []string {
 	return c
 }
 
-// FindCompanionAPK returns the companion APK to install: $PINKY_COMPANION_APK,
-// then pinky-android.apk next to the executable, then
-// ../Resources/pinky-android.apk relative to it (a macOS app bundle),
+// FindCompanionAPK returns the companion APK to install: $AUTOMAN_COMPANION_APK,
+// then automan-android.apk next to the executable, then
+// ../Resources/automan-android.apk relative to it (a macOS app bundle),
 // then the debug build under the working directory
 // (android/companion/app/build/outputs/apk/debug/app-debug.apk).
 func FindCompanionAPK() (string, error) {
@@ -144,7 +144,7 @@ type CompanionInstall struct {
 }
 
 // CompanionState implements driver.CompanionInstaller: missing (or no_apk
-// when Pinky has no APK to install either); public_key when the installed
+// when Automan has no APK to install either); public_key when the installed
 // build is signed with the public key of the builds until 2026-11-08 and
 // the bundled APK with another; outdated when the installed versionCode is
 // lower than the bundled APK's, or it is signed with another key; on when
@@ -154,7 +154,7 @@ type CompanionInstall struct {
 // is off and the phone did not keep the driver's last change to its
 // accessibility settings, so only the person can turn it on; off when it
 // is off and did not come on the last time the driver tried; ready
-// otherwise: Pinky turns it on while an agent works.
+// otherwise: Automan turns it on while an agent works.
 func (d *Device) CompanionState(ctx context.Context) (driver.CompanionState, error) {
 	c := d.newCompanion()
 	defer c.Close()
@@ -227,11 +227,11 @@ func (d *Device) InstallCompanion(ctx context.Context) error {
 // checks that its accessibility service comes on, keeping the person's
 // other services. It is for setup only, when the person asks: the driver
 // never installs anything by itself. A build signed with another key
-// cannot be updated in place; it is turned off, uninstalled (Pinky's own
+// cannot be updated in place; it is turned off, uninstalled (Automan's own
 // package only) and replaced. On phones whose Google Play Protect checks
 // adb installs, the phone asks the person to allow the app, and the
 // install waits for the answer, up to ctx. The service goes off again a
-// few seconds later, unless an agent works on the phone: Pinky turns it on
+// few seconds later, unless an agent works on the phone: Automan turns it on
 // only while one does.
 func (d *Device) SetUpCompanion(ctx context.Context, force bool) (CompanionInstall, error) {
 	var res CompanionInstall
@@ -330,7 +330,7 @@ var errSignedElsewhere = errors.New("the installed companion is signed with anot
 // replaceCompanion removes the installed build and installs the APK. The
 // service goes off first, so that Android does not rewrite the person's
 // accessibility setting when the package goes; the app's own settings go
-// with it, which are only how long it stays on without Pinky.
+// with it, which are only how long it stays on without Automan.
 func (d *Device) replaceCompanion(ctx context.Context, c *companion.Client, apk string) error {
 	d.companionOff("replacing the app")
 	if err := c.ForceDisable(ctx); err != nil {
@@ -360,7 +360,7 @@ func signerLine(s string) string {
 	return "key " + s
 }
 
-// companionApp is the build of the companion app this Pinky uses: the one
+// companionApp is the build of the companion app this Automan uses: the one
 // it carries (the release build in releases, the development build in
 // builds from the source), else the release build.
 func companionApp() companion.App {

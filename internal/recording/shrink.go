@@ -6,9 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/h264enc"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/h264enc"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // ShrinkOptions say how small Shrink makes a recording.

@@ -2,7 +2,7 @@
 // fake cryptexd are copied from github.com/danielpaulus/go-ios
 // v1.3.3-0.20261103131045-6910f3b585ad, ios/imagemounter/cryptex_test.go,
 // under go-ios's MIT License (LICENSE in this folder). The fake's behavior
-// is Pinky's: it acts as cryptexd on iOS 27.0.1 did on 2026-11-08.
+// is Automan's: it acts as cryptexd on iOS 27.0.1 did on 2026-11-08.
 
 package cryptex
 
@@ -489,12 +489,12 @@ func TestUpstreamInstallWaitsForever(t *testing.T) {
 	if ended {
 		t.Fatalf("go-ios's install ended (%v); it should wait for a FileOpenReply that never comes", err)
 	}
-	conn.Close() // what Pinky's timeout and lock watch do, through the tunnel
+	conn.Close() // what Automan's timeout and lock watch do, through the tunnel
 }
 
 // TestMountImageEndsWithTheConnection: a cryptexd that never replies to an
 // install keeps MountImage waiting only until the connection goes, which is
-// how Pinky's timeout and lock watch end a mount (they close the tunnel).
+// how Automan's timeout and lock watch end a mount (they close the tunnel).
 func TestMountImageEndsWithTheConnection(t *testing.T) {
 	img := writeTestImage(t)
 	fake := &fakeCryptexd{t: t, window: 1000, silent: true}

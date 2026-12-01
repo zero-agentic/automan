@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/recording"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/recording"
 )
 
 // streamer sends packets of the test stream with PTS on the stream's own

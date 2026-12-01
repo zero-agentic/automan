@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // CheckupView is a phone's checkup, for the client's checkup page: what
@@ -23,7 +23,7 @@ type CheckupView struct {
 // Checkup runs a phone's checkup. Every phone gets the connection items:
 // whether it is connected and whether it allows this computer. A phone
 // that is online then gets its driver's own items (driver.Checker), which
-// check for real what Pinky needs on it; for one that is not, they wait
+// check for real what Automan needs on it; for one that is not, they wait
 // until it is.
 func (g *Gateway) Checkup(ctx context.Context, deviceID string) (CheckupView, error) {
 	d, err := g.device(deviceID)
@@ -84,7 +84,7 @@ func (g *Gateway) Checkup(ctx context.Context, deviceID string) (CheckupView, er
 
 // WiFiCheck is the Wi-Fi item of an iPhone's or iPad's checkup, from what
 // its provider knows (Info.WiFi): whether the phone lets this computer
-// reach it over Wi-Fi, whether Pinky turned that on, and whether this
+// reach it over Wi-Fi, whether Automan turned that on, and whether this
 // computer lists it on Wi-Fi now. ok is false for phones whose provider
 // does not tell.
 func WiFiCheck(info driver.Info) (driver.Check, bool) {

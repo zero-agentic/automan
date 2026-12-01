@@ -23,13 +23,13 @@ var macOSNames = map[int]string{
 	26: "tahoe",
 }
 
-// TestMacOSMinimum checks that what Pinky says about its oldest macOS
+// TestMacOSMinimum checks that what Automan says about its oldest macOS
 // matches what the Go linker builds. The linker writes its own minimum into
 // every Mac binary (LC_BUILD_VERSION's minos, 13.0 in Go 1.27), and macOS
 // refuses to run the binary on an older system whatever Info.plist says.
 // So macos.minimumSystemVersion in mygo.json, which becomes Info.plist's
 // LSMinimumSystemVersion, must name that version, and the cask's
-// depends_on macos must ask for it. Pinky once said 12 while Go built it
+// depends_on macos must ask for it. Automan once said 12 while Go built it
 // for 13; a Go upgrade that raises the minimum fails here instead.
 // scripts/macapp.sh checks the packaged app's own binaries the same way.
 func TestMacOSMinimum(t *testing.T) {
@@ -60,7 +60,7 @@ func TestMacOSMinimum(t *testing.T) {
 		built = v
 	}
 
-	for _, name := range []string{"cmd/pinky/mygo.json", "cmd/pinky-ui-demo/mygo.json"} {
+	for _, name := range []string{"cmd/automan/mygo.json", "cmd/automan-ui-demo/mygo.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)

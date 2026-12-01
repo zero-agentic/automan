@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // AddApp adds an installed app, listed after Settings.

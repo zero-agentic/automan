@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestBackgroundEmptyOnceItsAppLeft: when the app on a background display
 // leaves it (Back from its first screen, a crash, Android stopping it),
 // accessibility stops tracking the display and the companion says it is
 // not open to accessibility services, as it says of a display it can never
-// read. A display it read before then reads as empty, not as one Pinky
+// read. A display it read before then reads as empty, not as one Automan
 // cannot read, or the gateway moves the task to the person's own screen
 // (seen on an emulator, Android 15, one Back 12 s after a launch). A
 // display it never read still fails once the launch is old.

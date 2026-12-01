@@ -10,15 +10,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // A phone that another adb server holds (GitHub issue #95, 2026-11-12). A
 // phone's USB interface goes to one adb server (adb.OtherServers): with a
 // second server running on another port, which some tools start for
 // themselves, a phone on a cable may be held by that one, and the server
-// Pinky uses never lists it. Its log says "Could not open interface:
+// Automan uses never lists it. Its log says "Could not open interface:
 // e00002c5" (macOS: another process has the interface) again and again.
 // The checkup said only that the phone was not connected, and pointed at
 // the cable and USB debugging.
@@ -26,8 +26,8 @@ import (
 // So List has the driver look now and then (otherScanEvery) for other adb
 // servers on this computer (Config.OtherServers), and ask each, with
 // host:devices-l alone, which phones it has on a cable. One that holds a
-// phone the server Pinky uses does not list is what CheckHost reports
-// (adb_other_server), with the server's port and the phone's model. Pinky
+// phone the server Automan uses does not list is what CheckHost reports
+// (adb_other_server), with the server's port and the phone's model. Automan
 // leaves that server running, as it does every server another program
 // started: stopping it would take the phones away from that program.
 
@@ -51,7 +51,7 @@ type otherServers struct {
 	mu      sync.Mutex
 	running bool
 	next    time.Time
-	listed  map[string]bool // the phones the server Pinky uses lists, by serial and id
+	listed  map[string]bool // the phones the server Automan uses lists, by serial and id
 	held    []heldPhone
 }
 
@@ -86,7 +86,7 @@ func (p *Provider) kickOthers(entries []adb.DeviceEntry, infos []driver.Info) {
 	go p.scanOthers()
 }
 
-// stillHeld keeps the held phones that the server Pinky uses does not
+// stillHeld keeps the held phones that the server Automan uses does not
 // list and that the driver may use.
 func (p *Provider) stillHeld(held []heldPhone, listed map[string]bool) []heldPhone {
 	var out []heldPhone
@@ -113,7 +113,7 @@ func (p *Provider) scanOthers() {
 	held = p.stillHeld(held, o.listed)
 	for _, h := range held {
 		if !slices.Contains(o.held, h) {
-			p.cfg.infof("android: another program's adb server, on port %d, holds %s over USB, which the adb server Pinky uses cannot reach; Pinky leaves it running", h.port, nonEmptyModel(h.model))
+			p.cfg.infof("android: another program's adb server, on port %d, holds %s over USB, which the adb server Automan uses cannot reach; Automan leaves it running", h.port, nonEmptyModel(h.model))
 		}
 	}
 	o.held = held
@@ -148,7 +148,7 @@ func (p *Provider) findHeld() ([]heldPhone, error) {
 }
 
 // checkOthers is CheckHost's answer about other adb servers: the first
-// that holds a phone the server Pinky uses does not list. Its Detail
+// that holds a phone the server Automan uses does not list. Its Detail
 // begins "Another program's adb server, on port <port>," which the client
 // reads the port from.
 func (p *Provider) checkOthers() driver.HostCheck {
@@ -167,7 +167,7 @@ func (p *Provider) checkOthers() driver.HostCheck {
 	}
 	phones := strings.Join(models, " and ")
 	return driver.HostCheck{Missing: hostADBOtherServer,
-		Detail: fmt.Sprintf("Another program's adb server, on port %d, holds %s over USB, so the adb server Pinky uses cannot reach it. Quit the program that started it, or, once you are sure nothing else uses it, run `adb -P %d kill-server`: Pinky then gets the phone.", port, phones, port)}
+		Detail: fmt.Sprintf("Another program's adb server, on port %d, holds %s over USB, so the adb server Automan uses cannot reach it. Quit the program that started it, or, once you are sure nothing else uses it, run `adb -P %d kill-server`: Automan then gets the phone.", port, phones, port)}
 }
 
 func nonEmptyModel(model string) string {

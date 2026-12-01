@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestLostPhoneNeedsSomeoneAtTheComputer: a phone the computer's device
@@ -61,7 +61,7 @@ func TestLostPhoneNeedsSomeoneAtTheComputer(t *testing.T) {
 
 	// The handoff blocks for MaxBlock, then returns pending with the same
 	// advice.
-	h := s.Handoff(ctx, HandoffRequest{Reason: "Please restart the device service in Pinky"})
+	h := s.Handoff(ctx, HandoffRequest{Reason: "Please restart the device service in Automan"})
 	if h.Status != StatusPending || h.ApprovalID == "" {
 		t.Fatalf("the handoff: %+v", h)
 	}
@@ -74,7 +74,7 @@ func TestLostPhoneNeedsSomeoneAtTheComputer(t *testing.T) {
 	// Restarted: the phone is back, the handoff ends, the card goes.
 	done := make(chan *Result, 1)
 	go func() {
-		done <- s.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: h.ApprovalID}, Reason: "Please restart the device service in Pinky"})
+		done <- s.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: h.ApprovalID}, Reason: "Please restart the device service in Automan"})
 	}()
 	back := lost
 	back.State, back.Setup, back.Detail = driver.StateOnline, "", ""
@@ -130,7 +130,7 @@ func TestPendingHandoffWithoutLostPhone(t *testing.T) {
 // phone's own Personal Hotspot (driver.SetupOwnHotspot) reads as such, and
 // its agent is told that restarting the device service does not help: it
 // asks the person for a cable or another Wi-Fi network with phone_handoff,
-// or does not wait with nobody at the computer. Pinky shows no card asking
+// or does not wait with nobody at the computer. Automan shows no card asking
 // for a restart, a pending handoff says so again, and the handoff ends once
 // the phone is back on its cable.
 func TestOwnHotspotPhone(t *testing.T) {
@@ -138,7 +138,7 @@ func TestOwnHotspotPhone(t *testing.T) {
 	away := driver.Info{ID: "iphone", Platform: driver.IOS, Name: "iPhone 17", Model: "iPhone 17", Connection: "wifi",
 		State: driver.StateNeedsSetup, Setup: driver.SetupOwnHotspot,
 		Detail: "This Mac is on the iPhone's own Personal Hotspot, where macOS's device service (usbmuxd) does not reach the iPhone over the network, " +
-			"and the iPhone does not answer Pinky over the hotspot either. " +
+			"and the iPhone does not answer Automan over the hotspot either. " +
 			"A cable brings it back, or the Mac and the iPhone on the same other Wi-Fi network. Restarting the service does not help."}
 	p.list(&away)
 	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,

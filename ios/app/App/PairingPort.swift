@@ -7,7 +7,7 @@ import Network
 /// interface's advertisement through the reflector; StikDebug does the same.
 /// The network's port, 49152, is only the fallback.
 final class PairingPortFinder: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "cc.diygod.pinky.pairing-port")
+    private let queue = DispatchQueue(label: "app.automan.iphone.pairing-port")
     private var browser: NWBrowser?
     private var conns: [String: NWConnection] = [:]
     private var loopbackPort: UInt16?

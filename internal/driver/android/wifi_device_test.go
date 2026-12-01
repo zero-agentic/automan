@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestDeviceWifiStream measures what the mirror shows over a phone's
@@ -24,7 +24,7 @@ import (
 // minus capture time, above the run's best), how long a swipe takes to
 // show, and the longest gap between frames while the screen moves.
 //
-//	PINKY_DEVICE=3e8be48e [PINKY_WIFI_SECONDS=20] [PINKY_WIFI_ROUNDS=2]
+//	AUTOMAN_DEVICE=3e8be48e [AUTOMAN_WIFI_SECONDS=20] [AUTOMAN_WIFI_ROUNDS=2]
 //
 // It needs the phone's screen off and the phone locked, as
 // TestDeviceBackgroundScreenOff does.
@@ -33,11 +33,11 @@ func TestDeviceWifiStream(t *testing.T) {
 	defer cancel()
 	d := openOff(t, ctx)
 	seconds := 20
-	if s := os.Getenv("PINKY_WIFI_SECONDS"); s != "" {
+	if s := os.Getenv("AUTOMAN_WIFI_SECONDS"); s != "" {
 		fmt.Sscan(s, &seconds)
 	}
 	rounds := 2
-	if s := os.Getenv("PINKY_WIFI_ROUNDS"); s != "" {
+	if s := os.Getenv("AUTOMAN_WIFI_ROUNDS"); s != "" {
 		fmt.Sscan(s, &rounds)
 	}
 	type setting struct {

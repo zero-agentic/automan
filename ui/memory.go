@@ -7,12 +7,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
-// memState is what Pinky's own agent remembers, as Settings › Agents ›
-// Ask Pinky › Memory shows it, and the box's question after a task.
+// memState is what Automan's own agent remembers, as Settings › Agents ›
+// Ask Automan › Memory shows it, and the box's question after a task.
 type memState struct {
 	editing string // the memory being edited, memAdd for a new one
 	value   string // what is typed
@@ -91,7 +91,7 @@ func (a *app) askSuggestions(c *mg.Context, s pilot.Status) {
 	})
 }
 
-// memorySettings is Ask Pinky's memory in Settings › Agents: whether tasks
+// memorySettings is Ask Automan's memory in Settings › Agents: whether tasks
 // use it, and every memory, to change or delete.
 func (a *app) memorySettings(c *mg.Context) {
 	if a.opt.Pilot == nil {

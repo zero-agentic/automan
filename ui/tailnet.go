@@ -14,10 +14,10 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Phones away from this computer's network, through Tailscale: the Add
@@ -203,7 +203,7 @@ func openTailscale() {
 	go mygo.Shell.OpenPath(path)
 }
 
-// tailnetPhoneRow is a phone on the tailnet, with what Pinky can do about
+// tailnetPhoneRow is a phone on the tailnet, with what Automan can do about
 // it.
 func (a *app) tailnetPhoneRow(c *mg.Context, ph driver.TailnetPhone) {
 	p := pal(c)
@@ -275,7 +275,7 @@ func (a *app) tailnetPortForm(c *mg.Context, ph driver.TailnetPhone, name string
 	})
 }
 
-// connectTailnet connects to a phone on the tailnet at the port Pinky sets
+// connectTailnet connects to a phone on the tailnet at the port Automan sets
 // phones up with.
 func (a *app) connectTailnet(addr, name string) { a.connectTailnetAt(addr, addr, name) }
 
@@ -389,7 +389,7 @@ func (a *app) awayRow(c *mg.Context, d gateway.DeviceView) {
 	}
 	onDesc := locales.AwayOnDesc(name, aw.Addr)
 	if aw.Manual {
-		// Pinky cannot see the route, nor encrypt adb: say so for as
+		// Automan cannot see the route, nor encrypt adb: say so for as
 		// long as it is on.
 		onDesc, note = locales.AwayOnByHandDesc(name, aw.Addr), locales.AwayByHandPrivacy()
 	}
@@ -538,7 +538,7 @@ func (a *app) awayDialog(c *mg.Context) {
 // awayByHandDialog turns Use away from home on at a tailnet address the
 // person enters, for a computer that reaches the tailnet without
 // Tailscale's app (a proxy with a Tailscale outbound, say). It says
-// plainly what Pinky cannot vouch for: the route, and adb's own
+// plainly what Automan cannot vouch for: the route, and adb's own
 // connection, which is not encrypted.
 func (a *app) awayByHandDialog(c *mg.Context) {
 	s := &a.tn
@@ -726,7 +726,7 @@ func (a *app) awayKeepAwakeRow(c *mg.Context) {
 // runs on this computer, the Android devices on its tailnet, and each
 // Android phone's Use away from home. Tailnet and device names stay out:
 // the Redactor takes out e-mail addresses, but not a tailnet named after a
-// domain or a GitHub account, nor what someone called a device. Pinky's
+// domain or a GitHub account, nor what someone called a device. Automan's
 // phones go by model, as the diagnostics' list of phones has them.
 func tailnetDiagnostics(ctx context.Context, tn tailnetter, phones []driver.Info) []string {
 	st, err := tn.Tailnet(ctx)
@@ -757,11 +757,11 @@ func tailnetDiagnostics(ctx context.Context, tn tailnetter, phones []driver.Info
 		}
 		switch m, known := model[ph.ID]; {
 		case known:
-			parts = append(parts, "Pinky's "+m)
+			parts = append(parts, "Automan's "+m)
 		case ph.ID != "":
-			parts = append(parts, "a phone Pinky has seen")
+			parts = append(parts, "a phone Automan has seen")
 		default:
-			parts = append(parts, "not one of Pinky's phones")
+			parts = append(parts, "not one of Automan's phones")
 		}
 		switch {
 		case ph.Connected && ph.Relayed:

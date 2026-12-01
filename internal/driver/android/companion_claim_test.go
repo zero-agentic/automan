@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // claims records the claim requests a fake phone got, and answers them
@@ -86,14 +86,14 @@ func TestCompanionClaimsWhileAgentWorks(t *testing.T) {
 	waitFor(t, "the phone is given back", func() bool { return cl.count(true) == 1 })
 }
 
-// While Pinky on the phone runs a task, the agent's calls fail with who
+// While Automan on the phone runs a task, the agent's calls fail with who
 // holds it, and nothing else reaches the phone; once it is free the agent
 // claims it.
 func TestCompanionBusy(t *testing.T) {
 	defer func(r time.Duration) { claimRetry = r }(claimRetry)
 	claimRetry = 100 * time.Millisecond
 	p, cl := claimPhone(t)
-	cl.busy(&companion.Error{Code: companion.CodeBusy, Message: "Pinky on the phone is using the phone",
+	cl.busy(&companion.Error{Code: companion.CodeBusy, Message: "Automan on the phone is using the phone",
 		Claim: companion.Claim{By: companion.ByPhone, Task: "Set a timer"}})
 	d, _ := quietDevice(t, p, "")
 	d.AgentWorking(true)
@@ -138,7 +138,7 @@ func TestCompanionStoppedOnPhone(t *testing.T) {
 		t.Error("the stop is not logged")
 	}
 
-	// The next task: Pinky's own stop ended the claim, so the driver claims again.
+	// The next task: Automan's own stop ended the claim, so the driver claims again.
 	d.AgentWorking(false)
 	d.AgentWorking(true)
 	waitFor(t, "the next task claims the phone", func() bool { return cl.count(false) == 2 })
@@ -172,7 +172,7 @@ func TestCompanionOnPhoneStaysOn(t *testing.T) {
 	d.AgentWorking(false)
 	waitFor(t, "it says why", func() bool {
 		return slices.ContainsFunc(logs(), func(l string) bool {
-			return l == "android: phone: Pinky on the phone keeps the companion on (on-phone mode); leaving its service on"
+			return l == "android: phone: Automan on the phone keeps the companion on (on-phone mode); leaving its service on"
 		})
 	})
 	if !p.listed() {

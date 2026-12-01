@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><title>Automan</title><defs><linearGradient id="am16-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFA24D"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs>
+<rect width="16" height="16" rx="3.5" fill="url(#am16-bg)"/>
+<rect x="3.5" y="1.5" width="9" height="13" rx="2.4" fill="#FFFFFF"/>
+<rect x="4.5" y="2.5" width="7" height="11" rx="1.5" fill="#151923"/>
+<rect x="5.8" y="5.8" width="1.6" height="2.6" rx=".7" fill="#FFFFFF"/><rect x="8.6" y="5.8" width="1.6" height="2.6" rx=".7" fill="#FFFFFF"/></svg>

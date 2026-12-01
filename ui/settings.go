@@ -15,10 +15,10 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/agents"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/agents"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 type settingsSection int
@@ -333,7 +333,7 @@ func withoutBlocked(list []BlockedApp, b BlockedApp) []BlockedApp {
 }
 
 // blockedKinds name the kinds of blocked apps, which the settings keep in
-// English: policy.CategoryLabel's (cmd/pinky) and the defaults'.
+// English: policy.CategoryLabel's (cmd/automan) and the defaults'.
 var blockedKinds = map[string]func() string{
 	"Finance":        locales.SettingsSafetyKindFinance,
 	"Passwords":      locales.SettingsSafetyKindPasswords,
@@ -756,7 +756,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 		mg.Text(c, locales.SettingsAgentsUnlisted()).FontSize(fsCaption).TextColor(p.ink3)
 	}
 	// Until an agent has connected, the list says to connect one below,
-	// and Connect an agent comes right there, before Ask Pinky, which
+	// and Connect an agent comes right there, before Ask Automan, which
 	// would fill the window and leave it out of sight.
 	if len(rows) == 0 {
 		a.connectAgents(c)

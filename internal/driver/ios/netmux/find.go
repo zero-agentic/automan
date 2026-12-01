@@ -19,8 +19,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // ServiceType is the service an iPhone or iPad advertises on the network
@@ -62,7 +62,7 @@ type PairInfo struct {
 // phone's address, and lockdown decides: it lists a phone while lockdown
 // on it takes a connection, and drops it once lockdown has not answered for
 // dropAfter from the first time it did not. A phone dropped at once took
-// Pinky's session on it down with it. Lockdown is asked at every look while a phone is new or has just
+// Automan's session on it down with it. Lockdown is asked at every look while a phone is new or has just
 // stopped answering, and less often, up to every probeSteady, while it
 // keeps answering or keeps not answering; the search's questions back off
 // too (mdns.Options.MaxEvery), since every phone on the network answers
@@ -72,7 +72,7 @@ type PairInfo struct {
 // network can send one with the phone's name and TXT strings, which go out
 // in the clear, and another address. Lockdown's TLS is pinned to the pair
 // record, but WebDriverAgent's HTTP below iOS 27 is not, so whoever answers
-// at a phone's address would see what Pinky types. So a listed phone stays
+// at a phone's address would see what Automan types. So a listed phone stays
 // at its address on Wi-Fi while lockdown there answers, whatever the records
 // say, and goes to another address they name only once it has not answered
 // there for dropAfter, or at once when that one is on the cable's link
@@ -105,7 +105,7 @@ const (
 	// dropAfter is how long lockdown on a listed phone may not answer
 	// before the phone is dropped: longer than the computer's Wi-Fi drops
 	// for while it renews its address (8 s and 36 s on arch on a hotel
-	// Wi-Fi), so that one does not end Pinky's session on the phone.
+	// Wi-Fi), so that one does not end Automan's session on the phone.
 	dropAfter = 45 * time.Second
 	// pairRetry is how soon a pair record that could not be read is read
 	// again.
@@ -447,7 +447,7 @@ func (s *findState) nextProbe(now time.Time, id string, addr netip.Addr, ok bool
 // usableAddrs returns the service's IPv4 addresses that can be a phone's,
 // and those it names that cannot: unspecified, loopback, multicast or
 // broadcast ones (mdns.Usable), and this computer's own (own), where
-// whatever listens on LockdownPort would get what Pinky sends the phone.
+// whatever listens on LockdownPort would get what Automan sends the phone.
 // Addresses outside this computer's networks stay: an mDNS reflector
 // brings records from other ones. Link-local IPv6 addresses need an
 // interface to dial, which usbmuxd's clients do not give.
@@ -640,7 +640,7 @@ func PairedUDIDs(dir string) []string {
 // LockdownDir is where the system's usbmuxd keeps pair records:
 // libimobiledevice's on Linux, Apple's (Apple Devices, iTunes) on Windows.
 // "" on macOS: Apple's usbmuxd keeps them in /var/db/lockdown, which only
-// its own account can read, and Pinky reads them through it alone
+// its own account can read, and Automan reads them through it alone
 // (ReadPairRecord).
 var LockdownDir = lockdownDir()
 

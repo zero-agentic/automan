@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // device is one phone the gateway knows. Fields below act are guarded by
@@ -27,7 +27,7 @@ type device struct {
 	dev     driver.Device // nil while offline or not opened yet
 	over    string        // the connection dev was opened over ("usb", "wifi")
 	opening bool
-	// openingAt is when Pinky began opening it: calls wait for that open
+	// openingAt is when Automan began opening it: calls wait for that open
 	// (connectWait).
 	openingAt time.Time
 	online    bool
@@ -55,7 +55,7 @@ type device struct {
 	// seen away from its cable: plugging it in from then on resumes it.
 	pauseAway bool
 	// capturing is what the client last heard of whether the phone sends
-	// its screen to Pinky (pollCapture).
+	// its screen to Automan (pollCapture).
 	capturing bool
 	vitals    vitalsState // battery and storage, read when asked (vitals.go)
 
@@ -84,7 +84,7 @@ type device struct {
 	// own screen off without a lock screen (wake.go).
 	screenOff bool
 	// busy is who holds the phone while the agent's task waits for it:
-	// Pinky on the phone, or another computer (onphone.go).
+	// Automan on the phone, or another computer (onphone.go).
 	busy *driver.BusyError
 	// settleDue is when the wait after the last input would have ended
 	// had it run its whole SettleMax: set before the input goes out,
@@ -140,7 +140,7 @@ type device struct {
 	wake chan struct{}
 	// quietRestart is whether the person allowed restarts of the device
 	// service without a password, as last seen while the service had lost
-	// the phone, and serviceRestarted when Pinky last restarted it by
+	// the phone, and serviceRestarted when Automan last restarted it by
 	// itself for the phone (servicerestart.go).
 	quietRestart     bool
 	serviceRestarted time.Time
@@ -250,7 +250,7 @@ type lease struct {
 	// mark is what the gateway knew of input when baseline was set, and
 	// calls counts the agent's calls that may change the screen (all but
 	// reads) from their start: together they tell an app that came to the
-	// front by nobody's input Pinky knows of (appswitch.go).
+	// front by nobody's input Automan knows of (appswitch.go).
 	mark  inputMark
 	calls uint64
 	// apps is the task's app allow-list, ids and names.
@@ -315,7 +315,7 @@ type lease struct {
 	// settingsGranted is set when the person allowed changing the phone's
 	// settings for the rest of the task (switches.go).
 	settingsGranted bool
-	// changes lists the phone's settings the task changed, which Pinky
+	// changes lists the phone's settings the task changed, which Automan
 	// puts back when it ends (switches.go).
 	changes []change
 	// recorded is set once the task's recording started (video.go).
@@ -347,7 +347,7 @@ type task struct {
 	approvals  int
 	next       int  // the next step index
 	readOnly   bool // the agent asked for read-only (TaskView.ReadOnly)
-	// continued says the task ran before and runs again for Pinky's own
+	// continued says the task ran before and runs again for Automan's own
 	// agent (AgentInfo.Continue).
 	continued bool
 }
@@ -375,7 +375,7 @@ const (
 	OutcomeDisconnected = "disconnected" // the agent's session closed
 	OutcomeOffline      = "offline"      // the phone did not come back in time
 	OutcomeReplaced     = "replaced"     // the agent started another task on the device; only in history from before phone_connect refused that (shared.go)
-	OutcomePaused       = "paused"       // the person paused Pinky's connection to the phone (pause.go)
+	OutcomePaused       = "paused"       // the person paused Automan's connection to the phone (pause.go)
 )
 
 // outcomeGatewayStopped is the outcome of a task that ran when the gateway

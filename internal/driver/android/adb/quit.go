@@ -16,33 +16,33 @@ import (
 	"time"
 )
 
-// Stopping Pinky's adb when Pinky quits. An adb server outlives whoever
+// Stopping Automan's adb when Automan quits. An adb server outlives whoever
 // started it, so that every adb tool shares it. A server that runs the adb
-// that comes with Pinky (its copy in the user's cache folder, tools.go) is
-// one Pinky started for itself, since the person has no adb of their own,
-// and seen in Task Manager it looks like Pinky never quit. StopPinkyADB
+// that comes with Automan (its copy in the user's cache folder, tools.go) is
+// one Automan started for itself, since the person has no adb of their own,
+// and seen in Task Manager it looks like Automan never quit. StopAutomanADB
 // stops such a server, and only such a server, unless another program is
 // connected to it (Android Studio, scrcpy, an `adb logcat`, their
 // forwarded ports). A server of an adb the person installed keeps
 // running: their own tools expect it to.
 //
-// Pinky tells its adb by the server's program: on macOS and Linux its
+// Automan tells its adb by the server's program: on macOS and Linux its
 // command line (`<the copy's full path> -L tcp:<port> fork-server server
 // --reply-fd 3`, as spawnServer runs it, see own.go), on Windows the image
 // of the process that listens on the server's port. It tells who is
 // connected from the system's TCP table: connections to a port the server
-// listens on from a process other than the server and Pinky.
+// listens on from a process other than the server and Automan.
 
-// ErrServerInUse is StopPinkyADB's error for a server that other programs
+// ErrServerInUse is StopAutomanADB's error for a server that other programs
 // are connected to; it leaves that one running.
 var ErrServerInUse = errors.New("another program is using the adb server")
 
-// StopPinkyADB stops the server at the client's address when it runs the
-// adb that comes with Pinky and no other program is connected to it, and
+// StopAutomanADB stops the server at the client's address when it runs the
+// adb that comes with Automan and no other program is connected to it, and
 // waits briefly until it no longer answers. It returns ErrNotOwnServer
 // for any other server and ErrServerInUse for one in use, and leaves those
 // running. When it cannot tell who is connected, it stops the server.
-func (c *Client) StopPinkyADB(ctx context.Context) error {
+func (c *Client) StopAutomanADB(ctx context.Context) error {
 	host, port, err := net.SplitHostPort(c.addr())
 	if err != nil || !isLoopback(host) {
 		return ErrNotOwnServer
@@ -62,7 +62,7 @@ func (c *Client) StopPinkyADB(ctx context.Context) error {
 		}
 	}
 	if err := c.kill(ctx); err != nil {
-		return fmt.Errorf("adb: stopping Pinky's adb server (process %d): %w", pid, err)
+		return fmt.Errorf("adb: stopping Automan's adb server (process %d): %w", pid, err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -72,7 +72,7 @@ func (c *Client) StopPinkyADB(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("adb: Pinky's adb server (process %d) did not stop: %w", pid, ctx.Err())
+			return fmt.Errorf("adb: Automan's adb server (process %d) did not stop: %w", pid, ctx.Err())
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
@@ -91,7 +91,7 @@ func (c *Client) kill(ctx context.Context) error {
 	return conn.Close()
 }
 
-// inCache reports whether exe is an adb in Pinky's cache folder dir.
+// inCache reports whether exe is an adb in Automan's cache folder dir.
 func inCache(exe, dir, goos string) bool {
 	if exe == "" || dir == "" {
 		return false
@@ -238,7 +238,7 @@ func parseProcNet(out string, owner map[uint64]int) []sock {
 }
 
 // procAddr reads "0100007F:13AD": the address as the kernel keeps it, in
-// 32-bit words of the host's order (little-endian on the systems Pinky
+// 32-bit words of the host's order (little-endian on the systems Automan
 // runs on), and the port in hex.
 func procAddr(s string) (netip.AddrPort, bool) {
 	a, p, ok := strings.Cut(s, ":")

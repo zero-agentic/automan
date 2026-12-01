@@ -1,6 +1,6 @@
 // Package video decodes the phones' H.264 and HEVC streams for the desktop
 // client. It calls FFmpeg's libavcodec, libavutil and libswscale through
-// purego, so Pinky builds without cgo and loads FFmpeg only when a mirror
+// purego, so Automan builds without cgo and loads FFmpeg only when a mirror
 // shows.
 //
 // The struct offsets below are those of FFmpeg 9 (libavcodec 63, libavutil
@@ -28,7 +28,7 @@ const (
 	swscaleMajor = 10
 )
 
-// Offsets of the fields Pinky reads and writes, for FFmpeg 9 on 64-bit
+// Offsets of the fields Automan reads and writes, for FFmpeg 9 on 64-bit
 // platforms. They were printed with offsetof() against FFmpeg 9.0's
 // headers; checkLayout verifies them at run time.
 const (
@@ -89,7 +89,7 @@ var avErrorEAGAIN = func() int32 {
 }()
 
 // ErrNotFound reports that FFmpeg's libraries are not installed where
-// Pinky looks for them. Its message says where it looked and how to fix it.
+// Automan looks for them. Its message says where it looked and how to fix it.
 var ErrNotFound = errors.New("FFmpeg 9 not found")
 
 // lib holds FFmpeg's functions once loaded.
@@ -153,8 +153,8 @@ var (
 // calls it at start so a missing FFmpeg is reported at once. It is safe to
 // call more than once; later calls return the first result.
 //
-// Pinky looks in PINKY_FFMPEG_DIR, in the app bundle's Frameworks folder
-// on macOS (Pinky.app carries its own FFmpeg there), next to the
+// Automan looks in AUTOMAN_FFMPEG_DIR, in the app bundle's Frameworks folder
+// on macOS (Automan.app carries its own FFmpeg there), next to the
 // executable, and then where Homebrew, the system's package manager or the
 // dynamic loader put libraries.
 func Load() error {
@@ -188,7 +188,7 @@ func libNames() (avutil, avcodec, swscale string) {
 	}
 }
 
-// swresampleMajor is libswresample's major version in FFmpeg 9. Pinky does
+// swresampleMajor is libswresample's major version in FFmpeg 9. Automan does
 // not call it, but some builds of libavcodec (BtbN's, for one) link it.
 const swresampleMajor = 7
 
@@ -196,7 +196,7 @@ const swresampleMajor = 7
 // from, when it is there. A library's dependencies are looked for on the
 // dynamic loader's own path, not in the library's folder, so a libavcodec
 // that links libswresample fails to load from a folder of its own (such as
-// PINKY_FFMPEG_DIR) unless libswresample is loaded first.
+// AUTOMAN_FFMPEG_DIR) unless libswresample is loaded first.
 func preloadSwresample(dir string) {
 	if !filepath.IsAbs(dir) {
 		return
@@ -219,7 +219,7 @@ func preloadSwresample(dir string) {
 // hwLibrariesLoad reports whether the system libraries a hardware decoder
 // needs load. Some FFmpeg builds load them lazily and abort the process
 // without them: BtbN's Linux builds load libva on first use and fail an
-// assertion when it is missing. So Pinky asks for VA-API only where libva
+// assertion when it is missing. So Automan asks for VA-API only where libva
 // and its DRM backend load.
 func hwLibrariesLoad(device string) bool {
 	if device != "vaapi" {
@@ -238,14 +238,14 @@ func hwLibrariesLoad(device string) bool {
 // same place. An empty entry means the dynamic loader's own search path.
 func LibraryDirs() []string { return searchDirs() }
 
-// searchDirs lists the folders to try, in order: PINKY_FFMPEG_DIR, the
-// app bundle's Frameworks folder (where make app puts Pinky's own build),
+// searchDirs lists the folders to try, in order: AUTOMAN_FFMPEG_DIR, the
+// app bundle's Frameworks folder (where make app puts Automan's own build),
 // the executable's folder, then where Homebrew or the system's package
 // manager put FFmpeg. An empty entry means the dynamic loader's own search
 // path.
 func searchDirs() []string {
 	var dirs []string
-	if d := os.Getenv("PINKY_FFMPEG_DIR"); d != "" {
+	if d := os.Getenv("AUTOMAN_FFMPEG_DIR"); d != "" {
 		dirs = append(dirs, d)
 	}
 	if exe, err := os.Executable(); err == nil {
@@ -254,7 +254,7 @@ func searchDirs() []string {
 		}
 		dir := filepath.Dir(exe)
 		if runtime.GOOS == "darwin" {
-			// Pinky.app/Contents/MacOS/Pinky -> Pinky.app/Contents/Frameworks
+			// Automan.app/Contents/MacOS/Automan -> Automan.app/Contents/Frameworks
 			dirs = append(dirs, filepath.Join(filepath.Dir(dir), "Frameworks"))
 		}
 		dirs = append(dirs, dir)
@@ -362,7 +362,7 @@ func load() (*lib, error) {
 	reg(&l.sws_free_context, hSwscale, "sws_free_context")
 	reg(&l.sws_scale_frame, hSwscale, "sws_scale_frame")
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("FFmpeg in %s lacks %s; Pinky needs FFmpeg 9: %w",
+		return nil, fmt.Errorf("FFmpeg in %s lacks %s; Automan needs FFmpeg 9: %w",
 			strings.Join(l.dirs, ", "), strings.Join(missing, ", "), ErrNotFound)
 	}
 
@@ -376,12 +376,12 @@ func load() (*lib, error) {
 		{"libswscale", l.swscale_version() >> 16, swscaleMajor},
 	} {
 		if v.got != v.want {
-			return nil, fmt.Errorf("%s %d in %s; Pinky needs FFmpeg 9 (%s %d). %s: %w",
+			return nil, fmt.Errorf("%s %d in %s; Automan needs FFmpeg 9 (%s %d). %s: %w",
 				v.name, v.got, strings.Join(l.dirs, ", "), v.name, v.want, installHint(), ErrNotFound)
 		}
 	}
 
-	if os.Getenv("PINKY_FFMPEG_LOG") == "" {
+	if os.Getenv("AUTOMAN_FFMPEG_LOG") == "" {
 		l.av_log_set_level(avLogQuiet)
 	} else {
 		l.av_log_set_level(avLogError)
@@ -404,11 +404,11 @@ func load() (*lib, error) {
 // clear error rather than corrupting memory later.
 func checkLayout(l *lib) error {
 	bad := func(what string) error {
-		return fmt.Errorf("video: FFmpeg in %s has an unexpected %s layout; Pinky supports FFmpeg 9.0 on 64-bit systems",
+		return fmt.Errorf("video: FFmpeg in %s has an unexpected %s layout; Automan supports FFmpeg 9.0 on 64-bit systems",
 			strings.Join(l.dirs, ", "), what)
 	}
 	if unsafe.Sizeof(uintptr(0)) != 8 {
-		return errors.New("video: Pinky's FFmpeg bindings need a 64-bit system")
+		return errors.New("video: Automan's FFmpeg bindings need a 64-bit system")
 	}
 
 	f := l.av_frame_alloc()
@@ -463,11 +463,11 @@ func checkLayout(l *lib) error {
 func installHint() string {
 	switch runtime.GOOS {
 	case "darwin":
-		return "Install it with `brew install ffmpeg`, or set PINKY_FFMPEG_DIR to a folder holding FFmpeg 9's dylibs"
+		return "Install it with `brew install ffmpeg`, or set AUTOMAN_FFMPEG_DIR to a folder holding FFmpeg 9's dylibs"
 	case "windows":
-		return "Put FFmpeg 9's shared DLLs (avcodec-63.dll, avutil-61.dll, swscale-10.dll) next to pinky.exe, or set PINKY_FFMPEG_DIR"
+		return "Put FFmpeg 9's shared DLLs (avcodec-63.dll, avutil-61.dll, swscale-10.dll) next to automan.exe, or set AUTOMAN_FFMPEG_DIR"
 	default:
-		return "Install FFmpeg 9's shared libraries (libavcodec63 or ffmpeg-libs), or set PINKY_FFMPEG_DIR"
+		return "Install FFmpeg 9's shared libraries (libavcodec63 or ffmpeg-libs), or set AUTOMAN_FFMPEG_DIR"
 	}
 }
 

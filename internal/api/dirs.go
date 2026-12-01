@@ -3,9 +3,9 @@
 // picks its role:
 //
 //   - "mcp": the rest of the connection is an MCP session (newline-delimited
-//     JSON-RPC), served by the gateway's MCP server. `pinky mcp` is a thin
+//     JSON-RPC), served by the gateway's MCP server. `automan mcp` is a thin
 //     stdio shim that forwards to it. It must present the agent token.
-//   - "control": JSON-RPC 2.0 for clients such as `pinky devices`. It can read
+//   - "control": JSON-RPC 2.0 for clients such as `automan devices`. It can read
 //     devices, tasks, needs and history, and stop. Approving, handing back
 //     and unlocking need the in-process UI or a client that proves user
 //     presence, so the socket refuses them (except for a gateway that runs
@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-// Dirs are Pinky's per-user directories.
+// Dirs are Automan's per-user directories.
 type Dirs struct {
 	Config string // rules, app table, agent token
 	Data   string // history database, media, daemon log
@@ -38,8 +38,8 @@ type Dirs struct {
 }
 
 // HomeEnv overrides every directory with one base folder, for tests and
-// side-by-side gateways: $PINKY_HOME/config, /data and /run.
-const HomeEnv = "PINKY_HOME"
+// side-by-side gateways: $AUTOMAN_HOME/config, /data and /run.
+const HomeEnv = "AUTOMAN_HOME"
 
 // DefaultDirs returns the directories for the current user.
 func DefaultDirs() (Dirs, error) {
@@ -56,7 +56,7 @@ func DefaultDirs() (Dirs, error) {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		base := filepath.Join(userHome, "Library", "Application Support", "Pinky")
+		base := filepath.Join(userHome, "Library", "Application Support", "Automan")
 		return Dirs{Config: base, Data: base, Run: base}, nil
 	case "windows":
 		cfg, err := os.UserConfigDir()
@@ -67,7 +67,7 @@ func DefaultDirs() (Dirs, error) {
 		if local == "" {
 			local = cfg
 		}
-		return Dirs{Config: filepath.Join(cfg, "Pinky"), Data: filepath.Join(local, "Pinky"), Run: filepath.Join(local, "Pinky")}, nil
+		return Dirs{Config: filepath.Join(cfg, "Automan"), Data: filepath.Join(local, "Automan"), Run: filepath.Join(local, "Automan")}, nil
 	}
 	cfg := os.Getenv("XDG_CONFIG_HOME")
 	if cfg == "" {
@@ -81,16 +81,16 @@ func DefaultDirs() (Dirs, error) {
 	if run == "" {
 		run = runtimeDir(userHome)
 	}
-	return Dirs{Config: filepath.Join(cfg, "pinky"), Data: filepath.Join(data, "pinky"), Run: filepath.Join(run, "pinky")}, nil
+	return Dirs{Config: filepath.Join(cfg, "automan"), Data: filepath.Join(data, "automan"), Run: filepath.Join(run, "automan")}, nil
 }
 
 // runtimeBase is where systemd-logind makes each logged-in user's runtime
 // folder, /run/user/<uid>; tests change it.
 var runtimeBase = "/run/user"
 
-// runtimeDir is the runtime folder of a Pinky started without
+// runtimeDir is the runtime folder of a Automan started without
 // XDG_RUNTIME_DIR (by a service or a program that clears it): the user's
-// /run/user/<uid> when it is theirs alone, as a Pinky started in the
+// /run/user/<uid> when it is theirs alone, as a Automan started in the
 // desktop session finds it, so that both take the same lock and socket and
 // a second gateway does not start beside the first on the same data;
 // ~/.local/state on systems without one.
@@ -114,17 +114,17 @@ func (d Dirs) Socket() string {
 	return d.unixSocket()
 }
 
-// unixSocket is the socket file in the runtime folder. Pinky on Windows
+// unixSocket is the socket file in the runtime folder. Automan on Windows
 // listened there before it used a named pipe; clients still try it so that
 // they reach an older gateway that is running.
-func (d Dirs) unixSocket() string { return filepath.Join(d.Run, "pinky.sock") }
+func (d Dirs) unixSocket() string { return filepath.Join(d.Run, "automan.sock") }
 
 // pipeName is the named pipe for a runtime folder: one per folder, as with
-// the socket, so that gateways with their own PINKY_HOME stay apart. Windows
+// the socket, so that gateways with their own AUTOMAN_HOME stay apart. Windows
 // paths ignore case.
 func pipeName(run string) string {
 	sum := sha256.Sum256([]byte(strings.ToLower(filepath.Clean(run))))
-	return `\\.\pipe\pinky-` + hex.EncodeToString(sum[:8])
+	return `\\.\pipe\automan-` + hex.EncodeToString(sum[:8])
 }
 
 // socketPathLimit is the longest Unix socket path the system takes, in
@@ -162,7 +162,7 @@ func checkSocketPath(path string) error {
 // removes /run/user/<uid> at logout; a service may not have
 // XDG_RUNTIME_DIR), and two gateways must not share one history and the
 // same phones.
-func (d Dirs) LockFile() string { return filepath.Join(d.Data, "pinky.lock") }
+func (d Dirs) LockFile() string { return filepath.Join(d.Data, "automan.lock") }
 
 // TokenFile holds the agent token, readable only by the user.
 func (d Dirs) TokenFile() string { return filepath.Join(d.Config, "agent-token") }
@@ -173,7 +173,7 @@ func (d Dirs) Rules() string { return filepath.Join(d.Config, "rules.yaml") }
 // Apps is the app category overrides file.
 func (d Dirs) Apps() string { return filepath.Join(d.Config, "apps.yaml") }
 
-// DaemonLog is where a daemon started by `pinky mcp` writes.
+// DaemonLog is where a daemon started by `automan mcp` writes.
 func (d Dirs) DaemonLog() string { return filepath.Join(d.Data, "daemon.log") }
 
 // Ensure creates the directories, private to the user.
@@ -192,7 +192,7 @@ func (d Dirs) Ensure() error {
 }
 
 // EnsureToken returns the agent token, creating it (mode 0600) when missing.
-// The gateway and agents' `pinky mcp` may call it at the same time on a
+// The gateway and agents' `automan mcp` may call it at the same time on a
 // first run, so the file appears with its whole token at once, and every
 // caller gets the same one.
 func EnsureToken(path string) (string, error) {
@@ -239,7 +239,7 @@ func readToken(path string) (string, error) {
 			return tok, nil
 		}
 		if wait == 50 {
-			return "", fmt.Errorf("agent token %s is empty; delete it and restart Pinky", path)
+			return "", fmt.Errorf("agent token %s is empty; delete it and restart Automan", path)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

@@ -328,7 +328,7 @@ func TestHTTPBackend(t *testing.T) {
 	clk := newClock()
 	c := Open(Options{Dir: t.TempDir(), Version: DevVersion, Now: clk.now, Usage: true})
 	if !c.CanSend() {
-		t.Fatal("no backend with PINKY_TELEMETRY_URL set")
+		t.Fatal("no backend with AUTOMAN_TELEMETRY_URL set")
 	}
 	c.Count("runs.started")
 	clk.advance(25 * time.Hour)
@@ -340,7 +340,7 @@ func TestHTTPBackend(t *testing.T) {
 	if len(reqs) != 2 || reqs[0].path != PathUsage || reqs[1].path != PathCrash {
 		t.Fatalf("requests: %+v", reqs)
 	}
-	if !strings.HasPrefix(reqs[0].ua, "Pinky/0.0.0-dev (") || reqs[0].ctype != "application/json" {
+	if !strings.HasPrefix(reqs[0].ua, "Automan/0.0.0-dev (") || reqs[0].ctype != "application/json" {
 		t.Fatalf("headers: %q %q", reqs[0].ua, reqs[0].ctype)
 	}
 	var u Usage

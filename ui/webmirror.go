@@ -10,8 +10,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/webmirror"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/webmirror"
 )
 
 // WebMirror shows the phones' screens in a web browser: on this computer

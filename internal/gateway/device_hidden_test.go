@@ -6,7 +6,7 @@ package gateway
 // hidden from agents on the screen the person leaves it on: the notification
 // shade, Notification Center, recent apps, the app switcher, or an app with
 // a banner over it. The person makes something with a marker text that only
-// the app under test shows (a reminder or a shell notification "Pinky 7731",
+// the app under test shows (a reminder or a shell notification "Automan 7731",
 // 7731 typed into the Calculator) and sets the screen; the test blocks that
 // app for the run only, reads the screen as an agent would, with a
 // screenshot, and says whether the marker reached the agent anywhere.
@@ -16,12 +16,12 @@ package gateway
 // for an element that still shows the marker, its role, resource id,
 // ancestry and place, which say how the screen is built, not what it says.
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<id> PINKY_BLOCK=com.apple.reminders PINKY_MARKER=7731 \
-//	  PINKY_WAIT=90 /tmp/pinky-gw/gateway.test -test.run TestDeviceBlockedHidden -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> AUTOMAN_BLOCK=com.apple.reminders AUTOMAN_MARKER=7731 \
+//	  AUTOMAN_WAIT=90 /tmp/automan-gw/gateway.test -test.run TestDeviceBlockedHidden -test.v
 //
-// PINKY_BLOCK lists the app ids (or names) to block, separated by commas;
-// PINKY_WAIT, in seconds, reads until the marker or a hidden part shows
+// AUTOMAN_BLOCK lists the app ids (or names) to block, separated by commas;
+// AUTOMAN_WAIT, in seconds, reads until the marker or a hidden part shows
 // (for a banner, which comes and goes), 0 by default.
 
 import (
@@ -33,20 +33,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestDeviceBlockedHidden(t *testing.T) {
-	id, marker := os.Getenv("PINKY_DEVICE"), strings.TrimSpace(os.Getenv("PINKY_MARKER"))
-	block := strings.Split(os.Getenv("PINKY_BLOCK"), ",")
+	id, marker := os.Getenv("AUTOMAN_DEVICE"), strings.TrimSpace(os.Getenv("AUTOMAN_MARKER"))
+	block := strings.Split(os.Getenv("AUTOMAN_BLOCK"), ",")
 	if id == "" || marker == "" || strings.TrimSpace(block[0]) == "" {
-		t.Skip("set PINKY_DEVICE, PINKY_BLOCK and PINKY_MARKER, and run through scripts/devlock.sh")
+		t.Skip("set AUTOMAN_DEVICE, AUTOMAN_BLOCK and AUTOMAN_MARKER, and run through scripts/devlock.sh")
 	}
-	wait, _ := strconv.Atoi(os.Getenv("PINKY_WAIT"))
+	wait, _ := strconv.Atoi(os.Getenv("AUTOMAN_WAIT"))
 	pol := policy.Default() // in memory: the blocks last for the run
 	for _, b := range block {
 		if b = strings.TrimSpace(b); b == "" {
@@ -86,7 +86,7 @@ func TestDeviceBlockedHidden(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	s := g.OpenSession(AgentInfo{Name: "Pinky blocked-app check"})
+	s := g.OpenSession(AgentInfo{Name: "Automan blocked-app check"})
 	defer s.Close()
 	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: "Check that a blocked app is hidden", ReadOnly: true})
 	if res.Status == StatusLocked || screenOf(res).Locked {

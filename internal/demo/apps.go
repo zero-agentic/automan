@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/DIYgod/pinky/internal/apppkg"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // driver.AppManager, as the real phones have it: an Android phone installs

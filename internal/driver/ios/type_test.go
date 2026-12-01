@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestParsePBReply(t *testing.T) {

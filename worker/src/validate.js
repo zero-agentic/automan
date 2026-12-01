@@ -1,4 +1,4 @@
-// Checks the reports Pinky sends (internal/telemetry): their shape, the
+// Checks the reports Automan sends (internal/telemetry): their shape, the
 // names they may hold and their sizes. Anything else is refused, so the
 // database only ever holds what docs/TELEMETRY.md lists.
 

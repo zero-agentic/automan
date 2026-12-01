@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Removing a phone from Pinky: the store forgets the phone's record and
+// Removing a phone from Automan: the store forgets the phone's record and
 // settings, remembers that the person removed it (so a phone that a driver
 // keeps listing by itself, over the network, stays off the list until the
 // person adds it back), and, when the person asks, deletes its history.
@@ -23,7 +23,7 @@ var deviceTables = []struct{ table, column string }{
 }
 
 // ForgetDevice deletes the phone's record and its settings: whether agents
-// work on its background display, and how Pinky connects to it. Its
+// work on its background display, and how Automan connects to it. Its
 // history stays.
 func (s *Store) ForgetDevice(ctx context.Context, deviceID string) error {
 	s.mu.RLock()
@@ -41,7 +41,7 @@ func (s *Store) ForgetDevice(ctx context.Context, deviceID string) error {
 	return tx.Commit()
 }
 
-// SetDeviceRemoved records that the person removed the phone from Pinky,
+// SetDeviceRemoved records that the person removed the phone from Automan,
 // or, with removed false, that they added it back.
 func (s *Store) SetDeviceRemoved(ctx context.Context, deviceID string, removed bool) error {
 	s.mu.RLock()
@@ -55,7 +55,7 @@ func (s *Store) SetDeviceRemoved(ctx context.Context, deviceID string, removed b
 	return err
 }
 
-// SetDevicePaused records that the person paused Pinky's connection to the
+// SetDevicePaused records that the person paused Automan's connection to the
 // phone, or, with paused false, that they resumed it.
 func (s *Store) SetDevicePaused(ctx context.Context, deviceID string, paused bool) error {
 	s.mu.RLock()
@@ -84,7 +84,7 @@ func (s *Store) RemovedDevices(ctx context.Context) ([]string, error) {
 	return s.strings(ctx, `SELECT device_id FROM removed_devices ORDER BY removed_at, device_id`)
 }
 
-// DeviceIDs returns the phones Pinky has seen and the person has not
+// DeviceIDs returns the phones Automan has seen and the person has not
 // removed: those it opened, and those listed on a cable.
 func (s *Store) DeviceIDs(ctx context.Context) ([]string, error) {
 	s.mu.RLock()
@@ -92,7 +92,7 @@ func (s *Store) DeviceIDs(ctx context.Context) ([]string, error) {
 	return s.strings(ctx, `SELECT id FROM devices WHERE id NOT IN (SELECT device_id FROM removed_devices) ORDER BY id`)
 }
 
-// SeenDevices returns the records of the phones Pinky has seen and the
+// SeenDevices returns the records of the phones Automan has seen and the
 // person has not removed, by id.
 func (s *Store) SeenDevices(ctx context.Context) ([]Device, error) {
 	s.mu.RLock()

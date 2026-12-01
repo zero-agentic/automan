@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // A read-only task's card says whose read-only it is and where it changes:

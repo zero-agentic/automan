@@ -7,8 +7,8 @@ package gateway
 // a task, on an emulator. Install a debug or a release build first: a
 // release build asks the person, which the test answers.
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh emulator-5560 env PINKY_EMULATOR=emulator-5560 /tmp/pinky-gw/gateway.test -test.run TestEmulatorAppLogs -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_EMULATOR=emulator-5560 /tmp/automan-gw/gateway.test -test.run TestEmulatorAppLogs -test.v
 
 import (
 	"context"
@@ -17,14 +17,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func TestEmulatorAppLogs(t *testing.T) {
 	id := emulatorID(t)
-	const pkg = "dev.pinky.crashtest"
+	const pkg = "dev.automan.crashtest"
 	if !strings.Contains(adbShell(t, id, "pm", "list", "packages", pkg), "package:"+pkg) {
 		t.Skip("Crash Test is not installed: see internal/driver/android/testdata/crashtest/build.sh")
 	}
@@ -48,7 +48,7 @@ func TestEmulatorAppLogs(t *testing.T) {
 	defer adbShell(t, id, "am", "force-stop", pkg)
 	unlockForTest(t, g, id)
 
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	call := Call{Device: id}
 	if res := s.Connect(ctx, ConnectRequest{Call: call, Task: "Crash Test logs", Apps: []string{"Crash Test"}}); res.IsError() {

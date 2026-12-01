@@ -8,8 +8,8 @@ import (
 
 // palette holds the prototype's colors (its CSS variables), with the
 // changes docs/notes/client.md explains: amber and red moved away from the
-// brand's lemon and watermelon, and the brand's watermelon added for the
-// selection mark and the focus ring.
+// brand's watermelon, which is added for the selection mark and the focus
+// ring.
 type palette struct {
 	dark bool
 
@@ -27,7 +27,6 @@ type palette struct {
 	phone mg.Color // the phone's bezel
 
 	brand    mg.Color // watermelon: the selection mark and the focus ring
-	lemon    mg.Color // the logo's field, for the brand only
 	shadowLo mg.Color // the two layers of the prototype's --shadow
 	shadowHi mg.Color
 	white    mg.Color
@@ -46,7 +45,7 @@ var lightPalette = palette{
 	amber: hex("#975800"), amberDot: hex("#df8601"), amberTint: hex("#fff7ed"), amberLine: hex("#f4dcbc"), amberEdge: hex("#e79733"),
 	red: hex("#c32c18"), redTint: hex("#fef0ed"), redLine: hex("#f0c6bd"),
 	green: hex("#2f9e5a"), ovl: hex("#5048e5"), phone: hex("#131317"),
-	brand: hex("#ee4d6c"), lemon: hex("#ffbe1a"),
+	brand:    hex("#ee4d6c"),
 	shadowLo: mg.RGBA(18, 18, 28, 0.05), shadowHi: mg.RGBA(18, 18, 28, 0.10),
 	white: hex("#ffffff"),
 	wing:  hex("#f5f5f7"), card: hex("#ffffff"), group: hex("#f7f7f9"), rim: hex("#3a3a41"),
@@ -61,7 +60,7 @@ var darkPalette = palette{
 	amber: hex("#f7a74e"), amberDot: hex("#f7a74e"), amberTint: hex("#322a23"), amberLine: hex("#5a4530"), amberEdge: hex("#b6762a"),
 	red: hex("#f87a60"), redTint: hex("#3a1e19"), redLine: hex("#723b31"),
 	green: hex("#4cc38a"), ovl: hex("#7a73ff"), phone: hex("#050506"),
-	brand: hex("#ff8a9b"), lemon: hex("#ffbe1a"),
+	brand:    hex("#ff8a9b"),
 	shadowLo: mg.RGBA(0, 0, 0, 0.4), shadowHi: mg.RGBA(0, 0, 0, 0.45),
 	white: hex("#ffffff"),
 	wing:  hex("#212125"), card: hex("#29292e"), group: hex("#232327"), rim: hex("#3c3c44"),

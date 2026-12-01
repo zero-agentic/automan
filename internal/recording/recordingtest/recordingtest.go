@@ -19,8 +19,8 @@ import (
 	"encoding/base64"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // H264 is testsrc.h264, in Annex B.

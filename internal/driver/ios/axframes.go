@@ -110,11 +110,11 @@ func turnPointF(x, y, w, h float64, q quarter) (float64, float64) {
 	return x, y
 }
 
-// touchTurnOverride is PINKY_IOS_TOUCH_TURN, a quarter turn 0 to 3 that
+// touchTurnOverride is AUTOMAN_IOS_TOUCH_TURN, a quarter turn 0 to 3 that
 // replaces the touch mapping's own, for measuring a phone whose touches land
 // wrong. Unset in normal use.
 func touchTurnOverride() (quarter, bool) {
-	v, err := strconv.Atoi(os.Getenv("PINKY_IOS_TOUCH_TURN"))
+	v, err := strconv.Atoi(os.Getenv("AUTOMAN_IOS_TOUCH_TURN"))
 	if err != nil || v < 0 || v > 3 {
 		return 0, false
 	}
@@ -122,10 +122,10 @@ func touchTurnOverride() (quarter, bool) {
 }
 
 // touchService is the HID service touches go to: surface (0 for the
-// built-in touchscreen), or PINKY_IOS_TOUCH_SERVICE when set, for measuring
+// built-in touchscreen), or AUTOMAN_IOS_TOUCH_SERVICE when set, for measuring
 // a phone with more than one touchscreen.
 func touchService(surface uint64) uint64 {
-	if v, err := strconv.ParseUint(os.Getenv("PINKY_IOS_TOUCH_SERVICE"), 0, 64); err == nil && v != 0 {
+	if v, err := strconv.ParseUint(os.Getenv("AUTOMAN_IOS_TOUCH_SERVICE"), 0, 64); err == nil && v != 0 {
 		return v
 	}
 	if surface != 0 {

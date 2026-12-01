@@ -8,9 +8,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 func TestConnectionChoice(t *testing.T) {
@@ -70,11 +70,11 @@ func containsToast(a *app, s string) bool {
 
 // TestConnectionScreenshot writes Settings › Phones with the iPhone's
 // connection choice, in each of the client's languages, into
-// $PINKY_SCREENSHOTS.
+// $AUTOMAN_SCREENSHOTS.
 func TestConnectionScreenshot(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	for _, lang := range testLanguages() {
 		ta := newTestApp(t, fakeapi.ThreePhones)

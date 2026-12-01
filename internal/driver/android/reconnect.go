@@ -10,14 +10,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Reconnecting paired phones over Wi-Fi (Config.ReconnectWiFi). The adb
 // server can connect by itself to the phones it paired with when their
-// connect service shows up on the network, but Pinky starts it with that
+// connect service shows up on the network, but Automan starts it with that
 // turned off (adb.ServerOptions.NoAutoConnect), so that a phone is
-// connected only when Pinky asks: List connects the paired phones the
+// connected only when Automan asks: List connects the paired phones the
 // server's discovery lists by their service name, which gives them the
 // serials the server's auto-connect would. The server's discovery sees
 // nothing after the computer's network changes until it restarts, so a
@@ -28,7 +28,7 @@ import (
 //
 // Some phones stop announcing their connect service while their screen is
 // off (a REDMI K90 on HyperOS 4, GitHub issue #102), so after the adb
-// server or Pinky restarted they would stay away until the person woke
+// server or Automan restarted they would stay away until the person woke
 // them. Their Wireless debugging still takes connections at the address it
 // had, so the driver keeps the address each paired phone was last
 // connected at (netStore.pairedAddr, in Config.NetworkFile) and, while
@@ -169,8 +169,8 @@ func (r *reconnector) reconnect(ctx context.Context, entries []adb.DeviceEntry) 
 		p.cfg.logf("android: forgetting the addresses of phones no longer paired: %v", err)
 	}
 	want := r.missing(guids, entries)
-	// Phones the person removed from Pinky stay away until they add them
-	// back (Forget), and those Pinky may not use (Limit) away for good.
+	// Phones the person removed from Automan stay away until they add them
+	// back (Forget), and those Automan may not use (Limit) away for good.
 	want = slices.DeleteFunc(want, func(g string) bool { return p.forgot(guidSerial(g)) || !p.mayUseID(guidSerial(g)) })
 	want = slices.DeleteFunc(want, func(g string) bool { return r.onWiFi(ctx, g, entries) })
 	if len(guids) == 0 {
@@ -178,8 +178,8 @@ func (r *reconnector) reconnect(ctx context.Context, entries []adb.DeviceEntry) 
 		return false, false
 	}
 	// A phone the server's discovery lists is connected by its service
-	// name, as the server's own auto-connect does (Pinky starts the server
-	// with it off, so that only Pinky decides what to connect): the
+	// name, as the server's own auto-connect does (Automan starts the server
+	// with it off, so that only Automan decides what to connect): the
 	// connection gets the serial the server would give it.
 	listed, _ := p.cfg.Client.MDNSServices(ctx)
 	r.keepNamed(guids, want, entries, listed)
@@ -291,8 +291,8 @@ func (r *reconnector) setKeptAway(v bool) {
 
 // keepNamed keeps the addresses of the paired phones that have a
 // connection named after them, as the server's discovery lists them: a
-// connection the server made by itself (one Pinky did not start), or one
-// made before Pinky kept addresses.
+// connection the server made by itself (one Automan did not start), or one
+// made before Automan kept addresses.
 func (r *reconnector) keepNamed(guids, want []string, entries []adb.DeviceEntry, listed []adb.MDNSService) {
 	for _, e := range entries {
 		g, ok := strings.CutSuffix(e.Serial, connectSuffix)
@@ -378,7 +378,7 @@ func (r *reconnector) keptPhone(ctx context.Context, guid, addr string) bool {
 	}
 	p.dropProps(got)
 	if sure {
-		p.cfg.logf("android: %s is no longer at %s, where another device answers; Pinky forgets that address", guid, got)
+		p.cfg.logf("android: %s is no longer at %s, where another device answers; Automan forgets that address", guid, got)
 		if err := p.net.setPairedAddr(guid, ""); err != nil {
 			p.cfg.logf("android: forgetting %s's address: %v", guid, err)
 		}
@@ -390,7 +390,7 @@ func (r *reconnector) keptPhone(ctx context.Context, guid, addr string) bool {
 
 // isPhone reports whether the device connected at serial is the paired
 // phone guid: its hardware serial is the one in the guid, or, for a phone
-// whose shell reads no serial, it has the mark Pinky left on the phone
+// whose shell reads no serial, it has the mark Automan left on the phone
 // (identity.go). sure is false when it could not tell, as the connection
 // did not come online.
 func (r *reconnector) isPhone(ctx context.Context, guid, serial string) (same, sure bool) {
@@ -436,7 +436,7 @@ func (r *reconnector) isPhone(ctx context.Context, guid, serial string) (same, s
 // connect has the adb server connect to the paired phone guid by target,
 // its service name or its address addr, and returns what it connected to. A
 // failure is the phone's (refuse), unless the server cannot reach the
-// local network while Pinky can: then the driver restarts a server it
+// local network while Automan can: then the driver restarts a server it
 // started (offnet.go) and connects to addr through the new one
 // (afterRestart), and otherwise leaves the phone to be tried again at the
 // next pass, as it is not the phone that refused.
@@ -465,7 +465,7 @@ func (r *reconnector) connect(ctx context.Context, guid, target, addr string) (s
 // onWiFi reports whether a paired phone is connected on the computer's
 // network already in a way that missing does not see: at an address that
 // neither the server's discovery nor this driver connected, such as adb
-// tcpip's port 5555, another tool's connection, one that Pinky made before
+// tcpip's port 5555, another tool's connection, one that Automan made before
 // it restarted, or the phone's other address (IPv6 rather than IPv4). One
 // more connection would be the same phone again. A cable's and Tailscale's
 // do not count: the server's discovery would connect the phone at home all
@@ -509,9 +509,9 @@ func (r *reconnector) holdBack(guid, addr string) bool {
 // refuse notes a failed connection and when to try that address again.
 func (r *reconnector) refuse(ctx context.Context, guid, addr string, err error) {
 	if r.p.server.justRestarted(time.Now()) {
-		// The server went, or came just now, because Pinky restarted it
+		// The server went, or came just now, because Automan restarted it
 		// (offnet.go): not the phone's doing.
-		r.p.cfg.logf("android: connecting to %s at %s while Pinky restarts the adb server: %v; trying again at the next pass", guid, addr, err)
+		r.p.cfg.logf("android: connecting to %s at %s while Automan restarts the adb server: %v; trying again at the next pass", guid, addr, err)
 		return
 	}
 	_, verr := r.p.cfg.Client.Version(ctx)
@@ -533,7 +533,7 @@ func (r *reconnector) refuse(ctx context.Context, guid, addr string, err error) 
 	r.refused[guid] = f
 	r.mu.Unlock()
 	if quit {
-		r.p.cfg.logf("android: the adb server quit while connecting to %s at %s (%v); Pinky leaves that phone alone for %v", guid, addr, err, wait)
+		r.p.cfg.logf("android: the adb server quit while connecting to %s at %s (%v); Automan leaves that phone alone for %v", guid, addr, err, wait)
 		return
 	}
 	r.p.cfg.logf("android: connecting to %s at %s: %v; trying again in %v", guid, addr, err, wait)

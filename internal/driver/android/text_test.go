@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/ocr"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 const scrW, scrH = 1080, 2400

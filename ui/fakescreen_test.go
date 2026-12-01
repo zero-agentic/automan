@@ -6,7 +6,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // fakeCheckout draws a food app's checkout page as a phone's screenshot

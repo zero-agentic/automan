@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestIsLink(t *testing.T) {
@@ -53,7 +53,7 @@ func linkInput(link string, app screen.App) Input {
 	return Input{Op: OpLaunch, Launch: app, LaunchURL: true, Link: link}
 }
 
-// TestUnsafeLinksAreRefused checks the links Pinky never opens: whatever
+// TestUnsafeLinksAreRefused checks the links Automan never opens: whatever
 // the preset, whatever app would open them, and also when the person
 // allowed that app for the task.
 func TestUnsafeLinksAreRefused(t *testing.T) {

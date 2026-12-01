@@ -17,13 +17,13 @@ import (
 	"time"
 )
 
-// Starting an adb server. Pinky uses whichever adb server runs and never
+// Starting an adb server. Automan uses whichever adb server runs and never
 // kills or restarts one that another program started (one it started
 // itself it may stop: own.go). When none runs, StartServer starts one with the
 // first adb of Tools() that runs and is recent enough (MinTools): the one
-// PINKY_ADB names, else the Android SDK's (whose server Android Studio
+// AUTOMAN_ADB names, else the Android SDK's (whose server Android Studio
 // shares), Homebrew's, those on PATH, and last the adb that comes with
-// Pinky (scripts/adb.sh builds it from AOSP's source). An adb the person
+// Automan (scripts/adb.sh builds it from AOSP's source). An adb the person
 // installed comes first so that their own adb commands find a server of
 // their version: an adb client that finds a server of another version
 // kills it and starts its own.
@@ -34,22 +34,22 @@ import (
 // version that came up meanwhile. A server that cannot listen because
 // another one does just exits.
 //
-// Pinky's own adb runs from a copy in the user's cache folder, as the
-// server outlives Pinky: running from the app's folder, it would keep the
+// Automan's own adb runs from a copy in the user's cache folder, as the
+// server outlives Automan: running from the app's folder, it would keep the
 // Windows installer from replacing adb.exe, and a disk image from being
 // ejected.
 
-// EnvADB names the only adb StartServer uses: a path, or "pinky" for the
-// one that comes with Pinky.
-const EnvADB = "PINKY_ADB"
+// EnvADB names the only adb StartServer uses: a path, or "automan" for the
+// one that comes with Automan.
+const EnvADB = "AUTOMAN_ADB"
 
 // Where an adb comes from, in Tool.Source.
 const (
-	FromEnv      = "PINKY_ADB"
+	FromEnv      = "AUTOMAN_ADB"
 	FromSDK      = "Android SDK"
 	FromHomebrew = "Homebrew"
 	FromPath     = "PATH"
-	FromPinky    = "Pinky"
+	FromAutoman  = "Automan"
 )
 
 // MinTools is the oldest platform-tools release StartServer prefers:
@@ -64,7 +64,7 @@ var ErrNoADB = errors.New("no adb found")
 // Tool is an adb executable.
 type Tool struct {
 	Path   string // the executable
-	Source string // FromEnv, FromSDK, FromHomebrew, FromPath or FromPinky
+	Source string // FromEnv, FromSDK, FromHomebrew, FromPath or FromAutoman
 	// Version is the platform-tools version `adb version` reports, such as
 	// "37.0.0-14910828", once StartServer has run it.
 	Version string
@@ -76,7 +76,7 @@ func Tools() []Tool { return sysEnv().tools() }
 
 // FindADB returns the path of the first adb of Tools() that runs and is
 // recent enough, for commands that run adb as a client (the companion's
-// debug tool). Pinky's own is a copy in the user's cache folder.
+// debug tool). Automan's own is a copy in the user's cache folder.
 func FindADB() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -133,7 +133,7 @@ func startServer(ctx context.Context, list func() []Tool, opt ServerOptions) (To
 	}
 	host, _, err := net.SplitHostPort(c.addr())
 	if err == nil && !isLoopback(host) {
-		return Tool{}, fmt.Errorf("adb: the server address %s is not this computer's, so Pinky cannot start one there", c.addr())
+		return Tool{}, fmt.Errorf("adb: the server address %s is not this computer's, so Automan cannot start one there", c.addr())
 	}
 	var errs []string
 	var old []Tool // used only when no recent adb works
@@ -176,7 +176,7 @@ func startServer(ctx context.Context, list func() []Tool, opt ServerOptions) (To
 		}
 	}
 	if len(errs) == 0 {
-		return Tool{}, fmt.Errorf("adb: %w (Pinky looks in the Android SDK, Homebrew, PATH and its own folder; %s names one)", ErrNoADB, EnvADB)
+		return Tool{}, fmt.Errorf("adb: %w (Automan looks in the Android SDK, Homebrew, PATH and its own folder; %s names one)", ErrNoADB, EnvADB)
 	}
 	return Tool{}, fmt.Errorf("adb: could not start a server: %s", strings.Join(errs, "; "))
 }
@@ -208,7 +208,7 @@ func usable(ctx context.Context, tools []Tool) (Tool, error) {
 		return old[0], nil
 	}
 	if len(errs) == 0 {
-		return Tool{}, fmt.Errorf("adb: %w (Pinky looks in the Android SDK, Homebrew, PATH and its own folder; %s names one)", ErrNoADB, EnvADB)
+		return Tool{}, fmt.Errorf("adb: %w (Automan looks in the Android SDK, Homebrew, PATH and its own folder; %s names one)", ErrNoADB, EnvADB)
 	}
 	return Tool{}, fmt.Errorf("adb: no adb that works: %s", strings.Join(errs, "; "))
 }
@@ -217,11 +217,11 @@ func usable(ctx context.Context, tools []Tool) (Tool, error) {
 // MinTools, which StartServer uses only when no other one works.
 var errOld = errors.New("older than platform-tools " + strconv.Itoa(MinTools))
 
-// check readies a tool to run: Pinky's own is copied to the cache first.
+// check readies a tool to run: Automan's own is copied to the cache first.
 // It runs `adb version`, and reports an adb older than MinTools with
-// errOld, unless PINKY_ADB names it.
+// errOld, unless AUTOMAN_ADB names it.
 func check(ctx context.Context, t Tool) (Tool, error) {
-	if t.Source == FromPinky {
+	if t.Source == FromAutoman {
 		p, err := stage(t.Path)
 		if err != nil {
 			return t, fmt.Errorf("%s (%s): %v", t.Path, t.Source, err)
@@ -344,9 +344,9 @@ func (e env) tools() []Tool {
 		name = "adb.exe"
 	}
 	if v := e.getenv(EnvADB); v != "" {
-		if strings.EqualFold(v, "pinky") {
-			if p := e.pinkyADB(); p != "" && e.isFile(p) {
-				return []Tool{{Path: p, Source: FromPinky}}
+		if strings.EqualFold(v, "automan") {
+			if p := e.automanADB(); p != "" && e.isFile(p) {
+				return []Tool{{Path: p, Source: FromAutoman}}
 			}
 			return nil
 		}
@@ -361,18 +361,18 @@ func (e env) tools() []Tool {
 		}
 		return k
 	}
-	// Pinky's own comes last, and from the cache, even when its folder is
+	// Automan's own comes last, and from the cache, even when its folder is
 	// on PATH.
-	pinky := e.pinkyADB()
-	if pinky != "" {
-		pinky = key(pinky)
+	automan := e.automanADB()
+	if automan != "" {
+		automan = key(automan)
 	}
 	add := func(p, source string) {
 		if p == "" || !e.isFile(p) {
 			return
 		}
 		k := key(p)
-		if seen[k] || (k == pinky && source != FromPinky) {
+		if seen[k] || (k == automan && source != FromAutoman) {
 			return
 		}
 		seen[k] = true
@@ -389,7 +389,7 @@ func (e env) tools() []Tool {
 			add(filepath.Join(dir, name), FromPath)
 		}
 	}
-	add(e.pinkyADB(), FromPinky)
+	add(e.automanADB(), FromAutoman)
 	return out
 }
 
@@ -443,16 +443,16 @@ func (e env) homebrew() []string {
 	return out
 }
 
-// pinkyADB is where the adb that comes with Pinky is: Contents/Helpers in
-// Pinky.app, else next to the executable.
-func (e env) pinkyADB() string {
+// automanADB is where the adb that comes with Automan is: Contents/Helpers in
+// Automan.app, else next to the executable.
+func (e env) automanADB() string {
 	if e.exe == "" {
 		return ""
 	}
 	dir := filepath.Dir(e.exe)
 	switch e.goos {
 	case "darwin":
-		// Pinky.app/Contents/MacOS/Pinky -> Pinky.app/Contents/Helpers/adb
+		// Automan.app/Contents/MacOS/Automan -> Automan.app/Contents/Helpers/adb
 		return filepath.Join(filepath.Dir(dir), "Helpers", "adb")
 	case "windows":
 		return filepath.Join(dir, "adb.exe")
@@ -460,18 +460,18 @@ func (e env) pinkyADB() string {
 	return filepath.Join(dir, "adb")
 }
 
-// pinkyFiles are the files Pinky's own adb needs next to it.
-func pinkyFiles(goos string) []string {
+// automanFiles are the files Automan's own adb needs next to it.
+func automanFiles(goos string) []string {
 	if goos == "windows" {
 		return []string{"adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll"}
 	}
 	return []string{"adb"}
 }
 
-// cacheDir is where copies of Pinky's own adb go: the user's cache folder
-// (Pinky, or pinky on Linux), or $PINKY_HOME/cache.
+// cacheDir is where copies of Automan's own adb go: the user's cache folder
+// (Automan, or automan on Linux), or $AUTOMAN_HOME/cache.
 func cacheDir() (string, error) {
-	if h := os.Getenv("PINKY_HOME"); h != "" {
+	if h := os.Getenv("AUTOMAN_HOME"); h != "" {
 		abs, err := filepath.Abs(h)
 		if err != nil {
 			return "", err
@@ -482,14 +482,14 @@ func cacheDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := "Pinky"
+	name := "Automan"
 	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
-		name = "pinky"
+		name = "automan"
 	}
 	return filepath.Join(base, name, "adb"), nil
 }
 
-// stage copies Pinky's own adb (and on Windows the DLLs it loads) into a
+// stage copies Automan's own adb (and on Windows the DLLs it loads) into a
 // folder of the cache named after their contents, unless the copy is
 // there, and returns the copy of the executable. Copies of other versions
 // go, unless a server still runs from them (Windows keeps those).
@@ -499,7 +499,7 @@ func stage(src string) (string, error) {
 		return "", err
 	}
 	dir := filepath.Dir(src)
-	files := pinkyFiles(runtime.GOOS)
+	files := automanFiles(runtime.GOOS)
 	files[0] = filepath.Base(src)
 	sums := make([]string, len(files))
 	h := sha256.New()
@@ -521,7 +521,7 @@ func stage(src string) (string, error) {
 			continue
 		}
 		if err := copyFile(filepath.Join(dir, f), dst); err != nil {
-			return "", fmt.Errorf("copying Pinky's adb to %s: %w", into, err)
+			return "", fmt.Errorf("copying Automan's adb to %s: %w", into, err)
 		}
 	}
 	if entries, err := os.ReadDir(base); err == nil {

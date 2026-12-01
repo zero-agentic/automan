@@ -17,24 +17,24 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/agents"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/agents"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 func TestShellWord(t *testing.T) {
-	plain := "/Applications/Pinky.app/Contents/MacOS/Pinky"
+	plain := "/Applications/Automan.app/Contents/MacOS/Automan"
 	if got := shellWord(plain); got != plain {
 		t.Errorf("shellWord(%q) = %q, want it as it is", plain, got)
 	}
 	cases := map[string]string{
-		"/Users/me/My Apps/Pinky.app/Contents/MacOS/Pinky": `'/Users/me/My Apps/Pinky.app/Contents/MacOS/Pinky'`,
-		"/tmp/it's/pinky": `'/tmp/it'\''s/pinky'`,
+		"/Users/me/My Apps/Automan.app/Contents/MacOS/Automan": `'/Users/me/My Apps/Automan.app/Contents/MacOS/Automan'`,
+		"/tmp/it's/automan": `'/tmp/it'\''s/automan'`,
 	}
 	if runtime.GOOS == "windows" {
 		cases = map[string]string{
-			`C:\Users\Jane Doe\AppData\Local\Programs\Pinky\Pinky.exe`: `"C:\Users\Jane Doe\AppData\Local\Programs\Pinky\Pinky.exe"`,
+			`C:\Users\Jane Doe\AppData\Local\Programs\Automan\Automan.exe`: `"C:\Users\Jane Doe\AppData\Local\Programs\Automan\Automan.exe"`,
 		}
 	}
 	for in, want := range cases {
@@ -56,7 +56,7 @@ func TestAgentCommand(t *testing.T) {
 	if !strings.HasSuffix(cmd, " mcp") || !strings.Contains(cmd, filepath.Base(exe)) {
 		t.Errorf("agentCommand() = %q, want this executable (%s) and mcp", cmd, exe)
 	}
-	if strings.Contains(agentProgram(), "pinky ") || agentProgram() == "pinky" {
+	if strings.Contains(agentProgram(), "automan ") || agentProgram() == "automan" {
 		t.Errorf("agentProgram() = %q: a name on the PATH, which another program can take", agentProgram())
 	}
 }
@@ -66,10 +66,10 @@ func TestConnectAgents(t *testing.T) {
 	ta.sync()
 	ta.page, ta.set.sec = pageSettings, secAgents
 	tt := mg.NewTester(ta.view, 1280, 820)
-	claude := "claude mcp add --scope user pinky -- " + agentCommand()
+	claude := "claude mcp add --scope user automan -- " + agentCommand()
 	// Without a way to change agents' settings, the commands show under
 	// their labels; copying them gives their text.
-	for _, want := range []string{"Connect an agent", "Command to add Pinky to Claude Code", "Command that starts Pinky for an agent"} {
+	for _, want := range []string{"Connect an agent", "Command to add Automan to Claude Code", "Command that starts Automan for an agent"} {
 		if !hasText(tt, want) {
 			t.Fatalf("Settings › Agents lacks %q: %q", want, tt.Texts())
 		}
@@ -94,12 +94,12 @@ type fakeSetup struct {
 	calls   []string
 	err     error
 	restart agents.RestartKind
-	opens   map[string]bool // agents whose Connect opens Pinky's extension in their app
-	byHand  map[string]bool // agents whose Connect leaves Pinky's extension to drag into their app
+	opens   map[string]bool // agents whose Connect opens Automan's extension in their app
+	byHand  map[string]bool // agents whose Connect leaves Automan's extension to drag into their app
 }
 
-// fakeBundle is where fakeSetup's Connect puts Pinky's extension.
-const fakeBundle = "/data/agents/Pinky.mcpb"
+// fakeBundle is where fakeSetup's Connect puts Automan's extension.
+const fakeBundle = "/data/agents/Automan.mcpb"
 
 func (f *fakeSetup) Find(context.Context) []agents.Status {
 	f.mu.Lock()
@@ -178,13 +178,13 @@ func TestConnectAgentsFound(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	for _, want := range []string{"Claude Code", "Not connected", "Codex", "Starts a Pinky that is no longer there", "Cursor", "Connected",
+	for _, want := range []string{"Claude Code", "Not connected", "Codex", "Starts a Automan that is no longer there", "Cursor", "Connected",
 		"Not on this computer: VS Code and Gemini CLI.", "Add an agent by hand"} {
 		if !hasText(tt, want) {
 			t.Fatalf("lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "Command that starts Pinky for an agent") {
+	if hasText(tt, "Command that starts Automan for an agent") {
 		t.Error("the commands show before Add an agent by hand")
 	}
 	// Connect: the setup connects it, and the row says what to do next.
@@ -195,7 +195,7 @@ func TestConnectAgentsFound(t *testing.T) {
 	if got := f.called(); len(got) != 1 || got[0] != "connect claude-code" {
 		t.Errorf("calls %q", got)
 	}
-	if !hasText(tt, "Pinky kept a copy of the settings as they were.") {
+	if !hasText(tt, "Automan kept a copy of the settings as they were.") {
 		t.Errorf("no word of the copy: %q", tt.Texts())
 	}
 	var revealed string
@@ -206,12 +206,12 @@ func TestConnectAgentsFound(t *testing.T) {
 	if revealed != "/backups/claude-code" {
 		t.Errorf("showed %q", revealed)
 	}
-	// Update sets an outdated entry right; Remove takes Pinky out.
-	if err := tt.Click("Update Pinky in Codex"); err != nil {
+	// Update sets an outdated entry right; Remove takes Automan out.
+	if err := tt.Click("Update Automan in Codex"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the update", func() bool { tt.Frame(); return len(f.called()) == 2 })
-	if err := tt.Click("Remove Pinky from Cursor"); err != nil {
+	if err := tt.Click("Remove Automan from Cursor"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the removal", func() bool { tt.Frame(); return hasText(tt, "Removed.") })
@@ -220,21 +220,21 @@ func TestConnectAgentsFound(t *testing.T) {
 	}
 	// A failure says why.
 	f.mu.Lock()
-	f.err = errors.New("Pinky left /home/.cursor/mcp.json as it is: not valid JSON at byte 3")
+	f.err = errors.New("Automan left /home/.cursor/mcp.json as it is: not valid JSON at byte 3")
 	f.mu.Unlock()
 	if err := tt.Click("Connect Cursor"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the failure", func() bool {
 		tt.Frame()
-		return hasText(tt, "That didn't work: Pinky left /home/.cursor/mcp.json as it is")
+		return hasText(tt, "That didn't work: Automan left /home/.cursor/mcp.json as it is")
 	})
 	// The commands still show, on asking.
 	if err := tt.Click("Add an agent by hand"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Command that starts Pinky for an agent") {
+	if !hasText(tt, "Command that starts Automan for an agent") {
 		t.Error("no commands")
 	}
 }
@@ -247,7 +247,7 @@ func TestConnectAgentsNoneFound(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	for _, want := range []string{"Pinky found no agent on this computer.", "Get Claude Code", "Get Claude Desktop", "Pinky also works with Codex."} {
+	for _, want := range []string{"Automan found no agent on this computer.", "Get Claude Code", "Get Claude Desktop", "Automan also works with Codex."} {
 		if !hasText(tt, want) {
 			t.Fatalf("lacks %q: %q", want, tt.Texts())
 		}
@@ -266,9 +266,9 @@ func TestConnectAgentsNoneFound(t *testing.T) {
 
 // TestConnectAgentsInView: while no agent has connected, Settings › Agents
 // says to connect one below, and Connect an agent comes right under that,
-// before Ask Pinky, so that the way to connect one shows without scrolling
-// in the default window and the smallest, in each language, whether Pinky
-// found agents on this computer or not. Once one has connected, Ask Pinky
+// before Ask Automan, so that the way to connect one shows without scrolling
+// in the default window and the smallest, in each language, whether Automan
+// found agents on this computer or not. Once one has connected, Ask Automan
 // comes first again.
 func TestConnectAgentsInView(t *testing.T) {
 	sizes := [][2]int{{1280, 820}, {960, 620}}
@@ -307,7 +307,7 @@ func TestConnectAgentsInView(t *testing.T) {
 				}
 				connect, _ := tall.Find(locales.ConnectIntro())
 				if ask, ok := tall.Find(locales.SettingsAskIntro()); !ok || ask.Y < connect.Y {
-					t.Errorf("%s: Connect an agent %v comes after Ask Pinky %v (%v)", what, connect, ask, ok)
+					t.Errorf("%s: Connect an agent %v comes after Ask Automan %v (%v)", what, connect, ask, ok)
 				}
 			}
 		}
@@ -322,7 +322,7 @@ func TestConnectAgentsInView(t *testing.T) {
 	connect, okConnect := tall.Find(locales.ConnectIntro())
 	ask, okAsk := tall.Find(locales.SettingsAskIntro())
 	if !okConnect || !okAsk || connect.Y < ask.Y {
-		t.Errorf("with an agent connected, Connect an agent %v (%v) comes before Ask Pinky %v (%v)", connect, okConnect, ask, okAsk)
+		t.Errorf("with an agent connected, Connect an agent %v (%v) comes before Ask Automan %v (%v)", connect, okConnect, ask, okAsk)
 	}
 }
 
@@ -343,14 +343,14 @@ func TestAgentCard(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	if !hasText(tt, "Pinky found Claude Code on this computer.") {
+	if !hasText(tt, "Automan found Claude Code on this computer.") {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
 	// One found: the card connects it.
 	if err := tt.Click("Connect Claude Code"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the connection", func() bool { tt.Frame(); return !hasText(tt, "Pinky found Claude Code") })
+	ta.waitFor(t, "the connection", func() bool { tt.Frame(); return !hasText(tt, "Automan found Claude Code") })
 	if got := f.called(); len(got) != 1 || got[0] != "connect claude-code" {
 		t.Errorf("calls %q", got)
 	}
@@ -362,14 +362,14 @@ func TestAgentCard(t *testing.T) {
 	tt = mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	if !hasText(tt, "Pinky found Claude Code, Codex and Cursor on this computer.") {
+	if !hasText(tt, "Automan found Claude Code, Codex and Cursor on this computer.") {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
 	if err := tt.Click("Choose…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.page != pageSettings || ta.set.sec != secAgents || hasText(tt, "Pinky found Claude Code, Codex") {
+	if ta.page != pageSettings || ta.set.sec != secAgents || hasText(tt, "Automan found Claude Code, Codex") {
 		t.Errorf("Choose… went to page %v, section %v", ta.page, ta.set.sec)
 	}
 
@@ -378,43 +378,43 @@ func TestAgentCard(t *testing.T) {
 	tt = mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	if !hasText(tt, "Pinky lets an AI agent use your phone.") {
+	if !hasText(tt, "Automan lets an AI agent use your phone.") {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
 	if err := tt.Click("Not now"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, "Pinky lets an AI agent use your phone.") {
+	if hasText(tt, "Automan lets an AI agent use your phone.") {
 		t.Error("Not now kept the card")
 	}
 
-	// An agent that can't start Pinky: Fix.
+	// An agent that can't start Automan: Fix.
 	ta, f = firstRun(t, fakeapi.NoPhones, []agents.Status{
 		{ID: "claude-code", Name: "Claude Code", Found: true, State: agents.Outdated, Why: agents.WhyCoreutils},
 	})
 	tt = mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	if !hasText(tt, "Claude Code can't start Pinky") {
+	if !hasText(tt, "Claude Code can't start Automan") {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
-	if err := tt.Click("Fix Pinky in Claude Code"); err != nil {
+	if err := tt.Click("Fix Automan in Claude Code"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the fix", func() bool { tt.Frame(); return !hasText(tt, "can't start Pinky") })
+	ta.waitFor(t, "the fix", func() bool { tt.Frame(); return !hasText(tt, "can't start Automan") })
 	if got := f.called(); len(got) != 1 || got[0] != "connect claude-code" {
 		t.Errorf("calls %q", got)
 	}
 }
 
 func TestAgentCardWaitsForAnAgent(t *testing.T) {
-	// An agent that ran a task can reach Pinky: no card.
+	// An agent that ran a task can reach Automan: no card.
 	ta, _ := setupApp(t, fakeapi.OnePhone, []agents.Status{{ID: "claude-code", Name: "Claude Code", Found: true}})
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "a task", func() bool { tt.Frame(); return ta.setup.loaded && len(ta.tasks) > 0 })
 	tt.Frame()
-	if hasText(tt, "Pinky found Claude Code") {
+	if hasText(tt, "Automan found Claude Code") {
 		t.Error("a card while an agent works")
 	}
 }
@@ -427,19 +427,19 @@ func TestTasksSayNoAgent(t *testing.T) {
 	if len(ta.tasks) > 0 {
 		t.Skip("the scenario runs a task")
 	}
-	if !hasText(tt, "No agent is connected to Pinky yet.") {
+	if !hasText(tt, "No agent is connected to Automan yet.") {
 		t.Fatalf("lacks the hint: %q", tt.Texts())
 	}
 }
 
 // TestAgentSetupScreenshots draws Settings › Agents › Connect an agent,
 // before and after an agent has connected, and the sidebar's card, in each
-// of the client's languages, into $PINKY_SCREENSHOTS, to look for text
+// of the client's languages, into $AUTOMAN_SCREENSHOTS, to look for text
 // that is cut or overflows.
 func TestAgentSetupScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	loaded := func(ta *testApp) {
 		tt := mg.NewTester(ta.view, 1280, 820)
@@ -461,7 +461,7 @@ func TestAgentSetupScreenshots(t *testing.T) {
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
 		// Settings › Agents before an agent has connected, with Ask
-		// Pinky, in the default window and the smallest.
+		// Automan, in the default window and the smallest.
 		ta, _ := firstRun(t, fakeapi.NoPhones, []agents.Status{{ID: "claude-code", Name: "Claude Code", Found: true},
 			{ID: "claude-desktop", Name: "Claude Desktop", Found: true}, {ID: "codex", Name: "Codex"}})
 		ta.app.opt.Pilot = newFakePilot()
@@ -472,7 +472,7 @@ func TestAgentSetupScreenshots(t *testing.T) {
 
 		list := someAgents()
 		list = append(list[:3:3], agents.Status{ID: "windsurf", Name: "Windsurf", Found: true,
-			Problem: "Pinky can't read ~/.codeium/windsurf/mcp_config.json: not valid JSON at byte 12: expected a colon"}, list[3], list[4])
+			Problem: "Automan can't read ~/.codeium/windsurf/mcp_config.json: not valid JSON at byte 12: expected a colon"}, list[3], list[4])
 		ta, _ = setupApp(t, fakeapi.OnePhone, list)
 		ta.page, ta.set.sec = pageSettings, secAgents
 		loaded(ta)
@@ -530,7 +530,7 @@ func TestConnectClaudeDesktop(t *testing.T) {
 	}
 	ta.waitFor(t, "the extension", func() bool {
 		tt.Frame()
-		return hasText(tt, "Pinky's extension is open in Claude Desktop: click Install there.")
+		return hasText(tt, "Automan's extension is open in Claude Desktop: click Install there.")
 	})
 	// Installed there: connected, and only Claude Desktop removes it.
 	f.mu.Lock()
@@ -541,7 +541,7 @@ func TestConnectClaudeDesktop(t *testing.T) {
 		tt.Frame()
 		return hasText(tt, "Connected as an extension. Remove it in Claude Desktop's Settings › Extensions.")
 	})
-	if _, ok := tt.Find("Remove Pinky from Claude Desktop"); ok {
+	if _, ok := tt.Find("Remove Automan from Claude Desktop"); ok {
 		t.Error("a Remove button for the extension")
 	}
 	if hasText(tt, "click Install there") {
@@ -550,7 +550,7 @@ func TestConnectClaudeDesktop(t *testing.T) {
 }
 
 // TestConnectClaudeDesktopByHand: on Windows, when Windows doesn't open
-// Pinky's extension with Claude Desktop (as with its Microsoft Store
+// Automan's extension with Claude Desktop (as with its Microsoft Store
 // version), Connect shows the file in File Explorer and says to drag it
 // into Claude Desktop, never that it opened, until Claude Desktop has it.
 func TestConnectClaudeDesktopByHand(t *testing.T) {
@@ -574,12 +574,12 @@ func TestConnectClaudeDesktopByHand(t *testing.T) {
 		t.Errorf("toasts %q", ta.toasts)
 	}
 	tt.Frame()
-	line := locales.ConnectDoneByHand("Claude Desktop", "Pinky.mcpb")
+	line := locales.ConnectDoneByHand("Claude Desktop", "Automan.mcpb")
 	if !hasText(tt, line) || hasText(tt, "click Install there") {
 		t.Fatalf("lacks the line, or says the extension opened: %q", tt.Texts())
 	}
 	// The link shows it again.
-	if err := tt.Click("Show Pinky.mcpb"); err != nil {
+	if err := tt.Click("Show Automan.mcpb"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(revealed, []string{fakeBundle, fakeBundle}) {
@@ -597,13 +597,13 @@ func TestConnectClaudeDesktopByHand(t *testing.T) {
 	if hasText(tt, line) {
 		t.Error("still says to drag it")
 	}
-	if _, ok := tt.Find("Show Pinky.mcpb"); ok {
+	if _, ok := tt.Find("Show Automan.mcpb"); ok {
 		t.Error("still a link to the extension")
 	}
 }
 
 // TestAgentCardByHand: the sidebar's card for the one agent found says the
-// same, with the link, until Claude Desktop has Pinky's extension.
+// same, with the link, until Claude Desktop has Automan's extension.
 func TestAgentCardByHand(t *testing.T) {
 	ta, f := firstRun(t, fakeapi.NoPhones, []agents.Status{{ID: "claude-desktop", Name: "Claude Desktop", Found: true, Opens: true}})
 	f.byHand = map[string]bool{"claude-desktop": true}
@@ -615,24 +615,24 @@ func TestAgentCardByHand(t *testing.T) {
 	if err := tt.Click("Connect Claude Desktop"); err != nil {
 		t.Fatal(err)
 	}
-	line := locales.ConnectDoneByHand("Claude Desktop", "Pinky.mcpb")
+	line := locales.ConnectDoneByHand("Claude Desktop", "Automan.mcpb")
 	ta.waitFor(t, "the line", func() bool { tt.Frame(); return hasText(tt, line) })
 	if hasText(tt, "click Install there") {
 		t.Error("says the extension opened")
 	}
-	if err := tt.Click("Show Pinky.mcpb"); err != nil {
+	if err := tt.Click("Show Automan.mcpb"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(revealed, []string{fakeBundle, fakeBundle}) {
 		t.Errorf("showed %q", revealed)
 	}
-	// Installed there: an agent can reach Pinky, and the card goes.
+	// Installed there: an agent can reach Automan, and the card goes.
 	f.mu.Lock()
 	f.list[0].State, f.list[0].Extension = agents.Connected, true
 	f.mu.Unlock()
 	ta.setup.lastLoad = time.Time{}
 	ta.waitFor(t, "the installed extension", func() bool { tt.Frame(); return !hasText(tt, line) })
-	if _, ok := tt.Find("Show Pinky.mcpb"); ok {
+	if _, ok := tt.Find("Show Automan.mcpb"); ok {
 		t.Error("still a link to the extension")
 	}
 }

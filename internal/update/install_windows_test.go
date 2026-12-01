@@ -14,11 +14,11 @@ import (
 )
 
 // The Windows parts of the helper that the fakes of helper_test.go stand in
-// for, against the system: the installer's command line, how Pinky is
+// for, against the system: the installer's command line, how Automan is
 // started, versions and processes. The test binary plays the installer and
-// Pinky (childEnv).
+// Automan (childEnv).
 
-const childEnv = "PINKY_UPDATE_TEST_CHILD"
+const childEnv = "AUTOMAN_UPDATE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
 	switch os.Getenv(childEnv) {
@@ -26,12 +26,12 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	case "record":
 		// Writes its command line and how it was asked to show its
-		// window, then exits with PINKY_UPDATE_TEST_EXIT.
+		// window, then exits with AUTOMAN_UPDATE_TEST_EXIT.
 		var si windows.StartupInfo
 		windows.GetStartupInfo(&si)
 		line := windows.UTF16PtrToString(windows.GetCommandLine())
-		os.WriteFile(os.Getenv("PINKY_UPDATE_TEST_OUT"), []byte(fmt.Sprintf("%d %d\n%s", si.Flags, si.ShowWindow, line)), 0o600)
-		code, _ := strconv.Atoi(os.Getenv("PINKY_UPDATE_TEST_EXIT"))
+		os.WriteFile(os.Getenv("AUTOMAN_UPDATE_TEST_OUT"), []byte(fmt.Sprintf("%d %d\n%s", si.Flags, si.ShowWindow, line)), 0o600)
+		code, _ := strconv.Atoi(os.Getenv("AUTOMAN_UPDATE_TEST_EXIT"))
 		os.Exit(code)
 	case "sleep":
 		time.Sleep(time.Minute)
@@ -56,27 +56,27 @@ func recorded(t *testing.T, out string) (flags, show uint64, line string) {
 // spaces in the folder, and its exit code says how it went.
 func TestRunSetup(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	dir := filepath.Join(t.TempDir(), "Program Files Here", "Pinky")
+	dir := filepath.Join(t.TempDir(), "Program Files Here", "Automan")
 	t.Setenv(childEnv, "record")
-	t.Setenv("PINKY_UPDATE_TEST_OUT", out)
-	t.Setenv("PINKY_UPDATE_TEST_EXIT", "0")
+	t.Setenv("AUTOMAN_UPDATE_TEST_OUT", out)
+	t.Setenv("AUTOMAN_UPDATE_TEST_EXIT", "0")
 	if err := runSetup(context.Background(), os.Args[0], dir); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, line := recorded(t, out); !strings.HasSuffix(line, " /S /D="+dir) {
 		t.Errorf("the installer's command line: %s", line)
 	}
-	t.Setenv("PINKY_UPDATE_TEST_EXIT", "2")
+	t.Setenv("AUTOMAN_UPDATE_TEST_EXIT", "2")
 	if err := runSetup(context.Background(), os.Args[0], dir); err == nil || err.Error() != "the installer exited with 2" {
 		t.Errorf("an installer that exits with 2: %v", err)
 	}
 }
 
-// TestStartPinky: the new version is started so that its window shows,
+// TestStartAutoman: the new version is started so that its window shows,
 // and the helper hidden.
-func TestStartPinky(t *testing.T) {
+func TestStartAutoman(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	p, err := startPinky(os.Args[0], []string{"--background"}, []string{childEnv + "=record", "PINKY_UPDATE_TEST_OUT=" + out, "PINKY_UPDATE_TEST_EXIT=0"})
+	p, err := startAutoman(os.Args[0], []string{"--background"}, []string{childEnv + "=record", "AUTOMAN_UPDATE_TEST_OUT=" + out, "AUTOMAN_UPDATE_TEST_EXIT=0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,15 +87,15 @@ func TestStartPinky(t *testing.T) {
 	}
 	flags, show, line := recorded(t, out)
 	if flags&windows.STARTF_USESHOWWINDOW != 0 && show == windows.SW_HIDE {
-		t.Error("Pinky was started hidden: its window would not show")
+		t.Error("Automan was started hidden: its window would not show")
 	}
 	if !strings.HasSuffix(line, " --background") {
-		t.Errorf("Pinky's command line: %s", line)
+		t.Errorf("Automan's command line: %s", line)
 	}
 }
 
 func TestProcesses(t *testing.T) {
-	p, err := startPinky(os.Args[0], nil, []string{childEnv + "=sleep"})
+	p, err := startAutoman(os.Args[0], nil, []string{childEnv + "=sleep"})
 	if err != nil {
 		t.Fatal(err)
 	}

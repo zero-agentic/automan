@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Buttons that show only an icon: a paper plane that sends, a trash can

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Provider lists the one iPhone: the phone the core runs on, online while
@@ -22,7 +22,7 @@ type Provider struct {
 }
 
 // phone is what the core itself does on the phone, past the guard: leave
-// Pinky's app and come back to the task's.
+// Automan's app and come back to the task's.
 type phone interface {
 	Key(ctx context.Context, k driver.Key) error
 	LaunchID(ctx context.Context, bundleID string) error

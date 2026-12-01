@@ -7,12 +7,12 @@ import (
 	"unicode/utf8"
 )
 
-// Feedback goes to GitHub as an issue: Pinky opens a new issue with the
+// Feedback goes to GitHub as an issue: Automan opens a new issue with the
 // person's words filled in, and they read it and submit it with their own
 // GitHub account. The issue is public.
 const (
 	// IssueRepo is the repository that takes feedback.
-	IssueRepo = "DIYgod/pinky"
+	IssueRepo = "zero-agentic/automan"
 	// IssueTemplate is its issue form, .github/ISSUE_TEMPLATE/feedback.yml;
 	// the query parameters below fill its fields by id.
 	IssueTemplate = "feedback.yml"
@@ -24,22 +24,22 @@ const (
 type Feedback struct {
 	Title   string
 	Message string
-	// Version is the line that names Pinky's version and the system
+	// Version is the line that names Automan's version and the system
 	// (VersionLine); it goes in whether or not diagnostics do.
 	Version string
 	// Diagnostics are attached when not nil.
 	Diagnostics *Diagnostics
 }
 
-// VersionLine names Pinky's version and the computer's system, such as
-// "Pinky 0.2.0 · macOS 27.2 · arm64".
+// VersionLine names Automan's version and the computer's system, such as
+// "Automan 0.2.0 · macOS 27.2 · arm64".
 func (c *Client) VersionLine() string {
 	version := DevVersion
 	if c != nil && c.opt.Version != "" {
 		version = c.opt.Version
 	}
 	sys := System()
-	return strings.TrimSpace(fmt.Sprintf("Pinky %s · %s %s · %s", version, OSName(sys.OS), sys.OSVersion, sys.Arch))
+	return strings.TrimSpace(fmt.Sprintf("Automan %s · %s %s · %s", version, OSName(sys.OS), sys.OSVersion, sys.Arch))
 }
 
 // IssueURL returns the address of a new GitHub issue with the feedback

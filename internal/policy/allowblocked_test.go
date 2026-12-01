@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // AllowBlocked lifts the rules that block a whole app, for an app the

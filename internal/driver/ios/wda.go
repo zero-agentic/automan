@@ -24,7 +24,7 @@ import (
 // screen stream and HID input. It runs as a UI test on the phone, serves
 // HTTP on port 8100 and an MJPEG picture on port 9100, and does everything
 // through XCTest: touches at any point, typing, Home, launching apps, and
-// the element tree with frames. Pinky reaches both ports through usbmuxd
+// the element tree with frames. Automan reaches both ports through usbmuxd
 // on a cable and through its tunnel on Wi-Fi (wdaBind), one connection per
 // request, so nothing listens on the computer.
 
@@ -307,7 +307,7 @@ func (c *wdaClient) waitReady(ctx context.Context) (wdaStatus, error) {
 	}
 }
 
-// wdaSettings are the session settings Pinky uses. Snapshots stop at a
+// wdaSettings are the session settings Automan uses. Snapshots stop at a
 // depth that covers real apps (less for an app whose tree is too slow,
 // wda_tree.go); the MJPEG picture is the screen at half size,
 // enough for the mirror and light for the encoder.
@@ -323,7 +323,7 @@ var wdaSettings = map[string]any{
 	// people watch text appear one character at a time (GitHub issue
 	// #101). See wdaTypingFrequency.
 	"maxTypingFrequency": wdaTypingFrequency,
-	// Wait less for the app to idle before reading the tree: Pinky settles
+	// Wait less for the app to idle before reading the tree: Automan settles
 	// by itself, and some apps never idle (animations).
 	"waitForIdleTimeout":      1,
 	"animationCoolOffTimeout": 0,

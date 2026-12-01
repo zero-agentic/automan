@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // ErrClosed is returned by a session that has ended.

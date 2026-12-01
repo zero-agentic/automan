@@ -15,11 +15,11 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/recording"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/recording"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // Recordings: the gateway keeps a task's screen as an MP4 file with a mark

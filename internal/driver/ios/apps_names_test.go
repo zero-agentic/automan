@@ -7,7 +7,7 @@ import (
 
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // The home screen's layout, as SpringBoard sends it (format 2): the dock

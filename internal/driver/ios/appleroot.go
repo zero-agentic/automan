@@ -22,7 +22,7 @@ import (
 //go:embed apple-root-ca.pem
 var appleRootCA []byte
 
-// Both signing requests, Pinky's own (iOS 27 and later) and go-ios's (iOS 17
+// Both signing requests, Automan's own (iOS 27 and later) and go-ios's (iOS 17
 // to 26), go through http.DefaultTransport, so trust Apple's root there, next
 // to the system's roots. On Windows a pool from SystemCertPool keeps the
 // platform's own verifier: Go asks Windows first and checks the chain against

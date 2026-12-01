@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// runRecords remembers on the computer, by UDID, the helper runners Pinky
-// started and has not yet seen end on the phone. A Pinky that crashed or
+// runRecords remembers on the computer, by UDID, the helper runners Automan
+// started and has not yet seen end on the phone. A Automan that crashed or
 // was killed leaves its runner going; the next one finds WebDriverAgent
 // already answering and takes it over (startWDAFor), and the record tells
 // it that the runner is its own to end when the device closes, unlike one

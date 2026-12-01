@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // minIOS is the first iOS whose CoreDevice services stream the screen and
@@ -26,10 +26,10 @@ const minIOS = 27
 type Provider struct {
 	// Only, when set, limits the provider to these phones, by UDID: it does
 	// not look at the others usbmuxd lists at all, not even their names
-	// (PINKY_DEVICES, tests).
+	// (AUTOMAN_DEVICES, tests).
 	Only map[string]bool
 
-	// DiskImageDir is Pinky's own folder for Apple's developer disk image
+	// DiskImageDir is Automan's own folder for Apple's developer disk image
 	// (an iOS_DDI folder in it), looked in before Xcode's; "" for none.
 	DiskImageDir string
 
@@ -42,17 +42,17 @@ type Provider struct {
 	// an iPhone.
 	WiFiMux bool
 
-	// RunDir is where Pinky remembers the helper runners it started (see
+	// RunDir is where Automan remembers the helper runners it started (see
 	// runRecords), so that it ends one it left after a crash; "" for
 	// nowhere.
 	RunDir string
 
-	// HelperDir is Pinky's WebDriverAgent folder, where InstallHelper
+	// HelperDir is Automan's WebDriverAgent folder, where InstallHelper
 	// keeps the helper's source and log; "" when the provider does not
 	// install the helper (helperwindow.go).
 	HelperDir string
 
-	// Log gets a line for each step Pinky takes to prepare a phone:
+	// Log gets a line for each step Automan takes to prepare a phone:
 	// mounting the developer disk image, showing the Developer Mode
 	// switch, asking for trust, downloading the image. nil for none.
 	Log *slog.Logger
@@ -97,7 +97,7 @@ type Provider struct {
 	muxPhones  int                              // phones the last answered List found
 	listFn     func() (goios.DeviceList, error) // for tests: usbmuxd's list
 	openFails  map[string]string                // by UDID: why the last open got no picture (noVideoError.Detail)
-	paused     map[string]bool                  // by UDID: phones the person paused in Pinky (pause.go)
+	paused     map[string]bool                  // by UDID: phones the person paused in Automan (pause.go)
 	install    helperInstalling                 // installing the helper from the window (helperwindow.go)
 }
 
@@ -110,10 +110,10 @@ const recheckOffline = 30 * time.Second
 
 // recheckOnline is how often List looks at an online phone's developer
 // services again: another tool can take the developer disk image off while
-// the phone stays attached, and Pinky then mounts it again.
+// the phone stays attached, and Automan then mounts it again.
 const recheckOnline = time.Minute
 
-// wdaHold keeps Pinky from starting the helper on a phone again for a
+// wdaHold keeps Automan from starting the helper on a phone again for a
 // while, after the phone asked for its passcode to allow automation and
 // nobody entered it while the runner waited. The request stays on the
 // phone, and a passcode entered there later counts for the next start.
@@ -124,7 +124,7 @@ type wdaHold struct {
 	misses int
 }
 
-// How long Pinky waits after a missed passcode before starting the helper
+// How long Automan waits after a missed passcode before starting the helper
 // again, at first and at most.
 const (
 	wdaHoldFirst = 2 * time.Minute
@@ -164,7 +164,7 @@ func NewProvider() *Provider {
 // Platform implements driver.Provider.
 func (p *Provider) Platform() driver.Platform { return driver.IOS }
 
-// List implements driver.Provider. It checks what Pinky needs and says in
+// List implements driver.Provider. It checks what Automan needs and says in
 // Detail how to fix what is missing. A gateway calls it every few seconds,
 // so it asks each phone again only when needed (see recheckOffline).
 func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
@@ -238,7 +238,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 	return kept, nil
 }
 
-// foundOnly reports whether Pinky reaches the phone behind e only over
+// foundOnly reports whether Automan reaches the phone behind e only over
 // Wi-Fi and may not prepare or open it yet (wifi.go).
 func (p *Provider) foundOnly(e goios.DeviceEntry) bool {
 	return e.Properties.ConnectionType == "Network" && !p.usesOverWiFi(e.Properties.SerialNumber)
@@ -246,7 +246,7 @@ func (p *Provider) foundOnly(e goios.DeviceEntry) bool {
 
 // entries picks one usbmuxd entry per phone, sorted by UDID. A phone on USB
 // and Wi-Fi at once is listed twice; USB wins. Entries over the network
-// count only while Pinky uses phones over Wi-Fi, and not for phones the
+// count only while Automan uses phones over Wi-Fi, and not for phones the
 // person removed or ignored (wifi.go).
 func (p *Provider) entries(list []goios.DeviceEntry) []goios.DeviceEntry {
 	byID := map[string]goios.DeviceEntry{}
@@ -471,7 +471,7 @@ func (p *Provider) openWDA(ctx context.Context, info driver.Info) (driver.Device
 }
 
 // adoptLeftover has the device end, on Close, the runner it took over
-// when an earlier Pinky started it (see runRecords).
+// when an earlier Automan started it (see runRecords).
 func (p *Provider) adoptLeftover(d *WDADevice, id string) {
 	recs := runRecords{p.RunDir}
 	if path := recs.started(id); path != "" {
@@ -483,7 +483,7 @@ func (p *Provider) adoptLeftover(d *WDADevice, id string) {
 // Close ends the helper's runners that wait for the passcode, and returns
 // once they are gone from the phones (or after wdaEndTimeout): left there,
 // the request keeps the phone from locking by itself. The gateway closes
-// the provider when Pinky quits, after its devices.
+// the provider when Automan quits, after its devices.
 func (p *Provider) Close() error {
 	p.mu.Lock()
 	waits := p.wdaWaits
@@ -546,7 +546,7 @@ func (p *Provider) inspect(ctx context.Context, e goios.DeviceEntry) driver.Info
 	if values.Value.PasswordProtected {
 		p.noteLocked(info.ID) // it has a passcode (wifi.go, dozing)
 		if info.Connection == "wifi" {
-			// Locked on Wi-Fi, most likely asleep: Pinky waits until it
+			// Locked on Wi-Fi, most likely asleep: Automan waits until it
 			// is unlocked (wifi.go).
 			return p.lockedOnWiFi(info)
 		}
@@ -691,7 +691,7 @@ func (p *Provider) inspectLegacy(ctx context.Context, e goios.DeviceEntry, info 
 }
 
 // inspectWDA finishes inspecting a phone the person chose to drive through
-// the WebDriverAgent helper, on any iOS Pinky supports: the developer
+// the WebDriverAgent helper, on any iOS Automan supports: the developer
 // services must be there (testmanagerd runs the helper), and the helper
 // must be installed.
 func (p *Provider) inspectWDA(ctx context.Context, e goios.DeviceEntry, info driver.Info) driver.Info {
@@ -725,10 +725,10 @@ func (p *Provider) runner(e goios.DeviceEntry) (string, error) {
 // Sentences for a chosen connection the phone cannot use, and for the
 // passcode the phone asks for before the helper can control it.
 const (
-	coreDeviceTooOld = "Connecting without Pinky on the iPhone needs iOS 27 or later; this iPhone runs iOS %s. Choose Automatic or Pinky on the iPhone in Settings > Phones."
-	wdaMissing       = "Pinky is not installed on this iPhone. Install it once on a Mac with Xcode, with Install Pinky on the iPhone in Pinky's window or pinkyctl helper install (docs/notes/ios.md, \"Installing Pinky on the iPhone\"), or choose another connection in Settings > Phones."
-	automationAsk    = "Enter the passcode on the iPhone: iOS asks for it now and then before Pinky on the iPhone can control the phone."
-	automationMissed = "The iPhone asked for its passcode to let Pinky on the iPhone control it. If it still asks, enter the passcode there. Pinky tries again in a few minutes, or at once when you reconnect the iPhone or choose its connection again in Settings > Phones."
+	coreDeviceTooOld = "Connecting without Automan on the iPhone needs iOS 27 or later; this iPhone runs iOS %s. Choose Automatic or Automan on the iPhone in Settings > Phones."
+	wdaMissing       = "Automan is not installed on this iPhone. Install it once on a Mac with Xcode, with Install Automan on the iPhone in Automan's window or automanctl helper install (docs/notes/ios.md, \"Installing Automan on the iPhone\"), or choose another connection in Settings > Phones."
+	automationAsk    = "Enter the passcode on the iPhone: iOS asks for it now and then before Automan on the iPhone can control the phone."
+	automationMissed = "The iPhone asked for its passcode to let Automan on the iPhone control it. If it still asks, enter the passcode there. Automan tries again in a few minutes, or at once when you reconnect the iPhone or choose its connection again in Settings > Phones."
 )
 
 // coreDeviceTooOldState fills in a phone the person chose to connect
@@ -797,7 +797,7 @@ func (p *Provider) Connections(ctx context.Context, id string) driver.Connection
 	e, err := p.entryFor(id)
 	if err == nil && e.Properties.ConnectionType == "Network" && (!p.listedOverWiFi(id) || !p.usesOverWiFi(id)) {
 		// Not the person's yet, or Wi-Fi is off: nothing is asked of it.
-		err = errors.New("the iPhone is not connected by cable, and Pinky does not use it over Wi-Fi")
+		err = errors.New("the iPhone is not connected by cable, and Automan does not use it over Wi-Fi")
 	}
 	if err != nil {
 		offline(&cd, err)
@@ -851,7 +851,7 @@ func (p *Provider) Connections(ctx context.Context, id string) driver.Connection
 	return out
 }
 
-// probeLegacyServices reports whether a phone below iOS 27 lists what Pinky
+// probeLegacyServices reports whether a phone below iOS 27 lists what Automan
 // uses there (see legacyReady).
 func probeLegacyServices(ctx context.Context, e goios.DeviceEntry) (bool, error) {
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -914,7 +914,7 @@ func (p *Provider) Open(ctx context.Context, id string) (driver.Device, error) {
 	if entry.Properties.ConnectionType == "Network" {
 		switch {
 		case !p.listedOverWiFi(id):
-			return nil, fmt.Errorf("%s is reachable only over Wi-Fi, which Pinky does not use for it: %w", id, driver.ErrNotFound)
+			return nil, fmt.Errorf("%s is reachable only over Wi-Fi, which Automan does not use for it: %w", id, driver.ErrNotFound)
 		case !p.usesOverWiFi(id):
 			return nil, fmt.Errorf("%s was found on Wi-Fi, and the person has not chosen to use it", id)
 		}
@@ -1006,7 +1006,7 @@ func major(version string) int {
 }
 
 // modelName turns a product type into a marketing name, for the models
-// Pinky can drive (iOS 17.4 runs on iPhone XS, XR and later, and iPadOS 17
+// Automan can drive (iOS 17.4 runs on iPhone XS, XR and later, and iPadOS 17
 // on iPads from 2018 on).
 // twoScreenModels are the phones with two screens of their own, by
 // product type: the iPhone Duo folds, with a display inside and one

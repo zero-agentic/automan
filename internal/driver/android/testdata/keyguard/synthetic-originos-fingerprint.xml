@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: vivo OriginOS (Android 15, vivo V2172A) opening on its own fingerprint page,
      in Chinese, before the PIN pad shows.
-     Based on: a picture of that page from Pinky's mirror, posted by its owner
-     (DIYgod/pinky#41): the title 请验证指纹 above the middle, the sensor's ring
+     Based on: a picture of that page from Automan's mirror, posted by its owner
+     (zero-agentic/automan#41): the title 请验证指纹 above the middle, the sensor's ring
      low in the middle, and a row of three links at the bottom, 紧急拨号 on the
      left, 使用密码 in the middle and 取消 on the right. Tapping 使用密码 by hand
      brought up the PIN pad. Bounds are scaled from that picture to 1080x2400.

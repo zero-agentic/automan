@@ -15,10 +15,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // --- unlocking from this computer ---
@@ -103,7 +103,7 @@ func TestShortPINIsKept(t *testing.T) {
 	}
 }
 
-// unsupportedStore is a system without a keychain Pinky can use.
+// unsupportedStore is a system without a keychain Automan can use.
 type unsupportedStore struct{}
 
 func (unsupportedStore) Supported() bool           { return false }
@@ -145,7 +145,7 @@ func TestUnlockErrors(t *testing.T) {
 		{nil, ""},
 		{secret.ErrCancelled, ""},
 		{errors.Join(errors.New("entered"), driver.ErrLocked), "The saved PIN didn't unlock Mi 10 Pro."},
-		{errors.Join(errors.New("no pad"), driver.ErrPINNotEntered), "Pinky couldn't get to Mi 10 Pro's passcode screen, so it entered nothing."},
+		{errors.Join(errors.New("no pad"), driver.ErrPINNotEntered), "Automan couldn't get to Mi 10 Pro's passcode screen, so it entered nothing."},
 		{secret.ErrNotFound, "No PIN is saved for Mi 10 Pro."},
 		{fmt.Errorf("wrapped: %w", secret.ErrMicrosoftAccount), "To unlock Mi 10 Pro, type your Microsoft account password"},
 		{fmt.Errorf("refused: %w", secret.ErrAccountRestricted), "Windows wouldn't check your password, so Mi 10 Pro wasn't unlocked."},
@@ -209,7 +209,7 @@ func TestPairByQRCode(t *testing.T) {
 }
 
 // TestPairByQRCodeFails: a QR pairing that fails says why without blaming
-// a code, which Pinky made, and offers the pairing code where it may help;
+// a code, which Automan made, and offers the pairing code where it may help;
 // not when the phone is out of reach, which a code does not change.
 func TestPairByQRCodeFails(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, PairDelay: -1})
@@ -225,9 +225,9 @@ func TestPairByQRCodeFails(t *testing.T) {
 	}{
 		{driver.ErrPairRejected, "The phone ended the pairing before it finished.", true},
 		{driver.ErrPairNotListening, "The phone stopped waiting to pair, as it does when it leaves the scanning screen.", true},
-		{driver.ErrPairUnreachable, "The phone showed up on the network, but Pinky couldn't connect to it.", false},
+		{driver.ErrPairUnreachable, "The phone showed up on the network, but Automan couldn't connect to it.", false},
 		{driver.ErrPairOldTool, "The adb server running on this computer is too old to pair phones over Wi-Fi.", false},
-		{driver.ErrPairNoNetwork, "This computer's adb server can't reach phones on your network, though Pinky can.", false},
+		{driver.ErrPairNoNetwork, "This computer's adb server can't reach phones on your network, though Automan can.", false},
 	} {
 		ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return ta.add.pair.code != nil && ta.add.pair.state == "waiting" })
 		ta.api.FailPairing(fmt.Errorf("android: pairing with 192.168.1.42:37123 failed: %w (adb: pairing failed: Wrong password or connection was dropped.)", c.why))
@@ -301,7 +301,7 @@ func TestPairWithCode(t *testing.T) {
 	try("the phone", "123456", "Enter the IP address and port the phone shows, like 192.168.1.20:37123.")
 	try("192.168.1.20:37123", "000000", "The phone didn't accept the pairing. Check the code, and that the port is the one in the Pair device with pairing code dialog, not the one at the top of Wireless debugging. Both change each time the dialog opens.")
 	try("192.168.1.20:3", "123456", "Couldn't reach the phone at that address. Check the IP address and port under Pair device with pairing code; they change each time it opens.")
-	try("192.168.1.20:1", "123456", "Nothing at that address is waiting to pair. Check the IP address and port in the Pair device with pairing code dialog, and keep it open until Pinky is done.")
+	try("192.168.1.20:1", "123456", "Nothing at that address is waiting to pair. Check the IP address and port in the Pair device with pairing code dialog, and keep it open until Automan is done.")
 	tt.Frame()
 	if !hasText(tt, st.formErr) {
 		t.Errorf("the error does not show: %q", tt.Texts())
@@ -340,12 +340,12 @@ func TestCompanionInstallCard(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
-	for _, want := range []string{"Install Pinky on the phone", "faster and more steadily", "type without using its clipboard", "If the phone asks, allow the install.", "Not now"} {
+	for _, want := range []string{"Install Automan on the phone", "faster and more steadily", "type without using its clipboard", "If the phone asks, allow the install.", "Not now"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Install Pinky on Pixel 9"); err != nil {
+	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -357,12 +357,12 @@ func TestCompanionInstallCard(t *testing.T) {
 		t.Errorf("installs: %v", got)
 	}
 	tt.Frame()
-	if hasText(tt, "Install Pinky on the phone") {
+	if hasText(tt, "Install Automan on the phone") {
 		t.Errorf("the card stays after the install: %q", tt.Texts())
 	}
 	ta.page, ta.set.sec = pageSettings, secPhones
 	tt.Frame()
-	if !hasText(tt, "Pinky on the phone turns on only while an agent works") {
+	if !hasText(tt, "Automan on the phone turns on only while an agent works") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
@@ -371,11 +371,11 @@ func TestCompanionNotNow(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.sync()
 	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the card", func() bool { tt.Frame(); return hasText(tt, "Install Pinky on the phone") })
+	ta.waitFor(t, "the card", func() bool { tt.Frame(); return hasText(tt, "Install Automan on the phone") })
 	if err := tt.Click("Not now"); err != nil {
 		t.Fatal(err)
 	}
-	if hasText(tt, "Install Pinky on the phone") || len(ta.api.Installs()) != 0 {
+	if hasText(tt, "Install Automan on the phone") || len(ta.api.Installs()) != 0 {
 		t.Errorf("after Not now: %q", tt.Texts())
 	}
 }
@@ -567,10 +567,10 @@ func TestExport(t *testing.T) {
 	}
 	ta.waitFor(t, "the export", func() bool { return len(revealed) == 1 })
 	ex := ta.api.Exports()
-	if len(ex) != 1 || len(ex[0].IDs) != 0 || filepath.Base(revealed[0]) != "pinky-history.html" {
+	if len(ex) != 1 || len(ex[0].IDs) != 0 || filepath.Base(revealed[0]) != "automan-history.html" {
 		t.Fatalf("exports %+v, revealed %v", ex, revealed)
 	}
-	if !strings.HasPrefix(filepath.Base(ex[0].Dir), "Pinky activity ") {
+	if !strings.HasPrefix(filepath.Base(ex[0].Dir), "Automan activity ") {
 		t.Errorf("export folder %q", ex[0].Dir)
 	}
 	ta.exportHistory([]string{"h-lunch"}, "Reorder last week's lunch")
@@ -657,7 +657,7 @@ func TestRemoteAgents(t *testing.T) {
 	if err := clickInView(tt, "Copy the command"); err != nil {
 		t.Fatal(err)
 	}
-	want := `claude mcp add --transport http pinky http://127.0.0.1:7465/mcp --header "Authorization: Bearer tok-5ecret"`
+	want := `claude mcp add --transport http automan http://127.0.0.1:7465/mcp --header "Authorization: Bearer tok-5ecret"`
 	if tt.Clipboard() != want {
 		t.Errorf("copied %q, want %q", tt.Clipboard(), want)
 	}
@@ -684,7 +684,7 @@ func TestRemoteAgents(t *testing.T) {
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
 	}
-	if ta.settings.RemoteAddr != "0.0.0.0:7465" || !hasText(tt, "Other computers on your network can reach Pinky") {
+	if ta.settings.RemoteAddr != "0.0.0.0:7465" || !hasText(tt, "Other computers on your network can reach Automan") {
 		t.Errorf("a public address: %q", tt.Texts())
 	}
 }
@@ -777,7 +777,7 @@ func TestRefusedPINIsNotRetried(t *testing.T) {
 	if label, _ := unlockWords(); hasText(tt, label) {
 		t.Errorf("Unlock offered again after the phone refused the PIN: %q", tt.Texts())
 	}
-	if !hasText(tt, "The saved PIN didn't unlock it, so Pinky won't try it again by itself. Unlock it on the phone. If you're sure the PIN is right, click Try again; if it changed, update it in Settings › Phones.") {
+	if !hasText(tt, "The saved PIN didn't unlock it, so Automan won't try it again by itself. Unlock it on the phone. If you're sure the PIN is right, click Try again; if it changed, update it in Settings › Phones.") {
 		t.Errorf("the card does not say why: %q", tt.Texts())
 	}
 	if !hasText(tt, "Try again") {
@@ -848,17 +848,17 @@ func TestPairingStuck(t *testing.T) {
 	if hasText(tt, "The phone hasn't shown up on the network yet") {
 		t.Fatal("the note shows at once")
 	}
-	notAllowed := "Something on this computer, perhaps a firewall, keeps Pinky from looking for phones on the network."
+	notAllowed := "Something on this computer, perhaps a firewall, keeps Automan from looking for phones on the network."
 	if runtime.GOOS == "darwin" {
-		notAllowed = "Turn on Pinky under System Settings › Privacy & Security › Local Network, then try again."
+		notAllowed = "Turn on Automan under System Settings › Privacy & Security › Local Network, then try again."
 	}
 	for _, c := range []struct {
 		pr          driver.PairingProgress
 		title, text string
 	}{
 		{driver.PairingProgress{}, "The phone hasn't shown up on the network yet", "Some networks, such as guest Wi-Fi and many offices, keep devices from finding each other"},
-		{driver.PairingProgress{NotAllowed: true, SearchErr: "mdns: not allowed"}, "Pinky isn't allowed to look for phones on this network", notAllowed},
-		{driver.PairingProgress{SearchErr: "mdns: no network interface to search"}, "Pinky can't look for phones on this network", "(mdns: no network interface to search)"},
+		{driver.PairingProgress{NotAllowed: true, SearchErr: "mdns: not allowed"}, "Automan isn't allowed to look for phones on this network", notAllowed},
+		{driver.PairingProgress{SearchErr: "mdns: no network interface to search"}, "Automan can't look for phones on this network", "(mdns: no network interface to search)"},
 	} {
 		set(c.pr, 31*time.Second)
 		tt.Frame()

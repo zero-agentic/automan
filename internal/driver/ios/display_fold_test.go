@@ -213,7 +213,7 @@ func TestFoldWithoutIDs(t *testing.T) {
 		t.Fatalf("unfolded again: started %v", again.started)
 	}
 
-	// Asleep, both dark: Pinky stays on the display it showed.
+	// Asleep, both dark: Automan stays on the display it showed.
 	d.noteDisplays(parse(false, false))
 	if d.displayMoved() || d.want != "0 2200x2480" {
 		t.Fatalf("asleep: moved %v, want %q", d.displayMoved(), d.want)

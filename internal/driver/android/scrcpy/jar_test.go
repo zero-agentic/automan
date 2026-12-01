@@ -67,8 +67,8 @@ func TestJarOfWrongSizePushedAgain(t *testing.T) {
 
 func TestStaleJarsRemoved(t *testing.T) {
 	f, _ := newFakePhone(t)
-	old := jarDir + "/pinky-scrcpy-1a2b3c4d.jar"                // a random name from before
-	other := jarDir + "/pinky-scrcpy-4.0-0123456789ab.jar"      // another version's
+	old := jarDir + "/automan-scrcpy-1a2b3c4d.jar"              // a random name from before
+	other := jarDir + "/automan-scrcpy-4.0-0123456789ab.jar"    // another version's
 	mine := jarDir + "/" + jarPrefix + jarTag + "-0badf00d.jar" // a run of this version
 	unrelated := jarDir + "/scrcpy-server.jar"
 	for _, p := range []string{old, other, mine, unrelated} {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // netProvider lists demo phones, over a cable or the network as conn says,
@@ -148,7 +148,7 @@ func (p *netProvider) ConnectWiFi(context.Context, string) (driver.Info, error) 
 // pairedNow is a QR pairing the phone answers at once.
 type pairedNow struct{ info driver.Info }
 
-func (q *pairedNow) QR() string                                { return "WIFI:T:ADB;S:pinky-x;P:y;;" }
+func (q *pairedNow) QR() string                                { return "WIFI:T:ADB;S:automan-x;P:y;;" }
 func (q *pairedNow) Wait(context.Context) (driver.Info, error) { return q.info, nil }
 func (q *pairedNow) Close() error                              { return nil }
 
@@ -390,7 +390,7 @@ func TestRemoveDeviceOnACable(t *testing.T) {
 	// Unplugged when removed, then plugged in again: that still brings
 	// it back, even across a restart - but only once it has left and
 	// returned, since the away mark is in memory: still plugged in when
-	// Pinky starts, it stays away first.
+	// Automan starts, it stays away first.
 	p.set(func(p *netProvider) { p.unplugged["pixel"] = true })
 	deadline := time.Now().Add(3 * time.Second)
 	for {
@@ -409,7 +409,7 @@ func TestRemoveDeviceOnACable(t *testing.T) {
 	p.set(func(p *netProvider) { delete(p.unplugged, "pixel") })
 	waitIDs(t, g, "mi", "pixel") // away at removal: the next plug-in adds it back
 
-	// Removed, and still plugged in while Pinky restarts: it stays away
+	// Removed, and still plugged in while Automan restarts: it stays away
 	// until it leaves and returns.
 	if err := g.RemoveDevice(ctx, "pixel", RemoveOptions{}); err != nil {
 		t.Fatal(err)

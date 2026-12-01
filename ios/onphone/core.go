@@ -1,9 +1,9 @@
-// Package onphone is Pinky on the iPhone it drives: the gateway, the
+// Package onphone is Automan on the iPhone it drives: the gateway, the
 // rules, approvals, history and the agent of internal/standalone, with the
 // iPhone driver over the phone's own loopback as its one phone.
 //
 // The iPhone app's packet-tunnel extension hosts it (ios/core), or the app
-// itself where the extension cannot be signed. Pinky's screens reach it
+// itself where the extension cannot be signed. Automan's screens reach it
 // with Call, one JSON request and one JSON reply, through the extension's
 // app messages or directly. The commands are internal/standalone's
 // control commands, which Call answers itself instead of a socket, and a
@@ -11,29 +11,29 @@
 //
 //	{"cmd":"state"}                         → {"ok":true,"rev":7,"state":{...},"reason":"..."}  (standalone.State)
 //	{"cmd":"wait","rev":7,"timeout_ms":25000} → the same, once the state is no longer rev 7, or at the timeout
-//	{"cmd":"start","task":"...","key":"...",...} → {"ok":true}  (standalone.StartRequest); leaves Pinky's app first
+//	{"cmd":"start","task":"...","key":"...",...} → {"ok":true}  (standalone.StartRequest); leaves Automan's app first
 //	{"cmd":"decide","need":"...","decision":"allow_once"} → {"ok":true}; back to the task's app first
 //	{"cmd":"preset","preset":1} / {"cmd":"stop"} / {"cmd":"dismiss"} → {"ok":true}
-//	{"cmd":"ui","on":true}                  → {"ok":true}  (Pinky's app came to the front or left)
+//	{"cmd":"ui","on":true}                  → {"ok":true}  (Automan's app came to the front or left)
 //	{"cmd":"history","before_ms":0,"limit":20} → {"ok":true,"history":[...],"more":true}  (standalone.PastTask, newest first)
 //	{"cmd":"history","id":"..."}             → {"ok":true,"history":[{...,"steps":[...]}]}, or the code gone
 //	{"cmd":"info"}                          → {"ok":true,"info":{...}}
 //	{"cmd":"steer","text":"..."}             → {"ok":true,"id":"m1"}  (a message to the running task)
-//	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Pinky reads it; empty text withdraws)
+//	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Automan reads it; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
-//	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Pinky's app first
+//	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
 //	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (pilot.CheckResult; a minute at most)
 //	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (pilot.UsageRow, newest first)
 //	{"cmd":"memories"}, {"cmd":"memory_add","text":"..."}, {"cmd":"memory_edit","id":"...","text":"..."},
 //	{"cmd":"memory_delete","id":"..."}, {"cmd":"memory_delete_all"} → {"ok":true,"memories":[...]}  (standalone.MemoryState, newest first)
 //	{"cmd":"keep","index":0} / {"cmd":"drop","index":0} → {"ok":true}  (a note the task suggested: AgentState.Suggested)
 //
-// reason, when the phone is not ready, says why in a word Pinky's screens
+// reason, when the phone is not ready, says why in a word Automan's screens
 // put into the person's language: one of the Reason constants.
 //
 // A failed command replies {"ok":false,"error":"...","code":"..."}, where
-// code, when set, is what Pinky's screens put into words: no_device,
-// no_key, no_task, no_model, busy, computer (Pinky on a computer uses the
+// code, when set, is what Automan's screens put into words: no_device,
+// no_key, no_task, no_model, busy, computer (Automan on a computer uses the
 // phone: claims.go) or gone (the need was answered or expired), and for
 // the person's messages empty, not_running, read, no_message and
 // cannot_continue, and for the notes memory_sensitive, memory_long,
@@ -54,20 +54,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/standalone"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/standalone"
 )
 
 // Why the phone is not ready.
 const (
 	ReasonConnecting = "connecting" // the core is connecting, or will try again
 	ReasonVPNOff     = "vpn_off"    // the VPN that reflects the phone's own connections is off
-	ReasonNotPaired  = "not_paired" // Pinky holds no pairing with this iPhone
-	ReasonUnpaired   = "unpaired"   // the phone no longer knows Pinky's pairing
+	ReasonNotPaired  = "not_paired" // Automan holds no pairing with this iPhone
+	ReasonUnpaired   = "unpaired"   // the phone no longer knows Automan's pairing
 	ReasonFailed     = "failed"     // something else; the device's detail says what
 )
 
@@ -75,7 +75,7 @@ const (
 type Options struct {
 	// ID is the phone's UDID, its id in history.
 	ID string
-	// Self is the bundle id of Pinky's app, whose screens the agent never
+	// Self is the bundle id of Automan's app, whose screens the agent never
 	// sees or touches.
 	Self string
 	// DataDir holds the history database and the rules; empty keeps
@@ -88,7 +88,7 @@ type Options struct {
 	Log     *slog.Logger
 }
 
-// Core is Pinky on the iPhone.
+// Core is Automan on the iPhone.
 type Core struct {
 	opt    Options
 	log    *slog.Logger
@@ -182,10 +182,10 @@ func (c *Core) Disconnected(state driver.State, reason, detail string) {
 	c.refresh()
 }
 
-// SetUI records whether Pinky's app is in front.
+// SetUI records whether Automan's app is in front.
 func (c *Core) SetUI(on bool) { c.gate.setUI(on) }
 
-// ComputerSeen records that Pinky's app hosts WebDriverAgent for Pinky on
+// ComputerSeen records that Automan's app hosts WebDriverAgent for Automan on
 // a computer (claims.go): the core starts no task for a while.
 func (c *Core) ComputerSeen() { c.claims.heard() }
 
@@ -251,7 +251,7 @@ type Info struct {
 }
 
 // Call answers one request; see the package comment. It may block: wait
-// until the state changes, start and decide while Pinky's app leaves the
+// until the state changes, start and decide while Automan's app leaves the
 // screen.
 func (c *Core) Call(data []byte) []byte {
 	var r request
@@ -360,9 +360,9 @@ var (
 	errGone     = errors.New("this was already answered, or the time to answer ran out")
 )
 
-// start leaves Pinky's app, so that the agent finds the phone as the
-// person left it before they opened Pinky, and starts the task. It checks
-// what can fail first: a person whose task cannot start stays in Pinky.
+// start leaves Automan's app, so that the agent finds the phone as the
+// person left it before they opened Automan, and starts the task. It checks
+// what can fail first: a person whose task cannot start stays in Automan.
 func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 	d := c.prov.phone()
 	st := c.sc.State()
@@ -382,7 +382,7 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 		return fail(standalone.CodeComputer, standalone.ErrComputer)
 	}
 	if err := c.leave(ctx, d); err != nil {
-		return fail("", fmt.Errorf("leave Pinky: %w", err))
+		return fail("", fmt.Errorf("leave Automan: %w", err))
 	}
 	if err := c.sc.Start(r); err != nil {
 		code := ""
@@ -407,7 +407,7 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 }
 
 // continueTask carries on the task that ended with the person's message.
-// Like start, it checks what can fail first, then leaves Pinky's app.
+// Like start, it checks what can fail first, then leaves Automan's app.
 func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 	d := c.prov.phone()
 	st := c.sc.State()
@@ -426,7 +426,7 @@ func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 		return fail(standalone.CodeComputer, standalone.ErrComputer)
 	}
 	if err := c.leave(ctx, d); err != nil {
-		return fail("", fmt.Errorf("leave Pinky: %w", err))
+		return fail("", fmt.Errorf("leave Automan: %w", err))
 	}
 	if err := c.sc.Continue(text, key); err != nil {
 		code := standalone.Code(err)
@@ -443,7 +443,7 @@ func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 	return reply{OK: true}
 }
 
-// decide answers a need. Pinky's app, where the person answered it, first
+// decide answers a need. Automan's app, where the person answered it, first
 // leaves for the app the task works in, so that what the agent does next
 // lands there.
 func (c *Core) decide(ctx context.Context, need string, d gateway.Decision, note string) reply {
@@ -462,10 +462,10 @@ func (c *Core) decide(ctx context.Context, need string, d gateway.Decision, note
 	return reply{OK: true}
 }
 
-// leaveWait is how long Pinky's app has to report it left the screen.
+// leaveWait is how long Automan's app has to report it left the screen.
 const leaveWait = 3 * time.Second
 
-// leave takes Pinky's app off the screen by pressing home, past the
+// leave takes Automan's app off the screen by pressing home, past the
 // guard.
 func (c *Core) leave(ctx context.Context, d phone) error {
 	if !c.gate.uiActive() {
@@ -478,7 +478,7 @@ func (c *Core) leave(ctx context.Context, d phone) error {
 	return nil
 }
 
-// back takes Pinky's app off the screen for the app the task last worked
+// back takes Automan's app off the screen for the app the task last worked
 // in, or the home screen.
 func (c *Core) back(ctx context.Context) {
 	d := c.prov.phone()
@@ -498,12 +498,12 @@ func (c *Core) back(ctx context.Context) {
 	c.leftAfter(ctx)
 }
 
-// leftAfter waits for Pinky's app to report it left. One that never does
+// leftAfter waits for Automan's app to report it left. One that never does
 // (its report was lost) counts as gone: the policy still hides its screen
 // when a read names it.
 func (c *Core) leftAfter(ctx context.Context) {
 	if !c.gate.waitUI(ctx, false, leaveWait) && ctx.Err() == nil {
-		c.log.Warn("Pinky's app did not report leaving the screen")
+		c.log.Warn("Automan's app did not report leaving the screen")
 		c.gate.setUI(false)
 	}
 }
@@ -642,7 +642,7 @@ func (c *Core) publish() bool {
 	return running || len(st.Needs) > 0
 }
 
-// logEnd logs how a task ended. Its summary goes to the log only when Pinky
+// logEnd logs how a task ended. Its summary goes to the log only when Automan
 // ended the task over an error: otherwise it is the model's words, which
 // may tell what was on the screen.
 func (c *Core) logEnd(a standalone.AgentState) {

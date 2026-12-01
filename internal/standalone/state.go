@@ -3,11 +3,11 @@ package standalone
 import (
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
-// State is what Pinky's screens show: the phone, the agent's task with its
+// State is what Automan's screens show: the phone, the agent's task with its
 // steps, and what waits for the person.
 type State struct {
 	Device   DeviceState    `json:"device"`
@@ -26,9 +26,9 @@ type State struct {
 	Notices []Notice `json:"notices,omitempty"`
 }
 
-// ComputerState is Pinky on a computer while it holds the phone: the
+// ComputerState is Automan on a computer while it holds the phone: the
 // screens start no task meanwhile, and the pill offers Stop when it is
-// Stoppable (an older desktop Pinky is not).
+// Stoppable (an older desktop Automan is not).
 type ComputerState struct {
 	Task      string `json:"task,omitempty"`
 	Stoppable bool   `json:"stoppable"`
@@ -46,7 +46,7 @@ type DeviceState struct {
 	LineShown string `json:"line_shown,omitempty"`
 }
 
-// AgentState is Ask Pinky's task: running, or the last one that ended.
+// AgentState is Ask Automan's task: running, or the last one that ended.
 // End is a pilot.End; the screens say it in the person's language, and
 // Summary only says more for done, failed and error (it is the model's or
 // the API's own words, and English for the other ends).

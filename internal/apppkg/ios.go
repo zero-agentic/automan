@@ -63,7 +63,7 @@ func ReadIOSApp(file string) (IOSApp, error) {
 		}
 		info, err := readLimited(filepath.Join(file, "Info.plist"))
 		if err != nil {
-			return IOSApp{}, fmt.Errorf("“%s” has no Info.plist Pinky can read: %v", base, err)
+			return IOSApp{}, fmt.Errorf("“%s” has no Info.plist Automan can read: %v", base, err)
 		}
 		a, err := parseInfo(info, file, base)
 		if err != nil {
@@ -183,7 +183,7 @@ func PackApp(app, dst string) error {
 		}
 		name := path.Join("Payload", base, filepath.ToSlash(rel))
 		if d.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("“%s” holds a symbolic link, %s, which Pinky does not send to a phone", base, filepath.ToSlash(rel))
+			return fmt.Errorf("“%s” holds a symbolic link, %s, which Automan does not send to a phone", base, filepath.ToSlash(rel))
 		}
 		fi, err := d.Info()
 		if err != nil {

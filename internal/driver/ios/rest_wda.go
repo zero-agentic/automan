@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Idle phones through the WebDriverAgent helper (see rest.go). The helper's
@@ -20,7 +20,7 @@ import (
 // What comes back without the person is let go: once the phone has been
 // unused for restIdle, the device ends its WebDriver session (the next
 // request makes a new one, as after a runner restart) and stops reading
-// app logs. Only on a runner Pinky started or an earlier Pinky left; one
+// app logs. Only on a runner Automan started or an earlier Automan left; one
 // Xcode runs may serve another tool too.
 
 // wdaIdle tracks a WDADevice's use.

@@ -20,7 +20,7 @@ func TestShotName(t *testing.T) {
 		"bugs/login.PNG":        "bugs/login.PNG",
 		"photo.jpg":             "photo.jpg",
 		"photo.jpeg":            "photo.jpeg",
-		" Pinky/shots/a.png ":   "shots/a.png",
+		" Automan/shots/a.png ": "shots/a.png",
 		"2026-11-09 login page": "2026-11-09 login page.png",
 	}
 	for in, want := range ok {
@@ -171,7 +171,7 @@ func TestObserveSaveWithoutDataDir(t *testing.T) {
 	}
 }
 
-// recordedTask connects to a phone whose screen Pinky records and takes
+// recordedTask connects to a phone whose screen Automan records and takes
 // two steps there. It returns the task's id.
 func recordedTask(t *testing.T, readOnly bool, opts ...func(*Options)) (*Gateway, *Session, string) {
 	t.Helper()
@@ -230,11 +230,11 @@ func TestReleaseExportRecordingAllowed(t *testing.T) {
 	}
 	html, js, mp4 := res.Saved[0], res.Saved[1], res.Saved[2]
 	base := strings.TrimSuffix(html.Name, ".html")
-	if filepath.Dir(html.Path) != dir || !strings.HasPrefix(html.Name, "pinky-task-") || js.Name != base+".json" ||
+	if filepath.Dir(html.Path) != dir || !strings.HasPrefix(html.Name, "automan-task-") || js.Name != base+".json" ||
 		mp4.Name != base+"-"+id+".mp4" || filepath.Dir(mp4.Path) != dir || mp4.Size == 0 {
 		t.Fatalf("names %+v", res.Saved)
 	}
-	if !strings.Contains(res.Message, "Released Pixel 9. Saved the report as "+html.Name+" (its steps, with the screenshots Pinky kept, and its screen recording), "+
+	if !strings.Contains(res.Message, "Released Pixel 9. Saved the report as "+html.Name+" (its steps, with the screenshots Automan kept, and its screen recording), "+
 		js.Name+" (the same as data) and "+mp4.Name+" (the recording, which the person allowed you).") || res.Note != "" {
 		t.Fatalf("message %q", res.Message)
 	}
@@ -270,7 +270,7 @@ func TestReleaseExportRecordingDeclined(t *testing.T) {
 	res := s.Release(ctx, ReleaseRequest{Summary: "Done.", Export: true})
 	mustStatus(t, res, StatusSettled)
 	if len(res.Saved) != 2 || res.Note != "Not this one." ||
-		!strings.HasSuffix(res.Message, " You did not get the screen recording: the person declined, and it stays on Pinky's computer.") {
+		!strings.HasSuffix(res.Message, " You did not get the screen recording: the person declined, and it stays on Automan's computer.") {
 		t.Fatalf("%+v", res)
 	}
 	page, task := readExport(t, res)
@@ -393,7 +393,7 @@ func TestReleaseExportWithoutRecording(t *testing.T) {
 	}
 }
 
-// A finance app the person allowed for the task is never saved: Pinky
+// A finance app the person allowed for the task is never saved: Automan
 // keeps no picture of it.
 func TestObserveSaveAllowedFinanceApp(t *testing.T) {
 	ctx := context.Background()

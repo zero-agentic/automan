@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // phone_device and phone_launch's language (docs/notes/device-switches.md):
@@ -21,7 +21,7 @@ import (
 // settings" (always on a real phone, on an emulator or Simulator only
 // under the stricter presets), read-only agents and read-only mode never
 // change one, every change is a step of the task, and when the task ends,
-// however it ends, Pinky puts back what it changed, unless the person
+// however it ends, Automan puts back what it changed, unless the person
 // changed it since.
 
 // settingsRule is the rule changing the phone's settings asks under.
@@ -62,11 +62,11 @@ type SwitchView struct {
 	Unsupported string
 }
 
-// change is a setting a task changed, which Pinky puts back when the task
+// change is a setting a task changed, which Automan puts back when the task
 // ends.
 type change struct {
 	name     string // a driver switch name, or changeLanguage
-	was, set string // the switch's value before the task changed it, and the one Pinky set last
+	was, set string // the switch's value before the task changed it, and the one Automan set last
 	appID    string // changeLanguage: the app, and its name for history
 	app      string
 	undo     func(context.Context) error
@@ -206,8 +206,8 @@ func (req DeviceRequest) check() (want []switchSet, resets []string, res *Result
 }
 
 func noSwitches(name string) string {
-	return name + " has no switches Pinky can set: phone_device works on Android phones and emulators, iOS Simulators, and iPhones and iPads through Pinky on the iPhone. " +
-		"On an iPhone or iPad left on Automatic in Settings › Phones, a change moves the task to Pinky on the iPhone by itself when it is installed."
+	return name + " has no switches Automan can set: phone_device works on Android phones and emulators, iOS Simulators, and iPhones and iPads through Automan on the iPhone. " +
+		"On an iPhone or iPad left on Automatic in Settings › Phones, a change moves the task to Automan on the iPhone by itself when it is installed."
 }
 
 // readSwitches reads every switch.
@@ -316,7 +316,7 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 	default:
 		res.Message = joinSteps(done) + "."
 		if len(sets) > 0 {
-			res.Message += " Pinky puts the phone's settings back when the task ends; reset puts them back sooner."
+			res.Message += " Automan puts the phone's settings back when the task ends; reset puts them back sooner."
 		}
 	}
 	if !changedScreen {
@@ -380,7 +380,7 @@ func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, 
 	var info approval.Info
 	if id == "" {
 		title := switchSteps(sets) + "?"
-		detail := s.agent.Name + " · Pinky puts it back when the task ends"
+		detail := s.agent.Name + " · Automan puts it back when the task ends"
 		if c := strings.TrimSpace(req.Intent); c != "" {
 			detail = s.agent.Name + " · " + c
 		}

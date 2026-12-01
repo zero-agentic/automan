@@ -9,19 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Put the unlocked phone on the Settings root screen before running this.
 // Install a signed WDA runner and mount its developer disk image on iOS 16,
 // with its test stopped. On iOS 17.0–17.3 leave the test running in Xcode.
 //
-//	PINKY_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -run '^TestDeviceUSBWDA$' -v ./internal/driver/ios
+//	AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -run '^TestDeviceUSBWDA$' -v ./internal/driver/ios
 func TestDeviceUSBWDA(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE is not set")
+		t.Skip("AUTOMAN_DEVICE is not set")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

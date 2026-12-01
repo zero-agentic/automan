@@ -9,10 +9,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // phone_logs (docs/notes/app-logs.md): one app's own log lines and crash
@@ -23,7 +23,7 @@ import (
 //     watch-only agents. Read-only agents and read-only mode may read them:
 //     reading changes nothing on the phone.
 //   - Never blocked apps, finance apps, password managers, the phone's own
-//     system apps or Pinky's own apps on the phone (policy.LogsRefused).
+//     system apps or Automan's own apps on the phone (policy.LogsRefused).
 //   - The first read of an app in a task asks the person (rule "App logs");
 //     "Allow for this task" covers that app's logs and crash reports until
 //     the task ends. A development build (debuggable, or signed for
@@ -123,7 +123,7 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 	}
 	lg, ok := dev.(driver.AppLogger)
 	if !ok {
-		return g.finish(l, errResult(ErrUnsupported, "Pinky cannot read app logs on %s.", d.name()))
+		return g.finish(l, errResult(ErrUnsupported, "Automan cannot read app logs on %s.", d.name()))
 	}
 	scope := g.scopeOf(s)
 	if scope.Mode == ScopeWatchOnly {
@@ -167,7 +167,7 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 	}
 	if rule, refused := g.logsRefused(orig); refused {
 		return refuse(&Result{Status: StatusBlocked, Rule: rule,
-			Message: fmt.Sprintf("Pinky never gives agents the logs of %s: no logs of blocked apps, finance apps, password managers, the phone's own apps or Pinky's own apps.", label)})
+			Message: fmt.Sprintf("Automan never gives agents the logs of %s: no logs of blocked apps, finance apps, password managers, the phone's own apps or Automan's own apps.", label)})
 	}
 	if dev, err := lg.DevBuild(ctx, app); err != nil || !dev {
 		if res := g.askForLogs(ctx, l, req.Call, app, label, args); res != nil {
@@ -203,23 +203,23 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 }
 
 // logsRefused says whether an app's logs never reach agents (see
-// policy.LogsRefused), adding the phone's system apps and Pinky's own.
+// policy.LogsRefused), adding the phone's system apps and Automan's own.
 func (g *Gateway) logsRefused(app driver.App) (string, bool) {
 	if rule, refused := g.policy.LogsRefused(screen.App{ID: app.ID, Name: app.Name}); refused {
 		return rule, true
 	}
-	if app.System || pinkyApp(app.ID) {
+	if app.System || automanApp(app.ID) {
 		return policy.RuleAppLogs, true
 	}
 	return "", false
 }
 
-// pinkyApp reports whether an id is one of Pinky's own apps on the phone:
-// Pinky on the phone, Pinky's iPhone app (which may host WebDriverAgent for
+// automanApp reports whether an id is one of Automan's own apps on the phone:
+// Automan on the phone, Automan's iPhone app (which may host WebDriverAgent for
 // a computer), or the WebDriverAgent helper on an iPhone.
-func pinkyApp(id string) bool {
-	return id == "app.pinky.companion" || strings.HasPrefix(id, "app.pinky.companion.") ||
-		policy.IsPinkyApp(screen.App{ID: id})
+func automanApp(id string) bool {
+	return id == "app.automan.companion" || strings.HasPrefix(id, "app.automan.companion.") ||
+		policy.IsAutomanApp(screen.App{ID: id})
 }
 
 // askForLogs asks the person before an agent reads an app's logs, unless
@@ -415,11 +415,11 @@ func linesResult(lr driver.LogResult, label string, since, now time.Time, listen
 		res.Message += fmt.Sprintf(" %s left out: these are the newest. Narrow with since, filter or level to see others.", count(left, "older line"))
 	}
 	if lr.Hidden > 0 {
-		res.Message += fmt.Sprintf(" %s that Pinky's own screen reads make the system write in the app's log (%s) left out, not counted in limit; filter %q shows them.",
+		res.Message += fmt.Sprintf(" %s that Automan's own screen reads make the system write in the app's log (%s) left out, not counted in limit; filter %q shows them.",
 			count(lr.Hidden, "line"), lr.HiddenTag, lr.HiddenTag)
 	}
 	if listens && lr.From.After(since) {
-		res.Message += fmt.Sprintf(" This phone keeps no log history Pinky can read: Pinky listens to %s from %s, the first phone_logs call for it in this task. Make the app do what you want to see, then call phone_logs again.", label, when(lr.From, now))
+		res.Message += fmt.Sprintf(" This phone keeps no log history Automan can read: Automan listens to %s from %s, the first phone_logs call for it in this task. Make the app do what you want to see, then call phone_logs again.", label, when(lr.From, now))
 	}
 	return res
 }

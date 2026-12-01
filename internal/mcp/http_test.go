@@ -11,7 +11,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // bearer adds the agent token to every request.
@@ -123,7 +123,7 @@ func TestHTTPNewAgentAsks(t *testing.T) {
 	}
 }
 
-// `tailscale serve` forwards requests to Pinky on 127.0.0.1 with the Host
+// `tailscale serve` forwards requests to Automan on 127.0.0.1 with the Host
 // they had, this computer's tailnet name: served for that name only, with
 // links at it.
 func TestHTTPThroughTailscaleServe(t *testing.T) {
@@ -157,7 +157,7 @@ func TestHTTPThroughTailscaleServe(t *testing.T) {
 		return resp.StatusCode
 	}
 
-	// While Pinky does not know its tailnet name, it is a name like any
+	// While Automan does not know its tailnet name, it is a name like any
 	// other: DNS rebinding.
 	if code := initialize("mac.tail1234.ts.net"); code != http.StatusForbidden {
 		t.Fatalf("an unknown name: %d, want 403", code)

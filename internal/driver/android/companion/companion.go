@@ -1,8 +1,8 @@
-// Package companion is the Go client for Pinky's Android app
-// (android/companion), which Pinky on a computer uses as its companion on
+// Package companion is the Go client for Automan's Android app
+// (android/companion), which Automan on a computer uses as its companion on
 // the phone and which runs tasks on the phone by itself too
 // (docs/notes/android-app.md). The app runs an accessibility service that serves
-// line-delimited JSON on an abstract socket (@pinky_companion for the
+// line-delimited JSON on an abstract socket (@automan_companion for the
 // release build): the window and node tree, ACTION_SET_TEXT input, events
 // and settle waits. The client reaches it through `adb forward`, turns the
 // service on and off over adb for the length of a task, and converts trees
@@ -23,11 +23,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// App is one build of Pinky's Android app. Releases of Pinky carry the
-// release build, signed with Pinky's private release key; builds from the
+// App is one build of Automan's Android app. Releases of Automan carry the
+// release build, signed with Automan's private release key; builds from the
 // source carry a development build, signed with the developer's own key
 // under an application id of its own, so that it can never install as an
 // update of a released app. The two can be installed side by side.
@@ -36,19 +36,19 @@ type App struct {
 	Socket  string // the abstract socket its service listens on
 	Label   string // its service's label, as dumpsys accessibility shows it
 	// OldLabel is the label of builds from before the app was renamed
-	// from Pinky Companion to Pinky (November 2026), which phones keep
-	// until Pinky updates them.
+	// from Automan Companion to Automan (November 2026), which phones keep
+	// until Automan updates them.
 	OldLabel string
 }
 
 // The app's builds.
 var (
-	Release = App{Package: "app.pinky.companion", Socket: "pinky_companion", Label: "Pinky", OldLabel: "Pinky Companion"}
-	Dev     = App{Package: "app.pinky.companion.dev", Socket: "pinky_companion_dev", Label: "Pinky (dev)", OldLabel: "Pinky Companion (dev)"}
+	Release = App{Package: "app.automan.companion", Socket: "automan_companion", Label: "Automan", OldLabel: "Automan Companion"}
+	Dev     = App{Package: "app.automan.companion.dev", Socket: "automan_companion_dev", Label: "Automan (dev)", OldLabel: "Automan Companion (dev)"}
 )
 
 // labeled reports whether a service list from dumpsys accessibility, such
-// as "Bound services:{Service[label=Pinky, …]}", has this build's service.
+// as "Bound services:{Service[label=Automan, …]}", has this build's service.
 func (a App) labeled(line string) bool {
 	for _, l := range []string{a.Label, a.OldLabel} {
 		if l != "" && (strings.Contains(line, "label="+l+",") || strings.Contains(line, "label="+l+"]")) {
@@ -60,10 +60,10 @@ func (a App) labeled(line string) bool {
 
 // ServiceClass is the accessibility service's class, the same in every
 // build.
-const ServiceClass = "app.pinky.companion.PinkyAccessibilityService"
+const ServiceClass = "app.automan.companion.AutomanAccessibilityService"
 
 // Component is the build's service as Android lists it in
-// enabled_accessibility_services: "app.pinky.companion/.PinkyAccessibilityService"
+// enabled_accessibility_services: "app.automan.companion/.AutomanAccessibilityService"
 // for the release build, the full class name for the development build,
 // whose class is outside its package.
 func (a App) Component() string {
@@ -127,7 +127,7 @@ func NewFor(r Runner, app App) *Client {
 }
 
 // NewLocal returns a client for a build of the app on the same phone as
-// the caller, such as Pinky's core inside the app itself
+// the caller, such as Automan's core inside the app itself
 // (internal/standalone/libcore): it dials the abstract socket directly,
 // without adb. The methods that need adb (Enable, Disable, Install and the like)
 // do not work on it.
@@ -136,7 +136,7 @@ func NewLocal(app App) *Client {
 }
 
 // Call sends a command the client has no method for, such as the ones
-// Pinky's core on the phone uses, and decodes its result into out (nil
+// Automan's core on the phone uses, and decodes its result into out (nil
 // discards it).
 func (c *Client) Call(ctx context.Context, cmd string, params map[string]any, out any) error {
 	return c.call(ctx, cmd, params, out, true)

@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Naming the app of a read that has no tree. When remoteAXService fails, a
 // read falls back to the inspector's walk, whose elements' process names
 // the app (observeInspector). The walk can come back empty, when the daemon
-// does not answer, or with elements of a process Pinky cannot name; and a
+// does not answer, or with elements of a process Automan cannot name; and a
 // read after one that showed web content goes without the walk. Such a
 // read has only the picture's text. It used to be named from the inspector
 // session's app states, which fell back to the home screen when the
@@ -80,7 +80,7 @@ func (d *Device) knewFront(app screen.App, at time.Time) {
 func (d *Device) forgetFront(at time.Time) { d.knewFront(screen.App{}, at) }
 
 // knownFront returns the app that a read with no tree, or with none whose
-// process Pinky can name, may name (see above), by what the inspector
+// process Automan can name, may name (see above), by what the inspector
 // session a told; ok is false when there is none. Callers have heard from
 // the daemon on a during their read.
 func (d *Device) knownFront(a inspector) (screen.App, bool) {

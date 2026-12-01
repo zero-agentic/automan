@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 const usage = `usage: companionctl -s SERIAL [-dev] [-keep] <command> [args]
@@ -31,9 +31,9 @@ commands:
   installed            print the installed version
   enable               turn the accessibility service on and leave it on
   keepon               turn it on and keep it on until it is turned off
-                       (idle_disable_ms 0), as Pinky's Install did until
+                       (idle_disable_ms 0), as Automan's Install did until
                        2026-11-08, to put a phone back as it was
-  disable              remove Pinky's entry from the setting
+  disable              remove Automan's entry from the setting
   status               show whether the service is listed and answering
   ping                 print the ping result
   tree [-raw] [-ime] [-display N]
@@ -42,8 +42,8 @@ commands:
                        write TEXT into the focused (or chosen) field
   events [KIND...]     print events until interrupted; without "claim"
                        among the kinds, the phone counts it as a desktop
-                       Pinky's implicit claim
-  claim [-task T]      claim the phone as desktop Pinky does while its
+                       Automan's implicit claim
+  claim [-task T]      claim the phone as desktop Automan does while its
                        agent works, print claim events, and give it back
                        when interrupted; Stop on the phone ends it sooner
   idle [MAX_MS]        wait for the screen to settle
@@ -57,9 +57,9 @@ commands:
 
 Commands from ping on turn the service on for their run and restore
 enabled_accessibility_services afterwards; -keep leaves it on. "enable"
-leaves it on; "disable" removes Pinky's entry whoever added it;
+leaves it on; "disable" removes Automan's entry whoever added it;
 "coldstart" leaves the service as it found it. -dev talks to the
-development build (app.pinky.companion.dev, what make companion builds)
+development build (app.automan.companion.dev, what make companion builds)
 instead of the release build.`
 
 func main() {
@@ -70,9 +70,9 @@ func main() {
 		}
 		return
 	}
-	serial := flag.String("s", os.Getenv("PINKY_DEVICE"), "device serial (default $PINKY_DEVICE)")
+	serial := flag.String("s", os.Getenv("AUTOMAN_DEVICE"), "device serial (default $AUTOMAN_DEVICE)")
 	keep := flag.Bool("keep", false, "leave the service on after the command")
-	dev := flag.Bool("dev", false, "use the development build, app.pinky.companion.dev")
+	dev := flag.Bool("dev", false, "use the development build, app.automan.companion.dev")
 	flag.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
 	flag.Parse()
 	if *serial == "" || flag.NArg() == 0 {
@@ -219,7 +219,7 @@ func tree(ctx context.Context, c *companion.Client, args []string) error {
 	raw := fs.Bool("raw", false, "print the raw JSON tree")
 	ime := fs.Bool("ime", false, "include the keyboard")
 	bars := fs.Bool("bars", false, "include the status and navigation bars")
-	display := fs.Int("display", 0, "the display to read, such as Pinky's background display")
+	display := fs.Int("display", 0, "the display to read, such as Automan's background display")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func showEvent(ev companion.Event) {
 	fmt.Printf("%s %s\n", ev.Time.Format("15:04:05.000"), b)
 }
 
-// claim holds the phone as desktop Pinky does while its agent works
+// claim holds the phone as desktop Automan does while its agent works
 // (FeatureClaim): it claims on a subscription to claim events and prints
 // them until interrupted, then gives the phone back. Stop on the phone
 // ends the claim sooner.
@@ -437,7 +437,7 @@ func bench(ctx context.Context, c *companion.Client, run *companion.ExecRunner, 
 	return nil
 }
 
-// coldstart times the first read of a task now that Pinky turns the
+// coldstart times the first read of a task now that Automan turns the
 // service on only while an agent works: writing the setting until the
 // service answers, then the first tree and the event subscription the
 // driver opens, against a tree once the service is on. With -cold the
@@ -618,7 +618,7 @@ func ensureAwake(ctx context.Context, run *companion.ExecRunner) error {
 // uiautomatorDump runs `uiautomator dump` and reads the XML back, the way a
 // driver without the companion has to.
 func uiautomatorDump(ctx context.Context, run *companion.ExecRunner) (string, error) {
-	const path = "/data/local/tmp/pinky-window-dump.xml"
+	const path = "/data/local/tmp/automan-window-dump.xml"
 	out, err := run.Shell(ctx, "uiautomator dump "+path+" >/dev/null && cat "+path+" && rm "+path)
 	if err != nil {
 		return "", err

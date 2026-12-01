@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func readyClient(t *testing.T) (*fakePhone, *Client) {
@@ -76,7 +76,7 @@ func TestDumpSendsOptions(t *testing.T) {
 func TestSetTextTargets(t *testing.T) {
 	p, c := readyClient(t)
 	ctx := context.Background()
-	text := "你好，Pinky \U0001f389"
+	text := "你好，Automan \U0001f389"
 	r, err := c.SetText(ctx, Target{}, text, SetTextOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestEvents(t *testing.T) {
 		t.Errorf("events request: %v", req)
 	}
 	now := time.Now().UnixMilli()
-	p.events <- `{"event":"toast","time":` + itoa(now) + `,"package":"app.pinky.companion","text":"Toast 测试"}`
+	p.events <- `{"event":"toast","time":` + itoa(now) + `,"package":"app.automan.companion","text":"Toast 测试"}`
 	p.events <- `{"event":"notification","time":` + itoa(now) + `,"display":-1,"package":"com.example","title":"Alice","text":"See you at 7","category":"msg"}`
 	p.events <- `{"event":"content","time":` + itoa(now) + `,"display":7,"package":"com.example","count":3}`
 

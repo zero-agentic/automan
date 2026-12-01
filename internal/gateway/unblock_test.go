@@ -6,16 +6,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 const wallet = "com.google.android.apps.walletnfcrel"
 
 // Opening a blocked finance app asks the person, and Allow for this task
 // lets the agent open it and read its screen until the task ends (field
-// test #18). Payments in it still ask, Pinky keeps no pictures or screen
+// test #18). Payments in it still ask, Automan keeps no pictures or screen
 // text of it, and the next task finds it blocked again.
 func TestAllowABlockedAppForTheTask(t *testing.T) {
 	ctx := context.Background()

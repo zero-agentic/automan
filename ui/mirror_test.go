@@ -13,10 +13,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // streamAPI is the fake with the streams a test picks, one per time the

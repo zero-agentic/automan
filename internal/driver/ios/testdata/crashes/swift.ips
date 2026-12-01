@@ -1,4 +1,4 @@
-{"app_name":"Example","timestamp":"2026-11-09 10:12:13.00 +0800","app_version":"1.2","slice_uuid":"5e1d1c0a-1111-3c2b-9d4e-0123456789ab","adam_id":"0","build_version":"7","platform":2,"bundleID":"dev.pinky.example","share_with_app_devs":0,"is_first_party":0,"bug_type":"309","os_version":"iPhone OS 26.1 (23B85)","roots_installed":0,"name":"Example","incident_id":"0F0E0D0C-0000-4000-8000-000000000001"}
+{"app_name":"Example","timestamp":"2026-11-09 10:12:13.00 +0800","app_version":"1.2","slice_uuid":"5e1d1c0a-1111-3c2b-9d4e-0123456789ab","adam_id":"0","build_version":"7","platform":2,"bundleID":"dev.automan.example","share_with_app_devs":0,"is_first_party":0,"bug_type":"309","os_version":"iPhone OS 26.1 (23B85)","roots_installed":0,"name":"Example","incident_id":"0F0E0D0C-0000-4000-8000-000000000001"}
 {
   "uptime" : 5000,
   "procRole" : "Foreground",
@@ -26,13 +26,13 @@
   "procExitAbsTime" : 120360000000,
   "procName" : "Example",
   "procPath" : "\/private\/var\/containers\/Bundle\/Application\/AAAA-1111\/Example.app\/Example",
-  "bundleInfo" : {"CFBundleShortVersionString":"1.2","CFBundleVersion":"7","CFBundleIdentifier":"dev.pinky.example"},
+  "bundleInfo" : {"CFBundleShortVersionString":"1.2","CFBundleVersion":"7","CFBundleIdentifier":"dev.automan.example"},
   "storeInfo" : {"deviceIdentifierForVendor":"00000000-0000-4000-8000-00000000000A","thirdParty":true},
   "parentProc" : "launchd",
   "parentPid" : 1,
-  "coalitionName" : "dev.pinky.example",
+  "coalitionName" : "dev.automan.example",
   "crashReporterKey" : "do-not-show-this-key",
-  "codeSigningID" : "dev.pinky.example",
+  "codeSigningID" : "dev.automan.example",
   "codeSigningTeamID" : "TEAM123456",
   "codeSigningFlags" : 570450689,
   "exception" : {"codes":"0x0000000000000001, 0x0000000104a0b2c4","rawCodes":[1,4372608708],"type":"EXC_BREAKPOINT","signal":"SIGTRAP"},

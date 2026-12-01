@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "pinky-companion"
+rootProject.name = "automan-companion"
 include(":app")

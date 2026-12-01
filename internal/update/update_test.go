@@ -68,12 +68,12 @@ const feedJSON = `{
   "version": "2026.1107.2",
   "tag": "v2026.1107.2",
   "date": "2026-11-07T10:00:00Z",
-  "notes": "- Faster mirroring\n- Pinky updates itself",
+  "notes": "- Faster mirroring\n- Automan updates itself",
   "assets": {
-    "darwin-arm64": {"url": "https://github.com/DIYgod/pinky/releases/download/v2026.1107.2/pinky-2026.1107.2-darwin-arm64.zip", "sha256": "%s", "size": 42},
-    "darwin-amd64": {"url": "http://example.com/Pinky.zip", "sha256": "%s", "size": 42},
-    "windows-amd64": {"url": "https://example.com/Pinky-Setup.exe", "sha256": "abc", "size": 42},
-    "linux-amd64": {"url": "https://example.com/pinky.tar.gz", "sha256": "%s", "size": 0}
+    "darwin-arm64": {"url": "https://github.com/zero-agentic/automan/releases/download/v2026.1107.2/automan-2026.1107.2-darwin-arm64.zip", "sha256": "%s", "size": 42},
+    "darwin-amd64": {"url": "http://example.com/Automan.zip", "sha256": "%s", "size": 42},
+    "windows-amd64": {"url": "https://example.com/Automan-Setup.exe", "sha256": "abc", "size": 42},
+    "linux-amd64": {"url": "https://example.com/automan.tar.gz", "sha256": "%s", "size": 0}
   }
 }`
 
@@ -113,10 +113,10 @@ func TestParseFeed(t *testing.T) {
 
 func TestFeedURL(t *testing.T) {
 	t.Setenv(FeedEnv, "")
-	if got := FeedURL(); got != "https://github.com/DIYgod/pinky/releases/latest/download/latest.json" {
+	if got := FeedURL(); got != "https://github.com/zero-agentic/automan/releases/latest/download/latest.json" {
 		t.Errorf("FeedURL = %s", got)
 	}
-	if got := ReleasePage("v2026.1107.2"); got != "https://github.com/DIYgod/pinky/releases/tag/v2026.1107.2" {
+	if got := ReleasePage("v2026.1107.2"); got != "https://github.com/zero-agentic/automan/releases/tag/v2026.1107.2" {
 		t.Errorf("ReleasePage = %s", got)
 	}
 	t.Setenv(FeedEnv, "http://127.0.0.1:9/latest.json")
@@ -133,11 +133,11 @@ func feedServer(t *testing.T, version string, asset []byte) (*httptest.Server, *
 	var srv *httptest.Server
 	mux.HandleFunc("/latest.json", func(w http.ResponseWriter, r *http.Request) {
 		*hits++
-		if !strings.HasPrefix(r.UserAgent(), "Pinky/") {
+		if !strings.HasPrefix(r.UserAgent(), "Automan/") {
 			t.Errorf("User-Agent %q", r.UserAgent())
 		}
 		fmt.Fprintf(w, `{"version": %q, "tag": "v%s", "notes": "- New", "assets": {%q: {"url": %q, "sha256": %q, "size": %d}}}`,
-			version, version, Platform(), srv.URL+"/download/v"+version+"/Pinky.zip", sum(asset), len(asset))
+			version, version, Platform(), srv.URL+"/download/v"+version+"/Automan.zip", sum(asset), len(asset))
 	})
 	mux.HandleFunc("/download/", func(w http.ResponseWriter, r *http.Request) { w.Write(asset) })
 	mux.HandleFunc("/redirect/latest.json", func(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +149,7 @@ func feedServer(t *testing.T, version string, asset []byte) (*httptest.Server, *
 }
 
 func TestCheck(t *testing.T) {
-	asset := []byte("a zip of Pinky.app")
+	asset := []byte("a zip of Automan.app")
 	srv, hits := feedServer(t, "2026.1107.2", asset)
 	u := &Updater{Version: "2026.1107.1", Feed: srv.URL + "/redirect/latest.json"}
 	r, err := u.Check(context.Background())
@@ -211,10 +211,10 @@ func TestCheckFailures(t *testing.T) {
 }
 
 func TestDownload(t *testing.T) {
-	asset := []byte(strings.Repeat("pinky", 50000))
+	asset := []byte(strings.Repeat("automan", 50000))
 	srv, _ := feedServer(t, "2026.1107.2", asset)
 	dir := t.TempDir()
-	a := Asset{URL: srv.URL + "/download/v2026.1107.2/Pinky.zip", SHA256: sum(asset), Size: int64(len(asset))}
+	a := Asset{URL: srv.URL + "/download/v2026.1107.2/Automan.zip", SHA256: sum(asset), Size: int64(len(asset))}
 	var last, calls int64
 	file, err := Download(context.Background(), NewClient(), a, dir, "1.0.0", func(done, total int64) {
 		calls++
@@ -226,7 +226,7 @@ func TestDownload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(file) != "Pinky.zip" || last != a.Size || calls == 0 {
+	if filepath.Base(file) != "Automan.zip" || last != a.Size || calls == 0 {
 		t.Errorf("file %s, progress %d (%d calls)", file, last, calls)
 	}
 	if err := VerifyFile(file, a); err != nil {
@@ -257,9 +257,9 @@ func TestDownload(t *testing.T) {
 
 func TestAssetName(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://x/releases/download/v1/Pinky-1-arm64.zip": "Pinky-1-arm64.zip",
-		"https://x/":                    "pinky-update",
-		"https://x/.hidden":             "pinky-update",
+		"https://x/releases/download/v1/Automan-1-arm64.zip": "Automan-1-arm64.zip",
+		"https://x/":                    "automan-update",
+		"https://x/.hidden":             "automan-update",
 		"https://x/a%2F..%2F..%2Fevil":  "evil",
 		"https://x/dl?name=../../x.zip": "dl",
 	} {
@@ -279,7 +279,7 @@ All notable changes.
 
 ## 2026.1201.1 (2026-12-01)
 
-- Pinky updates the companion app by itself
+- Automan updates the companion app by itself
 
 ## 2026.1107.2 (2026-11-07)
 
@@ -296,7 +296,7 @@ func TestChangelog(t *testing.T) {
 	if len(es) != 3 {
 		t.Fatalf("entries: %+v", es)
 	}
-	if es[0].Version != "2026.1201.1" || es[0].Date.Format("2006-01-02") != "2026-12-01" || es[0].Body != "- Pinky updates the companion app by itself" {
+	if es[0].Version != "2026.1201.1" || es[0].Date.Format("2006-01-02") != "2026-12-01" || es[0].Body != "- Automan updates the companion app by itself" {
 		t.Errorf("first: %+v", es[0])
 	}
 	if es[2].Version != "2026.1107.1" || es[2].Date.IsZero() {
@@ -320,16 +320,16 @@ func TestChangelog(t *testing.T) {
 
 func TestTranslate(t *testing.T) {
 	es := ParseChangelog(changelog)
-	zh := ParseChangelog("# 更新日志\n\n## 2026.1201.1 (2026-12-01)\n\n- Pinky 会自己更新手机上的 companion 应用\n\n## 2026.1107.2 (2026-11-07)\n\n")
+	zh := ParseChangelog("# 更新日志\n\n## 2026.1201.1 (2026-12-01)\n\n- Automan 会自己更新手机上的 companion 应用\n\n## 2026.1107.2 (2026-11-07)\n\n")
 	got := Translate(Since(es, "2026.1107.1", "2026.1201.1"), zh)
-	if len(got) != 2 || got[0].Body != "- Pinky 会自己更新手机上的 companion 应用" || got[1].Body != es[1].Body || !got[0].Date.Equal(es[0].Date) {
+	if len(got) != 2 || got[0].Body != "- Automan 会自己更新手机上的 companion 应用" || got[1].Body != es[1].Body || !got[0].Date.Equal(es[0].Date) {
 		t.Errorf("Translate: %+v", got)
 	}
-	if es[0].Body != "- Pinky updates the companion app by itself" {
+	if es[0].Body != "- Automan updates the companion app by itself" {
 		t.Errorf("Translate changed the entries: %+v", es[0])
 	}
 	md := Markdown(got[:1], func(d time.Time) string { return d.Format("2006 年 1 月 2 日") })
-	if md != "### 2026.1201.1 · 2026 年 12 月 1 日\n\n- Pinky 会自己更新手机上的 companion 应用" {
+	if md != "### 2026.1201.1 · 2026 年 12 月 1 日\n\n- Automan 会自己更新手机上的 companion 应用" {
 		t.Errorf("Markdown:\n%s", md)
 	}
 }
@@ -452,7 +452,7 @@ func TestDownloadStalls(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	a := Asset{URL: srv.URL + "/Pinky.zip", SHA256: sum([]byte("x")), Size: 1000}
+	a := Asset{URL: srv.URL + "/Automan.zip", SHA256: sum([]byte("x")), Size: 1000}
 	start := time.Now()
 	_, err := Download(context.Background(), NewClient(), a, t.TempDir(), "1.0.0", nil)
 	if !errors.Is(err, ErrStalled) {

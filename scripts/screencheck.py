@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Screen-on check of Pinky's window: the New agent card, an approval in the
+"""Screen-on check of Automan's window: the New agent card, an approval in the
 main window and in the floating panel, taking over from the mirror, handing
-back, and Stop all. It drives build/pinky-e2e through MyGo's automation
+back, and Stop all. It drives build/automan-e2e through MyGo's automation
 socket and acts as the agent over MCP, on an emulator only.
 
 Run it with the screen on and unlocked (a locked Mac stops drawing windows),
 after `make e2e`, holding the emulator:
 
-    scripts/devlock.sh emulator-5560 scripts/screencheck.py . /tmp/pinky-check
+    scripts/devlock.sh emulator-5560 scripts/screencheck.py . /tmp/automan-check
 
 It turns the emulator's Airplane mode on and back off. Captures and a log go
 to OUTDIR.
@@ -27,7 +27,7 @@ REPO, OUT = sys.argv[1], sys.argv[2]
 SERIAL = sys.argv[3] if len(sys.argv) > 3 else "emulator-5560"
 HOME = "/tmp/pk-check"
 SOCK = HOME + "/auto.sock"
-BIN = os.path.join(REPO, "build/pinky-e2e")
+BIN = os.path.join(REPO, "build/automan-e2e")
 os.makedirs(OUT, exist_ok=True)
 results = []
 
@@ -130,14 +130,14 @@ def wait_for(fn, what, timeout=20):
 
 
 def menu(path):
-    auto("menu", {"window": win_id("Pinky"), "path": path})
+    auto("menu", {"window": win_id("Automan"), "path": path})
 
 
 # --- MCP agent ---------------------------------------------------------------
 
 class Agent:
     def __init__(self, name):
-        env = dict(os.environ, PINKY_HOME=HOME)
+        env = dict(os.environ, AUTOMAN_HOME=HOME)
         self.p = subprocess.Popen([BIN, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
         self.id = 0
@@ -225,14 +225,14 @@ def main():
     os.makedirs(HOME)
     # The check finds controls by their English labels, whatever the Mac's
     # language is.
-    env = dict(os.environ, PINKY_HOME=HOME, PINKY_DEVICES=SERIAL, MYGO_AUTOMATION=SOCK, MYGO_LOCALE="en")
+    env = dict(os.environ, AUTOMAN_HOME=HOME, AUTOMAN_DEVICES=SERIAL, MYGO_AUTOMATION=SOCK, MYGO_LOCALE="en")
     app = subprocess.Popen([BIN, "--approval-timeout", "120s"], env=env,
                            stdout=open(os.path.join(OUT, "app.log"), "w"), stderr=subprocess.STDOUT)
     try:
-        if not wait_for(lambda: os.path.exists(SOCK) and win_id("Pinky"), "the window", 30):
+        if not wait_for(lambda: os.path.exists(SOCK) and win_id("Automan"), "the window", 30):
             result("app starts", False)
             return
-        main_w = win_id("Pinky")
+        main_w = win_id("Automan")
         menu(["Debug", "Show Main Window"])
         dev = wait_for(lambda: find(main_w, "screen, live"), "the phone's mirror", 40)
         result("phone and mirror shown", bool(dev))
@@ -275,7 +275,7 @@ def main():
             menu(["Debug", "Hide Main Window"])
             time.sleep(1)
             call = ag.background("phone_tap", {"ref": air})
-            panel = wait_for(lambda: windows().get("Pinky approval", {}).get("visible") and win_id("Pinky approval"), "the panel", 20)
+            panel = wait_for(lambda: windows().get("Automan approval", {}).get("visible") and win_id("Automan approval"), "the panel", 20)
             allow = wait_for(lambda: find(panel, "Allow", "button"), "Allow in the panel", 20) if panel else None
             if panel:
                 capture(panel, "04-panel")

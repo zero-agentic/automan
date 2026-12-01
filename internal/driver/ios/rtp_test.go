@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func rtpPkt(marker bool, pt uint8, seq uint16, ts uint32, payload []byte) []byte {

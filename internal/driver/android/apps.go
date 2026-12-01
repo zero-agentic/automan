@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
 )
 
 // systemNames names packages that have no launcher entry but often own

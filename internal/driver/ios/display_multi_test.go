@@ -111,7 +111,7 @@ func TestParseDisplaysActiveWins(t *testing.T) {
 	}
 }
 
-// While no display is lit (the phone asleep), Pinky stays on the display
+// While no display is lit (the phone asleep), Automan stays on the display
 // it showed rather than move to the primary one.
 func TestParseDisplayInfoKeepsWhileDark(t *testing.T) {
 	dark := map[string]any{
@@ -132,7 +132,7 @@ func TestParseDisplayInfoKeepsWhileDark(t *testing.T) {
 			t.Errorf("keep %q: showed %d, want %d", c.keep, di.Screen.DisplayID, c.want)
 		}
 	}
-	// Once one lights up, Pinky moves to it.
+	// Once one lights up, Automan moves to it.
 	di, _ := parseDisplayInfo(duoReply(true, false), outerKey)
 	if di.Screen.DisplayID != 1 {
 		t.Errorf("lit inner display: showed %d", di.Screen.DisplayID)
@@ -178,7 +178,7 @@ func TestChooseDisplayExternalLast(t *testing.T) {
 
 // A phone streaming its screen makes a wireless display for the stream
 // (seen on the iPhone 13 mini, id 2, 1136x2448). Should the display info
-// list it, the phone still has one screen: Pinky stays on it, dark or
+// list it, the phone still has one screen: Automan stays on it, dark or
 // not, and never asks a stream of the wireless one.
 func TestStreamDisplayNotOwn(t *testing.T) {
 	for _, kind := range []any{"wireless", "Virtual", map[string]any{"wireless": map[string]any{}}} {
@@ -260,7 +260,7 @@ func TestStreamDisplays(t *testing.T) {
 		{"nothing listed", nil, 0, false, []int{1}},
 		{"one display without an id (iOS 27.0)", one(nil), 0, false, []int{1}},
 		{"one display with id 1", one(map[string]any{"displayId": 1}), 1, false, []int{1}},
-		// As before Pinky knew of displays: 1 first, then its own id.
+		// As before Automan knew of displays: 1 first, then its own id.
 		{"one display with another id", one(map[string]any{"displayId": int64(5)}), 5, false, []int{1, 5}},
 		{"folded", duo, 2, false, []int{2, 1}},
 		{"unfolded", parseDisplays(duoReply(true, false)), 1, false, []int{1, 2}},
@@ -302,7 +302,7 @@ func TestDescribeDisplays(t *testing.T) {
 }
 
 // The single display phones have had so far: the reply without ids that
-// iOS 27.0 sends keeps the display Pinky always showed.
+// iOS 27.0 sends keeps the display Automan always showed.
 func TestParseDisplayInfoSingleUnchanged(t *testing.T) {
 	out := map[string]any{"displays": []any{map[string]any{
 		"primary":            true,

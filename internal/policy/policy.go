@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Decision is a rule's verdict. A larger value is stricter.

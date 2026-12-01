@@ -8,11 +8,11 @@ import (
 	mg "github.com/egoist/mygo/ui"
 )
 
-// In test builds, PINKY_E2E_URLS names a file that the addresses the app
+// In test builds, AUTOMAN_E2E_URLS names a file that the addresses the app
 // would open in the browser are appended to instead, such as Send
 // Feedback's new GitHub issue.
 func init() {
-	path := os.Getenv("PINKY_E2E_URLS")
+	path := os.Getenv("AUTOMAN_E2E_URLS")
 	if path == "" {
 		return
 	}

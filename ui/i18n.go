@@ -5,10 +5,10 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 )
 
-// The client's words are in the catalogs of cmd/pinky/locales, one
+// The client's words are in the catalogs of cmd/automan/locales, one
 // function per message (see docs/notes/client.md, "i18n"). These helpers
 // name the policy's rules and join lists in the language the app shows;
 // internal/gwtext says the gateway's English steps, approvals and status lines

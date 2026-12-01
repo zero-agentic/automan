@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // shotPhone is a fakePhone that can also show the pad in a screenshot.

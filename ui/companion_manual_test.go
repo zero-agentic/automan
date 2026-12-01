@@ -7,12 +7,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// TestCompanionManual: a phone that does not let Pinky turn the app's
+// TestCompanionManual: a phone that does not let Automan turn the app's
 // service on (vivo's OriginOS 6, GitHub issue #94) gets words that say so
 // and where the person turns it on, and no Turn on button, on its card, in
 // its checkup and on its line in Settings › Phones.
@@ -67,17 +67,17 @@ func TestCompanionManual(t *testing.T) {
 }
 
 // An install whose service then cannot come on, because the phone ignored
-// Pinky's change, says why; once the phone's state says it too, the card
+// Automan's change, says why; once the phone's state says it too, the card
 // does not repeat it in red.
 func TestCompanionInstallOnAPhoneThatIgnoresTheChange(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.api.SetInstallError("pixel-9", &driver.CompanionStartError{Reason: driver.CompanionStartSettingIgnored,
-		Detail: "the phone took the change to enabled_accessibility_services without an error but did not keep Pinky's entry in it"})
+		Detail: "the phone took the change to enabled_accessibility_services without an error but did not keep Automan's entry in it"})
 	ta.sync()
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the card", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
-	if err := tt.Click("Install Pinky on Pixel 9"); err != nil {
+	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the install to fail", func() bool { tt.Frame(); return ta.comp.err["pixel-9"] != "" })

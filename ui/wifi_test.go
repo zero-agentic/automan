@@ -12,13 +12,13 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// foundApp is a client with an iPad that Pinky found on Wi-Fi.
+// foundApp is a client with an iPad that Automan found on Wi-Fi.
 func foundApp(t *testing.T, hold bool) (*testApp, string) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: hold})
 	id := ta.api.FindOnWiFi()
@@ -27,7 +27,7 @@ func foundApp(t *testing.T, hold bool) (*testApp, string) {
 }
 
 // TestFoundOnWiFiPage: the page of an iPad found on Wi-Fi says what it is
-// and why Pinky waits; Use sets it up, and the steps follow it.
+// and why Automan waits; Use sets it up, and the steps follow it.
 func TestFoundOnWiFiPage(t *testing.T) {
 	ta, id := foundApp(t, true)
 	ta.sel = id
@@ -148,15 +148,15 @@ func TestTrustOverWiFi(t *testing.T) {
 
 // TestWiFiScreenshots draws a phone found on Wi-Fi (its page, Settings ›
 // Phones and Add phone › iPhone), in each of the client's languages, into
-// $PINKY_SCREENSHOTS:
+// $AUTOMAN_SCREENSHOTS:
 //
-//	PINKY_SCREENSHOTS=dir go test ./ui -run TestWiFiScreenshots
+//	AUTOMAN_SCREENSHOTS=dir go test ./ui -run TestWiFiScreenshots
 func TestWiFiScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
-	dark := os.Getenv("PINKY_SCREENSHOTS_DARK") != ""
+	dark := os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != ""
 	for _, lang := range testLanguages() {
 		short := langShort(lang)
 		inLanguage(t, lang)
@@ -210,7 +210,7 @@ func TestWiFiScreenshots(t *testing.T) {
 }
 
 // TestLockedOnWiFiPage: an iPad locked on Wi-Fi says to unlock it, and why
-// Pinky waits.
+// Automan waits.
 func TestLockedOnWiFiPage(t *testing.T) {
 	ta, id := foundApp(t, true)
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupUnlock, Detail: "Unlock the iPhone."})
@@ -224,7 +224,7 @@ func TestLockedOnWiFiPage(t *testing.T) {
 	}
 }
 
-// TestConnectingPage: a phone Pinky is opening, or moving to Wi-Fi, says so
+// TestConnectingPage: a phone Automan is opening, or moving to Wi-Fi, says so
 // on its page, in its header and in Settings, and offers no Take over.
 func TestConnectingPage(t *testing.T) {
 	ta, id := foundApp(t, true)
@@ -243,10 +243,13 @@ func TestConnectingPage(t *testing.T) {
 	tt.Frame()
 	mustHave(t, tt, "Connecting to Sam's iPad…")
 	// A task moves the phone to the helper, and back.
-	ta.api.SetConnecting(id, "Switching to Pinky on the iPhone")
-	ta.waitFor(t, "the iPad switching", func() bool { d := ta.device(id); return d != nil && d.StatusLine == "Switching to Pinky on the iPhone" })
+	ta.api.SetConnecting(id, "Switching to Automan on the iPhone")
+	ta.waitFor(t, "the iPad switching", func() bool {
+		d := ta.device(id)
+		return d != nil && d.StatusLine == "Switching to Automan on the iPhone"
+	})
 	tt.Frame()
-	mustHave(t, tt, "Connecting to Sam's iPad through Pinky on the iPhone…")
+	mustHave(t, tt, "Connecting to Sam's iPad through Automan on the iPhone…")
 	ta.api.SetConnecting(id, "Switching to CoreDevice")
 	ta.waitFor(t, "the iPad switching back", func() bool { d := ta.device(id); return d != nil && d.StatusLine == "Switching to CoreDevice" })
 	tt.Frame()
@@ -316,7 +319,7 @@ func TestLostOnWiFiPage(t *testing.T) {
 }
 
 // TestLostOnWiFiCard: while an agent's task waits for a phone the device
-// service lost, the card Pinky opens by itself (and notifies) is in the
+// service lost, the card Automan opens by itself (and notifies) is in the
 // person's language, the flyout row says what to do, and the card has the
 // restart, which asks first; not when the page beside shows that phone
 // with its own.
@@ -413,7 +416,7 @@ func TestOwnHotspotPage(t *testing.T) {
 	mustHave(t, tt, "个人热点上找不到") // the gateway's status line, translated
 	inLanguage(t, "en", tt)
 
-	// Add phone › iPhone follows the phone, which waits at Pinky's step.
+	// Add phone › iPhone follows the phone, which waits at Automan's step.
 	ta.page = pageAddPhone
 	ta.add.reset(ta.app)
 	ta.add.step = "iphone"
@@ -427,7 +430,7 @@ func TestOwnHotspotPage(t *testing.T) {
 }
 
 // TestChangedOnWiFiPage: the page of an Android phone whose connection over
-// the network lacks Pinky's mark says so; Trust this phone asks first, and
+// the network lacks Automan's mark says so; Trust this phone asks first, and
 // only then tells the gateway.
 func TestChangedOnWiFiPage(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50})
@@ -474,7 +477,7 @@ func TestFoundAndroidWords(t *testing.T) {
 }
 
 // TestQuietRestartSwitch: on a Mac, Settings › Phones has the switch that
-// lets Pinky restart the device service without a password, off at first.
+// lets Automan restart the device service without a password, off at first.
 // Turning it on and off each go to the gateway with the reason macOS shows
 // in its request for the password; declined, it stays as it was, without
 // a notice. Once on, the lost phone's page says no password is needed.

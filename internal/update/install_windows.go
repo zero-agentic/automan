@@ -17,11 +17,11 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// uninstallKey is the entry of Pinky's installer in Settings › Apps (MyGo's
+// uninstallKey is the entry of Automan's installer in Settings › Apps (MyGo's
 // NSIS installer names it by the app's identifier).
 const uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\` + BundleID
 
-// installLocation is the folder Pinky's installer installed into, as
+// installLocation is the folder Automan's installer installed into, as
 // Settings › Apps knows it, or "".
 var installLocation = func() string {
 	k, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey, registry.QUERY_VALUE)
@@ -35,7 +35,7 @@ var installLocation = func() string {
 	}
 	dir = strings.Trim(strings.TrimSpace(dir), `"`)
 	// The installer keeps the folder as it was given, which may use short
-	// names (C:\Users\RUNNER~1\…); the running Pinky.exe's path has the long
+	// names (C:\Users\RUNNER~1\…); the running Automan.exe's path has the long
 	// ones.
 	if long, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = long
@@ -43,7 +43,7 @@ var installLocation = func() string {
 	return dir
 }
 
-// locate on Windows: a Pinky that Pinky's installer installed (where
+// locate on Windows: a Automan that Automan's installer installed (where
 // Settings › Apps says) updates itself by running the release's installer
 // quietly; any other copy, such as the portable zip, downloads the
 // installer for the person.
@@ -51,15 +51,15 @@ func locate(exe string) Location {
 	return setupLocation(exe, installLocation(), writableDir)
 }
 
-// SetupInstaller updates a Pinky that Pinky's installer put in Dir: it runs
-// the release's installer quietly once Pinky has quit, starts the new
+// SetupInstaller updates a Automan that Automan's installer put in Dir: it runs
+// the release's installer quietly once Automan has quit, starts the new
 // version and keeps the old files until it is up (helper.go).
 type SetupInstaller struct {
-	// Dir is the install folder, %LOCALAPPDATA%\Programs\Pinky.
+	// Dir is the install folder, %LOCALAPPDATA%\Programs\Automan.
 	Dir string
-	// Exe is the running Pinky.exe, which the helper runs a copy of.
+	// Exe is the running Automan.exe, which the helper runs a copy of.
 	Exe string
-	// Log is the helper's log file; "" is pinky-update.log in the
+	// Log is the helper's log file; "" is automan-update.log in the
 	// temporary folder.
 	Log string
 	// PID is the process the helper waits for; 0 is this one.
@@ -77,12 +77,12 @@ func NewInstaller(l Location, logFile string, log *slog.Logger) (Installer, erro
 		if l.Problem != "" {
 			return nil, errors.New(l.Problem)
 		}
-		return nil, errors.New("this copy of Pinky wasn't installed by Pinky's installer, so it can't replace itself")
+		return nil, errors.New("this copy of Automan wasn't installed by Automan's installer, so it can't replace itself")
 	}
 	return &SetupInstaller{Dir: l.App, Exe: l.Exe, Log: logFile, Logger: log}, nil
 }
 
-// Stage puts the release's installer and a copy of this Pinky.exe, which
+// Stage puts the release's installer and a copy of this Automan.exe, which
 // runs the helper, in a work folder next to the install folder (on its
 // volume, so that the helper moves files with renames).
 func (s *SetupInstaller) Stage(ctx context.Context, file string, r Release) (Staged, error) {
@@ -94,7 +94,7 @@ func (s *SetupInstaller) Stage(ctx context.Context, file string, r Release) (Sta
 		return nil, fmt.Errorf("cannot write next to %s: %w", s.Dir, err)
 	}
 	st := &stagedSetup{in: s, work: work, version: r.Version,
-		setup: filepath.Join(work, filepath.Base(file)), helper: filepath.Join(work, "pinky-update.exe")}
+		setup: filepath.Join(work, filepath.Base(file)), helper: filepath.Join(work, "automan-update.exe")}
 	if err := moveFile(file, st.setup); err != nil {
 		st.Discard()
 		return nil, err
@@ -126,7 +126,7 @@ func (st *stagedSetup) Swap(opt StartOptions) error {
 	}
 	logPath := s.Log
 	if logPath == "" {
-		logPath = filepath.Join(os.TempDir(), "pinky-update.log")
+		logPath = filepath.Join(os.TempDir(), "automan-update.log")
 	}
 	wait := s.LaunchWait
 	if wait <= 0 {
@@ -140,7 +140,7 @@ func (st *stagedSetup) Swap(opt StartOptions) error {
 	p, err := startDetached(func() *exec.Cmd {
 		cmd := exec.Command(st.helper, "update-helper", job)
 		cmd.Dir = st.work
-		// The helper is a Pinky.exe: MyGo's automation, in e2e builds,
+		// The helper is a Automan.exe: MyGo's automation, in e2e builds,
 		// would take the socket the new version listens on.
 		cmd.Env = withoutVar(os.Environ(), "MYGO_AUTOMATION")
 		return cmd
@@ -149,14 +149,14 @@ func (st *stagedSetup) Swap(opt StartOptions) error {
 		return fmt.Errorf("start the update helper: %w", err)
 	}
 	if s.Logger != nil {
-		s.Logger.Info("update: staged; installing once Pinky exits", "from", from, "to", st.version, "work", st.work, "helper", p.Pid)
+		s.Logger.Info("update: staged; installing once Automan exits", "from", from, "to", st.version, "work", st.work, "helper", p.Pid)
 	}
 	return p.Release()
 }
 
 func (st *stagedSetup) Discard() { os.RemoveAll(st.work) }
 
-// RunHelper is `pinky update-helper <job.json>`: it installs an update
+// RunHelper is `automan update-helper <job.json>`: it installs an update
 // the app staged, once the app has quit (helper.go).
 func RunHelper(jobFile string) error {
 	j, err := readJob(jobFile)
@@ -167,7 +167,7 @@ func RunHelper(jobFile string) error {
 		exited:   processExited,
 		install:  runSetup,
 		version:  fileVersion,
-		start:    startPinky,
+		start:    startAutoman,
 		watch:    watchProcess,
 		snapshot: snapshotUninstall,
 	})
@@ -175,7 +175,7 @@ func RunHelper(jobFile string) error {
 
 // startDetached starts a command that outlives this process and the job
 // object it may run in (a terminal's, an agent's), where the job allows
-// that. hide starts it hidden, which suits the helper; Pinky itself must
+// that. hide starts it hidden, which suits the helper; Automan itself must
 // not get it, as Windows would apply it to its window's first showing.
 func startDetached(mk func() *exec.Cmd, hide bool) (*os.Process, error) {
 	flags := []uint32{windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_BREAKAWAY_FROM_JOB, windows.CREATE_NEW_PROCESS_GROUP}
@@ -201,7 +201,7 @@ func processExited(pid int, d time.Duration) bool {
 	return err == nil && ev == windows.WAIT_OBJECT_0
 }
 
-// runSetup runs Pinky's installer quietly into dir. /D= must come last and
+// runSetup runs Automan's installer quietly into dir. /D= must come last and
 // unquoted, even with spaces, so the command line is written out.
 func runSetup(ctx context.Context, setup, dir string) error {
 	cmd := exec.CommandContext(ctx, setup)
@@ -247,9 +247,9 @@ func fileVersion(exe string) (string, error) {
 	return v, nil
 }
 
-// startPinky starts Pinky.exe from its folder with its arguments and
-// Pinky's own variables.
-func startPinky(exe string, args, env []string) (helperProc, error) {
+// startAutoman starts Automan.exe from its folder with its arguments and
+// Automan's own variables.
+func startAutoman(exe string, args, env []string) (helperProc, error) {
 	var cmd *exec.Cmd
 	p, err := startDetached(func() *exec.Cmd {
 		cmd = exec.Command(exe, args...)
@@ -292,7 +292,7 @@ type winProc struct {
 func (w *winProc) Done() <-chan struct{} { return w.done }
 func (w *winProc) Kill() error           { return w.kill() }
 
-// snapshotUninstall saves the values of Pinky's entry in Settings › Apps,
+// snapshotUninstall saves the values of Automan's entry in Settings › Apps,
 // which the installer writes (DisplayVersion among them), and returns what
 // writes them back.
 func snapshotUninstall() func() error {

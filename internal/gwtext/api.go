@@ -1,11 +1,11 @@
 // Package gwtext says the gateway's English words in the language the app
-// shows (i18n.Locale, with the catalogs of cmd/pinky/locales): steps,
-// approvals and status lines. Desktop Pinky shows them through it, and so
+// shows (i18n.Locale, with the catalogs of cmd/automan/locales): steps,
+// approvals and status lines. Desktop Automan shows them through it, and so
 // do the cores on the phones, which add them to the state their screens
 // read. What goes to agents and logs stays the gateway's English.
 package gwtext
 
-import "github.com/DIYgod/pinky/internal/gateway"
+import "github.com/zero-agentic/automan/internal/gateway"
 
 // Step says a step's first line.
 func Step(s string) string { return stepText(s) }
@@ -28,7 +28,7 @@ func NeedDetail(n gateway.NeedView) string { return needDetail(n) }
 // StatusLine is a phone's status line.
 func StatusLine(d gateway.DeviceView) string { return statusLine(d) }
 
-// WhereProblem says what is wrong with where Pinky runs from.
+// WhereProblem says what is wrong with where Automan runs from.
 func WhereProblem(p string) string { return whereProblem(p) }
 
 // Imperative turns a step's past tense into what was asked, in English:

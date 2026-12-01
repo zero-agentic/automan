@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/xpc"
 	"github.com/google/uuid"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // cdService is a connection to one CoreDevice RemoteXPC service. Requests run

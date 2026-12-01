@@ -10,22 +10,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// TestSimProvider drives a booted Simulator the way Pinky does: it builds
+// TestSimProvider drives a booted Simulator the way Automan does: it builds
 // WebDriverAgent with the Mac's Xcode (downloading its source when
-// PINKY_SIM_DIR has none), starts it on the Simulator, opens Settings and
+// AUTOMAN_SIM_DIR has none), starts it on the Simulator, opens Settings and
 // goes home.
 //
-//	PINKY_SIM_UDID=<udid> PINKY_SIM_DIR=<folder to keep the build in> \
+//	AUTOMAN_SIM_UDID=<udid> AUTOMAN_SIM_DIR=<folder to keep the build in> \
 //	  go test -tags wdasim -count=1 -v -run TestSimProvider ./internal/driver/ios/
 func TestSimProvider(t *testing.T) {
-	udid := os.Getenv("PINKY_SIM_UDID")
+	udid := os.Getenv("AUTOMAN_SIM_UDID")
 	if udid == "" {
-		t.Skip("PINKY_SIM_UDID not set")
+		t.Skip("AUTOMAN_SIM_UDID not set")
 	}
-	dir := os.Getenv("PINKY_SIM_DIR")
+	dir := os.Getenv("AUTOMAN_SIM_DIR")
 	if dir == "" {
 		dir = t.TempDir()
 	}

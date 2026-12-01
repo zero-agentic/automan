@@ -258,7 +258,7 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	}
 	// OpenCode's services get their session header on Responses too.
 	r := newResponses(Config{Provider: OpenAI, Model: "m", BaseURL: "https://opencode.ai/zen/v1"}, "k", http.DefaultClient, "s", nil)
-	if !strings.HasPrefix(r.session, "pinky-") {
+	if !strings.HasPrefix(r.session, "automan-") {
 		t.Errorf("session %q", r.session)
 	}
 }

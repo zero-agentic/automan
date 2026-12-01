@@ -8,21 +8,21 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // TestCheckupScreenshots draws Add phone's Android steps for every brand,
 // and checkups, in each of the client's languages, into
-// $PINKY_SCREENSHOTS:
+// $AUTOMAN_SCREENSHOTS:
 //
-//	PINKY_SCREENSHOTS=dir go test ./ui -run TestCheckupScreenshots
+//	AUTOMAN_SCREENSHOTS=dir go test ./ui -run TestCheckupScreenshots
 func TestCheckupScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
-	dark := os.Getenv("PINKY_SCREENSHOTS_DARK") != ""
+	dark := os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != ""
 	for _, lang := range testLanguages() {
 		short := langShort(lang)
 		shoot := func(name string, view func(*mg.Context), w, h int) {

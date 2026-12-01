@@ -12,11 +12,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // helperTeams are teams a Mac signs for in the tests: one with a name, and
@@ -36,7 +36,7 @@ func exampleTeams(n int) []driver.HelperTeam {
 // wideTeam is a team whose button is wider than the default window's page.
 var wideTeam = driver.HelperTeam{ID: "WIDE012345", Name: "Guangdong Example Intelligent Manufacturing Technology Co., Ltd."}
 
-// installApp is helperApp on a Mac with Xcode: Pinky installs the helper
+// installApp is helperApp on a Mac with Xcode: Automan installs the helper
 // from its window.
 func installApp(t *testing.T) (*testApp, string) {
 	t.Helper()
@@ -67,7 +67,7 @@ func installed(t *testing.T, ta *testApp, id, name string) {
 // the phone has to be unlocked; once done, the phone is online.
 func TestIPhoneHelperInstallFromPage(t *testing.T) {
 	ta, id := installApp(t)
-	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, Detail: "Pinky is not installed on this iPhone."})
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, Detail: "Automan is not installed on this iPhone."})
 	ta.api.HoldHelper(true)
 	ta.sync()
 	name := ta.iphoneView(t).Info.Name
@@ -116,7 +116,7 @@ func TestIPhoneHelperInstallFails(t *testing.T) {
 	ta.reveal = func(p string) { revealed = p }
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper})
 	const why = "the developer certificate is not trusted on the phone"
-	const log = "/tmp/pinky/WebDriverAgent/helper-install.log"
+	const log = "/tmp/automan/WebDriverAgent/helper-install.log"
 	ta.api.SetHelperError(&driver.HelperInstallError{Fix: driver.HelperFixTrust, Err: errors.New(why), Hint: "Trust it on the phone.", Log: log})
 	ta.sync()
 	name := ta.iphoneView(t).Info.Name
@@ -148,7 +148,7 @@ func TestIPhoneHelperInstallFails(t *testing.T) {
 		t.Errorf("installs %+v", ta.api.HelperRuns())
 	}
 
-	// An agent holds the phone: Pinky does not take it away.
+	// An agent holds the phone: Automan does not take it away.
 	if got, _, _ := helperErrorWords(fmt.Errorf("installing: %w", gateway.ErrPhoneInUse), name); got != locales.HelperErrInUse(name) {
 		t.Errorf("in use: %q", got)
 	}
@@ -183,9 +183,9 @@ func TestIPhoneHelperInstallTeams(t *testing.T) {
 	}
 }
 
-// TestIPhoneHelperInstallLite: once Pinky installed its lite app (a free
+// TestIPhoneHelperInstallLite: once Automan installed its lite app (a free
 // Apple ID's), a dialog says what to do on the phone: install LocalDevVPN
-// from the App Store, give it Pinky's addresses and connect it. The steps
+// from the App Store, give it Automan's addresses and connect it. The steps
 // the install showed meanwhile are the usual ones.
 func TestIPhoneHelperInstallLite(t *testing.T) {
 	ta, id := installApp(t)
@@ -492,7 +492,7 @@ func TestIPhoneHelperRanOutHere(t *testing.T) {
 }
 
 // TestAddOlderIPhoneHelper: Add phone › older iPhone › helper installs it
-// on the iPhone Xcode finds, Pinky having found none, and goes back to the
+// on the iPhone Xcode finds, Automan having found none, and goes back to the
 // steps once done; without Xcode it says how. iPhone Mirroring is not
 // there yet, and says so.
 func TestAddOlderIPhoneHelper(t *testing.T) {
@@ -539,18 +539,18 @@ func TestAddOlderIPhoneHelper(t *testing.T) {
 }
 
 // TestIPhoneHelperInstallScreenshots draws installing the helper from the
-// window into $PINKY_SCREENSHOTS, in each of the client's languages: the
+// window into $AUTOMAN_SCREENSHOTS, in each of the client's languages: the
 // page of an iPhone without it, the install under way, a failure, the
 // reminder, the reminder asking which team, the checkup, and Add phone's
 // older iPhone:
 //
-//	PINKY_SCREENSHOTS=dir go test ./ui -run TestIPhoneHelperInstallScreenshots
+//	AUTOMAN_SCREENSHOTS=dir go test ./ui -run TestIPhoneHelperInstallScreenshots
 func TestIPhoneHelperInstallScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
-	dark := os.Getenv("PINKY_SCREENSHOTS_DARK") != ""
+	dark := os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != ""
 	ta, id := installApp(t)
 	shoot := func(name, lang string, size ...int) {
 		t.Helper()
@@ -574,7 +574,7 @@ func TestIPhoneHelperInstallScreenshots(t *testing.T) {
 		shoot("helper-teams-many-small", lang, 960, 620)
 		name := ta.iphoneView(t).Info.Name
 		text, detail, log := helperErrorWords(&driver.HelperInstallError{Fix: driver.HelperFixPasscode,
-			Err: errors.New("the iPhone asked for its passcode to run automation, and nobody entered it"), Log: "/Users/sam/Library/Application Support/Pinky/WebDriverAgent/helper-install.log"}, name)
+			Err: errors.New("the iPhone asked for its passcode to run automation, and nobody entered it"), Log: "/Users/sam/Library/Application Support/Automan/WebDriverAgent/helper-install.log"}, name)
 		ta.helper.runs[id] = &helperRun{err: text, detail: detail, log: log}
 		shoot("helper-failed", lang)
 

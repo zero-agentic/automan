@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/net/websocket"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestToPicture(t *testing.T) {

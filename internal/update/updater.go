@@ -18,7 +18,7 @@ import (
 // build (0.0.0-dev) or one without a release version.
 var ErrDevelopment = errors.New("development builds don't update themselves")
 
-// Updater checks the feed for the running Pinky and gets what it offers.
+// Updater checks the feed for the running Automan and gets what it offers.
 // Its methods may be called from any goroutine.
 type Updater struct {
 	// Version is the running version.
@@ -32,18 +32,18 @@ type Updater struct {
 	// API is GitHub's REST API, which the feed and the package are fetched
 	// through when their links fail (a 5xx, a timeout, no connection). ""
 	// is GitHubAPI for the default feed, and no fallback for another Feed
-	// or $PINKY_UPDATE_FEED.
+	// or $AUTOMAN_UPDATE_FEED.
 	API string
 	// Cache keeps a download while it is unpacked and checked.
 	Cache string
 	// Downloads is where a release the person installs by hand goes, such
 	// as ~/Downloads; "" is Cache.
 	Downloads string
-	// Location is where Pinky is installed; left empty, Where finds it
+	// Location is where Automan is installed; left empty, Where finds it
 	// with Locate the first time it is needed (which runs codesign, so
 	// not on the way to the window).
 	Location Location
-	// Installer replaces Pinky where the location can replace itself; nil
+	// Installer replaces Automan where the location can replace itself; nil
 	// is NewInstaller, whose helper logs to HelperLog.
 	Installer Installer
 	HelperLog string
@@ -57,7 +57,7 @@ type Updater struct {
 	locOnce sync.Once
 }
 
-// Where returns where Pinky is installed, looking it up once.
+// Where returns where Automan is installed, looking it up once.
 func (u *Updater) Where() Location {
 	u.locOnce.Do(func() {
 		u.mu.Lock()
@@ -68,7 +68,7 @@ func (u *Updater) Where() Location {
 			u.mu.Lock()
 			u.Location = l
 			u.mu.Unlock()
-			u.logger().Info("update: where Pinky runs", "app", l.App, "updates", l.Method, "problem", l.Problem)
+			u.logger().Info("update: where Automan runs", "app", l.App, "updates", l.Method, "problem", l.Problem)
 		}
 	})
 	u.mu.Lock()
@@ -141,7 +141,7 @@ func (u *Updater) platform() string {
 }
 
 // Check reads the feed and returns a newer release with a build for this
-// computer, or nil when Pinky is current. It returns ErrDevelopment for
+// computer, or nil when Automan is current. It returns ErrDevelopment for
 // development builds, without asking the feed.
 func (u *Updater) Check(ctx context.Context) (*Release, error) {
 	if !IsRelease(u.Version) {
@@ -169,7 +169,7 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 	}
 	a, ok := f.Asset(u.platform())
 	if !ok {
-		return nil, fmt.Errorf("Pinky %s is out, but %w (%s)", f.Version, ErrNoAsset, u.platform())
+		return nil, fmt.Errorf("Automan %s is out, but %w (%s)", f.Version, ErrNoAsset, u.platform())
 	}
 	return &Release{Feed: f, Asset: a}, nil
 }
@@ -183,7 +183,7 @@ type Prepared struct {
 	Staged  Staged
 }
 
-// MethodFor is how a release reaches this installation: Pinky replaces
+// MethodFor is how a release reaches this installation: Automan replaces
 // itself where it can; an installer runs only when the release's asset is
 // one (an .exe or .msi); anything else is downloaded for the person.
 func (u *Updater) MethodFor(r Release) Method {
@@ -203,21 +203,21 @@ func isInstaller(raw string) bool {
 	return strings.HasSuffix(name, ".exe") || strings.HasSuffix(name, ".msi")
 }
 
-// Prepare downloads a release and checks it. Where Pinky replaces itself it
+// Prepare downloads a release and checks it. Where Automan replaces itself it
 // also unpacks it next to the app and checks its signature, so that what
 // is left is the swap; elsewhere the file goes to Downloads.
 func (u *Updater) Prepare(ctx context.Context, r Release, progress func(done, total int64)) (*Prepared, error) {
 	loc := u.Where()
 	m := u.MethodFor(r)
 	if m == MethodManager {
-		return nil, fmt.Errorf("%s updates this Pinky: %s", loc.Manager, loc.Command)
+		return nil, fmt.Errorf("%s updates this Automan: %s", loc.Manager, loc.Command)
 	}
 	dir := u.Cache
 	if m == MethodDownload && u.Downloads != "" {
 		dir = u.Downloads
 	}
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), "pinky-updates")
+		dir = filepath.Join(os.TempDir(), "automan-updates")
 	}
 	log := u.logger()
 	log.Info("update: downloading", "version", r.Version, "url", r.Asset.URL, "size", r.Asset.Size)
@@ -253,7 +253,7 @@ func (u *Updater) Prepare(ctx context.Context, r Release, progress func(done, to
 	return p, nil
 }
 
-// Failed records that a version could not be installed, so Pinky does not
+// Failed records that a version could not be installed, so Automan does not
 // try it again by itself.
 func (u *Updater) Failed(version string, err error) {
 	u.Change(func(s *State) {

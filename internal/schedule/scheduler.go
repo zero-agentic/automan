@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Host runs scheduled tasks: desktop Pinky or Pinky on the phone.
+// Host runs scheduled tasks: desktop Automan or Automan on the phone.
 type Host interface {
 	// Check says whether the schedule's phone can take its task now: ""
 	// when it can, or why not, one of the Skip constants. SkipBusy and
@@ -24,7 +24,7 @@ type Host interface {
 
 // Defaults of a Scheduler.
 const (
-	// DefaultGrace: a time due longer ago than this, while Pinky was not
+	// DefaultGrace: a time due longer ago than this, while Automan was not
 	// running or the computer slept, is not run late but reported missed.
 	DefaultGrace = 30 * time.Minute
 	// DefaultWait: a time due while the phone is busy or in the person's
@@ -71,7 +71,7 @@ func (sc *Scheduler) Running() (string, bool) {
 	return sc.running, sc.running != ""
 }
 
-// Tick handles the times due at now: it reports those missed while Pinky
+// Tick handles the times due at now: it reports those missed while Automan
 // was not running, skips those the phone cannot take, and starts the task
 // of one in the background. It returns when to tick again: the next time
 // due, or soon while a time waits; zero when nothing is due again.
@@ -201,7 +201,7 @@ func (sc *Scheduler) Close() {
 
 // Loop ticks until Close: at each time due, at least every minute (the
 // computer may sleep, or its clock change), and after each change of the
-// schedules or end of a task. Desktop Pinky runs it; Pinky on Android
+// schedules or end of a task. Desktop Automan runs it; Automan on Android
 // ticks when the app's alarm wakes it instead.
 func (sc *Scheduler) Loop(h Host) {
 	wake := make(chan struct{}, 1)

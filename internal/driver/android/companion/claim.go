@@ -9,15 +9,15 @@ import (
 )
 
 // FeatureClaim means the app takes claims (Subscription.Claim) and sends
-// claim events (EventClaim): who drives the phone, Pinky on a computer or
-// Pinky on the phone. An app without it answers claim with
+// claim events (EventClaim): who drives the phone, Automan on a computer or
+// Automan on the phone. An app without it answers claim with
 // unknown_command.
 const FeatureClaim = "claim"
 
 // Who holds a claim (Claim.By).
 const (
-	ByComputer = "computer" // Pinky on a computer, through adb
-	ByPhone    = "phone"    // Pinky on the phone: the app's own core
+	ByComputer = "computer" // Automan on a computer, through adb
+	ByPhone    = "phone"    // Automan on the phone: the app's own core
 )
 
 // CodeBusy is claim's error while another client holds the phone; the
@@ -28,7 +28,7 @@ const CodeBusy = "busy"
 type Claim struct {
 	By   string `json:"by,omitempty"`   // ByComputer or ByPhone
 	Task string `json:"task,omitempty"` // the task it named, if any
-	// Implicit is a desktop Pinky that does not claim: the app counts the
+	// Implicit is a desktop Automan that does not claim: the app counts the
 	// event subscription it holds while its agent works as its claim. It
 	// has no task and cannot be stopped from the phone.
 	Implicit bool `json:"implicit,omitempty"`
@@ -43,7 +43,7 @@ const requestWait = 10 * time.Second
 // app checks. The claim holds until Release or until the subscription
 // ends. While another client holds the phone the error is an *Error with
 // CodeBusy, whose Claim says who. Subscribe to EventClaim on the same
-// subscription to hear that Pinky on the phone stopped the claim
+// subscription to hear that Automan on the phone stopped the claim
 // (Event.Stopped). Needs FeatureClaim.
 func (s *Subscription) Claim(ctx context.Context, by, task string) error {
 	return s.request(ctx, "claim", map[string]any{"by": by, "task": task}, nil)

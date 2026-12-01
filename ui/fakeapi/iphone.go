@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // iphoneSteps are the states a new iPhone goes through in Add phone, as the
 // iOS driver reports them: it asks to be trusted, needs Developer Mode,
-// then Pinky prepares it (mounts the developer disk image), and it comes
+// then Automan prepares it (mounts the developer disk image), and it comes
 // online.
 var iphoneSteps = []driver.Info{
 	{State: driver.StateUnauthorized, Setup: driver.SetupTrust,
@@ -19,7 +19,7 @@ var iphoneSteps = []driver.Info{
 	{State: driver.StateNeedsSetup, Setup: driver.SetupDeveloperMode,
 		Detail: "Turn on Developer Mode: on the iPhone, open Settings > Privacy & Security > Developer Mode, turn it on and tap Restart. After the restart, unlock the iPhone, tap Turn On and enter its passcode."},
 	{State: driver.StateNeedsSetup, Setup: driver.SetupPreparing,
-		Detail: "Pinky is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."},
+		Detail: "Automan is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."},
 	{State: driver.StateOnline},
 }
 

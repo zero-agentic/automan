@@ -9,10 +9,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // iphoneView is the fake iPhone ConnectIPhone plugged in.
@@ -60,7 +60,7 @@ func TestCheckupOfIPhone(t *testing.T) {
 	}
 }
 
-// TestCheckupOfIPhoneNoLivePicture: an iPhone Pinky could not open because
+// TestCheckupOfIPhoneNoLivePicture: an iPhone Automan could not open because
 // it sent no picture says so, with the driver's details for feedback.
 func TestCheckupOfIPhoneNoLivePicture(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
@@ -85,7 +85,7 @@ func TestCheckupOfIPhoneNoLivePicture(t *testing.T) {
 
 // TestCheckupOfIPhoneReadingStuck: an iPhone whose accessibility service
 // stopped answering (#248) says that only restarting the iPhone helps, with
-// the driver's details, and offers no button: Pinky never restarts a phone.
+// the driver's details, and offers no button: Automan never restarts a phone.
 func TestCheckupOfIPhoneReadingStuck(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.api.ConnectIPhone()
@@ -198,11 +198,11 @@ func TestIPhoneSetupWords(t *testing.T) {
 }
 
 // TestCheckupIPhoneScreenshots draws an iPhone's checkup, online with an
-// item to look at, into $PINKY_SCREENSHOTS, in English and Chinese.
+// item to look at, into $AUTOMAN_SCREENSHOTS, in English and Chinese.
 func TestCheckupIPhoneScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.api.ConnectIPhone()
@@ -239,7 +239,7 @@ func TestCheckupIPhoneScreenshots(t *testing.T) {
 }
 
 // TestCheckupRefusedImage says which image Apple refused and, for Xcode's
-// and one in Pinky's folder, that the steps also offer the third-party
+// and one in Automan's folder, that the steps also offer the third-party
 // mirror's.
 func TestCheckupRefusedImage(t *testing.T) {
 	var a app
@@ -250,10 +250,10 @@ func TestCheckupRefusedImage(t *testing.T) {
 	if !ok || w.title != locales.AddPhoneIPhoneRefusedTitle() || !strings.Contains(w.text, "17B48") || w.note != locales.CheckDiskImageRefusedNote() || w.detail {
 		t.Errorf("Xcode's image refused: %+v", w)
 	}
-	d.Info.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromFolder, Build: "17B48", Version: "17.2.48.0", Dir: `C:\Users\me\AppData\Local\Pinky\DeveloperDiskImages\iOS_DDI\Restore`}
+	d.Info.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromFolder, Build: "17B48", Version: "17.2.48.0", Dir: `C:\Users\me\AppData\Local\Automan\DeveloperDiskImages\iOS_DDI\Restore`}
 	w, _ = a.iphoneCheckWords(d, ck)
-	if w.note != locales.CheckDiskImageRefusedNote() || !strings.Contains(w.text, `Pinky\DeveloperDiskImages`) {
-		t.Errorf("an image in Pinky's folder refused: %+v", w)
+	if w.note != locales.CheckDiskImageRefusedNote() || !strings.Contains(w.text, `Automan\DeveloperDiskImages`) {
+		t.Errorf("an image in Automan's folder refused: %+v", w)
 	}
 	for _, source := range []string{driver.DiskImageFromMirror, driver.DiskImageFromEnv} {
 		d.Info.DiskImage = &driver.DiskImage{Source: source, Build: "27A5228h", Version: "27.1.5228.8"}

@@ -2,10 +2,10 @@ import Foundation
 import os
 import SwiftUI
 
-/// Test mode: Pinky's app hosting WebDriverAgent for Pinky on a computer
+/// Test mode: Automan's app hosting WebDriverAgent for Automan on a computer
 /// (docs/notes/iphone-app.md, "Hosting WebDriverAgent").
 ///
-/// Desktop Pinky builds the app with WebDriverAgent's UI test bundle in
+/// Desktop Automan builds the app with WebDriverAgent's UI test bundle in
 /// PlugIns and starts the test with the app as its runner, as Xcode's
 /// XCTRunner.app would be: testmanagerd launches the app with the test's
 /// environment (XCTestSessionIdentifier, XCTestBundlePath), and the app
@@ -26,7 +26,7 @@ enum TestHost {
             || env["XCTestConfigurationFilePath"] != nil
     }()
 
-    private static let log = Logger(subsystem: Pinky.app, category: "testhost")
+    private static let log = Logger(subsystem: Automan.app, category: "testhost")
     private static var started = false
     private static var beat: Timer?
 
@@ -40,9 +40,9 @@ enum TestHost {
     static func start() {
         guard active, !started else { return }
         started = true
-        DarwinNote.post(Pinky.computerOnNote)
+        DarwinNote.post(Automan.computerOnNote)
         beat = Timer.scheduledTimer(withTimeInterval: every, repeats: true) { _ in
-            DarwinNote.post(Pinky.computerOnNote)
+            DarwinNote.post(Automan.computerOnNote)
         }
         // XCTest takes over the main run loop: give SwiftUI its first
         // frame before. A run loop block, not the main queue: XCTest never
@@ -62,14 +62,14 @@ enum TestHost {
     private static func runXCTest() {
         for path in xctestPaths {
             guard let h = dlopen(path, RTLD_NOW | RTLD_GLOBAL) else {
-                log.debug("pinky testhost: no XCTest at \(path, privacy: .public)")
+                log.debug("automan testhost: no XCTest at \(path, privacy: .public)")
                 continue
             }
             guard let sym = dlsym(h, "_XCTestMain") else {
-                log.error("pinky testhost: XCTest at \(path, privacy: .public) has no _XCTestMain")
+                log.error("automan testhost: XCTest at \(path, privacy: .public) has no _XCTestMain")
                 return
             }
-            log.log("pinky testhost: running the test with XCTest at \(path, privacy: .public)")
+            log.log("automan testhost: running the test with XCTest at \(path, privacy: .public)")
             // _XCTestMain takes the test configuration; nil makes XCTest
             // read it from the environment testmanagerd set, as XCTRunner
             // does. Called without one, it took whatever the first
@@ -78,7 +78,7 @@ enum TestHost {
             unsafeBitCast(sym, to: Main.self)(nil)
             return
         }
-        log.error("pinky testhost: XCTest not found; is the Developer Disk Image mounted?")
+        log.error("automan testhost: XCTest not found; is the Developer Disk Image mounted?")
     }
 }
 
@@ -89,10 +89,10 @@ struct HostingView: View {
             Image(systemName: "desktopcomputer")
                 .font(.system(size: 48))
                 .foregroundStyle(.tint)
-            Text("Pinky on your computer is using this iPhone")
+            Text("Automan on your computer is using this iPhone")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
-            Text("You can switch to other apps; Pinky keeps working from your computer. Tasks on this iPhone wait until the computer is done with it.")
+            Text("You can switch to other apps; Automan keeps working from your computer. Tasks on this iPhone wait until the computer is done with it.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

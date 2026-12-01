@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A read takes a picture of the screen (a screenshot, or a frame of the
@@ -24,7 +24,7 @@ import (
 // SpringBoard, which is the home screen when its icons are in the tree and
 // otherwise shows the app beneath it (Face ID's prompt over a bank's app
 // shows the bank): appCandidates lists every app the read may name, and the
-// picture starts early only when each may be captured. A process Pinky
+// picture starts early only when each may be captured. A process Automan
 // cannot name waits for the whole read, which finds the app by the name in
 // the tree. The read asks again with the screen it returns, and drops the
 // text of a picture it may not use: the app changed while it read.

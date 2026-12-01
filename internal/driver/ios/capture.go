@@ -11,14 +11,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Some apps draw part of their screen in a layer that iOS leaves out of
 // screenshots, recordings and mirroring: Trust's passcode keypad, in the
 // field test (item 21), was in the agent's tree, keys and Face ID button,
-// while the person watching in Pinky saw blank space there. Pinky cannot
+// while the person watching in Automan saw blank space there. Automan cannot
 // show what iOS does not capture, but it can tell the agent: elements that
 // the screenshot shows nothing of, while the tree has them, carry the state
 // below. A read that takes a screenshot (one with OCR) finds them; reads
@@ -27,7 +27,7 @@ import (
 // compares them before it acts).
 
 // stateNotInScreenshot marks an element that the screenshot, and so the
-// person watching in Pinky, does not show.
+// person watching in Automan, does not show.
 const stateNotInScreenshot = screen.StateNotInScreenshot
 
 // Detection limits.

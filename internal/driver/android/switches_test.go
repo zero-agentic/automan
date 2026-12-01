@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestParseUserRotation(t *testing.T) {
@@ -174,7 +174,7 @@ func TestEmuCommand(t *testing.T) {
 		t.Fatalf("KO: %v", err)
 	}
 
-	// An emulator reports the place last sent to it, which Pinky remembers:
+	// An emulator reports the place last sent to it, which Automan remembers:
 	// its own last fix is old while no app listens.
 	port, _ = fakeConsole(t, "s3cret", func(string) string { return "OK" })
 	d := &Device{}

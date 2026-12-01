@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Android key codes and meta states (android.view.KeyEvent).

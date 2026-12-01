@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
 )
 
@@ -156,7 +156,7 @@ type mediaStats struct {
 
 // wireStats are what came over the wire since the stream started, beyond
 // mediaStats: when no picture comes, they tell a phone that sent nothing
-// from one that sent something Pinky could not read.
+// from one that sent something Automan could not read.
 type wireStats struct {
 	NotRTP       int           // packets that did not parse as RTP
 	PayloadTypes map[uint8]int // RTP packets by payload type
@@ -820,7 +820,7 @@ type lossPrior struct{ expected, received uint32 }
 // update returns RFC 3550's loss fields (A.3) and remembers the counts: the
 // fraction of packets lost since the last report, in 256ths, and the
 // packets lost since the stream started, clamped to 24 bits. The phone's
-// encoder adapts its bitrate to them; reporting no loss at all, as Pinky
+// encoder adapts its bitrate to them; reporting no loss at all, as Automan
 // did, kept it sending at its cap on links that could not carry it (Wi-Fi,
 // where the tunnel backs up and the phone drops packets).
 func (p *lossPrior) update(extMax, base, received uint32) (uint8, int32) {

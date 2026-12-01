@@ -14,8 +14,8 @@ import (
 	"bytes"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // timescale is the recording's clock, 90 kHz as usual for video.

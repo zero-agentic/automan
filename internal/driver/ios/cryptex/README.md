@@ -13,14 +13,14 @@ Changed from go-ios:
 - When sending a payload fails, `installRefusal` waits up to 3 s for the install's reply and reports the device's reason in it, if there is one.
 - A debug line per payload: its size and how long it took.
 
-Everything else Pinky uses from go-ios's `imagemounter` comes from go-ios itself: Developer Mode, the personalized image below iOS 27.
+Everything else Automan uses from go-ios's `imagemounter` comes from go-ios itself: Developer Mode, the personalized image below iOS 27.
 
-Two more things stood in the way on the iPhone 13 mini. Both are in Pinky's tunnel, not in this package:
+Two more things stood in the way on the iPhone 13 mini. Both are in Automan's tunnel, not in this package:
 
 - The RSD connection the host announces itself on must stay open until the phone has taken the announcement (`rsdLinger` in `conn.go`).
 - The tunnel that carries the upload asks for a 1280 MTU (`uploadMTU` in `tunnel.go`).
 
-With all three, Pinky's provider mounted Xcode 27.2's image (27B52) on that phone, iOS 27.0.1, in 1.4 s on 2026-11-08, after the image had been taken off.
+With all three, Automan's provider mounted Xcode 27.2's image (27B52) on that phone, iOS 27.0.1, in 1.4 s on 2026-11-08, after the image had been taken off.
 
 ## Tests
 
@@ -28,7 +28,7 @@ With all three, Pinky's provider mounted Xcode 27.2's image (27B52) on that phon
 
 - `MountImage` installs the image.
 - go-ios's original `installCryptex`, kept in `upstream_test.go`, waits forever.
-- A device that never replies ends `MountImage` once the connection closes, which is how Pinky's mount timeout and lock watch stop a mount (they close the tunnel).
+- A device that never replies ends `MountImage` once the connection closes, which is how Automan's mount timeout and lock watch stop a mount (they close the tunnel).
 - A device that refuses an install has its reason reported.
 
 ## Removing it

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // fakePhone plays an adb server with one device that runs scripted scrcpy
@@ -21,7 +21,7 @@ import (
 // abstract-socket connection is the video socket and the second the
 // control socket, and without, the only one is the control socket. The
 // phone keeps the sizes of the files pushed to it and runs the few shell
-// commands Pinky uses on them; a server deletes the jar it runs from, as
+// commands Automan uses on them; a server deletes the jar it runs from, as
 // scrcpy's does, and fails when that is missing.
 type fakePhone struct {
 	t  *testing.T

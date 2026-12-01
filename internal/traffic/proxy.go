@@ -70,7 +70,7 @@ type Proxy struct {
 	// nil dials directly, refusing the addresses above. A Dial set here
 	// makes no such check (tests).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
-	// Blocked says whether a phone's host is one Pinky never decrypts or
+	// Blocked says whether a phone's host is one Automan never decrypts or
 	// records beyond its host; nil blocks only BlockedHosts.
 	Blocked func(device, host string) bool
 	Log     *slog.Logger
@@ -135,8 +135,8 @@ type viaHost struct {
 // Paths the proxy serves itself, to a phone that opens its address in a
 // browser.
 const (
-	CertPath = "/pinky-ca.crt"
-	pemPath  = "/pinky-ca.pem"
+	CertPath = "/automan-ca.crt"
+	pemPath  = "/automan-ca.pem"
 	// PACPath is the proxy auto-config file: the proxy, or a direct
 	// connection when the proxy does not answer.
 	PACPath = "/proxy.pac"
@@ -403,7 +403,7 @@ func (p *Proxy) serve(c net.Conn, at string) {
 	}
 	cx, ok := p.take(remoteAddr(c), setupOnly)
 	if !ok {
-		p.refusedLog("not a phone Pinky captures now", remoteAddr(c))
+		p.refusedLog("not a phone Automan captures now", remoteAddr(c))
 		return
 	}
 	ic := &idleConn{Conn: c, idle: p.idle()}
@@ -413,7 +413,7 @@ func (p *Proxy) serve(c net.Conn, at string) {
 		req, err := readRequest(br, lim)
 		if err != nil {
 			if errors.Is(err, errHeaderTooLarge) {
-				writeError(c, http.StatusRequestHeaderFieldsTooLarge, "The request's headers are too large for Pinky's proxy.")
+				writeError(c, http.StatusRequestHeaderFieldsTooLarge, "The request's headers are too large for Automan's proxy.")
 			}
 			return
 		}
@@ -423,7 +423,7 @@ func (p *Proxy) serve(c net.Conn, at string) {
 		switch {
 		case setupOnly && (req.Method == http.MethodConnect || (req.URL.IsAbs() && !p.isSelf(hostPort(req.URL.Host, "80")))):
 			// Outside a task this address hands out the setup files only.
-			writeError(c, http.StatusForbidden, "Pinky's proxy runs only during an agent's task; this address serves only Pinky's setup files.")
+			writeError(c, http.StatusForbidden, "Automan's proxy runs only during an agent's task; this address serves only Automan's setup files.")
 			return
 		case req.Method == http.MethodConnect:
 			p.connect(ic, br, req, cx)
@@ -493,7 +493,7 @@ func (p *Proxy) page(w io.Writer, req *http.Request, pac string) bool {
 	switch req.URL.Path {
 	case CertPath:
 		ctype, body = "application/x-x509-ca-cert", p.CA.CertDER()
-		header.Set("Content-Disposition", `attachment; filename="pinky-ca.crt"`)
+		header.Set("Content-Disposition", `attachment; filename="automan-ca.crt"`)
 		// The person is installing the certificate: hosts that refused the
 		// old trust get another chance.
 		p.mu.Lock()
@@ -503,7 +503,7 @@ func (p *Proxy) page(w io.Writer, req *http.Request, pac string) bool {
 		ctype, body = "application/x-ns-proxy-autoconfig", []byte(PAC(pac))
 	case pemPath:
 		ctype, body = "application/x-pem-file", p.CA.CertPEM()
-		header.Set("Content-Disposition", `attachment; filename="pinky-ca.pem"`)
+		header.Set("Content-Disposition", `attachment; filename="automan-ca.pem"`)
 	case "/", "":
 		body = []byte(fmt.Sprintf(caPage, html.EscapeString(p.CA.Name()), CertPath, html.EscapeString(p.CA.Fingerprint())))
 	default:
@@ -521,7 +521,7 @@ func (p *Proxy) page(w io.Writer, req *http.Request, pac string) bool {
 
 // PAC returns a proxy auto-config file that sends the phone's web
 // requests to proxy, and connects directly when the proxy does not answer
-// (outside an agent's task, or with Pinky not running). Names without a
+// (outside an agent's task, or with Automan not running). Names without a
 // dot and .local ones always go directly.
 func PAC(proxy string) string {
 	return `function FindProxyForURL(url, host) {
@@ -535,11 +535,11 @@ func PAC(proxy string) string {
 
 const caPage = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pinky</title>
+<title>Automan</title>
 <style>body{font:17px -apple-system,system-ui,sans-serif;margin:2em auto;max-width:34em;padding:0 1em;line-height:1.5}a.b{display:inline-block;padding:.7em 1.2em;border-radius:.6em;background:#e8457a;color:#fff;text-decoration:none}code{word-break:break-all;font-size:13px}</style>
 </head><body>
-<h1>Pinky</h1>
-<p>Install this certificate so that Pinky can read the web requests this phone makes during an agent's task. Pinky's window on the computer shows the steps.</p>
+<h1>Automan</h1>
+<p>Install this certificate so that Automan can read the web requests this phone makes during an agent's task. Automan's window on the computer shows the steps.</p>
 <p><a class="b" href="%[2]s">Download “%[1]s”</a></p>
 <p>SHA-256: <code>%[3]s</code></p>
 </body></html>
@@ -575,8 +575,8 @@ func (p *Proxy) forward(w io.Writer, req *http.Request, cx conn, target string, 
 	r.URL = displayURL(req, decrypted)
 	r.Headers = headerList(req.Header)
 	if req.Header.Get("Upgrade") != "" {
-		r.End, r.Failed, r.Note = time.Now(), true, "a WebSocket or other upgrade, which Pinky's proxy does not pass on yet"
-		writeError(w, http.StatusNotImplemented, "Pinky's proxy does not pass WebSocket connections on yet.")
+		r.End, r.Failed, r.Note = time.Now(), true, "a WebSocket or other upgrade, which Automan's proxy does not pass on yet"
+		writeError(w, http.StatusNotImplemented, "Automan's proxy does not pass WebSocket connections on yet.")
 		p.keep(keep, gen, r, Bodies{})
 		return false
 	}
@@ -599,7 +599,7 @@ func (p *Proxy) forward(w io.Writer, req *http.Request, cx conn, target string, 
 	if err != nil {
 		r.End, r.Failed, r.Note = time.Now(), true, shortErr(err)
 		r.Sent = reqBody.n
-		writeError(w, http.StatusBadGateway, "Pinky's proxy could not reach the server: "+shortErr(err))
+		writeError(w, http.StatusBadGateway, "Automan's proxy could not reach the server: "+shortErr(err))
 		p.keep(keep, gen, r, Bodies{Request: reqBody.bytes(), RequestCut: reqBody.cut(), RequestType: req.Header.Get("Content-Type"),
 			RequestEncoding: req.Header.Get("Content-Encoding")})
 		return false
@@ -628,7 +628,7 @@ func (p *Proxy) forward(w io.Writer, req *http.Request, cx conn, target string, 
 	return werr == nil && !clientClose
 }
 
-// blocked reports whether Pinky never decrypts or records a phone's host.
+// blocked reports whether Automan never decrypts or records a phone's host.
 func (p *Proxy) blocked(device, host string) bool {
 	if p.Blocked != nil {
 		return p.Blocked(device, host)
@@ -637,9 +637,9 @@ func (p *Proxy) blocked(device, host string) bool {
 }
 
 // BlockedNote is the note of a blocked host's request.
-const BlockedNote = "blocked: Pinky never decrypts or records this host"
+const BlockedNote = "blocked: Automan never decrypts or records this host"
 
-// blockedRequest is all Pinky keeps of a request to a blocked host. It is
+// blockedRequest is all Automan keeps of a request to a blocked host. It is
 // kept as the connection opens, not as it ends, so that it shows at once
 // and in order: a blocked tunnel can stay open for minutes. Its End is
 // that moment too; the store keeps repeated ones as one row
@@ -820,11 +820,11 @@ func (p *Proxy) transport() http.RoundTripper {
 }
 
 // errRefusedAddr: the proxy does not connect there.
-var errRefusedAddr = errors.New("Pinky's proxy does not connect to this computer, or to link-local or multicast addresses")
+var errRefusedAddr = errors.New("Automan's proxy does not connect to this computer, or to link-local or multicast addresses")
 
 func (p *Proxy) dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	if p.isSelf(addr) {
-		return nil, errors.New("the request points back at Pinky's proxy")
+		return nil, errors.New("the request points back at Automan's proxy")
 	}
 	if p.Dial != nil {
 		return p.Dial(ctx, network, addr)
@@ -892,7 +892,7 @@ func (p *Proxy) connect(c *idleConn, br *bufio.Reader, req *http.Request, cx con
 	target := hostPort(req.Host, "443")
 	host, port, _ := net.SplitHostPort(target)
 	if p.isSelf(target) {
-		writeError(c, http.StatusForbidden, "That is Pinky's proxy itself.")
+		writeError(c, http.StatusForbidden, "That is Automan's proxy itself.")
 		return
 	}
 	if _, err := io.WriteString(c, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
@@ -907,7 +907,7 @@ func (p *Proxy) connect(c *idleConn, br *bufio.Reader, req *http.Request, cx con
 		return
 	}
 	if p.isPinned(host) {
-		p.tunnel(c, br, target, host, cx, start, keep, "passed through: this host refused Pinky's certificate earlier", gen)
+		p.tunnel(c, br, target, host, cx, start, keep, "passed through: this host refused Automan's certificate earlier", gen)
 		return
 	}
 	c.wait = handshakeTimeout
@@ -976,7 +976,7 @@ func (p *Proxy) connect(c *idleConn, br *bufio.Reader, req *http.Request, cx con
 			URL: "https://" + target, Host: host, Failed: true, Note: why}, Bodies{})
 	}
 	if err != nil {
-		refused("the phone refused Pinky's certificate (it is not trusted there, or the app pins its own); this host passes through without decryption for a while")
+		refused("the phone refused Automan's certificate (it is not trusted there, or the app pins its own); this host passes through without decryption for a while")
 		return
 	}
 	name := host
@@ -991,7 +991,7 @@ func (p *Proxy) connect(c *idleConn, br *bufio.Reader, req *http.Request, cx con
 		r, err := readRequest(tbr, lim)
 		if err != nil {
 			if errors.Is(err, errHeaderTooLarge) {
-				writeError(tc, http.StatusRequestHeaderFieldsTooLarge, "The request's headers are too large for Pinky's proxy.")
+				writeError(tc, http.StatusRequestHeaderFieldsTooLarge, "The request's headers are too large for Automan's proxy.")
 			} else if served == 0 && !errors.Is(err, net.ErrClosed) && !isTimeout(err) {
 				// An app that checks the certificate itself after the
 				// handshake hangs up without a request.

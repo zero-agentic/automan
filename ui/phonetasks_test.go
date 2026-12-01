@@ -8,11 +8,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// TestPhoneTasksCard says, once Pinky's app is on an Android phone, that
+// TestPhoneTasksCard says, once Automan's app is on an Android phone, that
 // it can do tasks there by itself, with how to set it up, until Got it
 // puts the card away for every phone; Settings › Phones keeps saying so.
 func TestPhoneTasksCard(t *testing.T) {
@@ -21,15 +21,15 @@ func TestPhoneTasksCard(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
-	if hasText(tt, "Pinky on the phone can work by itself") {
+	if hasText(tt, "Automan on the phone can work by itself") {
 		t.Errorf("the card shows before the app is installed: %q", tt.Texts())
 	}
-	if err := tt.Click("Install Pinky on Pixel 9"); err != nil {
+	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the install", func() bool { return ta.comp.state["pixel-9"] == driver.CompanionReady })
 	tt.Frame()
-	for _, want := range []string{"Pinky on the phone can work by itself", "Open Pinky on Pixel 9", "How to set it up", "Got it"} {
+	for _, want := range []string{"Automan on the phone can work by itself", "Open Automan on Pixel 9", "How to set it up", "Got it"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -38,30 +38,30 @@ func TestPhoneTasksCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, "Pinky on the phone can work by itself") || !ta.tasksTip.seen {
+	if hasText(tt, "Automan on the phone can work by itself") || !ta.tasksTip.seen {
 		t.Errorf("after Got it: %q", tt.Texts())
 	}
 	ta.page, ta.set.sec = pageSettings, secPhones
 	tt.Frame()
-	if !hasText(tt, "Tasks on the phone") || !hasText(tt, "Open Pinky on Pixel 9") || !hasText(tt, "How to set it up") {
+	if !hasText(tt, "Tasks on the phone") || !hasText(tt, "Open Automan on Pixel 9") || !hasText(tt, "How to set it up") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
 
 // TestPhoneTasksScreenshots writes the card on the phone's page and the
 // row in Settings › Phones, in each language and theme, to the folder
-// PINKY_SCREENSHOTS names.
+// AUTOMAN_SCREENSHOTS names.
 func TestPhoneTasksScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.sync()
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
-	if err := tt.Click("Install Pinky on Pixel 9"); err != nil {
+	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the install", func() bool { return ta.comp.state["pixel-9"] == driver.CompanionReady })

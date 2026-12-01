@@ -21,13 +21,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/webmirror"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/webmirror"
 )
 
 const (
@@ -166,7 +166,7 @@ func (h *harness) authData() []byte {
 	return binary.BigEndian.AppendUint32(append(rp[:], flags), h.counter)
 }
 
-// pair adds the harness's phone, the person allowing it in Pinky's window.
+// pair adds the harness's phone, the person allowing it in Automan's window.
 func (h *harness) pair() {
 	h.t.Helper()
 	var begun pairBeginResp
@@ -331,7 +331,7 @@ func TestRefused(t *testing.T) {
 			t.Fatalf("got %d, requests %+v", c, h.s.Requests())
 		}
 	})
-	t.Run("turned down in Pinky's window", func(t *testing.T) {
+	t.Run("turned down in Automan's window", func(t *testing.T) {
 		h := newHarness(t, g)
 		var begun pairBeginResp
 		h.post("pair/begin", pairBeginReq{Link: h.s.NewLink()}, &begun)
@@ -431,7 +431,7 @@ func TestTwoPlacesAnswer(t *testing.T) {
 	h.pair()
 	id, answer := ask(t, g)
 	ch := h.challenge(id, "allow")
-	// The person answers in Pinky's window first.
+	// The person answers in Automan's window first.
 	if err := g.Decide(id, gateway.Deny, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -747,7 +747,7 @@ func TestBusyPhone(t *testing.T) {
 		if err := h.s.Allow(h.s.Requests()[0].ID, "made-up"); !errors.Is(err, ErrNoDevice) || len(h.s.Phones()) != 0 {
 			t.Fatalf("allowed on a made-up phone: %v", err)
 		}
-		// A phone Pinky forgets afterwards is busy, not free.
+		// A phone Automan forgets afterwards is busy, not free.
 		h = pairOn(t, src, "iphone")
 		src.mu.Lock()
 		src.devices = src.devices[:1]
@@ -826,7 +826,7 @@ func TestPairingSecrets(t *testing.T) {
 // request waiting.
 func TestRequestText(t *testing.T) {
 	h := newHarness(t, &fakeSource{})
-	h.ua = "Pinky Allow me <b>Agent</b> iPhone"
+	h.ua = "Automan Allow me <b>Agent</b> iPhone"
 	var begun pairBeginResp
 	h.post("pair/begin", pairBeginReq{Link: h.s.NewLink()}, &begun)
 	b, _ := json.Marshal(h.finishReq(begun))
@@ -971,7 +971,7 @@ func TestSignCounter(t *testing.T) {
 func TestPageText(t *testing.T) {
 	h := newHarness(t, &fakeSource{})
 	h.s.opt.Text = func(string) (string, map[string]string) {
-		return "ja", map[string]string{"title": "Pinky の承認"}
+		return "ja", map[string]string{"title": "Automan の承認"}
 	}
 	req, _ := http.NewRequest("GET", h.srv.URL+Path, nil)
 	h.headers(req)
@@ -981,7 +981,7 @@ func TestPageText(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(body), `<html lang="ja">`) || !strings.Contains(string(body), "Pinky の承認") ||
+	if resp.StatusCode != 200 || !strings.Contains(string(body), `<html lang="ja">`) || !strings.Contains(string(body), "Automan の承認") ||
 		!strings.Contains(resp.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 		t.Fatalf("page: %d %s", resp.StatusCode, body[:200])
 	}

@@ -70,7 +70,7 @@ func scheduledPrompt(s *Scheduled) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nThis task was scheduled: the person set it to run at set times, and Pinky started it at one of them.")
+	b.WriteString("\n\nThis task was scheduled: the person set it to run at set times, and Automan started it at one of them.")
 	if s.Unattended {
 		b.WriteString(` Nobody is watching it: the person is likely away from the phone and the computer, and reads finish's summary later in a notification.
 - Never pay, buy, order, subscribe, tip, donate or move money, and never confirm a payment, even when the task seems to ask for it. If the task needs one of these, finish with failed and say in the summary that you skipped that step and why.

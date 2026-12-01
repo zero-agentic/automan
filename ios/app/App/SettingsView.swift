@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Settings, in the sections and words the Android app has too: the AI
-/// model (the service, its key, model and address, as desktop Pinky's Ask
-/// Pinky has them, ui/ask.go), its check, the limits of a task, usage,
-/// when Pinky asks, this iPhone, and about.
+/// model (the service, its key, model and address, as desktop Automan's Ask
+/// Automan has them, ui/ask.go), its check, the limits of a task, usage,
+/// when Automan asks, this iPhone, and about.
 struct SettingsView: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -38,7 +38,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink("Memory") { MemoryView() }
                 } footer: {
-                    Text("What Pinky remembers between tasks")
+                    Text("What Automan remembers between tasks")
                 }
                 usageSection
                 askSection
@@ -68,7 +68,7 @@ struct SettingsView: View {
                 load()
             }
         }
-        .tint(.pinkyAccent)
+        .tint(.automanAccent)
     }
 
     private var service: ModelService {
@@ -95,7 +95,7 @@ struct SettingsView: View {
                 ForEach(ModelService.all) { Text(verbatim: $0.label).tag($0.id) }
             }
             if hasKey {
-                LabeledContent("API key") { Text("Saved").foregroundStyle(Color.pinkyGreen) }
+                LabeledContent("API key") { Text("Saved").foregroundStyle(Color.automanGreen) }
             }
             SecureField(hasKey ? "Change the API key" : "Paste the API key", text: $key)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)
@@ -173,7 +173,7 @@ struct SettingsView: View {
     private func modelDesc(_ s: ModelService) -> LocalizedStringKey {
         if s.id == TaskSettings.anthropic { return "Opus is the most capable; Sonnet and Haiku cost less." }
         if !s.suggested.isEmpty {
-            return "Models that read images and use tools, as Pinky needs. Choose Other… for another model of the service."
+            return "Models that read images and use tools, as Automan needs. Choose Other… for another model of the service."
         }
         if s.isLocal { return "The name of a model the server runs. It must read images and use tools." }
         return "The model's name as the service gives it. It must read images and use tools."
@@ -214,7 +214,7 @@ struct SettingsView: View {
                 switch o {
                 case .result(let r) where r.ok:
                     Label { Text(verbatim: r.text) } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.pinkyGreen)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.automanGreen)
                     }
                     .font(.callout)
                 case .result(let r):
@@ -230,7 +230,7 @@ struct SettingsView: View {
                 }
             }
         } footer: {
-            Text("Sends the model one tiny request to see that it answers and uses tools. Pinky does it when you save a key, model or address.")
+            Text("Sends the model one tiny request to see that it answers and uses tools. Automan does it when you save a key, model or address.")
         }
     }
 
@@ -273,7 +273,7 @@ struct SettingsView: View {
                 if priced {
                     Text("Counted from what the service reports, at the prices it publishes.")
                 } else {
-                    Text("Pinky doesn't know this model's prices, so it counts a million tokens as US$1.")
+                    Text("Automan doesn't know this model's prices, so it counts a million tokens as US$1.")
                 }
             }
         }
@@ -292,7 +292,7 @@ struct SettingsView: View {
         } header: {
             Text("Usage")
         } footer: {
-            Text("The tokens Pinky's own agent used, as the services reported them, and what they cost where Pinky knows the prices. Kept on this iPhone only.")
+            Text("The tokens Automan's own agent used, as the services reported them, and what they cost where Automan knows the prices. Kept on this iPhone only.")
         }
         let days = usageDays(rows)
         if !days.isEmpty {
@@ -333,7 +333,7 @@ struct SettingsView: View {
         return Array(days.prefix(7))
     }
 
-    // MARK: When Pinky asks
+    // MARK: When Automan asks
 
     private var askSection: some View {
         Section {
@@ -346,16 +346,16 @@ struct SettingsView: View {
                         }
                         Spacer()
                         if preset == p {
-                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.pinkyAccent)
+                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.automanAccent)
                         }
                     }
                 }
                 .disabled(m.state == nil)
             }
         } header: {
-            Text("When should Pinky ask you?")
+            Text("When should Automan ask you?")
         } footer: {
-            if m.state == nil { Text(m.inApp ? LocalizedStringKey("Turn on LocalDevVPN to change this.") : "Turn on Pinky's VPN to change this.") }
+            if m.state == nil { Text(m.inApp ? LocalizedStringKey("Turn on LocalDevVPN to change this.") : "Turn on Automan's VPN to change this.") }
         }
     }
 
@@ -370,7 +370,7 @@ struct SettingsView: View {
             } else {
                 LabeledContent("VPN", value: vpnText)
             }
-            LabeledContent("Pinky's core runs in", value: m.inApp ? String(localized: "This app") : String(localized: "The VPN"))
+            LabeledContent("Automan's core runs in", value: m.inApp ? String(localized: "This app") : String(localized: "The VPN"))
             if m.inApp && m.vpn == .off {
                 Link("Get LocalDevVPN in the App Store", destination: LocalDevVPN.store)
             }
@@ -385,9 +385,9 @@ struct SettingsView: View {
             Text("This iPhone")
         } footer: {
             if m.inApp {
-                Text("Pinky reaches this iPhone through LocalDevVPN, with Tunnel IP \(LocalDevVPN.tunnelIP) and Device IP \(LocalDevVPN.deviceIP) in its Settings › Network Configuration.")
+                Text("Automan reaches this iPhone through LocalDevVPN, with Tunnel IP \(LocalDevVPN.tunnelIP) and Device IP \(LocalDevVPN.deviceIP) in its Settings › Network Configuration.")
             } else {
-                Text("Pinky reaches this iPhone through a VPN that never leaves the phone.")
+                Text("Automan reaches this iPhone through a VPN that never leaves the phone.")
             }
         }
     }

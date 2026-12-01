@@ -49,7 +49,7 @@ func TestClaimOnTheSubscription(t *testing.T) {
 	// Someone else holds the phone: the error says who.
 	p.mu.Lock()
 	p.claim = func(map[string]any) (any, *Error) {
-		return nil, &Error{Code: CodeBusy, Message: "Pinky on the phone is using the phone",
+		return nil, &Error{Code: CodeBusy, Message: "Automan on the phone is using the phone",
 			Claim: Claim{By: ByPhone, Task: "Set a timer"}}
 	}
 	p.mu.Unlock()

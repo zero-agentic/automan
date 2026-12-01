@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // xcTypes maps XCUIElementType names, as WDA writes them, to their numbers.
@@ -142,7 +142,7 @@ const (
 	xcToolbar       = 24
 )
 
-// wdaScreenElements flattens WDA's page source into Pinky's elements, in
+// wdaScreenElements flattens WDA's page source into Automan's elements, in
 // pixels, in the tree's order (which is reading order). The keyboard's keys
 // only mark the keyboard as shown, and the status bar is left out, as on the
 // iOS 27 path.

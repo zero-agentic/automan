@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: LineageOS with "Scramble PIN layout" on.
      Based on: KeyguardPINView shuffles the digits and calls setDigit on each
      NumPadKey, so the ids key0..key9 stay where they are while digit_text, the

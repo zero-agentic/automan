@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // gatedStream hands over packets recorded beforehand only when the test

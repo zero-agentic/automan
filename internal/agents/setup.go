@@ -11,17 +11,17 @@ import (
 	"time"
 )
 
-// State says whether an agent starts this Pinky.
+// State says whether an agent starts this Automan.
 type State int
 
 const (
-	// NotConnected: the agent has no entry for Pinky.
+	// NotConnected: the agent has no entry for Automan.
 	NotConnected State = iota
-	// Connected: it starts this Pinky, and has its skill where it reads
+	// Connected: it starts this Automan, and has its skill where it reads
 	// one.
 	Connected
-	// Outdated: it has an entry for Pinky that starts something else (a
-	// Pinky that moved, coreutils' pinky), or an old skill. Connecting
+	// Outdated: it has an entry for Automan that starts something else (a
+	// Automan that moved, coreutils' automan), or an old skill. Connecting
 	// again sets it right.
 	Outdated
 )
@@ -34,28 +34,28 @@ type Status struct {
 	// Found: the agent is on this computer.
 	Found bool
 	State State
-	// Command is the command line its entry for Pinky starts, as written.
+	// Command is the command line its entry for Automan starts, as written.
 	Command string
 	// Why says what is out of date, for State Outdated.
 	Why Why
 	// Settings is the file that holds its MCP servers.
 	Settings string
-	// Skills is the folder of skills Pinky's goes into; "" when the agent
+	// Skills is the folder of skills Automan's goes into; "" when the agent
 	// reads none.
 	Skills string
 	// Restart: the agent reads its settings when it starts, so a change
 	// takes effect once it starts again.
 	Restart RestartKind
-	// Problem is why Pinky cannot read the agent's settings or change
+	// Problem is why Automan cannot read the agent's settings or change
 	// them, such as a file with a mistake in it.
 	Problem string
-	// Manual: Pinky cannot change this agent's settings (Problem says
+	// Manual: Automan cannot change this agent's settings (Problem says
 	// why); the person adds the command by hand.
 	Manual bool
-	// Extension: Pinky is installed as an extension of the agent's app
+	// Extension: Automan is installed as an extension of the agent's app
 	// (Claude Desktop), which the app's own settings remove.
 	Extension bool
-	// Opens: Connect opens Pinky's extension in the agent's app, which asks
+	// Opens: Connect opens Automan's extension in the agent's app, which asks
 	// the person to install it, rather than change a file.
 	Opens bool
 }
@@ -65,12 +65,12 @@ type Why int
 
 const (
 	WhyNone         Why = iota
-	WhyOtherPinky       // it starts a Pinky at another path
+	WhyOtherAutoman     // it starts a Automan at another path
 	WhyMissing          // the program it starts is not there
-	WhyCoreutils        // it starts "pinky", which is coreutils' command on many computers
+	WhyCoreutils        // it starts "automan", which is coreutils' command on many computers
 	WhySkill            // the entry is right, the skill is old or missing
-	WhyOtherCommand     // it starts something else under the name pinky
-	WhyOff              // Pinky's extension is turned off in the app
+	WhyOtherCommand     // it starts something else under the name automan
+	WhyOff              // Automan's extension is turned off in the app
 )
 
 // RestartKind is what the person does for a change to take effect.
@@ -88,10 +88,10 @@ type Result struct {
 	Backups []string
 	// Restart says what the person does for the change to take effect.
 	Restart RestartKind
-	// Opened is Pinky's MCP bundle, opened in the agent's app, which asks
+	// Opened is Automan's MCP bundle, opened in the agent's app, which asks
 	// the person to install it there.
 	Opened string
-	// ByHand is Pinky's MCP bundle, which Pinky did not open, for the
+	// ByHand is Automan's MCP bundle, which Automan did not open, for the
 	// person to drag into the agent's app: on Windows, when Windows would
 	// open it with another app or none, as with Claude Desktop from the
 	// Microsoft Store, which does not register bundles.
@@ -105,7 +105,7 @@ type Setup struct {
 	Server Server
 	// Skill is the text of SKILL.md; empty installs none.
 	Skill string
-	// Dir is a folder of Pinky's own: copies of the files Pinky changes
+	// Dir is a folder of Automan's own: copies of the files Automan changes
 	// (backups/<agent>/), and the MCP bundle it opens in Claude Desktop.
 	Dir string
 	// Bundle is what goes in that bundle beside the command (Version, Icon,
@@ -122,7 +122,7 @@ func (s *Setup) backups() string {
 	return filepath.Join(s.Dir, "backups")
 }
 
-// Find reports on every agent Pinky knows, on this computer or not.
+// Find reports on every agent Automan knows, on this computer or not.
 func (s *Setup) Find(ctx context.Context) []Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -158,7 +158,7 @@ func (s *Setup) status(a *agent) Status {
 		st.Problem = s.tilde(err.Error())
 		return st
 	case st.Settings == "":
-		st.Manual, st.Problem = true, "Pinky does not know where this agent keeps its settings here"
+		st.Manual, st.Problem = true, "Automan does not know where this agent keeps its settings here"
 		return st
 	case !ok && a.extension != nil:
 		st.Opens = a.bundle != nil
@@ -184,7 +184,7 @@ func (s *Setup) status(a *agent) Status {
 	return st
 }
 
-// compare says what differs between an entry's command and this Pinky's.
+// compare says what differs between an entry's command and this Automan's.
 func (s *Setup) compare(cmd string, args []string) Why {
 	if !reflect.DeepEqual(args, s.Server.Args) {
 		return WhyOtherCommand
@@ -194,10 +194,10 @@ func (s *Setup) compare(cmd string, args []string) Why {
 	}
 	base := strings.TrimSuffix(strings.ToLower(filepath.Base(cmd)), ".exe")
 	switch {
-	case cmd == "pinky":
+	case cmd == "automan":
 		return WhyCoreutils
-	case base == "pinkyctl" && !filepath.IsAbs(cmd):
-		if s.Env.lookPath("pinkyctl") != "" {
+	case base == "automanctl" && !filepath.IsAbs(cmd):
+		if s.Env.lookPath("automanctl") != "" {
 			return WhyNone // the cask's or a package's command, which works too
 		}
 		return WhyMissing
@@ -205,11 +205,11 @@ func (s *Setup) compare(cmd string, args []string) Why {
 		return WhyOtherCommand
 	case !exists(cmd):
 		return WhyMissing
-	case base == "pinky" || base == "pinkyctl":
-		if base == "pinkyctl" {
+	case base == "automan" || base == "automanctl":
+		if base == "automanctl" {
 			return WhyNone
 		}
-		return WhyOtherPinky
+		return WhyOtherAutoman
 	}
 	return WhyOtherCommand
 }
@@ -244,10 +244,10 @@ func commandOf(entry any) (string, []string) {
 	return cmd, args
 }
 
-// ErrUnknown is the error for an agent Pinky does not know.
-var ErrUnknown = errors.New("Pinky does not know this agent")
+// ErrUnknown is the error for an agent Automan does not know.
+var ErrUnknown = errors.New("Automan does not know this agent")
 
-// Connect adds Pinky to an agent, or sets its entry right, and installs
+// Connect adds Automan to an agent, or sets its entry right, and installs
 // its skill.
 func (s *Setup) Connect(ctx context.Context, id string) (Result, error) {
 	s.mu.Lock()
@@ -263,19 +263,19 @@ func (s *Setup) Connect(ctx context.Context, id string) (Result, error) {
 	if a.skills != nil && s.Skill != "" && res.Opened == "" && res.ByHand == "" {
 		if dir := a.skills(s.Env); dir != "" {
 			if err := installSkill(dir, s.Skill); err != nil {
-				return res, s.said(fmt.Errorf("Pinky was added, but its guide was not: %w", err))
+				return res, s.said(fmt.Errorf("Automan was added, but its guide was not: %w", err))
 			}
 		}
 	}
 	return res, nil
 }
 
-// ErrExtension is Remove's error for Pinky installed as an extension of
+// ErrExtension is Remove's error for Automan installed as an extension of
 // the agent's app (Claude Desktop), which only the app removes.
 var ErrExtension = errExtension
 
-// Remove takes Pinky out of an agent: its entries, and its skill unless
-// another agent that reads the same folder of skills still has Pinky.
+// Remove takes Automan out of an agent: its entries, and its skill unless
+// another agent that reads the same folder of skills still has Automan.
 func (s *Setup) Remove(ctx context.Context, id string) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -305,7 +305,7 @@ func (s *Setup) Remove(ctx context.Context, id string) (Result, error) {
 		}
 	}
 	if err := removeSkill(dir); err != nil {
-		return res, s.said(fmt.Errorf("Pinky was taken out, but its guide was not: %w", err))
+		return res, s.said(fmt.Errorf("Automan was taken out, but its guide was not: %w", err))
 	}
 	return res, nil
 }
@@ -342,10 +342,10 @@ func (s *Setup) said(err error) error {
 	return &shownError{msg: s.tilde(err.Error()), err: err}
 }
 
-// RefreshSkills rewrites every copy of Pinky's skill that an older Pinky
-// installed with this Pinky's text, so agents read the guide of the Pinky
+// RefreshSkills rewrites every copy of Automan's skill that an older Automan
+// installed with this Automan's text, so agents read the guide of the Automan
 // they start without the person connecting them again. It changes only
-// Pinky's own copies: a folder without one, or with someone else's
+// Automan's own copies: a folder without one, or with someone else's
 // SKILL.md, stays as it is, and a folder several agents read is written
 // once. It returns the files it rewrote, and what went wrong with others.
 func (s *Setup) RefreshSkills(ctx context.Context) ([]string, error) {

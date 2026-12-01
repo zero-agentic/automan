@@ -10,4 +10,4 @@ if [ "$#" -lt 2 ]; then
 fi
 id="$1"
 shift
-exec lockf -k -t 1800 "/tmp/pinky-device-$id.lock" "$@"
+exec lockf -k -t 1800 "/tmp/automan-device-$id.lock" "$@"

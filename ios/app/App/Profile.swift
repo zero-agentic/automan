@@ -15,7 +15,7 @@ enum Profile {
         return expiration(of: data)
     }()
 
-    /// How long ahead the app warns, as desktop Pinky does for its hosts.
+    /// How long ahead the app warns, as desktop Automan does for its hosts.
     static let warnAhead: TimeInterval = 2 * 24 * 3600
 
     /// The date to warn about, when it is near.
@@ -35,7 +35,7 @@ enum Profile {
         return plist["ExpirationDate"] as? Date
     }
 
-    private static let note = "pinky-profile"
+    private static let note = "automan-profile"
 
     /// Schedules the notification for two days ahead, in place of the one
     /// an earlier start scheduled (the app may have been installed again

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Pinky encodes H.264 with macOS's VideoToolbox on macOS and with FFmpeg's
-// encoders on Windows; other systems have no encoder Pinky can call without
+// Automan encodes H.264 with macOS's VideoToolbox on macOS and with FFmpeg's
+// encoders on Windows; other systems have no encoder Automan can call without
 // cgo yet.
 
 // Encoder is never made here: New fails.
@@ -39,7 +39,7 @@ func (e *Encoder) Flush() ([]Frame, error) { return nil, nil }
 // Close does nothing.
 func (e *Encoder) Close() {}
 
-// Available says that this system has no H.264 encoder Pinky can call.
+// Available says that this system has no H.264 encoder Automan can call.
 func Available() error {
-	return fmt.Errorf("encoding H.264 needs VideoToolbox on macOS or FFmpeg's encoders on Windows, and this system has none Pinky can call: %w", driver.ErrUnsupported)
+	return fmt.Errorf("encoding H.264 needs VideoToolbox on macOS or FFmpeg's encoders on Windows, and this system has none Automan can call: %w", driver.ErrUnsupported)
 }

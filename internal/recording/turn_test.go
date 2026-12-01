@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestRecordTurns records a phone sending its picture a quarter turn from

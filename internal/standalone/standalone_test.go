@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // model is a Messages API, and a Chat Completions one, whose turns a test
@@ -135,7 +135,7 @@ type harness struct {
 func newHarness(t *testing.T, tune ...func(*Options)) *harness {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
-	dev.AddApp("app.pinky.companion", "Pinky")
+	dev.AddApp("app.automan.companion", "Automan")
 	h := &harness{dev: dev, api: &model{}}
 	srv := httptest.NewServer(h.api)
 	h.url = srv.URL
@@ -210,7 +210,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// conn is a connection to the control socket, as Pinky's screens open it.
+// conn is a connection to the control socket, as Automan's screens open it.
 type conn struct {
 	t   *testing.T
 	c   net.Conn
@@ -281,11 +281,11 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 			if !strings.HasPrefix(last, "settled") {
 				t.Errorf("after the approval:\n%s", last)
 			}
-			return call("t2", "phone_launch", map[string]any{"app": "Pinky"})
+			return call("t2", "phone_launch", map[string]any{"app": "Automan"})
 		},
 		func(last string, _ *http.Request) map[string]any {
 			if !strings.HasPrefix(last, "blocked_by_policy") {
-				t.Errorf("opening Pinky:\n%s", last)
+				t.Errorf("opening Automan:\n%s", last)
 			}
 			return call("t3", "finish", map[string]any{"outcome": "done", "summary": "Ordered."})
 		},
@@ -322,7 +322,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 	if st.Agent.End != "done" || st.Agent.Summary != "Ordered." || st.Agent.Steps != 2 || len(st.Needs) != 0 {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
-	// The defaults, and a model whose prices Pinky does not know.
+	// The defaults, and a model whose prices Automan does not know.
 	if a := st.Agent; a.MaxSteps != pilot.DefaultMaxSteps || a.MaxMinutes != int(pilot.DefaultMaxTime/time.Minute) ||
 		a.MaxCost != pilot.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
 		t.Fatalf("limits: %+v", a)
@@ -335,7 +335,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		blocked = blocked || s.Status == "blocked_by_policy"
 	}
 	if !blocked {
-		t.Fatalf("opening Pinky was not blocked: %+v", st.Task.Steps)
+		t.Fatalf("opening Automan was not blocked: %+v", st.Task.Steps)
 	}
 	eventually(t, "the key is gone with the task", func() bool { return h.key() == "" })
 

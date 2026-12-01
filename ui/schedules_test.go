@@ -10,12 +10,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/schedule"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // schedFakePilot is fakePilot with scheduled tasks.
@@ -65,7 +65,7 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 		t.Fatal(err)
 	}
 	ta.app.opt.Schedules = st
-	ta.settings.AskPinky = true
+	ta.settings.AskAutoman = true
 	ta.startSchedules()
 	t.Cleanup(ta.stopSchedules)
 	schedPoll = 10 * time.Millisecond
@@ -172,11 +172,11 @@ func TestScheduleCheck(t *testing.T) {
 	}
 	_ = sp.Start(pilot.Config{}, id, "Open Clock")
 	if got := check(); got != schedule.SkipBusy {
-		t.Errorf("Ask Pinky busy: %q", got)
+		t.Errorf("Ask Automan busy: %q", got)
 	}
-	ta.settings.AskPinky = false
+	ta.settings.AskAutoman = false
 	if got := check(); got != schedule.SkipOff {
-		t.Errorf("Ask Pinky off: %q", got)
+		t.Errorf("Ask Automan off: %q", got)
 	}
 }
 
@@ -231,7 +231,7 @@ func TestScheduleRun(t *testing.T) {
 	}
 }
 
-// payAPI is the fake with one approval Pinky's own agent asks for.
+// payAPI is the fake with one approval Automan's own agent asks for.
 type payAPI struct {
 	*fakeapi.API
 	mu      sync.Mutex

@@ -7,9 +7,9 @@ import (
 	"image/draw"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/ocr"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // One-time codes in pictures of the screen, while "Hide codes from
@@ -34,7 +34,7 @@ import (
 var codeFill = color.RGBA{0x8E, 0x8E, 0x93, 0xFF}
 
 // errCodeShot means a read found a one-time code but not where it is.
-var errCodeShot = errors.New("a one-time code is on the screen, and Pinky could not tell where to cover it")
+var errCodeShot = errors.New("a one-time code is on the screen, and Automan could not tell where to cover it")
 
 // readPicture reads the text in a picture. Tests replace it.
 var readPicture = readPictureHere

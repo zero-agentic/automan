@@ -3,31 +3,31 @@ package gateway
 import (
 	"context"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Pausing Pinky's connection to a phone (the client's Pause connection).
+// Pausing Automan's connection to a phone (the client's Pause connection).
 // The phone stays on the list with its record, pairing and settings, but
-// Pinky closes its session (the display stream, an iPhone's tunnel and
+// Automan closes its session (the display stream, an iPhone's tunnel and
 // WebDriverAgent helper, an Android phone's scrcpy and companion
 // connection) and does not open it again, over its cable or Wi-Fi, until
 // the person resumes it. A task on it ends, and agents get device_paused
-// until then. The state is saved, so the phone stays paused when Pinky
+// until then. The state is saved, so the phone stays paused when Automan
 // starts again.
 //
 // Plugging the phone in resumes it: a cable is the person's doing, as when
 // they add back a phone they removed (remove.go). Only a new plug counts,
 // though: a phone paused while on its cable (most likely charging) stays
-// paused until it is unplugged, or Pinky stops seeing it, and plugged in
+// paused until it is unplugged, or Automan stops seeing it, and plugged in
 // again. Otherwise pausing a phone that charges would undo itself at the
-// next listing. The first listing after Pinky starts only notes where the
+// next listing. The first listing after Automan starts only notes where the
 // phone is, for the same reason.
 
 // pausedWhy is the offline reason of a paused phone (setOffline).
 const pausedWhy = "paused"
 
-// PauseDevice pauses Pinky's connection to a phone. Its task, if one runs,
+// PauseDevice pauses Automan's connection to a phone. Its task, if one runs,
 // ends with OutcomePaused; the phone stays listed, offline, until
 // ResumeDevice or until it is plugged in again. It returns
 // ErrUnknownDevice for a phone the gateway does not list.
@@ -72,7 +72,7 @@ func (g *Gateway) PauseDevice(deviceID string) error {
 	return nil
 }
 
-// ResumeDevice undoes PauseDevice: Pinky connects to the phone again at
+// ResumeDevice undoes PauseDevice: Automan connects to the phone again at
 // once, over whatever it is listed on. Resuming a phone that is not paused
 // does nothing. It returns ErrUnknownDevice for a phone the gateway does
 // not list.
@@ -93,7 +93,7 @@ func (g *Gateway) ResumeDevice(deviceID string) error {
 	return nil
 }
 
-// DevicePaused reports whether the person paused Pinky's connection to the
+// DevicePaused reports whether the person paused Automan's connection to the
 // phone.
 func (g *Gateway) DevicePaused(deviceID string) bool {
 	g.mu.Lock()
@@ -147,7 +147,7 @@ func (g *Gateway) pausedListedLocked(d *device, info driver.Info) bool {
 
 // loadPaused reads the phones the person paused, before the first
 // discovery: it tells the providers to leave them alone and lists each one
-// Pinky has a record of, offline, so a paused phone that no provider
+// Automan has a record of, offline, so a paused phone that no provider
 // lists (one on Wi-Fi) can still be resumed.
 func (g *Gateway) loadPaused() {
 	ids, err := g.store.PausedDevices(context.Background())
@@ -193,7 +193,7 @@ func (g *Gateway) pausedLeaseLocked(s *Session) *device {
 	return nil
 }
 
-// capturingLocked reports whether the phone sends its screen to Pinky
+// capturingLocked reports whether the phone sends its screen to Automan
 // now: its driver says it captures it (driver.CaptureReporter), or a
 // stream of it is open (streams.go).
 func (g *Gateway) capturingLocked(d *device) bool {
@@ -228,6 +228,6 @@ func (g *Gateway) pollCapture() {
 
 // pausedResult is what an agent gets for a phone the person paused.
 func pausedResult(name string) *Result {
-	return errResult(ErrDevicePaused, "The person paused Pinky's connection to %s in Pinky, so Pinky cannot see or use it. "+
+	return errResult(ErrDevicePaused, "The person paused Automan's connection to %s in Automan, so Automan cannot see or use it. "+
 		"Nothing was done. Ask the person to resume it (or plug it in by cable), or use another phone; then call phone_connect again.", name)
 }

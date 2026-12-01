@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: AOSP SystemUI's Compose bouncer (Android 15/16 PinBouncer.kt).
      Based on: digit buttons show only Text(digit) without a test tag or description;
      the backspace and confirm buttons have the element ids delete_button and

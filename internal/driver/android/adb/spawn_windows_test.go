@@ -13,23 +13,23 @@ import (
 )
 
 // The test binary also plays a shim and the console program it runs, for
-// TestServerHasNoWindow. With PINKY_CONSOLE_TEST=shim it runs itself again
+// TestServerHasNoWindow. With AUTOMAN_CONSOLE_TEST=shim it runs itself again
 // as that program the way scoop's adb shim runs adb.exe (no creation
 // flags, handles inherited), and waits for it; with
-// PINKY_CONSOLE_TEST=program it writes what it finds of its console to
-// PINKY_CONSOLE_TEST_OUT.
+// AUTOMAN_CONSOLE_TEST=program it writes what it finds of its console to
+// AUTOMAN_CONSOLE_TEST_OUT.
 func init() {
-	switch os.Getenv("PINKY_CONSOLE_TEST") {
+	switch os.Getenv("AUTOMAN_CONSOLE_TEST") {
 	case "shim":
 		cmd := exec.Command(os.Args[0])
-		cmd.Env = append(os.Environ(), "PINKY_CONSOLE_TEST=program")
+		cmd.Env = append(os.Environ(), "AUTOMAN_CONSOLE_TEST=program")
 		if err := cmd.Run(); err != nil {
 			os.Exit(1)
 		}
 		os.Exit(0)
 	case "program":
 		s := readConsole(500 * time.Millisecond)
-		if err := os.WriteFile(os.Getenv("PINKY_CONSOLE_TEST_OUT"), []byte(s.String()), 0o644); err != nil {
+		if err := os.WriteFile(os.Getenv("AUTOMAN_CONSOLE_TEST_OUT"), []byte(s.String()), 0o644); err != nil {
 			os.Exit(1)
 		}
 		os.Exit(0)
@@ -74,7 +74,7 @@ func readConsole(d time.Duration) consoleState {
 
 // TestServerHasNoWindow: a console program that the server's command
 // starts, as scoop's adb shim starts the real adb.exe, shares the server's
-// console, which has no window. With DETACHED_PROCESS, as Pinky started
+// console, which has no window. With DETACHED_PROCESS, as Automan started
 // the server before, that program got a console of its own whose window
 // stayed open as long as the server ran; the test checks that too, which
 // shows a console window for half a second, so that it fails where it
@@ -100,7 +100,7 @@ func TestServerHasNoWindow(t *testing.T) {
 			change(cmd.SysProcAttr)
 		}
 		out := filepath.Join(t.TempDir(), "console.txt")
-		cmd.Env = append(os.Environ(), "PINKY_CONSOLE_TEST=shim", "PINKY_CONSOLE_TEST_OUT="+out)
+		cmd.Env = append(os.Environ(), "AUTOMAN_CONSOLE_TEST=shim", "AUTOMAN_CONSOLE_TEST_OUT="+out)
 		err = cmd.Run()
 		w.Close()
 		if err != nil {

@@ -14,8 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // UIAccessibilityTraits bits (public API).
@@ -273,7 +273,7 @@ var errAppUnknown = errors.New("cannot tell which app is on screen")
 // observeInspector is Observe through the inspector walk and OCR. The
 // screen's app is the one whose process owns the walk's elements (walkApp),
 // SpringBoard only with the home screen's icons or on a locked phone; when
-// the walk names none (Pinky cannot name that process, SpringBoard draws
+// the walk names none (Automan cannot name that process, SpringBoard draws
 // over an app, or there are no elements), it is what knownFront names, and
 // the screen is partial; when neither names one, the read fails
 // (knownfront.go).

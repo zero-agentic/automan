@@ -9,9 +9,9 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // A phone's own window shows only its live mirror, with its keys under it,
@@ -149,7 +149,7 @@ func (a *app) closePhoneWindow(id string) {
 }
 
 // setWindowOnTop keeps the phone's own window on top of other apps' windows
-// or lets it go behind them. The choice lasts while Pinky runs.
+// or lets it go behind them. The choice lasts while Automan runs.
 func (a *app) setWindowOnTop(id string, on bool) {
 	a.winTop[id] = on
 	if pw := a.phoneWins[id]; pw != nil && pw.win != nil && !pw.win.IsDestroyed() {
@@ -376,7 +376,7 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 
 // phoneWindowState is what the window shows while the phone has no live
 // screen: offline, paused, connecting or waiting for a step, in the phone's
-// shape, with Show in Pinky, which opens its page.
+// shape, with Show in Automan, which opens its page.
 func (a *app) phoneWindowState(c *mg.Context, d gateway.DeviceView, room [2]float32) {
 	p := pal(c)
 	ic, title := icAlert, locales.PhoneNeedsSetup(d.Info.Name)
@@ -401,7 +401,7 @@ func (a *app) phoneWindowState(c *mg.Context, d gateway.DeviceView, room [2]floa
 			mg.Icon(c, ic).FontSize(iconHero).TextColor(p.ink3)
 		}
 		mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).TextAlign(mg.Center).LineHeight(1.4)
-		if button(c, locales.PhoneWindowShowInPinky(), btnOpt{small: true}).Clicked() {
+		if button(c, locales.PhoneWindowShowInAutoman(), btnOpt{small: true}).Clicked() {
 			a.selectPhone(d.Info.ID)
 			a.showMain()
 		}

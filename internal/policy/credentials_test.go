@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestCredentialFieldIdentifiers checks how an input's identifier, which
@@ -75,7 +75,7 @@ func TestCredentialFieldIdentifiers(t *testing.T) {
 }
 
 // TestCredentialFieldContent checks that a field is judged by its name and
-// not by what was typed into it (GitHub issue #67): Pinky refused to type
+// not by what was typed into it (GitHub issue #67): Automan refused to type
 // more into a message that mentioned "the code review", and into Chrome's
 // address bar while it showed a page whose address had "codes" in it. A
 // field's name still counts, typed text or not.
@@ -86,7 +86,7 @@ func TestCredentialFieldContent(t *testing.T) {
 	}{
 		// Android shows a field's text in place of its hint.
 		{"I will bring the code review notes", "I will bring the code review notes", "com.google.android.apps.messaging:id/compose_message_text", false},
-		{"github.com/DIYgod/pinky/codes", "github.com/DIYgod/pinky/codes", "com.android.chrome:id/url_bar", false},
+		{"github.com/zero-agentic/automan/codes", "github.com/zero-agentic/automan/codes", "com.android.chrome:id/url_bar", false},
 		{"Remember the Wi-Fi password", "Remember the Wi-Fi password", "", false},
 		{"Pin the PIN to verify", "Pin the PIN to verify", "", false},
 		// iOS reads a field as its name, then its value.

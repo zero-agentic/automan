@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 //go:embed legacywda/RunnerHost.m legacywda/package.sh
@@ -116,7 +116,7 @@ func installLegacyHelper(ctx context.Context, xr xcodeRunner, ph helperPhone, ap
 			return err
 		}
 	}
-	ipa := filepath.Join(tmp, "PinkyLegacyWDA.ipa")
+	ipa := filepath.Join(tmp, "AutomanLegacyWDA.ipa")
 	cmd := exec.CommandContext(ctx, "/bin/sh", filepath.Join(tmp, "package.sh"), app, ipa)
 	cmd.Env = xr.x.env()
 	if output, err := cmd.CombinedOutput(); err != nil {

@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 
@@ -30,7 +30,7 @@ import (
 // builds WDA itself with the Mac's Xcode (simwda.go); until that build is
 // there, a booted Simulator is listed as needing setup. iOS 27 Simulators
 // offer nothing better: simctl has no input or accessibility commands, and
-// the services Pinky uses on iOS 27 phones are not there (docs/notes/ios.md).
+// the services Automan uses on iOS 27 phones are not there (docs/notes/ios.md).
 //
 // It finds Xcode the way xcrun does, without running xcrun, which on a Mac
 // without the command line tools asks to install them: DEVELOPER_DIR, then
@@ -44,11 +44,11 @@ import (
 // shutdown. It does not implement driver.HostChecker: the iOS provider's
 // check is the platform's, and a Mac without Xcode can still use iPhones.
 type SimProvider struct {
-	// Dir is Pinky's folder for WebDriverAgent: its source, its build, and
+	// Dir is Automan's folder for WebDriverAgent: its source, its build, and
 	// the test runs (simwda.go).
 	Dir string
 
-	// Log gets a line when Pinky builds WebDriverAgent, starts it on a
+	// Log gets a line when Automan builds WebDriverAgent, starts it on a
 	// Simulator, or fails to. nil for none.
 	Log *slog.Logger
 
@@ -93,7 +93,7 @@ func (p *SimProvider) clock() time.Time {
 
 func (p *SimProvider) logger() *slog.Logger { return logTo(p.Log) }
 
-// xcode is an Xcode Pinky can run Simulators with.
+// xcode is an Xcode Automan can run Simulators with.
 type xcode struct {
 	Developer string // its Contents/Developer folder
 	App       string // the Xcode app
@@ -103,7 +103,7 @@ type xcode struct {
 
 func (x xcode) tool(name string) string { return filepath.Join(x.Developer, "usr", "bin", name) }
 
-// env is the environment for Xcode's tools: Pinky's, with DEVELOPER_DIR.
+// env is the environment for Xcode's tools: Automan's, with DEVELOPER_DIR.
 func (x xcode) env() []string { return append(os.Environ(), "DEVELOPER_DIR="+x.Developer) }
 
 // errNoXcode is a Mac without Xcode, or another system.
@@ -409,7 +409,7 @@ func (p *SimProvider) typeNames(ctx context.Context, x xcode, devs []simEntry) m
 
 // List implements driver.Provider: the booted iOS Simulators. One is
 // online once WebDriverAgent is built for the Mac's Xcode; until then it
-// needs setup, preparing while Pinky builds it.
+// needs setup, preparing while Automan builds it.
 func (p *SimProvider) List(ctx context.Context) ([]driver.Info, error) {
 	x, err := p.xcodeNow()
 	if err != nil {
@@ -474,7 +474,7 @@ func (p *SimProvider) helperState(x xcode) (driver.State, string, string) {
 		p.startBuildLocked(x)
 	}
 	return driver.StateNeedsSetup, driver.SetupPreparing,
-		"Pinky is building WebDriverAgent for Simulators with Xcode " + x.Version + ", once per Xcode version; it takes a minute or two."
+		"Automan is building WebDriverAgent for Simulators with Xcode " + x.Version + ", once per Xcode version; it takes a minute or two."
 }
 
 // startBuildLocked builds WebDriverAgent in the background. Under p.mu.
@@ -488,7 +488,7 @@ func (p *SimProvider) startBuildLocked(x xcode) {
 		dir := p.Dir
 		build = func(ctx context.Context, x xcode) (string, error) {
 			if dir == "" {
-				return "", errors.New("Pinky has no folder to build WebDriverAgent in")
+				return "", errors.New("Automan has no folder to build WebDriverAgent in")
 			}
 			return buildWDA(ctx, dir, x, simArch(), &http.Client{Timeout: 2 * time.Minute}, log)
 		}
@@ -587,9 +587,9 @@ func (p *SimProvider) Open(ctx context.Context, id string) (driver.Device, error
 	return &simPhone{WDADevice: d, run: run}, nil
 }
 
-// brandBuild gives the runner in a build Pinky's name and icon
+// brandBuild gives the runner in a build Automan's name and icon
 // (helperbrand.go), once per build and before a run installs it: builds
-// this Pinky makes, and those an earlier Pinky made without. A runner it
+// this Automan makes, and those an earlier Automan made without. A runner it
 // could not brand works as well, under WebDriverAgent's name.
 func (p *SimProvider) brandBuild(ctx context.Context, x xcode, products string) {
 	p.brandMu.Lock()
@@ -608,9 +608,9 @@ func (p *SimProvider) brandBuild(ctx context.Context, x xcode, products string) 
 	case err != nil && ctx.Err() != nil:
 		p.brandOf = "" // the open gave up; the next one tries again
 	case err != nil:
-		p.logger().Warn("ios simulator: could not give the WDA runner Pinky's name and icon", "err", err)
+		p.logger().Warn("ios simulator: could not give the WDA runner Automan's name and icon", "err", err)
 	case changed:
-		p.logger().Info("ios simulator: gave the WDA runner Pinky's name and icon", "took", time.Since(start).Round(time.Millisecond))
+		p.logger().Info("ios simulator: gave the WDA runner Automan's name and icon", "took", time.Since(start).Round(time.Millisecond))
 	}
 }
 
@@ -625,7 +625,7 @@ func (p *SimProvider) forgetBuild() {
 }
 
 // simPhone is a Simulator driven through WebDriverAgent: the WDA device,
-// whose Close also ends the test run Pinky started for it.
+// whose Close also ends the test run Automan started for it.
 type simPhone struct {
 	*WDADevice
 	run *simRun
@@ -668,7 +668,7 @@ func (a *simApps) list(ctx context.Context) ([]driver.App, error) {
 }
 
 // parseSimApps reads `simctl listapps`, a property list of apps by bundle
-// id. WebDriverAgent's runner is left out, as Pinky's helper, and so are
+// id. WebDriverAgent's runner is left out, as Automan's helper, and so are
 // hidden apps. Apps are named as the home screen names them in the first of
 // the Simulator's languages they have (langs, AppleLanguages), with their
 // Info.plist's names as aliases.
@@ -803,9 +803,9 @@ func simBooted(devs []simEntry, id string) bool {
 }
 
 // showSimulator opens Simulator.app on a Simulator, so the person sees it.
-// Pinky drives it either way. Xcode 27 has no Simulator.app: its Device
+// Automan drives it either way. Xcode 27 has no Simulator.app: its Device
 // Hub opens on the device it showed last, often a real iPhone, and takes
-// no device to show, so the person sees the Simulator in Pinky's mirror.
+// no device to show, so the person sees the Simulator in Automan's mirror.
 func (p *SimProvider) showSimulator(x xcode, id string) {
 	if p.simctlFn != nil {
 		return // tests

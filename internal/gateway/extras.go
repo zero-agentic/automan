@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Client features beyond API: pairing phones over Wi-Fi, the Android
@@ -117,7 +117,7 @@ func (g *Gateway) CompanionState(ctx context.Context, deviceID string) (driver.C
 }
 
 // InstallCompanion installs or updates a phone's companion app from the APK
-// bundled with Pinky. Only the person asks for it, from the client.
+// bundled with Automan. Only the person asks for it, from the client.
 func (g *Gateway) InstallCompanion(ctx context.Context, deviceID string) error {
 	ci, err := g.companionInstaller(deviceID)
 	if err != nil {

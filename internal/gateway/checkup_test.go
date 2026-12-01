@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // checkerDev is a demo phone that runs a checkup of its own.
@@ -210,7 +210,7 @@ func TestWiFiCheck(t *testing.T) {
 		{"on the cable, seen on Wi-Fi too", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsTurnedOn, Seen: true}), true, driver.CheckPass, ""},
 		{"on, not seen", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsTurnedOn}), true, driver.CheckWarn, driver.FixSameNetwork},
 		{"turning on failed", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsFailed, Detail: "no answer"}), true, driver.CheckFail, driver.FixReconnect},
-		{"Pinky's switch off", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsOff}), true, driver.CheckSkip, driver.FixWiFiSetting},
+		{"Automan's switch off", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsOff}), true, driver.CheckSkip, driver.FixWiFiSetting},
 		{"not trusted yet", ios("usb", driver.WiFiConnection{Connections: driver.WiFiConnectionsUnknown}), true, driver.CheckSkip, ""},
 	} {
 		got, ok := WiFiCheck(c.info)
@@ -283,7 +283,7 @@ func TestCheckupOpenFailed(t *testing.T) {
 }
 
 // TestOfflineSaysWhy: an agent that asks for a phone while none is online
-// hears which phones Pinky knows and what their status lines say, with what
+// hears which phones Automan knows and what their status lines say, with what
 // to do about one not seen on Wi-Fi, and so does one that names the phone.
 func TestOfflineSaysWhy(t *testing.T) {
 	const notSeen = "keeps devices apart"
@@ -309,7 +309,7 @@ func TestOfflineSaysWhy(t *testing.T) {
 			s := g.OpenSession(agent)
 			defer s.Close()
 			res := s.Connect(context.Background(), ConnectRequest{Task: "Any phone"})
-			mustError(t, res, ErrDeviceOffline, append(c.want, "No phone is connected to Pinky.", "Ask the person to connect one.")...)
+			mustError(t, res, ErrDeviceOffline, append(c.want, "No phone is connected to Automan.", "Ask the person to connect one.")...)
 			if got := strings.Contains(res.Message, notSeen); got != c.explained {
 				t.Errorf("explained %v, want %v: %s", got, c.explained, res.Message)
 			}
@@ -322,7 +322,7 @@ func TestOfflineSaysWhy(t *testing.T) {
 	}
 
 	// None known, or only one found on Wi-Fi that may be someone else's.
-	const none = "No phone is connected to Pinky. Ask the person to connect one."
+	const none = "No phone is connected to Automan. Ask the person to connect one."
 	found := DeviceView{Info: driver.Info{Name: "Someone's iPhone", Setup: driver.SetupConfirmWiFi}, Status: DeviceNeedsSetup, StatusLine: "Found on Wi-Fi"}
 	for _, devs := range [][]DeviceView{nil, {found}} {
 		if got := NoPhoneMessage(devs); got != none {

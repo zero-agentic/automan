@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Scenario picks what the demo starts with.
@@ -181,7 +181,7 @@ type device struct {
 	updateAsks bool
 	way        string // iPhone: the connection the person chose
 	connecting string // the status line while the fake "opens" it (wifi.go)
-	paused     bool   // the person paused Pinky's connection to it (pause.go)
+	paused     bool   // the person paused Automan's connection to it (pause.go)
 	streams    int    // its streams open now, for DeviceView.Streaming
 	rotation   string // the screen's rotation the person set; "" is portrait
 	screenOff  bool   // its screen is off without a lock screen (SetScreenOff)

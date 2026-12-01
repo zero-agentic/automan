@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/DIYgod/pinky/internal/driver"
+import "github.com/zero-agentic/automan/internal/driver"
 
 // HostChecks says, by platform, what the computer lacks for that
 // platform's phones (driver.HostChecker), such as usbmuxd for iPhones on

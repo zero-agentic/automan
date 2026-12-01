@@ -14,7 +14,7 @@ import (
 // to one of them: macOS gives it to one process at a time
 // (kIOReturnExclusiveAccess, "Could not open interface: e00002c5") and
 // Linux to the first that claims it. A phone on a cable that another
-// server holds is missing from the server Pinky uses (GitHub issue #95).
+// server holds is missing from the server Automan uses (GitHub issue #95).
 //
 // OtherServers finds those servers by their command lines, so that the
 // driver can ask them which phones they hold (host:devices-l, and nothing
@@ -46,12 +46,12 @@ func (c *Client) OtherServers() ([]int, error) {
 }
 
 // serverPorts reads the ports of the adb servers from ps's lines, "<pid>
-// <command line>": the servers adb's start-server and Pinky start (`adb
+// <command line>": the servers adb's start-server and Automan start (`adb
 // -L tcp:<port> fork-server server --reply-fd <n>`), and those that run
 // in the foreground (`adb -L tcp:<port> server nodaemon`, `adb -P <port>
 // nodaemon server`). A server for a loopback address names it
 // (`tcp:localhost:5037`); one on another address, or on a socket file
-// (`localfilesystem:`), is not one Pinky can ask on 127.0.0.1. Without -L
+// (`localfilesystem:`), is not one Automan can ask on 127.0.0.1. Without -L
 // or -P a server uses 5037. Each port once, lowest first.
 func serverPorts(out string) []int {
 	var ports []int

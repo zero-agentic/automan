@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Use away from home at a tailnet address the person enters
 // (driver.TailnetByHand), for a computer that reaches the tailnet without
-// Tailscale's own app, such as a proxy with a Tailscale outbound. Pinky
+// Tailscale's own app, such as a proxy with a Tailscale outbound. Automan
 // then cannot read `tailscale status`, so it cannot tell from Tailscale
 // that an address is the phone's or that traffic to it goes through the
 // tailnet. Instead:
@@ -29,13 +29,13 @@ import (
 //     interface, or, when a VPN app runs Tailscale in userspace (sing-box)
 //     and so shows no tailnet address there, on none of the phone's
 //     interfaces while a VPN is up;
-//   - what answers there must carry Pinky's mark for this phone
+//   - what answers there must carry Automan's mark for this phone
 //     (identity.go), as any connection over the network must;
 //   - a TCP probe to the phone's adb port, rather than Tailscale's view
 //     of the phone, says whether the phone is reachable.
 //
 // adb's own connection is not encrypted: it is as private as this
-// computer's route to the tailnet, which Pinky cannot see.
+// computer's route to the tailnet, which Automan cannot see.
 
 // SetAwayAt implements driver.TailnetByHand.
 func (p *Provider) SetAwayAt(ctx context.Context, id, addr string) (driver.Away, error) {
@@ -45,7 +45,7 @@ func (p *Provider) SetAwayAt(ctx context.Context, id, addr string) (driver.Away,
 	}
 	if p.ids == nil {
 		// No marks to tell this phone from another at the address.
-		return driver.Away{}, fmt.Errorf("android: entering a tailnet address needs Pinky's phone checks: %w", driver.ErrUnsupported)
+		return driver.Away{}, fmt.Errorf("android: entering a tailnet address needs Automan's phone checks: %w", driver.ErrUnsupported)
 	}
 	entries, err := p.devices(ctx)
 	if err != nil {
@@ -69,7 +69,7 @@ func (p *Provider) SetAwayAt(ctx context.Context, id, addr string) (driver.Away,
 	if err := addrOnPhone(a, string(out)); err != nil {
 		return driver.Away{}, fmt.Errorf("android: %s: %w", id, err)
 	}
-	// The phone carries Pinky's mark, to check what answers there.
+	// The phone carries Automan's mark, to check what answers there.
 	if err := p.markNear(ctx, e, id); err != nil {
 		return driver.Away{}, err
 	}
@@ -145,7 +145,7 @@ func parseByHand(s string) (netip.Addr, error) {
 //   - on none, it is, as long as a VPN is up: a VPN app that runs
 //     Tailscale in userspace (sing-box's Tailscale endpoint) gives its
 //     interface an address of its own and answers at the tailnet address
-//     itself. Pinky's mark then tells this phone from another device.
+//     itself. Automan's mark then tells this phone from another device.
 func addrOnPhone(a netip.Addr, out string) error {
 	vpn, other := parseIfAddrs(out)
 	var tail []netip.Addr
@@ -210,7 +210,7 @@ func addrList(addrs []netip.Addr) string {
 	return strings.Join(s, ", ")
 }
 
-// markNear makes sure the phone carries Pinky's mark before it is reached
+// markNear makes sure the phone carries Automan's mark before it is reached
 // at an address entered by hand: a cable or this computer marks it; a
 // connection over Wi-Fi must pass the usual check, which marks a phone
 // the person said is theirs the first time.
@@ -223,13 +223,13 @@ func (p *Provider) markNear(ctx context.Context, e adb.DeviceEntry, id string) e
 		return err
 	}
 	if v != idSame {
-		return fmt.Errorf("android: %s at %s is not checked as the phone Pinky set up; plug it in, or say it is yours: %w", id, e.Serial, driver.ErrNotThePhone)
+		return fmt.Errorf("android: %s at %s is not checked as the phone Automan set up; plug it in, or say it is yours: %w", id, e.Serial, driver.ErrNotThePhone)
 	}
 	return nil
 }
 
 // sameAs checks that what answers at serial is the phone id: it says it
-// is, and it serves the mark Pinky left on that phone. It never marks.
+// is, and it serves the mark Automan left on that phone. It never marks.
 func (p *Provider) sameAs(ctx context.Context, serial string, info driver.Info, id string) error {
 	if info.State != driver.StateOnline {
 		return fmt.Errorf("android: %s answers, but is %s: %w", serial, info.State, driver.ErrNotThePhone)
@@ -247,11 +247,11 @@ func (p *Provider) sameAs(ctx context.Context, serial string, info driver.Info, 
 	}
 	mark, _, err := p.ids.readMark(ctx, serial, markDir+markName+host)
 	if err != nil {
-		return fmt.Errorf("android: reading Pinky's mark at %s: %w", serial, wrapErr(err))
+		return fmt.Errorf("android: reading Automan's mark at %s: %w", serial, wrapErr(err))
 	}
 	if !rec.matches(mark) {
-		p.cfg.logf("android: %s at %s lacks the mark Pinky left on that phone: not set up there", id, serial)
-		return fmt.Errorf("android: %s lacks the mark Pinky left on %s: %w", serial, id, driver.ErrNotThePhone)
+		p.cfg.logf("android: %s at %s lacks the mark Automan left on that phone: not set up there", id, serial)
+		return fmt.Errorf("android: %s lacks the mark Automan left on %s: %w", serial, id, driver.ErrNotThePhone)
 	}
 	return nil
 }

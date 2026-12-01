@@ -14,11 +14,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // stillMirror has the phone's mirror show img, as its stream would: tests
@@ -388,16 +388,16 @@ func fakePinPad(t *testing.T, w, h int, scale float32, zh bool) image.Image {
 }
 
 // TestControlBannerScreenshots draws the banner above the mirror and the
-// lock giving way under the pointer into $PINKY_SCREENSHOTS, in light and
+// lock giving way under the pointer into $AUTOMAN_SCREENSHOTS, in light and
 // dark, in each of the client's languages: mirror-bar-<lang>-<theme>.png has
 // the Phone screen's middle in four states side by side (in control; a
 // handoff's "Your turn"; locked; locked with the pointer on the mirror), and
 // takeover-<theme>.png the whole window in control, in English. The mirrors
 // show pages drawn in the test.
 func TestControlBannerScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	const scale = 2
 	write := func(name string, img image.Image) {

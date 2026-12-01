@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
 )
 
 func TestParseUsers(t *testing.T) {

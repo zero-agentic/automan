@@ -14,10 +14,10 @@ import (
 )
 
 func TestSearchDirsOrder(t *testing.T) {
-	t.Setenv("PINKY_FFMPEG_DIR", "/opt/pinky-ffmpeg")
+	t.Setenv("AUTOMAN_FFMPEG_DIR", "/opt/automan-ffmpeg")
 	dirs := searchDirs()
-	if len(dirs) < 2 || dirs[0] != "/opt/pinky-ffmpeg" {
-		t.Fatalf("searchDirs() = %q, want PINKY_FFMPEG_DIR first", dirs)
+	if len(dirs) < 2 || dirs[0] != "/opt/automan-ffmpeg" {
+		t.Fatalf("searchDirs() = %q, want AUTOMAN_FFMPEG_DIR first", dirs)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -46,21 +46,21 @@ func TestSearchDirsOrder(t *testing.T) {
 }
 
 // TestPackagedFFmpeg decodes the test streams with the FFmpeg that a package
-// of Pinky carries, in a process that loads no other FFmpeg:
+// of Automan carries, in a process that loads no other FFmpeg:
 //
-//	PINKY_FFMPEG_APP=build/pinky/darwin-arm64/Pinky.app go test -run TestPackagedFFmpeg ./internal/video/
-//	PINKY_FFMPEG_APP=<the unpacked .tar.gz or Windows zip> go test -run TestPackagedFFmpeg ./internal/video/
+//	AUTOMAN_FFMPEG_APP=build/automan/darwin-arm64/Automan.app go test -run TestPackagedFFmpeg ./internal/video/
+//	AUTOMAN_FFMPEG_APP=<the unpacked .tar.gz or Windows zip> go test -run TestPackagedFFmpeg ./internal/video/
 //
 // It runs TestDecodeTestStream again in a child process pointed at where
-// the package keeps FFmpeg (Pinky.app's Frameworks folder, else the folder
+// the package keeps FFmpeg (Automan.app's Frameworks folder, else the folder
 // of the executable), and checks that the child loaded FFmpeg from there:
 // on macOS every FFmpeg library that dyld reports, elsewhere the folders
 // that Version names. (Making the test streams still takes an ffmpeg
 // command, in processes of its own.)
 func TestPackagedFFmpeg(t *testing.T) {
-	app := os.Getenv("PINKY_FFMPEG_APP")
+	app := os.Getenv("AUTOMAN_FFMPEG_APP")
 	if app == "" {
-		t.Skip("set PINKY_FFMPEG_APP to a Pinky.app, or to the folder of a Windows or Linux Pinky, to check the FFmpeg it carries")
+		t.Skip("set AUTOMAN_FFMPEG_APP to a Automan.app, or to the folder of a Windows or Linux Automan, to check the FFmpeg it carries")
 	}
 	dir := app
 	if runtime.GOOS == "darwin" {
@@ -80,11 +80,11 @@ func TestPackagedFFmpeg(t *testing.T) {
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestDecodeTestStream$", "-test.v", "-test.count=1")
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "DYLD_") && !strings.HasPrefix(kv, "PINKY_FFMPEG_") {
+		if !strings.HasPrefix(kv, "DYLD_") && !strings.HasPrefix(kv, "AUTOMAN_FFMPEG_") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
-	cmd.Env = append(cmd.Env, "PINKY_FFMPEG_DIR="+dir)
+	cmd.Env = append(cmd.Env, "AUTOMAN_FFMPEG_DIR="+dir)
 	if runtime.GOOS == "darwin" {
 		cmd.Env = append(cmd.Env, "DYLD_PRINT_LIBRARIES=1")
 	}

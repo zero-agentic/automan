@@ -10,25 +10,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // TestDeviceOCRFromVideo compares the two pictures OCR can read over one
-// connection (PINKY_CONN, "wifi" most useful): screenshots, and frames of
+// connection (AUTOMAN_CONN, "wifi" most useful): screenshots, and frames of
 // the live video as the gateway offers them over Wi-Fi. It only reads the
 // screen, presses nothing, and logs timings and line counts, not the text.
 // Run it with the phone unlocked.
 func TestDeviceOCRFromVideo(t *testing.T) {
-	conn := os.Getenv("PINKY_CONN")
+	conn := os.Getenv("AUTOMAN_CONN")
 	if conn == "" {
-		t.Skip("PINKY_CONN not set")
+		t.Skip("AUTOMAN_CONN not set")
 	}
 	if err := video.Load(); err != nil {
 		t.Skip(err)
 	}
 	ctx := ctxFor(t, 3*time.Minute)
-	d, err := Open(ctx, driver.Info{ID: os.Getenv("PINKY_DEVICE"), Platform: driver.IOS, Connection: conn})
+	d, err := Open(ctx, driver.Info{ID: os.Getenv("AUTOMAN_DEVICE"), Platform: driver.IOS, Connection: conn})
 	if err != nil {
 		t.Fatal(err)
 	}

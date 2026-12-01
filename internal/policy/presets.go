@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Preset is a ready-made answer to "When should agents ask you?" in
@@ -218,7 +218,7 @@ func (e *Engine) CredentialTypingAllowed(virtual bool) bool {
 }
 
 // rulesHeader starts a saved rules file.
-const rulesHeader = `# Pinky policy rules. Settings writes this file; you may edit it too.
+const rulesHeader = `# Automan policy rules. Settings writes this file; you may edit it too.
 # preset: 1 = payments, messages, deletions and other commits ask,
 # 2 = only payments ask (the default, recommended), 3 = every action asks,
 # 0 = only the rules below.
@@ -230,7 +230,7 @@ const rulesHeader = `# Pinky policy rules. Settings writes this file; you may ed
 # emulators and Simulators. phone_credentials: true lets them on phones, each
 # time asking you unless you always allow it in that app; never the phone's
 # own passcode.
-# The bundled defaults, with every field explained, are in Pinky's source:
+# The bundled defaults, with every field explained, are in Automan's source:
 # internal/policy/defaults.yaml.
 
 `
@@ -469,8 +469,8 @@ func (e *Engine) setOverridesLocked(o AppOverrides) {
 
 // blockedLocked is Blocked with e.mu held.
 func (e *Engine) blockedLocked(app screen.App) (string, bool) {
-	if IsPinkyScreen(app) {
-		return RulePinkyApps, true
+	if IsAutomanScreen(app) {
+		return RuleAutomanApps, true
 	}
 	cats := e.apps.Categories(app)
 	for _, r := range e.rulesLocked() {
@@ -481,9 +481,9 @@ func (e *Engine) blockedLocked(app screen.App) (string, bool) {
 	return "", false
 }
 
-const appsHeader = `# App categories for Pinky's rules. Settings writes this file; you may edit it.
+const appsHeader = `# App categories for Automan's rules. Settings writes this file; you may edit it.
 #
-# Pinky ships a table of apps by category (finance, passwords, messaging,
+# Automan ships a table of apps by category (finance, passwords, messaging,
 # social, stores, browsers, phone, settings, system). "add" puts apps into
 # categories ("blocked" holds the apps you block in Settings); "exclude"
 # takes ids or names out of every category, such as a banking app you

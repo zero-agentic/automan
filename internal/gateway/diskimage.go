@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // ErrNoDiskImageDownload is returned when no provider can download a
 // developer disk image.
 var ErrNoDiskImageDownload = errors.New("no connected platform can download a developer disk image")
 
-// DiskImageMirror says where Pinky can download the developer disk image a
+// DiskImageMirror says where Automan can download the developer disk image a
 // computer without Xcode lacks, or whose image Apple refused (iPhones),
 // from the first provider that can
 // (driver.DiskImageDownloader); ok is false when none can.

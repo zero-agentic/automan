@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Outputs below are hand-written in the shape each Android version prints.
@@ -380,7 +380,7 @@ func TestRefusedText(t *testing.T) {
 func TestFindCompanionAPK(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	t.Setenv("PINKY_COMPANION_APK", "")
+	t.Setenv("AUTOMAN_COMPANION_APK", "")
 	if _, err := FindCompanionAPK(); !errors.Is(err, errNoCompanionAPK) {
 		t.Fatalf("nothing there: %v", err)
 	}
@@ -395,13 +395,13 @@ func TestFindCompanionAPK(t *testing.T) {
 	}
 	env := filepath.Join(dir, "chosen.apk")
 	os.WriteFile(env, []byte("apk"), 0o644)
-	t.Setenv("PINKY_COMPANION_APK", env)
+	t.Setenv("AUTOMAN_COMPANION_APK", env)
 	if p, err := FindCompanionAPK(); err != nil || !sameFile(p, env) {
-		t.Fatalf("$PINKY_COMPANION_APK: %q, %v", p, err)
+		t.Fatalf("$AUTOMAN_COMPANION_APK: %q, %v", p, err)
 	}
 	cands := companionAPKCandidates()
-	if len(cands) != 4 || !strings.HasSuffix(cands[1], "pinky-android.apk") ||
-		!strings.HasSuffix(cands[2], filepath.Join("..", "Resources", "pinky-android.apk")) && !strings.Contains(cands[2], "Resources") {
+	if len(cands) != 4 || !strings.HasSuffix(cands[1], "automan-android.apk") ||
+		!strings.HasSuffix(cands[2], filepath.Join("..", "Resources", "automan-android.apk")) && !strings.Contains(cands[2], "Resources") {
 		t.Errorf("candidates = %q", cands)
 	}
 }
@@ -441,7 +441,7 @@ RootTask id=122 bounds=[0,0][1080,2400] displayId=1038 userId=0
 		got[1].id != 122 || got[1].display != 1038 || got[1].tasks[0] != 122 {
 		t.Errorf("Android 16: %+v", got)
 	}
-	android10 := "Stack id=60 bounds=[0,0][1080,1920] displayId=0 userId=0\n configuration={1.0}\n  taskId=66: app.pinky.companion/app.pinky.companion.MainActivity bounds=[0,0][1080,1920]\n  taskId=67: app.pinky.companion/x.Y bounds=[0,0][1080,1920]\n"
+	android10 := "Stack id=60 bounds=[0,0][1080,1920] displayId=0 userId=0\n configuration={1.0}\n  taskId=66: app.automan.companion/app.automan.companion.MainActivity bounds=[0,0][1080,1920]\n  taskId=67: app.automan.companion/x.Y bounds=[0,0][1080,1920]\n"
 	got = parseRootTasks(android10)
 	if len(got) != 1 || got[0].id != 60 || len(got[0].tasks) != 2 || got[0].tasks[1] != 67 {
 		t.Errorf("Android 10: %+v", got)
@@ -521,7 +521,7 @@ func TestOnePhoneOverUSBAndWiFi(t *testing.T) {
 // under its android_id. Each connection was a phone of its own before: a
 // Galaxy S10+ was listed some 40 times, all online.
 func TestPhoneHidingItsSerial(t *testing.T) {
-	const hidden = "SM-G975F\n12\n31\nGalaxy S10+\n\npinky-boot=\npinky-aid=9774d56d682e549c\n"
+	const hidden = "SM-G975F\n12\n31\nGalaxy S10+\n\nautoman-boot=\nautoman-aid=9774d56d682e549c\n"
 	addrs := []string{"192.168.1.5:37001", "192.168.1.5:41235", "192.168.1.5:43567"}
 	line := func(serial, extra string) string {
 		return serial + "\tdevice " + extra + "product:beyond2 model:SM_G975F device:beyond2 transport_id:1"
@@ -535,7 +535,7 @@ func TestPhoneHidingItsSerial(t *testing.T) {
 		{"addresses only", nil, hidden, "android-9774d56d682e549c"},
 		{"with the discovery's connection", []string{"adb-R58M30ABCDE-kIY2HE._adb-tls-connect._tcp"}, hidden, "R58M30ABCDE"},
 		{"with a cable", []string{"R58M30ABCDE usb:1-1 "}, hidden, "R58M30ABCDE"},
-		{"ro.boot.serialno only", nil, "SM-G975F\n12\n31\nGalaxy S10+\n\npinky-boot=R58M30ABCDE\n", "R58M30ABCDE"},
+		{"ro.boot.serialno only", nil, "SM-G975F\n12\n31\nGalaxy S10+\n\nautoman-boot=R58M30ABCDE\n", "R58M30ABCDE"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, p := newFakeADB(t)

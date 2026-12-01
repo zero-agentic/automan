@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // quietProvider is a restartingProvider the person can allow to restart
@@ -47,7 +47,7 @@ func (p *quietProvider) RestartDeviceServiceQuietly(context.Context) error {
 }
 
 // lostGateway starts a gateway whose iPhone the device service lost on
-// Wi-Fi: Pinky used it before, in an earlier run.
+// Wi-Fi: Automan used it before, in an earlier run.
 func lostGateway(t *testing.T, allowed bool) (*Gateway, *quietProvider) {
 	t.Helper()
 	return lostGatewayWith(t, allowed, false)
@@ -81,9 +81,9 @@ func lostGatewayWith(t *testing.T, allowed, hotspot bool, opts ...func(*Options)
 }
 
 // TestQuietRestartOffByDefault: until the person allows restarts without
-// a password, Pinky never restarts the device service by itself, and an
+// a password, Automan never restarts the device service by itself, and an
 // agent is told that only a person at the computer can, and where the
-// person can let Pinky do it.
+// person can let Automan do it.
 func TestQuietRestartOffByDefault(t *testing.T) {
 	g, p := lostGateway(t, false)
 	if supported, allowed := g.QuietRestart(); !supported || allowed {
@@ -107,7 +107,7 @@ func TestQuietRestartOffByDefault(t *testing.T) {
 }
 
 // TestQuietRestartForAgent: once the person allowed it, a phone the device
-// service lost comes back by itself for the agent that connects: Pinky
+// service lost comes back by itself for the agent that connects: Automan
 // restarts the service without a password, waits for the phone, and says
 // so in the result. It does not restart again within quietRestartEvery,
 // and tells the agent when it did.
@@ -138,8 +138,8 @@ func TestQuietRestartForAgent(t *testing.T) {
 	if p.quiet.Load() != 1 || p.restarts.Load() != 0 {
 		t.Fatalf("%d quiet restarts, %d with a password", p.quiet.Load(), p.restarts.Load())
 	}
-	if !strings.Contains(res.Message, "had lost DIYgod's iPhone on Wi-Fi, so Pinky restarted it without a password") {
-		t.Errorf("the result does not say Pinky restarted the service: %s", res.Message)
+	if !strings.Contains(res.Message, "had lost DIYgod's iPhone on Wi-Fi, so Automan restarted it without a password") {
+		t.Errorf("the result does not say Automan restarted the service: %s", res.Message)
 	}
 
 	// Lost again a minute later: no second restart so soon.
@@ -150,7 +150,7 @@ func TestQuietRestartForAgent(t *testing.T) {
 	if p.quiet.Load() != 1 {
 		t.Fatalf("restarted again within %v: %d restarts", quietRestartEvery, p.quiet.Load())
 	}
-	if obs.Status != StatusNeedsSetup || !strings.Contains(obs.Message, "Pinky restarted the device service without a password") ||
+	if obs.Status != StatusNeedsSetup || !strings.Contains(obs.Message, "Automan restarted the device service without a password") ||
 		!strings.Contains(obs.Message, "phone_release") {
 		t.Fatalf("observing the lost phone: %+v", obs)
 	}
@@ -169,12 +169,12 @@ func TestQuietRestartForAgent(t *testing.T) {
 		return v.Status != DeviceNeedsSetup && v.StatusLine != "Lost on Wi-Fi"
 	})
 	obs = s.Observe(context.Background(), ObserveRequest{})
-	if obs.IsError() || !strings.Contains(obs.Message, "Pinky restarted it without a password") {
+	if obs.IsError() || !strings.Contains(obs.Message, "Automan restarted it without a password") {
 		t.Fatalf("observing after the restart: %+v", obs)
 	}
 }
 
-// TestQuietRestartWaitsForActions: Pinky does not restart the device
+// TestQuietRestartWaitsForActions: Automan does not restart the device
 // service while a phone of the platform is in the middle of an action,
 // since every one of them drops; a failed restart counts for the limit.
 func TestQuietRestartWaitsForActions(t *testing.T) {
@@ -192,7 +192,7 @@ func TestQuietRestartWaitsForActions(t *testing.T) {
 	if p.quiet.Load() != 0 || res.Status != StatusNeedsSetup {
 		t.Fatalf("restarted while another phone acted: %d restarts, %+v", p.quiet.Load(), res)
 	}
-	if !strings.Contains(res.Message, "Pinky does so by itself once no iPhone or iPad on this computer is in the middle of an action") {
+	if !strings.Contains(res.Message, "Automan does so by itself once no iPhone or iPad on this computer is in the middle of an action") {
 		t.Errorf("the message: %s", res.Message)
 	}
 
@@ -214,7 +214,7 @@ func TestQuietRestartWaitsForActions(t *testing.T) {
 }
 
 // TestManualRestartCountsForLimit: a restart the person asked for counts
-// for the limit, so Pinky does not restart the service by itself right
+// for the limit, so Automan does not restart the service by itself right
 // after it.
 func TestManualRestartCountsForLimit(t *testing.T) {
 	g, p := lostGateway(t, true)
@@ -270,8 +270,8 @@ func TestQuietRestartNotForOwnHotspot(t *testing.T) {
 	}
 }
 
-// TestQuietRestartInVain: once Pinky's restart of the device service did
-// not bring a phone back, Pinky does not restart the service by itself for
+// TestQuietRestartInVain: once Automan's restart of the device service did
+// not bring a phone back, Automan does not restart the service by itself for
 // it again, which would drop every iPhone and iPad on the computer every
 // quietRestartEvery for nothing, and its agent is told that only a person
 // can help now. Once the service lists the phone again, losing it later

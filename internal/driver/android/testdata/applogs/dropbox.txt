@@ -8,12 +8,12 @@ Searching for: data_app_crash
 ========================================
 2026-11-09 17:58:13 data_app_crash (text, 1341 bytes)
 SystemUptimeMs: 597699
-Process: dev.pinky.crashtest
+Process: dev.automan.crashtest
 PID: 8566
 UID: 10213
 Frozen: false
 Flags: 0x30a8be46
-Package: dev.pinky.crashtest v0
+Package: dev.automan.crashtest v0
 Foreground: Yes
 Process-Runtime: 10244
 Timestamp: 2026-11-09 17:58:13.497+0800
@@ -24,8 +24,8 @@ Incremental: Yes
 Dropped-Count: 0
 
 java.lang.IllegalStateException: Crash button tapped
-	at dev.pinky.crashtest.Main.lambda$onCreate$1(Main.java:26)
-	at dev.pinky.crashtest.Main$$ExternalSyntheticLambda1.onClick(D8$$SyntheticClass:0)
+	at dev.automan.crashtest.Main.lambda$onCreate$1(Main.java:26)
+	at dev.automan.crashtest.Main$$ExternalSyntheticLambda1.onClick(D8$$SyntheticClass:0)
 	at android.view.View.performClick(View.java:8083)
 	at android.view.View.performClickInternal(View.java:8060)
 	at android.view.View.-$$Nest$mperformClickInternal(Unknown Source:0)
@@ -53,10 +53,10 @@ java.lang.RuntimeException: someone else
 
 ========================================
 2026-11-09 09:00:00 data_app_crash (text, 400 bytes)
-Process: dev.pinky.crashtest
+Process: dev.automan.crashtest
 PID: 7000
 UID: 10213
-Package: dev.pinky.crashtest v0
+Package: dev.automan.crashtest v0
 Timestamp: 2026-11-09 09:00:00.000+0800
 
 java.lang.RuntimeException: old crash
@@ -66,22 +66,22 @@ Searching for: data_app_native_crash
 
 ========================================
 2026-11-09 17:58:30 data_app_native_crash (text, 900 bytes)
-Process: dev.pinky.crashtest
+Process: dev.automan.crashtest
 PID: 8650
 UID: 10213
-Package: dev.pinky.crashtest v0
+Package: dev.automan.crashtest v0
 Timestamp: 2026-11-09 17:58:30.250+0800
 
 *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
 Build fingerprint: 'google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys'
-Cmdline: dev.pinky.crashtest
-pid: 8650, tid: 8650, name: pinky.crashtest  >>> dev.pinky.crashtest <<<
+Cmdline: dev.automan.crashtest
+pid: 8650, tid: 8650, name: automan.crashtest  >>> dev.automan.crashtest <<<
 uid: 10213
 signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
 Abort message: 'native crash button'
 backtrace:
       #00 pc 000000000005c0b0  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164)
-      #01 pc 0000000000001234  /data/app/dev.pinky.crashtest/lib/arm64/libcrash.so (Java_dev_pinky_crashtest_Main_crash+20)
+      #01 pc 0000000000001234  /data/app/dev.automan.crashtest/lib/arm64/libcrash.so (Java_dev_automan_crashtest_Main_crash+20)
 
 Drop box contents: 252 entries
 Max entries: 1000
@@ -92,16 +92,16 @@ Searching for: data_app_anr
 ========================================
 2026-11-09 17:58:49 data_app_anr (compressed text, 22788 bytes)
 SystemUptimeMs: 633953
-Process: dev.pinky.crashtest
+Process: dev.automan.crashtest
 PID: 8726
 UID: 10213
 Frozen: false
 Timestamp: 2026-11-09 17:58:49.071+0800
 Flags: 0x3088be46
-Package: dev.pinky.crashtest v0
+Package: dev.automan.crashtest v0
 Foreground: Yes
 Process-Runtime: 8139
-Activity: dev.pinky.crashtest/.Main
+Activity: dev.automan.crashtest/.Main
 ErrorId: 7f710412-3a6d-4b39-80b8-a879abc56c4f
 Build: google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
 Loading-Progress: 1.0
@@ -134,7 +134,7 @@ CPU usage from 17479ms to -1ms ago (2026-11-09 17:58:31.596 to 2026-11-09 17:58:
   0.1% 16/rcu_preempt: 0% user + 0.1% kernel
 9.7% TOTAL: 2.5% user + 5% kernel + 0% iowait + 2% irq + 0% softirq
 Data File: /data/anr/anr_2026-11-09-17-58-49-079
-Subject: Input dispatching timed out (4b990c9 dev.pinky.crashtest/dev.pinky.crashtest.Main is not responding. Waited 5001ms for MotionEvent(deviceId=-1, eventTime=628269000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (540.0, 220.0)]), policyFlags=0x6b000000).
+Subject: Input dispatching timed out (4b990c9 dev.automan.crashtest/dev.automan.crashtest.Main is not responding. Waited 5001ms for MotionEvent(deviceId=-1, eventTime=628269000000, source=TOUCHSCREEN, displayId=0, action=DOWN, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=nan, yCursorPosition=nan, pointers=[0: (540.0, 220.0)]), policyFlags=0x6b000000).
 RssHwmKb: 140696
 RssKb: 135312
 RssAnonKb: 42640
@@ -159,7 +159,7 @@ events <
   java_crash <
     exception_class: "java.lang.IllegalStateException"
     pid: 8566
-    process: "dev.pinky.crashtest"
+    process: "dev.automan.crashtest"
     process_class: 1
     uid: 10213
   >
@@ -170,7 +170,7 @@ window_ms: 300000
 ----- dumping pid: 8726 at 633277
 
 ----- pid 8726 at 2026-11-09 17:58:49.083232523+0800 -----
-Cmd line: dev.pinky.crashtest
+Cmd line: dev.automan.crashtest
 Build fingerprint: 'google/sdk_gphone64_arm64/emu64a:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys'
 ABI: 'arm64'
 Build type: optimized
@@ -189,7 +189,7 @@ DALVIK THREADS (18):
   - locked <0x0944ae36> (a java.lang.Object)
   at java.lang.Thread.sleep(Thread.java:356)
   at java.lang.Thread.sleep(Native method)
-  at dev.pinky.crashtest.Main.lambda$onCreate$2(Main.java:31)
+  at dev.automan.crashtest.Main.lambda$onCreate$2(Main.java:31)
 
     FullGcCountDelta: count = 0
     TimeElapsedDelta: count = 625850
@@ -200,7 +200,7 @@ DALVIK THREADS (18):
 ----- end 8726 -----
 
 ----- Waiting Channels: pid 8726 at 2026-11-09 17:58:49.078472148+0800 -----
-Cmd line: dev.pinky.crashtest
+Cmd line: dev.automan.crashtest
 
 sysTid=8726      futex_wait_queue
 sysTid=8728      do_sigtimedwait

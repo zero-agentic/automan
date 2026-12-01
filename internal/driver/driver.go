@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Platform is a phone platform.
@@ -88,7 +88,7 @@ type WiFiConnection struct {
 	// Connections is one of the WiFiConnections values; "" when the driver
 	// does not tell.
 	Connections string
-	// Detail says, in English, why turning them on failed or why Pinky did
+	// Detail says, in English, why turning them on failed or why Automan did
 	// not look.
 	Detail string `json:",omitempty"`
 	// Seen: this computer lists the phone over the network now.
@@ -98,10 +98,10 @@ type WiFiConnection struct {
 // WiFiConnection.Connections values.
 const (
 	WiFiConnectionsOn       = "on"        // they are on: listed over the network, or read so on a cable
-	WiFiConnectionsTurnedOn = "turned_on" // Pinky turned them on when the phone was plugged in
-	WiFiConnectionsFailed   = "failed"    // Pinky could not turn them on: Detail says why
-	WiFiConnectionsOff      = "off"       // Pinky does not use phones over Wi-Fi (Settings › Phones), so it did not look
-	WiFiConnectionsUnknown  = "unknown"   // not looked at: the phone does not trust this computer or did not answer (Detail), or was not plugged in since Pinky started
+	WiFiConnectionsTurnedOn = "turned_on" // Automan turned them on when the phone was plugged in
+	WiFiConnectionsFailed   = "failed"    // Automan could not turn them on: Detail says why
+	WiFiConnectionsOff      = "off"       // Automan does not use phones over Wi-Fi (Settings › Phones), so it did not look
+	WiFiConnectionsUnknown  = "unknown"   // not looked at: the phone does not trust this computer or did not answer (Detail), or was not plugged in since Automan started
 )
 
 // DiskImage is a developer disk image on the computer (iPhones).
@@ -114,10 +114,10 @@ type DiskImage struct {
 
 // Where a developer disk image was found, in DiskImage.Source.
 const (
-	DiskImageFromXcode  = "xcode"  // installed by Xcode on this Mac
-	DiskImageFromMirror = "mirror" // downloaded from the third-party mirror (DiskImageDownloader)
-	DiskImageFromFolder = "pinky"  // put in Pinky's own folder
-	DiskImageFromEnv    = "env"    // named by the PINKY_DDI environment variable
+	DiskImageFromXcode  = "xcode"   // installed by Xcode on this Mac
+	DiskImageFromMirror = "mirror"  // downloaded from the third-party mirror (DiskImageDownloader)
+	DiskImageFromFolder = "automan" // put in Automan's own folder
+	DiskImageFromEnv    = "env"     // named by the AUTOMAN_DDI environment variable
 )
 
 // Setup steps, in Info.Setup.
@@ -129,15 +129,15 @@ const (
 	SetupPreparing     = "preparing"      // the computer is preparing the phone; nothing to do but wait
 	SetupNoDiskImage   = "no_disk_image"  // the computer has no developer disk image; Detail says where to get one
 	SetupDiskImage     = "disk_image"     // the developer disk image did not mount; Detail says why
-	SetupUpdate        = "update"         // the phone's OS is too old for Pinky
+	SetupUpdate        = "update"         // the phone's OS is too old for Automan
 	SetupWDAUSB        = "wda_usb"        // connect a pre-17.4 iPhone over USB
-	SetupWDAExternal   = "wda_external"   // prepare or start WebDriverAgent outside Pinky
+	SetupWDAExternal   = "wda_external"   // prepare or start WebDriverAgent outside Automan
 	SetupPasscode      = "passcode"       // enter the passcode where the phone asks for it: iOS does now and then before the WebDriverAgent helper may control it
 	SetupConnection    = "connection"     // the connection chosen for the phone (Settings › Phones) does not work with it; Detail says why and what to choose
-	// SetupSimulatorHelper: an iOS Simulator that Pinky cannot drive yet,
+	// SetupSimulatorHelper: an iOS Simulator that Automan cannot drive yet,
 	// as building the WebDriverAgent helper for it with Xcode failed
 	// (Xcode's license not agreed to, its iOS platform not installed, the
-	// helper's source not downloaded). Detail says why. Pinky tries again
+	// helper's source not downloaded). Detail says why. Automan tries again
 	// by itself, and at once when the person starts the Simulator again.
 	SetupSimulatorHelper = "simulator_helper"
 	// SetupDiskImageRefused: Apple's signing server would not sign the
@@ -149,10 +149,10 @@ const (
 	// A phone reached over the network (WiFiSwitch, Tailnet) that is
 	// offline: its adb stopped listening, as when it restarted (plug it in
 	// once and turn its Wi-Fi connection on again), or it is not on the
-	// network now (Pinky connects again by itself).
+	// network now (Automan connects again by itself).
 	SetupNetworkOff  = "network_off"
 	SetupNetworkAway = "network_away"
-	// SetupConfirmWiFi: the phone is reachable only over Wi-Fi and Pinky
+	// SetupConfirmWiFi: the phone is reachable only over Wi-Fi and Automan
 	// has not used it, so it may not be the person's (a family member's
 	// iPad once paired with this computer): the person says whether it is
 	// theirs. Until then nothing is done on the phone (WiFiFinder).
@@ -169,8 +169,8 @@ const (
 	// phone on the same other Wi-Fi network.
 	SetupOwnHotspot = "own_hotspot"
 	// SetupPhoneChanged: an Android phone reached over the network is not
-	// the phone Pinky set up under its id: it lacks the identity mark
-	// Pinky left on that phone (a phone that was reset, or another device
+	// the phone Automan set up under its id: it lacks the identity mark
+	// Automan left on that phone (a phone that was reset, or another device
 	// on the network that claims to be it). Nothing is done on it until
 	// the person trusts it (PhoneTruster) or plugs the phone in.
 	SetupPhoneChanged = "phone_changed"
@@ -184,7 +184,7 @@ const (
 	// to mirror its screen while an app uses the camera or microphone (a
 	// call or FaceTime, Camera, Voice Memos, a screen recording with the
 	// microphone, dictation, a Mac using it as Continuity Camera). The
-	// person ends the call or closes that app; Pinky connects by itself as
+	// person ends the call or closes that app; Automan connects by itself as
 	// soon as the camera and microphone are free.
 	SetupMediaInUse = "media_in_use"
 )
@@ -477,7 +477,7 @@ type Toucher interface {
 
 // PersonWatcher reports input the person makes on the phone itself, so the
 // gateway can pause an agent's task when someone picks the phone up. Input
-// that Pinky injects must not be reported.
+// that Automan injects must not be reported.
 type PersonWatcher interface {
 	// PersonInput returns a channel that receives a value, at most a few
 	// times a second, while the person touches the screen or presses a key
@@ -547,7 +547,7 @@ type Settler interface {
 	WaitSettled(ctx context.Context, max time.Duration) (settled bool, err error)
 }
 
-// Waker turns the screen on. Pinky never keeps a phone awake: the gateway
+// Waker turns the screen on. Automan never keeps a phone awake: the gateway
 // wakes it before an agent's step, and the phone's own screen timeout and
 // lock apply between steps and tasks. Wake must not unlock, press the
 // power key (which would lock a phone whose screen is on) or change a
@@ -605,9 +605,9 @@ var ErrDiskImageMismatch = errors.New("the downloaded file is not the one expect
 const (
 	CheckDeveloperMode = "developer_mode" // Developer Mode is on
 	CheckDiskImage     = "disk_image"     // the developer disk image is mounted, and the computer can mount it again after a restart
-	CheckHelper        = "helper"         // the WebDriverAgent helper answers, where Pinky drives the phone through it
+	CheckHelper        = "helper"         // the WebDriverAgent helper answers, where Automan drives the phone through it
 	FixInstallHelper   = "install_helper" // install the WebDriverAgent helper on the phone
-	SetupInstallHelper = FixInstallHelper // also a setup step: install the helper (again), from the client on a Mac with Xcode (HelperInstaller) or with pinkyctl helper install, as it is missing or its profile ran out (Info.HelperExpires); also while Pinky installs it
+	SetupInstallHelper = FixInstallHelper // also a setup step: install the helper (again), from the client on a Mac with Xcode (HelperInstaller) or with automanctl helper install, as it is missing or its profile ran out (Info.HelperExpires); also while Automan installs it
 )
 
 // An iPhone's checkup item about reading its screen, which goes through
@@ -622,7 +622,7 @@ const (
 const HelperReminder = 48 * time.Hour
 
 // HelperInstaller is a Provider that installs the WebDriverAgent helper on
-// an iPhone, as `pinky helper install` does: Xcode builds it, signs it with
+// an iPhone, as `automan helper install` does: Xcode builds it, signs it with
 // the person's developer team and installs it. It runs only when the
 // person asks in the client.
 type HelperInstaller interface {
@@ -649,7 +649,7 @@ const (
 	HelperBuilding   HelperStep = "building"   // Xcode builds and signs it: a minute or two
 	HelperInstalling HelperStep = "installing" // installing it and starting it once; the phone may ask for its passcode
 	HelperUnlock     HelperStep = "unlock"     // Xcode waits for the phone to be unlocked
-	// HelperLite is news rather than a step: the app Pinky installs is its
+	// HelperLite is news rather than a step: the app Automan installs is its
 	// lite build, without a VPN of its own (the team cannot sign one, as a
 	// free Apple ID's cannot), which needs LocalDevVPN from the App Store to
 	// run tasks on the phone itself. It comes once Xcode has built that
@@ -686,7 +686,7 @@ func (e *HelperTeamsError) Error() string {
 // words, and the details.
 type HelperInstallError struct {
 	// Fix is what the person can do about it: one of the HelperFix*
-	// constants, or "" when nothing Pinky saw explains it.
+	// constants, or "" when nothing Automan saw explains it.
 	Fix string
 	// Err is what went wrong, in English, for logs and for clients without
 	// words for Fix.
@@ -725,15 +725,15 @@ const (
 	HelperFixDownload      = "download"        // WebDriverAgent's source did not download
 )
 
-// FileInfo is one entry of the phone's Pinky folder.
+// FileInfo is one entry of the phone's Automan folder.
 type FileInfo struct {
-	Path    string // slash-separated, relative to the Pinky folder
+	Path    string // slash-separated, relative to the Automan folder
 	Size    int64
 	ModTime time.Time
 	Dir     bool
 }
 
-// Files reads and writes the phone's Pinky folder (/sdcard/Pinky on
+// Files reads and writes the phone's Automan folder (/sdcard/Automan on
 // Android), the only place on the phone agents may reach. Paths are
 // relative to it; drivers refuse paths that leave it (.., absolute paths,
 // symlinks out) with ErrNotFound.
@@ -750,7 +750,7 @@ type Files interface {
 // tests the app (phone_logs). Every line and report comes from the app's
 // own processes only; a driver that cannot tell them apart from other
 // processes' returns ErrUnsupported rather than more. The gateway decides
-// which apps may be read: drivers refuse Pinky's own apps on the phone
+// which apps may be read: drivers refuse Automan's own apps on the phone
 // (ErrNotFound).
 type AppLogger interface {
 	// AppLogs returns the app's log lines since q.Since that pass q.Keep,
@@ -864,7 +864,7 @@ type LogResult struct {
 	// phone has nothing older (an iPhone listens from the first call).
 	From time.Time
 	// Hidden counts lines that passed the query but were left out, apart
-	// from Max, as noise Pinky's own screen reads make in the app's log (an
+	// from Max, as noise Automan's own screen reads make in the app's log (an
 	// iPhone's accessibility string-table lookups). They all carry the tag
 	// HiddenTag, and a Filter that names it keeps them.
 	Hidden    int
@@ -916,7 +916,7 @@ type LinkOpener interface {
 }
 
 // LinkChoiceError is LinkApp's error when several apps open a link and
-// the phone would ask the person which: Pinky does not choose for them.
+// the phone would ask the person which: Automan does not choose for them.
 type LinkChoiceError struct {
 	Link string
 	Apps []App
@@ -954,35 +954,35 @@ type CompanionState string
 // Companion states.
 const (
 	CompanionOn  CompanionState = "on"  // installed, current and its service is running
-	CompanionOff CompanionState = "off" // installed, but its accessibility service is off and Pinky could not turn it on
-	// CompanionReady: installed and current; its service is off, and Pinky
+	CompanionOff CompanionState = "off" // installed, but its accessibility service is off and Automan could not turn it on
+	// CompanionReady: installed and current; its service is off, and Automan
 	// turns it on while an agent works on the phone (WorkWatcher).
 	CompanionReady    CompanionState = "ready"
 	CompanionMissing  CompanionState = "missing"  // not installed
-	CompanionOutdated CompanionState = "outdated" // installed, older than the one Pinky bundles or signed with another key
+	CompanionOutdated CompanionState = "outdated" // installed, older than the one Automan bundles or signed with another key
 	// CompanionPublicKey: installed, but signed with the key of the builds
 	// until 2026-11-08, which is public, so anyone could sign an update of
-	// it. The bundled build, signed with Pinky's private key, replaces it.
+	// it. The bundled build, signed with Automan's private key, replaces it.
 	// Clients treat it as CompanionOutdated and say why.
 	CompanionPublicKey CompanionState = "public_key"
-	CompanionNoAPK     CompanionState = "no_apk" // Pinky has no APK to install (a build without it)
+	CompanionNoAPK     CompanionState = "no_apk" // Automan has no APK to install (a build without it)
 	// CompanionManual: installed and current, its service is off, and the
-	// phone does not let Pinky turn it on over USB debugging: it took
-	// Pinky's change to its accessibility settings without an error and
+	// phone does not let Automan turn it on over USB debugging: it took
+	// Automan's change to its accessibility settings without an error and
 	// kept nothing of it (CompanionStartSettingIgnored; vivo's OriginOS 6).
 	// Only the person can turn it on, in the phone's accessibility
 	// settings. Clients that do not know it treat it as CompanionOff.
 	CompanionManual CompanionState = "manual"
 	// CompanionManualOn: installed and current, and its service is on on a
 	// phone where only the person can turn it on (CompanionManual): they
-	// did, and Pinky leaves it on after tasks, until they turn it off on
+	// did, and Automan leaves it on after tasks, until they turn it off on
 	// the phone. The phone's apps, banking apps among them, can see it
 	// while it is on. Clients that do not know it treat it as CompanionOn.
 	CompanionManualOn CompanionState = "manual_on"
 )
 
 // CompanionInstaller installs or updates the phone's companion app from the
-// APK bundled with Pinky. Installing happens only when the person asks in
+// APK bundled with Automan. Installing happens only when the person asks in
 // the client; the driver never installs anything by itself.
 type CompanionInstaller interface {
 	CompanionState(ctx context.Context) (CompanionState, error)
@@ -993,7 +993,7 @@ type CompanionInstaller interface {
 	InstallCompanion(ctx context.Context) error
 }
 
-// CompanionStartError is the error InstallCompanion returns when Pinky
+// CompanionStartError is the error InstallCompanion returns when Automan
 // turned the companion app's accessibility service on and it did not
 // answer.
 type CompanionStartError struct {
@@ -1001,7 +1001,7 @@ type CompanionStartError struct {
 	// the CompanionStart* constants, or "" when the phone showed nothing
 	// that explains it.
 	Reason string
-	// Detail says what Pinky saw on the phone, in a sentence, for logs and
+	// Detail says what Automan saw on the phone, in a sentence, for logs and
 	// for clients without words for Reason.
 	Detail string
 }
@@ -1021,7 +1021,7 @@ const (
 	CompanionStartNotUnlocked = "not_unlocked"
 	// CompanionStartSettingIgnored: the phone took the change to
 	// enabled_accessibility_services without an error and kept nothing of
-	// it, so it does not let Pinky turn the service on over USB debugging
+	// it, so it does not let Automan turn the service on over USB debugging
 	// (vivo's OriginOS 6); only the person can, in the phone's
 	// accessibility settings. CompanionState says CompanionManual then.
 	CompanionStartSettingIgnored = "setting_ignored"
@@ -1029,7 +1029,7 @@ const (
 
 // AppManager installs, updates, uninstalls and stops apps for agents
 // (phone_app, docs/notes/apps.md). The gateway asks the person first and
-// refuses Pinky's own apps and system apps itself; a driver only does what
+// refuses Automan's own apps and system apps itself; a driver only does what
 // it is told.
 type AppManager interface {
 	// InspectPackage reads the app the files at paths hold, as the phone
@@ -1083,7 +1083,7 @@ func (e *packageError) Is(target error) bool { return target == ErrPackage }
 // WorkWatcher is told whether an agent works on the phone: from the start
 // of a task to its end, except while the person is in control. A driver
 // keeps on, only while one does, what agents need and the phone's apps can
-// see: Pinky on the phone, whose accessibility service banking apps
+// see: Automan on the phone, whose accessibility service banking apps
 // refuse to sign in next to. The gateway calls AgentWorking right after it
 // opens the device and whenever the answer changes; it must return at once
 // and do any work in the background.
@@ -1127,11 +1127,11 @@ type PairingProgress struct {
 	// Paired is set once the phone took the pairing; the driver then
 	// connects to it.
 	Paired bool
-	// NotAllowed is set while the system does not let Pinky look for
-	// phones on the local network (on macOS, Pinky's switch under System
+	// NotAllowed is set while the system does not let Automan look for
+	// phones on the local network (on macOS, Automan's switch under System
 	// Settings › Privacy & Security › Local Network).
 	NotAllowed bool
-	// SearchErr says why Pinky cannot look for the phone on the network
+	// SearchErr says why Automan cannot look for the phone on the network
 	// itself, when it cannot; "" while it can.
 	SearchErr string
 }
@@ -1208,10 +1208,10 @@ type TailnetPhone struct {
 	// it last was, while it is not.
 	Online   bool
 	LastSeen time.Time
-	// ID is the phone Pinky knows it as, "" when Pinky has not seen it
+	// ID is the phone Automan knows it as, "" when Automan has not seen it
 	// connected.
 	ID string
-	// Connected reports whether Pinky reaches it through Tailscale now;
+	// Connected reports whether Automan reaches it through Tailscale now;
 	// Relayed whether that goes through one of Tailscale's relay servers
 	// rather than straight to the phone.
 	Connected, Relayed bool
@@ -1330,7 +1330,7 @@ const (
 
 // Forgetter is a Provider that connects to phones by itself, as Android's
 // reconnects the phones paired over Wi-Fi. The gateway tells it which
-// phones the person removed from Pinky, so it leaves them alone: Forget
+// phones the person removed from Automan, so it leaves them alone: Forget
 // when the person removes one and, before the first List, for each one
 // removed earlier; Remember once they add it back, by pairing it again or
 // plugging it in.
@@ -1346,7 +1346,7 @@ type Forgetter interface {
 }
 
 // Pauser is a Provider that the gateway tells which phones the person
-// paused in Pinky. The gateway neither opens a paused phone nor keeps its
+// paused in Automan. The gateway neither opens a paused phone nor keeps its
 // session; the provider, for its part, stops what it does with the phone
 // by itself while listing it: an iPhone's checks over a CoreDevice tunnel
 // and its WebDriverAgent runner waiting for the passcode, an Android
@@ -1434,22 +1434,22 @@ type WiFiFinder interface {
 
 // WiFiUser is a Provider that waits for the gateway to say a phone it
 // reaches only over the network is the person's (WiFiFinder; Android's,
-// for a phone that Pinky has no identity mark of yet), listing it with
+// for a phone that Automan has no identity mark of yet), listing it with
 // SetupConfirmWiFi until then.
 type WiFiUser interface {
-	// UseOverWiFi says a phone is the person's: Pinky used it before, it
+	// UseOverWiFi says a phone is the person's: Automan used it before, it
 	// was on a cable, or the person chose to use it. The provider then
 	// prepares and opens it over Wi-Fi too.
 	UseOverWiFi(id string)
 }
 
 // PhoneTruster is a Provider that checks that a phone reached over the
-// network is the one Pinky set up under its id, and lists one that is not
+// network is the one Automan set up under its id, and lists one that is not
 // with SetupPhoneChanged.
 type PhoneTruster interface {
 	// TrustPhone takes the phone now listed under id as the person's, as
 	// the person chose on its page after resetting it or pairing it again:
-	// Pinky marks it anew and opens it.
+	// Automan marks it anew and opens it.
 	TrustPhone(ctx context.Context, id string) error
 }
 
@@ -1516,7 +1516,7 @@ var (
 	// server older than platform-tools 30.
 	ErrPairOldTool = errors.New("this computer's adb server cannot pair over Wi-Fi")
 	// ErrPairNoNetwork: the pairing tool cannot reach the local network,
-	// which Pinky reaches, as an adb server that lost macOS's Local Network
+	// which Automan reaches, as an adb server that lost macOS's Local Network
 	// access, and the driver could not restart it. Also wrapped by the
 	// driver's other connections at an address: WiFiConnector,
 	// ConnectTailnet and the Android driver's own reconnects.
@@ -1572,7 +1572,7 @@ var (
 	// it until that one is done (BusyError says who).
 	ErrBusy = errors.New("another agent is using the phone")
 	// ErrStoppedOnPhone: the person stopped the agent's task on the phone
-	// itself (Stop on Pinky on the phone's pill), and the task must end. A
+	// itself (Stop on Automan on the phone's pill), and the task must end. A
 	// driver returns it from Observe and the actions until the agent stops
 	// working (WorkWatcher).
 	ErrStoppedOnPhone = errors.New("the person stopped this task on the phone")
@@ -1584,19 +1584,19 @@ var (
 	ErrConnDropped = errors.New("the connection to the phone dropped before it answered")
 )
 
-// BusyError is ErrBusy with who holds the phone: By "phone" for Pinky on
+// BusyError is ErrBusy with who holds the phone: By "phone" for Automan on
 // the phone running a task of its own, Task that task's name when it has
 // one. A driver returns it from Observe and the actions while an agent
 // works on a phone another agent holds; nothing was done.
 type BusyError struct {
-	By   string // "phone" (Pinky on the phone) or "computer" (another computer)
+	By   string // "phone" (Automan on the phone) or "computer" (another computer)
 	Task string
 }
 
 func (e *BusyError) Error() string {
-	who := "Pinky on another computer is using the phone"
+	who := "Automan on another computer is using the phone"
 	if e.By == "phone" {
-		who = "Pinky on the phone is running a task"
+		who = "Automan on the phone is running a task"
 	}
 	if e.Task != "" {
 		who += fmt.Sprintf(" (%q)", e.Task)
@@ -1627,7 +1627,7 @@ func (e *SetupError) Error() string {
 func (e *SetupError) Unwrap() error { return e.Err }
 
 // Checkups. A phone's checkup checks, item by item and for real, what
-// Pinky needs on it (a key that does nothing to see that input works, a
+// Automan needs on it (a key that does nothing to see that input works, a
 // screenshot, the companion app), and says what to do about each item
 // that fails. The client's checkup page and the last step of Add phone
 // show it.
@@ -1664,12 +1664,12 @@ const (
 	CheckADB          = "adb"           // Android: the adb server answers
 	CheckConnection   = "connection"    // the phone is connected and answers
 	CheckAuthorized   = "authorized"    // the phone allows this computer (USB debugging allowed, trusted)
-	CheckCompanion    = "companion"     // Android: Pinky on the phone is installed, current and on
+	CheckCompanion    = "companion"     // Android: Automan on the phone is installed, current and on
 	CheckInput        = "input"         // taps, swipes and keys reach the phone
 	CheckScreen       = "screen"        // screenshots and the live picture
 	CheckBackground   = "background"    // agents can work on a background display
 	CheckWiFi         = "wifi"          // the phone can be paired and used over Wi-Fi
-	CheckLocalNetwork = "local_network" // macOS: Pinky may look for phones on the local network
+	CheckLocalNetwork = "local_network" // macOS: Automan may look for phones on the local network
 )
 
 // What to do, in Check.Fix.
@@ -1678,8 +1678,8 @@ const (
 	FixAuthorize        = "authorize"          // allow this computer on the phone (Allow USB debugging, Trust)
 	FixUSBPermission    = "usb_permission"     // Linux: the computer may not open the phone's USB device (udev rules)
 	FixUSBDriver        = "usb_driver"         // Windows: the phone's USB debugging has no driver
-	FixInstallCompanion = "install_companion"  // install Pinky on the phone
-	FixUpdateCompanion  = "update_companion"   // update it to the version Pinky carries
+	FixInstallCompanion = "install_companion"  // install Automan on the phone
+	FixUpdateCompanion  = "update_companion"   // update it to the version Automan carries
 	FixTurnOnCompanion  = "turn_on_companion"  // turn its accessibility service on
 	FixInputPermission  = "input_permission"   // the phone refuses input from the computer (Xiaomi's USB debugging (Security settings), ColorOS's permission monitoring)
 	FixVideoEncoder     = "video_encoder"      // the phone's video encoder fails: the live picture is replaced by still pictures
@@ -1687,15 +1687,15 @@ const (
 	FixNewerAndroid     = "newer_android"      // the item needs a newer Android version than the phone has
 	FixUnlockedOnly     = "unlocked_only"      // background work only while the phone is unlocked (Android 11 and 12)
 	FixWirelessDebug    = "wireless_debugging" // turn on Wireless debugging and pair the phone, to use it over Wi-Fi
-	FixLocalNetwork     = "local_network"      // allow Pinky under Privacy & Security › Local Network
+	FixLocalNetwork     = "local_network"      // allow Automan under Privacy & Security › Local Network
 	FixLocked           = "locked"             // unlock the phone, then check again
 	FixRestart          = "restart"            // restart the phone: a setting it has takes effect only then
 	FixSameNetwork      = "same_network"       // put the phone on the same Wi-Fi as this computer, one that lets devices reach each other
 	FixWiFiSetting      = "wifi_setting"       // turn on Use iPhones and iPads over Wi-Fi in Settings › Phones
 
-	// FixTurnOnCompanionByHand: turn Pinky on the phone's accessibility
+	// FixTurnOnCompanionByHand: turn Automan on the phone's accessibility
 	// service on in the phone's accessibility settings, by hand: the phone
-	// does not let Pinky do it over USB debugging (CompanionManual).
+	// does not let Automan do it over USB debugging (CompanionManual).
 	FixTurnOnCompanionByHand = "turn_on_companion_by_hand"
 )
 

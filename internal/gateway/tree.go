@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A page in a web view is shown before it is in the accessibility tree: on

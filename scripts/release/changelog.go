@@ -9,7 +9,7 @@ import (
 // CHANGELOG.md is a short introduction, then a section per release, newest
 // first:
 //
-//	## 2026.1107.2 (2026-11-07)
+//	## 0.2.2 (2026-11-07)
 //
 //	- Short, user-facing notes.
 //
@@ -28,7 +28,7 @@ import (
 const unreleased = "Unreleased"
 
 // translations are the changelog's translations: the language, as the
-// app's catalogs and latest.json name it (cmd/pinky/locales), the file, and
+// app's catalogs and latest.json name it (cmd/automan/locales), the file, and
 // the heading of its notes on the release page, in that language.
 var translations = []struct{ lang, file, heading string }{
 	{"zh-Hans", "CHANGELOG.zh-CN.md", "中文"},
@@ -118,7 +118,7 @@ func notesIn(file, text, version string) (string, error) {
 			return s.notes, nil
 		}
 	}
-	return "", fmt.Errorf("%s has no section for %s (a \"## %s (%s)\" heading)", file, version, version, dateOf(version))
+	return "", fmt.Errorf("%s has no section for %s (a \"## %s (YYYY-MM-DD)\" heading)", file, version, version)
 }
 
 // bullets counts the top-level bullets of notes.
@@ -132,28 +132,20 @@ func bullets(notes string) int {
 	return n
 }
 
-// dateOf returns the date of a release version, or YYYY-MM-DD.
-func dateOf(version string) string {
-	if v, err := ParseVersion(version); err == nil {
-		return v.Date()
-	}
-	return "YYYY-MM-DD"
-}
-
 // errNoRelease is the error of a changelog without notes to release.
 var errNoRelease = errors.New(`CHANGELOG.md has nothing to release: write this release's notes under a "## Unreleased" heading at its top`)
 
 // Stamp returns the changelog with the notes of the next release under the
-// heading of version v: the first section's, when it is "Unreleased" or a
+// heading of version v, dated date: the first section's, when it is "Unreleased" or a
 // version that has no tag yet (tagged reports which have one), which
 // happens when a release was prepared but its tag not pushed, or another
 // release took its version first. It also returns that section's notes.
-func Stamp(text string, v Version, tagged func(version string) bool) (string, string, error) {
-	return stamp(changelogFile, text, v, tagged)
+func Stamp(text string, v Version, date string, tagged func(version string) bool) (string, string, error) {
+	return stamp(changelogFile, text, v, date, tagged)
 }
 
 // stamp is Stamp of the changelog file holds.
-func stamp(file, text string, v Version, tagged func(version string) bool) (string, string, error) {
+func stamp(file, text string, v Version, date string, tagged func(version string) bool) (string, string, error) {
 	all := sections(text)
 	if len(all) == 0 {
 		return "", "", errNoRelease
@@ -179,7 +171,7 @@ func stamp(file, text string, v Version, tagged func(version string) bool) (stri
 		}
 	}
 	lines := strings.Split(text, "\n")
-	heading := "## " + v.String() + " (" + v.Date() + ")"
+	heading := "## " + v.String() + " (" + date + ")"
 	if strings.HasSuffix(lines[top.line], "\r") {
 		heading += "\r"
 	}
@@ -192,8 +184,8 @@ func stamp(file, text string, v Version, tagged func(version string) bool) (stri
 // does for CHANGELOG.md, whose notes of the release are notes. It fails
 // when the translation lacks the release's notes, or has another number of
 // bullets than notes: each of CHANGELOG.md's needs its translation.
-func StampTranslation(file, text string, v Version, notes string, tagged func(version string) bool) (string, string, error) {
-	stamped, translated, err := stamp(file, text, v, tagged)
+func StampTranslation(file, text string, v Version, date, notes string, tagged func(version string) bool) (string, string, error) {
+	stamped, translated, err := stamp(file, text, v, date, tagged)
 	if errors.Is(err, errNoRelease) {
 		return "", "", fmt.Errorf(`%s has no notes for this release: write CHANGELOG.md's Unreleased notes in its language too, under a "## Unreleased" heading at its top`, file)
 	}

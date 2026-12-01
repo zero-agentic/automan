@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 

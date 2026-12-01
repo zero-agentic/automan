@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Engine evaluates actions against the rules. It is safe for concurrent use.
@@ -93,7 +93,7 @@ func (e *Engine) SetReadOnly(deviceID string, on bool) error {
 }
 
 // ForgetDevice drops what the rules keep about one phone, which the person
-// removed from Pinky: its read-only switch, and its entry in the rules
+// removed from Automan: its read-only switch, and its entry in the rules
 // file's read_only_devices and its Always allow answers, which is then
 // saved. Read-only mode for every
 // device stays as it is.
@@ -186,9 +186,9 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	if in.Op == OpLaunch {
 		app = in.Launch
 	}
-	if IsPinkyScreen(app) && !(in.Op == OpKey && in.Key == "home") {
-		return Verdict{Decision: Deny, Rule: RulePinkyApps,
-			Reason: "Agents cannot open or act on Pinky's own screen: it holds the person's approvals and Stop."}
+	if IsAutomanScreen(app) && !(in.Op == OpKey && in.Key == "home") {
+		return Verdict{Decision: Deny, Rule: RuleAutomanApps,
+			Reason: "Agents cannot open or act on Automan's own screen: it holds the person's approvals and Stop."}
 	}
 	cats := e.apps.Categories(app)
 	kinds := detect(in, cats)
@@ -199,13 +199,13 @@ func (e *Engine) Evaluate(in Input) Verdict {
 		switch {
 		case in.Virtual:
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Pinky's Settings › Safety."}
+				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Automan's Settings › Safety."}
 		case !e.file.PhoneCredentials:
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Pinky's Settings › Safety, and then approves it in each app."}
+				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Automan's Settings › Safety, and then approves it in each app."}
 		case PhoneLockScreen(in, cats):
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "This field may take the phone's own passcode, which Pinky never types, whatever its settings; call phone_handoff so the person can enter it."}
+				Reason: "This field may take the phone's own passcode, which Automan never types, whatever its settings; call phone_handoff so the person can enter it."}
 		}
 		// A phone where the person allows it: the person approves, or
 		// always allows it in this app.
@@ -300,13 +300,13 @@ func readOnlyWhy(in Input, global bool) (why, fix string) {
 	var whys, fixes []string
 	if in.ReadOnly && in.ReadOnlyAccess {
 		whys = append(whys, "this agent has read-only access, which the person gave it when it first connected")
-		fixes = append(fixes, "The person can change what it may do in Pinky's Settings › Agents (Change).")
+		fixes = append(fixes, "The person can change what it may do in Automan's Settings › Agents (Change).")
 	} else if in.ReadOnly {
 		whys = append(whys, "this task is read-only, as the agent asked in phone_connect")
 		fixes = append(fixes, "To do more, connect again for a new task without read_only.")
 	}
 	if global {
-		whys = append(whys, "Read-only mode is on in Pinky's Settings › Safety, for every agent")
+		whys = append(whys, "Read-only mode is on in Automan's Settings › Safety, for every agent")
 		fixes = append(fixes, "The person can turn it off there.")
 	}
 	fixes = append(fixes, "Asking with phone_request_approval does not lift it.")
@@ -320,7 +320,7 @@ func askReason(v Verdict, app screen.App) string {
 	case RuleTaskApps:
 		return fmt.Sprintf("Typing into %s, which is not in this task's app list.", appName(app))
 	case RuleCredentials:
-		return fmt.Sprintf("Typing into a password or one-time-code field in %s asks the person, who allows it on phones in Pinky's Settings › Safety. Type only what the task gives you.", appName(app))
+		return fmt.Sprintf("Typing into a password or one-time-code field in %s asks the person, who allows it on phones in Automan's Settings › Safety. Type only what the task gives you.", appName(app))
 	}
 	return reason(v, app)
 }

@@ -1,5 +1,5 @@
-// Command mcpcall drives Pinky as an agent would, for manual and scripted
-// checks: it starts `pinky mcp`, then calls tools in order in one MCP
+// Command mcpcall drives Automan as an agent would, for manual and scripted
+// checks: it starts `automan mcp`, then calls tools in order in one MCP
 // session and prints each result.
 //
 //	go run ./scripts/mcpcall phone_connect '{"task":"Check the calculator"}' \
@@ -28,7 +28,7 @@ import (
 )
 
 func main() {
-	pinky := flag.String("pinky", "pinky", "the pinky binary")
+	automan := flag.String("automan", "automan", "the automan binary")
 	name := flag.String("name", "mcpcall", "the MCP client name the gateway sees")
 	delay := flag.Duration("delay", 400*time.Millisecond, "pause between calls")
 	timeout := flag.Duration("timeout", 90*time.Second, "limit for each call")
@@ -40,7 +40,7 @@ func main() {
 
 	cl := sdk.NewClient(&sdk.Implementation{Name: *name, Version: "dev"}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	cs, err := cl.Connect(ctx, &sdk.CommandTransport{Command: exec.Command(*pinky, "mcp")}, nil)
+	cs, err := cl.Connect(ctx, &sdk.CommandTransport{Command: exec.Command(*automan, "mcp")}, nil)
 	cancel()
 	if err != nil {
 		fail("connect: %v", err)

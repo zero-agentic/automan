@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // The links in these tests have no tunnel (no RSD), so every connection

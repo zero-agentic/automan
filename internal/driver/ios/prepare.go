@@ -14,12 +14,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/amfi"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Preparing a phone for Pinky: the steps Xcode used to take. Pinky shows
+// Preparing a phone for Automan: the steps Xcode used to take. Automan shows
 // the Developer Mode switch in Settings while Developer Mode is off, mounts
 // the developer disk image when the developer services are missing (below
 // iOS 27 after every restart, which drops the image; on iOS 27, which keeps
@@ -27,7 +27,7 @@ import (
 // trust this computer. Mounting runs in the
 // background, so List says where a phone stands without waiting for it.
 
-// devModeOff is a phone with Developer Mode off: Pinky shows the switch in
+// devModeOff is a phone with Developer Mode off: Automan shows the switch in
 // Settings and says how to turn it on.
 func (p *Provider) devModeOff(e goios.DeviceEntry, info driver.Info) driver.Info {
 	info.State = driver.StateNeedsSetup
@@ -45,7 +45,7 @@ func (p *Provider) devModeOff(e goios.DeviceEntry, info driver.Info) driver.Info
 }
 
 // diskImageMissing is a phone without the developer services check looks
-// for: Pinky mounts the developer disk image in the background and says how
+// for: Automan mounts the developer disk image in the background and says how
 // that goes. When a mount ends, List looks at the phone again at once.
 func (p *Provider) diskImageMissing(e goios.DeviceEntry, info driver.Info, check func(context.Context, goios.DeviceEntry) (bool, error)) driver.Info {
 	id := e.Properties.SerialNumber
@@ -68,7 +68,7 @@ func (p *Provider) forgetPhone(id string) {
 
 // recheckFor is how long List keeps what it found about a phone that is not
 // online before asking it again: briefly while the person is doing a step
-// on the phone (tapping Trust, unlocking) or Pinky is preparing it, so the
+// on the phone (tapping Trust, unlocking) or Automan is preparing it, so the
 // next step shows soon after.
 func recheckFor(info driver.Info) time.Duration {
 	switch {
@@ -94,7 +94,7 @@ type preparer struct {
 	// plugged in again.
 	stuck map[string]recordStuck
 	// Images Apple's signing server refused, by refusalKey, kept in
-	// refusedFile in Pinky's folder for images; loaded from refusedIn.
+	// refusedFile in Automan's folder for images; loaded from refusedIn.
 	refused   map[string]time.Time
 	refusedIn *string
 
@@ -118,8 +118,8 @@ type mountJob struct {
 }
 
 // errServicesMissing means the image mounted but the phone still does not
-// offer the services Pinky checks for.
-var errServicesMissing = errors.New("the developer disk image is mounted, but the iPhone does not offer the developer services Pinky needs")
+// offer the services Automan checks for.
+var errServicesMissing = errors.New("the developer disk image is mounted, but the iPhone does not offer the developer services Automan needs")
 
 func (pr *preparer) clock() time.Time {
 	if pr.now != nil {
@@ -132,7 +132,7 @@ func (pr *preparer) clock() time.Time {
 // this attach or when the last one failed long enough ago. When Apple's
 // signing server refused the image the last one used, it starts one only
 // once this computer has an image Apple has not refused, or none: the same
-// image would be refused again. check tells whether the services Pinky
+// image would be refused again. check tells whether the services Automan
 // needs are there; done runs when a job ends; log gets a line when a job
 // starts and when it ends.
 func (pr *preparer) mountState(e goios.DeviceEntry, ownDir string, check func(context.Context, goios.DeviceEntry) (bool, error), done func(), log *slog.Logger) mountJob {
@@ -350,8 +350,8 @@ func (pr *preparer) find(ownDir string) (diskImage, error) {
 	return findDiskImageAvoiding(ownDir, func(img diskImage) bool { return pr.isRefused(ownDir, img) })
 }
 
-// refusedFile, in Pinky's folder for images, keeps the images Apple's
-// signing server refused across runs, so Pinky does not go back to one:
+// refusedFile, in Automan's folder for images, keeps the images Apple's
+// signing server refused across runs, so Automan does not go back to one:
 // {"<build> <version>": "<when>"}.
 const refusedFile = "refused.json"
 
@@ -636,9 +636,9 @@ const (
 	trustDetail       = "Unlock the iPhone and tap Trust on the \"Trust This Computer?\" prompt, then enter its passcode."
 	trustDeniedDetail = "The iPhone was told not to trust this computer. Unplug it and plug it in again, then tap Trust."
 	devModeDetail     = "Turn on Developer Mode: on the iPhone, open Settings > Privacy & Security > Developer Mode, turn it on and tap Restart. After the restart, unlock the iPhone, tap Turn On and enter its passcode."
-	devModeWiFiDetail = devModeDetail + " If Developer Mode is not in Privacy & Security, plug the iPhone in once: Pinky can make the switch appear only over a cable."
-	preparingDetail   = "Pinky is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."
-	unlockDetail      = "Unlock the iPhone so Pinky can finish preparing it."
+	devModeWiFiDetail = devModeDetail + " If Developer Mode is not in Privacy & Security, plug the iPhone in once: Automan can make the switch appear only over a cable."
+	preparingDetail   = "Automan is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."
+	unlockDetail      = "Unlock the iPhone so Automan can finish preparing it."
 )
 
 // trustState fills in a phone that does not let this computer read it yet.
@@ -675,7 +675,7 @@ func diskImageState(info driver.Info, j mountJob, ownDir string) driver.Info {
 		if v := parseVersion(info.OSVersion); j.img.Version != "" && parseVersion(j.img.Version).Major < v.Major {
 			info.Detail = fmt.Sprintf("The developer disk image on this computer (from Xcode %s) is too old for iOS %s. Update Xcode to %d or later and open it once.", j.img.Build, info.OSVersion, v.Major)
 		} else {
-			info.Detail = "The developer disk image is mounted, but the iPhone does not offer the services Pinky needs. Restart the iPhone and connect it again."
+			info.Detail = "The developer disk image is mounted, but the iPhone does not offer the services Automan needs. Restart the iPhone and connect it again."
 		}
 	default:
 		switch classifyMountError(j.err) {
@@ -686,7 +686,7 @@ func diskImageState(info driver.Info, j mountJob, ownDir string) driver.Info {
 		case problemNoImage:
 			info.Setup, info.Detail = driver.SetupNoDiskImage, noImageDetail(ownDir)
 		case problemNetwork:
-			info.Detail = "Pinky could not reach Apple's signing server (gs.apple.com), which signs the developer disk image for each iPhone. Check the internet connection."
+			info.Detail = "Automan could not reach Apple's signing server (gs.apple.com), which signs the developer disk image for each iPhone. Check the internet connection."
 		case problemRefused:
 			info.Setup, info.Detail = driver.SetupDiskImageRefused, refusedDetail(j.img, j.err)
 			info.DiskImage = &driver.DiskImage{Source: j.img.Source, Build: j.img.Build, Version: j.img.Version, Dir: j.img.Dir}
@@ -695,7 +695,7 @@ func diskImageState(info driver.Info, j mountJob, ownDir string) driver.Info {
 		case problemNewer:
 			info.Detail = "The iPhone has a newer developer disk image than this computer, and its developer services are missing. Restart the iPhone and connect it again."
 		default:
-			info.Detail = "Pinky could not mount the developer disk image: " + lastLine(j.err)
+			info.Detail = "Automan could not mount the developer disk image: " + lastLine(j.err)
 		}
 	}
 	return info
@@ -708,12 +708,12 @@ func refusedDetail(img diskImage, err error) string {
 	if img.Version != "" {
 		which += ", version " + img.Version
 	}
-	s := fmt.Sprintf("Apple's signing server would not sign the developer disk image Pinky found for this iPhone (%s, in %s): %s. Apple signs only recent images.", which, img.Dir, appleAnswer(err))
+	s := fmt.Sprintf("Apple's signing server would not sign the developer disk image Automan found for this iPhone (%s, in %s): %s. Apple signs only recent images.", which, img.Dir, appleAnswer(err))
 	switch img.Source {
 	case sourceXcode:
 		return s + " Install or update Xcode from the App Store and open it once: it installs a newer image."
 	case sourceMirror:
-		return s + " Install Xcode from the App Store and open it once, or update Pinky when a version with a newer image is out."
+		return s + " Install Xcode from the App Store and open it once, or update Automan when a version with a newer image is out."
 	}
 	return s + " Replace it with the iOS_DDI folder of a Mac where the latest Xcode from the App Store was opened once."
 }
@@ -731,15 +731,15 @@ func appleAnswer(err error) string {
 
 // noImageDetail says where to get a developer disk image.
 func noImageDetail(ownDir string) string {
-	folder := "Pinky's folder"
+	folder := "Automan's folder"
 	if ownDir != "" {
 		folder = filepath.Join(ownDir, "iOS_DDI")
 	}
 	mirror := " Add phone can also download it from a third-party mirror, " + mirrorName + "."
 	if runtime.GOOS == "darwin" {
-		return "Pinky needs Apple's developer disk image, which comes with Xcode. Install Xcode from the App Store and open it once (it installs the image; you can quit it then), or put an iOS_DDI folder in " + folder + "." + mirror
+		return "Automan needs Apple's developer disk image, which comes with Xcode. Install Xcode from the App Store and open it once (it installs the image; you can quit it then), or put an iOS_DDI folder in " + folder + "." + mirror
 	}
-	return "Pinky needs Apple's developer disk image, which comes with Xcode. Copy /Library/Developer/DeveloperDiskImages/iOS_DDI from a Mac where Xcode was opened once to " + folder + "." + mirror
+	return "Automan needs Apple's developer disk image, which comes with Xcode. Copy /Library/Developer/DeveloperDiskImages/iOS_DDI from a Mac where Xcode was opened once to " + folder + "." + mirror
 }
 
 // lastLine shortens a joined error to its last line, the last way tried.

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // Pairing phones over Wi-Fi (wireless debugging, Android 11 and later).
@@ -52,7 +52,7 @@ func (p *Provider) StartPairing(ctx context.Context) (driver.Pairing, error) {
 	}
 	own, ownErr := p.browse(adb.ServicePairing, adb.ServiceConnect)
 	if !serverMDNS && own == nil {
-		return nil, fmt.Errorf("android: neither the adb server nor Pinky can look for phones on the network (%v): %w", ownErr, driver.ErrUnsupported)
+		return nil, fmt.Errorf("android: neither the adb server nor Automan can look for phones on the network (%v): %w", ownErr, driver.ErrUnsupported)
 	}
 	name, err := randomText(10)
 	if err != nil {
@@ -64,7 +64,7 @@ func (p *Provider) StartPairing(ctx context.Context) (driver.Pairing, error) {
 		closeBrowse(own)
 		return nil, err
 	}
-	q := &qrPairing{p: p, name: "pinky-" + name, pass: pass, serverMDNS: serverMDNS, own: own, done: make(chan struct{})}
+	q := &qrPairing{p: p, name: "automan-" + name, pass: pass, serverMDNS: serverMDNS, own: own, done: make(chan struct{})}
 	if ownErr != nil {
 		q.progress.SearchErr = ownErr.Error()
 	}
@@ -98,8 +98,8 @@ func (p *Provider) PairWithCode(ctx context.Context, addr, code string) (driver.
 }
 
 // pair has the adb server pair with the phone at addr, and returns the
-// phone's guid. A server that cannot reach the local network while Pinky
-// can is restarted when Pinky started it (offnet.go), and pairs again;
+// phone's guid. A server that cannot reach the local network while Automan
+// can is restarted when Automan started it (offnet.go), and pairs again;
 // otherwise the error wraps driver.ErrPairNoNetwork.
 func (p *Provider) pair(ctx context.Context, addr, code string) (string, error) {
 	start := time.Now()
@@ -285,7 +285,7 @@ func (q *qrPairing) find(ctx context.Context) (string, error) {
 		if q.own != nil {
 			if addr := pairingAddr(q.own.Services(), q.name); addr != "" {
 				if q.serverMDNS {
-					q.p.cfg.logf("android: the adb server's discovery does not list %s; Pinky found it at %s", q.name, addr)
+					q.p.cfg.logf("android: the adb server's discovery does not list %s; Automan found it at %s", q.name, addr)
 				}
 				return addr, nil
 			}
@@ -380,17 +380,17 @@ func (p *Provider) connectPaired(ctx context.Context, guid, host string, own Bro
 				addr = connectAddr(own.Services(), guid, host)
 			}
 			// A server that lists the phone may connect to it by itself (one
-			// Pinky did not start); give it a moment first, then connect by
+			// Automan did not start); give it a moment first, then connect by
 			// the phone's service name, which gives the connection the
 			// serial the server's own would have. One that does not list it
-			// will never connect: connect to the address Pinky found.
+			// will never connect: connect to the address Automan found.
 			if addr != "" && (!byServer || time.Since(start) > serverGrace) {
 				target := addr
 				if byServer && guid != "" {
 					target = guid + connectSuffix
 				}
 				if !byServer {
-					p.cfg.logf("android: the adb server's discovery does not list the paired phone; connecting to %s, which Pinky found", addr)
+					p.cfg.logf("android: the adb server's discovery does not list the paired phone; connecting to %s, which Automan found", addr)
 				}
 				if err := c.Connect(ctx, target); err != nil {
 					p.cfg.logf("android: connecting to %s: %v", target, err)

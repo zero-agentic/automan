@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Typing pastes: the person's pasteboard is saved, set to the text,
@@ -30,7 +30,7 @@ type TypeStats struct {
 	Saved     string // what was saved: "full", "primary" (each item's first representation), "empty", "unreadable"
 	Restore   string // "restored", "cleared", "left" (the pasteboard changed meanwhile), or why it failed
 	Confirmed bool   // the field's value changed before the pasteboard was put back
-	Spaces    string // spaces iOS's smart insert added next to the paste: "" (none), "removed", "kept" (not taken off: Pinky could not tell where they were), "unconfirmed" (taken off, but the field did not read as expected)
+	Spaces    string // spaces iOS's smart insert added next to the paste: "" (none), "removed", "kept" (not taken off: Automan could not tell where they were), "unconfirmed" (taken off, but the field did not read as expected)
 	Save      time.Duration
 	Paste     time.Duration // SET to the field showing the text
 	Restored  time.Duration
@@ -47,7 +47,7 @@ func (d *Device) LastTypeStats() TypeStats {
 }
 
 // TakeInputNote implements driver.InputNoter: what the agent should know
-// about the last Type, such as a field Pinky could not read back to check.
+// about the last Type, such as a field Automan could not read back to check.
 func (d *Device) TakeInputNote() string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -268,7 +268,7 @@ func judgeTyped(v, text string, appended bool, prior *string, method string, pbE
 	case typedAs(v, text, appended, prior, spaces):
 		return "same", "", nil
 	case hiddenText(v):
-		return "hidden", "The field hides its text, so Pinky could not check what was typed.", nil
+		return "hidden", "The field hides its text, so Automan could not check what was typed.", nil
 	case v == "" || (appended && prior != nil && v == *prior):
 		// The text did not go in: the field never took focus or the keys
 		// went nowhere (GitHub issue #65). Or the value does not follow
@@ -292,7 +292,7 @@ func judgeTyped(v, text string, appended bool, prior *string, method string, pbE
 // whole of it, or appended to prior (where the cursor was, or after a
 // placeholder that went away; nil when the old value could not be read,
 // which leaves only the text to look for). Spaces that smart insert added
-// and Pinky could not take off are allowed around a paste.
+// and Automan could not take off are allowed around a paste.
 func typedAs(v, text string, appended bool, prior *string, spaces string) bool {
 	loose := spaces == "kept" || spaces == "unconfirmed"
 	if !appended {
@@ -330,7 +330,7 @@ func keysWhy(pbErr error) string {
 	if pbErr != nil {
 		return "the phone's pasteboard did not answer"
 	}
-	return "Pinky could not use the phone's pasteboard"
+	return "Automan could not use the phone's pasteboard"
 }
 
 // keyStrokesFor is how Type types text without the pasteboard: as keys,
@@ -454,7 +454,7 @@ type pbPuller interface {
 }
 
 // restorePasteboard puts saved back (an empty pasteboard when saved is nil)
-// unless the pasteboard changed since Pinky's own SET, whose result is
+// unless the pasteboard changed since Automan's own SET, whose result is
 // mine (nil when unknown): then someone copied something newer, which
 // wins. It uses its own deadline, so a cancelled Type still restores.
 func restorePasteboard(pb *pbConn, saved, mine *pbSnapshot) string {
@@ -769,7 +769,7 @@ const (
 type keyboardKind int
 
 const (
-	kbLatin     keyboardKind = iota // keys arrive as on a U.S. layout, or Pinky cannot tell
+	kbLatin     keyboardKind = iota // keys arrive as on a U.S. layout, or Automan cannot tell
 	kbComposing                     // an input method composes them (Pinyin, Kana, Hangul)
 	kbLayout                        // a Latin keyboard whose hardware layout is not U.S.
 )
@@ -900,7 +900,7 @@ func otherLatin(s string) bool {
 
 // layoutError says why Type typed nothing: keys would enter other text.
 func layoutError(kb keyboardProbe, pbErr error) error {
-	return fmt.Errorf("type: %s, so Pinky would type by keys, but the phone's hardware keyboard layout is not U.S. (the key that is %q on a U.S. layout typed %q), so the keys would enter other text. Nothing was typed. Try again, as the pasteboard may answer then, or set the hardware keyboard layout to U.S. in the phone's Settings › General › Keyboard › Hardware Keyboard: %w",
+	return fmt.Errorf("type: %s, so Automan would type by keys, but the phone's hardware keyboard layout is not U.S. (the key that is %q on a U.S. layout typed %q), so the keys would enter other text. Nothing was typed. Try again, as the pasteboard may answer then, or set the hardware keyboard layout to U.S. in the phone's Settings › General › Keyboard › Hardware Keyboard: %w",
 		keysWhy(pbErr), kb.key, kb.got, driver.ErrUnsupported)
 }
 

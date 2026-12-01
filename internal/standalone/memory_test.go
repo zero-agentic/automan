@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
 // A task suggests a note, the person keeps it through the control socket

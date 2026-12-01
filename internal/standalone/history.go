@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
-// The history is the tasks Pinky did on the phone, for the task screen's
+// The history is the tasks Automan did on the phone, for the task screen's
 // Activity. The gateway keeps each task and its steps in its history
 // database in DataDir and deletes them after Options.KeepDays. How the
 // core's agent ended a task (its end, summary and usage: AgentState) is not

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // When List starts an adb server (Config.StartServer).
@@ -31,7 +31,7 @@ const (
 
 // What CheckHost finds missing (driver.HostCheck.Missing).
 const (
-	// hostNoADB: no adb to start a server with, in a build of Pinky
+	// hostNoADB: no adb to start a server with, in a build of Automan
 	// without its own on a computer without one.
 	hostNoADB = "adb"
 	// hostADBServer: no adb server runs, and starting one failed; Detail
@@ -45,12 +45,12 @@ const (
 	// program restarts it with an adb of another version.
 	hostADBRestarts = "adb_restarts"
 	// hostADBNoNetwork: the server cannot reach phones on the local
-	// network while Pinky can, and Pinky could not restart it: another
-	// program started it, or one Pinky started again cannot either
+	// network while Automan can, and Automan could not restart it: another
+	// program started it, or one Automan started again cannot either
 	// (offnet.go).
 	hostADBNoNetwork = "adb_no_network"
 	// hostADBOtherServer: another program's adb server, on another port,
-	// holds a phone on a cable that the server Pinky uses cannot reach
+	// holds a phone on a cable that the server Automan uses cannot reach
 	// (otherserver.go); Detail names the port and the phone's model.
 	hostADBOtherServer = "adb_other_server"
 )
@@ -70,12 +70,12 @@ type serverWatch struct {
 	asked   bool        // its version was asked for since it came
 	aways   []time.Time // when a server that ran went away, within restartWindow
 
-	stopping    bool      // Pinky stops the server it started, to start another (offnet.go)
+	stopping    bool      // Automan stops the server it started, to start another (offnet.go)
 	restartedAt time.Time // when it last did; once it has, it never does again in this run
-	triedAt     time.Time // when Pinky last dealt with a server cut off from the network
-	offNet      string    // an address the server that answers could not reach while Pinky could, "" for none
-	offNetOwn   bool      // that server is one Pinky started (again)
-	lastOwn     bool      // the server Pinky dealt with at triedAt was its own
+	triedAt     time.Time // when Automan last dealt with a server cut off from the network
+	offNet      string    // an address the server that answers could not reach while Automan could, "" for none
+	offNetOwn   bool      // that server is one Automan started (again)
+	lastOwn     bool      // the server Automan dealt with at triedAt was its own
 }
 
 // claim records that List found no server, and reports whether List
@@ -89,7 +89,7 @@ func (w *serverWatch) claim(now time.Time, logf func(string, ...any)) bool {
 		w.offNet, w.offNetOwn = "", false
 		if w.seen && !w.stopping {
 			w.aways = append(recent(w.aways, now), now)
-			logf("android: the adb server went away; Pinky starts one if none is back within %v", serverAway)
+			logf("android: the adb server went away; Automan starts one if none is back within %v", serverAway)
 		}
 	}
 	if w.starting || now.Before(w.next) || (w.seen && now.Sub(w.downSince) < serverAway) {
@@ -159,19 +159,19 @@ func (w *serverWatch) check(now time.Time) driver.HostCheck {
 	switch {
 	case !w.downSince.IsZero() && errors.Is(w.lastErr, adb.ErrNoADB):
 		return driver.HostCheck{Missing: hostNoADB,
-			Detail: "Pinky found no adb to reach Android phones with: this build of Pinky does not carry its own. Install Android's platform tools, or set " + adb.EnvADB + " to an adb."}
+			Detail: "Automan found no adb to reach Android phones with: this build of Automan does not carry its own. Install Android's platform tools, or set " + adb.EnvADB + " to an adb."}
 	case !w.downSince.IsZero() && w.lastErr != nil:
 		return driver.HostCheck{Missing: hostADBServer,
-			Detail: "Android's adb server is not running, and Pinky could not start one: " + w.lastErr.Error()}
+			Detail: "Android's adb server is not running, and Automan could not start one: " + w.lastErr.Error()}
 	case w.downSince.IsZero() && w.version > 0 && w.version < 41:
 		return driver.HostCheck{Missing: hostADBOld,
-			Detail: fmt.Sprintf("The adb server that runs is an old one (protocol %d, from Android platform tools older than 29), which cannot pair phones over Wi-Fi. Quit the program that started it, or stop it with `adb kill-server`: Pinky then starts its own.", w.version)}
+			Detail: fmt.Sprintf("The adb server that runs is an old one (protocol %d, from Android platform tools older than 29), which cannot pair phones over Wi-Fi. Quit the program that started it, or stop it with `adb kill-server`: Automan then starts its own.", w.version)}
 	case w.downSince.IsZero() && w.offNet != "" && w.offNetOwn:
 		return driver.HostCheck{Missing: hostADBNoNetwork,
-			Detail: "Android's adb server cannot reach phones on the local network (it got no route to " + w.offNet + ", which Pinky reaches), also after Pinky restarted it. On a Mac, check that Pinky is on in System Settings › Privacy & Security › Local Network."}
+			Detail: "Android's adb server cannot reach phones on the local network (it got no route to " + w.offNet + ", which Automan reaches), also after Automan restarted it. On a Mac, check that Automan is on in System Settings › Privacy & Security › Local Network."}
 	case w.downSince.IsZero() && w.offNet != "":
 		return driver.HostCheck{Missing: hostADBNoNetwork,
-			Detail: "Android's adb server cannot reach phones on the local network: it got no route to " + w.offNet + ", which Pinky reaches. On a Mac, a server loses Local Network access when the app that started it quits or is updated. Pinky did not start this one, so it leaves it running: quit the program that started it, or stop it with `adb kill-server`, and Pinky starts its own."}
+			Detail: "Android's adb server cannot reach phones on the local network: it got no route to " + w.offNet + ", which Automan reaches. On a Mac, a server loses Local Network access when the app that started it quits or is updated. Automan did not start this one, so it leaves it running: quit the program that started it, or stop it with `adb kill-server`, and Automan starts its own."}
 	}
 	w.aways = recent(w.aways, now)
 	if n := len(w.aways); n >= restartsMin {
@@ -189,10 +189,10 @@ const (
 )
 
 // tryRestart decides what to do about a server cut off from the network
-// (offnet.go). Pinky restarts a server once per run: one it started again
+// (offnet.go). Automan restarts a server once per run: one it started again
 // that cannot reach the network either will not after another restart,
 // and every restart drops every connection on the server, so CheckHost
-// reports it instead. A server Pinky could not restart (another
+// reports it instead. A server Automan could not restart (another
 // program's) is looked at again after offNetRetry. On restartNow it holds
 // off List's starts until restarted, and the server's going away does not
 // count as a restart by another program.
@@ -212,7 +212,7 @@ func (w *serverWatch) tryRestart(now time.Time) int {
 }
 
 // waitRestart waits for the start or restart under way to end, and
-// reports whether a server answers then, as far as Pinky knows.
+// reports whether a server answers then, as far as Automan knows.
 func (w *serverWatch) waitRestart(ctx context.Context) bool {
 	for {
 		w.mu.Lock()
@@ -227,7 +227,7 @@ func (w *serverWatch) waitRestart(ctx context.Context) bool {
 	}
 }
 
-// justRestarted reports whether Pinky is restarting the server, or did
+// justRestarted reports whether Automan is restarting the server, or did
 // within restartGrace: a phone that failed to connect then is not to
 // blame.
 func (w *serverWatch) justRestarted(now time.Time) bool {
@@ -237,7 +237,7 @@ func (w *serverWatch) justRestarted(now time.Time) bool {
 }
 
 // restarted records how a restart that tryRestart allowed went: own
-// reports whether the server was Pinky's, stopped whether it went, err how
+// reports whether the server was Automan's, stopped whether it went, err how
 // starting another one did.
 func (w *serverWatch) restarted(now time.Time, own, stopped bool, err error) {
 	w.mu.Lock()
@@ -245,7 +245,7 @@ func (w *serverWatch) restarted(now time.Time, own, stopped bool, err error) {
 	w.starting, w.stopping = false, false
 	w.lastOwn = own
 	if own {
-		w.restartedAt = now // once Pinky signalled its server, never again in this run
+		w.restartedAt = now // once Automan signalled its server, never again in this run
 	}
 	if !stopped {
 		return
@@ -262,7 +262,7 @@ func (w *serverWatch) restarted(now time.Time, own, stopped bool, err error) {
 }
 
 // cutOff records that the server that answers could not reach addr while
-// Pinky could, for CheckHost: one Pinky started again when the last one
+// Automan could, for CheckHost: one Automan started again when the last one
 // it dealt with was its own. Nothing while a restart is under way.
 func (w *serverWatch) cutOff(addr string) {
 	w.mu.Lock()

@@ -6,12 +6,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// How Pinky connects to an iPhone, in Settings › Phones: automatically (by
+// How Automan connects to an iPhone, in Settings › Phones: automatically (by
 // iOS version), through CoreDevice (nothing installed, iOS 27 and later),
 // or through the WebDriverAgent helper. The gateway saves the choice per
 // phone and reconnects it at once.

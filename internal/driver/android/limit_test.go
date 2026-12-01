@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // sentTo returns the serials of the devices the fake server passed
@@ -18,7 +18,7 @@ func (f *fakeADB) sentTo() []string {
 	return slices.Clone(f.transports)
 }
 
-// TestLimitLeavesOthersAlone: limited to some phones (PINKY_DEVICES), the
+// TestLimitLeavesOthersAlone: limited to some phones (AUTOMAN_DEVICES), the
 // driver lists and opens only those, and sends the others nothing: no
 // getprop, and no connection over the network.
 func TestLimitLeavesOthersAlone(t *testing.T) {
@@ -26,8 +26,8 @@ func TestLimitLeavesOthersAlone(t *testing.T) {
 	const (
 		named      = "adb-PHONE2-a1b2c3._adb-tls-connect._tcp" // Wireless debugging's discovery
 		otherNamed = "adb-OTHER2-d4e5f6._adb-tls-connect._tcp"
-		kept       = "192.168.1.20:5555" // where Pinky keeps NETPHONE (network.go)
-		stranger   = "192.168.1.9:5555"  // a connection Pinky did not make
+		kept       = "192.168.1.20:5555" // where Automan keeps NETPHONE (network.go)
+		stranger   = "192.168.1.9:5555"  // a connection Automan did not make
 	)
 	serials := []string{"usb-ok", "usb-other", "emulator-5554", named, otherNamed, kept, stranger}
 	hw := map[string]string{named: "PHONE2", otherNamed: "OTHER2", kept: "NETPHONE", stranger: "STRANGER"}
@@ -35,7 +35,7 @@ func TestLimitLeavesOthersAlone(t *testing.T) {
 		f.props = map[string]string{}
 		for i, s := range serials {
 			f.devices = append(f.devices, fmt.Sprintf("%s\tdevice product:x model:Pixel_9 device:x transport_id:%d", s, i+1))
-			f.props[s] = "Pixel 9\n16\n36\nPixel\n" + cmpOr(hw[s], s) + "\npinky-boot=\n"
+			f.props[s] = "Pixel 9\n16\n36\nPixel\n" + cmpOr(hw[s], s) + "\nautoman-boot=\n"
 		}
 	})
 	for id, lan := range map[string]string{"NETPHONE": "192.168.1.20", "NETOTHER": "192.168.1.21"} {
@@ -70,7 +70,7 @@ func TestLimitLeavesOthersAlone(t *testing.T) {
 			t.Errorf("open %s: %v", id, err)
 		}
 	}
-	// The kept phone Pinky may not use is not connected to.
+	// The kept phone Automan may not use is not connected to.
 	entries, err := p.devices(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestLimitLetsAddedPhoneIn(t *testing.T) {
 	f, p := newFakeADB(t)
 	const addr = "192.168.1.30:41235"
 	f.set(func(f *fakeADB) {
-		f.props = map[string]string{addr: "Pixel 9\n16\n36\nPixel\nNEWPHONE\npinky-boot=\n"}
+		f.props = map[string]string{addr: "Pixel 9\n16\n36\nPixel\nNEWPHONE\nautoman-boot=\n"}
 	})
 	p.Limit(func(string) bool { return false })
 	info, err := p.ConnectWiFi(context.Background(), addr)
@@ -124,48 +124,48 @@ func TestLimitEmulators(t *testing.T) {
 			for i := 0; i < len(pairs); i += 2 {
 				s, avd := pairs[i], pairs[i+1]
 				f.devices = append(f.devices, s+"\tdevice product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:"+s[len("emulator-"):])
-				f.props[s] = "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\npinky-boot=\npinky-avd=" + avd + "\n"
+				f.props[s] = "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\nautoman-boot=\nautoman-avd=" + avd + "\n"
 			}
 		})
 	}
-	// Another tool's emulator runs pinky-api29.
-	emulators("emulator-5554", "pinky-api29")
+	// Another tool's emulator runs automan-api29.
+	emulators("emulator-5554", "automan-api29")
 	p.Limit(func(string) bool { return false })
 	p.avd.portFree = func(port int) bool { return port != 5556 }
 	ctx := context.Background()
 
-	if v := avdNamed(t, p, "pinky-api29"); v.Running {
+	if v := avdNamed(t, p, "automan-api29"); v.Running {
 		t.Errorf("another tool's emulator: %+v", v)
 	}
-	if err := p.StartVirtual(ctx, "pinky-api36"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api36"); err != nil {
 		t.Fatal(err)
 	}
-	emulators("emulator-5554", "pinky-api29", "emulator-5558", "pinky-api36")
+	emulators("emulator-5554", "automan-api29", "emulator-5558", "automan-api36")
 	infos, err := p.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(infos) != 1 || infos[0].ID != "emulator-5558" || infos[0].VirtualID != "pinky-api36" {
+	if len(infos) != 1 || infos[0].ID != "emulator-5558" || infos[0].VirtualID != "automan-api36" {
 		t.Errorf("listed %+v", infos)
 	}
-	if v := avdNamed(t, p, "pinky-api36"); !v.Running || v.DeviceID != "emulator-5558" {
-		t.Errorf("Pinky's emulator: %+v", v)
+	if v := avdNamed(t, p, "automan-api36"); !v.Running || v.DeviceID != "emulator-5558" {
+		t.Errorf("Automan's emulator: %+v", v)
 	}
 
-	// It quits: no longer Pinky's, even should another take its port.
+	// It quits: no longer Automan's, even should another take its port.
 	fx.mu.Lock()
 	quit := fx.quits[0]
 	fx.mu.Unlock()
 	quit(nil)
-	emulators("emulator-5554", "pinky-api29", "emulator-5558", "pinky-api36")
+	emulators("emulator-5554", "automan-api29", "emulator-5558", "automan-api36")
 	if infos, _ := p.List(ctx); len(infos) != 0 {
 		t.Errorf("listed after it quit: %+v", infos)
 	}
 
-	emulators("emulator-5554", "pinky-api29")
+	emulators("emulator-5554", "automan-api29")
 	fx.portErr = errors.New("the emulator quit: ERROR | port used")
-	if err := p.StartVirtual(ctx, "pinky-api36"); err == nil {
-		t.Error("started on a port Pinky did not pick")
+	if err := p.StartVirtual(ctx, "automan-api36"); err == nil {
+		t.Error("started on a port Automan did not pick")
 	}
 	fx.mu.Lock()
 	ports := slices.Clone(fx.ports)

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // asJSON renders a request's params the way the app reads them.
@@ -78,7 +78,7 @@ func TestInputErrorCodes(t *testing.T) {
 		if req["cmd"] == "global" {
 			return &Error{Code: CodeNotFocused, Message: "display 7 does not have the focus"}
 		}
-		return &Error{Code: CodeOwnUI, Message: "that is Pinky's own screen"}
+		return &Error{Code: CodeOwnUI, Message: "that is Automan's own screen"}
 	}
 	if err := c.Global(ctx, 7, "back"); !IsCode(err, CodeNotFocused) {
 		t.Fatalf("back: %v", err)

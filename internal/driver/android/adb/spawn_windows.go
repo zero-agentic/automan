@@ -44,7 +44,7 @@ func serverAttr(inherit syscall.Handle) *syscall.SysProcAttr {
 // given open for good, so it gets none.
 const captureStderr = false
 
-// hideWindow keeps a console program (adb.exe) that a windowed Pinky runs
+// hideWindow keeps a console program (adb.exe) that a windowed Automan runs
 // from flashing a console window.
 func hideWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW, HideWindow: true}

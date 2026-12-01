@@ -17,10 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/instruments"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // WDADevice drives an iPhone through the WebDriverAgent helper: iOS 17.4 to
@@ -32,11 +32,11 @@ type WDADevice struct {
 	info  driver.Info
 	c     *wdaClient
 	entry goios.DeviceEntry // the usbmuxd entry; zero for a simulator
-	run   *wdaRun           // the test run hosting WDA, when Pinky started it
+	run   *wdaRun           // the test run hosting WDA, when Automan started it
 	l     *link             // the tunnel the run goes through, from iOS 17.4
 
 	// leftover is the runner app's folder when WDA was already answering
-	// and an earlier Pinky had started it (see runRecords): Close ends
+	// and an earlier Automan had started it (see runRecords): Close ends
 	// that runner too, then calls leftoverEnded. "" for any other.
 	leftover      string
 	leftoverEnded func()
@@ -76,7 +76,7 @@ type WDADevice struct {
 	procMu  sync.Mutex
 	procSvc *instruments.DeviceInfoService // lists processes for logs
 
-	imageDir string // Pinky's folder for developer disk images (checkup.go)
+	imageDir string // Automan's folder for developer disk images (checkup.go)
 
 	log *slog.Logger // slow reads, with what took the time; nil: none
 
@@ -127,10 +127,10 @@ func openWDA(ctx context.Context, info driver.Info, c *wdaClient, entry goios.De
 // gone wraps err, a request that failed to reach WDA, as driver.ErrOffline
 // once WDA is gone, so the phone does not stay open with every call
 // failing: the gateway reads driver.ErrOffline as the phone having dropped,
-// and opens it again, which starts the runner anew. A runner Pinky started
+// and opens it again, which starts the runner anew. A runner Automan started
 // is gone when its test ended (testmanagerd ends it when the runner dies)
 // or the tunnel stopped; while it runs, a failed request is only that. A
-// runner Pinky did not start (Xcode's) gives no such sign: it is gone when
+// runner Automan did not start (Xcode's) gives no such sign: it is gone when
 // its port no longer takes connections.
 func (d *WDADevice) gone(err error) error {
 	if err == nil || errors.Is(err, driver.ErrOffline) {
@@ -143,7 +143,7 @@ func (d *WDADevice) gone(err error) error {
 	return err
 }
 
-// ended reports whether the runner's test Pinky started has ended or the
+// ended reports whether the runner's test Automan started has ended or the
 // tunnel it went through stopped.
 func (d *WDADevice) ended() bool {
 	if d.run != nil {
@@ -187,7 +187,7 @@ func OpenWDA(ctx context.Context, info driver.Info) (*WDADevice, error) {
 var errAutomation = errors.New("the iPhone asks on its screen for its passcode to allow automation")
 
 // wdaStart is WebDriverAgent starting on a phone: the client that reaches
-// it and, when Pinky started it, the runner's test run and the tunnel the
+// it and, when Automan started it, the runner's test run and the tunnel the
 // run goes through.
 type wdaStart struct {
 	base     goios.DeviceEntry
@@ -198,7 +198,7 @@ type wdaStart struct {
 }
 
 // startWDAFor starts the helper's test on a phone, unless WebDriverAgent
-// already answers there (started by Xcode, or by an earlier Pinky).
+// already answers there (started by Xcode, or by an earlier Automan).
 func startWDAFor(ctx context.Context, info driver.Info, imageDir ...string) (*wdaStart, error) {
 	base, err := findEntry(info.ID, info.Connection == "wifi")
 	if err != nil {
@@ -227,7 +227,7 @@ func startWDAFor(ctx context.Context, info driver.Info, imageDir ...string) (*wd
 		return nil, err
 	}
 	if app.BundleID == "" {
-		return nil, fmt.Errorf("Pinky on the iPhone is not installed on %s: %w", info.ID, driver.ErrNotFound)
+		return nil, fmt.Errorf("Automan on the iPhone is not installed on %s: %w", info.ID, driver.ErrNotFound)
 	}
 	l, err := dialLinkEntry(ctx, base)
 	if err != nil {
@@ -1266,7 +1266,7 @@ func (d *WDADevice) videoSize() (int, int) {
 }
 
 // Close implements driver.Device. It ends the WebDriver session and stops
-// the test run Pinky started; WDA itself stays installed.
+// the test run Automan started; WDA itself stays installed.
 func (d *WDADevice) Close() error {
 	d.closeOnce.Do(func() {
 		d.trees.close()

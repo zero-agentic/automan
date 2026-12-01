@@ -16,7 +16,7 @@ import (
 )
 
 // Install installs or updates the companion app from an APK file, like
-// `adb install -r`. Pinky may install and remove only its own apps.
+// `adb install -r`. Automan may install and remove only its own apps.
 //
 // On phones with Google Play Protect checking adb installs, an install of
 // an app Play does not know shows a "Send app for a security check?"
@@ -41,7 +41,7 @@ func (c *Client) InstallIfChanged(ctx context.Context, apk string) (bool, error)
 	return true, nil
 }
 
-// Uninstall removes the client's build of the companion app, Pinky's own
+// Uninstall removes the client's build of the companion app, Automan's own
 // package and nothing else. Call ForceDisable first: when an uninstalled
 // package's service is listed in enabled_accessibility_services, Android
 // rewrites the setting, and the person's other entries with it.
@@ -83,9 +83,9 @@ type Version struct {
 }
 
 // OldPublicSigner is the signing certificate of every build from 2026-11-07
-// to 2026-11-08, android/companion/pinky-companion-debug.keystore, whose
+// to 2026-11-08, android/companion/automan-companion-debug.keystore, whose
 // key and password are public since the repository is: anyone can sign an
-// update of those builds. Pinky replaces them with a build signed with its
+// update of those builds. Automan replaces them with a build signed with its
 // private release key.
 const OldPublicSigner = "dd80ed25"
 
@@ -130,14 +130,14 @@ func parsePackageVersion(out string) (Version, bool) {
 
 // versionAsset is the file the build writes into the APK with its version,
 // so it can be read without the Android SDK.
-const versionAsset = "assets/pinky-companion.json"
+const versionAsset = "assets/automan-companion.json"
 
 // ErrNoVersion means an APK carries no version file: a build from before
 // the version file was added (2026-11-07).
 var ErrNoVersion = errors.New("the APK has no " + versionAsset)
 
 // APKVersion reads which build a companion APK is and its version, from
-// assets/pinky-companion.json, written by the same build as the manifest,
+// assets/automan-companion.json, written by the same build as the manifest,
 // and its signer from its signing block. An APK whose signing block cannot
 // be read has no Signer.
 func APKVersion(apk string) (App, Version, error) {
@@ -165,7 +165,7 @@ func APKVersion(apk string) (App, Version, error) {
 		}
 		app, ok := AppFor(v.Package)
 		if !ok || v.VersionCode <= 0 {
-			return App{}, Version{}, fmt.Errorf("%s in %s names %q version %d, not Pinky's companion", versionAsset, apk, v.Package, v.VersionCode)
+			return App{}, Version{}, fmt.Errorf("%s in %s names %q version %d, not Automan's companion", versionAsset, apk, v.Package, v.VersionCode)
 		}
 		ver := Version{Name: v.VersionName, Code: v.VersionCode}
 		if cert, err := APKCertificate(apk); err == nil {

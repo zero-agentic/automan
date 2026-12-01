@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // testPolicy is the bundled policy with the demo apps' categories and
@@ -643,7 +643,7 @@ func (p *slowOpen) Open(ctx context.Context, id string) (driver.Device, error) {
 	return p.Provider.Open(ctx, id)
 }
 
-// TestCallsWaitWhileConnecting: a phone that dropped is back and Pinky is
+// TestCallsWaitWhileConnecting: a phone that dropped is back and Automan is
 // opening it (Connecting): an agent's call waits for the open instead of
 // getting device_offline.
 func TestCallsWaitWhileConnecting(t *testing.T) {
@@ -660,7 +660,7 @@ func TestCallsWaitWhileConnecting(t *testing.T) {
 	p.delay = 400 * time.Millisecond
 	p.mu.Unlock()
 	dev.SetOffline(false)
-	waitUntil(t, "Pinky to open it", func() bool { return g.Devices()[0].Status == DeviceConnecting })
+	waitUntil(t, "Automan to open it", func() bool { return g.Devices()[0].Status == DeviceConnecting })
 	start := time.Now()
 	mustStatus(t, s.Observe(context.Background(), ObserveRequest{}), StatusSettled)
 	if st := g.Devices()[0].Status; st == DeviceOffline || st == DeviceConnecting {
@@ -1279,7 +1279,7 @@ func (p *notingPhone) leave(note string) {
 }
 
 func (p *notingPhone) Type(ctx context.Context, text string, opt driver.TypeOptions) error {
-	p.leave("Pinky could not read the field back to check the text.")
+	p.leave("Automan could not read the field back to check the text.")
 	return p.Device.Type(ctx, text, opt)
 }
 
@@ -1310,7 +1310,7 @@ func TestKeyNote(t *testing.T) {
 	s, _ := connect(t, g, "Chat")
 	dev.Show("chats")
 	tap(s, ref(t, s.Observe(context.Background(), ObserveRequest{}), "Sam"))
-	opened.Load().leave("Pinky could not read the field back to check the text.")
+	opened.Load().leave("Automan could not read the field back to check the text.")
 	res := s.Act(context.Background(), Call{}, Action{Tool: "key", Key: "tab"})
 	mustStatus(t, res, StatusSettled)
 	if strings.Contains(res.Message, "could not read") {

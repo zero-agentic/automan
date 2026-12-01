@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// idless sends what Grok Bot sends (GitHub DIYgod/pinky#10): fixed headers,
+// idless sends what Grok Bot sends (GitHub zero-agentic/automan#10): fixed headers,
 // so no request after initialize carries the session id.
 type idless struct{ *rawClient }
 
@@ -116,7 +116,7 @@ func TestClientWithoutSessionID(t *testing.T) {
 	}
 }
 
-// A client that never initializes (Pinky restarted under it) still gets a
+// A client that never initializes (Automan restarted under it) still gets a
 // session, under a plain name.
 func TestClientWithoutInitialize(t *testing.T) {
 	h := newHarness(t)

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // A phone's battery and storage (driver.VitalsReader) are read only when
 // asked: by the client while it shows them, and by an agent's
 // phone_device read. Each answer reuses what is fresh enough, so however
-// often anyone asks, Pinky reads the battery at most once a minute and the
+// often anyone asks, Automan reads the battery at most once a minute and the
 // storage every ten minutes. It never reads a phone that is paused, offline
 // or not open, and a read that fails waits vitalsRetry before the next.
 const (
@@ -30,7 +30,7 @@ const (
 	vitalsKeep = 3
 )
 
-// PhoneVitals is what Pinky last read of a phone's battery and storage.
+// PhoneVitals is what Automan last read of a phone's battery and storage.
 // Battery or Storage is nil when the phone does not report it, could not
 // be read lately, or is not online.
 type PhoneVitals struct {
@@ -49,7 +49,7 @@ type vitalsState struct {
 	reading bool
 	failAt  time.Time
 	// unsupported is the open device that answered ErrUnsupported (an
-	// iOS Simulator): Pinky does not ask it again.
+	// iOS Simulator): Automan does not ask it again.
 	unsupported driver.Device
 }
 
@@ -152,7 +152,7 @@ type PhoneAbout struct {
 	PhoneVitals
 }
 
-// about is d's PhoneAbout, nil when Pinky knows none of it.
+// about is d's PhoneAbout, nil when Automan knows none of it.
 func (g *Gateway) about(ctx context.Context, d *device) *PhoneAbout {
 	vit := g.vitals(ctx, d)
 	g.mu.Lock()

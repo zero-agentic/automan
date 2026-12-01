@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // fakeMirror serves a developer disk image made by writeDiskImage, and
@@ -78,7 +78,7 @@ func TestDownloadMirror(t *testing.T) {
 	}
 	// An official copy wins over the download, even an older one.
 	writeDiskImage(t, own, "26A1", "26.0.1.0")
-	if img, err := findDiskImage(own); err != nil || img.Source != sourcePinky {
+	if img, err := findDiskImage(own); err != nil || img.Source != sourceAutoman {
 		t.Fatalf("with an official copy too: %+v, %v", img, err)
 	}
 	if leftovers, _ := filepath.Glob(filepath.Join(own, ".download-*")); len(leftovers) > 0 {
@@ -133,11 +133,11 @@ func TestMirrorFilesPinned(t *testing.T) {
 }
 
 // TestDownloadMirrorLive downloads the real image from the mirror (about
-// 32 MB) and checks that Pinky assembles a usable image from the pinned
-// files. It needs the network, so it runs only with PINKY_MIRROR_LIVE=1.
+// 32 MB) and checks that Automan assembles a usable image from the pinned
+// files. It needs the network, so it runs only with AUTOMAN_MIRROR_LIVE=1.
 func TestDownloadMirrorLive(t *testing.T) {
-	if os.Getenv("PINKY_MIRROR_LIVE") != "1" {
-		t.Skip("set PINKY_MIRROR_LIVE=1 to download the image from the mirror")
+	if os.Getenv("AUTOMAN_MIRROR_LIVE") != "1" {
+		t.Skip("set AUTOMAN_MIRROR_LIVE=1 to download the image from the mirror")
 	}
 	own := t.TempDir()
 	p := NewProvider()

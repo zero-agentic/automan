@@ -5,7 +5,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/assets"
+	"github.com/zero-agentic/automan/assets"
 )
 
 // The app's icons are MingCute's: the free set (icons/mingcute,

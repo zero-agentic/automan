@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Pinches go through WebDriverAgent as W3C actions with two touch
 // pointers, which XCTest performs as one multi-touch event. Device Hub's
-// virtual touchscreen takes one contact as Pinky drives it (hid.go), so
+// virtual touchscreen takes one contact as Automan drives it (hid.go), so
 // *Device does not pinch: its reports have five contact slots, but a
 // second contact has not been tried on a phone.
 

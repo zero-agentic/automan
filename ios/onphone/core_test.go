@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/standalone"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/standalone"
 )
 
 // model is a Messages API whose turns a test scripts: each gets the text
@@ -147,7 +147,7 @@ func (d *guarded) Launch(ctx context.Context, app string) error {
 }
 
 // person is the demo phone past the guard, and the person who opens
-// Pinky's app on it. Pinky's app reports leaving the screen a moment after
+// Automan's app on it. Automan's app reports leaving the screen a moment after
 // the core presses home or opens another app.
 type person struct {
 	dev  *demo.Device
@@ -178,8 +178,8 @@ func (p *person) LaunchID(ctx context.Context, id string) error {
 	return nil
 }
 
-// openPinky opens Pinky's app over what the phone shows.
-func (p *person) openPinky(t *testing.T) {
+// openAutoman opens Automan's app over what the phone shows.
+func (p *person) openAutoman(t *testing.T) {
 	t.Helper()
 	p.mu.Lock()
 	p.resume = p.dev.Current()
@@ -211,7 +211,7 @@ func newHarness(t *testing.T, tune ...func(*Options)) *harness {
 func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *harness {
 	t.Helper()
 	dev := demo.NewDevice("iphone", "iPhone", driver.IOS)
-	dev.AddApp(policy.IPhoneApp, "Pinky")
+	dev.AddApp(policy.IPhoneApp, "Automan")
 	h := &harness{dev: dev, api: &model{}}
 	srv := httptest.NewServer(h.api)
 	h.url = srv.URL
@@ -294,9 +294,9 @@ func (h *harness) until(t *testing.T, what string, ok func(standalone.State) boo
 }
 
 // A task on this iPhone asks before it pays. The person answers in
-// Pinky's app, where the agent can do nothing; the core goes back to the
+// Automan's app, where the agent can do nothing; the core goes back to the
 // shop before the approved tap, which lands there.
-func TestApprovalInPinkysApp(t *testing.T) {
+func TestApprovalInAutomansApp(t *testing.T) {
 	h := newHarness(t)
 	for _, tc := range []struct {
 		req  map[string]any
@@ -321,11 +321,11 @@ func TestApprovalInPinkysApp(t *testing.T) {
 			if !strings.HasPrefix(last, "settled") {
 				t.Errorf("after the approval:\n%s", last)
 			}
-			return call("t2", "phone_launch", map[string]any{"app": "Pinky"})
+			return call("t2", "phone_launch", map[string]any{"app": "Automan"})
 		},
 		func(last string, _ *http.Request) map[string]any {
 			if !strings.HasPrefix(last, "blocked_by_policy") {
-				t.Errorf("opening Pinky:\n%s", last)
+				t.Errorf("opening Automan:\n%s", last)
 			}
 			return call("t3", "finish", map[string]any{"outcome": "done", "summary": "Ordered."})
 		},
@@ -343,13 +343,13 @@ func TestApprovalInPinkysApp(t *testing.T) {
 		t.Fatalf("need: %+v", n)
 	}
 
-	h.person.openPinky(t)
+	h.person.openAutoman(t)
 	dev, err := h.core.prov.Open(context.Background(), "iphone")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := dev.Tap(context.Background(), screen.Point{X: 10, Y: 10}, driver.TapOptions{}); !errors.Is(err, ErrOwnUI) {
-		t.Fatalf("a tap on Pinky's app: %v", err)
+		t.Fatalf("a tap on Automan's app: %v", err)
 	}
 	if o := h.do(t, map[string]any{"cmd": "decide", "need": n.ID, "decision": "allow_once"}); !o.OK {
 		t.Fatalf("decide: %+v", o)
@@ -358,7 +358,7 @@ func TestApprovalInPinkysApp(t *testing.T) {
 	launched := slices.Clone(h.person.launched)
 	h.person.mu.Unlock()
 	if !slices.Equal(launched, []string{demo.Dinely}) || h.core.gate.uiActive() {
-		t.Fatalf("back to the shop: launched %v, Pinky in front %v", launched, h.core.gate.uiActive())
+		t.Fatalf("back to the shop: launched %v, Automan in front %v", launched, h.core.gate.uiActive())
 	}
 
 	st = h.until(t, "the end", func(s standalone.State) bool { return s.Agent != nil && !s.Agent.Running })
@@ -386,11 +386,11 @@ func TestApprovalInPinkysApp(t *testing.T) {
 	}
 }
 
-// A task started in Pinky's app leaves it first: the agent's first call
+// A task started in Automan's app leaves it first: the agent's first call
 // finds the phone as the person left it.
-func TestStartLeavesPinkysApp(t *testing.T) {
+func TestStartLeavesAutomansApp(t *testing.T) {
 	h := newHarness(t)
-	h.person.openPinky(t)
+	h.person.openAutoman(t)
 	var uiAtFirstCall bool
 	h.api.turns = []func(string, *http.Request) map[string]any{
 		func(string, *http.Request) map[string]any {
@@ -410,7 +410,7 @@ func TestStartLeavesPinkysApp(t *testing.T) {
 	}
 	h.until(t, "the end", func(s standalone.State) bool { return s.Agent != nil && !s.Agent.Running })
 	if uiAtFirstCall {
-		t.Fatal("the agent started while Pinky's app was in front")
+		t.Fatal("the agent started while Automan's app was in front")
 	}
 }
 
@@ -486,7 +486,7 @@ func TestWait(t *testing.T) {
 }
 
 // The person's messages: steer while the task runs, then continue, which
-// leaves Pinky's app first as start does.
+// leaves Automan's app first as start does.
 func TestSteerAndContinue(t *testing.T) {
 	h := newHarness(t)
 	asked, goOn := make(chan struct{}), make(chan struct{})
@@ -533,7 +533,7 @@ func TestSteerAndContinue(t *testing.T) {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 
-	h.person.openPinky(t)
+	h.person.openAutoman(t)
 	if o := h.do(t, map[string]any{"cmd": "continue", "text": "Again"}); o.OK || o.Code != "no_key" {
 		t.Fatalf("continue without a key: %+v", o)
 	}
@@ -547,6 +547,6 @@ func TestSteerAndContinue(t *testing.T) {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 	if uiAtContinue {
-		t.Fatal("the agent went on while Pinky's app was in front")
+		t.Fatal("the agent went on while Automan's app was in front")
 	}
 }

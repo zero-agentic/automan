@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // sbEl is an element of SpringBoard (pid 37) in an overlay's subtree.
@@ -85,7 +85,7 @@ func TestOverlayEvents(t *testing.T) {
 	// The banner is an element too, with its place, its whole text and
 	// the app that posted it, for the gateway to mask and hide.
 	wantNote := screen.Element{Role: screen.RoleButton, Label: "Messages, Anna, Your code is 123456", Source: screen.SourceTree,
-		Bounds: screen.Rect{X: 24, Y: 30, W: 1077, H: 240}, Path: springBoard, ID: "pinky:notification:com.apple.MobileSMS"}
+		Bounds: screen.Rect{X: 24, Y: 30, W: 1077, H: 240}, Path: springBoard, ID: "automan:notification:com.apple.MobileSMS"}
 	if len(notes) != 1 || !sameElement(notes[0], wantNote) {
 		t.Errorf("notification elements %+v", notes)
 	}
@@ -117,7 +117,7 @@ func TestNotificationElementUnknown(t *testing.T) {
 			Frame: axpRect{8, 10, 359, 80}, HasFrame: true, IsElement: true, Visible: true, Enabled: true},
 	}}
 	_, covered, _, notes := d.overlayEvents(context.Background(), []sbOverlay{live}, 3, 1125, 2436)
-	if len(covered) != 0 || len(notes) != 1 || notes[0].ID != "pinky:notification" || !notes[0].Bounds.Empty() ||
+	if len(covered) != 0 || len(notes) != 1 || notes[0].ID != "automan:notification" || !notes[0].Bounds.Empty() ||
 		notes[0].Label != "Northbank, Card charged" {
 		t.Fatalf("covered %v, notes %+v", covered, notes)
 	}

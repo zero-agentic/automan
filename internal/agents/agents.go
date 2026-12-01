@@ -1,19 +1,19 @@
-// Package agents finds the AI agents on this computer and adds Pinky to
+// Package agents finds the AI agents on this computer and adds Automan to
 // them as an MCP server, when the person asks for it in Settings › Agents:
 // with an agent's own command where it has one (claude mcp add), or by
-// changing its settings file, which Pinky backs up first and changes only
-// in Pinky's entry, refusing a file it cannot read. It installs Pinky's
+// changing its settings file, which Automan backs up first and changes only
+// in Automan's entry, refusing a file it cannot read. It installs Automan's
 // skill (docs/SKILL.md) where an agent reads one and keeps the copies it
 // installed current (RefreshSkills), says whether each agent
-// has Pinky, and takes Pinky out again.
+// has Automan, and takes Automan out again.
 package agents
 
-// Server is the MCP server Pinky adds to agents: the command that starts
-// it over stdio, by this Pinky's full path, and its arguments (mcp).
+// Server is the MCP server Automan adds to agents: the command that starts
+// it over stdio, by this Automan's full path, and its arguments (mcp).
 type Server struct {
 	Command string
 	Args    []string
 }
 
-// Name is the name of Pinky's entry in agents' settings.
-const Name = "pinky"
+// Name is the name of Automan's entry in agents' settings.
+const Name = "automan"

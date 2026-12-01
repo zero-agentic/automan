@@ -6,16 +6,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/appservice"
 	"github.com/danielpaulus/go-ios/ios/instruments"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 const (
 	wdaUSBDetail      = "Connect this iPhone to the computer with a USB cable to use WebDriverAgent."
-	wdaExternalDetail = "Set USE_IP=127.0.0.1 in Xcode's test scheme, then start the signed WebDriverAgentRunner test. Without it, others on the same Wi-Fi could control and watch this iPhone. Keep the test running while Pinky is connected and stop it in Xcode afterward."
-	wdaLockdownDetail = "Install Pinky on the iPhone from a Mac with Xcode and keep the iPhone connected over USB."
+	wdaExternalDetail = "Set USE_IP=127.0.0.1 in Xcode's test scheme, then start the signed WebDriverAgentRunner test. Without it, others on the same Wi-Fi could control and watch this iPhone. Keep the test running while Automan is connected and stop it in Xcode afterward."
+	wdaLockdownDetail = "Install Automan on the iPhone from a Mac with Xcode and keep the iPhone connected over USB."
 	lockdownXCTest    = "com.apple.testmanagerd.lockdown.secure"
 )
 
@@ -80,11 +80,11 @@ func wdaImageSetup(info driver.Info, err error) driver.Info {
 	return info
 }
 
-// legacyNoImageDetail is what pinky devices and agents read when an iOS 16
+// legacyNoImageDetail is what automan devices and agents read when an iOS 16
 // phone needs a developer disk image this computer lacks. Xcode no longer
 // brings one, so it points to the download in Add phone, as the app does.
 func legacyNoImageDetail(version string) string {
-	return "This computer has no developer disk image for iOS " + version + ", and current Xcode does not include iOS 16 images. In Add phone › iPhone, choose Download to get the image and its signature from a third-party mirror, " + mirrorName + "; Pinky checks both files before using them."
+	return "This computer has no developer disk image for iOS " + version + ", and current Xcode does not include iOS 16 images. In Add phone › iPhone, choose Download to get the image and its signature from a third-party mirror, " + mirrorName + "; Automan checks both files before using them."
 }
 
 // usbWDAAvailable checks an already-running server first. On iOS 16 only,

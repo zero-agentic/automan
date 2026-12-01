@@ -19,13 +19,13 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/update"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/update"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// fakeInstaller stands in for Pinky.app's installer: it records what it
+// fakeInstaller stands in for Automan.app's installer: it records what it
 // staged and how the swap was asked to start the new version.
 type fakeInstaller struct {
 	mu     sync.Mutex
@@ -61,28 +61,28 @@ func (f *fakeInstaller) swapped() []update.StartOptions {
 }
 
 const (
-	testNotes   = "- Faster mirroring\n- Pinky updates itself"
-	testNotesZh = "- 镜像更快了\n- Pinky 会自己更新"
+	testNotes   = "- Faster mirroring\n- Automan updates itself"
+	testNotesZh = "- 镜像更快了\n- Automan 会自己更新"
 	// feedDate is when the feed's release came out: 7:30 on 7 November in
 	// Asia/Shanghai, which is still 6 November by UTC and west of it.
 	feedDate = "2026-11-06T23:30:00Z"
-	// feedDay is the day its release notes give it, by every clock: its
-	// version's, 2026.1107.2, as What's new gives the changelog's.
+	// feedDay is the day its release notes give it, by every clock: the
+	// day in Asia/Shanghai, as What's new gives the changelog's.
 	feedDay = "November 7, 2026"
 )
 
 // feed serves latest.json for version and its zip.
 func feed(t *testing.T, version string) (*httptest.Server, []byte) {
 	t.Helper()
-	asset := []byte("the zip of Pinky.app " + version)
+	asset := []byte("the zip of Automan.app " + version)
 	h := sha256.Sum256(asset)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest.json":
 			fmt.Fprintf(w, `{"version": %q, "tag": "v%s", "date": %q, "notes": %q, "localized_notes": {"zh-Hans": %q}, "assets": {%q: {"url": %q, "sha256": %q, "size": %d}}}`,
-				version, version, feedDate, testNotes, testNotesZh, update.Platform(), srv.URL+"/Pinky.zip", hexenc.EncodeToString(h[:]), len(asset))
-		case "/Pinky.zip":
+				version, version, feedDate, testNotes, testNotesZh, update.Platform(), srv.URL+"/Automan.zip", hexenc.EncodeToString(h[:]), len(asset))
+		case "/Automan.zip":
 			w.Write(asset)
 		default:
 			http.NotFound(w, r)
@@ -108,7 +108,7 @@ func newUpdateTest(t *testing.T, s fakeapi.Scenario) *updateTest {
 	dir := t.TempDir()
 	ut.u = &update.Updater{
 		Version: "2026.1107.1", Feed: srv.URL + "/latest.json",
-		Location:  update.Location{Method: update.MethodSelf, App: filepath.Join(dir, "Pinky.app")},
+		Location:  update.Location{Method: update.MethodSelf, App: filepath.Join(dir, "Automan.app")},
 		Installer: ut.in, Cache: filepath.Join(dir, "cache"), Downloads: filepath.Join(dir, "Downloads"),
 		StatePath: filepath.Join(dir, "update.json"),
 	}
@@ -132,10 +132,10 @@ func TestUpdateCardThenUpdateNow(t *testing.T) {
 		t.Fatalf("no release after the check: %+v", ut.upd.rel)
 	}
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "New version available") || !hasText(tt, "Pinky 2026.1107.2") {
+	if !hasText(tt, "New version available") || !hasText(tt, "Automan 2026.1107.2") {
 		t.Fatalf("no update card: %q", tt.Texts())
 	}
-	if err := tt.Click("What's new in Pinky 2026.1107.2"); err != nil {
+	if err := tt.Click("What's new in Automan 2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -146,19 +146,19 @@ func TestUpdateCardThenUpdateNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Update now Pinky 2026.1107.2"); err != nil {
+	if err := tt.Click("Update now Automan 2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
 	ut.waitFor(t, "the restart", func() bool { return ut.quits > 0 })
 	swaps := ut.in.swapped()
 	if len(swaps) != 1 || swaps[0].Background || slices.Contains(swaps[0].Args, "--background") {
-		t.Errorf("swaps %+v: Update now brings Pinky back in front", swaps)
+		t.Errorf("swaps %+v: Update now brings Automan back in front", swaps)
 	}
-	if len(ut.in.staged) != 1 || string(ut.in.staged[0]) != "the zip of Pinky.app 2026.1107.2" {
+	if len(ut.in.staged) != 1 || string(ut.in.staged[0]) != "the zip of Automan.app 2026.1107.2" {
 		t.Errorf("staged %q", ut.in.staged)
 	}
 	tt.Frame()
-	if !hasText(tt, "Restarting Pinky") {
+	if !hasText(tt, "Restarting Automan") {
 		t.Errorf("the card while restarting: %q", tt.Texts())
 	}
 }
@@ -168,32 +168,22 @@ func TestUpdateCardThenUpdateNow(t *testing.T) {
 // clock says of the feed's time; a version that says no day keeps the
 // feed's time by the local clock.
 func TestUpdateReleaseDay(t *testing.T) {
-	morning := time.Date(2026, 11, 6, 23, 30, 0, 0, time.UTC) // 7:30 on 7 November in Shanghai
 	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 	for _, c := range []struct {
-		version string
-		want    time.Time
+		at   time.Time
+		want time.Time
 	}{
-		{"2026.1107.2", day(2026, 11, 7)},
-		{"v2026.1107.2", day(2026, 11, 7)},
-		{"2027.105.1", day(2027, 1, 5)},
-		{"2026.1231.12", day(2026, 12, 31)},
-		{"2028.229.1", day(2028, 2, 29)},
-		// No day in them: the feed's time.
-		{"2027.229.1", morning.Local()},
-		{"2026.1301.1", morning.Local()},
-		{"2026.1100.1", morning.Local()},
-		{"2026.7.1", morning.Local()},
-		{"2026.1107", morning.Local()},
-		{"0.1.0", morning.Local()},
-		{update.DevVersion, morning.Local()},
+		{time.Date(2026, 11, 6, 23, 30, 0, 0, time.UTC), day(2026, 11, 7)}, // 7:30 on 7 November in Shanghai
+		{time.Date(2026, 11, 7, 15, 59, 0, 0, time.UTC), day(2026, 11, 7)},
+		{time.Date(2026, 11, 7, 16, 0, 0, 0, time.UTC), day(2026, 11, 8)},
+		{time.Date(2026, 12, 31, 20, 0, 0, 0, time.FixedZone("PST", -8*60*60)), day(2027, 1, 1)},
 	} {
-		if got := releaseDay(c.version, morning); !got.Equal(c.want) || got.Location() != c.want.Location() {
-			t.Errorf("releaseDay(%q) = %v, want %v", c.version, got, c.want)
+		if got := releaseDay(c.at); !got.Equal(c.want) || got.Location() != time.UTC {
+			t.Errorf("releaseDay(%v) = %v, want %v", c.at, got, c.want)
 		}
 	}
-	if got := releaseDay(update.DevVersion, time.Time{}); !got.IsZero() {
-		t.Errorf("releaseDay with neither a day nor a time = %v, want none", got)
+	if got := releaseDay(time.Time{}); !got.IsZero() {
+		t.Errorf("releaseDay without a time = %v, want none", got)
 	}
 }
 
@@ -219,11 +209,11 @@ func TestUpdateNowAsksWhileAnAgentWorks(t *testing.T) {
 	ut.waitFor(t, "the agent's task", func() bool { return ut.anyRunning() })
 	ut.check(t)
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if err := tt.Click("Update now Pinky 2026.1107.2"); err != nil {
+	if err := tt.Click("Update now Automan 2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Update Pinky now?") || !hasText(tt, "The agent task that runs now stops.") {
+	if !hasText(tt, "Update Automan now?") || !hasText(tt, "The agent task that runs now stops.") {
 		t.Fatalf("no confirmation: %q", tt.Texts())
 	}
 	if err := tt.Click("Cancel"); err != nil {
@@ -249,7 +239,7 @@ func TestAutomaticUpdateWaitsUntilIdle(t *testing.T) {
 	ut2.upd.lastInput = time.Now().Add(-time.Minute)
 	ut2.updateTick(time.Now())
 	if ut2.upd.phase != updIdle {
-		t.Fatal("installed a minute after the person used Pinky")
+		t.Fatal("installed a minute after the person used Automan")
 	}
 	ut2.settings.AutoUpdate = false
 	ut2.upd.lastInput = time.Time{}
@@ -272,7 +262,7 @@ func TestAutomaticUpdateWaitsUntilIdle(t *testing.T) {
 // asking, which the person turned on for as long as they chose, so an
 // automatic update waits while a phone has it on, and Update now asks
 // first and says it stops. Once it ends, the update installs by itself
-// (DIYgod/pinky#251).
+// (zero-agentic/automan#251).
 func TestAutomaticUpdateWaitsForUnlockWindow(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
 	ut.check(t)
@@ -284,12 +274,12 @@ func TestAutomaticUpdateWaitsForUnlockWindow(t *testing.T) {
 	}
 
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if err := tt.Click("Update now Pinky 2026.1107.2"); err != nil {
+	if err := tt.Click("Update now Automan 2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	want := locales.SentencePair(locales.UpdateConfirmMessage(), locales.UpdateConfirmBusy(locales.UpdateBusyUnlockWindow(uwName)))
-	if !hasText(tt, "Update Pinky now?") || !hasText(tt, want) {
+	if !hasText(tt, "Update Automan now?") || !hasText(tt, want) {
 		t.Fatalf("no confirmation that says %q: %q", want, tt.Texts())
 	}
 	if err := tt.Click("Cancel"); err != nil {
@@ -309,20 +299,20 @@ func TestAutomaticUpdateWaitsForUnlockWindow(t *testing.T) {
 	ut.waitFor(t, "the automatic update", func() bool { return ut.quits > 0 })
 }
 
-// TestUpdateOnWindows: a Pinky that its installer installed on Windows
+// TestUpdateOnWindows: a Automan that its installer installed on Windows
 // updates itself with the release's installer, which runs quietly: the card
-// offers Update now, and Pinky installs it by itself while idle.
+// offers Update now, and Automan installs it by itself while idle.
 func TestUpdateOnWindows(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
-	setup := []byte("MZ the installer of Pinky 2026.1107.2")
+	setup := []byte("MZ the installer of Automan 2026.1107.2")
 	h := sha256.Sum256(setup)
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/latest.json":
 			fmt.Fprintf(w, `{"version": "2026.1107.2", "tag": "v2026.1107.2", "date": "2026-11-07T10:00:00Z", "notes": %q, "assets": {%q: {"url": %q, "sha256": %q, "size": %d}}}`,
-				testNotes, update.Platform(), srv.URL+"/pinky-setup-2026.1107.2-amd64.exe", hexenc.EncodeToString(h[:]), len(setup))
-		case "/pinky-setup-2026.1107.2-amd64.exe":
+				testNotes, update.Platform(), srv.URL+"/automan-setup-2026.1107.2-amd64.exe", hexenc.EncodeToString(h[:]), len(setup))
+		case "/automan-setup-2026.1107.2-amd64.exe":
 			w.Write(setup)
 		default:
 			http.NotFound(w, r)
@@ -331,7 +321,7 @@ func TestUpdateOnWindows(t *testing.T) {
 	t.Cleanup(srv.Close)
 	ut.u.Feed = srv.URL + "/latest.json"
 	ut.u.Location = update.Location{Method: update.MethodSelf, Setup: true,
-		App: `C:\Users\x\AppData\Local\Programs\Pinky`, Exe: `C:\Users\x\AppData\Local\Programs\Pinky\Pinky.exe`}
+		App: `C:\Users\x\AppData\Local\Programs\Automan`, Exe: `C:\Users\x\AppData\Local\Programs\Automan\Automan.exe`}
 	ut.check(t)
 	tt := mg.NewTester(ut.view, 1280, 820)
 	if !hasText(tt, "Update now") || hasText(tt, "Download and install") {
@@ -381,34 +371,34 @@ func TestUpdateLater(t *testing.T) {
 
 func TestUpdateWhereItCannotReplaceItself(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
-	ut.u.Location = update.Location{Method: update.MethodManager, Manager: "Homebrew", Command: "brew upgrade --cask pinky"}
+	ut.u.Location = update.Location{Method: update.MethodManager, Manager: "Homebrew", Command: "brew upgrade --cask automan"}
 	ut.check(t)
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Homebrew installed Pinky; update it there:") || !hasText(tt, "brew upgrade --cask pinky") {
+	if !hasText(tt, "Homebrew installed Automan; update it there:") || !hasText(tt, "brew upgrade --cask automan") {
 		t.Errorf("Homebrew: %q", tt.Texts())
 	}
 	if hasText(tt, "Update now") {
-		t.Error("Homebrew's Pinky offers to replace itself")
+		t.Error("Homebrew's Automan offers to replace itself")
 	}
 
 	ut2 := newUpdateTest(t, fakeapi.Companion)
-	ut2.u.Location = update.Location{Method: update.MethodDownload, Problem: "Pinky runs from its disk image. Drag it to Applications and open it from there to get updates automatically."}
+	ut2.u.Location = update.Location{Method: update.MethodDownload, Problem: "Automan runs from its disk image. Drag it to Applications and open it from there to get updates automatically."}
 	var revealed string
 	ut2.reveal = func(p string) { revealed = p }
 	ut2.check(t)
 	ut2.updateTick(time.Now())
 	if ut2.upd.phase != updIdle {
-		t.Fatal("an automatic update where Pinky cannot replace itself")
+		t.Fatal("an automatic update where Automan cannot replace itself")
 	}
 	tt = mg.NewTester(ut2.view, 1280, 820)
-	if !hasText(tt, "Pinky runs from its disk image") {
+	if !hasText(tt, "Automan runs from its disk image") {
 		t.Errorf("the problem: %q", tt.Texts())
 	}
-	if err := tt.Click("Download Pinky 2026.1107.2"); err != nil {
+	if err := tt.Click("Download Automan 2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
 	ut2.waitFor(t, "the download", func() bool { return revealed != "" })
-	if filepath.Dir(revealed) != ut2.u.Downloads || filepath.Base(revealed) != "Pinky.zip" {
+	if filepath.Dir(revealed) != ut2.u.Downloads || filepath.Base(revealed) != "Automan.zip" {
 		t.Errorf("revealed %s", revealed)
 	}
 	if ut2.quits != 0 {
@@ -418,7 +408,7 @@ func TestUpdateWhereItCannotReplaceItself(t *testing.T) {
 	// Windows with a release whose asset is a zip, not an installer:
 	// download it rather than run it.
 	ut3 := newUpdateTest(t, fakeapi.Companion)
-	ut3.u.Location = update.Location{Method: update.MethodInstaller, App: `C:\Users\x\AppData\Local\Programs\Pinky\Pinky.exe`}
+	ut3.u.Location = update.Location{Method: update.MethodInstaller, App: `C:\Users\x\AppData\Local\Programs\Automan\Automan.exe`}
 	ut3.check(t)
 	tt = mg.NewTester(ut3.view, 1280, 820)
 	if hasText(tt, "Download and install") || !hasText(tt, "Download") {
@@ -434,7 +424,7 @@ const testChangelog = `# Changelog
 ## 2026.1107.2 (2026-11-07)
 
 - Faster mirroring
-- Pinky updates itself
+- Automan updates itself
 
 ## 2026.1107.1 (2026-11-06)
 
@@ -447,14 +437,14 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 	ut.u.Change(func(s *update.State) { s.Launched("2026.1107.1") })
 	ut.u.Change(func(s *update.State) { s.Launched("2026.1107.2") }) // the update ran
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Pinky was updated") || !hasText(tt, "Now 2026.1107.2") {
+	if !hasText(tt, "Automan was updated") || !hasText(tt, "Now 2026.1107.2") {
 		t.Fatalf("no What's new card: %q", tt.Texts())
 	}
 	if err := tt.Click("See what's new"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "What's new in Pinky 2026.1107.2") || !hasText(tt, "Pinky updates itself") {
+	if !hasText(tt, "What's new in Automan 2026.1107.2") || !hasText(tt, "Automan updates itself") {
 		t.Errorf("the dialog: %q", tt.Texts())
 	}
 	if hasText(tt, "First release") {
@@ -464,7 +454,7 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, "Pinky was updated") {
+	if hasText(tt, "Automan was updated") {
 		t.Errorf("the card stays after Close: %q", tt.Texts())
 	}
 	if st := ut.u.State(); st.NotesFrom != "" {
@@ -477,7 +467,7 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Pinky updates itself") {
+	if !hasText(tt, "Automan updates itself") {
 		t.Errorf("Settings' What's new: %q", tt.Texts())
 	}
 }
@@ -503,7 +493,7 @@ func TestWhatsNewInTheAppsLanguage(t *testing.T) {
 	if !hasText(tt, "打字正常了") || !hasText(tt, "2026.1107.3 · "+day) || hasText(tt, "Typing works") {
 		t.Errorf("What's new in Chinese: %q", tt.Texts())
 	}
-	if !hasText(tt, "Pinky updates itself") {
+	if !hasText(tt, "Automan updates itself") {
 		t.Errorf("What's new leaves out the version without Chinese notes: %q", tt.Texts())
 	}
 	if hasText(tt, "第一个版本") {
@@ -532,12 +522,12 @@ func TestCompanionUpdatesWhenThePhoneIsFree(t *testing.T) {
 	ut.updateTick(time.Now()) // looks the companion up
 	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionOutdated })
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Update Pinky on the phone") || !hasText(tt, "Pinky updates it by itself when the phone is free.") {
+	if !hasText(tt, "Update Automan on the phone") || !hasText(tt, "Automan updates it by itself when the phone is free.") {
 		t.Fatalf("the companion card: %q", tt.Texts())
 	}
 	ut.updateTick(time.Now())
 	tt.Frame()
-	if !hasText(tt, "Updating Pinky on the phone") {
+	if !hasText(tt, "Updating Automan on the phone") {
 		t.Errorf("the card while updating: %q", tt.Texts())
 	}
 	ut.waitFor(t, "the companion update", func() bool { return !ut.companionUpdating("pixel-9") })
@@ -548,10 +538,10 @@ func TestCompanionUpdatesWhenThePhoneIsFree(t *testing.T) {
 		t.Error("the automatic update went through the person's install")
 	}
 	tt.Frame()
-	if hasText(tt, "Update Pinky on the phone") {
+	if hasText(tt, "Update Automan on the phone") {
 		t.Errorf("the card stays: %q", tt.Texts())
 	}
-	if !hasText(tt, "Pinky on the phone was updated") || !hasText(tt, "On Pixel 9") {
+	if !hasText(tt, "Automan on the phone was updated") || !hasText(tt, "On Pixel 9") {
 		t.Errorf("no What's new for the companion: %q", tt.Texts())
 	}
 	st := ut.u.State()
@@ -568,15 +558,15 @@ func TestCompanionUpdatesWhenThePhoneIsFree(t *testing.T) {
 }
 
 // TestCompanionUpdateRefusedOverUSB: when a phone refuses the automatic
-// update over USB, Pinky stops trying that build by itself, the sidebar
+// update over USB, Automan stops trying that build by itself, the sidebar
 // says so, and the phone's card offers the person's Update and the APK to
 // install by hand.
 func TestCompanionUpdateRefusedOverUSB(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
-	const apk = `C:\Program Files\Pinky\pinky-android.apk`
+	const apk = `C:\Program Files\Automan\automan-android.apk`
 	ut.opt.CompanionAPK = func() (string, int, error) { return apk, 130, nil }
 	ut.api.SetCompanion("pixel-9", driver.CompanionOutdated)
-	ut.api.SetInstallError("pixel-9", errors.New("android: install pinky-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"))
+	ut.api.SetInstallError("pixel-9", errors.New("android: install automan-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"))
 	ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
 	ut.updateTick(time.Now()) // looks the companion up
 	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionOutdated })
@@ -596,10 +586,10 @@ func TestCompanionUpdateRefusedOverUSB(t *testing.T) {
 	if !hasText(tt, locales.UpdateCompanionByHandCard("Pixel 9")) {
 		t.Errorf("no sidebar card: %q", tt.Texts())
 	}
-	// Hours later Pinky still leaves it to the person.
+	// Hours later Automan still leaves it to the person.
 	ut.updateTick(time.Now().Add(7 * time.Hour))
 	if ut.companionUpdating("pixel-9") {
-		t.Error("Pinky tries again by itself")
+		t.Error("Automan tries again by itself")
 	}
 	// The person's Update fails the same way: its error says what to do,
 	// and the line above it goes.
@@ -614,7 +604,7 @@ func TestCompanionUpdateRefusedOverUSB(t *testing.T) {
 	if hasText(tt, locales.UpdateCompanionByHandCard("Pixel 9")) {
 		t.Errorf("the sidebar tells again what the card just said: %q", tt.Texts())
 	}
-	// The person installs it by hand: once Pinky sees it, the next version
+	// The person installs it by hand: once Automan sees it, the next version
 	// gets its automatic update again.
 	ut.api.SetCompanion("pixel-9", driver.CompanionOn)
 	ut.comp.checked["pixel-9"] = time.Time{}
@@ -625,23 +615,23 @@ func TestCompanionUpdateRefusedOverUSB(t *testing.T) {
 	}
 }
 
-// TestCompanionRefusedOncePerBuild: Pinky remembers across restarts which
+// TestCompanionRefusedOncePerBuild: Automan remembers across restarts which
 // companion build a phone refused over USB. It tells the person once, in
 // the sidebar, doesn't try that build again, and tries a newer build once.
 func TestCompanionRefusedOncePerBuild(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "update.json")
-	const apk = "/Applications/Pinky.app/Contents/Resources/pinky-android.apk"
+	const apk = "/Applications/Automan.app/Contents/Resources/automan-android.apk"
 	start := func(build int) *updateTest {
 		ut := newUpdateTest(t, fakeapi.Companion)
 		ut.u.StatePath = statePath // the same update.json at each start
 		ut.opt.CompanionAPK = func() (string, int, error) { return apk, build, nil }
 		ut.api.SetCompanion("pixel-9", driver.CompanionOutdated)
-		ut.api.SetInstallError("pixel-9", errors.New("android: install pinky-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"))
+		ut.api.SetInstallError("pixel-9", errors.New("android: install automan-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"))
 		ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
 		return ut
 	}
 	// tried runs the minutes it takes to look up the companion and the
-	// APK, and reports whether Pinky tried to update the companion.
+	// APK, and reports whether Automan tried to update the companion.
 	tried := func(ut *updateTest) bool {
 		for range 4 {
 			ut.updateTick(time.Now())
@@ -675,7 +665,7 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 	// the person closes it.
 	ut = start(130)
 	if tried(ut) {
-		t.Error("Pinky tries the refused build again after a restart")
+		t.Error("Automan tries the refused build again after a restart")
 	}
 	tt := mg.NewTester(ut.view, 1280, 820)
 	tt.Frame()
@@ -694,11 +684,11 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 		t.Error("the dismissed build comes back after a restart")
 	}
 
-	// A Pinky update brings a newer build: one try, and its refusal one
+	// A Automan update brings a newer build: one try, and its refusal one
 	// card.
 	ut = start(140)
 	if !tried(ut) {
-		t.Fatal("Pinky doesn't try the newer build")
+		t.Fatal("Automan doesn't try the newer build")
 	}
 	if r := ut.u.State().CompanionByHand["pixel-9"]; r != (update.CompanionByHand{Phone: "Pixel 9", Build: 140}) {
 		t.Errorf("update.json has %+v", r)
@@ -707,7 +697,7 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 		t.Error("no sidebar card for the newer build")
 	}
 	if tried(ut) {
-		t.Error("Pinky tries the newer build twice")
+		t.Error("Automan tries the newer build twice")
 	}
 }
 
@@ -721,7 +711,7 @@ func TestCompanionSignedWithThePublicKeyIsReplaced(t *testing.T) {
 	ut.waitFor(t, "the replacement", func() bool { return len(ut.api.CompanionUpdates()) == 1 && !ut.companionUpdating("pixel-9") })
 	tt := mg.NewTester(ut.view, 1280, 820)
 	tt.Frame()
-	if !hasText(tt, "Reinstalled Pinky on Pixel 9 with Pinky's private signing key") {
+	if !hasText(tt, "Reinstalled Automan on Pixel 9 with Automan's private signing key") {
 		t.Errorf("no notice of the replacement: %q", tt.Texts())
 	}
 	if st := ut.u.State(); len(st.Changes) != 1 || st.Changes[0].Kind != "companion-replaced" {
@@ -731,7 +721,7 @@ func TestCompanionSignedWithThePublicKeyIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Reinstalled on Pixel 9 as 0.1.0 (130), signed with Pinky's private key.") {
+	if !hasText(tt, "Reinstalled on Pixel 9 as 0.1.0 (130), signed with Automan's private key.") {
 		t.Errorf("the dialog: %q", tt.Texts())
 	}
 	if ut.comp.state["pixel-9"] != driver.CompanionReady {
@@ -740,7 +730,7 @@ func TestCompanionSignedWithThePublicKeyIsReplaced(t *testing.T) {
 }
 
 // TestCompanionCardSaysWhyForThePublicKey: on a phone that asks before
-// installs over USB, Pinky cannot replace a companion signed with the old
+// installs over USB, Automan cannot replace a companion signed with the old
 // public key by itself, so its card says why the person should update, and
 // the notice after their Update says what happened.
 func TestCompanionCardSaysWhyForThePublicKey(t *testing.T) {
@@ -761,9 +751,9 @@ func TestCompanionCardSaysWhyForThePublicKey(t *testing.T) {
 	tt := mg.NewTester(ut.view, 1280, 820)
 	tt.Frame()
 	for _, want := range []string{
-		"Update Pinky on the phone",
-		"Pinky on this phone is signed with an old key that is public, so anyone could make a fake update of it.",
-		"The new version is signed with Pinky's private key: once you update, it is safe.",
+		"Update Automan on the phone",
+		"Automan on this phone is signed with an old key that is public, so anyone could make a fake update of it.",
+		"The new version is signed with Automan's private key: once you update, it is safe.",
 		"The phone asks before apps are installed over USB, so this update needs you.",
 	} {
 		if !hasText(tt, want) {
@@ -773,12 +763,12 @@ func TestCompanionCardSaysWhyForThePublicKey(t *testing.T) {
 	if hasText(tt, "Updating keeps control fast and steady.") {
 		t.Errorf("the usual update text is there too: %q", tt.Texts())
 	}
-	if err := tt.Click("Update Pinky on Pixel 9"); err != nil {
+	if err := tt.Click("Update Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
 	ut.waitFor(t, "the person's update", func() bool { tt.Frame(); return ut.comp.state["pixel-9"] == driver.CompanionReady })
 	tt.Frame()
-	if !hasText(tt, "Reinstalled Pinky on Pixel 9 with Pinky's private signing key") {
+	if !hasText(tt, "Reinstalled Automan on Pixel 9 with Automan's private signing key") {
 		t.Errorf("no notice of the replacement: %q", tt.Texts())
 	}
 	if got := ut.api.Installs(); len(got) != 1 || got[0] != "pixel-9" {
@@ -790,7 +780,7 @@ func TestCompanionCardSaysWhyForThePublicKey(t *testing.T) {
 }
 
 func TestCompanionLineAndCheckupForThePublicKey(t *testing.T) {
-	if got := companionLine(driver.CompanionPublicKey); got != "Pinky on the phone has a security update" {
+	if got := companionLine(driver.CompanionPublicKey); got != "Automan on the phone has a security update" {
 		t.Errorf("companionLine = %q", got)
 	}
 	ta := newTestApp(t, fakeapi.Companion)
@@ -811,7 +801,7 @@ func TestCompanionLineAndCheckupForThePublicKey(t *testing.T) {
 	}
 	ta.page, ta.set.sec = pageSettings, secPhones
 	tt.Frame()
-	if !hasText(tt, "Pinky on the phone has a security update") {
+	if !hasText(tt, "Automan on the phone has a security update") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
@@ -846,7 +836,7 @@ func TestSettingsCheckNow(t *testing.T) {
 	ut.opt.OnSettings = func(_, s Settings) { saved = append(saved, s) }
 	ut.page, ut.set.sec = pageSettings, secAdvanced
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Update automatically") || !hasText(tt, "Pinky 2026.1107.1") {
+	if !hasText(tt, "Update automatically") || !hasText(tt, "Automan 2026.1107.1") {
 		t.Fatalf("Settings › Advanced: %q", tt.Texts())
 	}
 	if err := tt.Click("Check now"); err != nil {
@@ -854,7 +844,7 @@ func TestSettingsCheckNow(t *testing.T) {
 	}
 	ut.waitFor(t, "the check", func() bool { return !ut.upd.checking })
 	tt.Frame()
-	if !hasText(tt, "Pinky 2026.1107.2 is available.") {
+	if !hasText(tt, "Automan 2026.1107.2 is available.") {
 		t.Errorf("after Check now: %q", tt.Texts())
 	}
 	if err := tt.Click("Update automatically"); err != nil {
@@ -870,7 +860,7 @@ func TestSettingsCheckNow(t *testing.T) {
 	ut.checkUpdate(true)
 	ut.waitFor(t, "the check", func() bool { return !ut.upd.checking })
 	tt.Frame()
-	if !hasText(tt, "Pinky is up to date") || !hasText(tt, "Up to date. Checked just now.") {
+	if !hasText(tt, "Automan is up to date") || !hasText(tt, "Up to date. Checked just now.") {
 		t.Errorf("up to date: %q", tt.Texts())
 	}
 	// A development build.
@@ -896,18 +886,18 @@ func TestRelaunchArgs(t *testing.T) {
 			t.Errorf("relaunchArgs(%q, %v) = %q, want %q", c.in, c.bg, got, c.want)
 		}
 	}
-	env := relaunchEnv([]string{"HOME=/Users/x", "PINKY_HOME=/tmp/h", "PINKY_UPDATE_FEED=http://127.0.0.1:1/latest.json", "MYGO_AUTOMATION=/tmp/s", "PATH=/bin"})
-	if !slices.Equal(env, []string{"PINKY_HOME=/tmp/h", "PINKY_UPDATE_FEED=http://127.0.0.1:1/latest.json", "MYGO_AUTOMATION=/tmp/s"}) {
+	env := relaunchEnv([]string{"HOME=/Users/x", "AUTOMAN_HOME=/tmp/h", "AUTOMAN_UPDATE_FEED=http://127.0.0.1:1/latest.json", "MYGO_AUTOMATION=/tmp/s", "PATH=/bin"})
+	if !slices.Equal(env, []string{"AUTOMAN_HOME=/tmp/h", "AUTOMAN_UPDATE_FEED=http://127.0.0.1:1/latest.json", "MYGO_AUTOMATION=/tmp/s"}) {
 		t.Errorf("relaunchEnv = %q", env)
 	}
 }
 
 // TestUpdateScreenshots renders the update card, its notes and What's new
-// in light and dark into $PINKY_SCREENSHOTS, for the notes.
+// in light and dark into $AUTOMAN_SCREENSHOTS, for the notes.
 func TestUpdateScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the update screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the update screenshots")
 	}
 	ut := newUpdateTest(t, fakeapi.Companion)
 	ut.check(t)
@@ -939,7 +929,7 @@ func TestUpdateScreenshots(t *testing.T) {
 	ut.upd.phase, ut.upd.done, ut.upd.total = updDownloading, 18<<20, 41<<20
 	shot("update-downloading", false)
 	ut.upd.phase = updIdle
-	// The companion's card: the update Pinky will make, then making it.
+	// The companion's card: the update Automan will make, then making it.
 	ut.comp.state["pixel-9"], ut.comp.checked["pixel-9"] = driver.CompanionOutdated, time.Now()
 	shot("companion-outdated", false)
 	ut.upd.comp = map[string]*compAuto{"pixel-9": {running: true}}

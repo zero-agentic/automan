@@ -9,9 +9,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 func TestLowerFirst(t *testing.T) {
@@ -91,7 +91,7 @@ func TestFeedbackDiagnosticsStayEnglish(t *testing.T) {
 // TestFeedbackDiagnosticsSayWhyCompanionFailed: when the companion's
 // service did not come on, the diagnostics carry what the phone showed, in
 // English, while the card says it in the app's language (issue #56: the
-// line about it in pinky.log had scrolled out of the last lines).
+// line about it in automan.log had scrolled out of the last lines).
 func TestFeedbackDiagnosticsSayWhyCompanionFailed(t *testing.T) {
 	inLanguage(t, "zh-Hans")
 	ta := newTestApp(t, fakeapi.OnePhone)

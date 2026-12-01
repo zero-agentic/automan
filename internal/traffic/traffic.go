@@ -1,7 +1,7 @@
-// Package traffic is Pinky's own capture of a phone's web requests
+// Package traffic is Automan's own capture of a phone's web requests
 // (docs/notes/traffic-capture.md): an HTTP proxy on the computer (Proxy)
 // that the phone sends its HTTP and HTTPS through, which decrypts HTTPS
-// with a certificate authority Pinky makes for this computer (CA), and
+// with a certificate authority Automan makes for this computer (CA), and
 // keeps what it saw in memory (Store) for the gateway's phone_traffic
 // tool.
 //
@@ -35,7 +35,7 @@ type Request struct {
 	URL       string
 	Host      string
 	Decrypted bool
-	// Blocked: a host Pinky never decrypts or records beyond its host
+	// Blocked: a host Automan never decrypts or records beyond its host
 	// (Blocked); such a request has only its host, start and end.
 	Blocked bool
 	Status  int // the response's status code; 0 without a response
@@ -81,7 +81,7 @@ type Bodies struct {
 }
 
 // ErrGone is returned for a request the store no longer holds.
-var ErrGone = errors.New("Pinky no longer holds this request")
+var ErrGone = errors.New("Automan no longer holds this request")
 
 // Query selects a phone's requests.
 type Query struct {

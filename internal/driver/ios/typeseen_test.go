@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A field Pinky cannot read (Xianyu's search box, GitHub issue #76) is
+// A field Automan cannot read (Xianyu's search box, GitHub issue #76) is
 // checked by what the app shows: the text in one more element means it
 // went in, the app exactly as before means it did not, and anything else
 // stays unknown.

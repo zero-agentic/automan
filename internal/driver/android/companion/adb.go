@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Runner runs adb commands against one device. ExecRunner shells out to the
@@ -20,7 +20,7 @@ type Runner interface {
 	// A non-zero exit status is an error.
 	Shell(ctx context.Context, cmd string) (string, error)
 	// Forward forwards a free local TCP port to a device socket such as
-	// "localabstract:pinky_companion" and returns the local address.
+	// "localabstract:automan_companion" and returns the local address.
 	Forward(ctx context.Context, remote string) (string, error)
 	// RemoveForward removes a forward that Forward created.
 	RemoveForward(ctx context.Context, local string) error
@@ -96,8 +96,8 @@ func (r *ExecRunner) Install(ctx context.Context, apk string) error {
 }
 
 // FindADB returns the adb to use: the first that works of the ones the
-// adb package finds (PINKY_ADB, the Android SDK's, so that Pinky shares
-// Android Studio's adb server, Homebrew's, those on PATH, Pinky's own), or
+// adb package finds (AUTOMAN_ADB, the Android SDK's, so that Automan shares
+// Android Studio's adb server, Homebrew's, those on PATH, Automan's own), or
 // adb for PATH to find.
 func FindADB() string {
 	if p, err := adb.FindADB(); err == nil {

@@ -7,7 +7,7 @@ import (
 )
 
 // Claims is who drives the phone (docs/notes/companion-protocol.md,
-// "claim"): the core claims it while its task runs, and Pinky on a computer
+// "claim"): the core claims it while its task runs, and Automan on a computer
 // may hold it, which keeps the core from starting a task meanwhile. On
 // Android it is local.Claims, over the app's companion socket.
 type Claims interface {
@@ -28,15 +28,15 @@ type Claims interface {
 	StopComputer(ctx context.Context) error
 }
 
-// ErrComputer: Pinky on a computer is using the phone, so the core starts
+// ErrComputer: Automan on a computer is using the phone, so the core starts
 // no task until it is done.
-var ErrComputer = errors.New("standalone: Pinky on a computer is using the phone")
+var ErrComputer = errors.New("standalone: Automan on a computer is using the phone")
 
 // claimWait bounds a claim request; the subscription it goes over may take
 // a few seconds to open after the service starts.
 const claimWait = 15 * time.Second
 
-// StopComputer ends Pinky on a computer's claim on the phone: the person
+// StopComputer ends Automan on a computer's claim on the phone: the person
 // pressed Stop on the pill while it worked. The computer hears it as a
 // claim event that says stopped.
 func (c *Core) StopComputer() error {

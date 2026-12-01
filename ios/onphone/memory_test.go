@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/standalone"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/standalone"
 )
 
 // The iPhone's screens keep a suggested note and change the notes through

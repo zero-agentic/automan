@@ -3,15 +3,15 @@ package ui
 import (
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// The bezel Pinky draws around a phone's screen takes the screen's shape
+// The bezel Automan draws around a phone's screen takes the screen's shape
 // the right way up, which the picture gives (mirror.aspect): portrait, or
 // landscape when the phone is turned, an iPad's either way. Its corners
 // round with the screen's short side, so they stay the same turned, and
-// less on an iPad, whose corners are rounded less for its size. Pinky
+// less on an iPad, whose corners are rounded less for its size. Automan
 // draws no notch or Dynamic Island: the picture shows the phone's own top,
 // which turns with it.
 

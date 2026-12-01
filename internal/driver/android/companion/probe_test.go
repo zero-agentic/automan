@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // probeOut builds probeCmd's output from the sections given, in its
@@ -24,18 +24,18 @@ func probeOut(sections map[string]string) string {
 }
 
 // What an Android 10 emulator showed while `uiautomator events` ran:
-// Pinky's service enabled, and nothing bound.
+// Automan's service enabled, and nothing bound.
 var probeUIAutomation = map[string]string{
-	"setting": "app.pinky.companion/.PinkyAccessibilityService\n",
+	"setting": "app.automan.companion/.AutomanAccessibilityService\n",
 	"user":    "RUNNING_UNLOCKED\n",
 	"pid":     "1882\n",
 	"socket":  "0\n",
 	"a11y": `User state[attributes:{id=0, currentUser=true, touchExplorationEnabled=false, displayMagnificationEnabled=false, navBarMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=1, Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
      Bound services:{}
-     Enabled services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}]
 `,
-	"log":   "I/PinkyServer: socket closed\n",
+	"log":   "I/AutomanServer: socket closed\n",
 	"now":   "1794287345\n",
 	"crash": "",
 }
@@ -64,7 +64,7 @@ func TestProbe(t *testing.T) {
 			reason: driver.CompanionStartUIAutomation,
 			facts: []string{"no answer within 10s", "Android lists it as enabled but has not bound it",
 				"another tool holds Android's UI automation", "its app is running", "its socket is not listening",
-				`its last log line: "I/PinkyServer: socket closed"`},
+				`its last log line: "I/AutomanServer: socket closed"`},
 			not: []string{"took it off"},
 		},
 		{
@@ -72,19 +72,19 @@ func TestProbe(t *testing.T) {
 			// (FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) is not the reason.
 			name: "bound next to ui automation", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2, Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
-     Bound services:{Service[label=Other, feedbackType[FEEDBACK_SPOKEN], capabilities=1], Service[label=Pinky Companion, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
-     Enabled services:{{com.example.other/com.example.other.Svc}{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Bound services:{Service[label=Other, feedbackType[FEEDBACK_SPOKEN], capabilities=1], Service[label=Automan Companion, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
+     Enabled services:{{com.example.other/com.example.other.Svc}{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}]
 `, "socket": "1\n"}),
 			facts: []string{"Android has bound it", "its socket is listening"},
 		},
 		{
-			// Since the app was renamed Pinky, its service's label is
-			// Pinky; the development build's, Pinky (dev), is not it.
+			// Since the app was renamed Automan, its service's label is
+			// Automan; the development build's, Automan (dev), is not it.
 			name: "bound, renamed", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2, Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
-     Bound services:{Service[label=Pinky (dev), feedbackType[FEEDBACK_GENERIC]], Service[label=Pinky, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
-     Enabled services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Bound services:{Service[label=Automan (dev), feedbackType[FEEDBACK_GENERIC]], Service[label=Automan, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
+     Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}]
 `, "socket": "1\n"}),
 			facts: []string{"Android has bound it", "its socket is listening"},
@@ -92,8 +92,8 @@ func TestProbe(t *testing.T) {
 		{
 			name: "renamed development build bound, release not", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=1}
-     Bound services:{Service[label=Pinky (dev), feedbackType[FEEDBACK_GENERIC]]}
-     Enabled services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Bound services:{Service[label=Automan (dev), feedbackType[FEEDBACK_GENERIC]]}
+     Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}]
 `}),
 			facts: []string{"Android lists it as enabled but has not bound it"},
@@ -104,14 +104,14 @@ func TestProbe(t *testing.T) {
 			// build's label is not the release build's.
 			name: "crashed", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2}
-     Bound services:{Service[label=Pinky Companion (dev), feedbackType[FEEDBACK_GENERIC]]}
-     Enabled services:{{app.pinky.companion.dev/app.pinky.companion.PinkyAccessibilityService}{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Bound services:{Service[label=Automan Companion (dev), feedbackType[FEEDBACK_GENERIC]]}
+     Enabled services:{{app.automan.companion.dev/app.automan.companion.AutomanAccessibilityService}{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}
-     Crashed services:{{app.pinky.companion/.PinkyAccessibilityService}}]
-`, "pid": "", "crash": `1794287340.123  1882  1882 E AndroidRuntime: Process: app.pinky.companion, PID: 1882
+     Crashed services:{{app.automan.companion/.AutomanAccessibilityService}}]
+`, "pid": "", "crash": `1794287340.123  1882  1882 E AndroidRuntime: Process: app.automan.companion, PID: 1882
 1794287340.123  1882  1882 E AndroidRuntime: java.lang.IllegalStateException: boom
 --
-1794200000.000  1700  1700 E AndroidRuntime: Process: app.pinky.companion, PID: 1700
+1794200000.000  1700  1700 E AndroidRuntime: Process: app.automan.companion, PID: 1700
 1794200000.000  1700  1700 E AndroidRuntime: java.lang.OutOfMemoryError: old
 `}),
 			facts: []string{"Android lists it as enabled but has not bound it", "Android lists it as crashed",
@@ -121,12 +121,12 @@ func TestProbe(t *testing.T) {
 		{
 			name: "binding, not unlocked", app: Dev,
 			sections: with(probeUIAutomation, map[string]string{
-				"setting": "app.pinky.companion.dev/app.pinky.companion.PinkyAccessibilityService\n",
+				"setting": "app.automan.companion.dev/app.automan.companion.AutomanAccessibilityService\n",
 				"user":    "RUNNING_LOCKED\n",
 				"a11y": `User state[attributes:{id=0, installedServiceCount=0}
      Bound services:{}
-     Enabled services:{{app.pinky.companion.dev/app.pinky.companion.PinkyAccessibilityService}}
-     Binding services:{{app.pinky.companion.dev/app.pinky.companion.PinkyAccessibilityService}}]
+     Enabled services:{{app.automan.companion.dev/app.automan.companion.AutomanAccessibilityService}}
+     Binding services:{{app.automan.companion.dev/app.automan.companion.AutomanAccessibilityService}}]
 `}),
 			reason: driver.CompanionStartNotUnlocked,
 			facts:  []string{"Android is still binding it", "the phone was not unlocked since it started"},
@@ -136,7 +136,7 @@ func TestProbe(t *testing.T) {
 			// `uiautomator events` ran: unlocking comes first.
 			name: "not unlocked, ui automation", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"user": "RUNNING_LOCKED\n", "pid": "", "log": "", "a11y": `     Bound services:{}
-     Enabled services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
+     Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}
      Crashed services:{}
 Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
@@ -167,27 +167,27 @@ Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
 				"log":    "--------- beginning of main\n",
 				"a11y": `User state[attributes:{id=0, installedServiceCount=1}
      Bound services:{}
-     Enabled services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}
-     Binding services:{{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}}]
+     Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
+     Binding services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}]
 `,
 				"crash":   "--------- beginning of crash\n",
 				"package": "stopped=true\nnotLaunched=true\n",
-				"record": `  * ServiceRecord{5d1c2e0 u0 app.pinky.companion/.PinkyAccessibilityService}
+				"record": `  * ServiceRecord{5d1c2e0 u0 app.automan.companion/.AutomanAccessibilityService}
     app=null
     restartDepth=0 restartCount=3 restartDelay=+40s0ms restartTime=-2s crashCount=2
 `,
 				"bad": "",
 				"system": `--------- beginning of events
-1794287200.000  1000  1100 I am_proc_start: [0,9000,10200,app.pinky.companion,service,{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}]
-1794287338.100  1000  1100 I am_proc_start: [0,9100,10200,app.pinky.companion,service,{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}]
-1794287338.200  1000  1100 I am_kill : [0,9100,app.pinky.companion,900,startup forbidden]
-1794287338.300  1000  1100 I am_kill : [0,9100,app.pinky.companion,900,startup forbidden]
+1794287200.000  1000  1100 I am_proc_start: [0,9000,10200,app.automan.companion,service,{app.automan.companion/app.automan.companion.AutomanAccessibilityService}]
+1794287338.100  1000  1100 I am_proc_start: [0,9100,10200,app.automan.companion,service,{app.automan.companion/app.automan.companion.AutomanAccessibilityService}]
+1794287338.200  1000  1100 I am_kill : [0,9100,app.automan.companion,900,startup forbidden]
+1794287338.300  1000  1100 I am_kill : [0,9100,app.automan.companion,900,startup forbidden]
 `,
 			}),
 			facts: []string{"Android is still binding it", "its app is not running", "its package is stopped",
 				"its app was never opened", "Android's record of the service has no process",
 				"Android restarted it 3 times", "it crashed 2 times",
-				`the system said: "I/am_proc_start: [0,9100,10200,app.pinky.companion,service,{app.pinky.companion/app.pinky.companion.PinkyAccessibilityService}]", "I/am_kill : [0,9100,app.pinky.companion,900,startup forbidden]"`},
+				`the system said: "I/am_proc_start: [0,9100,10200,app.automan.companion,service,{app.automan.companion/app.automan.companion.AutomanAccessibilityService}]", "I/am_kill : [0,9100,app.automan.companion,900,startup forbidden]"`},
 			not: []string{"last log line", "beginning of", "[0,9000,", "bad process", "it crashed: ", "UI automation"},
 		},
 		{
@@ -196,11 +196,11 @@ Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
 			name: "crashed on an earlier try", app: Release,
 			sections: with(probeUIAutomation, map[string]string{
 				"pid":  "",
-				"a11y": "     Bound services:{}\n     Enabled services:{{app.pinky.companion/.PinkyAccessibilityService}}\n",
-				"crash": `1794287045.000  1882  1882 E AndroidRuntime: Process: app.pinky.companion, PID: 1882
+				"a11y": "     Bound services:{}\n     Enabled services:{{app.automan.companion/.AutomanAccessibilityService}}\n",
+				"crash": `1794287045.000  1882  1882 E AndroidRuntime: Process: app.automan.companion, PID: 1882
 1794287045.000  1882  1882 E AndroidRuntime: java.lang.NoSuchMethodError: no method
 `,
-				"bad": "    Bad process app.pinky.companion uid 10200: crashed at time 1794287045000\n",
+				"bad": "    Bad process app.automan.companion uid 10200: crashed at time 1794287045000\n",
 			}),
 			facts: []string{"it crashed 300s ago: java.lang.NoSuchMethodError: no method", "Android counts its app as a bad process"},
 		},
@@ -279,7 +279,7 @@ func TestEnableSaysWhyServiceDidNotStart(t *testing.T) {
 // accessibility services (Huawei's SPMN logs the whole setting, GitHub
 // issue #56) and traffic counters.
 func TestProbeCmdLeavesOutOtherServices(t *testing.T) {
-	cmd := probeCmd(App{Package: "app.pinky.companion", Socket: "pinky_companion"})
+	cmd := probeCmd(App{Package: "app.automan.companion", Socket: "automan_companion"})
 	for _, want := range []string{"-e " + settingKey, "-e HwUidTcpMonitor", "-e SettingsShellCmd"} {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("probeCmd lacks %q", want)

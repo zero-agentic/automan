@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // startStream starts an ffmpeg test source for a device.

@@ -13,12 +13,12 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // views is a gateway.API whose views a test sets.
@@ -115,7 +115,7 @@ func TestObserve(t *testing.T) {
 	o.read(v)
 	o.read(v) // nothing new: nothing counts twice
 
-	c.markDecided("ap_1") // the person answered it in Pinky (Gateway.Decide)
+	c.markDecided("ap_1") // the person answered it in Automan (Gateway.Decide)
 	v.tasks[0].State = gateway.TaskDone
 	v.tasks[0].Ended = time.Now()
 	v.tasks[1].State = gateway.TaskFailed
@@ -219,7 +219,7 @@ func sameSignature(a, b reflect.Type) bool {
 }
 
 // TestCountsAgentsAndPerson runs a real gateway on a demo phone with the
-// MCP server, as Pinky does: an agent pays, the person denies through the
+// MCP server, as Automan does: an agent pays, the person denies through the
 // wrapped gateway, and the counters say so, by name only.
 func TestCountsAgentsAndPerson(t *testing.T) {
 	old := observeEvery

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Fixtures are hand-written in uiautomator's format; they are not dumps of

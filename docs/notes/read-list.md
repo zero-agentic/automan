@@ -1,6 +1,6 @@
 # Reading a list in one call
 
-`phone_read_list` turns the common "read these screens and summarise them" task into one agent call. The agent names the list, how far to read, and its time budget. The gateway scrolls inside that list, collects the text exposed after each screen settles, removes the contiguous overlap with the previous screen, and returns compact page-labelled text. The outer agent summarises that text; Pinky does not embed a model.
+`phone_read_list` turns the common "read these screens and summarise them" task into one agent call. The agent names the list, how far to read, and its time budget. The gateway scrolls inside that list, collects the text exposed after each screen settles, removes the contiguous overlap with the previous screen, and returns compact page-labelled text. The outer agent summarises that text; Automan does not embed a model.
 
 ## Pipeline
 
@@ -14,7 +14,7 @@ The read is a loop around the action pipeline (`internal/gateway/read_list.go`);
 6. Drag a configurable 30–80% of the visible list height for one second. The deliberate drag avoids the extra inertia of a short fling, which can otherwise skip more than a viewport.
 7. Compare adjacent viewports by contiguous line runs, not a global text set. Reading towards the end, lines above the shared run that the last screen did not have are a gap (`unseenAbove`): content may have been added there or skipped. When the run is three lines or more, these do not count: OCR lines, fragments of lines already seen (a row cut off by the bar above the list), lines the last screen showed outside the list (a navigation bar's title) and lines within one row of the list's top edge. Rows that were not on the last screen further down still are a gap. A read that stops at a gap says in its message how many lines the screens shared and which lines above them were new, or that they shared no run at all. This removes ordinary scroll overlap while keeping legitimate duplicate titles at different positions. Fixed controls are tracked separately so a changing nested-list boundary does not make the same toolbar appear as new text.
 8. If continuous video or decoration keeps the pixels moving, compare two element viewports and accept the result when their text and order are stable. The settle stays owed, so the next action waits for it. A check is read only while the call has time for a read as slow as its slowest; otherwise the read stops at `deadline` with what it has.
-9. Stop at an end marker, two unchanged screens, the per-call screen limit, the time limit, output limit, a gap with no overlap, lock, blocked app, app/list change, or an unstable screen, returning what was read with the status that stopped it. Stop, a pause or a takeover end the call with nothing more, as they end `phone_batch`. An end marker counts only on the list's last row when reading downwards in the list: "No more results" in the middle of a screen, or at the bottom while reading back up, ends nothing. At an end, an accessibility tree may regroup or reorder an overlapping row; Pinky subtracts equal text by multiplicity and preserves extra occurrences before declaring the list complete.
+9. Stop at an end marker, two unchanged screens, the per-call screen limit, the time limit, output limit, a gap with no overlap, lock, blocked app, app/list change, or an unstable screen, returning what was read with the status that stopped it. Stop, a pause or a takeover end the call with nothing more, as they end `phone_batch`. An end marker counts only on the list's last row when reading downwards in the list: "No more results" in the middle of a screen, or at the bottom while reading back up, ends nothing. At an end, an accessibility tree may regroup or reorder an overlapping row; Automan subtracts equal text by multiplicity and preserves extra occurrences before declaring the list complete.
 
 `max_ms` and the call's 45 s are soft: the read starts no swipe that may not finish in time, and never cancels one already sent. What a swipe needs follows how fast the phone reads (`swipeNeeds`): as long as its longest swipe so far, with settling and the read after it, and at least the slowest read of the call for each read it takes (the read after it; the screen it starts from, when it cannot start from the last read; that screen again with OCR, when `ocrForVerdict` must look under the finger), and at least 5 s for the call budget.
 
@@ -53,25 +53,25 @@ Tests: `read_list_test.go` (merging, fixed controls, end markers, gaps, continua
 
 Measured on 2026-11-10, macOS, an iPhone 16 Pro Simulator running iOS 18.6 with WebDriverAgent 16.15.3. Each run reset the app and started at the top of the logged-in `tech.ycyx.dev.yinchao` Explore feed:
 
-| Path | Work | Pinky time |
+| Path | Work | Automan time |
 | --- | --- | --- |
 | Existing `phone_swipe` loop | 20 requested screens; 19 full action pipelines | 1:47.306 |
 | `phone_read_list` gateway path | 3 screens, 2 swipes, 46 new text lines; stopped at the explicit end | 16.222 s |
 
-The existing loop averaged 5.648 s per action. `phone_read_list` used one tool call and its Pinky-side elapsed time was 6.61 times shorter. The list read also stopped as soon as the feed exposed its end instead of asking for 20 screens regardless. This comparison excludes the outer agent's thinking time: the old flow also has a model round trip between screens, while the new flow needs only the final summary.
+The existing loop averaged 5.648 s per action. `phone_read_list` used one tool call and its Automan-side elapsed time was 6.61 times shorter. The list read also stopped as soon as the feed exposed its end instead of asking for 20 screens regardless. This comparison excludes the outer agent's thinking time: the old flow also has a model round trip between screens, while the new flow needs only the final summary.
 
-The gateway comparison is in `internal/gateway/read_list_sim_test.go` behind the `wdasim` build tag. It is a manual smoke test: open Explore at the top and set `PINKY_TEST_EXPLORE_READY=1`; without that prerequisite it skips instead of treating stale app state as evidence. The baseline deliberately keeps reading 20 times even after the feed reaches its end, showing the work the dedicated scan avoids. No Android device was used for this measurement; Android support follows the shared gateway and driver path but still needs a device run.
+The gateway comparison is in `internal/gateway/read_list_sim_test.go` behind the `wdasim` build tag. It is a manual smoke test: open Explore at the top and set `AUTOMAN_TEST_EXPLORE_READY=1`; without that prerequisite it skips instead of treating stale app state as evidence. The baseline deliberately keeps reading 20 times even after the feed reaches its end, showing the work the dedicated scan avoids. No Android device was used for this measurement; Android support follows the shared gateway and driver path but still needs a device run.
 
 ## Fixed-content benchmark
 
 `internal/gateway/read_list_fixture_sim_test.go` serves a fixed 100-item mobile page from a local test server and runs the same first seven screens through both paths, with a 30% and one-second swipe:
 
-| Path | Work | Pinky time | Calls |
+| Path | Work | Automan time | Calls |
 | --- | --- | ---: | ---: |
 | Existing `phone_swipe` loop | 7 requested screens, 6 actions | 52.312 s | 6 |
 | `phone_read_list` | 7 screens, 6 swipes | 38.745 s | 1 |
 
-The fixed fixture was 1.35 times faster on Pinky's side and preserved the first five visible article titles once each. The same page through the public MCP tool (`internal/mcp/read_list_sim_test.go`) returned seven screens and 13 new lines in 41.098 s and preserved each of the first five titles once. This run is short but fully repeatable. The larger end-to-end gain on personal feeds comes from removing the model round trip after every screen, which these gateway timers deliberately exclude.
+The fixed fixture was 1.35 times faster on Automan's side and preserved the first five visible article titles once each. The same page through the public MCP tool (`internal/mcp/read_list_sim_test.go`) returned seven screens and 13 new lines in 41.098 s and preserved each of the first five titles once. This run is short but fully repeatable. The larger end-to-end gain on personal feeds comes from removing the model round trip after every screen, which these gateway timers deliberately exclude.
 
 ## Public mobile-web feeds
 
@@ -82,4 +82,4 @@ The same comparison was also run against two pages in Safari where the accessibi
 | Bilibili home feed | 4 screens, 3 swipes, 30% travel | 17.004 s | 12.226 s | 3 → 1 |
 | 36Kr mobile article feed | 7 screens, 6 swipes, 60% travel | 44.252 s | 29.479 s | 6 → 1 |
 
-The Pinky-side speedups were 1.39 times on the short Bilibili range and 1.50 times on the longer 36Kr range. The old times count the full per-action read, policy, swipe, settle, post-read and diff pipeline. A longer 36Kr run stopped safely at a content gap after seven screens; the seven-screen result above is the final contiguous range rather than a claim about every article below it. Times exclude the outer model's thinking time and the initial screen read common to both paths. The larger product benefit is the removed agent round trips: six actions become one call, while the transcript is already kept in order and deduplicated.
+The Automan-side speedups were 1.39 times on the short Bilibili range and 1.50 times on the longer 36Kr range. The old times count the full per-action read, policy, swipe, settle, post-read and diff pipeline. A longer 36Kr run stopped safely at a content gap after seven screens; the seven-screen result above is the final contiguous range rather than a claim about every article below it. Times exclude the outer model's thinking time and the initial screen read common to both paths. The larger product benefit is the removed agent round trips: six actions become one call, while the transcript is already kept in order and deduplicated.

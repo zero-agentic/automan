@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: Honor MagicOS 7, six-digit PIN, with the clock and a notification above it.
      Based on: Honor's EMUI-derived pads describe the digit keys "1".."9" and leave
      the 0 key's description out; six-digit PINs are checked without an OK key

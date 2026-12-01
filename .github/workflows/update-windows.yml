@@ -1,8 +1,8 @@
 name: Windows update
 
-# Checks on GitHub's Windows runner that an installed Pinky updates itself
-# (docs/notes/updates.md): it builds three e2e versions of Pinky with their
-# NSIS installers, and cmd/pinky's TestWindowsUpdate installs the oldest
+# Checks on GitHub's Windows runner that an installed Automan updates itself
+# (docs/notes/updates.md): it builds three e2e versions of Automan with their
+# NSIS installers, and cmd/automan's TestWindowsUpdate installs the oldest
 # quietly, lets it update itself to the next from a local feed, and has the
 # helper roll back the newest, which exits as it starts. Everything stays on
 # the runner: nothing is published, and the job reads neither the releases,
@@ -17,9 +17,9 @@ on:
     paths:
       - internal/update/**
       - ui/update.go
-      - cmd/pinky/main.go
-      - cmd/pinky/update*.go
-      - cmd/pinky/mygo.json
+      - cmd/automan/main.go
+      - cmd/automan/update*.go
+      - cmd/automan/mygo.json
       - go.mod
       - go.sum
       - .github/workflows/update-windows.yml
@@ -27,9 +27,9 @@ on:
     paths:
       - internal/update/**
       - ui/update.go
-      - cmd/pinky/main.go
-      - cmd/pinky/update*.go
-      - cmd/pinky/mygo.json
+      - cmd/automan/main.go
+      - cmd/automan/update*.go
+      - cmd/automan/mygo.json
       - go.mod
       - go.sum
       - .github/workflows/update-windows.yml
@@ -62,19 +62,19 @@ jobs:
           set -euo pipefail
           tmp=${RUNNER_TEMP//\\//}
           mkdir -p "$tmp/setups"
-          # e2e builds (MyGo's automation socket; PINKY_E2E_CRASH_VERSION),
+          # e2e builds (MyGo's automation socket; AUTOMAN_E2E_CRASH_VERSION),
           # with the inspector's tag left out so that GOFLAGS's tags apply.
-          for v in 2026.1107.1 2026.1107.2 2026.1107.3; do
+          for v in 0.1.1 0.1.2 0.1.3; do
             go run ./scripts/release stamp "$v"
             MYGO_INSPECTOR=1 GOFLAGS=-tags=e2e MYGO_LDFLAGS="-X main.version=$v" \
-              go tool mygo build -platform windows/amd64 -o "$tmp/build-$v" cmd/pinky
-            cp "$tmp/build-$v/windows-amd64/pinky-setup-$v-amd64.exe" "$tmp/setups/"
+              go tool mygo build -platform windows/amd64 -o "$tmp/build-$v" cmd/automan
+            cp "$tmp/build-$v/windows-amd64/automan-setup-$v-amd64.exe" "$tmp/setups/"
           done
-          git checkout -- cmd/pinky/mygo.json
+          git checkout -- cmd/automan/mygo.json
           ls -l "$tmp/setups"
 
       - name: Install, update, roll back
         shell: bash
         run: |
           tmp=${RUNNER_TEMP//\\//}
-          PINKY_E2E_SETUPS="$tmp/setups" go test -tags e2e -count=1 -run TestWindowsUpdate -v -timeout 30m ./cmd/pinky/
+          AUTOMAN_E2E_SETUPS="$tmp/setups" go test -tags e2e -count=1 -run TestWindowsUpdate -v -timeout 30m ./cmd/automan/

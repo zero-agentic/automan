@@ -1,5 +1,5 @@
 # Bundled app categories. Edit apps.yaml in the config directory to add or
-# remove apps; this table keeps getting updates with Pinky.
+# remove apps; this table keeps getting updates with Automan.
 #
 # ids: Android package names and iOS bundle ids; a trailing * matches a prefix.
 # names: display names, matched without case, for backends that cannot read ids.

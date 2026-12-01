@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Desktop Pinky's palette, which the Android app's Look has too: the
+/// Desktop Automan's palette, which the Android app's Look has too: the
 /// accent, green for done and running, amber for what waits for the
 /// person, red only for Stop and errors (docs/notes/phone-apps-ux.md,
 /// "Look").
 extension Color {
-    static let pinkyAccent = Color(light: 0x5450D6, dark: 0x9895FF)
-    static let pinkyGreen = Color(light: 0x1F9D55, dark: 0x4ADE80)
-    static let pinkyAmber = Color(light: 0xB45309, dark: 0xFBBF24)
+    static let automanAccent = Color(light: 0x5450D6, dark: 0x9895FF)
+    static let automanGreen = Color(light: 0x1F9D55, dark: 0x4ADE80)
+    static let automanAmber = Color(light: 0xB45309, dark: 0xFBBF24)
 
     /// A color for each appearance, from 0xRRGGBB.
     init(light: UInt32, dark: UInt32) {

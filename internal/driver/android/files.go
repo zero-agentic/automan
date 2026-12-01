@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
-// The phone's Pinky folder, the only place on the phone agents may reach.
+// The phone's Automan folder, the only place on the phone agents may reach.
 // Every path is checked component by component with lstat before use, so
 // neither ".." nor a symbolic link can lead out of it.
-const pinkyDir = "/sdcard/Pinky"
+const automanDir = "/sdcard/Automan"
 
 // Limits of the folder walk, against runaway trees.
 const (
@@ -26,7 +26,7 @@ const (
 	filesMaxEntries = 50_000
 )
 
-// ListFiles implements driver.Files. It lists the Pinky folder recursively,
+// ListFiles implements driver.Files. It lists the Automan folder recursively,
 // folders included, sorted by path, creating the folder when it does not
 // exist. Symbolic links and special files are left out.
 func (d *Device) ListFiles(ctx context.Context) ([]driver.FileInfo, error) {
@@ -35,7 +35,7 @@ func (d *Device) ListFiles(ctx context.Context) ([]driver.FileInfo, error) {
 		return nil, err
 	}
 	defer y.Close()
-	if err := d.ensurePinkyDir(ctx, y); err != nil {
+	if err := d.ensureAutomanDir(ctx, y); err != nil {
 		return nil, err
 	}
 	var out []driver.FileInfo
@@ -66,7 +66,7 @@ func (d *Device) ListFiles(ctx context.Context) ([]driver.FileInfo, error) {
 				out = append(out, driver.FileInfo{Path: rel, Size: e.Size, ModTime: e.ModTime})
 			}
 			if len(out) > filesMaxEntries {
-				return nil, fmt.Errorf("android: the Pinky folder has more than %d entries", filesMaxEntries)
+				return nil, fmt.Errorf("android: the Automan folder has more than %d entries", filesMaxEntries)
 			}
 		}
 	}
@@ -74,7 +74,7 @@ func (d *Device) ListFiles(ctx context.Context) ([]driver.FileInfo, error) {
 	return out, nil
 }
 
-// Pull implements driver.Files: it copies a file from the Pinky folder.
+// Pull implements driver.Files: it copies a file from the Automan folder.
 func (d *Device) Pull(ctx context.Context, p string, w io.Writer) error {
 	rel, err := cleanFilePath(p)
 	if err != nil {
@@ -90,7 +90,7 @@ func (d *Device) Pull(ctx context.Context, p string, w io.Writer) error {
 		return err
 	}
 	if !fi.Exists() || !fi.Mode.IsRegular() {
-		return fmt.Errorf("android: %s is not a file in the Pinky folder: %w", rel, driver.ErrNotFound)
+		return fmt.Errorf("android: %s is not a file in the Automan folder: %w", rel, driver.ErrNotFound)
 	}
 	if _, err := d.client.Pull(ctx, d.info.ID, remotePath(rel), w); err != nil {
 		return wrapErr(err)
@@ -98,7 +98,7 @@ func (d *Device) Pull(ctx context.Context, p string, w io.Writer) error {
 	return nil
 }
 
-// Push implements driver.Files: it writes a file into the Pinky folder,
+// Push implements driver.Files: it writes a file into the Automan folder,
 // creating its folders, with mtime as its modification time. size, when
 // not negative, is checked against what r delivered.
 func (d *Device) Push(ctx context.Context, p string, r io.Reader, size int64, mtime time.Time) error {
@@ -110,7 +110,7 @@ func (d *Device) Push(ctx context.Context, p string, r io.Reader, size int64, mt
 	if err != nil {
 		return err
 	}
-	err = d.ensurePinkyDir(ctx, y)
+	err = d.ensureAutomanDir(ctx, y)
 	var fi adb.FileInfo
 	if err == nil {
 		fi, err = checkInside(y, rel)
@@ -120,7 +120,7 @@ func (d *Device) Push(ctx context.Context, p string, r io.Reader, size int64, mt
 		return err
 	}
 	if fi.Exists() && !fi.Mode.IsRegular() {
-		return fmt.Errorf("android: %s in the Pinky folder is not a file: %w", rel, driver.ErrNotFound)
+		return fmt.Errorf("android: %s in the Automan folder is not a file: %w", rel, driver.ErrNotFound)
 	}
 	if mtime.IsZero() {
 		mtime = time.Now()
@@ -164,33 +164,33 @@ func (d *Device) openSync(ctx context.Context) (*adb.Sync, error) {
 	return y, wrapErr(err)
 }
 
-// ensurePinkyDir creates the Pinky folder when it is missing and refuses
+// ensureAutomanDir creates the Automan folder when it is missing and refuses
 // one that is not a real folder.
-func (d *Device) ensurePinkyDir(ctx context.Context, y *adb.Sync) error {
-	fi, err := y.Lstat(pinkyDir)
+func (d *Device) ensureAutomanDir(ctx context.Context, y *adb.Sync) error {
+	fi, err := y.Lstat(automanDir)
 	if err != nil {
 		return wrapErr(err)
 	}
 	if !fi.Exists() {
-		if _, err := d.client.Shell(ctx, d.info.ID, "mkdir -p "+pinkyDir); err != nil {
+		if _, err := d.client.Shell(ctx, d.info.ID, "mkdir -p "+automanDir); err != nil {
 			return wrapErr(err)
 		}
-		if fi, err = y.Lstat(pinkyDir); err != nil {
+		if fi, err = y.Lstat(automanDir); err != nil {
 			return wrapErr(err)
 		}
 	}
 	if !fi.Mode.IsDir() {
-		return fmt.Errorf("android: %s is not a folder: %w", pinkyDir, driver.ErrNotFound)
+		return fmt.Errorf("android: %s is not a folder: %w", automanDir, driver.ErrNotFound)
 	}
 	return nil
 }
 
-// checkInside walks rel's components from the Pinky folder with lstat and
+// checkInside walks rel's components from the Automan folder with lstat and
 // returns the last one's info (Exists is false when it is missing). Every
 // component before it that exists must be a real folder, never a link.
 func checkInside(y lstater, rel string) (adb.FileInfo, error) {
 	parts := strings.Split(rel, "/")
-	cur := pinkyDir
+	cur := automanDir
 	for i, part := range parts {
 		cur += "/" + part
 		fi, err := y.Lstat(cur)
@@ -198,7 +198,7 @@ func checkInside(y lstater, rel string) (adb.FileInfo, error) {
 			return adb.FileInfo{}, wrapErr(err)
 		}
 		if fi.Mode&os.ModeSymlink != 0 {
-			return adb.FileInfo{}, fmt.Errorf("android: %s is a link, which Pinky does not follow: %w", path.Join(parts[:i+1]...), driver.ErrNotFound)
+			return adb.FileInfo{}, fmt.Errorf("android: %s is a link, which Automan does not follow: %w", path.Join(parts[:i+1]...), driver.ErrNotFound)
 		}
 		if i == len(parts)-1 {
 			return fi, nil
@@ -219,10 +219,10 @@ type lstater interface {
 }
 
 // errBadPath is wrapped with driver.ErrNotFound for paths that would leave
-// the Pinky folder or are not file paths at all.
-var errBadPath = errors.New("not a path inside the Pinky folder")
+// the Automan folder or are not file paths at all.
+var errBadPath = errors.New("not a path inside the Automan folder")
 
-// cleanFilePath checks a slash-separated path relative to the Pinky folder
+// cleanFilePath checks a slash-separated path relative to the Automan folder
 // and returns it cleaned. It refuses absolute paths, any ".." component,
 // backslashes, empty paths and names with control characters.
 func cleanFilePath(p string) (string, error) {
@@ -250,7 +250,7 @@ func cleanFilePath(p string) (string, error) {
 	return strings.Join(parts, "/"), nil
 }
 
-// validName reports whether a file name is one Pinky reads or writes: no
+// validName reports whether a file name is one Automan reads or writes: no
 // control characters, at most 255 bytes, and not "." or "..".
 func validName(name string) bool {
 	if name == "" || name == "." || name == ".." || len(name) > 255 || strings.ContainsRune(name, '/') {
@@ -266,9 +266,9 @@ func validName(name string) bool {
 
 func remotePath(rel string) string {
 	if rel == "" {
-		return pinkyDir
+		return automanDir
 	}
-	return pinkyDir + "/" + rel
+	return automanDir + "/" + rel
 }
 
 // countReader counts the bytes read through it.

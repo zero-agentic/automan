@@ -16,25 +16,25 @@ import (
 // The update helper of Windows and Linux. On Linux the release's archive,
 // unpacked next to the install folder, takes the installer's place: the
 // helper moves its files into the folder (install_linux.go), and the rest
-// is as below, except that the folder is the person's: only Pinky's
+// is as below, except that the folder is the person's: only Automan's
 // entries of it move (Listed), and none has to come back. On Windows,
-// Pinky's installer replaces the files in the install folder
-// (%LOCALAPPDATA%\Programs\Pinky), which it cannot do while Pinky runs
+// Automan's installer replaces the files in the install folder
+// (%LOCALAPPDATA%\Programs\Automan), which it cannot do while Automan runs
 // from there, so the app leaves the work to a copy of itself in the work
-// folder next to the install folder (`Pinky.exe update-helper <job.json>`),
+// folder next to the install folder (`Automan.exe update-helper <job.json>`),
 // which outlives it. The helper
 //
 //  1. waits for the app to exit;
 //  2. moves everything in the install folder to work\old, so that the
 //     installer finds it empty and the old version stays whole for a
-//     rollback (a rename works even on a Pinky.exe that an agent's `pinky
+//     rollback (a rename works even on a Automan.exe that an agent's `automan
 //     mcp` still runs from);
 //  3. runs the release's installer quietly (/S) into the folder and checks
 //     that what it installed is the release's version;
 //  4. starts the new version, which writes launched and started as on
 //     macOS (CheckSwap, Confirm);
 //  5. once it is up, moves back what only the old folder had (FFmpeg's
-//     DLLs that the person put next to Pinky.exe, say) and removes the old
+//     DLLs that the person put next to Automan.exe, say) and removes the old
 //     version. When the installer fails, or the new version exits before
 //     it is up or never launches, it stops the new version, moves its files
 //     to work\failed, puts the old ones back with the uninstall entry as it
@@ -47,16 +47,16 @@ import (
 // helperJob is what the app asks of the helper, in job.json in the work
 // folder.
 type helperJob struct {
-	PID     int           `json:"pid"`     // the Pinky to wait for
+	PID     int           `json:"pid"`     // the Automan to wait for
 	Dir     string        `json:"dir"`     // the install folder
-	Exe     string        `json:"exe"`     // Pinky's executable in it, "Pinky.exe"
+	Exe     string        `json:"exe"`     // Automan's executable in it, "Automan.exe"
 	Setup   string        `json:"setup"`   // the release's installer
 	Version string        `json:"version"` // the release's version
 	Args    []string      `json:"args,omitempty"`
-	Env     []string      `json:"env,omitempty"` // Pinky's own variables, for both versions
+	Env     []string      `json:"env,omitempty"` // Automan's own variables, for both versions
 	Log     string        `json:"log"`
 	Wait    time.Duration `json:"wait"` // how long the new version may take to launch
-	// Listed is a folder that is the person's, with Pinky's files in it, as
+	// Listed is a folder that is the person's, with Automan's files in it, as
 	// an archive unpacked on Linux leaves it: only the entries its file
 	// list names, and the release's, move; the rest of the folder stays.
 	Listed bool `json:"listed,omitempty"`
@@ -80,7 +80,7 @@ type helperOps struct {
 	install func(ctx context.Context, setup, dir string) error
 	// version is the version of an installed executable.
 	version func(exe string) (string, error)
-	// start starts Pinky with its arguments and Pinky's own variables.
+	// start starts Automan with its arguments and Automan's own variables.
 	start func(exe string, args, env []string) (helperProc, error)
 	// watch follows a running process by its pid.
 	watch func(pid int) helperProc
@@ -98,7 +98,7 @@ const (
 // Tests shorten these.
 var (
 	// helperGrace is how long launched may take to appear after the
-	// process the helper started exited (another start of Pinky, such as
+	// process the helper started exited (another start of Automan, such as
 	// an agent's, may have taken the gateway).
 	helperGrace = 15 * time.Second
 	// A rename is tried renameTries times, renameWait apart: a scanner may
@@ -148,7 +148,7 @@ type helper struct {
 }
 
 func (h *helper) say(format string, args ...any) {
-	line := time.Now().Format("2006-01-02 15:04:05") + " pinky-update[" + strconv.Itoa(os.Getpid()) + "]: " + fmt.Sprintf(format, args...) + "\n"
+	line := time.Now().Format("2006-01-02 15:04:05") + " automan-update[" + strconv.Itoa(os.Getpid()) + "]: " + fmt.Sprintf(format, args...) + "\n"
 	if f, err := os.OpenFile(h.job.Log, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600); err == nil {
 		f.WriteString(line)
 		f.Close()
@@ -171,11 +171,11 @@ func (h *helper) mark(name, content string) {
 func runHelper(j helperJob, ops helperOps) error {
 	h := &helper{job: j, ops: ops}
 	exe := filepath.Join(j.Dir, j.Exe)
-	h.say("waiting for Pinky (pid %d) to quit, to install %s", j.PID, j.Version)
+	h.say("waiting for Automan (pid %d) to quit, to install %s", j.PID, j.Version)
 	if !ops.exited(j.PID, helperAppWait) {
-		h.say("Pinky (pid %d) still runs after %s; not updating", j.PID, helperAppWait)
+		h.say("Automan (pid %d) still runs after %s; not updating", j.PID, helperAppWait)
 		h.mark("done", "")
-		return errors.New("Pinky did not quit")
+		return errors.New("Automan did not quit")
 	}
 	old := h.path("old")
 	ours, err := entries(j.Dir)
@@ -229,7 +229,7 @@ func runHelper(j helperJob, ops helperOps) error {
 		}
 	}
 	if err := os.RemoveAll(old); err != nil {
-		// A Pinky.exe that an agent's `pinky mcp` still runs; CheckSwap
+		// A Automan.exe that an agent's `automan mcp` still runs; CheckSwap
 		// removes it at a later start.
 		h.say("left some of the old version: %v", err)
 	}
@@ -291,7 +291,7 @@ func (h *helper) waitUp(p helperProc) (helperProc, string) {
 // version, which learns why from rolled-back.
 func (h *helper) rollBack(why string, procs ...helperProc) error {
 	j := h.job
-	h.say("Pinky %s %s; putting the old version back", j.Version, why)
+	h.say("Automan %s %s; putting the old version back", j.Version, why)
 	for _, p := range procs {
 		if p == nil {
 			continue
@@ -400,7 +400,7 @@ func entries(dir string) ([]string, error) {
 }
 
 // archiveEntries are the entries of the install folder dir that are
-// Pinky's, as MyGo's file list has it: the top-level entries that its
+// Automan's, as MyGo's file list has it: the top-level entries that its
 // .mygo-files names, the list itself, and those of the next release
 // (release), which take the place of what the person has there by those
 // names.

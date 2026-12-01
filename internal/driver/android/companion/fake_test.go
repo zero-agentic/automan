@@ -14,7 +14,7 @@ import (
 )
 
 // fakePhone stands in for adb and the companion app: a secure settings
-// table, and a TCP server that speaks the protocol while Pinky's service is
+// table, and a TCP server that speaks the protocol while Automan's service is
 // listed in enabled_accessibility_services. Like adb, it accepts
 // connections when the service is off and closes them at once.
 type fakePhone struct {
@@ -36,7 +36,7 @@ type fakePhone struct {
 	// error and changes nothing, as vivo's OriginOS 6 does with
 	// enabled_accessibility_services (issue #94).
 	ignoreWrites bool
-	// deaf closes every connection at once, even while Pinky's service is
+	// deaf closes every connection at once, even while Automan's service is
 	// listed: a service that never starts.
 	deaf bool
 	// dropAfter closes a connection after that many requests on it.

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // GitHub issue #31: typing into fields that refuse ACTION_SET_TEXT on a
@@ -23,18 +23,18 @@ import (
 //	android/companion/gradlew -p android/inputtest assembleDebug
 //	android/companion/gradlew -p android/companion assembleDebug
 //	adb -s emulator-5560 install -r android/companion/app/build/outputs/apk/debug/app-debug.apk
-//	go test -c -tags device -o /tmp/pinky-and/android.test ./internal/driver/android
-//	scripts/devlock.sh emulator-5560 env PINKY_DEVICE=emulator-5560 PINKY_TEST_PIN=1234 \
-//	  PINKY_COMPANION_APK=$PWD/android/companion/app/build/outputs/apk/debug/app-debug.apk \
-//	  /tmp/pinky-and/android.test -test.run TestEmulatorBackgroundTypeFallback -test.v
+//	go test -c -tags device -o /tmp/automan-and/android.test ./internal/driver/android
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_DEVICE=emulator-5560 AUTOMAN_TEST_PIN=1234 \
+//	  AUTOMAN_COMPANION_APK=$PWD/android/companion/app/build/outputs/apk/debug/app-debug.apk \
+//	  /tmp/automan-and/android.test -test.run TestEmulatorBackgroundTypeFallback -test.v
 //
 // Set the emulator's keyboard to Gboard's Chinese (Pinyin) first, as on the
 // phone in the issue: it composes keys and swallows the paste key, so text
 // that falls through to keys does not land.
 func TestEmulatorBackgroundTypeFallback(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
-	const pkg = "app.pinky.inputtest"
-	apk := filepath.Join("..", "..", "..", "android", "inputtest", "build", "outputs", "apk", "debug", "pinky-inputtest-debug.apk")
+	const pkg = "app.automan.inputtest"
+	apk := filepath.Join("..", "..", "..", "android", "inputtest", "build", "outputs", "apk", "debug", "automan-inputtest-debug.apk")
 	if _, err := os.Stat(apk); err != nil {
 		t.Skipf("no input test app at %s; build it with android/companion/gradlew -p android/inputtest assembleDebug", apk)
 	}

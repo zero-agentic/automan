@@ -10,24 +10,24 @@ import (
 )
 
 // TestRunnerHostProbe starts WebDriverAgent's test with an ordinary app as
-// its test host: the app PINKY_RUNNERHOST names, which carries
+// its test host: the app AUTOMAN_RUNNERHOST names, which carries
 // WebDriverAgentRunner.xctest in its PlugIns and is not an .xctrunner. It
-// answers whether Pinky's iPhone app can be the helper too
-// (docs/notes/iphone-app.md, "Pinky Helper inside the app"). The runner's
+// answers whether Automan's iPhone app can be the helper too
+// (docs/notes/iphone-app.md, "Automan Helper inside the app"). The runner's
 // log goes to stderr.
 //
-//	PINKY_DEVICE=<udid> PINKY_RUNNERHOST=<bundle id> go test -tags device -run TestRunnerHostProbe -v ./internal/driver/ios
+//	AUTOMAN_DEVICE=<udid> AUTOMAN_RUNNERHOST=<bundle id> go test -tags device -run TestRunnerHostProbe -v ./internal/driver/ios
 func TestRunnerHostProbe(t *testing.T) {
-	host := os.Getenv("PINKY_RUNNERHOST")
+	host := os.Getenv("AUTOMAN_RUNNERHOST")
 	if host == "" {
-		t.Skip("PINKY_RUNNERHOST not set")
+		t.Skip("AUTOMAN_RUNNERHOST not set")
 	}
 	prev := wdaLog
 	wdaLog = os.Stderr
 	defer func() { wdaLog = prev }()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	base, err := findEntry(os.Getenv("PINKY_DEVICE"), false)
+	base, err := findEntry(os.Getenv("AUTOMAN_DEVICE"), false)
 	if err != nil {
 		t.Fatal(err)
 	}

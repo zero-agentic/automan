@@ -122,9 +122,9 @@ func (r *Redactor) Learn(s string) {
 	}
 }
 
-// keep are words a redactor leaves alone, such as Pinky's module path in a
+// keep are words a redactor leaves alone, such as Automan's module path in a
 // stack, which holds its author's name.
-var keep = []string{"github.com/DIYgod/pinky"}
+var keep = []string{"github.com/zero-agentic/automan"}
 
 // String returns s without what could identify the person.
 func (r *Redactor) String(s string) string {

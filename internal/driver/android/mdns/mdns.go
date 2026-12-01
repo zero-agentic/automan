@@ -1,5 +1,5 @@
 // Package mdns finds DNS-SD services on the local network with multicast
-// DNS (RFC 6762 and RFC 6763). Pinky uses it to find the wireless
+// DNS (RFC 6762 and RFC 6763). Automan uses it to find the wireless
 // debugging services of Android phones itself, because the adb server's
 // own discovery stops working after the computer's network changes (an
 // interface comes or goes) and stays broken until the server restarts.
@@ -742,7 +742,7 @@ func typeOf(name string, types []string) string {
 }
 
 // instanceOf returns the instance name in an instance's full name, such as
-// "pinky-x._adb-tls-pairing._tcp.local.", and its type, when the type is
+// "automan-x._adb-tls-pairing._tcp.local.", and its type, when the type is
 // browsed.
 func instanceOf(fqdn string, types []string) (instance, typ string) {
 	low := strings.ToLower(fqdn)

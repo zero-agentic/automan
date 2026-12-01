@@ -1,9 +1,9 @@
-// Package telemetry is Pinky's usage statistics, crash reports and
+// Package telemetry is Automan's usage statistics, crash reports and
 // feedback. docs/TELEMETRY.md lists everything they hold.
 //
 // Usage statistics are counters with fixed names, such as
 // "tools.phone_tap" or "phones.android.wifi", sent with a random install
-// id, Pinky's version and the computer's system, at most once a day. They
+// id, Automan's version and the computer's system, at most once a day. They
 // never hold what is on a phone's screen, what is typed, app names, phone
 // identifiers, PINs, file names or anything else about the person. They
 // are counted and sent only while the setting is on (the default), and
@@ -14,7 +14,7 @@
 // them under the same setting. Feedback goes to GitHub as an issue that the
 // person reads and submits themselves (IssueURL).
 //
-// Nothing here may stop Pinky: errors are logged and dropped.
+// Nothing here may stop Automan: errors are logged and dropped.
 package telemetry
 
 import (
@@ -38,13 +38,13 @@ import (
 // Endpoint is the base URL of the backend that receives reports, the
 // Worker in worker/; the paths in backend.go follow it. Empty sends
 // nothing. A build may set it with
-// -ldflags "-X github.com/DIYgod/pinky/internal/telemetry.Endpoint=…".
+// -ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…".
 // Development builds never use it (endpoint).
-var Endpoint = "https://pinky-telemetry.rss3.workers.dev"
+var Endpoint = "https://automan-telemetry.rss3.workers.dev"
 
 // EndpointEnv overrides Endpoint, for a staging backend or a test. It also
 // lets a development build send, which it otherwise never does.
-const EndpointEnv = "PINKY_TELEMETRY_URL"
+const EndpointEnv = "AUTOMAN_TELEMETRY_URL"
 
 // DevVersion is the version of a build without -X main.version.
 const DevVersion = "0.0.0-dev"
@@ -69,10 +69,10 @@ const (
 
 // Options configure Open.
 type Options struct {
-	// Dir is Pinky's data folder. The client keeps its state in
+	// Dir is Automan's data folder. The client keeps its state in
 	// telemetry.json there, and crash reports in crashes/.
 	Dir string
-	// Version is Pinky's version.
+	// Version is Automan's version.
 	Version string
 	// Process is "app" or "daemon".
 	Process string
@@ -601,7 +601,7 @@ func (c *Client) Close() {
 }
 
 // ErrNoBackend is returned when this build has nowhere to send to.
-var ErrNoBackend = errors.New("this build of Pinky has no address to send reports to")
+var ErrNoBackend = errors.New("this build of Automan has no address to send reports to")
 
 // --- the package's client ---
 

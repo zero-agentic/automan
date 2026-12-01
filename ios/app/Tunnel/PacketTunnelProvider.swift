@@ -11,12 +11,12 @@ import os
 /// they were. LocalDevVPN does the same. remotepairingd refuses connections
 /// from ::1, hence the detour.
 ///
-/// And it hosts Pinky's core: a network extension keeps running while other
+/// And it hosts Automan's core: a network extension keeps running while other
 /// apps are in front, which the app does not. The extension's own sockets
 /// skip its tunnel, though: routed, a connection to 10.7.0.1 leaves over
 /// Wi-Fi, so the core binds its sockets to the tunnel interface.
 final class PacketTunnelProvider: NEPacketTunnelProvider {
-    private let log = Logger(subsystem: Pinky.tunnel, category: "tunnel")
+    private let log = Logger(subsystem: Automan.tunnel, category: "tunnel")
     private var notifier: Notifier?
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
@@ -30,7 +30,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.mtu = 1500
         let core = (options?["core"] as? NSNumber)?.boolValue ?? true
         let addr = (options?["addr"] as? String) ?? "10.7.0.1:49152"
-        log.log("pinky tunnel: \(iface, privacy: .public)/\(mask, privacy: .public) to \(addr, privacy: .public)")
+        log.log("automan tunnel: \(iface, privacy: .public)/\(mask, privacy: .public) to \(addr, privacy: .public)")
         setTunnelNetworkSettings(settings) { [weak self] error in
             guard let self else { return }
             if let error {
@@ -41,17 +41,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             if core {
                 // The pairing comes from the app, which keeps it, with each
                 // start; it is never written here.
-                let out = PinkyCore.start([
+                let out = AutomanCore.start([
                     "host": "extension", "addr": addr,
                     "pairing": (options?["pairing"] as? String) ?? "", "udid": (options?["udid"] as? String) ?? "",
                     // Network extensions get about 50 MB.
                     "memory_mb": 30,
                     "interface": "tunnel",
                     // Seconds between memory lines in the log, which debug
-                    // runs ask for (-pinkyHeartbeat); 0 for none.
+                    // runs ask for (-automanHeartbeat); 0 for none.
                     "heartbeat_s": (options?["heartbeat"] as? NSNumber)?.intValue ?? 0,
                 ])
-                self.log.log("pinky core start: \(out["ok"] as? Bool == true ? "ok" : (out["error"] as? String ?? "?"), privacy: .public)")
+                self.log.log("automan core start: \(out["ok"] as? Bool == true ? "ok" : (out["error"] as? String ?? "?"), privacy: .public)")
                 let n = Notifier()
                 n.start()
                 self.notifier = n
@@ -75,14 +75,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        log.log("pinky tunnel stop: \(reason.rawValue, privacy: .public)")
-        PinkyStop()
+        log.log("automan tunnel stop: \(reason.rawValue, privacy: .public)")
+        AutomanStop()
         completionHandler()
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
         DispatchQueue.global(qos: .userInitiated).async {
-            completionHandler?(PinkyCore.call(data: messageData))
+            completionHandler?(AutomanCore.call(data: messageData))
         }
     }
 }

@@ -17,14 +17,14 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // OCR with Windows.Media.Ocr, the recognizer Windows 10 and 11 carry,
-// called through its WinRT interfaces with syscall, as Pinky has no cgo
+// called through its WinRT interfaces with syscall, as Automan has no cgo
 // (the same way internal/secret reaches Windows Hello). It reads the
 // languages whose OCR packs are installed, which come with the languages
-// in Windows' settings: Pinky takes the first of Options.Languages that
+// in Windows' settings: Automan takes the first of Options.Languages that
 // is installed (Chinese reads English too), else the person's own.
 //
 // The engine reads a SoftwareBitmap made from the picture's pixels; a

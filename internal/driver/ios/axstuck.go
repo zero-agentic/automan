@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // A stuck accessibility daemon (GitHub issue #248, 2026-11-27). An iPhone
@@ -15,12 +15,12 @@ import (
 // reads in more than two hours: remoteAXService's handshake got no answer
 // within 5 s, and the inspector walk that stands in for it timed out on
 // its first focus request. Screenshots, OCR, the live picture, taps and app
-// launches went on working; restarting Pinky and a new tunnel did not help.
+// launches went on working; restarting Automan and a new tunnel did not help.
 // Both services are axauditd's. It was seen once before, after iPhone
 // Mirroring: eight minutes of the same, until restarting the iPhone
 // brought it back (docs/notes/ios.md).
 //
-// Pinky cannot restart the daemon, and never presses the power key. So it
+// Automan cannot restart the daemon, and never presses the power key. So it
 // tells: the agent, in the error of each read while it lasts, to hand the
 // phone to the person to restart it (axStuckError); the person, in the
 // checkup's reading item (checkReading). A read finds the daemon silent
@@ -226,7 +226,7 @@ type axStuckError struct {
 
 func (e *axStuckError) Error() string {
 	return fmt.Sprintf("the iPhone's accessibility service (axauditd) has stopped answering: screen reads have failed for %s, "+
-		"while screenshots and taps still work. Restarting Pinky or reconnecting the iPhone does not bring it back; "+
+		"while screenshots and taps still work. Restarting Automan or reconnecting the iPhone does not bring it back; "+
 		"only restarting the iPhone does. Do not try to restart the iPhone yourself: call phone_handoff and ask the person "+
 		"to restart it, then read the screen again (last error: %v)", e.For.Round(time.Second), e.Cause)
 }

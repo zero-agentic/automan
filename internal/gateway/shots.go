@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // History screenshots are taken in the background, so the agent never

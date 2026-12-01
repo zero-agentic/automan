@@ -1,4 +1,4 @@
-// Package guides holds the app guides of Pinky's own agent: short notes on
+// Package guides holds the app guides of Automan's own agent: short notes on
 // how a common app is laid out, one Markdown file each, which a task reads
 // when it opens that app (CONTRIBUTING.md has the format).
 package guides

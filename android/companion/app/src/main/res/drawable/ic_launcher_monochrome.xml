@@ -1,48 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Themed (monochrome) icon layer, Android 13+: the foreground's shapes in one
-  color. The body becomes a bezel around the screen, the eyes keep their
-  pupils as holes, and the ring and mouth stay. Same transforms as
-  ic_launcher_foreground.xml.
+  color. The body becomes a bezel around the screen, the eyes are rings around
+  their pupils, and the mouth stays. Same transforms as ic_launcher_foreground.xml.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Phone: about its center (50,51) in the SVG's 100-unit art space, scaled
+         into the 66 dp safe circle, tilted 8 degrees, centered at (54,54). -->
     <group
-        android:pivotX="548"
-        android:pivotY="494"
-        android:scaleX="0.066"
-        android:scaleY="0.066"
-        android:translateX="-494"
-        android:translateY="-440">
+        android:pivotX="50"
+        android:pivotY="51"
+        android:rotation="-8"
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:translateX="4"
+        android:translateY="3">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M41,16H59A13,13 0,0 1,72,29V73A13,13 0,0 1,59,86H41A13,13 0,0 1,28,73V29A13,13 0,0 1,41,16ZM41.5,22H58.5A8.5,8.5 0,0 1,67,30.5V71.5A8.5,8.5 0,0 1,58.5,80H41.5A8.5,8.5 0,0 1,33,71.5V30.5A8.5,8.5 0,0 1,41.5,22Z" />
+        <!-- Face: scale(1.45) about the screen's center, as the SVG does. -->
         <group
-            android:pivotX="512"
-            android:pivotY="540"
-            android:scaleX="1.12"
-            android:scaleY="1.12"
-            android:translateY="-28">
-            <group
-                android:pivotX="505"
-                android:pivotY="544"
-                android:rotation="-6">
-                <path
-                    android:pathData="M636,262a64,64 0,1 0,128 0a64,64 0,1 0,-128 0z"
-                    android:strokeWidth="46"
-                    android:strokeColor="#FF000000" />
-                <path
-                    android:fillColor="#FF000000"
-                    android:fillType="evenOdd"
-                    android:pathData="M410,238H600A148,148 0,0 1,748 386V702A148,148 0,0 1,600 850H410A148,148 0,0 1,262 702V386A148,148 0,0 1,410 238ZM412,276H598A112,112 0,0 1,710 388V700A112,112 0,0 1,598 812H412A112,112 0,0 1,300 700V388A112,112 0,0 1,412 276Z" />
-                <path
-                    android:fillColor="#FF000000"
-                    android:fillType="evenOdd"
-                    android:pathData="M394,520a49,61 0,1 0,98 0a49,61 0,1 0,-98 0zM425,501a29,29 0,1 0,58 0a29,29 0,1 0,-58 0zM522,520a49,61 0,1 0,98 0a49,61 0,1 0,-98 0zM553,501a29,29 0,1 0,58 0a29,29 0,1 0,-58 0z" />
-                <path
-                    android:fillColor="#FF000000"
-                    android:pathData="M476,600Q507,641 538,600z" />
-            </group>
+            android:pivotX="50"
+            android:pivotY="51"
+            android:scaleX="1.45"
+            android:scaleY="1.45"
+            android:translateY="-1">
+            <path
+                android:fillColor="#FF000000"
+                android:fillType="evenOdd"
+                android:pathData="M39.2,48.6a5,5 0,1 0,10,0a5,5 0,1 0,-10,0ZM42.6,49.2a2.9,2.9 0,1 0,5.8,0a2.9,2.9 0,1 0,-5.8,0ZM50.8,48.6a5,5 0,1 0,10,0a5,5 0,1 0,-10,0ZM54.2,49.2a2.9,2.9 0,1 0,5.8,0a2.9,2.9 0,1 0,-5.8,0Z" />
+            <path
+                android:pathData="M47.8,56Q50,58.4 52.2,56"
+                android:strokeColor="#FF000000"
+                android:strokeLineCap="round"
+                android:strokeWidth="1.4" />
         </group>
     </group>
 </vector>

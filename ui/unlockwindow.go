@@ -7,13 +7,13 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Unlock without asking (#231): for 1, 4, 8, 12 or 24 hours, Pinky enters a
+// Unlock without asking (#231): for 1, 4, 8, 12 or 24 hours, Automan enters a
 // phone's saved PIN whenever an agent's step finds the phone locked, rather
 // than asking the person to confirm each unlock
 // (internal/gateway/unlockwindow.go).
@@ -52,10 +52,10 @@ func windowOn(d gateway.DeviceView) bool { return timeNow().Before(d.UnlockUntil
 func (a *app) showsWindow(d gateway.DeviceView) bool { return a.windower() != nil && windowOn(d) }
 
 // windowBlocked says why the phone's unlock window cannot be turned on, ""
-// when it can: Pinky can unlock the phone from this computer, Settings ›
+// when it can: Automan can unlock the phone from this computer, Settings ›
 // Safety › Unlock from this computer is on, and the phone's PIN is saved.
 // A phone that refused its saved PIN waits until it is unlocked or its PIN
-// changes, as Pinky never enters a refused PIN again by itself: a window
+// changes, as Automan never enters a refused PIN again by itself: a window
 // would enter it at the next locked step.
 func (a *app) windowBlocked(d gateway.DeviceView) string {
 	st := &a.pin
@@ -270,7 +270,7 @@ func (a *app) noteRefusedPINs() {
 
 // windowSettingsRow is the phone's Unlock without asking row in Settings ›
 // Phones: its switch, and the lengths to pick from once it is turned on.
-// Phones that Pinky cannot unlock from here leave it out.
+// Phones that Automan cannot unlock from here leave it out.
 func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
 	if a.windower() == nil || !(d.Features.Unlock || windowOn(d)) {
 		return

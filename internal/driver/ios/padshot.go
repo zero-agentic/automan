@@ -13,7 +13,7 @@ import (
 // pad is looked for in a screenshot instead: on 2026-11-17 an iPhone 14
 // Pro's remoteAXService left every new connection unanswered for minutes
 // (deviceAPIVersion timed out), on the lock screen and across restarts of
-// Pinky, while screenshots and input worked. Every unlock then gave up
+// Automan, while screenshots and input worked. Every unlock then gave up
 // with ErrPINNotEntered, though the pad was showing.
 //
 // The screenshot comes from the screencapture service, never from the

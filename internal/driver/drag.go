@@ -5,7 +5,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Drag is a one-finger drag that moves something: the finger touches down

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // readerDev is a demo phone that reads text the way the Android driver
@@ -71,7 +71,7 @@ func (d *readerDev) allReads() int {
 }
 
 // phone_observe asks for the text the tree misses; with ocr, for all of
-// it. Either way the driver may capture only screens Pinky would take a
+// it. Either way the driver may capture only screens Automan would take a
 // picture of.
 func TestObserveAsksForText(t *testing.T) {
 	ctx := context.Background()

@@ -29,7 +29,7 @@ func testManager(t *testing.T) (*Manager, *atomic.Int32) {
 	t.Helper()
 	cli, _ := keys(t)
 	var n atomic.Int32
-	m := NewManager(t.TempDir(), "pinky@test", func() { n.Add(1) })
+	m := NewManager(t.TempDir(), "automan@test", func() { n.Add(1) })
 	m.key = cli
 	return m, &n
 }

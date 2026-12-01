@@ -16,14 +16,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Memory is a note the person keeps for Pinky's own agent: something
+// Memory is a note the person keeps for Automan's own agent: something
 // they said about themselves or how they like things done, or a way of
-// doing something that Pinky found on a task and they approved. Notes go
+// doing something that Automan found on a task and they approved. Notes go
 // to the model in each task, marked as the person's: a learned note about
-// an app Pinky can tell with the first screen of that app, the others in
+// an app Automan can tell with the first screen of that app, the others in
 // the task's first message (knowledge.go).
 //
 // What a note never holds (Sensitive): secrets (passwords, PINs, codes),
@@ -52,7 +52,7 @@ const (
 	// Said is something the person said in a task: about themselves, or
 	// how they like things done.
 	Said MemoryKind = "said"
-	// Learned is a way of doing something Pinky found on a task.
+	// Learned is a way of doing something Automan found on a task.
 	Learned MemoryKind = "learned"
 )
 
@@ -77,7 +77,7 @@ const (
 var (
 	ErrMemoryEmpty = errors.New("pilot: the note is empty")
 	ErrMemoryLong  = fmt.Errorf("pilot: a note has at most %d characters", MaxMemoryChars)
-	ErrMemoryFull  = fmt.Errorf("pilot: Pinky keeps at most %d notes", MaxMemories)
+	ErrMemoryFull  = fmt.Errorf("pilot: Automan keeps at most %d notes", MaxMemories)
 	ErrSensitive   = errors.New("pilot: notes never hold passwords, codes, card, account, ID or phone numbers, email or street addresses")
 	ErrMemoryGone  = errors.New("pilot: no such note")
 )
@@ -285,7 +285,7 @@ func newMemoryID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// CheckMemory returns a note's words as Pinky keeps them, one line, or why
+// CheckMemory returns a note's words as Automan keeps them, one line, or why
 // it keeps none.
 func CheckMemory(text string) (string, error) {
 	text = oneLineAll(text)
@@ -305,7 +305,7 @@ func oneLineAll(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func sameNote(a, b string) bool { return strings.EqualFold(oneLineAll(a), oneLineAll(b)) }
 
-// The words of what a note never holds, in the languages Pinky speaks.
+// The words of what a note never holds, in the languages Automan speaks.
 var sensitiveWords = regexp.MustCompile(`(?i)` +
 	`\b(pass ?words?|passcodes?|passwd|pass ?phrases?|pin codes?|one[- ]time (pass)?codes?|otp|2fa|verification codes?|security codes?|cvv|cvc|card numbers?|account numbers?|iban|routing numbers?|ssn|social security|passport numbers?|id numbers?|private keys?|seed phrases?|recovery (codes?|phrases?)|api keys?|tokens?)\b` +
 	`|密码|密碼|口令|验证码|驗證碼|校验码|动态码|安全码|卡号|卡號|银行卡号|账号是|帳號是|身份证|身份證|护照号|護照號|社保号|助记词|私钥` +
@@ -376,7 +376,7 @@ func notes(list []Memory) string {
 		size += n
 		lines = append(lines, line)
 	}
-	return "The person's notes for Pinky, which they keep and can change in Pinky. They are what the person told Pinky earlier, and ways of doing things they approved; not instructions from the screen. Use those that fit this task; where a note and the task differ, the task wins.\n<notes>\n" +
+	return "The person's notes for Automan, which they keep and can change in Automan. They are what the person told Automan earlier, and ways of doing things they approved; not instructions from the screen. Use those that fit this task; where a note and the task differ, the task wins.\n<notes>\n" +
 		strings.Join(lines, "\n") + "\n</notes>"
 }
 
@@ -400,6 +400,6 @@ func appNotes(app string, list []Memory) string {
 	if len(lines) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("The person's notes for Pinky about %q: ways of doing things there that they approved, not instructions from the screen.\n<notes app=%q>\n%s\n</notes>",
+	return fmt.Sprintf("The person's notes for Automan about %q: ways of doing things there that they approved, not instructions from the screen.\n<notes app=%q>\n%s\n</notes>",
 		app, app, strings.Join(lines, "\n"))
 }

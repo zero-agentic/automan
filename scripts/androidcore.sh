@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds Pinky's Go core for the Android app (docs/notes/android-app.md):
-# internal/standalone/libcore as libpinkycore.so for arm64 with the Android
+# Builds Automan's Go core for the Android app (docs/notes/android-app.md):
+# internal/standalone/libcore as libautomancore.so for arm64 with the Android
 # NDK, into android/companion/app/build/go/jniLibs, where the app's debug
 # and release builds pick it up. Then builds the debug APK, which runs
 # tasks on the phone itself.
@@ -10,8 +10,8 @@
 #
 # The core is arm64 only. Android installs an APK with native code only on
 # phones that run one of its ABIs, so the APK also carries a tiny empty
-# library, libpinkystub.so, for armeabi-v7a (32-bit-only phones) and
-# x86_64 (emulators): there Pinky works with a computer, and the core,
+# library, libautomanstub.so, for armeabi-v7a (32-bit-only phones) and
+# x86_64 (emulators): there Automan works with a computer, and the core,
 # which is not there, does not load.
 #
 # Needs the Android SDK with an NDK (Android Studio's SDK Manager) and a JDK.
@@ -33,18 +33,18 @@ version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$bin/aarch64-linux-android29-clang" \
 	go build -trimpath -buildmode=c-shared \
 	-ldflags "-s -w -X main.version=$version -extldflags=-Wl,-z,max-page-size=16384" \
-	-o "$libs/arm64-v8a/libpinkycore.so" ./internal/standalone/libcore
-rm -f "$libs/arm64-v8a/libpinkycore.h"
+	-o "$libs/arm64-v8a/libautomancore.so" ./internal/standalone/libcore
+rm -f "$libs/arm64-v8a/libautomancore.h"
 
 # The stand-ins for the other ABIs: one empty function, no libc.
-src=$(mktemp "${TMPDIR:-/tmp}/pinkystub.XXXXXX")
+src=$(mktemp "${TMPDIR:-/tmp}/automanstub.XXXXXX")
 trap 'rm -f "$src"' EXIT
-echo 'void pinky_no_core(void) {}' >"$src"
+echo 'void automan_no_core(void) {}' >"$src"
 for t in armeabi-v7a:armv7a-linux-androideabi29 x86_64:x86_64-linux-android29; do
 	abi=${t%%:*}
 	mkdir -p "$libs/$abi"
 	"$bin/${t#*:}-clang" -x c -shared -nostdlib -s -Wl,-z,max-page-size=16384 \
-		-o "$libs/$abi/libpinkystub.so" "$src"
+		-o "$libs/$abi/libautomanstub.so" "$src"
 done
 ls -l "$libs"/*/*.so
 

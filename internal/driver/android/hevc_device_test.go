@@ -12,25 +12,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/recording"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/recording"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // TestDeviceHEVCOnComputer sends a phone's H.265 stream (its default over
-// Wi-Fi; PINKY_VIDEO_CODEC=h265 forces it elsewhere) through what the
+// Wi-Fi; AUTOMAN_VIDEO_CODEC=h265 forces it elsewhere) through what the
 // computer does with it: the mirror's decoder, a key frame asked for
 // midway (recordings after a pause, screenshots from the video), and a
 // recording written and played back. It works on a background display, so
 // the phone's screen must be off and the phone locked.
 //
-// PINKY_FFMPEG_DIR=build/ffmpeg/lib tests the FFmpeg that Pinky.app ships.
+// AUTOMAN_FFMPEG_DIR=build/ffmpeg/lib tests the FFmpeg that Automan.app ships.
 func TestDeviceHEVCOnComputer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	d := openOff(t, ctx)
-	if c := os.Getenv("PINKY_VIDEO_CODEC"); c != "" {
+	if c := os.Getenv("AUTOMAN_VIDEO_CODEC"); c != "" {
 		d.cfg.VideoCodec = c
 	}
 	if err := video.Load(); err != nil {

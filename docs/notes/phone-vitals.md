@@ -1,6 +1,6 @@
 # Phone vitals: battery, storage, system
 
-Branch `claude/eager-bell-15c8f8` (2026-11-11). A phone's page showed its name and how it is connected, and nothing about the phone itself. This note says what Pinky now shows, where, how each phone is read, and how the reads stay out of the person's way.
+Branch `claude/eager-bell-15c8f8` (2026-11-11). A phone's page showed its name and how it is connected, and nothing about the phone itself. This note says what Automan now shows, where, how each phone is read, and how the reads stay out of the person's way.
 
 ## What shows where
 
@@ -21,7 +21,7 @@ Driver contract (`internal/driver/driver.go`): `driver.VitalsReader`, optional; 
 
 ## Keeping out of the way
 
-- **Only while visible.** The client asks `gateway.PhoneVitals` about once a minute while a page that shows the battery builds. MyGo builds nothing while the window is hidden or covered, so a hidden Pinky asks nothing.
+- **Only while visible.** The client asks `gateway.PhoneVitals` about once a minute while a page that shows the battery builds. MyGo builds nothing while the window is hidden or covered, so a hidden Automan asks nothing.
 - **Rarely.** The gateway reads the battery at most once a minute and the storage every ten minutes whoever asks (the page, the tiles, an agent), and returns what is fresh enough in between. A failed read waits two minutes before the next; a value older than three of its periods is dropped.
 - **Never a paused phone** (`pause.go`), nor one that is offline or not open, and a phone that pauses forgets what was shown.
 - **Never awake.** Neither read wakes the screen, keeps it on, stops auto-lock or starts the display stream (`TestPhoneVitalsLeavesScreenOff`).

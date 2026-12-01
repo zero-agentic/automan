@@ -20,7 +20,7 @@ func (s *Store) SetDeviceTraffic(ctx context.Context, deviceID string, on bool) 
 	return err
 }
 
-// SetDeviceTrafficRoute saves whether Pinky points an Android phone's HTTP
+// SetDeviceTrafficRoute saves whether Automan points an Android phone's HTTP
 // proxy at itself during tasks. It applies to phones whose traffic agents
 // may read only.
 func (s *Store) SetDeviceTrafficRoute(ctx context.Context, deviceID string, on bool) error {
@@ -35,7 +35,7 @@ func (s *Store) SetDeviceTrafficRoute(ctx context.Context, deviceID string, on b
 }
 
 // TrafficDevices returns the phones whose network traffic agents may
-// read, and of those the ones Pinky routes through itself during tasks.
+// read, and of those the ones Automan routes through itself during tasks.
 func (s *Store) TrafficDevices(ctx context.Context) (on, route map[string]bool, err error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -59,7 +59,7 @@ func (s *Store) TrafficDevices(ctx context.Context) (on, route map[string]bool, 
 	return on, route, rows.Err()
 }
 
-// TrafficRoute is a phone whose HTTP proxy Pinky set, and what to put
+// TrafficRoute is a phone whose HTTP proxy Automan set, and what to put
 // back.
 type TrafficRoute struct {
 	DeviceID string
@@ -67,8 +67,8 @@ type TrafficRoute struct {
 	Port     int
 }
 
-// SaveTrafficRoute notes, before Pinky sets a phone's HTTP proxy, what to
-// put back, so that a Pinky that crashed puts it back at its next start.
+// SaveTrafficRoute notes, before Automan sets a phone's HTTP proxy, what to
+// put back, so that a Automan that crashed puts it back at its next start.
 func (s *Store) SaveTrafficRoute(ctx context.Context, r TrafficRoute) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -106,7 +106,7 @@ func (s *Store) TrafficRoutes(ctx context.Context) ([]TrafficRoute, error) {
 	return out, rows.Err()
 }
 
-// SetTrafficBlocklist saves the hosts Pinky never decrypts or records for a
+// SetTrafficBlocklist saves the hosts Automan never decrypts or records for a
 // phone, on top of its built-in list; none removes them. The list stays
 // when reading the phone's traffic is turned off.
 func (s *Store) SetTrafficBlocklist(ctx context.Context, deviceID string, hosts []string) error {

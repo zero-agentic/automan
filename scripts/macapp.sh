@@ -1,8 +1,8 @@
 #!/bin/sh
-# Finishes a Pinky.app that `mygo build` made (make app), then makes its
+# Finishes a Automan.app that `mygo build` made (make app), then makes its
 # disk image again so the .dmg carries the finished app:
 #
-#   SIGN=<identity> [ADB=<adb folder>] scripts/macapp.sh <Pinky.app> <ffmpeg prefix> [<disk image>]
+#   SIGN=<identity> [ADB=<adb folder>] scripts/macapp.sh <Automan.app> <ffmpeg prefix> [<disk image>]
 #
 # - copies FFmpeg's libraries from <ffmpeg prefix>/lib (make ffmpeg) into
 #   Contents/Frameworks, named by their major versions as internal/video
@@ -10,7 +10,7 @@
 #   @loader_path, so they find one another there whoever loads them;
 # - puts FFmpeg's license and build notes in Contents/Resources;
 # - copies the adb that scripts/adb.sh built into ADB (make adb), when set,
-#   to Contents/Helpers/adb, where Pinky looks for its own adb, with its
+#   to Contents/Helpers/adb, where Automan looks for its own adb, with its
 #   license and build notes in Contents/Resources;
 # - checks that the executable needs the macOS that Info.plist names
 #   (LSMinimumSystemVersion), and the libraries and adb no newer one;
@@ -22,8 +22,8 @@
 #   it with a Developer ID. Notarize the final image yourself.
 set -eu
 
-app=${1:?usage: scripts/macapp.sh <Pinky.app> <ffmpeg prefix> [<disk image>]}
-ffmpeg=${2:?usage: scripts/macapp.sh <Pinky.app> <ffmpeg prefix> [<disk image>]}
+app=${1:?usage: scripts/macapp.sh <Automan.app> <ffmpeg prefix> [<disk image>]}
+ffmpeg=${2:?usage: scripts/macapp.sh <Automan.app> <ffmpeg prefix> [<disk image>]}
 dmg=${3:-}
 sign=${SIGN:--}
 signflags=""
@@ -116,7 +116,7 @@ fi
 # macOS runs no binary on a system older than the minos of its
 # LC_BUILD_VERSION, whatever Info.plist says. The Go linker sets the
 # executable's (13.0 in Go 1.27), so LSMinimumSystemVersion
-# (macos.minimumSystemVersion in cmd/pinky/mygo.json) must name the same
+# (macos.minimumSystemVersion in cmd/automan/mygo.json) must name the same
 # version, and no library or helper may need a newer one.
 # scripts/release's TestMacOSMinimum checks the toolchain the same way.
 minos() {
@@ -129,7 +129,7 @@ min=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$contents/Info
 exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$contents/Info.plist")
 v=$(minos "$contents/MacOS/$exe")
 if [ -z "$v" ] || [ "$(vnum "$v")" != "$(vnum "$min")" ]; then
-	echo "macapp: $exe needs macOS ${v:-?}, but Info.plist says $min (macos.minimumSystemVersion in cmd/pinky/mygo.json)" >&2
+	echo "macapp: $exe needs macOS ${v:-?}, but Info.plist says $min (macos.minimumSystemVersion in cmd/automan/mygo.json)" >&2
 	exit 1
 fi
 for f in "$frameworks"/*.dylib ${ADB:+"$helpers/adb"}; do
@@ -175,7 +175,7 @@ hdiutil_retry detach "$work/mnt"
 
 ditto --noclone "$app" "$work/src/$(basename "$app")"
 ln -s /Applications "$work/src/Applications"
-hdiutil_retry create -ov -volname "${volume:-Pinky}" -srcfolder "$work/src" \
+hdiutil_retry create -ov -volname "${volume:-Automan}" -srcfolder "$work/src" \
 	-fs HFS+ -fsargs "-c c=64,a=16,e=16" -format UDRW "$work/rw.dmg"
 hdiutil_retry attach -readwrite -noverify -noautoopen -nobrowse -mountpoint "$work/mnt" "$work/rw.dmg"
 if [ -f "$work/src/.VolumeIcon.icns" ]; then

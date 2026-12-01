@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
 )
 
 // A drag goes through the scrcpy session like a swipe, so it works on the

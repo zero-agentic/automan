@@ -7,21 +7,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/fake"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/fake"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
-const crashTest = "dev.pinky.crashtest"
+const crashTest = "dev.automan.crashtest"
 
 // newLogsGateway runs a gateway on a fake Android phone with the test app
-// Crash Test, a finance app, Pinky (Pinky on the phone) and Settings installed.
+// Crash Test, a finance app, Automan (Automan on the phone) and Settings installed.
 func newLogsGateway(t *testing.T) (*Gateway, *fake.Device) {
 	t.Helper()
 	dev := fake.NewDevice("pixel", "Pixel 9")
 	dev.AddApp(driver.App{ID: crashTest, Name: "Crash Test"})
 	dev.AddApp(driver.App{ID: "com.example.mybank", Name: "My Bank"})
-	dev.AddApp(driver.App{ID: "app.pinky.companion", Name: "Pinky"})
+	dev.AddApp(driver.App{ID: "app.automan.companion", Name: "Automan"})
 	dev.AddApp(driver.App{ID: "com.example.notes", Name: "Notes Two"})
 	pol := testPolicy(t)
 	pol.AddApps(policy.CatFinance, policy.CategoryEntries{IDs: []string{"com.example.mybank"}})
@@ -93,7 +93,7 @@ func TestPhoneLogsAsks(t *testing.T) {
 		t.Fatalf("kind logs: %+v", res)
 	}
 	dev.AddCrash(crashTest, driver.CrashReport{Time: now.Add(time.Millisecond), Kind: "crash", Process: crashTest, PID: 4321,
-		Summary: "java.lang.IllegalStateException: Crash button", Text: "at dev.pinky.crashtest.Main.onClick(Main.java:42)"})
+		Summary: "java.lang.IllegalStateException: Crash button", Text: "at dev.automan.crashtest.Main.onClick(Main.java:42)"})
 	res = s.Logs(ctx, LogsRequest{App: "Crash Test", Kind: "crashes"})
 	mustStatus(t, res, StatusSettled)
 	if !strings.Contains(res.Log, "── crash · ") || !strings.Contains(res.Log, "pid 4321 · "+crashTest) ||
@@ -157,9 +157,9 @@ func TestPhoneLogsRefused(t *testing.T) {
 	ctx := context.Background()
 	g, dev := newLogsGateway(t)
 	dev.SetDevBuild(crashTest, true)
-	dev.SetDevBuild("app.pinky.companion", true)
+	dev.SetDevBuild("app.automan.companion", true)
 	s, _ := connect(t, g, "Look around")
-	for app, rule := range map[string]string{"My Bank": "Finance apps", "Settings": policy.RuleAppLogs, "Pinky": policy.RulePinkyApps} {
+	for app, rule := range map[string]string{"My Bank": "Finance apps", "Settings": policy.RuleAppLogs, "Automan": policy.RuleAutomanApps} {
 		res := s.Logs(ctx, LogsRequest{App: app})
 		if res.Status != StatusBlocked || res.Rule != rule || res.Log != "" {
 			t.Errorf("%s: %+v", app, res)
@@ -266,7 +266,7 @@ func TestPhoneLogsCrashes(t *testing.T) {
 	dev.SetDevBuild(crashTest, true)
 	s, _ := connect(t, g, "Test Crash Test")
 	now := time.Now()
-	big := strings.Repeat("\tat dev.pinky.crashtest.Main.deep(Main.java:7)\n", 2000)
+	big := strings.Repeat("\tat dev.automan.crashtest.Main.deep(Main.java:7)\n", 2000)
 	dev.AddCrash(crashTest, driver.CrashReport{Time: now.Add(time.Second), Kind: "crash", Summary: "first", Text: big})
 	dev.AddCrash(crashTest, driver.CrashReport{Time: now.Add(3 * time.Second), Kind: "ANR", Summary: "newest", Text: big})
 	dev.AddCrash(crashTest, driver.CrashReport{Time: now.Add(2 * time.Second), Kind: "native crash", Summary: "middle", Text: "short"})
@@ -302,13 +302,13 @@ func TestPhoneLogsUnsupported(t *testing.T) {
 	}
 }
 
-// A phone that keeps no log history says when Pinky started listening.
+// A phone that keeps no log history says when Automan started listening.
 func TestLinesResultListening(t *testing.T) {
 	now := time.Date(2026, 11, 9, 15, 0, 0, 0, time.Local)
 	since := now.Add(-10 * time.Minute)
 	res := linesResult(driver.LogResult{From: now.Add(-time.Minute)}, "Example", since, now, true)
 	if !strings.HasPrefix(res.Message, "No log lines of Example since 14:59:00.") ||
-		!strings.Contains(res.Message, "Pinky listens to Example from 14:59:00") {
+		!strings.Contains(res.Message, "Automan listens to Example from 14:59:00") {
 		t.Fatalf("listening: %q", res.Message)
 	}
 	res = linesResult(driver.LogResult{From: since}, "Example", since, now, true)
@@ -317,7 +317,7 @@ func TestLinesResultListening(t *testing.T) {
 	}
 }
 
-// Lines the driver left out as noise of Pinky's own screen reads are
+// Lines the driver left out as noise of Automan's own screen reads are
 // counted, with the filter that shows them.
 func TestLinesResultHidden(t *testing.T) {
 	now := time.Date(2026, 11, 9, 15, 0, 0, 0, time.Local)
@@ -326,7 +326,7 @@ func TestLinesResultHidden(t *testing.T) {
 		Lines: []driver.LogLine{{Time: now.Add(-time.Minute), PID: 7, Level: driver.LevelInfo, Tag: "cc.example.app:sync", Text: "sync started"}}}
 	res := linesResult(lr, "Example", since, now, true)
 	if !strings.HasPrefix(res.Message, "1 log line of Example since 14:50:00") ||
-		!strings.Contains(res.Message, `11424 lines that Pinky's own screen reads make the system write in the app's log (com.apple.CFBundle:strings) left out, not counted in limit; filter "com.apple.CFBundle:strings" shows them.`) {
+		!strings.Contains(res.Message, `11424 lines that Automan's own screen reads make the system write in the app's log (com.apple.CFBundle:strings) left out, not counted in limit; filter "com.apple.CFBundle:strings" shows them.`) {
 		t.Fatalf("hidden: %q", res.Message)
 	}
 	if res := linesResult(driver.LogResult{From: since}, "Example", since, now, true); strings.Contains(res.Message, "screen reads") {

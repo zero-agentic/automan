@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Elements as iOS 27.0.1 gives them in Clock (iPhone 13 mini, 2026-11-08).

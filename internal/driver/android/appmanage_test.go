@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // scriptedPM answers package manager commands by what they hold.
@@ -50,8 +50,8 @@ func pmDevice(pm *scriptedPM) *Device {
 }
 
 const (
-	testAPK      = "../../apppkg/testdata/pinky-test-1.apk"
-	testAPKSplit = "../../apppkg/testdata/pinky-test-1-de.apk"
+	testAPK      = "../../apppkg/testdata/automan-test-1.apk"
+	testAPKSplit = "../../apppkg/testdata/automan-test-1-de.apk"
 )
 
 func TestInspectPackageAndroid(t *testing.T) {
@@ -62,21 +62,21 @@ func TestInspectPackageAndroid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.ID != "app.pinky.testapp" || p.Name != "Pinky Test" || p.Version != "1.0 (1)" || p.Installed != "" ||
-		!strings.HasPrefix(p.Signer, "Pinky Test (292579aa") || !strings.HasPrefix(p.SignerKey, "292579aa") {
+	if p.ID != "app.automan.testapp" || p.Name != "Automan Test" || p.Version != "1.0 (1)" || p.Installed != "" ||
+		!strings.HasPrefix(p.Signer, "Automan Test (83f5df35") || !strings.HasPrefix(p.SignerKey, "83f5df35") {
 		t.Fatalf("package %+v", p)
 	}
 	if len(pm.ran) != 1 || !strings.HasPrefix(pm.ran[0], "u=$(am get-current-user 2>/dev/null);") ||
-		!strings.Contains(pm.ran[0], `pm list packages --user "$u" --show-versioncode app.pinky.testapp;`) {
+		!strings.Contains(pm.ran[0], `pm list packages --user "$u" --show-versioncode app.automan.testapp;`) {
 		t.Fatalf("ran %q", pm.ran)
 	}
 
-	pm.answers = []pmAnswer{{prefix: "pm list packages", out: "package:app.pinky.testapp.extra versionCode:9\npackage:app.pinky.testapp versionCode:3\n" +
+	pm.answers = []pmAnswer{{prefix: "pm list packages", out: "package:app.automan.testapp.extra versionCode:9\npackage:app.automan.testapp versionCode:3\n" +
 		versionMark + "\n    versionName=0.9-beta\n    versionName=0.1\n"}}
 	if p, err = d.InspectPackage(ctx, []string{testAPK}); err != nil || p.Installed != "0.9-beta (3)" {
 		t.Fatalf("installed: %+v, %v", p, err)
 	}
-	pm.answers = []pmAnswer{{prefix: "pm list packages", out: "package:app.pinky.testapp.extra versionCode:9\n" + versionMark + "\n"}}
+	pm.answers = []pmAnswer{{prefix: "pm list packages", out: "package:app.automan.testapp.extra versionCode:9\n" + versionMark + "\n"}}
 	if p, err = d.InspectPackage(ctx, []string{testAPK}); err != nil || p.Installed != "" {
 		t.Fatalf("another package only: %+v, %v", p, err)
 	}
@@ -98,8 +98,8 @@ func TestInstallPackageAndroid(t *testing.T) {
 	if err := d.InstallPackage(ctx, []string{testAPK}); err != nil {
 		t.Fatal(err)
 	}
-	if len(pm.ran) != 2 || !strings.HasPrefix(pm.ran[0], "pm install -r -t --user current /data/local/tmp/pinky-app-") ||
-		!strings.HasPrefix(pm.ran[1], "rm -f /data/local/tmp/pinky-app-") || len(pm.pushed) != 1 {
+	if len(pm.ran) != 2 || !strings.HasPrefix(pm.ran[0], "pm install -r -t --user current /data/local/tmp/automan-app-") ||
+		!strings.HasPrefix(pm.ran[1], "rm -f /data/local/tmp/automan-app-") || len(pm.pushed) != 1 {
 		t.Fatalf("ran %q, pushed %v", pm.ran, pm.pushed)
 	}
 	if !d.appsAt.IsZero() {
@@ -125,7 +125,7 @@ func TestInstallPackageAndroid(t *testing.T) {
 			t.Fatalf("ran %q", pm.ran)
 		}
 	}
-	if !strings.Contains(pm.ran[1], " 1234 0.apk /data/local/tmp/pinky-app-") || !strings.Contains(pm.ran[2], " 1234 1.apk ") {
+	if !strings.Contains(pm.ran[1], " 1234 0.apk /data/local/tmp/automan-app-") || !strings.Contains(pm.ran[2], " 1234 1.apk ") {
 		t.Fatalf("writes %q", pm.ran[1:3])
 	}
 
@@ -136,7 +136,7 @@ func TestInstallPackageAndroid(t *testing.T) {
 	}}
 	d = pmDevice(pm)
 	err := d.InstallPackage(ctx, []string{testAPK, testAPKSplit})
-	if !errors.Is(err, driver.ErrPackage) || !strings.Contains(err.Error(), "not enough free storage for “Pinky Test”") {
+	if !errors.Is(err, driver.ErrPackage) || !strings.Contains(err.Error(), "not enough free storage for “Automan Test”") {
 		t.Fatalf("storage: %v", err)
 	}
 	if got := strings.Join(pm.ran, "\n"); !strings.Contains(got, "pm install-abandon 77") || !strings.Contains(got, "rm -f ") {
@@ -146,15 +146,15 @@ func TestInstallPackageAndroid(t *testing.T) {
 
 func TestInstallErrorAndroid(t *testing.T) {
 	for out, want := range map[string]string{
-		"Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package app.pinky.testapp signatures do not match newer version; ignoring!]": "signed with another key",
+		"Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package app.automan.testapp signatures do not match newer version; ignoring!]": "signed with another key",
 		"Failure [INSTALL_FAILED_VERSION_DOWNGRADE]":                                                  "does not install an older one",
 		"Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]":                          "Install via USB",
 		"Failure [INSTALL_FAILED_OLDER_SDK: Requires newer sdk version #36 (current version is #34)]": "newer Android",
-		"Failure [INSTALL_FAILED_SOMETHING_NEW: odd]":                                                 "The phone did not install “Pinky Test”: Failure [INSTALL_FAILED_SOMETHING_NEW: odd].",
-		"Error: java.lang.IllegalStateException\nat x":                                                "The phone did not install “Pinky Test”: Error: java.lang.IllegalStateException",
+		"Failure [INSTALL_FAILED_SOMETHING_NEW: odd]":                                                 "The phone did not install “Automan Test”: Failure [INSTALL_FAILED_SOMETHING_NEW: odd].",
+		"Error: java.lang.IllegalStateException\nat x":                                                "The phone did not install “Automan Test”: Error: java.lang.IllegalStateException",
 		"": "it gave no reason",
 	} {
-		err := installError("Pinky Test", out)
+		err := installError("Automan Test", out)
 		if !errors.Is(err, driver.ErrPackage) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", out, err, want)
 		}
@@ -165,7 +165,7 @@ func TestUninstallAndStopAndroid(t *testing.T) {
 	ctx := context.Background()
 	pm := &scriptedPM{answers: []pmAnswer{{prefix: "pm uninstall", out: "Success"}}}
 	d := pmDevice(pm)
-	if err := d.UninstallApp(ctx, "app.pinky.testapp"); err != nil {
+	if err := d.UninstallApp(ctx, "app.automan.testapp"); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.UninstallApp(ctx, "com.tencent.mm@999"); err != nil {
@@ -174,14 +174,14 @@ func TestUninstallAndStopAndroid(t *testing.T) {
 	if err := d.StopApp(ctx, "com.tencent.mm@10"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.StopApp(ctx, "app.pinky.testapp"); err != nil {
+	if err := d.StopApp(ctx, "app.automan.testapp"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		"pm uninstall --user current app.pinky.testapp",
+		"pm uninstall --user current app.automan.testapp",
 		"pm uninstall --user 999 com.tencent.mm",
 		"am force-stop --user 10 com.tencent.mm",
-		"am force-stop --user current app.pinky.testapp",
+		"am force-stop --user current app.automan.testapp",
 	}
 	if strings.Join(pm.ran, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("ran %q", pm.ran)

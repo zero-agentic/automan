@@ -3,7 +3,7 @@
 package h264enc
 
 // H.264 encoding on Windows through FFmpeg's libavcodec, called through
-// purego so Pinky builds without cgo.
+// purego so Automan builds without cgo.
 //
 // The struct offsets below are those of FFmpeg 9 (libavcodec 63, libavutil
 // 61). The loader refuses other major versions, whose layouts differ, and
@@ -28,7 +28,7 @@ const (
 	avutilMajor  = 61
 )
 
-// Offsets of the fields Pinky reads and writes, for FFmpeg 9 on 64-bit
+// Offsets of the fields Automan reads and writes, for FFmpeg 9 on 64-bit
 // Windows. They were printed with offsetof() against FFmpeg 9.0.2's own
 // headers; checkLayout verifies them at run time.
 const (
@@ -82,13 +82,13 @@ const (
 	avCodecFlagLowDelay = 1 << 19
 )
 
-// h264EncoderNames are the H.264 encoders Pinky looks for, in order. Cisco's
+// h264EncoderNames are the H.264 encoders Automan looks for, in order. Cisco's
 // OpenH264 comes first because it gives each picture back as soon as it is
 // encoded; a mirror cannot afford an encoder that holds pictures back.
 // Windows' own Media Foundation encoder is the fallback, since it needs
 // nothing but Windows' own libraries, though it holds a picture back for
 // about twelve more (see encoderOptions). x264 is not here: its licence
-// would make the whole of Pinky GPL.
+// would make the whole of Automan GPL.
 var h264EncoderNames = []string{"libopenh264", "h264_mf"}
 
 // AVRational is FFmpeg's rational number.
@@ -136,13 +136,13 @@ var (
 	ffmpegLibs = map[string]*ffmpegLib{}
 )
 
-// ffmpegDir is a folder Pinky looks for FFmpeg's libraries in.
+// ffmpegDir is a folder Automan looks for FFmpeg's libraries in.
 type ffmpegDir struct {
 	path  string // "" for the loader's own path
 	label string // for messages
 }
 
-// loadFFmpeg loads FFmpeg from the folders Pinky looks in and keeps it for
+// loadFFmpeg loads FFmpeg from the folders Automan looks in and keeps it for
 // the next call. It is safe to call more than once.
 func loadFFmpeg() (*ffmpegLib, error) {
 	dirs := ffmpegSearchDirs()
@@ -160,13 +160,13 @@ func loadFFmpeg() (*ffmpegLib, error) {
 	return l, nil
 }
 
-// ffmpegSearchDirs lists the folders to try, in order: PINKY_FFMPEG_DIR, the
+// ffmpegSearchDirs lists the folders to try, in order: AUTOMAN_FFMPEG_DIR, the
 // folder the executable is in, and then where the dynamic loader looks for
 // libraries. This is the same order internal/video uses.
 func ffmpegSearchDirs() []ffmpegDir {
 	var dirs []ffmpegDir
-	if d := os.Getenv("PINKY_FFMPEG_DIR"); d != "" {
-		dirs = append(dirs, ffmpegDir{path: d, label: d + " (PINKY_FFMPEG_DIR)"})
+	if d := os.Getenv("AUTOMAN_FFMPEG_DIR"); d != "" {
+		dirs = append(dirs, ffmpegDir{path: d, label: d + " (AUTOMAN_FFMPEG_DIR)"})
 	}
 	if exe, err := os.Executable(); err == nil {
 		if real, err := filepath.EvalSymlinks(exe); err == nil {
@@ -188,7 +188,7 @@ func dirLabels(dirs []ffmpegDir) []string {
 }
 
 // openFFmpeg loads FFmpeg's libraries from the given folders, in order, and
-// the functions Pinky calls.
+// the functions Automan calls.
 func openFFmpeg(dirs []ffmpegDir) (*ffmpegLib, error) {
 	open := func(name string) (uintptr, string, error) {
 		var errs []string
@@ -265,7 +265,7 @@ func openFFmpeg(dirs []ffmpegDir) (*ffmpegLib, error) {
 	reg(&l.av_packet_unref, hAvcodec, "av_packet_unref")
 	reg(&l.av_new_packet, hAvcodec, "av_new_packet")
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("FFmpeg in %s lacks %s; Pinky needs FFmpeg %d",
+		return nil, fmt.Errorf("FFmpeg in %s lacks %s; Automan needs FFmpeg %d",
 			strings.Join(l.dirs, ", "), strings.Join(missing, ", "), avcodecMajor)
 	}
 
@@ -278,12 +278,12 @@ func openFFmpeg(dirs []ffmpegDir) (*ffmpegLib, error) {
 		{"libavutil", l.avutil_version() >> 16, avutilMajor},
 	} {
 		if v.got != v.want {
-			return nil, fmt.Errorf("%s %d in %s; Pinky needs %s %d",
+			return nil, fmt.Errorf("%s %d in %s; Automan needs %s %d",
 				v.name, v.got, strings.Join(l.dirs, ", "), v.name, v.want)
 		}
 	}
 
-	if os.Getenv("PINKY_FFMPEG_LOG") == "" {
+	if os.Getenv("AUTOMAN_FFMPEG_LOG") == "" {
 		l.av_log_set_level(avLogQuiet)
 	} else {
 		l.av_log_set_level(avLogError)
@@ -302,7 +302,7 @@ func openFFmpeg(dirs []ffmpegDir) (*ffmpegLib, error) {
 	return l, nil
 }
 
-// swresampleMajor is libswresample's major version in FFmpeg 9. Pinky does
+// swresampleMajor is libswresample's major version in FFmpeg 9. Automan does
 // not call it, but some builds of libavcodec (BtbN's, for one) link it.
 const swresampleMajor = 7
 
@@ -310,7 +310,7 @@ const swresampleMajor = 7
 // from, when it is there. A library's dependencies are looked for on the
 // dynamic loader's own path, not in the library's folder, so a libavcodec
 // that links libswresample fails to load from a folder of its own (such as
-// PINKY_FFMPEG_DIR) unless libswresample is loaded first.
+// AUTOMAN_FFMPEG_DIR) unless libswresample is loaded first.
 func preloadSwresample(dir string) {
 	i := strings.Index(dir, " (")
 	if i > 0 {
@@ -327,7 +327,7 @@ func preloadSwresample(dir string) {
 
 // openLibrary loads a DLL. A DLL given by its full path finds the DLLs it
 // imports in its own folder first (LOAD_WITH_ALTERED_SEARCH_PATH), so
-// FFmpeg's DLLs work from a folder of their own, such as PINKY_FFMPEG_DIR.
+// FFmpeg's DLLs work from a folder of their own, such as AUTOMAN_FFMPEG_DIR.
 func openLibrary(path string) (uintptr, error) {
 	var flags uintptr
 	if filepath.IsAbs(path) {
@@ -358,11 +358,11 @@ func (l *ffmpegLib) h264Encoder() (unsafe.Pointer, string, error) {
 // clear error rather than corrupting memory later.
 func (l *ffmpegLib) checkLayout() error {
 	bad := func(what string) error {
-		return fmt.Errorf("FFmpeg in %s has an unexpected %s layout; Pinky supports FFmpeg 9.0 on 64-bit systems",
+		return fmt.Errorf("FFmpeg in %s has an unexpected %s layout; Automan supports FFmpeg 9.0 on 64-bit systems",
 			strings.Join(l.dirs, ", "), what)
 	}
 	if unsafe.Sizeof(uintptr(0)) != 8 {
-		return errors.New("Pinky's FFmpeg bindings need a 64-bit system")
+		return errors.New("Automan's FFmpeg bindings need a 64-bit system")
 	}
 
 	f := l.av_frame_alloc()

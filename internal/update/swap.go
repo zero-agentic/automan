@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// A swap is staged in a work folder next to what it replaces (Pinky.app on
+// A swap is staged in a work folder next to what it replaces (Automan.app on
 // macOS, the install folder on Windows), so that moving things in and out
 // is a rename on one volume. The helper that swaps and the version that
 // starts afterwards talk through files in it:
@@ -23,10 +23,10 @@ import (
 //	kept          files of the person's that the helper could not put back
 //	              into the install folder (Windows): never removed
 //
-// CheckSwap reads them at each start of Pinky.
+// CheckSwap reads them at each start of Automan.
 
-// workPrefix names the work folders next to target: .Pinky.app.update-*,
-// .Pinky.update-*.
+// workPrefix names the work folders next to target: .Automan.app.update-*,
+// .Automan.update-*.
 func workPrefix(target string) string { return "." + filepath.Base(target) + ".update-" }
 
 // pendingSwap is what Swap leaves in the work folder for the new version.
@@ -98,7 +98,7 @@ func checkSwap(target, version string, pid int, now time.Time) *Swapped {
 
 // removeSoon removes a work folder, and keeps trying for half a minute in
 // the background while something in it is in use: on Windows, the helper's
-// copy of Pinky.exe, as the helper exits.
+// copy of Automan.exe, as the helper exits.
 func removeSoon(dir string) {
 	if os.RemoveAll(dir) == nil {
 		return

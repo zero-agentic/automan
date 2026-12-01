@@ -14,7 +14,7 @@ import (
 )
 
 // The macOS store keeps each secret as a generic password of the login
-// keychain (the file-based one), under Service and the account. Pinky.app
+// keychain (the file-based one), under Service and the account. Automan.app
 // is signed ad hoc, so it cannot use the data protection keychain, whose
 // items need a keychain-access-groups entitlement and a real signing
 // identity; nor can it attach a biometry access control to the item.
@@ -22,14 +22,14 @@ import (
 // (Touch ID, or the Mac's password), before it reads the item.
 //
 // The item's access list trusts the program that created it, as macOS
-// does by default: other programs, and a rebuilt Pinky with a new ad hoc
+// does by default: other programs, and a rebuilt Automan with a new ad hoc
 // signature, get the system's own "wants to use your confidential
 // information" prompt before they can read the PIN.
 
 func system() Store { return newKeychain(Service) }
 
 // newKeychain returns the keychain store for a service, so tests can keep
-// their items apart from Pinky's.
+// their items apart from Automan's.
 func newKeychain(service string) Store { return keychain{service: service} }
 
 type keychain struct{ service string }
@@ -314,8 +314,8 @@ func (k keychain) Save(account, secret string) error {
 	}
 	add := k.query(o, account)
 	o.set(add, s.kSecValueData, value)
-	o.set(add, s.kSecAttrLabel, o.str("Pinky ("+account+")"))
-	o.set(add, s.kSecAttrDescription, o.str("Pinky secret"))
+	o.set(add, s.kSecAttrLabel, o.str("Automan ("+account+")"))
+	o.set(add, s.kSecAttrDescription, o.str("Automan secret"))
 	status = s.SecItemAdd(add, nil)
 	if status == errSecDuplicateItem {
 		// Saved by another thread or process since the update.

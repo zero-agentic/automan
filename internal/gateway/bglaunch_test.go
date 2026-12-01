@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // blankAfterLaunch is a background display that shows no app for a while
@@ -102,7 +102,7 @@ func TestLaunchSaysTheBackgroundAppCannotBeRead(t *testing.T) {
 	if !strings.Contains(obs.Message, "The background display shows no app") {
 		t.Fatalf("observe message: %q", obs.Message)
 	}
-	if obs.Screenshot != nil || !strings.Contains(obs.Message, "No screenshot: Pinky cannot tell which app is on the screen yet") ||
+	if obs.Screenshot != nil || !strings.Contains(obs.Message, "No screenshot: Automan cannot tell which app is on the screen yet") ||
 		strings.Contains(obs.Message, "the screen changed") {
 		t.Fatalf("screenshot message: %q", obs.Message)
 	}

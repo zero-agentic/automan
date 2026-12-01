@@ -26,15 +26,15 @@ import (
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Installing the WebDriverAgent helper on a phone: `pinky helper install`.
+// Installing the WebDriverAgent helper on a phone: `automan helper install`.
 //
 // It does what the person otherwise does in Xcode, with the WDA release
-// Pinky builds for Simulators (wdaVersion, the source archive in Pinky's
+// Automan builds for Simulators (wdaVersion, the source archive in Automan's
 // WebDriverAgent folder): build the runner signed with the person's team,
-// give it Pinky's name and icon (helperbrand.go), sign the runner app
+// give it Automan's name and icon (helperbrand.go), sign the runner app
 // again with the same certificate and entitlements (branding changes
 // files its signature seals), and install it by running WDA's test once,
 // as Product › Test does, until WDA prints ServerURLHere.
@@ -45,16 +45,16 @@ import (
 // that has no profile for the helper and the phone does it ask Apple for
 // one (-allowProvisioningUpdates), unless LocalSigning says not to.
 //
-// Pinky's window runs it too (Provider.InstallHelper), with Progress and
+// Automan's window runs it too (Provider.InstallHelper), with Progress and
 // the errors' Fix codes (driver.HelperInstallError) in place of Out's
 // lines and the command line's hints.
 
 // HelperInstall is what InstallHelper installs where.
 type HelperInstall struct {
-	// Dir is Pinky's WebDriverAgent folder, which keeps the source
+	// Dir is Automan's WebDriverAgent folder, which keeps the source
 	// archive the Simulators' builds use too.
 	Dir string
-	// DiskImageDir is Pinky's folder for developer disk images, including
+	// DiskImageDir is Automan's folder for developer disk images, including
 	// a downloaded iOS 16 image when Xcode no longer ships one.
 	DiskImageDir string
 	// Phone is the phone's UDID or name; "" for the only one.
@@ -68,7 +68,7 @@ type HelperInstall struct {
 	// LocalSigning keeps Xcode to the certificates and profiles already
 	// on this Mac: it never registers the phone or makes a profile.
 	LocalSigning bool
-	// HelperOnly installs Pinky Helper even when this Pinky could install
+	// HelperOnly installs Automan Helper even when this Automan could install
 	// its iPhone app to host WebDriverAgent (appinstall.go).
 	HelperOnly bool
 	// Out gets what InstallHelper does, for the person.
@@ -106,11 +106,11 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 	}
 	progress(driver.HelperPreparing)
 	if runtime.GOOS != "darwin" {
-		return helperErr(driver.HelperFixXcode, errors.New("installing Pinky on the iPhone needs a Mac with Xcode"), "")
+		return helperErr(driver.HelperFixXcode, errors.New("installing Automan on the iPhone needs a Mac with Xcode"), "")
 	}
 	x, err := findXcode()
 	if err != nil {
-		return helperErr(driver.HelperFixXcode, fmt.Errorf("installing Pinky on the iPhone needs Xcode: %w", err), "")
+		return helperErr(driver.HelperFixXcode, fmt.Errorf("installing Automan on the iPhone needs Xcode: %w", err), "")
 	}
 	team := strings.ToUpper(strings.TrimSpace(o.Team))
 	if team != "" && !teamID.MatchString(team) {
@@ -135,8 +135,8 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 
 	// The helper already on the phone: the new one keeps its team and id.
 	runner, rerr := phoneRunner(ctx, x, ph.UDID)
-	if ph.lockdown.DeviceID != 0 && !strings.HasPrefix(runner.BundleID, "pinky.") {
-		// Use a Pinky-owned bundle for iOS 16 and leave other runners installed.
+	if ph.lockdown.DeviceID != 0 && !strings.HasPrefix(runner.BundleID, "automan.") {
+		// Use a Automan-owned bundle for iOS 16 and leave other runners installed.
 		runner = wdaRunner{}
 	}
 	switch {
@@ -178,11 +178,11 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 		fmt.Fprintf(out, "Replacing it, assuming team %s signed it; if iOS refuses, name its team with --team, or a new --bundle-id to install beside it.\n", team)
 	}
 
-	// The source: Pinky's archive of the release, downloaded once.
+	// The source: Automan's archive of the release, downloaded once.
 	if err := os.MkdirAll(o.Dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.MkdirTemp("", "pinky-helper-")
+	tmp, err := os.MkdirTemp("", "automan-helper-")
 	if err != nil {
 		return err
 	}
@@ -228,11 +228,11 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 	progress(driver.HelperBuilding)
 	tail, err := xr.run(ctx, driver.HelperBuilding, build(false), nil)
 	if err != nil && ctx.Err() == nil && !o.LocalSigning && needsProvisioning(tail) {
-		fmt.Fprintln(out, "No profile on this Mac signs Pinky on the iPhone for this phone; letting Xcode get one from Apple (it may register the phone with your team).")
+		fmt.Fprintln(out, "No profile on this Mac signs Automan on the iPhone for this phone; letting Xcode get one from Apple (it may register the phone with your team).")
 		tail, err = xr.run(ctx, driver.HelperBuilding, build(true), nil)
 	}
 	if err != nil {
-		return xcodeFailed(ctx, "building Pinky on the iPhone", err, tail, logPath, o.LocalSigning)
+		return xcodeFailed(ctx, "building Automan on the iPhone", err, tail, logPath, o.LocalSigning)
 	}
 	products := filepath.Join(dd, "Build", "Products")
 	app := runnerAppIn(products)
@@ -241,10 +241,10 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 	}
 	profile, err := embeddedProfile(app)
 	if err != nil {
-		return fmt.Errorf("reading the profile Xcode signed Pinky on the iPhone with: %w", err)
+		return fmt.Errorf("reading the profile Xcode signed Automan on the iPhone with: %w", err)
 	}
 	if !profile.runsOn(ph.UDID) {
-		e := helperErr(driver.HelperFixSigning, fmt.Errorf("the profile Xcode signed Pinky on the iPhone with, %q, does not include %s", profile.Name, ph.Name), logPath)
+		e := helperErr(driver.HelperFixSigning, fmt.Errorf("the profile Xcode signed Automan on the iPhone with, %q, does not include %s", profile.Name, ph.Name), logPath)
 		if o.LocalSigning {
 			e.Hint = "Run this without --local-signing, or add the phone to your team in Xcode."
 		}
@@ -254,7 +254,7 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 		// Brand the signed build before the legacy packager replaces its
 		// host executable and signs the complete app again.
 		if _, err := brandLegacyRunner(ctx, x, app); err != nil {
-			return fmt.Errorf("giving the iOS 16 app Pinky's name and icon: %w", err)
+			return fmt.Errorf("giving the iOS 16 app Automan's name and icon: %w", err)
 		}
 		if err := resignApp(ctx, x, app); err != nil {
 			return fmt.Errorf("signing the branded iOS 16 app: %w", err)
@@ -268,16 +268,16 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 		return nil
 	}
 
-	// Pinky's name and icon, then the signature again.
+	// Automan's name and icon, then the signature again.
 	if _, err := brandRunner(ctx, x, app); err != nil {
-		return fmt.Errorf("giving the app Pinky's name and icon: %w", err)
+		return fmt.Errorf("giving the app Automan's name and icon: %w", err)
 	}
 	if err := resignApp(ctx, x, app); err != nil {
-		return fmt.Errorf("signing Pinky on the iPhone again: %w", err)
+		return fmt.Errorf("signing Automan on the iPhone again: %w", err)
 	}
 
-	// Pinky's iPhone app hosting WDA in place of the helper, when this
-	// Pinky has the app's kit (appinstall.go); the helper otherwise.
+	// Automan's iPhone app hosting WDA in place of the helper, when this
+	// Automan has the app's kit (appinstall.go); the helper otherwise.
 	if !o.HelperOnly {
 		start := func(args []string) (string, error) {
 			run, cancel := context.WithTimeout(ctx, helperStartTimeout)
@@ -293,15 +293,15 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 				progress(s)
 			},
 			testArgs: func(xctestrun string) []string {
-				fmt.Fprintf(out, "Installing Pinky on %s and starting WebDriverAgent in it once. Keep the phone unlocked; if it asks for its passcode to allow automation, enter it there.\n", ph.Name)
+				fmt.Fprintf(out, "Installing Automan on %s and starting WebDriverAgent in it once. Keep the phone unlocked; if it asks for its passcode to allow automation, enter it there.\n", ph.Name)
 				progress(driver.HelperInstalling)
 				return helperTestArgs(xctestrun, ph.UDID, filepath.Join(tmp, "run-app"))
 			},
 			start: start})
 		switch {
 		case err == nil:
-			fmt.Fprintf(out, "Installed Pinky (%s) on %s; WebDriverAgent answered in it and was stopped again.\n", id, ph.Name)
-			fmt.Fprintf(out, "Its signature lasts until %s. Pinky starts WebDriverAgent in it whenever it opens the phone.\n", helperDate(appProfile.Expires))
+			fmt.Fprintf(out, "Installed Automan (%s) on %s; WebDriverAgent answered in it and was stopped again.\n", id, ph.Name)
+			fmt.Fprintf(out, "Its signature lasts until %s. Automan starts WebDriverAgent in it whenever it opens the phone.\n", helperDate(appProfile.Expires))
 			if lite {
 				fmt.Fprint(out, liteNextStep(ph.Name))
 			}
@@ -311,7 +311,7 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 			return ctx.Err()
 		case errors.Is(err, errNoKit):
 		default:
-			fmt.Fprintf(out, "Could not install Pinky's iPhone app to host WebDriverAgent (%v); installing %q instead.\n", err, helperDisplayName)
+			fmt.Fprintf(out, "Could not install Automan's iPhone app to host WebDriverAgent (%v); installing %q instead.\n", err, helperDisplayName)
 		}
 	}
 
@@ -324,7 +324,7 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 	if err != nil {
 		if errors.Is(err, errHelperUp) {
 			fmt.Fprintf(out, "Installed %q on %s; WebDriverAgent answered and was stopped again.\n", helperDisplayName, ph.Name)
-			fmt.Fprintf(out, "Its signature lasts until %s. Pinky starts it whenever it opens the phone.\n", helperDate(profile.Expires))
+			fmt.Fprintf(out, "Its signature lasts until %s. Automan starts it whenever it opens the phone.\n", helperDate(profile.Expires))
 			installs.note(ph.UDID, helperRecord{Team: team, BundleID: bid, Expires: profile.Expires})
 			return nil
 		}
@@ -336,12 +336,12 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 			}
 			return helperErr(fix, fmt.Errorf("WebDriverAgent did not answer within %s of starting on %s", helperStartTimeout, ph.Name), logPath)
 		}
-		return xcodeFailed(ctx, "installing and starting Pinky on the iPhone", err, tail, logPath, o.LocalSigning)
+		return xcodeFailed(ctx, "installing and starting Automan on the iPhone", err, tail, logPath, o.LocalSigning)
 	}
 	return helperErr(helperFix(tail), fmt.Errorf("WebDriverAgent's test ended before it answered: %s", xcodeErrors(tail)), logPath)
 }
 
-// helperInstalls remembers, in Pinky's WebDriverAgent folder, the team and
+// helperInstalls remembers, in Automan's WebDriverAgent folder, the team and
 // bundle id of the helper installed on each phone, as devicectl tells
 // neither of a phone on Wi-Fi.
 type helperInstalls struct{ dir string }
@@ -417,7 +417,7 @@ func appIDTeam(appID string) string {
 // helperBundleID is the bundle id to build the helper with: the one asked
 // for, else the phone's helper's when it is the team's (iOS replaces an
 // app only with one of the same team) or its team is unknown, else one of
-// Pinky's for the team.
+// Automan's for the team.
 func helperBundleID(want, team string, r wdaRunner) string {
 	if want != "" {
 		return strings.TrimSuffix(strings.TrimSpace(want), ".xctrunner")
@@ -425,7 +425,7 @@ func helperBundleID(want, team string, r wdaRunner) string {
 	if r.BundleID != "" && (r.AppID == "" || appIDTeam(r.AppID) == team) {
 		return strings.TrimSuffix(r.BundleID, ".xctrunner")
 	}
-	return "pinky." + strings.ToLower(team) + ".WebDriverAgentRunner"
+	return "automan." + strings.ToLower(team) + ".WebDriverAgentRunner"
 }
 
 // phoneRunner is the helper installed on a phone: read over usbmuxd, with
@@ -449,7 +449,7 @@ func phoneRunner(ctx context.Context, x xcode, udid string) (wdaRunner, error) {
 // devicectlRunner is the helper among a phone's apps as devicectl lists
 // them.
 func devicectlRunner(ctx context.Context, x xcode, udid string) (wdaRunner, error) {
-	f, err := os.CreateTemp("", "pinky-apps-*.json")
+	f, err := os.CreateTemp("", "automan-apps-*.json")
 	if err != nil {
 		return wdaRunner{}, err
 	}
@@ -470,7 +470,7 @@ func devicectlRunner(ctx context.Context, x xcode, udid string) (wdaRunner, erro
 // parseDeviceApps picks the helper in devicectl's JSON list of a phone's
 // apps as pickRunnerApp does: a test runner built from WebDriverAgent's
 // runner target (its folder is WebDriverAgentRunner-Runner.app, whatever
-// its name on the phone), Pinky's own first.
+// its name on the phone), Automan's own first.
 func parseDeviceApps(b []byte) (wdaRunner, error) {
 	var doc struct {
 		Result struct {
@@ -490,7 +490,7 @@ func parseDeviceApps(b []byte) (wdaRunner, error) {
 			!strings.Contains(strings.ToLower(a.BundleID+" "+a.Name+" "+a.URL), "webdriveragentrunner") {
 			continue
 		}
-		if best.BundleID == "" || strings.Contains(strings.ToLower(a.BundleID), "pinky") {
+		if best.BundleID == "" || strings.Contains(strings.ToLower(a.BundleID), "automan") {
 			best = wdaRunner{BundleID: a.BundleID}
 		}
 	}
@@ -507,7 +507,7 @@ type helperPhone struct {
 
 // listPhones lists the iPhones and iPads paired with this Mac.
 func listPhones(ctx context.Context, x xcode) ([]helperPhone, error) {
-	f, err := os.CreateTemp("", "pinky-devices-*.json")
+	f, err := os.CreateTemp("", "automan-devices-*.json")
 	if err != nil {
 		return nil, err
 	}
@@ -749,7 +749,7 @@ func (r xcodeRunner) run(ctx context.Context, step driver.HelperStep, args, env 
 	cmd.Env = append(r.x.env(), env...)
 	cmd.Stdout = io.MultiWriter(r.log, tail, mark, waiting)
 	cmd.Stderr = cmd.Stdout
-	// Its own process group: a Ctrl-C reaches Pinky, which stops it with
+	// Its own process group: a Ctrl-C reaches Automan, which stops it with
 	// SIGTERM; on SIGINT a test run collects diagnostics for minutes.
 	ownGroup(cmd)
 	if err := cmd.Start(); err != nil {
@@ -866,7 +866,7 @@ func helperHintFor(fix string, local bool) string {
 	case driver.HelperFixDeveloperMode:
 		return "Turn on Developer Mode in Settings › Privacy & Security › Developer Mode (the phone restarts), then run this again."
 	case driver.HelperFixOtherTeam:
-		return "Another team signed Pinky Helper on the phone, and iOS replaces an app only with one of its team. Name that team with --team, or a new --bundle-id to install beside it."
+		return "Another team signed Automan Helper on the phone, and iOS replaces an app only with one of its team. Name that team with --team, or a new --bundle-id to install beside it."
 	case driver.HelperFixTrust:
 		return "On the phone, trust your developer certificate in Settings › General › VPN & Device Management, then run this again."
 	case driver.HelperFixPasscode:
@@ -877,9 +877,9 @@ func helperHintFor(fix string, local bool) string {
 		return "Add your Apple ID in Xcode › Settings › Accounts, or name another team with --team."
 	case driver.HelperFixSigning:
 		if local {
-			return "Xcode found no way to sign Pinky on the iPhone for this phone. Run this without --local-signing to let Xcode get a profile, or check your team in Xcode › Settings › Accounts."
+			return "Xcode found no way to sign Automan on the iPhone for this phone. Run this without --local-signing to let Xcode get a profile, or check your team in Xcode › Settings › Accounts."
 		}
-		return "Xcode found no way to sign Pinky on the iPhone for this phone. Check your team in Xcode › Settings › Accounts, and that the phone is added to it."
+		return "Xcode found no way to sign Automan on the iPhone for this phone. Check your team in Xcode › Settings › Accounts, and that the phone is added to it."
 	case driver.HelperFixDownload:
 		return "Check the internet connection, then run this again."
 	}
@@ -908,7 +908,7 @@ func embeddedProfile(app string) (provisioningProfile, error) {
 // entitlements Xcode signed it with. The frameworks and the test bundle
 // inside keep their own signatures: branding changes none of them.
 func resignApp(ctx context.Context, x xcode, app string) error {
-	tmp, err := os.MkdirTemp("", "pinky-cert-")
+	tmp, err := os.MkdirTemp("", "automan-cert-")
 	if err != nil {
 		return err
 	}

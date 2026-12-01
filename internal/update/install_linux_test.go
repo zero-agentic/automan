@@ -14,17 +14,17 @@ import (
 )
 
 // These tests update an install folder of the release's archive on Linux
-// with the real helper operations: a shell script stands in for pinky.
+// with the real helper operations: a shell script stands in for automan.
 
-// fakePinky is a pinky of version v: `version` says it, and a start writes
-// launched and started into $PINKY_TEST_WORK, as the app does, unless it
+// fakeAutoman is a automan of version v: `version` says it, and a start writes
+// launched and started into $AUTOMAN_TEST_WORK, as the app does, unless it
 // crashes.
-func fakePinky(v string, crash bool) string {
-	run := `echo $$ > "$PINKY_TEST_WORK/launched"; touch "$PINKY_TEST_WORK/started"; sleep 1`
+func fakeAutoman(v string, crash bool) string {
+	run := `echo $$ > "$AUTOMAN_TEST_WORK/launched"; touch "$AUTOMAN_TEST_WORK/started"; sleep 1`
 	if crash {
 		run = "exit 3"
 	}
-	return "#!/bin/sh\ncase \"$1\" in version) echo pinky " + v + ";; *) " + run + ";; esac\n"
+	return "#!/bin/sh\ncase \"$1\" in version) echo automan " + v + ";; *) " + run + ";; esac\n"
 }
 
 type tarEntry struct {
@@ -70,27 +70,27 @@ func writeArchive(t *testing.T, path string, entries []tarEntry) {
 // release is the archive of version v, as the release pipeline makes it.
 func release(t *testing.T, v string, crash bool) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "pinky-"+v+"-linux-amd64.tar.gz")
+	path := filepath.Join(t.TempDir(), "automan-"+v+"-linux-amd64.tar.gz")
 	writeArchive(t, path, []tarEntry{
-		{name: "pinky", body: fakePinky(v, crash), mode: 0o755},
-		{name: "pinky-android.apk", body: "apk " + v},
+		{name: "automan", body: fakeAutoman(v, crash), mode: 0o755},
+		{name: "automan-android.apk", body: "apk " + v},
 		{name: "lib/libavutil.so.61", body: "ffmpeg " + v, mode: 0o755},
-		{name: fileList, body: "lib\npinky\npinky-android.apk\n", mode: 0o600},
+		{name: fileList, body: "lib\nautoman\nautoman-android.apk\n", mode: 0o600},
 	})
 	return path
 }
 
 // installed is an install folder of 2026.1107.1, unpacked from its
-// archive, with a file and a folder of the person's next to pinky.
+// archive, with a file and a folder of the person's next to automan.
 func installed(t *testing.T) (dir, exe string) {
 	t.Helper()
-	dir = filepath.Join(t.TempDir(), "Pinky")
+	dir = filepath.Join(t.TempDir(), "Automan")
 	if err := unpackArchive(release(t, "2026.1107.1", false), dir); err != nil {
 		t.Fatal(err)
 	}
 	writeTree(t, dir, map[string]string{"notes.txt": "the person's", "photos/beach.jpg": "the person's"})
 	time.Sleep(20 * time.Millisecond) // so that a later move shows in the ctimes
-	return dir, filepath.Join(dir, "pinky")
+	return dir, filepath.Join(dir, "automan")
 }
 
 // personal is when the person's file and folder in an install folder
@@ -108,7 +108,7 @@ func personal(t *testing.T, dir string) map[string]syscall.Timespec {
 	return out
 }
 
-// untouched checks that the person's file and folder never moved: Pinky
+// untouched checks that the person's file and folder never moved: Automan
 // moves only the entries that the archive's file list names (MyGo's
 // contract), even for a moment.
 func untouched(t *testing.T, dir string, before map[string]syscall.Timespec) {
@@ -145,7 +145,7 @@ func TestUnpackArchive(t *testing.T) {
 	for name, entries := range map[string][]tarEntry{
 		"a path out of the folder": {{name: "../evil", body: "x"}},
 		"an absolute path":         {{name: "/tmp/evil", body: "x"}},
-		"a link":                   {{name: "pinky", body: "/bin/sh", kind: tar.TypeSymlink}},
+		"a link":                   {{name: "automan", body: "/bin/sh", kind: tar.TypeSymlink}},
 	} {
 		path := filepath.Join(t.TempDir(), "a.tar.gz")
 		writeArchive(t, path, entries)
@@ -157,10 +157,10 @@ func TestUnpackArchive(t *testing.T) {
 	if err := unpackArchive(release(t, "2026.1107.2", false), dir); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "pinky")); err != nil || fi.Mode().Perm() != 0o755 {
-		t.Errorf("pinky: %v %v", fi, err)
+	if fi, err := os.Stat(filepath.Join(dir, "automan")); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("automan: %v %v", fi, err)
 	}
-	if v, err := exeVersion(filepath.Join(dir, "pinky")); err != nil || v != "2026.1107.2" {
+	if v, err := exeVersion(filepath.Join(dir, "automan")); err != nil || v != "2026.1107.2" {
 		t.Errorf("exeVersion = %q, %v", v, err)
 	}
 }
@@ -168,28 +168,28 @@ func TestUnpackArchive(t *testing.T) {
 func TestArchiveStage(t *testing.T) {
 	dir, exe := installed(t)
 	st := stageRelease(t, dir, exe, "2026.1107.2", false)
-	if filepath.Dir(st.work) != filepath.Dir(dir) || !strings.HasPrefix(filepath.Base(st.work), ".Pinky.update-") {
+	if filepath.Dir(st.work) != filepath.Dir(dir) || !strings.HasPrefix(filepath.Base(st.work), ".Automan.update-") {
 		t.Errorf("work folder %s", st.work)
 	}
-	if got := readTree(t, st.files)["pinky-android.apk"]; got != "apk 2026.1107.2" {
+	if got := readTree(t, st.files)["automan-android.apk"]; got != "apk 2026.1107.2" {
 		t.Errorf("staged apk %q", got)
 	}
-	if data, _ := os.ReadFile(st.helper); string(data) != fakePinky("2026.1107.1", false) {
-		t.Error("the helper is not a copy of the running pinky")
+	if data, _ := os.ReadFile(st.helper); string(data) != fakeAutoman("2026.1107.1", false) {
+		t.Error("the helper is not a copy of the running automan")
 	}
 	st.Discard()
 	if exists(st.work) {
 		t.Error("Discard left the work folder")
 	}
 
-	// An archive without pinky is not staged.
+	// An archive without automan is not staged.
 	bad := filepath.Join(t.TempDir(), "bad.tar.gz")
 	writeArchive(t, bad, []tarEntry{{name: "adb", body: "x"}, {name: fileList, body: "adb\n"}})
 	in, _ := NewInstaller(archiveLocation(exe, writableDir), "", nil)
 	if _, err := in.Stage(context.Background(), bad, Release{Feed: Feed{Version: "2026.1107.2"}}); err == nil {
-		t.Error("an archive without pinky is staged")
+		t.Error("an archive without automan is staged")
 	}
-	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), ".Pinky.update-*")); len(m) != 0 {
+	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), ".Automan.update-*")); len(m) != 0 {
 		t.Errorf("work folders left: %v", m)
 	}
 }
@@ -201,20 +201,20 @@ func TestArchiveSwapNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readTree(t, dir)
-	if got["pinky-android.apk"] != "apk 2026.1107.2" || got["lib/libavutil.so.61"] != "ffmpeg 2026.1107.2" {
+	if got["automan-android.apk"] != "apk 2026.1107.2" || got["lib/libavutil.so.61"] != "ffmpeg 2026.1107.2" {
 		t.Errorf("after SwapNow: %v", got)
 	}
 	untouched(t, dir, before)
 	if v, err := exeVersion(exe); err != nil || v != "2026.1107.2" {
-		t.Errorf("pinky says %q, %v", v, err)
+		t.Errorf("automan says %q, %v", v, err)
 	}
-	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), ".Pinky.update-*")); len(m) != 0 {
+	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), ".Automan.update-*")); len(m) != 0 {
 		t.Errorf("work folders left: %v", m)
 	}
 }
 
 // helperRun swaps in version v with the real helper operations, as if
-// Pinky (a process that has exited) had staged it and quit; before is
+// Automan (a process that has exited) had staged it and quit; before is
 // personal before.
 func helperRun(t *testing.T, v string, crash bool) (dir string, st *stagedArchive, before map[string]syscall.Timespec, err error) {
 	t.Helper()
@@ -232,8 +232,8 @@ func helperRun(t *testing.T, v string, crash bool) (dir string, st *stagedArchiv
 		t.Fatal(err)
 	}
 	job := filepath.Join(st.work, "job.json")
-	if err := writeJob(job, helperJob{PID: quit.Process.Pid, Dir: dir, Exe: "pinky", Setup: st.files, Version: v,
-		Env: []string{"PINKY_TEST_WORK=" + st.work}, Log: filepath.Join(t.TempDir(), "update.log"), Wait: 5 * time.Second, Listed: true}); err != nil {
+	if err := writeJob(job, helperJob{PID: quit.Process.Pid, Dir: dir, Exe: "automan", Setup: st.files, Version: v,
+		Env: []string{"AUTOMAN_TEST_WORK=" + st.work}, Log: filepath.Join(t.TempDir(), "update.log"), Wait: 5 * time.Second, Listed: true}); err != nil {
 		t.Fatal(err)
 	}
 	return dir, st, before, RunHelper(job)
@@ -244,7 +244,7 @@ func TestArchiveHelperUpdates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readTree(t, dir); got["pinky-android.apk"] != "apk 2026.1107.2" {
+	if got := readTree(t, dir); got["automan-android.apk"] != "apk 2026.1107.2" {
 		t.Errorf("after the update: %v", got)
 	}
 	untouched(t, dir, before)
@@ -258,12 +258,12 @@ func TestArchiveHelperRollsBack(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "didn't start") {
 		t.Fatalf("RunHelper = %v", err)
 	}
-	if got := readTree(t, dir); got["pinky-android.apk"] != "apk 2026.1107.1" {
+	if got := readTree(t, dir); got["automan-android.apk"] != "apk 2026.1107.1" {
 		t.Errorf("after the rollback: %v", got)
 	}
 	untouched(t, dir, before)
-	if v, err := exeVersion(filepath.Join(dir, "pinky")); err != nil || v != "2026.1107.1" {
-		t.Errorf("pinky says %q, %v", v, err)
+	if v, err := exeVersion(filepath.Join(dir, "automan")); err != nil || v != "2026.1107.1" {
+		t.Errorf("automan says %q, %v", v, err)
 	}
 	// The helper started the old version again.
 	for deadline := time.Now().Add(5 * time.Second); !exists(filepath.Join(st.work, "started")); time.Sleep(50 * time.Millisecond) {
@@ -291,7 +291,7 @@ func TestProcessExited(t *testing.T) {
 	}
 	zombie.Wait()
 
-	p, err := startPinky("/bin/sleep", []string{"30"}, nil)
+	p, err := startAutoman("/bin/sleep", []string{"30"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

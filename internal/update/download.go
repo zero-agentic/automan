@@ -107,15 +107,15 @@ func downloadFrom(ctx context.Context, a Asset, dir string, progress func(done, 
 }
 
 // assetName is the file name a download gets: the last part of its URL's
-// path, or "pinky-update" when that is no usable name.
+// path, or "automan-update" when that is no usable name.
 func assetName(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "pinky-update"
+		return "automan-update"
 	}
 	name := path.Base(u.Path)
 	if name == "" || name == "." || name == "/" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, `\:`) {
-		return "pinky-update"
+		return "automan-update"
 	}
 	return name
 }

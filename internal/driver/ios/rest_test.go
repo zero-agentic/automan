@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // restLink is a link on a tunnel with nothing behind it, which Close stops.
@@ -123,7 +123,7 @@ func TestDeviceWakeFails(t *testing.T) {
 	}
 }
 
-// fakeRun is a runner Pinky started; stopped reports whether stop ran.
+// fakeRun is a runner Automan started; stopped reports whether stop ran.
 func fakeRun() (*wdaRun, *atomic.Bool) {
 	stopped := new(atomic.Bool)
 	done := make(chan struct{})
@@ -213,7 +213,7 @@ func TestWDADeviceIdleKeepsRunner(t *testing.T) {
 	}
 }
 
-// A runner Pinky did not start (Xcode's) is never touched.
+// A runner Automan did not start (Xcode's) is never touched.
 func TestWDADeviceTheirsNeverRests(t *testing.T) {
 	f := &fakeWDA{}
 	d := idleWDA(t, f, nil)
@@ -221,6 +221,6 @@ func TestWDADeviceTheirsNeverRests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d.restIfIdle(time.Now().Add(2 * restIdle)) {
-		t.Fatal("ended the session on a runner that is not Pinky's")
+		t.Fatal("ended the session on a runner that is not Automan's")
 	}
 }

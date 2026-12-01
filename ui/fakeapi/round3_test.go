@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 func TestFeatures(t *testing.T) {
@@ -42,7 +42,7 @@ func TestPairingByQRCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if qr := pg.QR(); !strings.HasPrefix(qr, "WIFI:T:ADB;S:pinky-") || !strings.HasSuffix(qr, ";;") {
+	if qr := pg.QR(); !strings.HasPrefix(qr, "WIFI:T:ADB;S:automan-") || !strings.HasSuffix(qr, ";;") {
 		t.Errorf("QR text %q", qr)
 	}
 	done := make(chan driver.Info, 1)
@@ -186,7 +186,7 @@ func TestExportHistory(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), "Reply to Sam about Saturday") || strings.Contains(string(data), "lunch") {
 		t.Errorf("report %s: %v\n%s", path, err, data)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "pinky-history.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "automan-history.json")); err != nil {
 		t.Error(err)
 	}
 }

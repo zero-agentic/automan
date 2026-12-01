@@ -12,9 +12,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // guideOS is the system the steps are for; tests change it.
@@ -35,7 +35,7 @@ const (
 	iphonePlug           // plug it in
 	iphoneTrust          // tap Trust
 	iphoneDevMode        // turn on Developer Mode
-	iphonePrepare        // Pinky mounts the developer disk image
+	iphonePrepare        // Automan mounts the developer disk image
 	iphoneReady
 )
 
@@ -126,7 +126,7 @@ func (a *app) iphoneHost(c *mg.Context) driver.HostCheck {
 
 // addIPhoneSteps walks the person through connecting an iPhone over USB:
 // what the computer needs (Windows, Linux), plugging it in, trusting the
-// computer, Developer Mode and Pinky's own preparation, with what to do on
+// computer, Developer Mode and Automan's own preparation, with what to do on
 // the iPhone at each step and why a step is stuck.
 func (a *app) addIPhoneSteps(c *mg.Context) {
 	p := pal(c)
@@ -142,7 +142,7 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 	cur := iphoneStep(d, host)
 	heading(c, locales.AddPhoneIPhoneTitle(), locales.AddPhoneIPhoneDetail())
 	a.foundBox(c)
-	// Which steps need the cable, while Pinky also uses iPhones over Wi-Fi.
+	// Which steps need the cable, while Automan also uses iPhones over Wi-Fi.
 	usbOnly := d != nil && usbOnlyIPhone(d.Info.OSVersion)
 	wifi := a.settings.IOSWiFi && !usbOnly
 	onWiFi := d != nil && d.Info.Connection == "wifi"
@@ -229,7 +229,7 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 			guideText(c, locales.AddPhoneIPhoneStepTrustDetail())
 			if wifi {
 				guideNote(c, locales.AddPhoneIPhoneStepTrustCable())
-				// Pinky turns on the phone's Wi-Fi connection once it
+				// Automan turns on the phone's Wi-Fi connection once it
 				// trusts this computer (internal/driver/ios/wifiallow.go).
 				guideNote(c, locales.AddPhoneIPhoneStepTrustWiFiOn())
 			}
@@ -238,7 +238,7 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 		row(iphoneDevMode, locales.AddPhoneIPhoneStepDevMode(), func() {
 			guideText(c, locales.AddPhoneIPhoneStepDevModeDetail())
 			if onWiFi {
-				// Only a cable lets Pinky make the hidden switch appear.
+				// Only a cable lets Automan make the hidden switch appear.
 				guideNote(c, locales.AddPhoneIPhoneDevModeWiFiNote(d.Info.Name))
 			} else {
 				guideNote(c, locales.AddPhoneIPhoneStepDevModeNote())
@@ -264,14 +264,14 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 				guideProblem(c, locales.LostHotspotTitle(d.Info.Name), locales.LostHotspotDetail(d.Info.Name))
 			case driver.SetupUnlock:
 				if lockedOnWiFi(*d) {
-					// Pinky connects to it over Wi-Fi once it is unlocked.
+					// Automan connects to it over Wi-Fi once it is unlocked.
 					guideWaiting(c, locales.AddPhoneIPhoneUnlockWiFi(d.Info.Name))
 				} else {
 					guideProblem(c, locales.AddPhoneIPhoneStepUnlock(), "")
 				}
 			case driver.SetupMediaInUse:
 				// An app holds the camera or microphone: nothing to set
-				// up, and Pinky connects once it lets go.
+				// up, and Automan connects once it lets go.
 				title, text, note := setupWords(*d, d.Info.Setup, a.canInstallHelper())
 				guideProblem(c, title, text)
 				guideWaiting(c, note)
@@ -303,7 +303,7 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 					a.mirrorOffer(c, d.Info.OSVersion)
 					break
 				}
-				// Apple's image comes with Xcode; Pinky does not ship it.
+				// Apple's image comes with Xcode; Automan does not ship it.
 				if guideOS == "darwin" {
 					guideProblem(c, locales.AddPhoneIPhoneNoImageTitle(), locales.AddPhoneIPhoneNoImageMac())
 					mg.Row(c).Children(func() {
@@ -331,7 +331,7 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 					})
 				}
 				// The person chose to offer the third-party copy too when
-				// Apple refuses Xcode's image or one in Pinky's folder, only
+				// Apple refuses Xcode's image or one in Automan's folder, only
 				// on a click.
 				if refusedOffersMirror(d.Info.DiskImage) {
 					a.mirrorOffer(c, d.Info.OSVersion)
@@ -339,8 +339,8 @@ func (a *app) addIPhoneSteps(c *mg.Context) {
 				guideNote(c, note)
 			case driver.SetupInstallHelper:
 				// Driven through the helper, which is missing or ran out:
-				// nothing for Pinky to retry (checkup_iphone.go).
-				// On a Mac with Xcode, Pinky installs it from here.
+				// nothing for Automan to retry (checkup_iphone.go).
+				// On a Mac with Xcode, Automan installs it from here.
 				title, text, _ := setupWords(*d, d.Info.Setup, a.canInstallHelper())
 				if !a.helperRunning(d.Info.ID) {
 					guideProblem(c, title, text)

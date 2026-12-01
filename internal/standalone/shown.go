@@ -9,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/gwtext"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gwtext"
 )
 
 // The gateway words steps, approvals and status lines in English, for
@@ -18,7 +18,7 @@ import (
 // person's language: each command may name the language the screens show
 // ("locale": "zh-Hans", "ja", "en"), and the state and the history then
 // carry the gateway's words in it beside the English (the *Shown fields),
-// as desktop Pinky says them (internal/gwtext). A core serves the screens
+// as desktop Automan says them (internal/gwtext). A core serves the screens
 // of one app, so the language is the core's, the last one a command named.
 //
 // Not on the iPhone (shown_ios.go): its app names no language yet, and the

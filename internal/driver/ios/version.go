@@ -34,19 +34,19 @@ func (v osVersion) String() string {
 	return fmt.Sprintf("%d.%d", v.Major, v.Minor)
 }
 
-// Which way Pinky drives a phone, by its iOS version.
+// Which way Automan drives a phone, by its iOS version.
 //
 //   - iOS 27 and later: CoreDevice's screen stream and HID input, the
 //     protocol behind Xcode's Device Hub ("coredevice").
 //   - iOS 17.4 to 26: the same tunnel and developer services, but the phone
 //     refuses the screen stream and HID input (CoreDeviceError 9021; Xcode
-//     27 shares only iOS 27 screens too). Pinky drives these through the
+//     27 shares only iOS 27 screens too). Automan drives these through the
 //     WebDriverAgent helper when it is installed ("wda"), and otherwise
 //     through the accessibility inspector, with screenshots for the picture
 //     ("accessibility").
-//   - iOS 17.0 to 17.3: Xcode starts WebDriverAgent. Pinky connects to it
+//   - iOS 17.0 to 17.3: Xcode starts WebDriverAgent. Automan connects to it
 //     over USB without starting a RemotePairing tunnel of its own.
-//   - iOS 16: Pinky can also start WebDriverAgent over lockdown once a
+//   - iOS 16: Automan can also start WebDriverAgent over lockdown once a
 //     compatible developer disk image is mounted.
 type pathKind int
 
@@ -72,7 +72,7 @@ const (
 // minLegacy is the first iOS with the lockdown tunnel (CoreDeviceProxy).
 var minLegacy = osVersion{Major: 17, Minor: 4}
 
-// pathFor says how Pinky can drive a phone on iOS v, and when it cannot,
+// pathFor says how Automan can drive a phone on iOS v, and when it cannot,
 // why, in a sentence for the person.
 func pathFor(v osVersion) (pathKind, string) {
 	switch {
@@ -85,8 +85,8 @@ func pathFor(v osVersion) (pathKind, string) {
 	case v.Major == 16:
 		return pathLockdownWDA, ""
 	case v.Major == 0:
-		return pathUnsupported, "Pinky could not read this iPhone's iOS version."
+		return pathUnsupported, "Automan could not read this iPhone's iOS version."
 	default:
-		return pathUnsupported, fmt.Sprintf("Pinky needs iOS 16 or later; this iPhone runs iOS %s. Update it in Settings > General > Software Update.", v)
+		return pathUnsupported, fmt.Sprintf("Automan needs iOS 16 or later; this iPhone runs iOS %s. Update it in Settings > General > Software Update.", v)
 	}
 }

@@ -1,13 +1,13 @@
 # Recording size
 
-Issue #125: a person's activity history took 14 GB in a month, almost all of it task recordings. They want the activity kept but not high-quality replays. This note measures what recordings cost, compares three ways to make them smaller, and explains the one Pinky uses: **Settings › Privacy › Recording size**, Smaller (the default) or Original. Measured on 2026-11-14 on an Apple M4 Pro, macOS 27.2.
+Issue #125: a person's activity history took 14 GB in a month, almost all of it task recordings. They want the activity kept but not high-quality replays. This note measures what recordings cost, compares three ways to make them smaller, and explains the one Automan uses: **Settings › Privacy › Recording size**, Smaller (the default) or Original. Measured on 2026-11-14 on an Apple M4 Pro, macOS 27.2.
 
 ## What a recording costs now
 
 The recorder remuxes the phone's own stream into a fragmented MP4 without decoding it (gateway.md, "Screen recordings"). What a minute costs is what the phone's encoder spends on it.
 
 - **iPhone 13 mini (iOS 27, HEVC at 1136×2464, up to 60 fps):** 20 recordings of real tasks in the owner's history, 175 minutes and 2027 MB in all: **11.6 MB a minute** (1.54 Mbit/s) on average. The median recording is 10.6 MB a minute; they range from 0.3 to 30.1 by how much the screen moved. Only the sizes in the history database were read.
-- Others in the same history: an iPad Pro (HEVC 2400×1680) 6.0 MB a minute; an iPhone on iOS 26 (H.264 562×1218, encoded by Pinky from WDA's MJPEG) 2.5 MB a minute.
+- Others in the same history: an iPad Pro (HEVC 2400×1680) 6.0 MB a minute; an iPhone on iOS 26 (H.264 562×1218, encoded by Automan from WDA's MJPEG) 2.5 MB a minute.
 - **Mi 10 Pro (Android, scrcpy HEVC at 1080×2340, 90 Hz screen):** the history had no Android recording, so a test recorded Settings on a background display for 2 minutes, scrolling like a task does: a swipe, then 2 to 5 s of reading. **17.7 MB a minute** (2.36 Mbit/s), 1039 pictures.
 
 At 11.6 to 17.7 MB a minute, an hour of tasks a day for 30 days is 21 to 32 GB, which matches the issue.
@@ -28,7 +28,7 @@ At 11.6 to 17.7 MB a minute, an hour of tasks a day for 30 days is 21 to 32 GB, 
 The bit rate is a ceiling. A settled screen costs far less, which is why 800 and 1200 kbit/s come out close. Side by side with the original, at 1280 px and 800 kbit/s the smallest text in Settings reads as well as in the original, on a settled screen and in the middle of a scroll. At 960 px it is still readable but softer. Ten pictures a second follows a scroll well enough to see where it went.
 
 **(b) Ask the phone for a smaller stream while a task records.** The recorder shares the stream with the mirror the person watches, and with the screen reads:
-- iOS 27's CoreDevice stream takes no bit rate or size from Pinky.
+- iOS 27's CoreDevice stream takes no bit rate or size from Automan.
 - On Android, scrcpy's could be lowered, but the person would watch a blurrier mirror during every task.
 - The screen reads would get worse too. iOS reads text from frames of this video (`ocrvideo_device_test.go`), and Android screenshots and the Wi-Fi OCR path use the same pictures.
 
@@ -36,7 +36,7 @@ A second, smaller stream for the recorder alone would double the phone's encodin
 
 **(c) Drop the static stretches.** Phones already send no pictures while the screen is still: in the Mi 10 Pro clip, 36 of 120 seconds had none at all. Key frames were 0.2% of the bytes, and pictures under 2 KB came to 35 KB in all. There is nothing left to drop. The bytes are in the moving stretches, at the phone's full size and frame rate. Rejected: it saves nothing.
 
-## What Pinky does
+## What Automan does
 
 (a), after the task ends. The recorder is unchanged: it remuxes the phone's stream, a running task's replay plays the growing file, and the reads that vouch for what may be recorded (gateway.md) work as before. When the task's file is closed, a worker in the gateway encodes it again (`recording.Shrink` with `recording.Smaller`):
 
@@ -48,7 +48,7 @@ A second, smaller stream for the recorder alone would double the phone's encodin
 - **When the original stays:**
   - the new file is larger, as for a short, still recording;
   - the rename fails, as on Windows while a replay holds the file open;
-  - Pinky quits first. A `.part` left by a quit is removed the next time a recording is made smaller.
+  - Automan quits first. A `.part` left by a quit is removed the next time a recording is made smaller.
 - **Load:** one recording at a time, with two decoding threads. The Mi 10 Pro's 2-minute clip took 9.5 s, so a task's recording is done seconds after the task.
 
 ### Results
@@ -64,9 +64,9 @@ The iPhone estimate follows from the encoder: the same scaling and rate, with a 
 
 Most people use the replay to see what the agent did and saw: which screen, which button, what text. At 1280 px every step's text stays readable at a sixth of the size. Original is one select away for someone who wants every frame.
 
-On Linux, Pinky has no H.264 encoder (`internal/h264enc`), so recordings stay as recorded whatever the setting. The gateway logs that once.
+On Linux, Automan has no H.264 encoder (`internal/h264enc`), so recordings stay as recorded whatever the setting. The gateway logs that once.
 
 ## Left out
 
 - **Existing recordings** stay as they are; only recordings that finish from now on are made smaller. Retention removes the old ones in time. A button to shrink the history could come later.
-- **HEVC output** would be smaller still, but Windows' FFmpeg has no HEVC encoder Pinky can call, and H.264 plays everywhere a report's recording is opened.
+- **HEVC output** would be smaller still, but Windows' FFmpeg has no HEVC encoder Automan can call, and H.264 plays everywhere a report's recording is opened.

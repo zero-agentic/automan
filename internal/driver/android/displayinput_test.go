@@ -8,22 +8,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestXiaomiROMProp tells MIUI and HyperOS from other systems by their
-// version properties (DIYgod/pinky#48).
+// version properties (zero-agentic/automan#48).
 func TestXiaomiROMProp(t *testing.T) {
 	for _, tc := range []struct {
 		name, out string
 		want      bool
 	}{
-		{"HyperOS", "Mi 10 Pro\n13\n33\nMi 10 Pro\n3e8be48e\npinky-xiaomi=OS1.0.9.0\n", true},
-		{"MIUI", "Redmi Note 9\n11\n30\nRedmi Note 9\nabc\npinky-xiaomi=V125\n", true},
-		{"LineageOS on a Xiaomi phone", "Mi 10 Pro\n17\n37\nMi 10 Pro\n3e8be48e\npinky-xiaomi=\n", false},
+		{"HyperOS", "Mi 10 Pro\n13\n33\nMi 10 Pro\n3e8be48e\nautoman-xiaomi=OS1.0.9.0\n", true},
+		{"MIUI", "Redmi Note 9\n11\n30\nRedmi Note 9\nabc\nautoman-xiaomi=V125\n", true},
+		{"LineageOS on a Xiaomi phone", "Mi 10 Pro\n17\n37\nMi 10 Pro\n3e8be48e\nautoman-xiaomi=\n", false},
 		{"Pixel", "Pixel 9\n16\n36\nPixel 9\nR5CN20ABC\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

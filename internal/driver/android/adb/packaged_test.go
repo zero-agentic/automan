@@ -12,25 +12,25 @@ import (
 )
 
 // TestPackagedADB starts an adb server with the adb that a package of
-// Pinky carries, as Pinky would, and asks it for its version and devices.
+// Automan carries, as Automan would, and asks it for its version and devices.
 // The release workflow runs it for each package:
 //
-//	PINKY_ADB_APP=<Pinky.app, or the folder of an unpacked Windows or Linux package> \
+//	AUTOMAN_ADB_APP=<Automan.app, or the folder of an unpacked Windows or Linux package> \
 //	  go test -run TestPackagedADB ./internal/driver/android/adb/
 //
 // The server listens on a port of its own and is stopped at the end.
 // Outside CI it leaves USB and emulators alone (ADB_USB=0, ADB_EMU=0), so
 // that it never connects to the phones and emulators other tools use.
 func TestPackagedADB(t *testing.T) {
-	app := os.Getenv("PINKY_ADB_APP")
+	app := os.Getenv("AUTOMAN_ADB_APP")
 	if app == "" {
-		t.Skip("set PINKY_ADB_APP to a Pinky.app or the folder of an unpacked package")
+		t.Skip("set AUTOMAN_ADB_APP to a Automan.app or the folder of an unpacked package")
 	}
-	path := filepath.Join(app, pinkyFiles(runtime.GOOS)[0])
+	path := filepath.Join(app, automanFiles(runtime.GOOS)[0])
 	if fi, err := os.Stat(filepath.Join(app, "Contents")); err == nil && fi.IsDir() {
 		path = filepath.Join(app, "Contents", "Helpers", "adb")
 	}
-	t.Setenv("PINKY_HOME", t.TempDir())
+	t.Setenv("AUTOMAN_HOME", t.TempDir())
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
@@ -41,13 +41,13 @@ func TestPackagedADB(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	tool, err := check(ctx, Tool{Path: path, Source: FromPinky})
+	tool, err := check(ctx, Tool{Path: path, Source: FromAutoman})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("%s is adb %s, run from %s", path, tool.Version, tool.Path)
-	if !strings.HasSuffix(tool.Version, "-pinky") {
-		t.Errorf("version %q is not Pinky's own build", tool.Version)
+	if !strings.HasSuffix(tool.Version, "-automan") {
+		t.Errorf("version %q is not Automan's own build", tool.Version)
 	}
 	start := time.Now()
 	if err := spawnServer(ctx, tool.Path, ServerOptions{}); err != nil {

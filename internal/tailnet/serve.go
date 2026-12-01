@@ -23,7 +23,7 @@ type Serve struct {
 type ServeWeb struct {
 	// URL is where devices on the tailnet reach it, without a final slash:
 	// "https://macbook.tail1234.ts.net", or with the path it is served at,
-	// "https://macbook.tail1234.ts.net/pinky".
+	// "https://macbook.tail1234.ts.net/automan".
 	URL string
 	// Proxy is where it forwards the requests, as Tailscale keeps it:
 	// "http://127.0.0.1:7465", "localhost:7465" or "7465"; "" when it
@@ -101,7 +101,7 @@ func loopback(host string) bool {
 }
 
 // ReadServe returns what `tailscale serve` shares from this computer, with
-// Default's command line. It only reads; Pinky never changes it.
+// Default's command line. It only reads; Automan never changes it.
 func ReadServe(ctx context.Context) (Serve, error) { return Default.Serve(ctx) }
 
 // Serve returns what `tailscale serve` shares from this computer: nothing
@@ -129,7 +129,7 @@ func (r *Reader) Serve(ctx context.Context) (Serve, error) {
 }
 
 // rawServe is the part of `tailscale serve status --json` (ipn.ServeConfig)
-// Pinky reads. Foreground has what `tailscale serve` without --bg serves
+// Automan reads. Foreground has what `tailscale serve` without --bg serves
 // while it runs.
 type rawServe struct {
 	TCP map[string]*struct {

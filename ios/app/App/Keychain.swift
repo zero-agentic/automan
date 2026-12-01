@@ -7,7 +7,7 @@ enum Keychain {
     static func get(_ account: String) -> String? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Pinky.app,
+            kSecAttrService as String: Automan.app,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
         ]
@@ -21,7 +21,7 @@ enum Keychain {
     static func set(_ account: String, _ value: String) -> Bool {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Pinky.app,
+            kSecAttrService as String: Automan.app,
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(q as CFDictionary)
@@ -64,13 +64,13 @@ struct Pairing: Codable {
     #if DEBUG
     nonisolated(unsafe) private static var forgot = false
 
-    /// A debug build launched with -pinkyForgetPairing YES drops the pairing
+    /// A debug build launched with -automanForgetPairing YES drops the pairing
     /// the Keychain keeps (it outlives deleting the app), once per launch, so
     /// a test reaches the unpaired first screen.
     private static func forgetOnce() {
         guard !forgot else { return }
         forgot = true
-        if UserDefaults.standard.bool(forKey: "pinkyForgetPairing") { Keychain.set("pairing", "") }
+        if UserDefaults.standard.bool(forKey: "automanForgetPairing") { Keychain.set("pairing", "") }
     }
     #endif
 

@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // phonesPage shows the selected phone, or all of them, with the Needs you
@@ -90,7 +90,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		return
 	}
 	if a.helperRunning(d.Info.ID) {
-		// Pinky lets go of the phone while it installs the helper, which
+		// Automan lets go of the phone while it installs the helper, which
 		// would show it offline meanwhile (helper.go).
 		a.helperInstallingPage(c, d)
 		return
@@ -104,7 +104,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		return
 	}
 	if lockedOnWiFi(d) {
-		// Locked on Wi-Fi: Pinky waits until it is unlocked (wifi.go).
+		// Locked on Wi-Fi: Automan waits until it is unlocked (wifi.go).
 		mg.Column(c).AlignItems(mg.Center).Gap(sp2).MaxWidth(420).Children(func() {
 			mg.Box(c).Size(200, 420).Radius(32).Border(2, p.line2).Background(p.bg2).Center().Children(func() {
 				mg.Icon(c, icLock).FontSize(iconHero).TextColor(p.ink3)
@@ -182,7 +182,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		// which the page says as the phone's checkup does.
 		w := a.setupStep(d)
 		// An app on the iPhone holds the camera or microphone: nothing to
-		// set up or fix in Pinky, which connects once it lets go.
+		// set up or fix in Automan, which connects once it lets go.
 		mediaInUse := d.Info.Setup == driver.SetupMediaInUse && w.title != ""
 		// No higher than the stage, for the helper's teams to scroll in the
 		// room the rest leaves them: the page does not scroll.
@@ -201,7 +201,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 				// to install, why the disk image did not mount.
 				mg.Text(c, d.Info.Detail).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3).TextAlign(mg.Center)
 			}
-			// On a Mac with Xcode, Pinky installs a missing helper from
+			// On a Mac with Xcode, Automan installs a missing helper from
 			// here (helper.go), and the checkup is a link below.
 			installs := needsHelper(d) && a.helperInstall(c, d.Info.ID, d.Info.Name,
 				helperOpt{again: !d.Info.HelperExpires.IsZero(), center: true, note: true, fit: true})
@@ -732,7 +732,7 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 // phone's last picture instead of its live screen: an iPhone that no task
 // runs on and the person does not hold. While a view of an iPhone's
 // display stream is open, iOS shows screen sharing and never locks the
-// phone by itself, so All phones, Pinky's home page, would keep an idle
+// phone by itself, so All phones, Automan's home page, would keep an idle
 // iPhone awake for as long as it shows. An Android phone's tile stays
 // live: its stream (scrcpy, which does not turn the screen on) costs the
 // phone nothing, and the phone sleeps and locks as usual.

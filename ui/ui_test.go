@@ -9,11 +9,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // testApp is the client without windows: the views run in a ui.Tester,
@@ -353,7 +353,7 @@ func TestFlyout(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.waitFor(t, "an approval", func() bool { _, ok := ta.approval(); return ok })
 	tt := mg.NewTester(ta.flyoutView, 320, ta.flyoutHeight())
-	for _, want := range []string{"Needs you", "Pay $12.80", "Review", "Phones", "Galaxy S25", "Open Pinky", "Stop all"} {
+	for _, want := range []string{"Needs you", "Pay $12.80", "Review", "Phones", "Galaxy S25", "Open Automan", "Stop all"} {
 		if !hasText(tt, want) {
 			t.Errorf("flyout lacks %q: %q", want, tt.Texts())
 		}

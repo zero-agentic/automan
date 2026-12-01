@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 const (
@@ -106,7 +106,7 @@ func TestReconnectServerBlind(t *testing.T) {
 
 // TestReconnectPhoneOnWiFiAlready: a paired phone that is connected on the
 // computer's network at an address the reconnector does not know (adb
-// tcpip's port, another tool's, a Pinky that ran before, its IPv6 address)
+// tcpip's port, another tool's, a Automan that ran before, its IPv6 address)
 // gets no other connection; on a cable or through Tailscale only, it gets
 // one, as the server's discovery would give it.
 func TestReconnectPhoneOnWiFiAlready(t *testing.T) {
@@ -144,7 +144,7 @@ func TestReconnectHiddenSerial(t *testing.T) {
 	f.set(func(f *fakeADB) {
 		f.known = []string{guidPixel}
 		f.own = []string{guidPixel + "\t_adb-tls-connect._tcp\t192.168.1.42:41000"}
-		f.props = map[string]string{"192.168.1.42:41000": "Pixel 9\n17\n37\nPixel\n\npinky-boot=\npinky-aid=9774d56d682e549c\n"}
+		f.props = map[string]string{"192.168.1.42:41000": "Pixel 9\n17\n37\nPixel\n\nautoman-boot=\nautoman-aid=9774d56d682e549c\n"}
 	})
 	if _, connected := p.wifi.reconnect(context.Background(), entries(t, p)); !connected {
 		t.Fatal("not connected")
@@ -157,7 +157,7 @@ func TestReconnectHiddenSerial(t *testing.T) {
 
 // TestReconnectByName: a paired phone the server's discovery lists is
 // connected by its service name, as the server's own auto-connect (which
-// Pinky turns off) would, without a search of the driver's own; one the
+// Automan turns off) would, without a search of the driver's own; one the
 // server connected already is left as it is.
 func TestReconnectByName(t *testing.T) {
 	f, p := newReconnectFake(t)

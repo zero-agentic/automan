@@ -12,9 +12,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/webapproval"
-	"github.com/DIYgod/pinky/internal/webmirror"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/webapproval"
+	"github.com/zero-agentic/automan/internal/webmirror"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // fakeMirror is a web mirror that Tailscale serves.
@@ -159,7 +159,7 @@ func TestWebApprovalsSettings(t *testing.T) {
 		t.Fatalf("kept %q", got)
 	}
 	if hasText(tt, "This browser says it runs on") {
-		t.Fatal("a warning for a phone connected to Pinky")
+		t.Fatal("a warning for a phone connected to Automan")
 	}
 	if err := tt.Click("Allow"); err != nil {
 		t.Fatal(err)
@@ -196,7 +196,7 @@ func TestWebApprovalsOtherDevice(t *testing.T) {
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the warning", func() bool {
 		tt.Frame()
-		return hasText(tt, "This browser says it runs on an Android phone, and an Android phone is connected to Pinky.")
+		return hasText(tt, "This browser says it runs on an Android phone, and an Android phone is connected to Automan.")
 	})
 	if got := ta.webMirror.approvalPick["req1"]; got != webApprovalsOther {
 		t.Fatalf("kept %q", got)
@@ -212,11 +212,11 @@ func TestWebApprovalsOtherDevice(t *testing.T) {
 
 // TestWebApprovalsScreenshots writes Settings › Phones › Web mirror with a
 // request to answer approvals, in each language and theme, to the folder
-// PINKY_SCREENSHOTS names.
+// AUTOMAN_SCREENSHOTS names.
 func TestWebApprovalsScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {

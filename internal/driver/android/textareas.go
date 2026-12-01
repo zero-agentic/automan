@@ -3,8 +3,8 @@ package android
 import (
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Where the tree misses text. Some screens draw their text as pixels the
@@ -322,7 +322,7 @@ func scanCompanion(t *companion.Tree) textScan {
 // scanRead scans the companion tree a screen was read from. Where the
 // phone gave the tree no window of the app in front (screen.Screen.
 // AppHidden), the whole screen is an area whose text the tree misses,
-// but for what the windows the tree has (a system sidebar, Pinky's pill)
+// but for what the windows the tree has (a system sidebar, Automan's pill)
 // cover of it, as a screen read without a tree is (observeRestless).
 func scanRead(s *screen.Screen, t *companion.Tree) textScan {
 	sc := scanCompanion(t)

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestStreamOptions describe a synthetic stream made by the ffmpeg command

@@ -5,14 +5,14 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/demogw"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/demogw"
 )
 
 // TestPanelAppsPickerKeepsButtons: choosing "Only the apps I choose" on a
 // first connection in the floating panel shows the list of apps, and the
-// panel grows so that Deny and Approve still show (DIYgod/pinky#158).
+// panel grows so that Deny and Approve still show (zero-agentic/automan#158).
 func TestPanelAppsPickerKeepsButtons(t *testing.T) {
 	ga := newGatewayApp(t, false)
 	done := ga.agent(t, "Claude Code", pixel, (*demogw.Agent).ReorderLunch)

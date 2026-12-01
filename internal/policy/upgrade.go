@@ -6,7 +6,7 @@ import (
 	"io/fs"
 )
 
-// The rules files earlier versions of Pinky wrote on their first run, as
+// The rules files earlier versions of Automan wrote on their first run, as
 // they wrote them. A file that is still one of them byte for byte was never
 // changed, by hand or in Settings (which rewrites the whole file): its
 // preset is the default of its day, not a choice the person made, so it

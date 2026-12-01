@@ -4,7 +4,7 @@
 # not store, so it is safe against the deployed Worker:
 #
 #   worker/smoke.sh                       # wrangler dev on 127.0.0.1:8787
-#   worker/smoke.sh https://pinky-telemetry.example.workers.dev
+#   worker/smoke.sh https://automan-telemetry.example.workers.dev
 set -eu
 url=${1:-http://127.0.0.1:8787}
 url=${url%/}
@@ -31,7 +31,7 @@ check 200 "home page" "$url/"
 check 204 "a test usage report" -X POST $json --data "$usage" "$url/v1/usage"
 check 204 "a test crash report" -X POST $json --data "$crash" "$url/v1/crash"
 check 400 "not JSON" -X POST $json --data "{nope" "$url/v1/usage"
-check 400 "a counter name that is not Pinky's" -X POST $json --data "$(echo "$usage" | sed 's/"app.starts"/"Pay Alice"/')" "$url/v1/usage"
+check 400 "a counter name that is not Automan's" -X POST $json --data "$(echo "$usage" | sed 's/"app.starts"/"Pay Alice"/')" "$url/v1/usage"
 check 400 "a crash without a stack" -X POST $json --data "$(echo "$crash" | sed 's/"stack":"[^"]*"/"stack":""/')" "$url/v1/crash"
 check 405 "GET on a report path" "$url/v1/usage"
 check 404 "an unknown path" -X POST $json --data "$usage" "$url/v1/feedback"

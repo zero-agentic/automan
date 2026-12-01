@@ -18,8 +18,8 @@ import (
 // https://github.com/<releases repo>/releases/latest/download/latest.json,
 // where the app's updater reads it.
 type Manifest struct {
-	Version string `json:"version"` // 2026.1107.1
-	Tag     string `json:"tag"`     // v2026.1107.1
+	Version string `json:"version"` // 0.2.1
+	Tag     string `json:"tag"`     // v0.2.1
 	Date    string `json:"date"`    // RFC 3339, when the release was assembled
 	Notes   string `json:"notes"`   // Markdown: the version's section of CHANGELOG.md
 	// LocalizedNotes are Notes in other languages, by the language tags of
@@ -36,29 +36,29 @@ type Asset struct {
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`
 	// VersionCode is the Android APK's versionCode: the APK changes only
-	// when the app does, so Pinky on the phone offers an update only for a
+	// when the app does, so Automan on the phone offers an update only for a
 	// higher one (UpdateCheck). The apps' assets have none.
 	VersionCode int `json:"version_code,omitempty"`
 }
 
 // The Android app, one APK for every phone (scripts/androidcore.sh), by a
 // name without the version so that releases/latest/download/ always has
-// it. Pinky on the phone reads it as androidPlatform (UpdateCheck.ASSET);
-// desktop Pinky reads only its own platform.
+// it. Automan on the phone reads it as androidPlatform (UpdateCheck.ASSET);
+// desktop Automan reads only its own platform.
 const (
 	androidPlatform = "android-arm64"
-	androidAPK      = "pinky-android.apk"
+	androidAPK      = "automan-android.apk"
 )
 
 // apkVersionCode reads the versionCode the APK's build wrote into
-// assets/pinky-companion.json.
+// assets/automan-companion.json.
 func apkVersionCode(path string) (int, error) {
 	z, err := zip.OpenReader(path)
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	defer z.Close()
-	f, err := z.Open("assets/pinky-companion.json")
+	f, err := z.Open("assets/automan-companion.json")
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -67,24 +67,24 @@ func apkVersionCode(path string) (int, error) {
 		VersionCode int `json:"version_code"`
 	}
 	if err := json.NewDecoder(f).Decode(&info); err != nil {
-		return 0, fmt.Errorf("%s: assets/pinky-companion.json: %w", filepath.Base(path), err)
+		return 0, fmt.Errorf("%s: assets/automan-companion.json: %w", filepath.Base(path), err)
 	}
 	if info.VersionCode <= 0 {
-		return 0, fmt.Errorf("%s: assets/pinky-companion.json has no version_code", filepath.Base(path))
+		return 0, fmt.Errorf("%s: assets/automan-companion.json has no version_code", filepath.Base(path))
 	}
 	return info.VersionCode, nil
 }
 
 // archives names the file of each platform that the updater installs, by
-// version: a zip of the signed, notarized and stapled Pinky.app on macOS
+// version: a zip of the signed, notarized and stapled Automan.app on macOS
 // (made with ditto), the installer on Windows, which the updater opens and
 // which installs over the installed version, and the archive `mygo build`
 // makes on Linux, which its install.sh installs.
 var archives = []struct{ platform, name string }{
-	{"darwin-arm64", "pinky-%s-darwin-arm64.zip"},
-	{"darwin-amd64", "pinky-%s-darwin-amd64.zip"},
-	{"windows-amd64", "pinky-setup-%s-amd64.exe"},
-	{"linux-amd64", "pinky-%s-linux-amd64.tar.gz"},
+	{"darwin-arm64", "automan-%s-darwin-arm64.zip"},
+	{"darwin-amd64", "automan-%s-darwin-amd64.zip"},
+	{"windows-amd64", "automan-setup-%s-amd64.exe"},
+	{"linux-amd64", "automan-%s-linux-amd64.tar.gz"},
 }
 
 // archiveName returns the file name of a platform's archive.

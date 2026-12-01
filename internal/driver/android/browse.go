@@ -1,8 +1,8 @@
 package android
 
 import (
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // Browser finds the phones' wireless debugging services on the network
@@ -22,7 +22,7 @@ type Browse interface {
 	// Services returns the services found so far that have an address.
 	Services() []adb.MDNSService
 	// Err says why the search cannot work, nil while it can. It wraps
-	// mdns.ErrNotAllowed when the system does not let Pinky use the
+	// mdns.ErrNotAllowed when the system does not let Automan use the
 	// local network.
 	Err() error
 	Close() error

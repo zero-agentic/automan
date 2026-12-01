@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestDeviceRecovery opens a session to the phone again and again, every
-// PINKY_EVERY (20 s by default) for PINKY_FOR (5 minutes), over whatever
+// AUTOMAN_EVERY (20 s by default) for AUTOMAN_FOR (5 minutes), over whatever
 // connection usbmuxd offers (USB first), and logs how long each part takes:
 // the tunnel and RSD, the screen stream, HID, and one read without OCR. It
 // presses nothing. Run it after a session was cut off (a cable pulled in the
@@ -21,15 +21,15 @@ import (
 // to sleep with one) to see whether the phone's services answer, and when
 // they recover.
 func TestDeviceRecovery(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
-	if id == "" || os.Getenv("PINKY_RECOVERY") == "" {
-		t.Skip("set PINKY_DEVICE and PINKY_RECOVERY=1")
+	id := os.Getenv("AUTOMAN_DEVICE")
+	if id == "" || os.Getenv("AUTOMAN_RECOVERY") == "" {
+		t.Skip("set AUTOMAN_DEVICE and AUTOMAN_RECOVERY=1")
 	}
 	every, total := 20*time.Second, 5*time.Minute
-	if v, err := strconv.Atoi(os.Getenv("PINKY_EVERY")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(os.Getenv("AUTOMAN_EVERY")); err == nil && v > 0 {
 		every = time.Duration(v) * time.Second
 	}
-	if v, err := strconv.Atoi(os.Getenv("PINKY_FOR")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(os.Getenv("AUTOMAN_FOR")); err == nil && v > 0 {
 		total = time.Duration(v) * time.Second
 	}
 	start := time.Now()

@@ -29,7 +29,7 @@ type file struct {
 	Schedules []Schedule `json:"schedules"`
 }
 
-// Interrupted is the Reason of a run that was still running when Pinky
+// Interrupted is the Reason of a run that was still running when Automan
 // last stopped: its result was never known.
 const Interrupted = "interrupted"
 
@@ -52,7 +52,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	st.list = f.Schedules
-	// A run that was running when Pinky stopped never ended.
+	// A run that was running when Automan stopped never ended.
 	for i := range st.list {
 		for j := range st.list[i].Runs {
 			if r := &st.list[i].Runs[j]; r.End == Running {

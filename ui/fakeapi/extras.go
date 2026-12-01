@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // The gateway's methods beyond gateway.API, which the client looks for:
@@ -60,7 +60,7 @@ func (a *API) MediaPath(ctx context.Context, id string) (string, error) {
 		d = &device{info: driver.Info{ID: devID}, width: w, height: h, source: "testsrc2"}
 	}
 	if a.mediaDir == "" {
-		dir, err := os.MkdirTemp("", "pinky-fake-media-*")
+		dir, err := os.MkdirTemp("", "automan-fake-media-*")
 		if err != nil {
 			a.mu.Unlock()
 			return "", err

@@ -6,7 +6,7 @@ package android
 // only, no setting is changed) and the Calculator, and restore the
 // clipboard after the paste test. Run them through the device lock:
 //
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device -v ./internal/driver/android/
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device -v ./internal/driver/android/
 
 import (
 	"context"
@@ -18,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func openTestDevice(t *testing.T) (*Device, context.Context) {
 	t.Helper()
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if serial == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
@@ -41,8 +41,8 @@ func openTestDevice(t *testing.T) (*Device, context.Context) {
 		t.Fatal(err)
 	}
 	if locked {
-		// Emulators are Pinky's own: unlock them with their test PIN.
-		pin := os.Getenv("PINKY_TEST_PIN")
+		// Emulators are Automan's own: unlock them with their test PIN.
+		pin := os.Getenv("AUTOMAN_TEST_PIN")
 		if pin == "" || !strings.HasPrefix(serial, "emulator-") {
 			t.Skip("the phone is locked; leaving it alone")
 		}
@@ -267,12 +267,12 @@ func TestDeviceTypeAndClipboard(t *testing.T) {
 		t.Logf("keyboard not reported as shown")
 	}
 
-	act(t, ctx, d, "type ascii", func() error { return d.Type(ctx, "pinky", driver.TypeOptions{}) })
-	if got := focusedInput(observe(t, ctx, d)).Label; got != "pinky" {
+	act(t, ctx, d, "type ascii", func() error { return d.Type(ctx, "automan", driver.TypeOptions{}) })
+	if got := focusedInput(observe(t, ctx, d)).Label; got != "automan" {
 		t.Errorf("after typing ASCII the input shows %q", got)
 	}
 	act(t, ctx, d, "append ascii", func() error { return d.Type(ctx, " ok", driver.TypeOptions{Append: true}) })
-	if got := focusedInput(observe(t, ctx, d)).Label; got != "pinky ok" {
+	if got := focusedInput(observe(t, ctx, d)).Label; got != "automan ok" {
 		t.Errorf("after appending the input shows %q", got)
 	}
 	// "\u663e\u793a" is "display"; it goes through the clipboard.
@@ -345,7 +345,7 @@ loop:
 		t.Fatal(err)
 	}
 	t.Logf("still screen: settled=%v in %v", ok, time.Since(start).Round(time.Millisecond))
-	if os.Getenv("PINKY_TRACE") != "" {
+	if os.Getenv("AUTOMAN_TRACE") != "" {
 		vs, _ := d.VideoStats(ctx, start.Add(-time.Second))
 		var prev time.Duration
 		for _, p := range vs.Packets {
@@ -359,11 +359,11 @@ loop:
 
 func TestDeviceLaunchUnknown(t *testing.T) {
 	d, ctx := openTestDevice(t)
-	err := d.Launch(ctx, "no such app pinky")
+	err := d.Launch(ctx, "no such app automan")
 	if err == nil || !strings.Contains(err.Error(), "no app") {
 		t.Errorf("launch unknown = %v", err)
 	}
-	err = d.Launch(ctx, "com.example.pinky.missing")
+	err = d.Launch(ctx, "com.example.automan.missing")
 	if err == nil {
 		t.Error("launching a missing package succeeded")
 	}
@@ -503,7 +503,7 @@ func TestDevicePersonQuietWhileInjecting(t *testing.T) {
 		t.Fatal("PersonInput was not closed with the device")
 	}
 	if n != 0 {
-		t.Errorf("%d person signals while only Pinky gave input", n)
+		t.Errorf("%d person signals while only Automan gave input", n)
 	}
 }
 

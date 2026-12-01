@@ -3,7 +3,7 @@ package webmirror
 import (
 	"net/url"
 
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // servePorts are the HTTPS ports Settings may have `tailscale serve` give

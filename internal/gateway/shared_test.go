@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// cowork is Claude Cowork as Pinky sees it: an agent on this computer
+// cowork is Claude Cowork as Automan sees it: an agent on this computer
 // whose client runs several conversations over one MCP session, and moves
 // them all to a new session now and then.
-var cowork = AgentInfo{Name: "Claude Cowork", Client: "local-agent-mode-pinky 1.0.0", Reconnect: true}
+var cowork = AgentInfo{Name: "Claude Cowork", Client: "local-agent-mode-automan 1.0.0", Reconnect: true}
 
 // The two conversations of the field report (2026-11-11).
 const (

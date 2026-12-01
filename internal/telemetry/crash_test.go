@@ -198,7 +198,7 @@ func TestExitsWithoutACrash(t *testing.T) {
 		t.Fatalf("found %+v, unclean %v; want one unclean daemon", cr.Found(), cr.Unclean())
 	}
 	// A process that scans but never counts (a second app that found
-	// Pinky running) leaves the counting to the next client.
+	// Automan running) leaves the counting to the next client.
 	runChildTo(t, "exit", dir, "daemon")
 	runChildTo(t, "clean", dir, "app")
 	t.Setenv("DO_NOT_TRACK", "")

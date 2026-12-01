@@ -10,7 +10,7 @@ import (
 )
 
 // Lockdown services over the tunnel alone. A Device opened with
-// OpenOverTunnel (Pinky's iPhone app, on the phone it drives) has no
+// OpenOverTunnel (Automan's iPhone app, on the phone it drives) has no
 // usbmuxd: the lockdown services the driver otherwise reaches through it
 // are reached through their ".shim.remote" twins in the tunnel's service
 // list, after an RSD check-in, and lockdown's values through
@@ -56,7 +56,7 @@ func (l *link) appInfos() ([]installationproxy.AppInfo, error) {
 // appAttributes are the keys of each app the app list reads (readAppInfos,
 // visibleApp, urlSchemes). Without them the proxy sends every key of every
 // app, entitlements included: megabytes on a phone with many apps, and
-// more once decoded, which Pinky's packet-tunnel extension, held to about
+// more once decoded, which Automan's packet-tunnel extension, held to about
 // 50 MB, cannot afford.
 var appAttributes = []any{
 	"CFBundleIdentifier", "CFBundleDisplayName", "CFBundleName", "ApplicationType", "Path",

@@ -26,14 +26,14 @@ type Recording struct {
 // ErrNoRecording means the task has no recording, or its file is gone.
 var ErrNoRecording = errors.New("no recording")
 
-// ErrRecordingsDirInside means the folder chosen for recordings is Pinky's
+// ErrRecordingsDirInside means the folder chosen for recordings is Automan's
 // own recordings folder or one in it, which deleting all activity removes
 // whole.
-var ErrRecordingsDirInside = errors.New("the recordings folder is in Pinky's own recordings folder")
+var ErrRecordingsDirInside = errors.New("the recordings folder is in Automan's own recordings folder")
 
 // CheckRecordingsDir reports why dir cannot be the folder new recordings go
 // to, and nil when it can; "" is the history folder's own and always can.
-// Symbolic links count: a path that leads into Pinky's own recordings
+// Symbolic links count: a path that leads into Automan's own recordings
 // folder is refused like the folder itself (ErrRecordingsDirInside).
 func (s *Store) CheckRecordingsDir(dir string) error {
 	if dir == "" {
@@ -207,7 +207,7 @@ func (s *Store) ReplaceRecording(ctx context.Context, r Recording) (bool, error)
 }
 
 // RemoveRecordingTemps removes the new files of recordings that were being
-// replaced when Pinky last quit: any in the history folder's recordings,
+// replaced when Automan last quit: any in the history folder's recordings,
 // and those next to recordings in folders the person chose, which may hold
 // other files.
 func (s *Store) RemoveRecordingTemps() error {
@@ -306,7 +306,7 @@ func (s *Store) BackgroundDevices(ctx context.Context) (map[string]bool, error) 
 	return out, rows.Err()
 }
 
-// SetDeviceConnection saves how Pinky connects to a phone; an empty way
+// SetDeviceConnection saves how Automan connects to a phone; an empty way
 // removes the choice (the driver's own rule applies).
 func (s *Store) SetDeviceConnection(ctx context.Context, deviceID, way string) error {
 	s.mu.RLock()

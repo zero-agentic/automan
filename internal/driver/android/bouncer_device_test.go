@@ -14,9 +14,9 @@ import (
 func TestDeviceShowBouncer(t *testing.T) {
 	// Not openTestDevice, which leaves locked phones alone: this needs one,
 	// and enters nothing.
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

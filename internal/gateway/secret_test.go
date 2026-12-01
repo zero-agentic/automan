@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // The password and code these tests type: distinct enough that any copy
@@ -33,7 +33,7 @@ const (
 // by the ref of a button, and in a batch whose first step leaves the page:
 // each type fails, and its step keeps neither the password nor the
 // intent's copy of it. A type by a
-// ref Pinky cannot place is not known to go into an ordinary field, so its
+// ref Automan cannot place is not known to go into an ordinary field, so its
 // text is masked the same way.
 func TestStaleRefTypeIsMasked(t *testing.T) {
 	ctx := context.Background()
@@ -122,7 +122,7 @@ func TestStaleRefTypeIsMasked(t *testing.T) {
 // TestTypedSecretsAreNeverKept types a password and a code on a phone
 // (refused, then asked and allowed) and on a virtual phone (allowed), by
 // ref and without, taps an app's hidden passcode keypad, and fails a type
-// by a stale ref; then looks for the text everywhere Pinky keeps or shows
+// by a stale ref; then looks for the text everywhere Automan keeps or shows
 // it: the live steps, the cards and their details, history's steps (words,
 // arguments, intents, screen text) and approvals, an export of it, and
 // the log. Only the agent's own results may hold it. An ordinary field

@@ -48,7 +48,7 @@ func confirmPresence(ctx context.Context, reason string) error {
 var errHelloUnavailable = errors.New("secret: Windows Hello is not available")
 
 // Windows Hello is reached through the WinRT class UserConsentVerifier,
-// called through its COM interfaces with syscall, as Pinky has no cgo.
+// called through its COM interfaces with syscall, as Automan has no cgo.
 
 var (
 	modcombase                 = windows.NewLazySystemDLL("combase.dll")
@@ -269,7 +269,7 @@ func checkAvailability(ctx context.Context, statics comObject) error {
 	return nil
 }
 
-// helloVerify asks the person through Windows Hello, owned by Pinky's
+// helloVerify asks the person through Windows Hello, owned by Automan's
 // window when it is in front.
 func helloVerify(ctx context.Context, reason string) error {
 	return winrt(func() error {
@@ -325,7 +325,7 @@ func helloVerify(ctx context.Context, reason string) error {
 	})
 }
 
-// ownWindow returns the window in front when it is one of Pinky's, to own
+// ownWindow returns the window in front when it is one of Automan's, to own
 // the system's dialog, or 0.
 func ownWindow() windows.HWND {
 	hwnd := windows.GetForegroundWindow()
@@ -383,7 +383,7 @@ func passwordVerify(ctx context.Context, reason string) error {
 	if err != nil {
 		return err
 	}
-	caption, _ := windows.UTF16PtrFromString("Pinky")
+	caption, _ := windows.UTF16PtrFromString("Automan")
 	info := &credUIInfoW{Parent: ownWindow(), MessageText: message, CaptionText: caption}
 	info.Size = uint32(unsafe.Sizeof(*info))
 	me := signedInUser()
@@ -588,7 +588,7 @@ func logonUser(user, domain, password *uint16) error {
 	return nil
 }
 
-// windowsUser is the account Pinky runs as, as Windows names it from the
+// windowsUser is the account Automan runs as, as Windows names it from the
 // thread's token: the facts passwordVerdict decides on, and what the log
 // needs to say why.
 type windowsUser struct {
@@ -607,7 +607,7 @@ type windowsUser struct {
 // sign-in (whoami /groups lists it as MicrosoftAccount\<e-mail>).
 var microsoftAccountAuthority = windows.SidIdentifierAuthority{Value: [6]byte{0, 0, 0, 0, 0, 11}}
 
-// signedInUser asks Windows about the account Pinky runs as. Nothing in
+// signedInUser asks Windows about the account Automan runs as. Nothing in
 // it signs in or counts as a failed sign-in.
 func signedInUser() *windowsUser {
 	u := &windowsUser{computer: computerNames()}

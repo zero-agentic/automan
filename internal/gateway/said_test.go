@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// A message from the person that quotes Pinky's reply keeps the passages
+// A message from the person that quotes Automan's reply keeps the passages
 // apart from their words: on the step, in its Args and, read back, in the
 // history. Its Text reads right for a client that leaves Quotes out.
 func TestPersonSaidQuoting(t *testing.T) {
@@ -16,7 +16,7 @@ func TestPersonSaidQuoting(t *testing.T) {
 	if err := g.PersonSaidQuoting("pixel", "Why?", []string{"Battery at 12%."}); err != ErrNoTask {
 		t.Fatalf("with no task: %v", err)
 	}
-	s := g.OpenSession(AgentInfo{Name: "Pinky", Client: "pinky test", Trusted: true, Pilot: true})
+	s := g.OpenSession(AgentInfo{Name: "Automan", Client: "automan test", Trusted: true, Pilot: true})
 	t.Cleanup(s.Close)
 	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Check the battery"}), StatusSettled)
 	for _, m := range []struct {
@@ -38,7 +38,7 @@ func TestPersonSaidQuoting(t *testing.T) {
 	}
 	want := []said{
 		{"You said: “Why so low?”", []string{"Battery at 12%."}},
-		{"You quoted Pinky's reply", []string{"Wi-Fi is off.", "Battery at 12%."}},
+		{"You quoted Automan's reply", []string{"Wi-Fi is off.", "Battery at 12%."}},
 		{"You said: “Thanks”", nil},
 	}
 	check := func(where string, steps []StepView) {

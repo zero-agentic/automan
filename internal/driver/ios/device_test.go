@@ -3,7 +3,7 @@
 // Tests against a real iPhone with iOS 27. Run them while holding the
 // device's lock, for example:
 //
-//	PINKY_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 ./internal/driver/ios/
+//	AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 ./internal/driver/ios/
 //
 // They use only the home screen, Settings (reading), Calculator and Clock,
 // pace their input, and leave the phone on the home screen.
@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 var shared struct {
@@ -36,9 +36,9 @@ var shared struct {
 // start and stop the device's media stream again and again.
 func testDevice(t *testing.T) *Device {
 	t.Helper()
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	shared.once.Do(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -81,9 +81,9 @@ func home(ctx context.Context, d *Device) {
 // TestDeviceInspect checks what the provider reports for the test device,
 // without listing (and so probing) other phones.
 func TestDeviceInspect(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	entry, err := findEntry(id, false)
 	if err != nil {
@@ -414,8 +414,8 @@ func TestDeviceType(t *testing.T) {
 		map[string]any{
 			"types": []any{"public.utf8-plain-text", "public.html"},
 			"data": map[string]any{
-				"public.utf8-plain-text": map[string]any{"data": []byte("Pinky test clipboard")},
-				"public.html":            map[string]any{"data": []byte("<b>Pinky</b> test clipboard")},
+				"public.utf8-plain-text": map[string]any{"data": []byte("Automan test clipboard")},
+				"public.html":            map[string]any{"data": []byte("<b>Automan</b> test clipboard")},
 			},
 		},
 		map[string]any{
@@ -487,10 +487,10 @@ func TestDeviceType(t *testing.T) {
 	}
 }
 
-// saveShot writes a screenshot under /tmp/pinky-ios when PINKY_SHOTS is
+// saveShot writes a screenshot under /tmp/automan-ios when AUTOMAN_SHOTS is
 // set, for looking at by hand (never committed; delete them afterwards).
 func saveShot(ctx context.Context, t *testing.T, d *Device, name string) {
-	if os.Getenv("PINKY_SHOTS") == "" {
+	if os.Getenv("AUTOMAN_SHOTS") == "" {
 		return
 	}
 	img, err := d.Screenshot(ctx)
@@ -498,8 +498,8 @@ func saveShot(ctx context.Context, t *testing.T, d *Device, name string) {
 		t.Log(err)
 		return
 	}
-	os.MkdirAll("/tmp/pinky-ios", 0o700)
-	f, err := os.Create("/tmp/pinky-ios/" + name + ".png")
+	os.MkdirAll("/tmp/automan-ios", 0o700)
+	f, err := os.Create("/tmp/automan-ios/" + name + ".png")
 	if err != nil {
 		t.Log(err)
 		return
@@ -737,7 +737,7 @@ func TestDeviceObserveTiming(t *testing.T) {
 			}
 			start := time.Now()
 			settled := false
-			if os.Getenv("PINKY_NO_SETTLE") == "" {
+			if os.Getenv("AUTOMAN_NO_SETTLE") == "" {
 				var err error
 				settled, err = d.WaitSettled(ctx, 3*time.Second)
 				if err != nil {

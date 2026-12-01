@@ -7,8 +7,8 @@ import (
 	"image"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // Screenshots from the video. An Android background display cannot be

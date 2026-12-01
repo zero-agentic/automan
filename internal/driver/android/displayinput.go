@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // How a background display's taps, swipes, drags, pinches and keys reach
 // it (DisplayOptions.Input).
 //
-// Pinky sends them through scrcpy, as on the main display. Xiaomi's MIUI
+// Automan sends them through scrcpy, as on the main display. Xiaomi's MIUI
 // and HyperOS drop what adb injects into a display other than the main
-// one, while text set through the companion still lands (DIYgod/pinky#48,
+// one, while text set through the companion still lands (zero-agentic/automan#48,
 // HyperOS 1.0.9.0 on Android 13). There they go through the companion's
 // accessibility service instead: taps, swipes, drags and pinches as
 // gestures Android plays on that display (dispatchGesture with
@@ -54,7 +54,7 @@ func (d *Device) displayInput(ctx context.Context, input string) (bool, error) {
 		return false, fmt.Errorf("android: unknown display input %q", input)
 	}
 	if d.props.SDK > 0 && d.props.SDK < 30 {
-		return false, fmt.Errorf("android: taps on a background display through Pinky on the phone need Android 11: %w", driver.ErrUnsupported)
+		return false, fmt.Errorf("android: taps on a background display through Automan on the phone need Android 11: %w", driver.ErrUnsupported)
 	}
 	c := d.companionClientFor(ctx, forBackground)
 	if c != nil && d.comp.has(companion.FeatureDisplayInput) {
@@ -62,7 +62,7 @@ func (d *Device) displayInput(ctx context.Context, input string) (bool, error) {
 	}
 	why := "it is not answering"
 	if c != nil {
-		why = "the version on the phone is too old, and Pinky updates it once the phone is free"
+		why = "the version on the phone is too old, and Automan updates it once the phone is free"
 	} else {
 		d.comp.mu.Lock()
 		if d.comp.reason != "" {
@@ -71,7 +71,7 @@ func (d *Device) displayInput(ctx context.Context, input string) (bool, error) {
 		d.comp.mu.Unlock()
 	}
 	return false, fmt.Errorf("android: this phone ignores taps that USB debugging sends to a background display, "+
-		"and Pinky on the phone cannot tap there instead (%s): %w", why, driver.ErrUnsupported)
+		"and Automan on the phone cannot tap there instead (%s): %w", why, driver.ErrUnsupported)
 }
 
 // inputClient returns the companion client when the display's input goes
@@ -83,7 +83,7 @@ func (b *Background) inputClient(ctx context.Context) (*companion.Client, error)
 	}
 	c := b.d.companionClientFor(ctx, forBackground)
 	if c == nil || !b.d.comp.has(companion.FeatureDisplayInput) {
-		return nil, fmt.Errorf("android: input on display %d goes through Pinky on the phone, whose service is not answering", b.display)
+		return nil, fmt.Errorf("android: input on display %d goes through Automan on the phone, whose service is not answering", b.display)
 	}
 	return c, nil
 }
@@ -96,7 +96,7 @@ func inputErr(err error) error {
 	case companion.IsCode(err, companion.CodeCancelled):
 		return fmt.Errorf("android: the gesture was cancelled before it ended: %w", err)
 	case companion.IsCode(err, companion.CodeOwnUI):
-		return fmt.Errorf("android: the point is on Pinky's own controls: %w", err)
+		return fmt.Errorf("android: the point is on Automan's own controls: %w", err)
 	}
 	return err
 }

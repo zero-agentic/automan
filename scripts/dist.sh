@@ -1,50 +1,50 @@
 #!/bin/sh
-# Builds what a release of Pinky ships, for scripts/release.sh and the
+# Builds what a release of Automan ships, for scripts/release.sh and the
 # release workflow (see docs/RELEASING.md):
 #
-#   scripts/dist.sh companion <out>   the companion APK, <out>/pinky-android.apk:
-#                                     the release build, signed with Pinky's
+#   scripts/dist.sh companion <out>   the companion APK, <out>/automan-android.apk:
+#                                     the release build, signed with Automan's
 #                                     release key, or without the key the
 #                                     development build (never to publish);
-#                                     with Pinky's core for arm64 and stand-ins
+#                                     with Automan's core for arm64 and stand-ins
 #                                     for armeabi-v7a and x86_64, which
 #                                     scripts/androidcore.sh builds with the
 #                                     Android NDK, and checked for all three
-#   scripts/dist.sh darwin <out>      Pinky.app for Apple silicon and Intel Macs,
+#   scripts/dist.sh darwin <out>      Automan.app for Apple silicon and Intel Macs,
 #                                     signed with the Developer ID, notarized and
-#                                     stapled: pinky-<version>-darwin-<arch>.zip
+#                                     stapled: automan-<version>-darwin-<arch>.zip
 #                                     (the updater's and Homebrew's) and
-#                                     pinky-<version>-<arch>.dmg
-#   scripts/dist.sh windows <out>     pinky-setup-<version>-amd64.exe (the installer,
+#                                     automan-<version>-<arch>.dmg
+#   scripts/dist.sh windows <out>     automan-setup-<version>-amd64.exe (the installer,
 #                                     which the updater opens too) and
-#                                     pinky-<version>-windows-amd64.zip (the app's
+#                                     automan-<version>-windows-amd64.zip (the app's
 #                                     files, to run it without installing)
-#   scripts/dist.sh linux <out>       pinky-<version>-linux-amd64.tar.gz and the .deb
+#   scripts/dist.sh linux <out>       automan-<version>-linux-amd64.tar.gz and the .deb
 #   scripts/dist.sh prebuild darwin|windows|linux
 #                                     only the FFmpeg and adb that a platform's
 #                                     packages carry, into their caches, as
 #                                     building the platform makes them: for
 #                                     .github/workflows/release-cache.yml
 #
-# The version is cmd/pinky/mygo.json's, which a release writes into a
+# The version is cmd/automan/mygo.json's, which a release writes into a
 # checkout of its tag first (go run ./scripts/release stamp <version>).
-# Every app carries <out>/pinky-android.apk, so build that first, its
-# own FFmpeg (scripts/ffmpeg.sh): Pinky.app in Contents/Frameworks, the
+# Every app carries <out>/automan-android.apk, so build that first, its
+# own FFmpeg (scripts/ffmpeg.sh): Automan.app in Contents/Frameworks, the
 # Windows and Linux apps next to their executables, built in a Docker
-# container the first time, and its own adb (scripts/adb.sh): Pinky.app in
+# container the first time, and its own adb (scripts/adb.sh): Automan.app in
 # Contents/Helpers, the others next to their executables, built with CMake
 # on the Mac and in a Docker container for Windows and Linux.
 #
 # Environment:
-#   SIGN             the identity that signs Pinky.app (default: the Developer ID
+#   SIGN             the identity that signs Automan.app (default: the Developer ID
 #                    of NATURAL SELECTION LABS); "-" signs ad hoc
 #   NOTARIZE         0 skips notarization, for a dry run (default 1)
-#   NOTARY_PROFILE   the notarytool keychain profile (default pinky-notary)
+#   NOTARY_PROFILE   the notarytool keychain profile (default automan-notary)
 #   NOTARY_KEYCHAIN  the keychain that holds it (default: the login keychain)
 #   FFMPEG_CACHE     where FFmpeg's builds are kept (default build/ffmpeg-dist)
 #   ADB_CACHE        where adb's builds are kept (default build/adb-dist)
-#   PINKY_COMPANION_KEYSTORE, PINKY_COMPANION_KEYSTORE_PASSWORD
-#                    Pinky's release key for the companion APK (a PKCS12
+#   AUTOMAN_COMPANION_KEYSTORE, AUTOMAN_COMPANION_KEYSTORE_PASSWORD
+#                    Automan's release key for the companion APK (a PKCS12
 #                    keystore and its password), which only the release
 #                    workflow has, in its secrets: see docs/RELEASING.md
 #   STRICT           1 stops rather than leave out what a release must have:
@@ -80,8 +80,8 @@ root=$(pwd)
 DEVELOPER_ID="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)"
 strict=${STRICT:-0}
 stage=$root/build/dist
-resources=$root/cmd/pinky/resources
-version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json | head -1)
+resources=$root/cmd/automan/resources
+version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' cmd/automan/mygo.json | head -1)
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -103,13 +103,13 @@ sha256() {
 	fi
 }
 
-[ -n "$version" ] || die "cmd/pinky/mygo.json has no version"
+[ -n "$version" ] || die "cmd/automan/mygo.json has no version"
 
 # The companion APK goes into every app through MyGo's resources, and
 # FFmpeg into the Windows and Linux apps through their platform folders
 # there; they are staged for the build only.
 unstage() {
-	rm -f "$resources/pinky-android.apk"
+	rm -f "$resources/automan-android.apk"
 	rm -rf "$resources/windows-amd64" "$resources/linux-amd64"
 	rmdir "$resources" 2>/dev/null || true
 }
@@ -122,67 +122,67 @@ build() {
 	shift
 	rm -rf "$stage"
 	mkdir -p "$stage"
-	apk=${COMPANION_APK:-$out/pinky-android.apk}
+	apk=${COMPANION_APK:-$out/automan-android.apk}
 	if [ -f "$apk" ]; then
 		if [ "$strict" = 1 ]; then
 			# Never ship the development build of the companion.
-			case $(unzip -p "$apk" assets/pinky-companion.json) in
-			*'"package":"app.pinky.companion"'*) ;;
+			case $(unzip -p "$apk" assets/automan-companion.json) in
+			*'"package":"app.automan.companion"'*) ;;
 			*) die "$apk is not the companion's release build (scripts/dist.sh companion with the release key)" ;;
 			esac
 		fi
 		mkdir -p "$resources"
-		cp "$apk" "$resources/pinky-android.apk"
+		cp "$apk" "$resources/automan-android.apk"
 	else
 		lacking "no companion APK at $apk (scripts/dist.sh companion): the apps will not offer to install it"
 	fi
-	say "mygo build $platforms (Pinky $version)"
-	MYGO_LDFLAGS="-X main.version=$version${kit_ldflags:-}" go tool mygo build -platform "$platforms" "$@" -o "$stage" cmd/pinky
+	say "mygo build $platforms (Automan $version)"
+	MYGO_LDFLAGS="-X main.version=$version${kit_ldflags:-}" go tool mygo build -platform "$platforms" "$@" -o "$stage" cmd/automan
 	unstage
 }
 
 # companion builds the companion APK. A release carries the release build,
-# app.pinky.companion, signed with Pinky's release key: Android installs an
+# app.automan.companion, signed with Automan's release key: Android installs an
 # update only when it is signed with the installed app's key, so nobody
 # else can sign one. Without the key, a dry run carries the development
-# build, app.pinky.companion.dev, signed with this machine's own key, which
-# released Pinkys do not use; a strict build stops.
+# build, app.automan.companion.dev, signed with this machine's own key, which
+# released Automans do not use; a strict build stops.
 companion() {
-	if [ -n "${PINKY_COMPANION_KEYSTORE:-}" ]; then
-		say "the companion APK (Pinky $version), signed with the release key"
-		[ -f "$PINKY_COMPANION_KEYSTORE" ] || die "PINKY_COMPANION_KEYSTORE names no file"
-		[ -n "${PINKY_COMPANION_KEYSTORE_PASSWORD:-}" ] || die "PINKY_COMPANION_KEYSTORE_PASSWORD is not set"
+	if [ -n "${AUTOMAN_COMPANION_KEYSTORE:-}" ]; then
+		say "the companion APK (Automan $version), signed with the release key"
+		[ -f "$AUTOMAN_COMPANION_KEYSTORE" ] || die "AUTOMAN_COMPANION_KEYSTORE names no file"
+		[ -n "${AUTOMAN_COMPANION_KEYSTORE_PASSWORD:-}" ] || die "AUTOMAN_COMPANION_KEYSTORE_PASSWORD is not set"
 		make companion-release
 		apk=$root/android/companion/app/build/outputs/apk/release/app-release.apk
-		pkg=app.pinky.companion
+		pkg=app.automan.companion
 	else
-		lacking "no release key for the companion (PINKY_COMPANION_KEYSTORE): the apps carry its development build, app.pinky.companion.dev, signed with this machine's key, which must never be published"
-		say "the companion APK (Pinky $version), the development build"
+		lacking "no release key for the companion (AUTOMAN_COMPANION_KEYSTORE): the apps carry its development build, app.automan.companion.dev, signed with this machine's key, which must never be published"
+		say "the companion APK (Automan $version), the development build"
 		make companion
 		apk=$root/android/companion/app/build/outputs/apk/debug/app-debug.apk
-		pkg=app.pinky.companion.dev
+		pkg=app.automan.companion.dev
 	fi
-	# The build and version Pinky reads from the APK it carries.
-	info=$(unzip -p "$apk" assets/pinky-companion.json)
+	# The build and version Automan reads from the APK it carries.
+	info=$(unzip -p "$apk" assets/automan-companion.json)
 	case $info in
 	*"\"package\":\"$pkg\""*"\"version_name\":\"$version\""*) ;;
 	*) die "the APK says $info, not $pkg version $version" ;;
 	esac
-	# One APK for every phone: Pinky's core for arm64, and a stand-in for
+	# One APK for every phone: Automan's core for arm64, and a stand-in for
 	# 32-bit phones and x86_64 emulators, or Android refuses to install it
 	# there (scripts/androidcore.sh). A release always carries them.
 	libs=$(unzip -Z1 "$apk" 'lib/*' 2>/dev/null || true)
-	for lib in lib/arm64-v8a/libpinkycore.so lib/armeabi-v7a/libpinkystub.so lib/x86_64/libpinkystub.so; do
+	for lib in lib/arm64-v8a/libautomancore.so lib/armeabi-v7a/libautomanstub.so lib/x86_64/libautomanstub.so; do
 		case $libs in
 		*"$lib"*) ;;
 		*)
-			[ "$pkg" = app.pinky.companion ] && die "the APK lacks $lib (scripts/androidcore.sh core)"
+			[ "$pkg" = app.automan.companion ] && die "the APK lacks $lib (scripts/androidcore.sh core)"
 			lacking "the development APK lacks $lib (scripts/androidcore.sh core): it does not run tasks on the phone, or does not install on every phone"
 			;;
 		esac
 	done
-	cp "$apk" "$out/pinky-android.apk"
-	say "$out/pinky-android.apk: $info"
+	cp "$apk" "$out/automan-android.apk"
+	say "$out/automan-android.apk: $info"
 }
 
 # ffmpeg_for prints the prefix of FFmpeg built for a target: a Mac's
@@ -238,7 +238,7 @@ adb_for() {
 			;;
 		*)
 			if ! command -v cmake >/dev/null 2>&1; then
-				lacking "no CMake (brew install cmake), so Pinky.app for $target carries no adb: Android phones then need Android's platform tools installed"
+				lacking "no CMake (brew install cmake), so Automan.app for $target carries no adb: Android phones then need Android's platform tools installed"
 				return 0
 			fi
 			;;
@@ -264,7 +264,7 @@ adb_files() {
 
 # stage_adb puts the adb of a target (windows-amd64, linux-amd64) among
 # MyGo's resources for that platform, after stage_ffmpeg, which every
-# package of it installs next to the executable, where Pinky looks for it
+# package of it installs next to the executable, where Automan looks for it
 # last: the executable (and the DLLs it loads on Windows), its license and
 # build notes. It prints the files' names.
 stage_adb() {
@@ -325,13 +325,13 @@ machine() {
 # notarize submits both disk images at once, waits, and staples the
 # tickets to the disk images and to the apps, which the zips carry.
 notarize() {
-	set -- --keychain-profile "${NOTARY_PROFILE:-pinky-notary}"
+	set -- --keychain-profile "${NOTARY_PROFILE:-automan-notary}"
 	if [ -n "${NOTARY_KEYCHAIN:-}" ]; then
 		set -- "$@" --keychain "$NOTARY_KEYCHAIN"
 	fi
 	pids=
 	for arch in arm64 amd64; do
-		dmg=$stage/darwin-$arch/pinky-$version-$arch.dmg
+		dmg=$stage/darwin-$arch/automan-$version-$arch.dmg
 		say "notarizing $(basename "$dmg")"
 		xcrun notarytool submit "$dmg" "$@" --wait --output-format json >"$stage/notary-$arch.json" 2>"$stage/notary-$arch.log" &
 		pids="$pids $!"
@@ -340,8 +340,8 @@ notarize() {
 		wait "$pid" || true
 	done
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
-		dmg=$stage/darwin-$arch/pinky-$version-$arch.dmg
+		app=$stage/darwin-$arch/Automan.app
+		dmg=$stage/darwin-$arch/automan-$version-$arch.dmg
 		json=$stage/notary-$arch.json
 		status=$(plutil -extract status raw -o - "$json" 2>/dev/null || echo "no answer")
 		id=$(plutil -extract id raw -o - "$json" 2>/dev/null || true)
@@ -361,7 +361,7 @@ notarize() {
 }
 
 darwin() {
-	[ "$(uname -s)" = Darwin ] || die "Pinky.app is built on macOS"
+	[ "$(uname -s)" = Darwin ] || die "Automan.app is built on macOS"
 	sign=${SIGN:-$DEVELOPER_ID}
 	notarize=${NOTARIZE:-1}
 	if [ "$sign" = - ] && [ "$notarize" = 1 ]; then
@@ -371,7 +371,7 @@ darwin() {
 	ff_amd64=$(ffmpeg_for amd64)
 	adb_arm64=$(adb_for arm64)
 	adb_amd64=$(adb_for amd64)
-	# The app builds Pinky's iPhone app from the release's iPhone app kit,
+	# The app builds Automan's iPhone app from the release's iPhone app kit,
 	# which it downloads (internal/driver/ios/appinstall.go): IPHONE_KIT is
 	# that kit, packed first (ios/build.sh kit), and its SHA-256 goes into the
 	# app, which then builds no other.
@@ -390,8 +390,8 @@ darwin() {
 	fi
 	build darwin/arm64,darwin/amd64 -sign "$sign" -skip-notarize
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
-		dmg=$stage/darwin-$arch/pinky-$version-$arch.dmg
+		app=$stage/darwin-$arch/Automan.app
+		dmg=$stage/darwin-$arch/automan-$version-$arch.dmg
 		if [ "$arch" = arm64 ]; then
 			ff=$ff_arm64 adb=$adb_arm64
 		else
@@ -399,7 +399,7 @@ darwin() {
 		fi
 		ADB="$adb" SIGN="$sign" scripts/macapp.sh "$app" "$ff" "$dmg"
 		want=$(machine "$arch")
-		set -- "$app/Contents/MacOS/Pinky" "$app"/Contents/Frameworks/*.dylib
+		set -- "$app/Contents/MacOS/Automan" "$app"/Contents/Frameworks/*.dylib
 		if [ -n "$adb" ]; then
 			[ -f "$app/Contents/Helpers/adb" ] || die "$app lacks adb"
 			set -- "$@" "$app/Contents/Helpers/adb"
@@ -417,8 +417,8 @@ darwin() {
 		lacking "not notarized (NOTARIZE=0): Gatekeeper refuses these apps on other Macs"
 	fi
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
-		zip=$out/pinky-$version-darwin-$arch.zip
+		app=$stage/darwin-$arch/Automan.app
+		zip=$out/automan-$version-darwin-$arch.zip
 		rm -f "$zip"
 		ditto -c -k --keepParent "$app" "$zip"
 		# What the updater and Homebrew unpack must still be signed (and
@@ -426,13 +426,13 @@ darwin() {
 		check=$stage/check-$arch
 		rm -rf "$check"
 		ditto -x -k "$zip" "$check"
-		codesign --verify --deep --strict "$check/Pinky.app"
+		codesign --verify --deep --strict "$check/Automan.app"
 		if [ "$notarize" = 1 ]; then
-			xcrun stapler validate "$check/Pinky.app" >/dev/null
+			xcrun stapler validate "$check/Automan.app" >/dev/null
 		fi
 		rm -rf "$check"
-		cp "$stage/darwin-$arch/pinky-$version-$arch.dmg" "$out/"
-		say "$zip and pinky-$version-$arch.dmg"
+		cp "$stage/darwin-$arch/automan-$version-$arch.dmg" "$out/"
+		say "$zip and automan-$version-$arch.dmg"
 	done
 }
 
@@ -458,16 +458,16 @@ windows() {
 	mkdir -p "$files"
 	for f in "$dir"/*; do
 		case ${f##*/} in
-		pinky-setup-* | install.ps1 | SHA256SUMS) ;;
+		automan-setup-* | install.ps1 | SHA256SUMS) ;;
 		*) cp -R "$f" "$files/" ;;
 		esac
 	done
-	[ -f "$files/Pinky.exe" ] || die "mygo build made no Pinky.exe"
-	zip=$out/pinky-$version-windows-amd64.zip
+	[ -f "$files/Automan.exe" ] || die "mygo build made no Automan.exe"
+	zip=$out/automan-$version-windows-amd64.zip
 	rm -f "$zip"
 	go run ./scripts/release zip "$zip" "$files"
 	say "$zip"
-	installer=$dir/pinky-setup-$version-amd64.exe
+	installer=$dir/automan-setup-$version-amd64.exe
 	if [ -f "$installer" ]; then
 		cp "$installer" "$out/"
 		say "$out/${installer##*/}"
@@ -481,23 +481,23 @@ linux() {
 	adbs=$(stage_adb linux-amd64)
 	build linux/amd64
 	dir=$stage/linux-amd64
-	for f in "pinky-$version-linux-amd64.tar.gz" "pinky_${version}_amd64.deb"; do
+	for f in "automan-$version-linux-amd64.tar.gz" "automan_${version}_amd64.deb"; do
 		[ -f "$dir/$f" ] || die "mygo build made no $f"
 	done
 	# FFmpeg and adb must be next to the executable in both packages: at
-	# the archive's top, and in /opt/pinky in the Debian package; adb
+	# the archive's top, and in /opt/automan in the Debian package; adb
 	# executable.
-	archive=$(tar -tvzf "$dir/pinky-$version-linux-amd64.tar.gz" | awk '{ print $1, $NF }')
-	data=$(cd "$dir" && ar p "pinky_${version}_amd64.deb" data.tar.gz | tar -tvzf - | awk '{ print $1, $NF }')
+	archive=$(tar -tvzf "$dir/automan-$version-linux-amd64.tar.gz" | awk '{ print $1, $NF }')
+	data=$(cd "$dir" && ar p "automan_${version}_amd64.deb" data.tar.gz | tar -tvzf - | awk '{ print $1, $NF }')
 	for lib in $libs; do
 		printf '%s\n' "$archive" | grep -E -q " (\./)?$lib\$" || die "the .tar.gz lacks FFmpeg's $lib"
-		printf '%s\n' "$data" | grep -E -q " (\./)?opt/pinky/$lib\$" || die "the .deb lacks FFmpeg's $lib in /opt/pinky"
+		printf '%s\n' "$data" | grep -E -q " (\./)?opt/automan/$lib\$" || die "the .deb lacks FFmpeg's $lib in /opt/automan"
 	done
 	for f in $adbs; do
 		printf '%s\n' "$archive" | grep -E -q "^-rwx.* (\./)?$f\$" || die "the .tar.gz lacks adb, executable"
-		printf '%s\n' "$data" | grep -E -q "^-rwx.* (\./)?opt/pinky/$f\$" || die "the .deb lacks adb, executable, in /opt/pinky"
+		printf '%s\n' "$data" | grep -E -q "^-rwx.* (\./)?opt/automan/$f\$" || die "the .deb lacks adb, executable, in /opt/automan"
 	done
-	for f in "pinky-$version-linux-amd64.tar.gz" "pinky_${version}_amd64.deb"; do
+	for f in "automan-$version-linux-amd64.tar.gz" "automan_${version}_amd64.deb"; do
 		cp "$dir/$f" "$out/"
 		say "$out/$f"
 	done
@@ -510,7 +510,7 @@ linux() {
 prebuild() {
 	case $platform in
 	darwin)
-		[ "$(uname -s)" = Darwin ] || die "Pinky.app's FFmpeg and adb are built on macOS"
+		[ "$(uname -s)" = Darwin ] || die "Automan.app's FFmpeg and adb are built on macOS"
 		targets="arm64 amd64"
 		;;
 	windows | linux) targets=$platform-amd64 ;;

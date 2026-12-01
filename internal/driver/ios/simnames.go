@@ -16,7 +16,7 @@ import (
 // with its Info.plist's own names ("Calendar", "WeChat"), while the home
 // screen shows the app's localized name in the Simulator's language ("日历",
 // "微信"), from the app's <language>.lproj/InfoPlist.strings or its
-// InfoPlist.loctable. Both live in the app's bundle on the Mac, so Pinky
+// InfoPlist.loctable. Both live in the app's bundle on the Mac, so Automan
 // reads them there (GitHub issue #7).
 
 // simLanguages reads a Simulator's preferred languages (AppleLanguages,

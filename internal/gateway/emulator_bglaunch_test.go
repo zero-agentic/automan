@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
 )
 
 // GitHub issue #30: phone_launch of an app started cold on the background
 // display returns its screen, not an empty one (Clock, Settings and the
 // emulator's Files, each force-stopped first).
 //
-//	scripts/devlock.sh emulator-5590 env PINKY_EMULATOR=emulator-5590 PINKY_TEST_PIN=1234 /tmp/pinky-gw/gateway.test -test.run TestEmulatorBackgroundColdLaunch -test.v
+//	scripts/devlock.sh emulator-5590 env AUTOMAN_EMULATOR=emulator-5590 AUTOMAN_TEST_PIN=1234 /tmp/automan-gw/gateway.test -test.run TestEmulatorBackgroundColdLaunch -test.v
 func TestEmulatorBackgroundColdLaunch(t *testing.T) {
 	id := emulatorID(t)
 	ctx := context.Background()
@@ -38,7 +38,7 @@ func TestEmulatorBackgroundColdLaunch(t *testing.T) {
 	if err := g.SetBackground(id, true); err != nil {
 		t.Fatal(err)
 	}
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	if res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: "Cold launches"}); res.IsError() {
 		t.Fatalf("connect: %+v", res)

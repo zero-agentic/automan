@@ -1,6 +1,6 @@
 # Companion protocol
 
-Pinky's Android app (`android/companion`, package `app.pinky.companion`; Pinky Companion until 2026-11-11) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
+Automan's Android app (`android/companion`, package `app.automan.companion`; Automan Companion until 2026-11-11) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
 
 Protocol version: **1**. Additive changes (new commands, new fields, new event kinds) keep the number; incompatible changes bump it. Clients read `protocol` from `ping`, and `features` for additions they must not assume an older app has: an older app ignores parameters it does not know, so a `set_text` with a `display` would write on the main display there.
 
@@ -14,12 +14,12 @@ Changes since the first version, all additive:
 | 2026-11-09 | `set_text` writes through the field's input connection or pastes when the app refuses `ACTION_SET_TEXT` (GitHub issue #31), waits until the field shows the text, reports `method` and `password`, and runs `submit` only when the text landed | `set_text_fallback` (the input connection from Android 13; before, the paste only) |
 | 2026-11-11 | `on_phone` in `ping`; the `on_phone` command; in builds that run tasks on the phone (debug builds for now, [android-app.md](android-app.md)), the commands that act: `gesture`, `global`, `screenshot`, `launch` and `apps` | `gesture`, `global`, `screenshot`, `launch`, `apps`, `own_ui` and `on_phone`, only in those builds |
 | 2026-11-11, GitHub issue #48 | `gesture` and `global` in every build, for Xiaomi phones that drop adb's input on a background display; `gesture` takes `segments` of one finger that `hold` and `continue` across calls; `global` takes `display` (`back` and `enter`) | `gesture`, `global` and `own_ui` in every build; `display_input` (Android 11+) |
-| 2026-11-12 | `claim`: one client at a time holds the phone, Pinky on a computer or Pinky on the phone, and the others get `busy` with the holder; `claim` events; `claim` in `ping` | `claim`, in every build |
+| 2026-11-12 | `claim`: one client at a time holds the phone, Automan on a computer or Automan on the phone, and the others get `busy` with the holder; `claim` events; `claim` in `ping` | `claim`, in every build |
 
 ## Transport
 
-- The service listens on the abstract Unix socket `@pinky_companion`, only while it is bound (from the moment Android connects the service until it is turned off). The development build (`app.pinky.companion.dev`, what builds from the source carry, which can be installed beside a release) listens on `@pinky_companion_dev` instead.
-- The computer reaches it with `adb forward tcp:0 localabstract:pinky_companion` and connects to `127.0.0.1:<port>`. adb accepts the TCP connection even when nothing listens on the phone and then closes it, so a dead service shows up as EOF on the first read.
+- The service listens on the abstract Unix socket `@automan_companion`, only while it is bound (from the moment Android connects the service until it is turned off). The development build (`app.automan.companion.dev`, what builds from the source carry, which can be installed beside a release) listens on `@automan_companion_dev` instead.
+- The computer reaches it with `adb forward tcp:0 localabstract:automan_companion` and connects to `127.0.0.1:<port>`. adb accepts the TCP connection even when nothing listens on the phone and then closes it, so a dead service shows up as EOF on the first read.
 - Any app can connect to an abstract socket, so the server checks the peer's credentials and accepts only uid 0 (root), uid 2000 (shell, which is what adbd uses) and the app's own uid. Anyone else gets one line, `{"ok":false,"error":{"code":"forbidden","message":"only adb may connect"}}`, and is disconnected.
 - Any number of connections may be open. Each has its own reader thread; requests on one connection run one at a time, in order. Everything that reads the accessibility tree runs on a single worker thread inside the app, so trees from two connections never interleave.
 
@@ -56,14 +56,14 @@ Every command that reads or writes the screen takes `display`, an Android displa
 | --- | --- |
 | `protocol` | Protocol version (1) |
 | `features` | Additions this app supports on this phone, beyond protocol 1 as it first shipped: `displays` (Android 11+) means `tree`, `set_text`, `events` and `wait_idle` take displays other than 0, and events name their display; `set_text_fallback` means `set_text` has the fallbacks below and its `verified` can be trusted. Absent in apps built before 2026-11-07. |
-| `version`, `version_code` | The app's version name (Pinky's version, from `cmd/pinky/mygo.json`) and code (the number of commits up to the latest one that changed the app); see [companion.md](companion.md#versions-and-signing) |
+| `version`, `version_code` | The app's version name (Automan's version, from `cmd/automan/mygo.json`) and code (the number of commits up to the latest one that changed the app); see [companion.md](companion.md#versions-and-signing) |
 | `sdk`, `release` | Android API level and version string |
 | `manufacturer`, `model` | `Build.MANUFACTURER`, `Build.MODEL` |
 | `time`, `uptime_ms` | Phone wall clock (Unix ms) and uptime |
 | `displays` | Ids of displays that have accessibility windows (always `[0]` before Android 11) |
-| `connections` | Open connections, including this one: those over adb, and the app's own (its core and screens) only while on-phone mode is on. Pinky on a computer leaves the service on after a task when this is more than 1. Until 2026-11-12 the app's own always counted, so a core that had run once kept the service on after every task from a computer. |
+| `connections` | Open connections, including this one: those over adb, and the app's own (its core and screens) only while on-phone mode is on. Automan on a computer leaves the service on after a task when this is more than 1. Until 2026-11-12 the app's own always counted, so a core that had run once kept the service on after every task from a computer. |
 | `include_not_important`, `idle_disable_ms` | Current `config` values |
-| `on_phone` | Whether on-phone mode is on: Pinky runs tasks on this phone by itself and keeps the service on ([android-app.md](android-app.md#on-phone-mode)). Absent in apps built before 2026-11-11. |
+| `on_phone` | Whether on-phone mode is on: Automan runs tasks on this phone by itself and keeps the service on ([android-app.md](android-app.md#on-phone-mode)). Absent in apps built before 2026-11-11. |
 | `claim` | Who holds the phone ([`claim`](#claim)): `by`, `task` when the holder named one, and `implicit` when true. Absent while the phone is free, and in apps built before 2026-11-12. |
 
 ### `tree`
@@ -135,10 +135,10 @@ Writes text into an editable node. Any script works, and the keyboard's own comp
 2. **The field's input connection** (`set_text_fallback`, Android 13+), the way a keyboard types: the service declares `flagInputMethodEditor`, so Android hands it the input connection of the field the keyboard is connected to (`AccessibilityService.getInputMethod()`). The app focuses the node, waits up to a second for the field to connect, checks that the connection belongs to the node's app and, from the text around the cursor, to that field (a connection that reads empty counts for a focused node that reports text, since some custom views report their hint as their text while empty), selects the field's text (or puts the cursor at its end with `append`) and commits the text. The keyboard stays as it is and sees nothing. This reaches views that are not TextViews and refuse `ACTION_SET_TEXT`, such as messaging apps' chat inputs.
 3. **A paste** (`set_text_fallback`): the app selects the field's text (or puts the cursor at its end with `append`), puts the text on the clipboard marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`, which keeps it off Android 13's clipboard preview, one-time codes included), runs `ACTION_PASTE` on the node and clears the clipboard afterwards (`clearPrimaryClip`). Whatever the clipboard held before is lost: Android gives a background app no way to read it back. A TextView pastes only while its app may read the clipboard; an app on a background display could not while the phone was locked (Android 16 emulator), and the error says so.
 
-A way counts only when the field then reads differently from before, polled for up to 1.5 s (a password field, which cannot be read, gets a short wait instead). When every way fails, the error is `action_failed`, and its message lists why each one failed, in order, for example `the field does not offer ACTION_SET_TEXT; input connection: the field did not change; the app did not accept ACTION_PASTE`. The app logs the same under the tag `PinkyText`.
+A way counts only when the field then reads differently from before, polled for up to 1.5 s (a password field, which cannot be read, gets a short wait instead). When every way fails, the error is `action_failed`, and its message lists why each one failed, in order, for example `the field does not offer ACTION_SET_TEXT; input connection: the field did not change; the app did not accept ACTION_PASTE`. The app logs the same under the tag `AutomanText`.
 
 ```json
-{"id":3,"cmd":"set_text","text":"你好，Pinky","target":{"id":"com.example:id/note"}}
+{"id":3,"cmd":"set_text","text":"你好，Automan","target":{"id":"com.example:id/note"}}
 ```
 
 | Parameter | Meaning |
@@ -186,7 +186,7 @@ Every event has `event` (the kind), `time` (when it happened on the phone), `pac
 | `toast` | A toast appeared, including toasts SystemUI draws for apps targeting Android 11+ | `text`. SystemUI's toasts (Android 12+) also report the app's name; when the event has several texts, the one equal to the app's name is dropped. |
 | `notification` | A notification was posted or alerted again | `title`, `text` (falls back to the big text, then the ticker), `category` |
 | `dropped` | The connection fell behind and the app dropped events (its queue holds 2048); `display` is -1 | `count` |
-| `claim` | Who holds the phone changed ([`claim`](#claim)), and once right after the reply, with who holds it then | `by`, `task` and `implicit` as in `ping`'s `claim`, all absent while the phone is free; `stopped: true` for the connection whose claim Pinky on the phone just ended |
+| `claim` | Who holds the phone changed ([`claim`](#claim)), and once right after the reply, with who holds it then | `by`, `task` and `implicit` as in `ping`'s `claim`, all absent while the phone is free; `stopped: true` for the connection whose claim Automan on the phone just ended |
 
 Notifications can carry personal data. The app forwards what Android reports; filtering (for example of blocked apps) is the gateway's job.
 
@@ -208,18 +208,18 @@ Result: `settled` (false when the timeout came first), `waited_ms`, and `last_ch
 
 ### `config`
 
-Changes the service's settings until the service is turned off. The app saves them, so they survive the service restarting while it stays on: a reboot, an app update, a `uiautomator dump`. When the service is turned off, by the person in Android Settings, by Pinky or by its own idle watchdog, the app forgets them and the next start begins from the defaults. It tells the two apart by reading `enabled_accessibility_services` when Android unbinds it: still listed means a restart.
+Changes the service's settings until the service is turned off. The app saves them, so they survive the service restarting while it stays on: a reboot, an app update, a `uiautomator dump`. When the service is turned off, by the person in Android Settings, by Automan or by its own idle watchdog, the app forgets them and the next start begins from the defaults. It tells the two apart by reading `enabled_accessibility_services` when Android unbinds it: still listed means a restart.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `include_not_important` | false | Include views that are not important for accessibility (layout containers), as `uiautomator dump` does. Before Android 13 the app cannot clear its node cache, so the change takes full effect at the next window change. |
-| `idle_disable_ms` | 60000 (180000 in builds until 2026-11-08) | The service turns itself off (`disableSelf`) after this long without any client: no connection open and none opened, closed or used meanwhile. Time the phone spends asleep counts, and so does time across a restart of the service (a `uiautomator dump` rebinds it). 0 keeps it on until it is turned off, also after a reboot or an update. Pinky's Install sent 0 until 2026-11-08; Pinky now sends nothing, as it turns the service on only while an agent works. |
+| `idle_disable_ms` | 60000 (180000 in builds until 2026-11-08) | The service turns itself off (`disableSelf`) after this long without any client: no connection open and none opened, closed or used meanwhile. Time the phone spends asleep counts, and so does time across a restart of the service (a `uiautomator dump` rebinds it). 0 keeps it on until it is turned off, also after a reboot or an update. Automan's Install sent 0 until 2026-11-08; Automan now sends nothing, as it turns the service on only while an agent works. |
 
 The result holds the current values.
 
 ### `claim`
 
-Who drives the phone: Pinky on a computer or Pinky on the phone, one at a time, so that two agents never act on it at once and the phone can show who is acting ([android-app.md](android-app.md#two-modes-on-one-phone)). Every build since 2026-11-12 serves it (`ping` lists `claim`); an older app answers `unknown_command`.
+Who drives the phone: Automan on a computer or Automan on the phone, one at a time, so that two agents never act on it at once and the phone can show who is acting ([android-app.md](android-app.md#two-modes-on-one-phone)). Every build since 2026-11-12 serves it (`ping` lists `claim`); an older app answers `unknown_command`.
 
 ```json
 {"id":6,"cmd":"claim","by":"computer","task":"Order lunch"}
@@ -234,27 +234,27 @@ Who drives the phone: Pinky on a computer or Pinky on the phone, one at a time, 
 
 The result is who holds the phone afterwards, as `ping`'s `claim` gives it, or `{}` while the phone is free. With `stop` it also has `stopped`: whether a claim ended.
 
-- **A claim belongs to its connection.** It lasts until `release` or until the connection closes, so a client that crashes or loses the phone frees it by itself. Pinky on the phone claims on the connection of its event subscription, which lives as long as its work, and desktop Pinky is to do the same. Claiming again on the same connection changes the task. Claims from the app's own connections take over each other's, so the core that reconnects claims again even before the app notices that its old connection ended.
-- **Busy.** While another connection holds the phone, `claim` fails with `busy`, and the error names the holder: `{"code":"busy","message":"Pinky on the phone is using the phone","by":"phone","task":"Browse Settings"}`.
-- **Implicit claims.** A desktop Pinky from before claims never sends `claim`, but it keeps an event subscription while its agent works. So a connection over adb that is subscribed to events without `claim` events, and has never sent `claim`, holds the phone too: `by` is `computer`, with `implicit: true` and no task. The claim ends with that subscription, and the phone cannot stop it: `stop` gives `stopped: false`. A client that knows about claims is never implicit: it asks for `claim` events, or it sends `claim` (a `release` will do).
+- **A claim belongs to its connection.** It lasts until `release` or until the connection closes, so a client that crashes or loses the phone frees it by itself. Automan on the phone claims on the connection of its event subscription, which lives as long as its work, and desktop Automan is to do the same. Claiming again on the same connection changes the task. Claims from the app's own connections take over each other's, so the core that reconnects claims again even before the app notices that its old connection ended.
+- **Busy.** While another connection holds the phone, `claim` fails with `busy`, and the error names the holder: `{"code":"busy","message":"Automan on the phone is using the phone","by":"phone","task":"Browse Settings"}`.
+- **Implicit claims.** A desktop Automan from before claims never sends `claim`, but it keeps an event subscription while its agent works. So a connection over adb that is subscribed to events without `claim` events, and has never sent `claim`, holds the phone too: `by` is `computer`, with `implicit: true` and no task. The claim ends with that subscription, and the phone cannot stop it: `stop` gives `stopped: false`. A client that knows about claims is never implicit: it asks for `claim` events, or it sends `claim` (a `release` will do).
 - **Stop.** `stop` ends a computer's explicit claim. Every subscriber of `claim` events hears who holds the phone now; the connection whose claim ended hears it with `stopped: true`, and its agent must stop.
-- **Claims are cooperative.** The app checks them only on `claim`: it refuses no other command and no subscription while someone holds the phone. Pinky on the phone claims before it starts a task and keeps the claim until the task ends; Pinky on a computer is to claim before its agent acts and stop the agent on `stopped`.
+- **Claims are cooperative.** The app checks them only on `claim`: it refuses no other command and no subscription while someone holds the phone. Automan on the phone claims before it starts a task and keeps the claim until the task ends; Automan on a computer is to claim before its agent acts and stop the agent on `stopped`.
 - The reply to `claim` and the `claim` event it causes can arrive in either order. The Go client claims on a subscription (`Subscription.Claim`, `Release` and `StopClaim`), whose reader hands it the reply among the events.
 
 ### Commands that act
 
-`gesture` and `global` are in every build since GitHub issue #48; `ping` lists them in `features`, with `own_ui`. Pinky on a computer uses them only where adb's input does not reach a display: Xiaomi's MIUI and HyperOS drop what adb injects into a background display, so Pinky taps, swipes, drags, pinches and presses back and enter there through the service ([background displays](android.md), `internal/driver/android/displayinput.go`). `display_input` (Android 11+) says the app can do that on displays other than 0.
+`gesture` and `global` are in every build since GitHub issue #48; `ping` lists them in `features`, with `own_ui`. Automan on a computer uses them only where adb's input does not reach a display: Xiaomi's MIUI and HyperOS drop what adb injects into a background display, so Automan taps, swipes, drags, pinches and presses back and enter there through the service ([background displays](android.md), `internal/driver/android/displayinput.go`). `display_input` (Android 11+) says the app can do that on displays other than 0.
 
 - `gesture` plays one gesture through `dispatchGesture`; `display` as elsewhere (Android 11+ for displays other than 0). Replies once Android says the gesture is done: `took_ms`. `cancelled` when something interrupted it, such as a touch on that display.
   - `strokes`, 1 to Android's limit (20 on current versions), each `{"points": [[x, y], …], "start_ms": 0, "duration_ms": 50}`, all one gesture: a tap is one point for 50 ms, a long press one point for 800 ms, a swipe two points or more. Each finger moves along its points at an even speed.
-  - Or `segments` (`display_input`), 1 to 200 legs of one finger that does not lift between them, each `{"points": [[x, y], …], "duration_ms": 300}`, 60 seconds in all: one point rests there, more move along them. `hold: true` leaves the finger down after the last leg, until the next `gesture` on any display that does not continue it, or for 30 seconds. `continue: true` goes on with the finger held on that display, from where it rests; without one the app answers `not_held`. A drag that waits between its legs for Pinky to look again, and a touch held down from the mirror, use these. Android sends nothing for a stroke that continues without moving (it reports one that only puts the finger down as done at once, and cancels one that neither puts it down nor moves it), so the app plays a rest the finger does not lift after as a later start of the next move, and waits out a rest at the end of a `hold` request before it answers.
+  - Or `segments` (`display_input`), 1 to 200 legs of one finger that does not lift between them, each `{"points": [[x, y], …], "duration_ms": 300}`, 60 seconds in all: one point rests there, more move along them. `hold: true` leaves the finger down after the last leg, until the next `gesture` on any display that does not continue it, or for 30 seconds. `continue: true` goes on with the finger held on that display, from where it rests; without one the app answers `not_held`. A drag that waits between its legs for Automan to look again, and a touch held down from the mirror, use these. Android sends nothing for a stroke that continues without moving (it reports one that only puts the finger down as done at once, and cancels one that neither puts it down nor moves it), so the app plays a rest the finger does not lift after as a later start of the next move, and waits out a rest at the end of a `hold` request before it answers.
 - `global`: `action` is `back`, `home`, `recents`, `notifications` or `enter` (the keyboard's action key of the focused field, Android 11+). There is no power or lock action. On a display other than 0 (`display_input`) only `back` and `enter`: Android sends back to the display that has the phone's focus, so `back` answers `not_focused` unless the active window is on that display, and `enter` uses the focused field of that display's windows. Result: `took_ms`.
 
-A `gesture` with a point on Pinky's pill, card or one of its windows, a `launch` of Pinky itself, and an `enter` into a field of Pinky's give `own_ui`, with nothing done.
+A `gesture` with a point on Automan's pill, card or one of its windows, a `launch` of Automan itself, and an `enter` into a field of Automan's give `own_ui`, with nothing done.
 
-### Commands for Pinky on the phone
+### Commands for Automan on the phone
 
-Only builds that run tasks on the phone serve these ([android-app.md](android-app.md#what-is-in-which-build)); `ping` lists each in `features`. Elsewhere `screenshot`, `launch` and `apps` give `unknown_command`, and `on_phone` gives `unsupported`. Pinky on a computer does not use them.
+Only builds that run tasks on the phone serve these ([android-app.md](android-app.md#what-is-in-which-build)); `ping` lists each in `features`. Elsewhere `screenshot`, `launch` and `apps` give `unknown_command`, and `on_phone` gives `unsupported`. Automan on a computer does not use them.
 
 - `screenshot` (Android 11+): `display`, `format` (`jpeg` or `png`, default `jpeg`), `quality` (1–100, default 80). Result: `width`, `height`, `format`, `capture_ms`, `encode_ms`, `bytes` and `data` (base64). `secure` when an app on the screen forbids screenshots, `busy` when Android kept refusing them as too frequent.
 - `launch`: `package`. Starts the app's launcher activity. Result: `package`, `took_ms`.
@@ -274,7 +274,7 @@ Only builds that run tasks on the phone serve these ([android-app.md](android-ap
 | `action_failed` | The app refused `ACTION_SET_TEXT`, or Android refused a gesture, a global action or a screenshot |
 | `timeout` | The request took longer than `timeout_ms` |
 | `forbidden` | The peer is not adb, root or the app itself, or, for `on_phone` and a `claim` with `stop`, not the app itself |
-| `own_ui` | The action would touch Pinky's own controls or screens; nothing was done |
+| `own_ui` | The action would touch Automan's own controls or screens; nothing was done |
 | `cancelled` | A gesture was interrupted |
 | `not_focused` | `back` on a display that does not have the phone's focus |
 | `not_held` | `continue` without a finger held on the display |
@@ -286,7 +286,7 @@ The Go client maps `not_found` to `driver.ErrNotFound` and `unsupported` to `dri
 
 ## Service lifecycle
 
-- Pinky turns the service on by adding only its own component, `app.pinky.companion/.PinkyAccessibilityService`, to `enabled_accessibility_services`, and off by removing it again; see [companion.md](companion.md#turning-the-service-on-and-off).
+- Automan turns the service on by adding only its own component, `app.automan.companion/.AutomanAccessibilityService`, to `enabled_accessibility_services`, and off by removing it again; see [companion.md](companion.md#turning-the-service-on-and-off).
 - When the service connects it binds the socket (retrying for up to 5 seconds if a previous instance still holds the name); when Android unbinds it, the socket closes and every connection ends.
-- After `idle_disable_ms` without any client the service turns itself off, unless `config` set it to 0. The count goes on when Android only rebinds the service, and it is checked again every time it does. This is a backstop for a gateway that crashed or lost the phone while the service was on for a task: while an agent works, Pinky keeps an event subscription open, and it turns the service off itself when the agent stops. Only clients from other uids count: the app's own connections (the core, its screens) neither keep the service on nor count as activity. In on-phone mode the service stays on whatever `idle_disable_ms` says.
+- After `idle_disable_ms` without any client the service turns itself off, unless `config` set it to 0. The count goes on when Android only rebinds the service, and it is checked again every time it does. This is a backstop for a gateway that crashed or lost the phone while the service was on for a task: while an agent works, Automan keeps an event subscription open, and it turns the service off itself when the agent stops. Only clients from other uids count: the app's own connections (the core, its screens) neither keep the service on nor count as activity. In on-phone mode the service stays on whatever `idle_disable_ms` says.
 - `uiautomator dump` (and any other UiAutomation client that does not ask to keep services) makes Android unbind every accessibility service for as long as it runs, so the companion restarts with an empty cache around each dump. Do not mix the two.

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Stroke is one finger's path in a gesture: it moves along Points at an
@@ -37,7 +37,7 @@ type SegmentOptions struct {
 
 // Error codes the input commands answer besides the usual ones.
 const (
-	// CodeOwnUI: a point lands on Pinky's own controls; nothing was done.
+	// CodeOwnUI: a point lands on Automan's own controls; nothing was done.
 	CodeOwnUI = "own_ui"
 	// CodeNotFocused: back on a display other than the one the phone's
 	// focus is on, where Android would send it.

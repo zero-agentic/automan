@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
 )
 
 // Phones over Wi-Fi (driver.WiFiFinder: iPhones and iPads that usbmuxd lists
 // over the network; driver.WiFiUser: Android phones connected over Wireless
 // debugging). Such a provider leaves a phone it reaches only over
 // Wi-Fi alone until the gateway says the phone is the person's, which it is
-// when Pinky has seen it before (the history store's devices: phones Pinky
+// when Automan has seen it before (the history store's devices: phones Automan
 // opened, and phones listed on a cable), when it is listed on a cable now,
 // and when the person chose to use it (UseFoundPhone). Any other phone the
 // provider finds on Wi-Fi waits, with driver.SetupConfirmWiFi, for the
@@ -76,7 +76,7 @@ func (g *Gateway) discoverSoon() {
 	}()
 }
 
-// UseFoundPhone lets Pinky use a phone it found on Wi-Fi, one listed with
+// UseFoundPhone lets Automan use a phone it found on Wi-Fi, one listed with
 // driver.SetupConfirmWiFi: the person said it is theirs. Its provider
 // prepares it at once (Developer Mode, the developer disk image), and the
 // gateway opens it once it is ready. The choice is saved.
@@ -99,7 +99,7 @@ func (g *Gateway) UseFoundPhone(deviceID string) error {
 	return nil
 }
 
-// IgnoreFoundPhone leaves a phone Pinky found on Wi-Fi alone: it is removed
+// IgnoreFoundPhone leaves a phone Automan found on Wi-Fi alone: it is removed
 // as by RemoveDevice (it has no history), so it stays off the list while it
 // is on Wi-Fi, and comes back once it is plugged in.
 func (g *Gateway) IgnoreFoundPhone(ctx context.Context, deviceID string) error {
@@ -114,7 +114,7 @@ func (g *Gateway) IgnoreFoundPhone(ctx context.Context, deviceID string) error {
 }
 
 // lockedOnWiFi reports whether the phone waits to be unlocked on Wi-Fi,
-// where Pinky connects to it only once it is unlocked (driver.WiFiFinder:
+// where Automan connects to it only once it is unlocked (driver.WiFiFinder:
 // opening one that sleeps lights its screen). It waits for a step, as
 // waitsForStep: agents can lease it and hand it to the person. The caller
 // holds g.mu.
@@ -164,7 +164,7 @@ func (g *Gateway) TrustPhone(ctx context.Context, deviceID string) error {
 
 // knowLocked records that a phone is the person's, so its provider
 // prepares and opens it over Wi-Fi too, and saves it among the phones
-// Pinky has seen. Only for providers that reach phones over Wi-Fi by
+// Automan has seen. Only for providers that reach phones over Wi-Fi by
 // themselves. The caller holds g.mu.
 func (g *Gateway) knowLocked(d *device) {
 	w, ok := d.provider.(driver.WiFiUser)
@@ -182,7 +182,7 @@ func (g *Gateway) knowLocked(d *device) {
 	}
 }
 
-// loadKnown reads the phones Pinky has seen and tells the providers that
+// loadKnown reads the phones Automan has seen and tells the providers that
 // reach phones over Wi-Fi by themselves that they are the person's, before
 // the first discovery.
 func (g *Gateway) loadKnown() {
@@ -226,7 +226,7 @@ func connectingLine(d *device) string {
 }
 
 // connectionOf is the connection a phone opened over: listed, the one its
-// provider listed as Open began (Pinky's drivers pick a phone's connection
+// provider listed as Open began (Automan's drivers pick a phone's connection
 // the same way for List and Open), or the session's word when the listing
 // named none. A move is the listing naming another connection than this one
 // (updateDevice), so it comes from the listing too: a driver whose sessions
@@ -239,7 +239,7 @@ func connectionOf(listed string, dev driver.Device) string {
 	return dev.Info().Connection
 }
 
-// connectWait is how long calls wait for a phone Pinky is opening: one
+// connectWait is how long calls wait for a phone Automan is opening: one
 // that dropped and is back, listed and shown as Connecting. An Android
 // phone opens in a second or two, an iPhone over Wi-Fi in a few. Before,
 // such calls got device_offline though the phone was back, which
@@ -247,7 +247,7 @@ func connectionOf(listed string, dev driver.Device) string {
 const connectWait = 20 * time.Second
 
 // backBy is until when calls wait for a phone that is offline: while it
-// moves between its cable and Wi-Fi, or while Pinky opens it. The caller
+// moves between its cable and Wi-Fi, or while Automan opens it. The caller
 // holds g.mu.
 func backBy(d *device) time.Time {
 	until := d.moving
@@ -260,7 +260,7 @@ func backBy(d *device) time.Time {
 }
 
 // expectedBack reports whether a phone that is offline is expected back in
-// a moment: it moves between its cable and Wi-Fi, or Pinky opens it.
+// a moment: it moves between its cable and Wi-Fi, or Automan opens it.
 func (g *Gateway) expectedBack(d *device) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -268,7 +268,7 @@ func (g *Gateway) expectedBack(d *device) bool {
 }
 
 // waitMovingLocked waits, while a phone moves between its cable and Wi-Fi
-// or Pinky opens it (backBy), until it is back, the wait is over, the open
+// or Automan opens it (backBy), until it is back, the wait is over, the open
 // failed or ctx ends. It reports whether it waited; the caller then looks
 // at the phone again. The caller holds g.mu, which is released while
 // waiting and held again on return.

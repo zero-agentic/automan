@@ -6,8 +6,8 @@ package gateway
 // the tiny test app, built here with the SDK's own tools (no downloaded
 // APKs), on our emulators only.
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	cd internal/gateway && ../../scripts/devlock.sh emulator-5560 env PINKY_EMULATOR=emulator-5560 PINKY_TEST_PIN=1234 /tmp/pinky-gw/gateway.test -test.run TestEmulatorApp -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	cd internal/gateway && ../../scripts/devlock.sh emulator-5560 env AUTOMAN_EMULATOR=emulator-5560 AUTOMAN_TEST_PIN=1234 /tmp/automan-gw/gateway.test -test.run TestEmulatorApp -test.v
 
 import (
 	"context"
@@ -19,12 +19,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
-const emuTestApp = "app.pinky.testapp"
+const emuTestApp = "app.automan.testapp"
 
 // buildTestApp builds the test app into dir; dir's keystore is its signer.
 func buildTestApp(t *testing.T, dir, code, name string) string {
@@ -33,10 +33,10 @@ func buildTestApp(t *testing.T, dir, code, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("sh", script, dir, code, name, "Pinky Emulator Test").CombinedOutput(); err != nil {
+	if out, err := exec.Command("sh", script, dir, code, name, "Automan Emulator Test").CombinedOutput(); err != nil {
 		t.Fatalf("build the test app %s: %v\n%s", name, err, out)
 	}
-	return filepath.Join(dir, "pinky-test-"+code+".apk")
+	return filepath.Join(dir, "automan-test-"+code+".apk")
 }
 
 // waitAppNeed waits for an approval card, longer than waitNeedKind: the
@@ -77,13 +77,13 @@ func TestEmulatorApp(t *testing.T) {
 	builds := t.TempDir()
 	v1 := buildTestApp(t, builds, "1", "1.0")
 	v2 := buildTestApp(t, builds, "2", "2.0")
-	split := filepath.Join(builds, "pinky-test-2-de.apk")
+	split := filepath.Join(builds, "automan-test-2-de.apk")
 	other := buildTestApp(t, t.TempDir(), "3", "3.0") // another keystore: another signer
 
 	// The test app is ours; start without it.
 	exec.Command("adb", "-s", id, "uninstall", emuTestApp).Run()
 
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +147,8 @@ func TestEmulatorApp(t *testing.T) {
 	done := app(AppRequest{Action: "install", Paths: []string{"build/v1.apk"}})
 	n := waitAppNeed(t, g)
 	t.Logf("card: %s | %s", n.Title, n.Detail)
-	if n.Rule != policy.RuleInstall || !strings.HasPrefix(n.Title, "Install “Pinky Emulator Test” 1.0 (1) on ") ||
-		!strings.Contains(n.Detail, "app.pinky.testapp · signed by Pinky Test (") || !n.AlwaysAllow || !n.AllowTask {
+	if n.Rule != policy.RuleInstall || !strings.HasPrefix(n.Title, "Install “Automan Emulator Test” 1.0 (1) on ") ||
+		!strings.Contains(n.Detail, "app.automan.testapp · signed by Automan Test (") || !n.AlwaysAllow || !n.AllowTask {
 		t.Fatalf("card %+v", n)
 	}
 	if err := g.Decide(n.ID, AllowTask, ""); err != nil {
@@ -164,7 +164,7 @@ func TestEmulatorApp(t *testing.T) {
 	// Run it, then update it: Allow for this task covers the same app and
 	// signer, and the split APKs go in one session.
 	time.Sleep(300 * time.Millisecond)
-	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Pinky Emulator Test"}), StatusSettled)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Automan Emulator Test"}), StatusSettled)
 	time.Sleep(300 * time.Millisecond)
 	res = wait(app(AppRequest{Action: "install", Paths: []string{"build/v2.apk", "build/v2-de.apk"}}))
 	mustStatus(t, res, StatusSettled)
@@ -192,7 +192,7 @@ func TestEmulatorApp(t *testing.T) {
 	done = app(AppRequest{Action: "install", Paths: []string{"other/v3.apk"}})
 	n = waitAppNeed(t, g)
 	t.Logf("card: %s | %s", n.Title, n.Detail)
-	if !strings.HasPrefix(n.Title, "Update “Pinky Emulator Test” to 3.0 (3) on ") || !strings.Contains(n.Detail, "replaces 2.0 (2)") {
+	if !strings.HasPrefix(n.Title, "Update “Automan Emulator Test” to 3.0 (3) on ") || !strings.Contains(n.Detail, "replaces 2.0 (2)") {
 		t.Fatalf("card %+v", n)
 	}
 	if err := g.Decide(n.ID, AllowOnce, ""); err != nil {
@@ -209,12 +209,12 @@ func TestEmulatorApp(t *testing.T) {
 
 	// Stop does not ask.
 	time.Sleep(300 * time.Millisecond)
-	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Pinky Emulator Test"}), StatusSettled)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Automan Emulator Test"}), StatusSettled)
 	if !emuRunning(id) {
 		t.Fatal("the test app is not running after phone_launch")
 	}
 	time.Sleep(300 * time.Millisecond)
-	res = wait(app(AppRequest{Action: "stop", App: "Pinky Emulator Test"}))
+	res = wait(app(AppRequest{Action: "stop", App: "Automan Emulator Test"}))
 	mustStatus(t, res, StatusSettled)
 	noNeed()
 	t.Log(res.Message)
@@ -222,8 +222,8 @@ func TestEmulatorApp(t *testing.T) {
 		t.Fatal("the test app still runs after stop")
 	}
 
-	// Pinky's own and system apps are refused without asking.
-	for _, name := range []string{"Settings", "app.pinky.companion"} {
+	// Automan's own and system apps are refused without asking.
+	for _, name := range []string{"Settings", "app.automan.companion"} {
 		time.Sleep(300 * time.Millisecond)
 		res = wait(app(AppRequest{Action: "uninstall", App: name}))
 		noNeed()
@@ -235,10 +235,10 @@ func TestEmulatorApp(t *testing.T) {
 
 	// Uninstall asks.
 	time.Sleep(300 * time.Millisecond)
-	done = app(AppRequest{Action: "uninstall", App: "Pinky Emulator Test"})
+	done = app(AppRequest{Action: "uninstall", App: "Automan Emulator Test"})
 	n = waitAppNeed(t, g)
 	t.Logf("card: %s | %s", n.Title, n.Detail)
-	if n.Rule != policy.RuleUninstall || !strings.HasPrefix(n.Title, "Uninstall “Pinky Emulator Test” from ") ||
+	if n.Rule != policy.RuleUninstall || !strings.HasPrefix(n.Title, "Uninstall “Automan Emulator Test” from ") ||
 		!strings.Contains(n.Detail, "its data on the phone is deleted too") {
 		t.Fatalf("card %+v", n)
 	}

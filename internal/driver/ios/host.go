@@ -5,8 +5,8 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // What the computer needs for iPhones: usbmuxd, which every connection to a

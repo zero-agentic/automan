@@ -12,11 +12,11 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // agent is an MCP client of the harness's server, an agent on the
-// computer that hands Pinky tasks.
+// computer that hands Automan tasks.
 type agent struct {
 	cs *sdk.ClientSession
 }
@@ -229,7 +229,7 @@ func TestAgentTaskWaitNotifiesEachStep(t *testing.T) {
 
 func TestAgentTaskKeepsTheAgentsScope(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
-	// The person let Claude Code use Calendar alone: Pinky, working for
+	// The person let Claude Code use Calendar alone: Automan, working for
 	// it, may not open Dinely either.
 	h.g.SetAgentScope("Claude Code", gateway.Scope{Mode: gateway.ScopeApps, Apps: []string{"Calendar"}})
 	h.api.turns = []func(string, *http.Request) any{
@@ -300,14 +300,14 @@ func TestAgentTaskUnavailable(t *testing.T) {
 	}
 	defer cs.Close()
 	a := &agent{cs: cs}
-	// No runner, as in `pinky daemon`.
+	// No runner, as in `automan daemon`.
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.HasPrefix(text, "error: unsupported") {
 		t.Fatalf("without a runner:\n%s", text)
 	}
-	// Ask Pinky turned off.
+	// Ask Automan turned off.
 	h.agent(t, "x", Config{}, false)
-	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "turned Ask Pinky off") {
-		t.Fatalf("Ask Pinky off:\n%s", text)
+	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "turned Ask Automan off") {
+		t.Fatalf("Ask Automan off:\n%s", text)
 	}
 	// No key.
 	h.agent(t, "x", Config{}, true)
@@ -400,12 +400,12 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 	id = taskID(t, text)
 	close(release)
 	if text = a.waitEnd(t, id); !strings.HasPrefix(text, "done") || !strings.Contains(text, "your message: “Look at the cart too”") ||
-		!strings.Contains(text, "the person's message in Pinky: “Skip the drinks”") {
+		!strings.Contains(text, "the person's message in Automan: “Skip the drinks”") {
 		t.Fatalf("end:\n%s", text)
 	}
 	gid := h.task(t).ID
 
-	// The person continues it in Pinky: it stays the agent's task, under
+	// The person continues it in Automan: it stays the agent's task, under
 	// its name, and the agent sees it run again.
 	if err := h.r.Continue("pixel", "Look again"); err != nil {
 		t.Fatal(err)
@@ -438,7 +438,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 	}
 }
 
-// The person continues an agent's task in Pinky quoting Pinky's reply: the
+// The person continues an agent's task in Automan quoting Automan's reply: the
 // agent's log says that they quoted it, never what, and a message that is a
 // quote alone shows no empty “”.
 func TestAgentSeesQuotedMessages(t *testing.T) {
@@ -471,8 +471,8 @@ func TestAgentSeesQuotedMessages(t *testing.T) {
 		t.Fatalf("after the second Continue:\n%s", text)
 	}
 	_, steps, _ := strings.Cut(text, "\nSteps:\n")
-	for _, want := range []string{"the person's message in Pinky, quoting Pinky's reply: “Why so low?”",
-		"the person's message in Pinky: a quote of Pinky's reply, with no words of their own"} {
+	for _, want := range []string{"the person's message in Automan, quoting Automan's reply: “Why so low?”",
+		"the person's message in Automan: a quote of Automan's reply, with no words of their own"} {
 		if !strings.Contains(steps, want) {
 			t.Errorf("no %q in the steps:\n%s", want, steps)
 		}

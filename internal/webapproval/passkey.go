@@ -12,10 +12,10 @@ import (
 )
 
 // The passkey check, as WebAuthn defines it for an assertion
-// (navigator.credentials.get) and for what Pinky needs of a new passkey.
+// (navigator.credentials.get) and for what Automan needs of a new passkey.
 // Only ES256 (ECDSA with P-256 and SHA-256) is asked for and taken. No
 // attestation is checked: a new passkey is trusted because the person
-// allows it in Pinky's window after comparing a code, not because of who
+// allows it in Automan's window after comparing a code, not because of who
 // made the authenticator.
 
 // COSE algorithm ES256.
@@ -29,7 +29,7 @@ const (
 
 var b64 = base64.RawURLEncoding
 
-// clientData is the part of WebAuthn's client data Pinky checks.
+// clientData is the part of WebAuthn's client data Automan checks.
 type clientData struct {
 	Type        string `json:"type"`
 	Challenge   string `json:"challenge"`

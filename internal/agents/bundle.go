@@ -16,11 +16,11 @@ import (
 
 // An MCP bundle (.mcpb) installs an MCP server in Claude Desktop with a
 // double-click: a zip with manifest.json at its root
-// (https://github.com/modelcontextprotocol/mcpb). Pinky's does not carry
-// Pinky, which is an app of its own that agents share: it starts the Pinky
+// (https://github.com/modelcontextprotocol/mcpb). Automan's does not carry
+// Automan, which is an app of its own that agents share: it starts the Automan
 // installed on the computer. On macOS a small launcher does, looking in
-// Applications, ~/Applications and for the cask's pinkyctl; on Windows the
-// bundle names the installer's Pinky.exe.
+// Applications, ~/Applications and for the cask's automanctl; on Windows the
+// bundle names the installer's Automan.exe.
 
 // BundleTool is a tool the bundle's manifest lists for Claude Desktop to
 // show.
@@ -34,25 +34,25 @@ type BundleOptions struct {
 	Version string
 	Icon    []byte // PNG
 	Tools   []BundleTool
-	// Command, when set, is the Pinky the bundle starts: a bundle made for
+	// Command, when set, is the Automan the bundle starts: a bundle made for
 	// this computer (GOOS) alone. Empty is the release's bundle, which
-	// finds Pinky where its installers put it, on macOS and Windows.
+	// finds Automan where its installers put it, on macOS and Windows.
 	Command string
 	GOOS    string
 }
 
-// launcher finds the installed Pinky and starts its MCP server; $PINKY,
+// launcher finds the installed Automan and starts its MCP server; $AUTOMAN,
 // which the person may set in the extension's settings in Claude Desktop
 // (or a bundle made for this computer sets), comes first.
 const launcher = `#!/bin/sh
-# Starts the Pinky installed on this computer as an MCP server for Claude Desktop.
-for p in "$PINKY" /Applications/Pinky.app/Contents/MacOS/Pinky "$HOME/Applications/Pinky.app/Contents/MacOS/Pinky"; do
+# Starts the Automan installed on this computer as an MCP server for Claude Desktop.
+for p in "$AUTOMAN" /Applications/Automan.app/Contents/MacOS/Automan "$HOME/Applications/Automan.app/Contents/MacOS/Automan"; do
 	case $p in /*) [ -x "$p" ] && exec "$p" mcp ;; esac
 done
-for p in /opt/homebrew/bin/pinkyctl /usr/local/bin/pinkyctl /usr/bin/pinkyctl "$HOME/.local/bin/pinkyctl"; do
+for p in /opt/homebrew/bin/automanctl /usr/local/bin/automanctl /usr/bin/automanctl "$HOME/.local/bin/automanctl"; do
 	[ -x "$p" ] && exec "$p" mcp
 done
-echo "Pinky is not installed. Get it from https://github.com/DIYgod/pinky/releases/latest" >&2
+echo "Automan is not installed. Get it from https://github.com/zero-agentic/automan/releases/latest" >&2
 exit 1
 `
 
@@ -60,33 +60,33 @@ exit 1
 func manifest(o BundleOptions) object {
 	m := object{
 		{"manifest_version", "0.3"},
-		{"name", "pinky"},
-		{"display_name", "Pinky"},
+		{"name", "automan"},
+		{"display_name", "Automan"},
 		{"version", o.Version},
 		{"description", "Let Claude use your iPhone or Android phone, with you watching and approving the risky steps."},
-		{"long_description", "Pinky lets Claude operate your real iPhone or Android phone, while you watch on your computer, approve risky steps such as payments, take over and review what happened. " +
-			"This extension starts the Pinky app installed on your computer (https://github.com/DIYgod/pinky/releases/latest); install Pinky first. " +
-			"The first time Claude connects, Pinky asks you to allow it."},
-		{"author", object{{"name", "DIYgod"}, {"url", "https://github.com/DIYgod"}}},
-		{"homepage", "https://github.com/DIYgod/pinky"},
-		{"documentation", "https://github.com/DIYgod/pinky/blob/main/docs/mcp.md"},
-		{"support", "https://github.com/DIYgod/pinky/issues"},
-		{"repository", object{{"type", "git"}, {"url", "https://github.com/DIYgod/pinky"}}},
+		{"long_description", "Automan lets Claude operate your real iPhone or Android phone, while you watch on your computer, approve risky steps such as payments, take over and review what happened. " +
+			"This extension starts the Automan app installed on your computer (https://github.com/zero-agentic/automan/releases/latest); install Automan first. " +
+			"The first time Claude connects, Automan asks you to allow it."},
+		{"author", object{{"name", "zero-agentic"}, {"url", "https://github.com/zero-agentic"}}},
+		{"homepage", "https://github.com/zero-agentic/automan"},
+		{"documentation", "https://github.com/zero-agentic/automan/blob/main/docs/mcp.md"},
+		{"support", "https://github.com/zero-agentic/automan/issues"},
+		{"repository", object{{"type", "git"}, {"url", "https://github.com/zero-agentic/automan"}}},
 		{"license", "Apache-2.0"},
 		{"icon", "icon.png"},
 		{"server", object{
 			{"type", "binary"},
-			{"entry_point", "server/pinky.sh"},
+			{"entry_point", "server/automan.sh"},
 			{"mcp_config", mcpConfig(o)},
 		}},
 	}
 	if o.Command == "" {
-		// The release's bundle: the person may point it at Pinky elsewhere.
+		// The release's bundle: the person may point it at Automan elsewhere.
 		m = append(m, field{"user_config", object{
-			{"pinky", object{
+			{"automan", object{
 				{"type", "file"},
-				{"title", "Pinky"},
-				{"description", "Only when Pinky is not in Applications: Pinky's program, Pinky.app/Contents/MacOS/Pinky."},
+				{"title", "Automan"},
+				{"description", "Only when Automan is not in Applications: Automan's program, Automan.app/Contents/MacOS/Automan."},
 				{"required", false},
 			}},
 		}})
@@ -100,18 +100,18 @@ func manifest(o BundleOptions) object {
 
 // mcpConfig is how Claude Desktop starts the bundle's server.
 func mcpConfig(o BundleOptions) object {
-	launch := object{{"command", "/bin/sh"}, {"args", []string{"${__dirname}/server/pinky.sh"}}}
+	launch := object{{"command", "/bin/sh"}, {"args", []string{"${__dirname}/server/automan.sh"}}}
 	switch {
 	case o.Command == "":
 		return append(launch,
-			field{"env", object{{"PINKY", "${user_config.pinky}"}}},
+			field{"env", object{{"AUTOMAN", "${user_config.automan}"}}},
 			field{"platform_overrides", object{
-				{"win32", object{{"command", `${HOME}\AppData\Local\Programs\Pinky\Pinky.exe`}, {"args", []string{"mcp"}}}},
+				{"win32", object{{"command", `${HOME}\AppData\Local\Programs\Automan\Automan.exe`}, {"args", []string{"mcp"}}}},
 			}})
 	case o.GOOS == "windows":
 		return object{{"command", o.Command}, {"args", []string{"mcp"}}}
 	}
-	return append(launch, field{"env", object{{"PINKY", o.Command}}})
+	return append(launch, field{"env", object{{"AUTOMAN", o.Command}}})
 }
 
 // platforms are the systems a bundle runs on, as MCPB names them.
@@ -127,7 +127,7 @@ func platforms(o BundleOptions) []string {
 	return []string{"darwin"}
 }
 
-// WriteBundle writes Pinky's MCP bundle for Claude Desktop.
+// WriteBundle writes Automan's MCP bundle for Claude Desktop.
 func WriteBundle(w io.Writer, o BundleOptions) error {
 	compact, err := marshal(manifest(o))
 	if err != nil {
@@ -147,7 +147,7 @@ func WriteBundle(w io.Writer, o BundleOptions) error {
 	}{
 		{"manifest.json", append(m.Bytes(), '\n'), 0o644},
 		{"icon.png", o.Icon, 0o644},
-		{"server/pinky.sh", []byte(launcher), 0o755},
+		{"server/automan.sh", []byte(launcher), 0o755},
 	} {
 		h := &zip.FileHeader{Name: f.name, Method: zip.Deflate, Modified: mod}
 		h.SetMode(f.mode)
@@ -166,7 +166,7 @@ func WriteBundle(w io.Writer, o BundleOptions) error {
 type bundleApp struct {
 	macID string // its bundle id, which macOS opens the bundle with
 	// winName is a word of the app's name, program or app id on Windows
-	// (in any case), by which Pinky tells that Windows opens bundles with
+	// (in any case), by which Automan tells that Windows opens bundles with
 	// it.
 	winName string
 }
@@ -205,15 +205,15 @@ func belowHome(home, path string) string {
 	return path[len(home)+1:]
 }
 
-// openBundle writes Pinky's MCP bundle for this computer, which starts
-// this Pinky, into Pinky's folder, and opens it in the app, which asks the
+// openBundle writes Automan's MCP bundle for this computer, which starts
+// this Automan, into Automan's folder, and opens it in the app, which asks the
 // person to install it. On Windows it opens the bundle only when Windows
 // opens .mcpb files with the app, which Claude Desktop from the Microsoft
 // Store doesn't register for: then it reports byHand, and no error, for
 // the person to drag the bundle into the app.
 func (s *Setup) openBundle(ctx context.Context, app *bundleApp) (path string, byHand bool, err error) {
 	if s.Dir == "" {
-		return "", false, errors.New("Pinky has no folder for its extension")
+		return "", false, errors.New("Automan has no folder for its extension")
 	}
 	o := s.Bundle
 	o.Command, o.GOOS = s.Server.Command, s.Env.GOOS
@@ -224,7 +224,7 @@ func (s *Setup) openBundle(ctx context.Context, app *bundleApp) (path string, by
 	if err := WriteBundle(&b, o); err != nil {
 		return "", false, err
 	}
-	path = filepath.Join(s.Dir, "Pinky.mcpb")
+	path = filepath.Join(s.Dir, "Automan.mcpb")
 	if err := writeFile(path, b.Bytes()); err != nil {
 		return "", false, err
 	}
@@ -245,7 +245,7 @@ func (s *Setup) openBundle(ctx context.Context, app *bundleApp) (path string, by
 		if msg == "" {
 			msg = err.Error()
 		}
-		return path, false, fmt.Errorf("Pinky could not open its extension in the app (%s); drag %s into the app's Settings › Extensions", msg, path)
+		return path, false, fmt.Errorf("Automan could not open its extension in the app (%s); drag %s into the app's Settings › Extensions", msg, path)
 	}
 	return path, false, nil
 }

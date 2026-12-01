@@ -27,9 +27,9 @@ func CheckSwap(version string) *Swapped {
 }
 
 // cleanUpAfter removes the work folder of a swap once its helper, which
-// runs from a copy of Pinky's executable in it, is through, trying for a
-// quarter of an hour: on Windows the old Pinky.exe stays in use while an
-// agent's `pinky mcp` that started from it runs. A later start of Pinky
+// runs from a copy of Automan's executable in it, is through, trying for a
+// quarter of an hour: on Windows the old Automan.exe stays in use while an
+// agent's `automan mcp` that started from it runs. A later start of Automan
 // removes what is left (CheckSwap).
 func cleanUpAfter(work string) {
 	for deadline := time.Now().Add(15 * time.Minute); time.Now().Before(deadline); time.Sleep(2 * time.Second) {

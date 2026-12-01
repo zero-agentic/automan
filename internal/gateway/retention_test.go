@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/history"
+	"github.com/zero-agentic/automan/internal/history"
 )
 
 // ageTask moves a stored task, its steps and its media back in time.

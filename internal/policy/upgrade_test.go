@@ -85,7 +85,7 @@ func TestUntouchedDefaultsTakeTheNewPreset(t *testing.T) {
 
 	// A hand edit of an earlier default, even of a comment, keeps it.
 	for name, edit := range map[string][]byte{
-		"a comment":  bytes.Replace(old, []byte("# Pinky policy rules."), []byte("# My rules."), 1),
+		"a comment":  bytes.Replace(old, []byte("# Automan policy rules."), []byte("# My rules."), 1),
 		"a new rule": append(append([]byte(nil), old...), []byte("  - name: No Chatter\n    match: { app: Chatter }\n    decision: deny\n")...),
 	} {
 		e, after := loadFile(t, edit)
@@ -107,10 +107,10 @@ func TestUntouchedDefaultsTakeTheNewPreset(t *testing.T) {
 	}
 }
 
-// TestBundledFilesAsCommitted: the rules files Pinky bundles have Unix
+// TestBundledFilesAsCommitted: the rules files Automan bundles have Unix
 // line ends on every system, as they are committed. A checkout that gives
 // them Windows ones (Git for Windows' core.autocrlf, which .gitattributes
-// turns off) builds a Pinky unlike the released one, and the tests that
+// turns off) builds a Automan unlike the released one, and the tests that
 // edit rules.yaml by hand, line by line, fail on it.
 func TestBundledFilesAsCommitted(t *testing.T) {
 	files := map[string][]byte{"defaults.yaml": defaultRulesYAML, "apps.yaml": bundledAppsYAML}

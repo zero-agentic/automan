@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // restlessDev is a demo phone showing a page that never stops changing
@@ -133,7 +133,7 @@ func TestUnsettledScreenshot(t *testing.T) {
 	}
 }
 
-// Home, the way out of a screen Pinky cannot read, is pressed although the
+// Home, the way out of a screen Automan cannot read, is pressed although the
 // read before it failed; other actions still report the failed read and do
 // nothing.
 func TestHomeWhenTheReadFails(t *testing.T) {

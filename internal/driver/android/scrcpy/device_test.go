@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
-// Run with: scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device ./internal/driver/android/scrcpy/
+// Run with: scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device ./internal/driver/android/scrcpy/
 
 func deviceSerial(t *testing.T) string {
 	t.Helper()
-	s := os.Getenv("PINKY_DEVICE")
+	s := os.Getenv("AUTOMAN_DEVICE")
 	if s == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	return s
 }
@@ -101,7 +101,7 @@ func TestDeviceListApps(t *testing.T) {
 	}
 	// The server deletes the jar it ran from in list mode; only the shared
 	// one stays.
-	out, _ := c.Shell(ctx, serial, "ls /data/local/tmp/ | grep pinky-scrcpy || true")
+	out, _ := c.Shell(ctx, serial, "ls /data/local/tmp/ | grep automan-scrcpy || true")
 	for _, name := range strings.Fields(string(out)) {
 		if jarDir+"/"+name != sharedJarPath() {
 			t.Errorf("leftover server jar: %s", name)

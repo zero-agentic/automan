@@ -15,18 +15,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/danielpaulus/go-ios/ios/nskeyedarchiver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestAXProbeDump dumps what the inspector sends for the first elements of
-// the app in front (no actions). Run alone with PINKY_AXPROBE=dump and
-// PINKY_AXAPP=<bundle id>.
+// the app in front (no actions). Run alone with AUTOMAN_AXPROBE=dump and
+// AUTOMAN_AXAPP=<bundle id>.
 func TestAXProbeDump(t *testing.T) {
-	if os.Getenv("PINKY_AXPROBE") != "dump" {
-		t.Skip("PINKY_AXPROBE=dump not set")
+	if os.Getenv("AUTOMAN_AXPROBE") != "dump" {
+		t.Skip("AUTOMAN_AXPROBE=dump not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	l, err := dialLink(ctx, id, false)
@@ -39,12 +39,12 @@ func TestAXProbeDump(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	out := "/tmp/pinky-axprobe"
+	out := "/tmp/automan-axprobe"
 	os.MkdirAll(out, 0o700)
 	os.WriteFile(filepath.Join(out, "rsd.txt"), []byte(joinLines(names)), 0o600)
 
 	d := &Device{l: l}
-	if app := os.Getenv("PINKY_AXAPP"); app != "" {
+	if app := os.Getenv("AUTOMAN_AXAPP"); app != "" {
 		if err := d.Launch(ctx, app); err != nil {
 			t.Fatal(err)
 		}
@@ -127,12 +127,12 @@ func jsonable(v any) any {
 // path below iOS 27 has without the helper: Activate on a Calculator key
 // and its Clear key, then Activate on Settings' search field and setting
 // its value. It never presses anything but those: no switches. Run alone
-// with PINKY_AXPROBE=act; it leaves the phone on its home screen.
+// with AUTOMAN_AXPROBE=act; it leaves the phone on its home screen.
 func TestAXProbeActivate(t *testing.T) {
-	if os.Getenv("PINKY_AXPROBE") != "act" {
-		t.Skip("PINKY_AXPROBE=act not set")
+	if os.Getenv("AUTOMAN_AXPROBE") != "act" {
+		t.Skip("AUTOMAN_AXPROBE=act not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	l, err := dialLink(ctx, id, false)
@@ -233,13 +233,13 @@ func TestAXProbeActivate(t *testing.T) {
 // accessibility services see while the person mirrors it to a Mac with
 // iPhone Mirroring (the phone locked): the lock and backlight state, the
 // inspector's walk with each element's process, and remoteAXService's
-// frontmost app. Run alone with PINKY_AXPROBE=mirror once the person has
+// frontmost app. Run alone with AUTOMAN_AXPROBE=mirror once the person has
 // locked the phone, started iPhone Mirroring and opened Settings in it.
 func TestAXProbeMirror(t *testing.T) {
-	if os.Getenv("PINKY_AXPROBE") != "mirror" {
-		t.Skip("PINKY_AXPROBE=mirror not set")
+	if os.Getenv("AUTOMAN_AXPROBE") != "mirror" {
+		t.Skip("AUTOMAN_AXPROBE=mirror not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	l, err := dialLink(ctx, id, false)
@@ -299,12 +299,12 @@ func TestAXProbeMirror(t *testing.T) {
 
 // TestAXProbeFocusActivate is TestAXProbeActivate with the inspector's
 // focus moved onto the element first, since the daemon answers attribute
-// queries only for the focused element. PINKY_AXPROBE=focus.
+// queries only for the focused element. AUTOMAN_AXPROBE=focus.
 func TestAXProbeFocusActivate(t *testing.T) {
-	if os.Getenv("PINKY_AXPROBE") != "focus" {
-		t.Skip("PINKY_AXPROBE=focus not set")
+	if os.Getenv("AUTOMAN_AXPROBE") != "focus" {
+		t.Skip("AUTOMAN_AXPROBE=focus not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	l, err := dialLink(ctx, id, false)

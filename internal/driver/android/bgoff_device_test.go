@@ -15,29 +15,29 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Background displays while the phone's own screen is off. On a phone
 // where the display has a group of its own (Android 13 to 16) it runs by
-// itself; where it shares the main display's power (Android 17) Pinky
+// itself; where it shares the main display's power (Android 17) Automan
 // wakes the phone with its panel off (dark.go). Let the screen time out
 // first: the tests skip while it is on, since someone may be using the
 // phone.
 //
-//	go test -c -tags device -o /tmp/pinky-android.test ./internal/driver/android
-//	scripts/devlock.sh 3e8be48e env PINKY_DEVICE=3e8be48e /tmp/pinky-android.test -test.run TestDeviceBackgroundScreenOff -test.v
+//	go test -c -tags device -o /tmp/automan-android.test ./internal/driver/android
+//	scripts/devlock.sh 3e8be48e env AUTOMAN_DEVICE=3e8be48e /tmp/automan-android.test -test.run TestDeviceBackgroundScreenOff -test.v
 //
-// PINKY_BG_DUMP=1 logs the power and display state along the way.
+// AUTOMAN_BG_DUMP=1 logs the power and display state along the way.
 
 // openOff opens the phone for a test that needs its screen off.
 func openOff(t *testing.T, ctx context.Context) *Device {
 	t.Helper()
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	d, err := NewProvider(Config{Logf: t.Logf}).OpenDevice(ctx, id)
 	if err != nil {
@@ -49,7 +49,7 @@ func openOff(t *testing.T, ctx context.Context) *Device {
 		t.Skip("the phone's screen is on: someone may be using it; let it time out first")
 	}
 	if !p.locked {
-		t.Skip("the phone is not locked: Pinky turns its screen on, dark, only on a locked phone")
+		t.Skip("the phone is not locked: Automan turns its screen on, dark, only on a locked phone")
 	}
 	return d
 }
@@ -97,7 +97,7 @@ var (
 )
 
 // litWindows reads `logcat -v monotonic` for each time the panel was
-// powered on: how long until Pinky's panel-off call began, and how much of
+// powered on: how long until Automan's panel-off call began, and how much of
 // that came after the lock screen was ready and after the power-on had
 // finished, when the brightness is set. Only builds that log
 // SurfaceFlinger's power modes have them.
@@ -143,7 +143,7 @@ func TestDeviceBackgroundScreenOff(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	dump := func(what string) {
-		if os.Getenv("PINKY_BG_DUMP") != "" {
+		if os.Getenv("AUTOMAN_BG_DUMP") != "" {
 			t.Logf("%s:\n%s", what, sh(`dumpsys power | grep -E '^  mWakefulness=|^  mLastSleepReason='; `+powerCmd))
 		}
 	}
@@ -233,11 +233,11 @@ func TestDeviceBackgroundScreenOff(t *testing.T) {
 
 // TestDeviceBackgroundPerson acts as the person on a shared phone: a touch
 // on the dark phone gives them the screen, and after they press the power
-// key Pinky waits for them. It presses the power key and touches the
+// key Automan waits for them. It presses the power key and touches the
 // screen (through the emulator console), so it runs on emulators only.
 func TestDeviceBackgroundPerson(t *testing.T) {
-	if !strings.HasPrefix(os.Getenv("PINKY_DEVICE"), "emulator-") {
-		t.Skip("set PINKY_DEVICE to an emulator: the test presses the power key")
+	if !strings.HasPrefix(os.Getenv("AUTOMAN_DEVICE"), "emulator-") {
+		t.Skip("set AUTOMAN_DEVICE to an emulator: the test presses the power key")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
@@ -303,19 +303,19 @@ func TestDeviceBackgroundPerson(t *testing.T) {
 	if dk.on.Load() {
 		t.Error("still dark after the touch")
 	}
-	// The person's screen times out (the lock screen's 10 s); Pinky wakes
+	// The person's screen times out (the lock screen's 10 s); Automan wakes
 	// it dark again, since that was a timeout.
 	p = wait("after the timeout", 40*time.Second, func(p phonePower) bool { return p.interactive && p.panel == "Off" && dk.on.Load() })
 	t.Logf("dark again after the timeout: %+v", p)
 	time.Sleep(2 * time.Second) // as a person would, not while it wakes up
 
-	// The power key puts the dark phone to sleep, and Pinky waits for the
+	// The power key puts the dark phone to sleep, and Automan waits for the
 	// person.
 	power()
 	wait("after the power key", 5*time.Second, func(p phonePower) bool { return !p.interactive })
 	time.Sleep(2 * darkPoll)
 	if p := phonePowerOf(t, ctx, d); p.interactive {
-		t.Errorf("Pinky woke the phone after the person turned it off: %+v", p)
+		t.Errorf("Automan woke the phone after the person turned it off: %+v", p)
 	}
 	_, err = b.Observe(ctx, driver.ObserveOptions{})
 	if !errors.Is(err, driver.ErrLocked) {
@@ -323,7 +323,7 @@ func TestDeviceBackgroundPerson(t *testing.T) {
 	} else {
 		t.Logf("Observe after the power key: %v", err)
 	}
-	// They turn it on again: the display runs, and Pinky leaves the panel
+	// They turn it on again: the display runs, and Automan leaves the panel
 	// to them.
 	power()
 	wait("after the second power key", 5*time.Second, func(p phonePower) bool { return p.interactive && p.panel == "On" })

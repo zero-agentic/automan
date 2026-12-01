@@ -1,11 +1,11 @@
 # Bundled MingCute icons
 
-Pinky embeds these icons (`ui/icons.go`) and draws them in the color of the text around them, so they follow the light and dark themes. They come from two sets of the same family, by Richard:
+Automan embeds these icons (`ui/icons.go`) and draws them in the color of the text around them, so they follow the light and dark themes. They come from two sets of the same family, by Richard:
 
 | Folder | Set | License |
 | --- | --- | --- |
 | here | The free [MingCute](https://github.com/Richard9394/MingCute) set, npm [`mingcute_icon`](https://www.npmjs.com/package/mingcute_icon) 2.9.72 | Apache License 2.0, see [LICENSE](LICENSE) |
-| [`pro/`](pro) | MingCute Icons System Pro v1.60, core style | Used under the owner's purchased license. Not covered by the Apache license: do not reuse them outside Pinky. |
+| [`pro/`](pro) | MingCute Icons System Pro v1.60, core style | Used under the owner's purchased license. Not covered by the Apache license: do not reuse them outside Automan. |
 
 The Pro icons are the ones the free set lacks: `eye_off` (Settings › Privacy and an approval whose screenshot is withheld), `lock_open` (Unlock outside the Mac), `cable` (an offline phone last seen over USB) and `list_check_4` (Checkup).
 

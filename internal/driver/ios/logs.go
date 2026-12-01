@@ -11,17 +11,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/afc"
 	"github.com/danielpaulus/go-ios/ios/instruments"
 	"github.com/danielpaulus/go-ios/ios/ostrace"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // App logs and crash reports (driver.AppLogger, docs/notes/app-logs.md).
 //
 // An iPhone keeps no log history a computer can read back, short of an
-// archive of the whole system, so Pinky listens: the first AppLogs call
+// archive of the whole system, so Automan listens: the first AppLogs call
 // for an app starts a follower that streams the log of each of the app's
 // processes from os_trace_relay, asked for that process alone, until the
 // task ends (StopAppLogs). Other processes' lines never leave the phone.
@@ -38,7 +38,7 @@ const (
 // Limits of listening and reading.
 const (
 	followPoll     = time.Second            // how often a follower looks for the app's processes
-	followFast     = 150 * time.Millisecond // ... for a while after Pinky launched an app
+	followFast     = 150 * time.Millisecond // ... for a while after Automan launched an app
 	followFastFor  = 3 * time.Second
 	followGone     = 3 * time.Second // a process's stream stays open this long once it is not listed, for its last lines
 	followRelook   = 5 * time.Second // at most this often the app's bundle is looked up again (a new install moves it)
@@ -56,11 +56,11 @@ type appBundle struct {
 	Dev                  bool // signed with get-task-allow: a development build
 }
 
-// lookupBundle asks the installation proxy about one app. Pinky's own
+// lookupBundle asks the installation proxy about one app. Automan's own
 // helper (the WebDriverAgent runner) is never read.
 func lookupBundle(ctx context.Context, entry goios.DeviceEntry, id string) (appBundle, error) {
 	if id == "" || strings.HasSuffix(id, ".xctrunner") {
-		return appBundle{}, fmt.Errorf("%w: Pinky does not read its own helper's logs", driver.ErrNotFound)
+		return appBundle{}, fmt.Errorf("%w: Automan does not read its own helper's logs", driver.ErrNotFound)
 	}
 	var b appBundle
 	err := within(ctx, func() error {
@@ -167,7 +167,7 @@ func entryLine(e ostrace.LogEntry) driver.LogLine {
 	return l
 }
 
-// Pinky's own screen reads flood the app's log: reading the accessibility
+// Automan's own screen reads flood the app's log: reading the accessibility
 // tree makes the app look up its Accessibility string tables, and CFBundle
 // logs every lookup ("Bundle: <private>, key: <private>, value: (null),
 // table: Accessibility…"), thousands of lines a minute. The follower keeps
@@ -181,7 +181,7 @@ const (
 )
 
 // readNoise reports whether an entry is one of the string-table lookups
-// Pinky's screen reads cause.
+// Automan's screen reads cause.
 func readNoise(e ostrace.LogEntry) bool {
 	return e.Label != nil && e.Label.Subsystem == readNoiseSubsystem && e.Label.Category == readNoiseCategory &&
 		strings.Contains(e.Message, readNoiseTable)
@@ -283,7 +283,7 @@ func (f *appFollower) run() {
 }
 
 // poke makes the follower look for processes now, and often for a while:
-// Pinky just launched an app.
+// Automan just launched an app.
 func (f *appFollower) poke() {
 	select {
 	case f.wake <- struct{}{}:
@@ -458,7 +458,7 @@ func keepLine(lines []driver.LogLine, trimmed *time.Time, l driver.LogLine) []dr
 }
 
 // query returns the lines the follower has that pass q, oldest first. The
-// noise Pinky's screen reads make is left out and counted, unless q's
+// noise Automan's screen reads make is left out and counted, unless q's
 // filter asks for it (wantsNoise).
 func (f *appFollower) query(q driver.LogQuery) driver.LogResult {
 	pass := func(l driver.LogLine) bool { return (q.Since.IsZero() || !l.Time.Before(q.Since)) && q.Keep(l) }
@@ -541,7 +541,7 @@ func (a *appLogs) follower(id, dir string, src logSource) *appFollower {
 	return f
 }
 
-// launched tells the app's follower, if any, that Pinky launched the app:
+// launched tells the app's follower, if any, that Automan launched the app:
 // pid is its process when the phone said (0 when not).
 func (a *appLogs) launched(id string, pid int) {
 	a.mu.Lock()

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // cutOffFake is a reconnecting driver whose adb server cannot reach the
-// network (fakeADB.noRoute) while Pinky can. own says whether Pinky
+// network (fakeADB.noRoute) while Automan can. own says whether Automan
 // started that server: stopping it then gives a server that can.
 type cutOffFake struct {
 	f             *fakeADB
@@ -57,7 +57,7 @@ func newCutOffFake(t *testing.T, own bool) *cutOffFake {
 	c.p.wifi.probe = func(context.Context, string) error { return errors.New("connect: connection refused") }
 	c.p.dial = func(ctx context.Context, addr string) error {
 		c.dials.Add(1)
-		return nil // Pinky reaches every address
+		return nil // Automan reaches every address
 	}
 	f.set(func(f *fakeADB) {
 		f.noRoute = true
@@ -67,9 +67,9 @@ func newCutOffFake(t *testing.T, own bool) *cutOffFake {
 	return c
 }
 
-// TestReconnectServerCutOff: the adb server Pinky started gets no route to
-// a paired phone that Pinky reaches, as one that lost macOS's Local
-// Network access when an update replaced the Pinky that started it. The
+// TestReconnectServerCutOff: the adb server Automan started gets no route to
+// a paired phone that Automan reaches, as one that lost macOS's Local
+// Network access when an update replaced the Automan that started it. The
 // driver stops it, starts another and connects the phone through that
 // one, and the restart neither counts as another program's nor holds the
 // phone back.
@@ -94,7 +94,7 @@ func TestReconnectServerCutOff(t *testing.T) {
 	}
 }
 
-// TestReconnectServerCutOffAgain: a server Pinky started anew that cannot
+// TestReconnectServerCutOffAgain: a server Automan started anew that cannot
 // reach the network either is never restarted again in this run, also
 // after offNetRetry (every restart drops every connection on the server),
 // and CheckHost says so.
@@ -115,7 +115,7 @@ func TestReconnectServerCutOffAgain(t *testing.T) {
 		t.Errorf("stops %d, starts %d, want one each", c.stops.Load(), c.starts.Load())
 	}
 	h := c.p.CheckHost()
-	if h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "after Pinky restarted it") {
+	if h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "after Automan restarted it") {
 		t.Errorf("CheckHost = %+v", h)
 	}
 }
@@ -134,7 +134,7 @@ func TestReconnectOthersServerCutOff(t *testing.T) {
 		t.Errorf("stops %d, starts %d", c.stops.Load(), c.starts.Load())
 	}
 	h := c.p.CheckHost()
-	if h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "Pinky did not start this one") || !strings.Contains(h.Detail, "192.168.1.42:41000") {
+	if h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "Automan did not start this one") || !strings.Contains(h.Detail, "192.168.1.42:41000") {
 		t.Errorf("CheckHost = %+v", h)
 	}
 	if c.p.wifi.holdBack(guidPixel, "192.168.1.42:41000") {
@@ -155,10 +155,10 @@ func TestReconnectOthersServerCutOff(t *testing.T) {
 	}
 }
 
-// TestReconnectNoRouteForPinkyToo: no route for the server and for Pinky
+// TestReconnectNoRouteForAutomanToo: no route for the server and for Automan
 // is the network's, not the server's: the phone is held back as before,
 // and the server is left alone.
-func TestReconnectNoRouteForPinkyToo(t *testing.T) {
+func TestReconnectNoRouteForAutomanToo(t *testing.T) {
 	c := newCutOffFake(t, true)
 	c.p.dial = func(ctx context.Context, addr string) error { return errors.New("connect: no route to host") }
 	c.p.wifi.reconnect(context.Background(), entries(t, c.p))
@@ -174,8 +174,8 @@ func TestReconnectNoRouteForPinkyToo(t *testing.T) {
 }
 
 // TestPairServerCutOff: pairing through a server that cannot reach the
-// network fails with "Unable to start pairing client" while Pinky reaches
-// the address: Pinky's own server is restarted and pairs, and another
+// network fails with "Unable to start pairing client" while Automan reaches
+// the address: Automan's own server is restarted and pairs, and another
 // program's gives driver.ErrPairNoNetwork, not "nothing at that address".
 func TestPairServerCutOff(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -204,7 +204,7 @@ func TestPairServerCutOff(t *testing.T) {
 }
 
 // TestPairRefusedNotCutOff: "Unable to start pairing client" with nothing
-// listening at the address for Pinky either is the phone's, as before.
+// listening at the address for Automan either is the phone's, as before.
 func TestPairRefusedNotCutOff(t *testing.T) {
 	c := newCutOffFake(t, true)
 	c.p.dial = func(ctx context.Context, addr string) error { return errors.New("connect: connection refused") }
@@ -244,7 +244,7 @@ func TestReconnectFailsAfterRestart(t *testing.T) {
 // TestConnectAddrServerCutOff: connecting at an address (Add phone's
 // connect step, and the reconnects of phones on adb tcpip's port or
 // Tailscale, netLink) through a server cut off from the network restarts
-// Pinky's own and connects, and with another program's fails with
+// Automan's own and connects, and with another program's fails with
 // driver.ErrPairNoNetwork.
 func TestConnectAddrServerCutOff(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -264,7 +264,7 @@ func TestConnectAddrServerCutOff(t *testing.T) {
 	}
 }
 
-// TestNoHoldBackDuringRestart: a phone whose connection fails while Pinky
+// TestNoHoldBackDuringRestart: a phone whose connection fails while Automan
 // restarts the server (it went away, or answers again only just), as when
 // netLink or a pairing set the restart off, is not taken for one that
 // crashed the server: it is tried again at the next pass.
@@ -276,7 +276,7 @@ func TestNoHoldBackDuringRestart(t *testing.T) {
 	}
 	c.p.wifi.reconnect(context.Background(), entries(t, c.p))
 	if c.p.wifi.holdBack(guidPixel, "192.168.1.42:41000") {
-		t.Error("the phone is held back while Pinky restarts the server")
+		t.Error("the phone is held back while Automan restarts the server")
 	}
 	c.p.server.restarted(time.Now(), true, true, nil)
 	if !c.p.server.justRestarted(time.Now()) || c.p.server.justRestarted(time.Now().Add(restartGrace)) {
@@ -286,7 +286,7 @@ func TestNoHoldBackDuringRestart(t *testing.T) {
 
 // TestCutOffOnlyLocalMac: a server on another computer, or a computer
 // other than a Mac, is never taken for one cut off from the network, and a
-// server on another computer is never Pinky's to stop.
+// server on another computer is never Automan's to stop.
 func TestCutOffOnlyLocalMac(t *testing.T) {
 	c := newCutOffFake(t, true)
 	ctx := context.Background()
@@ -300,7 +300,7 @@ func TestCutOffOnlyLocalMac(t *testing.T) {
 		t.Error("a server on another computer is taken for one cut off")
 	}
 	if _, ok := c.p.cfg.Client.OwnServer(); ok {
-		t.Error("a server on another computer is Pinky's")
+		t.Error("a server on another computer is Automan's")
 	}
 	c.p.cfg.Client = local
 	cutOffChecks = false
@@ -308,7 +308,7 @@ func TestCutOffOnlyLocalMac(t *testing.T) {
 		t.Error("cut off with cutOffChecks off")
 	}
 	if c.dials.Load() != 1 {
-		t.Errorf("Pinky dialed %d times, want once", c.dials.Load())
+		t.Errorf("Automan dialed %d times, want once", c.dials.Load())
 	}
 }
 
@@ -368,7 +368,7 @@ func TestConnectWiFiAfterRestart(t *testing.T) {
 	if _, err := c.p.ConnectWiFi(ctx, "192.168.1.42:41000"); !errors.Is(err, driver.ErrPairNoNetwork) {
 		t.Errorf("ConnectWiFi through a new server still cut off: %v", err)
 	}
-	if h := c.p.CheckHost(); h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "after Pinky restarted it") {
+	if h := c.p.CheckHost(); h.Missing != hostADBNoNetwork || !strings.Contains(h.Detail, "after Automan restarted it") {
 		t.Errorf("CheckHost = %+v", h)
 	}
 }

@@ -3,10 +3,10 @@ package fakeapi
 import (
 	"fmt"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// PauseDevice pauses Pinky's connection to a phone, as the gateway's does:
+// PauseDevice pauses Automan's connection to a phone, as the gateway's does:
 // its task stops and it shows offline, "Paused", until ResumeDevice.
 func (a *API) PauseDevice(deviceID string) error {
 	return a.setPaused(deviceID, true)

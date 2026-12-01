@@ -1,8 +1,9 @@
 #!/bin/sh
-# Pinky's releases; docs/RELEASING.md explains them.
+# Automan's releases; docs/RELEASING.md explains them.
 #
-#   scripts/release.sh next          the version the next release gets
-#   scripts/release.sh tag [-push] [-n] [-trailer "Co-Authored-By: …"]
+#   scripts/release.sh next [-bump minor|major]
+#                                    the version the next release gets
+#   scripts/release.sh tag [-bump minor|major] [-push] [-n] [-trailer "Co-Authored-By: …"]
 #                                    release what CHANGELOG.md's Unreleased
 #                                    notes describe: give them the next
 #                                    version, commit, tag v<version>, and with
@@ -19,14 +20,14 @@
 #                                    a public repository), and list the secrets
 #                                    the release workflow lacks
 #
-# RELEASES_REPO and TAP_REPO name the repositories (DIYgod/pinky,
-# DIYgod/homebrew-tap).
+# RELEASES_REPO and TAP_REPO name the repositories (zero-agentic/automan,
+# zero-agentic/homebrew-tap).
 set -eu
 
 cd "$(dirname "$0")/.."
 root=$(pwd)
-repo=${RELEASES_REPO:-DIYgod/pinky}
-tap=${TAP_REPO:-DIYgod/homebrew-tap}
+repo=${RELEASES_REPO:-zero-agentic/automan}
+tap=${TAP_REPO:-zero-agentic/homebrew-tap}
 export RELEASES_REPO=$repo TAP_REPO=$tap
 
 say() { printf '==> %s\n' "$*" >&2; }
@@ -58,10 +59,10 @@ build_release() {
 		dryrun=1
 		say "$ref has no release tag: building it as $version, the next version, for a dry run"
 	fi
-	[ "$(uname -s)" = Darwin ] || die "releases are built on a Mac (Pinky.app is signed and notarized there)"
+	[ "$(uname -s)" = Darwin ] || die "releases are built on a Mac (Automan.app is signed and notarized there)"
 
 	out=$root/dist/$version
-	work=$(mktemp -d "${TMPDIR:-/tmp}/pinky-release.XXXXXX")
+	work=$(mktemp -d "${TMPDIR:-/tmp}/automan-release.XXXXXX")
 	# The worktree goes when this ends, however it ends.
 	trap 'git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true; rm -rf "$work"' EXIT
 	trap 'exit 130' INT TERM
@@ -71,16 +72,16 @@ build_release() {
 	(cd "$work/src" && release stamp "$version")
 
 	# FFmpeg's and adb's builds outlive the worktree.
-	export FFMPEG_CACHE="${FFMPEG_CACHE:-$HOME/Library/Caches/pinky-release/ffmpeg}"
-	export ADB_CACHE="${ADB_CACHE:-$HOME/Library/Caches/pinky-release/adb}"
-	export COMPANION_APK="$work/companion/pinky-android.apk"
+	export FFMPEG_CACHE="${FFMPEG_CACHE:-$HOME/Library/Caches/automan-release/ffmpeg}"
+	export ADB_CACHE="${ADB_CACHE:-$HOME/Library/Caches/automan-release/adb}"
+	export COMPANION_APK="$work/companion/automan-android.apk"
 	"$work/src/scripts/dist.sh" companion "$work/companion"
 	# Published on its own too, as the feed's android-arm64.
-	cp "$COMPANION_APK" "$out/pinky-android.apk"
+	cp "$COMPANION_APK" "$out/automan-android.apk"
 	"$work/src/scripts/dist.sh" darwin "$out"
 	"$work/src/scripts/dist.sh" windows "$out"
 	"$work/src/scripts/dist.sh" linux "$out"
-	(cd "$work/src" && go run ./scripts/release mcpb -version "$version" -out "$out/pinky-$version.mcpb")
+	(cd "$work/src" && go run ./scripts/release mcpb -version "$version" -out "$out/automan-$version.mcpb")
 	# A dry run's manifest leaves out what the build left out.
 	partial=
 	[ "${STRICT:-0}" = 1 ] || partial=-partial
@@ -125,10 +126,10 @@ setup)
 		[ "${CREATE:-0}" = 1 ] || die "$tap does not exist; CREATE=1 scripts/release.sh setup creates it, as a public repository"
 		say "creating the public repository $tap"
 		gh repo create "$tap" --public --disable-wiki \
-			--description "Homebrew casks: brew install --cask $(printf '%s' "${tap%%/*}" | tr '[:upper:]' '[:lower:]')/tap/pinky"
+			--description "Homebrew casks: brew install --cask $(printf '%s' "${tap%%/*}" | tr '[:upper:]' '[:lower:]')/tap/automan"
 	fi
 	# The tap gets its files from scripts/release/homebrew-tap/.
-	work=$(mktemp -d "${TMPDIR:-/tmp}/pinky-setup.XXXXXX")
+	work=$(mktemp -d "${TMPDIR:-/tmp}/automan-setup.XXXXXX")
 	trap 'rm -rf "$work"' EXIT
 	src=scripts/release/homebrew-tap
 	gh repo clone "$tap" "$work/tap" -- --quiet
@@ -140,7 +141,7 @@ setup)
 	if git -C "$work/tap" diff --cached --quiet; then
 		say "$tap is up to date"
 	else
-		git -C "$work/tap" commit --quiet -m "chore: update from DIYgod/pinky's scripts/release/homebrew-tap"
+		git -C "$work/tap" commit --quiet -m "chore: update from zero-agentic/automan's scripts/release/homebrew-tap"
 		git -C "$work/tap" push --quiet origin HEAD:refs/heads/main
 		say "updated $tap"
 	fi

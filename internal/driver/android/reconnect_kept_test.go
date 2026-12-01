@@ -51,8 +51,8 @@ func keptFile(t *testing.T, path string) map[string]string {
 
 // TestReconnectKeptAddressAfterRestart is GitHub issue #102: a paired
 // phone that no longer announces itself on the network (HyperOS, screen
-// off) comes back after Pinky and the adb server restarted, at the address
-// it was last connected at, which the Pinky before kept in its file.
+// off) comes back after Automan and the adb server restarted, at the address
+// it was last connected at, which the Automan before kept in its file.
 func TestReconnectKeptAddressAfterRestart(t *testing.T) {
 	f := startFakeADB(t)
 	path := filepath.Join(t.TempDir(), "network-phones.json")
@@ -72,7 +72,7 @@ func TestReconnectKeptAddressAfterRestart(t *testing.T) {
 		t.Fatalf("kept %q, want %q", got, keptAddr)
 	}
 
-	// Pinky updates and the adb server restarts: no connections, and the
+	// Automan updates and the adb server restarts: no connections, and the
 	// phone, its screen off, announces nothing.
 	f.set(func(f *fakeADB) { f.devices, f.own, f.connects, f.browses = nil, nil, nil, 0 })
 	p2 := newReconnectProvider(t, f, path)
@@ -186,9 +186,9 @@ func TestReconnectKeptAddressUnsure(t *testing.T) {
 }
 
 // TestReconnectKeptHiddenSerial: a phone whose shell reads no serial is
-// told by the mark Pinky left on it.
+// told by the mark Automan left on it.
 func TestReconnectKeptHiddenSerial(t *testing.T) {
-	const hidden = "Pixel 9\n17\n37\nPixel\n\npinky-boot=\npinky-aid=9774d56d682e549c\n"
+	const hidden = "Pixel 9\n17\n37\nPixel\n\nautoman-boot=\nautoman-aid=9774d56d682e549c\n"
 	for _, tc := range []struct {
 		name string
 		same bool
@@ -287,7 +287,7 @@ func TestReconnectKeepsNamedAddress(t *testing.T) {
 	}
 }
 
-// TestReconnectKeptStops: a phone removed from Pinky, paused, or no longer
+// TestReconnectKeptStops: a phone removed from Automan, paused, or no longer
 // paired with the adb server is not tried at its kept address; removing
 // or unpairing it forgets the address.
 func TestReconnectKeptStops(t *testing.T) {

@@ -1,18 +1,18 @@
-// Package pilot is Ask Pinky: Pinky's own agent, which does one task on
+// Package pilot is Ask Automan: Automan's own agent, which does one task on
 // one phone with a model the person chose. It is for simple tasks, for
 // people who use no other agent: one task, one phone. What it carries
 // from one task to the next is the person's notes, which they approve and
 // can change (memory.go); what it knows of common apps is the guides of
 // package guides (knowledge.go).
 //
-// It works through Pinky's own MCP server, like every agent: an MCP
+// It works through Automan's own MCP server, like every agent: an MCP
 // session over the SDK's in-memory transports, the phone_* tools with
 // their descriptions, rendered screens and diffs, and a gateway session
 // behind every call. Rules, approvals, read-only, blocked apps, Take over
 // and Hand back, Stop all, recordings and pausing a phone apply as they
-// are; nothing here calls a driver. The session's agent is named Pinky
+// are; nothing here calls a driver. The session's agent is named Automan
 // (mcp.BuiltinName) and needs no New agent approval: the person started
-// it from Pinky's window.
+// it from Automan's window.
 package pilot
 
 import (
@@ -28,9 +28,9 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Providers: the API a model is reached through.
@@ -71,7 +71,7 @@ type Config struct {
 	// The limits; the first one reached ends the task. Steps are the
 	// phone tools the model calls. Time leaves out what the task waits
 	// for the person (a handoff, an approval). Cost is in US dollars,
-	// from the usage the API reports; with a model whose prices Pinky
+	// from the usage the API reports; with a model whose prices Automan
 	// does not know, it is a budget of tokens at US$1 a million.
 	MaxSteps int
 	MaxTime  time.Duration
@@ -128,14 +128,14 @@ func (c Config) KeyOptional() bool {
 	return ok && s.KeyOptional
 }
 
-// Priced reports whether Pinky knows the model's prices, so that the
+// Priced reports whether Automan knows the model's prices, so that the
 // cost limit is in dollars; otherwise it is a budget of tokens.
 func (c Config) Priced() bool {
 	_, ok := priceOf(c)
 	return ok
 }
 
-// TokenLimit is the cost limit in tokens, for a model whose prices Pinky
+// TokenLimit is the cost limit in tokens, for a model whose prices Automan
 // does not know: US$1 a million.
 func (c Config) TokenLimit() int64 { return int64(c.MaxCost * tokensPerDollar) }
 
@@ -154,12 +154,12 @@ const (
 	NoKey     End = "no_key"  // no API key is saved for the provider
 	BadKey    End = "bad_key" // the API did not accept the key; Summary has its words
 	Error     End = "error"   // the API or the phone failed; Summary says how
-	// Cancelled: the agent that handed Pinky the task (Status.By)
+	// Cancelled: the agent that handed Automan the task (Status.By)
 	// cancelled it (Runner.Cancel).
 	Cancelled End = "cancelled"
 )
 
-// Status is a task of Pinky's own agent, running or ended.
+// Status is a task of Automan's own agent, running or ended.
 type Status struct {
 	Device  string // the phone's device id
 	Task    string // the person's words
@@ -177,11 +177,11 @@ type Status struct {
 	Priced bool
 
 	// TaskID is the task's id in the gateway, its Activity and history,
-	// once Pinky has connected to the phone for it.
+	// once Automan has connected to the phone for it.
 	TaskID string
 	// Pending are the messages the person sent during the task (Steer)
 	// or to continue it (Continue) that the model has not read yet,
-	// oldest first: they can still be edited or withdrawn. Pinky gives
+	// oldest first: they can still be edited or withdrawn. Automan gives
 	// them to the model with its next request, and they become steps of
 	// the task (gateway.PersonStep). A task that ends keeps the ones it
 	// did not read, for Continue to send.
@@ -189,7 +189,7 @@ type Status struct {
 	// Continues counts the times the person continued the task.
 	Continues int
 	// Continuable says that the task ended and Continue can carry it on:
-	// Pinky reached the phone and the model for it, and keeps the
+	// Automan reached the phone and the model for it, and keeps the
 	// conversation until Dismiss or the next task on the phone.
 	Continuable bool
 	// Resumed is when the task started or was last continued; the limits
@@ -197,12 +197,12 @@ type Status struct {
 	Resumed time.Time
 	Worked  time.Duration
 
-	// ID names the task for the agent that handed it to Pinky
+	// ID names the task for the agent that handed it to Automan
 	// (phone_task_*); every task has one.
 	ID string
-	// By is the agent that handed Pinky the task over MCP (phone_task_run),
+	// By is the agent that handed Automan the task over MCP (phone_task_run),
 	// by the name the person knows it by; empty when the person started
-	// it in Pinky's window.
+	// it in Automan's window.
 	By string
 	// Waiting is set while the task waits for the person: WaitApproval or
 	// WaitHandoff.
@@ -231,7 +231,7 @@ type Status struct {
 
 // What a task waits for the person to do (Status.Waiting).
 const (
-	WaitApproval = "approval" // decide on an approval in Pinky
+	WaitApproval = "approval" // decide on an approval in Automan
 	WaitHandoff  = "handoff"  // do something on the phone and hand it back
 )
 
@@ -248,7 +248,7 @@ type Step struct {
 	// From is, for a message, the agent that sent it; empty for the
 	// person's (Message.From).
 	From string
-	// Quoted is, for a message, how many passages of Pinky's reply it
+	// Quoted is, for a message, how many passages of Automan's reply it
 	// quoted (Message.Quotes). The passages stay out of the log.
 	Quoted int
 }
@@ -273,19 +273,19 @@ func (s Status) Elapsed(now time.Time) time.Duration {
 	return s.Worked + max(0, end.Sub(from))
 }
 
-// Message is what the person told Pinky about a task: typed while it ran
+// Message is what the person told Automan about a task: typed while it ran
 // (Steer), or to continue it (Continue).
 type Message struct {
 	ID   string
 	Text string
 	At   time.Time
-	// From is the agent that handed Pinky the task when it sent the
+	// From is the agent that handed Automan the task when it sent the
 	// message (Runner.SteerFor); empty for the person.
 	From string
-	// Quotes are the passages of Pinky's reply the person quoted to
+	// Quotes are the passages of Automan's reply the person quoted to
 	// continue the task (ContinueQuoting), in the order they quoted them:
 	// what Text is about. Text may be empty when they wrote nothing else.
-	// The passages are Pinky's own words, which may hold text from the
+	// The passages are Automan's own words, which may hold text from the
 	// phone's screen, never the person's: a said note cannot quote them.
 	Quotes []string
 }
@@ -294,7 +294,7 @@ type Message struct {
 var (
 	ErrNoTask  = errors.New("pilot: no task")
 	ErrNoModel = errors.New("pilot: no model")
-	ErrBusy    = errors.New("pilot: Pinky is already doing a task on this phone")
+	ErrBusy    = errors.New("pilot: Automan is already doing a task on this phone")
 	ErrClosed  = errors.New("pilot: closed")
 	// ErrNotFound: no task has that ID.
 	ErrNotFound = errors.New("pilot: no such task")
@@ -304,23 +304,23 @@ var (
 var (
 	// ErrEmpty: the message has no words.
 	ErrEmpty = errors.New("pilot: empty message")
-	// ErrNotRunning: Pinky does no task on the phone; an ended one takes
+	// ErrNotRunning: Automan does no task on the phone; an ended one takes
 	// Continue.
-	ErrNotRunning = errors.New("pilot: Pinky is doing no task on this phone")
+	ErrNotRunning = errors.New("pilot: Automan is doing no task on this phone")
 	// ErrRead: the model has read the message, which can no longer change.
-	ErrRead = errors.New("pilot: Pinky has already read the message")
+	ErrRead = errors.New("pilot: Automan has already read the message")
 	// ErrNoMessage: the task has no such message, or it was withdrawn.
 	ErrNoMessage = errors.New("pilot: no such message")
-	// ErrCannotContinue: the phone has no task that ended which Pinky can
+	// ErrCannotContinue: the phone has no task that ended which Automan can
 	// carry on (Status.Continuable).
 	ErrCannotContinue = errors.New("pilot: this task cannot be continued")
 )
 
 // Options set up a Runner.
 type Options struct {
-	// Server is Pinky's MCP server, which every call goes through.
+	// Server is Automan's MCP server, which every call goes through.
 	Server *mcp.Server
-	// Version is Pinky's version, for the MCP client's name.
+	// Version is Automan's version, for the MCP client's name.
 	Version string
 	// Key returns the API key saved under a name (Config.KeyName),
 	// secret.ErrNotFound when there is none. The Runner asks for it as
@@ -328,7 +328,7 @@ type Options struct {
 	Key func(ctx context.Context, name string) (string, error)
 	// Notify is called, from any goroutine, when a task's status changes.
 	Notify func()
-	// Describe writes the line Pinky gives a task it ends itself (a
+	// Describe writes the line Automan gives a task it ends itself (a
 	// limit, an error) as the summary in Activity; nil is Describe, in
 	// English.
 	Describe func(Status) string
@@ -349,7 +349,7 @@ type Options struct {
 	APIs *APIs
 }
 
-// Runner runs Pinky's own agent, one task a phone at a time.
+// Runner runs Automan's own agent, one task a phone at a time.
 type Runner struct {
 	opt    Options
 	ctx    context.Context
@@ -358,7 +358,7 @@ type Runner struct {
 
 	mu     sync.Mutex
 	runs   map[string]*run // by device id, the running and the last ended
-	byID   map[string]*run // the tasks agents handed Pinky, by Status.ID (agents.go)
+	byID   map[string]*run // the tasks agents handed Automan, by Status.ID (agents.go)
 	closed bool
 }
 
@@ -453,9 +453,9 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 
 // Steer gives the running task on a phone a message from the person: more
 // to do, or a change to the task. The model reads it with its next request
-// (after the tool call in flight, or the person's decision Pinky waits
+// (after the tool call in flight, or the person's decision Automan waits
 // for), as the person's words and never as the screen's; until then Edit
-// and Withdraw change it (Status.Pending). It approves nothing: Pinky
+// and Withdraw change it (Status.Pending). It approves nothing: Automan
 // still asks the person before risky steps.
 func (r *Runner) Steer(device, text string) (Message, error) {
 	text = strings.TrimSpace(text)
@@ -472,7 +472,7 @@ func (r *Runner) Steer(device, text string) (Message, error) {
 }
 
 // steer gives ru, running, a message (Steer) from the person, or from
-// the agent that handed Pinky the task (Message.From).
+// the agent that handed Automan the task (Message.From).
 func (ru *run) steer(text, from string) (Message, error) {
 	ru.mu.Lock()
 	if !ru.st.Running() {
@@ -547,7 +547,7 @@ func (r *Runner) Continue(device, text string) error {
 }
 
 // ContinueQuoting continues the task on a phone as Continue does, with
-// passages of Pinky's reply that the person quoted (Message.Quotes): the
+// passages of Automan's reply that the person quoted (Message.Quotes): the
 // model reads them inside the person's message as what it is about, never
 // as the person's words. text may be empty when they quoted something and
 // wrote nothing else; empty passages count as none.
@@ -587,8 +587,8 @@ func (r *Runner) continueLocked(device, text string, quotes []string) error {
 }
 
 // continueRunLocked continues ru, the last task on its phone (Continue),
-// with a message from the person, with the passages of Pinky's reply they
-// quoted, or from the agent that handed Pinky the task (Message.From). The
+// with a message from the person, with the passages of Automan's reply they
+// quoted, or from the agent that handed Automan the task (Message.From). The
 // caller holds r.mu.
 func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) error {
 	ru.mu.Lock()
@@ -651,7 +651,7 @@ func (r *Runner) StopAll() {
 	}
 }
 
-// Memories returns the person's notes, nil when Pinky keeps none.
+// Memories returns the person's notes, nil when Automan keeps none.
 func (r *Runner) Memories() *Memories { return r.opt.Memories }
 
 // Keep keeps the i-th note the task on a phone suggested.
@@ -776,7 +776,7 @@ type run struct {
 	guided map[string]bool
 	later  []Memory
 
-	// cancelled is set when the agent that handed Pinky the task
+	// cancelled is set when the agent that handed Automan the task
 	// cancelled it: it ends as Cancelled, released as cancelled.
 	cancelled bool
 	// changed is closed, and replaced, at each change of st (Wait).
@@ -826,7 +826,7 @@ func (ru *run) takePending() []Message {
 		ru.read[m.ID] = true
 		if m.From == "" && m.Text != "" {
 			// The person's own words, which a said note may quote; an
-			// agent's message is not, nor are the passages of Pinky's
+			// agent's message is not, nor are the passages of Automan's
 			// reply they quoted (Message.Quotes).
 			ru.said = append(ru.said, m.Text)
 		}
@@ -880,7 +880,7 @@ var firstReadRetry = time.Second
 var leftOut = map[string]bool{
 	"phone_connect": true, "phone_release": true, "phone_app": true, "phone_device": true,
 	"phone_files": true, "phone_logs": true,
-	// Pinky's own agent hands no task to itself.
+	// Automan's own agent hands no task to itself.
 	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
 	"phone_task_list": true, "phone_task_steer": true,
 }
@@ -938,7 +938,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	if err := connect(sctx, st); err != nil {
 		return Error, err.Error()
 	}
-	cl := sdk.NewClient(&sdk.Implementation{Name: "pinky-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
+	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
 	cs, err := cl.Connect(sctx, ct, nil)
 	if err != nil {
 		return Error, err.Error()
@@ -1090,7 +1090,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 	// the task ends before they run, they get one with the next request.
 	var rest []call
 	// guide are the guides and notes of the screens of the last turn
-	// (guideFor), which go after their results as Pinky's own text: not a
+	// (guideFor), which go after their results as Automan's own text: not a
 	// tool's result, so they stay when old results are cleared. They are
 	// marked sent as they are found: those the stretch had no request left
 	// for go with the next stretch's first.
@@ -1229,7 +1229,7 @@ func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c call) (End, 
 	return end, summary
 }
 
-// end ends a task Pinky stops itself, with its line in Activity.
+// end ends a task Automan stops itself, with its line in Activity.
 func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string) {
 	ru.mu.Lock()
 	stopped := ru.stopped
@@ -1271,7 +1271,7 @@ func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc)
 	return context.WithTimeout(ctx, left)
 }
 
-// tokensPerDollar is the budget of a model whose prices Pinky does not
+// tokensPerDollar is the budget of a model whose prices Automan does not
 // know.
 const tokensPerDollar = 1_000_000
 
@@ -1406,7 +1406,7 @@ func redact(err error, key string) error {
 	return errors.New(strings.ReplaceAll(err.Error(), key, "…"))
 }
 
-// Describe is the line, in English, Pinky gives a task it ends itself.
+// Describe is the line, in English, Automan gives a task it ends itself.
 func Describe(s Status) string {
 	switch s.End {
 	case StepLimit:

@@ -15,7 +15,7 @@ func TestGuidSerial(t *testing.T) {
 		"adb--abc123":                    "",
 		"adb-noSuffix":                   "",
 		"192.168.1.5:5555":               "",
-		"pinky-abc123":                   "",
+		"automan-abc123":                 "",
 		"":                               "",
 	} {
 		if got := guidSerial(guid); got != want {
@@ -59,7 +59,7 @@ func TestDisconnectRemovedPhone(t *testing.T) {
 	if len(devices) != 4 {
 		t.Errorf("left %q", devices)
 	}
-	// The offline connection is a phone of its own to Pinky, by its serial.
+	// The offline connection is a phone of its own to Automan, by its serial.
 	if err := p.Disconnect(ctx, "192.168.1.5:5555"); err != nil {
 		t.Fatal(err)
 	}

@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // A phone's checkup (driver.Checker): the adb server, the companion app, a
@@ -90,7 +90,7 @@ func (d *Device) checkCompanion(ctx context.Context) driver.Check {
 		c.Status = driver.CheckPass
 	case driver.CompanionManualOn:
 		c.Status = driver.CheckPass
-		c.Detail += ": the person turned its service on on a phone that does not let Pinky turn it on or off over USB debugging, " +
+		c.Detail += ": the person turned its service on on a phone that does not let Automan turn it on or off over USB debugging, " +
 			"so it stays on until they turn it off on the phone; the phone's apps, banking apps among them, can see it while it is on"
 	case driver.CompanionOff:
 		c.Status, c.Fix = driver.CheckFail, driver.FixTurnOnCompanion
@@ -105,8 +105,8 @@ func (d *Device) checkCompanion(ctx context.Context) driver.Check {
 		c.Status, c.Fix = driver.CheckFail, driver.FixInstallCompanion
 	case driver.CompanionOutdated, driver.CompanionPublicKey:
 		c.Status, c.Fix = driver.CheckWarn, driver.FixUpdateCompanion
-	default: // this build of Pinky carries no companion app
-		c.Status, c.Detail = driver.CheckSkip, "this build of Pinky has no companion app to install"
+	default: // this build of Automan carries no companion app
+		c.Status, c.Detail = driver.CheckSkip, "this build of Automan has no companion app to install"
 	}
 	return c
 }
@@ -249,7 +249,7 @@ func (d *Device) checkLocalNetwork(ctx context.Context) driver.Check {
 	case err != nil:
 		c.Status, c.Detail = driver.CheckWarn, err.Error()
 	default:
-		c.Status, c.Detail = driver.CheckPass, "Pinky can look for phones on this network"
+		c.Status, c.Detail = driver.CheckPass, "Automan can look for phones on this network"
 	}
 	return c
 }

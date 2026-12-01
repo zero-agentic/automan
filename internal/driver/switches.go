@@ -93,9 +93,9 @@ type LocaleLauncher interface {
 }
 
 // ErrSwitchChanged is what putting back returns when the switch no longer
-// has the value Pinky set: the person changed it, and it stays as they
+// has the value Automan set: the person changed it, and it stays as they
 // set it.
-var ErrSwitchChanged = errors.New("changed since Pinky set it")
+var ErrSwitchChanged = errors.New("changed since Automan set it")
 
 // FormatLocation writes a location as SwitchLocation's value:
 // "35.6812,139.7671", latitude first.

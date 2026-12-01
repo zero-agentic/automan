@@ -11,11 +11,11 @@ package gateway
 //
 // Run one phone at a time, holding its lock only for the run:
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh 3e8be48e env PINKY_DEVICE=3e8be48e /tmp/pinky-gw/gateway.test -test.run TestDevice -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh 3e8be48e env AUTOMAN_DEVICE=3e8be48e /tmp/automan-gw/gateway.test -test.run TestDevice -test.v
 //
-// Screenshots go to a temporary folder under /tmp/pinky-gw-*, removed at
-// the end. With PINKY_RECORD=1 the task is also recorded (into the same
+// Screenshots go to a temporary folder under /tmp/automan-gw-*, removed at
+// the end. With AUTOMAN_RECORD=1 the task is also recorded (into the same
 // folder), and the recording is checked with ffprobe.
 
 import (
@@ -30,10 +30,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Settings rows the tests may open, in English and Chinese.
@@ -146,11 +146,11 @@ func (r *deviceRun) launch(names ...string) *Result {
 }
 
 func TestDevice(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("set PINKY_DEVICE to a phone id and run through scripts/devlock.sh")
+		t.Skip("set AUTOMAN_DEVICE to a phone id and run through scripts/devlock.sh")
 	}
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	record := os.Getenv("PINKY_RECORD") != ""
+	record := os.Getenv("AUTOMAN_RECORD") != ""
 	g.SetRecording(record)
 
 	deadline := time.Now().Add(60 * time.Second)
@@ -188,7 +188,7 @@ func TestDevice(t *testing.T) {
 	if locked {
 		t.Skip("the phone is locked; left as it is")
 	}
-	r.s = g.OpenSession(AgentInfo{Name: "Pinky device test"})
+	r.s = g.OpenSession(AgentInfo{Name: "Automan device test"})
 	defer r.s.Close()
 
 	start := time.Now()

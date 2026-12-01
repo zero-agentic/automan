@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.pinky.testapp">
+    package="app.automan.testapp">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <application android:label="@string/app_name">
         <activity android:name=".MainActivity" android:exported="true">

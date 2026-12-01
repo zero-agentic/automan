@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Virtual phones: the iOS Simulators and Android emulators on this
@@ -47,7 +47,7 @@ func (g *Gateway) VirtualPhones(ctx context.Context) ([]driver.VirtualPhones, er
 }
 
 // StartVirtual starts the platform's virtual phone with the id
-// VirtualPhones gave it, or brings one that runs back into Pinky. The
+// VirtualPhones gave it, or brings one that runs back into Automan. The
 // person asked for it, so a phone they removed is back once it runs.
 func (g *Gateway) StartVirtual(ctx context.Context, platform driver.Platform, id string) error {
 	return g.withLauncher(platform, func(l driver.VirtualLauncher) error {

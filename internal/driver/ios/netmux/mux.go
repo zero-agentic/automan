@@ -1,4 +1,4 @@
-// Package netmux is a usbmuxd of Pinky's own for iPhones and iPads over
+// Package netmux is a usbmuxd of Automan's own for iPhones and iPads over
 // Wi-Fi, for systems whose usbmuxd does not list them there by itself:
 // Linux, where libimobiledevice's usbmuxd has no network support, and
 // Windows, where Apple's lists a phone on Wi-Fi only while it is on a
@@ -10,7 +10,7 @@
 // upstream) and adds the phones a Finder found on the network: ListDevices
 // lists them as ConnectionType "Network", and Connect to one of them dials
 // the phone's address on the port asked for, as macOS's usbmuxd does.
-// go-ios, and so all of Pinky, uses it once USBMUXD_SOCKET_ADDRESS points
+// go-ios, and so all of Automan, uses it once USBMUXD_SOCKET_ADDRESS points
 // at it.
 package netmux
 
@@ -75,7 +75,7 @@ type Mux struct {
 	// the system's usbmuxd is not running. Not on Windows (New), where the
 	// Mux listens on a loopback port any local user can reach and the pair
 	// records, the computer's private key among them, are readable by
-	// administrators only: a Pinky run as one would hand them out. Apple's
+	// administrators only: a Automan run as one would hand them out. Apple's
 	// usbmuxd keeps running there anyway, as launchd keeps it on macOS,
 	// which has no PairDir either.
 	ServePairDir bool
@@ -300,7 +300,7 @@ func (m *Mux) serve(c net.Conn) {
 				return
 			}
 		case "Listen":
-			// Phones on the network are not announced: Pinky asks for the
+			// Phones on the network are not announced: Automan asks for the
 			// list (ListDevices) every few seconds.
 			u, err := upstream()
 			if err != nil {
@@ -348,7 +348,7 @@ func (m *Mux) listDevices(c net.Conn, h header, body []byte) error {
 	m.upDown = err != nil
 	m.mu.Unlock()
 	if changed {
-		// Pinky asks every 2 s: a line when it changes, not each time.
+		// Automan asks every 2 s: a line when it changes, not each time.
 		m.log.Debug("netmux: the system's usbmuxd answers", "ok", err == nil, "err", err)
 	}
 	if err != nil {

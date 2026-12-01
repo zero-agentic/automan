@@ -8,7 +8,7 @@ import (
 )
 
 // detachEmulator runs the emulator in a process group of its own, with a
-// console that has no window, so that it outlives Pinky; its own window
+// console that has no window, so that it outlives Automan; its own window
 // shows as usual.
 func detachEmulator(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
@@ -16,7 +16,7 @@ func detachEmulator(cmd *exec.Cmd) {
 	}
 }
 
-// hideConsole keeps a console program that a windowed Pinky runs from
+// hideConsole keeps a console program that a windowed Automan runs from
 // flashing a console window.
 func hideConsole(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW, HideWindow: true}

@@ -23,18 +23,18 @@ type State struct {
 	Later      string    `json:"later,omitempty"`
 	LaterUntil time.Time `json:"later_until,omitempty"`
 	// Failed is a version that could not be installed or did not start;
-	// Pinky does not install it again by itself, only when asked.
+	// Automan does not install it again by itself, only when asked.
 	Failed    string `json:"failed,omitempty"`
 	FailedWhy string `json:"failed_why,omitempty"`
 	// Changes are other updates to tell the person about, such as the
 	// companion app on a phone, until they are seen.
 	Changes []Change `json:"changes,omitempty"`
 	// CompanionByHand are the Android phones, by id, that refused to
-	// install a companion build over USB: Pinky does not try that build on
+	// install a companion build over USB: Automan does not try that build on
 	// them again by itself, and tells the person once how to install it by
 	// hand. An entry goes once the phone has a current companion.
 	CompanionByHand map[string]CompanionByHand `json:"companion_by_hand,omitempty"`
-	// PhoneTasksSeen: the person put away the card that says Pinky's app
+	// PhoneTasksSeen: the person put away the card that says Automan's app
 	// on a phone can do tasks by itself, so it shows no more.
 	PhoneTasksSeen bool `json:"phone_tasks_seen,omitempty"`
 }
@@ -111,7 +111,7 @@ func (s State) Snoozed(version string, now time.Time) bool {
 	return s.Later != "" && Compare(s.Later, version) == 0 && now.Before(s.LaterUntil)
 }
 
-// restartMarker is the file that tells `pinky mcp` the app is restarting
+// restartMarker is the file that tells `automan mcp` the app is restarting
 // for an update, so it waits and reconnects instead of ending the agent's
 // session. It sits next to update.json.
 const restartMarker = "update-restarting"
@@ -119,7 +119,7 @@ const restartMarker = "update-restarting"
 // restartFresh is how long a marker counts: a restart takes seconds.
 const restartFresh = 5 * time.Minute
 
-// MarkRestart notes that Pinky is about to quit for an update.
+// MarkRestart notes that Automan is about to quit for an update.
 func (u *Updater) MarkRestart() {
 	if u.StatePath == "" {
 		return
@@ -129,7 +129,7 @@ func (u *Updater) MarkRestart() {
 	}
 }
 
-// Restarting reports whether Pinky quit for an update within the last
+// Restarting reports whether Automan quit for an update within the last
 // minutes, by the marker in dir (the folder of update.json).
 func Restarting(dir string) bool {
 	fi, err := os.Stat(filepath.Join(dir, restartMarker))

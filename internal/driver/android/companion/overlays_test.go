@@ -4,10 +4,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Pinky's own pill and card, known by title or package, cover what lies
+// Automan's own pill and card, known by title or package, cover what lies
 // under them, clipped to the display; other overlays and windows do not.
 func TestOverlaysOf(t *testing.T) {
 	pkg := Release.Package

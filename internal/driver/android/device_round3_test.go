@@ -14,31 +14,31 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Tests for waking, unlocking, the Pinky folder, the companion installer
+// Tests for waking, unlocking, the Automan folder, the companion installer
 // and background displays on a locked phone. They lock the phone with the
 // power key, set settings and install apps, so they run on emulators only,
-// which are Pinky's own; PINKY_TEST_PIN is the emulator's PIN.
+// which are Automan's own; AUTOMAN_TEST_PIN is the emulator's PIN.
 
 func openEmulator(t *testing.T) (*Device, context.Context, string) {
 	t.Helper()
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if !strings.HasPrefix(serial, "emulator-") {
 		t.Skip("emulators only")
 	}
-	pin := os.Getenv("PINKY_TEST_PIN")
+	pin := os.Getenv("AUTOMAN_TEST_PIN")
 	if pin == "" {
-		t.Skip("PINKY_TEST_PIN not set")
+		t.Skip("AUTOMAN_TEST_PIN not set")
 	}
 	d, ctx := openTestDevice(t)
 	return d, ctx, pin
 }
 
-// lockWithPower presses the power key, which Pinky itself never does.
+// lockWithPower presses the power key, which Automan itself never does.
 func lockWithPower(t *testing.T, ctx context.Context, d *Device) {
 	t.Helper()
 	if _, err := d.client.Shell(ctx, d.info.ID, "input keyevent KEYCODE_POWER"); err != nil {
@@ -124,7 +124,7 @@ func TestDeviceWakeAndUnlock(t *testing.T) {
 	if err := d.Unlock(ctx, pin); err != nil {
 		t.Fatal(err)
 	}
-	// Nothing Pinky did keeps the screen awake.
+	// Nothing Automan did keeps the screen awake.
 	if after := stayOnSettings(t, ctx, d); after != before {
 		t.Errorf("stay-awake settings changed: %q -> %q", before, after)
 	}
@@ -134,9 +134,9 @@ func TestDeviceFiles(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
 	var b [4]byte
 	rand.Read(b[:])
-	dir := "pinky-test-" + hex.EncodeToString(b[:])
+	dir := "automan-test-" + hex.EncodeToString(b[:])
 	defer d.client.Shell(context.Background(), d.info.ID, "rm -r "+remotePath(dir))
-	data := bytes.Repeat([]byte("pinky\n"), 50_000)
+	data := bytes.Repeat([]byte("automan\n"), 50_000)
 	mtime := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	name := dir + "/sub folder/\u7167\u7247.txt"
 	if err := d.Push(ctx, name, bytes.NewReader(data), int64(len(data)), mtime); err != nil {
@@ -184,8 +184,8 @@ func TestDeviceFiles(t *testing.T) {
 
 func TestDeviceCompanionInstall(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
-	if os.Getenv("PINKY_COMPANION_APK") == "" {
-		t.Skip("PINKY_COMPANION_APK not set")
+	if os.Getenv("AUTOMAN_COMPANION_APK") == "" {
+		t.Skip("AUTOMAN_COMPANION_APK not set")
 	}
 	read := func() string {
 		out, err := d.client.Shell(ctx, d.info.ID, "settings get secure enabled_accessibility_services")
@@ -204,7 +204,7 @@ func TestDeviceCompanionInstall(t *testing.T) {
 	}()
 	// Another service the person has on: an entry for a component that
 	// is not installed stays in the setting as written.
-	other := "com.example.pinkytest/.OtherService"
+	other := "com.example.automantest/.OtherService"
 	if _, err := d.client.Shell(ctx, d.info.ID, "settings put secure enabled_accessibility_services "+other); err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestDeviceCompanionInstall(t *testing.T) {
 		t.Errorf("state after: %s, %v", st, err)
 	}
 	got := read()
-	if !strings.Contains(got, "app.pinky.companion/") {
+	if !strings.Contains(got, "app.automan.companion/") {
 		t.Errorf("setting after install: %q", got)
 	}
 	for _, e := range strings.Split(kept, ":") {
@@ -239,7 +239,7 @@ func TestDeviceCompanionInstall(t *testing.T) {
 	// The driver's reads leave a service the person turned on alone.
 	observe(t, ctx, d)
 	d.closeCompanion()
-	if got := read(); !strings.Contains(got, "app.pinky.companion/") {
+	if got := read(); !strings.Contains(got, "app.automan.companion/") {
 		t.Errorf("the driver turned the service off: %q", got)
 	}
 }
@@ -291,7 +291,7 @@ func TestDeviceBackgroundLocked(t *testing.T) {
 	}
 	b.WaitSettled(ctx, 0)
 	time.Sleep(300 * time.Millisecond)
-	if err := b.Type(ctx, "pinky", driver.TypeOptions{}); err != nil {
+	if err := b.Type(ctx, "automan", driver.TypeOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	b.WaitSettled(ctx, 0)
@@ -299,7 +299,7 @@ func TestDeviceBackgroundLocked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := find(s, func(e screen.Element) bool { return e.Role == "input" && e.Label == "pinky" }); !ok {
+	if _, ok := find(s, func(e screen.Element) bool { return e.Role == "input" && e.Label == "automan" }); !ok {
 		t.Errorf("the text did not arrive on the background display:\n%s", s.Render())
 	}
 	vs, err := b.VideoStats(ctx, start)
@@ -319,7 +319,7 @@ func TestDeviceBackgroundLocked(t *testing.T) {
 
 // TestDevicePersonTouchOnEmulator sends a touch through the emulator's
 // virtual touchscreen, as a finger would arrive, and expects a signal;
-// Pinky's own taps meanwhile must give none.
+// Automan's own taps meanwhile must give none.
 func TestDevicePersonTouchOnEmulator(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
 	adbPath, err := adb.FindADB()
@@ -351,7 +351,7 @@ func TestDevicePersonTouchOnEmulator(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 	}
 	if n := drain(time.Second); n != 0 {
-		t.Errorf("%d signals for Pinky's own taps", n)
+		t.Errorf("%d signals for Automan's own taps", n)
 	}
 	// A finger, not `event mouse`: that one arrives as a stylus, and Gboard
 	// then covers the next text field with its stylus tutorial.

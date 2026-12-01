@@ -5,9 +5,9 @@ import (
 	"errors"
 )
 
-// BundleID is Pinky's identifier: Pinky.app's, and the name of its
+// BundleID is Automan's identifier: Automan.app's, and the name of its
 // installer's entry in Settings › Apps on Windows.
-const BundleID = "app.pinky.desktop"
+const BundleID = "app.automan.desktop"
 
 // Release is a newer version with a build for this computer.
 type Release struct {
@@ -15,7 +15,7 @@ type Release struct {
 	Asset Asset
 }
 
-// Installer puts a downloaded release in place of the installed Pinky.
+// Installer puts a downloaded release in place of the installed Automan.
 type Installer interface {
 	// Stage unpacks and checks a downloaded release next to the installed
 	// app, ready to swap in.
@@ -32,8 +32,8 @@ type Staged interface {
 	Discard()
 }
 
-// SwapNower is a Staged that can also swap at once, while Pinky does not
-// run (`pinky update`).
+// SwapNower is a Staged that can also swap at once, while Automan does not
+// run (`automan update`).
 type SwapNower interface {
 	SwapNow() error
 }
@@ -46,15 +46,15 @@ type StartOptions struct {
 	// Args are its arguments, such as --background for a window that was
 	// closed.
 	Args []string
-	// Env passes variables such as PINKY_HOME on, which Launch Services
+	// Env passes variables such as AUTOMAN_HOME on, which Launch Services
 	// would otherwise drop.
 	Env []string
 }
 
-// ErrSignature means a downloaded Pinky.app is not signed by Pinky's team.
-var ErrSignature = errors.New("the update is not signed by Pinky's developer")
+// ErrSignature means a downloaded Automan.app is not signed by Automan's team.
+var ErrSignature = errors.New("the update is not signed by Automan's developer")
 
-// ErrNotarized means a downloaded Pinky.app, signed by Pinky's team, has
+// ErrNotarized means a downloaded Automan.app, signed by Automan's team, has
 // no notarization ticket from Apple.
 var ErrNotarized = errors.New("the update is not notarized by Apple")
 
@@ -65,7 +65,7 @@ type Swapped struct {
 	From, To string
 	// Failed means the new version did not start and the helper put this
 	// one back; Why says what went wrong, when the helper said, completing
-	// "Pinky <To> …": "didn't start".
+	// "Automan <To> …": "didn't start".
 	Failed bool
 	Why    string
 	dir    string

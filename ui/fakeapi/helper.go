@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Installing the iPhone helper from the window, as the gateway does on a
@@ -56,7 +56,7 @@ func (a *API) InstallHelper(ctx context.Context, deviceID, team string, progress
 	h := &a.hlp
 	if !h.can {
 		a.mu.Unlock()
-		return &driver.HelperInstallError{Fix: driver.HelperFixXcode, Err: errors.New("installing Pinky on the iPhone needs a Mac with Xcode")}
+		return &driver.HelperInstallError{Fix: driver.HelperFixXcode, Err: errors.New("installing Automan on the iPhone needs a Mac with Xcode")}
 	}
 	if deviceID != "" {
 		d := a.device(deviceID)

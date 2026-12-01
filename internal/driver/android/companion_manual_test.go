@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/companion/companiontest"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion/companiontest"
 )
 
 // ignoringRunner takes settings changes without an error and keeps nothing
@@ -41,11 +41,11 @@ func fast(t *testing.T, what string, start time.Time) {
 	}
 }
 
-// TestCompanionManual: on a phone that ignores Pinky's change to its
+// TestCompanionManual: on a phone that ignores Automan's change to its
 // accessibility settings, the driver says so at once and remembers it for
 // the phone: its state, its checkup item, Turn on and the agent's
 // background display all say that only the person can turn the service
-// on, until a change of Pinky's is kept.
+// on, until a change of Automan's is kept.
 func TestCompanionManual(t *testing.T) {
 	p := newQuietPhone(t)
 	d, logs := quietDevice(t, p, "")
@@ -71,7 +71,7 @@ func TestCompanionManual(t *testing.T) {
 		t.Errorf("state = %q, %v; want manual", st, err)
 	}
 	ck := d.checkCompanion(ctx)
-	if ck.Status != driver.CheckFail || ck.Fix != driver.FixTurnOnCompanionByHand || !strings.Contains(ck.Detail, "did not keep Pinky's entry") {
+	if ck.Status != driver.CheckFail || ck.Fix != driver.FixTurnOnCompanionByHand || !strings.Contains(ck.Detail, "did not keep Automan's entry") {
 		t.Errorf("checkup item = %+v", ck)
 	}
 
@@ -81,7 +81,7 @@ func TestCompanionManual(t *testing.T) {
 	start = time.Now()
 	_, err := b.Observe(ctx, driver.ObserveOptions{})
 	fast(t, "reading the background display", start)
-	if !errors.Is(err, driver.ErrUnsupported) || !strings.Contains(err.Error(), "does not let Pinky turn on") ||
+	if !errors.Is(err, driver.ErrUnsupported) || !strings.Contains(err.Error(), "does not let Automan turn on") ||
 		!strings.Contains(err.Error(), "accessibility settings by hand") {
 		t.Errorf("background display: %v", err)
 	}
@@ -94,11 +94,11 @@ func TestCompanionManual(t *testing.T) {
 	if !errors.As(err, &se) || se.Reason != driver.CompanionStartSettingIgnored {
 		t.Errorf("SetUpCompanion = %v, want the change the phone did not keep", err)
 	}
-	if n := countLogs(logs(), "did not keep Pinky's change"); n != 1 {
+	if n := countLogs(logs(), "did not keep Automan's change"); n != 1 {
 		t.Errorf("logged the ignored change %d times, want once: %q", n, logs())
 	}
 
-	// The person turns the service on in the phone's settings: Pinky uses
+	// The person turns the service on in the phone's settings: Automan uses
 	// it, and the phone stays one where only the person can.
 	p.mu.Lock()
 	p.setting, p.unset = p.app.Component(), false
@@ -127,7 +127,7 @@ func TestCompanionManual(t *testing.T) {
 		t.Errorf("state after another failure = %q, want off", st)
 	}
 
-	// The phone keeps Pinky's change again: Turn on works, and the phone is
+	// The phone keeps Automan's change again: Turn on works, and the phone is
 	// one like any other.
 	d.compRun = p
 	d.comp.client = nil
@@ -185,13 +185,13 @@ func (c *idleConfig) keptOn() bool {
 	return on
 }
 
-// TestCompanionManualStaysOn: on a phone that ignores Pinky's change to its
+// TestCompanionManualStaysOn: on a phone that ignores Automan's change to its
 // accessibility settings (GitHub issue #94), a service the person turned on
 // by hand stays on after a task, after an update and across a restart of
-// Pinky, and the app's idle backstop is stopped, until a change of Pinky's
+// Automan, and the app's idle backstop is stopped, until a change of Automan's
 // is kept again; the phone is remembered in the driver's file.
 func TestCompanionManualStaysOn(t *testing.T) {
-	release := []byte("Pinky's release certificate")
+	release := []byte("Automan's release certificate")
 	apk := companiontest.APK(t, companion.Release.Package, "2026.1108.9", 480, release)
 	file := filepath.Join(t.TempDir(), "companion-manual.json")
 	p := newQuietPhone(t)
@@ -204,7 +204,7 @@ func TestCompanionManualStaysOn(t *testing.T) {
 	d.useManuals(&manualStore{path: file, logf: t.Logf})
 	ctx := context.Background()
 
-	// A task finds that the phone ignores Pinky's change.
+	// A task finds that the phone ignores Automan's change.
 	d.AgentWorking(false)
 	d.AgentWorking(true)
 	waitFor(t, "the warm-up's try", func() bool { return d.companionManual() })
@@ -247,7 +247,7 @@ func TestCompanionManualStaysOn(t *testing.T) {
 	idle.keptOn()
 
 	// An update in place leaves it on.
-	t.Setenv("PINKY_COMPANION_APK", apk)
+	t.Setenv("AUTOMAN_COMPANION_APK", apk)
 	res, err := d.UpdateCompanion(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -265,7 +265,7 @@ func TestCompanionManualStaysOn(t *testing.T) {
 		t.Errorf("logged leaving it on after the update %d times: %q", n, logs())
 	}
 
-	// Pinky restarts: the new device knows the phone from the file before
+	// Automan restarts: the new device knows the phone from the file before
 	// anything else, and leaves the service on.
 	d.closeCompanion()
 	d2, logs2 := quietDevice(t, p, apk)
@@ -285,7 +285,7 @@ func TestCompanionManualStaysOn(t *testing.T) {
 		t.Errorf("state after the restart = %q, want manual_on", st)
 	}
 
-	// The person turns it off, and the phone keeps Pinky's change again
+	// The person turns it off, and the phone keeps Automan's change again
 	// (an update of the phone's system): the phone is one like any other,
 	// in memory and in the file.
 	p.mu.Lock()
@@ -322,7 +322,7 @@ func TestCompanionNotManualGoesOff(t *testing.T) {
 	d.AgentWorking(false)
 	waitFor(t, "the service left on is off", func() bool { return !p.listed() })
 	if idle.keptOn() {
-		t.Error("stopped the idle backstop of a phone Pinky can turn the service off on")
+		t.Error("stopped the idle backstop of a phone Automan can turn the service off on")
 	}
 	if st, _ := d.CompanionState(context.Background()); st != driver.CompanionReady {
 		t.Errorf("state = %q, want ready", st)

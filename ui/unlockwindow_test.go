@@ -10,11 +10,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // --- unlock without asking (#231) ---
@@ -336,7 +336,7 @@ func TestUnlockWindowConfirm(t *testing.T) {
 
 // TestUnlockWindowNeeds: the switch is off, takes no flip and says why
 // while Unlock from this computer is off, the system keeps no PINs, the
-// phone's PIN is not saved, or the phone refused it. A phone that Pinky
+// phone's PIN is not saved, or the phone refused it. A phone that Automan
 // cannot unlock from here has no row in Settings › Phones, and its row in
 // ⋯ says so.
 func TestUnlockWindowNeeds(t *testing.T) {
@@ -375,7 +375,7 @@ func TestUnlockWindowNeeds(t *testing.T) {
 	ta.devices[0] = d
 	tt.Frame()
 	if _, ok := tt.AccessByRole(mg.RoleSwitch, locales.UnlockWindowTitle()); ok {
-		t.Errorf("Settings › Phones offers it for a phone Pinky cannot unlock from here: %q", tt.Texts())
+		t.Errorf("Settings › Phones offers it for a phone Automan cannot unlock from here: %q", tt.Texts())
 	}
 	ta.selectPhone(uwPhone)
 	tt.Frame()

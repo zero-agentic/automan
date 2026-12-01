@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // fakeADB is an adb server with a phone that pairs over Wi-Fi. It is also
@@ -92,7 +92,7 @@ func (f *fakeADB) config() Config {
 // pixelProps is what a phone the server connects answers propsCommand
 // with: a Pixel 9 whose shell reads no serial, so that it is known by the
 // serial in its connection's name, or by its address.
-const pixelProps = "Pixel 9\n14\n34\nnull\n\npinky-boot=\npinky-booted=1\n"
+const pixelProps = "Pixel 9\n14\n34\nnull\n\nautoman-boot=\nautoman-booted=1\n"
 
 // answers has the phone at a connection the server just made answer
 // propsCommand, unless the test set what it answers or it is mute. The
@@ -320,7 +320,7 @@ func TestQRPairing(t *testing.T) {
 	defer pg.Close()
 	qr := pg.QR()
 	name, pass, ok := parseQR(qr)
-	if !ok || !strings.HasPrefix(name, "pinky-") || len(pass) < 12 {
+	if !ok || !strings.HasPrefix(name, "automan-") || len(pass) < 12 {
 		t.Fatalf("QR() = %q", qr)
 	}
 	f.set(func(f *fakeADB) {
@@ -332,7 +332,7 @@ func TestQRPairing(t *testing.T) {
 		time.Sleep(700 * time.Millisecond)
 		f.set(func(f *fakeADB) {
 			f.services = []string{
-				"pinky-other\t_adb-tls-pairing._tcp.\t192.168.1.9:30000",
+				"automan-other\t_adb-tls-pairing._tcp.\t192.168.1.9:30000",
 				name + "\t_adb-tls-pairing._tcp.\t192.168.1.42:37123",
 				"adb-R5CN20ABC-x1y2z3\t_adb-tls-connect._tcp.\t192.168.1.42:41000",
 			}
@@ -709,7 +709,7 @@ func TestConnectAddr(t *testing.T) {
 	svcs := []adb.MDNSService{
 		{Instance: "adb-A-1", Type: adb.ServiceConnect, Addr: "192.168.1.5:40000"},
 		{Instance: "adb-B-2", Type: adb.ServiceConnect, Addr: "192.168.1.42:41000"},
-		{Instance: "pinky-x", Type: adb.ServicePairing, Addr: "192.168.1.42:37123"},
+		{Instance: "automan-x", Type: adb.ServicePairing, Addr: "192.168.1.42:37123"},
 	}
 	if got := connectAddr(svcs, "adb-B-2", "10.0.0.1"); got != "192.168.1.42:41000" {
 		t.Errorf("by guid = %q", got)

@@ -4,7 +4,7 @@
 // holding the phone's lock:
 //
 //	(cd android/companion && ./gradlew assembleDebug)
-//	scripts/devlock.sh $ID env PINKY_DEVICE=$ID go test -tags device -v ./internal/driver/android/companion/
+//	scripts/devlock.sh $ID env AUTOMAN_DEVICE=$ID go test -tags device -v ./internal/driver/android/companion/
 //
 // They use only Settings (read), the Calculator and the companion's own
 // debug page, and restore enabled_accessibility_services at the end.
@@ -20,16 +20,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestDeviceCompanion(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("set PINKY_DEVICE and run through scripts/devlock.sh")
+		t.Skip("set AUTOMAN_DEVICE and run through scripts/devlock.sh")
 	}
-	apk := os.Getenv("PINKY_COMPANION_APK")
+	apk := os.Getenv("AUTOMAN_COMPANION_APK")
 	if apk == "" {
 		apk = filepath.Join("..", "..", "..", "..", "android", "companion", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
 	}
@@ -107,7 +107,7 @@ func TestDeviceCompanion(t *testing.T) {
 		wake(t, run)
 		shell(t, run, "am start -W -n "+app.Package+"/"+Release.Package+".MainActivity")
 		settle(t, c)
-		text := "\u4f60\u597d\uff0cPinky \u4e16\u754c \U0001f389"
+		text := "\u4f60\u597d\uff0cAutoman \u4e16\u754c \U0001f389"
 		r, err := c.SetText(ctx, Target{ID: debugInput}, text, SetTextOptions{})
 		if err != nil {
 			t.Fatal(err)
@@ -188,7 +188,7 @@ func TestDeviceCompanion(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer sub.Close()
-		text := "Pinky \u6d4b\u8bd5 \u2713"
+		text := "Automan \u6d4b\u8bd5 \u2713"
 		sent := time.Now()
 		shell(t, run, "am start -n "+app.Package+"/"+Release.Package+".MainActivity --es toast "+shellQuote(text))
 		for ev := range sub.C() {

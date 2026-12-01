@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Resting: letting go of an idle phone (GitHub issue #96).
@@ -18,10 +18,10 @@ import (
 // app's own tasks), the inspector's session (axAuditDaemon, which follows
 // apps coming to the front), and the pasteboard and screenshot services.
 // A person reported an iPhone 16 Pro on iOS 27 over Wi-Fi that stuttered
-// while scrolling until they paused Pinky's connection to it.
+// while scrolling until they paused Automan's connection to it.
 //
 // So once a phone has had no task (driver.WorkWatcher), no view of its
-// screen (the mirror, a recording) and no call from Pinky for restIdle,
+// screen (the mirror, a recording) and no call from Automan for restIdle,
 // the device closes all of that and rests; the device itself stays open,
 // and the gateway goes on showing the phone online. The next call that
 // needs the phone (an agent's connect and first read, the mirror opening,

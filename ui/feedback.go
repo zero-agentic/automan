@@ -10,10 +10,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/telemetry"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/telemetry"
 )
 
 // Feedback goes to GitHub: Send Feedback writes it here, then opens a new
@@ -87,7 +87,7 @@ func recordingSize(smaller bool) string {
 }
 
 // diagnosticLines are what the client adds to the diagnostics: settings
-// that change how Pinky behaves, and the video decoder.
+// that change how Automan behaves, and the video decoder.
 func (a *app) diagnosticLines() []string {
 	s := a.settings
 	onOff := func(b bool) string {

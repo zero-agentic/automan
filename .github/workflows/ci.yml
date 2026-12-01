@@ -1,6 +1,6 @@
 name: CI
 
-# Builds, vets and tests Pinky on Linux and Windows (macOS builds and vets
+# Builds, vets and tests Automan on Linux and Windows (macOS builds and vets
 # only: its minutes cost ten times as much), and smoke-runs the gateway
 # with fake phones on each. On Linux the desktop window also runs under
 # Xvfb and is captured through MyGo's automation socket.
@@ -25,7 +25,7 @@ env:
   CGO_ENABLED: "0"
   # FFmpeg 9's shared libraries and the ffmpeg command for the decoder
   # tests: FFmpeg-Builds' (formerly BtbN's) GPL builds, whose x264 and x265
-  # make the test streams. They stay on the runner; Pinky.app ships its own
+  # make the test streams. They stay on the runner; Automan.app ships its own
   # LGPL build (make ffmpeg). The archive is kept in the Actions cache and
   # fetched only when the cache has none, through GitHub's API (gh), since
   # the releases' download links have answered 504 for hours at a time.
@@ -103,7 +103,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ffmpeg"
           archive=$(ls "$RUNNER_TEMP"/ffmpeg-archive/*.tar.xz | tail -n 1)
           tar -xJf "$archive" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
-          echo "PINKY_FFMPEG_DIR=$RUNNER_TEMP/ffmpeg/lib" >> "$GITHUB_ENV"
+          echo "AUTOMAN_FFMPEG_DIR=$RUNNER_TEMP/ffmpeg/lib" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/ffmpeg/bin/ffmpeg" -hide_banner -version | head -1
 
@@ -115,7 +115,7 @@ jobs:
           $archive = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg-archive\*.zip" | Sort-Object Name | Select-Object -Last 1
           Expand-Archive $archive.FullName -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
           $bin = (Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Directory | Select-Object -First 1).FullName + "\bin"
-          "PINKY_FFMPEG_DIR=$bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "AUTOMAN_FFMPEG_DIR=$bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $bin | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           & "$bin\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
 
@@ -142,20 +142,20 @@ jobs:
 
       - name: Package for Linux and Windows
         if: runner.os == 'Linux'
-        run: go tool mygo build -platform linux/amd64,windows/amd64 -skip-installer -o "$RUNNER_TEMP/packages" cmd/pinky
+        run: go tool mygo build -platform linux/amd64,windows/amd64 -skip-installer -o "$RUNNER_TEMP/packages" cmd/automan
 
       - name: Window under Xvfb
         if: runner.os == 'Linux'
         run: |
           mkdir -p build/e2e
-          go build -tags e2e -o build/e2e/pinky ./cmd/pinky
-          export PINKY_HOME=build/e2e/h MYGO_AUTOMATION="$PWD/build/e2e/ui.sock"
-          xvfb-run -a -s "-screen 0 1440x900x24" dbus-launch --exit-with-session build/e2e/pinky --fake > build/e2e/app.log 2>&1 &
+          go build -tags e2e -o build/e2e/automan ./cmd/automan
+          export AUTOMAN_HOME=build/e2e/h MYGO_AUTOMATION="$PWD/build/e2e/ui.sock"
+          xvfb-run -a -s "-screen 0 1440x900x24" dbus-launch --exit-with-session build/e2e/automan --fake > build/e2e/app.log 2>&1 &
           app=$!
           status=0
           go run ./scripts/uicapture -socket "$MYGO_AUTOMATION" -out build/e2e -expect "Pixel 9 (fake)" -timeout 90s || status=$?
           kill $app 2>/dev/null || true
-          pkill -f "build/e2e/pinky --fake" || true
+          pkill -f "build/e2e/automan --fake" || true
           echo "--- app log"; tail -40 build/e2e/app.log
           exit $status
 

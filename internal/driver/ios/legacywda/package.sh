@@ -18,7 +18,7 @@ if [ "$executable" != WebDriverAgentRunner-Runner ] ||
 fi
 codesign --verify --deep --strict "$source_app"
 
-stage=$(mktemp -d "${TMPDIR:-/tmp}/pinky-legacy-wda.XXXXXX")
+stage=$(mktemp -d "${TMPDIR:-/tmp}/automan-legacy-wda.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/Payload"
 app="$stage/Payload/WebDriverAgentRunner-Runner.app"

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: Samsung One UI 6 with "Verify PIN without tapping OK" off.
      Based on: Samsung's PIN pad does not have AOSP's digit_text or key0..key9 ids
      (forum.katalon.com/t/error-finding-unlock-pin-buttons-samsung-a8/49300), and

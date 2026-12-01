@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Device is an open Android phone. It keeps one scrcpy session for the
@@ -22,8 +22,8 @@ type Device struct {
 	// phoneID is the id the provider lists the phone by, when it differs
 	// from the adb serial in info.ID (a phone on Wi-Fi).
 	phoneID string
-	// manuals keeps, across Pinky's restarts, whether the phone ignores
-	// Pinky's change to its accessibility settings (companionLink.manual);
+	// manuals keeps, across Automan's restarts, whether the phone ignores
+	// Automan's change to its accessibility settings (companionLink.manual);
 	// nil keeps it in memory only.
 	manuals *manualStore
 	cfg     Config
@@ -170,7 +170,7 @@ func (d *Device) backgrounds() []*Background {
 	return out
 }
 
-// darkPanel reports whether Pinky keeps the phone awake with its panel off
+// darkPanel reports whether Automan keeps the phone awake with its panel off
 // for a background display (dark.go): the display power controller then
 // reports the screen on.
 func (d *Device) darkPanel() bool {
@@ -178,7 +178,7 @@ func (d *Device) darkPanel() bool {
 	return dk != nil && dk.on.Load()
 }
 
-// undark turns the panel back on when Pinky keeps the phone dark, for work
+// undark turns the panel back on when Automan keeps the phone dark, for work
 // on the main screen, and reports whether it did.
 func (d *Device) undark() bool {
 	dk := d.darkIfAny()

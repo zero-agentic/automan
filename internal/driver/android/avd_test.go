@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestParseAVDList(t *testing.T) {
 	out := "INFO    | Storing crashdata in: /tmp/android-me/emu-crash-37.2.13.db\n" +
-		"Pixel_9_API_36\npinky-api29\n\nWARNING | something\nPixel_9_API_36\n"
-	if got := parseAVDList(out); !slices.Equal(got, []string{"Pixel_9_API_36", "pinky-api29"}) {
+		"Pixel_9_API_36\nautoman-api29\n\nWARNING | something\nPixel_9_API_36\n"
+	if got := parseAVDList(out); !slices.Equal(got, []string{"Pixel_9_API_36", "automan-api29"}) {
 		t.Errorf("parseAVDList = %q", got)
 	}
 }
@@ -48,8 +48,8 @@ func TestDeviceModel(t *testing.T) {
 }
 
 // avdFixture is an Android SDK with the emulator and one system image, and
-// an AVD home with three AVDs: pinky-api36, made as a Pixel 6; Medium
-// Phone, named in Android Studio, whose image is missing; and pinky-api29,
+// an AVD home with three AVDs: automan-api36, made as a Pixel 6; Medium
+// Phone, named in Android Studio, whose image is missing; and automan-api29,
 // whose folder moved (path.rel finds it).
 type avdFixture struct {
 	sdk, home string
@@ -79,13 +79,13 @@ func newAVDFixture(t *testing.T, p *Provider) *avdFixture {
 	if err := os.MkdirAll(filepath.Join(fx.sdk, "system-images", "android-36", "google_apis", "arm64-v8a"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(filepath.Join(fx.home, "pinky-api36.ini"), "avd.ini.encoding=UTF-8\npath="+filepath.Join(fx.home, "pinky-api36.avd")+"\ntarget=android-36\n")
-	write(filepath.Join(fx.home, "pinky-api36.avd", "config.ini"), "hw.device.name=pixel_6\nimage.sysdir.1=system-images/android-36/google_apis/arm64-v8a/\n")
+	write(filepath.Join(fx.home, "automan-api36.ini"), "avd.ini.encoding=UTF-8\npath="+filepath.Join(fx.home, "automan-api36.avd")+"\ntarget=android-36\n")
+	write(filepath.Join(fx.home, "automan-api36.avd", "config.ini"), "hw.device.name=pixel_6\nimage.sysdir.1=system-images/android-36/google_apis/arm64-v8a/\n")
 	write(filepath.Join(fx.home, "Medium_Phone_API_37.ini"), "path="+filepath.Join(fx.home, "Medium_Phone_API_37.avd")+"\n")
 	write(filepath.Join(fx.home, "Medium_Phone_API_37.avd", "config.ini"),
 		"avd.ini.displayname = Medium Phone API 37\nhw.device.name = medium_phone\nimage.sysdir.1 = system-images/android-37.0/google_apis_playstore/arm64-v8a/\ntarget = android-37.0\n")
-	write(filepath.Join(fx.home, "pinky-api29.ini"), "path=/gone/pinky-api29.avd\npath.rel=avd/pinky-api29.avd\ntarget=android-29\n")
-	write(filepath.Join(fx.home, "pinky-api29.avd", "config.ini"), "hw.device.name=pixel\n")
+	write(filepath.Join(fx.home, "automan-api29.ini"), "path=/gone/automan-api29.avd\npath.rel=avd/automan-api29.avd\ntarget=android-29\n")
+	write(filepath.Join(fx.home, "automan-api29.avd", "config.ini"), "hw.device.name=pixel\n")
 
 	l := p.avd
 	l.goos = "darwin"
@@ -96,7 +96,7 @@ func newAVDFixture(t *testing.T, p *Provider) *avdFixture {
 		if name != filepath.Join(fx.sdk, "emulator", "emulator") || !slices.Equal(args, []string{"-list-avds"}) {
 			t.Errorf("ran %s %q", name, args)
 		}
-		return []byte("INFO    | Storing crashdata in: /tmp\nMedium_Phone_API_37\npinky-api29\npinky-api36\n"), nil
+		return []byte("INFO    | Storing crashdata in: /tmp\nMedium_Phone_API_37\nautoman-api29\nautoman-api36\n"), nil
 	}
 	l.launch = func(emulator, avd string, port int, quit func(error)) error {
 		fx.mu.Lock()
@@ -134,7 +134,7 @@ func TestAVDs(t *testing.T) {
 	fx := newAVDFixture(t, p)
 	f.set(func(f *fakeADB) {
 		f.devices = []string{"emulator-5554\tdevice product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:3"}
-		f.props = map[string]string{"emulator-5554": "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\npinky-boot=\npinky-avd=pinky-api36\n"}
+		f.props = map[string]string{"emulator-5554": "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\nautoman-boot=\nautoman-avd=automan-api36\n"}
 	})
 	ctx := context.Background()
 
@@ -142,7 +142,7 @@ func TestAVDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(infos) != 1 || infos[0].ID != "emulator-5554" || !infos[0].Virtual || infos[0].VirtualID != "pinky-api36" || infos[0].Name != "pinky-api36" ||
+	if len(infos) != 1 || infos[0].ID != "emulator-5554" || !infos[0].Virtual || infos[0].VirtualID != "automan-api36" || infos[0].Name != "automan-api36" ||
 		infos[0].Model != "Pixel 6" || infos[0].OSVersion != "16" || infos[0].Connection != "usb" {
 		t.Fatalf("listed %+v", infos)
 	}
@@ -155,10 +155,10 @@ func TestAVDs(t *testing.T) {
 		t.Fatalf("VirtualPhones = %+v", vp)
 	}
 	want := []driver.VirtualPhone{
-		{ID: "pinky-api36", Name: "pinky-api36", Model: "Pixel 6", OSVersion: "16", Running: true, DeviceID: "emulator-5554"},
+		{ID: "automan-api36", Name: "automan-api36", Model: "Pixel 6", OSVersion: "16", Running: true, DeviceID: "emulator-5554"},
 		{ID: "Medium_Phone_API_37", Name: "Medium Phone API 37", Model: "Medium Phone", OSVersion: "17",
 			Unavailable: "its system image is not installed (system-images/android-37.0/google_apis_playstore/arm64-v8a)"},
-		{ID: "pinky-api29", Name: "pinky-api29", Model: "Pixel", OSVersion: "10"},
+		{ID: "automan-api29", Name: "automan-api29", Model: "Pixel", OSVersion: "10"},
 	}
 	if !slices.Equal(vp.Phones, want) {
 		t.Errorf("phones\n%+v\nwant\n%+v", vp.Phones, want)
@@ -167,20 +167,20 @@ func TestAVDs(t *testing.T) {
 	if err := p.StartVirtual(ctx, "nope"); !errors.Is(err, driver.ErrNotFound) {
 		t.Errorf("start an unknown AVD: %v", err)
 	}
-	if err := p.StartVirtual(ctx, "pinky-api36"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api36"); err != nil {
 		t.Errorf("start a running AVD: %v", err)
 	}
 	if err := p.StartVirtual(ctx, "Medium_Phone_API_37"); err == nil || !strings.Contains(err.Error(), "system image") {
 		t.Errorf("start an AVD without its image: %v", err)
 	}
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	vp, _ = p.VirtualPhones(ctx)
-	if v := vp.Phones[2]; v.ID != "pinky-api29" || !v.Starting || v.Running {
+	if v := vp.Phones[2]; v.ID != "automan-api29" || !v.Starting || v.Running {
 		t.Errorf("starting: %+v", v)
 	}
 	// Starting for three minutes at most.
@@ -190,18 +190,18 @@ func TestAVDs(t *testing.T) {
 		t.Errorf("still starting: %+v", v)
 	}
 	fx.launchErr = errors.New("the emulator quit: ERROR | Running multiple emulators with the same AVD")
-	if err := p.StartVirtual(ctx, "pinky-api29"); err == nil || !strings.Contains(err.Error(), "multiple emulators") {
+	if err := p.StartVirtual(ctx, "automan-api29"); err == nil || !strings.Contains(err.Error(), "multiple emulators") {
 		t.Errorf("a launch that fails: %v", err)
 	}
 
-	if err := p.StopVirtual(ctx, "pinky-api36"); err != nil {
+	if err := p.StopVirtual(ctx, "automan-api36"); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.StopVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StopVirtual(ctx, "automan-api29"); err != nil {
 		t.Errorf("stop an AVD that does not run: %v", err)
 	}
 	launched, killed := fx.calls()
-	if !slices.Equal(launched, []string{"pinky-api29", "pinky-api29"}) || !slices.Equal(killed, []string{"emulator-5554"}) {
+	if !slices.Equal(launched, []string{"automan-api29", "automan-api29"}) || !slices.Equal(killed, []string{"emulator-5554"}) {
 		t.Errorf("launched %q, killed %q", launched, killed)
 	}
 }
@@ -221,11 +221,11 @@ func TestAVDQuitWhileStarting(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, v := range vp.Phones {
-			if v.ID == "pinky-api29" {
+			if v.ID == "automan-api29" {
 				return v
 			}
 		}
-		t.Fatal("no pinky-api29")
+		t.Fatal("no automan-api29")
 		return driver.VirtualPhone{}
 	}
 	quit := func(i int, err error) {
@@ -235,7 +235,7 @@ func TestAVDQuitWhileStarting(t *testing.T) {
 		q(err)
 	}
 
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	quit(0, errors.New("signal: abort trap: detected a hanging thread 'QEMU2 main loop'. No response for 15020 ms"))
@@ -244,7 +244,7 @@ func TestAVDQuitWhileStarting(t *testing.T) {
 	}
 
 	// Started again: starting, and what failed before is gone.
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	if v := phone(); !v.Starting || v.Failed != "" {
@@ -257,11 +257,11 @@ func TestAVDQuitWhileStarting(t *testing.T) {
 
 	// An emulator that outlived its starting time and quits says nothing
 	// about the one started after it.
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	p.avd.now = func() time.Time { return time.Now().Add(avdStarting + time.Second) }
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	quit(2, errors.New("signal: killed"))
@@ -301,26 +301,26 @@ func TestAVDSamePort(t *testing.T) {
 				s, avd := pairs[i], pairs[i+1]
 				transport++
 				f.devices = append(f.devices, s+"\tdevice product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:"+strconv.Itoa(transport))
-				f.props[s] = "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\npinky-boot=\npinky-avd=" + avd + "\n"
+				f.props[s] = "sdk_gphone64_arm64\n16\n36\nsdk_gphone64_arm64\nEMULATOR36X1X11X0\nautoman-boot=\nautoman-avd=" + avd + "\n"
 			}
 		})
 	}
 	ctx := context.Background()
 	// Seen running on 5560 by the phone list alone.
-	running("emulator-5560", "pinky-api29")
+	running("emulator-5560", "automan-api29")
 	if _, err := p.List(ctx); err != nil {
 		t.Fatal(err)
 	}
 	running()
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	// Taken by another emulator meanwhile: any port.
 	p.avd.mu.Lock()
 	p.avd.starting = nil
 	p.avd.mu.Unlock()
-	running("emulator-5560", "pinky-api36")
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	running("emulator-5560", "automan-api36")
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	// A launch on the port that fails tries again on any.
@@ -329,14 +329,14 @@ func TestAVDSamePort(t *testing.T) {
 	p.avd.mu.Unlock()
 	running()
 	fx.portErr = errors.New("the emulator quit: ERROR | port 5560 is used")
-	if err := p.StartVirtual(ctx, "pinky-api36"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api36"); err != nil {
 		t.Fatal(err)
 	}
 	launched, _ := fx.calls()
 	fx.mu.Lock()
 	ports := slices.Clone(fx.ports)
 	fx.mu.Unlock()
-	if !slices.Equal(launched, []string{"pinky-api29", "pinky-api29", "pinky-api36", "pinky-api36"}) || !slices.Equal(ports, []int{5560, 0, 5560, 0}) {
+	if !slices.Equal(launched, []string{"automan-api29", "automan-api29", "automan-api36", "automan-api36"}) || !slices.Equal(ports, []int{5560, 0, 5560, 0}) {
 		t.Errorf("launched %q on %v", launched, ports)
 	}
 }
@@ -351,7 +351,7 @@ func TestAVDsMissing(t *testing.T) {
 	if err != nil || vp.Missing != "android_sdk" || vp.Detail == "" || len(vp.Phones) != 0 {
 		t.Errorf("no SDK: %+v, %v", vp, err)
 	}
-	if err := p.StartVirtual(context.Background(), "pinky-api29"); err == nil {
+	if err := p.StartVirtual(context.Background(), "automan-api29"); err == nil {
 		t.Error("started an AVD without an SDK")
 	}
 	if err := os.Remove(filepath.Join(fx.sdk, "emulator", "emulator")); err != nil {
@@ -456,13 +456,13 @@ func TestAVDBooting(t *testing.T) {
 	f, p := newFakeADB(t)
 	newAVDFixture(t, p)
 	ctx := context.Background()
-	if err := p.StartVirtual(ctx, "pinky-api29"); err != nil {
+	if err := p.StartVirtual(ctx, "automan-api29"); err != nil {
 		t.Fatal(err)
 	}
 	props := func(booted string) {
 		f.set(func(f *fakeADB) {
 			f.devices = []string{"emulator-5554\tdevice product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:3"}
-			f.props = map[string]string{"emulator-5554": "sdk_gphone64_arm64\n10\n29\ncmd: Can't find service: settings\nEMULATOR29X1X11X0\npinky-boot=\npinky-avd=pinky-api29\npinky-booted=" + booted + "\n"}
+			f.props = map[string]string{"emulator-5554": "sdk_gphone64_arm64\n10\n29\ncmd: Can't find service: settings\nEMULATOR29X1X11X0\nautoman-boot=\nautoman-avd=automan-api29\nautoman-booted=" + booted + "\n"}
 		})
 	}
 
@@ -474,7 +474,7 @@ func TestAVDBooting(t *testing.T) {
 	if len(infos) != 1 || infos[0].State != driver.StateOffline || !strings.Contains(infos[0].Detail, "still starting") || strings.Contains(infos[0].Name, "service") {
 		t.Fatalf("booting: %+v", infos)
 	}
-	if v := avdNamed(t, p, "pinky-api29"); !v.Starting || v.Running {
+	if v := avdNamed(t, p, "automan-api29"); !v.Starting || v.Running {
 		t.Errorf("booting: %+v", v)
 	}
 	if _, err := p.Open(ctx, "emulator-5554"); !errors.Is(err, driver.ErrOffline) {
@@ -489,10 +489,10 @@ func TestAVDBooting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(infos) != 1 || infos[0].State != driver.StateOnline || infos[0].Name != "pinky-api29" || infos[0].VirtualID != "pinky-api29" {
+	if len(infos) != 1 || infos[0].State != driver.StateOnline || infos[0].Name != "automan-api29" || infos[0].VirtualID != "automan-api29" {
 		t.Fatalf("booted: %+v", infos)
 	}
-	if v := avdNamed(t, p, "pinky-api29"); !v.Running || v.Starting || v.DeviceID != "emulator-5554" {
+	if v := avdNamed(t, p, "automan-api29"); !v.Running || v.Starting || v.DeviceID != "emulator-5554" {
 		t.Errorf("booted: %+v", v)
 	}
 }

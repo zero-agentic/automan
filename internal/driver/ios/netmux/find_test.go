@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 )
 
 // The tag for a made-up HostID and identifier, worked out apart from this
@@ -21,8 +21,8 @@ import (
 // then HMAC-SHA256, the first 8 bytes, base64).
 const (
 	testHostID     = "8E0A1B2C-0000-4000-8000-123456789ABC"
-	testIdentifier = "pinky-test-identifier"
-	testTag        = "2PqSPmQCI0g="
+	testIdentifier = "automan-test-identifier"
+	testTag        = "aPi21Xeecxw="
 )
 
 func TestAuthTag(t *testing.T) {
@@ -156,7 +156,7 @@ func TestFinder(t *testing.T) {
 	}
 
 	// The record lacks its TXT strings for a while, as on arch at 01:25
-	// (the iPad then dropped, and Pinky's session on it with it): matched
+	// (the iPad then dropped, and Automan's session on it with it): matched
 	// by the name it had, it stays listed.
 	noTXT := iphoneService("192.168.33.187")
 	noTXT.TXT = nil

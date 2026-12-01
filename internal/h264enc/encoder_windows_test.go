@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 	"golang.org/x/sys/windows"
 )
 
@@ -89,7 +89,7 @@ func TestH264Encode(t *testing.T) {
 	}
 }
 
-// TestH264AvailableWithoutFFmpeg points Pinky at an empty folder, where
+// TestH264AvailableWithoutFFmpeg points Automan at an empty folder, where
 // there is no FFmpeg, and asks what is missing. FFmpeg is also loaded from
 // the executable's folder and the system's library path, so the test is
 // only meaningful where it is nowhere else: it is skipped when a test
@@ -102,11 +102,11 @@ func TestH264AvailableWithoutFFmpeg(t *testing.T) {
 		err := windows.GetModuleHandleEx(windows.GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 			windows.StringToUTF16Ptr(name), &h)
 		if err == nil && h != 0 {
-			t.Skipf("%s is loaded already; run this test alone to see what Pinky reports without FFmpeg", name)
+			t.Skipf("%s is loaded already; run this test alone to see what Automan reports without FFmpeg", name)
 		}
 	}
 	empty := t.TempDir()
-	t.Setenv("PINKY_FFMPEG_DIR", empty)
+	t.Setenv("AUTOMAN_FFMPEG_DIR", empty)
 	if l, err := loadFFmpeg(); err == nil {
 		t.Skipf("FFmpeg is also in %s, so the test cannot hide it", strings.Join(l.dirs, ", "))
 	}

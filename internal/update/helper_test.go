@@ -31,7 +31,7 @@ func (p *fakeProc) Kill() error           { p.exit(); return nil }
 func (p *fakeProc) exit()                 { p.once.Do(func() { close(p.done) }) }
 
 // helperWorld is an install folder of version 2026.1107.1 with a file of
-// the person's (FFmpeg next to Pinky.exe), a staged job for 2026.1107.2
+// the person's (FFmpeg next to Automan.exe), a staged job for 2026.1107.2
 // and fakes whose behavior the test picks.
 type helperWorld struct {
 	t         *testing.T
@@ -55,26 +55,26 @@ func newHelperWorld(t *testing.T) *helperWorld {
 	t.Cleanup(func() { helperGrace, renameTries, renameWait = oldGrace, oldTries, oldWait })
 
 	programs := t.TempDir()
-	w := &helperWorld{t: t, dir: filepath.Join(programs, "Pinky"), newVersion: "up"}
+	w := &helperWorld{t: t, dir: filepath.Join(programs, "Automan"), newVersion: "up"}
 	writeTree(t, w.dir, map[string]string{
-		"Pinky.exe":                   "2026.1107.1",
-		"Uninstall.exe":               "uninstall 2026.1107.1",
-		"resources/pinky-android.apk": "apk 1",
-		"avcodec-63.dll":              "the person's FFmpeg",
-		"resources/notes.txt":         "the person's",
+		"Automan.exe":                   "2026.1107.1",
+		"Uninstall.exe":                 "uninstall 2026.1107.1",
+		"resources/automan-android.apk": "apk 1",
+		"avcodec-63.dll":                "the person's FFmpeg",
+		"resources/notes.txt":           "the person's",
 	})
 	work, err := os.MkdirTemp(programs, workPrefix(w.dir))
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.work = work
-	setup := filepath.Join(work, "pinky-setup-2026.1107.2-amd64.exe")
+	setup := filepath.Join(work, "automan-setup-2026.1107.2-amd64.exe")
 	os.WriteFile(setup, []byte("MZ installer"), 0o700)
 	if err := writePending(work, "2026.1107.1", "2026.1107.2"); err != nil {
 		t.Fatal(err)
 	}
-	w.job = helperJob{PID: 1, Dir: w.dir, Exe: "Pinky.exe", Setup: setup, Version: "2026.1107.2",
-		Args: []string{"--background"}, Env: []string{"PINKY_HOME=x"}, Log: filepath.Join(t.TempDir(), "update.log"),
+	w.job = helperJob{PID: 1, Dir: w.dir, Exe: "Automan.exe", Setup: setup, Version: "2026.1107.2",
+		Args: []string{"--background"}, Env: []string{"AUTOMAN_HOME=x"}, Log: filepath.Join(t.TempDir(), "update.log"),
 		Wait: time.Second, work: work}
 	return w
 }
@@ -122,9 +122,9 @@ func (w *helperWorld) ops() helperOps {
 				v = w.job.Version
 			}
 			writeTree(w.t, dir, map[string]string{
-				"Pinky.exe":                   v,
-				"Uninstall.exe":               "uninstall " + v,
-				"resources/pinky-android.apk": "apk 2",
+				"Automan.exe":                   v,
+				"Uninstall.exe":                 "uninstall " + v,
+				"resources/automan-android.apk": "apk 2",
 			})
 			return w.setupErr
 		},
@@ -194,11 +194,11 @@ func (w *helperWorld) marks() []string {
 
 var (
 	oldInstall = map[string]string{
-		"Pinky.exe": "2026.1107.1", "Uninstall.exe": "uninstall 2026.1107.1", "resources/pinky-android.apk": "apk 1",
+		"Automan.exe": "2026.1107.1", "Uninstall.exe": "uninstall 2026.1107.1", "resources/automan-android.apk": "apk 1",
 		"avcodec-63.dll": "the person's FFmpeg", "resources/notes.txt": "the person's",
 	}
 	newInstall = map[string]string{
-		"Pinky.exe": "2026.1107.2", "Uninstall.exe": "uninstall 2026.1107.2", "resources/pinky-android.apk": "apk 2",
+		"Automan.exe": "2026.1107.2", "Uninstall.exe": "uninstall 2026.1107.2", "resources/automan-android.apk": "apk 2",
 		"avcodec-63.dll": "the person's FFmpeg", "resources/notes.txt": "the person's",
 	}
 )
@@ -223,7 +223,7 @@ func TestHelperInstalls(t *testing.T) {
 			t.Errorf("%s: started %q, restored %d", behavior, w.starts, w.restored)
 		}
 		// The new version's next start removes the folder with the copy
-		// of Pinky.exe the helper ran from.
+		// of Automan.exe the helper ran from.
 		if sw := checkSwap(w.dir, "2026.1107.2", 1, time.Now()); sw != nil || exists(w.work) {
 			t.Errorf("%s: after the update, checkSwap = %+v, the work folder is left: %v", behavior, sw, exists(w.work))
 		}
@@ -276,11 +276,11 @@ func TestHelperPutsTheOldVersionBack(t *testing.T) {
 	}
 }
 
-func TestHelperWhenPinkyDoesNotQuit(t *testing.T) {
+func TestHelperWhenAutomanDoesNotQuit(t *testing.T) {
 	w := newHelperWorld(t)
 	ops := w.ops()
 	ops.exited = func(int, time.Duration) bool { return false }
-	ops.install = func(context.Context, string, string) error { t.Error("installed while Pinky runs"); return nil }
+	ops.install = func(context.Context, string, string) error { t.Error("installed while Automan runs"); return nil }
 	if err := runHelper(w.job, ops); err == nil {
 		t.Error("no error")
 	}
@@ -351,7 +351,7 @@ func TestMoveAll(t *testing.T) {
 func TestReadJob(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "job.json")
-	j := helperJob{PID: 7, Dir: `C:\Users\x\AppData\Local\Programs\Pinky`, Exe: "Pinky.exe", Setup: "setup.exe", Version: "2026.1107.2", Args: []string{"--background"}, Log: "log"}
+	j := helperJob{PID: 7, Dir: `C:\Users\x\AppData\Local\Programs\Automan`, Exe: "Automan.exe", Setup: "setup.exe", Version: "2026.1107.2", Args: []string{"--background"}, Log: "log"}
 	if err := writeJob(path, j); err != nil {
 		t.Fatal(err)
 	}
@@ -359,10 +359,10 @@ func TestReadJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.work != dir || got.Wait != 3*time.Minute || got.PID != 7 || got.Exe != "Pinky.exe" || got.Args[0] != "--background" {
+	if got.work != dir || got.Wait != 3*time.Minute || got.PID != 7 || got.Exe != "Automan.exe" || got.Args[0] != "--background" {
 		t.Errorf("readJob = %+v", got)
 	}
-	for _, bad := range []helperJob{{Dir: "d", Exe: "Pinky.exe", Setup: "s", Version: "0.0.0-dev"}, {Dir: "d", Exe: `..\x.exe`, Setup: "s", Version: "1"}, {Exe: "Pinky.exe", Setup: "s", Version: "1"}} {
+	for _, bad := range []helperJob{{Dir: "d", Exe: "Automan.exe", Setup: "s", Version: "0.0.0-dev"}, {Dir: "d", Exe: `..\x.exe`, Setup: "s", Version: "1"}, {Exe: "Automan.exe", Setup: "s", Version: "1"}} {
 		writeJob(path, bad)
 		if _, err := readJob(path); err == nil {
 			t.Errorf("readJob accepts %+v", bad)
@@ -372,16 +372,16 @@ func TestReadJob(t *testing.T) {
 
 func TestSetupLocation(t *testing.T) {
 	ok := func(string) error { return nil }
-	exe := filepath.Join("Users", "x", "AppData", "Local", "Programs", "Pinky", "Pinky.exe")
+	exe := filepath.Join("Users", "x", "AppData", "Local", "Programs", "Automan", "Automan.exe")
 	dir := filepath.Dir(exe)
 
 	l := setupLocation(exe, strings.ToUpper(dir), ok)
 	if l.Method != MethodSelf || !l.CanReplace() || l.App != dir || !l.Setup {
-		t.Errorf("the installed Pinky: %+v", l)
+		t.Errorf("the installed Automan: %+v", l)
 	}
-	for _, registered := range []string{"", filepath.Join("elsewhere", "Pinky")} {
+	for _, registered := range []string{"", filepath.Join("elsewhere", "Automan")} {
 		if l := setupLocation(exe, registered, ok); l.Method != MethodInstaller || l.CanReplace() || !l.Setup {
-			t.Errorf("a copy that Pinky's installer did not install (%q): %+v", registered, l)
+			t.Errorf("a copy that Automan's installer did not install (%q): %+v", registered, l)
 		}
 	}
 	readOnly := func(d string) error {
@@ -395,24 +395,24 @@ func TestSetupLocation(t *testing.T) {
 	}
 }
 
-// TestArchiveLocation: on Linux, a pinky that the archive's file list names
+// TestArchiveLocation: on Linux, a automan that the archive's file list names
 // replaces the files of its folder; any other copy downloads the release.
 func TestArchiveLocation(t *testing.T) {
 	ok := func(string) error { return nil }
-	dir := filepath.Join(t.TempDir(), "Pinky")
-	exe := filepath.Join(dir, "pinky")
-	writeTree(t, dir, map[string]string{"pinky": "", "adb": ""})
+	dir := filepath.Join(t.TempDir(), "Automan")
+	exe := filepath.Join(dir, "automan")
+	writeTree(t, dir, map[string]string{"automan": "", "adb": ""})
 
 	if l := archiveLocation(exe, ok); l.Method != MethodDownload || l.CanReplace() || l.App != exe {
-		t.Errorf("a pinky without the archive's file list: %+v", l)
+		t.Errorf("a automan without the archive's file list: %+v", l)
 	}
-	writeTree(t, dir, map[string]string{fileList: "adb\npinkyctl\n"})
+	writeTree(t, dir, map[string]string{fileList: "adb\nautomanctl\n"})
 	if l := archiveLocation(exe, ok); l.Method != MethodDownload {
-		t.Errorf("a pinky that the file list does not name: %+v", l)
+		t.Errorf("a automan that the file list does not name: %+v", l)
 	}
-	writeTree(t, dir, map[string]string{fileList: "adb\npinky\npinky.png\n"})
+	writeTree(t, dir, map[string]string{fileList: "adb\nautoman\nautoman.png\n"})
 	if l := archiveLocation(exe, ok); l.Method != MethodSelf || !l.CanReplace() || l.App != dir {
-		t.Errorf("the archive's pinky: %+v", l)
+		t.Errorf("the archive's automan: %+v", l)
 	}
 	readOnly := func(d string) error {
 		if d == filepath.Dir(dir) {
@@ -425,11 +425,11 @@ func TestArchiveLocation(t *testing.T) {
 	}
 }
 
-func TestMethodForAnInstalledWindowsPinky(t *testing.T) {
-	u := &Updater{Location: Location{Method: MethodSelf, Setup: true, App: `C:\Programs\Pinky`}}
+func TestMethodForAnInstalledWindowsAutoman(t *testing.T) {
+	u := &Updater{Location: Location{Method: MethodSelf, Setup: true, App: `C:\Programs\Automan`}}
 	for url, want := range map[string]Method{
-		"https://example.com/pinky-setup-2026.1107.2-amd64.exe":   MethodSelf,
-		"https://example.com/pinky-2026.1107.2-windows-amd64.zip": MethodDownload,
+		"https://example.com/automan-setup-2026.1107.2-amd64.exe":   MethodSelf,
+		"https://example.com/automan-2026.1107.2-windows-amd64.zip": MethodDownload,
 	} {
 		if got := u.MethodFor(Release{Asset: Asset{URL: url}}); got != want {
 			t.Errorf("%s: %v, want %v", url, got, want)
@@ -438,13 +438,13 @@ func TestMethodForAnInstalledWindowsPinky(t *testing.T) {
 }
 
 func TestEnvironment(t *testing.T) {
-	env := []string{"PATH=/bin", "MYGO_AUTOMATION=/tmp/ui.sock", "Mygo_Automation=x", "PINKY_HOME=/old"}
-	if got := withoutVar(env, "MYGO_AUTOMATION"); !reflect.DeepEqual(got, []string{"PATH=/bin", "PINKY_HOME=/old"}) {
+	env := []string{"PATH=/bin", "MYGO_AUTOMATION=/tmp/ui.sock", "Mygo_Automation=x", "AUTOMAN_HOME=/old"}
+	if got := withoutVar(env, "MYGO_AUTOMATION"); !reflect.DeepEqual(got, []string{"PATH=/bin", "AUTOMAN_HOME=/old"}) {
 		t.Errorf("withoutVar = %q", got)
 	}
-	got := withVars([]string{"PATH=/bin", "PINKY_HOME=/old"}, []string{"PINKY_HOME=/new", "MYGO_AUTOMATION=/tmp/ui.sock"})
+	got := withVars([]string{"PATH=/bin", "AUTOMAN_HOME=/old"}, []string{"AUTOMAN_HOME=/new", "MYGO_AUTOMATION=/tmp/ui.sock"})
 	sort.Strings(got)
-	if !reflect.DeepEqual(got, []string{"MYGO_AUTOMATION=/tmp/ui.sock", "PATH=/bin", "PINKY_HOME=/new"}) {
+	if !reflect.DeepEqual(got, []string{"AUTOMAN_HOME=/new", "MYGO_AUTOMATION=/tmp/ui.sock", "PATH=/bin"}) {
 		t.Errorf("withVars = %q", got)
 	}
 }
@@ -466,10 +466,10 @@ func TestCheckSetup(t *testing.T) {
 // next to the install folder.
 func TestCheckSwapOfAnInstallFolder(t *testing.T) {
 	programs := t.TempDir()
-	dir := filepath.Join(programs, "Pinky")
+	dir := filepath.Join(programs, "Automan")
 	os.MkdirAll(dir, 0o755)
 	mk := func(name string, files ...string) string {
-		work := filepath.Join(programs, ".Pinky.update-"+name)
+		work := filepath.Join(programs, ".Automan.update-"+name)
 		os.MkdirAll(work, 0o700)
 		writePending(work, "2026.1107.1", "2026.1107.2")
 		for _, f := range files {
@@ -481,8 +481,8 @@ func TestCheckSwapOfAnInstallFolder(t *testing.T) {
 		}
 		return work
 	}
-	live := mk("live", "old", "pinky-update.exe")
-	done := mk("done", "launched", "started", "done", "pinky-update.exe")
+	live := mk("live", "old", "automan-update.exe")
+	done := mk("done", "launched", "started", "done", "automan-update.exe")
 	kept := mk("kept", "old", "started", "done", "kept")
 	sw := checkSwap(dir, "2026.1107.2", 99, time.Now())
 	if sw == nil || sw.Failed || sw.dir != live {

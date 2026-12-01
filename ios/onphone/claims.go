@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// The iPhone has no companion socket for claims (standalone.Claims): Pinky
-// on a computer holds the phone while Pinky's app hosts WebDriverAgent for
+// The iPhone has no companion socket for claims (standalone.Claims): Automan
+// on a computer holds the phone while Automan's app hosts WebDriverAgent for
 // it (docs/notes/iphone-app.md, "Hosting WebDriverAgent"). The app runs in
 // test mode then, and says so every few seconds with a Darwin notification
 // (<app>.computer.on), which the process hosting the core passes to
@@ -122,5 +122,5 @@ func (c *computerClaims) Computer() (string, bool, bool) {
 }
 
 // StopComputer cannot reach the computer; Computer says so (stoppable
-// false), so Pinky's screens offer no Stop.
+// false), so Automan's screens offer no Stop.
 func (c *computerClaims) StopComputer(context.Context) error { return nil }

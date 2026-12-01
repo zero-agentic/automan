@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestTypedAs(t *testing.T) {
@@ -244,7 +244,7 @@ func TestFieldCheck(t *testing.T) {
 		{name: "landed", before: "", after: "hello"},
 		{name: "appended", before: "hi ", after: "hi hello", appended: true},
 		{name: "did not land", before: "old", after: "old",
-			wantErr: "the text did not reach the field, which reads as it did before typing. Pinky's companion could not write it (the app did not accept ACTION_PASTE), and typing it by pasting did not work either: the keyboard composes"},
+			wantErr: "the text did not reach the field, which reads as it did before typing. Automan's companion could not write it (the app did not accept ACTION_PASTE), and typing it by pasting did not work either: the keyboard composes"},
 		{name: "cut", before: "", after: "hell", wantErr: "4 characters where 5 were typed"},
 		{name: "a password field", password: true, wantNote: noteHidden},
 		{name: "no field", noField: true, wantNote: noteUnread},

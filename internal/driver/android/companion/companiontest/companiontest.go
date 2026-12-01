@@ -1,7 +1,7 @@
 // Package companiontest writes companion APKs for tests: a zip with the
-// version file Pinky reads and, when given a certificate, an APK Signing
+// version file Automan reads and, when given a certificate, an APK Signing
 // Block whose v2 signer holds it, laid out as apksigner does. The
-// signature itself is not real; Pinky reads only the certificate.
+// signature itself is not real; Automan reads only the certificate.
 package companiontest
 
 import (
@@ -21,8 +21,8 @@ func APK(t testing.TB, pkg, versionName string, versionCode int, cert []byte) st
 	var zbuf bytes.Buffer
 	z := zip.NewWriter(&zbuf)
 	for name, body := range map[string]string{
-		"AndroidManifest.xml":         "binary",
-		"assets/pinky-companion.json": fmt.Sprintf(`{"package":%q,"version_name":%q,"version_code":%d}`+"\n", pkg, versionName, versionCode),
+		"AndroidManifest.xml":           "binary",
+		"assets/automan-companion.json": fmt.Sprintf(`{"package":%q,"version_name":%q,"version_code":%d}`+"\n", pkg, versionName, versionCode),
 	} {
 		w, err := z.Create(name)
 		if err != nil {

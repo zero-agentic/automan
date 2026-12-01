@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Pinduoduo's search box, as uiautomator dumps it, reads as a search box,

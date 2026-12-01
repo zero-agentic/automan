@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // airProvider lists demo iPhones over a cable or Wi-Fi as conn says, and
@@ -205,7 +205,7 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// TestWiFiFoundPhone: a phone found on Wi-Fi that Pinky has not used waits
+// TestWiFiFoundPhone: a phone found on Wi-Fi that Automan has not used waits
 // for the person, unseen by agents; Use opens it, and is remembered.
 func TestWiFiFoundPhone(t *testing.T) {
 	dir := t.TempDir()
@@ -487,7 +487,7 @@ func (p *lockedProvider) List(ctx context.Context) ([]driver.Info, error) {
 }
 
 // restartingProvider lists a phone that usbmuxd lost, without a name as the
-// iOS provider does after Pinky restarted, and records restarts. With
+// iOS provider does after Automan restarted, and records restarts. With
 // hotspot set (before the gateway starts), it lists the phone as one out of
 // reach on its own Personal Hotspot (driver.SetupOwnHotspot) instead.
 type restartingProvider struct {
@@ -519,7 +519,7 @@ func (p *restartingProvider) RestartDeviceService(_ context.Context, reason stri
 }
 
 // TestWiFiLostPhone: a phone the device service lost reads as such, with
-// the name Pinky saved, and restarting the service brings it back.
+// the name Automan saved, and restarting the service brings it back.
 func TestWiFiLostPhone(t *testing.T) {
 	dir := t.TempDir()
 	iphone := demo.NewDevice("iphone", "DIYgod's iPhone", driver.IOS)
@@ -529,7 +529,7 @@ func TestWiFiLostPhone(t *testing.T) {
 	g.Flush()
 	g.Close()
 
-	// Pinky starts again while usbmuxd has lost the phone.
+	// Automan starts again while usbmuxd has lost the phone.
 	p2 := &restartingProvider{airProvider: newAirProvider(iphone)}
 	p2.lost.Store(true)
 	g2, _ := newTestGateway(t, func(o *Options) { o.Providers = []driver.Provider{p2}; o.DataDir = dir })
@@ -541,10 +541,10 @@ func TestWiFiLostPhone(t *testing.T) {
 	if err := g2.RestartDeviceService(context.Background(), "nobody", ""); !errors.Is(err, ErrUnknownDevice) {
 		t.Fatalf("restart for an unknown phone: %v", err)
 	}
-	if err := g2.RestartDeviceService(context.Background(), "iphone", "Pinky restarts the device service."); err != nil {
+	if err := g2.RestartDeviceService(context.Background(), "iphone", "Automan restarts the device service."); err != nil {
 		t.Fatal(err)
 	}
-	if p2.restarts.Load() != 1 || p2.reason.Load() != "Pinky restarts the device service." {
+	if p2.restarts.Load() != 1 || p2.reason.Load() != "Automan restarts the device service." {
 		t.Fatalf("restarts %d, reason %v", p2.restarts.Load(), p2.reason.Load())
 	}
 	waitFor(t, "the iPhone back", func() bool { v, _ := viewOf(g2, "iphone"); return v.Status == DeviceIdle })

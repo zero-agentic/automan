@@ -7,14 +7,14 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Settings › Safety › Add app: the field takes an app's name or package,
 // and below it the apps on the connected phones that match what is typed,
 // to pick from. What matches no app on the phones at all gets a warning,
-// as Pinky blocks by the exact name: a typo would block nothing. Blocking
+// as Automan blocks by the exact name: a typo would block nothing. Blocking
 // an app picked, or typed by its exact name, blocks it by its id.
 
 // installedAppLister lists the apps on the connected phones

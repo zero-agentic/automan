@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Lock screen dumps in testdata/keyguard: real-* were taken from our
@@ -208,7 +208,7 @@ func TestPinPadColorOSZero(t *testing.T) {
 	}
 }
 
-// TestPinPadSafety covers lock screens Pinky must not tap.
+// TestPinPadSafety covers lock screens Automan must not tap.
 func TestPinPadSafety(t *testing.T) {
 	miui := keyguardNodes(t, "synthetic-miui14-pin.xml")
 	pad := classifyBouncer(miui).pad

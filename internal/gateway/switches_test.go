@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // deviceSteps returns the texts of a task's phone_device steps, without
@@ -31,7 +31,7 @@ func switchOf(res *Result, name string) (SwitchView, bool) {
 	return SwitchView{}, false
 }
 
-// release ends the session's task and waits until Pinky put back what it
+// release ends the session's task and waits until Automan put back what it
 // changed.
 func release(t *testing.T, g *Gateway, s *Session) {
 	t.Helper()

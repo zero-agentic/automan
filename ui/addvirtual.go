@@ -7,14 +7,14 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Add phone › Virtual phone: the iOS Simulators and Android emulators on
 // this computer (gateway.VirtualPhones). The person starts one here, and
-// Pinky uses it as a phone once it runs. Agents have no tool for this.
+// Automan uses it as a phone once it runs. Agents have no tool for this.
 
 // virtualLauncher is a gateway that lists, starts and shuts down virtual
 // phones (gateway.VirtualPhones).
@@ -47,7 +47,7 @@ type virtAct struct {
 const virtualRows = 6
 
 // virtualBoot is how long a virtual phone that started shows Starting…
-// while it runs but Pinky does not use it yet, as an emulator booting.
+// while it runs but Automan does not use it yet, as an emulator booting.
 const virtualBoot = 3 * time.Minute
 
 func virtKey(pf driver.Platform, id string) string { return string(pf) + "/" + id }
@@ -196,10 +196,10 @@ func (a *app) virtualRow(c *mg.Context, pf driver.Platform, v driver.VirtualPhon
 	p := pal(c)
 	st := &a.virt
 	act := st.acts[virtKey(pf, v.ID)]
-	inPinky := false
+	inAutoman := false
 	if v.DeviceID != "" {
 		if d := a.device(v.DeviceID); d != nil && d.Info.State != driver.StateOffline {
-			inPinky = true
+			inAutoman = true
 		}
 	}
 	// An act waits until a listing that began after the gateway answered
@@ -207,7 +207,7 @@ func (a *app) virtualRow(c *mg.Context, pf driver.Platform, v driver.VirtualPhon
 	waiting := act != nil && act.err == "" && (act.done.IsZero() || !st.at.After(act.done))
 	started := act != nil && act.op == "start" && act.err == ""
 	starting := v.Starting || started && waiting ||
-		started && v.Running && !inPinky && time.Since(act.done) < virtualBoot
+		started && v.Running && !inAutoman && time.Since(act.done) < virtualBoot
 	stopping := act != nil && act.op == "stop" && waiting
 
 	row := mg.Row(c).Gap(sp3).Padding(10, sp4).MinHeight(52).AlignItems(mg.Center).Role(mg.RoleListItem).Label(v.Name)
@@ -247,7 +247,7 @@ func (a *app) virtualRow(c *mg.Context, pf driver.Platform, v driver.VirtualPhon
 			case starting:
 				spinner(c)
 				mg.Text(c, locales.AddVirtualStarting()).FontSize(fsSmall).TextColor(p.ink2)
-			case inPinky:
+			case inAutoman:
 				if quietButton(c, locales.AddVirtualShutDown()).Clicked() {
 					a.virtualAct(pf, v, "stop")
 				}

@@ -7,20 +7,20 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // iPhones and iPads over Wi-Fi: Settings › Phones' switch, and the phones
-// Pinky found on Wi-Fi but has not used (driver.SetupConfirmWiFi; Android
+// Automan found on Wi-Fi but has not used (driver.SetupConfirmWiFi; Android
 // phones connected over Wireless debugging too), which wait for the person
 // to choose Use or Ignore, on their page, in Settings › Phones and in Add
-// phone › iPhone. Until then Pinky does nothing on them and agents do not
+// phone › iPhone. Until then Automan does nothing on them and agents do not
 // see them.
 //
 // An Android phone whose connection over the network leads to a device
-// that lacks the mark Pinky left on the phone (driver.SetupPhoneChanged)
+// that lacks the mark Automan left on the phone (driver.SetupPhoneChanged)
 // waits on its page for the person to trust it, which they do when they
 // reset the phone or set it up again, or to plug the phone in.
 
@@ -46,7 +46,7 @@ type (
 	deviceServiceRestarter interface {
 		RestartDeviceService(ctx context.Context, deviceID, reason string) error
 	}
-	// quietRestarter lets Pinky restart the device service without a
+	// quietRestarter lets Automan restart the device service without a
 	// password, by itself when it lost a phone an agent uses
 	// (gateway.QuietRestart, SetQuietRestart).
 	quietRestarter interface {
@@ -80,12 +80,12 @@ func foundOnWiFi(d gateway.DeviceView) bool {
 }
 
 // changedOnWiFi reports whether what answers for a phone over the network
-// lacks the mark Pinky left on the phone.
+// lacks the mark Automan left on the phone.
 func changedOnWiFi(d gateway.DeviceView) bool {
 	return d.Status != gateway.DeviceOffline && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupPhoneChanged
 }
 
-// lockedOnWiFi reports whether a phone waits to be unlocked on Wi-Fi: Pinky
+// lockedOnWiFi reports whether a phone waits to be unlocked on Wi-Fi: Automan
 // connects to it only once it is unlocked, so as not to wake its screen
 // (gateway: lockedOnWiFi). Without an agent waiting for it, the gateway
 // shows it at rest, offline, "Locked on Wi-Fi".
@@ -113,7 +113,7 @@ func (a *app) setFoundBusy(id string, on bool) {
 	}
 }
 
-// useFound tells the gateway the phone is the person's: Pinky sets it up
+// useFound tells the gateway the phone is the person's: Automan sets it up
 // and connects to it.
 func (a *app) useFound(d gateway.DeviceView) {
 	fc, ok := a.api.(foundChooser)
@@ -180,7 +180,7 @@ func (a *app) foundButtons(c *mg.Context, d gateway.DeviceView, small bool) {
 }
 
 // foundPage is the Phone screen of a phone found on Wi-Fi: what it is, why
-// Pinky waits, and Use and Ignore.
+// Automan waits, and Use and Ignore.
 func (a *app) foundPage(c *mg.Context, d gateway.DeviceView) {
 	p := pal(c)
 	mg.Column(c).AlignItems(mg.Center).Gap(10).MaxWidth(440).Role(mg.RoleStatus).Children(func() {
@@ -197,7 +197,7 @@ func (a *app) foundPage(c *mg.Context, d gateway.DeviceView) {
 	})
 }
 
-// foundDetail says why Pinky waits for the person to say whether a phone
+// foundDetail says why Automan waits for the person to say whether a phone
 // it found is theirs.
 func foundDetail(d gateway.DeviceView) string {
 	if d.Info.Platform == driver.Android {
@@ -267,7 +267,7 @@ func (a *app) foundBox(c *mg.Context) {
 }
 
 // changedPage is the Phone screen of a phone whose connection over the
-// network leads to a device that lacks the mark Pinky left on the phone:
+// network leads to a device that lacks the mark Automan left on the phone:
 // what happened, and Trust this phone, which asks first.
 func (a *app) changedPage(c *mg.Context, d gateway.DeviceView) {
 	p := pal(c)
@@ -313,7 +313,7 @@ func (a *app) trustDialog(c *mg.Context, d gateway.DeviceView) {
 }
 
 // trustPhone tells the gateway that what answers for the phone over the
-// network is the person's phone: Pinky marks it again and connects to it.
+// network is the person's phone: Automan marks it again and connects to it.
 func (a *app) trustPhone(d gateway.DeviceView) {
 	t, ok := a.api.(phoneTruster)
 	id, name := d.Info.ID, d.Info.Name
@@ -336,7 +336,7 @@ func (a *app) trustPhone(d gateway.DeviceView) {
 	}()
 }
 
-// connectingPage is the Phone screen while Pinky opens the phone, or opens
+// connectingPage is the Phone screen while Automan opens the phone, or opens
 // it again over its other connection as it moves between its cable and
 // Wi-Fi (gateway.DeviceConnecting).
 func (a *app) connectingPage(c *mg.Context, d gateway.DeviceView) {
@@ -347,7 +347,7 @@ func (a *app) connectingPage(c *mg.Context, d gateway.DeviceView) {
 		title = locales.PhoneMovingWiFiTitle(d.Info.Name)
 	case "Moving to the cable":
 		title = locales.PhoneMovingCableTitle(d.Info.Name)
-	case "Switching to Pinky on the iPhone", "Switching to Pinky for iPhone", "Switching to the helper":
+	case "Switching to Automan on the iPhone", "Switching to Automan for iPhone", "Switching to the helper":
 		title = locales.PhoneSwitchHelperTitle(d.Info.Name)
 		// The agent on the computer goes on: only the connection changes.
 		sub = locales.PhoneSwitchHelperTask()
@@ -491,7 +491,7 @@ func (a *app) restartDeviceService(d gateway.DeviceView) {
 }
 
 // quietRestartShown reports whether Settings › Phones shows the switch that
-// lets Pinky restart the device service without a password: on a Mac whose
+// lets Automan restart the device service without a password: on a Mac whose
 // gateway can, while iPhones are used over Wi-Fi or the person allowed it
 // (so they can take it back).
 func (a *app) quietRestartShown() bool {

@@ -299,7 +299,7 @@ func (h *hidSession) button(ctx context.Context, page, usage uint64, hold time.D
 	return err
 }
 
-// buttonAnswer is what the phone answered to a button press that Pinky
+// buttonAnswer is what the phone answered to a button press that Automan
 // listened for (buttonListen).
 type buttonAnswer struct {
 	Replied bool
@@ -500,8 +500,8 @@ func (h *hidSession) ensureKeyboard(ctx context.Context) (uint64, error) {
 	}
 	usagePage, usage := int64(1), int64(6)
 	storage := map[string]any{
-		"Manufacturer":     map[string]any{"string": "Pinky"},
-		"Product":          map[string]any{"string": "Pinky virtual keyboard"},
+		"Manufacturer":     map[string]any{"string": "Automan"},
+		"Product":          map[string]any{"string": "Automan virtual keyboard"},
 		"ProductID":        map[string]any{"int": int64(0x0250)},
 		"VendorID":         map[string]any{"int": int64(0x05AC)},
 		"PrimaryUsage":     map[string]any{"int": usage},
@@ -526,7 +526,7 @@ func (h *hidSession) ensureKeyboard(ctx context.Context) (uint64, error) {
 					"DeviceUsagePairs":                   []any{map[string]any{"DeviceUsage": usage, "DeviceUsagePage": usagePage}},
 					"PrimaryUsage":                       uint64(usage),
 					"PrimaryUsagePage":                   uint64(usagePage),
-					"Product":                            "Pinky virtual keyboard",
+					"Product":                            "Automan virtual keyboard",
 					"ProductID":                          int64(0x0250),
 					"VendorID":                           int64(0x05AC),
 					"_CoreDevice_codablePropertyStorage": storage,

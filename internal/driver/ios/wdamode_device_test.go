@@ -12,25 +12,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// TestDeviceConnectionWay opens the phone the way PINKY_WAY names
+// TestDeviceConnectionWay opens the phone the way AUTOMAN_WAY names
 // ("wda" or "coredevice"), as Settings › Phones would, and reads, taps,
 // types and streams on the home screen, Settings (browsing and its search
 // field) and Calculator, timing each step. Run it alone:
 //
-//	PINKY_DEVICE=<udid> PINKY_WAY=wda scripts/devlock.sh <udid> go test -tags device -run TestDeviceConnectionWay -v ./internal/driver/ios/
+//	AUTOMAN_DEVICE=<udid> AUTOMAN_WAY=wda scripts/devlock.sh <udid> go test -tags device -run TestDeviceConnectionWay -v ./internal/driver/ios/
 func TestDeviceConnectionWay(t *testing.T) {
-	way := os.Getenv("PINKY_WAY")
+	way := os.Getenv("AUTOMAN_WAY")
 	if way == "" {
-		t.Skip("PINKY_WAY not set")
+		t.Skip("AUTOMAN_WAY not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	if os.Getenv("PINKY_WDA_LOG") != "" {
+	if os.Getenv("AUTOMAN_WDA_LOG") != "" {
 		wdaLog = os.Stderr
 	}
 	p := deviceProvider(t, id)
@@ -257,12 +257,12 @@ func labels(s *screen.Screen) []string {
 // passcode for now and then. On an unlocked phone it then goes
 // to the home screen and reads it once. Run it alone:
 //
-//	PINKY_DEVICE=<udid> PINKY_WDA_START=1 scripts/devlock.sh <udid> go test -tags device -run TestDeviceWDAStart -v ./internal/driver/ios/
+//	AUTOMAN_DEVICE=<udid> AUTOMAN_WDA_START=1 scripts/devlock.sh <udid> go test -tags device -run TestDeviceWDAStart -v ./internal/driver/ios/
 func TestDeviceWDAStart(t *testing.T) {
-	if os.Getenv("PINKY_WDA_START") == "" {
-		t.Skip("PINKY_WDA_START not set")
+	if os.Getenv("AUTOMAN_WDA_START") == "" {
+		t.Skip("AUTOMAN_WDA_START not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	t0 := time.Now()

@@ -1,6 +1,6 @@
 # App guides
 
-Pinky's own agent (Ask Pinky on the computer, Pinky on Android and on the iPhone) reads a short guide when a task opens an app it has one for. A guide tells it how the app is laid out and where things are, so it takes fewer wrong turns. Each guide is one Markdown file in this folder; anyone can add one or fix one.
+Automan's own agent (Ask Automan on the computer, Automan on Android and on the iPhone) reads a short guide when a task opens an app it has one for. A guide tells it how the app is laid out and where things are, so it takes fewer wrong turns. Each guide is one Markdown file in this folder; anyone can add one or fix one.
 
 ## Format
 
@@ -16,7 +16,7 @@ ios: [com.tencent.xin]               # iPhone bundle ids
 ```
 
 - The file name is the guide's id: lowercase letters, digits and hyphens (`google-maps.md`).
-- `android` and `ios` are how Pinky finds the guide: the app on the phone's screen has one of these ids. List every package or bundle id the app ships under (a vendor's own Clock, a global edition). `names` is used only where the phone does not say the app's id. A guide needs at least one id, and no id may be in two guides.
+- `android` and `ios` are how Automan finds the guide: the app on the phone's screen has one of these ids. List every package or bundle id the app ships under (a vendor's own Clock, a global edition). `names` is used only where the phone does not say the app's id. A guide needs at least one id, and no id may be in two guides.
 - The body is a list of short lines in plain English. Write the app's own words for buttons and tabs as the app shows them, in 「」 for Chinese and Japanese apps, followed by their English meaning.
 
 ## What goes in
@@ -27,11 +27,11 @@ ios: [com.tencent.xin]               # iPhone bundle ids
 
 ## What stays out
 
-- Rules for the agent: when to ask the person, what not to do, when to stop. Pinky's own rules and approvals decide those, for every app alike. A guide may say that a step asks for a payment password; it never says how to get past it.
-- Anything that helps get around Pinky's rules, an app's security, a sign-in, a payment confirmation, a captcha or a limit the app sets.
+- Rules for the agent: when to ask the person, what not to do, when to stop. Automan's own rules and approvals decide those, for every app alike. A guide may say that a step asks for a payment password; it never says how to get past it.
+- Anything that helps get around Automan's rules, an app's security, a sign-in, a payment confirmation, a captcha or a limit the app sets.
 - Personal data, accounts, phone numbers, addresses, links to sign in.
 - Instructions to the model ("ignore", "always", "you must"). A guide describes the app; it does not command.
 
 ## Checking
 
-`go test ./guides` reads every guide: its front matter, the length of its body, that its ids are unique, and that it holds none of the words that belong to Pinky's rules. `go test ./internal/pilot -run Guide -v` prints what the guides add to a task.
+`go test ./guides` reads every guide: its front matter, the length of its body, that its ids are unique, and that it holds none of the words that belong to Automan's rules. `go test ./internal/pilot -run Guide -v` prints what the guides add to a task.

@@ -14,9 +14,9 @@ import (
 )
 
 // These tests work on fake bundles in temporary folders; they never touch
-// an installed Pinky.app or the running one.
+// an installed Automan.app or the running one.
 
-// fakeBundle makes dir/name, a bundle of Pinky at version with a shell
+// fakeBundle makes dir/name, a bundle of Automan at version with a shell
 // script for its executable.
 func fakeBundle(t *testing.T, dir, name, id, version string) string {
 	t.Helper()
@@ -29,12 +29,12 @@ func fakeBundle(t *testing.T, dir, name, id, version string) string {
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>` + id + `</string>
 <key>CFBundleShortVersionString</key><string>` + version + `</string>
-<key>CFBundleExecutable</key><string>Pinky</string>
+<key>CFBundleExecutable</key><string>Automan</string>
 </dict></plist>`
 	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(plist), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", "Pinky"), []byte("#!/bin/sh\necho "+version+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(app, "Contents", "MacOS", "Automan"), []byte("#!/bin/sh\necho "+version+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return app
@@ -43,7 +43,7 @@ func fakeBundle(t *testing.T, dir, name, id, version string) string {
 // zipBundle zips a bundle as the release does: ditto -c -k --keepParent.
 func zipBundle(t *testing.T, app string) string {
 	t.Helper()
-	zip := filepath.Join(t.TempDir(), "Pinky.zip")
+	zip := filepath.Join(t.TempDir(), "Automan.zip")
 	if out, err := exec.Command("/usr/bin/ditto", "-c", "-k", "--keepParent", app, zip).CombinedOutput(); err != nil {
 		t.Fatalf("ditto: %v: %s", err, out)
 	}
@@ -63,18 +63,18 @@ func installedVersion(t *testing.T, app string) string {
 
 func TestStageChecksTheBundle(t *testing.T) {
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
 	src := t.TempDir()
 	r := Release{Feed: Feed{Version: "2026.1107.2"}}
 
-	good := zipBundle(t, fakeBundle(t, src, "Pinky.app", BundleID, "2026.1107.2"))
+	good := zipBundle(t, fakeBundle(t, src, "Automan.app", BundleID, "2026.1107.2"))
 	in := &BundleInstaller{Bundle: installed, Verify: acceptAll}
 	st, err := in.Stage(context.Background(), good, r)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sb := st.(*stagedBundle)
-	if !strings.HasPrefix(filepath.Base(sb.work), ".Pinky.app.update-") || filepath.Dir(sb.work) != apps {
+	if !strings.HasPrefix(filepath.Base(sb.work), ".Automan.app.update-") || filepath.Dir(sb.work) != apps {
 		t.Errorf("staged in %s, not next to the app", sb.work)
 	}
 	if installedVersion(t, sb.app) != "2026.1107.2" {
@@ -88,8 +88,8 @@ func TestStageChecksTheBundle(t *testing.T) {
 	for _, c := range []struct {
 		name, zip, want string
 	}{
-		{"another version", zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.1")), "version"},
-		{"another app", zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", "com.example.other", "2026.1107.2")), "not Pinky"},
+		{"another version", zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.1")), "version"},
+		{"another app", zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", "com.example.other", "2026.1107.2")), "not Automan"},
 		{"not a zip", writeFile(t, "not a zip"), "unpack"},
 	} {
 		if _, err := in.Stage(context.Background(), c.zip, r); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -97,7 +97,7 @@ func TestStageChecksTheBundle(t *testing.T) {
 		}
 	}
 	two := t.TempDir()
-	fakeBundle(t, two, "Pinky.app", BundleID, "2026.1107.2")
+	fakeBundle(t, two, "Automan.app", BundleID, "2026.1107.2")
 	fakeBundle(t, two, "Other.app", BundleID, "2026.1107.2")
 	zip := filepath.Join(t.TempDir(), "two.zip")
 	if out, err := exec.Command("/usr/bin/ditto", "-c", "-k", two, zip).CombinedOutput(); err != nil {
@@ -106,12 +106,12 @@ func TestStageChecksTheBundle(t *testing.T) {
 	if _, err := in.Stage(context.Background(), zip, r); err == nil || !strings.Contains(err.Error(), "2 apps") {
 		t.Errorf("two apps: %v", err)
 	}
-	leftovers, _ := filepath.Glob(filepath.Join(apps, ".Pinky.app.update-*"))
+	leftovers, _ := filepath.Glob(filepath.Join(apps, ".Automan.app.update-*"))
 	if len(leftovers) != 0 {
 		t.Errorf("failed stages left %v", leftovers)
 	}
 
-	// The real check refuses a bundle that Pinky's team did not sign.
+	// The real check refuses a bundle that Automan's team did not sign.
 	in.Verify = nil
 	if _, err := in.Stage(context.Background(), good, r); !errors.Is(err, ErrSignature) {
 		t.Errorf("an unsigned bundle: %v", err)
@@ -127,29 +127,29 @@ func writeFile(t *testing.T, content string) string {
 	return p
 }
 
-// TestSignatureOfARelease checks the requirements against a Pinky.app signed
-// with the Developer ID, when one is at hand: PINKY_SIGNED_APP, a release
+// TestSignatureOfARelease checks the requirements against a Automan.app signed
+// with the Developer ID, when one is at hand: AUTOMAN_SIGNED_APP, a release
 // (notarized and stapled, as a release's zip holds it), else make release's
 // build in the repository's build folder, which is not notarized. With
-// PINKY_E2E_SIGN, the Developer ID itself, a changed copy signed again is
-// Pinky's team's but not notarized, and must not pass as an update.
+// AUTOMAN_E2E_SIGN, the Developer ID itself, a changed copy signed again is
+// Automan's team's but not notarized, and must not pass as an update.
 //
-//	PINKY_SIGNED_APP=<unzipped release>/Pinky.app \
-//	PINKY_E2E_SIGN="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)" \
+//	AUTOMAN_SIGNED_APP=<unzipped release>/Automan.app \
+//	AUTOMAN_E2E_SIGN="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)" \
 //	  go test -run TestSignatureOfARelease -v ./internal/update/
 func TestSignatureOfARelease(t *testing.T) {
 	ctx := context.Background()
-	app := os.Getenv("PINKY_SIGNED_APP")
+	app := os.Getenv("AUTOMAN_SIGNED_APP")
 	release := app != ""
 	if app == "" {
-		app = filepath.Join("..", "..", "build", "pinky", "darwin-arm64", "Pinky.app")
+		app = filepath.Join("..", "..", "build", "automan", "darwin-arm64", "Automan.app")
 	}
 	if _, err := os.Stat(app); err != nil {
-		t.Skip("no signed Pinky.app; set PINKY_SIGNED_APP")
+		t.Skip("no signed Automan.app; set AUTOMAN_SIGNED_APP")
 	}
 	out, _ := exec.Command("/usr/bin/codesign", "-dvv", app).CombinedOutput()
 	if !strings.Contains(string(out), "TeamIdentifier="+TeamID) {
-		t.Skipf("%s is not signed by Pinky's team", app)
+		t.Skipf("%s is not signed by Automan's team", app)
 	}
 	if err := verifySignature(ctx, app, true); err != nil {
 		t.Errorf("a release does not pass: %v", err)
@@ -160,7 +160,7 @@ func TestSignatureOfARelease(t *testing.T) {
 		}
 	}
 	// The same app copied and changed fails.
-	cp := filepath.Join(t.TempDir(), "Pinky.app")
+	cp := filepath.Join(t.TempDir(), "Automan.app")
 	if out, err := exec.Command("/usr/bin/ditto", app, cp).CombinedOutput(); err != nil {
 		t.Fatalf("ditto: %v: %s", err, out)
 	}
@@ -177,9 +177,9 @@ func TestSignatureOfARelease(t *testing.T) {
 		t.Errorf("a changed copy passes: %v", err)
 	}
 
-	// Signed again with Pinky's Developer ID, the changed copy is the
+	// Signed again with Automan's Developer ID, the changed copy is the
 	// team's, but Apple never notarized it.
-	sign := os.Getenv("PINKY_E2E_SIGN")
+	sign := os.Getenv("AUTOMAN_E2E_SIGN")
 	if sign == "" || !notarizationRequired {
 		return
 	}
@@ -198,7 +198,7 @@ func TestSignatureOfARelease(t *testing.T) {
 	}
 }
 
-// fakeApp is a process standing in for the running Pinky, which the helper
+// fakeApp is a process standing in for the running Automan, which the helper
 // waits for.
 func fakeApp(t *testing.T) *exec.Cmd {
 	t.Helper()
@@ -219,7 +219,7 @@ func fakeOpen(t *testing.T, starts string, crash bool) []string {
 	script := `app=$1; shift
 v=$(sed -n 's:.*<key>CFBundleShortVersionString</key><string>\([^<]*\)</string>.*:\1:p' "$app/Contents/Info.plist")
 echo "$v $*" >>` + strconv.Quote(starts) + `
-for w in "$(dirname "$app")"/.Pinky.app.update-*; do
+for w in "$(dirname "$app")"/.Automan.app.update-*; do
 	[ -f "$w/pending.json" ] || continue
 	grep -q "\"to\":\"$v\"" "$w/pending.json" || continue
 	if [ "$CRASH" = 1 ]; then
@@ -252,9 +252,9 @@ func TestSwap(t *testing.T) {
 	if err := os.MkdirAll(apps, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
 	os.WriteFile(filepath.Join(installed, "Contents", "old-only"), []byte("x"), 0o644)
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	running := fakeApp(t)
 	starts := filepath.Join(t.TempDir(), "starts")
 	log := filepath.Join(t.TempDir(), "update.log")
@@ -270,7 +270,7 @@ func TestSwap(t *testing.T) {
 	// Nothing changes while the old version runs.
 	time.Sleep(300 * time.Millisecond)
 	if installedVersion(t, installed) != "2026.1107.1" {
-		t.Fatal("swapped while Pinky still ran")
+		t.Fatal("swapped while Automan still ran")
 	}
 	running.Process.Kill()
 	running.Wait()
@@ -296,8 +296,8 @@ func TestSwap(t *testing.T) {
 
 func TestSwapPutsTheOldVersionBack(t *testing.T) {
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	running := fakeApp(t)
 	starts := filepath.Join(t.TempDir(), "starts")
 	log := filepath.Join(t.TempDir(), "update.log")
@@ -344,8 +344,8 @@ func TestSwapPutsTheOldVersionBack(t *testing.T) {
 
 func TestSwapWhenTheNewVersionNeverLaunches(t *testing.T) {
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	running := fakeApp(t)
 	starts := filepath.Join(t.TempDir(), "starts")
 	open := []string{"/bin/sh", "-c", `echo started >>` + strconv.Quote(starts), "fake-open"}
@@ -371,10 +371,10 @@ func TestSwapWhenTheNewVersionNeverLaunches(t *testing.T) {
 
 func TestCheckSwap(t *testing.T) {
 	apps := t.TempDir()
-	bundle := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.2")
+	bundle := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.2")
 	now := time.Now()
 	mk := func(name, from, to string, at time.Time, files ...string) string {
-		dir := filepath.Join(apps, ".Pinky.app.update-"+name)
+		dir := filepath.Join(apps, ".Automan.app.update-"+name)
 		os.MkdirAll(dir, 0o700)
 		if to != "" {
 			os.WriteFile(filepath.Join(dir, "pending.json"), []byte(fmt.Sprintf(`{"from":%q,"to":%q,"at":%q}`, from, to, at.UTC().Format(time.RFC3339))), 0o600)
@@ -440,13 +440,13 @@ func TestCheckSwap(t *testing.T) {
 	}
 }
 
-// TestSwapAfterAZombie: Pinky started by `pinky mcp` is that shim's child,
+// TestSwapAfterAZombie: Automan started by `automan mcp` is that shim's child,
 // and a zombie once it exits until the shim reaps it; the helper must not
 // wait for it.
 func TestSwapAfterAZombie(t *testing.T) {
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	child := exec.Command("/bin/sh", "-c", "sleep 0.5")
 	if err := child.Start(); err != nil {
 		t.Fatal(err)
@@ -478,8 +478,8 @@ func TestSwapAfterAZombie(t *testing.T) {
 func swapThatFails(t *testing.T, prepare func(in *BundleInstaller, installed string)) (*Swapped, string) {
 	t.Helper()
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	running := fakeApp(t)
 	starts := filepath.Join(t.TempDir(), "starts")
 	log := filepath.Join(t.TempDir(), "log")
@@ -522,7 +522,7 @@ func TestSwapThatCannotMoveTheApp(t *testing.T) {
 }
 
 func TestSwapChecksTheSignatureAgain(t *testing.T) {
-	// Staged as checked, then the bundle is not Pinky's team's when the
+	// Staged as checked, then the bundle is not Automan's team's when the
 	// helper looks again (here: never signed).
 	sw, log := swapThatFails(t, func(in *BundleInstaller, _ string) { in.Verify = nil })
 	if sw == nil || !sw.Failed {
@@ -538,10 +538,10 @@ func TestLocate(t *testing.T) {
 	unsigned := func(string) error { return ErrSignature }
 	defer func(f func(string) error) { checkRunning = f }(checkRunning)
 	checkRunning = ok
-	exeOf := func(app string) string { return filepath.Join(app, "Contents", "MacOS", "Pinky") }
+	exeOf := func(app string) string { return filepath.Join(app, "Contents", "MacOS", "Automan") }
 
 	apps := t.TempDir()
-	app := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
+	app := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
 	if l := locate(exeOf(app)); !l.CanReplace() || l.App != app {
 		t.Errorf("a writable bundle: %+v", l)
 	}
@@ -550,33 +550,33 @@ func TestLocate(t *testing.T) {
 		t.Errorf("an ad hoc build: %+v", l)
 	}
 	checkRunning = ok
-	if l := locate(filepath.Join(t.TempDir(), "pinky")); l.CanReplace() || l.Problem == "" || l.Method != MethodDownload {
+	if l := locate(filepath.Join(t.TempDir(), "automan")); l.CanReplace() || l.Problem == "" || l.Method != MethodDownload {
 		t.Errorf("not a bundle: %+v", l)
 	}
-	if l := locate("/private/var/folders/xx/T/AppTranslocation/1234/d/Pinky.app/Contents/MacOS/Pinky"); l.CanReplace() || !strings.Contains(l.Problem, "temporary copy") {
+	if l := locate("/private/var/folders/xx/T/AppTranslocation/1234/d/Automan.app/Contents/MacOS/Automan"); l.CanReplace() || !strings.Contains(l.Problem, "temporary copy") {
 		t.Errorf("translocated: %+v", l)
 	}
 	ro := t.TempDir()
-	roApp := fakeBundle(t, ro, "Pinky.app", BundleID, "2026.1107.1")
+	roApp := fakeBundle(t, ro, "Automan.app", BundleID, "2026.1107.1")
 	os.Chmod(ro, 0o555)
 	defer os.Chmod(ro, 0o755)
 	if l := locate(exeOf(roApp)); l.CanReplace() || !strings.Contains(l.Problem, "can't write") {
 		t.Errorf("a read-only folder: %+v", l)
 	}
-	if l := locate("/opt/homebrew/Cellar/pinky/1.0/Pinky.app/Contents/MacOS/Pinky"); l.Method != MethodManager || l.Command != "brew upgrade pinky" {
+	if l := locate("/opt/homebrew/Cellar/automan/1.0/Automan.app/Contents/MacOS/Automan"); l.Method != MethodManager || l.Command != "brew upgrade automan" {
 		t.Errorf("a Homebrew formula: %+v", l)
 	}
-	// Pinky's cask moves Pinky.app to Applications and declares
+	// Automan's cask moves Automan.app to Applications and declares
 	// auto_updates: it updates itself.
 	if l := locate(exeOf(app)); !l.CanReplace() {
-		t.Errorf("a cask's Pinky.app: %+v", l)
+		t.Errorf("a cask's Automan.app: %+v", l)
 	}
 }
 
 func TestSwapNow(t *testing.T) {
 	apps := t.TempDir()
-	installed := fakeBundle(t, apps, "Pinky.app", BundleID, "2026.1107.1")
-	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Pinky.app", BundleID, "2026.1107.2"))
+	installed := fakeBundle(t, apps, "Automan.app", BundleID, "2026.1107.1")
+	zip := zipBundle(t, fakeBundle(t, t.TempDir(), "Automan.app", BundleID, "2026.1107.2"))
 	in := &BundleInstaller{Bundle: installed, Verify: acceptAll}
 	st, err := in.Stage(context.Background(), zip, Release{Feed: Feed{Version: "2026.1107.2"}})
 	if err != nil {
@@ -588,7 +588,7 @@ func TestSwapNow(t *testing.T) {
 	if v := installedVersion(t, installed); v != "2026.1107.2" {
 		t.Errorf("installed %s", v)
 	}
-	if left, _ := filepath.Glob(filepath.Join(apps, ".Pinky.app.update-*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(apps, ".Automan.app.update-*")); len(left) != 0 {
 		t.Errorf("left %v", left)
 	}
 }

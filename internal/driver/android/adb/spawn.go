@@ -13,7 +13,7 @@ import (
 
 // spawnServer starts an adb server with the adb at path, as `adb
 // start-server` does once it has found no server: it runs `adb -L
-// tcp:<port> fork-server server --reply-fd <fd>` detached from Pinky, for
+// tcp:<port> fork-server server --reply-fd <fd>` detached from Automan, for
 // the port of ServerAddr, and waits for the server's "OK\n" on that pipe,
 // which it writes once it has looked for devices and listens. A server
 // that cannot listen (another one does) exits, and so does this wait.
@@ -79,7 +79,7 @@ func spawnServer(ctx context.Context, path string, opt ServerOptions) error {
 		}
 		return err
 	case <-ctx.Done():
-		// It may still come up; it is not Pinky's to stop.
+		// It may still come up; it is not Automan's to stop.
 		return ctx.Err()
 	}
 }

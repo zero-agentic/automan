@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Is it the same phone? (Config.VerifyWiFi.) Anything on the network can
@@ -32,8 +32,8 @@ import (
 // starts, so the phone's certificate tells nothing either
 // (docs/notes/android.md, "Is it the same phone?").
 //
-// So Pinky leaves a mark on each phone it trusts: 32 random bytes in a
-// file that only adb's shell user may read, /data/local/tmp/.pinky-id-<host>
+// So Automan leaves a mark on each phone it trusts: 32 random bytes in a
+// file that only adb's shell user may read, /data/local/tmp/.automan-id-<host>
 // (<host> is this computer's, so that two computers keep a mark each), and
 // keeps their hash with the phone's id (Config.IdentityFile). A connection
 // over the network is the phone when the file it serves has those bytes. A
@@ -41,11 +41,11 @@ import (
 // apps cannot read the file, and only a computer the phone trusts with adb
 // can.
 //
-// Pinky trusts, and marks, a phone on a cable, an emulator and a
+// Automan trusts, and marks, a phone on a cable, an emulator and a
 // connection on this computer, once the gateway says the phone is the
-// person's (UseOverWiFi); a phone the person paired or connected in Pinky;
+// person's (UseOverWiFi); a phone the person paired or connected in Automan;
 // one the person says is theirs (TrustPhone); and the first time, a phone
-// Pinky knew before this check came in. Any other phone on the network
+// Automan knew before this check came in. Any other phone on the network
 // with no record waits for the person to say it is theirs
 // (driver.SetupConfirmWiFi); one without its mark is refused
 // (driver.SetupPhoneChanged) until they trust it or plug it in.
@@ -58,10 +58,10 @@ import (
 
 const (
 	markDir  = "/data/local/tmp/"
-	markName = ".pinky-id-"
+	markName = ".automan-id-"
 	markLen  = 32
 	// markMax bounds what is read of a mark file; a longer one is not a
-	// mark of Pinky's.
+	// mark of Automan's.
 	markMax = 4096
 )
 
@@ -70,8 +70,8 @@ type idVerdict uint8
 
 const (
 	idSame    idVerdict = iota + 1 // it has the phone's mark
-	idUnknown                      // Pinky has no record of the phone
-	idChanged                      // Pinky has one, and it lacks the mark
+	idUnknown                      // Automan has no record of the phone
+	idChanged                      // Automan has one, and it lacks the mark
 )
 
 // --- the records ---
@@ -117,7 +117,7 @@ func (s *idStore) loadLocked() {
 	}
 	var f idFile
 	if err := json.Unmarshal(b, &f); err != nil {
-		// Start again: the phones Pinky knows are marked anew on first
+		// Start again: the phones Automan knows are marked anew on first
 		// use (UseOverWiFi), and the others wait for the person.
 		s.logf("android: reading %s: %v; starting a new one", s.path, err)
 		return
@@ -323,7 +323,7 @@ func (s *identity) gone(serial string) {
 }
 
 // verify checks a connection over the network to the phone listed under
-// id: once while it stays, at once after it was made again. A phone Pinky
+// id: once while it stays, at once after it was made again. A phone Automan
 // knew before this check came in is marked at its first check.
 func (s *identity) verify(ctx context.Context, e adb.DeviceEntry, id string) (idVerdict, error) {
 	st, live := s.watch.stamp(e.Serial) // before looking at the phone
@@ -351,11 +351,11 @@ func (s *identity) check(ctx context.Context, serial, id string) (idVerdict, err
 		if !s.isKnown(id) {
 			return idUnknown, nil
 		}
-		// Known before Pinky checked phones: this first check marks it.
+		// Known before Automan checked phones: this first check marks it.
 		if err := s.mark(ctx, serial, id); err != nil {
 			return 0, err
 		}
-		s.note(serial, fmt.Sprintf("android: %s at %s: marked as the phone Pinky knows (first check)", id, serial))
+		s.note(serial, fmt.Sprintf("android: %s at %s: marked as the phone Automan knows (first check)", id, serial))
 		return idSame, nil
 	}
 	host, err := s.store.host()
@@ -367,13 +367,13 @@ func (s *identity) check(ctx context.Context, serial, id string) (idVerdict, err
 		return 0, err
 	}
 	if !rec.matches(mark) {
-		s.note(serial, fmt.Sprintf("android: %s at %s lacks the mark Pinky left on that phone: refused until the person trusts it or plugs it in", id, serial))
+		s.note(serial, fmt.Sprintf("android: %s at %s lacks the mark Automan left on that phone: refused until the person trusts it or plugs it in", id, serial))
 		return idChanged, nil
 	}
 	return idSame, nil
 }
 
-// mark leaves Pinky's mark on a phone it trusts, under its id: it keeps
+// mark leaves Automan's mark on a phone it trusts, under its id: it keeps
 // the mark the phone has, and writes a new one when it has none.
 func (s *identity) mark(ctx context.Context, serial, id string) error {
 	if id == "" {
@@ -388,21 +388,21 @@ func (s *identity) mark(ctx context.Context, serial, id string) error {
 	path := markDir + markName + host
 	mark, there, err := s.readMark(ctx, serial, path)
 	if err != nil || !there || len(mark) != markLen {
-		// None, or not one of Pinky's (a file root left there, say): a
+		// None, or not one of Automan's (a file root left there, say): a
 		// new one.
 		mark = make([]byte, markLen)
 		if _, err := rand.Read(mark); err != nil {
 			return err
 		}
 		if err := s.writeMark(ctx, serial, path, mark); err != nil {
-			return fmt.Errorf("android: %s: writing Pinky's mark: %w", id, wrapErr(err))
+			return fmt.Errorf("android: %s: writing Automan's mark: %w", id, wrapErr(err))
 		}
 		got, there, err := s.readMark(ctx, serial, path)
 		if err != nil {
-			return fmt.Errorf("android: %s: reading Pinky's mark back: %w", id, wrapErr(err))
+			return fmt.Errorf("android: %s: reading Automan's mark back: %w", id, wrapErr(err))
 		}
 		if !there || !bytes.Equal(got, mark) {
-			return fmt.Errorf("android: %s: Pinky's mark did not stay on the phone", id)
+			return fmt.Errorf("android: %s: Automan's mark did not stay on the phone", id)
 		}
 	}
 	changed, err := s.store.set(id, mark)
@@ -481,15 +481,15 @@ func setVerdict(info *driver.Info, v idVerdict, err error) {
 	switch {
 	case err != nil:
 		info.State = driver.StateOffline
-		info.Detail = "Pinky could not check that this is the phone it set up: " + err.Error()
+		info.Detail = "Automan could not check that this is the phone it set up: " + err.Error()
 	case v == idUnknown:
 		info.State = driver.StateNeedsSetup
 		info.Setup = driver.SetupConfirmWiFi
-		info.Detail = "Pinky has not used this phone before: say whether it is yours."
+		info.Detail = "Automan has not used this phone before: say whether it is yours."
 	case v == idChanged:
 		info.State = driver.StateNeedsSetup
 		info.Setup = driver.SetupPhoneChanged
-		info.Detail = "This is not the phone Pinky set up under this name: it lacks the mark Pinky left on it. Trust it if you reset it or paired it again, or plug it in."
+		info.Detail = "This is not the phone Automan set up under this name: it lacks the mark Automan left on it. Trust it if you reset it or paired it again, or plug it in."
 	}
 }
 
@@ -578,7 +578,7 @@ func (s *identity) checkNow(ctx context.Context, serial, want string) error {
 		return err
 	}
 	if v != idSame {
-		return fmt.Errorf("android: the phone at %s is not the phone Pinky set up as %s: %w", serial, want, driver.ErrOffline)
+		return fmt.Errorf("android: the phone at %s is not the phone Automan set up as %s: %w", serial, want, driver.ErrOffline)
 	}
 	return nil
 }
@@ -599,7 +599,7 @@ func (s *identity) readMarkADB(ctx context.Context, serial, path string) ([]byte
 		errors.Is(err, adb.ErrUnauthorized) {
 		return nil, false, err
 	}
-	// The phone refused: no such file, or one Pinky may not read.
+	// The phone refused: no such file, or one Automan may not read.
 	fi, serr := c.Stat(ctx, serial, path)
 	if serr != nil {
 		return nil, false, serr
@@ -751,7 +751,7 @@ func (w *idWatch) update(es []adb.DeviceEntry, first bool) {
 // --- the person's say ---
 
 // UseOverWiFi implements driver.WiFiUser: the phone is the person's. One
-// on a cable is then marked, and one Pinky has no record of yet is marked
+// on a cable is then marked, and one Automan has no record of yet is marked
 // at its first check over the network.
 func (p *Provider) UseOverWiFi(id string) {
 	if p.ids != nil {
@@ -795,7 +795,7 @@ func (p *Provider) TrustPhone(ctx context.Context, id string) error {
 	return nil
 }
 
-// trustConn marks the phone at a connection the person made in Pinky:
+// trustConn marks the phone at a connection the person made in Automan:
 // they typed its address.
 func (p *Provider) trustConn(ctx context.Context, e adb.DeviceEntry) {
 	if p.ids == nil || trusted(e) {

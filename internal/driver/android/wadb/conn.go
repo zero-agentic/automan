@@ -1,4 +1,4 @@
-// Package wadb connects Pinky's app to the adbd of the phone it runs on,
+// Package wadb connects Automan's app to the adbd of the phone it runs on,
 // through Wireless debugging: it pairs with the six-digit code (pair.go),
 // then opens adb's TLS transport to the phone itself, the way `adb pair`
 // and `adb connect` do from a computer. With it the app gets the shell
@@ -52,7 +52,7 @@ const (
 
 // ErrUnauthorized is a connection adbd refused: the app's key is not
 // paired (any more), so the person pairs again.
-var ErrUnauthorized = errors.New("wadb: the phone does not know Pinky's key: pair again")
+var ErrUnauthorized = errors.New("wadb: the phone does not know Automan's key: pair again")
 
 // ErrClosed is a stream or connection that has closed.
 var ErrClosed = errors.New("wadb: connection closed")
@@ -99,7 +99,7 @@ func Dial(ctx context.Context, addr string, key *Key) (*Conn, error) {
 	case cmdSTLS:
 	case cmdAUTH:
 		// adbd over Wireless debugging always asks for TLS; AUTH means a
-		// plain adb port (adb tcpip), which Pinky does not use.
+		// plain adb port (adb tcpip), which Automan does not use.
 		return nil, errors.New("wadb: the port asks for adb's RSA authentication, not TLS: not Wireless debugging's port")
 	default:
 		return nil, fmt.Errorf("wadb: connect: unexpected %s", cmdName(m.cmd))

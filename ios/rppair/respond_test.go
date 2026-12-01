@@ -80,7 +80,7 @@ func TestRespond(t *testing.T) {
 				b.Close()
 			}()
 			var shown string
-			got, phone, err := respond(ctx, a, host, Host{Name: "Pinky", Model: "Mac17,7", AltIRK: irk}, "123456", func(p string) { shown = p })
+			got, phone, err := respond(ctx, a, host, Host{Name: "Automan", Model: "Mac17,7", AltIRK: irk}, "123456", func(p string) { shown = p })
 			a.Close()
 			pr := <-ph
 			if shown != "123456" {
@@ -152,7 +152,7 @@ func TestAuthTag(t *testing.T) {
 	if got := siphash24(key, msg); got != 0xa129ca6149be45e5 {
 		t.Errorf("siphash24 = %x", got)
 	}
-	txt := Host{Name: "Pinky", Model: "Mac17,7", AltIRK: irk}.TXT("2BE6E510-0325-4365-923E-B14C6F57DB3A")
+	txt := Host{Name: "Automan", Model: "Mac17,7", AltIRK: irk}.TXT("2BE6E510-0325-4365-923E-B14C6F57DB3A")
 	if txt["authTag"] != "kXjlTr2l" || txt["identifier"] != "2BE6E510-0325-4365-923E-B14C6F57DB3A" || txt["model"] != "Mac17,7" {
 		t.Errorf("TXT = %v", txt)
 	}

@@ -11,14 +11,14 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// fakePilot is Ask Pinky's runner without a model: Start records the task
+// fakePilot is Ask Automan's runner without a model: Start records the task
 // and leaves it running until Stop.
 type fakePilot struct {
 	mu      sync.Mutex
@@ -204,7 +204,7 @@ func (f *fakePilot) stops() []string {
 	return append([]string(nil), f.stopped...)
 }
 
-// newAskApp is the demo with one phone and Ask Pinky; idle stops the demo
+// newAskApp is the demo with one phone and Ask Automan; idle stops the demo
 // agent's task first, so that the phone is free, and keyed saves an API key
 // for Anthropic before the first frame asks the keychain.
 func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester) {
@@ -251,7 +251,7 @@ func saveTestKey(t *testing.T, ta *testApp, provider string) {
 	}
 }
 
-func TestAskPinkySetupAndKey(t *testing.T) {
+func TestAskAutomanSetupAndKey(t *testing.T) {
 	ta, _, tt := newAskApp(t, true, false)
 	frameUntil(t, ta, tt, "Add an API key in Settings › Agents")
 	if hasText(tt, "Start") {
@@ -303,12 +303,12 @@ func TestAskPinkySetupAndKey(t *testing.T) {
 	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 }
 
-func TestAskPinkyStartAndStop(t *testing.T) {
+func TestAskAutomanStartAndStop(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	ta.settings.PilotMaxSteps = 50
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
-	if err := tt.Click("Task for Pinky"); err != nil {
+	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Check the battery level")
@@ -328,12 +328,12 @@ func TestAskPinkyStartAndStop(t *testing.T) {
 	if ta.ask.draft != "" {
 		t.Errorf("the field kept %q", ta.ask.draft)
 	}
-	for _, want := range []string{"Pinky is working on it", "3 steps · US$0.12"} {
+	for _, want := range []string{"Automan is working on it", "3 steps · US$0.12"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Stop Pinky's task"); err != nil {
+	if err := tt.Click("Stop Automan's task"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
@@ -349,7 +349,7 @@ func TestAskPinkyStartAndStop(t *testing.T) {
 
 // About the screen starts a question about what the phone shows: the
 // screen explained when the field is empty, else what was typed.
-func TestAskPinkyAboutTheScreen(t *testing.T) {
+func TestAskAutomanAboutTheScreen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	frameUntil(t, ta, tt, "About the screen")
 	if err := tt.Click("About the screen"); err != nil {
@@ -362,7 +362,7 @@ func TestAskPinkyAboutTheScreen(t *testing.T) {
 	fp.Stop(ta.devices[0].Info.ID)
 	fp.Dismiss(ta.devices[0].Info.ID)
 	frameUntil(t, ta, tt, "About the screen")
-	if err := tt.Click("Task for Pinky"); err != nil {
+	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Which order is the cheapest?")
@@ -379,18 +379,18 @@ func TestAskPinkyAboutTheScreen(t *testing.T) {
 	}
 }
 
-func TestAskPinkyStopAllStopsIt(t *testing.T) {
+func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	if err := fp.Start(ta.settings.PilotConfig(), id, "Open Clock"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky is working on it")
+	frameUntil(t, ta, tt, "Automan is working on it")
 	ta.stopAll()
 	ta.waitFor(t, "Stop all to reach the pilot", func() bool { return len(fp.stops()) == 1 })
 }
 
-func TestAskPinkyWaitsForAnotherAgent(t *testing.T) {
+func TestAskAutomanWaitsForAnotherAgent(t *testing.T) {
 	ta, _, tt := newAskApp(t, false, true)
 	ta.ask.draft = "Open Clock"
 	frameUntil(t, ta, tt, "is using Pixel 9 now")
@@ -400,12 +400,12 @@ func TestAskPinkyWaitsForAnotherAgent(t *testing.T) {
 	}
 }
 
-func TestAskPinkyOff(t *testing.T) {
+func TestAskAutomanOff(t *testing.T) {
 	ta, _, tt := newAskApp(t, true, true)
 	frameUntil(t, ta, tt, "Start")
-	ta.settings.AskPinky = false
+	ta.settings.AskAutoman = false
 	tt.Frame()
-	if hasText(tt, "Task for Pinky") || hasText(tt, "Ask Pinky") {
+	if hasText(tt, "Task for Automan") || hasText(tt, "Ask Automan") {
 		t.Errorf("the box shows while off: %q", tt.Texts())
 	}
 }
@@ -440,9 +440,9 @@ func TestCheckText(t *testing.T) {
 		text, detail string
 	}{
 		{pilot.CheckResult{Problem: pilot.CheckNoTools, Detail: "Ready!"},
-			"The model answered but didn't use a tool. Pinky works through tools, so choose a model that uses them.", ""},
+			"The model answered but didn't use a tool. Automan works through tools, so choose a model that uses them.", ""},
 		{pilot.CheckResult{Problem: pilot.CheckNoTools, Status: 400, Detail: "this model does not support tools"},
-			"The service says this model can't use tools. Pinky works through tools, so choose a model that uses them.",
+			"The service says this model can't use tools. Automan works through tools, so choose a model that uses them.",
 			"HTTP 400 · this model does not support tools"},
 		{pilot.CheckResult{Problem: pilot.CheckToolsAPI, Status: 400, Detail: said},
 			"The service lets this model use tools only through OpenAI's Responses API, or with its reasoning turned off, and this address has no Responses API. Choose another model, or an address that offers the Responses API.",
@@ -458,7 +458,7 @@ func TestCheckText(t *testing.T) {
 }
 
 // The box's phone on All phones is the one chosen in it.
-func TestAskPinkyAllPhones(t *testing.T) {
+func TestAskAutomanAllPhones(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	fp := newFakePilot()
 	ta.app.opt.Pilot = fp
@@ -498,11 +498,11 @@ func TestAskPinkyAllPhones(t *testing.T) {
 	}
 }
 
-func TestAskPinkySteerAndContinue(t *testing.T) {
+func TestAskAutomanSteerAndContinue(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
-	if err := tt.Click("Task for Pinky"); err != nil {
+	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Pick a color")
@@ -510,11 +510,11 @@ func TestAskPinkySteerAndContinue(t *testing.T) {
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky is working on it")
+	frameUntil(t, ta, tt, "Automan is working on it")
 
-	// A message while it works waits, with Edit and Withdraw, until Pinky
+	// A message while it works waits, with Edit and Withdraw, until Automan
 	// reads it.
-	if err := tt.Click("Message for Pinky"); err != nil {
+	if err := tt.Click("Message for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Use the red one")
@@ -522,7 +522,7 @@ func TestAskPinkySteerAndContinue(t *testing.T) {
 	if err := tt.Click("Send"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky reads this at its next step")
+	frameUntil(t, ta, tt, "Automan reads this at its next step")
 	if err := tt.Click("Edit"); err != nil {
 		t.Fatal(err)
 	}
@@ -545,12 +545,12 @@ func TestAskPinkySteerAndContinue(t *testing.T) {
 	}
 
 	// Once it stopped, Continue goes on with the same task.
-	if err := tt.Click("Stop Pinky's task"); err != nil {
+	if err := tt.Click("Stop Automan's task"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
-	frameUntil(t, ta, tt, "Next message for Pinky")
-	if err := tt.Click("Next message for Pinky"); err != nil {
+	frameUntil(t, ta, tt, "Next message for Automan")
+	if err := tt.Click("Next message for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Now the green one")
@@ -558,19 +558,19 @@ func TestAskPinkySteerAndContinue(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky is working on it")
+	frameUntil(t, ta, tt, "Automan is working on it")
 	if len(fp.cont) != 1 || fp.cont[0] != "Now the green one" {
 		t.Fatalf("continued with %q", fp.cont)
 	}
 }
 
-// TestAskPinkyQuote: on a task that ended, the menu of Pinky's reply has
+// TestAskAutomanQuote: on a task that ended, the menu of Automan's reply has
 // Quote, which needs a selection, before Copy and Select All. The passages
 // it quotes wait above Continue's field, each with a button that takes it
 // out, and go with Continue, even without words; Continue, Dismiss and
-// another task drop them. Pinky's own words about a limit or an error offer
+// another task drop them. Automan's own words about a limit or an error offer
 // no Quote, and neither does a runner that takes no quotes.
-func TestAskPinkyQuote(t *testing.T) {
+func TestAskAutomanQuote(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
@@ -613,7 +613,7 @@ func TestAskPinkyQuote(t *testing.T) {
 	quoted := func() []string {
 		var out []string
 		for _, s := range tt.Texts() {
-			if q, ok := strings.CutPrefix(s, "Quoted from Pinky's reply: "); ok {
+			if q, ok := strings.CutPrefix(s, "Quoted from Automan's reply: "); ok {
 				out = append(out, q)
 			}
 		}
@@ -639,7 +639,7 @@ func TestAskPinkyQuote(t *testing.T) {
 	if q := quoted(); !slices.Equal(q, []string{reply}) {
 		t.Fatalf("quoted %q", q)
 	}
-	if !tt.Focused("Next message for Pinky") {
+	if !tt.Focused("Next message for Automan") {
 		t.Error("Continue's field is not focused after Quote")
 	}
 	if _, ok := tt.Access("Remove quote “" + reply + "”"); !ok {
@@ -688,7 +688,7 @@ func TestAskPinkyQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky is working on it")
+	frameUntil(t, ta, tt, "Automan is working on it")
 	if texts, quotes := fp.continued(); !slices.Equal(texts, []string{""}) || len(quotes) != 1 || !slices.Equal(quotes[0], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
@@ -709,7 +709,7 @@ func TestAskPinkyQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Pinky is working on it")
+	frameUntil(t, ta, tt, "Automan is working on it")
 	if texts, quotes := fp.continued(); len(texts) != 2 || texts[1] != "Is that enough for today?" || !slices.Equal(quotes[1], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
@@ -744,7 +744,7 @@ func TestAskPinkyQuote(t *testing.T) {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
 	}
 	selectAndQuote()
-	if err := tt.Click("Task for Pinky"); err != nil {
+	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Check the storage")
@@ -757,7 +757,7 @@ func TestAskPinkyQuote(t *testing.T) {
 		t.Fatalf("quotes after Start: %q", ta.ask.quoted.quotes)
 	}
 
-	// Pinky's own words about a limit or an error are no reply to quote.
+	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {
 		end   pilot.End
 		shown string
@@ -781,21 +781,21 @@ func TestAskPinkyQuote(t *testing.T) {
 	tt.CloseMenu()
 }
 
-// TestQuotedStep: the step of a message that quoted Pinky's reply shows the
+// TestQuotedStep: the step of a message that quoted Automan's reply shows the
 // passages above the message, on the task card, in Activity and in Watch
 // replay; a message of quotes alone says the person quoted the reply.
 func TestQuotedStep(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	const q1, q2 = "Battery at 82%, charging.", "Low Power Mode is off."
-	tv := gateway.TaskView{ID: "t1", Title: "Check the battery level", State: gateway.TaskDone, Agent: "Pinky",
+	tv := gateway.TaskView{ID: "t1", Title: "Check the battery level", State: gateway.TaskDone, Agent: "Automan",
 		Started: time.Now().Add(-time.Minute), Steps: []gateway.StepView{
 			{Index: 1, Tool: "phone_observe", Text: "Looked at the screen", Status: "settled"},
 			{Index: 2, Tool: gateway.PersonStep, Text: "You said: “Is that enough?”", Status: "settled", Quotes: []string{q1}},
-			{Index: 3, Tool: gateway.PersonStep, Text: "You quoted Pinky's reply", Status: "settled", Quotes: []string{q1, q2}},
+			{Index: 3, Tool: gateway.PersonStep, Text: "You quoted Automan's reply", Status: "settled", Quotes: []string{q1, q2}},
 		}}
 	above := func(t *testing.T, tt *mg.Tester, quote, text string) {
 		t.Helper()
-		qr, ok := tt.Find("Quoted from Pinky's reply: " + quote)
+		qr, ok := tt.Find("Quoted from Automan's reply: " + quote)
 		tr, ok2 := tt.Find(text)
 		if !ok || !ok2 {
 			t.Fatalf("no %q or %q in %q", quote, text, tt.Texts())
@@ -815,8 +815,8 @@ func TestQuotedStep(t *testing.T) {
 			tt := mg.NewTester(c.view, 900, 900)
 			tt.Frame()
 			above(t, tt, q1, "You said: “Is that enough?”")
-			above(t, tt, q2, "You quoted Pinky's reply")
-			if n := strings.Count(strings.Join(tt.Texts(), "\n"), "Quoted from Pinky's reply: "+q1); n != 2 {
+			above(t, tt, q2, "You quoted Automan's reply")
+			if n := strings.Count(strings.Join(tt.Texts(), "\n"), "Quoted from Automan's reply: "+q1); n != 2 {
 				t.Errorf("%q quoted %d times, want 2: %q", q1, n, tt.Texts())
 			}
 		})
@@ -864,7 +864,7 @@ func (f *checkingPilot) checks() []pilot.Config {
 	return append([]pilot.Config(nil), f.checked...)
 }
 
-func TestAskPinkyServices(t *testing.T) {
+func TestAskAutomanServices(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, false)
 	today := time.Now().Format(time.DateOnly)
 	cp := &checkingPilot{fakePilot: fp, rows: []pilot.UsageRow{
@@ -939,17 +939,17 @@ func TestPilotConfigOfBefore(t *testing.T) {
 	}
 }
 
-// TestAskPinkyLimitFits: the model, the limit and today's use beside the
+// TestAskAutomanLimitFits: the model, the limit and today's use beside the
 // box's buttons keep their lines whatever the room. In a narrow Tasks
 // panel the buttons took all of it, and "Up to 10,000,000 tokens a task"
 // was drawn a letter a line, down the side of the box; the buttons now go
 // below the lines when they do not fit beside them.
-func TestAskPinkyLimitFits(t *testing.T) {
+func TestAskAutomanLimitFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			ta.settings.PilotAnthropicModel = "a-model-pinky-has-no-prices-for"
+			ta.settings.PilotAnthropicModel = "a-model-automan-has-no-prices-for"
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
 			for _, w := range []int{960, 1280, 1920} {

@@ -5,12 +5,12 @@
 //
 // It is off by default, the person turns it on in Settings, and it
 // listens on this computer only (Addr). Other devices reach it through
-// Tailscale, which the person points at it with `tailscale serve`; Pinky
+// Tailscale, which the person points at it with `tailscale serve`; Automan
 // never runs that itself; Tailscale Funnel's public requests are refused.
 // Every page needs one of the mirror's own tokens, never the agent token:
 // one can only watch, the other can also use the phone and exists only
 // while the person allows control. Both live in memory only, so a new
-// start of Pinky makes new links and nothing on disk gives them away. The
+// start of Automan makes new links and nothing on disk gives them away. The
 // page's link carries its token after the "#", which browsers do not send
 // to the server, and the page sends it as its first WebSocket message.
 // Through Tailscale, control also needs the person who owns this computer
@@ -19,7 +19,7 @@
 // The phone's video goes to the browser as it comes from the phone,
 // without decoding or encoding it again: a WebSocket carries the decoder
 // configuration (codec.go) and each picture, and the page decodes them
-// with WebCodecs. It shows the phone's screen as Pinky's own mirror does,
+// with WebCodecs. It shows the phone's screen as Automan's own mirror does,
 // blocked apps and one-time codes included, so the token is the key to
 // all of it.
 package webmirror
@@ -44,9 +44,9 @@ import (
 
 	"golang.org/x/net/websocket"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Addr is where the web mirror listens: this computer only, on the port
@@ -295,7 +295,7 @@ func (s *Server) Handler() http.Handler {
 	ws := websocket.Server{Handshake: s.handshake, Handler: s.serveViewer}
 	mux.HandleFunc("GET "+WebSocketPath, func(w http.ResponseWriter, r *http.Request) {
 		if !s.enter() {
-			http.Error(w, "Too many browsers on Pinky's web mirror.", http.StatusServiceUnavailable)
+			http.Error(w, "Too many browsers on Automan's web mirror.", http.StatusServiceUnavailable)
 			return
 		}
 		defer s.leave()
@@ -308,11 +308,11 @@ func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Tailscale-Funnel-Request") != "" {
 			// Tailscale Funnel: anyone on the internet.
-			http.Error(w, "Pinky's web mirror is not for Tailscale Funnel.", http.StatusForbidden)
+			http.Error(w, "Automan's web mirror is not for Tailscale Funnel.", http.StatusForbidden)
 			return
 		}
 		if !s.ownHost(r) {
-			http.Error(w, "Pinky's web mirror answers only at this computer's own names.", http.StatusForbidden)
+			http.Error(w, "Automan's web mirror answers only at this computer's own names.", http.StatusForbidden)
 			return
 		}
 		mux.ServeHTTP(w, r)

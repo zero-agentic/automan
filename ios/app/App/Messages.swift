@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The person's messages to Pinky, under the running or the ended card.
+/// The person's messages to Automan, under the running or the ended card.
 /// While the task runs: the messages the model has not read yet, each with
 /// Edit and Withdraw, and a field that sends a new one, which the model
 /// reads at its next step. Once it ended and can go on: the messages left
@@ -28,7 +28,7 @@ struct MessagesSection: View {
     var body: some View {
         Section {
             if !running && !pending.isEmpty {
-                Text("Pinky didn't read these before the task ended. Continue to send them.")
+                Text("Automan didn't read these before the task ended. Continue to send them.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(pending) { row($0) }
@@ -55,7 +55,7 @@ struct MessagesSection: View {
     @ViewBuilder private func row(_ msg: PendingMessage) -> some View {
         if running && editing == msg.id {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("Message for Pinky", text: $draft, axis: .vertical)
+                TextField("Message for Automan", text: $draft, axis: .vertical)
                     .lineLimit(1...6)
                 HStack {
                     Spacer()
@@ -74,7 +74,7 @@ struct MessagesSection: View {
                     Text(verbatim: msg.text).font(.callout)
                     if running {
                         HStack(spacing: 16) {
-                            Text("Pinky reads this at its next step").font(.footnote).foregroundStyle(.secondary)
+                            Text("Automan reads this at its next step").font(.footnote).foregroundStyle(.secondary)
                             Spacer(minLength: 0)
                             Button("Edit") {
                                 problem = nil
@@ -99,11 +99,11 @@ struct MessagesSection: View {
 
     private var field: some View {
         HStack(alignment: .center, spacing: 8) {
-            TextField(running ? LocalizedStringKey("Add or change instructions…") : "Tell Pinky what to do next…", text: $text)
+            TextField(running ? LocalizedStringKey("Add or change instructions…") : "Tell Automan what to do next…", text: $text)
                 .focused($typing)
                 .submitLabel(running ? .send : .continue)
                 .onSubmit(send)
-                .accessibilityLabel(running ? Text("Message for Pinky") : Text("Next message for Pinky"))
+                .accessibilityLabel(running ? Text("Message for Automan") : Text("Next message for Automan"))
             Button(action: send) {
                 Text(running ? LocalizedStringKey("Send") : "Continue")
             }

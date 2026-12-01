@@ -8,7 +8,7 @@ import (
 )
 
 // price is what a model costs, in US dollars a million tokens. Cache
-// writes are those of the 5-minute cache, the one Pinky uses; a service
+// writes are those of the 5-minute cache, the one Automan uses; a service
 // that charges nothing for them, or has none, leaves them zero.
 type price struct {
 	input, output, cacheRead, cacheWrite float64
@@ -46,7 +46,7 @@ var prices = map[string]price{
 // counts tokens.
 var servicePrices = map[string]map[string]price{
 	OpenAI: {
-		// Prompts over 272K tokens cost more; Pinky's stay far below.
+		// Prompts over 272K tokens cost more; Automan's stay far below.
 		"gpt-6-astra":   {input: 10, output: 50, cacheRead: 1},
 		"gpt-6.1-sol":   {input: 2, output: 10, cacheRead: 0.10},
 		"gpt-6.1-terra": {input: 1, output: 5, cacheRead: 0.05},
@@ -91,7 +91,7 @@ var geminiRise = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 // deepseekPeak reports whether t is in DeepSeek's peak hours: 01:00 to
 // 04:00 and 06:00 to 10:00 UTC, Monday to Friday. Chinese public holidays
-// are off-peak too, which Pinky does not know: it counts them as peak.
+// are off-peak too, which Automan does not know: it counts them as peak.
 func deepseekPeak(t time.Time) bool {
 	t = t.UTC()
 	if wd := t.Weekday(); wd == time.Saturday || wd == time.Sunday {
@@ -101,7 +101,7 @@ func deepseekPeak(t time.Time) bool {
 	return h >= 1 && h < 4 || h >= 6 && h < 10
 }
 
-// priceTable is the price table of the service of cfg, if Pinky has one.
+// priceTable is the price table of the service of cfg, if Automan has one.
 func priceTable(cfg Config) map[string]price {
 	if t, ok := servicePrices[cfg.Service]; ok {
 		return t
@@ -117,7 +117,7 @@ func priceTable(cfg Config) map[string]price {
 	return prices
 }
 
-// priceOf returns the prices of the model of cfg, if Pinky knows them:
+// priceOf returns the prices of the model of cfg, if Automan knows them:
 // for Claude models on the Messages API, and for the models of the
 // services in servicePrices.
 func priceOf(cfg Config) (price, bool) {
@@ -134,7 +134,7 @@ func priceOf(cfg Config) (price, bool) {
 	return t[best], true
 }
 
-// pricedModels are the starts of the model names whose prices Pinky knows
+// pricedModels are the starts of the model names whose prices Automan knows
 // on s (Service.PricedModels).
 func pricedModels(s Service) []string {
 	t := priceTable(Config{Service: s.ID, Provider: s.API})

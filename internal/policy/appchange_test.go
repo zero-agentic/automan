@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func appIn3(op Op, app screen.App) Input { return Input{Op: op, Launch: app, Device: "pixel"} }
@@ -56,11 +56,11 @@ func TestAppChangeRefuses(t *testing.T) {
 		app  screen.App
 		rule string
 	}{
-		{screen.App{ID: "app.pinky.companion", Name: "Pinky"}, RulePinkyApps},
-		{screen.App{ID: "app.pinky.companion.dev"}, RulePinkyApps},
-		{screen.App{ID: "app.pinky.companion@10"}, RulePinkyApps},
-		{screen.App{ID: "com.diygod.WebDriverAgentRunner.xctrunner", Name: "WebDriverAgentRunner-Runner"}, RulePinkyApps},
-		{screen.App{ID: "cc.diygod.iphoneuse.wda.xctrunner", Name: "Pinky Helper"}, RulePinkyApps},
+		{screen.App{ID: "app.automan.companion", Name: "Automan"}, RuleAutomanApps},
+		{screen.App{ID: "app.automan.companion.dev"}, RuleAutomanApps},
+		{screen.App{ID: "app.automan.companion@10"}, RuleAutomanApps},
+		{screen.App{ID: "com.diygod.WebDriverAgentRunner.xctrunner", Name: "WebDriverAgentRunner-Runner"}, RuleAutomanApps},
+		{screen.App{ID: "cc.diygod.iphoneuse.wda.xctrunner", Name: "Automan Helper"}, RuleAutomanApps},
 		{launcher, RuleSystemApps},
 		{chase, RuleFinance},
 		{screen.App{ID: "com.example.vault", Name: "Vault"}, RulePasswords},
@@ -168,8 +168,8 @@ func TestAppChangeReadOnlyDevBuild(t *testing.T) {
 		app  screen.App
 		rule string
 	}{
-		{screen.App{ID: "app.pinky.companion.dev", Name: "Pinky"}, RulePinkyApps},
-		{screen.App{ID: "com.example.UITests.xctrunner"}, RulePinkyApps},
+		{screen.App{ID: "app.automan.companion.dev", Name: "Automan"}, RuleAutomanApps},
+		{screen.App{ID: "com.example.UITests.xctrunner"}, RuleAutomanApps},
 		{launcher, RuleSystemApps},
 		{chase, RuleFinance},
 		{screen.App{ID: "com.example.vault", Name: "Vault"}, RulePasswords},
@@ -255,21 +255,21 @@ func TestAppChangeRulesAndAlwaysAllow(t *testing.T) {
 	}
 }
 
-func TestIsPinkyApp(t *testing.T) {
+func TestIsAutomanApp(t *testing.T) {
 	for id, want := range map[string]bool{
-		"app.pinky.companion":                         true,
-		"app.pinky.companion.dev":                     true,
+		"app.automan.companion":                       true,
+		"app.automan.companion.dev":                   true,
 		"com.facebook.WebDriverAgentRunner.xctrunner": true,
-		// Pinky Helper keeps whatever id it was installed with.
-		"cc.diygod.iphoneuse.wda.xctrunner":               true,
-		"pinky.ABCDE12345.WebDriverAgentRunner.xctrunner": true,
-		"com.example.helper.XCTRunner":                    true,
-		"com.example.UITests.xctrunner":                   true,
-		"app.pinky.companionx":                            false,
-		"com.dinely.app":                                  false,
-		"com.example.xctrunner.app":                       false,
+		// Automan Helper keeps whatever id it was installed with.
+		"cc.diygod.iphoneuse.wda.xctrunner":                 true,
+		"automan.ABCDE12345.WebDriverAgentRunner.xctrunner": true,
+		"com.example.helper.XCTRunner":                      true,
+		"com.example.UITests.xctrunner":                     true,
+		"app.automan.companionx":                            false,
+		"com.dinely.app":                                    false,
+		"com.example.xctrunner.app":                         false,
 	} {
-		if got := IsPinkyApp(screen.App{ID: id}); got != want {
+		if got := IsAutomanApp(screen.App{ID: id}); got != want {
 			t.Errorf("%s: %v", id, got)
 		}
 	}

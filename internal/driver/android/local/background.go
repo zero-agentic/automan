@@ -9,16 +9,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Background displays on the phone itself (docs/notes/android-wadb.md):
 // with the shell user's adb connection that Wireless debugging gives the
-// app (package wadb), the core runs the same scrcpy server as desktop Pinky
+// app (package wadb), the core runs the same scrcpy server as desktop Automan
 // to create a virtual display, starts the task's apps there and takes its
 // video for the floating window. Reads and input on it go through the
 // accessibility service, which takes a display id (FeatureDisplays,
@@ -206,7 +206,7 @@ func (b *Background) Observe(ctx context.Context, opt driver.ObserveOptions) (*s
 	if err != nil {
 		if errors.Is(err, driver.ErrUnsupported) && ctx.Err() == nil && b.untracked(time.Now()) {
 			// Not tracked by accessibility yet (see launchGrace): an
-			// empty display, not one Pinky cannot read.
+			// empty display, not one Automan cannot read.
 			b.nudge(ctx, time.Now())
 			return b.emptyScreen(), nil
 		}
@@ -239,7 +239,7 @@ func (b *Background) Observe(ctx context.Context, opt driver.ObserveOptions) (*s
 // accessibility services") or show only the splash screen, which it
 // leaves out. On the API 36 emulator the first read after the launch
 // failed that way, and the gateway then moved the task to the phone's own
-// screen for good. As desktop Pinky does (internal/driver/android,
+// screen for good. As desktop Automan does (internal/driver/android,
 // launchGrace), such reads count as an empty display for a while, and
 // nudge the display once each: a key that does nothing, then a second
 // start of the app.

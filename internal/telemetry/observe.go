@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Observe counts what the gateway's views show, until ctx ends: the phones
@@ -148,7 +148,7 @@ func (o *observer) read(api gateway.API) {
 			continue
 		}
 		delete(o.needs, id)
-		// Answered in Pinky (Gateway.Decide counts how), or it went away
+		// Answered in Automan (Gateway.Decide counts how), or it went away
 		// without an answer: timed out, or the agent left.
 		if !c.takeDecided(id) {
 			c.Count(Key("needs", kind, "unanswered"))
@@ -235,14 +235,14 @@ func agentName(name string) string {
 	return "other"
 }
 
-// knownRules are the rule names Pinky ships with; the person's own rules
+// knownRules are the rule names Automan ships with; the person's own rules
 // count as "custom".
 var knownRules = map[string]bool{
 	"Payments": true, "Messages": true, "Commits": true, "Installs and links": true, "Calls": true,
 	"Settings changes": true, "Every action": true, "Agent request": true, "Handoff": true, "Read-only": true,
 	"Blocked by you": true, "credentials": true, "Finance apps": true, "Password managers": true,
 	"Task apps": true, "Agent scope": true, "New agent": true, "Files": true, "Recordings": true, "App logs": true,
-	"Installing from the computer": true, "Uninstalling apps": true, "Pinky's own apps": true, "System apps": true,
+	"Installing from the computer": true, "Uninstalling apps": true, "Automan's own apps": true, "System apps": true,
 	"Phone settings": true,
 }
 

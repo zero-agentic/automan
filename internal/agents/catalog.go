@@ -7,7 +7,7 @@ import (
 	"sort"
 )
 
-// The agents Pinky knows, in the order Settings › Agents lists them. Where
+// The agents Automan knows, in the order Settings › Agents lists them. Where
 // each keeps its MCP servers and skills is from its documentation, as of
 // November 2026; docs/mcp.md has the table.
 
@@ -162,8 +162,8 @@ func claudeDesktopData(e *Env) string {
 	return best
 }
 
-// claudeDesktopExtension finds Pinky among Claude Desktop's extensions:
-// one whose manifest names it pinky, and whether it is turned on.
+// claudeDesktopExtension finds Automan among Claude Desktop's extensions:
+// one whose manifest names it automan, and whether it is turned on.
 func claudeDesktopExtension(s *Setup) (installed, enabled bool) {
 	data := claudeDesktopData(s.Env)
 	manifests, _ := filepath.Glob(filepath.Join(data, "Claude Extensions", "*", "manifest.json"))

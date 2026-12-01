@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Settling below iOS 27 watches the picture: a frame that differs from the

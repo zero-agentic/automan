@@ -8,15 +8,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
-// Notes for the agent about typed text Pinky could not check
+// Notes for the agent about typed text Automan could not check
 // (driver.InputNoter). They name no text: the field may hold a one-time
 // code that the policy hides.
 const (
-	noteHidden = "The field hides its text, so Pinky could not check what was typed."
-	noteUnread = "Pinky could not read the field back to check the text; look at the screen to be sure."
+	noteHidden = "The field hides its text, so Automan could not check what was typed."
+	noteUnread = "Automan could not read the field back to check the text; look at the screen to be sure."
 )
 
 // How long the field may take to show text typed as keys or pasted, and
@@ -35,7 +35,7 @@ func (d *Device) setInputNote(note string) {
 }
 
 // TakeInputNote implements driver.InputNoter: what the agent should know
-// about the last Type or Key, such as a field Pinky could not read back
+// about the last Type or Key, such as a field Automan could not read back
 // or a key the phone may have dropped (droppedKeyNote).
 func (d *Device) TakeInputNote() string {
 	d.stateMu.Lock()
@@ -185,13 +185,13 @@ func notLanded(how string, refused error, composing bool) error {
 	b.WriteString("type: the text did not reach the field, which reads as it did before typing. ")
 	var ce *companion.Error
 	if errors.As(refused, &ce) {
-		fmt.Fprintf(&b, "Pinky's companion could not write it (%s), and typing it %s did not work either", ce.Message, how)
+		fmt.Fprintf(&b, "Automan's companion could not write it (%s), and typing it %s did not work either", ce.Message, how)
 	} else {
 		fmt.Fprintf(&b, "Typing it %s did not work", how)
 	}
 	if composing {
 		b.WriteString(": the keyboard composes what it is given")
 	}
-	b.WriteString(". Tap the field so it has focus and type again; if that fails too, this field does not take text from Pinky.")
+	b.WriteString(". Tap the field so it has focus and type again; if that fails too, this field does not take text from Automan.")
 	return errors.New(b.String())
 }

@@ -28,7 +28,7 @@ const (
 //     the iPad). The touch panel's 0..65535 range is in that upright-held
 //     frame, so a touch turns by both.
 //   - Screenshots and remoteAXService's frames are the interface's, the
-//     right way up, and so are Pinky's coordinates (screen).
+//     right way up, and so are Automan's coordinates (screen).
 type screenInfo struct {
 	// Width and Height are the size UIKit renders at (points times scale),
 	// in the display's own frame. The panel itself may be slightly smaller
@@ -93,7 +93,7 @@ func orientationOf(w, h int) string {
 // CoreDeviceUtilities, whose Codable keys are its property names) carries
 // displayId, uniqueId, bounds, frame, pointScale, currentOrientation,
 // nativeOrientation, primary, active, backlightState (off, activeOn,
-// activeDimmed, inactiveOn), external, type and the display's modes. Pinky
+// activeDimmed, inactiveOn), external, type and the display's modes. Automan
 // shows the display the person looks at: a lit one (active, or a lit
 // backlight when active is not said), the primary one among several lit
 // ones, and the primary one when none is lit. A display of another type
@@ -247,7 +247,7 @@ func boundsSize(m map[string]any) (int, int) {
 	return 0, 0
 }
 
-// rankDisplays orders the displays Pinky would show, best first: the
+// rankDisplays orders the displays Automan would show, best first: the
 // phone's own displays before the others (own), lit before unknown before off, then the
 // primary one, then the reply's order.
 func rankDisplays(ds []displayEntry) []displayEntry {
@@ -272,7 +272,7 @@ func rankDisplays(ds []displayEntry) []displayEntry {
 	return out
 }
 
-// chooseDisplay returns the display Pinky shows (see rankDisplays). Without
+// chooseDisplay returns the display Automan shows (see rankDisplays). Without
 // a usable display it returns false.
 func chooseDisplay(ds []displayEntry) (displayEntry, bool) {
 	for _, e := range rankDisplays(ds) {
@@ -299,9 +299,9 @@ const defaultDisplayID = 1
 
 // streamDisplays returns the display ids to ask a stream of, best first.
 // A phone with one display of its own gets the default id first, as
-// before Pinky knew of several, then that display's id when it is another.
+// before Automan knew of several, then that display's id when it is another.
 // A phone with several, or with two screens (two) whatever the reply lists,
-// gets shown first (the id of the display Pinky shows, 0 for none), then
+// gets shown first (the id of the display Automan shows, 0 for none), then
 // its other displays in rankDisplays' order, then the default id when no
 // display has it; and when the ids do not tell its screens apart (a
 // display of its own without one, or one listed of two), ids 2 and 3 too.
@@ -390,7 +390,7 @@ func describeDisplays(ds []displayEntry) string {
 }
 
 // readDisplay returns the entry of CoreDevice's display info for the
-// display Pinky shows (chooseDisplay), as the phone sends it.
+// display Automan shows (chooseDisplay), as the phone sends it.
 func readDisplay(ctx context.Context, svc *cdService) (map[string]any, error) {
 	out, err := svc.invoke(ctx, featureGetDisplayInfo, "", nil)
 	if err != nil {
@@ -403,7 +403,7 @@ func readDisplay(ctx context.Context, svc *cdService) (map[string]any, error) {
 	return e.m, nil
 }
 
-// displayInfo is what a getdisplayinfo reply says: the display Pinky
+// displayInfo is what a getdisplayinfo reply says: the display Automan
 // shows, and every display the phone listed.
 type displayInfo struct {
 	Screen   screenInfo
@@ -473,17 +473,17 @@ func readDisplayInfo(ctx context.Context, svc *cdService, keep string) (displayI
 	return parseDisplayInfo(out, keep)
 }
 
-// parseScreenInfo reads the display Pinky shows from a getdisplayinfo
+// parseScreenInfo reads the display Automan shows from a getdisplayinfo
 // reply.
 func parseScreenInfo(out map[string]any) (screenInfo, error) {
 	di, err := parseDisplayInfo(out, "")
 	return di.Screen, err
 }
 
-// parseDisplayInfo reads a getdisplayinfo reply: the display Pinky shows
-// (chooseDisplay) and the list. keep is the key of the display Pinky
+// parseDisplayInfo reads a getdisplayinfo reply: the display Automan shows
+// (chooseDisplay) and the list. keep is the key of the display Automan
 // showed so far ("": none): while no display of several is lit (the phone
-// asleep or locked), Pinky stays on it rather than move to the primary
+// asleep or locked), Automan stays on it rather than move to the primary
 // one, and moves when one lights up.
 func parseDisplayInfo(out map[string]any, keep string) (displayInfo, error) {
 	ds := parseDisplays(out)

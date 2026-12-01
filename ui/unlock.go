@@ -7,10 +7,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Unlocking from this computer. The client saves and removes a phone's PIN
@@ -35,7 +35,7 @@ type pinState struct {
 	err       string
 	unlocking map[string]bool // phones being unlocked
 	later     map[string]bool // phones whose lock card the person put off
-	// wrong holds phones whose saved PIN the phone refused. Pinky does not
+	// wrong holds phones whose saved PIN the phone refused. Automan does not
 	// try it again by itself until the phone is seen unlocked or the PIN
 	// changes: phones lock out, or erase themselves, after repeated wrong
 	// PINs. The person can still try it once more with Try again.
@@ -109,7 +109,7 @@ func (a *app) unlockReady(id string) bool {
 func (a *app) canUnlockHere(id string) bool { return a.unlockReady(id) && !a.pin.wrong[id] }
 
 // canRetryUnlock reports whether to offer Try again: the phone refused its
-// saved PIN, which Pinky enters again only when the person asks. A PIN
+// saved PIN, which Automan enters again only when the person asks. A PIN
 // that was entered right can still be refused, say when the phone asked
 // for a fingerprint first.
 func (a *app) canRetryUnlock(id string) bool { return a.pin.wrong[id] && a.unlockReady(id) }

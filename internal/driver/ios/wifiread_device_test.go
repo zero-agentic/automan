@@ -7,23 +7,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// TestDeviceWiFiReads checks a new session over PINKY_CONN ("wifi" most
+// TestDeviceWiFiReads checks a new session over AUTOMAN_CONN ("wifi" most
 // useful): whether its first two reads are complete and how long their
 // walks take (raxLimitsWiFi), how long two screenshots take and how big
 // they are (instShot's wait), and the screen's state. It only reads, and
 // logs numbers, not the text. Run it with the phone unlocked on a busy
 // screen (the home screen).
 func TestDeviceWiFiReads(t *testing.T) {
-	conn := os.Getenv("PINKY_CONN")
+	conn := os.Getenv("AUTOMAN_CONN")
 	if conn == "" {
-		t.Skip("PINKY_CONN not set")
+		t.Skip("AUTOMAN_CONN not set")
 	}
 	ctx := ctxFor(t, 3*time.Minute)
 	t0 := time.Now()
-	d, err := Open(ctx, driver.Info{ID: os.Getenv("PINKY_DEVICE"), Platform: driver.IOS, Connection: conn})
+	d, err := Open(ctx, driver.Info{ID: os.Getenv("AUTOMAN_DEVICE"), Platform: driver.IOS, Connection: conn})
 	if err != nil {
 		t.Fatal(err)
 	}

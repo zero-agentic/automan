@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // fakeRunner plays a phone for the companion client: the app may or may
@@ -29,7 +29,7 @@ func (f *fakeRunner) Shell(_ context.Context, cmd string) (string, error) {
 	switch {
 	case strings.HasPrefix(cmd, "dumpsys package "):
 		if f.installed {
-			return "Packages:\n  Package [app.pinky.companion]\n    versionName=0.1.0\n", nil
+			return "Packages:\n  Package [app.automan.companion]\n    versionName=0.1.0\n", nil
 		}
 		return "", nil
 	case cmd == "settings get secure enabled_accessibility_services":

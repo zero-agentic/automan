@@ -91,7 +91,7 @@ func smartSpaces(before, after, text string) (fix smartSpaceFix, found, ok bool)
 // cursor over text: one per character as a person sees it. It counts only
 // text whose every code point is a character of its own; ok is false for
 // text with combining marks, emoji sequences, variation selectors, flags,
-// conjoining jamo or CRLF, whose steps Pinky does not count.
+// conjoining jamo or CRLF, whose steps Automan does not count.
 func cursorSteps(text string) (int, bool) {
 	n := 0
 	for _, r := range text {

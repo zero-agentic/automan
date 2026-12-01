@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // ProtocolVersion is the protocol this client speaks. The app reports its
@@ -32,7 +32,7 @@ type Info struct {
 	IdleDisableMS       int64    `json:"idle_disable_ms"`
 	// Claim is who holds the phone (FeatureClaim); nil when it is free.
 	Claim *Claim `json:"claim,omitempty"`
-	// OnPhone: on-phone mode is on, so Pinky on the phone runs tasks and
+	// OnPhone: on-phone mode is on, so Automan on the phone runs tasks and
 	// keeps the service on; a computer leaves it on. Absent before
 	// 2026-11-11.
 	OnPhone bool `json:"on_phone,omitempty"`
@@ -54,7 +54,7 @@ const FeatureDisplays = "displays"
 const FeatureSetTextFallback = "set_text_fallback"
 
 // FeatureGesture means the app plays gestures (Client.Gesture) on the main
-// display: Android must allow it (canPerformGestures), which Pinky for
+// display: Android must allow it (canPerformGestures), which Automan for
 // Android asks for in every build since 2026-11.
 const FeatureGesture = "gesture"
 
@@ -62,12 +62,12 @@ const FeatureGesture = "gesture"
 // and the keyboard's action key (Client.Global).
 const FeatureGlobal = "global"
 
-// FeatureOwnUI means the app refuses gestures on Pinky's own windows and
-// overlays (error code own_ui), and enter in Pinky's own fields.
+// FeatureOwnUI means the app refuses gestures on Automan's own windows and
+// overlays (error code own_ui), and enter in Automan's own fields.
 const FeatureOwnUI = "own_ui"
 
 // FeatureDisplayInput means gestures, segments and global back and enter
-// take a display other than 0 (Android 11 and later): Pinky taps and swipes
+// take a display other than 0 (Android 11 and later): Automan taps and swipes
 // on its background display through the app on phones that drop what adb
 // injects there.
 const FeatureDisplayInput = "display_input"

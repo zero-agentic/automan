@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // workDevice is a demo phone that hears whether an agent works on it, as
-// Android's driver does for Pinky on the phone.
+// Android's driver does for Automan on the phone.
 type workDevice struct {
 	*demo.Device
 	mu    sync.Mutex

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-var testEntry = object{{"command", "/Applications/Pinky.app/Contents/MacOS/Pinky"}, {"args", []string{"mcp"}}}
+var testEntry = object{{"command", "/Applications/Automan.app/Contents/MacOS/Automan"}, {"args", []string{"mcp"}}}
 
 func TestSetJSONMember(t *testing.T) {
 	cases := []struct {
@@ -13,7 +13,7 @@ func TestSetJSONMember(t *testing.T) {
 	}{{
 		name: "empty file",
 		in:   "",
-		want: "{\n  \"mcpServers\": {\n    \"pinky\": {\n      \"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+		want: "{\n  \"mcpServers\": {\n    \"automan\": {\n      \"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
 	}, {
 		name: "other servers, comments and a trailing comma stay",
 		in: `{
@@ -28,8 +28,8 @@ func TestSetJSONMember(t *testing.T) {
   // My servers
   "mcpServers": {
     "github": { "command": "gh-mcp", "args": [] }, // keep me
-    "pinky": {
-      "command": "/Applications/Pinky.app/Contents/MacOS/Pinky",
+    "automan": {
+      "command": "/Applications/Automan.app/Contents/MacOS/Automan",
       "args": [
         "mcp"
       ]
@@ -41,35 +41,35 @@ func TestSetJSONMember(t *testing.T) {
 	}, {
 		name: "no mcpServers yet, four spaces",
 		in:   "{\n    \"preferences\": {\n        \"x\": true\n    }\n}\n",
-		want: "{\n    \"preferences\": {\n        \"x\": true\n    },\n    \"mcpServers\": {\n        \"pinky\": {\n            \"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\n            \"args\": [\n                \"mcp\"\n            ]\n        }\n    }\n}\n",
+		want: "{\n    \"preferences\": {\n        \"x\": true\n    },\n    \"mcpServers\": {\n        \"automan\": {\n            \"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\n            \"args\": [\n                \"mcp\"\n            ]\n        }\n    }\n}\n",
 	}, {
 		name: "an empty mcpServers",
 		in:   "{\n\t\"mcpServers\": {}\n}",
-		want: "{\n\t\"mcpServers\": {\n\t\t\"pinky\": {\n\t\t\t\"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\n\t\t\t\"args\": [\n\t\t\t\t\"mcp\"\n\t\t\t]\n\t\t}\n\t}\n}",
+		want: "{\n\t\"mcpServers\": {\n\t\t\"automan\": {\n\t\t\t\"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\n\t\t\t\"args\": [\n\t\t\t\t\"mcp\"\n\t\t\t]\n\t\t}\n\t}\n}",
 	}, {
 		name: "replaces the old entry only",
-		in:   "{\n  \"mcpServers\": {\n    \"pinky\": {\"command\": \"pinky\", \"args\": [\"mcp\"]},\n    \"other\": {\"command\": \"x\"}\n  }\n}\n",
-		want: "{\n  \"mcpServers\": {\n    \"pinky\": {\n      \"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\n      \"args\": [\n        \"mcp\"\n      ]\n    },\n    \"other\": {\"command\": \"x\"}\n  }\n}\n",
+		in:   "{\n  \"mcpServers\": {\n    \"automan\": {\"command\": \"automan\", \"args\": [\"mcp\"]},\n    \"other\": {\"command\": \"x\"}\n  }\n}\n",
+		want: "{\n  \"mcpServers\": {\n    \"automan\": {\n      \"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\n      \"args\": [\n        \"mcp\"\n      ]\n    },\n    \"other\": {\"command\": \"x\"}\n  }\n}\n",
 	}, {
 		name: "one line",
 		in:   `{"mcpServers":{"a":{"command":"x"}}}`,
-		want: `{"mcpServers":{"a":{"command":"x"}, "pinky": {"command": "/Applications/Pinky.app/Contents/MacOS/Pinky", "args": ["mcp"]}}}`,
+		want: `{"mcpServers":{"a":{"command":"x"}, "automan": {"command": "/Applications/Automan.app/Contents/MacOS/Automan", "args": ["mcp"]}}}`,
 	}, {
 		name: "one line, empty",
 		in:   `{"mcpServers":{}}`,
-		want: `{"mcpServers":{"pinky": {"command": "/Applications/Pinky.app/Contents/MacOS/Pinky", "args": ["mcp"]}}}`,
+		want: `{"mcpServers":{"automan": {"command": "/Applications/Automan.app/Contents/MacOS/Automan", "args": ["mcp"]}}}`,
 	}, {
 		name: "Windows line ends and a byte order mark",
 		in:   "\xef\xbb\xbf{\r\n  \"mcpServers\": {\r\n    \"a\": {}\r\n  }\r\n}\r\n",
-		want: "\xef\xbb\xbf{\r\n  \"mcpServers\": {\r\n    \"a\": {},\r\n    \"pinky\": {\r\n      \"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\r\n      \"args\": [\r\n        \"mcp\"\r\n      ]\r\n    }\r\n  }\r\n}\r\n",
+		want: "\xef\xbb\xbf{\r\n  \"mcpServers\": {\r\n    \"a\": {},\r\n    \"automan\": {\r\n      \"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\r\n      \"args\": [\r\n        \"mcp\"\r\n      ]\r\n    }\r\n  }\r\n}\r\n",
 	}, {
 		name: "comments alone",
 		in:   "// written by hand\n",
-		want: "// written by hand\n{\n  \"mcpServers\": {\n    \"pinky\": {\n      \"command\": \"/Applications/Pinky.app/Contents/MacOS/Pinky\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
+		want: "// written by hand\n{\n  \"mcpServers\": {\n    \"automan\": {\n      \"command\": \"/Applications/Automan.app/Contents/MacOS/Automan\",\n      \"args\": [\n        \"mcp\"\n      ]\n    }\n  }\n}\n",
 	}}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, err := setJSONMember([]byte(tc.in), []string{"mcpServers"}, "pinky", testEntry)
+			out, err := setJSONMember([]byte(tc.in), []string{"mcpServers"}, "automan", testEntry)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +77,7 @@ func TestSetJSONMember(t *testing.T) {
 				t.Errorf("got\n%s\nwant\n%s", out, tc.want)
 			}
 			// Setting it again changes nothing.
-			again, err := setJSONMember(out, []string{"mcpServers"}, "pinky", testEntry)
+			again, err := setJSONMember(out, []string{"mcpServers"}, "automan", testEntry)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,12 +94,12 @@ func TestSetJSONMemberRefuses(t *testing.T) {
 		"unclosed comment":   `{"mcpServers": {} /* `,
 		"not an object":      `["mcpServers"]`,
 		"servers not object": `{"mcpServers": []}`,
-		"twice":              `{"mcpServers": {"pinky": {}, "pinky": {}}}`,
+		"twice":              `{"mcpServers": {"automan": {}, "automan": {}}}`,
 		"text after":         `{} {}`,
 		"bad literal":        `{"a": tru}`,
 		"line in string":     "{\"a\": \"x\ny\"}",
 	} {
-		if out, err := setJSONMember([]byte(in), []string{"mcpServers"}, "pinky", testEntry); err == nil {
+		if out, err := setJSONMember([]byte(in), []string{"mcpServers"}, "automan", testEntry); err == nil {
 			t.Errorf("%s: changed %q into %q", name, in, out)
 		}
 	}
@@ -111,31 +111,31 @@ func TestDeleteJSONMember(t *testing.T) {
 		changed        bool
 	}{{
 		name: "last of several",
-		in:   "{\n  \"mcpServers\": {\n    \"a\": {\"command\": \"x\"},\n    \"pinky\": {\n      \"command\": \"p\"\n    }\n  }\n}\n",
+		in:   "{\n  \"mcpServers\": {\n    \"a\": {\"command\": \"x\"},\n    \"automan\": {\n      \"command\": \"p\"\n    }\n  }\n}\n",
 		want: "{\n  \"mcpServers\": {\n    \"a\": {\"command\": \"x\"}\n  }\n}\n", changed: true,
 	}, {
 		name: "first, with comments",
-		in:   "{\n  \"mcpServers\": {\n    // Pinky\n    \"pinky\": {\"command\": \"p\"},\n    \"a\": {\"command\": \"x\"} // a\n  }\n}\n",
-		want: "{\n  \"mcpServers\": {\n    // Pinky\n    \"a\": {\"command\": \"x\"} // a\n  }\n}\n", changed: true,
+		in:   "{\n  \"mcpServers\": {\n    // Automan\n    \"automan\": {\"command\": \"p\"},\n    \"a\": {\"command\": \"x\"} // a\n  }\n}\n",
+		want: "{\n  \"mcpServers\": {\n    // Automan\n    \"a\": {\"command\": \"x\"} // a\n  }\n}\n", changed: true,
 	}, {
 		name: "the only one",
-		in:   "{\n  \"mcpServers\": {\n    \"pinky\": {\"command\": \"p\"}\n  }\n}\n",
+		in:   "{\n  \"mcpServers\": {\n    \"automan\": {\"command\": \"p\"}\n  }\n}\n",
 		want: "{\n  \"mcpServers\": {\n  }\n}\n", changed: true,
 	}, {
 		name: "one line, last",
-		in:   `{"mcpServers": {"a": 1, "pinky": {"command": "p"}}}`,
+		in:   `{"mcpServers": {"a": 1, "automan": {"command": "p"}}}`,
 		want: `{"mcpServers": {"a": 1 }}`, changed: true,
 	}, {
 		name: "one line, first",
-		in:   `{"mcpServers": {"pinky": {"command": "p"}, "a": 1}}`,
+		in:   `{"mcpServers": {"automan": {"command": "p"}, "a": 1}}`,
 		want: `{"mcpServers": {"a": 1}}`, changed: true,
 	}, {
 		name: "trailing comma kept",
-		in:   "{\n  \"mcpServers\": {\n    \"a\": 1,\n    \"pinky\": 2,\n  },\n}\n",
+		in:   "{\n  \"mcpServers\": {\n    \"a\": 1,\n    \"automan\": 2,\n  },\n}\n",
 		want: "{\n  \"mcpServers\": {\n    \"a\": 1,\n  },\n}\n", changed: true,
 	}, {
 		name: "Windows line ends",
-		in:   "{\r\n  \"mcpServers\": {\r\n    \"a\": 1,\r\n    \"pinky\": 2\r\n  }\r\n}\r\n",
+		in:   "{\r\n  \"mcpServers\": {\r\n    \"a\": 1,\r\n    \"automan\": 2\r\n  }\r\n}\r\n",
 		want: "{\r\n  \"mcpServers\": {\r\n    \"a\": 1\r\n  }\r\n}\r\n", changed: true,
 	}, {
 		name: "not there",
@@ -150,7 +150,7 @@ func TestDeleteJSONMember(t *testing.T) {
 	}}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, changed, err := deleteJSONMember([]byte(tc.in), []string{"mcpServers"}, "pinky")
+			out, changed, err := deleteJSONMember([]byte(tc.in), []string{"mcpServers"}, "automan")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -159,7 +159,7 @@ func TestDeleteJSONMember(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := deleteJSONMember([]byte(`{"mcpServers": {"pinky": 1`), []string{"mcpServers"}, "pinky"); err == nil {
+	if _, _, err := deleteJSONMember([]byte(`{"mcpServers": {"automan": 1`), []string{"mcpServers"}, "automan"); err == nil {
 		t.Error("deleted from a broken file")
 	}
 }
@@ -167,19 +167,19 @@ func TestDeleteJSONMember(t *testing.T) {
 func TestSetJSONMemberTopLevel(t *testing.T) {
 	// Some agents keep servers under two keys ("amp.mcpServers" is one
 	// key) or at the top: the path may be empty.
-	out, err := setJSONMember([]byte("{\n  \"a\": 1\n}\n"), nil, "pinky", 2)
+	out, err := setJSONMember([]byte("{\n  \"a\": 1\n}\n"), nil, "automan", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "{\n  \"a\": 1,\n  \"pinky\": 2\n}\n"; string(out) != want {
+	if want := "{\n  \"a\": 1,\n  \"automan\": 2\n}\n"; string(out) != want {
 		t.Errorf("got %q, want %q", out, want)
 	}
-	out, err = setJSONMember([]byte("{}"), []string{"context_servers", "x"}, "pinky", 2)
+	out, err = setJSONMember([]byte("{}"), []string{"context_servers", "x"}, "automan", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	v, _ := readJSONC(out)
-	if got, ok := lookup(v, "context_servers", "x", "pinky"); !ok || got.(interface{ String() string }).String() != "2" {
+	if got, ok := lookup(v, "context_servers", "x", "automan"); !ok || got.(interface{ String() string }).String() != "2" {
 		t.Errorf("nested paths: %s", out)
 	}
 }

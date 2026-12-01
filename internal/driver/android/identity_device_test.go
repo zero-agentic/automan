@@ -15,25 +15,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // TestEmulatorIdentity checks the identity marks (identity.go) against a
 // real adb server and an emulator reached over the network: a TCP proxy on
 // one of the computer's network addresses stands in for a phone on Wi-Fi
-// (a connection on this computer needs no check). It covers a phone Pinky
+// (a connection on this computer needs no check). It covers a phone Automan
 // has not used, the first check of a known one, the guard after adb made
 // the connection again in place to a device without the mark (the
 // emulator with its mark removed, as a reset phone or another device), and
 // trusting it again. It removes its mark and its connection afterwards.
 //
-//	PINKY_EMULATOR=emulator-5690 [ANDROID_ADB_SERVER_PORT=5099]
+//	AUTOMAN_EMULATOR=emulator-5690 [ANDROID_ADB_SERVER_PORT=5099]
 func TestEmulatorIdentity(t *testing.T) {
-	emu := os.Getenv("PINKY_EMULATOR")
+	emu := os.Getenv("AUTOMAN_EMULATOR")
 	n, err := strconv.Atoi(strings.TrimPrefix(emu, "emulator-"))
 	if !strings.HasPrefix(emu, "emulator-") || err != nil {
-		t.Skip("PINKY_EMULATOR=emulator-<port> names the emulator to use")
+		t.Skip("AUTOMAN_EMULATOR=emulator-<port> names the emulator to use")
 	}
 	ip := lanAddr()
 	if ip == "" {
@@ -86,7 +86,7 @@ func TestEmulatorIdentity(t *testing.T) {
 	id := in.ID
 	t.Logf("%s over the network: %s, %s/%s", id, addr, in.State, in.Setup)
 	if in.State != driver.StateNeedsSetup || in.Setup != driver.SetupConfirmWiFi {
-		t.Fatalf("a phone Pinky has not used: %s/%s (%s)", in.State, in.Setup, in.Detail)
+		t.Fatalf("a phone Automan has not used: %s/%s (%s)", in.State, in.Setup, in.Detail)
 	}
 
 	p.UseOverWiFi(id)
@@ -112,7 +112,7 @@ func TestEmulatorIdentity(t *testing.T) {
 	})
 
 	// The phone loses its mark, and adb makes the connection again in
-	// place: what answers now is not the phone Pinky set up.
+	// place: what answers now is not the phone Automan set up.
 	before, _ := p.ids.watch.entry(addr)
 	st, _ := p.ids.watch.stamp(addr)
 	if _, err := c.Shell(ctx, emu, "rm -f "+markPath); err != nil {

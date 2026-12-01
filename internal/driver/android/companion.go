@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // The companion app (android/companion) gives a 30 ms element tree, events,
@@ -36,10 +36,10 @@ import (
 // backstop: the owner decided on 2026-11-12 that it stays on, rather than
 // have the person turn it on again before every task.
 //
-// Pinky on the phone (on-phone mode) runs tasks of its own. While an agent
+// Automan on the phone (on-phone mode) runs tasks of its own. While an agent
 // works, the driver claims the phone on its event subscription (held), so
 // that the phone's own tasks wait and its pill says a computer is using
-// it; the agent's calls fail with driver.BusyError while Pinky on the phone
+// it; the agent's calls fail with driver.BusyError while Automan on the phone
 // holds it, and with driver.ErrStoppedOnPhone once the person pressed Stop
 // there. A service that on-phone mode keeps on stays on. Apps from before
 // claims (2026-11-12) work as before.
@@ -98,7 +98,7 @@ type companionLink struct {
 	sub     *companion.Subscription
 	stop    context.CancelFunc // ends the subscription's context
 	// claimed: the subscription holds the phone for the agent
-	// (FeatureClaim), so Pinky on the phone does not start a task meanwhile.
+	// (FeatureClaim), so Automan on the phone does not start a task meanwhile.
 	// busy is who held it at the last try, at busyAt.
 	claimed bool
 	busy    *driver.BusyError
@@ -213,7 +213,7 @@ func (d *Device) companionOnLocked(ctx context.Context) error {
 		}
 		if settingIgnored(err) {
 			if !k.manual {
-				d.cfg.logf("android: %s: the phone did not keep Pinky's change to its accessibility settings; only the person can turn the companion's service on", d.info.ID)
+				d.cfg.logf("android: %s: the phone did not keep Automan's change to its accessibility settings; only the person can turn the companion's service on", d.info.ID)
 			}
 			d.setManualLocked(true)
 		}
@@ -241,7 +241,7 @@ func (d *Device) companionOnLocked(ctx context.Context) error {
 	}
 	if k.manual {
 		// The person turned it on, on a phone where only they can: it
-		// stays on after the task, also once Pinky is gone.
+		// stays on after the task, also once Automan is gone.
 		d.keepOn(ctx, k.client)
 	}
 	k.on = true
@@ -258,7 +258,7 @@ func (d *Device) companionOnLocked(ctx context.Context) error {
 	return nil
 }
 
-// newCompanion returns a client for the build of the companion this Pinky
+// newCompanion returns a client for the build of the companion this Automan
 // carries.
 func (d *Device) newCompanion() *companion.Client {
 	return companion.NewFor(d.companionRunner(), companionApp())
@@ -370,9 +370,9 @@ func (d *Device) acting(ctx context.Context) error {
 }
 
 // held makes sure the phone is the agent's while one works on it: it
-// claims the phone on the event subscription, so that Pinky on the phone
+// claims the phone on the event subscription, so that Automan on the phone
 // waits and shows that a computer is using it. It returns a
-// *driver.BusyError while Pinky on the phone (or another computer) holds
+// *driver.BusyError while Automan on the phone (or another computer) holds
 // it, and driver.ErrStoppedOnPhone once the person stopped the task there.
 // Without an app that takes claims, or while no agent works (the person
 // unlocking the phone from the computer), it lets everything through, as
@@ -450,7 +450,7 @@ func (d *Device) claimLocked(ctx context.Context) error {
 }
 
 // releaseLocked gives the phone back as the agent stops working, so that
-// Pinky on the phone may start a task before the service rests.
+// Automan on the phone may start a task before the service rests.
 func (d *Device) releaseLocked() {
 	k := &d.comp
 	k.busy = nil
@@ -472,7 +472,7 @@ func (d *Device) releaseLocked() {
 }
 
 // quietLocked turns the service off when it is on although no agent works
-// and no client uses it: Pinky until 2026-11-08 kept it on for good once
+// and no client uses it: Automan until 2026-11-08 kept it on for good once
 // installed. One that another client uses, or that the phone does not let
 // the computer turn off, stays on, and so does one the person turned on on
 // a phone where only they can (manual).
@@ -505,7 +505,7 @@ func (d *Device) quietLocked() {
 		d.cfg.logf("android: %s: turning off the companion's service, which was on with no agent working: %v", d.info.ID, err)
 		return
 	}
-	d.cfg.logf("android: %s: turned off the companion's service, which was on with no agent working; Pinky turns it on only while an agent works", d.info.ID)
+	d.cfg.logf("android: %s: turned off the companion's service, which was on with no agent working; Automan turns it on only while an agent works", d.info.ID)
 }
 
 // closeCompanion turns the companion off for good, when the device closes.
@@ -697,9 +697,9 @@ func (d *Device) companionOffLocked(why string) {
 
 // disableLocked ends the subscription and turns the service off: exactly
 // as Enable found the setting when the driver turned it on, or by removing
-// only Pinky's entry when it was on already (an older Pinky kept it on for
+// only Automan's entry when it was on already (an older Automan kept it on for
 // good, or another client turned it on for its reads). One that another
-// client still uses stays on: several drivers (two Pinky processes, Pinky
+// client still uses stays on: several drivers (two Automan processes, Automan
 // and androidctl) may share it, and the last to leave turns it off. On a
 // phone where only the person can turn it on (manual), one they turned on
 // stays on too.
@@ -743,7 +743,7 @@ func (d *Device) disableLocked() {
 }
 
 // companionKept says why the service stays on although the driver is done
-// with it, or "": on-phone mode is on (Pinky on the phone keeps it on, and
+// with it, or "": on-phone mode is on (Automan on the phone keeps it on, and
 // turning it off would turn that mode off too), or another client uses it.
 func companionKept(ctx context.Context, c *companion.Client) string {
 	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -753,7 +753,7 @@ func companionKept(ctx context.Context, c *companion.Client) string {
 	case err != nil:
 		return ""
 	case info.OnPhone:
-		return "Pinky on the phone keeps the companion on (on-phone mode)"
+		return "Automan on the phone keeps the companion on (on-phone mode)"
 	case companionPeers(ctx, c):
 		return "another client is using the companion"
 	}
@@ -827,7 +827,7 @@ func (d *Device) useManuals(s *manualStore) {
 }
 
 // setManualLocked notes whether the phone ignores the driver's change to
-// its accessibility settings, and keeps it across Pinky's restarts.
+// its accessibility settings, and keeps it across Automan's restarts.
 func (d *Device) setManualLocked(manual bool) {
 	d.comp.manual = manual
 	d.manuals.set(d.Info().ID, manual)
@@ -853,8 +853,8 @@ func settingIgnored(err error) bool {
 
 // companionManualWords say, for an agent, why the service is off on a
 // phone where only the person can turn it on.
-const companionManualWords = "this phone does not let Pinky turn on Pinky's accessibility service over USB debugging; " +
-	"the person can turn on Pinky in the phone's accessibility settings by hand"
+const companionManualWords = "this phone does not let Automan turn on Automan's accessibility service over USB debugging; " +
+	"the person can turn on Automan in the phone's accessibility settings by hand"
 
 var _ driver.WorkWatcher = (*Device)(nil)
 
@@ -901,7 +901,7 @@ func (d *Device) observeCompanion(ctx context.Context, c *companion.Client) (*sc
 			}
 		}
 	}
-	// Pinky on the phone's own pill and approval card, which on-phone mode
+	// Automan on the phone's own pill and approval card, which on-phone mode
 	// shows while the agent holds the phone, lie over the app: a tap there
 	// lands on them.
 	s.Covered = append(s.Covered, read.OverlaysOf(c.App().Package)...)

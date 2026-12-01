@@ -16,7 +16,7 @@ import (
 
 // An APK's signer: the certificate of the APK Signature Scheme v3 or v2
 // block (source.android.com/docs/security/features/apksigning), or of the
-// JAR signature (v1) for APKs signed only that way. Pinky does not verify
+// JAR signature (v1) for APKs signed only that way. Automan does not verify
 // the signature; the phone does when it installs. The certificate only
 // names the signer for the person, and tells one signer from another.
 
@@ -229,7 +229,7 @@ func readEntry(f *zip.File, max int64) ([]byte, error) {
 }
 
 // Text names the certificate for people: its name and the start of its
-// SHA-256, "Pinky Test (292579aa)".
+// SHA-256, "Automan Test (83f5df35)".
 func (c Cert) Text() string {
 	short := c.SHA256
 	if len(short) > 8 {

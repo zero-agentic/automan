@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Background displays (round three, decision 3): with background on for a
@@ -166,7 +166,7 @@ func (g *Gateway) openBackground(ctx context.Context, l *lease, b driver.Backgro
 	defer g.mu.Unlock()
 	if err != nil {
 		l.bgOff = true
-		l.bgNote = joinNote(l.bgNote, fmt.Sprintf("Pinky could not open a background display on %s (%v), so the task runs on the phone's own screen.", d.name(), err))
+		l.bgNote = joinNote(l.bgNote, fmt.Sprintf("Automan could not open a background display on %s (%v), so the task runs on the phone's own screen.", d.name(), err))
 		g.log.Warn("background display", "device", d.id, "err", err)
 		return
 	}

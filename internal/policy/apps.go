@@ -7,7 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 //go:embed apps.yaml
@@ -56,7 +56,7 @@ type Apps struct {
 	excluded map[string]bool
 }
 
-// BundledApps returns the table that ships with Pinky.
+// BundledApps returns the table that ships with Automan.
 func BundledApps() *Apps {
 	var m map[string]CategoryEntries
 	if err := yaml.Unmarshal(bundledAppsYAML, &m); err != nil {
@@ -168,9 +168,9 @@ func appendUnique(list []string, s string) []string {
 	return append(list, s)
 }
 
-var appsTemplate = []byte(`# App categories for Pinky's rules.
+var appsTemplate = []byte(`# App categories for Automan's rules.
 #
-# Pinky ships a table of apps by category (finance, passwords, messaging,
+# Automan ships a table of apps by category (finance, passwords, messaging,
 # social, stores, browsers, phone, settings, system). This file adds to it
 # and takes entries out; the bundled table keeps getting updates.
 #

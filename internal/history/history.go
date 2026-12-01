@@ -23,7 +23,7 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // schemaVersion is stored in PRAGMA user_version. Version 2 added the
@@ -186,7 +186,7 @@ type Store struct {
 	mu         sync.RWMutex // held for writing during Wipe and Prune
 }
 
-// Open opens or creates the store in dir: dir/pinky.db and dir/media/.
+// Open opens or creates the store in dir: dir/automan.db and dir/media/.
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -195,7 +195,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(media, 0o700); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(dir, "pinky.db")
+	path := filepath.Join(dir, "automan.db")
 	dsn := path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -262,7 +262,7 @@ func NewID(prefix string) string {
 	return prefix + hex.EncodeToString(b[:])
 }
 
-// Device is a phone Pinky has seen.
+// Device is a phone Automan has seen.
 type Device struct {
 	ID, Platform, Name, Model, OSVersion, Backend, PairingRef string
 	LastSeen                                                  time.Time
@@ -391,7 +391,7 @@ func (s *Store) SaveTask(ctx context.Context, t Task) error {
 }
 
 // EndUnfinished ends the tasks and sessions that have no end: the ones
-// that ran when the Pinky before this one crashed or was killed, which the
+// that ran when the Automan before this one crashed or was killed, which the
 // history would otherwise show running for ever. A task ends at the end of
 // its last step (when it started, without one) with state and outcome; a
 // session ends when its last task did (when it started, without one) with
@@ -431,7 +431,7 @@ func (s *Store) EndUnfinished(ctx context.Context, state, outcome, reason, withd
 
 // EndAllowedSteps gives the steps that still have the status waiting,
 // though the person allowed them (their approval has one of the decisions
-// allowed), the status unsure: the Pinky before this one crashed or was
+// allowed), the status unsure: the Automan before this one crashed or was
 // killed while it ran them, and nobody knows whether they happened. It
 // returns how many. For a gateway's start, as EndUnfinished.
 func (s *Store) EndAllowedSteps(ctx context.Context, waiting, unsure string, allowed ...string) (int, error) {

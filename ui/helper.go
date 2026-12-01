@@ -8,16 +8,16 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Installing the Pinky helper (WebDriverAgent) on an iPhone from the
-// window, on a Mac with Xcode: the same install as pinkyctl helper
+// Installing the Automan helper (WebDriverAgent) on an iPhone from the
+// window, on a Mac with Xcode: the same install as automanctl helper
 // install, through the gateway (helperInstaller). Add phone's older
 // iPhones, the checkup, and the Phone screen when the helper is missing
-// or its signature runs out offer it; where Pinky cannot install it (not a
+// or its signature runs out offer it; where Automan cannot install it (not a
 // Mac, no Xcode), they keep their link to how to install it by hand.
 
 // helperTimeout is how long an install from the window may take: Xcode
@@ -31,7 +31,7 @@ const helperTimeout = 20 * time.Minute
 type helperState struct {
 	runs map[string]*helperRun
 	// liteOpen shows the dialog on what to do on the phone named liteName
-	// after Pinky installed its lite app there (liteDialog).
+	// after Automan installed its lite app there (liteDialog).
 	liteOpen bool
 	liteName string
 }
@@ -64,20 +64,20 @@ type helperOpt struct {
 	fit bool
 }
 
-// canInstallHelper reports whether Pinky can install the iPhone helper
+// canInstallHelper reports whether Automan can install the iPhone helper
 // from the window: on a Mac with Xcode.
 func (a *app) canInstallHelper() bool {
 	hi, ok := a.api.(helperInstaller)
 	return ok && hi.CanInstallHelper()
 }
 
-// helperRunning reports whether Pinky installs the helper on the phone id.
+// helperRunning reports whether Automan installs the helper on the phone id.
 func (a *app) helperRunning(id string) bool {
 	r := a.helper.runs[id]
 	return r != nil && r.running
 }
 
-// helperBusy reports whether Pinky installs the helper on any phone:
+// helperBusy reports whether Automan installs the helper on any phone:
 // Xcode installs on one at a time.
 func (a *app) helperBusy() bool {
 	for _, r := range a.helper.runs {
@@ -89,7 +89,7 @@ func (a *app) helperBusy() bool {
 }
 
 // startHelperInstall installs the helper on the phone id, named name in
-// the messages, signed with team ("" lets Pinky choose), in the
+// the messages, signed with team ("" lets Automan choose), in the
 // background; done runs once it is installed.
 func (a *app) startHelperInstall(id, name, team string, done func()) {
 	hi, ok := a.api.(helperInstaller)
@@ -217,7 +217,7 @@ const helperTeamsBar = sp2
 // helperInstall draws the button that installs the helper on the phone
 // id (name in the messages), or the install under way with its step, the
 // teams to choose from, and why the last install failed. It draws nothing
-// and returns false where Pinky cannot install it from the window, so the
+// and returns false where Automan cannot install it from the window, so the
 // caller says how to install it by hand.
 func (a *app) helperInstall(c *mg.Context, id, name string, o helperOpt) bool {
 	r := a.helper.runs[id]
@@ -323,7 +323,7 @@ func (a *app) helperInstall(c *mg.Context, id, name string, o helperOpt) bool {
 	return true
 }
 
-// helperInstallingPage is the Phone screen's middle while Pinky installs
+// helperInstallingPage is the Phone screen's middle while Automan installs
 // the helper on the phone: the phone is let go of meanwhile, and looked
 // for again after.
 func (a *app) helperInstallingPage(c *mg.Context, d gateway.DeviceView) {
@@ -335,9 +335,9 @@ func (a *app) helperInstallingPage(c *mg.Context, d gateway.DeviceView) {
 	})
 }
 
-// LocalDevVPN, which Pinky's lite iPhone app needs on the phone, and the
+// LocalDevVPN, which Automan's lite iPhone app needs on the phone, and the
 // addresses to give it there: as internal/driver/ios says them on the
-// command line (LocalDevVPNStore and the rest) and Pinky on the iPhone
+// command line (LocalDevVPNStore and the rest) and Automan on the iPhone
 // shows them (ios/app/App/LocalDevVPN.swift).
 const (
 	localDevVPNStore    = "https://apps.apple.com/app/localdevvpn/id6755608044"
@@ -345,10 +345,10 @@ const (
 	localDevVPNDeviceIP = "10.7.0.1/32"
 )
 
-// liteDialog says what to do on the phone after Pinky installed its lite
+// liteDialog says what to do on the phone after Automan installed its lite
 // app there (driver.HelperLite): install LocalDevVPN from the App Store,
-// give it Pinky's addresses and connect it. Pinky on this computer needs
-// none of it; Pinky on the iPhone needs it to run tasks by itself.
+// give it Automan's addresses and connect it. Automan on this computer needs
+// none of it; Automan on the iPhone needs it to run tasks by itself.
 func (a *app) liteDialog(c *mg.Context) {
 	st := &a.helper
 	if !st.liteOpen {

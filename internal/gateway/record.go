@@ -5,10 +5,10 @@ import (
 	"image"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // reasonTookOver withdraws approvals when the person takes over.

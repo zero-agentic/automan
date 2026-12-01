@@ -1,6 +1,6 @@
 //go:build !windows
 
-// Pinky runs its own usbmuxd on Linux and Windows (netmux.go); these
+// Automan runs its own usbmuxd on Linux and Windows (netmux.go); these
 // tests serve it on a Unix socket in /tmp, which Windows does not have.
 
 package netmux
@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
 	"howett.net/plist"
 )
 
@@ -394,7 +394,7 @@ func TestMuxLeavesTheUpstreamsNetworkPhones(t *testing.T) {
 // arch), with no phone on a cable, so the system's usbmuxd is not running:
 // lockdown does not answer and the records lapse. The list through the Mux
 // keeps the phone all along; on arch it came back empty (EOF) 8 s into
-// such a drop, and Pinky closed its session on the iPad.
+// such a drop, and Automan closed its session on the iPad.
 func TestMuxKeepsAPhoneThroughABlip(t *testing.T) {
 	dir := shortDir(t)
 	up := startUpstream(t, dir)

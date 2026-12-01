@@ -8,9 +8,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // lumaYUV is a w×h picture in NV12, in grays luma gives.

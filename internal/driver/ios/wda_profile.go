@@ -8,29 +8,29 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 
 // The WebDriverAgent helper is an app the person signs with their own Apple
 // ID, and the provisioning profile it is signed with runs out: 7 days after
 // Xcode installed it with a free Apple ID, a year with a paid developer
-// account. iOS then no longer starts it, and Pinky could only say that the
-// helper did not start. So Pinky reads when the profile runs out from the
+// account. iOS then no longer starts it, and Automan could only say that the
+// helper did not start. So Automan reads when the profile runs out from the
 // list of provisioning profiles installed on the phone (misagent's CopyAll,
 // which only reads), reminds the person driver.HelperReminder before
 // (Info.HelperExpires), and once it has run out lists the phone as needing
 // the helper installed again (driver.SetupInstallHelper).
 
 // misagentService lists, installs and removes the phone's provisioning
-// profiles; Pinky only lists them.
+// profiles; Automan only lists them.
 const misagentService = "com.apple.misagent"
 
 // profileTimeout bounds reading the phone's profiles.
 const profileTimeout = 10 * time.Second
 
-// provisioningProfile is what Pinky reads of a provisioning profile.
+// provisioningProfile is what Automan reads of a provisioning profile.
 type provisioningProfile struct {
 	Name       string
 	UUID       string
@@ -181,7 +181,7 @@ func copyProfiles(c plistConn) ([][]byte, error) {
 }
 
 // parseProfile reads a provisioning profile: the property list its CMS
-// signed message carries. The signature is not checked; Pinky only wants
+// signed message carries. The signature is not checked; Automan only wants
 // the dates.
 func parseProfile(b []byte) (provisioningProfile, error) {
 	content, err := signedContent(b)
@@ -414,7 +414,7 @@ func (p *Provider) readHelper(ctx context.Context, e goios.DeviceEntry, r wdaRun
 
 // withHelper finishes inspecting a phone driven through the helper: when
 // its provisioning profile runs out, and, once it has, that the helper
-// must be installed again. A profile Pinky cannot read changes nothing.
+// must be installed again. A profile Automan cannot read changes nothing.
 func (p *Provider) withHelper(ctx context.Context, e goios.DeviceEntry, info driver.Info, r wdaRunner) driver.Info {
 	exp, err := p.readHelper(ctx, e, r)
 	now := p.clock()
@@ -426,17 +426,17 @@ func (p *Provider) withHelper(ctx context.Context, e goios.DeviceEntry, info dri
 	p.mu.Unlock()
 	switch {
 	case err != nil:
-		p.logger().Info("iphone: could not read the provisioning profile of Pinky on the iPhone", "device", info.ID, "helper", r.BundleID, "err", err)
+		p.logger().Info("iphone: could not read the provisioning profile of Automan on the iPhone", "device", info.ID, "helper", r.BundleID, "err", err)
 		return info
 	case exp.IsZero():
-		p.logger().Info("iphone: no provisioning profile on the phone grants Pinky on the iPhone", "device", info.ID, "helper", r.BundleID)
+		p.logger().Info("iphone: no provisioning profile on the phone grants Automan on the iPhone", "device", info.ID, "helper", r.BundleID)
 		kind, _ := pathFor(parseVersion(info.OSVersion))
 		if kind == pathLockdownWDA {
 			return wdaExternalSetup(info, kind)
 		}
 		return info
 	}
-	p.logger().Info("iphone: the provisioning profile of Pinky on the iPhone", "device", info.ID, "helper", r.BundleID, "expires", exp.Local().Format(time.RFC3339))
+	p.logger().Info("iphone: the provisioning profile of Automan on the iPhone", "device", info.ID, "helper", r.BundleID, "expires", exp.Local().Format(time.RFC3339))
 	info.HelperExpires = exp
 	if !now.Before(exp) {
 		info.State, info.Setup, info.Detail = driver.StateNeedsSetup, driver.SetupInstallHelper, helperExpired(exp)
@@ -482,7 +482,7 @@ func (p *Provider) helperStill(ctx context.Context, e goios.DeviceEntry, k known
 			}
 			p.mu.Unlock()
 			if !exp.IsZero() {
-				p.logger().Info("iphone: the provisioning profile of Pinky on the iPhone changed", "device", id, "helper", h.runner.BundleID, "expires", exp.Local().Format(time.RFC3339))
+				p.logger().Info("iphone: the provisioning profile of Automan on the iPhone changed", "device", id, "helper", h.runner.BundleID, "expires", exp.Local().Format(time.RFC3339))
 			}
 			k.info.HelperExpires = exp
 		}
@@ -519,8 +519,8 @@ func (d *WDADevice) helperExpires(ctx context.Context) (time.Time, error) {
 
 // helperExpired says that the helper's profile ran out.
 func helperExpired(exp time.Time) string {
-	return "The provisioning profile of Pinky on the iPhone ran out on " + helperDate(exp) +
-		", so iOS no longer starts it. Install it again on a Mac with Xcode, with Install again in Pinky's window or pinkyctl helper install (docs/notes/ios.md, \"Installing Pinky on the iPhone\"); with a free Apple ID it lasts 7 days."
+	return "The provisioning profile of Automan on the iPhone ran out on " + helperDate(exp) +
+		", so iOS no longer starts it. Install it again on a Mac with Xcode, with Install again in Automan's window or automanctl helper install (docs/notes/ios.md, \"Installing Automan on the iPhone\"); with a free Apple ID it lasts 7 days."
 }
 
 // helperDate writes when a profile runs out, in the computer's time zone.

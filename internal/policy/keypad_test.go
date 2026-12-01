@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // keypad lays out a phone keypad's keys, 1-9 then left, 0, right, in a

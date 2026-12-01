@@ -3,7 +3,7 @@ package demo
 import (
 	"context"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // vitals is a demo phone's battery and storage. It starts at 82 % on

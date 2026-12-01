@@ -295,8 +295,8 @@ func TestRunStopForgetsRecord(t *testing.T) {
 	}
 }
 
-// TestWDACloseEndsLeftover: a runner an earlier Pinky started and this one
-// took over ends when the device closes; one Pinky did not start is left.
+// TestWDACloseEndsLeftover: a runner an earlier Automan started and this one
+// took over ends when the device closes; one Automan did not start is left.
 func TestWDACloseEndsLeftover(t *testing.T) {
 	srv := httptest.NewServer(&fakeWDA{})
 	defer srv.Close()
@@ -318,7 +318,7 @@ func TestWDACloseEndsLeftover(t *testing.T) {
 	d = &WDADevice{c: newWDAURL(srv.URL, ""), entry: goios.DeviceEntry{Address: "usb"}}
 	d.Close()
 	if len(f.opened) != 0 || !f.running(300) {
-		t.Fatal("ended a runner Pinky did not start")
+		t.Fatal("ended a runner Automan did not start")
 	}
 }
 
@@ -344,7 +344,7 @@ func TestProviderCloseStopsWaits(t *testing.T) {
 }
 
 // TestAdoptLeftover: a device that took over WDA ends its runner when an
-// earlier Pinky recorded it, and nothing when none did.
+// earlier Automan recorded it, and nothing when none did.
 func TestAdoptLeftover(t *testing.T) {
 	dir := t.TempDir()
 	p := &Provider{RunDir: dir}

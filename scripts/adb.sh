@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the adb that Pinky ships (scripts/dist.sh), from source, so that
+# Builds the adb that Automan ships (scripts/dist.sh), from source, so that
 # people need not install Android's platform tools: AOSP's adb as
 # android-tools (https://github.com/nmeum/android-tools) packages it, the
 # same version as Google's platform-tools, without fastboot and the rest,
@@ -10,9 +10,9 @@
 #
 # Without a second argument it builds for this Mac's processor.
 #
-# - arm64, amd64: macOS 12 and later (Pinky.app's minimum), with the
+# - arm64, amd64: macOS 12 and later (Automan.app's minimum), with the
 #   system's zlib; a Mac with Apple silicon builds the Intel adb too.
-# - windows-amd64 (Pinky's Windows package): a 32-bit adb.exe, as Google's
+# - windows-amd64 (Automan's Windows package): a 32-bit adb.exe, as Google's
 #   is, cross-compiled with Ubuntu 24.04's mingw-w64 in a Docker container.
 #   For USB it loads AOSP's AdbWinApi.dll and AdbWinUsbApi.dll, which go
 #   next to it: the 32-bit ones Google's platform-tools carry, from AOSP's
@@ -161,12 +161,12 @@ windows-amd64 | linux-amd64)
 		exec docker run --rm --platform linux/amd64 \
 			-e ADB_IN_CONTAINER=1 -e INSTALL="$install" -e TARGET="$target" \
 			-e OUT="/out/$(basename "$prefix")" -e OWNER="$(id -u):$(id -g)" \
-			-v "$here/adb.sh:/pinky/adb.sh:ro" -v "$here/adb:/pinky/adb:ro" -v "$(dirname "$prefix"):/out" \
+			-v "$here/adb.sh:/automan/adb.sh:ro" -v "$here/adb:/automan/adb:ro" -v "$(dirname "$prefix"):/out" \
 			"$image" sh -c '
 				set -e
 				sh -c "$INSTALL"
 				status=0
-				sh /pinky/adb.sh "$OUT" "$TARGET" || status=$?
+				sh /automan/adb.sh "$OUT" "$TARGET" || status=$?
 				chown -R "$OWNER" "$OUT" "$OUT-work" 2>/dev/null || true
 				exit $status'
 	fi
@@ -223,8 +223,8 @@ linux-amd64)
 		exit 2
 		;;
 	esac
-	# Pinky.app runs on macOS 12 and later (minimumSystemVersion in
-	# cmd/pinky/mygo.json).
+	# Automan.app runs on macOS 12 and later (minimumSystemVersion in
+	# cmd/automan/mygo.json).
 	min=12.0
 	flags="-DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_OSX_DEPLOYMENT_TARGET=$min"
 	native=
@@ -363,7 +363,7 @@ esac
 # The licenses of everything adb.exe or adb holds.
 v=$tree/vendor
 {
-	echo "adb, built for Pinky from android-tools $ANDROID_TOOLS_VERSION (AOSP's adb, android-17.0.0_r1). The licenses of what it holds follow."
+	echo "adb, built for Automan from android-tools $ANDROID_TOOLS_VERSION (AOSP's adb, android-17.0.0_r1). The licenses of what it holds follow."
 	license() {
 		echo
 		echo "================================================================================"
@@ -378,7 +378,7 @@ v=$tree/vendor
 		echo "AdbWinApi.dll and AdbWinUsbApi.dll are AOSP's, from platform/development at android-17.0.0_r1 (host/windows/prebuilt/usb), under the Apache License 2.0 above."
 	fi
 	license "BoringSSL" "$v/boringssl/LICENSE"
-	license "libusb: GNU Lesser General Public License 2.1 (statically linked; its source is in android-tools' release, see BUILD.txt, and scripts/adb.sh in Pinky's repository builds and links it again)" "$v/libusb/COPYING"
+	license "libusb: GNU Lesser General Public License 2.1 (statically linked; its source is in android-tools' release, see BUILD.txt, and scripts/adb.sh in Automan's repository builds and links it again)" "$v/libusb/COPYING"
 	license "fmt" "$v/fmtlib/LICENSE"
 	license "Protocol Buffers $PROTOBUF_VERSION" "$pb/LICENSE"
 	license "Brotli $BROTLI_VERSION" "$work/brotli-$BROTLI_VERSION/LICENSE"
@@ -390,7 +390,7 @@ v=$tree/vendor
 	esac
 } >"$prefix/NOTICE.txt"
 {
-	echo "adb from android-tools $ANDROID_TOOLS_VERSION, built for Pinky for $what by scripts/adb.sh."
+	echo "adb from android-tools $ANDROID_TOOLS_VERSION, built for Automan for $what by scripts/adb.sh."
 	echo "Sources:"
 	echo "  $ANDROID_TOOLS_URL"
 	echo "    SHA-256 $ANDROID_TOOLS_SHA256"
@@ -419,7 +419,7 @@ v=$tree/vendor
 		echo "  $AOSP_DEVELOPMENT/host/windows/usb/api/adb_api.h"
 		echo "    SHA-256 $ADB_API_H_SHA256"
 	fi
-	echo "Without mDNS: Pinky finds the phones on the network itself."
+	echo "Without mDNS: Automan finds the phones on the network itself."
 	echo "SHA-256 of $exe: $(sha256 "$prefix/$exe")"
 } >"$prefix/BUILD.txt"
 rm -rf "$work"

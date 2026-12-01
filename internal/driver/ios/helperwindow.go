@@ -12,19 +12,19 @@ import (
 
 	goios "github.com/danielpaulus/go-ios/ios"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Installing the helper from Pinky's window (driver.HelperInstaller): the
-// same InstallHelper as `pinky helper install`, for a phone the provider
+// Installing the helper from Automan's window (driver.HelperInstaller): the
+// same InstallHelper as `automan helper install`, for a phone the provider
 // lists. While it runs, List lists the phone as needing its helper
 // installed, so the gateway lets go of the phone and does not open it, and
-// no runner of Pinky's competes with Xcode's; once it is done, List looks
+// no runner of Automan's competes with Xcode's; once it is done, List looks
 // at the phone afresh.
 
-// helperInstallingDetail is what List says about a phone while Pinky
+// helperInstallingDetail is what List says about a phone while Automan
 // installs its helper.
-const helperInstallingDetail = "Pinky is installing Pinky on this iPhone; keep the phone unlocked until it is done."
+const helperInstallingDetail = "Automan is installing Automan on this iPhone; keep the phone unlocked until it is done."
 
 // xcodeRecheck is how long CanInstallHelper trusts its last look for Xcode.
 const xcodeRecheck = time.Minute
@@ -65,12 +65,12 @@ func (p *Provider) CanInstallHelper() bool {
 
 // errHelperBusy is a second install while one runs: Xcode installs on one
 // phone at a time here.
-var errHelperBusy = errors.New("Pinky is already installing Pinky on an iPhone")
+var errHelperBusy = errors.New("Automan is already installing Automan on an iPhone")
 
 // InstallHelper implements driver.HelperInstaller.
 func (p *Provider) InstallHelper(ctx context.Context, id, team string, progress func(driver.HelperStep)) error {
 	if !p.CanInstallHelper() {
-		return &driver.HelperInstallError{Fix: driver.HelperFixXcode, Err: errors.New("installing Pinky on the iPhone needs a Mac with Xcode")}
+		return &driver.HelperInstallError{Fix: driver.HelperFixXcode, Err: errors.New("installing Automan on the iPhone needs a Mac with Xcode")}
 	}
 	if id != "" && p.Only != nil && !p.Only[id] {
 		return &driver.HelperInstallError{Fix: driver.HelperFixPhone, Err: errors.New(id + " is not among the phones this provider may use")}
@@ -82,7 +82,7 @@ func (p *Provider) InstallHelper(ctx context.Context, id, team string, progress 
 	}
 	p.install.running = id
 	if id == "" {
-		// The only phone Xcode reaches, which Pinky does not list yet.
+		// The only phone Xcode reaches, which Automan does not list yet.
 		p.install.running = "?"
 	}
 	// End a runner that waits for the passcode, and start none until
@@ -99,7 +99,7 @@ func (p *Provider) InstallHelper(ctx context.Context, id, team string, progress 
 		install = InstallHelper
 	}
 	log := p.logger().With("device", id)
-	log.Info("iphone: installing Pinky on the iPhone", "team", team)
+	log.Info("iphone: installing Automan on the iPhone", "team", team)
 	out := &lineLog{log: log}
 	err := install(ctx, HelperInstall{Dir: p.HelperDir, DiskImageDir: p.DiskImageDir, Phone: id, Team: team, Out: out, Progress: progress})
 	out.flush()
@@ -118,14 +118,14 @@ func (p *Provider) InstallHelper(ctx context.Context, id, team string, progress 
 		p.mu.Unlock()
 	}
 	if err != nil {
-		log.Warn("iphone: installing Pinky on the iPhone failed", "err", err)
+		log.Warn("iphone: installing Automan on the iPhone failed", "err", err)
 		return err
 	}
-	log.Info("iphone: installed Pinky on the iPhone")
+	log.Info("iphone: installed Automan on the iPhone")
 	return nil
 }
 
-// installingInfo is what List says about a phone while Pinky installs its
+// installingInfo is what List says about a phone while Automan installs its
 // helper on it: what it knew of the phone before, as needing the helper
 // installed. ok is false for a phone it is not installing on.
 func (p *Provider) installingInfo(e goios.DeviceEntry) (driver.Info, bool) {

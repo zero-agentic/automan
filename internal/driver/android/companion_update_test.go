@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // checksRunner answers installAsks' one shell command.

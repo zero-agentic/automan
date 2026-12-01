@@ -1,23 +1,23 @@
 Activity Resolver Table:
   Non-Data Actions:
       android.intent.action.MAIN:
-        c5d0204 dev.pinky.crashtest/.Main filter d4f43ed
+        c5d0204 dev.automan.crashtest/.Main filter d4f43ed
           Action: "android.intent.action.MAIN"
           Category: "android.intent.category.LAUNCHER"
 
 Domain verification status:
 
 Key Set Manager:
-  [dev.pinky.crashtest]
+  [dev.automan.crashtest]
       Signing KeySets: 71
 
 Packages:
-  Package [dev.pinky.crashtest] (349c543):
+  Package [dev.automan.crashtest] (349c543):
     appId=10213
-    pkg=Package{2fbc95d dev.pinky.crashtest}
-    codePath=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.pinky.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==
-    resourcePath=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.pinky.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==
-    legacyNativeLibraryDir=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.pinky.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==/lib
+    pkg=Package{2fbc95d dev.automan.crashtest}
+    codePath=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.automan.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==
+    resourcePath=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.automan.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==
+    legacyNativeLibraryDir=/data/app/~~6_crLRPGtzeptG9xYF6Naw==/dev.automan.crashtest-wkyN-LtDzgV8t6Qsi9ANaA==/lib
     extractNativeLibs=true
     primaryCpuAbi=null
     secondaryCpuAbi=null
@@ -53,7 +53,7 @@ Packages:
     apexModuleName=null
     User 0: ceDataInode=82191 deDataInode=90763 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false quarantined=false
       installReason=0
-      dataDir=/data/user/0/dev.pinky.crashtest
+      dataDir=/data/user/0/dev.automan.crashtest
       firstInstallTime=2026-11-09 17:58:02
       uninstallReason=0
       overlay paths:

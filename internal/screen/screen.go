@@ -45,7 +45,7 @@ const (
 	StateEditable   = "editable"
 	StatePassword   = "password"
 	// StateNotInScreenshot marks an element the screenshot, and so the
-	// person watching in Pinky, does not show: the app draws it in a layer
+	// person watching in Automan, does not show: the app draws it in a layer
 	// the system leaves out of screenshots and mirroring.
 	StateNotInScreenshot = "not_in_screenshot"
 )
@@ -91,10 +91,10 @@ type Element struct {
 	// in place of. It names the field to the policy, as the hint of an empty
 	// field does in Label. It is never shown to agents.
 	Hint string
-	// Masked is set when Pinky masked a one-time code in Label (policy);
+	// Masked is set when Automan masked a one-time code in Label (policy);
 	// pictures of the screen cover Bounds. It is never shown to agents.
 	Masked bool
-	// Hidden is set on the element that stands in for what Pinky hid from
+	// Hidden is set on the element that stands in for what Automan hid from
 	// agents on another app's screen: a blocked app's notification in the
 	// shade, or its card in recent apps. Label says so; pictures of the
 	// screen cover Bounds, and are not taken when Bounds is empty.
@@ -104,7 +104,7 @@ type Element struct {
 // notificationID starts the ID of an element that stands for a
 // notification shown over the app, which has no resource id of its own:
 // an iPhone's banner, which SpringBoard draws.
-const notificationID = "pinky:notification"
+const notificationID = "automan:notification"
 
 // NotificationID returns the ID of an element that stands for a
 // notification shown over the app, posted by app (a bundle id or package;

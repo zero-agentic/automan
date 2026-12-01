@@ -15,7 +15,7 @@ import (
 // screen make it a better test). It wakes the phone, swipes up for the
 // passcode pad as Unlock does, and reports what it found; the phone stays
 // on the pad, still locked. It also writes what SpringBoard lists on the
-// lock screen to /tmp/pinky-ios-probe (delete it afterwards).
+// lock screen to /tmp/automan-ios-probe (delete it afterwards).
 func TestDeviceLockScreenPad(t *testing.T) {
 	d := testDevice(t)
 	ctx := context.Background()

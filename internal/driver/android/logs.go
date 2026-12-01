@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // App logs and crash reports (driver.AppLogger, docs/notes/app-logs.md).
@@ -138,7 +138,7 @@ func readLogcat(r io.Reader, uid int, q driver.LogQuery) (res driver.LogResult, 
 
 // parseLogcatLine reads one line of `logcat -v epoch -v uid`:
 //
-//	1794218329.176 10213  8726  8728 I pinky.crashtest: Wrote stack traces
+//	1794218329.176 10213  8726  8728 I automan.crashtest: Wrote stack traces
 //
 // The uid is a number, or a name for the system's own ("root", "system"),
 // which are never an app's; "u0_a213" is read as 10213.
@@ -514,7 +514,7 @@ func debuggable(out, pkg string) bool {
 }
 
 // appUID finds an app's package and its user id: the package's, in the
-// clone's user for an app clone. Pinky on the phone is never read, and an app
+// clone's user for an app clone. Automan on the phone is never read, and an app
 // that shares its user id with others is not: their lines could not be
 // told apart.
 func (d *Device) appUID(ctx context.Context, app driver.App) (pkg string, uid int, err error) {
@@ -523,7 +523,7 @@ func (d *Device) appUID(ctx context.Context, app driver.App) (pkg string, uid in
 		pkg, user = p, u
 	}
 	if pkg == companion.Release.Package || pkg == companion.Dev.Package {
-		return "", 0, fmt.Errorf("%w: Pinky does not read its own app's logs", driver.ErrNotFound)
+		return "", 0, fmt.Errorf("%w: Automan does not read its own app's logs", driver.ErrNotFound)
 	}
 	out, err := d.client.Shell(ctx, d.info.ID, "pm list packages -U")
 	if err != nil {

@@ -12,30 +12,30 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 
 // Downloading Apple's developer disk image from a third-party mirror, for
 // a computer without an official copy (no Xcode) or whose official copy
-// (Xcode's, or one in Pinky's folder) Apple's signing server refused:
+// (Xcode's, or one in Automan's folder) Apple's signing server refused:
 // offered only then, and done only when the person asks; a download is
-// then used instead of a refused image. Pinky pins
+// then used instead of a refused image. Automan pins
 // every file by size and SHA-256 at one commit of the mirror, so a changed
 // file is refused, and the phone mounts only what Apple's signing server
-// signs for it. Pinky itself hosts and ships none of Apple's files.
+// signs for it. Automan itself hosts and ships none of Apple's files.
 
 // The mirror is the one pymobiledevice3 downloads from, kept by its author.
 // 27A5228h (Xcode 27.0 beta 4) is the newest iOS image it has. It stores
 // the image's two halves apart under new names: the cryptex, which iOS 27
-// installs, and the personalized image older iOS mounts. Pinky puts them
+// installs, and the personalized image older iOS mounts. Automan puts them
 // back together under the names the cryptex half's manifest gives them.
 const (
 	mirrorName   = "github.com/doronz88/DeveloperDiskImage"
 	mirrorCommit = "e2aaeac89ca8fa56c2fa1f144d182994e07a525b"
 	mirrorBuild  = "27A5228h"
 	mirrorXcode  = "Xcode 27.0 beta 4"
-	mirrorFolder = "iOS_DDI-mirror" // in Pinky's folder
+	mirrorFolder = "iOS_DDI-mirror" // in Automan's folder
 )
 
 // mirrorBase is where the files are fetched from: the pinned commit.
@@ -44,7 +44,7 @@ var mirrorBase = "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/
 // mirrorFile is one file of the mirror's image.
 type mirrorFile struct {
 	from   string // under mirrorBase
-	to     string // in the Restore folder Pinky assembles
+	to     string // in the Restore folder Automan assembles
 	size   int64
 	sha256 string
 }
@@ -75,11 +75,11 @@ func (p *Provider) DiskImageMirror() driver.DiskImageMirror {
 }
 
 // DownloadDiskImage implements driver.DiskImageDownloader: the mirror's
-// image into Pinky's folder, each file checked. Phones that wait for an
+// image into Automan's folder, each file checked. Phones that wait for an
 // image are looked at again at once.
 func (p *Provider) DownloadDiskImage(ctx context.Context, progress func(done, total int64)) error {
 	if p.DiskImageDir == "" {
-		return errors.New("Pinky has no folder to keep the developer disk image in")
+		return errors.New("Automan has no folder to keep the developer disk image in")
 	}
 	client := &http.Client{Timeout: 10 * time.Minute}
 	log, start := p.logger(), time.Now()
@@ -171,7 +171,7 @@ func fetchMirrorFile(ctx context.Context, client *http.Client, url string, f mir
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "Pinky")
+	req.Header.Set("User-Agent", "Automan")
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("downloading %s: %w", f.from, err)

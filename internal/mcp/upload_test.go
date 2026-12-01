@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 func withData(t *testing.T) func(*gateway.Options) {

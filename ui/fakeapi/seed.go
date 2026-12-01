@@ -3,7 +3,7 @@ package fakeapi
 import (
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // seedHistory returns the prototype's Activity: two tasks today and three

@@ -1,13 +1,13 @@
 // Package secret keeps phone PINs in the operating system's keychain and
 // hands one out only after the person confirms with Touch ID (or the Mac's
-// password), Windows Hello, or the system's equivalent. Pinky never writes a
+// password), Windows Hello, or the system's equivalent. Automan never writes a
 // PIN anywhere else, never logs it and never gives it to agents.
 //
-// It also keeps the API keys of the model services Pinky's own agent uses
+// It also keeps the API keys of the model services Automan's own agent uses
 // (ModelKeyAccount), and on macOS the private key of the certificate
-// authority Pinky's traffic proxy signs with (TrafficCAKeyAccount). Those
-// are read without asking the person (Get): Pinky sends the API keys to the
-// service the person chose, and the CA key never leaves Pinky.
+// authority Automan's traffic proxy signs with (TrafficCAKeyAccount). Those
+// are read without asking the person (Get): Automan sends the API keys to the
+// service the person chose, and the CA key never leaves Automan.
 package secret
 
 import (
@@ -30,7 +30,7 @@ var (
 	// in with a PIN or Windows Hello.
 	ErrMicrosoftAccount = errors.New("secret: this Windows account is a Microsoft account, which has a password even when you sign in with a PIN or Windows Hello: type the Microsoft account's password")
 	// ErrAccountRestricted: Windows would not check the password of the
-	// account Pinky runs as (ERROR_ACCOUNT_RESTRICTION), and Pinky could
+	// account Automan runs as (ERROR_ACCOUNT_RESTRICTION), and Automan could
 	// not confirm that the account has no password. Most likely it has
 	// none and Windows' blank-password policy is in the way; a password or
 	// a Windows Hello PIN for the account makes confirming work.
@@ -65,11 +65,11 @@ type Store interface {
 }
 
 // Service is the keychain service (the Credential Manager's target
-// prefix on Windows) Pinky's secrets are saved under.
-const Service = "app.pinky.desktop"
+// prefix on Windows) Automan's secrets are saved under.
+const Service = "app.automan.desktop"
 
 // System returns the operating system's keychain, or a Store whose methods
-// return ErrUnsupported where Pinky has none.
+// return ErrUnsupported where Automan has none.
 func System() Store { return system() }
 
 // Supported reports whether a store can keep secrets on this system,
@@ -101,14 +101,14 @@ const TrafficCAKeyAccount = "traffic-ca-key"
 var ErrNotModelKey = errors.New("secret: only model API keys and the traffic CA key can be read without confirmation")
 
 // Getter is a Store that can return a secret without asking the person to
-// confirm. Only Pinky's API keys are read this way; PINs always go through
+// confirm. Only Automan's API keys are read this way; PINs always go through
 // Reveal.
 type Getter interface {
 	Get(ctx context.Context, account string) (string, error)
 }
 
 // Get returns a secret without asking the person, where the store can
-// (where the system keeps Pinky's secrets locked, as Linux's Secret Service
+// (where the system keeps Automan's secrets locked, as Linux's Secret Service
 // does, it may still ask to unlock them). It returns ErrNotFound when
 // nothing is saved, ErrUnsupported for a store that can only Reveal, and
 // ErrNotModelKey for an account other than one ModelKeyAccount made and
@@ -185,7 +185,7 @@ func (s *Memory) Reveal(ctx context.Context, account, reason string) (string, er
 	return v, nil
 }
 
-// unsupported is the Store of systems without a keychain Pinky can use.
+// unsupported is the Store of systems without a keychain Automan can use.
 type unsupported struct{}
 
 func (unsupported) Supported() bool           { return false }

@@ -6,9 +6,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/assets"
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/assets"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 func iconPNG() []byte { return assets.Icon256 }
@@ -99,8 +99,8 @@ func (a *app) sidebar(c *mg.Context) {
 			left = bar.Left - 8 + 10
 		}
 		mg.Row(c).Height(headerHeight).Shrink(0).AlignItems(mg.Center).Gap(sp2).Padding(0, 6, 0, left).DragWindow().Children(func() {
-			mg.Image(c, logo).Size(20, 20).Label("Pinky")
-			mg.Text(c, "Pinky").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
+			mg.Image(c, logo).Size(20, 20).Label("Automan")
+			mg.Text(c, "Automan").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
 		})
 		mg.Text(c, locales.SidebarPhones()).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(sp1, rowInset, 6, rowInset)
 		a.sidebarPhones(c)
@@ -124,7 +124,7 @@ func (a *app) sidebar(c *mg.Context) {
 				a.act.load(a)
 			})
 			footRow(c, icSettings, icSettingsOn, locales.SidebarSettings(), a.page == pageSettings, func() { a.page = pageSettings })
-			// Stop all shows once Pinky lists a phone: before that it has
+			// Stop all shows once Automan lists a phone: before that it has
 			// nothing to stop. Its shortcut works either way.
 			if len(a.devices) == 0 {
 				return

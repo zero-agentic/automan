@@ -1,21 +1,21 @@
-# XcodeGen spec for Pinky's iPhone app; ../build.sh generates the project
+# XcodeGen spec for Automan's iPhone app; ../build.sh generates the project
 # (never committed) and builds it.
-name: Pinky
+name: Automan
 options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
-  # English, Simplified Chinese and Japanese, as desktop Pinky: the words
+  # English, Simplified Chinese and Japanese, as desktop Automan: the words
   # are in Shared/Localizable.xcstrings and App/InfoPlist.xcstrings.
   developmentLanguage: en
 settings:
   base:
     DEVELOPMENT_TEAM: 492J8Q67PF
     # The app's bundle id; the tunnel and the Live Activity add .tunnel
-    # and .activity. Whoever builds chooses it (build.sh: PINKY_BUNDLE_ID),
+    # and .activity. Whoever builds chooses it (build.sh: AUTOMAN_BUNDLE_ID),
     # since an App ID belongs to one team. The app reads every other name
-    # from it (Shared/Pinky.swift).
-    PINKY_BUNDLE_ID: cc.diygod.pinky.standalone
+    # from it (Shared/Automan.swift).
+    AUTOMAN_BUNDLE_ID: app.automan.iphone.standalone
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
@@ -27,25 +27,25 @@ settings:
     ENABLE_DEBUG_DYLIB: NO
 
 targetTemplates:
-  # Links the Go core (build/core/libpinkycore.a).
+  # Links the Go core (build/core/libautomancore.a).
   Core:
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Shared/Bridging.h
         HEADER_SEARCH_PATHS: $(SRCROOT)/build/core
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/build/core
-        OTHER_LDFLAGS: -lpinkycore -lresolv -framework Security -framework CoreFoundation
+        OTHER_LDFLAGS: -lautomancore -lresolv -framework Security -framework CoreFoundation
   AppBase:
     type: application
     platform: iOS
     templates: [Core]
     settings:
       base:
-        # App/Assets.xcassets: the home screen icon (assets/icon/pinky-ios-1024.png)
-        # and the mark beside the title (PinkyMark, the same picture).
+        # App/Assets.xcassets: the home screen icon (assets/icon/automan-ios-1024.png)
+        # and the mark beside the title (AutomanMark, the same picture).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Where the Developer Disk Image puts XCTest, for the app hosting
-        # WebDriverAgent's test (App/TestHost.swift, build.sh: PINKY_WDA),
+        # WebDriverAgent's test (App/TestHost.swift, build.sh: AUTOMAN_WDA),
         # as Xcode's XCTRunner.app has them.
         LD_RUNPATH_SEARCH_PATHS: >-
           $(inherited) @executable_path/Frameworks
@@ -57,7 +57,7 @@ targetTemplates:
       - App
       - path: Shared
         excludes: ["*.h"]
-      - Activity/PinkyActivity.swift
+      - Activity/AutomanActivity.swift
       - Activity/Palette.swift
       - path: build/Pairing.json
         buildPhase: resources
@@ -66,7 +66,7 @@ targetTemplates:
     platform: iOS
     sources:
       - Activity
-      - Shared/Pinky.swift
+      - Shared/Automan.swift
       - Shared/Localizable.xcstrings
     settings:
       base:
@@ -76,15 +76,15 @@ targets:
   # The app with its own packet tunnel, where the core runs while other
   # apps are in front. Needs a paid team: a personal team cannot sign the
   # Network Extension capability.
-  Pinky:
+  Automan:
     templates: [AppBase]
     dependencies:
-      - target: PinkyTunnel
-      - target: PinkyActivity
+      - target: AutomanTunnel
+      - target: AutomanActivity
     info:
       path: build/gen/App-Info.plist
       properties: &appInfo
-        CFBundleDisplayName: Pinky
+        CFBundleDisplayName: Automan
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -92,26 +92,26 @@ targets:
         UIRequiresFullScreen: true
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
-        NSFaceIDUsageDescription: Pinky asks for Face ID before it goes ahead with a step you approve.
+        NSFaceIDUsageDescription: Automan asks for Face ID before it goes ahead with a step you approve.
         # Voice input in the task box (App/Dictation.swift).
-        NSSpeechRecognitionUsageDescription: Pinky turns what you say into the task you give it, on this iPhone when it can.
-        NSMicrophoneUsageDescription: Pinky listens while you speak a task, after you tap the microphone.
+        NSSpeechRecognitionUsageDescription: Automan turns what you say into the task you give it, on this iPhone when it can.
+        NSMicrophoneUsageDescription: Automan listens while you speak a task, after you tap the microphone.
         # remotepairingd's advertisement on the loopback interface gives the
         # port the core dials (PairingPort.swift); on iOS 27 the app
         # advertises itself as a host the phone may pair with
         # (PhonePairing.swift).
-        NSLocalNetworkUsageDescription: Pinky pairs with this iPhone and looks for its own pairing service to control your apps.
+        NSLocalNetworkUsageDescription: Automan pairs with this iPhone and looks for its own pairing service to control your apps.
         NSBonjourServices: [_remotepairing._tcp, _remotepairing-pairable-host._tcp]
     # build.sh signs each part with build/gen/<target>.entitlements.
     entitlements:
-      path: build/gen/Pinky.entitlements
+      path: build/gen/Automan.entitlements
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PINKY_BUNDLE_ID)
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID)
 
-  PinkyTunnel:
+  AutomanTunnel:
     type: app-extension
     platform: iOS
     templates: [Core]
@@ -122,55 +122,55 @@ targets:
     info:
       path: build/gen/Tunnel-Info.plist
       properties:
-        CFBundleDisplayName: Pinky
+        CFBundleDisplayName: Automan
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
     entitlements:
-      path: build/gen/PinkyTunnel.entitlements
+      path: build/gen/AutomanTunnel.entitlements
       properties:
         com.apple.developer.networking.networkextension: [packet-tunnel-provider]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PINKY_BUNDLE_ID).tunnel
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID).tunnel
 
-  PinkyActivity:
+  AutomanActivity:
     templates: [ActivityBase]
     info:
       path: build/gen/Activity-Info.plist
       properties: &activityInfo
-        CFBundleDisplayName: Pinky
+        CFBundleDisplayName: Automan
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PINKY_BUNDLE_ID).activity
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID).activity
 
   # Without a tunnel of its own, for a personal team: LocalDevVPN reflects
   # the packets and the core runs in the app, which background audio keeps
   # running during a task. Under the owner's team its ids fall under the
   # wildcard profile, so it needs no App IDs of its own.
-  PinkyLite:
+  AutomanLite:
     templates: [AppBase]
     dependencies:
-      - target: PinkyActivityLite
+      - target: AutomanActivityLite
     info:
       path: build/gen/AppLite-Info.plist
       properties: *appInfo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PINKY_BUNDLE_ID).lite
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID).lite
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) NO_TUNNEL
 
-  PinkyActivityLite:
+  AutomanActivityLite:
     templates: [ActivityBase]
     info:
       path: build/gen/ActivityLite-Info.plist
       properties: *activityInfo
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(PINKY_BUNDLE_ID).lite.activity
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID).lite.activity

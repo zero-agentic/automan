@@ -6,19 +6,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/recording"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/recording"
 )
 
 // Smaller recordings: when a task's recording is finished, a worker encodes
 // it again smaller (recording.Smaller) and puts the new file in its place,
-// one recording at a time, while Pinky runs. The recorder itself stays as
+// one recording at a time, while Automan runs. The recorder itself stays as
 // it is: it remuxes the phone's stream as it comes, so the replay of a
 // running task and what reads vouch for (video.go) do not change, and the
 // phone's stream, which the mirror and the screen reads share, keeps its
 // quality. A recording whose new file would be larger, or that a replay
-// holds open on Windows, keeps its original; one still waiting when Pinky
+// holds open on Windows, keeps its original; one still waiting when Automan
 // quits stays as recorded. docs/notes/recording-size.md has the numbers.
 
 // shrinkQueue is how many finished recordings may wait for the worker;
@@ -62,7 +62,7 @@ func (g *Gateway) shrinkLater(taskID, path string) {
 		}
 		g.shrink.ok = true
 		g.shrink.jobs = make(chan shrinkJob, shrinkQueue)
-		// Files left half written when Pinky last quit.
+		// Files left half written when Automan last quit.
 		if err := g.store.RemoveRecordingTemps(); err != nil {
 			g.log.Warn("screen recording: remove unfinished files", "err", err)
 		}

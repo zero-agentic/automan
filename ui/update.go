@@ -16,18 +16,18 @@ import (
 	mg "github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/update"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/update"
 )
 
-// Updates. Pinky looks for a new version at launch and every few hours
+// Updates. Automan looks for a new version at launch and every few hours
 // (Options.Updates), quietly when that fails. A card above the sidebar's
 // footer offers a newer version with its notes, Update now and Later.
-// With Settings › Advanced › Update automatically on, Pinky also installs
-// it by itself once nobody has used Pinky for a while and no agent works
-// (update.Idle), and updates Pinky's app on phones that are free.
+// With Settings › Advanced › Update automatically on, Automan also installs
+// it by itself once nobody has used Automan for a while and no agent works
+// (update.Idle), and updates Automan's app on phones that are free.
 // After an update a card offers What's new: the changelog entries
 // newer than the version that ran before, and the companion updates.
 
@@ -43,7 +43,7 @@ const (
 	updIdle        updPhase = iota
 	updDownloading          // downloading and checking the release
 	updReady                // staged; waiting for a quiet moment to restart
-	updRestarting           // the helper waits for Pinky to quit
+	updRestarting           // the helper waits for Automan to quit
 	updFailed
 )
 
@@ -68,7 +68,7 @@ type updateState struct {
 	newsAll   bool // What's new shows this version's notes, from Settings
 	confirm   bool // restart while something runs?
 
-	lastInput time.Time // the person's last input in Pinky's windows
+	lastInput time.Time // the person's last input in Automan's windows
 	comp      map[string]*compAuto
 	// An automatic install that failed (the network, a damaged download)
 	// waits until retryAt, longer after each failure.
@@ -113,7 +113,7 @@ func (a *app) startUpdates() {
 		s.first = 10 * time.Second
 	}
 	if a.main != nil {
-		// The person was using Pinky until its window lost the keyboard,
+		// The person was using Automan until its window lost the keyboard,
 		// and is again when it gets it back.
 		a.main.OnBlur(func() { a.upd.lastInput = time.Now() })
 		a.main.OnFocus(func() { a.upd.lastInput = time.Now() })
@@ -173,7 +173,7 @@ func (a *app) checked(r *update.Release, err error) {
 			s.checkErr = locales.UpdateDevBuild()
 		}
 	case err != nil:
-		log.Printf("pinky: update check: %v", err)
+		log.Printf("automan: update check: %v", err)
 		if asked {
 			s.checkErr = locales.UpdateCheckFailed(updateError(err))
 		}
@@ -220,7 +220,7 @@ func (a *app) updateTick(now time.Time) {
 			return // failed before: only the person's Update now tries again
 		}
 		if !ok {
-			logf("pinky: update %s waits: %s", s.rel.Version, why)
+			logf("automan: update %s waits: %s", s.rel.Version, why)
 			return
 		}
 		if now.Before(s.retryAt) {
@@ -230,7 +230,7 @@ func (a *app) updateTick(now time.Time) {
 	}
 }
 
-// activity is what keeps Pinky from restarting by itself.
+// activity is what keeps Automan from restarting by itself.
 func (a *app) activity(now time.Time) update.Activity {
 	act := update.Activity{Needs: len(a.needs), LastInput: a.upd.lastInput}
 	for _, t := range a.tasks {
@@ -260,7 +260,7 @@ func (a *app) activity(now time.Time) update.Activity {
 		if d.Status == gateway.DeviceInControl {
 			act.Busy = append(act.Busy, locales.UpdateBusyControl(d.Info.Name))
 		}
-		// Unlock without asking ends when Pinky quits: the person chose
+		// Unlock without asking ends when Automan quits: the person chose
 		// how long it lasts, so an automatic update waits for its end.
 		if d.UnlockUntil.After(now) {
 			act.Busy = append(act.Busy, locales.UpdateBusyUnlockWindow(d.Info.Name))
@@ -282,7 +282,7 @@ func (a *app) deviceName(id string) string {
 	return id
 }
 
-// installUpdate downloads and checks the release; auto is an update Pinky
+// installUpdate downloads and checks the release; auto is an update Automan
 // started by itself, which restarts only while things stay quiet.
 func (a *app) installUpdate(auto bool) {
 	u, s := a.opt.Updates, &a.upd
@@ -297,7 +297,7 @@ func (a *app) installUpdate(auto bool) {
 	r := *s.rel
 	ctx, cancel := context.WithCancel(a.ctx)
 	s.phase, s.auto, s.done, s.total, s.err, s.cancel, s.file = updDownloading, auto, 0, r.Asset.Size, "", cancel, ""
-	log.Printf("pinky: updating to %s (automatic: %v)", r.Version, auto)
+	log.Printf("automan: updating to %s (automatic: %v)", r.Version, auto)
 	go func() {
 		p, err := u.Prepare(ctx, r, func(done, total int64) {
 			a.post(func() { s.done, s.total = done, total })
@@ -314,7 +314,7 @@ func (a *app) prepared(p *update.Prepared, err error) {
 			s.phase = updIdle
 			return
 		}
-		log.Printf("pinky: update: %v", err)
+		log.Printf("automan: update: %v", err)
 		if s.auto {
 			// Quietly, and again later: an hour, four, then once a day.
 			s.failures++
@@ -339,7 +339,7 @@ func (a *app) prepared(p *update.Prepared, err error) {
 			a.restartForUpdate()
 		}
 	case update.MethodInstaller:
-		// The installer replaces Pinky; it must not be running then.
+		// The installer replaces Automan; it must not be running then.
 		if err := mygo.Shell.OpenPath(p.File); err != nil {
 			s.phase, s.err = updFailed, locales.UpdateOpenInstallerFailed(err.Error())
 			return
@@ -354,7 +354,7 @@ func (a *app) prepared(p *update.Prepared, err error) {
 	}
 }
 
-// restartForUpdate swaps the staged version in once Pinky quits, and
+// restartForUpdate swaps the staged version in once Automan quits, and
 // quits. An automatic update brings the window back only if it was open.
 func (a *app) restartForUpdate() {
 	s := &a.upd
@@ -368,15 +368,15 @@ func (a *app) restartForUpdate() {
 		Env:        relaunchEnv(os.Environ()),
 	}
 	if err := s.prepared.Staged.Swap(opt); err != nil {
-		log.Printf("pinky: update: %v", err)
+		log.Printf("automan: update: %v", err)
 		s.prepared.Staged.Discard()
 		s.prepared, s.phase, s.err = nil, updFailed, updateError(err)
 		return
 	}
-	// Agents connected through `pinky mcp` wait for the new version.
+	// Agents connected through `automan mcp` wait for the new version.
 	a.opt.Updates.MarkRestart()
 	s.phase = updRestarting
-	log.Printf("pinky: restarting for version %s", s.prepared.Release.Version)
+	log.Printf("automan: restarting for version %s", s.prepared.Release.Version)
 	s.quit()
 }
 
@@ -400,12 +400,12 @@ func relaunchArgs(args []string, background bool) []string {
 	return out
 }
 
-// relaunchEnv passes Pinky's own variables to the new version (PINKY_HOME,
+// relaunchEnv passes Automan's own variables to the new version (AUTOMAN_HOME,
 // a test feed), which macOS's open would drop.
 func relaunchEnv(environ []string) []string {
 	var out []string
 	for _, kv := range environ {
-		if strings.HasPrefix(kv, "PINKY_") || strings.HasPrefix(kv, "MYGO_AUTOMATION=") {
+		if strings.HasPrefix(kv, "AUTOMAN_") || strings.HasPrefix(kv, "MYGO_AUTOMATION=") {
 			out = append(out, kv)
 		}
 	}
@@ -484,7 +484,7 @@ func cardClose(c *mg.Context, label string) bool {
 }
 
 // companionByHandCards tell the person, once for each companion build,
-// that a phone refused Pinky's automatic update over USB, and how to
+// that a phone refused Automan's automatic update over USB, and how to
 // install the build by hand.
 func (a *app) companionByHandCards(c *mg.Context) {
 	var ids []string
@@ -759,7 +759,7 @@ func (a *app) updateDialogs(c *mg.Context) {
 	if s.notesOpen && s.rel != nil {
 		r := s.rel
 		sheet(c.Key("release-notes"), &s.notesOpen, func() {
-			a.notesDialog(c, "Pinky "+r.Version, releaseDay(r.Version, r.Date), r.NotesIn(i18n.Locale()), func() {
+			a.notesDialog(c, "Automan "+r.Version, releaseDay(r.Date), r.NotesIn(i18n.Locale()), func() {
 				if s.phase == updIdle || s.phase == updFailed {
 					if button(c, locales.UpdateNowButton(), btnOpt{kind: btnPrimary}).Clicked() {
 						s.notesOpen = false
@@ -800,27 +800,23 @@ func (a *app) updateDialogs(c *mg.Context) {
 	}
 }
 
-// releaseDay is the day a release came out as its version says it,
-// YEAR.MDD.N, the day in Asia/Shanghai (docs/RELEASING.md): the day the
-// changelog's heading gives it, which What's new shows. It is that day's
-// midnight in UTC, as the changelog's dates are, so it reads the same by
-// every clock. The feed's time does not: by a clock far enough west of
-// Shanghai's, a release made early in the Shanghai day came out the day
-// before. A version that says no day falls back to the feed's time by the
-// local clock.
-func releaseDay(version string, date time.Time) time.Time {
-	if v, ok := update.Parse(version); ok && len(v) == 3 && v[0] >= 2000 {
-		y, m, d := v[0], time.Month(v[1]/100), v[1]%100
-		day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-		if ty, tm, td := day.Date(); ty == y && tm == m && td == d {
-			return day
-		}
-	}
+// releaseDay is the day a release came out: the day of its feed time in
+// Asia/Shanghai, which its changelog heading gives it too (docs/RELEASING.md)
+// and What's new shows. It is that day's midnight in UTC, as the
+// changelog's dates are, so it reads the same by every clock; by the local
+// clock, a release made early in the Shanghai day would read the day before
+// west of Shanghai. No time gives no day.
+func releaseDay(date time.Time) time.Time {
 	if date.IsZero() {
 		return date
 	}
-	return date.Local()
+	y, m, d := date.In(shanghai).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
+
+// shanghai is Asia/Shanghai's time, the zone releases are dated in: UTC+8
+// without daylight saving time, so no time zone database is needed.
+var shanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 
 // notesDialog shows release notes: a title, the day (none when date is
 // zero), which it writes as the day date falls on in its own location
@@ -863,7 +859,7 @@ func (a *app) settingsUpdates(c *mg.Context) {
 	u := a.opt.Updates
 	if u == nil {
 		if a.opt.Version != "" {
-			mg.Text(c, "Pinky "+a.opt.Version).FontSize(fsCaption).TextColor(p.ink3)
+			mg.Text(c, "Automan "+a.opt.Version).FontSize(fsCaption).TextColor(p.ink3)
 		}
 		return
 	}
@@ -873,7 +869,7 @@ func (a *app) settingsUpdates(c *mg.Context) {
 		group(c).Children(func() {
 			a.toggleRow(c, "auto-update", locales.UpdateSettingsAuto(),
 				locales.UpdateSettingsAutoDesc(), false, &a.settings.AutoUpdate)
-			settingRow(c, "Pinky "+nonEmpty(a.opt.Version, update.DevVersion), a.updateLine(), false, func() {
+			settingRow(c, "Automan "+nonEmpty(a.opt.Version, update.DevVersion), a.updateLine(), false, func() {
 				b := button(c, locales.UpdateCheckNow(), btnOpt{})
 				if s.checking {
 					b.Disabled(true)
@@ -1024,19 +1020,19 @@ func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *com
 			}
 			switch {
 			case errors.Is(err, driver.ErrNeedsPerson):
-				log.Printf("pinky: companion on %s: %v", name, err)
+				log.Printf("automan: companion on %s: %v", name, err)
 				ca.needsYou = true
 			case refusedOverUSB(err):
 				// Trying this build again would not help: the sidebar tells
 				// the person once how to install it by hand, and the phone's
 				// card offers their Update too.
-				log.Printf("pinky: update the companion on %s to %s: %v; leaving it to the person", name, res.To, err)
+				log.Printf("automan: update the companion on %s to %s: %v; leaving it to the person", name, res.To, err)
 				a.noteRefused(id, name, false, apk, build)
 			case err != nil:
-				log.Printf("pinky: update the companion on %s: %v", name, err)
+				log.Printf("automan: update the companion on %s: %v", name, err)
 				ca.failedAt = time.Now()
 			case res.Updated:
-				log.Printf("pinky: updated the companion on %s: %s -> %s (replaced: %v)", name, res.From, res.To, res.Replaced)
+				log.Printf("automan: updated the companion on %s: %s -> %s (replaced: %v)", name, res.From, res.To, res.Replaced)
 				kind, toast := "companion", locales.UpdateCompanionToast(name)
 				if res.Replaced {
 					// It was signed with another key: the person should know
@@ -1052,7 +1048,7 @@ func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *com
 	}()
 }
 
-// companionUpdating reports whether Pinky is updating a phone's companion
+// companionUpdating reports whether Automan is updating a phone's companion
 // by itself, for its card.
 func (a *app) companionUpdating(id string) bool {
 	ca := a.upd.comp[id]

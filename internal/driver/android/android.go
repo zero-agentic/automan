@@ -1,4 +1,4 @@
-// Package android is Pinky's Android driver. It talks to phones through
+// Package android is Automan's Android driver. It talks to phones through
 // the adb server (package adb) and the bundled scrcpy server (package
 // scrcpy): one long-lived scrcpy session per device carries the video
 // stream, input and settle detection, and `uiautomator dump` provides the
@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Config tunes the driver. The zero value works.
@@ -47,7 +47,7 @@ type Config struct {
 
 	// Browser finds the phones' wireless debugging services on the network
 	// without the adb server, whose own discovery stops working after the
-	// computer's network changes. Nil means Pinky's mDNS browser (package
+	// computer's network changes. Nil means Automan's mDNS browser (package
 	// mdns).
 	Browser Browser
 	// ReconnectWiFi has List reconnect the phones this computer paired
@@ -63,11 +63,11 @@ type Config struct {
 	// Tailnet reads Tailscale's status on this computer, for the phones
 	// away from its network (tailnet.go); nil means tailnet.Read.
 	Tailnet func(ctx context.Context) (tailnet.Status, error)
-	// NetworkFile keeps the phones whose adb Pinky had listen on the
+	// NetworkFile keeps the phones whose adb Automan had listen on the
 	// network, with their addresses (network.go); "" keeps them in memory
 	// only.
 	NetworkFile string
-	// CompanionManualFile keeps the phones that ignore Pinky's change to
+	// CompanionManualFile keeps the phones that ignore Automan's change to
 	// their accessibility settings (vivo's OriginOS 6), on which a service
 	// the person turned on stays on (manual.go); "" keeps them in memory
 	// only.
@@ -76,7 +76,7 @@ type Config struct {
 	// VerifyWiFi has the driver check that a phone it reaches over the
 	// network is the phone it set up, and refuse one that is not
 	// (identity.go): a phone on a cable, one the person pairs, connects or
-	// trusts in Pinky, and the first time one Pinky knew before
+	// trusts in Automan, and the first time one Automan knew before
 	// (UseOverWiFi), is marked; any other phone on the network waits for
 	// the person. Off by default, since it writes a file on the phones.
 	VerifyWiFi bool
@@ -85,23 +85,23 @@ type Config struct {
 	IdentityFile string
 
 	// StartServer, when set, starts an adb server when List finds none
-	// (cmd/pinky passes adb.StartServerWith): at once the first time, and
+	// (cmd/automan passes adb.StartServerWith): at once the first time, and
 	// when a server that ran went away, once it has stayed away for
 	// serverAway, so that a tool that restarts it comes first (an adb
 	// client that finds a server of another version kills it and starts
 	// its own). After a failure, List tries again after serverRetry,
 	// doubling up to serverRetryMax.
 	StartServer func(ctx context.Context) error
-	// StopServer stops the adb server that runs when Pinky started it, in
+	// StopServer stops the adb server that runs when Automan started it, in
 	// this run or an earlier one, and returns adb.ErrNotOwnServer for any
 	// other, which it leaves running; nil means Client.StopOwnServer. The
 	// driver stops and starts again (StartServer) a server of its own that
 	// cannot reach the local network (offnet.go).
 	StopServer func(ctx context.Context) error
 	// OtherServers, when set, lists the ports of the other adb servers on
-	// this computer (cmd/pinky passes adb.Client.OtherServers), which List
+	// this computer (cmd/automan passes adb.Client.OtherServers), which List
 	// asks every otherScanEvery for the phones on a cable they hold, which
-	// the server Pinky uses cannot reach (otherserver.go). Pinky never
+	// the server Automan uses cannot reach (otherserver.go). Automan never
 	// stops them.
 	OtherServers func() ([]int, error)
 
@@ -160,17 +160,17 @@ type Provider struct {
 	// aidSerials maps the android_id of a phone that hides its serial from
 	// the shell to the serial it was seen with (phoneID).
 	aidSerials map[string]string
-	// forgotten holds the phones the person removed from Pinky, by id,
+	// forgotten holds the phones the person removed from Automan, by id,
 	// which the driver no longer connects to by itself (forget.go).
 	forgotten map[string]bool
-	paused    map[string]bool // phones the person paused in Pinky (pause.go)
+	paused    map[string]bool // phones the person paused in Automan (pause.go)
 
 	wifi *reconnector // nil without Config.ReconnectWiFi
 	// net keeps the phones reached over the network without Wireless
 	// debugging, and link reconnects them (network.go).
 	net  *netStore
 	link *netLink
-	// manual keeps the phones on which only the person can turn Pinky for
+	// manual keeps the phones on which only the person can turn Automan for
 	// Android's service on (manual.go).
 	manual *manualStore
 	// ids checks the phones reached over the network (identity.go); nil
@@ -180,7 +180,7 @@ type Provider struct {
 	server serverWatch
 	// others keeps the phones other adb servers hold (otherserver.go).
 	others otherServers
-	// dial connects to an address on the network from Pinky's own
+	// dial connects to an address on the network from Automan's own
 	// process, to tell a server that cannot reach it (offnet.go).
 	dial func(ctx context.Context, addr string) error
 	// usbNodes lists the computer's USB devices as Windows sees them, to
@@ -192,7 +192,7 @@ type Provider struct {
 	// only limits the driver to some phones, by id; nil: all (limit.go).
 	only func(id string) bool
 	// letIn holds the adb serials of the connections to the phones the
-	// person added in Pinky while it is limited.
+	// person added in Automan while it is limited.
 	letIn map[string]bool
 }
 
@@ -314,7 +314,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 
 // unreadDetail is what List says of a connection over the network whose
 // phone did not answer when asked what it is.
-const unreadDetail = "The phone has not answered over the network yet; Pinky asks it again in a moment."
+const unreadDetail = "The phone has not answered over the network yet; Automan asks it again in a moment."
 
 // unread settles the connections over the network that did not tell which
 // phone they are: adb does not list them as online, or the phone did not
@@ -356,7 +356,7 @@ func (p *Provider) unread(entries []adb.DeviceEntry, infos []driver.Info, props 
 // connPhone is the id of the phone at a connection over the network as far
 // as the driver knows it without asking the phone: knownID, else the
 // paired phone that was last connected at that address
-// (netStore.pairedAddr), where a Pinky that ran before, or the adb server
+// (netStore.pairedAddr), where a Automan that ran before, or the adb server
 // it left running, connected it. Another device may have the address by
 // now, so this only places a connection that is not in use.
 func (p *Provider) connPhone(e adb.DeviceEntry) string {
@@ -368,15 +368,15 @@ func (p *Provider) connPhone(e adb.DeviceEntry) string {
 
 // CheckHost implements driver.HostChecker, from what the last List found:
 // "adb" when there is no adb to start a server with (a build without
-// Pinky's own, on a computer without one), "adb_server" when no server
+// Automan's own, on a computer without one), "adb_server" when no server
 // runs and starting one failed, "adb_old" when the server that runs is
 // older than protocol 41, "adb_no_network" when the server cannot reach
-// phones on the local network and Pinky could not restart it (offnet.go),
+// phones on the local network and Automan could not restart it (offnet.go),
 // and "adb_restarts" when the server went away three times or more within
 // ten minutes, as when another program keeps restarting it with an adb of
 // another version. Without any of those, it is "adb_other_server" when
 // another program's adb server holds a phone on a cable that the server
-// Pinky uses cannot reach (otherserver.go).
+// Automan uses cannot reach (otherserver.go).
 func (p *Provider) CheckHost() driver.HostCheck {
 	if c := p.server.check(time.Now()); c.Missing != "" {
 		return c
@@ -384,7 +384,7 @@ func (p *Provider) CheckHost() driver.HostCheck {
 	return p.checkOthers()
 }
 
-// phoneID is the id Pinky knows a phone by: the adb serial, except over
+// phoneID is the id Automan knows a phone by: the adb serial, except over
 // Wi-Fi, where it is the phone's hardware serial (the serial adb gives a
 // USB connection), so the phone keeps one id, and its PIN, settings and
 // history, whichever way it is connected. Without one, a connection that
@@ -525,18 +525,18 @@ func (p *Provider) deviceProps(ctx context.Context, e adb.DeviceEntry) (devicePr
 	}
 	pr.HardwareSerial = serial(lines[4])
 	for _, l := range lines[5:] {
-		if v, ok := strings.CutPrefix(l, "pinky-boot="); ok && pr.HardwareSerial == "" {
+		if v, ok := strings.CutPrefix(l, "automan-boot="); ok && pr.HardwareSerial == "" {
 			pr.HardwareSerial = serial(v)
 		}
-		if v, ok := strings.CutPrefix(l, "pinky-xiaomi="); ok && strings.TrimSpace(v) != "" {
+		if v, ok := strings.CutPrefix(l, "automan-xiaomi="); ok && strings.TrimSpace(v) != "" {
 			pr.XiaomiROM = true
 		}
-		if v, ok := strings.CutPrefix(l, "pinky-aid="); ok {
+		if v, ok := strings.CutPrefix(l, "automan-aid="); ok {
 			if v = strings.TrimSpace(v); v != "" && v != "null" {
 				pr.AndroidID = v
 			}
 		}
-		if v, ok := strings.CutPrefix(l, "pinky-avd="); ok && emulatorSerial(e.Serial) {
+		if v, ok := strings.CutPrefix(l, "automan-avd="); ok && emulatorSerial(e.Serial) {
 			pr.AVD = strings.TrimSpace(v)
 		}
 	}
@@ -585,11 +585,11 @@ func (p *Provider) dropProps(serial string) {
 // android_id only when the shell may read neither serial property (the
 // settings command takes a moment).
 const propsCommand = "getprop ro.product.model; getprop ro.build.version.release; getprop ro.build.version.sdk; " +
-	"settings get global device_name; getprop ro.serialno; echo pinky-boot=$(getprop ro.boot.serialno); " +
-	"echo pinky-avd=$(getprop ro.boot.qemu.avd_name)$(getprop ro.kernel.qemu.avd_name); " +
-	"echo pinky-xiaomi=$(getprop ro.mi.os.version.name)$(getprop ro.miui.ui.version.name); " +
-	"echo pinky-booted=$(getprop sys.boot_completed); " +
-	"[ -n \"$(getprop ro.serialno)$(getprop ro.boot.serialno)\" ] || echo pinky-aid=$(settings get secure android_id)"
+	"settings get global device_name; getprop ro.serialno; echo automan-boot=$(getprop ro.boot.serialno); " +
+	"echo automan-avd=$(getprop ro.boot.qemu.avd_name)$(getprop ro.kernel.qemu.avd_name); " +
+	"echo automan-xiaomi=$(getprop ro.mi.os.version.name)$(getprop ro.miui.ui.version.name); " +
+	"echo automan-booted=$(getprop sys.boot_completed); " +
+	"[ -n \"$(getprop ro.serialno)$(getprop ro.boot.serialno)\" ] || echo automan-aid=$(settings get secure android_id)"
 
 // errStarting is deviceProps' error for a phone adb lists before it has
 // finished starting, as an emulator that boots or a phone that restarts:
@@ -602,7 +602,7 @@ var errStarting = fmt.Errorf("the phone is still starting: %w", driver.ErrOfflin
 // finished starting (sys.boot_completed is not 1 yet).
 func starting(lines []string) bool {
 	for _, l := range lines {
-		if v, ok := strings.CutPrefix(l, "pinky-booted="); ok {
+		if v, ok := strings.CutPrefix(l, "automan-booted="); ok {
 			return strings.TrimSpace(v) != "1"
 		}
 	}
@@ -691,7 +691,7 @@ func (p *Provider) OpenDevice(ctx context.Context, id string) (*Device, error) {
 			continue
 		}
 		if p.ids != nil && info.State == driver.StateOnline && !trusted(e) {
-			// Over the network: only the phone Pinky set up (identity.go).
+			// Over the network: only the phone Automan set up (identity.go).
 			v, err := p.ids.verify(ctx, e, p.phoneID(e, pr))
 			if err != nil || v != idSame {
 				setVerdict(&info, v, err)

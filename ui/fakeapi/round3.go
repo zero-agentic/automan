@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // The gateway's round-three extras: pairing over Wi-Fi, the Android
@@ -55,7 +55,7 @@ type pairing struct {
 func (a *API) StartPairing(ctx context.Context) (driver.Pairing, error) {
 	a.mu.Lock()
 	a.nextID++
-	p := &pairing{a: a, text: fmt.Sprintf("WIFI:T:ADB;S:pinky-%04d;P:%06d;;", a.nextID, 314159+a.nextID),
+	p := &pairing{a: a, text: fmt.Sprintf("WIFI:T:ADB;S:automan-%04d;P:%06d;;", a.nextID, 314159+a.nextID),
 		scanned: make(chan struct{}), closed: make(chan struct{})}
 	a.pairings = append(a.pairings, p)
 	delay := a.opt.PairDelay
@@ -236,7 +236,7 @@ func (a *API) InstallCompanion(ctx context.Context, deviceID string) error {
 		return err
 	}
 	if d != nil {
-		// Its service is off again after the check: Pinky turns it on only
+		// Its service is off again after the check: Automan turns it on only
 		// while an agent works.
 		d.companion, d.signedElsewhere = driver.CompanionReady, false
 		a.installs = append(a.installs, deviceID)
@@ -298,7 +298,7 @@ func (a *API) Connections(_ context.Context, deviceID string) (driver.Connection
 	out := driver.Connections{Chosen: d.way, Ways: []driver.Connection{
 		{ID: driver.ConnectionAuto, Available: true},
 		{ID: "coredevice", Available: true},
-		{ID: "wda", Reason: "not_installed", Detail: "Pinky is not installed on this iPhone."},
+		{ID: "wda", Reason: "not_installed", Detail: "Automan is not installed on this iPhone."},
 	}}
 	if d.info.State == driver.StateOnline {
 		out.Current = d.info.Backend
@@ -322,7 +322,7 @@ func (a *API) SetConnection(deviceID, way string) error {
 	d.way = way
 	if way == "wda" {
 		d.info.State, d.info.Setup = driver.StateNeedsSetup, driver.SetupInstallHelper
-		d.info.Detail = "Pinky is not installed on this iPhone. Install it once on a Mac with Xcode, with Install Pinky on the iPhone in Pinky's window or pinkyctl helper install, or choose another connection in Settings > Phones."
+		d.info.Detail = "Automan is not installed on this iPhone. Install it once on a Mac with Xcode, with Install Automan on the iPhone in Automan's window or automanctl helper install, or choose another connection in Settings > Phones."
 	} else {
 		d.info.State, d.info.Setup, d.info.Detail, d.info.Backend = driver.StateOnline, "", "", "coredevice"
 	}
@@ -622,11 +622,11 @@ func (a *API) ExportHistory(ctx context.Context, taskIDs []string, dir string) (
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "pinky-history.json"), append(data, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "automan-history.json"), append(data, '\n'), 0o644); err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString("<!doctype html><meta charset=utf-8><title>Pinky history</title><h1>Pinky history</h1>")
+	b.WriteString("<!doctype html><meta charset=utf-8><title>Automan history</title><h1>Automan history</h1>")
 	for _, t := range tasks {
 		fmt.Fprintf(&b, "<h2>%s</h2><p>%s · %s</p><ol>", html.EscapeString(t.Title), html.EscapeString(t.Agent), html.EscapeString(t.DeviceName))
 		for _, s := range t.Steps {
@@ -634,7 +634,7 @@ func (a *API) ExportHistory(ctx context.Context, taskIDs []string, dir string) (
 		}
 		b.WriteString("</ol>")
 	}
-	path := filepath.Join(dir, "pinky-history.html")
+	path := filepath.Join(dir, "automan-history.html")
 	a.mu.Lock()
 	a.exports = append(a.exports, Export{IDs: append([]string(nil), taskIDs...), Dir: dir})
 	a.mu.Unlock()

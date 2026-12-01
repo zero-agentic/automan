@@ -8,10 +8,10 @@ package android
 //
 //	internal/driver/android/testdata/crashtest/build.sh true /tmp/crash-debug.apk
 //	adb -s <id> install -r /tmp/crash-debug.apk
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device -run TestDeviceAppLogs -v ./internal/driver/android/
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device -run TestDeviceAppLogs -v ./internal/driver/android/
 //
 // With a release build (build.sh false) installed, set
-// PINKY_CRASHTEST_RELEASE=1: it is then not a development build.
+// AUTOMAN_CRASHTEST_RELEASE=1: it is then not a development build.
 
 import (
 	"context"
@@ -20,11 +20,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-const crashTestPackage = "dev.pinky.crashtest"
+const crashTestPackage = "dev.automan.crashtest"
 
 func crashTestApp(t *testing.T, ctx context.Context, d *Device) driver.App {
 	t.Helper()
@@ -101,7 +101,7 @@ func TestDeviceAppLogs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := os.Getenv("PINKY_CRASHTEST_RELEASE") == ""; dev != want {
+	if want := os.Getenv("AUTOMAN_CRASHTEST_RELEASE") == ""; dev != want {
 		t.Fatalf("development build: %v, want %v", dev, want)
 	}
 
@@ -149,7 +149,7 @@ func TestDeviceAppLogs(t *testing.T) {
 	crash := waitCrash(t, ctx, d, app, since, "crash")
 	t.Logf("crash: %s pid %d %s: %s (%d bytes)", crash.Time.Format(time.TimeOnly), crash.PID, crash.Process, crash.Summary, len(crash.Text))
 	if crash.PID != pid || crash.Process != crashTestPackage || crash.Summary != "java.lang.IllegalStateException: Crash button tapped" ||
-		!strings.Contains(crash.Text, "dev.pinky.crashtest.Main") {
+		!strings.Contains(crash.Text, "dev.automan.crashtest.Main") {
 		t.Fatalf("crash report %+v", crash)
 	}
 	res, err = d.AppLogs(ctx, driver.LogQuery{App: app, Since: since, Filter: "Crash button tapped", Max: 500})
@@ -183,8 +183,8 @@ func TestDeviceAppLogs(t *testing.T) {
 		}
 	}
 
-	// Pinky's own app is never read.
-	if _, err := d.AppLogs(ctx, driver.LogQuery{App: driver.App{ID: "app.pinky.companion"}}); err == nil {
-		t.Fatal("read the logs of Pinky on the phone")
+	// Automan's own app is never read.
+	if _, err := d.AppLogs(ctx, driver.LogQuery{App: driver.App{ID: "app.automan.companion"}}); err == nil {
+		t.Fatal("read the logs of Automan on the phone")
 	}
 }

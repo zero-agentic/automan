@@ -8,8 +8,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/demogw"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/demogw"
 )
 
 // TestGatewayAgentQuestionMenu: on the agent's own questions, More options

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // probeStream is a fake stream that showed a picture, with a viewer when

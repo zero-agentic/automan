@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // extraDev adds the optional driver features of round three to a demo
-// phone: waking, unlocking with a PIN, a Pinky folder and background
+// phone: waking, unlocking with a PIN, a Automan folder and background
 // displays.
 type extraDev struct {
 	*demo.Device
@@ -274,7 +274,7 @@ func taskSteps(g *Gateway, s *Session) []StepView {
 }
 
 // newIPhoneGateway runs a gateway on a demo iPhone, which has neither a
-// Pinky folder nor background displays.
+// Automan folder nor background displays.
 func newIPhoneGateway(t *testing.T) *Gateway {
 	t.Helper()
 	dev := demo.NewDevice("iphone", "iPhone 17", driver.IOS)

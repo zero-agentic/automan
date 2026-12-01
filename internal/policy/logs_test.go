@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestLogsRefused: the logs of blocked apps, finance apps, password
@@ -22,7 +22,7 @@ func TestLogsRefused(t *testing.T) {
 		{screen.App{ID: "com.android.settings", Name: "Settings"}, RuleAppLogs},
 		{screen.App{ID: "com.android.systemui", Name: "System UI"}, RuleAppLogs},
 		{screen.App{ID: "com.google.android.dialer", Name: "Phone"}, RuleAppLogs},
-		{screen.App{ID: "dev.pinky.crashtest", Name: "Crash Test"}, ""},
+		{screen.App{ID: "dev.automan.crashtest", Name: "Crash Test"}, ""},
 	}
 	for _, c := range cases {
 		rule, refused := e.LogsRefused(c.app)

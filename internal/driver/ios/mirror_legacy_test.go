@@ -43,10 +43,10 @@ func TestLegacyImagePicksNewestCompatibleVersion(t *testing.T) {
 	}
 }
 
-// Run with PINKY_TEST_MIRROR=1 to verify the pinned third-party files are
+// Run with AUTOMAN_TEST_MIRROR=1 to verify the pinned third-party files are
 // still available and pass the checksum checks before testing on a phone.
 func TestLegacyMirrorDownload(t *testing.T) {
-	if os.Getenv("PINKY_TEST_MIRROR") != "1" {
+	if os.Getenv("AUTOMAN_TEST_MIRROR") != "1" {
 		t.Skip("requires an explicit network test")
 	}
 	p := NewProvider()

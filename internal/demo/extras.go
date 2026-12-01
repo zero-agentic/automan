@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // The optional driver features of round three, as the real platforms have
 // them: every demo phone wakes and takes a PIN; Android ones also have a
-// Pinky folder and background displays (Open returns them wrapped).
+// Automan folder and background displays (Open returns them wrapped).
 
 // PIN is the PIN of every demo phone, for unlocking from the computer.
 const PIN = "1234"
@@ -87,7 +87,7 @@ type file struct {
 	mtime time.Time
 }
 
-// PutFile puts a file into the phone's Pinky folder, as if the person
+// PutFile puts a file into the phone's Automan folder, as if the person
 // saved it there.
 func (d *Device) PutFile(p string, data []byte) {
 	d.mu.Lock()
@@ -98,7 +98,7 @@ func (d *Device) PutFile(p string, data []byte) {
 	d.files[p] = file{data: append([]byte(nil), data...), mtime: time.Now().Truncate(time.Second)}
 }
 
-// File returns a file of the Pinky folder.
+// File returns a file of the Automan folder.
 func (d *Device) File(p string) ([]byte, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

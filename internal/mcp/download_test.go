@@ -60,7 +60,7 @@ func TestSaveLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, _ = c.call(t, "phone_release", map[string]any{"export": true})
-	if strings.Count(text, "\nsaved: "+h.g.FilesDir("pixel")+string(filepath.Separator)+"pinky-task-") != 2 || strings.Contains(text, "curl") {
+	if strings.Count(text, "\nsaved: "+h.g.FilesDir("pixel")+string(filepath.Separator)+"automan-task-") != 2 || strings.Contains(text, "curl") {
 		t.Fatalf("release:\n%s", text)
 	}
 }
@@ -148,7 +148,7 @@ func TestDownloadLink(t *testing.T) {
 	// is not sent.
 	link = downloadLinks(t, callText(t, cs, "phone_observe", map[string]any{"save": "gone.png"}))["gone.png"]
 	os.Remove(filepath.Join(dir, "gone.png"))
-	if resp, body := get(t, link); resp.StatusCode != http.StatusNotFound || !strings.Contains(string(body), "no longer on Pinky's computer") {
+	if resp, body := get(t, link); resp.StatusCode != http.StatusNotFound || !strings.Contains(string(body), "no longer on Automan's computer") {
 		t.Fatalf("gone: %d %s", resp.StatusCode, body)
 	}
 	link = downloadLinks(t, callText(t, cs, "phone_observe", map[string]any{"save": "swapped.png"}))["swapped.png"]
@@ -173,7 +173,7 @@ func TestDownloadLink(t *testing.T) {
 	}
 
 	// The task's report: a page that opens from the agent's disk, never
-	// from Pinky's address.
+	// from Automan's address.
 	text = callText(t, cs, "phone_release", map[string]any{"export": true})
 	links = downloadLinks(t, text)
 	if len(links) != 2 || !strings.Contains(text, "Download them from your own shell") {

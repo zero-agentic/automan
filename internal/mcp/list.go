@@ -7,7 +7,7 @@ import (
 )
 
 // Tools lists the server's tools as agents see them, without a gateway:
-// for listings such as the manifest of Pinky's MCP bundle for Claude
+// for listings such as the manifest of Automan's MCP bundle for Claude
 // Desktop.
 func Tools(ctx context.Context, version string) ([]*sdk.Tool, error) {
 	st, ct := sdk.NewInMemoryTransports()
@@ -16,7 +16,7 @@ func Tools(ctx context.Context, version string) ([]*sdk.Tool, error) {
 		return nil, err
 	}
 	defer ss.Close()
-	cs, err := sdk.NewClient(&sdk.Implementation{Name: "pinky-tools", Version: version}, nil).Connect(ctx, ct, nil)
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "automan-tools", Version: version}, nil).Connect(ctx, ct, nil)
 	if err != nil {
 		return nil, err
 	}

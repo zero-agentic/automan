@@ -8,7 +8,7 @@ import (
 )
 
 // BlockedHosts are the domains of banking, payment, brokerage and
-// password-manager services that Pinky's proxy never decrypts or records
+// password-manager services that Automan's proxy never decrypts or records
 // beyond their host, for every phone. A host matches a domain when it is
 // the domain or ends in "." and the domain. The person adds more per phone
 // (Gateway.SetTrafficBlocklist). docs/notes/traffic-capture.md has why.

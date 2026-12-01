@@ -15,15 +15,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Phones reached over the network without Wireless debugging. A phone's
 // adb can listen on the network at a fixed port (adb tcpip, set up over
 // the cable or another connection), on every network the phone joins, for
-// the computers it trusts, until it restarts. Pinky uses that for two
+// the computers it trusts, until it restarts. Automan uses that for two
 // things, which share this code:
 //
 //   - Wi-Fi for phones without Wireless debugging (Android 10, wifi.go):
@@ -43,25 +43,25 @@ import (
 // unplugging it or leaving home leaves it connected. List names a phone
 // kept here that has no connection at all as offline, and says why.
 
-// AwayPort is where a phone's adb listens for Pinky on the network: adb's
+// AwayPort is where a phone's adb listens for Automan on the network: adb's
 // own port for `adb tcpip`.
 const AwayPort = 5555
 
-// netPhone is a phone whose adb Pinky had listen on the network, and the
-// addresses Pinky reaches it at.
+// netPhone is a phone whose adb Automan had listen on the network, and the
+// addresses Automan reaches it at.
 type netPhone struct {
 	ID   string `json:"id"`             // the phone's id, its hardware serial
 	Name string `json:"name,omitempty"` // for the logs and while it is offline
 	Port int    `json:"port,omitempty"`
 	// LAN is its address on the computer's network, for a phone moved to
-	// Wi-Fi (SetPhoneWiFi); "" when Pinky does not reach it there this way.
+	// Wi-Fi (SetPhoneWiFi); "" when Automan does not reach it there this way.
 	LAN string `json:"lan,omitempty"`
 	// Node and Tailnet are its Tailscale node id and address, for a phone
 	// used away from home (SetAway); "" when it is not.
 	Node    string `json:"node,omitempty"`
 	Tailnet string `json:"tailnet,omitempty"`
 	// Manual reports that the person entered the Tailnet address by hand
-	// (SetAwayAt): Pinky reaches it without reading Tailscale here.
+	// (SetAwayAt): Automan reaches it without reading Tailscale here.
 	Manual bool `json:"manual,omitempty"`
 }
 
@@ -108,7 +108,7 @@ type netFile struct {
 // connected, by its guid ("adb-<serial>-<suffix>"). The reconnector tries
 // that address again while the phone does not show up on mDNS, which some
 // phones (HyperOS) stop announcing while their screen is off, so that such
-// a phone comes back after Pinky or the adb server restarted.
+// a phone comes back after Automan or the adb server restarted.
 type pairedAddr struct {
 	GUID string `json:"guid"`
 	Addr string `json:"addr"`
@@ -125,7 +125,7 @@ func (s *netStore) loadLocked() {
 	b, err := os.ReadFile(s.path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			s.logf("android: reading the phones Pinky reaches over the network: %v", err)
+			s.logf("android: reading the phones Automan reaches over the network: %v", err)
 		}
 		return
 	}
@@ -270,7 +270,7 @@ func (s *netStore) setPairedAddr(guid, addr string) error {
 }
 
 // keepPaired forgets the addresses of the paired phones keep says no to:
-// those no longer paired with the adb server, or removed from Pinky.
+// those no longer paired with the adb server, or removed from Automan.
 func (s *netStore) keepPaired(keep func(guid string) bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -422,7 +422,7 @@ func (p *Provider) listen(ctx context.Context, id, serial string) error {
 
 // stopListening has the phone's adb stop listening on the network, over
 // the first connection it has, and drops its connections at addresses
-// Pinky kept.
+// Automan kept.
 func (p *Provider) stopListening(ctx context.Context, id string, n netPhone) error {
 	entries, err := p.devices(ctx)
 	if err != nil {
@@ -936,12 +936,12 @@ func (t *netLink) why(n netPhone) (setup, detail string) {
 		return driver.SetupNetworkOff, "Its adb stopped listening on the network, as it does when the phone restarts: plug it in once and turn its Wi-Fi connection on again"
 	}
 	if n.LAN == "" && n.Manual {
-		return driver.SetupNetworkAway, "Not reachable at the tailnet address entered by hand now; Pinky tries again by itself"
+		return driver.SetupNetworkAway, "Not reachable at the tailnet address entered by hand now; Automan tries again by itself"
 	}
 	if n.LAN == "" {
-		return driver.SetupNetworkAway, "Not reachable through Tailscale now; Pinky connects again by itself once Tailscale says the phone is online"
+		return driver.SetupNetworkAway, "Not reachable through Tailscale now; Automan connects again by itself once Tailscale says the phone is online"
 	}
-	return driver.SetupNetworkAway, "Not on this network now; Pinky connects again by itself once the phone is back"
+	return driver.SetupNetworkAway, "Not on this network now; Automan connects again by itself once the phone is back"
 }
 
 // note logs a message under a key when it differs from the last one; ""

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // EventKind is the kind of a companion event.
@@ -49,7 +49,7 @@ type Event struct {
 	Count    int      // content: events folded into this one; dropped: events lost
 	// Claim (claim events) is who holds the phone now; nil when it is free.
 	Claim *Claim
-	// Stopped (claim events): Pinky on the phone ended this subscription's
+	// Stopped (claim events): Automan on the phone ended this subscription's
 	// claim, because the person pressed Stop there.
 	Stopped bool
 }

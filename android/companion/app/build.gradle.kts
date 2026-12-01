@@ -5,13 +5,13 @@ plugins {
     id("com.android.application")
 }
 
-// versionName is Pinky's version (cmd/pinky/mygo.json). versionCode is the
+// versionName is Automan's version (cmd/automan/mygo.json). versionCode is the
 // number of commits up to the latest one that changed the companion (this
 // Gradle project, android/companion), so it moves only when the app does:
-// a Pinky release that leaves the companion alone bundles the same build,
-// and a phone where Pinky cannot install over USB has nothing new to
+// a Automan release that leaves the companion alone bundles the same build,
+// and a phone where Automan cannot install over USB has nothing new to
 // install by hand. The Go driver calls the installed app outdated when its
-// versionCode is lower than the bundled APK's. -Ppinky.versionCode=N
+// versionCode is lower than the bundled APK's. -Pautoman.versionCode=N
 // overrides the count.
 //
 // "Changed" counts every commit whose android/companion differs from any of
@@ -26,7 +26,7 @@ plugins {
 // change is itself a companion change, so it, and every build after it,
 // counts above every build of before.
 val companionVersionName: String = providers
-    .fileContents(rootProject.layout.projectDirectory.file("../../cmd/pinky/mygo.json"))
+    .fileContents(rootProject.layout.projectDirectory.file("../../cmd/automan/mygo.json"))
     .asText
     .map { (JsonSlurper().parseText(it) as Map<*, *>)["version"] as String }
     .get()
@@ -41,15 +41,15 @@ fun git(vararg args: String): String? = try {
     null
 }
 
-val companionVersionCode: Int = providers.gradleProperty("pinky.versionCode").orNull?.toInt() ?: run {
+val companionVersionCode: Int = providers.gradleProperty("automan.versionCode").orNull?.toInt() ?: run {
     if (git("rev-parse", "--is-shallow-repository") == "true") {
         throw GradleException(
             "android/companion: versionCode counts commits, but this clone is shallow. " +
                 "Fetch the whole history (git fetch --unshallow, or fetch-depth: 0 for actions/checkout) " +
-                "or pass -Ppinky.versionCode=N.",
+                "or pass -Pautoman.versionCode=N.",
         )
     }
-    val cannot = "android/companion: cannot count commits with git; pass -Ppinky.versionCode=N."
+    val cannot = "android/companion: cannot count commits with git; pass -Pautoman.versionCode=N."
     val dir = rootProject.layout.projectDirectory.asFile.path
     fun lines(out: String?) = out?.lines()?.filter { it.isNotBlank() }.orEmpty()
     val changes = lines(git("-C", dir, "rev-list", "--full-history", "HEAD", "--", "."))
@@ -63,19 +63,19 @@ val companionVersionCode: Int = providers.gradleProperty("pinky.versionCode").or
     latest.maxOf { git("rev-list", "--count", it)?.toIntOrNull() ?: throw GradleException(cannot) }
 }
 
-// Release builds are signed with Pinky's private release key, which only
+// Release builds are signed with Automan's private release key, which only
 // the release workflow has (GitHub secrets, see docs/RELEASING.md): Android
 // installs an update only when it is signed with the installed app's key,
 // so nobody else can sign an update of a released Companion. The workflow
 // passes the keystore's path and password in these variables; a release
 // build without them stops. Builds until 2026-11-08 were all signed with
-// a key that was committed here, and so is public: Pinky replaces them.
-val releaseKeystore: Provider<String> = providers.environmentVariable("PINKY_COMPANION_KEYSTORE")
-val releaseKeystorePassword: Provider<String> = providers.environmentVariable("PINKY_COMPANION_KEYSTORE_PASSWORD")
-val releaseKeyAlias: Provider<String> = providers.environmentVariable("PINKY_COMPANION_KEY_ALIAS").orElse("pinky-companion")
+// a key that was committed here, and so is public: Automan replaces them.
+val releaseKeystore: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEYSTORE")
+val releaseKeystorePassword: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEYSTORE_PASSWORD")
+val releaseKeyAlias: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEY_ALIAS").orElse("automan-companion")
 
 android {
-    namespace = "app.pinky.companion"
+    namespace = "app.automan.companion"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -83,21 +83,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.pinky.companion"
+        applicationId = "app.automan.companion"
         minSdk = 29
         targetSdk = 36
         versionCode = companionVersionCode
         versionName = companionVersionName
-        // The abstract socket the service listens on; Pinky's Go client
+        // The abstract socket the service listens on; Automan's Go client
         // knows both builds' (internal/driver/android/companion).
-        buildConfigField("String", "SOCKET_NAME", "\"pinky_companion\"")
-        // The socket of Pinky's Go core, for Pinky's own screens on the
+        buildConfigField("String", "SOCKET_NAME", "\"automan_companion\"")
+        // The socket of Automan's Go core, for Automan's own screens on the
         // phone (internal/standalone/control.go). Only this app's uid may
         // open it.
-        buildConfigField("String", "CORE_SOCKET", "\"pinky_core\"")
+        buildConfigField("String", "CORE_SOCKET", "\"automan_core\"")
     }
 
-    // Pinky's Go core (libpinkycore.so, internal/standalone/libcore), which
+    // Automan's Go core (libautomancore.so, internal/standalone/libcore), which
     // runs tasks on the phone itself: scripts/androidcore.sh builds it into
     // build/go/jniLibs, for arm64, with a tiny stand-in for armeabi-v7a and
     // x86_64 so that one APK installs on every phone. Both build types carry
@@ -131,8 +131,8 @@ android {
             // (~/.android/debug.keystore), which Android Studio's tools
             // create.
             applicationIdSuffix = ".dev"
-            buildConfigField("String", "SOCKET_NAME", "\"pinky_companion_dev\"")
-            buildConfigField("String", "CORE_SOCKET", "\"pinky_core_dev\"")
+            buildConfigField("String", "SOCKET_NAME", "\"automan_companion_dev\"")
+            buildConfigField("String", "CORE_SOCKET", "\"automan_core_dev\"")
         }
         release {
             isMinifyEnabled = true
@@ -161,20 +161,20 @@ tasks.configureEach {
         doFirst {
             if (!keystore.isPresent || !password.isPresent) {
                 throw GradleException(
-                    "android/companion: a release build is signed with Pinky's release key; set " +
-                        "PINKY_COMPANION_KEYSTORE and PINKY_COMPANION_KEYSTORE_PASSWORD (the release workflow does). " +
+                    "android/companion: a release build is signed with Automan's release key; set " +
+                        "AUTOMAN_COMPANION_KEYSTORE and AUTOMAN_COMPANION_KEYSTORE_PASSWORD (the release workflow does). " +
                         "Builds from the source are debug builds: ./gradlew assembleDebug (make companion).",
                 )
             }
             if (!File(keystore.get()).isFile) {
-                throw GradleException("android/companion: PINKY_COMPANION_KEYSTORE names no file")
+                throw GradleException("android/companion: AUTOMAN_COMPANION_KEYSTORE names no file")
             }
         }
     }
 }
 
 /**
- * Writes assets/pinky-companion.json with the version, so that Pinky can
+ * Writes assets/automan-companion.json with the version, so that Automan can
  * read the version of an APK it bundles without the Android SDK: the APK
  * is a zip file.
  */
@@ -196,21 +196,21 @@ abstract class CompanionVersionAsset : DefaultTask() {
         val dir = outputDir.get().asFile
         dir.mkdirs()
         fun quote(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-        dir.resolve("pinky-companion.json").writeText(
+        dir.resolve("automan-companion.json").writeText(
             "{\"package\":${quote(applicationId.get())},\"version_name\":${quote(versionName.get())}," +
                 "\"version_code\":${versionCode.get()}}\n",
         )
     }
 }
 
-// One per variant: the debug build's package is app.pinky.companion.dev.
+// One per variant: the debug build's package is app.automan.companion.dev.
 androidComponents {
     onVariants { variant ->
         val asset = tasks.register<CompanionVersionAsset>("${variant.name}CompanionVersionAsset") {
             applicationId.set(variant.applicationId)
             versionName.set(companionVersionName)
             versionCode.set(companionVersionCode)
-            outputDir.set(layout.buildDirectory.dir("generated/pinky/${variant.name}/assets"))
+            outputDir.set(layout.buildDirectory.dir("generated/automan/${variant.name}/assets"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(asset, CompanionVersionAsset::outputDir)
     }

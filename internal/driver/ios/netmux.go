@@ -15,29 +15,29 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/ios/netmux"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver/ios/netmux"
 )
 
 // Phones over Wi-Fi on Linux and Windows. libimobiledevice's usbmuxd, the
 // one Linux systems have, lists phones on a cable only, and Apple's on
 // Windows lists a phone on Wi-Fi only while it is on a cable too, so a
-// phone that Pinky used went offline when it was unplugged instead of
+// phone that Automan used went offline when it was unplugged instead of
 // moving to Wi-Fi. With
-// Provider.WiFiMux, while Pinky uses phones over Wi-Fi, the provider runs a
+// Provider.WiFiMux, while Automan uses phones over Wi-Fi, the provider runs a
 // usbmuxd of its own (the package netmux) in front of the system's: it
 // hands it everything about phones on a cable, and adds the phones it finds
 // on the network itself, as macOS's usbmuxd lists them, matched to this
-// computer's pair records. go-ios, and so everything Pinky does with a
+// computer's pair records. go-ios, and so everything Automan does with a
 // phone, goes through it from then on (USBMUXD_SOCKET_ADDRESS, set for
 // this process). Turning Wi-Fi off stops the search, and the phones on
 // Wi-Fi leave the list; phones on a cable go on through it.
 //
 // When USBMUXD_SOCKET_ADDRESS is set already (netmuxd, usbmuxd2 or
-// another usbmuxd the person runs), Pinky uses that one and leaves the
+// another usbmuxd the person runs), Automan uses that one and leaves the
 // network to it.
 //
-// On macOS Apple's usbmuxd lists phones on Wi-Fi itself, and Pinky runs a
+// On macOS Apple's usbmuxd lists phones on Wi-Fi itself, and Automan runs a
 // usbmuxd of its own for one case only: a Mac on an iPhone's own Personal
 // Hotspot (#235), where usbmuxd dials only the phone's IPv6 link-local
 // address and gives up, while lockdown answers at the phone's address
@@ -48,28 +48,28 @@ import (
 // another network among them, goes on to Apple's usbmuxd through it. The
 // search stops when Wi-Fi is turned off or this Mac has been off the
 // hotspot for hotspotLeave (leaveHotspot), and the phones there leave the
-// list; the usbmuxd and USBMUXD_SOCKET_ADDRESS stay until Pinky quits. Its
+// list; the usbmuxd and USBMUXD_SOCKET_ADDRESS stay until Automan quits. Its
 // socket is in a new 0700 folder in TMPDIR, this user's own (muxBase), and
 // it reads pair records only through Apple's usbmuxd, which keeps them
 // where only its own account can read them (netmux.LockdownDir is "").
 //
-// The variable is set for the whole process, so every process Pinky starts
-// inherits it: the update helper and the Pinky it starts after an update,
-// a restart, an agent and what the agent runs. A Pinky that inherits the
-// address of another Pinky's usbmuxd, gone with it, must not take it for
+// The variable is set for the whole process, so every process Automan starts
+// inherits it: the update helper and the Automan it starts after an update,
+// a restart, an agent and what the agent runs. A Automan that inherits the
+// address of another Automan's usbmuxd, gone with it, must not take it for
 // one the person set, or no iPhone connects (Windows after an update). So
-// Pinky sets ownMuxVar to the same address, and a Pinky that starts with
+// Automan sets ownMuxVar to the same address, and a Automan that starts with
 // both equal forgets them (forgetInheritedMux), before go-ios reads the
 // address.
 
-// ownMuxVar holds the address Pinky set USBMUXD_SOCKET_ADDRESS to for its
+// ownMuxVar holds the address Automan set USBMUXD_SOCKET_ADDRESS to for its
 // own usbmuxd.
-const ownMuxVar = "PINKY_OWN_USBMUXD"
+const ownMuxVar = "AUTOMAN_OWN_USBMUXD"
 
 func init() { forgetInheritedMux() }
 
 // forgetInheritedMux unsets USBMUXD_SOCKET_ADDRESS when it is the address
-// another Pinky set for its own usbmuxd, and ownMuxVar always.
+// another Automan set for its own usbmuxd, and ownMuxVar always.
 func forgetInheritedMux() {
 	own := os.Getenv(ownMuxVar)
 	if own != "" && os.Getenv("USBMUXD_SOCKET_ADDRESS") == own {
@@ -85,7 +85,7 @@ type muxState struct {
 	stop    context.CancelFunc // ends the search while it runs
 	done    chan struct{}      // closed once the last search ended
 	skipped bool               // USBMUXD_SOCKET_ADDRESS was set, or the socket failed
-	on      bool               // Pinky uses phones over Wi-Fi, as wifiMux was last told
+	on      bool               // Automan uses phones over Wi-Fi, as wifiMux was last told
 	hotspot map[string]bool    // macOS: the phones the search looks for on their own Personal Hotspot
 	away    time.Time          // macOS: since when this Mac has had no address on the hotspot, while the search runs
 
@@ -127,7 +127,7 @@ func (m *muxState) pairDir() string {
 	return netmux.LockdownDir
 }
 
-// wifiMux starts the usbmuxd of its own and the search when Pinky uses
+// wifiMux starts the usbmuxd of its own and the search when Automan uses
 // phones over Wi-Fi, and stops the search when it no longer does. On macOS
 // turning it on starts nothing: the search there is for phones on their
 // own Personal Hotspot, once lostPhones finds one (hotspotMux).
@@ -185,7 +185,7 @@ func (p *Provider) findLocked(udids func() []string, accept func(netip.Addr) boo
 // Personal Hotspot before the search there stops: as long as the Finder
 // keeps a listed phone that does not answer (netmux's dropAfter), so that
 // the Mac's Wi-Fi dropping for a moment, as when it renews its address,
-// does not end Pinky's session on the phone.
+// does not end Automan's session on the phone.
 const hotspotLeave = 45 * time.Second
 
 // hotspotMux looks for phones on their own Personal Hotspot with the
@@ -223,7 +223,7 @@ func (p *Provider) hotspotMux(ids []string, local netip.Addr) {
 		}
 	}
 	if len(added) > 0 {
-		p.logger().Info("iphone: this Mac is on the phone's Personal Hotspot, where usbmuxd does not reach it; looking for it there with Pinky's own usbmuxd",
+		p.logger().Info("iphone: this Mac is on the phone's Personal Hotspot, where usbmuxd does not reach it; looking for it there with Automan's own usbmuxd",
 			"devices", added, "addr", hotspotPhone, "local", local)
 	}
 	if m.stop == nil {
@@ -297,7 +297,7 @@ func (p *Provider) startMuxLocked() {
 	if runtime.GOOS == "windows" && m.dir == "" {
 		// Apple's usbmuxd listens on a TCP port on Windows, and go-ios
 		// dials one as well; a unix socket's file there can outlive a
-		// Pinky that was killed and then refuse the next one.
+		// Automan that was killed and then refuse the next one.
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			m.skipped = true
@@ -311,7 +311,7 @@ func (p *Provider) startMuxLocked() {
 	if dir == "" {
 		base := muxBase(runtime.GOOS, os.Getenv("XDG_RUNTIME_DIR"), os.TempDir())
 		removeOldMuxDirs(base)
-		d, err := os.MkdirTemp(base, "pinky-usbmuxd-") // 0700: this user's only
+		d, err := os.MkdirTemp(base, "automan-usbmuxd-") // 0700: this user's only
 		if err != nil {
 			m.skipped = true
 			p.logger().Warn("iphone: cannot look for phones on Wi-Fi", "err", err)
@@ -344,19 +344,19 @@ func muxBase(goos, runtimeDir, tempDir string) string {
 		limit = 103
 	}
 	// os.MkdirTemp's random part has 10 digits at most.
-	if len(filepath.Join(base, "pinky-usbmuxd-4294967295", "usbmuxd")) > limit {
+	if len(filepath.Join(base, "automan-usbmuxd-4294967295", "usbmuxd")) > limit {
 		return "/tmp"
 	}
 	return base
 }
 
-// removeOldMuxDirs removes the folders that earlier Pinkys left in base.
-// Nothing tells the provider that Pinky ends, so it cannot remove its own,
+// removeOldMuxDirs removes the folders that earlier Automans left in base.
+// Nothing tells the provider that Automan ends, so it cannot remove its own,
 // and every start left one more until the person logged out. A folder is
 // left over when nothing listens at its socket any more; one without a
-// socket may be a Pinky's that is starting right now, unless it is old.
+// socket may be a Automan's that is starting right now, unless it is old.
 func removeOldMuxDirs(base string) {
-	dirs, _ := filepath.Glob(filepath.Join(base, "pinky-usbmuxd-*"))
+	dirs, _ := filepath.Glob(filepath.Join(base, "automan-usbmuxd-*"))
 	for _, dir := range dirs {
 		fi, err := os.Lstat(dir)
 		if err != nil || !fi.IsDir() {
@@ -365,7 +365,7 @@ func removeOldMuxDirs(base string) {
 		c, err := net.DialTimeout("unix", filepath.Join(dir, "usbmuxd"), time.Second)
 		switch {
 		case err == nil:
-			c.Close() // another Pinky's, which runs
+			c.Close() // another Automan's, which runs
 		case errors.Is(err, syscall.ECONNREFUSED):
 			os.RemoveAll(dir)
 		case errors.Is(err, fs.ErrNotExist) && time.Since(fi.ModTime()) > time.Minute:
@@ -393,7 +393,7 @@ func (p *Provider) serveMuxLocked(upstream string, l net.Listener, addr string) 
 	p.logger().Info("iphone: looking for iPhones and iPads on Wi-Fi itself; this computer's usbmuxd does not list them there by itself", "usbmuxd", upstream)
 }
 
-// ownMuxOS reports whether Pinky looks for phones on Wi-Fi itself on this
+// ownMuxOS reports whether Automan looks for phones on Wi-Fi itself on this
 // system: on Linux, whose usbmuxd lists phones on a cable only, and on
 // Windows, whose Apple usbmuxd lists an iPhone on Wi-Fi only while it is
 // on a cable too (an iPhone 18 Pro Max on iOS 27.2, 2026-11-09).
@@ -402,7 +402,7 @@ func ownMuxOS() bool {
 }
 
 // pairedUDIDs returns the phones this computer paired with: those with a
-// pair record where the system's usbmuxd keeps them, and those Pinky has
+// pair record where the system's usbmuxd keeps them, and those Automan has
 // seen, but not those the person removed. Under Only, only those phones.
 func (p *Provider) pairedUDIDs() []string {
 	ids := map[string]bool{}

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // count is how many reads in a row found the daemon silent.
@@ -113,7 +113,7 @@ func TestStuckDaemonTellsTheAgent(t *testing.T) {
 	for _, want := range []string{
 		"accessibility service (axauditd) has stopped answering",
 		"screenshots and taps still work",
-		"Restarting Pinky or reconnecting the iPhone does not bring it back",
+		"Restarting Automan or reconnecting the iPhone does not bring it back",
 		"only restarting the iPhone does",
 		"Do not try to restart the iPhone yourself",
 		"call phone_handoff and ask the person to restart it",

@@ -14,19 +14,19 @@ import (
 	"time"
 )
 
-// TestStopPinkyADB: a server of Pinky's own adb (its copy in the cache)
-// stops, but not while another program is connected to it; Pinky's own
+// TestStopAutomanADB: a server of Automan's own adb (its copy in the cache)
+// stops, but not while another program is connected to it; Automan's own
 // connections do not count. A server of another adb keeps running.
-func TestStopPinkyADB(t *testing.T) {
+func TestStopAutomanADB(t *testing.T) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		t.Skip("Pinky cannot tell who uses the server here")
+		t.Skip("Automan cannot tell who uses the server here")
 	}
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
-	t.Setenv("PINKY_HOME", t.TempDir())
-	t.Setenv("PINKY_FAKE_ADB", "1")
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "37.0.0p1-pinky")
+	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	t.Setenv("AUTOMAN_FAKE_ADB", "1")
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0p1-automan")
 	dir, err := cacheDir()
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func TestStopPinkyADB(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Another program, as Android Studio, holds a connection.
-	hold := exec.Command(own, "pinky-hold", ServerAddr())
+	hold := exec.Command(own, "automan-hold", ServerAddr())
 	out, err := hold.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -54,15 +54,15 @@ func TestStopPinkyADB(t *testing.T) {
 	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line == "" {
 		t.Fatalf("the other program did not connect: %q %v", line, err)
 	}
-	// And so does Pinky.
+	// And so does Automan.
 	mine, err := net.Dial("tcp", ServerAddr())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer mine.Close()
 
-	if err := c.StopPinkyADB(ctx); !errors.Is(err, ErrServerInUse) {
-		t.Fatalf("StopPinkyADB with another program connected: %v, want ErrServerInUse", err)
+	if err := c.StopAutomanADB(ctx); !errors.Is(err, ErrServerInUse) {
+		t.Fatalf("StopAutomanADB with another program connected: %v, want ErrServerInUse", err)
 	}
 	if _, err := c.Version(ctx); err != nil {
 		t.Fatalf("the server in use stopped: %v", err)
@@ -72,17 +72,17 @@ func TestStopPinkyADB(t *testing.T) {
 	// The server's side of the connection closes a moment later.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		err = c.StopPinkyADB(ctx)
+		err = c.StopAutomanADB(ctx)
 		if !errors.Is(err, ErrServerInUse) || time.Now().After(deadline) {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	if err != nil {
-		t.Fatalf("StopPinkyADB with only Pinky connected: %v", err)
+		t.Fatalf("StopAutomanADB with only Automan connected: %v", err)
 	}
 	if _, err := c.Version(ctx); !errors.Is(err, ErrServerNotRunning) {
-		t.Fatalf("after StopPinkyADB, the server answers: %v", err)
+		t.Fatalf("after StopAutomanADB, the server answers: %v", err)
 	}
 
 	// An adb the person installed.
@@ -90,8 +90,8 @@ func TestStopPinkyADB(t *testing.T) {
 	if _, err := StartServer(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.StopPinkyADB(ctx); !errors.Is(err, ErrNotOwnServer) {
-		t.Errorf("StopPinkyADB on the person's adb: %v, want ErrNotOwnServer", err)
+	if err := c.StopAutomanADB(ctx); !errors.Is(err, ErrNotOwnServer) {
+		t.Errorf("StopAutomanADB on the person's adb: %v, want ErrNotOwnServer", err)
 	}
 	if _, err := c.Version(ctx); err != nil {
 		t.Errorf("the person's server stopped: %v", err)
@@ -101,8 +101,8 @@ func TestStopPinkyADB(t *testing.T) {
 	for c.alive(ctx) {
 		time.Sleep(50 * time.Millisecond)
 	}
-	if err := c.StopPinkyADB(ctx); !errors.Is(err, ErrNotOwnServer) {
-		t.Errorf("StopPinkyADB without a server: %v", err)
+	if err := c.StopAutomanADB(ctx); !errors.Is(err, ErrNotOwnServer) {
+		t.Errorf("StopAutomanADB without a server: %v", err)
 	}
 }
 
@@ -112,8 +112,8 @@ func (c *Client) alive(ctx context.Context) bool {
 }
 
 func TestInCache(t *testing.T) {
-	cache := filepath.Join(t.TempDir(), "Pinky", "adb")
-	name := pinkyFiles(runtime.GOOS)[0]
+	cache := filepath.Join(t.TempDir(), "Automan", "adb")
+	name := automanFiles(runtime.GOOS)[0]
 	for _, tc := range []struct {
 		exe  string
 		goos string
@@ -134,13 +134,13 @@ func TestInCache(t *testing.T) {
 	}
 	if runtime.GOOS == "windows" {
 		// As QueryFullProcessImageName reports it: the case may differ.
-		dir := `C:\Users\me\AppData\Local\Pinky\adb`
+		dir := `C:\Users\me\AppData\Local\Automan\adb`
 		for exe, want := range map[string]bool{
-			`C:\Users\me\AppData\Local\Pinky\adb\64df412b2df9aab8\adb.exe`: true,
-			`c:\users\ME\appdata\local\pinky\ADB\64df412b2df9aab8\ADB.EXE`: true,
-			`C:\Users\me\AppData\Local\Android\Sdk\platform-tools\adb.exe`: false,
-			`C:\Program Files\Pinky\adb.exe`:                               false,
-			`D:\Users\me\AppData\Local\Pinky\adb\x\adb.exe`:                false,
+			`C:\Users\me\AppData\Local\Automan\adb\64df412b2df9aab8\adb.exe`: true,
+			`c:\users\ME\appdata\local\automan\ADB\64df412b2df9aab8\ADB.EXE`: true,
+			`C:\Users\me\AppData\Local\Android\Sdk\platform-tools\adb.exe`:   false,
+			`C:\Program Files\Automan\adb.exe`:                               false,
+			`D:\Users\me\AppData\Local\Automan\adb\x\adb.exe`:                false,
 		} {
 			if got := inCache(exe, dir, "windows"); got != want {
 				t.Errorf("inCache(%q) = %v, want %v", exe, got, want)
@@ -151,23 +151,23 @@ func TestInCache(t *testing.T) {
 
 func ap(s string) netip.AddrPort { return netip.MustParseAddrPort(s) }
 
-// TestOtherClients: connections to the server's ports count unless Pinky
-// holds them; the server's own connections to phones and Pinky's other
+// TestOtherClients: connections to the server's ports count unless Automan
+// holds them; the server's own connections to phones and Automan's other
 // connections do not.
 func TestOtherClients(t *testing.T) {
 	const server, self, studio = 100, 200, 300
 	base := []sock{
 		{pid: server, listen: true, local: ap("127.0.0.1:5037")},
 		{pid: server, listen: true, local: ap("127.0.0.1:27183")}, // a forward
-		// Pinky's connection, both ends.
+		// Automan's connection, both ends.
 		{pid: self, local: ap("127.0.0.1:50001"), remote: ap("127.0.0.1:5037")},
 		{pid: server, local: ap("127.0.0.1:5037"), remote: ap("127.0.0.1:50001")},
-		// The server's connection to an emulator, and Pinky's to the web.
+		// The server's connection to an emulator, and Automan's to the web.
 		{pid: server, local: ap("127.0.0.1:50002"), remote: ap("127.0.0.1:5555")},
 		{pid: self, local: ap("192.168.1.2:50003"), remote: ap("1.1.1.1:443")},
 	}
 	if n := otherClients(base, server, self); n != 0 {
-		t.Errorf("only Pinky: %d other clients", n)
+		t.Errorf("only Automan: %d other clients", n)
 	}
 	studioConn := []sock{
 		{pid: studio, local: ap("127.0.0.1:50010"), remote: ap("127.0.0.1:5037")},
@@ -176,7 +176,7 @@ func TestOtherClients(t *testing.T) {
 	if n := otherClients(append(base, studioConn...), server, self); n != 1 {
 		t.Errorf("with Android Studio: %d other clients, want 1", n)
 	}
-	// Linux knows the owners of the server's and Pinky's sockets only;
+	// Linux knows the owners of the server's and Automan's sockets only;
 	// scrcpy's video through a forwarded port, over IPv6 mapped addresses.
 	scrcpy := []sock{
 		{pid: 0, local: ap("[::ffff:127.0.0.1]:50020"), remote: ap("[::ffff:127.0.0.1]:27183")},
@@ -295,7 +295,7 @@ func TestParseTCPTable(t *testing.T) {
 		t.Errorf("otherClients = %d, want 1", n)
 	}
 	if n := otherClients(got, 4242, 77); n != 0 {
-		t.Errorf("otherClients from Pinky = %d, want 0", n)
+		t.Errorf("otherClients from Automan = %d, want 0", n)
 	}
 
 	r6 := make([]byte, tcp6RowSize)

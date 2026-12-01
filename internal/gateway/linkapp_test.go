@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 var (
@@ -169,7 +169,7 @@ func TestLinkIsJudgedByTheAppThatOpensIt(t *testing.T) {
 	}
 }
 
-// Links Pinky never opens are refused before any app is looked for; a
+// Links Automan never opens are refused before any app is looked for; a
 // link no app opens, or one the phone would ask the person about, is
 // refused too, and a phone that cannot open links says so.
 func TestLinksThatDoNotOpen(t *testing.T) {

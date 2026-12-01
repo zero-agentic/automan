@@ -8,12 +8,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Waking and unlocking. Pinky never keeps a phone awake and never presses
+// Waking and unlocking. Automan never keeps a phone awake and never presses
 // the power key: the screen is turned on with KEYCODE_WAKEUP, which can
 // only ever turn it on, and the phone's own screen timeout and lock apply
 // between steps.
@@ -158,7 +158,7 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	}
 	switch {
 	case b.kind == bouncerPattern:
-		return fmt.Errorf("android: the phone is locked with a pattern; Pinky enters only a PIN or a password: %w", driver.ErrUnsupported)
+		return fmt.Errorf("android: the phone is locked with a pattern; Automan enters only a PIN or a password: %w", driver.ErrUnsupported)
 	case b.kind == bouncerPIN && !digits:
 		return fmt.Errorf("android: the phone asks for a PIN, and the saved one is not all digits; nothing was entered: %w", driver.ErrPINNotEntered)
 	case !b.enabled:
@@ -200,7 +200,7 @@ func checkPIN(pin string) (digits bool, err error) {
 		return false, errors.New("android: no PIN to enter")
 	}
 	if len(pin) > 64 || !plainASCII(pin) {
-		return false, fmt.Errorf("android: the PIN or password has characters Pinky cannot type on the lock screen: %w", driver.ErrUnsupported)
+		return false, fmt.Errorf("android: the PIN or password has characters Automan cannot type on the lock screen: %w", driver.ErrUnsupported)
 	}
 	digits = true
 	for i := 0; i < len(pin); i++ {
@@ -244,7 +244,7 @@ func (d *Device) showBouncer(ctx context.Context, l *live) (bouncer, error) {
 	if err != nil || b.kind != bouncerNone {
 		return b, err
 	}
-	// A pad Pinky cannot read gets no swipe either: on some pads a touch
+	// A pad Automan cannot read gets no swipe either: on some pads a touch
 	// on a key enters its digit.
 	if b.unsure {
 		return b, errPadUnsure
@@ -312,7 +312,7 @@ func (d *Device) showBouncer(ctx context.Context, l *live) (bouncer, error) {
 	return b, nil
 }
 
-var errPadUnsure = fmt.Errorf("android: the lock screen shows digit keys that Pinky cannot read as one PIN pad with confidence; nothing was entered: %w", driver.ErrPINNotEntered)
+var errPadUnsure = fmt.Errorf("android: the lock screen shows digit keys that Automan cannot read as one PIN pad with confidence; nothing was entered: %w", driver.ErrPINNotEntered)
 
 // waitBouncer reads the screen until it shows a PIN pad, a password field
 // or a pattern, or the lock screen is gone, for up to max. A PIN pad read
@@ -468,7 +468,7 @@ type bouncer struct {
 	// pad is set for a PIN pad read from its keys' labels and layout (OEM
 	// lock screens), which takes the PIN as taps on its keys.
 	pad *pinPad
-	// unsure: the lock screen shows digit keys that Pinky cannot read as
+	// unsure: the lock screen shows digit keys that Automan cannot read as
 	// one PIN pad, so nothing may be entered or touched.
 	unsure bool
 }

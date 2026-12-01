@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Pinky's traffic capture (docs/notes/traffic-capture.md): the phone's
+// Automan's traffic capture (docs/notes/traffic-capture.md): the phone's
 // addresses, for the proxy to take its connections only, and the route
 // through the phone's adb connection that the person may turn on.
 
@@ -71,8 +71,8 @@ func (p *Provider) proxySetting(ctx context.Context, serial string) (string, err
 	return v, nil
 }
 
-// pinkyProxy is the setting RouteProxy makes.
-func pinkyProxy(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
+// automanProxy is the setting RouteProxy makes.
+func automanProxy(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
 
 // RouteProxy has the phone's 127.0.0.1:port reach the computer's
 // 127.0.0.1:port over adb, and sets the phone's HTTP proxy to it.
@@ -88,7 +88,7 @@ func (p *Provider) RouteProxy(ctx context.Context, id string, port int) error {
 	if err := p.cfg.Client.Reverse(ctx, s, tcp, tcp); err != nil {
 		return fmt.Errorf("android: %s: adb reverse: %w", id, wrapErr(err))
 	}
-	if _, err := p.cfg.Client.Shell(ctx, s, "settings put global http_proxy "+pinkyProxy(port)); err != nil {
+	if _, err := p.cfg.Client.Shell(ctx, s, "settings put global http_proxy "+automanProxy(port)); err != nil {
 		return fmt.Errorf("android: %s: set the proxy: %w", id, wrapErr(err))
 	}
 	return nil
@@ -106,7 +106,7 @@ func (p *Provider) UnrouteProxy(ctx context.Context, id string, port int, prev s
 	switch {
 	case err != nil:
 		errs = append(errs, err)
-	case cur == pinkyProxy(port):
+	case cur == automanProxy(port):
 		v := prev
 		if v == "" {
 			// ":0" clears the setting; deleting it needs a restart to apply.

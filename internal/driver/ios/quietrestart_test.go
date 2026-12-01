@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // quietProvider is a provider whose rule lives in a folder of the test,
@@ -30,7 +30,7 @@ type quietProvider struct {
 func newQuietProvider(t *testing.T) *quietProvider {
 	t.Helper()
 	// With slashes on Windows too: the rule's path goes into a shell command.
-	q := &quietProvider{Provider: NewProvider(), rule: filepath.ToSlash(filepath.Join(t.TempDir(), "sudoers.d", "pinky-usbmuxd"))}
+	q := &quietProvider{Provider: NewProvider(), rule: filepath.ToSlash(filepath.Join(t.TempDir(), "sudoers.d", "automan-usbmuxd"))}
 	q.quiet = quietRestart{path: q.rule, anyOS: true, userFn: func() (string, error) { return "diygod", nil },
 		sudoFn: func(_ context.Context, args ...string) ([]byte, error) {
 			q.sudo = append(q.sudo, args)
@@ -64,7 +64,7 @@ func TestSudoersRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "# Installed by Pinky (Settings > Phones): lets diygod restart usbmuxd,\n" +
+	want := "# Installed by Automan (Settings > Phones): lets diygod restart usbmuxd,\n" +
 		"# which can lose an iPhone on Wi-Fi, without a password. Turning the setting off removes it.\n" +
 		"diygod ALL = (root) NOPASSWD: /usr/bin/killall usbmuxd\n"
 	if got != want {
@@ -111,9 +111,9 @@ func TestInstallScript(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	target := filepath.Join(dir, "sudoers.d", "pinky-usbmuxd")
+	target := filepath.Join(dir, "sudoers.d", "automan-usbmuxd")
 	script := installScript(rule, target)
-	for _, want := range []string{"/usr/sbin/chown root:wheel", "/bin/chmod 0440", "/usr/sbin/visudo -cf", "/bin/mv -f", "mktemp", ".pinky-usbmuxd.XXXXXX"} {
+	for _, want := range []string{"/usr/sbin/chown root:wheel", "/bin/chmod 0440", "/usr/sbin/visudo -cf", "/bin/mv -f", "mktemp", ".automan-usbmuxd.XXXXXX"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("the script lacks %q: %s", want, script)
 		}

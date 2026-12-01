@@ -7,14 +7,14 @@ import (
 	"flag"
 	"os"
 
-	"github.com/DIYgod/pinky/assets"
-	"github.com/DIYgod/pinky/internal/agents"
-	"github.com/DIYgod/pinky/internal/mcp"
+	"github.com/zero-agentic/automan/assets"
+	"github.com/zero-agentic/automan/internal/agents"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
-// runMCPB writes Pinky's MCP bundle for Claude Desktop, pinky-<version>.mcpb:
+// runMCPB writes Automan's MCP bundle for Claude Desktop, automan-<version>.mcpb:
 // a double-click installs it in Claude Desktop, where it starts the
-// installed Pinky (internal/agents.WriteBundle).
+// installed Automan (internal/agents.WriteBundle).
 func runMCPB(args []string) error {
 	fs := flag.NewFlagSet("release mcpb", flag.ContinueOnError)
 	version := fs.String("version", "", "the release's version")

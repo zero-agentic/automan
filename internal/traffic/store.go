@@ -220,7 +220,7 @@ func decoded(body []byte, enc string, cut bool, max int) ([]byte, bool, string) 
 	}
 	var out bytes.Buffer
 	// A cut stream ends early with an error; what came before it stands.
-	// When nothing came before it, the body is not one Pinky can decode.
+	// When nothing came before it, the body is not one Automan can decode.
 	if _, err := io.Copy(&out, io.LimitReader(r, int64(max)+1)); err != nil && out.Len() == 0 {
 		b, c := clip(body, cut, max)
 		return b, c, enc

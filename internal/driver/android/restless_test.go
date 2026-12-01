@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/ocr"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // restlessPhone answers the driver's shell commands for a phone whose
@@ -216,7 +216,7 @@ func TestObserveRestlessDumpFile(t *testing.T) {
 func TestObserveRestlessCompanion(t *testing.T) {
 	stubOCR(t, &ocrStub{supported: driver.ErrUnsupported})
 	qp := newQuietPhone(t)
-	t.Setenv("PINKY_COMPANION_APK", "/nonexistent/pinky-android.apk")
+	t.Setenv("AUTOMAN_COMPANION_APK", "/nonexistent/automan-android.apk")
 	p := &restlessPhone{focus: "com.example.rewards/.TaskActivity"}
 	d := restlessDevice(t, p)
 	d.compRun = qp

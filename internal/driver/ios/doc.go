@@ -1,4 +1,4 @@
-// Package ios is Pinky's iOS driver. It talks to iOS 27+ devices over
+// Package ios is Automan's iOS driver. It talks to iOS 27+ devices over
 // CoreDevice (the protocol behind Xcode's Device Hub) through go-ios, with a
 // userspace tunnel so nothing needs root. iPhones on iOS 17.4 to 26 go
 // through the WebDriverAgent helper when it is installed (WDADevice), and

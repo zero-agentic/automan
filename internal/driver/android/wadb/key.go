@@ -19,7 +19,7 @@ import (
 )
 
 // Key is the app's adb key: an RSA key the phone's adbd learns when the
-// person pairs, and which proves it is Pinky on every later connection,
+// person pairs, and which proves it is Automan on every later connection,
 // as a computer's ~/.android/adbkey does. It lives in the app's private
 // storage only.
 type Key struct {
@@ -88,7 +88,7 @@ func NewKey(priv *rsa.PrivateKey) (*Key, error) {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "Pinky"},
+		Subject:      pkix.Name{CommonName: "Automan"},
 		NotBefore:    time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
 		NotAfter:     time.Date(2120, 1, 1, 0, 0, 0, 0, time.UTC),
 		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

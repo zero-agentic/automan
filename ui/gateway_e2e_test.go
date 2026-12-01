@@ -16,10 +16,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/demogw"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/demogw"
 )
 
 // The client against the real gateway, on internal/demo's phones, with
@@ -799,12 +799,12 @@ func TestGatewayInControlAfterTheAgentLeft(t *testing.T) {
 }
 
 // TestGatewayScreenshots renders the flows above in light and dark into
-// $PINKY_SCREENSHOTS, for the notes. Tests have no video, so the mirrors
+// $AUTOMAN_SCREENSHOTS, for the notes. Tests have no video, so the mirrors
 // show still screenshots of the demo phones.
 func TestGatewayScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	ga := newGatewayApp(t, false)
 	stills := func() {
@@ -1058,7 +1058,7 @@ func TestGatewayRound3(t *testing.T) {
 	ga.selectPhone(pixel)
 	tt := mg.NewTester(ga.view, 1280, 820)
 	tt.Frame()
-	if hasText(tt, "Install Pinky on the phone") {
+	if hasText(tt, "Install Automan on the phone") {
 		t.Errorf("a companion card for a phone without one: %q", tt.Texts())
 	}
 

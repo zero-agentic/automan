@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Files for the agent: phone_observe { save } writes a screenshot, and
@@ -33,7 +33,7 @@ import (
 // only when a read sees it. So it goes with the report only when the person
 // allows it on a card of its own (recordingsRule), asked at every export.
 
-// SavedFile is a file a call wrote for the agent on Pinky's computer.
+// SavedFile is a file a call wrote for the agent on Automan's computer.
 type SavedFile struct {
 	Path string // where it is, absolute
 	Name string // its name in the phone's folder
@@ -79,7 +79,7 @@ func saveFile(dir, rel string, write func(io.Writer) error) (f SavedFile, replac
 	if err != nil {
 		return f, false, err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), ".pinky-*")
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".automan-*")
 	if err != nil {
 		return f, false, err
 	}
@@ -231,7 +231,7 @@ func recordingsWithheld(out approval.Outcome, n int) string {
 	if out.TimedOut {
 		why = "the person did not answer in time"
 	}
-	return fmt.Sprintf(" You did not get %s: %s, and %s on Pinky's computer.", what, why, it)
+	return fmt.Sprintf(" You did not get %s: %s, and %s on Automan's computer.", what, why, it)
 }
 
 // taskExport is a task phone_release { export } saves the report of.
@@ -269,7 +269,7 @@ func (g *Gateway) exportForAgent(ctx context.Context, exports []taskExport, res 
 			fail(err)
 			continue
 		}
-		base := uniqueBase(e.dir, "pinky-task-"+now.Format("2006-01-02-150405"))
+		base := uniqueBase(e.dir, "automan-task-"+now.Format("2006-01-02-150405"))
 		out, err := g.exportTo(ctx, []string{e.task}, e.dir, base, now, e.video)
 		if err != nil {
 			fail(err)
@@ -285,11 +285,11 @@ func (g *Gateway) exportForAgent(ctx context.Context, exports []taskExport, res 
 		}
 		res.Saved = append(res.Saved, files...)
 		if len(out.videos) > 0 {
-			res.Message += fmt.Sprintf(" Saved the report%s as %s (its steps, with the screenshots Pinky kept, and its screen recording), %s (the same as data) and %s (the recording, which the person allowed you).",
+			res.Message += fmt.Sprintf(" Saved the report%s as %s (its steps, with the screenshots Automan kept, and its screen recording), %s (the same as data) and %s (the recording, which the person allowed you).",
 				on, filepath.Base(out.html), filepath.Base(out.json), filepath.Base(out.videos[0]))
 			continue
 		}
-		res.Message += fmt.Sprintf(" Saved the report%s as %s (its steps, with the screenshots Pinky kept) and %s (the same as data).",
+		res.Message += fmt.Sprintf(" Saved the report%s as %s (its steps, with the screenshots Automan kept) and %s (the same as data).",
 			on, filepath.Base(out.html), filepath.Base(out.json))
 		if e.video {
 			res.Message += " Its screen recording could not be saved."

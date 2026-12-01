@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // The logs diagnostics end with, in the data folder, and how much of each.
-var diagnosticLogs = []string{"pinky.log", "daemon.log"}
+var diagnosticLogs = []string{"automan.log", "daemon.log"}
 
 const (
 	logTailBytes = 96 << 10
@@ -21,8 +21,8 @@ const (
 )
 
 // Diagnostics is what the person may attach to feedback: a summary
-// (Pinky's version and system, the settings, the last crash, the phones'
-// platforms, models and systems) and the end of Pinky's logs. Phone ids
+// (Automan's version and system, the settings, the last crash, the phones'
+// platforms, models and systems) and the end of Automan's logs. Phone ids
 // and names, the home folder, the user name, e-mail and IP addresses, and
 // log fields that may name apps, tasks or files are taken out (Redactor).
 // The person reads it before it goes anywhere.
@@ -95,7 +95,7 @@ func (c *Client) Diagnostics(phones []driver.Info, extra ...string) Diagnostics 
 	if c != nil && c.opt.Version != "" {
 		version = c.opt.Version
 	}
-	fmt.Fprintf(&b, "Pinky %s · %s %s · %s · %s\n", version, OSName(sys.OS), sys.OSVersion, sys.Arch, sys.GoVersion)
+	fmt.Fprintf(&b, "Automan %s · %s %s · %s · %s\n", version, OSName(sys.OS), sys.OSVersion, sys.Arch, sys.GoVersion)
 	if c != nil {
 		stats := "off"
 		switch {
@@ -107,7 +107,7 @@ func (c *Client) Diagnostics(phones []driver.Info, extra ...string) Diagnostics 
 		fmt.Fprintf(&b, "Usage statistics and crash reports: %s\n", stats)
 		if crashes := c.Crashes(); len(crashes) > 0 {
 			r := crashes[0]
-			fmt.Fprintf(&b, "Last crash: %s (%s, Pinky %s): %s\n", r.Crashed.UTC().Format(time.DateTime), r.Process, r.Version, r.Reason)
+			fmt.Fprintf(&b, "Last crash: %s (%s, Automan %s): %s\n", r.Crashed.UTC().Format(time.DateTime), r.Process, r.Version, r.Reason)
 		}
 	}
 	for _, line := range extra {
@@ -133,7 +133,7 @@ func (c *Client) Diagnostics(phones []driver.Info, extra ...string) Diagnostics 
 	return d
 }
 
-// wifiLine says what Pinky knows of an iPhone's Wi-Fi connection
+// wifiLine says what Automan knows of an iPhone's Wi-Fi connection
 // (driver.Info.WiFi), "" for other phones: "wifi connections turned_on,
 // not seen on wifi".
 func wifiLine(w driver.WiFiConnection) string {

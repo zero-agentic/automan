@@ -7,20 +7,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios/cryptex"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios/cryptex"
 )
 
 // An iPhone's checkup (driver.Checker): Developer Mode, the developer disk
 // image and whether this computer has one to mount again should it go
-// missing, the WebDriverAgent helper where Pinky drives the phone through
+// missing, the WebDriverAgent helper where Automan drives the phone through
 // it, a screenshot, the input service, and on iOS 27 whether screen reads
 // found the accessibility service stuck (axstuck.go). It only reads: no
 // taps, no keys, no settings, nothing mounted.
 
-// imageDirSetter is an opened iPhone that is told where Pinky keeps
+// imageDirSetter is an opened iPhone that is told where Automan keeps
 // developer disk images (Provider.Open).
 type imageDirSetter interface{ setImageDir(string) }
 
@@ -40,7 +40,7 @@ func (d *Device) Checkup(ctx context.Context) (driver.Checkup, error) {
 }
 
 // checkScreen takes a screenshot, and fails when the last start of the
-// live picture got none: Pinky shows the phone and takes its input only
+// live picture got none: Automan shows the phone and takes its input only
 // with that picture.
 func (d *Device) checkScreen(ctx context.Context) driver.Check {
 	d.mu.Lock()
@@ -76,11 +76,11 @@ func (a *AXDevice) Checkup(ctx context.Context) (driver.Checkup, error) {
 		func(ctx context.Context) driver.Check { return checkScreenshot(ctx, a.Screenshot) },
 		func(context.Context) driver.Check {
 			return driver.Check{ID: driver.CheckHelper, Status: driver.CheckFail, Fix: driver.FixInstallHelper,
-				Detail: "below iOS 27 an iPhone takes taps and typing only through Pinky on the iPhone, which is not installed"}
+				Detail: "below iOS 27 an iPhone takes taps and typing only through Automan on the iPhone, which is not installed"}
 		},
 		func(context.Context) driver.Check {
 			return driver.Check{ID: driver.CheckInput, Status: driver.CheckFail, Fix: driver.FixInstallHelper,
-				Detail: "without Pinky on the iPhone this iPhone takes no taps, swipes or typing"}
+				Detail: "without Automan on the iPhone this iPhone takes no taps, swipes or typing"}
 		},
 	)
 }
@@ -121,7 +121,7 @@ func checkDevMode(e goios.DeviceEntry) driver.Check {
 }
 
 // checkImage says which developer disk image the phone has, whether the
-// services Pinky uses are there (the screen and HID with coreDevice, else
+// services Automan uses are there (the screen and HID with coreDevice, else
 // legacyReady's), and whether this computer has an image to mount again
 // should it go missing: iPhones below iOS 27 drop it when they restart.
 func checkImage(ctx context.Context, l *link, ownDir string, coreDevice bool) driver.Check {
@@ -147,7 +147,7 @@ func checkImage(ctx context.Context, l *link, ownDir string, coreDevice bool) dr
 		return c
 	}
 	c.Status = driver.CheckPass
-	c.Detail = fmt.Sprintf("%s; should it go missing, Pinky mounts %s again (%s)", mounted, imageName(img), img.Dir)
+	c.Detail = fmt.Sprintf("%s; should it go missing, Automan mounts %s again (%s)", mounted, imageName(img), img.Dir)
 	return c
 }
 
@@ -191,8 +191,8 @@ func mountedImage(ctx context.Context, l *link) string {
 // imageName names a developer disk image for people: where it came from
 // and its build.
 func imageName(img diskImage) string {
-	from := map[string]string{sourceXcode: "Xcode's image", sourcePinky: "the image in Pinky's folder",
-		sourceEnv: "the image PINKY_DDI names", sourceMirror: "the image downloaded from " + mirrorName}[img.Source]
+	from := map[string]string{sourceXcode: "Xcode's image", sourceAutoman: "the image in Automan's folder",
+		sourceEnv: "the image AUTOMAN_DDI names", sourceMirror: "the image downloaded from " + mirrorName}[img.Source]
 	if from == "" {
 		from = "the image"
 	}
@@ -215,7 +215,7 @@ func checkScreenshot(ctx context.Context, shot func(context.Context) (image.Imag
 	return c
 }
 
-// checkInput sees that the phone's HID service, which takes Pinky's taps
+// checkInput sees that the phone's HID service, which takes Automan's taps
 // and keys, accepts a connection. It sends no event: any would reach the
 // phone.
 func (d *Device) checkInput(ctx context.Context) driver.Check {
@@ -274,10 +274,10 @@ func (d *WDADevice) checkHelper(ctx context.Context) driver.Check {
 	case !now.Before(exp):
 		// It runs until it stops; iOS will not start it again.
 		c.Status, c.Fix = driver.CheckWarn, driver.FixInstallHelper
-		c.Detail += "; but its provisioning profile ran out on " + helperDate(exp) + ", so iOS will not start it again: install it again on a Mac with Xcode, from Pinky's window or with pinkyctl helper install"
+		c.Detail += "; but its provisioning profile ran out on " + helperDate(exp) + ", so iOS will not start it again: install it again on a Mac with Xcode, from Automan's window or with automanctl helper install"
 	case exp.Sub(now) <= driver.HelperReminder:
 		c.Status, c.Fix = driver.CheckWarn, driver.FixInstallHelper
-		c.Detail += "; its provisioning profile runs out on " + helperDate(exp) + ": install it again before then on a Mac with Xcode, from Pinky's window or with pinkyctl helper install"
+		c.Detail += "; its provisioning profile runs out on " + helperDate(exp) + ": install it again before then on a Mac with Xcode, from Automan's window or with automanctl helper install"
 	default:
 		c.Detail += "; its provisioning profile runs out on " + helperDate(exp)
 	}

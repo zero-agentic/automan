@@ -1,6 +1,6 @@
 //go:build !windows
 
-// Pinky runs its own usbmuxd on Linux and Windows, and on macOS for a
+// Automan runs its own usbmuxd on Linux and Windows, and on macOS for a
 // phone on its own Personal Hotspot (netmux.go); these tests serve it on a
 // Unix socket in /tmp, which Windows does not have.
 
@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
-	"github.com/DIYgod/pinky/internal/driver/ios/netmux"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver/ios/netmux"
 )
 
 type staticSource []mdns.Service
@@ -28,7 +28,7 @@ func (s staticSource) Close() error             { return nil }
 
 func muxTestProvider(t *testing.T) *Provider {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "pinkymux") // short: socket paths are limited
+	dir, err := os.MkdirTemp("/tmp", "automanmux") // short: socket paths are limited
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestWiFiMuxLeavesAGivenUsbmuxd(t *testing.T) {
 	}
 }
 
-// TestWiFiMuxAfterAnUpdate: a Pinky started by one that ran its own
+// TestWiFiMuxAfterAnUpdate: a Automan started by one that ran its own
 // usbmuxd (the update helper's relaunch on Windows) inherits its address,
 // at a port or socket that is gone. It starts its own all the same, and
 // the processes it starts in turn forget its address.
@@ -126,16 +126,16 @@ func TestWiFiMuxAfterAnUpdate(t *testing.T) {
 	}
 }
 
-// TestRemoveOldMuxDirs: the folders of Pinkys that ended go, a running
-// Pinky's and one that a Pinky made a moment ago stay.
+// TestRemoveOldMuxDirs: the folders of Automans that ended go, a running
+// Automan's and one that a Automan made a moment ago stay.
 func TestRemoveOldMuxDirs(t *testing.T) {
-	base, err := os.MkdirTemp("/tmp", "pinkymux") // short: socket paths are limited
+	base, err := os.MkdirTemp("/tmp", "automanmux") // short: socket paths are limited
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(base) })
 	listen := func(name string) *net.UnixListener {
-		dir := filepath.Join(base, "pinky-usbmuxd-"+name)
+		dir := filepath.Join(base, "automan-usbmuxd-"+name)
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -148,18 +148,18 @@ func TestRemoveOldMuxDirs(t *testing.T) {
 	running := listen("running")
 	defer running.Close()
 	ended := listen("ended")
-	ended.SetUnlinkOnClose(false) // as a Pinky that was killed leaves it
+	ended.SetUnlinkOnClose(false) // as a Automan that was killed leaves it
 	ended.Close()
 	old := time.Now().Add(-time.Hour)
 	for _, name := range []string{"starting", "empty"} {
-		if err := os.Mkdir(filepath.Join(base, "pinky-usbmuxd-"+name), 0o700); err != nil {
+		if err := os.Mkdir(filepath.Join(base, "automan-usbmuxd-"+name), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Chtimes(filepath.Join(base, "pinky-usbmuxd-empty"), old, old); err != nil {
+	if err := os.Chtimes(filepath.Join(base, "automan-usbmuxd-empty"), old, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(base, "pinky-usbmuxd-file"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(base, "automan-usbmuxd-file"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(base, "other"), 0o700); err != nil {
@@ -176,12 +176,12 @@ func TestRemoveOldMuxDirs(t *testing.T) {
 	for _, e := range left {
 		names = append(names, e.Name())
 	}
-	want := "other pinky-usbmuxd-file pinky-usbmuxd-running pinky-usbmuxd-starting"
+	want := "automan-usbmuxd-file automan-usbmuxd-running automan-usbmuxd-starting other"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("left: %s, want: %s", got, want)
 	}
-	if c, err := net.Dial("unix", filepath.Join(base, "pinky-usbmuxd-running", "usbmuxd")); err != nil {
-		t.Errorf("the running Pinky's socket: %v", err)
+	if c, err := net.Dial("unix", filepath.Join(base, "automan-usbmuxd-running", "usbmuxd")); err != nil {
+		t.Errorf("the running Automan's socket: %v", err)
 	} else {
 		c.Close()
 	}

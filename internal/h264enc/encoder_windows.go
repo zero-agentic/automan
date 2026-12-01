@@ -8,7 +8,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Encoder encodes NV12 pictures of one size to Annex B H.264 with
@@ -107,7 +107,7 @@ func New(w, h int, o Options) (*Encoder, error) {
 	return e, nil
 }
 
-// open allocates the encoder and opens it with Pinky's settings.
+// open allocates the encoder and opens it with Automan's settings.
 func (e *Encoder) open(bitRate, keyEvery int) error {
 	l := e.lib
 	ctx := l.avcodec_alloc_context3(e.codec)
@@ -404,7 +404,7 @@ func Available() error {
 	return nil
 }
 
-// h264Unsupported marks an error as one Pinky cannot fix by itself.
+// h264Unsupported marks an error as one Automan cannot fix by itself.
 func h264Unsupported(err error) error {
 	return fmt.Errorf("encoding H.264 needs FFmpeg with an H.264 encoder: %v: %w", err, driver.ErrUnsupported)
 }

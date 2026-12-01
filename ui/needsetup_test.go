@@ -11,12 +11,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/ui/demogw"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/ui/demogw"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // stepsProvider lists the phones a test sets, as their driver would while
@@ -210,13 +210,13 @@ func TestPhonesThatNeedSetup(t *testing.T) {
 // TestIPhonePasscodeStep: while iOS asks for its passcode before the
 // WebDriverAgent helper may control the iPhone, the phone's page, Add
 // phone › iPhone and the checkup say so in the person's language, not in
-// the driver's English, and not as a step Pinky could not finish.
+// the driver's English, and not as a step Automan could not finish.
 func TestIPhonePasscodeStep(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.api.ConnectIPhone()
 	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
 	id := ta.iphoneView(t).Info.ID
-	const detail = "Enter the passcode on the iPhone: iOS asks for it now and then before Pinky on the iPhone can control the phone."
+	const detail = "Enter the passcode on the iPhone: iOS asks for it now and then before Automan on the iPhone can control the phone."
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupPasscode, Detail: detail})
 	ta.sync()
 	for _, lang := range testLanguages() {
@@ -262,8 +262,8 @@ func TestIPhonePasscodeStep(t *testing.T) {
 // TestIPhoneMediaInUseStep: while iOS will not mirror an iPhone because an
 // app on it uses the camera or microphone, the phone's page, its sidebar
 // row, the checkup and Add phone › iPhone say why and what to do, in the
-// person's language, and that Pinky connects by itself: no step to set up,
-// nothing to fix in Pinky.
+// person's language, and that Automan connects by itself: no step to set up,
+// nothing to fix in Automan.
 func TestIPhoneMediaInUseStep(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.api.ConnectIPhone()
@@ -291,7 +291,7 @@ func TestIPhoneMediaInUseStep(t *testing.T) {
 		if !hasText(tt, title) || !hasText(tt, text) || !hasText(tt, note) {
 			t.Errorf("%s: the phone's page: %q", lang, tt.Texts())
 		}
-		// Not a step to set up, nor one Pinky could fix or show steps for.
+		// Not a step to set up, nor one Automan could fix or show steps for.
 		if hasText(tt, locales.PhoneNeedsSetup(name)) || hasText(tt, locales.PhoneCheckupFix()) || hasText(tt, locales.PhoneSetUpIPhone()) {
 			t.Errorf("%s: the phone's page offers a fix: %q", lang, tt.Texts())
 		}
@@ -395,7 +395,7 @@ func TestAgentWaitsForSetupStep(t *testing.T) {
 // CoreDevice says, in the person's language, that it needs another
 // connection, on its page, in its checkup and in Add phone, each with a
 // way to Settings › Phones, where the connection is chosen; not the
-// driver's English, the steps of Add phone, or a step Pinky retries.
+// driver's English, the steps of Add phone, or a step Automan retries.
 func TestIPhoneConnectionStep(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.api.ConnectIPhone()
@@ -445,14 +445,14 @@ func TestIPhoneConnectionStep(t *testing.T) {
 	}
 }
 
-// TestPasscodeStepCard shows the card Pinky opens by itself while a task
+// TestPasscodeStepCard shows the card Automan opens by itself while a task
 // waits for the person to enter an iPhone's passcode for the helper: in
 // the person's language, without buttons, outside the floating panel,
 // and hidden behind the agent's own handoff for that phone.
 func TestPasscodeStepCard(t *testing.T) {
 	step := gateway.NeedView{ID: "setup:iphone", Kind: gateway.NeedSetup, DeviceID: "iphone", DeviceName: "iPhone 13 mini",
 		Agent: "Claude Code", Title: "Enter the passcode on iPhone 13 mini",
-		Detail:  "iOS asks for it on the phone before Pinky on the iPhone can control it, and stops asking after a while. Claude Code is waiting · Bookkeeping",
+		Detail:  "iOS asks for it on the phone before Automan on the iPhone can control it, and stops asking after a while. Claude Code is waiting · Bookkeeping",
 		Created: time.Now()}
 	ta := shotApp(t, step)
 	if len(ta.approvals()) != 0 {

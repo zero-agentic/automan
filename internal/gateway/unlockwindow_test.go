@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/recording"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/recording"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Unlock without asking (#231, unlockwindow.go).
@@ -211,7 +211,7 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	}
 }
 
-// noUnlockProvider serves a phone Pinky cannot enter a PIN on.
+// noUnlockProvider serves a phone Automan cannot enter a PIN on.
 type noUnlockProvider struct{ *demo.Provider }
 
 type noUnlockDev struct{ driver.Device }
@@ -230,7 +230,7 @@ func TestUnlockWindowNeedsAPINSource(t *testing.T) {
 	if err := g.OpenUnlockWindow("pixel", time.Hour); !errors.Is(err, ErrNoUnlock) {
 		t.Fatalf("no PIN source: %v", err)
 	}
-	// A phone Pinky cannot enter a PIN on: nobody is asked.
+	// A phone Automan cannot enter a PIN on: nobody is asked.
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g = newExtraGateway(t, x, func(o *Options) {
 		o.Providers = []driver.Provider{noUnlockProvider{demo.NewProvider(driver.Android, dev)}}
@@ -408,9 +408,9 @@ func TestUnlockWindowUnlocksForSteps(t *testing.T) {
 		mustUnlockedOnce(t, g, x, s)
 	})
 
-	// Any agent the person lets use the phone: Ask Pinky's, a remote one.
+	// Any agent the person lets use the phone: Ask Automan's, a remote one.
 	for _, a := range []AgentInfo{
-		{Name: "Pinky", Client: "pinky test", Trusted: true, Pilot: true},
+		{Name: "Automan", Client: "automan test", Trusted: true, Pilot: true},
 		{Name: "Claude Code (remote)", Client: "claude-code 2.1", Resume: true},
 	} {
 		t.Run(a.Name, func(t *testing.T) {
@@ -627,7 +627,7 @@ func TestUnlockWindowNotUsed(t *testing.T) {
 
 	t.Run("scheduled", func(t *testing.T) {
 		g, x := windowGateway(t, fakePIN)
-		s := g.OpenSession(AgentInfo{Name: "Pinky", Client: "pinky test", Trusted: true, Pilot: true, Unattended: true})
+		s := g.OpenSession(AgentInfo{Name: "Automan", Client: "automan test", Trusted: true, Pilot: true, Unattended: true})
 		t.Cleanup(s.Close)
 		mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Every morning"}), StatusSettled)
 		open(t, g)
@@ -639,8 +639,8 @@ func TestUnlockWindowNotUsed(t *testing.T) {
 	})
 }
 
-// Removing the phone, and Pinky stopping, end the window.
-func TestUnlockWindowEndsWithThePhoneAndPinky(t *testing.T) {
+// Removing the phone, and Automan stopping, end the window.
+func TestUnlockWindowEndsWithThePhoneAndAutoman(t *testing.T) {
 	g, _ := windowGateway(t, fakePIN)
 	if err := g.OpenUnlockWindow("pixel", time.Hour); err != nil {
 		t.Fatal(err)
@@ -798,7 +798,7 @@ func TestUnlockWindowKeepsThePINOut(t *testing.T) {
 		t.Fatalf("steps %+v", steps)
 	}
 	for i, w := range []struct{ text, status string }{
-		{"Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"},
+		{"Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"},
 		{"Unlocking without asking failed. Unlock without asking has ended", string(ErrInternal)},
 	} {
 		if st := steps[i+1]; st.Text != w.text || st.Status != w.status {

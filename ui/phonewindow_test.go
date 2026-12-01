@@ -12,9 +12,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // windowTester draws the phone's own window, w × h.
@@ -244,7 +244,7 @@ func TestPhoneWindowBarFits(t *testing.T) {
 }
 
 // TestPhoneWindowStates: the right-click menus open the window; a phone with
-// no live screen shows why, with Show in Pinky, and Close closes its window;
+// no live screen shows why, with Show in Automan, and Close closes its window;
 // an iPhone has only Home; Keep on top turns on and off; and a phone removed
 // takes its window along.
 func TestPhoneWindowStates(t *testing.T) {
@@ -272,11 +272,11 @@ func TestPhoneWindowStates(t *testing.T) {
 	if ta.mirrors["galaxy-s25"] != nil {
 		t.Error("an offline phone's window opened a stream")
 	}
-	if err := wt.Click(locales.PhoneWindowShowInPinky()); err != nil {
+	if err := wt.Click(locales.PhoneWindowShowInAutoman()); err != nil {
 		t.Fatal(err)
 	}
 	if ta.sel != "galaxy-s25" || ta.page != pagePhones {
-		t.Errorf("Show in Pinky chose %q on page %v", ta.sel, ta.page)
+		t.Errorf("Show in Automan chose %q on page %v", ta.sel, ta.page)
 	}
 	if err := wt.Click(locales.PhoneWindowClose()); err != nil {
 		t.Fatal(err)
@@ -380,14 +380,14 @@ func abs32(v float32) float32 {
 }
 
 // TestPhoneWindowScreenshots draws the phone's own window into
-// $PINKY_SCREENSHOTS, in light and dark, in each of the client's languages:
+// $AUTOMAN_SCREENSHOTS, in light and dark, in each of the client's languages:
 // phone-window-<lang>-<theme>.png has it as the agent works, in the person's
 // control with Hand back, and offline, side by side. The mirror shows a page
 // drawn in the test.
 func TestPhoneWindowScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	const scale, w, h = 2, 300, 640
 	for _, lang := range testLanguages() {

@@ -5,10 +5,10 @@ import (
 	"image"
 	"image/draw"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Orientation. Pinky's coordinates on an iPhone or iPad are the screen as
+// Orientation. Automan's coordinates on an iPhone or iPad are the screen as
 // the person sees it, the right way up: element bounds, taps, swipes,
 // screenshots and the mirror's picture all agree, in every orientation, as
 // on Android. Some of what the phone gives is in its panel's own, fixed

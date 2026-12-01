@@ -11,8 +11,8 @@ import (
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // "Only the apps I choose", on a first-connection card and under an agent
@@ -230,7 +230,7 @@ func (r appRow) holds(q string) bool {
 }
 
 // readApps reads the phones' apps again when what is known is older than
-// half a minute, and reports whether Pinky can list them at all.
+// half a minute, and reports whether Automan can list them at all.
 func (a *app) readApps() bool {
 	l, canList := a.api.(installedAppLister)
 	if canList && (a.apps.at.IsZero() || time.Since(a.apps.at) > 30*time.Second) {

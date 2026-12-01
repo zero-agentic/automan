@@ -6,9 +6,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // addState is the Add phone wizard's. Over USB it finds the new phone by
@@ -339,7 +339,7 @@ func (a *app) pairCodeForm(c *mg.Context) {
 }
 
 // pairConnectForm is the connect step: the address and port at the top of
-// Wireless debugging, for a phone that paired but that Pinky could not find
+// Wireless debugging, for a phone that paired but that Automan could not find
 // on the network.
 func (a *app) pairConnectForm(c *mg.Context) {
 	p := pal(c)
@@ -408,9 +408,9 @@ func (a *app) addIPhone(c *mg.Context) {
 		mg.Text(c, locales.AddPhoneOlderMirrorNotYet()).FontSize(fsSmall).TextColor(p.ink2)
 	default:
 		// The helper, installed from here on a Mac with Xcode: on the
-		// iPhone Pinky found, else on the one Xcode finds; once it is
+		// iPhone Automan found, else on the one Xcode finds; once it is
 		// installed, the steps follow the phone. An install begun before
-		// Pinky found the phone keeps its place.
+		// Automan found the phone keeps its place.
 		id, name := "", locales.HelperThisIPhone()
 		if d != nil && a.helper.runs[""] == nil {
 			id, name = d.Info.ID, d.Info.Name

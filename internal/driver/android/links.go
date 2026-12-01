@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Links: phone_launch opens web links and apps' own links ("myapp://…")
@@ -25,7 +25,7 @@ import (
 // starts an activity for it when its intent filter has both categories.
 const viewIntent = "-a android.intent.action.VIEW -c android.intent.category.DEFAULT -c android.intent.category.BROWSABLE"
 
-const candidatesSection = "::pinky-candidates"
+const candidatesSection = "::automan-candidates"
 
 // linkComponentRE is an activity as `cmd package … --brief` prints it. The
 // resolver's package is "android", without a dot.

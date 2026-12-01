@@ -19,9 +19,9 @@ func TestBrowseAppInfos(t *testing.T) {
 	}{
 		{name: "chunks", chunks: []map[string]any{
 			{"Status": "BrowsingApplications", "CurrentList": []any{map[string]any{"CFBundleIdentifier": "com.apple.calculator"}}},
-			{"Status": "BrowsingApplications", "CurrentList": []any{map[string]any{"CFBundleIdentifier": "cc.diygod.pinky"}}},
+			{"Status": "BrowsingApplications", "CurrentList": []any{map[string]any{"CFBundleIdentifier": "app.automan.iphone"}}},
 			{"Status": "Complete"},
-		}, want: []string{"com.apple.calculator", "cc.diygod.pinky"}},
+		}, want: []string{"com.apple.calculator", "app.automan.iphone"}},
 		{name: "error", chunks: []map[string]any{{"Error": "APIInternalError"}}, err: "APIInternalError"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

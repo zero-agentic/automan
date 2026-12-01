@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/danielpaulus/go-ios/ios/afc"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Crash reports of one app, from the files crashreportcopymobile shows
@@ -126,7 +126,7 @@ type ipsHeader struct {
 	OS        string `json:"os_version"`
 }
 
-// ipsReport is the part of a JSON crash report (bug type 309) Pinky shows.
+// ipsReport is the part of a JSON crash report (bug type 309) Automan shows.
 type ipsReport struct {
 	ProcName  string `json:"procName"`
 	PID       int    `json:"pid"`
@@ -198,7 +198,7 @@ func parseIPS(data []byte, b appBundle) (driver.CrashReport, bool) {
 	case "309":
 		var rep ipsReport
 		if err := json.Unmarshal(body, &rep); err != nil {
-			// A field of another type than Pinky expects spoils only that
+			// A field of another type than Automan expects spoils only that
 			// field.
 			var te *json.UnmarshalTypeError
 			if !errors.As(err, &te) {

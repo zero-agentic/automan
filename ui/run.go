@@ -16,15 +16,15 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/schedule"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/internal/telemetry"
-	"github.com/DIYgod/pinky/internal/update"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/internal/telemetry"
+	"github.com/zero-agentic/automan/internal/update"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // Options configure the client.
@@ -45,7 +45,7 @@ type Options struct {
 	// OnReady runs on the main thread once the main window exists.
 	OnReady func(main *mygo.Window)
 	// BindShow receives, at start, a function that brings the main window
-	// to the front, as when the person opens Pinky again while it runs in
+	// to the front, as when the person opens Automan again while it runs in
 	// the menu bar or tray. It may be called from any goroutine, also
 	// before the window exists.
 	BindShow func(show func())
@@ -58,7 +58,7 @@ type Options struct {
 	// GatewaySettings reads again what the gateway keeps of Settings ›
 	// Safety (Preset, HideCodes, VirtualCredentials, PhoneCredentials,
 	// ReadOnly and BlockedApps), which hand edits of rules.yaml and
-	// apps.yaml change while Pinky runs. since is
+	// apps.yaml change while Automan runs. since is
 	// the version of the policy it returned last, -1 at first; ok is false
 	// while the policy is still at it. The client calls it off the main
 	// thread every two seconds while Settings shows, and shows what it
@@ -73,7 +73,7 @@ type Options struct {
 	// instead of the phones.
 	StartPage string
 	// Hidden starts with only the menu bar icon and no window, as when an
-	// agent launches Pinky through `pinky mcp`. The window opens by itself
+	// agent launches Automan through `automan mcp`. The window opens by itself
 	// when the first Needs you item arrives, and from the menu bar icon.
 	Hidden bool
 	// Secrets keeps the phones' PINs for unlocking from this computer; nil
@@ -87,7 +87,7 @@ type Options struct {
 	// (docs/TELEMETRY.md); nil leaves out Send Feedback and the Privacy
 	// switch for usage statistics and crash reports.
 	Telemetry *telemetry.Client
-	// Updates finds and installs new versions of Pinky; nil leaves updates
+	// Updates finds and installs new versions of Automan; nil leaves updates
 	// out (tests, the demo). Changelog is CHANGELOG.md, for What's new, and
 	// ChangelogTranslations are its translations by the catalogs' language
 	// tags ("zh-Hans": CHANGELOG.zh-CN.md), which What's new shows in their
@@ -95,15 +95,15 @@ type Options struct {
 	Updates               *update.Updater
 	Changelog             string
 	ChangelogTranslations map[string]string
-	// AgentSetup finds the agents on this computer and adds Pinky to them
+	// AgentSetup finds the agents on this computer and adds Automan to them
 	// when the person clicks Connect in Settings › Agents, or in the
-	// sidebar's card while no agent can reach Pinky; nil shows only the
+	// sidebar's card while no agent can reach Automan; nil shows only the
 	// commands to add an agent by hand.
 	AgentSetup AgentSetup
-	// CompanionAPK finds the Android companion APK that Pinky installs and
+	// CompanionAPK finds the Android companion APK that Automan installs and
 	// its build (versionCode, 0 when unknown). A phone that refuses
 	// installs over USB gets a link that shows it in Finder or the file
-	// manager, to install by hand, and Pinky tries a refused build again
+	// manager, to install by hand, and Automan tries a refused build again
 	// by itself only once a newer one comes; nil leaves the link out.
 	CompanionAPK func() (path string, build int, err error)
 	// RemoteTailnet says how agents on the person's tailnet reach remote
@@ -121,17 +121,17 @@ type Options struct {
 	// person's feedback carries, and the one whoever fixes a broken live
 	// picture goes on. nil writes nothing, as before.
 	Log *slog.Logger
-	// Pilot runs Ask Pinky, Pinky's own agent (a *pilot.Runner): the box
+	// Pilot runs Ask Automan, Automan's own agent (a *pilot.Runner): the box
 	// at the top of Tasks and its part of Settings › Agents. nil leaves
 	// them out.
 	Pilot Pilot
-	// Schedules keeps Ask Pinky's scheduled tasks, which the client runs
+	// Schedules keeps Ask Automan's scheduled tasks, which the client runs
 	// while it runs, through a Pilot that also has StartScheduled
 	// (schedules.go); nil leaves them out.
 	Schedules *schedule.Store
 }
 
-// Pilot runs Pinky's own agent, one task a phone at a time, as
+// Pilot runs Automan's own agent, one task a phone at a time, as
 // pilot.Runner does. The client calls it on the main thread: each call
 // returns at once.
 type Pilot interface {
@@ -170,7 +170,7 @@ type PilotUsage interface {
 	Usage(since string) []pilot.UsageRow
 }
 
-// PilotQuoting is a Pilot that continues a task with passages of Pinky's
+// PilotQuoting is a Pilot that continues a task with passages of Automan's
 // reply the person quoted, as pilot.Runner.ContinueQuoting does; text may
 // be empty when quotes are not. Without it, the reply on an ended task
 // offers no Quote.
@@ -198,12 +198,12 @@ type Settings struct {
 	// SmallerRecordings makes each task's recording smaller when the task
 	// ends (internal/recording.Smaller); off keeps the phone's own stream.
 	SmallerRecordings bool
-	// RecordingsDir is the folder new recordings go to; "" is Pinky's own
+	// RecordingsDir is the folder new recordings go to; "" is Automan's own
 	// (gateway.SetRecordingsDir).
 	RecordingsDir string
 	DeveloperMode bool
 	// RemoteAgents serves MCP over Streamable HTTP at RemoteAddr, for agents
-	// that cannot start `pinky mcp`; each request needs the agent token.
+	// that cannot start `automan mcp`; each request needs the agent token.
 	RemoteAgents bool
 	RemoteAddr   string
 	// WebMirror shows the phones' screens in a web browser, on this
@@ -219,7 +219,7 @@ type Settings struct {
 	// UsageStats shares anonymous usage statistics and crash reports
 	// (docs/TELEMETRY.md).
 	UsageStats bool
-	// AutoUpdate installs new versions of Pinky, and of the companion app
+	// AutoUpdate installs new versions of Automan, and of the companion app
 	// on Android phones, by themselves while no one uses them.
 	AutoUpdate bool
 	// KeepAwakeAway keeps the computer from idle sleep while a phone is
@@ -228,14 +228,14 @@ type Settings struct {
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
 	// them there (gateway.SetWiFi); off, only on a cable.
 	IOSWiFi bool
-	// StopADBOnQuit stops, when Pinky quits, the adb server that runs the
-	// adb that comes with Pinky, unless another program uses it
-	// (adb.Client.StopPinkyADB); not when Pinky quits for an update.
+	// StopADBOnQuit stops, when Automan quits, the adb server that runs the
+	// adb that comes with Automan, unless another program uses it
+	// (adb.Client.StopAutomanADB); not when Automan quits for an update.
 	StopADBOnQuit bool
-	// AskPinky shows the box at the top of Tasks that gives Pinky's own
+	// AskAutoman shows the box at the top of Tasks that gives Automan's own
 	// agent a task (Options.Pilot).
-	AskPinky bool
-	// PilotService is the service Pinky's own agent reaches its model
+	AskAutoman bool
+	// PilotService is the service Automan's own agent reaches its model
 	// through (pilot.Services, by ID). Each service keeps its own model
 	// and address in PilotModels and PilotURLs, so switching back finds
 	// them; empty ones are the service's defaults (pilot.Config.Normalize).
@@ -259,7 +259,7 @@ type Settings struct {
 	PilotMaxMinutes int
 	PilotMaxCost    float64
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
-	// notes (Settings › Agents › Ask Pinky › Memory); the notes stay.
+	// notes (Settings › Agents › Ask Automan › Memory); the notes stay.
 	PilotNoMemory bool
 }
 
@@ -342,12 +342,12 @@ func setIn(m map[string]string, k, v string) map[string]string {
 	return out
 }
 
-// DefaultRemoteAddr is where Pinky serves MCP over HTTP: this computer
+// DefaultRemoteAddr is where Automan serves MCP over HTTP: this computer
 // only, on port 7465 (PINK on a phone keypad).
 const DefaultRemoteAddr = "127.0.0.1:7465"
 
 // BlockedApp is an app agents may not open. ID is its package name or
-// bundle id when Pinky knows it, so that unblocking takes the app out of
+// bundle id when Automan knows it, so that unblocking takes the app out of
 // every entry that blocks it, not only its name.
 type BlockedApp struct {
 	Name, Kind string
@@ -374,7 +374,7 @@ func DefaultSettings() Settings {
 		KeepAwakeAway: true,
 		IOSWiFi:       true,
 		StopADBOnQuit: true,
-		AskPinky:      true,
+		AskAutoman:    true,
 		PilotProvider: pilot.Anthropic,
 		PilotMaxSteps: pilot.DefaultMaxSteps, PilotMaxMinutes: int(pilot.DefaultMaxTime / time.Minute), PilotMaxCost: pilot.DefaultMaxCost,
 	}
@@ -502,19 +502,19 @@ type app struct {
 	comp      companionState // the Android companion app, per phone
 	bg        bgState        // background displays, per phone
 	traffic   trafficState   // Read network traffic, per phone (traffic.go)
-	conn      connState      // iPhones: how Pinky connects, per phone
+	conn      connState      // iPhones: how Automan connects, per phone
 	helper    helperState    // iPhones: installing the helper from the window (helper.go)
 	tasksTip  tasksTipState  // the card about tasks on the phone itself (phonetasks.go)
 	rec       recState       // task recordings in Activity
 	remote    remoteState    // Settings › Agents › Remote agents
 	webMirror webMirrorState // Settings › Phones › Web mirror
 	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
-	upd       updateState    // new versions of Pinky and the companion app
+	upd       updateState    // new versions of Automan and the companion app
 	tn        tailnetState   // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
-	ask       askState       // Ask Pinky: the box at the top of Tasks, and its settings (ask.go)
-	sched     schedState     // Ask Pinky's scheduled tasks (schedules.go)
-	mem       memState       // Ask Pinky's notes, after a task and in its settings (memory.go)
+	ask       askState       // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
+	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
+	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
 	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)
@@ -541,7 +541,7 @@ func Run(api gateway.API, opt Options) error {
 	}
 	if !mygo.App.IsPackaged() {
 		// A packaged app keeps the name its bundle was built with.
-		mygo.App.SetName("Pinky")
+		mygo.App.SetName("Automan")
 	}
 	if opt.Version != "" {
 		mygo.App.SetVersion(opt.Version)
@@ -612,7 +612,7 @@ func (a *app) ready() {
 	// as the first mirror opens.
 	if err := video.Load(); err != nil {
 		a.videoErr = err
-		log.Printf("pinky: %v", err)
+		log.Printf("automan: %v", err)
 	}
 	// Read the views before the window shows, so its first frame has the
 	// phones rather than an empty sidebar; watch keeps them current.
@@ -626,7 +626,7 @@ func (a *app) ready() {
 	a.startSchedules()
 
 	a.main = mygo.NewWindow(mygo.WindowOptions{
-		Title: "Pinky", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
+		Title: "Automan", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
 		StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, Hidden: a.opt.Hidden,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 19},
 		BackgroundColor:      "light-dark(#f7f7f8, #212125)",
@@ -1092,7 +1092,7 @@ func (a *app) call(deviceID, what string, fn func() error) {
 	a.callMu.Unlock()
 	job := func() {
 		if err := fn(); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("pinky: %s: %v", what, err)
+			log.Printf("automan: %s: %v", what, err)
 			a.post(func() { a.toasts = append(a.toasts, locales.ToastCouldNot(what, err.Error())) })
 		}
 	}
@@ -1139,7 +1139,7 @@ func (a *app) handBack(id string) {
 	a.call(id, locales.CallHandBack(), func() error { return a.api.HandBack(id, "") })
 }
 
-// stop stops the task on a phone. Pinky's own agent stops after the
+// stop stops the task on a phone. Automan's own agent stops after the
 // gateway's task: a task whose agent just goes away counts as done.
 func (a *app) stop(id string) {
 	a.call(id, locales.CallStop(), func() error {
@@ -1241,7 +1241,7 @@ func (a *app) notify(n gateway.NeedView) {
 	})
 	go func() {
 		if err := nt.Show(); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-			log.Printf("pinky: notification: %v", err)
+			log.Printf("automan: notification: %v", err)
 		}
 	}()
 }
@@ -1267,7 +1267,7 @@ func (a *app) registerShortcut() {
 		},
 	}
 	if err := mygo.GlobalShortcut.RegisterWith(acc, opts, a.stopAll); err != nil {
-		log.Printf("pinky: global shortcut %s: %v", acc, err)
+		log.Printf("automan: global shortcut %s: %v", acc, err)
 		return
 	}
 	a.shortcut = acc
@@ -1327,14 +1327,14 @@ var debugMenu func(a *app) *mygo.MenuItem
 
 // logf is for errors nobody needs to act on.
 func logf(format string, args ...any) {
-	if os.Getenv("PINKY_UI_DEBUG") != "" {
+	if os.Getenv("AUTOMAN_UI_DEBUG") != "" {
 		log.Printf(format, args...)
 	}
 }
 
 // logInfo writes one line to the app's log, when it has one: the log the
 // person's feedback carries, and the one whoever fixes a broken live
-// picture goes on. The chatty traces stay in logf, behind PINKY_UI_DEBUG.
+// picture goes on. The chatty traces stay in logf, behind AUTOMAN_UI_DEBUG.
 func (a *app) logInfo(msg string, args ...any) {
 	if a.opt.Log == nil {
 		return

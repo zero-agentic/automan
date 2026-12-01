@@ -10,7 +10,7 @@ import (
 
 // openLibrary loads a DLL. A DLL given by its full path finds the DLLs it
 // imports in its own folder first (LOAD_WITH_ALTERED_SEARCH_PATH), so
-// FFmpeg's DLLs work from a folder of their own, such as PINKY_FFMPEG_DIR.
+// FFmpeg's DLLs work from a folder of their own, such as AUTOMAN_FFMPEG_DIR.
 func openLibrary(path string) (uintptr, error) {
 	var flags uintptr
 	if filepath.IsAbs(path) {

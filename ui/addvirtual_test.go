@@ -9,9 +9,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // addVirtualApp opens Add phone on a Mac, on a fake whose virtual phones
@@ -39,7 +39,7 @@ func TestAddVirtualPhone(t *testing.T) {
 	}
 	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iPhone 17 Pro") })
 	mustHave(t, tt, "Virtual phones", "Only you can start them; agents can't.",
-		"iOS Simulators", "iPhone 17 Pro · iOS 26.5", "iPad Air", "Pinky builds its helper for Simulators",
+		"iOS Simulators", "iPhone 17 Pro · iOS 26.5", "iPad Air", "Automan builds its helper for Simulators",
 		"Android emulators", "Pixel 9 · Android 16", "Can't start: Its system image is not installed.")
 	if r, _ := tt.Find("iOS Simulators"); func() bool { a, _ := tt.Find("Android emulators"); return a.Y < r.Y }() {
 		t.Error("Android emulators show before iOS Simulators")
@@ -170,7 +170,7 @@ func TestAddVirtualQuitWhileStarting(t *testing.T) {
 	if err := ta.api.StopVirtual(t.Context(), driver.IOS, "5F1E7A2C-SIM-17"); err != nil {
 		t.Fatal(err)
 	}
-	// Shut down outside Pinky soon after it started: the page shows Start
+	// Shut down outside Automan soon after it started: the page shows Start
 	// once a listing says it no longer runs, not Starting… for minutes.
 	ta.selectPhone("5F1E7A2C-SIM-17")
 	ta.waitFor(t, "its page", func() bool {
@@ -201,7 +201,7 @@ func TestAddVirtualMissing(t *testing.T) {
 	ta.add.step = "virtual"
 	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iOS Simulators need Xcode") })
 	mustHave(t, tt, "The Android SDK in /Users/me/Library/Android/sdk has no emulator.")
-	if hasText(tt, "Pinky builds its helper") {
+	if hasText(tt, "Automan builds its helper") {
 		t.Error("the helper note shows without Xcode")
 	}
 
@@ -252,7 +252,7 @@ func TestVirtualLines(t *testing.T) {
 	}
 }
 
-// TestSimulatorHelperPage: while Pinky builds its helper for a booted
+// TestSimulatorHelperPage: while Automan builds its helper for a booted
 // Simulator, the phone's page says so with nothing to fix; when the build
 // failed, it says why and Try again builds it again. No iPhone steps show.
 func TestSimulatorHelperPage(t *testing.T) {
@@ -263,11 +263,11 @@ func TestSimulatorHelperPage(t *testing.T) {
 	}
 	ta.api.BootVirtual()
 	ta.api.SetIPhone(udid, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupPreparing,
-		Detail: "Pinky is building WebDriverAgent for this Simulator with Xcode."})
+		Detail: "Automan is building WebDriverAgent for this Simulator with Xcode."})
 	ta.waitFor(t, "the Simulator", func() bool { return ta.device(udid) != nil })
 	ta.selectPhone(udid)
 	tt.Frame()
-	mustHave(t, tt, "Pinky is building its helper for Simulators with Xcode.")
+	mustHave(t, tt, "Automan is building its helper for Simulators with Xcode.")
 	for _, no := range []string{"See what's wrong", "Show the steps", "Try again"} {
 		if hasText(tt, no) {
 			t.Errorf("%q shows while the helper builds", no)
@@ -276,7 +276,7 @@ func TestSimulatorHelperPage(t *testing.T) {
 
 	ta.api.SetIPhone(udid, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupSimulatorHelper,
 		Detail: "xcodebuild failed: no iOS 26.5 SDK."})
-	ta.waitFor(t, "the failed build", func() bool { tt.Frame(); return hasText(tt, "Pinky couldn't build its helper for Simulators") })
+	ta.waitFor(t, "the failed build", func() bool { tt.Frame(); return hasText(tt, "Automan couldn't build its helper for Simulators") })
 	mustHave(t, tt, "xcodebuild failed: no iOS 26.5 SDK.")
 	if hasText(tt, "Show the steps") {
 		t.Error("a Simulator shows an iPhone's steps")

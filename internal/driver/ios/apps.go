@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 

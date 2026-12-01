@@ -18,13 +18,13 @@ import (
 	"github.com/danielpaulus/go-ios/ios/testmanagerd"
 )
 
-// The WebDriverAgent runner is a UI test bundle inside an app: Pinky's
-// iPhone app, which desktop Pinky builds with the bundle in its PlugIns
+// The WebDriverAgent runner is a UI test bundle inside an app: Automan's
+// iPhone app, which desktop Automan builds with the bundle in its PlugIns
 // (wdaHostKey), or a runner app whose bundle id ends in ".xctrunner"
 // (Xcode names it after the test target:
-// <prefix>.WebDriverAgentRunner.xctrunner), Pinky Helper among them. The
+// <prefix>.WebDriverAgentRunner.xctrunner), Automan Helper among them. The
 // person installs it once with their own signing team (see
-// docs/notes/ios.md); Pinky finds it on the phone and starts its test
+// docs/notes/ios.md); Automan finds it on the phone and starts its test
 // through testmanagerd, the way Xcode's "Test" does, every time it opens
 // the phone.
 
@@ -34,7 +34,7 @@ const wdaTestBundle = "WebDriverAgentRunner.xctest"
 // wdaEnv is the runner's environment, binding both of WDA's servers to
 // bind. WDA listens on every interface of the phone by default, Wi-Fi
 // included, where anyone on the network could drive the phone around
-// Pinky's approvals.
+// Automan's approvals.
 func wdaEnv(bind string) map[string]any {
 	return map[string]any{
 		"USE_IP":            bind,
@@ -43,10 +43,10 @@ func wdaEnv(bind string) map[string]any {
 	}
 }
 
-// wdaBind is the address WDA listens on, which only Pinky can reach. On a
+// wdaBind is the address WDA listens on, which only Automan can reach. On a
 // cable usbmuxd connects on the phone's loopback. On Wi-Fi it connects to
 // the phone's network address, which anyone on the network can reach, so
-// Pinky goes through its tunnel instead, whose address on the phone only
+// Automan goes through its tunnel instead, whose address on the phone only
 // this computer reaches.
 func wdaBind(base goios.DeviceEntry, t *Tunnel) string {
 	if base.Properties.ConnectionType == "Network" && t != nil {
@@ -98,7 +98,7 @@ func userApps(e goios.DeviceEntry) ([]installationproxy.AppInfo, error) {
 }
 
 // pickHelperApp is the helper among the installed apps, which an install
-// replaces: a runner as pickRunnerApp chooses one, but never Pinky's app
+// replaces: a runner as pickRunnerApp chooses one, but never Automan's app
 // hosting WebDriverAgent, whose id a helper must not take. With only that app
 // there, the result names no bundle id but keeps the app's team, the one
 // to sign with.
@@ -115,17 +115,17 @@ func pickHelperApp(apps []installationproxy.AppInfo) wdaRunner {
 	return wdaRunner{AppID: pickRunnerApp(apps).AppID}
 }
 
-// pickWDARunner chooses the runner among the installed apps: Pinky's
+// pickWDARunner chooses the runner among the installed apps: Automan's
 // iPhone app hosting WebDriverAgent, or a test runner named after
-// WebDriverAgent. Pinky's own build wins over others.
+// WebDriverAgent. Automan's own build wins over others.
 func pickWDARunner(apps []installationproxy.AppInfo) string { return pickRunnerApp(apps).BundleID }
 
-// wdaHostKey marks Pinky's iPhone app built with WebDriverAgent's test
-// bundle in its PlugIns (ios/build.sh, PINKY_WDA): the app hosts the test
+// wdaHostKey marks Automan's iPhone app built with WebDriverAgent's test
+// bundle in its PlugIns (ios/build.sh, AUTOMAN_WDA): the app hosts the test
 // as the runner would (docs/notes/iphone-app.md, "Hosting WebDriverAgent").
-const wdaHostKey = "PinkyWebDriverAgentHost"
+const wdaHostKey = "AutomanWebDriverAgentHost"
 
-// wdaHost reports whether an installed app is Pinky's app hosting
+// wdaHost reports whether an installed app is Automan's app hosting
 // WebDriverAgent.
 func wdaHost(a installationproxy.AppInfo) bool {
 	switch v := a[wdaHostKey].(type) {
@@ -139,9 +139,9 @@ func wdaHost(a installationproxy.AppInfo) bool {
 	return false
 }
 
-// pickRunnerApp chooses as pickWDARunner does: Pinky's app hosting
-// WebDriverAgent first, then Pinky Helper, then another runner. A phone
-// keeps the helper it had when Pinky's app comes, and Pinky uses the app.
+// pickRunnerApp chooses as pickWDARunner does: Automan's app hosting
+// WebDriverAgent first, then Automan Helper, then another runner. A phone
+// keeps the helper it had when Automan's app comes, and Automan uses the app.
 func pickRunnerApp(apps []installationproxy.AppInfo) wdaRunner {
 	var best wdaRunner
 	rank := 0
@@ -160,7 +160,7 @@ func pickRunnerApp(apps []installationproxy.AppInfo) wdaRunner {
 				continue
 			}
 			r = 1
-			if strings.Contains(strings.ToLower(id), "pinky") {
+			if strings.Contains(strings.ToLower(id), "automan") {
 				r = 2
 			}
 		}
@@ -211,7 +211,7 @@ func startWDA(entry, base goios.DeviceEntry, app wdaRunner, bind string, lockdow
 	r := &wdaRun{cancel: cancel, done: make(chan struct{}), log: &runnerLog{}, entry: entry, base: base, app: app, lockdown: lockdown}
 	go func() {
 		defer close(r.done)
-		dir, err := os.MkdirTemp("", "pinky-wda-")
+		dir, err := os.MkdirTemp("", "automan-wda-")
 		if err == nil {
 			defer os.RemoveAll(dir)
 		}
@@ -255,7 +255,7 @@ func (r *wdaRun) alive() (bool, error) {
 // by itself (see "The helper's runner and auto-lock" in docs/notes/ios.md).
 // Ending the run does not make sure the runner ends: go-ios kills it
 // through appservice once its context is cancelled, but over Wi-Fi that
-// request can take longer than Pinky waited (requests took up to 25 s
+// request can take longer than Automan waited (requests took up to 25 s
 // there), the tunnel it goes through was closed right after, and a run
 // that ended with its connection (the phone left the network, the tunnel
 // failed) sends no kill at all. So stop also looks for the runner's

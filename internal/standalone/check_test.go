@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
 func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {

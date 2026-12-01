@@ -21,11 +21,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // The certificate authority's files, in the folder LoadCA keeps them in
-// (Pinky's data folder). The key file is there only where Pinky keeps the
+// (Automan's data folder). The key file is there only where Automan keeps the
 // key in no keychain (Linux, Windows), readable by the person's user only.
 const (
 	CACertFile = "traffic-ca.crt"
@@ -52,7 +52,7 @@ const (
 	leafKeep = 1024
 )
 
-// CA is the certificate authority Pinky makes for this computer, which
+// CA is the certificate authority Automan makes for this computer, which
 // signs a certificate for each host the proxy decrypts. Phones decrypt
 // only once the person installs and trusts its certificate.
 type CA struct {
@@ -89,7 +89,7 @@ func newCAFor(life time.Duration) (*CA, error) {
 	now := time.Now()
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "Pinky Traffic CA " + tag, Organization: []string{"Pinky"}},
+		Subject:      pkix.Name{CommonName: "Automan Traffic CA " + tag, Organization: []string{"Automan"}},
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.Add(life),
 		KeyUsage:     x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
@@ -133,7 +133,7 @@ func (c *CA) NeedsRenewal(now time.Time) bool { return !now.Before(c.cert.NotAft
 // again). The certificate is kept in dir as CACertFile.
 //
 // keys, when not nil, keeps the private key (the macOS keychain, under
-// secret.TrafficCAKeyAccount). A key an earlier Pinky left in dir as
+// secret.TrafficCAKeyAccount). A key an earlier Automan left in dir as
 // CAKeyFile moves into keys, and the file goes. Without keys the key is
 // kept in dir as CAKeyFile, readable by this user only.
 func LoadCA(dir string, keys secret.Store) (*CA, error) {
@@ -153,7 +153,7 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 			if err == nil && !ca.NeedsRenewal(time.Now()) {
 				ca.KeyPlace = place
 				if place == KeyInFile && keys != nil {
-					// An earlier Pinky kept it in a file: move it.
+					// An earlier Automan kept it in a file: move it.
 					if err := keys.Save(secret.TrafficCAKeyAccount, string(keyPEM)); err != nil {
 						return nil, fmt.Errorf("traffic: move the certificate authority's key into the keychain: %w", err)
 					}
@@ -201,7 +201,7 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 	return ca, nil
 }
 
-// readKey reads the CA's key from keys, or from the file an earlier Pinky
+// readKey reads the CA's key from keys, or from the file an earlier Automan
 // (or one without keys) wrote.
 func readKey(ctx context.Context, keyPath string, keys secret.Store) ([]byte, string, error) {
 	if keys != nil {

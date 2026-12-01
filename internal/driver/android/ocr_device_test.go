@@ -11,26 +11,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // TestDeviceOCR reads the screen in front with OCR from a screenshot, from
 // a frame of the video and with all the text, and logs what each added and
 // how long it took. It presses nothing: put the page to read on the
-// screen first. On an emulator, PINKY_OCR_URL opens a page in Chrome
-// first (an emulator is Pinky's own).
+// screen first. On an emulator, AUTOMAN_OCR_URL opens a page in Chrome
+// first (an emulator is Automan's own).
 //
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device -run TestDeviceOCR -v ./internal/driver/android/
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device -run TestDeviceOCR -v ./internal/driver/android/
 func TestDeviceOCR(t *testing.T) {
 	if err := ocrSupported(); err != nil {
 		t.Skip(err)
 	}
 	d, ctx := openTestDevice(t)
-	if url := os.Getenv("PINKY_OCR_URL"); url != "" {
+	if url := os.Getenv("AUTOMAN_OCR_URL"); url != "" {
 		if !strings.HasPrefix(d.Serial(), "emulator-") {
-			t.Fatal("PINKY_OCR_URL opens pages on emulators only")
+			t.Fatal("AUTOMAN_OCR_URL opens pages on emulators only")
 		}
 		if _, err := d.client.Shell(ctx, d.Serial(), "am start -a android.intent.action.VIEW -n com.android.chrome/com.google.android.apps.chrome.Main -d '"+url+"'"); err != nil {
 			t.Fatal(err)

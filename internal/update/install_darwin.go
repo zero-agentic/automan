@@ -16,11 +16,11 @@ import (
 	"howett.net/plist"
 )
 
-// TeamID is the Apple team whose Developer ID signs Pinky.app.
+// TeamID is the Apple team whose Developer ID signs Automan.app.
 const TeamID = "492J8Q67PF"
 
-// requirement is what a Pinky.app must satisfy to be installed: signed with
-// a Developer ID Application certificate of Pinky's team, as Pinky.app.
+// requirement is what a Automan.app must satisfy to be installed: signed with
+// a Developer ID Application certificate of Automan's team, as Automan.app.
 const requirement = `anchor apple generic and identifier "` + BundleID + `"` +
 	` and certificate 1[field.1.2.840.113635.100.6.2.6] exists` +
 	` and certificate leaf[field.1.2.840.113635.100.6.1.13] exists` +
@@ -33,7 +33,7 @@ const requirement = `anchor apple generic and identifier "` + BundleID + `"` +
 // Apple's servers cannot be reached.)
 const notarized = "notarized"
 
-// updateRequirement is what a downloaded Pinky.app must satisfy to be
+// updateRequirement is what a downloaded Automan.app must satisfy to be
 // swapped in: requirement and, but in the e2e build, notarized.
 func updateRequirement() string {
 	if notarizationRequired {
@@ -58,7 +58,7 @@ func codesign(ctx context.Context, app, req string, deep bool) (string, error) {
 	return strings.TrimSpace(string(out)), err
 }
 
-// verifySignature checks that an app bundle is signed by Pinky's team
+// verifySignature checks that an app bundle is signed by Automan's team
 // (requirement); deep also checks every nested binary.
 func verifySignature(ctx context.Context, app string, deep bool) error {
 	out, err := codesign(ctx, app, requirement, deep)
@@ -71,8 +71,8 @@ func verifySignature(ctx context.Context, app string, deep bool) error {
 	return nil
 }
 
-// verifyUpdate is the check a downloaded Pinky.app must pass: signed by
-// Pinky's team, every nested binary too, and notarized by Apple (but in the
+// verifyUpdate is the check a downloaded Automan.app must pass: signed by
+// Automan's team, every nested binary too, and notarized by Apple (but in the
 // e2e build, whose bundles the test signs and cannot notarize).
 func verifyUpdate(ctx context.Context, app string) error {
 	if err := verifySignature(ctx, app, true); err != nil {
@@ -91,17 +91,17 @@ func verifyUpdate(ctx context.Context, app string) error {
 	return nil
 }
 
-// BundleInstaller replaces Pinky.app (macOS).
+// BundleInstaller replaces Automan.app (macOS).
 type BundleInstaller struct {
-	// Bundle is the installed Pinky.app.
+	// Bundle is the installed Automan.app.
 	Bundle string
-	// Verify checks a new bundle's signature; nil is codesign: Pinky's team
+	// Verify checks a new bundle's signature; nil is codesign: Automan's team
 	// and Apple's notarization (tests replace it).
 	Verify func(ctx context.Context, app string) error
 	// Open starts the app after a swap; nil is /usr/bin/open (tests
 	// replace it). The app's path and its arguments follow.
 	Open []string
-	// Log is the helper's log file; "" is pinky-update.log in the
+	// Log is the helper's log file; "" is automan-update.log in the
 	// temporary folder.
 	Log string
 	// PID is the process the swap waits for; 0 is this one.
@@ -115,7 +115,7 @@ type BundleInstaller struct {
 
 // Stage unpacks a release's zip next to the installed bundle (so the swap
 // is a rename on the same volume) and checks it: one app bundle, signed by
-// Pinky's team, Pinky's identifier and the release's version.
+// Automan's team, Automan's identifier and the release's version.
 func (b *BundleInstaller) Stage(ctx context.Context, file string, r Release) (Staged, error) {
 	work, err := os.MkdirTemp(filepath.Dir(b.Bundle), workPrefix(b.Bundle))
 	if err != nil {
@@ -152,7 +152,7 @@ func (s *stagedBundle) unpack(ctx context.Context, file string) error {
 		}
 	}
 	if len(apps) != 1 {
-		return fmt.Errorf("the update holds %d apps, not one Pinky.app", len(apps))
+		return fmt.Errorf("the update holds %d apps, not one Automan.app", len(apps))
 	}
 	s.app = filepath.Join(dst, apps[0])
 	info, err := readBundleInfo(s.app)
@@ -160,7 +160,7 @@ func (s *stagedBundle) unpack(ctx context.Context, file string) error {
 		return err
 	}
 	if info.ID != BundleID {
-		return fmt.Errorf("the update is %q, not Pinky (%s)", info.ID, BundleID)
+		return fmt.Errorf("the update is %q, not Automan (%s)", info.ID, BundleID)
 	}
 	if Compare(info.Version, s.version) != 0 || !IsRelease(info.Version) {
 		return fmt.Errorf("the update's app is version %q, the release says %s", info.Version, s.version)
@@ -175,7 +175,7 @@ func (s *stagedBundle) unpack(ctx context.Context, file string) error {
 	if err := verify(ctx, s.app); err != nil {
 		return err
 	}
-	// Pinky checked the signature itself; a quarantine flag would have
+	// Automan checked the signature itself; a quarantine flag would have
 	// macOS ask the person at the first start, which an unattended start
 	// after an update must not wait for.
 	_ = exec.CommandContext(ctx, "/usr/bin/xattr", "-dr", "com.apple.quarantine", s.app).Run()
@@ -220,7 +220,7 @@ func (s *stagedBundle) Swap(opt StartOptions) error {
 	}
 	logPath := b.Log
 	if logPath == "" {
-		logPath = filepath.Join(os.TempDir(), "pinky-update.log")
+		logPath = filepath.Join(os.TempDir(), "automan-update.log")
 	}
 	open := b.Open
 	if open == nil {
@@ -251,22 +251,22 @@ func (s *stagedBundle) Swap(opt StartOptions) error {
 	if b.Verify == nil {
 		req = updateRequirement()
 	}
-	args := append([]string{"-c", swapScript, "pinky-update", strconv.Itoa(pid), b.Bundle, s.app, s.work, logPath, tenths, req}, start...)
+	args := append([]string{"-c", swapScript, "automan-update", strconv.Itoa(pid), b.Bundle, s.app, s.work, logPath, tenths, req}, start...)
 	cmd := exec.Command("/bin/sh", args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start the update helper: %w", err)
 	}
 	if b.Logger != nil {
-		b.Logger.Info("update: staged; swapping once Pinky exits", "from", from, "to", s.version, "work", s.work, "helper", cmd.Process.Pid)
+		b.Logger.Info("update: staged; swapping once Automan exits", "from", from, "to", s.version, "work", s.work, "helper", cmd.Process.Pid)
 	}
 	return cmd.Process.Release()
 }
 
 func (s *stagedBundle) Discard() { os.RemoveAll(s.work) }
 
-// SwapNow puts the new version in place at once, for `pinky update` while
-// Pinky is not running: it renames the installed bundle aside, the new one
+// SwapNow puts the new version in place at once, for `automan update` while
+// Automan is not running: it renames the installed bundle aside, the new one
 // in, and removes the old one, putting it back should the second rename
 // fail.
 func (s *stagedBundle) SwapNow() error {
@@ -287,12 +287,12 @@ func (s *stagedBundle) SwapNow() error {
 }
 
 // swapScript is the helper, for /bin/sh. Its arguments: the pid of the
-// running Pinky, the installed bundle, the new bundle, the work folder, a
+// running Automan, the installed bundle, the new bundle, the work folder, a
 // log file, how long to wait for the new version to launch (in tenths of a
 // second) and the code requirement to check the new bundle against (empty:
-// none), then the command that starts Pinky.
+// none), then the command that starts Automan.
 //
-// It waits for Pinky to exit (a zombie counts as exited), checks the new
+// It waits for Automan to exit (a zombie counts as exited), checks the new
 // bundle's signature again, moves the installed bundle to work/old.app and
 // the new one in its place, and starts it. The new version writes its pid
 // to launched once it holds the gateway's lock (CheckSwap) and started
@@ -301,7 +301,7 @@ func (s *stagedBundle) SwapNow() error {
 // launches, is moved to work/failed.app and the old one put back and
 // started again. Whenever the update does not happen, the helper leaves
 // rolled-back in the work folder, with why ("didn't start", completing
-// "Pinky <version> …"), so the old version knows and does not try the same
+// "Automan <version> …"), so the old version knows and does not try the same
 // version again by itself. It never removes a bundle that is not
 // in place elsewhere: if the old one cannot be put back, both stay in the
 // work folder and the log says where.
@@ -309,7 +309,7 @@ const swapScript = `pid=$1 target=$2 new=$3 work=$4 log=$5 wait=$6 req=$7
 shift 7
 trap '' HUP INT
 old=$work/old.app
-say() { echo "$(date '+%Y-%m-%d %H:%M:%S') pinky-update[$$]: $*" >>"$log" 2>/dev/null; }
+say() { echo "$(date '+%Y-%m-%d %H:%M:%S') automan-update[$$]: $*" >>"$log" 2>/dev/null; }
 alive() {
 	kill -0 "$1" 2>/dev/null || return 1
 	case $(ps -o stat= -p "$1" 2>/dev/null) in
@@ -331,7 +331,7 @@ n=0
 while alive "$pid"; do
 	n=$((n + 1))
 	if [ "$n" -gt 6000 ]; then
-		say "Pinky (pid $pid) still runs after 10 minutes; not updating"
+		say "Automan (pid $pid) still runs after 10 minutes; not updating"
 		exit 1
 	fi
 	sleep 0.1
@@ -423,7 +423,7 @@ func cleanUpAfter(string) {}
 func RunHelper(string) error { return ErrHelperOS }
 
 // errNotBundle is for builds that run outside an app bundle.
-var errNotBundle = errors.New("Pinky does not run from Pinky.app")
+var errNotBundle = errors.New("Automan does not run from Automan.app")
 
 // NewInstaller returns the installer for a location that can replace
 // itself, or an error saying why it cannot; the swap's helper logs to

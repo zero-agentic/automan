@@ -9,26 +9,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // An adb server cut off from the local network. On macOS (15 and later) a
 // process may use the local network only while the app responsible for it
-// may (Privacy & Security › Local Network), and the adb server Pinky
-// starts counts as Pinky. It keeps the Pinky that started it as its app
+// may (Privacy & Security › Local Network), and the adb server Automan
+// starts counts as Automan. It keeps the Automan that started it as its app
 // after that one quit, and once an update replaced it, the server lost the
-// network: on 2026-11-08 a server that Pinky 2026.1109.8 had started got
-// "No route to host" at once for every phone on the network after Pinky
-// updated itself to 2026.1109.10, while Pinky, a shell and a server
+// network: on 2026-11-08 a server that Automan 2026.1109.8 had started got
+// "No route to host" at once for every phone on the network after Automan
+// updated itself to 2026.1109.10, while Automan, a shell and a server
 // started anew reached them. Its mDNS discovery listed nothing, pairing
 // failed with "Unable to start pairing client", and the phones on Wi-Fi
 // never came back; the ones on a cable worked.
 //
-// So when the server gets no route to an address that Pinky's own process
-// reaches, the driver stops the server, if Pinky started it (in this run
+// So when the server gets no route to an address that Automan's own process
+// reaches, the driver stops the server, if Automan started it (in this run
 // or an earlier one: adb.Client.OwnServer), and starts another one, which
-// counts as the Pinky that runs. A server another program started it
+// counts as the Automan that runs. A server another program started it
 // leaves running, as always, and CheckHost says what to do
 // (adb_no_network).
 
@@ -39,7 +39,7 @@ import (
 var cutOffChecks = runtime.GOOS == "darwin"
 
 const (
-	// offNetRetry is how long Pinky leaves a server cut off from the
+	// offNetRetry is how long Automan leaves a server cut off from the
 	// network that it could not restart (another program's) before it
 	// looks again. One it restarted it does not restart again in this run
 	// (serverWatch.tryRestart).
@@ -58,10 +58,10 @@ const (
 // restartTryWait is the wait between those tries; tests shorten it.
 var restartTryWait = 3 * time.Second
 
-// dialWait is how long Pinky's own connection to an address may take.
+// dialWait is how long Automan's own connection to an address may take.
 const dialWait = 3 * time.Second
 
-// dialOwn connects to addr from Pinky's own process, and closes the
+// dialOwn connects to addr from Automan's own process, and closes the
 // connection at once.
 func dialOwn(ctx context.Context, addr string) error {
 	d := net.Dialer{Timeout: dialWait}
@@ -76,10 +76,10 @@ func dialOwn(ctx context.Context, addr string) error {
 // it cannot use the local network: on macOS, with a server on this
 // computer, its words say that there was no route to addr (connecting) or
 // that it could not start its pairing client (pairing; adb says that for
-// no route and for a refused connection alike), while Pinky's own
+// no route and for a refused connection alike), while Automan's own
 // connection to addr goes through. A server on another computer
 // (ANDROID_ADB_SERVER_ADDRESS, ADB_SERVER_SOCKET) reaches another network,
-// which Pinky's connection tells nothing about.
+// which Automan's connection tells nothing about.
 func (p *Provider) serverCutOff(ctx context.Context, addr string, err error) bool {
 	if !cutOffChecks || err == nil || addr == "" || !p.cfg.Client.Local() {
 		return false
@@ -92,7 +92,7 @@ func (p *Provider) serverCutOff(ctx context.Context, addr string, err error) boo
 }
 
 // serverOffNetwork deals with an adb server that could not reach addr
-// while Pinky could (serverCutOff): it stops one Pinky started and starts
+// while Automan could (serverCutOff): it stops one Automan started and starts
 // another (Config.StopServer, Config.StartServer), once per run, and
 // leaves any other running for CheckHost to report; while a start or
 // restart is under way, it waits for that one. It reports whether a new
@@ -119,13 +119,13 @@ func (p *Provider) serverOffNetwork(ctx context.Context, addr string) bool {
 		p.server.restarted(time.Now(), own, false, nil)
 		p.server.cutOff(addr)
 		if own {
-			p.cfg.infof("android: the adb server Pinky started cannot reach %s on the local network, which Pinky reaches, and stopping it failed: %v", addr, err)
+			p.cfg.infof("android: the adb server Automan started cannot reach %s on the local network, which Automan reaches, and stopping it failed: %v", addr, err)
 		} else {
-			p.cfg.infof("android: the adb server cannot reach %s on the local network, which Pinky reaches; another program started it, so Pinky leaves it running", addr)
+			p.cfg.infof("android: the adb server cannot reach %s on the local network, which Automan reaches; another program started it, so Automan leaves it running", addr)
 		}
 		return false
 	}
-	p.cfg.infof("android: the adb server Pinky started could not reach %s on the local network, which Pinky reaches (it lost Local Network access); Pinky stopped it (SIGTERM) and starts another", addr)
+	p.cfg.infof("android: the adb server Automan started could not reach %s on the local network, which Automan reaches (it lost Local Network access); Automan stopped it (SIGTERM) and starts another", addr)
 	serr := p.cfg.StartServer(ctx)
 	p.server.restarted(time.Now(), true, true, serr)
 	if serr != nil {
@@ -157,7 +157,7 @@ func (p *Provider) afterRestart(ctx context.Context, addr string, try func() err
 	}
 	if cut {
 		p.server.cutOff(addr)
-		p.cfg.infof("android: the adb server cannot reach %s on the local network either after Pinky restarted it", addr)
+		p.cfg.infof("android: the adb server cannot reach %s on the local network either after Automan restarted it", addr)
 		return noNetwork(addr, err)
 	}
 	return err
@@ -170,8 +170,8 @@ func noNetwork(addr string, err error) error {
 }
 
 // connectAddr has the adb server connect at addr, as Client.Connect. A
-// server that cannot reach the network while Pinky can is restarted when
-// Pinky started it, and asked again (afterRestart); otherwise the error
+// server that cannot reach the network while Automan can is restarted when
+// Automan started it, and asked again (afterRestart); otherwise the error
 // wraps driver.ErrPairNoNetwork.
 func (p *Provider) connectAddr(ctx context.Context, addr string) error {
 	connect := func() error { return p.cfg.Client.Connect(ctx, addr) }

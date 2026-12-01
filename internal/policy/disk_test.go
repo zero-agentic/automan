@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // loadIn loads the rules and apps files from a new folder, as the app
@@ -118,7 +118,7 @@ func TestHandEditTakesEffect(t *testing.T) {
 	if got := e.Refresh(); len(got) != 0 {
 		t.Fatalf("changes after a touch: %+v", got)
 	}
-	// Pinky's own writes are no hand edits.
+	// Automan's own writes are no hand edits.
 	if err := e.SetPreset(PresetPayments); err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +402,7 @@ func TestRefreshKeepsRuntimeSwitches(t *testing.T) {
 }
 
 // TestRemovedFilesStartOver removes both files: the engine writes and uses
-// what Pinky ships, as at start.
+// what Automan ships, as at start.
 func TestRemovedFilesStartOver(t *testing.T) {
 	e, rules, apps := loadIn(t)
 	if err := e.SetPreset(PresetEvery); err != nil {

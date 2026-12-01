@@ -6,13 +6,13 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Add phone › Android: the steps for the phone's maker, which the person
-// picks and Pinky switches to once it recognizes the phone, then the
+// picks and Automan switches to once it recognizes the phone, then the
 // phone's checkup. Before USB debugging is on, adb cannot see the phone at
 // all, so the first steps show until it turns up.
 

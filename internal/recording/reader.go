@@ -14,8 +14,8 @@ import (
 	"github.com/Eyevinn/mp4ff/hevc"
 	"github.com/Eyevinn/mp4ff/mp4"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // Info describes a recording file.
@@ -58,7 +58,7 @@ type index struct {
 	lenSize int // bytes of each NAL unit's length
 	samples []indexed
 	turn0   int          // the first picture's turn, from the track's matrix
-	turns   []turnChange // turns after that, from Pinky's turn boxes (turn.go)
+	turns   []turnChange // turns after that, from Automan's turn boxes (turn.go)
 }
 
 type indexed struct {

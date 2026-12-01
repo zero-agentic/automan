@@ -3,7 +3,7 @@ package android
 import (
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Lock screens that open on a fingerprint page of their own, such as

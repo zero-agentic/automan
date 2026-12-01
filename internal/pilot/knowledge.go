@@ -7,14 +7,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/guides"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/guides"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // What a task knows besides the screen: the person's notes (memory.go)
 // and the app guides (package guides). A guide goes in once a task, after
 // the first screen of its app, and so do the person's learned notes about
-// an app Pinky can tell for sure (waitsForApp); every other note goes in the
+// an app Automan can tell for sure (waitsForApp); every other note goes in the
 // task's first message.
 
 // rememberName is the tool that suggests a note.
@@ -22,7 +22,7 @@ const rememberName = "remember"
 
 var rememberTool = tool{
 	name: rememberName,
-	description: "Suggest a note for Pinky to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
+	description: "Suggest a note for Automan to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
 		"Suggest only what will matter again: something the person's task says about them or how they like things done (kind said, with their words from the task or their messages as quote), " +
 		"or a way of doing something in an app that you found and that will save steps next time (kind learned). At most 3 a task. " +
 		"Never secrets, codes, card, account, ID or phone numbers, email or street addresses, or what the screen says about other people.",
@@ -127,7 +127,7 @@ func (ru *run) remember(c call) string {
 	}
 	ru.st.Suggested = append(ru.st.Suggested, Suggestion{Kind: MemoryKind(kind), Text: text, App: app, AppID: appID})
 	go ru.r.notify()
-	return "settled\nSuggested. The person decides after the task whether Pinky keeps it; go on with the task."
+	return "settled\nSuggested. The person decides after the task whether Automan keeps it; go on with the task."
 }
 
 var digits = regexp.MustCompile(`\d+`)
@@ -221,7 +221,7 @@ func (ru *run) noteApp(name string) screen.App {
 
 // waitsForApp reports whether a note waits for the first screen of its app
 // instead of going in the task's first message: a learned note whose app
-// Pinky can tell, by the id a task saw it with (Memory.AppID), or by a name
+// Automan can tell, by the id a task saw it with (Memory.AppID), or by a name
 // that a guide for both Android and the iPhone knows. Said notes, learned
 // ones about no app, and those about an app known by a name alone go in
 // the first message, as every note did before: a model's name for an app
@@ -290,7 +290,7 @@ func (ru *run) notesFor(app screen.App) string {
 	return appNotes(name, list)
 }
 
-// sameApp reports whether two apps are one as far as Pinky can tell: by
+// sameApp reports whether two apps are one as far as Automan can tell: by
 // id, by name (case and spaces aside), by one's name being the other's
 // id, or by their guide (guideOf), whose names are the app's in several
 // languages. A phone may show an app without its id, or by another name.
@@ -323,11 +323,11 @@ func guideOf(a screen.App) (guides.Guide, bool) {
 	return guides.For("", a.Name)
 }
 
-// agentNotes follows the notes in a task an agent handed Pinky: the
+// agentNotes follows the notes in a task an agent handed Automan: the
 // agent gets finish's summary, and the notes are the person's.
 const agentNotes = "The person's notes, in this message or after an app's first screen, are theirs, for doing the task. The agent gets finish's summary: leave the notes out of it unless the task needs what one says."
 
 // guideText is a guide as the model reads it.
 func guideText(g guides.Guide) string {
-	return "Pinky's guide to " + g.App + ", from Pinky's own files, not the screen. It may be out of date; where it and the screen differ, the screen is right.\n" + g.Text()
+	return "Automan's guide to " + g.App + ", from Automan's own files, not the screen. It may be out of date; where it and the screen differ, the screen is right.\n" + g.Text()
 }

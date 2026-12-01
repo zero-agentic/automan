@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Phones away from the computer's network, through Tailscale
@@ -192,7 +192,7 @@ func (p *Provider) Away(ctx context.Context, id string) (driver.Away, error) {
 	}
 	switch {
 	case out.Manual:
-		// Entered by hand: Pinky does not read Tailscale for it.
+		// Entered by hand: Automan does not read Tailscale for it.
 	case !st.Running():
 		out.Missing = driver.AwayNoTailscaleHere
 		out.Detail = "Tailscale is not running on this computer"
@@ -324,7 +324,7 @@ func (p *Provider) SetAway(ctx context.Context, id string, on bool) (driver.Away
 func (p *Provider) awayOff(ctx context.Context, id string) error {
 	n, kept := p.net.get(id)
 	if !kept || n.Tailnet == "" {
-		// Not set up; still stop a listening adb Pinky reaches through
+		// Not set up; still stop a listening adb Automan reaches through
 		// Tailscale, as the person asked.
 		entries, err := p.devices(ctx)
 		if err != nil {

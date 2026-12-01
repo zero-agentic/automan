@@ -14,9 +14,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Methods the gateway has beyond gateway.API. The client checks for them
@@ -74,7 +74,7 @@ type (
 		StartPairing(ctx context.Context) (driver.Pairing, error)
 		PairWithCode(ctx context.Context, addr, code string) (driver.Info, error)
 	}
-	// wifiConnector connects a phone that paired but that Pinky could not
+	// wifiConnector connects a phone that paired but that Automan could not
 	// find on the network, at the address it shows.
 	wifiConnector interface {
 		ConnectWiFi(ctx context.Context, addr string) (driver.Info, error)
@@ -95,14 +95,14 @@ type (
 	}
 	// unlockWindower opens and ends a phone's unlock window (#231): for 1,
 	// 4, 8, 12 or 24 hours, agents' steps that find the phone locked have
-	// Pinky unlock it without asking (unlockwindow.go). Opening it asks the
+	// Automan unlock it without asking (unlockwindow.go). Opening it asks the
 	// person to confirm, as an unlock does; DeviceView.UnlockUntil says
 	// when it ends.
 	unlockWindower interface {
 		OpenUnlockWindow(deviceID string, length time.Duration) error
 		EndUnlockWindow(deviceID string) error
 	}
-	// connectionChooser is how Pinky connects to a phone, for Settings ›
+	// connectionChooser is how Automan connects to a phone, for Settings ›
 	// Phones: iPhones can go through CoreDevice or the WebDriverAgent helper.
 	connectionChooser interface {
 		Connections(ctx context.Context, deviceID string) (driver.Connections, error)

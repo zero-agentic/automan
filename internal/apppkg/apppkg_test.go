@@ -14,35 +14,35 @@ import (
 
 // The fixtures are built by testdata/testapp/build.sh (version 1, "1.0")
 // with a throwaway key whose certificate has this SHA-256.
-const testSigner = "292579aa7257b0bd7ca40ffec13f8e8dbdca0fc992cd6d77de7fd424cb46dab1"
+const testSigner = "83f5df352caa28ac609a738462141c172e06ff1ea2e08704bb741c47202d1d3a"
 
 func TestReadAPK(t *testing.T) {
-	for _, file := range []string{"testdata/pinky-test-1.apk", "testdata/pinky-test-1-v1.apk"} {
+	for _, file := range []string{"testdata/automan-test-1.apk", "testdata/automan-test-1-v1.apk"} {
 		a, err := ReadAPK(file)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		if a.Package != "app.pinky.testapp" || a.VersionCode != 1 || a.VersionName != "1.0" || a.Label != "Pinky Test" || a.Split != "" {
+		if a.Package != "app.automan.testapp" || a.VersionCode != 1 || a.VersionName != "1.0" || a.Label != "Automan Test" || a.Split != "" {
 			t.Errorf("%s: %+v", file, a)
 		}
-		if a.Signer.Name != "Pinky Test" || a.Signer.SHA256 != testSigner {
+		if a.Signer.Name != "Automan Test" || a.Signer.SHA256 != testSigner {
 			t.Errorf("%s: signer %+v", file, a.Signer)
 		}
-		if a.Version() != "1.0 (1)" || a.Name() != "Pinky Test" {
+		if a.Version() != "1.0 (1)" || a.Name() != "Automan Test" {
 			t.Errorf("%s: Version %q Name %q", file, a.Version(), a.Name())
 		}
 	}
 }
 
 func TestReadAPKs(t *testing.T) {
-	base, err := ReadAPKs([]string{"testdata/pinky-test-1-de.apk", "testdata/pinky-test-1.apk"})
+	base, err := ReadAPKs([]string{"testdata/automan-test-1-de.apk", "testdata/automan-test-1.apk"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if base.File != "testdata/pinky-test-1.apk" || base.Package != "app.pinky.testapp" {
+	if base.File != "testdata/automan-test-1.apk" || base.Package != "app.automan.testapp" {
 		t.Errorf("base %+v", base)
 	}
-	split, err := ReadAPK("testdata/pinky-test-1-de.apk")
+	split, err := ReadAPK("testdata/automan-test-1-de.apk")
 	if err != nil || split.Split != "config.de" {
 		t.Fatalf("split %+v %v", split, err)
 	}
@@ -50,9 +50,9 @@ func TestReadAPKs(t *testing.T) {
 		files []string
 		want  string
 	}{
-		{[]string{"testdata/pinky-test-1-de.apk"}, "without their base"},
-		{[]string{"testdata/pinky-test-1.apk", "testdata/pinky-test-1-v1.apk"}, "both a base APK"},
-		{[]string{"testdata/pinky-test-1.apk", "testdata/pinky-test-1-de.apk", "testdata/pinky-test-1-de.apk"}, "same split"},
+		{[]string{"testdata/automan-test-1-de.apk"}, "without their base"},
+		{[]string{"testdata/automan-test-1.apk", "testdata/automan-test-1-v1.apk"}, "both a base APK"},
+		{[]string{"testdata/automan-test-1.apk", "testdata/automan-test-1-de.apk", "testdata/automan-test-1-de.apk"}, "same split"},
 		{nil, "no APK"},
 	} {
 		if _, err := ReadAPKs(c.files); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -77,7 +77,7 @@ func TestReadAPKRefusesOtherFiles(t *testing.T) {
 
 func TestReadAPKUnsigned(t *testing.T) {
 	// The fixture's entries without its signature files or signing block.
-	src, err := zip.OpenReader("testdata/pinky-test-1-v1.apk")
+	src, err := zip.OpenReader("testdata/automan-test-1-v1.apk")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestTableShortTypeHeader(t *testing.T) {
 }
 
 // An Info.plist nested a few million levels deep overflows the plist
-// parser's stack, a crash no recover catches: Pinky must refuse it unread.
+// parser's stack, a crash no recover catches: Automan must refuse it unread.
 func TestReadIOSAppDeepInfo(t *testing.T) {
 	dir := t.TempDir()
 	deep := strings.Repeat("(", 4<<20-1)

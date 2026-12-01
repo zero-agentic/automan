@@ -5,11 +5,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Unlock without asking (gateway/unlockwindow.go): for a while, Pinky
+// Unlock without asking (gateway/unlockwindow.go): for a while, Automan
 // enters a phone's saved PIN when an agent's step finds it locked. The fake
 // keeps when each phone's window ends; it asks no one to confirm unless a
 // test sets SetUnlockWindowConfirm, and never enters a PIN.

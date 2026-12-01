@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Connections chosen for one task. An iPhone on iOS 27 left on Automatic
@@ -18,7 +18,7 @@ import (
 //
 //   - the agent asks for it: phone_connect's connection "helper", or
 //     "coredevice" to go back;
-//   - Pinky asks for it: phone_launch opens an app known to refuse screen
+//   - Automan asks for it: phone_launch opens an app known to refuse screen
 //     sharing (refusesSharing), once the gate and the rules let the launch
 //     run (execute).
 //
@@ -30,7 +30,7 @@ import (
 // (SetConnection), but nothing is saved: the phone goes back to the
 // person's choice when the task ends (switchBackAfter later, so tasks in a
 // row stay on the helper), when the person changes the setting, or when
-// Pinky restarts. A connection the person chose by hand is kept: tasks ask
+// Automan restarts. A connection the person chose by hand is kept: tasks ask
 // in vain, and are told so.
 
 // Ways a task may run on, as the provider names them.
@@ -121,7 +121,7 @@ func refusesSharing(names ...string) (sharingApp, bool) {
 // connection for a task. The caller holds g.mu.
 func switchingLine(d *device) string {
 	if d.switching == wayHelper {
-		return "Switching to Pinky on the iPhone"
+		return "Switching to Automan on the iPhone"
 	}
 	return "Switching to CoreDevice"
 }
@@ -164,7 +164,7 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 	}
 	if chosen != "" {
 		if asked && way != "" && way != chosen {
-			return nil, fmt.Sprintf("The person chose to connect %s through %s in Settings › Phones, so Pinky keeps that connection for every task. Ask them to choose Automatic if tasks should switch.",
+			return nil, fmt.Sprintf("The person chose to connect %s through %s in Settings › Phones, so Automan keeps that connection for every task. Ask them to choose Automatic if tasks should switch.",
 				d.name(), wayName(chosen))
 		}
 		return nil, ""
@@ -176,7 +176,7 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 		// What phone_device changed is put back through the helper when
 		// the task ends: CoreDevice could not.
 		if asked {
-			return nil, fmt.Sprintf("Pinky keeps %s on Pinky on the iPhone until the task ends, to put back what phone_device changed through it. Call phone_device with reset first to go back now.", d.name())
+			return nil, fmt.Sprintf("Automan keeps %s on Automan on the iPhone until the task ends, to put back what phone_device changed through it. Call phone_device with reset first to go back now.", d.name())
 		}
 		return nil, ""
 	}
@@ -185,9 +185,9 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 		if why := g.mayMove(l); why != "" {
 			switch {
 			case asked:
-				return nil, fmt.Sprintf("Pinky did not change how %s connects, because %s. Connect again with this connection once that is over.", d.name(), why)
+				return nil, fmt.Sprintf("Automan did not change how %s connects, because %s. Connect again with this connection once that is over.", d.name(), why)
 			case need.what != "":
-				return nil, fmt.Sprintf("Pinky did not move %s to Pinky on the iPhone for %s, because %s.", d.name(), need.what, why)
+				return nil, fmt.Sprintf("Automan did not move %s to Automan on the iPhone for %s, because %s.", d.name(), need.what, why)
 			}
 			return nil, ""
 		}
@@ -205,17 +205,17 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 		if res := g.switchTo(ctx, d, cc, ""); res != nil {
 			return res, ""
 		}
-		return nil, "Pinky moved the phone back to CoreDevice."
+		return nil, "Automan moved the phone back to CoreDevice."
 	}
 	// To the helper: only when it is installed.
 	if c, ok := connectionWay(cc.Connections(ctx, d.id), wayHelper); !ok || !c.Available {
-		reason := "Pinky on the iPhone is not installed on it"
+		reason := "Automan on the iPhone is not installed on it"
 		if ok && c.Detail != "" {
 			reason = strings.TrimSuffix(c.Detail, ".")
 		}
-		note := fmt.Sprintf("Pinky could not move %s to Pinky on the iPhone: %s.", d.name(), reason)
+		note := fmt.Sprintf("Automan could not move %s to Automan on the iPhone: %s.", d.name(), reason)
 		if why != "" {
-			note += fmt.Sprintf(" %s %s, which CoreDevice does: tell the person it needs Pinky on the iPhone installed (Settings › Phones).", why, need.app.why)
+			note += fmt.Sprintf(" %s %s, which CoreDevice does: tell the person it needs Automan on the iPhone installed (Settings › Phones).", why, need.app.why)
 		}
 		return nil, note
 	}
@@ -229,11 +229,11 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 	g.mu.Unlock()
 	if overruled {
 		// The person chose a connection in Settings › Phones meanwhile.
-		return nil, fmt.Sprintf("The person changed how %s connects in Settings › Phones meanwhile, so Pinky keeps their choice.", d.name())
+		return nil, fmt.Sprintf("The person changed how %s connects in Settings › Phones meanwhile, so Automan keeps their choice.", d.name())
 	}
 	if !there || now != wayHelper {
 		// It did not come up on the helper: back to the person's choice.
-		detail := "Pinky on the iPhone did not start"
+		detail := "Automan on the iPhone did not start"
 		g.mu.Lock()
 		switch {
 		case d.openErr != nil:
@@ -242,22 +242,22 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 			detail = strings.TrimSuffix(d.info.Detail, ".")
 		}
 		g.mu.Unlock()
-		g.log.Warn("task connection: Pinky on the iPhone did not start", "device", d.id, "detail", detail)
+		g.log.Warn("task connection: Automan on the iPhone did not start", "device", d.id, "detail", detail)
 		if res := g.switchTo(ctx, d, cc, ""); res != nil {
 			return res, ""
 		}
-		note := fmt.Sprintf("Pinky could not move %s to Pinky on the iPhone (%s), so the task stays on CoreDevice.", d.name(), detail)
+		note := fmt.Sprintf("Automan could not move %s to Automan on the iPhone (%s), so the task stays on CoreDevice.", d.name(), detail)
 		if why != "" {
 			note += fmt.Sprintf(" %s may not work while the screen is shared.", why)
 		}
 		return nil, note
 	}
-	note := "Pinky moved this task to Pinky on the iPhone, which shares no screen"
+	note := "Automan moved this task to Automan on the iPhone, which shares no screen"
 	switch {
 	case why != "":
 		note += fmt.Sprintf(", because %s %s", why, need.app.why)
 	case need.what != "":
-		note = fmt.Sprintf("Pinky moved this task to Pinky on the iPhone for %s, which only it does on this phone", need.what)
+		note = fmt.Sprintf("Automan moved this task to Automan on the iPhone for %s, which only it does on this phone", need.what)
 	}
 	return nil, note + ". Reading the screen is slower there (several seconds on a home screen). The phone goes back to CoreDevice after the task."
 }
@@ -276,11 +276,11 @@ func connectionWay(cs driver.Connections, id string) (driver.Connection, bool) {
 func wayName(way string) string {
 	switch way {
 	case wayHelper:
-		return "Pinky on the iPhone"
+		return "Automan on the iPhone"
 	case wayCoreDevice:
 		return "CoreDevice"
 	case "accessibility":
-		return "accessibility only (without Pinky on the iPhone)"
+		return "accessibility only (without Automan on the iPhone)"
 	}
 	return way
 }
@@ -320,7 +320,7 @@ func (g *Gateway) switchTo(ctx context.Context, d *device, cc driver.ConnectionC
 	g.mu.Unlock()
 	why := "switching to CoreDevice"
 	if way == wayHelper {
-		why = "switching to Pinky on the iPhone"
+		why = "switching to Automan on the iPhone"
 	}
 	g.setOffline(d, why)
 	go func() {
@@ -360,7 +360,7 @@ var switchReserve = 15 * time.Second
 // stillMovingMessage tells an agent that the phone is still moving to
 // another connection for the task.
 func stillMovingMessage(name, target string) string {
-	return fmt.Sprintf("Pinky is moving %s to %s for this task, and it is not back yet. Nothing was done; try again in a few seconds.", name, wayName(target))
+	return fmt.Sprintf("Automan is moving %s to %s for this task, and it is not back yet. Nothing was done; try again in a few seconds.", name, wayName(target))
 }
 
 // finishSwitch ends a move to way that a call stopped waiting for: it
@@ -380,7 +380,7 @@ func (g *Gateway) finishSwitch(d *device, cc driver.ConnectionChooser, way, targ
 		(!d.online || d.info.Backend != wayHelper)
 	g.mu.Unlock()
 	if back {
-		g.log.Warn("task connection: Pinky on the iPhone did not start", "device", d.id)
+		g.log.Warn("task connection: Automan on the iPhone did not start", "device", d.id)
 		ctx, cancel := context.WithTimeout(g.ctx, switchWait)
 		defer cancel()
 		g.switchTo(ctx, d, cc, "")
@@ -405,7 +405,7 @@ func (g *Gateway) endSwitchLocked(d *device, way, target string) *Result {
 	}
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	if waitingLocked(d) {
-		return setupResultLocked(d, fmt.Sprintf("Pinky is moving %s to %s for this task, and the phone waits for a step first. Nothing was done.", d.name(), wayName(target)))
+		return setupResultLocked(d, fmt.Sprintf("Automan is moving %s to %s for this task, and the phone waits for a step first. Nothing was done.", d.name(), wayName(target)))
 	}
 	return nil
 }

@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 const (
@@ -267,7 +267,7 @@ func TestTailnetList(t *testing.T) {
 		st.Phones[0].Connected || st.Phones[0].ID != "" {
 		t.Fatalf("phones = %+v", st.Phones)
 	}
-	// Connected through Tailscale: Pinky knows which phone it is.
+	// Connected through Tailscale: Automan knows which phone it is.
 	f.set(func(f *fakeADB) {
 		f.devices = []string{tailSerial + "\tdevice product:x model:Pixel_9 device:x transport_id:8"}
 	})
@@ -545,7 +545,7 @@ func TestLANReconnect(t *testing.T) {
 	if len(infos) != 1 || infos[0].State != driver.StateOffline || infos[0].Setup != driver.SetupNetworkAway {
 		t.Fatalf("away: %+v", infos)
 	}
-	// Removed from Pinky: not listed, not connected.
+	// Removed from Automan: not listed, not connected.
 	p.Forget(piHW)
 	if infos, _ := p.List(ctx); len(infos) != 0 {
 		t.Fatalf("forgotten: %+v", infos)
@@ -594,7 +594,7 @@ func TestTailReconnect(t *testing.T) {
 	if n, _ := p.net.get(piHW); n.Tailnet != "100.101.9.9" {
 		t.Fatalf("kept %+v", n)
 	}
-	// Removed from Pinky: left alone.
+	// Removed from Automan: left alone.
 	f.set(func(f *fakeADB) { f.devices = nil })
 	p.Forget(piHW)
 	n := len(f.tried())

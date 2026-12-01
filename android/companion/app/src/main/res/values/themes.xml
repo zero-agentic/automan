@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Pinky" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <style name="Theme.Automan" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:colorAccent">#EE4D6C</item>
     </style>
 
-    <!-- Pinky's own screens on the phone (TaskActivity, SettingsActivity):
-         no action bar, desktop Pinky's accent, and the page's color behind
+    <!-- Automan's own screens on the phone (TaskActivity, SettingsActivity):
+         no action bar, desktop Automan's accent, and the page's color behind
          the bars where the window is not edge to edge. -->
-    <style name="Theme.Pinky.Screen" parent="Theme.Pinky">
+    <style name="Theme.Automan.Screen" parent="Theme.Automan">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:colorAccent">@color/pinky_accent</item>
-        <item name="android:windowBackground">@color/pinky_bg</item>
-        <item name="android:statusBarColor">@color/pinky_bg</item>
-        <item name="android:navigationBarColor">@color/pinky_bg</item>
-        <item name="android:windowLightStatusBar">@bool/pinky_light_bars</item>
-        <item name="android:windowLightNavigationBar">@bool/pinky_light_bars</item>
+        <item name="android:colorAccent">@color/automan_accent</item>
+        <item name="android:windowBackground">@color/automan_bg</item>
+        <item name="android:statusBarColor">@color/automan_bg</item>
+        <item name="android:navigationBarColor">@color/automan_bg</item>
+        <item name="android:windowLightStatusBar">@bool/automan_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/automan_light_bars</item>
     </style>
 
     <!-- The ask panel (AskActivity): a card over the app in front, which
          shows through. No window animations, so that the panel is gone
          quickly before a task about the screen reads it. -->
-    <style name="Theme.Pinky.Ask" parent="Theme.Pinky.Screen">
+    <style name="Theme.Automan.Ask" parent="Theme.Automan.Screen">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>

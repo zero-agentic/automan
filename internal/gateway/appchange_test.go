@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // scripted packages: a file whose contents are a key of extraDev.pkgs
@@ -96,7 +96,7 @@ func putFile(t *testing.T, g *Gateway, rel, data string) {
 	}
 }
 
-const testAPK = "../apppkg/testdata/pinky-test-1.apk"
+const testAPK = "../apppkg/testdata/automan-test-1.apk"
 
 func appSteps(g *Gateway, s *Session) []string {
 	var out []string
@@ -134,8 +134,8 @@ func TestPhoneAppInstall(t *testing.T) {
 	done := make(chan *Result, 1)
 	go func() { done <- s.App(ctx, install) }()
 	n := waitNeedKind(t, g, NeedApproval)
-	if n.Rule != policy.RuleInstall || n.Title != "Install “Pinky Test” 1.0 (1) on Pixel 9?" || n.App != "Pinky Test" ||
-		n.Detail != "Claude Code · app.pinky.testapp · signed by Pinky Test (292579aa) · from “build/app-debug.apk”" {
+	if n.Rule != policy.RuleInstall || n.Title != "Install “Automan Test” 1.0 (1) on Pixel 9?" || n.App != "Automan Test" ||
+		n.Detail != "Claude Code · app.automan.testapp · signed by Automan Test (83f5df35) · from “build/app-debug.apk”" {
 		t.Fatalf("approval %+v", n)
 	}
 	if !n.AlwaysAllow || !n.AllowTask {
@@ -145,7 +145,7 @@ func TestPhoneAppInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustStatus(t, <-done, StatusDenied)
-	if installed(t, x, "app.pinky.testapp") {
+	if installed(t, x, "app.automan.testapp") {
 		t.Fatal("installed after Deny")
 	}
 
@@ -157,8 +157,8 @@ func TestPhoneAppInstall(t *testing.T) {
 	}
 	res := <-done
 	mustStatus(t, res, StatusSettled)
-	if !installed(t, x, "app.pinky.testapp") || len(res.Apps) != 1 || res.Apps[0].ID != "app.pinky.testapp" ||
-		!strings.Contains(res.Message, "Installed “Pinky Test” 1.0 (1)") {
+	if !installed(t, x, "app.automan.testapp") || len(res.Apps) != 1 || res.Apps[0].ID != "app.automan.testapp" ||
+		!strings.Contains(res.Message, "Installed “Automan Test” 1.0 (1)") {
 		t.Fatalf("install: %+v", res)
 	}
 	if x := g.policy.Exemptions(); len(x) != 0 {
@@ -166,19 +166,19 @@ func TestPhoneAppInstall(t *testing.T) {
 	}
 	res = s.App(ctx, install)
 	mustStatus(t, res, StatusSettled)
-	if !strings.Contains(res.Message, "Updated “Pinky Test”") {
+	if !strings.Contains(res.Message, "Updated “Automan Test”") {
 		t.Fatalf("update: %+v", res)
 	}
 
 	// The same id by another signer asks again.
 	x.mu.Lock()
-	x.pkgs = map[string]driver.Package{"other signer": {ID: "app.pinky.testapp", Name: "Pinky Test", Version: "2.0 (2)",
+	x.pkgs = map[string]driver.Package{"other signer": {ID: "app.automan.testapp", Name: "Automan Test", Version: "2.0 (2)",
 		Signer: "Someone Else (abcdef12)", SignerKey: "abcdef12"}}
 	x.mu.Unlock()
 	putFile(t, g, "other.apk", "other signer")
 	go func() { done <- s.App(ctx, AppRequest{Action: "install", Paths: []string{"other.apk"}}) }()
 	n = waitNeedKind(t, g, NeedApproval)
-	if n.Title != "Update “Pinky Test” to 2.0 (2) on Pixel 9?" || !strings.Contains(n.Detail, "signed by Someone Else (abcdef12)") ||
+	if n.Title != "Update “Automan Test” to 2.0 (2) on Pixel 9?" || !strings.Contains(n.Detail, "signed by Someone Else (abcdef12)") ||
 		!strings.Contains(n.Detail, "replaces 1.0") {
 		t.Fatalf("another signer: %+v", n)
 	}
@@ -188,12 +188,12 @@ func TestPhoneAppInstall(t *testing.T) {
 	mustStatus(t, <-done, StatusSettled)
 
 	want := []string{
-		"Waiting for you: Install “Pinky Test” 1.0 (1) on Pixel 9 [approval_denied]",
-		"Waiting for you: Install “Pinky Test” 1.0 (1) on Pixel 9 [allowed]",
-		"Installed “Pinky Test” 1.0 (1) from “build/app-debug.apk” [settled]",
-		"Updated “Pinky Test” to 1.0 (1) from “build/app-debug.apk” [settled]",
-		"Waiting for you: Update “Pinky Test” to 2.0 (2) on Pixel 9 [allowed]",
-		"Updated “Pinky Test” to 2.0 (2) from “other.apk” [settled]",
+		"Waiting for you: Install “Automan Test” 1.0 (1) on Pixel 9 [approval_denied]",
+		"Waiting for you: Install “Automan Test” 1.0 (1) on Pixel 9 [allowed]",
+		"Installed “Automan Test” 1.0 (1) from “build/app-debug.apk” [settled]",
+		"Updated “Automan Test” to 1.0 (1) from “build/app-debug.apk” [settled]",
+		"Waiting for you: Update “Automan Test” to 2.0 (2) on Pixel 9 [allowed]",
+		"Updated “Automan Test” to 2.0 (2) from “other.apk” [settled]",
 	}
 	if got := appSteps(g, s); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("steps:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -291,7 +291,7 @@ func TestPhoneAppRefuses(t *testing.T) {
 	ctx := context.Background()
 	x := newExtraDev("pixel", "Pixel 9")
 	x.pkgs = map[string]driver.Package{
-		"companion": {ID: "app.pinky.companion", Name: "Pinky", Version: "9"},
+		"companion": {ID: "app.automan.companion", Name: "Automan", Version: "9"},
 		"settings":  {ID: "com.android.settings", Name: "Settings", Version: "99"},
 		"chase":     {ID: "com.chase.sig.android", Name: "Chase", Version: "5.0"},
 	}
@@ -305,7 +305,7 @@ func TestPhoneAppRefuses(t *testing.T) {
 		{AppRequest{Action: "uninstall", App: "Calculator"}, policy.RuleSystemApps},
 		{AppRequest{Action: "uninstall", App: "Google Wallet"}, policy.RuleFinance},
 		{AppRequest{Action: "stop", App: "Google Wallet"}, policy.RuleFinance},
-		{AppRequest{Action: "install", Paths: []string{"companion.apk"}}, policy.RulePinkyApps},
+		{AppRequest{Action: "install", Paths: []string{"companion.apk"}}, policy.RuleAutomanApps},
 		{AppRequest{Action: "install", Paths: []string{"settings.apk"}}, policy.RuleSystemApps},
 		{AppRequest{Action: "install", Paths: []string{"chase.apk"}}, policy.RuleFinance},
 	} {
@@ -322,7 +322,7 @@ func TestPhoneAppRefuses(t *testing.T) {
 	}
 	steps := appSteps(g, s)
 	if steps[0] != "Blocked by “System apps”: stop “Settings” [blocked_by_policy]" ||
-		steps[4] != "Blocked by “Pinky's own apps”: install “Pinky” 9 [blocked_by_policy]" {
+		steps[4] != "Blocked by “Automan's own apps”: install “Automan” 9 [blocked_by_policy]" {
 		t.Fatalf("steps %q", steps)
 	}
 
@@ -533,7 +533,7 @@ func TestPhoneAppIPhone(t *testing.T) {
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Tool"}), StatusSettled)
 
 	// phone_files lists and takes uploads for an iPhone's folder on the
-	// computer; it has no Pinky folder to copy to or from.
+	// computer; it has no Automan folder to copy to or from.
 	res := s.Files(ctx, FilesRequest{})
 	mustStatus(t, res, StatusSettled)
 	if fileWhere(res)["Tool.app/Info.plist"] != FileComputer {

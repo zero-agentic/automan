@@ -9,26 +9,26 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Tasks that agents hand Pinky. An agent on the computer may give Pinky's
+// Tasks that agents hand Automan. An agent on the computer may give Automan's
 // own agent a whole task over MCP (phone_task_run) instead of driving the
 // phone step by step. Such a task works as that agent: its MCP session to
-// Pinky's server carries the agent's AgentInfo (mcp.Server.ConnectFor),
+// Automan's server carries the agent's AgentInfo (mcp.Server.ConnectFor),
 // so its first connection asks the person as any new agent's does, its
 // scope and the person's rules apply, and a Stop keeps it off the phone as
-// it would the agent itself. Only Pinky's agent drives; the agent that
+// it would the agent itself. Only Automan's agent drives; the agent that
 // handed the task follows it, and may cancel it.
 
 // Request is a task to start.
 type Request struct {
 	Device string // the phone's device id
 	Task   string // the words of whoever gave the task
-	// Agent is the agent that hands Pinky the task over MCP; zero when
-	// the person starts it in Pinky's window.
+	// Agent is the agent that hands Automan the task over MCP; zero when
+	// the person starts it in Automan's window.
 	Agent gateway.AgentInfo
 	// Apps and ReadOnly are phone_connect's: the only apps the task
 	// needs, and a task that only looks.
@@ -43,14 +43,14 @@ type Request struct {
 	Scheduled *Scheduled
 }
 
-// keepFor is how long the tasks agents handed Pinky stay to be asked
+// keepFor is how long the tasks agents handed Automan stay to be asked
 // about after they ended, and keepEnded how many of them.
 const (
 	keepFor   = 24 * time.Hour
 	keepEnded = 50
 )
 
-// StartFor starts a task an agent hands Pinky (req.Agent). It returns at
+// StartFor starts a task an agent hands Automan (req.Agent). It returns at
 // once with the task's status; Task and Wait follow it.
 func (r *Runner) StartFor(cfg Config, req Request) (Status, error) {
 	if strings.TrimSpace(req.Agent.Name) == "" {
@@ -102,7 +102,7 @@ func (r *Runner) find(agent, id string) *run {
 	return ru
 }
 
-// Task returns the task with the ID that agent handed Pinky.
+// Task returns the task with the ID that agent handed Automan.
 func (r *Runner) Task(agent, id string) (Status, bool) {
 	ru := r.find(agent, id)
 	if ru == nil {
@@ -111,7 +111,7 @@ func (r *Runner) Task(agent, id string) (Status, bool) {
 	return ru.status(), true
 }
 
-// Tasks returns the tasks agent handed Pinky, running and recent, the
+// Tasks returns the tasks agent handed Automan, running and recent, the
 // newest first.
 func (r *Runner) Tasks(agent string) []Status {
 	r.mu.Lock()
@@ -126,7 +126,7 @@ func (r *Runner) Tasks(agent string) []Status {
 	return out
 }
 
-// Wait waits until the task with the ID that agent handed Pinky changed
+// Wait waits until the task with the ID that agent handed Automan changed
 // since version (Status.Version), ended, or ctx ends, and returns its
 // status then.
 func (r *Runner) Wait(ctx context.Context, agent, id string, version int) (Status, error) {
@@ -149,7 +149,7 @@ func (r *Runner) Wait(ctx context.Context, agent, id string, version int) (Statu
 	}
 }
 
-// Cancel ends the task with the ID that agent handed Pinky, as Cancelled.
+// Cancel ends the task with the ID that agent handed Automan, as Cancelled.
 // The task's lease ends with it, so the phone is free.
 func (r *Runner) Cancel(agent, id string) (Status, error) {
 	ru := r.find(agent, id)
@@ -168,10 +168,10 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 	return ru.status(), nil
 }
 
-// SteerFor gives the task with the ID that agent handed Pinky a message
+// SteerFor gives the task with the ID that agent handed Automan a message
 // from the agent: as Steer while it runs, and as Continue once it ended,
 // unless the person stopped it (ErrStoppedByPerson) or the phone has had
-// another task of Pinky's since (ErrCannotContinue). Like the person's,
+// another task of Automan's since (ErrCannotContinue). Like the person's,
 // the message approves nothing.
 func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	text = strings.TrimSpace(text)
@@ -218,7 +218,7 @@ func (ru *run) logMessages(msgs []Message) {
 }
 
 // stoppedEnd is how a task ends that was stopped: by the person, or by
-// the agent that handed it to Pinky.
+// the agent that handed it to Automan.
 func (ru *run) stoppedEnd() (End, string) {
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
@@ -304,9 +304,9 @@ func newID() string {
 	return "t" + hex.EncodeToString(b[:])
 }
 
-// ForAgents is the Runner as Pinky's MCP server offers it to agents
+// ForAgents is the Runner as Automan's MCP server offers it to agents
 // (mcp.Server.SetTasks). config returns the model and limits the person
-// set for Ask Pinky, and false while Ask Pinky is off.
+// set for Ask Automan, and false while Ask Automan is off.
 func (r *Runner) ForAgents(config func() (Config, bool)) mcp.Tasks {
 	return agentTasks{r: r, config: config}
 }
@@ -320,12 +320,12 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 	cfg, on := a.config()
 	if !on {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "The person turned Ask Pinky off in Pinky's Settings › Agents, so Pinky's own agent takes no tasks. Drive the phone with the phone_* tools instead."}
+			Message: "The person turned Ask Automan off in Automan's Settings › Agents, so Automan's own agent takes no tasks. Drive the phone with the phone_* tools instead."}
 	}
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "Pinky's own agent has no model yet. Ask the person to choose one in Pinky's Settings › Agents › Ask Pinky, or drive the phone with the phone_* tools."}
+			Message: "Automan's own agent has no model yet. Ask the person to choose one in Automan's Settings › Agents › Ask Automan, or drive the phone with the phone_* tools."}
 	}
 	// Without a key the task would end at once: say so now. The key is
 	// read again, and kept, only by the task.
@@ -334,13 +334,13 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 	cancel()
 	if !cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil && strings.TrimSpace(key) == "") {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "Pinky's own agent has no API key for its model yet. Ask the person to add one in Pinky's Settings › Agents › Ask Pinky, or drive the phone with the phone_* tools."}
+			Message: "Automan's own agent has no API key for its model yet. Ask the person to add one in Automan's Settings › Agents › Ask Automan, or drive the phone with the phone_* tools."}
 	}
 	s, err := a.r.StartFor(cfg, Request{Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly})
 	switch {
 	case errors.Is(err, ErrBusy):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy,
-			Message: "Pinky's own agent is already doing a task on this phone. Wait for it to end, or use another phone."}
+			Message: "Automan's own agent is already doing a task on this phone. Wait for it to end, or use another phone."}
 	case errors.Is(err, ErrNoTask):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: "task is required: the whole task, in words."}
 	case err != nil:
@@ -375,26 +375,26 @@ func (a agentTasks) Cancel(agent, id string) (mcp.Task, error) {
 func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
 	if _, on := a.config(); !on {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "The person turned Ask Pinky off in Pinky's Settings › Agents, so Pinky's own agent takes no messages."}
+			Message: "The person turned Ask Automan off in Automan's Settings › Agents, so Automan's own agent takes no messages."}
 	}
 	s, err := a.r.SteerFor(agent, id, text)
 	switch {
 	case err == nil:
 		return taskOf(s), nil
 	case errors.Is(err, ErrNotFound):
-		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrNotFound, Message: "You handed Pinky no such task. phone_task_list lists yours."}
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrNotFound, Message: "You handed Automan no such task. phone_task_list lists yours."}
 	case errors.Is(err, ErrEmpty):
-		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: "message is required: what Pinky's agent should do, in words."}
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: "message is required: what Automan's agent should do, in words."}
 	case errors.Is(err, ErrStoppedByPerson):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "The person stopped this task in Pinky, so it cannot be carried on. Do not start it again unless they ask you to."}
+			Message: "The person stopped this task in Automan, so it cannot be carried on. Do not start it again unless they ask you to."}
 	case errors.Is(err, ErrCannotContinue):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "This task cannot be carried on: Pinky has done another task on the phone since, or it ended before it reached the phone or the model. Hand Pinky a new task with phone_task_run."}
+			Message: "This task cannot be carried on: Automan has done another task on the phone since, or it ended before it reached the phone or the model. Hand Automan a new task with phone_task_run."}
 	case errors.Is(err, ErrBusy):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy, Message: "The task is running again already. Follow it with phone_task_wait."}
 	case errors.Is(err, ErrClosed):
-		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported, Message: "Pinky is closing."}
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported, Message: "Automan is closing."}
 	}
 	return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInternal, Message: err.Error()}
 }
@@ -406,7 +406,7 @@ func taskOf(s Status) mcp.Task {
 		Waited: s.Waited, Elapsed: s.Elapsed(time.Now()), Continues: s.Continues, Pending: len(s.Pending), Cost: s.Cost, MaxCost: s.Config.MaxCost, Tokens: s.Tokens, MaxTok: s.Config.TokenLimit(),
 		Priced: s.Priced, Waiting: s.Waiting, First: max(s.LogFirst, 1), Version: s.Version}
 	if !s.Running() && s.Summary == "" {
-		// Pinky's own line for an end it made itself.
+		// Automan's own line for an end it made itself.
 		switch s.End {
 		case StepLimit, TimeLimit, CostLimit, Refused:
 			t.Summary = Describe(s)

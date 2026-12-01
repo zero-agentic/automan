@@ -9,15 +9,15 @@ import (
 	"net"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/schedule"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// The control socket is how Pinky's own screens reach the core: line
+// The control socket is how Automan's own screens reach the core: line
 // JSON, one request a line, one reply a line. Only the prototype's own
 // uid may connect (peerAllowed): the agent runs in the core and reaches the
 // phone through MCP tools only, so it can never send these commands.
@@ -54,7 +54,7 @@ import (
 // display.go has the commands of background displays (shell, video,
 // takeover, handback, touch).
 //
-// Any command may name the language Pinky's screens show, "locale":
+// Any command may name the language Automan's screens show, "locale":
 // "zh-Hans", "ja" or "en"; the state and the history then say the
 // gateway's words in it too (shown.go).
 //
@@ -69,7 +69,7 @@ type request struct {
 	Decision string `json:"decision"`
 	Note     string `json:"note"`
 	Preset   int    `json:"preset"`
-	Computer bool   `json:"computer"` // stop: Pinky on a computer, not the task
+	Computer bool   `json:"computer"` // stop: Automan on a computer, not the task
 	// history: one task, or the tasks that started before Before (Unix
 	// milliseconds), Limit of them.
 	ID     string `json:"id"`
@@ -137,7 +137,7 @@ const (
 	CodeNoModel  = "no_model"  // an OpenAI-compatible API without a model
 	CodeNoTask   = "no_task"   // an empty task
 	CodeBusy     = "busy"      // a task already runs
-	CodeComputer = "computer"  // ErrComputer: Pinky on a computer uses the phone
+	CodeComputer = "computer"  // ErrComputer: Automan on a computer uses the phone
 	CodeGone     = "gone"      // ErrGone: the task is no longer in the history
 	// The person's messages to the agent (steer, withdraw, continue).
 	CodeEmpty          = "empty"           // no message

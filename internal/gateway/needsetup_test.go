@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // stepProvider lists one phone as the test sets it: waiting for a step,
@@ -430,7 +430,7 @@ func (avdProvider) StopVirtual(context.Context, string) error  { return nil }
 
 // TestEmulatorKept: a gone emulator that has something to keep stays,
 // offline: one with a setting of its own (read-only), and one whose AVD
-// Pinky started in this run, which runs again as the same phone.
+// Automan started in this run, which runs again as the same phone.
 func TestEmulatorKept(t *testing.T) {
 	saved := emulatorGrace
 	emulatorGrace = 50 * time.Millisecond
@@ -444,7 +444,7 @@ func TestEmulatorKept(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{"started by Pinky", func(t *testing.T, g *Gateway) {
+		{"started by Automan", func(t *testing.T, g *Gateway) {
 			if err := g.StartVirtual(context.Background(), driver.Android, "Pixel_9"); err != nil {
 				t.Fatal(err)
 			}
@@ -471,7 +471,7 @@ func TestEmulatorKept(t *testing.T) {
 
 // TestAgentWorkingAfterSetup: an agent connected while the phone waited for
 // a step. Once the gateway opens the phone, its driver hears that an agent
-// works on it (driver.WorkWatcher), so Pinky on the phone comes on for the
+// works on it (driver.WorkWatcher), so Automan on the phone comes on for the
 // task.
 func TestAgentWorkingAfterSetup(t *testing.T) {
 	w := &workDevice{Device: demo.NewDevice("px", "Pixel 8a", driver.Android)}

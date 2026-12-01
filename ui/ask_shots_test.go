@@ -10,17 +10,17 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
-// TestAskScreenshots writes Ask Pinky's box (before a key is saved, ready,
+// TestAskScreenshots writes Ask Automan's box (before a key is saved, ready,
 // working, ended, and ended with passages of the reply quoted) and its part
 // of Settings › Agents, in each language and theme, to the folder
-// PINKY_SCREENSHOTS names. The model is the fake one of ask_test.go.
+// AUTOMAN_SCREENSHOTS names. The model is the fake one of ask_test.go.
 func TestAskScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	shot := func(tt *mg.Tester, name string) {
 		f, err := os.Create(filepath.Join(dir, name))

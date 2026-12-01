@@ -10,19 +10,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// TestDeviceConnection measures one connection, chosen by PINKY_CONN ("usb"
+// TestDeviceConnection measures one connection, chosen by AUTOMAN_CONN ("usb"
 // or "wifi"), in a session of its own: run it alone (-run
 // TestDeviceConnection), so the shared USB session does not run beside it.
 func TestDeviceConnection(t *testing.T) {
-	conn := os.Getenv("PINKY_CONN")
+	conn := os.Getenv("AUTOMAN_CONN")
 	if conn == "" {
-		t.Skip("PINKY_CONN not set")
+		t.Skip("AUTOMAN_CONN not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	ctx := ctxFor(t, 4*time.Minute)
 	start := time.Now()
 	d, err := Open(ctx, driver.Info{ID: id, Platform: driver.IOS, Connection: conn})
@@ -118,26 +118,26 @@ func TestDeviceConnection(t *testing.T) {
 }
 
 // TestDeviceStillStream keeps a view of the stream open on the still home
-// screen for PINKY_STILL seconds (20 by default), as the mirror does while
+// screen for AUTOMAN_STILL seconds (20 by default), as the mirror does while
 // someone watches the phone, and logs every second what came from the
 // phone: it shows whether the stream goes quiet and fails (videoSilence)
 // while nothing on the screen changes. When the view ends it opens another,
-// as the mirror would. PINKY_CONN as in TestDeviceConnection.
+// as the mirror would. AUTOMAN_CONN as in TestDeviceConnection.
 func TestDeviceStillStream(t *testing.T) {
-	conn := os.Getenv("PINKY_CONN")
+	conn := os.Getenv("AUTOMAN_CONN")
 	if conn == "" {
-		t.Skip("PINKY_CONN not set")
+		t.Skip("AUTOMAN_CONN not set")
 	}
 	still := 20 * time.Second
-	if s := os.Getenv("PINKY_STILL"); s != "" {
+	if s := os.Getenv("AUTOMAN_STILL"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil {
-			t.Fatalf("PINKY_STILL: %v", err)
+			t.Fatalf("AUTOMAN_STILL: %v", err)
 		}
 		still = time.Duration(n) * time.Second
 	}
 	ctx := ctxFor(t, still+2*time.Minute)
-	d, err := Open(ctx, driver.Info{ID: os.Getenv("PINKY_DEVICE"), Platform: driver.IOS, Connection: conn})
+	d, err := Open(ctx, driver.Info{ID: os.Getenv("AUTOMAN_DEVICE"), Platform: driver.IOS, Connection: conn})
 	if err != nil {
 		t.Fatal(err)
 	}

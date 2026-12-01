@@ -10,9 +10,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // mustHave fails the test when the frame lacks one of texts.
@@ -47,8 +47,8 @@ func TestRemovePhoneFromMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	mustHave(t, tt, "Remove Pixel 9?", "It leaves Pinky's list, and agents can no longer use it.",
-		"Its saved PIN and its settings in Pinky are deleted.", "Claude Code's task on it stops: Reorder last week's lunch.",
+	mustHave(t, tt, "Remove Pixel 9?", "It leaves Automan's list, and agents can no longer use it.",
+		"Its saved PIN and its settings in Automan are deleted.", "Claude Code's task on it stops: Reorder last week's lunch.",
 		"Also delete its history: tasks, screenshots and recordings", "Its history stays in Activity.",
 		"It's connected with a cable. It stays off the list while it stays plugged in", "The phone keeps trusting this computer")
 	if err := tt.Click("Remove"); err != nil {
@@ -125,8 +125,8 @@ func TestRemovePhoneNotes(t *testing.T) {
 	ta.api.SetTransport("pixel-9", "wifi", true)
 	ta.sync()
 	for _, c := range []struct{ id, want string }{
-		{"pixel-9", "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plug it in."},
-		{"iphone-17", "Pinky stops using it over Wi-Fi. To add it back, plug it in."},
+		{"pixel-9", "Automan disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plug it in."},
+		{"iphone-17", "Automan stops using it over Wi-Fi. To add it back, plug it in."},
 	} {
 		ta.askRemove(*ta.device(c.id))
 		tt := mg.NewTester(ta.view, 1280, 820)
@@ -200,19 +200,19 @@ func TestRemovePhoneChinese(t *testing.T) {
 	inLanguage(t, "zh-Hans", tt)
 	ta.askRemove(*ta.device("pixel-9"))
 	tt.Frame()
-	mustHave(t, tt, "移除 Pixel 9？", "它会从 Pinky 的手机列表里消失", "同时删除它的记录：任务、截图和录屏",
+	mustHave(t, tt, "移除 Pixel 9？", "它会从 Automan 的手机列表里消失", "同时删除它的记录：任务、截图和录屏",
 		"它用数据线连着", "手机仍然信任这台电脑", "取消", "移除")
 }
 
 // TestRemovePhoneScreenshots draws the Remove phone dialog into
-// $PINKY_SCREENSHOTS, for the notes: a phone on a cable with a task, one
+// $AUTOMAN_SCREENSHOTS, for the notes: a phone on a cable with a task, one
 // offline, one over Wi-Fi, in each of the client's languages, light and
 // dark, and the entry points (the ⋯ menu, an offline phone's page, a tile in
 // All phones, Settings › Phones). The fake's phones show no picture.
 func TestRemovePhoneScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the Remove phone dialog's screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the Remove phone dialog's screenshots")
 	}
 	shoot := func(name, lang string, dark bool, ta *testApp, prep func(tt *mg.Tester)) {
 		t.Helper()

@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// store is a kind of settings file, and how Pinky's entry sits in it.
+// store is a kind of settings file, and how Automan's entry sits in it.
 type store interface {
-	// read returns Pinky's entry, decoded, and whether there is one.
+	// read returns Automan's entry, decoded, and whether there is one.
 	read(file string) (entry any, ok bool, err error)
-	// set returns the file with Pinky's entry for srv.
+	// set returns the file with Automan's entry for srv.
 	set(data []byte, srv Server) ([]byte, error)
-	// unset returns the file without Pinky's entry.
+	// unset returns the file without Automan's entry.
 	unset(data []byte) ([]byte, bool, error)
 }
 
@@ -112,7 +112,7 @@ func (s *Setup) change(a *agent, file string, fn func([]byte) ([]byte, error)) (
 	}
 	out, err := fn(data)
 	if err != nil {
-		return nil, fmt.Errorf("Pinky left %s as it is: %w", file, err)
+		return nil, fmt.Errorf("Automan left %s as it is: %w", file, err)
 	}
 	if bytes.Equal(out, data) && existed {
 		return nil, nil
@@ -121,14 +121,14 @@ func (s *Setup) change(a *agent, file string, fn func([]byte) ([]byte, error)) (
 	if existed && len(data) > 0 {
 		b, err := backup(s.backups(), a.id, file, data, s.now())
 		if err != nil {
-			return nil, fmt.Errorf("Pinky left %s as it is: it could not keep a copy of it: %w", file, err)
+			return nil, fmt.Errorf("Automan left %s as it is: it could not keep a copy of it: %w", file, err)
 		}
 		backups = append(backups, b)
 	}
 	// The agent may have written the file meanwhile: write only over what
 	// was read.
 	if again, _, _ := readFile(file); !bytes.Equal(again, data) {
-		return backups, fmt.Errorf("%s changed while Pinky read it; try again", file)
+		return backups, fmt.Errorf("%s changed while Automan read it; try again", file)
 	}
 	if err := writeFile(file, out); err != nil {
 		return backups, err

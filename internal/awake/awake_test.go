@@ -15,7 +15,7 @@ import (
 // system tells without an administrator, that it lists the hold under its
 // reason, and no longer once released.
 func TestHold(t *testing.T) {
-	reason := fmt.Sprintf("Pinky test: awake %d", os.Getpid())
+	reason := fmt.Sprintf("Automan test: awake %d", os.Getpid())
 	release, err := Hold(reason)
 	if err != nil {
 		if errors.Is(err, ErrUnsupported) || runtime.GOOS == "linux" {

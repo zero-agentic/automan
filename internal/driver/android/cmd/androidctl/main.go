@@ -1,4 +1,4 @@
-// Command androidctl exercises Pinky's Android driver from a terminal, for
+// Command androidctl exercises Automan's Android driver from a terminal, for
 // development and acceptance tests.
 //
 //	androidctl devices
@@ -14,15 +14,15 @@
 //	androidctl [-s serial] screen            (whether the screen is on)
 //	androidctl [-s serial] wake
 //	androidctl [-s serial] unlock            (PIN from $ANDROIDCTL_PIN or stdin)
-//	androidctl [-s serial] files             (list the phone's Pinky folder)
-//	androidctl [-s serial] pull PATH FILE    (PATH inside the Pinky folder)
+//	androidctl [-s serial] files             (list the phone's Automan folder)
+//	androidctl [-s serial] pull PATH FILE    (PATH inside the Automan folder)
 //	androidctl [-s serial] push FILE PATH
 //	androidctl [-s serial] stream [-seconds N] [-max-size N] [-out FILE.h264]
 //	androidctl [-s serial] settle [-max MS]  (time until the screen is still)
 //	androidctl [-s serial] run [-person] STEP...  (steps with action and settle timings)
 //	androidctl [-s serial] companion-install [-force] (install or update the companion app)
 //	androidctl [-s serial] companion-state
-//	androidctl [-s serial] checkup [-json]   (what the phone needs for Pinky, item by item)
+//	androidctl [-s serial] checkup [-json]   (what the phone needs for Automan, item by item)
 //	androidctl [-s serial] bg [-app APP] [-out FILE.h264] [-seconds N] [-input scrcpy|companion] [STEP...]
 //	androidctl wifi-search [-seconds N]
 //	androidctl pair-qr FILE.png
@@ -56,10 +56,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func main() {
@@ -75,8 +75,8 @@ func main() {
 	defer stop()
 	cfg := android.Config{
 		// As the app does: an adb server that runs, or one started with
-		// the adb of the Android SDK, Homebrew, PATH or Pinky
-		// (adb.StartServer; PINKY_ADB names one).
+		// the adb of the Android SDK, Homebrew, PATH or Automan
+		// (adb.StartServer; AUTOMAN_ADB names one).
 		StartServer: func(ctx context.Context) error {
 			t, err := adb.StartServer(ctx)
 			if err == nil && t.Path != "" {
@@ -123,9 +123,9 @@ commands:
   wake                            turn the screen on (KEYCODE_WAKEUP)
   unlock                          enter the PIN from $ANDROIDCTL_PIN, or the
                                   first line of stdin, on the lock screen
-  files                           list the phone's Pinky folder (/sdcard/Pinky)
-  pull PATH FILE                  copy PATH from the Pinky folder to FILE
-  push FILE PATH                  copy FILE to PATH in the Pinky folder
+  files                           list the phone's Automan folder (/sdcard/Automan)
+  pull PATH FILE                  copy PATH from the Automan folder to FILE
+  push FILE PATH                  copy FILE to PATH in the Automan folder
   stream [-seconds N] [-max-size N] [-out FILE.h264]
                                   video statistics, optionally saving the stream
   settle [-max MS]                time until the screen stops changing
@@ -140,7 +140,7 @@ commands:
 
 Wi-Fi (no phone needed; the adb server is $ADB_SERVER_SOCKET's):
   wifi-search [-seconds N]        search the network for wireless debugging
-                                  services, as Pinky does itself
+                                  services, as Automan does itself
   pair-qr FILE.png                pair by QR code: write it to FILE.png, wait
                                   for the phone and print the progress
   pair-code ADDR CODE             pair with the address and six-digit code of
@@ -927,7 +927,7 @@ func printNote(d stepper) {
 // dragStep drags from X1,Y1 to X2,Y2: a long press to pick up, the move in
 // MS (default 600) and a rest before the finger lifts. With held it moves
 // a tenth of the way first and keeps the finger down there for half a
-// second before it goes on, as Pinky's drags that follow the page do
+// second before it goes on, as Automan's drags that follow the page do
 // (driver.DragReplanner).
 func dragStep(ctx context.Context, d stepper, arg string, held bool) error {
 	v, err := atois(strings.Split(arg, ","))

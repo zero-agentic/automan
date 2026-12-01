@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// testService keeps the tests' items apart from Pinky's own.
-const testService = "app.pinky.desktop.test"
+// testService keeps the tests' items apart from Automan's own.
+const testService = "app.automan.desktop.test"
 
 // testKeychain returns a store on the test service and an account no
 // earlier run used, and deletes the account's item when the test ends.
@@ -90,7 +90,7 @@ func TestKeychainKeepsServicesApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if System().Has(account) {
-		t.Errorf("Pinky's own service sees the test item %s", account)
+		t.Errorf("Automan's own service sees the test item %s", account)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestKeychainRevealMissing(t *testing.T) {
 	// Nothing is saved, so Reveal fails before it asks anyone.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := s.Reveal(ctx, account, "test Pinky's keychain"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Reveal(ctx, account, "test Automan's keychain"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Reveal of a missing item = %v, want ErrNotFound", err)
 	}
 }

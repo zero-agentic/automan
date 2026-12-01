@@ -6,8 +6,8 @@ package gateway
 // a real Android stream (scrcpy), on our emulators only, never on a phone:
 // they block Settings for the run and drive it with adb to make it move.
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh emulator-5560 env PINKY_EMULATOR=emulator-5560 /tmp/pinky-gw/gateway.test -test.run TestEmulator -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_EMULATOR=emulator-5560 /tmp/automan-gw/gateway.test -test.run TestEmulator -test.v
 
 import (
 	"context"
@@ -22,16 +22,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func emulatorID(t *testing.T) string {
-	id := os.Getenv("PINKY_EMULATOR")
+	id := os.Getenv("AUTOMAN_EMULATOR")
 	if !strings.HasPrefix(id, "emulator-") {
-		t.Skip("set PINKY_EMULATOR to an emulator's serial (emulator-5560) and run through scripts/devlock.sh")
+		t.Skip("set AUTOMAN_EMULATOR to an emulator's serial (emulator-5560) and run through scripts/devlock.sh")
 	}
 	return id
 }
@@ -69,7 +69,7 @@ func TestEmulatorRecording(t *testing.T) {
 		t.Skip("needs ffprobe")
 	}
 	ctx := context.Background()
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestEmulatorRecording(t *testing.T) {
 			}
 		}
 	}()
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: "Emulator recording test"})
 	if res.IsError() || res.Status != StatusSettled {
@@ -258,7 +258,7 @@ func findLabel(res *Result, label string) *screen.Element {
 func TestEmulatorBackground(t *testing.T) {
 	id := emulatorID(t)
 	ctx := context.Background()
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestEmulatorBackground(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.SetRecording(true)
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	start := time.Now()
 	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: "Background display test"})
@@ -402,13 +402,13 @@ func TestEmulatorBackground(t *testing.T) {
 	}
 }
 
-// testPIN hands the gateway the emulator's PIN from PINKY_TEST_PIN, as
+// testPIN hands the gateway the emulator's PIN from AUTOMAN_TEST_PIN, as
 // the app hands it one from the keychain.
 func testPIN(context.Context, string) (string, error) {
-	if pin := os.Getenv("PINKY_TEST_PIN"); pin != "" {
+	if pin := os.Getenv("AUTOMAN_TEST_PIN"); pin != "" {
 		return pin, nil
 	}
-	return "", errors.New("PINKY_TEST_PIN is not set")
+	return "", errors.New("AUTOMAN_TEST_PIN is not set")
 }
 
 // unlockForTest unlocks the emulator through the gateway (driver.Unlocker)
@@ -418,8 +418,8 @@ func unlockForTest(t *testing.T, g *Gateway, id string) {
 	if !strings.Contains(adbShell(t, id, "dumpsys", "window"), "mDreamingLockscreen=true") {
 		return
 	}
-	if os.Getenv("PINKY_TEST_PIN") == "" {
-		t.Skip("the emulator is locked: set PINKY_TEST_PIN to its PIN")
+	if os.Getenv("AUTOMAN_TEST_PIN") == "" {
+		t.Skip("the emulator is locked: set AUTOMAN_TEST_PIN to its PIN")
 	}
 	start := time.Now()
 	if err := g.Unlock(id); err != nil {
@@ -460,7 +460,7 @@ func firstLine(s, has string) string {
 func TestEmulatorOwnScreen(t *testing.T) {
 	id := emulatorID(t)
 	ctx := context.Background()
-	data, err := os.MkdirTemp("/tmp", "pinky-gw-")
+	data, err := os.MkdirTemp("/tmp", "automan-gw-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestEmulatorOwnScreen(t *testing.T) {
 	if err := g.SetBackground(id, true); err != nil {
 		t.Fatal(err)
 	}
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	const task = "Home screen test"
 	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: task})

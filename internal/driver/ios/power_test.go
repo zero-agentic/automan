@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // fakePhone is a phone on its lock screen, for the unlock logic.
@@ -177,13 +177,13 @@ func TestUnlock(t *testing.T) {
 		}
 	})
 	t.Run("alphanumeric", func(t *testing.T) {
-		f := lockedPhone("Pinky7!")
+		f := lockedPhone("Agent7!")
 		f.on = true
-		if err := unlock(ctx, f, "Pinky7!"); err != nil {
+		if err := unlock(ctx, f, "Agent7!"); err != nil {
 			t.Fatal(err)
 		}
 		if f.home != 0 || len(f.keys) != 8 || f.keys[7].usage != keyEnter || f.keys[0].mod != keyLeftShift {
-			t.Errorf("home %d, keys %v; want no Home, 7 keys with Shift for P, then Return", f.home, f.keys)
+			t.Errorf("home %d, keys %v; want no Home, 7 keys with Shift for A, then Return", f.home, f.keys)
 		}
 	})
 	t.Run("custom numeric", func(t *testing.T) {

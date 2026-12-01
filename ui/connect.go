@@ -10,21 +10,21 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/agents"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/agents"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // agentProgram is the program that agents on this computer run to reach
-// this Pinky: its own executable, by its full path. No other program can
-// stand in for a path, as one named pinky can on the PATH (coreutils has a
-// pinky command, and Homebrew's coreutils links it), and agents started
+// this Automan: its own executable, by its full path. No other program can
+// stand in for a path, as one named automan can on the PATH (coreutils has a
+// automan command, and Homebrew's coreutils links it), and agents started
 // from the Dock or the Start menu find it without the terminal's PATH,
-// where the cask's pinkyctl and the Linux packages' are.
+// where the cask's automanctl and the Linux packages' are.
 func agentProgram() string {
 	exe, err := os.Executable()
 	if err != nil {
-		return "pinkyctl"
+		return "automanctl"
 	}
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real
@@ -33,13 +33,13 @@ func agentProgram() string {
 	// from a copy of its own, gone once it quits; the app belongs in
 	// Applications.
 	if runtime.GOOS == "darwin" && strings.Contains(exe, "/AppTranslocation/") {
-		exe = "/Applications/Pinky.app/Contents/MacOS/" + filepath.Base(exe)
+		exe = "/Applications/Automan.app/Contents/MacOS/" + filepath.Base(exe)
 	}
 	return exe
 }
 
 // AgentServer is the MCP server that Settings › Agents adds to agents:
-// this Pinky's executable, by its full path, with mcp.
+// this Automan's executable, by its full path, with mcp.
 func AgentServer() agents.Server {
 	return agents.Server{Command: agentProgram(), Args: []string{"mcp"}}
 }
@@ -57,11 +57,11 @@ func shellWord(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// agentCommand is the command line that starts Pinky's MCP server over
+// agentCommand is the command line that starts Automan's MCP server over
 // stdio for an agent on this computer.
 func agentCommand() string { return shellWord(agentProgram()) + " mcp" }
 
-// AgentSetup finds the agents on this computer and adds Pinky to them, as
+// AgentSetup finds the agents on this computer and adds Automan to them, as
 // internal/agents.Setup does. Its methods block: the client calls them off
 // the main thread.
 type AgentSetup interface {
@@ -82,7 +82,7 @@ type setupState struct {
 	errs     map[string]string        // why the last change failed, by agent
 	done     map[string]agents.Result // the last change that worked, by agent
 	removed  map[string]bool          // ... and it was a removal
-	later    bool                     // the card's Not now, until Pinky starts again
+	later    bool                     // the card's Not now, until Automan starts again
 	byHand   bool                     // the commands to add an agent by hand show
 }
 
@@ -118,7 +118,7 @@ func (a *app) loadSetup(every time.Duration) {
 	}()
 }
 
-// changeAgent connects an agent, or removes Pinky from it, off the main
+// changeAgent connects an agent, or removes Automan from it, off the main
 // thread. Only a click of the person's does this.
 func (a *app) changeAgent(id string, remove bool) {
 	s := &a.setup
@@ -173,8 +173,8 @@ func (a *app) changeAgent(id string, remove bool) {
 	}()
 }
 
-// agentsConnected reports whether some agent can reach Pinky: its
-// settings have Pinky, or one has connected (it is in the gateway's list of
+// agentsConnected reports whether some agent can reach Automan: its
+// settings have Automan, or one has connected (it is in the gateway's list of
 // agents, or ran a task).
 func (a *app) agentsConnected() bool {
 	for _, st := range a.setup.list {
@@ -214,7 +214,7 @@ func (a *app) connectAgents(c *mg.Context) {
 	if a.opt.AgentSetup != nil {
 		c.After(10 * time.Second)
 	}
-	// Keyed, as Ask Pinky is: the two change places when the first agent
+	// Keyed, as Ask Automan is: the two change places when the first agent
 	// connects (settingsAgents).
 	mg.Column(c.Key("connect-agents")).Gap(10).Label(locales.ConnectTitle()).Children(func() {
 		intro := locales.ConnectIntro()
@@ -254,7 +254,7 @@ func (a *app) connectAgents(c *mg.Context) {
 		}
 		cmd := agentCommand()
 		group(c).Children(func() {
-			a.commandBlock(c, "Claude Code", locales.ConnectClaudeHint(), "claude mcp add --scope user pinky -- "+cmd,
+			a.commandBlock(c, "Claude Code", locales.ConnectClaudeHint(), "claude mcp add --scope user automan -- "+cmd,
 				locales.RemoteCommandLabel(), locales.ConnectCopyClaude(), false)
 			a.commandBlock(c, locales.ConnectOtherTitle(), locales.ConnectOtherHint(), cmd,
 				locales.ConnectCommandLabel(), locales.ConnectCopyOther(), true)
@@ -269,7 +269,7 @@ func byHandLabel(open bool) string {
 	return locales.ConnectByHand()
 }
 
-// agentRow is an agent on this computer: its name, whether it has Pinky,
+// agentRow is an agent on this computer: its name, whether it has Automan,
 // and the button that changes that.
 func (a *app) agentRow(c *mg.Context, st agents.Status, last bool) {
 	p := pal(c)
@@ -341,7 +341,7 @@ func (a *app) agentRow(c *mg.Context, st agents.Status, last bool) {
 	})
 }
 
-// showBundle is the link that shows Pinky's extension, which Pinky left
+// showBundle is the link that shows Automan's extension, which Automan left
 // for the person to drag into the agent's app, in File Explorer again.
 func (a *app) showBundle(c *mg.Context, path string) {
 	if linkButton(c, locales.ConnectShowBundle(filepath.Base(path))).AlignSelf(mg.Start).Clicked() {
@@ -357,7 +357,7 @@ func connectTip(st agents.Status) string {
 	return locales.ConnectTip(tildePath(st.Settings))
 }
 
-// agentLine is an agent's second line: whether it has Pinky, and what is
+// agentLine is an agent's second line: whether it has Automan, and what is
 // wrong with it.
 func agentLine(st agents.Status) string {
 	switch {
@@ -377,8 +377,8 @@ func agentLine(st agents.Status) string {
 			return locales.ConnectWhyMissing()
 		case agents.WhyCoreutils:
 			return locales.ConnectWhyCoreutils()
-		case agents.WhyOtherPinky:
-			return locales.ConnectWhyOtherPinky()
+		case agents.WhyOtherAutoman:
+			return locales.ConnectWhyOtherAutoman()
 		case agents.WhySkill:
 			return locales.ConnectWhySkill()
 		}
@@ -468,9 +468,9 @@ func tildePath(p string) string {
 	return p
 }
 
-// agentCard is the sidebar's card while no agent can reach Pinky: the
+// agentCard is the sidebar's card while no agent can reach Automan: the
 // agents found here to connect, where to get one when there is none, or an
-// agent whose entry no longer starts Pinky.
+// agent whose entry no longer starts Automan.
 func (a *app) agentCard(c *mg.Context) {
 	s := &a.setup
 	if a.opt.AgentSetup == nil {

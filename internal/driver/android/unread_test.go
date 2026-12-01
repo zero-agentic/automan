@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestUnreadWiFiConnection: a connection over the network whose phone does
@@ -19,7 +19,7 @@ func TestUnreadWiFiConnection(t *testing.T) {
 		guid   = "adb-" + serial + "-kIY2HE"
 		named  = guid + connectSuffix
 		addr   = "192.168.1.5:37317"
-		props  = "SM-A127F\n13\n33\nGalaxy A12\n" + serial + "\npinky-boot=" + serial + "\npinky-booted=1\n"
+		props  = "SM-A127F\n13\n33\nGalaxy A12\n" + serial + "\nautoman-boot=" + serial + "\nautoman-booted=1\n"
 		cable  = serial + "\tdevice usb:1-1 product:a12s model:SM_A127F device:a12s transport_id:1"
 	)
 	wifi := func(serial, state string) string {

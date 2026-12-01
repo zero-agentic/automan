@@ -1,7 +1,7 @@
 package policy
 
 import (
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // An app's logs and crash reports (phone_logs) can hold more than its

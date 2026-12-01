@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestApprovalPoint checks where an approval says the finger goes, which

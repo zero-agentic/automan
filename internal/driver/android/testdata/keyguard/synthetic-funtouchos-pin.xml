@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: vivo FuntouchOS, four-digit PIN.
      Based on: com.android.keyguard.VivoPinView with id vivo_pin_view and description
      "Pin unlock."; digit keys are ImageButtons VivoPinkey0..VivoPinkey9 without

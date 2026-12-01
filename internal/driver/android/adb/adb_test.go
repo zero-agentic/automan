@@ -543,7 +543,7 @@ func TestProps(t *testing.T) {
 func TestPushPullStat(t *testing.T) {
 	_, c := newFakeServer(t)
 	ctx := context.Background()
-	data := bytes.Repeat([]byte("pinky"), 30000) // spans several chunks
+	data := bytes.Repeat([]byte("automan"), 30000) // spans several chunks
 	if err := c.Push(ctx, "3e8be48e", bytes.NewReader(data), "/data/local/tmp/x.jar", 0o644, time.Unix(1700000000, 0)); err != nil {
 		t.Fatal(err)
 	}
@@ -665,11 +665,11 @@ func TestSyncListAndLstat(t *testing.T) {
 	s, c := newFakeServer(t)
 	ctx := context.Background()
 	s.mu.Lock()
-	s.files["/sdcard/Pinky"], s.modes["/sdcard/Pinky"] = nil, 0o40770
-	s.files["/sdcard/Pinky/a.txt"], s.modes["/sdcard/Pinky/a.txt"] = []byte("hello"), 0o100660
-	s.files["/sdcard/Pinky/sub"], s.modes["/sdcard/Pinky/sub"] = nil, 0o40770
-	s.files["/sdcard/Pinky/sub/b.bin"], s.modes["/sdcard/Pinky/sub/b.bin"] = []byte("xy"), 0o100660
-	s.files["/sdcard/Pinky/out"], s.modes["/sdcard/Pinky/out"] = nil, 0o120777
+	s.files["/sdcard/Automan"], s.modes["/sdcard/Automan"] = nil, 0o40770
+	s.files["/sdcard/Automan/a.txt"], s.modes["/sdcard/Automan/a.txt"] = []byte("hello"), 0o100660
+	s.files["/sdcard/Automan/sub"], s.modes["/sdcard/Automan/sub"] = nil, 0o40770
+	s.files["/sdcard/Automan/sub/b.bin"], s.modes["/sdcard/Automan/sub/b.bin"] = []byte("xy"), 0o100660
+	s.files["/sdcard/Automan/out"], s.modes["/sdcard/Automan/out"] = nil, 0o120777
 	s.mu.Unlock()
 	f, err := c.Features(ctx, "3e8be48e")
 	if err != nil || !f["ls_v2"] || !f["stat_v2"] || f["nope"] {
@@ -680,7 +680,7 @@ func TestSyncListAndLstat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		list, err := y.List("/sdcard/Pinky")
+		list, err := y.List("/sdcard/Automan")
 		if err != nil {
 			t.Fatalf("v2=%v: List: %v", v2, err)
 		}
@@ -702,23 +702,23 @@ func TestSyncListAndLstat(t *testing.T) {
 		if strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Errorf("v2=%v: List = %q, want %q", v2, got, want)
 		}
-		fi, err := y.Lstat("/sdcard/Pinky/a.txt")
+		fi, err := y.Lstat("/sdcard/Automan/a.txt")
 		if err != nil || !fi.Exists() || !fi.Mode.IsRegular() {
 			t.Errorf("v2=%v: Lstat a.txt = %+v, %v", v2, fi, err)
 		}
 		if v2 && fi.Size != 5+1<<32 {
 			t.Errorf("LST2 size = %d, want a 64-bit size", fi.Size)
 		}
-		fi, err = y.Lstat("/sdcard/Pinky/out")
+		fi, err = y.Lstat("/sdcard/Automan/out")
 		if err != nil || fi.Mode&os.ModeSymlink == 0 {
 			t.Errorf("v2=%v: Lstat link = %+v, %v", v2, fi, err)
 		}
-		fi, err = y.Lstat("/sdcard/Pinky/missing")
+		fi, err = y.Lstat("/sdcard/Automan/missing")
 		if err != nil || fi.Exists() {
 			t.Errorf("v2=%v: Lstat missing = %+v, %v", v2, fi, err)
 		}
 		// Several requests on one connection.
-		if list, err := y.List("/sdcard/Pinky/sub"); err != nil || len(list) != 1 || list[0].Name != "b.bin" {
+		if list, err := y.List("/sdcard/Automan/sub"); err != nil || len(list) != 1 || list[0].Name != "b.bin" {
 			t.Errorf("v2=%v: List sub = %+v, %v", v2, list, err)
 		}
 		y.Close()
@@ -743,7 +743,7 @@ func TestMDNSPairConnect(t *testing.T) {
 	s.mdnsOff = false
 	s.mu.Unlock()
 	s.mu.Lock()
-	s.mdns = "pinky-abc\t_adb-tls-pairing._tcp.\t192.168.1.42:37123\n" +
+	s.mdns = "automan-abc\t_adb-tls-pairing._tcp.\t192.168.1.42:37123\n" +
 		"adb-R5CN20ABC-x1y2z3\t_adb-tls-connect._tcp\t192.168.1.42:41000\n" +
 		"junk line\n"
 	s.pairCode = "123456"
@@ -753,7 +753,7 @@ func TestMDNSPairConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []MDNSService{
-		{"pinky-abc", ServicePairing, "192.168.1.42:37123"},
+		{"automan-abc", ServicePairing, "192.168.1.42:37123"},
 		{"adb-R5CN20ABC-x1y2z3", ServiceConnect, "192.168.1.42:41000"},
 	}
 	if fmt.Sprint(svcs) != fmt.Sprint(want) {

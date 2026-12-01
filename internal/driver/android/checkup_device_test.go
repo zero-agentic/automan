@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestDeviceCheckup runs the checkup on a real phone or an emulator and
@@ -17,11 +17,11 @@ import (
 // the checkup left the screen on or off as it found it. It unlocks
 // nothing and changes no setting:
 //
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device -run TestDeviceCheckup -v ./internal/driver/android/
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device -run TestDeviceCheckup -v ./internal/driver/android/
 func TestDeviceCheckup(t *testing.T) {
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if serial == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Input on a phone with several displays (the iPhone Duo, GitHub issue #32
@@ -15,11 +15,11 @@ import (
 // "the panel" and nothing that names a display; the phone decides which
 // display that is. Reported: folded, on the outer display, taps worked
 // and Home did nothing; unfolded, on the inner display, the picture
-// followed the phone but no touch or key did anything, and Pinky said
+// followed the phone but no touch or key did anything, and Automan said
 // each one worked. The HID services never acknowledge a report, so the
 // only sign of what an input did is the picture.
 //
-// So on such a phone Pinky watches the picture after each input
+// So on such a phone Automan watches the picture after each input
 // (inputEcho): whether it changed within echoWait, logged with the
 // display shown, the stream's display id, the HID service and the panel
 // point. When the last stillLimit inputs on the display in use changed
@@ -131,9 +131,9 @@ type unseenError struct {
 
 func (e *unseenError) Error() string {
 	if e.moved == 0 {
-		return fmt.Sprintf("the screen did not change after the last %d touches on the display in use (%s, streamed as display %d). On a phone with two screens Pinky's touches may reach only one of them (on iPhone Duo, the outer display): fold the phone to use the outer display, or call phone_handoff", e.still, e.display, e.stream)
+		return fmt.Sprintf("the screen did not change after the last %d touches on the display in use (%s, streamed as display %d). On a phone with two screens Automan's touches may reach only one of them (on iPhone Duo, the outer display): fold the phone to use the outer display, or call phone_handoff", e.still, e.display, e.stream)
 	}
-	return fmt.Sprintf("the screen did not change after the last %d touches on the display in use (%s, streamed as display %d), though earlier ones there did. They may have missed, or the phone may have stopped taking Pinky's touches: observe the screen before touching it again, and call phone_handoff if touches keep changing nothing", e.still, e.display, e.stream)
+	return fmt.Sprintf("the screen did not change after the last %d touches on the display in use (%s, streamed as display %d), though earlier ones there did. They may have missed, or the phone may have stopped taking Automan's touches: observe the screen before touching it again, and call phone_handoff if touches keep changing nothing", e.still, e.display, e.stream)
 }
 
 // inputUnseen returns an error when the last stillLimit inputs on the
@@ -274,7 +274,7 @@ func (d *Device) homeMulti(ctx context.Context) error {
 }
 
 // homeSwipeOutcome is what Home on a phone with several displays returns
-// after the Home button did nothing (why says what) and Pinky swiped up
+// after the Home button did nothing (why says what) and Automan swiped up
 // from the bottom edge: the swipe's error, or whether the picture changed
 // after it. A swipe that changed nothing either is an error, which the
 // gateway answers as "uncertain" with it: the phone may have taken neither
@@ -287,9 +287,9 @@ func homeSwipeOutcome(why string, swipeErr error, swiped bool) (note string, err
 		return "", fmt.Errorf("home: %s; then the swipe up from the bottom edge: %w", why, swipeErr)
 	}
 	if !swiped {
-		return "", fmt.Errorf("home: %s, and not after a swipe up from the bottom edge either, so the phone may have taken neither (if the home screen showed already, there was nothing to change). On a phone with two screens, Pinky's input may reach only one of them: observe the screen, and if an app still shows, call phone_handoff", why)
+		return "", fmt.Errorf("home: %s, and not after a swipe up from the bottom edge either, so the phone may have taken neither (if the home screen showed already, there was nothing to change). On a phone with two screens, Automan's input may reach only one of them: observe the screen, and if an app still shows, call phone_handoff", why)
 	}
-	return fmt.Sprintf("Home: %s, so Pinky swiped up from the bottom edge instead and the screen changed. Check that the home screen shows.", why), nil
+	return fmt.Sprintf("Home: %s, so Automan swiped up from the bottom edge instead and the screen changed. Check that the home screen shows.", why), nil
 }
 
 // waitMoved waits up to limit for the picture of m to change after t.

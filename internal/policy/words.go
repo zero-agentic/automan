@@ -1,6 +1,6 @@
 package policy
 
-// Word tables for commit detection, in the UI languages Pinky supports:
+// Word tables for commit detection, in the UI languages Automan supports:
 // English, Chinese (Simplified and Traditional), Japanese, Korean, Spanish,
 // French, German, Portuguese, Italian and Russian.
 //

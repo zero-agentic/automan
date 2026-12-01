@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/companion/companiontest"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion/companiontest"
 )
 
-// quietPhone plays a phone with Pinky on the phone for the driver: its
+// quietPhone plays a phone with Automan on the phone for the driver: its
 // accessibility setting, its package manager, and the app's socket, which
 // answers while the service is listed and drops every connection when it
 // stops being listed, as the service does when it is turned off.
@@ -274,9 +274,9 @@ func get[T any](p *quietPhone, f func() T) T {
 func quietDevice(t *testing.T, p *quietPhone, apk string) (*Device, func() []string) {
 	t.Helper()
 	if apk != "" {
-		t.Setenv("PINKY_COMPANION_APK", apk)
+		t.Setenv("AUTOMAN_COMPANION_APK", apk)
 	} else {
-		t.Setenv("PINKY_COMPANION_APK", "/nonexistent/pinky-android.apk")
+		t.Setenv("AUTOMAN_COMPANION_APK", "/nonexistent/automan-android.apk")
 	}
 	var logs []string
 	var mu sync.Mutex
@@ -358,7 +358,7 @@ func TestCompanionForUnlockWithoutATask(t *testing.T) {
 }
 
 func TestCompanionLeftOnGoesOff(t *testing.T) {
-	// Pinky until 2026-11-08 kept the service on for good after Install.
+	// Automan until 2026-11-08 kept the service on for good after Install.
 	p := newQuietPhone(t)
 	mika := "com.wangzan101.mika/.a11y.MikaAccessibilityService"
 	p.setting, p.unset = mika+":"+companion.Release.Component(), false
@@ -426,7 +426,7 @@ func TestUpdateCompanionReplacesTheOldPublicKey(t *testing.T) {
 	if companion.SignerName(cert) != companion.OldPublicSigner {
 		t.Fatal("the test certificate is not the old public one")
 	}
-	release := []byte("Pinky's release certificate")
+	release := []byte("Automan's release certificate")
 	newSigner := companion.SignerName(release)
 	apk := companiontest.APK(t, companion.Release.Package, "2026.1108.9", 480, release)
 
@@ -455,7 +455,7 @@ func TestUpdateCompanionReplacesTheOldPublicKey(t *testing.T) {
 	if signer != newSigner || uninstalls != 1 || installs != 1 {
 		t.Errorf("signer %s after %d uninstalls and %d installs", signer, uninstalls, installs)
 	}
-	// The person's other service is kept, and Pinky's is off until a task.
+	// The person's other service is kept, and Automan's is off until a task.
 	if setting != mika {
 		t.Errorf("setting = %q, want %q", setting, mika)
 	}
@@ -524,10 +524,10 @@ func TestSetUpCompanionReplacesAndTurnsOff(t *testing.T) {
 
 func TestDevelopmentBuildIsItsOwnApp(t *testing.T) {
 	apk := companiontest.APK(t, companion.Dev.Package, "0.0.0-dev", 470, []byte("a developer's key"))
-	if app := func() companion.App { t.Setenv("PINKY_COMPANION_APK", apk); return companionApp() }(); app != companion.Dev {
+	if app := func() companion.App { t.Setenv("AUTOMAN_COMPANION_APK", apk); return companionApp() }(); app != companion.Dev {
 		t.Errorf("companionApp = %+v, want the development build", app)
 	}
-	// A phone with only the release build: the development Pinky offers to
+	// A phone with only the release build: the development Automan offers to
 	// install its own, and leaves the release one alone.
 	p := newQuietPhone(t)
 	d, _ := quietDevice(t, p, apk)

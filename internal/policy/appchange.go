@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Operations on whole apps (phone_app). The app acted on is Input.Launch:
@@ -24,10 +24,10 @@ const (
 	RuleInstall = "Installing from the computer"
 	// RuleUninstall asks before every uninstall.
 	RuleUninstall = "Uninstalling apps"
-	// RulePinkyApps refuses to touch Pinky on the phone and the iPhone's
-	// helper (an XCTest runner, see IsPinkyApp), which give Pinky its access
+	// RuleAutomanApps refuses to touch Automan on the phone and the iPhone's
+	// helper (an XCTest runner, see IsAutomanApp), which give Automan its access
 	// to the phone.
-	RulePinkyApps = "Pinky's own apps"
+	RuleAutomanApps = "Automan's own apps"
 	// RuleSystemApps refuses to touch apps the phone ships with.
 	RuleSystemApps = "System apps"
 	// RuleFinance and RulePasswords name the bundled rules that block
@@ -42,30 +42,30 @@ func (op Op) AppChange() bool {
 	return op == OpInstall || op == OpUninstall || op == OpStop
 }
 
-// pinkyScreens are the packages of Pinky's Android app (android/companion,
+// automanScreens are the packages of Automan's Android app (android/companion,
 // docs/notes/android-app.md), the released app and the development build.
-// Besides serving Pinky on a computer it runs tasks on the phone itself,
+// Besides serving Automan on a computer it runs tasks on the phone itself,
 // and its screens and controls hold the person's approvals, Stop and rules.
 // They are blocked outright (Blocked, Evaluate) for every agent, on the
 // phone or from a computer, and no task can lift that, so an agent can
 // never press them.
-var pinkyScreens = []string{"app.pinky.companion", "app.pinky.companion.dev"}
+var automanScreens = []string{"app.automan.companion", "app.automan.companion.dev"}
 
-// IPhoneApp begins the bundle ids of Pinky's iPhone app (ios/), whose
+// IPhoneApp begins the bundle ids of Automan's iPhone app (ios/), whose
 // screen holds the person's approvals and Stop as the Android app's do and
-// is blocked the same way (IsPinkyScreen). Its extensions' ids begin with it
+// is blocked the same way (IsAutomanScreen). Its extensions' ids begin with it
 // too, and so do the ids SideStore and AltStore give it (<id>.<their team>).
-const IPhoneApp = "cc.diygod.pinky"
+const IPhoneApp = "app.automan.iphone"
 
 // iPhoneTeamApp reports whether a bundle id, in lower case, has the shape
-// desktop Pinky gives the apps it builds with the person's own team, since
-// a team cannot sign another team's ids: "pinky.", the team id (ten letters
+// desktop Automan gives the apps it builds with the person's own team, since
+// a team cannot sign another team's ids: "automan.", the team id (ten letters
 // and digits), then the end or a dot and more. helperBundleID in
-// internal/driver/ios names Pinky Helper so, and the iPhone app is to
-// follow it once desktop Pinky builds it. Other ids that merely begin with
-// "pinky.", Android packages among them, are not Pinky's.
+// internal/driver/ios names Automan Helper so, and the iPhone app is to
+// follow it once desktop Automan builds it. Other ids that merely begin with
+// "automan.", Android packages among them, are not Automan's.
 func iPhoneTeamApp(id string) bool {
-	rest, ok := strings.CutPrefix(id, "pinky.")
+	rest, ok := strings.CutPrefix(id, "automan.")
 	if !ok || len(rest) < 10 || len(rest) > 10 && rest[10] != '.' {
 		return false
 	}
@@ -77,16 +77,16 @@ func iPhoneTeamApp(id string) bool {
 	return true
 }
 
-// IsPinkyScreen reports whether the app is Pinky's own, whose screens no
-// agent may open or act on: Pinky's Android app, or Pinky's iPhone app under
+// IsAutomanScreen reports whether the app is Automan's own, whose screens no
+// agent may open or act on: Automan's Android app, or Automan's iPhone app under
 // the ids it gets (IPhoneApp and the ids under it, iPhoneTeamApp). XCTest
-// runners are not, whatever their ids: Pinky Helper built with the person's
-// team is pinky.<team id>.WebDriverAgentRunner.xctrunner, the shape
+// runners are not, whatever their ids: Automan Helper built with the person's
+// team is automan.<team id>.WebDriverAgentRunner.xctrunner, the shape
 // iPhoneTeamApp matches, but its screen holds no approvals or Stop, so agents
-// may act while it is in front; IsPinkyApp still counts it.
-func IsPinkyScreen(app screen.App) bool {
+// may act while it is in front; IsAutomanApp still counts it.
+func IsAutomanScreen(app screen.App) bool {
 	id := clonePackage(app.ID)
-	for _, p := range pinkyScreens {
+	for _, p := range automanScreens {
 		if strings.EqualFold(id, p) {
 			return true
 		}
@@ -98,23 +98,23 @@ func IsPinkyScreen(app screen.App) bool {
 	return id == IPhoneApp || strings.HasPrefix(id, IPhoneApp+".") || iPhoneTeamApp(id)
 }
 
-// IsPinkyApp reports whether the app is part of Pinky on the phone: Pinky's
-// Android or iPhone app (IsPinkyScreen), or the iPhone's helper. The helper
+// IsAutomanApp reports whether the app is part of Automan on the phone: Automan's
+// Android or iPhone app (IsAutomanScreen), or the iPhone's helper. The helper
 // is WebDriverAgent's XCTest runner, and every runner counts, whatever its
-// bundle id: Pinky Helper keeps the id it was first installed with, which may
+// bundle id: Automan Helper keeps the id it was first installed with, which may
 // be anything ending in .xctrunner (iPhone Use's
-// cc.diygod.iphoneuse.wda.xctrunner, a --bundle-id of `pinky helper install`,
+// cc.diygod.iphoneuse.wda.xctrunner, a --bundle-id of `automan helper install`,
 // Xcode's <prefix>.WebDriverAgentRunner.xctrunner), and a phone only runs
 // XCTest runners for development. The cost is that agents cannot uninstall or
 // stop a developer's own UI test runner, which the person still can.
-func IsPinkyApp(app screen.App) bool {
+func IsAutomanApp(app screen.App) bool {
 	id := strings.ToLower(clonePackage(app.ID))
-	return strings.HasSuffix(id, ".xctrunner") || IsPinkyScreen(app)
+	return strings.HasSuffix(id, ".xctrunner") || IsAutomanScreen(app)
 }
 
 // appChangeLocked decides an install, uninstall or stop. Unlike the screen
 // steps, the agent cannot be watched doing them: the apps that hold money,
-// passwords or Pinky itself are refused outright, a task's unblock lifts
+// passwords or Automan itself are refused outright, a task's unblock lifts
 // nothing, read-only refuses installs, uninstalls and stops of anything but
 // a development build (Input.DevBuild), and an install or uninstall always
 // asks.
@@ -126,8 +126,8 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 		return Verdict{Decision: Deny, Rule: rule, Reason: fmt.Sprintf("Agents cannot %s %s: %s", verb, appName(app), why)}
 	}
 	switch {
-	case IsPinkyApp(app):
-		return deny(RulePinkyApps, "it gives Pinky its access to the phone.")
+	case IsAutomanApp(app):
+		return deny(RuleAutomanApps, "it gives Automan its access to the phone.")
 	case contains(cats, CatSystem):
 		return deny(RuleSystemApps, "it is part of the phone's system.")
 	case contains(cats, CatPasswords):

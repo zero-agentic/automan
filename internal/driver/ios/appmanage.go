@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/apppkg"
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
 	"github.com/danielpaulus/go-ios/ios/zipconduit"
+	"github.com/zero-agentic/automan/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 var (
@@ -132,7 +132,7 @@ func installIPA(ctx context.Context, e goios.DeviceEntry, file, name string) err
 	if fi, err := os.Stat(file); err == nil && fi.IsDir() {
 		// go-ios sends folders with the computer's paths in them; an .ipa
 		// goes as it is.
-		tmp, err := os.MkdirTemp("", "pinky-ipa-")
+		tmp, err := os.MkdirTemp("", "automan-ipa-")
 		if err != nil {
 			return err
 		}
@@ -212,7 +212,7 @@ func uninstallBundle(ctx context.Context, e goios.DeviceEntry, id string) error 
 	return nil
 }
 
-// errNoInstaller is an iPhone Pinky reaches without usbmuxd: a Simulator.
+// errNoInstaller is an iPhone Automan reaches without usbmuxd: a Simulator.
 var errNoInstaller = fmt.Errorf("installing apps on a Simulator: %w", driver.ErrUnsupported)
 
 // InspectPackage implements driver.AppManager.

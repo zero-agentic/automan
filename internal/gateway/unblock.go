@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A blocked app can be allowed for one task (field test #18). When an
@@ -16,7 +16,7 @@ import (
 // person instead of being refused: "Allow for this task" lets the agent
 // open that app and read its screen until the task ends, and Settings stay
 // as they are. Everything the rules ask about still asks there, read-only
-// mode and scopes still hold, and Pinky keeps no pictures, recording or
+// mode and scopes still hold, and Automan keeps no pictures, recording or
 // screen text of it: history has the steps only. Its text that only the
 // pixels show is read by OCR from a picture the driver keeps in memory
 // and drops (mayCapture); the agent gets the text, never a screenshot. A
@@ -87,9 +87,9 @@ func unblockedMessage(app screen.App) string {
 // person allowed for the task; readsText says whether the phone reads
 // text from the screen's pixels on this computer.
 func blockedShotMessage(readsText bool) string {
-	msg := "No screenshot: Pinky gives no pictures of a blocked app, also when the person allows it for the task."
+	msg := "No screenshot: Automan gives no pictures of a blocked app, also when the person allows it for the task."
 	if readsText {
-		msg += " Text that only its pixels show comes as ocr lines, read from a picture Pinky does not keep."
+		msg += " Text that only its pixels show comes as ocr lines, read from a picture Automan does not keep."
 	}
 	return msg
 }

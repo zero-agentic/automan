@@ -9,8 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // PIN pads that AOSP's resource ids do not name: OEM skins and SystemUI's
@@ -25,7 +25,7 @@ import (
 // label and such an id agrees with it: LineageOS's scrambled pad keeps
 // the ids in place and moves the labels.
 //
-// Pinky taps those keys only when it reads exactly one such pad, all of it
+// Automan taps those keys only when it reads exactly one such pad, all of it
 // on one window and none of it covered by another window, and the same in
 // two reads in a row. A lock screen it cannot read that well gets nothing:
 // a wrong entry costs one of the phone's attempts.
@@ -113,7 +113,7 @@ func addPadKey(keys []padKey, n *lockNode, label, id int) []padKey {
 // AOSP's ids. It returns the pad when exactly one set of ten places, one
 // per digit, forms a keypad. unsure means the screen shows every digit but
 // not as exactly one keypad (or in too many places to tell), so a pad may
-// be showing that Pinky cannot read well enough to tap.
+// be showing that Automan cannot read well enough to tap.
 func findPinPad(nodes []lockNode) (pad *pinPad, unsure bool) {
 	var all []padKey
 	for i := range nodes {
@@ -535,7 +535,7 @@ const (
 	pinTapGap  = 150 * time.Millisecond // between the PIN's digits
 	pinTapHold = 40 * time.Millisecond  // how long each key is held
 	// autoAccept is how long a pad gets to take the PIN by itself before
-	// Pinky taps its confirm key (after checking the phone is still
+	// Automan taps its confirm key (after checking the phone is still
 	// locked).
 	autoAccept = 600 * time.Millisecond
 )

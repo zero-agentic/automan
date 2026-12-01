@@ -21,8 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // The phone in these tests, and its connection over Wireless debugging.
@@ -168,7 +168,7 @@ func (s *markServer) listLocked() string {
 	return b.String()
 }
 
-// mark returns the mark a phone keeps for Pinky, if it keeps one.
+// mark returns the mark a phone keeps for Automan, if it keeps one.
 func (s *markServer) mark(ph *markPhone) (phoneFile, string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -263,7 +263,7 @@ func (s *markServer) device(c net.Conn, r *bufio.Reader, ph *markPhone, svc stri
 	switch {
 	case shell && strings.HasPrefix(cmd, "getprop ro.product.model"):
 		io.WriteString(c, "OKAY")
-		fmt.Fprintf(c, "%s\n16\n36\n%s\n%s\npinky-boot=%s\n", ph.model, ph.model, ph.serial, ph.serial)
+		fmt.Fprintf(c, "%s\n16\n36\n%s\n%s\nautoman-boot=%s\n", ph.model, ph.model, ph.serial, ph.serial)
 	case shell && strings.HasPrefix(cmd, "rm -f "):
 		path := strings.Trim(strings.TrimPrefix(cmd, "rm -f "), "'")
 		s.mu.Lock()
@@ -403,7 +403,7 @@ func listedAs(t *testing.T, p *Provider, id string) driver.Info {
 	return driver.Info{}
 }
 
-// markedPhone has a provider mark the phone, as a phone Pinky knew before
+// markedPhone has a provider mark the phone, as a phone Automan knew before
 // it checked phones: the first check over the network marks it.
 func markedPhone(t *testing.T, s *markServer, ph *markPhone, file string) {
 	t.Helper()
@@ -440,7 +440,7 @@ func TestIdentityNewPhoneWaitsForThePerson(t *testing.T) {
 	p := s.provider(file)
 	in := listedAs(t, p, markSerial)
 	if in.State != driver.StateNeedsSetup || in.Setup != driver.SetupConfirmWiFi {
-		t.Fatalf("a phone Pinky never used: %s/%s, want needs setup/%s", in.State, in.Setup, driver.SetupConfirmWiFi)
+		t.Fatalf("a phone Automan never used: %s/%s, want needs setup/%s", in.State, in.Setup, driver.SetupConfirmWiFi)
 	}
 	if _, err := p.OpenDevice(context.Background(), markSerial); !errors.Is(err, driver.ErrOffline) {
 		t.Fatalf("OpenDevice = %v, want ErrOffline", err)
@@ -474,7 +474,7 @@ func TestIdentitySamePhonePasses(t *testing.T) {
 	s, ph, file := wifiPhone(t)
 	markedPhone(t, s, ph, file)
 
-	// Pinky again, with the record: the phone has its mark.
+	// Automan again, with the record: the phone has its mark.
 	p := s.provider(file)
 	if in := listedAs(t, p, markSerial); in.State != driver.StateOnline {
 		t.Fatalf("the marked phone: %s (%s)", in.State, in.Detail)
@@ -636,7 +636,7 @@ func TestIdentityPairingMarksOnlyThePairedAddress(t *testing.T) {
 	}
 }
 
-func TestIdentityReplacesAFileNotPinkys(t *testing.T) {
+func TestIdentityReplacesAFileNotAutomans(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		file phoneFile
@@ -736,7 +736,7 @@ func TestIdentityStore(t *testing.T) {
 		t.Fatalf("host = %q, %v", host, err)
 	}
 
-	// Pinky again: the records come back, without one that is no hash.
+	// Automan again: the records come back, without one that is no hash.
 	f := readIDFile(t, file)
 	f.Phones["bad"] = idRecord{Mark: "abc"}
 	b, _ := json.Marshal(f)

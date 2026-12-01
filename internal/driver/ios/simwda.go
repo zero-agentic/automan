@@ -29,7 +29,7 @@ import (
 
 // WebDriverAgent for iOS Simulators.
 //
-// Pinky ships no WebDriverAgent. For a Simulator it builds one itself, with
+// Automan ships no WebDriverAgent. For a Simulator it builds one itself, with
 // the Mac's own Xcode, from the source of one release of Appium's
 // WebDriverAgent (github.com/appium/WebDriverAgent, Apache 2.0): the
 // archive GitHub makes of the release's commit, whose files must hash to
@@ -37,14 +37,14 @@ import (
 // signing, so the build needs no Apple ID. The build is kept per Xcode
 // build and CPU, in Dir/builds, and made again when Xcode changes.
 //
-// Each Simulator Pinky uses gets a test run of that build of its own
+// Each Simulator Automan uses gets a test run of that build of its own
 // (xcodebuild test-without-building), the way Xcode's Test starts it, with
 // WDA and its MJPEG server on free ports of the Mac's loopback: a
 // Simulator shares the Mac's network, and WDA would else listen on every
-// interface. Pinky stops the run with SIGTERM when it closes the
+// interface. Automan stops the run with SIGTERM when it closes the
 // Simulator; SIGINT would make xcodebuild collect diagnostics for minutes.
 
-// The WebDriverAgent release Pinky builds for Simulators.
+// The WebDriverAgent release Automan builds for Simulators.
 const (
 	wdaVersion = "16.15.3"
 	wdaCommit  = "02cb92f0e93c8b021443bcbb8eeb80932c113220"
@@ -59,13 +59,13 @@ const (
 var wdaSourceURL = "https://github.com/appium/WebDriverAgent/archive/" + wdaCommit + ".tar.gz"
 
 // errSourceMismatch is a download whose files are not the release's.
-var errSourceMismatch = errors.New("the downloaded WebDriverAgent source is not the release Pinky expects")
+var errSourceMismatch = errors.New("the downloaded WebDriverAgent source is not the release Automan expects")
 
 // wdaBuildTimeout bounds building WebDriverAgent; it takes 20 s to a few
 // minutes, the first time Xcode compiles for the Simulator the longest.
 const wdaBuildTimeout = 15 * time.Minute
 
-// wdaBuildRetry is how long Pinky waits before building again after a
+// wdaBuildRetry is how long Automan waits before building again after a
 // failure, unless the person starts the Simulator again (Retry).
 const wdaBuildRetry = 5 * time.Minute
 
@@ -111,7 +111,7 @@ func buildWDA(ctx context.Context, dir string, x xcode, arch string, client *htt
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	// Leftovers of a build that did not finish (Pinky quit meanwhile).
+	// Leftovers of a build that did not finish (Automan quit meanwhile).
 	if old, _ := filepath.Glob(filepath.Join(dir, ".build-*")); len(old) > 0 {
 		for _, o := range old {
 			os.RemoveAll(o)
@@ -285,7 +285,7 @@ func downloadSource(ctx context.Context, client *http.Client, path string) error
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "Pinky")
+	req.Header.Set("User-Agent", "Automan")
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("downloading the WebDriverAgent source: %w", err)
@@ -447,7 +447,7 @@ type simRun struct {
 	stopOnce    sync.Once
 	waitErr     error
 	stopTimeout time.Duration
-	guard       *runGuard // ends the run when Pinky is killed
+	guard       *runGuard // ends the run when Automan is killed
 }
 
 // startRun starts WebDriverAgent's test on a booted Simulator, from the
@@ -489,7 +489,7 @@ func startRun(x xcode, products, udid, runs string) (*simRun, error) {
 		fmt.Sprintf("TEST_RUNNER_MJPEG_SERVER_PORT=%d", mjpeg))
 	r.cmd.Stdout = r.tail
 	r.cmd.Stderr = r.tail
-	// Its own process group, so a Ctrl-C in the terminal that runs Pinky
+	// Its own process group, so a Ctrl-C in the terminal that runs Automan
 	// does not reach it: on SIGINT it collects diagnostics for minutes.
 	ownGroup(r.cmd)
 	if err := r.cmd.Start(); err != nil {

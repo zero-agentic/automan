@@ -9,11 +9,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 )
 
 // Remote agents: MCP over Streamable HTTP, for agents that cannot start
-// `pinky mcp` on this computer. Off by default, at DefaultRemoteAddr unless
+// `automan mcp` on this computer. Off by default, at DefaultRemoteAddr unless
 // the person changes it. The agent token is the bearer token; the first
 // connection asks the person as over stdio.
 
@@ -30,7 +30,7 @@ type RemoteTailnet struct {
 	// Name is this computer's tailnet name, such as
 	// "macbook.tail1234.ts.net"; "" while Tailscale is not connected here.
 	Name string
-	// URL is where `tailscale serve` gives the tailnet Pinky's endpoint,
+	// URL is where `tailscale serve` gives the tailnet Automan's endpoint,
 	// such as "https://macbook.tail1234.ts.net/mcp"; "" when it does not.
 	URL string
 	// ServePort is the HTTPS port for the web mirror's `tailscale serve`
@@ -56,7 +56,7 @@ type remoteState struct {
 // tailnetEveryRemote is how often Remote agents reads Tailscale again.
 const tailnetEveryRemote = 5 * time.Second
 
-// remoteTailnet returns what Tailscale last said about reaching Pinky at
+// remoteTailnet returns what Tailscale last said about reaching Automan at
 // addr through the tailnet, and reads it again off the main thread when
 // it is old or for another address.
 func (a *app) remoteTailnet(c *mg.Context, addr string) RemoteTailnet {
@@ -86,7 +86,7 @@ func (a *app) remoteTailnet(c *mg.Context, addr string) RemoteTailnet {
 	return r.tn
 }
 
-// serveCommand is the command that has Tailscale serve Pinky, listening at
+// serveCommand is the command that has Tailscale serve Automan, listening at
 // addr, to the tailnet over HTTPS.
 func serveCommand(addr string) string {
 	host, port, err := net.SplitHostPort(addr)
@@ -208,7 +208,7 @@ func (a *app) remoteAgents(c *mg.Context) {
 			if tok != "" {
 				token = tok
 			}
-			cmd := `claude mcp add --transport http pinky ` + url + ` --header "Authorization: Bearer ` + token + `"`
+			cmd := `claude mcp add --transport http automan ` + url + ` --header "Authorization: Bearer ` + token + `"`
 			shownCmd := cmd
 			if tok != "" && !r.showToken {
 				shownCmd = strings.Replace(cmd, tok, "…", 1)
@@ -224,13 +224,13 @@ func (a *app) remoteAgents(c *mg.Context) {
 	})
 }
 
-// Agents on the person's tailnet, such as Grok Bot, reach Pinky through
+// Agents on the person's tailnet, such as Grok Bot, reach Automan through
 // Tailscale while it is connected here: at the URL where `tailscale serve`
-// gives Pinky to the tailnet (remoteTailnetURL), or once the person runs
-// the command that has it do so (remoteTailnetServe). Pinky only reads
+// gives Automan to the tailnet (remoteTailnetURL), or once the person runs
+// the command that has it do so (remoteTailnetServe). Automan only reads
 // Tailscale's state.
 
-// remoteTailnetURL is the row of the URL `tailscale serve` gives Pinky at.
+// remoteTailnetURL is the row of the URL `tailscale serve` gives Automan at.
 func (a *app) remoteTailnetURL(c *mg.Context, tn RemoteTailnet) {
 	if tn.URL == "" {
 		return
@@ -245,7 +245,7 @@ func (a *app) remoteTailnetURL(c *mg.Context, tn RemoteTailnet) {
 	})
 }
 
-// remoteTailnetServe is the command that has `tailscale serve` give Pinky
+// remoteTailnetServe is the command that has `tailscale serve` give Automan
 // to the tailnet, while it does not.
 func (a *app) remoteTailnetServe(c *mg.Context, tn RemoteTailnet, addr string) {
 	if tn.Name == "" || tn.URL != "" {

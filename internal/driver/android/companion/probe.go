@@ -9,16 +9,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// When the service does not answer after Pinky turned it on, the client
+// When the service does not answer after Automan turned it on, the client
 // reads what the phone shows about it, so that the error, the log and the
 // person's diagnostics say why: docs/notes/companion.md, "When the service
 // does not come on".
 
 // probeMark starts each section of the probe's output.
-const probeMark = "--pinky-probe:"
+const probeMark = "--automan-probe:"
 
 // probeCmd reads, in one shell: the setting as it is now, whether the
 // phone was unlocked since it started, the app's process and socket, what
@@ -38,7 +38,7 @@ func probeCmd(app App) string {
 		part("socket", "grep -c -a "+shellQuote("@"+app.Socket+"$")+" /proc/net/unix"),
 		// Only the lines about services: the rest names other apps' windows.
 		part("a11y", "dumpsys accessibility | grep -E "+shellQuote("Ui Automation|services:")),
-		part("log", "logcat -d -v tag -s PinkyService:V PinkyServer:V | tail -n 1"),
+		part("log", "logcat -d -v tag -s AutomanService:V AutomanServer:V | tail -n 1"),
 		part("now", "date +%s"),
 		part("crash", "logcat -d -b crash -v epoch -t 200 | grep -A1 "+shellQuote("Process: "+app.Package+",")),
 		// "stopped=true": force-stopped, or never started since the
@@ -54,7 +54,7 @@ func probeCmd(app App) string {
 		// such as Huawei's SPMN, would also name the person's other
 		// services; HwUidTcpMonitor counts traffic).
 		part("system", "logcat -d -b events,system,main -v epoch -t 5000 | grep -F "+shellQuote(app.Package)+
-			" | grep -v -F -e PinkyService -e PinkyServer -e PinkyConn -e SettingsShellCmd -e "+settingKey+
+			" | grep -v -F -e AutomanService -e AutomanServer -e AutomanConn -e SettingsShellCmd -e "+settingKey+
 			" -e HwUidTcpMonitor -e ProcessStats -e 'artd ' -e am_compact | tail -n 12"),
 		"true",
 	}, "; ")
@@ -254,7 +254,7 @@ func isLogcatHeader(line string) bool {
 }
 
 // serviceName is the service's class without its package, as a
-// ServiceRecord names it ("app.pinky.companion/.PinkyAccessibilityService").
+// ServiceRecord names it ("app.automan.companion/.AutomanAccessibilityService").
 var serviceName = ServiceClass[strings.LastIndex(ServiceClass, ".")+1:]
 
 func atoi(s string) int {

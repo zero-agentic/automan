@@ -3,7 +3,7 @@ package gateway
 import (
 	"fmt"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A gesture by ref, or across the screen, must start and stay where the

@@ -13,21 +13,21 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // TestRound3Screenshots renders round three's screens in light and dark
-// into $PINKY_SCREENSHOTS, for the notes: pairing, the companion card,
+// into $AUTOMAN_SCREENSHOTS, for the notes: pairing, the companion card,
 // the agent's screen, unlocking, the recording player and Settings.
 // Tests have no video, so the mirrors show stills of the fake's test
 // source and of a demo phone's drawn app.
 func TestRound3Screenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	_, devs := demo.World()
 	app, err := devs[0].Screenshot(context.Background())

@@ -13,7 +13,7 @@ func TestTouchSurface(t *testing.T) {
 			t.Errorf("display %d: surface %d, want %d", c.id, got, c.want)
 		}
 	}
-	t.Setenv("PINKY_IOS_TOUCH_SERVICE", "")
+	t.Setenv("AUTOMAN_IOS_TOUCH_SERVICE", "")
 	if got := touchService(0); got != surfaceTouchscreen {
 		t.Errorf("no surface: service %d, want the built-in %d", got, surfaceTouchscreen)
 	}

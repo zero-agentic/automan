@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // An Always allow on changing a phone's settings or reading an app's logs
@@ -23,7 +23,7 @@ func TestStandingAnswers(t *testing.T) {
 	if err := e.SetPreset(PresetPayments); err != nil {
 		t.Fatal(err)
 	}
-	app := screen.App{ID: "dev.pinky.crashtest", Name: "Crash Test"}
+	app := screen.App{ID: "dev.automan.crashtest", Name: "Crash Test"}
 	if !e.CanKeepStanding(Grant{Rule: RulePhoneSettings, Agent: "Claude Code", Device: "pixel"}) ||
 		e.CanKeepStanding(Grant{Rule: "Payments", Agent: "Claude Code", Device: "pixel", App: app}) || e.CanKeepStanding(Grant{Rule: RulePhoneSettings, Agent: "", Device: "pixel"}) ||
 		e.CanKeepStanding(Grant{Rule: RuleAppLogs, Agent: "Claude Code", Device: "pixel"}) {
@@ -70,7 +70,7 @@ func TestStandingAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"rule: Phone settings", "agent: Claude Code", "device: pixel", "device_name: Pixel 9", "app: dev.pinky.crashtest"} {
+	for _, want := range []string{"rule: Phone settings", "agent: Claude Code", "device: pixel", "device_name: Pixel 9", "app: dev.automan.crashtest"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("rules.yaml lacks %q:\n%s", want, data)
 		}

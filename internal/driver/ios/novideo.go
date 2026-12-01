@@ -10,7 +10,7 @@ import (
 // When no picture comes. A stream start that the phone answers but that
 // brings no key frame within the wait (restartMedia) fails the open with
 // "no video from the device". That alone says nothing of why: whether the
-// phone sent nothing at all, or RTCP only, or packets Pinky could not read,
+// phone sent nothing at all, or RTCP only, or packets Automan could not read,
 // or frames but never a key frame or parameter sets. The stream counts what
 // came (wireStats), and the error carries it with the answer's codec and
 // size and the phone's displays (noVideoError.Detail), for the log and the
@@ -25,7 +25,7 @@ type noVideoTry struct {
 	Err     error  // a start that failed before any wait: why (Answer and Wire are then empty)
 }
 
-// noVideoError says that the phone sent no picture Pinky could show from
+// noVideoError says that the phone sent no picture Automan could show from
 // any display it asked for.
 type noVideoError struct {
 	cause    error // the last wait's: context.DeadlineExceeded

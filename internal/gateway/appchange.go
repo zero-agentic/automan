@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/apppkg"
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // phone_app (docs/notes/apps.md): install or update an app from files in
@@ -25,7 +25,7 @@ import (
 // task. An install also offers Always allow, kept for the agent on the
 // phone and for the app id and signer (standingAsk), so that a developer's
 // next builds go in without asking; an uninstall deletes data and asks
-// every time. Pinky's own apps, system apps, finance apps, password
+// every time. Automan's own apps, system apps, finance apps, password
 // managers and blocked apps are refused. Read-only refuses all three but a
 // stop of a development build (devBuild).
 
@@ -109,7 +109,7 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 	}
 	am, ok := dev.(driver.AppManager)
 	if !ok {
-		return g.finish(l, errResult(ErrUnsupported, "Pinky cannot install, uninstall or stop apps on %s.", d.name()))
+		return g.finish(l, errResult(ErrUnsupported, "Automan cannot install, uninstall or stop apps on %s.", d.name()))
 	}
 	args := argsJSON(map[string]any{"action": action, "paths": rels, "app": strings.TrimSpace(req.App)})
 	start := time.Now()
@@ -174,7 +174,7 @@ func (g *Gateway) appTarget(ctx context.Context, l *lease, am driver.AppManager,
 	}
 	dir := g.FilesDir(d.id)
 	if dir == "" {
-		return t, errResult(ErrUnsupported, "This Pinky keeps no data folder, so it has no folder on the computer to install from.")
+		return t, errResult(ErrUnsupported, "This Automan keeps no data folder, so it has no folder on the computer to install from.")
 	}
 	seen := map[string]bool{}
 	for _, rel := range rels {
@@ -250,7 +250,7 @@ func appFile(dir, rel string) (string, error) {
 		}
 		switch {
 		case fi.Mode()&fs.ModeSymlink != 0:
-			return "", fmt.Errorf("“%s” is a symbolic link, which Pinky does not follow.", strings.Join(parts[:i+1], "/"))
+			return "", fmt.Errorf("“%s” is a symbolic link, which Automan does not follow.", strings.Join(parts[:i+1], "/"))
 		case i < len(parts)-1 && !fi.IsDir():
 			return "", fmt.Errorf("“%s” is not in the phone's folder on the computer.", rel)
 		case i == len(parts)-1 && fi.IsDir() && !strings.EqualFold(filepath.Ext(part), ".app"):
@@ -471,7 +471,7 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 // stageFiles copies the files to a new temporary folder, keeping their
 // names; a .app folder is copied whole, without symbolic links.
 func stageFiles(files []string) (string, []string, error) {
-	tmp, err := os.MkdirTemp("", "pinky-app-")
+	tmp, err := os.MkdirTemp("", "automan-app-")
 	if err != nil {
 		return "", nil, err
 	}
@@ -509,7 +509,7 @@ func copyTree(src, dst string) error {
 		}
 		switch {
 		case fi.Mode()&fs.ModeSymlink != 0:
-			return fmt.Errorf("%s holds a symbolic link, %s, which Pinky does not install", filepath.Base(src), filepath.ToSlash(rel))
+			return fmt.Errorf("%s holds a symbolic link, %s, which Automan does not install", filepath.Base(src), filepath.ToSlash(rel))
 		case fi.IsDir():
 			return os.MkdirAll(to, 0o700)
 		case !fi.Mode().IsRegular():
@@ -631,7 +631,7 @@ func appRefused(t appTarget, res *Result) string {
 	return "Blocked by “" + res.Rule + "”: " + appDoing(t)
 }
 
-// appFailed is the step that failed before Pinky knew the app.
+// appFailed is the step that failed before Automan knew the app.
 func appFailed(op policy.Op, rels []string, name string) string {
 	if op == policy.OpInstall {
 		return "Failed: install from " + fromText(rels)

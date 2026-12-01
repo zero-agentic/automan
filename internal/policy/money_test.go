@@ -3,7 +3,7 @@ package policy
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // dex is an app outside the finance category, as a wallet or exchange the
@@ -140,7 +140,7 @@ func TestRedPacketsReceivedAskNothing(t *testing.T) {
 }
 
 // TestHomeScreenLongPressIsNoPayment: a long press on a payment app's icon
-// on the home screen opens its menu, and asks nothing (DIYgod/pinky#157);
+// on the home screen opens its menu, and asks nothing (zero-agentic/automan#157);
 // the same long press inside an app, and a tap on the icon, are judged as
 // before.
 func TestHomeScreenLongPressIsNoPayment(t *testing.T) {

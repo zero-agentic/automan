@@ -1,5 +1,5 @@
 // Command rppair prepares a phone for the standalone prototype from a Mac
-// that the phone already trusts (Pinky's lockdown pairing):
+// that the phone already trusts (Automan's lockdown pairing):
 //
 //	rppair pair  -udid <udid> -out <file>   create a RemotePairing pairing
 //	rppair check -udid <udid> -id <file> [-addr <ip>:49152]
@@ -29,7 +29,7 @@ import (
 
 	goios "github.com/danielpaulus/go-ios/ios"
 
-	"github.com/DIYgod/pinky/ios/rppair"
+	"github.com/zero-agentic/automan/ios/rppair"
 )
 
 func main() {

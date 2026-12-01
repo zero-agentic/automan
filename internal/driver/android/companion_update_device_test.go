@@ -11,16 +11,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // TestDeviceCompanionUpdate updates the companion app the way automatic
 // updates do, on an emulator, then runs a task's worth of the service:
 //
 //  1. an older build with its service off is updated and stays off;
-//  2. an older build with its service on for good, as Pinky before
-//     2026-11-08 left it, is updated and its service goes off: Pinky turns
+//  2. an older build with its service on for good, as Automan before
+//     2026-11-08 left it, is updated and its service goes off: Automan turns
 //     it on only while an agent works;
 //  3. an agent starts working: the service comes on by itself, the first
 //     read finds it, and it goes off a few seconds after the agent stops.
@@ -28,23 +28,23 @@ import (
 // When the two builds are signed with different keys (an old build signed
 // with the public key, a release build), the update replaces the app, and
 // the person's other accessibility services are kept. It needs the older
-// build (PINKY_COMPANION_OLD) and the one Pinky bundles
-// (PINKY_COMPANION_APK); PINKY_COMPANION_RESTORE puts back the build the
-// phone had (else the bundled one stays). It installs and removes Pinky's
+// build (AUTOMAN_COMPANION_OLD) and the one Automan bundles
+// (AUTOMAN_COMPANION_APK); AUTOMAN_COMPANION_RESTORE puts back the build the
+// phone had (else the bundled one stays). It installs and removes Automan's
 // own app and turns its service on and off, so it runs on emulators only,
 // and it leaves the setting as it found it:
 //
-//	scripts/devlock.sh emulator-5560 env PINKY_DEVICE=emulator-5560 \
-//	  PINKY_COMPANION_OLD=old.apk PINKY_COMPANION_APK=new.apk \
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_DEVICE=emulator-5560 \
+//	  AUTOMAN_COMPANION_OLD=old.apk AUTOMAN_COMPANION_APK=new.apk \
 //	  go test -tags device -run TestDeviceCompanionUpdate -v ./internal/driver/android/
 func TestDeviceCompanionUpdate(t *testing.T) {
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if !strings.HasPrefix(serial, "emulator-") {
-		t.Skip("emulators only: it installs apps and turns Pinky's service on and off")
+		t.Skip("emulators only: it installs apps and turns Automan's service on and off")
 	}
-	oldAPK, newAPK, restoreAPK := os.Getenv("PINKY_COMPANION_OLD"), os.Getenv("PINKY_COMPANION_APK"), os.Getenv("PINKY_COMPANION_RESTORE")
+	oldAPK, newAPK, restoreAPK := os.Getenv("AUTOMAN_COMPANION_OLD"), os.Getenv("AUTOMAN_COMPANION_APK"), os.Getenv("AUTOMAN_COMPANION_RESTORE")
 	if oldAPK == "" || newAPK == "" {
-		t.Skip("PINKY_COMPANION_OLD and PINKY_COMPANION_APK not set")
+		t.Skip("AUTOMAN_COMPANION_OLD and AUTOMAN_COMPANION_APK not set")
 	}
 	oldApp, oldV, err := companion.APKVersion(oldAPK)
 	if err != nil {
@@ -107,7 +107,7 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 		defer f.Close()
 		var b [6]byte
 		rand.Read(b[:])
-		remote := "/data/local/tmp/pinky-companion-put-" + hex.EncodeToString(b[:]) + ".apk"
+		remote := "/data/local/tmp/automan-companion-put-" + hex.EncodeToString(b[:]) + ".apk"
 		if err := d.client.Push(ctx, serial, f, remote, 0o644, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 		}
 		t.Logf("after: build %+v, enabled_accessibility_services=%q", installed(), setting())
 	}()
-	t.Setenv("PINKY_COMPANION_APK", newAPK)
+	t.Setenv("AUTOMAN_COMPANION_APK", newAPK)
 	// The gateway tells the driver whether an agent works; nobody does yet.
 	d.AgentWorking(false)
 	time.Sleep(time.Second)
@@ -195,7 +195,7 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 		t.Errorf("a second UpdateCompanion = %+v, %v; want nothing to do", res, err)
 	}
 
-	// 2. On for good, as Pinky until 2026-11-08 left it: off after the
+	// 2. On for good, as Automan until 2026-11-08 left it: off after the
 	// update, the person's other services kept.
 	put(oldAPK)
 	others := strings.Trim(strings.ReplaceAll(strings.ReplaceAll(setting(), oldApp.Component(), ""), "::", ":"), ":")
@@ -260,21 +260,21 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 // TestDevicePhoneCompanionReplace replaces the companion on a real phone
 // the way the person's Update does (SetUpCompanion) when the installed
 // build is signed with another key, then runs a task's worth of the
-// service, and puts back the build the phone had: PINKY_COMPANION_RESTORE,
+// service, and puts back the build the phone had: AUTOMAN_COMPANION_RESTORE,
 // with the setting and the app's idle limit as found. It needs the phone
-// unlocked with its screen on, and PINKY_COMPANION_PHONE_OK=1, since it
-// uninstalls and installs Pinky's own app twice. It logs whether the
+// unlocked with its screen on, and AUTOMAN_COMPANION_PHONE_OK=1, since it
+// uninstalls and installs Automan's own app twice. It logs whether the
 // phone's Google Play Protect checks USB installs and how long each
 // install took, as a dialog would make it wait:
 //
-//	scripts/devlock.sh <id> env PINKY_DEVICE=<serial> PINKY_COMPANION_PHONE_OK=1 \
-//	  PINKY_COMPANION_APK=release.apk PINKY_COMPANION_RESTORE=old.apk \
+//	scripts/devlock.sh <id> env AUTOMAN_DEVICE=<serial> AUTOMAN_COMPANION_PHONE_OK=1 \
+//	  AUTOMAN_COMPANION_APK=release.apk AUTOMAN_COMPANION_RESTORE=old.apk \
 //	  go test -tags device -run TestDevicePhoneCompanionReplace -v ./internal/driver/android/
 func TestDevicePhoneCompanionReplace(t *testing.T) {
-	serial := os.Getenv("PINKY_DEVICE")
-	newAPK, restoreAPK := os.Getenv("PINKY_COMPANION_APK"), os.Getenv("PINKY_COMPANION_RESTORE")
-	if serial == "" || os.Getenv("PINKY_COMPANION_PHONE_OK") != "1" || newAPK == "" || restoreAPK == "" {
-		t.Skip("needs PINKY_DEVICE, PINKY_COMPANION_PHONE_OK=1, PINKY_COMPANION_APK and PINKY_COMPANION_RESTORE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
+	newAPK, restoreAPK := os.Getenv("AUTOMAN_COMPANION_APK"), os.Getenv("AUTOMAN_COMPANION_RESTORE")
+	if serial == "" || os.Getenv("AUTOMAN_COMPANION_PHONE_OK") != "1" || newAPK == "" || restoreAPK == "" {
+		t.Skip("needs AUTOMAN_DEVICE, AUTOMAN_COMPANION_PHONE_OK=1, AUTOMAN_COMPANION_APK and AUTOMAN_COMPANION_RESTORE")
 	}
 	app, newV, err := companion.APKVersion(newAPK)
 	if err != nil {
@@ -357,7 +357,7 @@ func TestDevicePhoneCompanionReplace(t *testing.T) {
 		got, _ := run.Shell(rctx, "settings get secure enabled_accessibility_services")
 		t.Logf("after: %+v, enabled_accessibility_services=%q", after, strings.TrimSpace(got))
 	}()
-	t.Setenv("PINKY_COMPANION_APK", newAPK)
+	t.Setenv("AUTOMAN_COMPANION_APK", newAPK)
 	d.AgentWorking(false)
 	time.Sleep(time.Second)
 

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// How Pinky connects to each phone, for drivers that can do it more than
+// How Automan connects to each phone, for drivers that can do it more than
 // one way (driver.ConnectionChooser; iPhone: CoreDevice or WebDriverAgent).
 // The person chooses in Settings › Phones; the choice is saved per phone and
 // applied by reconnecting the phone at once.
@@ -68,7 +68,7 @@ func (g *Gateway) Connections(ctx context.Context, deviceID string) (driver.Conn
 // connection changed.
 const reconnectTimeout = 60 * time.Second
 
-// SetConnection chooses how Pinky connects to a phone (a Connection ID,
+// SetConnection chooses how Automan connects to a phone (a Connection ID,
 // driver.ConnectionAuto for the driver's own rule), saves it and
 // reconnects the phone that way now. A task on the phone survives the
 // switch like a short disconnection (Options.ReconnectGrace). A way the

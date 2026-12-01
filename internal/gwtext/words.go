@@ -5,11 +5,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Helpers the gateway's words share with desktop Pinky's own: the rules'
+// Helpers the gateway's words share with desktop Automan's own: the rules'
 // names, scopes, lists and the cases of a sentence's first letter.
 
 // ruleNames are the rules of the policy presets and the built-in ones, as
@@ -39,7 +39,7 @@ var ruleNames = map[string]func() string{
 
 	"Installing from the computer": locales.RuleInstallFromComputer,
 	"Uninstalling apps":            locales.RuleUninstallApps,
-	"Pinky's own apps":             locales.RulePinkyApps,
+	"Automan's own apps":           locales.RuleAutomanApps,
 	"System apps":                  locales.RuleSystemApps,
 }
 

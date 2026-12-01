@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.pinky.crashtest">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.automan.crashtest">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
     <application android:label="Crash Test" android:debuggable="DEBUGGABLE">
         <activity android:name=".Main" android:exported="true">

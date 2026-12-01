@@ -22,7 +22,7 @@ import (
 //     time (64 bits, in timescale ticks) and the turn (one byte, 0 to 3).
 //     Other readers skip boxes they do not know.
 
-// turnBoxID identifies Pinky's 'uuid' box of turns.
+// turnBoxID identifies Automan's 'uuid' box of turns.
 var turnBoxID = [16]byte{0x8b, 0x9f, 0x31, 0x80, 0xd6, 0x4d, 0x46, 0xb4, 0xa2, 0x00, 0xcd, 0x56, 0x32, 0x6c, 0xa1, 0xed}
 
 // turnChange is a turn that starts at a sample's decode time.
@@ -80,7 +80,7 @@ func writeTurnBox(w io.Writer, turns []turnChange) error {
 }
 
 // readTurnBox reads the body of a 'uuid' box (after its size and type):
-// the turns, or false when it is not Pinky's.
+// the turns, or false when it is not Automan's.
 func readTurnBox(body []byte) ([]turnChange, bool) {
 	if len(body) < 16+1+4 || !bytes.Equal(body[:16], turnBoxID[:]) || body[16] != 0 {
 		return nil, false

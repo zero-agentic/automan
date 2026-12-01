@@ -16,7 +16,7 @@ struct CoreReply: Decodable {
     var memories: [Memory]?
 }
 
-/// What Pinky's screens show (internal/standalone.State).
+/// What Automan's screens show (internal/standalone.State).
 struct CoreState: Decodable, Equatable {
     var device: DeviceState
     var preset: Int
@@ -26,7 +26,7 @@ struct CoreState: Decodable, Equatable {
     var needs: [Need]
 }
 
-/// Pinky on a computer while it holds the phone: no task starts meanwhile
+/// Automan on a computer while it holds the phone: no task starts meanwhile
 /// (ios/onphone, claims.go).
 struct ComputerState: Decodable, Equatable {
     var task: String?
@@ -77,7 +77,7 @@ struct AgentState: Decodable, Equatable {
     var suggested: [Suggestion]?
 }
 
-/// A message of the person's to Pinky that the model has not read yet
+/// A message of the person's to Automan that the model has not read yet
 /// (standalone.Message).
 struct PendingMessage: Decodable, Equatable, Identifiable {
     var id: String
@@ -85,7 +85,7 @@ struct PendingMessage: Decodable, Equatable, Identifiable {
     var ms: Int64
 }
 
-/// A note Pinky keeps on this iPhone, never shared with a computer or
+/// A note Automan keeps on this iPhone, never shared with a computer or
 /// another phone (standalone.MemoryState).
 struct Memory: Decodable, Equatable, Identifiable {
     var id: String

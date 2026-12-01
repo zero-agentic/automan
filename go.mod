@@ -1,4 +1,4 @@
-module github.com/DIYgod/pinky
+module github.com/zero-agentic/automan
 
 go 1.27.3
 

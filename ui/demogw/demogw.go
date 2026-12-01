@@ -1,6 +1,6 @@
 // Package demogw runs the real gateway on internal/demo's scripted phones,
 // with scripted agents calling it in the same process, for the client's
-// demo (pinky-ui-demo -gateway) and its end-to-end tests. Nothing here
+// demo (automan-ui-demo -gateway) and its end-to-end tests. Nothing here
 // touches a real device.
 package demogw
 
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Options configure the gateway.
@@ -87,7 +87,7 @@ type Agent struct {
 
 // NewAgent opens a session for an agent named name on a phone.
 func (w *World) NewAgent(name, deviceID string) *Agent {
-	return &Agent{s: w.Gateway.OpenSession(gateway.AgentInfo{Name: name, Client: "pinky-ui-demo"}), dev: deviceID,
+	return &Agent{s: w.Gateway.OpenSession(gateway.AgentInfo{Name: name, Client: "automan-ui-demo"}), dev: deviceID,
 		Log: func(string, ...any) {}}
 }
 

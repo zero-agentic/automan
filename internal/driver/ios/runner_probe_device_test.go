@@ -14,12 +14,12 @@ import (
 )
 
 // TestFindRunnerProbe lists the test runners installed on the phone and
-// the one Pinky would use, through lockdown only. PINKY_RUNNERPROBE=1.
+// the one Automan would use, through lockdown only. AUTOMAN_RUNNERPROBE=1.
 func TestFindRunnerProbe(t *testing.T) {
-	if os.Getenv("PINKY_RUNNERPROBE") == "" {
-		t.Skip("PINKY_RUNNERPROBE not set")
+	if os.Getenv("AUTOMAN_RUNNERPROBE") == "" {
+		t.Skip("AUTOMAN_RUNNERPROBE not set")
 	}
-	e, err := goios.GetDevice(os.Getenv("PINKY_DEVICE"))
+	e, err := goios.GetDevice(os.Getenv("AUTOMAN_DEVICE"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,16 +42,16 @@ func TestFindRunnerProbe(t *testing.T) {
 			t.Logf("runner %s name %q exe %q version %q signer %q", id, name, exe, ver, signer)
 		}
 	}
-	t.Logf("Pinky would use: %q", pickWDARunner(apps))
+	t.Logf("Automan would use: %q", pickWDARunner(apps))
 }
 
 // TestWDAStatusProbe asks WDA's /status on the phone's port 8100, through
-// usbmuxd, without starting anything. PINKY_RUNNERPROBE=1.
+// usbmuxd, without starting anything. AUTOMAN_RUNNERPROBE=1.
 func TestWDAStatusProbe(t *testing.T) {
-	if os.Getenv("PINKY_RUNNERPROBE") == "" {
-		t.Skip("PINKY_RUNNERPROBE not set")
+	if os.Getenv("AUTOMAN_RUNNERPROBE") == "" {
+		t.Skip("AUTOMAN_RUNNERPROBE not set")
 	}
-	e, err := goios.GetDevice(os.Getenv("PINKY_DEVICE"))
+	e, err := goios.GetDevice(os.Getenv("AUTOMAN_DEVICE"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/h264enc"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/h264enc"
 )
 
 // The paths below iOS 27 get the phone's picture as separate frames (JPEG
@@ -176,7 +176,7 @@ func (s *frameStream) run(ctx context.Context, first chan<- error) {
 				return
 			}
 			// Say which encoder the live picture runs on: a user who drops
-			// a different FFmpeg next to Pinky.exe can see whether Media
+			// a different FFmpeg next to Automan.exe can see whether Media
 			// Foundation's encoder took, and what it was asked for. The
 			// encoder opens once per stream (and again when the picture
 			// changes size), so this is one line per stream, not per

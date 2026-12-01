@@ -1,6 +1,6 @@
-# Pinky policy rules.
+# Automan policy rules.
 #
-# Every action an agent takes through Pinky is checked against the preset
+# Every action an agent takes through Automan is checked against the preset
 # below and these rules. When several rules match, the strictest wins: deny,
 # then ask, then allow. Among rules with the same decision, the first one
 # names the result, so list specific rules before general ones.

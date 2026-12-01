@@ -5,15 +5,15 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // Two blocked apps share a name, "Trust": Trust Bank's iPhone app and
 // Trust Wallet's Android app. Their rows in Settings › Safety have keys of
 // their own (with one key the Tester panics, and the app's two remove
 // buttons shared one state: one click removed both rows, the second past
-// the end of the list, and Pinky quit), and removing one unblocks that app
+// the end of the list, and Automan quit), and removing one unblocks that app
 // alone.
 func TestBlockedAppsShareAName(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)

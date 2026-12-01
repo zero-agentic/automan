@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // connectWait bounds how long a claim waits for the subscription it goes
@@ -14,9 +14,9 @@ import (
 const connectWait = 5 * time.Second
 
 // errNoService: the subscription the claims go over is not open.
-var errNoService = errors.New("local: Pinky's accessibility service does not answer")
+var errNoService = errors.New("local: Automan's accessibility service does not answer")
 
-// Claims holds Pinky on the phone's claim on the phone and follows who
+// Claims holds Automan on the phone's claim on the phone and follows who
 // holds it (docs/notes/companion-protocol.md, "claim"): the core claims the
 // phone while its task runs, and a computer's claim keeps it from starting
 // one. The claim goes over the subscription its events come on, so that it
@@ -145,7 +145,7 @@ func (c *Claims) Release(ctx context.Context) {
 }
 
 // StopComputer ends a computer's claim: the person pressed Stop on the
-// pill while Pinky on a computer worked.
+// pill while Automan on a computer worked.
 func (c *Claims) StopComputer(ctx context.Context) error {
 	c.op.Lock()
 	defer c.op.Unlock()
@@ -199,7 +199,7 @@ func (c *Claims) next(ctx context.Context, old *companion.Subscription) (*compan
 }
 
 // Computer reports a computer's claim: its task, and whether it can be
-// stopped from the phone (an older desktop Pinky's cannot).
+// stopped from the phone (an older desktop Automan's cannot).
 func (c *Claims) Computer() (task string, stoppable, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

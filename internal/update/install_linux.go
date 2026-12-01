@@ -20,17 +20,17 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ArchiveInstaller updates a Pinky unpacked from the release's archive into
+// ArchiveInstaller updates a Automan unpacked from the release's archive into
 // a folder of its own (archiveLocation). It unpacks the next archive next to
-// the folder, and a copy of Pinky's executable, the helper of helper.go,
-// swaps the files once Pinky has quit: it moves the old ones aside and the
+// the folder, and a copy of Automan's executable, the helper of helper.go,
+// swaps the files once Automan has quit: it moves the old ones aside and the
 // new ones in, starts the new version and keeps the old files until it is
 // up, or puts them back when it does not start.
 type ArchiveInstaller struct {
-	// Dir is the install folder, Exe the running pinky in it, which the
+	// Dir is the install folder, Exe the running automan in it, which the
 	// helper runs a copy of.
 	Dir, Exe string
-	// Log is the helper's log file; "" is pinky-update.log in the
+	// Log is the helper's log file; "" is automan-update.log in the
 	// temporary folder.
 	Log string
 	// PID is the process the helper waits for; 0 is this one.
@@ -48,14 +48,14 @@ func NewInstaller(l Location, logFile string, log *slog.Logger) (Installer, erro
 		if l.Problem != "" {
 			return nil, errors.New(l.Problem)
 		}
-		return nil, errors.New("this copy of Pinky wasn't unpacked from Pinky's archive, so it can't replace itself")
+		return nil, errors.New("this copy of Automan wasn't unpacked from Automan's archive, so it can't replace itself")
 	}
 	return &ArchiveInstaller{Dir: l.App, Exe: l.Exe, Log: logFile, Logger: log}, nil
 }
 
 // Stage unpacks the archive (its checksum, from the feed, already matched)
 // into a work folder next to the install folder, on its volume, so that the
-// helper moves files with renames, and puts a copy of the running pinky
+// helper moves files with renames, and puts a copy of the running automan
 // there to run the helper.
 func (s *ArchiveInstaller) Stage(ctx context.Context, file string, r Release) (Staged, error) {
 	work, err := os.MkdirTemp(filepath.Dir(s.Dir), workPrefix(s.Dir))
@@ -63,7 +63,7 @@ func (s *ArchiveInstaller) Stage(ctx context.Context, file string, r Release) (S
 		return nil, fmt.Errorf("cannot write next to %s: %w", s.Dir, err)
 	}
 	st := &stagedArchive{in: s, work: work, version: r.Version,
-		files: filepath.Join(work, "new"), helper: filepath.Join(work, "pinky-update")}
+		files: filepath.Join(work, "new"), helper: filepath.Join(work, "automan-update")}
 	if err := unpackArchive(file, st.files); err != nil {
 		st.Discard()
 		return nil, fmt.Errorf("unpack the update: %w", err)
@@ -99,7 +99,7 @@ func (st *stagedArchive) Swap(opt StartOptions) error {
 	}
 	logPath := s.Log
 	if logPath == "" {
-		logPath = filepath.Join(os.TempDir(), "pinky-update.log")
+		logPath = filepath.Join(os.TempDir(), "automan-update.log")
 	}
 	wait := s.LaunchWait
 	if wait <= 0 {
@@ -112,7 +112,7 @@ func (st *stagedArchive) Swap(opt StartOptions) error {
 	}
 	cmd := exec.Command(st.helper, "update-helper", job)
 	cmd.Dir = st.work
-	// The helper is a pinky: MyGo's automation, in e2e builds, would take
+	// The helper is a automan: MyGo's automation, in e2e builds, would take
 	// the socket the new version listens on.
 	cmd.Env = withoutVar(os.Environ(), "MYGO_AUTOMATION")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -120,15 +120,15 @@ func (st *stagedArchive) Swap(opt StartOptions) error {
 		return fmt.Errorf("start the update helper: %w", err)
 	}
 	if s.Logger != nil {
-		s.Logger.Info("update: staged; installing once Pinky exits", "from", from, "to", st.version, "work", st.work, "helper", cmd.Process.Pid)
+		s.Logger.Info("update: staged; installing once Automan exits", "from", from, "to", st.version, "work", st.work, "helper", cmd.Process.Pid)
 	}
 	return cmd.Process.Release()
 }
 
 func (st *stagedArchive) Discard() { os.RemoveAll(st.work) }
 
-// SwapNow swaps the files at once, while Pinky does not run (`pinky
-// update`): Pinky's own entries of the folder (archiveEntries) go aside,
+// SwapNow swaps the files at once, while Automan does not run (`automan
+// update`): Automan's own entries of the folder (archiveEntries) go aside,
 // the new ones in, and the rest of the folder stays where it is.
 func (st *stagedArchive) SwapNow() error {
 	dir, old := st.in.Dir, filepath.Join(st.work, "old")
@@ -220,7 +220,7 @@ func unpackArchive(file, dir string) error {
 	}
 }
 
-// exeVersion is what `pinky version` says, "2026.1107.1".
+// exeVersion is what `automan version` says, "2026.1107.1".
 func exeVersion(exe string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -231,13 +231,13 @@ func exeVersion(exe string) (string, error) {
 		return "", fmt.Errorf("%s version: %w", filepath.Base(exe), err)
 	}
 	f := strings.Fields(string(out))
-	if len(f) != 2 || f[0] != "pinky" {
+	if len(f) != 2 || f[0] != "automan" {
 		return "", fmt.Errorf("%s version says %q", filepath.Base(exe), bytes.TrimSpace(out))
 	}
 	return f[1], nil
 }
 
-// RunHelper is `pinky update-helper <job.json>`: it swaps in an update the
+// RunHelper is `automan update-helper <job.json>`: it swaps in an update the
 // app staged, once the app has quit (helper.go). The release's files take
 // the place of the installer: installing moves them into the folder.
 func RunHelper(jobFile string) error {
@@ -249,7 +249,7 @@ func RunHelper(jobFile string) error {
 		exited:   processExited,
 		install:  func(_ context.Context, files, dir string) error { return moveAll(files, dir) },
 		version:  exeVersion,
-		start:    startPinky,
+		start:    startAutoman,
 		watch:    watchProcess,
 		snapshot: func() func() error { return nil },
 	})
@@ -281,9 +281,9 @@ func alive(pid int) bool {
 	return i < 0 || i+2 >= len(stat) || stat[i+2] != 'Z'
 }
 
-// startPinky starts pinky from its folder, in a session of its own, with
-// its arguments and Pinky's own variables.
-func startPinky(exe string, args, env []string) (helperProc, error) {
+// startAutoman starts automan from its folder, in a session of its own, with
+// its arguments and Automan's own variables.
+func startAutoman(exe string, args, env []string) (helperProc, error) {
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Env = withVars(os.Environ(), env)

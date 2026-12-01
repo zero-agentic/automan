@@ -6,9 +6,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // The checkup's words for iPhones: what the computer lacks (usbmuxd), the
@@ -20,12 +20,12 @@ import (
 // helperDocs is how to install the WebDriverAgent helper, and
 // helperAgainDocs how to install it again when its signature runs out.
 const (
-	helperDocs      = "https://github.com/DIYgod/pinky/blob/main/docs/notes/ios.md#installing-pinky-for-iphone"
-	helperAgainDocs = "https://github.com/DIYgod/pinky/blob/main/docs/notes/ios.md#when-pinky-for-iphones-signature-runs-out"
-	legacyWDADocs   = "https://github.com/DIYgod/pinky/blob/main/docs/notes/ios.md#iphones-on-ios-16-to-173"
+	helperDocs      = "https://github.com/zero-agentic/automan/blob/main/docs/notes/ios.md#installing-automan-for-iphone"
+	helperAgainDocs = "https://github.com/zero-agentic/automan/blob/main/docs/notes/ios.md#when-automan-for-iphones-signature-runs-out"
+	legacyWDADocs   = "https://github.com/zero-agentic/automan/blob/main/docs/notes/ios.md#iphones-on-ios-16-to-173"
 )
 
-// helperLink is how to install an iPhone's helper: again, when Pinky knows
+// helperLink is how to install an iPhone's helper: again, when Automan knows
 // when its signature runs out.
 func helperLink(d gateway.DeviceView) string {
 	if usbOnlyIPhone(d.Info.OSVersion) {
@@ -84,7 +84,7 @@ func (a *app) iphoneCheckWords(d gateway.DeviceView, ck driver.Check) (w checkWo
 	case driver.CheckAuthorized:
 		if pass && d.Info.Virtual {
 			// A Simulator trusts every app on the Mac; what it waits for
-			// is the helper Pinky builds for it.
+			// is the helper Automan builds for it.
 			w.title, w.text, w.detail = locales.CheckSimHelperTitle(), locales.CheckSimHelperPass(), false
 			return w, true
 		}
@@ -151,7 +151,7 @@ func (a *app) iphoneCheckWords(d gateway.DeviceView, ck driver.Check) (w checkWo
 		if pass || ck.Fix != driver.FixRestart {
 			return w, false
 		}
-		// Pinky could not open the phone: it sent no live picture. The
+		// Automan could not open the phone: it sent no live picture. The
 		// driver's details say what came instead (ios.noVideoError).
 		w.text = locales.CheckScreenNoLivePicture()
 		return w, true
@@ -161,7 +161,7 @@ func (a *app) iphoneCheckWords(d gateway.DeviceView, ck driver.Check) (w checkWo
 			w.text, w.detail = locales.CheckReadingPass(), false
 		case ck.Fix == driver.FixRestartStuck:
 			// Only a restart of the iPhone brings its accessibility
-			// service back, which Pinky never does itself; no button. The
+			// service back, which Automan never does itself; no button. The
 			// driver's details keep the last error.
 			w.text = locales.CheckReadingStuck()
 		default:
@@ -183,7 +183,7 @@ func (a *app) iphoneCheckWords(d gateway.DeviceView, ck driver.Check) (w checkWo
 }
 
 // setupWords says an iPhone's setup step (Info.Setup): a title, what to do
-// and a note. here: Pinky installs the helper from the window, so the
+// and a note. here: Automan installs the helper from the window, so the
 // words about it leave out the command.
 func setupWords(d gateway.DeviceView, step string, here bool) (title, text, note string) {
 	if d.Info.Virtual {
@@ -301,9 +301,9 @@ func refusedNeedsXcode(img *driver.DiskImage) bool {
 
 // refusedOffersMirror reports whether the steps offer to download an image
 // from the third-party mirror after Apple refused img: when img came with
-// Xcode or was put in Pinky's folder. Not for the mirror's own download,
-// which says to update Xcode or Pinky, nor for PINKY_DDI's image, the only
-// one Pinky uses while it is set.
+// Xcode or was put in Automan's folder. Not for the mirror's own download,
+// which says to update Xcode or Automan, nor for AUTOMAN_DDI's image, the only
+// one Automan uses while it is set.
 func refusedOffersMirror(img *driver.DiskImage) bool {
 	return img != nil && (img.Source == driver.DiskImageFromXcode || img.Source == driver.DiskImageFromFolder)
 }
@@ -331,7 +331,7 @@ var timeNow = time.Now
 // helperWords says when the helper an iPhone is driven through stops
 // working (Info.HelperExpires): within driver.HelperReminder, or that it
 // did, which ranOut reports. "" when it lasts longer or is not known.
-// here: Pinky installs it again from the window (Install again), so the
+// here: Automan installs it again from the window (Install again), so the
 // words leave out how.
 func helperWords(d gateway.DeviceView, now time.Time, here bool) (text string, ranOut bool) {
 	exp := d.Info.HelperExpires
@@ -379,7 +379,7 @@ func (a *app) helperReminder(c *mg.Context, d gateway.DeviceView, width, room fl
 	var cancel string
 	switch {
 	case r != nil && r.running:
-		// Gone in a moment: Pinky lets go of the phone while it installs.
+		// Gone in a moment: Automan lets go of the phone while it installs.
 		text, _ = helperStepWords(r.step, name)
 	case !here:
 		labels, acts = []string{locales.CheckHelperHow()}, []func(){func() { openURL(c, helperAgainDocs, func(error) {}) }}
@@ -690,7 +690,7 @@ func (a *app) iphoneCheckAction(c *mg.Context, d gateway.DeviceView, ck driver.C
 		})
 		return true
 	case driver.FixInstallHelper:
-		// On a Mac with Xcode, Pinky installs it from here: from the
+		// On a Mac with Xcode, Automan installs it from here: from the
 		// helper's item, not again from the input's, which needs it too.
 		if ck.ID == driver.CheckInput && a.canInstallHelper() {
 			return true

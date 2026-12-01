@@ -14,9 +14,9 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/ocr"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestMain(m *testing.M) {
@@ -156,7 +156,7 @@ func TestScreenshotWithheldWhenACodeHasNoPlace(t *testing.T) {
 	dev.SetOverlay([]screen.Element{{Role: screen.RoleText, Label: "Your code is 482913", Source: screen.SourceTree}})
 	res := s.Observe(ctx, ObserveRequest{Screenshot: true})
 	mustStatus(t, res, StatusSettled)
-	if res.Screenshot != nil || !strings.Contains(res.Message, "No screenshot: a one-time code is on the screen, and Pinky could not tell where to cover it.") {
+	if res.Screenshot != nil || !strings.Contains(res.Message, "No screenshot: a one-time code is on the screen, and Automan could not tell where to cover it.") {
 		t.Fatalf("screenshot with an unplaced code: %q", res.Message)
 	}
 	if text := res.Screen.Render(); !strings.Contains(text, `"Your code is ••••••"`) {

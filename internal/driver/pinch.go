@@ -5,7 +5,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Pinch is a two-finger gesture: both fingers touch down on either side of

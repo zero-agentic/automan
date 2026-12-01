@@ -15,7 +15,7 @@ import (
 
 // openAI is a conversation over an OpenAI-compatible Chat Completions
 // API (responses.go has the Responses API, apis.go which one a
-// conversation uses). Many services speak it; Pinky uses only what they share: tools as
+// conversation uses). Many services speak it; Automan uses only what they share: tools as
 // functions, tool_choice auto, and screenshots as images in a message of
 // the person's after the tool results (a tool message holds only text).
 // A service that takes no images gets the screens' text alone.
@@ -133,7 +133,7 @@ func isOpenCode(base string) bool {
 func newSessionID() string {
 	var b [16]byte
 	rand.Read(b[:])
-	return "pinky-" + hex.EncodeToString(b[:])
+	return "automan-" + hex.EncodeToString(b[:])
 }
 
 // parameters is a tool's JSON Schema without the keys some services

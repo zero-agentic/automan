@@ -3,13 +3,13 @@ package gateway
 import (
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestApprovalTitlesAsk: an approval with nothing more particular to ask
 // says the action in the imperative, as its other titles do ("Pay: …?",
-// "Open …?"), since it is what the Needs you card, Pinky's phone apps and
+// "Open …?"), since it is what the Needs you card, Automan's phone apps and
 // the waiting agent read. History keeps describe's past tense for the same
 // action.
 func TestApprovalTitlesAsk(t *testing.T) {

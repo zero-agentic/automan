@@ -5,30 +5,30 @@ static void RunXCTest(void) {
     // Use the XCTest shipped with the mounted developer disk image.
     void *library = dlopen("/Developer/Library/Frameworks/XCTest.framework/XCTest", RTLD_NOW | RTLD_GLOBAL);
     if (!library) {
-        NSLog(@"Pinky Runner could not load XCTest: %s", dlerror());
+        NSLog(@"Automan Runner could not load XCTest: %s", dlerror());
         return;
     }
     void (*run)(const void *) = (void (*)(const void *))dlsym(library, "_XCTestMain");
     if (!run) {
-        NSLog(@"Pinky Runner could not find XCTest's entry point: %s", dlerror());
+        NSLog(@"Automan Runner could not find XCTest's entry point: %s", dlerror());
         return;
     }
     // XCTest reads the configuration supplied by the testmanagerd session.
     run(NULL);
 }
 
-@interface PinkyRunner : UIResponder <UIApplicationDelegate>
+@interface AutomanRunner : UIResponder <UIApplicationDelegate>
 @property (strong, nonatomic) UIWindow *window;
 @end
 
-@implementation PinkyRunner
+@implementation AutomanRunner
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     UIViewController *controller = [[UIViewController alloc] init];
     self.window.rootViewController = controller;
     UILabel *label = [[UILabel alloc] initWithFrame:controller.view.bounds];
     label.textAlignment = NSTextAlignmentCenter;
-    label.text = @"Pinky";
+    label.text = @"Automan";
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     controller.view.backgroundColor = UIColor.systemBackgroundColor;
     [controller.view addSubview:label];
@@ -45,6 +45,6 @@ static void RunXCTest(void) {
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
-        return UIApplicationMain(argc, argv, nil, NSStringFromClass(PinkyRunner.class));
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass(AutomanRunner.class));
     }
 }

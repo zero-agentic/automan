@@ -1,4 +1,4 @@
-// Pinky's telemetry backend: it takes the usage reports and crash reports
+// Automan's telemetry backend: it takes the usage reports and crash reports
 // that internal/telemetry posts, checks them (validate.js) and stores them
 // in D1. It keeps no IP address or request header, and a daily cron
 // deletes usage reports after 400 days and crash reports after 180.
@@ -25,7 +25,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
-      return reply(200, "Pinky telemetry. See docs/TELEMETRY.md in github.com/DIYgod/pinky.");
+      return reply(200, "Automan telemetry. See docs/TELEMETRY.md in github.com/zero-agentic/automan.");
     }
     const route = routes[url.pathname];
     if (!route) return reply(404, "not found");

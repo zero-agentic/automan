@@ -15,11 +15,11 @@ import (
 // The OpenAI API family has two ways to talk to a model: Chat
 // Completions, which every OpenAI-compatible service speaks, and the
 // Responses API, which OpenAI's own newer models need to call tools.
-// Pinky uses Responses for the models of OpenAI's own address that call
+// Automan uses Responses for the models of OpenAI's own address that call
 // tools only through it, and Chat Completions for everything else, until
 // a service refuses a model's tools on Chat Completions and points at
 // Responses (or at the model's reasoning, which Responses allows with
-// tools): Pinky then asks Responses at the same address, and when that
+// tools): Automan then asks Responses at the same address, and when that
 // answers, keeps to it for that service and model (APIs).
 //
 // Responses has not been run against a live key yet, so a model that

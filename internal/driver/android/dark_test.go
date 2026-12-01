@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
 )
 
 // powerCmd's output on the Mi 10 Pro (Android 17): asleep and locked, then

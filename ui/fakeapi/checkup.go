@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Checkups. A fake phone's checkup starts with the gateway's connection
@@ -134,7 +134,7 @@ func XiaomiCheckup() driver.Checkup {
 
 // errRestricted is the error a Xiaomi phone gives an install over USB while
 // Install via USB is off.
-var errRestricted = errors.New("android: install pinky-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]")
+var errRestricted = errors.New("android: install automan-android.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]")
 
 // Unplug takes a phone offline, as when its cable comes out: like the
 // gateway, without the step it may have waited for.

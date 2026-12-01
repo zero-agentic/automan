@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-// Run with: scripts/devlock.sh <id> env PINKY_DEVICE=<id> go test -tags device ./internal/driver/android/adb/
+// Run with: scripts/devlock.sh <id> env AUTOMAN_DEVICE=<id> go test -tags device ./internal/driver/android/adb/
 
 func deviceSerial(t *testing.T) string {
 	t.Helper()
-	s := os.Getenv("PINKY_DEVICE")
+	s := os.Getenv("AUTOMAN_DEVICE")
 	if s == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	return s
 }
@@ -68,7 +68,7 @@ func TestDeviceSync(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c := &Client{}
-	remote := "/data/local/tmp/pinky-adb-test.bin"
+	remote := "/data/local/tmp/automan-adb-test.bin"
 	data := bytes.Repeat([]byte{0, 1, 2, 3, 0xff, '\n', '\r'}, 40000)
 	if err := c.Push(ctx, serial, bytes.NewReader(data), remote, 0o600, time.Unix(1700000000, 0)); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestDeviceForward(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c := &Client{}
-	local, err := c.Forward(ctx, serial, "tcp:0", "localabstract:pinky-adb-test", false)
+	local, err := c.Forward(ctx, serial, "tcp:0", "localabstract:automan-adb-test", false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // The switches agents set while testing an app (driver.Switcher,
@@ -41,7 +41,7 @@ func (d *Device) Switch(ctx context.Context, name string) (string, error) {
 		// The emulator cannot be asked where it is, and its GPS sends
 		// fixes only while an app listens: `dumpsys location` has the last
 		// one an app got, which is old once a new place has been sent. So
-		// the place Pinky sent wins; a change made in the emulator's
+		// the place Automan sent wins; a change made in the emulator's
 		// extended controls goes unseen.
 		d.stateMu.Lock()
 		sent := d.emuLocation
@@ -237,7 +237,7 @@ func (d *Device) consolePort() (int, error) {
 	if port, ok := emulatorPort(d.info.ID); ok {
 		return port, nil
 	}
-	return 0, fmt.Errorf("%w: only Android emulators can simulate a location; a phone needs a mock location app chosen in Developer options, which Pinky does not set up", driver.ErrUnsupported)
+	return 0, fmt.Errorf("%w: only Android emulators can simulate a location; a phone needs a mock location app chosen in Developer options, which Automan does not set up", driver.ErrUnsupported)
 }
 
 func emulatorPort(serial string) (int, bool) {

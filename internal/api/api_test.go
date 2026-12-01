@@ -13,10 +13,10 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // shortDirs returns dirs under /tmp (the temporary folder on Windows,
@@ -310,10 +310,10 @@ func TestEnsureToken(t *testing.T) {
 }
 
 func TestDefaultDirsHome(t *testing.T) {
-	t.Setenv(HomeEnv, "/tmp/pinky-x")
+	t.Setenv(HomeEnv, "/tmp/automan-x")
 	d, err := DefaultDirs()
-	home, _ := filepath.Abs("/tmp/pinky-x") // D:\tmp\pinky-x on Windows
-	sock := filepath.Join(home, "run", "pinky.sock")
+	home, _ := filepath.Abs("/tmp/automan-x") // D:\tmp\automan-x on Windows
+	sock := filepath.Join(home, "run", "automan.sock")
 	if runtime.GOOS == "windows" {
 		sock = pipeName(filepath.Join(home, "run"))
 	}
@@ -325,20 +325,20 @@ func TestDefaultDirsHome(t *testing.T) {
 // TestPipeName: each runtime folder has its own pipe, the same whatever the
 // case of its path, as Windows paths ignore case.
 func TestPipeName(t *testing.T) {
-	a, b := pipeName(filepath.Join("C:", "Users", "Me", "AppData", "Local", "Pinky")), pipeName(filepath.Join("c:", "users", "me", "appdata", "local", "pinky"))
+	a, b := pipeName(filepath.Join("C:", "Users", "Me", "AppData", "Local", "Automan")), pipeName(filepath.Join("c:", "users", "me", "appdata", "local", "automan"))
 	if a != b {
 		t.Errorf("case matters: %s, %s", a, b)
 	}
-	if !strings.HasPrefix(a, `\\.\pipe\pinky-`) || len(a) != len(`\\.\pipe\pinky-`)+16 {
+	if !strings.HasPrefix(a, `\\.\pipe\automan-`) || len(a) != len(`\\.\pipe\automan-`)+16 {
 		t.Errorf("pipe name %q", a)
 	}
-	if pipeName(filepath.Join("D:", "PinkyHome", "run")) == a {
+	if pipeName(filepath.Join("D:", "AutomanHome", "run")) == a {
 		t.Error("two folders share a pipe")
 	}
 }
 
 // TestSocketPathTooLong: a socket path the system cannot take fails with an
-// error that says so and names PINKY_HOME, not with "invalid argument".
+// error that says so and names AUTOMAN_HOME, not with "invalid argument".
 func TestSocketPathTooLong(t *testing.T) {
 	if socketPathLimit("linux") != 107 || socketPathLimit("darwin") != 103 {
 		t.Fatal("limits")
@@ -357,7 +357,7 @@ func TestSocketPathTooLong(t *testing.T) {
 	}
 	// One byte within the limit still listens.
 	d = shortDirs(t)
-	pad := socketPathLimit(runtime.GOOS) - len(filepath.Join(d.Run, "x", "pinky.sock")) + 1
+	pad := socketPathLimit(runtime.GOOS) - len(filepath.Join(d.Run, "x", "automan.sock")) + 1
 	d.Run = filepath.Join(d.Run, strings.Repeat("x", pad))
 	if len(d.Socket()) != socketPathLimit(runtime.GOOS) {
 		t.Fatalf("socket path is %d bytes", len(d.Socket()))
@@ -423,7 +423,7 @@ func TestQuit(t *testing.T) {
 }
 
 // The version method says what hosts the gateway, and show brings the
-// app's window up, so that opening Pinky again finds the running one.
+// app's window up, so that opening Automan again finds the running one.
 func TestKindAndShow(t *testing.T) {
 	d := shortDirs(t)
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)

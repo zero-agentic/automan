@@ -18,11 +18,11 @@ import (
 // proxy's app list and misagent's CopyAll. It logs the helper's profile
 // alone, not the others.
 //
-//	PINKY_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -v -run TestHelperProfileOnPhone ./internal/driver/ios/
+//	AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -v -run TestHelperProfileOnPhone ./internal/driver/ios/
 func TestHelperProfileOnPhone(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

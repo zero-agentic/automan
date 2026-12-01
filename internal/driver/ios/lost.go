@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
-	"github.com/DIYgod/pinky/internal/driver/ios/netmux"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver/ios/netmux"
 )
 
 // Phones macOS's usbmuxd lost on Wi-Fi (driver.SetupDeviceService).
@@ -32,7 +32,7 @@ import (
 // do not see the phone either, and `sudo killall usbmuxd` (launchd starts it
 // again) brings it back at once.
 //
-// Pinky cannot get around it on its own: lockdown on the phone did not take a
+// Automan cannot get around it on its own: lockdown on the phone did not take a
 // connection by the phone's address (port 62078 timed out, the record's port
 // refused) while usbmuxd had lost it, and a second way to every service
 // besides usbmuxd's would be a large and brittle part of its own. So it
@@ -55,7 +55,7 @@ import (
 // while lockdown answered at the phone's address on the hotspot,
 // 172.20.10.1, and restarting usbmuxd did not help. So for a missing phone
 // whose records name hotspotPhone while this Mac has an address in
-// hotspotNet, Pinky reaches the phone there with a usbmuxd of its own,
+// hotspotNet, Automan reaches the phone there with a usbmuxd of its own,
 // started at once (hotspotMux, netmux.go). Only when that has not reached
 // the phone either, the same wait later, counted from then, is the phone
 // listed with driver.SetupOwnHotspot, which the gateway never restarts the
@@ -64,7 +64,7 @@ import (
 
 const (
 	// lostAfter is how long a missing phone must show up on the network
-	// before Pinky says usbmuxd lost it: one that sleeps and wakes comes
+	// before Automan says usbmuxd lost it: one that sleeps and wakes comes
 	// back by itself within seconds.
 	lostAfter = time.Minute
 	// lostIdle is how long the search goes on once no phone is missing.
@@ -74,7 +74,7 @@ const (
 	pairRetry = 10 * time.Minute
 	// A search that has not seen any missing phone on the network for
 	// lostQuiet pauses for lostPause, so a phone that is away all day
-	// (taken out of the house) does not keep Pinky asking the network
+	// (taken out of the house) does not keep Automan asking the network
 	// every few seconds.
 	lostQuiet = 10 * time.Minute
 	lostPause = 5 * time.Minute
@@ -86,7 +86,7 @@ const (
 	// (an owner waited 75 s for Lost on Wi-Fi after unplugging, 2026-11-09),
 	// and one that neither shows notSeenAfter after it is not seen on Wi-Fi
 	// at all: another network, one that keeps devices apart, a VPN, or
-	// asleep. Only for phones whose Wi-Fi connection Pinky knows is on.
+	// asleep. Only for phones whose Wi-Fi connection Automan knows is on.
 	unplugGrace  = 8 * time.Second
 	notSeenAfter = 15 * time.Second
 	unplugRecent = 10 * time.Minute
@@ -172,7 +172,7 @@ func (p *Provider) remember(infos []driver.Info) {
 // starts and stops the search as needed.
 //
 // A phone whose own Personal Hotspot this Mac is on (ownHotspot) goes to
-// Pinky's own usbmuxd at once (hotspotMux), and is listed with
+// Automan's own usbmuxd at once (hotspotMux), and is listed with
 // driver.SetupOwnHotspot only once that has not reached it for the same
 // wait, counted from when it was first seen there.
 func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.Info {
@@ -183,7 +183,7 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 	p.mu.Lock()
 	on := p.wifi.on
 	var missing []string
-	connOn := map[string]bool{} // Pinky knows its Wi-Fi connection is on (wifiallow.go)
+	connOn := map[string]bool{} // Automan knows its Wi-Fi connection is on (wifiallow.go)
 	for id := range p.wifi.use {
 		if !listed[id] && !p.wifi.forgot[id] {
 			missing = append(missing, id)
@@ -251,7 +251,7 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		w.mu.Unlock()
 	}
 
-	// The phones on their own Personal Hotspot go to Pinky's own usbmuxd
+	// The phones on their own Personal Hotspot go to Automan's own usbmuxd
 	// once w.mu is released.
 	var onHotspot []string
 	var hotspotAt netip.Addr
@@ -330,7 +330,7 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		if !ok {
 			w.seen[id], since = now, now
 		}
-		// On its own Personal Hotspot: Pinky's own usbmuxd looks for it
+		// On its own Personal Hotspot: Automan's own usbmuxd looks for it
 		// there from now on, and it is out of reach only once that has not
 		// reached it either.
 		local, hotspot := w.ownHotspot(found[id])
@@ -356,7 +356,7 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		}
 		switch {
 		case hotspot:
-			// Pinky's own usbmuxd gets a moment, also right after a pull.
+			// Automan's own usbmuxd gets a moment, also right after a pull.
 			if now.Sub(at) < max(wait, unplugGrace) {
 				continue
 			}
@@ -454,10 +454,10 @@ const notSeenDetail = "Not seen on Wi-Fi"
 const lostDetail = "This Mac's device service (usbmuxd) lost the iPhone on Wi-Fi: the iPhone is on the network, but the service no longer lists it, and may not for up to an hour. Restarting the service brings it back."
 
 // ownHotspotDetail says what is wrong with a phone usbmuxd does not list
-// while this Mac is on the phone's own Personal Hotspot, and that Pinky's
+// while this Mac is on the phone's own Personal Hotspot, and that Automan's
 // own usbmuxd did not reach there either.
 const ownHotspotDetail = "This Mac is on the iPhone's own Personal Hotspot, where macOS's device service (usbmuxd) does not reach the iPhone over the network, " +
-	"and the iPhone does not answer Pinky over the hotspot either. " +
+	"and the iPhone does not answer Automan over the hotspot either. " +
 	"A cable brings it back, or the Mac and the iPhone on the same other Wi-Fi network. Restarting the service does not help."
 
 // readPairInfo reads what matches the phone on the network from this

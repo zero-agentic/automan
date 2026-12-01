@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // A logcat dump as `logcat -d -v epoch -v uid` writes it, from an Android
@@ -19,9 +19,9 @@ const logcatSample = `--------- beginning of main
          1794218293.400 u0_a213  8566  8570 D CrashTest: from a named uid
 --------- beginning of crash
          1794218293.491 10213  8566  8566 E AndroidRuntime: FATAL EXCEPTION: main
-         1794218293.491 10213  8566  8566 E AndroidRuntime: Process: dev.pinky.crashtest, PID: 8566
+         1794218293.491 10213  8566  8566 E AndroidRuntime: Process: dev.automan.crashtest, PID: 8566
          1794218293.491 10213  8566  8566 E AndroidRuntime: java.lang.IllegalStateException: Crash button tapped
-         1794218293.491 10213  8566  8566 E AndroidRuntime: 	at dev.pinky.crashtest.Main.lambda$onCreate$1(Main.java:26)
+         1794218293.491 10213  8566  8566 E AndroidRuntime: 	at dev.automan.crashtest.Main.lambda$onCreate$1(Main.java:26)
          1794218293.600 1010213  8600  8600 I CrashTest: the clone's line
          1794218293.700 10213  8566  8566 W HWUI    : Davey! duration=20000ms
          1794218293.800 10213  8566  8566 I Empty:
@@ -41,9 +41,9 @@ func TestReadLogcat(t *testing.T) {
 		"I CrashTest: button pressed",
 		"D CrashTest: from a named uid",
 		"E AndroidRuntime: FATAL EXCEPTION: main",
-		"E AndroidRuntime: Process: dev.pinky.crashtest, PID: 8566",
+		"E AndroidRuntime: Process: dev.automan.crashtest, PID: 8566",
 		"E AndroidRuntime: java.lang.IllegalStateException: Crash button tapped",
-		"E AndroidRuntime: \tat dev.pinky.crashtest.Main.lambda$onCreate$1(Main.java:26)",
+		"E AndroidRuntime: \tat dev.automan.crashtest.Main.lambda$onCreate$1(Main.java:26)",
 		"W HWUI: Davey! duration=20000ms",
 		"I Empty: ",
 	}
@@ -103,7 +103,7 @@ func TestReadDropbox(t *testing.T) {
 	}
 	defer f.Close()
 	since := time.Date(2026, 11, 9, 17, 0, 0, 0, time.FixedZone("", 8*3600))
-	reports, err := readDropbox(f, "dev.pinky.crashtest", 10213, since)
+	reports, err := readDropbox(f, "dev.automan.crashtest", 10213, since)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestReadDropbox(t *testing.T) {
 		t.Fatalf("%d reports: %+v", len(reports), reports)
 	}
 	crash, native, anr := reports[0], reports[1], reports[2]
-	if crash.Kind != "crash" || crash.PID != 8566 || crash.Process != "dev.pinky.crashtest" ||
+	if crash.Kind != "crash" || crash.PID != 8566 || crash.Process != "dev.automan.crashtest" ||
 		crash.Summary != "java.lang.IllegalStateException: Crash button tapped" || !strings.Contains(crash.Text, "Main.java:26") ||
 		!crash.Time.Equal(time.Date(2026, 11, 9, 17, 58, 13, 497e6, time.FixedZone("", 8*3600))) {
 		t.Fatalf("crash %+v", crash)
@@ -143,7 +143,7 @@ func TestCrashBufferReports(t *testing.T) {
 		t.Fatalf("reports %+v", reports)
 	}
 	r := reports[0]
-	if r.PID != 8566 || r.Process != "dev.pinky.crashtest" || r.Summary != "java.lang.IllegalStateException: Crash button tapped" ||
+	if r.PID != 8566 || r.Process != "dev.automan.crashtest" || r.Summary != "java.lang.IllegalStateException: Crash button tapped" ||
 		!strings.HasPrefix(r.Text, "FATAL EXCEPTION: main\n") || !strings.Contains(r.Text, "Main.java:26") || strings.Contains(r.Text, "Davey") {
 		t.Fatalf("report %+v", r)
 	}
@@ -155,30 +155,30 @@ func TestDebuggable(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := string(b)
-	if !debuggable(out, "dev.pinky.crashtest") {
+	if !debuggable(out, "dev.automan.crashtest") {
 		t.Fatal("debug build not debuggable")
 	}
 	release := strings.ReplaceAll(out, "DEBUGGABLE ", "")
-	if debuggable(release, "dev.pinky.crashtest") {
+	if debuggable(release, "dev.automan.crashtest") {
 		t.Fatal("release build debuggable")
 	}
-	if debuggable(out, "dev.pinky") {
+	if debuggable(out, "dev.automan") {
 		t.Fatal("another package's flags")
 	}
 	// Android 10 and older write pkgFlags=.
 	old := strings.Replace(out, "    flags=[ DEBUGGABLE", "    pkgFlags=[ DEBUGGABLE", 1)
-	if old == out || !debuggable(old, "dev.pinky.crashtest") {
+	if old == out || !debuggable(old, "dev.automan.crashtest") {
 		t.Fatal("debug build with pkgFlags not debuggable")
 	}
 	// DEBUGGABLE among the private flags does not count.
-	if debuggable(strings.Replace(release, "privateFlags=[ ", "privateFlags=[ DEBUGGABLE ", 1), "dev.pinky.crashtest") {
+	if debuggable(strings.Replace(release, "privateFlags=[ ", "privateFlags=[ DEBUGGABLE ", 1), "dev.automan.crashtest") {
 		t.Fatal("private flags read as the package's flags")
 	}
 }
 
 func TestPackageUIDs(t *testing.T) {
-	m := packageUIDs("package:com.android.cts.priv.ctsshim uid:10051\r\npackage:dev.pinky.crashtest uid:10213\npackage:com.example.multi uid:10300,1010300\nnoise\n")
-	if m["dev.pinky.crashtest"] != 10213 || m["com.example.multi"] != 10300 || len(m) != 3 {
+	m := packageUIDs("package:com.android.cts.priv.ctsshim uid:10051\r\npackage:dev.automan.crashtest uid:10213\npackage:com.example.multi uid:10300,1010300\nnoise\n")
+	if m["dev.automan.crashtest"] != 10213 || m["com.example.multi"] != 10300 || len(m) != 3 {
 		t.Fatalf("uids %v", m)
 	}
 	if n, ok := parseUID("u10_a213"); !ok || n != 1010213 {

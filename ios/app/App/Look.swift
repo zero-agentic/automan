@@ -3,9 +3,9 @@ import SwiftUI
 extension L.Tone {
     var color: Color {
         switch self {
-        case .done: .pinkyGreen
+        case .done: .automanGreen
         case .stopped: .secondary
-        case .failed: .pinkyAmber
+        case .failed: .automanAmber
         }
     }
 
@@ -30,7 +30,7 @@ struct SetupStep<Content: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             ZStack {
-                Circle().fill(done ? Color.pinkyGreen : now ? Color.pinkyAccent : Color.secondary.opacity(0.25))
+                Circle().fill(done ? Color.automanGreen : now ? Color.automanAccent : Color.secondary.opacity(0.25))
                 if done {
                     Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(.white)
                 } else {
@@ -51,13 +51,13 @@ struct SetupStep<Content: View>: View {
     }
 }
 
-/// Pinky's mark: the home screen icon (Assets.xcassets, PinkyMark) with
-/// the corners iOS gives it. Decorative: the title beside it says Pinky.
-struct PinkyMark: View {
+/// Automan's mark: the home screen icon (Assets.xcassets, AutomanMark) with
+/// the corners iOS gives it. Decorative: the title beside it says Automan.
+struct AutomanMark: View {
     var size: CGFloat
 
     var body: some View {
-        Image("PinkyMark")
+        Image("AutomanMark")
             .resizable()
             .interpolation(.high)
             .frame(width: size, height: size)
@@ -66,7 +66,7 @@ struct PinkyMark: View {
     }
 }
 
-/// The task screen's title, Pinky, with the mark before it, as on Android
+/// The task screen's title, Automan, with the mark before it, as on Android
 /// (docs/notes/phone-apps-ux.md, "Look"). From iOS 26 the mark sits in the
 /// large title; once the list scrolls, the inline title is the plain
 /// navigationTitle. Before iOS 26 the toolbar has no place in the large
@@ -77,8 +77,8 @@ struct TitleWithMark: ViewModifier {
             content.toolbar {
                 ToolbarItem(placement: .largeTitle) {
                     HStack(spacing: 10) {
-                        PinkyMark(size: 34)
-                        Text(verbatim: "Pinky").font(.largeTitle.bold())
+                        AutomanMark(size: 34)
+                        Text(verbatim: "Automan").font(.largeTitle.bold())
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
@@ -87,7 +87,7 @@ struct TitleWithMark: ViewModifier {
             }
         } else {
             content.toolbar {
-                ToolbarItem(placement: .topBarLeading) { PinkyMark(size: 30) }
+                ToolbarItem(placement: .topBarLeading) { AutomanMark(size: 30) }
             }
         }
     }

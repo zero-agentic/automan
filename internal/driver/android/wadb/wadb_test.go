@@ -82,9 +82,9 @@ func TestLoadKeyKeepsTheKey(t *testing.T) {
 
 func TestAdbPublicKeyFormat(t *testing.T) {
 	k, _ := keys(t)
-	s := k.PublicKey("pinky@phone")
+	s := k.PublicKey("automan@phone")
 	b64, name, ok := strings.Cut(s, " ")
-	if !ok || name != "pinky@phone" {
+	if !ok || name != "automan@phone" {
 		t.Fatalf("public key %q has no name", s)
 	}
 	b, err := base64.StdEncoding.DecodeString(b64)
@@ -205,14 +205,14 @@ func TestPair(t *testing.T) {
 	addr, got := fakePairServer(t, "246810", srv)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	guid, err := Pair(ctx, addr, " 246810\n", cli, "pinky@test")
+	guid, err := Pair(ctx, addr, " 246810\n", cli, "automan@test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if guid != "adb-FAKE-guid" {
 		t.Fatalf("guid %q", guid)
 	}
-	if k := <-got; k != cli.PublicKey("pinky@test") {
+	if k := <-got; k != cli.PublicKey("automan@test") {
 		t.Fatalf("server got key %q", k)
 	}
 }
@@ -222,7 +222,7 @@ func TestPairWrongCode(t *testing.T) {
 	addr, _ := fakePairServer(t, "246810", srv)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, err := Pair(ctx, addr, "111111", cli, "pinky@test")
+	_, err := Pair(ctx, addr, "111111", cli, "automan@test")
 	if !errors.Is(err, ErrWrongCode) {
 		t.Fatalf("err %v, want ErrWrongCode", err)
 	}

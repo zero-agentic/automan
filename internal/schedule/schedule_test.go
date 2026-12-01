@@ -286,7 +286,7 @@ func TestTick(t *testing.T) {
 		t.Errorf("busy too long: %+v", r)
 	}
 
-	// Pinky did not run for two days: one missed run for the four times
+	// Automan did not run for two days: one missed run for the four times
 	// (the last, and three before it), not a storm.
 	h.check = ""
 	sc.Tick(at(shanghai, "2026-11-16 09:00"), h)
@@ -380,7 +380,7 @@ func TestStore(t *testing.T) {
 	if !slices.Equal(s.Days, []int{1, 5}) || !slices.Equal(s.Times, []string{"08:00", "20:00"}) {
 		t.Errorf("not normalized: %+v", s)
 	}
-	// A run left running when Pinky stopped reads as interrupted.
+	// A run left running when Automan stopped reads as interrupted.
 	st.begin(s.ID, Run{Due: now, End: Running, Started: now})
 	st2, err := Open(path)
 	if err != nil {

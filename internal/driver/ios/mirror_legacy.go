@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // These iOS 16 images and signatures are from the same pinned mirror commit
-// as the personalized image in mirror.go. Pinky downloads only the minor
+// as the personalized image in mirror.go. Automan downloads only the minor
 // version the person requested, after they choose Download in Add phone.
 var legacyMirrorImages = [...]struct {
 	size      int64
@@ -61,11 +61,11 @@ func (p *Provider) LegacyDiskImageMirror(version string) (driver.DiskImageMirror
 	return driver.DiskImageMirror{Name: mirrorName, Image: fmt.Sprintf("iOS 16.%d DeveloperDiskImage", minor), Size: mirrorSize(files)}, true
 }
 
-// DownloadLegacyDiskImage downloads the requested image to Pinky's own
+// DownloadLegacyDiskImage downloads the requested image to Automan's own
 // folder, checking both files before they can be used to mount a phone.
 func (p *Provider) DownloadLegacyDiskImage(ctx context.Context, version string, progress func(done, total int64)) error {
 	if p.DiskImageDir == "" {
-		return errors.New("Pinky has no folder to keep the developer disk image in")
+		return errors.New("Automan has no folder to keep the developer disk image in")
 	}
 	minor, err := legacyMirrorVersion(version)
 	if err != nil {

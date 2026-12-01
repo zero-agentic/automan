@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // phone_launch with links on the background display: a web link and, with
-// PINKY_DEEP_LINK, an app's own link (a small test app built for it) each
+// AUTOMAN_DEEP_LINK, an app's own link (a small test app built for it) each
 // ask under "Installs and links", naming the link and the app, and open
-// there; a link Pinky never opens is refused before anything opens.
+// there; a link Automan never opens is refused before anything opens.
 //
-//	scripts/devlock.sh emulator-5720 env PINKY_EMULATOR=emulator-5720 PINKY_TEST_PIN=1234 PINKY_DEEP_LINK=pinkytest://order/42 /tmp/pinky-gw/gateway.test -test.run TestEmulatorLinks -test.v
+//	scripts/devlock.sh emulator-5720 env AUTOMAN_EMULATOR=emulator-5720 AUTOMAN_TEST_PIN=1234 AUTOMAN_DEEP_LINK=automantest://order/42 /tmp/automan-gw/gateway.test -test.run TestEmulatorLinks -test.v
 func TestEmulatorLinks(t *testing.T) {
 	id := emulatorID(t)
 	ctx := context.Background()
@@ -45,7 +45,7 @@ func TestEmulatorLinks(t *testing.T) {
 	if err := g.SetBackground(id, true); err != nil {
 		t.Fatal(err)
 	}
-	s := g.OpenSession(AgentInfo{Name: "Pinky emulator test"})
+	s := g.OpenSession(AgentInfo{Name: "Automan emulator test"})
 	defer s.Close()
 	if res := s.Connect(ctx, ConnectRequest{Call: Call{Device: id}, Task: "Links"}); res.IsError() {
 		t.Fatalf("connect: %+v", res)
@@ -54,9 +54,9 @@ func TestEmulatorLinks(t *testing.T) {
 		t.Skipf("not on a background display: %q", d.StatusLine)
 	}
 
-	links := []struct{ link, pkg, name string }{{"https://example.com/?from=pinky", "com.android.chrome", "Chrome"}}
-	if l := os.Getenv("PINKY_DEEP_LINK"); l != "" {
-		links = append(links, struct{ link, pkg, name string }{l, "cc.pinky.linktest", "Link Test"})
+	links := []struct{ link, pkg, name string }{{"https://example.com/?from=automan", "com.android.chrome", "Chrome"}}
+	if l := os.Getenv("AUTOMAN_DEEP_LINK"); l != "" {
+		links = append(links, struct{ link, pkg, name string }{l, "cc.automan.linktest", "Link Test"})
 	}
 	for _, l := range links {
 		adbShell(t, id, "am", "force-stop", l.pkg)

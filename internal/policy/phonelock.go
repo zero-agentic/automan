@@ -3,7 +3,7 @@ package policy
 import (
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // The phone's own passcode is never typed, whatever the person allows:
@@ -11,7 +11,7 @@ import (
 // asks the person, but never where the field may take the passcode that
 // unlocks the phone. That is the lock screen, the system's own prompts for
 // the passcode (iOS's "Enter iPhone Passcode" over an app, Android's
-// "Confirm your PIN") and the settings that change it. Pinky's unlock from
+// "Confirm your PIN") and the settings that change it. Automan's unlock from
 // the computer (gateway.Unlock) enters a PIN the person saved, never one
 // an agent gives.
 

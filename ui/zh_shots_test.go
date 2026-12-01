@@ -13,23 +13,23 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/internal/update"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/internal/update"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // TestChineseScreenshots draws every screen in Simplified Chinese into
-// $PINKY_SCREENSHOTS_ZH, to look for text that is cut or overflows. Tests
+// $AUTOMAN_SCREENSHOTS_ZH, to look for text that is cut or overflows. Tests
 // have no video, so the mirrors show stills of the fake's test source and
-// of a demo phone's drawn app. PINKY_SCREENSHOTS_DARK=1 draws the dark
+// of a demo phone's drawn app. AUTOMAN_SCREENSHOTS_DARK=1 draws the dark
 // appearance too.
 func TestChineseScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS_ZH")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS_ZH")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
 	}
 	inLanguage(t, "zh-Hans")
 	_, devs := demo.World()
@@ -58,7 +58,7 @@ func TestChineseScreenshots(t *testing.T) {
 		return img
 	}
 	themes := []bool{false}
-	if os.Getenv("PINKY_SCREENSHOTS_DARK") != "" {
+	if os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != "" {
 		themes = append(themes, true)
 	}
 	write := func(name string, dark bool, img image.Image) {
@@ -235,13 +235,13 @@ func TestChineseScreenshots(t *testing.T) {
 }
 
 // TestChineseUpdateScreenshots draws the update screens in Simplified
-// Chinese into $PINKY_SCREENSHOTS_ZH: the update card, its notes, the
+// Chinese into $AUTOMAN_SCREENSHOTS_ZH: the update card, its notes, the
 // download, the companion's automatic update, What's new, Settings ›
 // Advanced › Updates and the confirmation.
 func TestChineseUpdateScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS_ZH")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS_ZH")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
 	}
 	inLanguage(t, "zh-Hans")
 	ut := newUpdateTest(t, fakeapi.Companion)
@@ -294,12 +294,12 @@ func TestChineseUpdateScreenshots(t *testing.T) {
 	shot("whats-new")
 }
 
-// TestChineseTelemetryScreenshots draws Settings › Privacy, What Pinky
-// shares and Send feedback in Simplified Chinese into $PINKY_SCREENSHOTS_ZH.
+// TestChineseTelemetryScreenshots draws Settings › Privacy, What Automan
+// shares and Send feedback in Simplified Chinese into $AUTOMAN_SCREENSHOTS_ZH.
 func TestChineseTelemetryScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS_ZH")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS_ZH")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
 	}
 	inLanguage(t, "zh-Hans")
 	ta := newTelApp(t, &reports{})

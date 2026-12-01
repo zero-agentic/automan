@@ -11,22 +11,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
 	"github.com/danielpaulus/go-ios/ios/syslog"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// TestIdleLogProbe reads the phone's syslog for PINKY_LOGSECS seconds and
-// prints only the lines holding one of PINKY_LOGKEYS (comma-separated; by
+// TestIdleLogProbe reads the phone's syslog for AUTOMAN_LOGSECS seconds and
+// prints only the lines holding one of AUTOMAN_LOGKEYS (comma-separated; by
 // default power assertions, the idle timer and the display services), for
-// what keeps a phone awake. Run it beside TestWDAStopDevice. PINKY_LOGPROBE=1.
+// what keeps a phone awake. Run it beside TestWDAStopDevice. AUTOMAN_LOGPROBE=1.
 func TestIdleLogProbe(t *testing.T) {
-	if os.Getenv("PINKY_LOGPROBE") == "" {
-		t.Skip("PINKY_LOGPROBE not set")
+	if os.Getenv("AUTOMAN_LOGPROBE") == "" {
+		t.Skip("AUTOMAN_LOGPROBE not set")
 	}
 	secs := 60
-	fmt.Sscan(os.Getenv("PINKY_LOGSECS"), &secs)
-	e, err := findEntry(os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_WIFI") != "")
+	fmt.Sscan(os.Getenv("AUTOMAN_LOGSECS"), &secs)
+	e, err := findEntry(os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_WIFI") != "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +35,8 @@ func TestIdleLogProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.AfterFunc(time.Duration(secs)*time.Second, func() { c.Close() })
-	keys := strings.Split(os.Getenv("PINKY_LOGKEYS"), ",")
-	if os.Getenv("PINKY_LOGKEYS") == "" {
+	keys := strings.Split(os.Getenv("AUTOMAN_LOGKEYS"), ",")
+	if os.Getenv("AUTOMAN_LOGKEYS") == "" {
 		keys = []string{"powerd", "assertion", "idle", "dtremotedisplay", "dtuhid", "backlight", "autolock", "auto-lock", "lockscreen", "dimm"}
 	}
 	for {
@@ -59,15 +59,15 @@ func TestIdleLogProbe(t *testing.T) {
 
 // TestWDAStopDevice starts the helper's test the way a task connection
 // does, then stops it and lists the runner's processes afterwards through
-// a tunnel of its own. PINKY_STOPMODE=old stops it as Pinky did before
+// a tunnel of its own. AUTOMAN_STOPMODE=old stops it as Automan did before
 // (cancel, wait 5 s, close the tunnel); anything else uses stop. Either
-// way the test ends any runner left. PINKY_WDASTOP=1.
+// way the test ends any runner left. AUTOMAN_WDASTOP=1.
 func TestWDAStopDevice(t *testing.T) {
-	if os.Getenv("PINKY_WDASTOP") == "" {
-		t.Skip("PINKY_WDASTOP not set")
+	if os.Getenv("AUTOMAN_WDASTOP") == "" {
+		t.Skip("AUTOMAN_WDASTOP not set")
 	}
-	id := os.Getenv("PINKY_DEVICE")
-	wifi := os.Getenv("PINKY_WIFI") != ""
+	id := os.Getenv("AUTOMAN_DEVICE")
+	wifi := os.Getenv("AUTOMAN_WIFI") != ""
 	conn := "usb"
 	if wifi {
 		conn = "wifi"
@@ -107,7 +107,7 @@ func TestWDAStopDevice(t *testing.T) {
 	}
 	t.Logf("running: runner pids %v", pids())
 	start := time.Now()
-	if os.Getenv("PINKY_STOPMODE") == "old" {
+	if os.Getenv("AUTOMAN_STOPMODE") == "old" {
 		d.c.deleteSession(ctx)
 		s.run.cancel()
 		select {
@@ -137,14 +137,14 @@ func TestWDAStopDevice(t *testing.T) {
 
 // TestRunnerProcsProbe lists the phone's processes that look like a test
 // runner (XCTest, WebDriverAgent, a .xctrunner bundle) without starting or
-// stopping anything. PINKY_PSPROBE=1.
+// stopping anything. AUTOMAN_PSPROBE=1.
 func TestRunnerProcsProbe(t *testing.T) {
-	if os.Getenv("PINKY_PSPROBE") == "" {
-		t.Skip("PINKY_PSPROBE not set")
+	if os.Getenv("AUTOMAN_PSPROBE") == "" {
+		t.Skip("AUTOMAN_PSPROBE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	l, err := dialLink(ctx, os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_WIFI") != "")
+	l, err := dialLink(ctx, os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_WIFI") != "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,13 +168,13 @@ func TestRunnerProcsProbe(t *testing.T) {
 }
 
 // TestAppByPathProbe names the installed app whose bundle path holds
-// PINKY_APPDIR (a container UUID). PINKY_APPDIR=<uuid>.
+// AUTOMAN_APPDIR (a container UUID). AUTOMAN_APPDIR=<uuid>.
 func TestAppByPathProbe(t *testing.T) {
-	dir := os.Getenv("PINKY_APPDIR")
+	dir := os.Getenv("AUTOMAN_APPDIR")
 	if dir == "" {
-		t.Skip("PINKY_APPDIR not set")
+		t.Skip("AUTOMAN_APPDIR not set")
 	}
-	e, err := findEntry(os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_WIFI") != "")
+	e, err := findEntry(os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_WIFI") != "")
 	if err != nil {
 		t.Fatal(err)
 	}

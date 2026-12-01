@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The tasks that ended, newest first, by day, 20 at a time: Activity, as
-/// the Android app and desktop Pinky have it.
+/// the Android app and desktop Automan have it.
 struct ActivityView: View {
     @EnvironmentObject var m: AppModel
     @State private var tasks: [PastTask] = []

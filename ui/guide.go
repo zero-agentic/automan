@@ -5,12 +5,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 )
 
 // A list of steps the person goes through, such as Add phone › iPhone's:
 // each step a number (a check once done) and a title, and under the step
-// the person is at, what to do, what Pinky waits for, or why it is stuck.
+// the person is at, what to do, what Automan waits for, or why it is stuck.
 
 // guideState is where a step stands.
 type guideState int
@@ -70,7 +70,7 @@ func guideNote(c *mg.Context, s string) {
 	mg.Text(c, s).FontSize(fsCaption).TextColor(pal(c).ink3)
 }
 
-// guideWaiting is a spinner and what Pinky waits for.
+// guideWaiting is a spinner and what Automan waits for.
 func guideWaiting(c *mg.Context, s string) {
 	mg.Row(c).Gap(8).AlignItems(mg.Center).Role(mg.RoleStatus).Children(func() {
 		spinner(c)

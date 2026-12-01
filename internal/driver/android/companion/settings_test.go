@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 const mika = "com.wangzan101.mika/.a11y.MikaAccessibilityService"
@@ -125,7 +125,7 @@ func TestDisableRestoresExactTextAfterRewrite(t *testing.T) {
 func TestDisableAfterServiceTurnedItselfOff(t *testing.T) {
 	p := newFakePhone(t)
 	c := enableDisable(t, p)
-	// disableSelf() persists the list without Pinky: an empty string.
+	// disableSelf() persists the list without Automan: an empty string.
 	p.settings[settingKey] = ""
 	if err := c.Disable(context.Background()); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func ignoredChange(t *testing.T, what string, err error, took time.Duration) {
 	if errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("%s: the error wraps context.DeadlineExceeded: %v", what, err)
 	}
-	for _, want := range []string{"did not keep Pinky's entry", "by hand"} {
+	for _, want := range []string{"did not keep Automan's entry", "by hand"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: no %q in %q", what, want, err)
 		}
@@ -259,7 +259,7 @@ func TestEnableOnAPhoneThatIgnoresTheChange(t *testing.T) {
 	}
 }
 
-// Android stores the list without Pinky's entry: the same at once, and
+// Android stores the list without Automan's entry: the same at once, and
 // Enable puts the setting back as it was.
 func TestEnableWhenThePhoneDropsTheEntry(t *testing.T) {
 	p := newFakePhone(t)
@@ -304,7 +304,7 @@ func TestComponentNames(t *testing.T) {
 			t.Errorf("isOurs(%q) = false", s)
 		}
 	}
-	for _, s := range []string{mika, "app.pinky.companion/.Other", "app.pinky.companionx/.PinkyAccessibilityService", ""} {
+	for _, s := range []string{mika, "app.automan.companion/.Other", "app.automan.companionx/.AutomanAccessibilityService", ""} {
 		if New(nil).isOurs(s) {
 			t.Errorf("isOurs(%q) = true", s)
 		}

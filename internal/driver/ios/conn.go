@@ -71,7 +71,7 @@ func dialLinkEntryMTU(ctx context.Context, base goios.DeviceEntry, mtu int) (*li
 // it: closed at once, the connection sometimes ended first, and the phone
 // logged "Device must renegotiate TLS" and kept the tunnel as a legacy
 // peer's ("Invalid or missing remote device connection version flags").
-// On such a tunnel cryptexd never read the developer disk image Pinky sent
+// On such a tunnel cryptexd never read the developer disk image Automan sent
 // (iOS 27.0.1, 2026-11-08). Once taken, the announcement outlasts the
 // connection.
 var rsdLinger = 2 * time.Second

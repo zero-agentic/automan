@@ -3,7 +3,7 @@
 // a key Wireless debugging already paired (wadbctl pair), opens a virtual
 // display through the local driver, starts an app there, reads it, taps it,
 // counts its video and closes it. Run it on the phone (adb push, then adb
-// shell, whose uid Pinky's service accepts) while the service is on.
+// shell, whose uid Automan's service accepts) while the service is on.
 //
 //	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o bgcheck ./internal/driver/android/local/cmd/bgcheck
 //	adb shell /data/local/tmp/bgcheck -key /data/local/tmp/wadb -port 41889
@@ -17,18 +17,18 @@ import (
 	"os"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/local"
-	"github.com/DIYgod/pinky/internal/driver/android/wadb"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/local"
+	"github.com/zero-agentic/automan/internal/driver/android/wadb"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 var (
 	keyDir = flag.String("key", "", "directory holding the paired key (adbkey.pem)")
 	port   = flag.Int("port", 0, "Wireless debugging's port")
 	app    = flag.String("app", "com.android.settings", "app to start on the display")
-	dev    = flag.Bool("dev", false, "use the development build of Pinky's app")
+	dev    = flag.Bool("dev", false, "use the development build of Automan's app")
 )
 
 func main() {
@@ -49,11 +49,11 @@ func run(ctx context.Context) error {
 	if *keyDir == "" || *port == 0 {
 		return errors.New("-key and -port are needed")
 	}
-	pinky := companion.Release
+	automan := companion.Release
 	if *dev {
-		pinky = companion.Dev
+		automan = companion.Dev
 	}
-	m := wadb.NewManager(*keyDir, "Pinky", nil)
+	m := wadb.NewManager(*keyDir, "Automan", nil)
 	if err := m.SetPort(*port); err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer m.Close()
-	p := local.NewProvider(pinky)
+	p := local.NewProvider(automan)
 	p.SetShell(m)
 	t0 := time.Now()
 	dd, err := p.Open(ctx, local.ID)

@@ -9,9 +9,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/webapproval"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/webapproval"
 )
 
 // WebApprovals lets the person answer approvals in a browser on their
@@ -26,7 +26,7 @@ type WebApprovals interface {
 	// Requests are the browsers waiting for the person to allow them.
 	Requests() []webapproval.Request
 	// Allow adds a request's browser; device is the phone connected to
-	// Pinky it runs on, "" for another device.
+	// Automan it runs on, "" for another device.
 	Allow(id, device string) error
 	Deny(id string)
 	// Phones are the browsers that may answer approvals.
@@ -118,7 +118,7 @@ type webApprovalsPick struct {
 // runs on another device; a device id is never empty.
 const webApprovalsOther = "\x00other"
 
-// webApprovalsPicks are the phones connected to Pinky, then Another
+// webApprovalsPicks are the phones connected to Automan, then Another
 // device; labels are told apart when two phones share a name.
 func (a *app) webApprovalsPicks() []webApprovalsPick {
 	var out []webApprovalsPick

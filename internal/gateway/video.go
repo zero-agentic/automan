@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/recording"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/recording"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Screen recordings: one MP4 per task, remuxed without re-encoding from
@@ -490,7 +490,7 @@ func (v *taskVideo) write(vp vpacket, codec driver.Codec) {
 			v.w, err = recording.Create(path, codec)
 		}
 		// Create makes the folder, and the file comes only with the first
-		// key frame: a chosen folder Pinky may not write in (no permission,
+		// key frame: a chosen folder Automan may not write in (no permission,
 		// a read-only disk) shows now, and the history folder takes the
 		// recording instead.
 		if chosen && err == nil {
@@ -498,7 +498,7 @@ func (v *taskVideo) write(vp vpacket, codec driver.Codec) {
 		}
 		var perr *fs.PathError
 		if chosen && errors.As(err, &perr) {
-			g.log.Warn("screen recording: the recordings folder cannot be written; recording in Pinky's folder", "task", v.t.id, "err", err)
+			g.log.Warn("screen recording: the recordings folder cannot be written; recording in Automan's folder", "task", v.t.id, "err", err)
 			v.w, err = recording.Create(hist, codec)
 		}
 		if err != nil {
@@ -701,7 +701,7 @@ func (g *Gateway) SetRecordingsDir(dir string) error {
 	return g.store.SetRecordingsDir(dir)
 }
 
-// ErrRecordingsDirInside means a folder chosen for recordings is Pinky's
+// ErrRecordingsDirInside means a folder chosen for recordings is Automan's
 // own recordings folder or in it, also through a symbolic link.
 var ErrRecordingsDirInside = history.ErrRecordingsDirInside
 
@@ -793,7 +793,7 @@ func marksFor(view RecordingView, steps []StepView) []RecordingMark {
 
 // canCreateIn reports whether a file can be created in dir.
 func canCreateIn(dir string) error {
-	f, err := os.CreateTemp(dir, ".pinky-*")
+	f, err := os.CreateTemp(dir, ".automan-*")
 	if err != nil {
 		return err
 	}

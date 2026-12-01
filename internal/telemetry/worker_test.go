@@ -10,15 +10,15 @@ import (
 // TestAgainstTheWorker sends a real usage report and a real crash report
 // to a running telemetry Worker (worker/), for a check before deploying:
 //
-//	cd worker && wrangler d1 migrations apply pinky-telemetry --local && wrangler dev
-//	PINKY_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ./internal/telemetry
+//	cd worker && wrangler d1 migrations apply automan-telemetry --local && wrangler dev
+//	AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ./internal/telemetry
 //
 // The reports are stored; never point it at the deployed Worker
 // (worker/smoke.sh checks that one with test reports).
 func TestAgainstTheWorker(t *testing.T) {
-	url := os.Getenv("PINKY_TELEMETRY_TEST_URL")
+	url := os.Getenv("AUTOMAN_TELEMETRY_TEST_URL")
 	if url == "" {
-		t.Skip("set PINKY_TELEMETRY_TEST_URL to a Worker run with wrangler dev")
+		t.Skip("set AUTOMAN_TELEMETRY_TEST_URL to a Worker run with wrangler dev")
 	}
 	t.Setenv("DO_NOT_TRACK", "")
 	dir := t.TempDir()

@@ -1,4 +1,4 @@
-// Command iosctl drives Pinky's iOS driver by hand, for debugging.
+// Command iosctl drives Automan's iOS driver by hand, for debugging.
 //
 //	iosctl devices
 //	iosctl mux
@@ -10,19 +10,19 @@
 //	iosctl [-udid U] type TEXT [-append] [-submit]
 //	iosctl [-udid U] screen|wake
 //	iosctl [-udid U] unlock < passcode-file
-//	iosctl [-udid U] stream [-seconds 10] [-out /tmp/pinky-stream.hevc]
+//	iosctl [-udid U] stream [-seconds 10] [-out /tmp/automan-stream.hevc]
 //	iosctl [-udid U] latency [-n 6] [-vertical]
-//	iosctl [-udid U] screenshot [-out /tmp/pinky-shot.png]
+//	iosctl [-udid U] screenshot [-out /tmp/automan-shot.png]
 //	iosctl [-udid U] launch APP
 //	iosctl [-udid U] apps
 //	iosctl [-udid U] locked
-//	iosctl [-udid U] orient [-out /tmp/pinky-orient] [-seconds 3]
+//	iosctl [-udid U] orient [-out /tmp/automan-orient] [-seconds 3]
 //	iosctl -wda http://127.0.0.1:8100 [-mjpeg http://127.0.0.1:9100] observe|tap|...
 //	iosctl -udid U -connection wda|coredevice|auto observe|tap|...|unlock
 //
 // Coordinates are screenshot pixels (1125x2436 on an iPhone 13 mini).
 // Without -udid it uses the only connected iPhone. An iPhone below iOS 27
-// opens the way Pinky would open it (WebDriverAgent or the accessibility
+// opens the way Automan would open it (WebDriverAgent or the accessibility
 // inspector), and takes the commands every path has: observe, tap, swipe,
 // key, type, screenshot, stream, launch, apps. -wda talks to a
 // WebDriverAgent server directly, such as one on the iOS Simulator. Hold
@@ -43,16 +43,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	pios "github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/screen"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	pios "github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func main() {
 	udid := flag.String("udid", "", "device UDID (default: the only iPhone)")
 	flag.StringVar(&wdaURL, "wda", "", "use the WebDriverAgent server at this URL (a simulator)")
-	flag.StringVar(&connection, "connection", "", "connect this way: auto, coredevice or wda (default: as Pinky would)")
+	flag.StringVar(&connection, "connection", "", "connect this way: auto, coredevice or wda (default: as Automan would)")
 	flag.StringVar(&mjpegURL, "mjpeg", "", "its MJPEG server's URL, for stream")
 	flag.Usage = usage
 	flag.Parse()
@@ -98,7 +98,7 @@ commands:
                                 what the phone says about its orientation: the
                                 display info, the app's frame, a few elements,
                                 Observe's screen, and a screenshot and video in
-                                DIR (keep it under /tmp/pinky-*)
+                                DIR (keep it under /tmp/automan-*)
 `)
 }
 
@@ -245,7 +245,7 @@ func run(ctx context.Context, cmd, udid string, args []string) error {
 		return latency(ctx, d, args)
 	case "screenshot":
 		fs := flag.NewFlagSet("screenshot", flag.ContinueOnError)
-		out := fs.String("out", "/tmp/pinky-shot.png", "output file")
+		out := fs.String("out", "/tmp/automan-shot.png", "output file")
 		if err := fs.Parse(args); err != nil {
 			return err
 		}
@@ -361,7 +361,7 @@ func generic(ctx context.Context, d driver.Device, cmd string, args []string) er
 		return d.Type(ctx, text[0], opt)
 	case "screenshot":
 		fs := flag.NewFlagSet("screenshot", flag.ContinueOnError)
-		out := fs.String("out", "/tmp/pinky-shot.png", "output file")
+		out := fs.String("out", "/tmp/automan-shot.png", "output file")
 		if err := fs.Parse(args); err != nil {
 			return err
 		}
@@ -618,7 +618,7 @@ func observe(ctx context.Context, d *pios.Device, args []string) error {
 func stream(ctx context.Context, d *pios.Device, args []string) error {
 	fs := flag.NewFlagSet("stream", flag.ContinueOnError)
 	secs := fs.Int("seconds", 10, "how long to receive")
-	out := fs.String("out", "", "write Annex B video here (keep it under /tmp/pinky-*)")
+	out := fs.String("out", "", "write Annex B video here (keep it under /tmp/automan-*)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -732,7 +732,7 @@ func latency(ctx context.Context, d *pios.Device, args []string) error {
 // frames each one uses.
 func orient(ctx context.Context, d *pios.Device, args []string) error {
 	fs := flag.NewFlagSet("orient", flag.ContinueOnError)
-	out := fs.String("out", "/tmp/pinky-orient", "folder for the screenshot and the video")
+	out := fs.String("out", "/tmp/automan-orient", "folder for the screenshot and the video")
 	secs := fs.Int("seconds", 3, "seconds of video")
 	if err := fs.Parse(args); err != nil {
 		return err

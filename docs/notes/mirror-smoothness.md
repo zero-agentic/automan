@@ -1,6 +1,6 @@
 # Mirror smoothness
 
-How smoothly a phone's live picture reaches Pinky's mirror, measured on 2026-11-09 against Device MCP's claims, what was fixed, and what is left as a proposal. Emulators and a Simulator first; the iPhone 13 mini and the Mi 10 Pro the same evening, with the owner's OK.
+How smoothly a phone's live picture reaches Automan's mirror, measured on 2026-11-09 against Device MCP's claims, what was fixed, and what is left as a proposal. Emulators and a Simulator first; the iPhone 13 mini and the Mi 10 Pro the same evening, with the owner's OK.
 
 Machine: Apple M4 Pro (14 cores), macOS 27.2, Homebrew FFmpeg 9.0.2, a Dell S2721QS at 60 Hz as the main display. Eight emulators of other sessions ran at the same time (load average 30 to 115), so the long tails of the gaps below are on the pessimistic side.
 
@@ -19,15 +19,15 @@ Machine: Apple M4 Pro (14 cores), macOS 27.2, Homebrew FFmpeg 9.0.2, a Dell S272
 
 ## How to measure
 
-### The stream: `pinky-mirrorbench`
+### The stream: `automan-mirrorbench`
 
-`cmd/pinky-mirrorbench` opens a phone through Pinky's own driver, as the app does, and decodes its stream with `video.Decoder` into Y′CbCr planes, as the mirror does. Run it under `scripts/devlock.sh`, like everything that touches a phone:
+`cmd/automan-mirrorbench` opens a phone through Automan's own driver, as the app does, and decodes its stream with `video.Decoder` into Y′CbCr planes, as the mirror does. Run it under `scripts/devlock.sh`, like everything that touches a phone:
 
 ```sh
-scripts/devlock.sh emulator-5560 go run ./cmd/pinky-mirrorbench -android emulator-5560
-scripts/devlock.sh emulator-5560 go run ./cmd/pinky-mirrorbench -android emulator-5560 -bg
-scripts/devlock.sh <udid> go run ./cmd/pinky-mirrorbench -ios <udid>
-go run ./cmd/pinky-mirrorbench -wda http://127.0.0.1:18200 -mjpeg http://127.0.0.1:19200
+scripts/devlock.sh emulator-5560 go run ./cmd/automan-mirrorbench -android emulator-5560
+scripts/devlock.sh emulator-5560 go run ./cmd/automan-mirrorbench -android emulator-5560 -bg
+scripts/devlock.sh <udid> go run ./cmd/automan-mirrorbench -ios <udid>
+go run ./cmd/automan-mirrorbench -wda http://127.0.0.1:18200 -mjpeg http://127.0.0.1:19200
 ```
 
 `-bg` measures the background display an agent works on, with Settings on it. `-v` prints every drag and `-json` the summary as JSON. For Android, `-max-fps`, `-bitrate`, `-max-size` and `-codec` try other scrcpy settings.
@@ -48,20 +48,20 @@ Reported numbers are medians over the drags. The bench does not paint; the paint
 
 ### The client's painting
 
-A second Pinky, built from the branch, run beside the owner's with its own home and only the emulator:
+A second Automan, built from the branch, run beside the owner's with its own home and only the emulator:
 
 ```sh
-PINKY_HOME=/tmp/pinky-pb PINKY_DEVICES=emulator-5700 USBMUXD_SOCKET_ADDRESS=127.0.0.1:9 \
-  DO_NOT_TRACK=1 MYGO_FRAME_STATS=all ./pinky
+AUTOMAN_HOME=/tmp/automan-pb AUTOMAN_DEVICES=emulator-5700 USBMUXD_SOCKET_ADDRESS=127.0.0.1:9 \
+  DO_NOT_TRACK=1 MYGO_FRAME_STATS=all ./automan
 ```
 
-`MYGO_FRAME_STATS=all` logs each frame (`mygo: frame N took …`). With the mirror open and its window in front (MyGo holds the frames of a window out of sight), count the frames and the process's CPU time (`ps -o time=`) over 20 s of a still screen, 20 s of `scripts/devlock.sh emulator-5700 adb -s emulator-5700 shell input swipe …` up and down, and 15 s still again. Keep `PINKY_HOME` short: the unix socket's path must fit in 104 bytes.
+`MYGO_FRAME_STATS=all` logs each frame (`mygo: frame N took …`). With the mirror open and its window in front (MyGo holds the frames of a window out of sight), count the frames and the process's CPU time (`ps -o time=`) over 20 s of a still screen, 20 s of `scripts/devlock.sh emulator-5700 adb -s emulator-5700 shell input swipe …` up and down, and 15 s still again. Keep `AUTOMAN_HOME` short: the unix socket's path must fit in 104 bytes.
 
 ## Results
 
 ### Android emulator, scrcpy
 
-`pinky-api36` (Android 16, 1080×2400, emulator 37.2.13), USB defaults: H.264, 8 Mbit/s, no frame cap.
+`automan-api36` (Android 16, 1080×2400, emulator 37.2.13), USB defaults: H.264, 8 Mbit/s, no frame cap.
 
 | | `-gpu host`, main display | `-gpu host`, background display | software (swangle), main display |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ PINKY_HOME=/tmp/pinky-pb PINKY_DEVICES=emulator-5700 USBMUXD_SOCKET_ADDRESS=127.
 | The app drew (too high, see below) | 60 to 75 fps | 61 to 74 fps | 41 to 44 fps |
 | Decode | 2.4 to 2.6 ms | | 2.9 ms |
 
-Ranges are separate runs at different loads. "The app drew" was counted with the bench's first, too long window (How to measure), so it overstates what the app drew while it moved. It was not measured again: `pinky-api36` now has a PIN set (by another session), which the bench cannot get past. The wide p95 and max in the first column come from a run while the machine's load average was over 40.
+Ranges are separate runs at different loads. "The app drew" was counted with the bench's first, too long window (How to measure), so it overstates what the app drew while it moved. It was not measured again: `automan-api36` now has a PIN set (by another session), which the bench cannot get past. The wide p95 and max in the first column come from a run while the machine's load average was over 40.
 
 scrcpy at 16 Mbit/s against the default 8 Mbit/s, two runs each, alternated:
 
@@ -175,14 +175,14 @@ Four more runs later that evening, four drags each (two in the last), `-warm 0 -
 
 Over Wi-Fi the iPhone is the least smooth source measured. It delivers 50 to 54 of its 60 frames, in bursts: a 60 Hz window misses 14 to 27%, against 4 to 10% on the emulator. A touch takes about four times as long to show as on the emulator, and now and then a second or more; the bench cannot tell whether the touch or the picture was late then. Over USB the earlier notes ([ios.md](ios.md)) saw 55 to 66 fps while moving; a cable run of the bench is still to do.
 
-Opening the stream again on the open phone took 1.05 to 1.52 s, against 0.15 to 0.43 s the first time, and once nothing came in 20 s. The mirror does this each time it opens on a phone Pinky already has open. This is the iOS driver's area and was not looked into here.
+Opening the stream again on the open phone took 1.05 to 1.52 s, against 0.15 to 0.43 s the first time, and once nothing came in 20 s. The mirror does this each time it opens on a phone Automan already has open. This is the iOS driver's area and was not looked into here.
 
 What the stream negotiates, from the code and earlier notes ([ios.md](ios.md)):
 
-- Pinky's offer uses `avcMediaStreamNegotiatorMode` 5, as go-ios, pymobiledevice3 and idevice do, with the features `FLS;SW:1;` and pixel formats 63.
+- Automan's offer uses `avcMediaStreamNegotiatorMode` 5, as go-ios, pymobiledevice3 and idevice do, with the features `FLS;SW:1;` and pixel formats 63.
 - The phone answers with HEVC Main 1136×2464, `Framerate` 60 and `RXMaxBitrate` 6 Mbit/s. Over USB it sent 55 to 66 fps at about 2.9 Mbit/s while the screen moved, well under the cap, and stopped 5 to 7 s after the screen stopped changing.
 
-So the frame rate is not limited by what Pinky asks for. Device MCP's "HEVC 4:4:4 at up to 60 Mbit/s" is mode 7 (Remote Desktop), as open-screen-sharing measured on iPadOS 27.2: mode 5 caps at 6 Mbit/s 4:2:0, mode 7 at 60 Mbit/s with HEVC RExt 4:4:4, mode 9 at 40 Mbit/s 4:2:0. Its blog shows 22 to 32 Mbit/s while scrolling, 50 to 100 KB a picture against mode 5's 5 to 13 KB. That buys sharper text and colour edges, not frames. Over Wi-Fi, where mode 5's 4 to 5 Mbit/s already arrives in bursts, ten times the bits would not make it smoother.
+So the frame rate is not limited by what Automan asks for. Device MCP's "HEVC 4:4:4 at up to 60 Mbit/s" is mode 7 (Remote Desktop), as open-screen-sharing measured on iPadOS 27.2: mode 5 caps at 6 Mbit/s 4:2:0, mode 7 at 60 Mbit/s with HEVC RExt 4:4:4, mode 9 at 40 Mbit/s 4:2:0. Its blog shows 22 to 32 Mbit/s while scrolling, 50 to 100 KB a picture against mode 5's 5 to 13 KB. That buys sharper text and colour edges, not frames. Over Wi-Fi, where mode 5's 4 to 5 Mbit/s already arrives in bursts, ten times the bits would not make it smoother.
 
 ### The client
 
@@ -245,7 +245,7 @@ In order of value:
 5. **A one-picture jitter buffer.** Showing each picture one refresh late would spread pictures that arrive in pairs, so a 60 Hz window would miss almost none, at 17 ms more latency. Not worth it at 60 fps with 120 Hz available; over Wi-Fi the iPhone's bursts are longer than one picture.
 6. **Cap a faster phone's stream at the window's refresh rate.** A 90 Hz phone sends 90 pictures a second to a 60 Hz window that shows 60. scrcpy's `max_fps` at 60 would save the phone a third of its encoding and the client a third of its decoding, with nothing lost on screen; not when the window is on a 120 Hz display. Small.
 7. **Recordings paint at 60 Hz while they play**, even through still parts (`ui/recording.go`). The same sleep would cut that. Small.
-8. **Start emulators with `-gpu host`.** A software-rendered emulator gives about 30 fps whatever the stream. Pinky does not start emulators; this belongs in the Simulators-as-phones work and the README's emulator advice.
+8. **Start emulators with `-gpu host`.** A software-rendered emulator gives about 30 fps whatever the stream. Automan does not start emulators; this belongs in the Simulators-as-phones work and the README's emulator advice.
 
 Not proposed: the emulator's gRPC stream (above) and a higher scrcpy bit rate (no frames gained on the emulator; the Mi 10 Pro used 5.8 of its 8 Mbit/s while moving).
 
@@ -255,5 +255,5 @@ Not proposed: the emulator's gRPC stream (above) and a higher scrcpy bit rate (n
 - **The Mi 10 Pro**: what changes in its status bar every 2 to 6 s, and scrcpy at 16 against 8 Mbit/s. It locks itself 2 minutes after the last touch, so start a run right after it is unlocked and check its lock state before each one.
 - **The iPhone's pictures 4 to 8 s after a drag** that moved samples by 97 to 175 levels: what changed.
 - **Proposal 2's gain**: how many trailing pictures on both phones lie within a few levels of the last one handed over, over every sample, not only the bench's grid.
-- **The mirror's painting with a real phone**, in a Pinky built from the branch: how soon it stops after the screen does.
+- **The mirror's painting with a real phone**, in a Automan built from the branch: how soon it stops after the screen does.
 - **The 120 Hz built-in display**: the fix's numbers there, and proposal 1.

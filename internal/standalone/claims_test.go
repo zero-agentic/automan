@@ -129,7 +129,7 @@ func TestClaims(t *testing.T) {
 		})
 	}
 
-	// While Pinky on a computer works, Start waits; Stop on the pill ends
+	// While Automan on a computer works, Start waits; Stop on the pill ends
 	// the computer's claim.
 	claims.computerClaims(&ComputerState{Task: "Order lunch", Stoppable: true})
 	st := sub.until("the computer's claim shows", func(s State) bool { return s.Computer != nil })

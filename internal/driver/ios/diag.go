@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Diagnostics for iosctl and device tests.

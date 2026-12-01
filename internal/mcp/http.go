@@ -21,7 +21,7 @@ const HTTPPath = "/mcp"
 const httpSessionTimeout = time.Hour
 
 // HTTP serves MCP over Streamable HTTP (round three, decision 6), for
-// agents that cannot start `pinky mcp`: on another machine, in a
+// agents that cannot start `automan mcp`: on another machine, in a
 // container, or a client that speaks only HTTP. Every request needs the
 // agent token as a bearer token. Each MCP session is one gateway session,
 // with the same first-connection approval and scopes as over stdio, under
@@ -42,7 +42,7 @@ type HTTP struct {
 	// OwnNames, when set, returns this computer's own DNS names that a
 	// tunnel on this computer may forward requests under: its tailnet
 	// name, such as "mac.tail1234.ts.net", for `tailscale serve` in front
-	// of Pinky. Set it before serving.
+	// of Automan. Set it before serving.
 	OwnNames func(ctx context.Context) []string
 }
 
@@ -69,8 +69,8 @@ func (h *HTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.authorized(r) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="pinky"`)
-		http.Error(w, "Pinky needs the agent token: send Authorization: Bearer <token>.", http.StatusUnauthorized)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="automan"`)
+		http.Error(w, "Automan needs the agent token: send Authorization: Bearer <token>.", http.StatusUnauthorized)
 		return
 	}
 	if r.Method == http.MethodGet && r.Header.Get(sessionIDHeader) == "" {
@@ -78,7 +78,7 @@ func (h *HTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// no session id to go on with POST alone, where the SDK's 400
 		// would read as a failure.
 		w.Header().Set("Allow", "POST")
-		http.Error(w, "Pinky offers a GET stream only within a session (Mcp-Session-Id); send requests with POST.", http.StatusMethodNotAllowed)
+		http.Error(w, "Automan offers a GET stream only within a session (Mcp-Session-Id); send requests with POST.", http.StatusMethodNotAllowed)
 		return
 	}
 	if base := linkBase(r); base != "" {
@@ -102,7 +102,7 @@ func (h *HTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // check, by serving it as a request to localhost. The check refuses
 // requests that reach a loopback address under another host's name, as a
 // browser sends them once a page's DNS name was rebound to 127.0.0.1; but
-// `tailscale serve` forwards requests to Pinky on 127.0.0.1 with the Host
+// `tailscale serve` forwards requests to Automan on 127.0.0.1 with the Host
 // they had, this computer's tailnet name, and cannot change it.
 //
 // Taking that one name keeps the protection: a page can make a browser

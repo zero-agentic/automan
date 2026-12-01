@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pinky's memory on this iPhone, as desktop Pinky has it in Settings ›
+/// Automan's memory on this iPhone, as desktop Automan has it in Settings ›
 /// Agents › Memory and the Android app in Settings › Memory: whether tasks
 /// use it, and every note, to add, change and delete. The notes are the
 /// core's (memory.json in its data folder), never the computer's.
@@ -27,7 +27,7 @@ struct MemoryView: View {
             Section {
                 Toggle("Use memory", isOn: $useMemory)
             } header: {
-                Text("What Pinky remembers for its tasks on this iPhone: what you told it, and ways of doing things you said yes to after a task. Nothing is kept without your yes, and never passwords, codes, card or ID numbers, or addresses. Pinky on a computer keeps its own.")
+                Text("What Automan remembers for its tasks on this iPhone: what you told it, and ways of doing things you said yes to after a task. Nothing is kept without your yes, and never passwords, codes, card or ID numbers, or addresses. Automan on a computer keeps its own.")
                     .textCase(nil).font(.footnote).padding(.bottom, 8)
             } footer: {
                 Text("Tasks read these notes and may suggest new ones. Turned off, the notes stay until you delete them.")
@@ -59,7 +59,7 @@ struct MemoryView: View {
                 if let problem {
                     Text(verbatim: problem).foregroundStyle(.red)
                 } else if notes.isEmpty {
-                    Text("Nothing yet. After a task, Pinky may suggest something to remember; you decide.")
+                    Text("Nothing yet. After a task, Automan may suggest something to remember; you decide.")
                 }
             }
         }
@@ -74,10 +74,10 @@ struct MemoryView: View {
                 }
             }
         }
-        .confirmationDialog("Delete all of Pinky's memory?", isPresented: $confirmAll, titleVisibility: .visible) {
+        .confirmationDialog("Delete all of Automan's memory?", isPresented: $confirmAll, titleVisibility: .visible) {
             Button("Delete All", role: .destructive) { Task { await run(["cmd": "memory_delete_all"]) } }
         } message: {
-            Text("Every note on this iPhone is deleted. Pinky on a computer keeps its own.")
+            Text("Every note on this iPhone is deleted. Automan on a computer keeps its own.")
         }
     }
 
@@ -89,7 +89,7 @@ struct MemoryView: View {
             problem = nil
         case .failure(let r):
             problem = r.code == "no_device" ? L.refused("no_device", nil)
-                : String(localized: "Couldn't read the memory. Pinky may still be starting.", comment: "Memory: the notes could not be read")
+                : String(localized: "Couldn't read the memory. Automan may still be starting.", comment: "Memory: the notes could not be read")
         }
     }
 
@@ -161,7 +161,7 @@ private struct NoteEditor: View {
 }
 
 /// The ended task's question: whether to remember each note it suggested,
-/// as desktop Pinky and the Android app ask under how a task ended.
+/// as desktop Automan and the Android app ask under how a task ended.
 struct SuggestionsView: View {
     @EnvironmentObject var m: AppModel
     let list: [Suggestion]
@@ -177,7 +177,7 @@ struct SuggestionsView: View {
                         Text(verbatim: L.memorySource(kind: s.kind, app: s.app)).font(.footnote).foregroundStyle(.secondary)
                         Spacer()
                         if s.kept == true {
-                            Text("Remembered").font(.footnote).foregroundStyle(Color.pinkyGreen)
+                            Text("Remembered").font(.footnote).foregroundStyle(Color.automanGreen)
                         } else if s.dropped == true {
                             Text("Not remembered").font(.footnote).foregroundStyle(.secondary)
                         } else {

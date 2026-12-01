@@ -2,7 +2,7 @@
 
 package standalone
 
-import "github.com/DIYgod/pinky/internal/gateway"
+import "github.com/zero-agentic/automan/internal/gateway"
 
 // On the iPhone the screens get the gateway's English only (shown.go says
 // why): no catalogs are linked into the network extension until its app

@@ -1,10 +1,10 @@
-// Package local drives the Android phone Pinky itself runs on, through the
+// Package local drives the Android phone Automan itself runs on, through the
 // Android app's accessibility service (android/companion) over its local
 // socket: no adb and no computer. Taps, swipes and long presses are
 // gestures the service dispatches, keys are its global actions, text goes
 // in with set_text and pictures come from its screenshots.
 //
-// Pinky's Go core on the phone (internal/standalone/libcore) uses it; see
+// Automan's Go core on the phone (internal/standalone/libcore) uses it; see
 // docs/notes/android-app.md and docs/notes/standalone-phone.md,
 // "Prototype results (Android)".
 package local
@@ -24,16 +24,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // ID is the one phone's id: the phone the core runs on.
 const ID = "this-phone"
 
-// ErrOwnUI means the service refused input that would land on Pinky's own
-// controls: an approval, the Working pill or Pinky's own screen. Nothing
+// ErrOwnUI means the service refused input that would land on Automan's own
+// controls: an approval, the Working pill or Automan's own screen. Nothing
 // was done. It counts as driver.ErrUnsupported, which the gateway reports
 // as an action that was not done, never as one that may have happened.
 var ErrOwnUI error = ownUIError{}
@@ -41,7 +41,7 @@ var ErrOwnUI error = ownUIError{}
 type ownUIError struct{}
 
 func (ownUIError) Error() string {
-	return "it would press Pinky's own controls, which only the person may use"
+	return "it would press Automan's own controls, which only the person may use"
 }
 
 func (ownUIError) Is(target error) bool { return target == driver.ErrUnsupported }
@@ -72,7 +72,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 	if err != nil {
 		return []driver.Info{{
 			ID: ID, Platform: driver.Android, Name: "This phone", Backend: "accessibility",
-			State: driver.StateNeedsSetup, Detail: "Turn on Pinky in Accessibility settings.",
+			State: driver.StateNeedsSetup, Detail: "Turn on Automan in Accessibility settings.",
 		}}, nil
 	}
 	return []driver.Info{d.Info()}, nil
@@ -176,7 +176,7 @@ func (d *Device) Observe(ctx context.Context, opt driver.ObserveOptions) (*scree
 	return s, nil
 }
 
-// agentScreen is the screen the agent reads from t. Pinky's own controls
+// agentScreen is the screen the agent reads from t. Automan's own controls
 // over other apps (the Working pill, an approval card) are left out, and
 // what they cover counts as covered: the agent never sees them to press
 // them. They hide nothing of the app below, so the screen reads the same
@@ -201,7 +201,7 @@ func agentScreen(t *companion.Tree, pkg string) *screen.Screen {
 	return s
 }
 
-// ownRects is what one of Pinky's own windows covers: its touchable
+// ownRects is what one of Automan's own windows covers: its touchable
 // region when the service sent one, else its bounds.
 func ownRects(w companion.Window) []screen.Rect {
 	bs := w.Region

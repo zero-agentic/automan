@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Pinky input test"
+            android:text="Automan input test"
             android:textAppearance="@android:style/TextAppearance.DeviceDefault.Large" />
 
         <TextView
@@ -38,7 +38,7 @@
             android:labelFor="@+id/no_set_text"
             android:text="Field without ACTION_SET_TEXT" />
 
-        <app.pinky.inputtest.NoSetTextEditText
+        <app.automan.inputtest.NoSetTextEditText
             android:id="@+id/no_set_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,7 +53,7 @@
             android:labelFor="@+id/no_commit"
             android:text="Field that only takes a paste" />
 
-        <app.pinky.inputtest.NoCommitEditText
+        <app.automan.inputtest.NoCommitEditText
             android:id="@+id/no_commit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -66,7 +66,7 @@
             android:layout_marginTop="16dp"
             android:text="Chat input (custom view and InputConnection)" />
 
-        <app.pinky.inputtest.ChatInput
+        <app.automan.inputtest.ChatInput
             android:id="@+id/chat"
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -94,7 +94,7 @@
             android:layout_marginTop="16dp"
             android:text="Field that takes no text" />
 
-        <app.pinky.inputtest.DeadInput
+        <app.automan.inputtest.DeadInput
             android:id="@+id/dead"
             android:layout_width="match_parent"
             android:layout_height="56dp"

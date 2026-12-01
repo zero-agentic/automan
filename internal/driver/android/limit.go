@@ -4,19 +4,19 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
-// Limiting the driver to some phones (PINKY_DEVICES, for development while
+// Limiting the driver to some phones (AUTOMAN_DEVICES, for development while
 // other tools use the rest). The driver then touches no other device: it
 // does not even ask one what it is (deviceProps), and connects to none of
 // the others over the network. It tells a connection's phone without
 // asking it from its adb serial alone: a cable's is the phone's id, a
 // Wireless debugging connection's name holds the phone's serial, and the
 // addresses the driver connected to are kept with their phone. A phone the
-// person adds in Pinky (pairing, an address they type) and an emulator
-// Pinky starts are used too: the driver knows their connections. Any
+// person adds in Automan (pairing, an address they type) and an emulator
+// Automan starts are used too: the driver knows their connections. Any
 // other connection at an address, and an emulator another tool started,
 // stays unused unless its adb serial is one of the ids allowed.
 
@@ -77,7 +77,7 @@ func (p *Provider) knownID(e adb.DeviceEntry) string {
 }
 
 // allowConn lets the driver use the connection with this adb serial: one
-// to the phone the person is adding in Pinky.
+// to the phone the person is adding in Automan.
 func (p *Provider) allowConn(serial string) {
 	p.mu.Lock()
 	if p.only != nil {
@@ -112,5 +112,5 @@ func (p *Provider) usable(entries []adb.DeviceEntry) []adb.DeviceEntry {
 
 // errNotUsed is the error for a device the driver may not use (Limit).
 func errNotUsed(serial string) error {
-	return fmt.Errorf("android: %s is not one of the phones Pinky may use: %w", serial, driver.ErrNotFound)
+	return fmt.Errorf("android: %s is not one of the phones Automan may use: %w", serial, driver.ErrNotFound)
 }

@@ -5,16 +5,16 @@ import (
 	"fmt"
 	"net/netip"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 
-// PhoneAddrs implements driver.NetAddresser for Pinky's traffic capture
+// PhoneAddrs implements driver.NetAddresser for Automan's traffic capture
 // (docs/notes/traffic-capture.md): the address usbmuxd lists an iPhone
 // on Wi-Fi at (its NetworkAddress), which go-ios's list leaves out. A
 // phone listed on its cable only has none: the person sets its Wi-Fi
-// proxy, and Pinky knows its address once the phone is listed on Wi-Fi
+// proxy, and Automan knows its address once the phone is listed on Wi-Fi
 // too (Use over Wi-Fi in Settings › Phones).
 func (p *Provider) PhoneAddrs(ctx context.Context, id string) ([]netip.Addr, error) {
 	raw, err := readMuxList()

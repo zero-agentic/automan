@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func TestBlocked(t *testing.T) {
@@ -49,15 +49,15 @@ func TestBlocked(t *testing.T) {
 }
 
 // A blocked host is tunnelled untouched and kept only as its host, even
-// for a phone that trusts Pinky's certificate; over plain HTTP too.
+// for a phone that trusts Automan's certificate; over plain HTTP too.
 func TestProxyTunnelsBlockedHosts(t *testing.T) {
 	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("from the bank"))
 	}))
 	defer upstream.Close()
 	tp := newTestProxy(t, upstream)
-	// The phone trusts Pinky's CA and the server's own certificate: had
-	// the proxy decrypted, the certificate would be Pinky's.
+	// The phone trusts Automan's CA and the server's own certificate: had
+	// the proxy decrypted, the certificate would be Automan's.
 	pool := tp.ca.Pool()
 	pool.AddCert(upstream.Certificate())
 	c := tp.phone(pool, "example.com")
@@ -179,7 +179,7 @@ func TestLoadCA(t *testing.T) {
 	if err != nil || !bytes.Equal(a.CertDER(), b.CertDER()) || b.Renewed {
 		t.Fatalf("a second load made another authority: %v", err)
 	}
-	if !strings.HasPrefix(a.Name(), "Pinky Traffic CA ") || len(a.Fingerprint()) != 95 {
+	if !strings.HasPrefix(a.Name(), "Automan Traffic CA ") || len(a.Fingerprint()) != 95 {
 		t.Errorf("name %q fingerprint %q", a.Name(), a.Fingerprint())
 	}
 	leaf, err := a.Leaf("Api.Example.test.")
@@ -201,7 +201,7 @@ func TestLoadCA(t *testing.T) {
 	}
 }
 
-// An earlier Pinky's key file moves into the keychain, keeping the CA the
+// An earlier Automan's key file moves into the keychain, keeping the CA the
 // phones trust; later loads read it from there.
 func TestLoadCAMovesTheKeyIntoTheKeychain(t *testing.T) {
 	dir := t.TempDir()

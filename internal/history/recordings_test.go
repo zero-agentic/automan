@@ -266,10 +266,10 @@ func TestReplaceRecordingInRecordingsDir(t *testing.T) {
 	}
 }
 
-func TestRecordingsDirNotInPinkysRecordings(t *testing.T) {
+func TestRecordingsDirNotInAutomansRecordings(t *testing.T) {
 	s := openStore(t)
 	if err := s.SetRecordingsDir(filepath.Join(s.Dir(), "recordings", "mine")); err == nil {
-		t.Error("a folder in Pinky's own recordings folder was taken")
+		t.Error("a folder in Automan's own recordings folder was taken")
 	}
 }
 

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestOpenScrubsTypedSecrets: history from before scrubbedVersion, with a
@@ -117,13 +117,13 @@ func TestOpenScrubsTypedSecrets(t *testing.T) {
 
 // TestOpenClearsScrubbedSecrets: the database's files hold none of the
 // masked passwords, not even in the space SQLite freed when it rewrote the
-// steps, whether this Pinky masks them or an earlier one (version 8) did.
+// steps, whether this Automan masks them or an earlier one (version 8) did.
 func TestOpenClearsScrubbedSecrets(t *testing.T) {
 	const pw = "hunter2-Secret"
 	ctx := context.Background()
 	dir := t.TempDir()
 	inFiles := func() (n int) {
-		files, err := filepath.Glob(filepath.Join(dir, "pinky.db*"))
+		files, err := filepath.Glob(filepath.Join(dir, "automan.db*"))
 		if err != nil || len(files) == 0 {
 			t.Fatal(files, err)
 		}

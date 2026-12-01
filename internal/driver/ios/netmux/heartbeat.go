@@ -17,7 +17,7 @@ import (
 // answers each "Marco" the phone sends with "Polo"; macOS's usbmuxd, Apple's
 // on Windows and netmuxd all do. Without it the phone still answers
 // lockdown and some services (syslog_relay), but closes AMFI, the image
-// mounter and CoreDeviceProxy right after the TLS handshake, so Pinky can
+// mounter and CoreDeviceProxy right after the TLS handshake, so Automan can
 // neither check Developer Mode nor start the tunnel (iPhone 18 Pro Max, iOS
 // 27.2, on Windows, 2026-11-09: with the heartbeat answered, the same
 // requests worked at once). So the Mux keeps one for every phone it lists,

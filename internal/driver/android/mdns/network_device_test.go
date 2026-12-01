@@ -10,12 +10,12 @@ import (
 )
 
 // TestDeviceBrowse searches the real network for wireless debugging
-// services. With PINKY_DEVICE set to a phone's serial, it waits for that
+// services. With AUTOMAN_DEVICE set to a phone's serial, it waits for that
 // phone's connect service ("adb-<serial>-…"), which shows while Wireless
 // debugging is on and the phone is awake (a phone with its screen off may
 // drop mDNS questions).
 //
-//	PINKY_DEVICE=3e8be48e go test -tags device -run TestDeviceBrowse ./internal/driver/android/mdns
+//	AUTOMAN_DEVICE=3e8be48e go test -tags device -run TestDeviceBrowse ./internal/driver/android/mdns
 //
 // On macOS the test binary needs Local Network access: a binary the system
 // has not allowed sends without an error and gets nothing back, which Err
@@ -26,7 +26,7 @@ func TestDeviceBrowse(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	start := time.Now()
 	for time.Since(start) < 15*time.Second {
 		for _, s := range b.Services() {

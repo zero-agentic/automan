@@ -13,15 +13,15 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/guides"
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/guides"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestMemories(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "pinky", "memory.json")
+	path := filepath.Join(t.TempDir(), "automan", "memory.json")
 	m, err := OpenMemories(path)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestNotesBudget(t *testing.T) {
 	if c := utf8.RuneCountInString(body); c > MaxNotesChars+20 {
 		t.Fatalf("notes of %d characters", c)
 	}
-	if !strings.Contains(n, "(learned, Meituan)") || !strings.HasPrefix(n, "The person's notes for Pinky") {
+	if !strings.Contains(n, "(learned, Meituan)") || !strings.HasPrefix(n, "The person's notes for Automan") {
 		t.Fatalf("notes:\n%s", n)
 	}
 }
@@ -234,8 +234,8 @@ func TestTaskNotes(t *testing.T) {
 	if len(st.Suggested) != 2 || st.Suggested[1].App != "Calculator" || st.Suggested[1].AppID != demo.Calc || st.Suggested[1].Kind != Learned {
 		t.Fatalf("suggested: %+v", st.Suggested)
 	}
-	calc := pinkyText(t, h.api.requests()[1])
-	guide := strings.Index(calc, "Pinky's guide to Calculator")
+	calc := automanText(t, h.api.requests()[1])
+	guide := strings.Index(calc, "Automan's guide to Calculator")
 	if notes := strings.Index(calc, "<notes app=\"Calculator\">\n- The equals key is labelled equals\n</notes>"); guide < 0 || notes < guide {
 		t.Fatalf("the note about Calculator does not follow its guide:\n%s", calc)
 	}
@@ -278,9 +278,9 @@ func toolResults(h *harness) map[string]string {
 	return results
 }
 
-// pinkyText is Pinky's own text in a request's last message: the texts
+// automanText is Automan's own text in a request's last message: the texts
 // that follow its tool results, such as guides and notes.
-func pinkyText(t *testing.T, r request) string {
+func automanText(t *testing.T, r request) string {
 	t.Helper()
 	var texts []string
 	for _, b := range lastUser(t, r) {
@@ -322,7 +322,7 @@ func TestContinueWithNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f1", finishName, map[string]any{"outcome": "done", "summary": "Opened Calculator."}))
 		},
 		func(string, *http.Request) any {
-			if s := lastText(); strings.Contains(s, "<notes>") || strings.Contains(s, "Pinky's guide to") {
+			if s := lastText(); strings.Contains(s, "<notes>") || strings.Contains(s, "Automan's guide to") {
 				t.Errorf("the continued stretch sends notes or the guide again:\n%s", s)
 			}
 			return message("tool_use", 1000,
@@ -377,8 +377,8 @@ func TestContinueWithNotes(t *testing.T) {
 	}
 }
 
-// The passages of Pinky's reply the person quoted to continue a task are
-// Pinky's words, not theirs: a said note can neither quote them nor take
+// The passages of Automan's reply the person quoted to continue a task are
+// Automan's words, not theirs: a said note can neither quote them nor take
 // its numbers from them, while the words the person wrote with them count.
 func TestQuotesAreNotSaid(t *testing.T) {
 	h := newHarness(t)
@@ -421,9 +421,9 @@ func TestQuotesAreNotSaid(t *testing.T) {
 	}
 }
 
-// A task an agent hands Pinky reads the person's notes and gets guides
+// A task an agent hands Automan reads the person's notes and gets guides
 // like any other, but only the person's own messages are their words, and
-// the suggestions are for the person in Pinky, never for the agent.
+// the suggestions are for the person in Automan, never for the agent.
 func TestAgentTaskNotes(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
 	mem, _ := OpenMemories("")
@@ -486,7 +486,7 @@ func TestAgentTaskNotes(t *testing.T) {
 		t.Errorf("the guide is in the conversation %d times", n)
 	}
 
-	// The person sees the suggestions in Pinky; the agent never does.
+	// The person sees the suggestions in Automan; the agent never does.
 	st, _ := h.r.Status("pixel")
 	if len(st.Suggested) != 2 || st.Suggested[0].Text != "Likes short answers" || st.By == "" {
 		t.Fatalf("status: %+v", st)
@@ -548,7 +548,7 @@ func TestScheduledNotes(t *testing.T) {
 	if n := strings.Count(reqs[len(reqs)-1].raw, g.Body[:40]); n != 1 {
 		t.Errorf("the guide is in the conversation %d times", n)
 	}
-	if s := pinkyText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- The equals key is labelled equals\n</notes>") {
+	if s := automanText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- The equals key is labelled equals\n</notes>") {
 		t.Errorf("Calculator's notes do not follow its first screen:\n%s", s)
 	}
 	if n := strings.Count(reqs[len(reqs)-1].raw, "The equals key is labelled equals"); n != 1 {
@@ -579,7 +579,7 @@ func TestExtraNotes(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{
 		func(first string, _ *http.Request) any {
 			notes := strings.Index(first, "</notes>")
-			guide := strings.Index(first, "Pinky's guide to Calculator")
+			guide := strings.Index(first, "Automan's guide to Calculator")
 			calc := strings.Index(first, "<notes app=\"Calculator\">\n- The equals key is labelled equals\n</notes>")
 			screen := strings.Index(first, "what their phone shows right now")
 			shared := strings.Index(first, "<shared>\nAlways tips at Luigi's\n</shared>")
@@ -635,12 +635,12 @@ func TestTaskWithoutNotes(t *testing.T) {
 			t.Fatalf("a task without notes:\n%s", r.raw)
 		}
 	}
-	if s := pinkyText(t, reqs[1]); !strings.HasPrefix(s, "Pinky's guide to Calculator") {
+	if s := automanText(t, reqs[1]); !strings.HasPrefix(s, "Automan's guide to Calculator") {
 		t.Fatalf("no guide after Calculator's first screen:\n%s", s)
 	}
 }
 
-// A guide follows the first screen of its app, once a task, as Pinky's
+// A guide follows the first screen of its app, once a task, as Automan's
 // own text after the results.
 func TestGuideOnce(t *testing.T) {
 	h := newHarness(t)
@@ -669,7 +669,7 @@ func TestGuideOnce(t *testing.T) {
 		b, _ := json.Marshal(msgs[len(msgs)-1])
 		return string(b)
 	}
-	if s := last(reqs[1]); !strings.Contains(s, `"text":"Pinky's guide to Calculator`) || !strings.Contains(s, `app_guide app=\"Calculator\"`) {
+	if s := last(reqs[1]); !strings.Contains(s, `"text":"Automan's guide to Calculator`) || !strings.Contains(s, `app_guide app=\"Calculator\"`) {
 		t.Fatalf("the guide does not follow the first screen of Calculator:\n%s", s)
 	}
 	if strings.Count(reqs[3].raw, g.Body[:40]) != 1 {
@@ -727,7 +727,7 @@ func TestPromptCost(t *testing.T) {
 }
 
 // The notes a task starts with: said ones, and learned ones about no app
-// or an app Pinky cannot tell for sure, go in the first message; learned
+// or an app Automan cannot tell for sure, go in the first message; learned
 // ones about an app it can tell wait for that app's first screen.
 func TestSplitNotes(t *testing.T) {
 	list := []Memory{
@@ -848,12 +848,12 @@ func TestAppNotesBudget(t *testing.T) {
 	if !strings.Contains(body, "\n- 00 ") || !strings.Contains(body, fmt.Sprintf("\n- %02d ", lines-1)) || strings.Contains(body, fmt.Sprintf("\n- %02d ", lines)) {
 		t.Fatalf("not the newest first:\n%s", n)
 	}
-	if !strings.HasPrefix(n, `The person's notes for Pinky about "Meituan"`) || !strings.HasSuffix(n, "\n</notes>") {
+	if !strings.HasPrefix(n, `The person's notes for Automan about "Meituan"`) || !strings.HasSuffix(n, "\n</notes>") {
 		t.Fatalf("notes:\n%s", n)
 	}
 }
 
-// A learned note about an app Pinky can tell follows the first screen of
+// A learned note about an app Automan can tell follows the first screen of
 // that app, after its guide, once a task; notes about an app the task
 // never shows never go, and the others are in the first message.
 func TestAppNotesOnce(t *testing.T) {
@@ -888,7 +888,7 @@ func TestAppNotesOnce(t *testing.T) {
 	if len(reqs) != 4 {
 		t.Fatalf("%d requests", len(reqs))
 	}
-	first := pinkyText(t, reqs[0])
+	first := automanText(t, reqs[0])
 	if !strings.Contains(first, "<notes>\n- (learned, Dinely) Search dishes by name\n- (learned, Maps) Directions are in the sheet\n- Likes results rounded to two decimals\n</notes>") {
 		t.Errorf("first message:\n%s", first)
 	}
@@ -897,16 +897,16 @@ func TestAppNotesOnce(t *testing.T) {
 			t.Errorf("the first message has %q", later)
 		}
 	}
-	calc := pinkyText(t, reqs[1])
-	guide := strings.Index(calc, "Pinky's guide to Calculator")
+	calc := automanText(t, reqs[1])
+	guide := strings.Index(calc, "Automan's guide to Calculator")
 	if notes := strings.Index(calc, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n- The equals key is labelled equals\n</notes>"); guide < 0 || notes < guide {
 		t.Errorf("after Calculator's first screen:\n%s", calc)
 	}
-	if s := pinkyText(t, reqs[2]); !strings.HasPrefix(s, `The person's notes for Pinky about "Dinely"`) ||
+	if s := automanText(t, reqs[2]); !strings.HasPrefix(s, `The person's notes for Automan about "Dinely"`) ||
 		!strings.HasSuffix(s, "<notes app=\"Dinely\">\n- Reorder from the Orders tab\n</notes>") {
 		t.Errorf("after Dinely's first screen:\n%s", s)
 	}
-	if s := pinkyText(t, reqs[3]); s != "" {
+	if s := automanText(t, reqs[3]); s != "" {
 		t.Errorf("after Calculator's second screen:\n%s", s)
 	}
 	for text, want := range map[string]int{
@@ -948,7 +948,7 @@ func TestAppNotesSnapshot(t *testing.T) {
 		},
 	}
 	h.run(t, Config{}, "Open Calculator")
-	s := pinkyText(t, h.api.requests()[1])
+	s := automanText(t, h.api.requests()[1])
 	if !strings.Contains(s, "<notes app=\"Calculator\">\n- Equals is the last key\n</notes>") || strings.Contains(s, "Clear with AC") || strings.Contains(s, "Percent") {
 		t.Fatalf("after Calculator's first screen:\n%s", s)
 	}
@@ -989,7 +989,7 @@ func TestContinueAppNotes(t *testing.T) {
 	if strings.Contains(reqs[0].raw, "Clear with AC") {
 		t.Errorf("a stretch that never showed Calculator has its notes:\n%s", reqs[0].raw)
 	}
-	if s := pinkyText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n</notes>") {
+	if s := automanText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n</notes>") {
 		t.Errorf("the continued stretch's first screen is Calculator's, without its notes:\n%s", s)
 	}
 	if n := strings.Count(reqs[2].raw, "Clear with AC before a new sum"); n != 1 {
@@ -1023,8 +1023,8 @@ func TestCarriedAppNotes(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
-	s := pinkyText(t, reqs[1])
-	guide := strings.Index(s, "Pinky's guide to Calculator")
+	s := automanText(t, reqs[1])
+	guide := strings.Index(s, "Automan's guide to Calculator")
 	if notes := strings.Index(s, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n</notes>"); guide < 0 || notes < guide {
 		t.Fatalf("the continued stretch lacks what followed Calculator's screen:\n%s", s)
 	}
@@ -1034,7 +1034,7 @@ func TestCarriedAppNotes(t *testing.T) {
 	}
 }
 
-// In a task an agent hands Pinky, the reminder that the notes are the
+// In a task an agent hands Automan, the reminder that the notes are the
 // person's comes with notes that wait for their app too, and the agent's
 // summary leaves them out.
 func TestAgentTaskAppNotes(t *testing.T) {
@@ -1058,10 +1058,10 @@ func TestAgentTaskAppNotes(t *testing.T) {
 		t.Fatalf("end:\n%s", end)
 	}
 	reqs := h.api.requests()
-	if first := pinkyText(t, reqs[0]); !strings.Contains(first, agentNotes) || strings.Contains(first, "<notes") {
+	if first := automanText(t, reqs[0]); !strings.Contains(first, agentNotes) || strings.Contains(first, "<notes") {
 		t.Errorf("first message:\n%s", first)
 	}
-	if s := pinkyText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n</notes>") {
+	if s := automanText(t, reqs[1]); !strings.Contains(s, "<notes app=\"Calculator\">\n- Clear with AC before a new sum\n</notes>") {
 		t.Errorf("after Calculator's first screen:\n%s", s)
 	}
 	status, _ := a.call(t, "phone_task_status", map[string]any{"task_id": id})
@@ -1089,7 +1089,7 @@ func TestBlockedAppNotes(t *testing.T) {
 	}
 	h.run(t, Config{}, "Look at the phone")
 	raw := h.api.requests()[0].raw
-	if !strings.Contains(raw, "app: blocked app") || strings.Contains(raw, "Clear with AC") || strings.Contains(raw, "Pinky's guide to") {
+	if !strings.Contains(raw, "app: blocked app") || strings.Contains(raw, "Clear with AC") || strings.Contains(raw, "Automan's guide to") {
 		t.Fatalf("first request:\n%s", raw)
 	}
 }
@@ -1190,7 +1190,7 @@ func TestMemoryFileAppID(t *testing.T) {
 	}
 }
 
-// Notes about an app are Pinky's own text, like guides: clearing old
+// Notes about an app are Automan's own text, like guides: clearing old
 // results to save space leaves them.
 func TestClearOldKeepsNotes(t *testing.T) {
 	big := strings.Repeat("x", 40_000)

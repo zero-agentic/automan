@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const testSkill = "---\nname: pinky\ndescription: Use the phone.\n---\n\n# Pinky\n"
+const testSkill = "---\nname: automan\ndescription: Use the phone.\n---\n\n# Automan\n"
 
 // testSetup is a Setup over a home folder of the test's own: no test reads
 // or changes the person's agents.
@@ -56,9 +56,9 @@ func newTestSetup(t *testing.T) *testSetup {
 	}
 	ts.Setup = &Setup{
 		Env:    env,
-		Server: Server{Command: "/Applications/Pinky.app/Contents/MacOS/Pinky", Args: []string{"mcp"}},
+		Server: Server{Command: "/Applications/Automan.app/Contents/MacOS/Automan", Args: []string{"mcp"}},
 		Skill:  testSkill,
-		Dir:    filepath.Join(root, "pinky"),
+		Dir:    filepath.Join(root, "automan"),
 		Bundle: BundleOptions{Version: "2026.1108.9", Icon: []byte("\x89PNG")},
 	}
 	return ts
@@ -141,13 +141,13 @@ func TestConnectCursor(t *testing.T) {
 	}
 	got := ts.read(t, ".cursor/mcp.json")
 	if !strings.Contains(got, "// mine") || !strings.Contains(got, `"github": {"command": "gh"}`) ||
-		!strings.Contains(got, `"command": "/Applications/Pinky.app/Contents/MacOS/Pinky"`) {
+		!strings.Contains(got, `"command": "/Applications/Automan.app/Contents/MacOS/Automan"`) {
 		t.Errorf("mcp.json:\n%s", got)
 	}
 	if b := ts.backups(t, "cursor"); len(b) != 1 || b[0] != mine || len(res.Backups) != 1 {
 		t.Errorf("backups %q, result %+v", b, res)
 	}
-	if skill := ts.read(t, ".agents/skills/pinky/SKILL.md"); skill != testSkill {
+	if skill := ts.read(t, ".agents/skills/automan/SKILL.md"); skill != testSkill {
 		t.Errorf("skill %q", skill)
 	}
 	if st := ts.status(t, "cursor"); st.State != Connected {
@@ -166,7 +166,7 @@ func TestConnectCursor(t *testing.T) {
 	if got := ts.read(t, ".cursor/mcp.json"); got != mine {
 		t.Errorf("after Remove:\n%s\nwant\n%s", got, mine)
 	}
-	if exists(filepath.Join(ts.home, ".agents", "skills", "pinky")) {
+	if exists(filepath.Join(ts.home, ".agents", "skills", "automan")) {
 		t.Error("the skill stayed")
 	}
 	if st := ts.status(t, "cursor"); st.State != NotConnected {
@@ -199,17 +199,17 @@ func TestOutdatedEntries(t *testing.T) {
 		b, _ := json.Marshal(s)
 		return string(b)
 	}
-	gone := filepath.Join(ts.home, "Downloads", "Pinky.app", "Contents", "MacOS", "Pinky")
-	other := ts.write(t, "dev/pinky", "")
+	gone := filepath.Join(ts.home, "Downloads", "Automan.app", "Contents", "MacOS", "Automan")
+	other := ts.write(t, "dev/automan", "")
 	cases := map[string]Why{
-		`{"command": "pinky", "args": ["mcp"]}`:                       WhyCoreutils,
-		`{"command": ` + quote(gone) + `, "args": ["mcp"]}`:           WhyMissing,
-		`{"command": ` + quote(other) + `, "args": ["mcp"]}`:          WhyOtherPinky,
-		`{"command": "npx", "args": ["some-mcp"]}`:                    WhyOtherCommand,
-		`{"command": "/Applications/Pinky.app/Contents/MacOS/Pinky"}`: WhyOtherCommand,
+		`{"command": "automan", "args": ["mcp"]}`:                         WhyCoreutils,
+		`{"command": ` + quote(gone) + `, "args": ["mcp"]}`:               WhyMissing,
+		`{"command": ` + quote(other) + `, "args": ["mcp"]}`:              WhyOtherAutoman,
+		`{"command": "npx", "args": ["some-mcp"]}`:                        WhyOtherCommand,
+		`{"command": "/Applications/Automan.app/Contents/MacOS/Automan"}`: WhyOtherCommand,
 	}
 	for entry, why := range cases {
-		ts.write(t, ".codeium/windsurf/mcp_config.json", `{"mcpServers": {"pinky": `+entry+`}}`)
+		ts.write(t, ".codeium/windsurf/mcp_config.json", `{"mcpServers": {"automan": `+entry+`}}`)
 		st := ts.status(t, "windsurf")
 		if st.State != Outdated || st.Why != why {
 			t.Errorf("%s: %v, %v; want Outdated, %v", entry, st.State, st.Why, why)
@@ -221,14 +221,14 @@ func TestOutdatedEntries(t *testing.T) {
 			t.Errorf("%s, connected again: %+v", entry, st)
 		}
 	}
-	// pinkyctl on the search path works too.
-	ts.fakeCommand(t, "pinkyctl")
-	ts.write(t, ".codeium/windsurf/mcp_config.json", `{"mcpServers": {"pinky": {"command": "pinkyctl", "args": ["mcp"]}}}`)
+	// automanctl on the search path works too.
+	ts.fakeCommand(t, "automanctl")
+	ts.write(t, ".codeium/windsurf/mcp_config.json", `{"mcpServers": {"automan": {"command": "automanctl", "args": ["mcp"]}}}`)
 	if st := ts.status(t, "windsurf"); st.State != Connected {
-		t.Errorf("pinkyctl: %+v", st)
+		t.Errorf("automanctl: %+v", st)
 	}
 	// An old skill is out of date.
-	ts.write(t, ".codeium/windsurf/skills/pinky/SKILL.md", "---\nname: pinky\n---\nold\n")
+	ts.write(t, ".codeium/windsurf/skills/automan/SKILL.md", "---\nname: automan\n---\nold\n")
 	if st := ts.status(t, "windsurf"); st.State != Outdated || st.Why != WhySkill {
 		t.Errorf("old skill: %+v", st)
 	}
@@ -237,7 +237,7 @@ func TestOutdatedEntries(t *testing.T) {
 func TestClaudeCodeThroughItsCommand(t *testing.T) {
 	ts := newTestSetup(t)
 	ts.fakeCommand(t, "claude")
-	ts.write(t, ".claude.json", `{"numStartups": 3, "mcpServers": {"pinky": {"type": "stdio", "command": "pinky", "args": ["mcp"]}}}`)
+	ts.write(t, ".claude.json", `{"numStartups": 3, "mcpServers": {"automan": {"type": "stdio", "command": "automan", "args": ["mcp"]}}}`)
 	// The fake claude changes ~/.claude.json as the real one does.
 	ts.effect = func(name string, args []string) ([]byte, error) {
 		file := filepath.Join(ts.home, ".claude.json")
@@ -262,8 +262,8 @@ func TestClaudeCodeThroughItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [][]string{
-		{"claude", "mcp", "remove", "--scope", "user", "pinky"},
-		{"claude", "mcp", "add", "--scope", "user", "pinky", "--", "/Applications/Pinky.app/Contents/MacOS/Pinky", "mcp"},
+		{"claude", "mcp", "remove", "--scope", "user", "automan"},
+		{"claude", "mcp", "add", "--scope", "user", "automan", "--", "/Applications/Automan.app/Contents/MacOS/Automan", "mcp"},
 	}
 	if strings.Join(flat(ts.ran), "|") != strings.Join(flat(want), "|") {
 		t.Errorf("ran %q, want %q", ts.ran, want)
@@ -271,10 +271,10 @@ func TestClaudeCodeThroughItsCommand(t *testing.T) {
 	if st := ts.status(t, "claude-code"); st.State != Connected {
 		t.Errorf("after: %+v", st)
 	}
-	if ts.read(t, ".claude/skills/pinky/SKILL.md") != testSkill {
+	if ts.read(t, ".claude/skills/automan/SKILL.md") != testSkill {
 		t.Error("no skill")
 	}
-	if b := ts.backups(t, "claude-code"); len(b) != 1 || !strings.Contains(b[0], `"command": "pinky"`) {
+	if b := ts.backups(t, "claude-code"); len(b) != 1 || !strings.Contains(b[0], `"command": "automan"`) {
 		t.Errorf("backups %q", b)
 	}
 	ts.ran = nil
@@ -288,7 +288,9 @@ func TestClaudeCodeThroughItsCommand(t *testing.T) {
 		t.Errorf("after Remove: %+v", st)
 	}
 	// A command that fails says why, and changes nothing.
-	ts.effect = func(string, []string) ([]byte, error) { return []byte("MCP server pinky already exists"), os.ErrExist }
+	ts.effect = func(string, []string) ([]byte, error) {
+		return []byte("MCP server automan already exists"), os.ErrExist
+	}
 	if _, err := ts.Connect(context.Background(), "claude-code"); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("a failed claude mcp add: %v", err)
 	}
@@ -306,7 +308,7 @@ func TestRemoveFailsWhenSettingsCannotBeRead(t *testing.T) {
 	ts := newTestSetup(t)
 	ts.fakeCommand(t, "claude")
 	file := filepath.Join(ts.home, ".claude.json")
-	ts.write(t, ".claude.json", `{"numStartups": 3, "mcpServers": {"pinky": {"type": "stdio", "command": "pinky", "args": ["mcp"]}}}`)
+	ts.write(t, ".claude.json", `{"numStartups": 3, "mcpServers": {"automan": {"type": "stdio", "command": "automan", "args": ["mcp"]}}}`)
 	claudeCLI := func(name string, args []string) ([]byte, error) {
 		data, _ := os.ReadFile(file)
 		var out []byte
@@ -346,7 +348,7 @@ func TestCodexWithoutItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := ts.read(t, ".codex/config.toml")
-	if !strings.HasPrefix(got, mine) || !strings.Contains(got, "[mcp_servers.pinky]\ncommand = \"/Applications/Pinky.app/Contents/MacOS/Pinky\"\nargs = [\"mcp\"]\n") {
+	if !strings.HasPrefix(got, mine) || !strings.Contains(got, "[mcp_servers.automan]\ncommand = \"/Applications/Automan.app/Contents/MacOS/Automan\"\nargs = [\"mcp\"]\n") {
 		t.Errorf("config.toml:\n%s", got)
 	}
 	if st := ts.status(t, "codex"); st.State != Connected {
@@ -377,7 +379,7 @@ func TestSymlinkedSettingsStayALink(t *testing.T) {
 	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("the link became a file: %v", err)
 	}
-	if b, _ := os.ReadFile(real); !strings.Contains(string(b), "pinky") {
+	if b, _ := os.ReadFile(real); !strings.Contains(string(b), "automan") {
 		t.Errorf("the linked file: %s", b)
 	}
 }
@@ -401,16 +403,16 @@ func TestBackupsAreFew(t *testing.T) {
 
 func TestSkillOfSomeoneElseStays(t *testing.T) {
 	dir := t.TempDir()
-	other := "---\nname: pinky-notes\n---\nmine\n"
-	os.MkdirAll(filepath.Join(dir, "pinky"), 0o700)
-	os.WriteFile(filepath.Join(dir, "pinky", "SKILL.md"), []byte(other), 0o600)
+	other := "---\nname: automan-notes\n---\nmine\n"
+	os.MkdirAll(filepath.Join(dir, "automan"), 0o700)
+	os.WriteFile(filepath.Join(dir, "automan", "SKILL.md"), []byte(other), 0o600)
 	if err := installSkill(dir, testSkill); err == nil {
 		t.Error("replaced someone else's skill")
 	}
 	if err := removeSkill(dir); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "pinky", "SKILL.md")); string(b) != other {
+	if b, _ := os.ReadFile(filepath.Join(dir, "automan", "SKILL.md")); string(b) != other {
 		t.Errorf("removed someone else's skill: %q", b)
 	}
 }
@@ -448,7 +450,7 @@ func TestSharedSkillStaysWhileUsed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	skill := filepath.Join(ts.home, ".agents", "skills", "pinky", "SKILL.md")
+	skill := filepath.Join(ts.home, ".agents", "skills", "automan", "SKILL.md")
 	if _, err := ts.Remove(context.Background(), "cursor"); err != nil {
 		t.Fatal(err)
 	}
@@ -475,13 +477,13 @@ func TestClaudeDesktop(t *testing.T) {
 		t.Error("asked which app Windows opens bundles with, on macOS")
 		return Opener{}
 	}
-	// Without an entry, Connect opens Pinky's extension in Claude, which
-	// starts this Pinky, and leaves Claude's settings alone.
+	// Without an entry, Connect opens Automan's extension in Claude, which
+	// starts this Automan, and leaves Claude's settings alone.
 	res, err := ts.Connect(context.Background(), "claude-desktop")
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle := filepath.Join(ts.Dir, "Pinky.mcpb")
+	bundle := filepath.Join(ts.Dir, "Automan.mcpb")
 	if res.Opened != bundle || len(ts.ran) != 1 || strings.Join(ts.ran[0], " ") != "open -b com.anthropic.claudefordesktop "+bundle {
 		t.Fatalf("result %+v, ran %q", res, ts.ran)
 	}
@@ -508,20 +510,20 @@ func TestClaudeDesktop(t *testing.T) {
 			r.Close()
 		}
 	}
-	if man.Server.MCPConfig.Env["PINKY"] != ts.Server.Command {
+	if man.Server.MCPConfig.Env["AUTOMAN"] != ts.Server.Command {
 		t.Errorf("the bundle starts %+v", man.Server.MCPConfig)
 	}
 	// Installed in Claude: connected, as an extension only Claude removes.
-	ext := filepath.Join(data, "Claude Extensions", "local.mcpb.diygod.pinky")
+	ext := filepath.Join(data, "Claude Extensions", "local.mcpb.zero-agentic.automan")
 	os.MkdirAll(ext, 0o700)
-	os.WriteFile(filepath.Join(ext, "manifest.json"), []byte(`{"name": "pinky", "version": "2026.1108.9"}`), 0o600)
+	os.WriteFile(filepath.Join(ext, "manifest.json"), []byte(`{"name": "automan", "version": "2026.1108.9"}`), 0o600)
 	if st := ts.status(t, "claude-desktop"); st.State != Connected || !st.Extension {
 		t.Errorf("installed: %+v", st)
 	}
 	if _, err := ts.Remove(context.Background(), "claude-desktop"); !errors.Is(err, ErrExtension) {
 		t.Errorf("Remove of the extension: %v", err)
 	}
-	ts.write(t, "Library/Application Support/Claude/Claude Extensions Settings/local.mcpb.diygod.pinky.json", `{"isEnabled": false}`)
+	ts.write(t, "Library/Application Support/Claude/Claude Extensions Settings/local.mcpb.zero-agentic.automan.json", `{"isEnabled": false}`)
 	if st := ts.status(t, "claude-desktop"); st.State != Outdated || st.Why != WhyOff {
 		t.Errorf("turned off: %+v", st)
 	}
@@ -529,7 +531,7 @@ func TestClaudeDesktop(t *testing.T) {
 	// there, for when Claude opens next.
 	os.RemoveAll(filepath.Join(data, "Claude Extensions"))
 	ts.write(t, "Library/Application Support/Claude/claude_desktop_config.json",
-		"{\n  \"mcpServers\": {\n    \"pinky\": {\"command\": \"pinky\", \"args\": [\"mcp\"]}\n  },\n  \"preferences\": {}\n}\n")
+		"{\n  \"mcpServers\": {\n    \"automan\": {\"command\": \"automan\", \"args\": [\"mcp\"]}\n  },\n  \"preferences\": {}\n}\n")
 	ts.ran = nil
 	res, err = ts.Connect(context.Background(), "claude-desktop")
 	if err != nil {
@@ -588,7 +590,7 @@ func TestClaudeDesktopBundleOnWindows(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ts, asked := setup(t, tc.opener)
 			res, err := ts.Connect(context.Background(), "claude-desktop")
-			bundle := filepath.Join(ts.Dir, "Pinky.mcpb")
+			bundle := filepath.Join(ts.Dir, "Automan.mcpb")
 			if err != nil || res.ByHand != bundle || res.Opened != "" || res.Restart != RestartNone || len(ts.ran) != 0 {
 				t.Fatalf("result %+v, error %v, ran %q", res, err, ts.ran)
 			}
@@ -616,7 +618,7 @@ func TestClaudeDesktopBundleOnWindows(t *testing.T) {
 		t.Run("Claude "+tc.name, func(t *testing.T) {
 			ts, _ := setup(t, tc.opener)
 			res, err := ts.Connect(context.Background(), "claude-desktop")
-			bundle := filepath.Join(ts.Dir, "Pinky.mcpb")
+			bundle := filepath.Join(ts.Dir, "Automan.mcpb")
 			if err != nil || res.Opened != bundle || res.ByHand != "" || len(ts.ran) != 1 ||
 				strings.Join(ts.ran[0], " ") != "rundll32.exe url.dll,FileProtocolHandler "+bundle {
 				t.Fatalf("result %+v, error %v, ran %q", res, err, ts.ran)
@@ -649,7 +651,7 @@ func TestClaudeDesktopOnWindows(t *testing.T) {
 
 func TestVSCodeKeepsItsOldEntry(t *testing.T) {
 	ts := newTestSetup(t)
-	ts.write(t, "Library/Application Support/Code/User/mcp.json", "{\n  // mine\n  \"servers\": {\n    \"pinky\": {\"type\": \"stdio\", \"command\": \"pinky\", \"args\": [\"mcp\"]}\n  }\n}\n")
+	ts.write(t, "Library/Application Support/Code/User/mcp.json", "{\n  // mine\n  \"servers\": {\n    \"automan\": {\"type\": \"stdio\", \"command\": \"automan\", \"args\": [\"mcp\"]}\n  }\n}\n")
 	st := ts.status(t, "vscode")
 	if !st.Found || st.State != Outdated || !strings.HasSuffix(st.Settings, filepath.Join("Code", "User", "mcp.json")) {
 		t.Fatalf("before: %+v", st)
@@ -663,7 +665,7 @@ func TestVSCodeKeepsItsOldEntry(t *testing.T) {
 	if exists(filepath.Join(ts.home, ".copilot", "mcp-config.json")) {
 		t.Error("a second entry, in Copilot's settings")
 	}
-	// Without one, Pinky goes into Copilot's global settings.
+	// Without one, Automan goes into Copilot's global settings.
 	if _, err := ts.Remove(context.Background(), "vscode"); err != nil {
 		t.Fatal(err)
 	}
@@ -696,32 +698,32 @@ func TestWindowsSkipsAppAliases(t *testing.T) {
 
 func TestRefreshSkills(t *testing.T) {
 	ts := newTestSetup(t)
-	const old = "---\nname: pinky\n---\nold guide\n"
-	const mine = "---\nname: pinky-notes\n---\nmy own\n"
-	ts.write(t, ".claude/skills/pinky/SKILL.md", old)
-	ts.write(t, ".agents/skills/pinky/SKILL.md", old)
-	ts.write(t, ".codeium/windsurf/skills/pinky/SKILL.md", mine)
+	const old = "---\nname: automan\n---\nold guide\n"
+	const mine = "---\nname: automan-notes\n---\nmy own\n"
+	ts.write(t, ".claude/skills/automan/SKILL.md", old)
+	ts.write(t, ".agents/skills/automan/SKILL.md", old)
+	ts.write(t, ".codeium/windsurf/skills/automan/SKILL.md", mine)
 
 	files, err := ts.RefreshSkills(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
-		filepath.Join(ts.home, ".claude", "skills", "pinky", "SKILL.md"),
-		filepath.Join(ts.home, ".agents", "skills", "pinky", "SKILL.md"),
+		filepath.Join(ts.home, ".claude", "skills", "automan", "SKILL.md"),
+		filepath.Join(ts.home, ".agents", "skills", "automan", "SKILL.md"),
 	}
 	if strings.Join(files, "\n") != strings.Join(want, "\n") {
 		t.Errorf("rewrote %q, want %q (the shared folder once)", files, want)
 	}
-	for _, p := range []string{".claude/skills/pinky/SKILL.md", ".agents/skills/pinky/SKILL.md"} {
+	for _, p := range []string{".claude/skills/automan/SKILL.md", ".agents/skills/automan/SKILL.md"} {
 		if got := ts.read(t, p); got != testSkill {
 			t.Errorf("%s: %q", p, got)
 		}
 	}
-	if got := ts.read(t, ".codeium/windsurf/skills/pinky/SKILL.md"); got != mine {
+	if got := ts.read(t, ".codeium/windsurf/skills/automan/SKILL.md"); got != mine {
 		t.Errorf("someone else's skill changed: %q", got)
 	}
-	// Folders without Pinky's skill get none.
+	// Folders without Automan's skill get none.
 	for _, p := range []string{".copilot/skills", ".config/devin/skills"} {
 		if exists(filepath.Join(ts.home, p)) {
 			t.Errorf("%s was made", p)
@@ -738,7 +740,7 @@ func TestRefreshSkills(t *testing.T) {
 func TestRefreshSkillsWithoutSkill(t *testing.T) {
 	ts := newTestSetup(t)
 	ts.Skill = ""
-	ts.write(t, ".claude/skills/pinky/SKILL.md", "---\nname: pinky\n---\nold\n")
+	ts.write(t, ".claude/skills/automan/SKILL.md", "---\nname: automan\n---\nold\n")
 	if files, err := ts.RefreshSkills(context.Background()); err != nil || len(files) != 0 {
 		t.Errorf("refreshed without a skill: %q, %v", files, err)
 	}
@@ -749,7 +751,7 @@ func TestRefreshedSkillIsConnected(t *testing.T) {
 	if _, err := ts.Connect(context.Background(), "cursor"); err != nil {
 		t.Fatal(err)
 	}
-	ts.write(t, ".agents/skills/pinky/SKILL.md", "---\nname: pinky\n---\nold\n")
+	ts.write(t, ".agents/skills/automan/SKILL.md", "---\nname: automan\n---\nold\n")
 	if st := ts.status(t, "cursor"); st.State != Outdated || st.Why != WhySkill {
 		t.Fatalf("old skill: %+v", st)
 	}

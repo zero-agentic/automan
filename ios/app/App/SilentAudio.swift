@@ -34,7 +34,7 @@ final class SilentAudio {
             try e.start()
             engine = e
         } catch {
-            NSLog("pinky silent audio: %@", error.localizedDescription)
+            NSLog("automan silent audio: %@", error.localizedDescription)
         }
     }
 }

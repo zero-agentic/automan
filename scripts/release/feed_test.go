@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/update"
+	"github.com/zero-agentic/automan/internal/update"
 )
 
 // TestFeedTheAppReads: the latest.json a release publishes is a feed that
@@ -18,8 +18,8 @@ func TestFeedTheAppReads(t *testing.T) {
 		t.Errorf("releases are published in %s, the app looks in %s", defaultReleasesRepo, update.Repo)
 	}
 	dir := t.TempDir()
-	writeArchives(t, dir, "2026.1107.1")
-	m, _, err := BuildManifest(dir, "2026.1107.1", defaultReleasesRepo, "- One.", time.Date(2026, 11, 7, 8, 9, 10, 0, time.UTC), false)
+	writeArchives(t, dir, "0.2.1")
+	m, _, err := BuildManifest(dir, "0.2.1", defaultReleasesRepo, "- One.", time.Date(2026, 11, 7, 8, 9, 10, 0, time.UTC), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestFeedTheAppReads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the app does not read latest.json: %v\n%s", err, data)
 	}
-	if f.Version != "2026.1107.1" || f.Tag != "v2026.1107.1" || f.Notes != "- One." || !f.Date.Equal(time.Date(2026, 11, 7, 8, 9, 10, 0, time.UTC)) {
+	if f.Version != "0.2.1" || f.Tag != "v0.2.1" || f.Notes != "- One." || !f.Date.Equal(time.Date(2026, 11, 7, 8, 9, 10, 0, time.UTC)) {
 		t.Errorf("the app reads %+v", f)
 	}
 	// The app in each translation's language shows its notes, and in
@@ -60,8 +60,8 @@ func TestFeedTheAppReads(t *testing.T) {
 		}
 	}
 	// The app runs the Windows asset as the installer, and unpacks the
-	// macOS ones as zips of Pinky.app.
-	if a, _ := f.Asset("windows-amd64"); !strings.HasSuffix(a.URL, "/pinky-setup-2026.1107.1-amd64.exe") {
+	// macOS ones as zips of Automan.app.
+	if a, _ := f.Asset("windows-amd64"); !strings.HasSuffix(a.URL, "/automan-setup-0.2.1-amd64.exe") {
 		t.Errorf("the Windows asset is %s, not the installer", a.URL)
 	}
 	if a, _ := f.Asset("darwin-arm64"); !strings.HasSuffix(a.URL, ".zip") {
@@ -69,10 +69,10 @@ func TestFeedTheAppReads(t *testing.T) {
 	}
 }
 
-// TestFeedPinkyForAndroidReads: Pinky on the phone looks for its APK in the
+// TestFeedAutomanForAndroidReads: Automan on the phone looks for its APK in the
 // feed under the platform the release writes it as.
-func TestFeedPinkyForAndroidReads(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "android", "companion", "app", "src", "main", "kotlin", "app", "pinky", "companion", "UpdateCheck.kt"))
+func TestFeedAutomanForAndroidReads(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "android", "companion", "app", "src", "main", "kotlin", "app", "automan", "companion", "UpdateCheck.kt"))
 	if err != nil {
 		t.Fatal(err)
 	}

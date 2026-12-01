@@ -38,7 +38,7 @@ const (
 const pbRestrictedCode = 26006
 
 // errPBRestricted reports a pasteboard the service refuses to read.
-var errPBRestricted = errors.New("the pasteboard holds an item from another device, a password or other transient content, which the phone does not let Pinky read")
+var errPBRestricted = errors.New("the pasteboard holds an item from another device, a password or other transient content, which the phone does not let Automan read")
 
 // pbData is one representation of a pasteboard item.
 type pbData struct {
@@ -161,7 +161,7 @@ func parsePBReply(r map[string]any, want string) (*pbSnapshot, error) {
 // its reply could still come and be read as the next one's.
 type pbConn struct {
 	entry goios.DeviceEntry
-	nonce string // names Pinky's writes in their sourceMetadata
+	nonce string // names Automan's writes in their sourceMetadata
 	seq   atomic.Int64
 
 	mu   sync.Mutex
@@ -169,7 +169,7 @@ type pbConn struct {
 }
 
 func newPBConn(entry goios.DeviceEntry) *pbConn {
-	return &pbConn{entry: entry, nonce: "pinky-" + uuid.New().String()}
+	return &pbConn{entry: entry, nonce: "automan-" + uuid.New().String()}
 }
 
 // connect dials the service if the connection is not up, so the first Type
@@ -268,7 +268,7 @@ func (p *pbConn) set(ctx context.Context, items []any) (*pbSnapshot, error) {
 		"items":          items,
 		"sourceMetadata": map[string]any{
 			"nonce":          p.nonce,
-			"pasteboardName": "pinky",
+			"pasteboardName": "automan",
 			"changeCount":    p.seq.Add(1),
 		},
 	})

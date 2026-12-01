@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // TestEncoderLag measures how far behind the phone the encoder's output
@@ -19,18 +19,18 @@ import (
 // encoder stamped each packet with, which must be the time the picture was
 // taken and not the moment the encoder gave it back.
 //
-// PINKY_H264_FPS and PINKY_H264_BITRATE change the stream it measures.
+// AUTOMAN_H264_FPS and AUTOMAN_H264_BITRATE change the stream it measures.
 func TestEncoderLag(t *testing.T) {
 	const (
 		w, h   = 320, 240
 		frames = 45
 	)
 	fps := 15
-	if s := os.Getenv("PINKY_H264_FPS"); s != "" {
+	if s := os.Getenv("AUTOMAN_H264_FPS"); s != "" {
 		fps, _ = strconv.Atoi(s)
 	}
 	bitrate := 500_000
-	if s := os.Getenv("PINKY_H264_BITRATE"); s != "" {
+	if s := os.Getenv("AUTOMAN_H264_BITRATE"); s != "" {
 		bitrate, _ = strconv.Atoi(s)
 	}
 	enc, err := New(w, h, Options{FPS: fps, BitRate: bitrate})

@@ -26,9 +26,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/driver/android/wadb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver/android/wadb"
 )
 
 func main() {
@@ -50,7 +50,7 @@ func main() {
 	_ = fs.Parse(flag.Args()[1:])
 	switch flag.Arg(0) {
 	case "pair":
-		guid, err := wadb.Pair(ctx, *addr, *code, key, "pinky@wadbctl")
+		guid, err := wadb.Pair(ctx, *addr, *code, key, "automan@wadbctl")
 		if err != nil {
 			fail(err)
 		}

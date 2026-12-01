@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/DIYgod/pinky/internal/gwtext"
+import "github.com/zero-agentic/automan/internal/gwtext"
 
 // The gateway words steps, approvals and status lines in English;
 // internal/gwtext says them in the language the app shows, for the client

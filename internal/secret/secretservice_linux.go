@@ -15,11 +15,11 @@ import (
 
 // The Linux store keeps secrets in the Secret Service (GNOME Keyring,
 // KWallet, KeePassXC...) over D-Bus, in a collection (a keyring) of
-// Pinky's own, labelled "Pinky", which Pinky locks whenever it is not using
+// Automan's own, labelled "Automan", which Automan locks whenever it is not using
 // it. The lock is what lets Reveal ask the person: the Secret Service hands
 // out the items of an unlocked collection to any program without asking,
-// and Pinky must not lock the person's login keyring, so Reveal locks
-// Pinky's keyring and unlocks it again, which takes its password in the
+// and Automan must not lock the person's login keyring, so Reveal locks
+// Automan's keyring and unlocks it again, which takes its password in the
 // keyring's own prompt. The first Save creates the keyring, and the
 // keyring asks the person to choose that password.
 //
@@ -39,7 +39,7 @@ const (
 	noPrompt     = dbus.ObjectPath("/")
 )
 
-func system() Store { return newSecretService(Service, "Pinky") }
+func system() Store { return newSecretService(Service, "Automan") }
 
 // newSecretService returns the store for a service, whose items go in the
 // collection labelled label.
@@ -115,7 +115,7 @@ func ssError(method string, err error) error {
 	return fmt.Errorf("secret: %s: %w", method[strings.LastIndexByte(method, '.')+1:], err)
 }
 
-// collection returns Pinky's collection, or noPrompt ("/") when there is
+// collection returns Automan's collection, or noPrompt ("/") when there is
 // none yet.
 func (s *secretService) collection(conn *dbus.Conn) (dbus.ObjectPath, error) {
 	v, err := conn.Object(ssName, ssPath).GetProperty(ssService + ".Collections")
@@ -139,7 +139,7 @@ func (s *secretService) attributes(account string) map[string]string {
 	return map[string]string{"service": s.service, "account": account}
 }
 
-// item returns the account's item in Pinky's collection, with the
+// item returns the account's item in Automan's collection, with the
 // collection; ErrNotFound when there is none.
 func (s *secretService) item(conn *dbus.Conn, account string) (coll, item dbus.ObjectPath, err error) {
 	coll, err = s.collection(conn)
@@ -298,7 +298,7 @@ func (s *secretService) Save(account, secret string) error {
 	}
 	defer closeSession(conn, session)
 	props := map[string]dbus.Variant{
-		ssItem + ".Label":      dbus.MakeVariant("Pinky (" + account + ")"),
+		ssItem + ".Label":      dbus.MakeVariant("Automan (" + account + ")"),
 		ssItem + ".Attributes": dbus.MakeVariant(s.attributes(account)),
 	}
 	value := ssSecret{Session: session, Parameters: []byte{}, Value: []byte(secret), ContentType: "text/plain; charset=utf8"}
@@ -310,7 +310,7 @@ func (s *secretService) Save(account, secret string) error {
 	return err
 }
 
-// createCollection creates Pinky's collection, for which the keyring asks
+// createCollection creates Automan's collection, for which the keyring asks
 // the person to choose a password.
 func (s *secretService) createCollection(ctx context.Context, conn *dbus.Conn) (dbus.ObjectPath, error) {
 	props := map[string]dbus.Variant{ssCollection + ".Label": dbus.MakeVariant(s.label)}
@@ -367,7 +367,7 @@ func (s *secretService) Delete(account string) error {
 	return err
 }
 
-// Get implements Getter. Pinky's collection stays locked between reads, so
+// Get implements Getter. Automan's collection stays locked between reads, so
 // the system asks the person to unlock it when it is locked, and it is
 // locked again afterwards.
 func (s *secretService) Get(ctx context.Context, account string) (string, error) {
@@ -412,7 +412,7 @@ func (s *secretService) Reveal(ctx context.Context, account, reason string) (str
 		return "", err
 	}
 	// Lock first, so that unlocking asks the person even when the keyring
-	// was left open (by another program, or a Pinky that stopped while it
+	// was left open (by another program, or a Automan that stopped while it
 	// was open).
 	if err := lock(conn, coll); err != nil {
 		return "", err

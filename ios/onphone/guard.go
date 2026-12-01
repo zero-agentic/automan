@@ -9,13 +9,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// ErrOwnUI means the guard refused input while Pinky's own app was in
+// ErrOwnUI means the guard refused input while Automan's own app was in
 // front, where the person answers approvals and stops tasks. Nothing was
 // done. It counts as driver.ErrUnsupported, which the gateway reports as an
 // action that was not done, never as one that may have happened.
@@ -24,7 +24,7 @@ var ErrOwnUI error = ownUIError{}
 type ownUIError struct{}
 
 func (ownUIError) Error() string {
-	return "Pinky's own app is in front, where only the person may act: wait for them to leave it, then observe again"
+	return "Automan's own app is in front, where only the person may act: wait for them to leave it, then observe again"
 }
 
 func (ownUIError) Is(target error) bool { return target == driver.ErrUnsupported }
@@ -32,26 +32,26 @@ func (ownUIError) Is(target error) bool { return target == driver.ErrUnsupported
 // springboard is the home screen's bundle id.
 const springboard = "com.apple.springboard"
 
-// staleUI is how long after Pinky's app says it came to the front a read
+// staleUI is how long after Automan's app says it came to the front a read
 // that finds another app there may correct it: an app that was killed
 // never says it left.
 const staleUI = 2 * time.Second
 
-// gate is what the guard knows across connections: whether Pinky's own app
+// gate is what the guard knows across connections: whether Automan's own app
 // is in front, and the app the task last worked in.
 type gate struct {
-	self string // Pinky's bundle id
+	self string // Automan's bundle id
 
 	mu      sync.Mutex
 	ui      bool
 	uiSince time.Time
 	changed chan struct{} // closed and replaced when ui changes
-	last    string        // the last app read in front that is neither Pinky's nor the home screen
+	last    string        // the last app read in front that is neither Automan's nor the home screen
 }
 
 func newGate(self string) *gate { return &gate{self: self, changed: make(chan struct{})} }
 
-// setUI records whether Pinky's app is in front, as the app reports it.
+// setUI records whether Automan's app is in front, as the app reports it.
 func (g *gate) setUI(on bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -104,14 +104,14 @@ func (g *gate) lastApp() string {
 	return g.last
 }
 
-// isSelf reports whether id is Pinky's app or one of its extensions. The
-// app's id is the builder's choice (a free Apple ID cannot use Pinky's
+// isSelf reports whether id is Automan's app or one of its extensions. The
+// app's id is the builder's choice (a free Apple ID cannot use Automan's
 // own), so it is learned from the app, besides the ids the policy knows.
 func (g *gate) isSelf(id string) bool {
-	return id != "" && (id == g.self || strings.HasPrefix(id, g.self+".") || policy.IsPinkyScreen(screen.App{ID: id}))
+	return id != "" && (id == g.self || strings.HasPrefix(id, g.self+".") || policy.IsAutomanScreen(screen.App{ID: id}))
 }
 
-// check refuses input while Pinky's app is in front.
+// check refuses input while Automan's app is in front.
 func (g *gate) check() error {
 	if g.uiActive() {
 		return ErrOwnUI
@@ -119,9 +119,9 @@ func (g *gate) check() error {
 	return nil
 }
 
-// saw learns from a screen read that started at start. Pinky's app gets
+// saw learns from a screen read that started at start. Automan's app gets
 // the id the policy hides, also where the read could not name it; another
-// app in front, read well after Pinky's app said it came to the front,
+// app in front, read well after Automan's app said it came to the front,
 // means it left without saying so.
 func (g *gate) saw(s *screen.Screen, start time.Time) {
 	g.mu.Lock()
@@ -144,10 +144,10 @@ func (g *gate) saw(s *screen.Screen, start time.Time) {
 
 // Guard is the iPhone the core drives: the iOS driver's Device, whose
 // optional interfaces the gateway finds through embedding, with every
-// method that acts on the phone refusing while Pinky's own app is in
+// method that acts on the phone refusing while Automan's own app is in
 // front. Reads pass through without pictures (treeOnly), and log why the
 // accessibility service failed where the fallback's own error would hide
-// it. The core itself leaves Pinky's app and comes back to the task's app
+// it. The core itself leaves Automan's app and comes back to the task's app
 // through the embedded Device.
 type Guard struct {
 	*ios.Device
@@ -171,7 +171,7 @@ func treeOnly(opt driver.ObserveOptions) driver.ObserveOptions {
 }
 
 // errNoPictures answers screenshots (treeOnly).
-var errNoPictures = fmt.Errorf("Pinky on the iPhone takes no screenshots: they do not fit in the memory iOS gives it: %w", driver.ErrUnsupported)
+var errNoPictures = fmt.Errorf("Automan on the iPhone takes no screenshots: they do not fit in the memory iOS gives it: %w", driver.ErrUnsupported)
 
 func (d *Guard) Screenshot(context.Context) (image.Image, error) { return nil, errNoPictures }
 

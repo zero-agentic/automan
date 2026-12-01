@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Backend receives Pinky's reports. HTTP is the one Pinky uses, with the
+// Backend receives Automan's reports. HTTP is the one Automan uses, with the
 // Worker in worker/; a hosted service would be another. Feedback does not
 // go through it: it goes to GitHub (IssueURL).
 type Backend interface {
@@ -68,7 +68,7 @@ func (h *HTTP) post(ctx context.Context, path string, v any) error {
 		return &permanentError{err}
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", fmt.Sprintf("Pinky/%s (%s; %s)", nonEmpty(h.Version, DevVersion), runtime.GOOS, runtime.GOARCH))
+	req.Header.Set("User-Agent", fmt.Sprintf("Automan/%s (%s; %s)", nonEmpty(h.Version, DevVersion), runtime.GOOS, runtime.GOARCH))
 	client := h.Client
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}

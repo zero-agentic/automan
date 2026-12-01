@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // legacyImageMissing starts an iOS 16 mount outside List. A mount can outlive

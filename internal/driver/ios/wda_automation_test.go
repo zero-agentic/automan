@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // The runner's log on the iPhone 13 mini (iOS 27.0.1) the first time it ran

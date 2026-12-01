@@ -13,13 +13,13 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// askState is Ask Pinky's: the box at the top of Tasks that gives Pinky's
+// askState is Ask Automan's: the box at the top of Tasks that gives Automan's
 // own agent a task (Options.Pilot), and its part of Settings › Agents.
 type askState struct {
 	draft  string // the task being typed
@@ -39,7 +39,7 @@ type askState struct {
 	msgErr string
 	msgFor string // the phone msgErr is for
 
-	// quoted is what the person quoted of Pinky's reply for Continue
+	// quoted is what the person quoted of Automan's reply for Continue
 	// (askReply), and focusNext moves the focus to Continue's field once a
 	// passage is quoted, for the words that go with it.
 	quoted    askQuoted
@@ -54,7 +54,7 @@ type askState struct {
 	// key ended, so that its note has the keychain asked once.
 	rechecked time.Time
 
-	// Settings › Agents › Ask Pinky.
+	// Settings › Agents › Ask Automan.
 	editing string // the editor open: "key", "model" or "url"
 	value   string // what is typed in it
 	verr    string // why it was not saved
@@ -74,7 +74,7 @@ type askState struct {
 	usageBusy bool
 }
 
-// askQuoted is what the person quoted of Pinky's reply on a phone's ended
+// askQuoted is what the person quoted of Automan's reply on a phone's ended
 // task: the phone, the task's quoteKey, and the passages in the order
 // they were quoted.
 type askQuoted struct {
@@ -82,7 +82,7 @@ type askQuoted struct {
 	quotes       []string
 }
 
-// The editors of Ask Pinky's settings.
+// The editors of Ask Automan's settings.
 const (
 	askEditKey   = "key"
 	askEditModel = "model"
@@ -160,7 +160,7 @@ func (a *app) forgetKey(name string) {
 	}
 }
 
-// askReady reports whether Ask Pinky can start a task: a key is saved,
+// askReady reports whether Ask Automan can start a task: a key is saved,
 // unless the service needs none, and a model chosen. known is false while
 // the keychain has not answered.
 func (a *app) askReady() (ready, known bool) {
@@ -172,7 +172,7 @@ func (a *app) askReady() (ready, known bool) {
 	return has && cfg.Model != "", known
 }
 
-// openAskSettings shows Ask Pinky's part of Settings › Agents.
+// openAskSettings shows Ask Automan's part of Settings › Agents.
 func (a *app) openAskSettings() {
 	a.page, a.set.sec = pageSettings, secAgents
 	a.ask.scroll = true
@@ -194,10 +194,10 @@ func (a *app) askPhone() (gateway.DeviceView, bool) {
 	return a.devices[0], true
 }
 
-// askBox is the box at the top of Tasks: a task for Pinky's own agent
+// askBox is the box at the top of Tasks: a task for Automan's own agent
 // and Start; while it works, how far it is and Stop; once it ended, how.
 func (a *app) askBox(c *mg.Context) {
-	if a.opt.Pilot == nil || !a.settings.AskPinky {
+	if a.opt.Pilot == nil || !a.settings.AskAutoman {
 		return
 	}
 	d, ok := a.askPhone()
@@ -335,7 +335,7 @@ func (a *app) askStart(id string, screen bool) {
 	}
 }
 
-// askRunning is the box while Pinky works: how far it is, and Stop.
+// askRunning is the box while Automan works: how far it is, and Stop.
 func (a *app) askRunning(c *mg.Context, s pilot.Status) {
 	p := pal(c)
 	c.After(time.Second)
@@ -358,7 +358,7 @@ func (a *app) askRunning(c *mg.Context, s pilot.Status) {
 	a.askMessageRow(c, s.Device, false)
 }
 
-// askPending is the person's messages Pinky has not read yet, each with
+// askPending is the person's messages Automan has not read yet, each with
 // Edit and Withdraw.
 func (a *app) askPending(c *mg.Context, s pilot.Status) {
 	p := pal(c)
@@ -379,7 +379,7 @@ func (a *app) askPending(c *mg.Context, s pilot.Status) {
 				})
 				return
 			}
-			// A message that continues the task may quote Pinky's reply,
+			// A message that continues the task may quote Automan's reply,
 			// or be only quotes.
 			for _, q := range m.Quotes {
 				quoteText(c, q, fsSmall, 3)
@@ -405,7 +405,7 @@ func (a *app) askPending(c *mg.Context, s pilot.Status) {
 	}
 }
 
-// askMessageRow is the field for a message to Pinky and its button: Send
+// askMessageRow is the field for a message to Automan and its button: Send
 // while the task runs, Continue once it ended.
 func (a *app) askMessageRow(c *mg.Context, device string, ended bool) {
 	p := pal(c)
@@ -459,7 +459,7 @@ func (a *app) askSteer(device string) {
 	}
 }
 
-// askEdit changes a message Pinky has not read; empty text withdraws it.
+// askEdit changes a message Automan has not read; empty text withdraws it.
 func (a *app) askEdit(device, id, text string) {
 	st := &a.ask
 	var err error
@@ -481,7 +481,7 @@ func (a *app) askEdit(device, id, text string) {
 }
 
 // askContinue continues the ended task with the words typed for it and
-// the passages of Pinky's reply quoted.
+// the passages of Automan's reply quoted.
 func (a *app) askContinue(device string) {
 	st := &a.ask
 	s, _ := a.opt.Pilot.Status(device)
@@ -500,7 +500,7 @@ func (a *app) askContinue(device string) {
 	st.mgen++
 }
 
-// askEnded says how Pinky's last task on the phone ended, until the
+// askEnded says how Automan's last task on the phone ended, until the
 // person dismisses it or starts another.
 func (a *app) askEnded(c *mg.Context, s pilot.Status) {
 	p := pal(c)
@@ -553,7 +553,7 @@ func (a *app) askEnded(c *mg.Context, s pilot.Status) {
 
 // quotable is whether the person may quote the reply on a task that
 // ended, for Continue: a reply the model wrote (Done, Failed), not
-// Pinky's own words about a limit or an error, on a task that can go on,
+// Automan's own words about a limit or an error, on a task that can go on,
 // with a runner that takes quotes (PilotQuoting).
 func (a *app) quotable(s pilot.Status) bool {
 	if _, ok := a.opt.Pilot.(PilotQuoting); !ok || !s.Continuable || strings.TrimSpace(s.Summary) == "" {
@@ -584,7 +584,7 @@ func (st *askState) dropQuotes(device string) {
 	}
 }
 
-// askReply is Pinky's reply on a task that ended, which the person may
+// askReply is Automan's reply on a task that ended, which the person may
 // select and quote for Continue: its menu has Quote, which needs a
 // selection, before Copy and Select All. Quote again adds another passage,
 // as long as it is not quoted already.
@@ -631,7 +631,7 @@ func (a *app) addQuote(s pilot.Status, q string) {
 	st.focusNext = true
 }
 
-// askQuoteList is the passages of Pinky's reply quoted for Continue, above
+// askQuoteList is the passages of Automan's reply quoted for Continue, above
 // its field, each with a button that takes it out.
 func (a *app) askQuoteList(c *mg.Context, s pilot.Status) {
 	qs := a.askQuotes(s)
@@ -654,7 +654,7 @@ func (a *app) askQuoteList(c *mg.Context, s pilot.Status) {
 	})
 }
 
-// quoteText is a passage of Pinky's reply the person quoted, as a quote:
+// quoteText is a passage of Automan's reply the person quoted, as a quote:
 // dimmed, after a bar down its left side, in at most lines lines (all for
 // 0), and named as a quote for assistive technology.
 func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
@@ -667,7 +667,7 @@ func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
 	return t
 }
 
-// askSetup is the box while Ask Pinky lacks a key or a model.
+// askSetup is the box while Ask Automan lacks a key or a model.
 func (a *app) askSetup(c *mg.Context) {
 	p := pal(c)
 	cfg := a.settings.PilotConfig()
@@ -697,7 +697,7 @@ func usageText(s pilot.Status, now time.Time) string {
 }
 
 // limitText is a task's cost limit: in dollars, or in tokens for a model
-// whose prices Pinky does not know.
+// whose prices Automan does not know.
 func limitText(cfg pilot.Config) string {
 	if !cfg.Priced() {
 		return locales.AskTokens(int(cfg.TokenLimit()))
@@ -707,7 +707,7 @@ func limitText(cfg pilot.Config) string {
 
 func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64)) }
 
-// pilotEnd is how a task of Pinky's own agent ended, in the language
+// pilotEnd is how a task of Automan's own agent ended, in the language
 // shown: a title ("Stopped") and, when there is more to say, why.
 func pilotEnd(s pilot.Status) (title, reason string) {
 	return pilotEndIn(locales.In(i18n.Locale()), s)
@@ -740,7 +740,7 @@ func pilotEndIn(m locales.Messages, s pilot.Status) (title, reason string) {
 	return m.AskEndFailed(), s.Summary
 }
 
-// DescribePilot is the line Pinky's own agent leaves in Activity for a
+// DescribePilot is the line Automan's own agent leaves in Activity for a
 // task it ends itself, in the app's language (pilot.Options.Describe).
 func DescribePilot(s pilot.Status) string {
 	m := locales.In(i18n.Locale())
@@ -751,7 +751,7 @@ func DescribePilot(s pilot.Status) string {
 	return m.AskEndLine(title, reason)
 }
 
-// askSettings is Ask Pinky's part of Settings › Agents: whether the box
+// askSettings is Ask Automan's part of Settings › Agents: whether the box
 // shows, the service, its API key, model and address, the check, the
 // limits, and what the model used.
 func (a *app) askSettings(c *mg.Context) {
@@ -770,7 +770,7 @@ func (a *app) askSettings(c *mg.Context) {
 	col.Children(func() {
 		settingsHeading(c, locales.AskTitle(), locales.SettingsAskIntro())
 		group(c).Children(func() {
-			a.toggleRow(c, "ask-on", locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, &s.AskPinky)
+			a.toggleRow(c, "ask-on", locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, &s.AskAutoman)
 			settingRow(c, locales.SettingsAskService(), locales.SettingsAskServiceDesc(), false, func() {
 				list := pilot.Services()
 				labels := make([]string, len(list))
@@ -928,7 +928,7 @@ func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 			locales.SettingsAskModelChange(), askEditModel, cfg.Model)
 		return
 	}
-	// A service Pinky suggests models of: those, the one typed if it is
+	// A service Automan suggests models of: those, the one typed if it is
 	// another, and Other… to type one.
 	settingRow(c, locales.SettingsAskModel(), desc, false, func() {
 		var labels, ids []string

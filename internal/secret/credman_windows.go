@@ -21,7 +21,7 @@ import (
 func system() Store { return newCredentialStore(Service) }
 
 // newCredentialStore returns the store for a service, so tests can keep
-// their credentials apart from Pinky's.
+// their credentials apart from Automan's.
 func newCredentialStore(service string) Store { return credStore{service: service} }
 
 type credStore struct{ service string }
@@ -118,7 +118,7 @@ func (s credStore) Save(account, secret string) error {
 	if err != nil {
 		return err
 	}
-	comment, _ := windows.UTF16PtrFromString("Pinky")
+	comment, _ := windows.UTF16PtrFromString("Automan")
 	blob := []byte(secret)
 	c := credentialW{
 		Type:               credTypeGeneric,

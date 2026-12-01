@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // An app that comes to the front by itself. Android drivers report the
@@ -32,7 +32,7 @@ type inputMark struct {
 
 // switchedApp reports whether the app in front on cur, read at readAt,
 // differs from the one on the screen the agent last received, with no input
-// and no call since that Pinky knows could have brought it up: no input to
+// and no call since that Automan knows could have brought it up: no input to
 // the phone (the agent's, the person's on the mirror, an unlock), no call
 // that may change the screen (own allows one, the call reading cur), no
 // other call in flight, and none of that within Options.SwitchGrace. It

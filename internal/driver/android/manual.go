@@ -9,13 +9,13 @@ import (
 	"sync"
 )
 
-// manualStore keeps the phones that ignore Pinky's change to their
+// manualStore keeps the phones that ignore Automan's change to their
 // accessibility settings (companionLink.manual; vivo's OriginOS 6, GitHub
 // issue #94) in a file, or in memory when it has no path. On such a phone
-// only the person can turn Pinky on the phone's service on, and the driver
+// only the person can turn Automan on the phone's service on, and the driver
 // leaves on a service they turned on; it must know the phone as it opens,
 // before the first AgentWorking(false) would turn a service left on off
-// (quietLocked), so the knowledge outlives Pinky's restarts. A nil store
+// (quietLocked), so the knowledge outlives Automan's restarts. A nil store
 // keeps nothing.
 type manualStore struct {
 	path string
@@ -41,7 +41,7 @@ func (s *manualStore) loadLocked() {
 	b, err := os.ReadFile(s.path)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			s.logf("android: reading the phones that ignore Pinky's change to their accessibility settings: %v", err)
+			s.logf("android: reading the phones that ignore Automan's change to their accessibility settings: %v", err)
 		}
 		return
 	}
@@ -57,7 +57,7 @@ func (s *manualStore) loadLocked() {
 	}
 }
 
-// has reports whether the phone is one that ignores Pinky's change.
+// has reports whether the phone is one that ignores Automan's change.
 func (s *manualStore) has(id string) bool {
 	if s == nil || id == "" {
 		return false
@@ -68,7 +68,7 @@ func (s *manualStore) has(id string) bool {
 	return slices.Contains(s.phones, id)
 }
 
-// set notes whether the phone ignores Pinky's change, and saves it.
+// set notes whether the phone ignores Automan's change, and saves it.
 func (s *manualStore) set(id string, manual bool) {
 	if s == nil || id == "" {
 		return
@@ -86,7 +86,7 @@ func (s *manualStore) set(id string, manual bool) {
 		return
 	}
 	if err := s.saveLocked(); err != nil {
-		s.logf("android: saving the phones that ignore Pinky's change to their accessibility settings: %v", err)
+		s.logf("android: saving the phones that ignore Automan's change to their accessibility settings: %v", err)
 	}
 }
 

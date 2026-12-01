@@ -15,11 +15,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // DisplayOptions configure a virtual display for background work.
@@ -78,7 +78,7 @@ type Background struct {
 	started atomic.Bool
 	// read is set once the companion read the display's windows: Android
 	// lets accessibility see it, so a later read that finds it untracked
-	// means it has no window left (its app closed), not that Pinky cannot
+	// means it has no window left (its app closed), not that Automan cannot
 	// read it.
 	read atomic.Bool
 	// launch is the app last started on the display, when, and how many
@@ -87,7 +87,7 @@ type Background struct {
 	launchedAt time.Time
 	nudges     int
 	// shared: the display is in the main display's group and follows its
-	// power (Android 17), and Pinky keeps the phone awake and dark while
+	// power (Android 17), and Automan keeps the phone awake and dark while
 	// it is open (dark.go); false where it has a group of its own.
 	shared bool
 	closed chan struct{} // closed once Close is done
@@ -98,7 +98,7 @@ type Background struct {
 // run, draw and take input while the phone is locked. Up to Android 16
 // they also get a display group of their own and keep running while the
 // phone's own screen is off (checked on the Android 16 emulator); from
-// Android 17 they share the main display's group and power, and Pinky
+// Android 17 they share the main display's group and power, and Automan
 // keeps the phone awake with its panel off while one is open (dark.go,
 // checked on the Mi 10 Pro and the Android 17 emulator). Older versions
 // have neither flag.
@@ -301,7 +301,7 @@ func (b *Background) hevcWorks(ctx context.Context) bool {
 // tree can no longer be read. An agent easily thinks longer than that
 // between steps. Input on the display counts as activity for its group:
 // its own up to Android 16, the main display's from Android 17, where the
-// key is sent only while Pinky keeps the phone dark (dark.go), so the
+// key is sent only while Automan keeps the phone dark (dark.go), so the
 // person's own screen still times out. KEYCODE_WAKEUP cannot be used,
 // since it wakes the phone's own screen whatever display it is sent to.
 const keepAwakeEvery = 4 * time.Second
@@ -594,7 +594,7 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	if err := b.ready(ctx); err != nil {
 		return err
 	}
-	// Enter keeps the note the typing left, such as a field Pinky could not
+	// Enter keeps the note the typing left, such as a field Automan could not
 	// read back; only a note that the key itself may not have arrived
 	// replaces it (keyVia).
 	enter := func() error { return b.key(ctx, driver.KeyEnter) }
@@ -872,7 +872,7 @@ func (b *Background) Locked(ctx context.Context) (bool, error) {
 	return b.d.Locked(ctx)
 }
 
-// ListFiles implements driver.Files: the phone's Pinky folder.
+// ListFiles implements driver.Files: the phone's Automan folder.
 func (b *Background) ListFiles(ctx context.Context) ([]driver.FileInfo, error) {
 	return b.d.ListFiles(ctx)
 }
@@ -914,7 +914,7 @@ func (b *Background) VideoStats(ctx context.Context, since time.Time) (VideoStat
 }
 
 // Close implements driver.Device. Unless KeepContent was set, the apps on
-// the display close with it. Where Pinky keeps the phone dark for the
+// the display close with it. Where Automan keeps the phone dark for the
 // display, Close first lets the phone time out by itself (up to
 // darkWindDown), so it is left asleep as it was.
 func (b *Background) Close() error {

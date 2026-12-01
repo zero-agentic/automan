@@ -1,5 +1,5 @@
 #!/bin/sh
-# Summarizes what Pinky's telemetry Worker has stored, from its D1
+# Summarizes what Automan's telemetry Worker has stored, from its D1
 # database, with the global wrangler (through the 1Password plugin when
 # `op` is there; WRANGLER overrides the command).
 #
@@ -45,7 +45,7 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
 
 q() { # q <title> <sql> [record]
 	printf '\n== %s\n' "$1"
-	$WRANGLER d1 execute pinky-telemetry "$where" --json --command "$2" 2>/dev/null | show "${3:-table}"
+	$WRANGLER d1 execute automan-telemetry "$where" --json --command "$2" 2>/dev/null | show "${3:-table}"
 }
 
 case "${1:-}" in

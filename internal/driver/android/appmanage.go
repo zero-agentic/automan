@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/apppkg"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // driver.AppManager: installing APKs from the computer, uninstalling and
 // force-stopping apps, for phone_app (docs/notes/apps.md). The gateway
-// asks the person and refuses Pinky's own apps and system apps; this only
+// asks the person and refuses Automan's own apps and system apps; this only
 // runs the package manager.
 
 // pkgShell runs the package manager on the phone; tests script it.
@@ -99,7 +99,7 @@ func (d *Device) installedVersion(ctx context.Context, pkg string) (string, erro
 	return parseInstalledVersion(out, pkg), nil
 }
 
-const versionMark = "--pinky-version--"
+const versionMark = "--automan-version--"
 
 // listUser sets $u to the user `pm list packages` should read. Android 10's
 // pm lists nothing for `--user current` (its install and uninstall take
@@ -183,7 +183,7 @@ func (d *Device) InstallPackage(ctx context.Context, paths []string) error {
 			return err
 		}
 		sizes[i] = fi.Size()
-		remote := fmt.Sprintf("/data/local/tmp/pinky-app-%s-%d.apk", tag, i)
+		remote := fmt.Sprintf("/data/local/tmp/automan-app-%s-%d.apk", tag, i)
 		remotes = append(remotes, remote)
 		if err := sh.push(ctx, p, remote); err != nil {
 			return fmt.Errorf("android: copying %s to the phone: %w", filepath.Base(p), err)

@@ -12,20 +12,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestReadListStaticWebSimulator compares the two paths on the same fixed,
 // 100-item page. It is the repeatable performance check; public sites in
 // read_list_web_sim_test.go remain real-world smoke tests.
 func TestReadListStaticWebSimulator(t *testing.T) {
-	base := os.Getenv("PINKY_WDA_URL")
-	udid := os.Getenv("PINKY_SIM_UDID")
+	base := os.Getenv("AUTOMAN_WDA_URL")
+	udid := os.Getenv("AUTOMAN_SIM_UDID")
 	if base == "" || udid == "" {
-		t.Skip("PINKY_WDA_URL and PINKY_SIM_UDID are required")
+		t.Skip("AUTOMAN_WDA_URL and AUTOMAN_SIM_UDID are required")
 	}
 	var html strings.Builder
 	html.WriteString(`<!doctype html><meta name="viewport" content="width=device-width">
@@ -47,7 +47,7 @@ p{margin:0;color:#444}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
-	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

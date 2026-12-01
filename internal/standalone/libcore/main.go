@@ -1,10 +1,10 @@
-// Command libcore is Pinky's Go core as a shared library (libpinkycore.so),
+// Command libcore is Automan's Go core as a shared library (libautomancore.so),
 // which the Android app's accessibility service loads through JNI (Core.kt)
 // to run tasks on the phone itself (docs/notes/android-app.md).
 // scripts/androidcore.sh builds it with the Android NDK:
 //
 //	CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC=<ndk clang> \
-//		go build -buildmode=c-shared -o libpinkycore.so ./internal/standalone/libcore
+//		go build -buildmode=c-shared -o libautomancore.so ./internal/standalone/libcore
 //
 // Elsewhere it builds as an empty program, so `go build ./...` passes.
 package main
@@ -20,13 +20,13 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/local"
-	"github.com/DIYgod/pinky/internal/driver/android/wadb"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/standalone"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/local"
+	"github.com/zero-agentic/automan/internal/driver/android/wadb"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/standalone"
 )
 
 func main() {}
@@ -38,7 +38,7 @@ var (
 
 // start starts the core once per process: the local driver on the
 // service's companion socket, the gateway and agent, and the control
-// socket for Pinky's screens. pkg is the app's package, the released app
+// socket for Automan's screens. pkg is the app's package, the released app
 // or the development build.
 func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Writer) error {
 	mu.Lock()
@@ -50,7 +50,7 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 	slog.SetDefault(log)
 	app, ok := companion.AppFor(pkg)
 	if !ok {
-		return fmt.Errorf("not Pinky's app: %s", pkg)
+		return fmt.Errorf("not Automan's app: %s", pkg)
 	}
 	app.Socket = companionSocket
 	ln, err := net.Listen("unix", "@"+coreSocket)
@@ -61,14 +61,14 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 	// the app, with its key in the app's private storage, only while the
 	// person has the feature on (docs/notes/android-wadb.md).
 	sh := &shell{}
-	sh.Manager = wadb.NewManager(filepath.Join(dataDir, "wadb"), "Pinky", sh.notify)
+	sh.Manager = wadb.NewManager(filepath.Join(dataDir, "wadb"), "Automan", sh.notify)
 	provider := local.NewProvider(app)
 	provider.SetShell(sh.Manager)
 	c, err := standalone.New(standalone.Options{
 		Providers: []driver.Provider{provider},
 		Device:    local.ID,
 		DataDir:   dataDir,
-		// Desktop Pinky's default (Settings › Privacy).
+		// Desktop Automan's default (Settings › Privacy).
 		KeepDays: 30,
 		Version:  version,
 		// On the phone it drives, ask before commits, messages and
@@ -79,7 +79,7 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 			// each picture would cost a capture on the phone.
 			NoScreenshots: true,
 		},
-		// The task claims the phone, so that Pinky on a computer and Pinky
+		// The task claims the phone, so that Automan on a computer and Automan
 		// on the phone never drive it at once.
 		Claims:          local.NewClaims(app),
 		Shell:           sh,

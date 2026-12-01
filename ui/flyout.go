@@ -9,12 +9,12 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/assets"
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/assets"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// newTray puts Pinky's icon in the menu bar (the notification area on
+// newTray puts Automan's icon in the menu bar (the notification area on
 // Windows and Linux). A click opens the flyout; on Linux, whose tray icons
 // report no clicks, its menu does.
 func (a *app) newTray() {
@@ -22,9 +22,9 @@ func (a *app) newTray() {
 	if runtime.GOOS == "darwin" {
 		img, template = assets.TrayTemplate, true
 	}
-	t, err := mygo.NewTray(mygo.TrayOptions{ID: "pinky", Icon: img, IconIsTemplate: template, ToolTip: "Pinky"})
+	t, err := mygo.NewTray(mygo.TrayOptions{ID: "automan", Icon: img, IconIsTemplate: template, ToolTip: "Automan"})
 	if err != nil {
-		log.Printf("pinky: tray: %v", err)
+		log.Printf("automan: tray: %v", err)
 		return
 	}
 	a.tray = t
@@ -49,7 +49,7 @@ func (a *app) newTray() {
 // labels follow the language.
 func (a *app) trayMenu() *mygo.Menu {
 	return mygo.NewMenu([]*mygo.MenuItem{
-		{Label: locales.FlyoutOpenPinky(), Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }},
+		{Label: locales.FlyoutOpenAutoman(), Click: func(*mygo.MenuItem, *mygo.Window) { a.showMain() }},
 		{Label: locales.FlyoutShowPhones(), Click: func(*mygo.MenuItem, *mygo.Window) { a.toggleFlyout() }},
 		mygo.Separator(),
 		{Label: locales.FlyoutMenuStopAll(), Click: func(*mygo.MenuItem, *mygo.Window) { a.stopAll() }},
@@ -65,7 +65,7 @@ func (a *app) updateTray() {
 		return
 	}
 	n := len(a.needs)
-	tip := "Pinky"
+	tip := "Automan"
 	title := ""
 	if n > 0 {
 		tip = locales.FlyoutTrayTooltip(n)
@@ -85,7 +85,7 @@ func (a *app) flyoutHeight() int {
 		h += 26 + 36*n + flyNeedGap*(n-1)
 	}
 	h += 26 + 4 + 36*max(1, len(a.devices))
-	h += 13 + 36 // Open Pinky
+	h += 13 + 36 // Open Automan
 	if len(a.devices) > 0 {
 		h += 36 // Stop all
 	}
@@ -115,7 +115,7 @@ func (a *app) toggleFlyout() {
 }
 
 // flyoutView is the menu bar flyout: what needs the person, the phones,
-// Open Pinky and Stop all.
+// Open Automan and Stop all.
 func (a *app) flyoutView(c *mg.Context) {
 	p := applyTheme(c)
 	if a.flyout != nil {
@@ -210,14 +210,14 @@ func (a *app) flyoutView(c *mg.Context) {
 		}
 		mg.Spacer(c)
 		mg.Box(c).Height(1).Background(rule).Margin(6, 6)
-		open := flyRow(c).Label(locales.FlyoutOpenPinky())
+		open := flyRow(c).Label(locales.FlyoutOpenAutoman())
 		if open.Clicked() {
 			if a.flyout != nil {
 				a.flyout.Close()
 			}
 			a.showMain()
 		}
-		open.Children(func() { mg.Text(c, locales.FlyoutOpenPinky()) })
+		open.Children(func() { mg.Text(c, locales.FlyoutOpenAutoman()) })
 		if len(a.devices) == 0 {
 			return // nothing to stop yet, as in the sidebar
 		}

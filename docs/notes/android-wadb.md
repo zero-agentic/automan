@@ -1,6 +1,6 @@
 # On-phone tasks on a background screen, over Wireless debugging
 
-Pinky on an Android phone can run its own tasks on a hidden second screen (a virtual display) and show it in a small floating window, so the person keeps using the phone meanwhile. An ordinary app cannot start other apps on a display of its own ([android-virtual-display.md](android-virtual-display.md)), so Pinky gets the shell user's privileges the way Pinky on a computer has them: it pairs with the phone's own Wireless debugging and runs the scrcpy server's background display from that connection. The feature is off by default, works on Android 13 and later, and is turned on in Settings › Background screen. Without it, or when it cannot connect, tasks run on the main screen through the accessibility service as before.
+Automan on an Android phone can run its own tasks on a hidden second screen (a virtual display) and show it in a small floating window, so the person keeps using the phone meanwhile. An ordinary app cannot start other apps on a display of its own ([android-virtual-display.md](android-virtual-display.md)), so Automan gets the shell user's privileges the way Automan on a computer has them: it pairs with the phone's own Wireless debugging and runs the scrcpy server's background display from that connection. The feature is off by default, works on Android 13 and later, and is turned on in Settings › Background screen. Without it, or when it cannot connect, tasks run on the main screen through the accessibility service as before.
 
 Branch `claude/android-wadb-display-02fd70`, 2026-11-13.
 
@@ -18,12 +18,12 @@ Branch `claude/android-wadb-display-02fd70`, 2026-11-13.
 
 ## The person's steps
 
-1. Settings › Background screen › Use the background screen. A dialog says what Wireless debugging gives Pinky and what Pinky uses it for; Turn on is the person's yes.
-2. Developer options: the row opens them, or About phone when they are off (seven taps on Build number). Pinky never turns them on.
+1. Settings › Background screen › Use the background screen. A dialog says what Wireless debugging gives Automan and what Automan uses it for; Turn on is the person's yes.
+2. Developer options: the row opens them, or About phone when they are off (seven taps on Build number). Automan never turns them on.
 3. Wireless debugging: the row opens Developer options scrolled to it (`:settings:fragment_args_key` = `toggle_adb_wireless`). The person turns it on.
-4. Pair Pinky: Pinky asks for the notification permission (Android 13), starts looking for `_adb-tls-pairing._tcp`, posts a notification with a reply box, and opens Wireless debugging. The person taps Pair device with pairing code and types the six digits into the notification without leaving the dialog. Without notifications the code goes into the screen's own field, in split screen. The core pairs (`shell op pair`), and the notification says how it went.
+4. Pair Automan: Automan asks for the notification permission (Android 13), starts looking for `_adb-tls-pairing._tcp`, posts a notification with a reply box, and opens Wireless debugging. The person taps Pair device with pairing code and types the six digits into the notification without leaving the dialog. Without notifications the code goes into the screen's own field, in split screen. The core pairs (`shell op pair`), and the notification says how it went.
 
-From then on the status reads Ready or Connected. When Wireless debugging goes off (reboot, another Wi-Fi), the port disappears, the status reads "Wireless debugging is off", and tasks run on the main screen until the person turns it on again; nothing is turned on for them. Forget pairing deletes Pinky's key (the phone's own list of paired devices is the person's to clear).
+From then on the status reads Ready or Connected. When Wireless debugging goes off (reboot, another Wi-Fi), the port disappears, the status reads "Wireless debugging is off", and tasks run on the main screen until the person turns it on again; nothing is turned on for them. Forget pairing deletes Automan's key (the phone's own list of paired devices is the person's to clear).
 
 Mika's flow was the model for the steps (pair once on the phone, a small live view); no code of it is used.
 
@@ -31,7 +31,7 @@ Mika's flow was the model for the steps (pair once on the phone, a small live vi
 
 The core uses the background display when the feature is on and connected, and the phone qualifies; otherwise the main screen. `state.background` tells the service to show the floating window while the task runs. The window plays the core's `video` command: one JSON line (`{"ok":true,"video":{"codec","width","height"}}`), then frames, each a 12-byte big-endian header (PTS in µs with bit 63 = config and bit 62 = key frame; length) and the data. `no_display` means the task has not opened its display yet: the window tries again each second; `own_screen` means the task runs on the main screen after all, and the window goes away for that task.
 
-Approvals and handoffs show on the card as on the main screen. Tapping the picture while Pinky works takes the task over (the tap does not press anything); the window grows (and returns to its earlier size after Hand back), and the person's touches on it go to the background display as `touch` commands on one connection kept open (moves that pile up are dropped). Hand back gives it back; Stop stops the task. The person's own use of the main screen does not pause a task on the background display (the gateway's `byInput` rule for background leases). The window's views are sensitive and its rect goes to OwnUI, like the pill and the card, so agents can neither read nor press it.
+Approvals and handoffs show on the card as on the main screen. Tapping the picture while Automan works takes the task over (the tap does not press anything); the window grows (and returns to its earlier size after Hand back), and the person's touches on it go to the background display as `touch` commands on one connection kept open (moves that pile up are dropped). Hand back gives it back; Stop stops the task. The person's own use of the main screen does not pause a task on the background display (the gateway's `byInput` rule for background leases). The window's views are sensitive and its rect goes to OwnUI, like the pill and the card, so agents can neither read nor press it.
 
 ## Android versions
 
@@ -50,7 +50,7 @@ Debug build, `fakemodel -script loop` as the model, `corectl start` for the task
 
 | Check | Result |
 | --- | --- |
-| Setup | Settings › Background screen, the consent dialog, Pair Pinky asked for notifications and opened Developer options; the code typed into the notification's reply box paired (`AdbDebuggingManager: Pairing succeeded`); the status read Ready |
+| Setup | Settings › Background screen, the consent dialog, Pair Automan asked for notifications and opened Developer options; the code typed into the notification's reply box paired (`AdbDebuggingManager: Pairing succeeded`); the status read Ready |
 | Wireless debugging off and on | Off: the status stayed "Wireless debugging is off" for 30 s; on: Ready within 5 s with adbd's new port |
 | A task | Settings opened and browsed on the background display while the home screen stayed the person's; the floating window played it |
 | Take over | A tap on the picture paused the task (`state.task.state` "paused"), the window grew; taps and swipes on it opened and scrolled Settings › Apps › All apps on the hidden display |
@@ -59,19 +59,19 @@ Debug build, `fakemodel -script loop` as the model, `corectl start` for the task
 
 Two faults turned up and were fixed:
 
-- **The first read after a launch failed**: accessibility did not track the new display yet (the companion answers `unsupported`), and the gateway moved the task to the main screen for good two seconds in. The phone's driver now does what desktop Pinky does (`launchGrace`): such reads count as an empty display for 10 s after a launch, nudging the display with a key that does nothing and then a second start of the app.
+- **The first read after a launch failed**: accessibility did not track the new display yet (the companion answers `unsupported`), and the gateway moved the task to the main screen for good two seconds in. The phone's driver now does what desktop Automan does (`launchGrace`): such reads count as an empty display for 10 s after a launch, nudging the display with a key that does nothing and then a second start of the app.
 - **A stale or foreign port**: both emulators share netsim's Wi-Fi and have the same address (10.0.2.16), so the other emulator's `_adb-tls-connect._tcp` record looked like this phone's, and a record can outlive Wireless debugging being turned off. A port now counts only once adbd answers on it on loopback (checked off NSD's thread). The pairing port is not probed: a stray connection could use up the pairing dialog's one attempt.
 
 ## Security
 
-While the feature is on, Pinky can hold a connection with the shell user's rights: it could install apps, read logs and grant permissions. What it does with it:
+While the feature is on, Automan can hold a connection with the shell user's rights: it could install apps, read logs and grant permissions. What it does with it:
 
 - push the scrcpy server jar to `/data/local/tmp` and run it with `app_process`, with options for a virtual display and the task's app;
 - read that server's video and send it keys and the person's touches.
 
 Nothing else goes over the connection, and the setup screen and the consent dialog say so. The connection is opened when a task needs the display and closed when the feature is turned off (`Manager.SetOn(false)`, tested in `TestManagerPairConnectAndOff`). The key stays in the app's private storage and never leaves the phone; Forget pairing deletes it. Pairing only accepts records whose host is one of the phone's own addresses, so another phone's pairing dialog on the same Wi-Fi is never used. The pairing notification's reply goes to an explicit, unexported receiver.
 
-Pinky does not grant itself `WRITE_SECURE_SETTINGS` to turn Wireless debugging back on after a reboot, as Mika presumably does: turning a system setting on is the person's to do.
+Automan does not grant itself `WRITE_SECURE_SETTINGS` to turn Wireless debugging back on after a reboot, as Mika presumably does: turning a system setting on is the person's to do.
 
 ## Left
 

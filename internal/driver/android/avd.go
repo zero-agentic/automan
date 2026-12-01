@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Android Virtual Devices: the person starts the AVDs Android Studio made
@@ -28,7 +28,7 @@ import (
 // running one is a phone like any other, by its adb serial
 // ("emulator-5554").
 
-// avdStarting is how long an AVD Pinky started counts as starting before
+// avdStarting is how long an AVD Automan started counts as starting before
 // adb lists it.
 const avdStarting = 3 * time.Minute
 
@@ -41,7 +41,7 @@ type avdLauncher struct {
 	sdks   func() []string
 	// run runs the emulator (-list-avds) and returns its output.
 	run func(ctx context.Context, name string, args ...string) ([]byte, error)
-	// launch starts an AVD with the emulator, detached from Pinky, on
+	// launch starts an AVD with the emulator, detached from Automan, on
 	// the console port given (0: the first free one), and returns an
 	// error when it quits at once. When it quits later, launch calls
 	// quit with why, nil when it ended well.
@@ -54,20 +54,20 @@ type avdLauncher struct {
 	now      func() time.Time
 
 	mu       sync.Mutex
-	starting map[string]time.Time // AVDs Pinky started, by name
+	starting map[string]time.Time // AVDs Automan started, by name
 	// failed says why an AVD's emulator quit while it was starting, by
 	// name, until it starts again or runs.
 	failed map[string]string
 	// ports is the console port each AVD's emulator last ran on, by
 	// name. Started again, it runs there again, so its adb serial, and
-	// with it its phone in Pinky, stays the same.
+	// with it its phone in Automan, stays the same.
 	ports map[string]int
-	// started holds the adb serials of the emulators Pinky started on a
+	// started holds the adb serials of the emulators Automan started on a
 	// port it picked, until they quit, with when (Limit).
 	started map[string]time.Time
 }
 
-// mine reports whether the emulator with this adb serial is one Pinky
+// mine reports whether the emulator with this adb serial is one Automan
 // started and that has not quit.
 func (l *avdLauncher) mine(serial string) bool {
 	l.mu.Lock()
@@ -333,7 +333,7 @@ func (p *Provider) avdList(ctx context.Context) (driver.VirtualPhones, avdTools,
 	switch {
 	case t.SDK == "":
 		vp.Missing = "android_sdk"
-		vp.Detail = "Android emulators need the Android SDK, which Android Studio installs; Pinky found none (ANDROID_HOME, ANDROID_SDK_ROOT, or where Android Studio puts it)."
+		vp.Detail = "Android emulators need the Android SDK, which Android Studio installs; Automan found none (ANDROID_HOME, ANDROID_SDK_ROOT, or where Android Studio puts it)."
 		return vp, t, nil
 	case t.Emulator == "":
 		vp.Missing = "emulator"
@@ -348,7 +348,7 @@ func (p *Provider) avdList(ctx context.Context) (driver.VirtualPhones, avdTools,
 	}
 	running, err := p.avdSerials(ctx)
 	if err != nil {
-		// No adb server: none runs that Pinky can use.
+		// No adb server: none runs that Automan can use.
 		p.cfg.logf("android: running emulators: %v", err)
 	}
 	home := l.avdHome()
@@ -397,8 +397,8 @@ func (p *Provider) VirtualPhones(ctx context.Context) (driver.VirtualPhones, err
 }
 
 // StartVirtual implements driver.VirtualLauncher: it starts the AVD with
-// the emulator, in a window of its own that stays when Pinky quits. One
-// that runs, or that Pinky is starting, is left as it is.
+// the emulator, in a window of its own that stays when Automan quits. One
+// that runs, or that Automan is starting, is left as it is.
 func (p *Provider) StartVirtual(ctx context.Context, id string) error {
 	vp, t, err := p.avdList(ctx)
 	if err != nil {
@@ -426,7 +426,7 @@ func (p *Provider) StartVirtual(ctx context.Context, id string) error {
 	// watchdog ends it: then it no longer counts as starting, and Add
 	// phone says why.
 	var at time.Time
-	var serial string // the emulator's adb serial, when Pinky picked its port
+	var serial string // the emulator's adb serial, when Automan picked its port
 	ready := make(chan struct{})
 	quit := func(err error) {
 		<-ready
@@ -456,7 +456,7 @@ func (p *Provider) StartVirtual(ctx context.Context, id string) error {
 	err = l.launch(t.Emulator, id, port, quit)
 	if err != nil && port != 0 {
 		// Its port was taken after all: any free one, or under Limit
-		// the next one Pinky finds free.
+		// the next one Automan finds free.
 		failed := port
 		port = 0
 		if limited {
@@ -498,8 +498,8 @@ const (
 
 // freePort is the console port to start the AVD's emulator on, above
 // after: the one it last ran on while no other emulator uses it, else 0
-// (the emulator takes the first free one). Under Limit, it is one Pinky
-// finds free, so that Pinky knows which emulator it started (mine); 0
+// (the emulator takes the first free one). Under Limit, it is one Automan
+// finds free, so that Automan knows which emulator it started (mine); 0
 // when there is none.
 func (p *Provider) freePort(ctx context.Context, id string, after int) int {
 	limited := p.limit() != nil
@@ -512,7 +512,7 @@ func (p *Provider) freePort(ctx context.Context, id string, after int) int {
 	if port == 0 && !limited {
 		return 0
 	}
-	// Every emulator adb lists, those Pinky may not use too: listing
+	// Every emulator adb lists, those Automan may not use too: listing
 	// them asks them nothing.
 	entries, err := p.cfg.Client.Devices(ctx)
 	if err != nil && !limited {
@@ -595,7 +595,7 @@ func runOutput(ctx context.Context, name string, args ...string) ([]byte, error)
 // switches to its call mode, and one that takes 15 seconds to do so stalls
 // the emulator until its own hang detector ends it.
 func launchEmulator(emulator, name string, port int, quit func(error)) error {
-	logPath := filepath.Join(os.TempDir(), "pinky-emulator-"+name+".log")
+	logPath := filepath.Join(os.TempDir(), "automan-emulator-"+name+".log")
 	f, err := os.Create(logPath)
 	if err != nil {
 		return err

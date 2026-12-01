@@ -68,12 +68,12 @@ func waitGone(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// TestRunGuardHelper is the Pinky that TestKilledPinkyEndsItsRun kills: it
+// TestRunGuardHelper is the Automan that TestKilledAutomanEndsItsRun kills: it
 // starts a run with the fake Xcode and waits.
 func TestRunGuardHelper(t *testing.T) {
-	dev := os.Getenv("PINKY_TEST_RUN_GUARD")
+	dev := os.Getenv("AUTOMAN_TEST_RUN_GUARD")
 	if dev == "" {
-		t.Skip("the helper of TestKilledPinkyEndsItsRun")
+		t.Skip("the helper of TestKilledAutomanEndsItsRun")
 	}
 	r, err := startRun(xcode{Developer: dev}, filepath.Join(dev, "products"), "SIM-UDID", filepath.Join(dev, "runs"))
 	if err != nil {
@@ -83,20 +83,20 @@ func TestRunGuardHelper(t *testing.T) {
 	time.Sleep(time.Minute)
 }
 
-// A Pinky that is killed takes its xcodebuild run with it: the run's
+// A Automan that is killed takes its xcodebuild run with it: the run's
 // guard stops the run's process group and removes its folder.
-func TestKilledPinkyEndsItsRun(t *testing.T) {
+func TestKilledAutomanEndsItsRun(t *testing.T) {
 	dev := fakeXcodebuild(t)
-	pinky := exec.Command(os.Args[0], "-test.run=^TestRunGuardHelper$", "-test.v")
-	pinky.Env = append(os.Environ(), "PINKY_TEST_RUN_GUARD="+dev)
-	out, err := pinky.StdoutPipe()
+	automan := exec.Command(os.Args[0], "-test.run=^TestRunGuardHelper$", "-test.v")
+	automan.Env = append(os.Environ(), "AUTOMAN_TEST_RUN_GUARD="+dev)
+	out, err := automan.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := pinky.Start(); err != nil {
+	if err := automan.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer pinky.Process.Kill()
+	defer automan.Process.Kill()
 	var dir string
 	for sc := bufio.NewScanner(out); dir == "" && sc.Scan(); {
 		dir, _ = strings.CutPrefix(sc.Text(), "dir: ")
@@ -112,16 +112,16 @@ func TestKilledPinkyEndsItsRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pinky.Process.Kill()
-	pinky.Wait()
-	waitGone(t, "xcodebuild outlived Pinky", func() bool { return !alive(xcodebuild) && !alive(child) })
-	waitGone(t, "the run's folder outlived Pinky", func() bool {
+	automan.Process.Kill()
+	automan.Wait()
+	waitGone(t, "xcodebuild outlived Automan", func() bool { return !alive(xcodebuild) && !alive(child) })
+	waitGone(t, "the run's folder outlived Automan", func() bool {
 		_, err := os.Stat(dir)
 		return os.IsNotExist(err)
 	})
 }
 
-// A run Pinky stops lets its guard go without the guard stopping anything.
+// A run Automan stops lets its guard go without the guard stopping anything.
 func TestStoppedRunReleasesItsGuard(t *testing.T) {
 	dev := fakeXcodebuild(t)
 	r, err := startRun(xcode{Developer: dev}, filepath.Join(dev, "products"), "SIM-UDID", filepath.Join(dev, "runs"))

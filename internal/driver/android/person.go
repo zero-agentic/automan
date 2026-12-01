@@ -13,7 +13,7 @@ import (
 )
 
 // The person's own input is read with `getevent` from the phone's input
-// devices. Input that Pinky injects through scrcpy goes to the input
+// devices. Input that Automan injects through scrcpy goes to the input
 // dispatcher directly and never passes through /dev/input, so it is not
 // seen here.
 

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Virtual phones: the fake computer has two iOS Simulators, an Android
@@ -143,7 +143,7 @@ func (a *API) StartVirtual(ctx context.Context, platform driver.Platform, id str
 	}
 	if d := a.device(p.deviceID); d != nil && d.info.State != driver.StateOffline {
 		a.mu.Unlock()
-		return nil // running already: it is in Pinky
+		return nil // running already: it is in Automan
 	}
 	v.starting[p.deviceID] = true
 	p.failed = ""
@@ -183,7 +183,7 @@ func (a *API) StopVirtual(ctx context.Context, platform driver.Platform, id stri
 	return nil
 }
 
-// BootVirtual brings every virtual phone StartVirtual started into Pinky,
+// BootVirtual brings every virtual phone StartVirtual started into Automan,
 // online.
 func (a *API) BootVirtual() {
 	a.mu.Lock()

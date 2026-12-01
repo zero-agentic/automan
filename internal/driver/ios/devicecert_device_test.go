@@ -18,14 +18,14 @@ import (
 
 // TestDeviceCertificate reads, and only reads, which certificate the phone presents in
 // lockdown's TLS, over the cable and over Wi-Fi when usbmuxd lists it there: on a lockdown
-// session (nothing is asked of it) and on the CoreDeviceProxy service that Pinky's tunnel goes
+// session (nothing is asked of it) and on the CoreDeviceProxy service that Automan's tunnel goes
 // through, opened and closed without starting a tunnel. Each must carry the public key of the
 // pair record's DeviceCertificate, which go-ios checks once the peer's certificate is pinned:
 // otherwise pinning would refuse the phone itself.
 func TestDeviceCertificate(t *testing.T) {
-	udid := os.Getenv("PINKY_DEVICE")
+	udid := os.Getenv("AUTOMAN_DEVICE")
 	if udid == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	pr, err := goios.ReadPairRecord(udid)
 	if err != nil {

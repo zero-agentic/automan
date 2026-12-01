@@ -84,8 +84,8 @@ func TestSmartSpaceKeys(t *testing.T) {
 		{"after the text", smartSpaceFix{trail: true}, "Wall", []keyStroke{bs}, true},
 		{"before the text", smartSpaceFix{lead: true}, "abc", []keyStroke{l, l, l, bs, r, r, r}, true},
 		{"both", smartSpaceFix{lead: true, trail: true}, "ab", []keyStroke{bs, l, l, bs, r, r}, true},
-		{"before text Pinky cannot step over", smartSpaceFix{lead: true}, "👋🏽hi", nil, false},
-		{"after text Pinky cannot step over", smartSpaceFix{trail: true}, "👋🏽hi", []keyStroke{bs}, true},
+		{"before text Automan cannot step over", smartSpaceFix{lead: true}, "👋🏽hi", nil, false},
+		{"after text Automan cannot step over", smartSpaceFix{trail: true}, "👋🏽hi", []keyStroke{bs}, true},
 	} {
 		keys, ok := c.fix.keys(c.text)
 		if ok != c.ok || !reflect.DeepEqual(keys, c.keys) {

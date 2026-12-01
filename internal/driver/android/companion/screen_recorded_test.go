@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Trees recorded on our Android 16 emulator with Gboard's stylus mode

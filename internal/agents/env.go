@@ -55,7 +55,7 @@ type Opener struct {
 // PathEnv, when set, is the whole search path for agents' commands, and
 // only ~/Applications holds applications: for tests of the app, which give
 // it a home folder of their own and fake agents.
-const PathEnv = "PINKY_AGENTS_PATH"
+const PathEnv = "AUTOMAN_AGENTS_PATH"
 
 // SystemEnv is this computer, for the app.
 func SystemEnv() *Env {
@@ -190,7 +190,7 @@ func loginShellPath(e *Env) []string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	const mark = "__PINKY_PATH__"
+	const mark = "__AUTOMAN_PATH__"
 	cmd := exec.CommandContext(ctx, shell, "-l", "-i", "-c", `printf '\n`+mark+`%s`+mark+`\n' "$PATH"`)
 	cmd.Stdin = nil
 	cmd.Env = append(os.Environ(), "TERM=dumb")

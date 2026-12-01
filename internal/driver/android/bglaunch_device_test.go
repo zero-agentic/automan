@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // GitHub issue #30: an app launched cold on a background display read as
@@ -19,25 +19,25 @@ import (
 // opened empty, then Launch) and reads it every 250 ms for 7 s, logging the
 // companion's windows for the display and the activity's state.
 //
-//	go test -c -tags device -o /tmp/pinky-and/android.test ./internal/driver/android
-//	scripts/devlock.sh emulator-5560 env PINKY_DEVICE=emulator-5560 PINKY_TEST_PIN=1234 /tmp/pinky-and/android.test -test.run TestEmulatorBackgroundColdLaunch -test.v
+//	go test -c -tags device -o /tmp/automan-and/android.test ./internal/driver/android
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_DEVICE=emulator-5560 AUTOMAN_TEST_PIN=1234 /tmp/automan-and/android.test -test.run TestEmulatorBackgroundColdLaunch -test.v
 func TestEmulatorBackgroundColdLaunch(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
-	locked := os.Getenv("PINKY_LOCKED") != ""
+	locked := os.Getenv("AUTOMAN_LOCKED") != ""
 	if locked {
 		lockWithPower(t, ctx, d)
 	}
 	// What the person does on the phone's own screen meanwhile.
-	if main := os.Getenv("PINKY_MAIN_APP"); main != "" && !locked {
+	if main := os.Getenv("AUTOMAN_MAIN_APP"); main != "" && !locked {
 		if _, err := d.client.Shell(ctx, d.info.ID, "am start -W -n "+main); err != nil {
 			t.Fatal(err)
 		}
 	}
 	pkgs := []string{"com.google.android.deskclock", "com.android.settings"}
-	if p := os.Getenv("PINKY_APPS"); p != "" {
+	if p := os.Getenv("AUTOMAN_APPS"); p != "" {
 		pkgs = strings.Split(p, ",")
 	}
-	idle, _ := time.ParseDuration(os.Getenv("PINKY_IDLE"))
+	idle, _ := time.ParseDuration(os.Getenv("AUTOMAN_IDLE"))
 	for _, pkg := range pkgs {
 		t.Run(pkg, func(t *testing.T) {
 			if _, err := d.client.Shell(ctx, d.info.ID, "am force-stop "+pkg); err != nil {

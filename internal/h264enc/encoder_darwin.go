@@ -296,7 +296,7 @@ func (e *Encoder) Encode(y, uv []byte, pts time.Duration, forceKey bool) ([]Fram
 	if st := vt.encodeFrame(e.session, pb, t, invalid, props, 0, &flags); st != 0 {
 		return nil, fmt.Errorf("VideoToolbox: encode: OSStatus %d", st)
 	}
-	// Wait for the frame: Pinky streams with no delay.
+	// Wait for the frame: Automan streams with no delay.
 	vt.completeFrames(e.session, t)
 	runtime.KeepAlive(y)
 	runtime.KeepAlive(uv)

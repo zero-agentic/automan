@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // The control protocol is JSON-RPC 2.0, one message per line.
@@ -50,7 +50,7 @@ const (
 	CodeParams      = -32602
 	CodeFailed      = -32000
 	CodeNotTrusted  = -32001
-	notTrustedError = "this method needs the person: use the Pinky app, which approves in its own window. The socket cannot prove a person is there"
+	notTrustedError = "this method needs the person: use the Automan app, which approves in its own window. The socket cannot prove a person is there"
 )
 
 // NeedInfo is a NeedView without its screenshot, for the socket.
@@ -284,7 +284,7 @@ func Dial(d Dirs) (net.Conn, error) {
 // Greet sends the hello line and reads the reply. It returns a reader that
 // holds whatever the server sent after the reply.
 func Greet(c net.Conn, h Hello) (*bufio.Reader, HelloReply, error) {
-	h.Pinky = Protocol
+	h.Automan = Protocol
 	if err := writeJSON(c, h); err != nil {
 		return nil, HelloReply{}, err
 	}

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // While the display stream runs, iOS tells apps that the screen is being
@@ -14,13 +14,13 @@ import (
 // to run at all (DBS digibank, China Merchants Bank; seen in the field).
 // A task that opens one of them, or the Camera, moves to the helper
 // (internal/gateway/taskconn.go).
-// HID input needs the stream, so it cannot stay off while Pinky types or
-// taps, but nothing needs it while nobody watches the phone in Pinky,
-// nothing records it and Pinky sends no input: then it stops, and the next
+// HID input needs the stream, so it cannot stay off while Automan types or
+// taps, but nothing needs it while nobody watches the phone in Automan,
+// nothing records it and Automan sends no input: then it stops, and the next
 // view or input starts it again (about a second: see restartMedia).
 
 // streamIdle is how long the stream runs on with no view open and no
-// input from Pinky. Agents usually act within seconds of each other, and a
+// input from Automan. Agents usually act within seconds of each other, and a
 // task's recording keeps a view open for the whole task, so the stream
 // rarely stops in the middle of one.
 const streamIdle = 30 * time.Second
@@ -80,7 +80,7 @@ func (d *Device) idleLoop() {
 const orientPoll = time.Second
 
 // orientLoop reads the display's orientation every orientPoll while a view
-// of the video is open. Nothing else tells Pinky the device turned: the
+// of the video is open. Nothing else tells Automan the device turned: the
 // picture keeps the display's own frame and size. Nor that a foldable was
 // folded or unfolded: the stream then goes on showing the display put
 // away, and starts again on the one in use (live), which ends the views

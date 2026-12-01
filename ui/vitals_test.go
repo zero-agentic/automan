@@ -9,10 +9,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // vitalsApp is a test app with three phones, the Pixel charging at 82%
@@ -149,11 +149,11 @@ func TestPhoneAboutFits(t *testing.T) {
 
 // TestPhoneAboutScreenshots draws the header's battery, its panel and All
 // phones' tiles in light and dark, in every language, into
-// $PINKY_SCREENSHOTS.
+// $AUTOMAN_SCREENSHOTS.
 func TestPhoneAboutScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	shot := func(tt *mg.Tester, name string) {
 		f, err := os.Create(filepath.Join(dir, name))

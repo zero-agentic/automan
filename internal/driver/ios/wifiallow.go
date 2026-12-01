@@ -5,19 +5,19 @@ import (
 	"errors"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // usbmuxd lists a phone over the network only once Wi-Fi connections are on
 // for it: Finder's "Show this iPhone when on Wi-Fi", Xcode's "Connect via
 // network", the phone's lockdown value EnableWifiConnections in the domain
 // com.apple.mobile.wireless_lockdown. Nothing turns it on by itself, so a
-// person who never ticked the box in Finder found Pinky's Wi-Fi switch did
-// nothing. While Pinky uses phones over Wi-Fi, it turns the value on for a
+// person who never ticked the box in Finder found Automan's Wi-Fi switch did
+// nothing. While Automan uses phones over Wi-Fi, it turns the value on for a
 // phone on a cable that trusts this computer, as Finder does when the box
 // is ticked, and reads it first: a phone that has it on is left as it is.
-// It never turns it off: turning Pinky's switch off, or removing the phone,
+// It never turns it off: turning Automan's switch off, or removing the phone,
 // leaves the phone's value alone. (Unticking Finder's box does not turn it
 // off either: on 2026-11-09 the iPhone 13 mini read it as on afterwards,
 // and usbmuxd listed the phone over Wi-Fi.) Once per attach;
@@ -29,11 +29,11 @@ const (
 	wirelessKey    = "EnableWifiConnections"
 )
 
-// wifiAllowRetry is how soon Pinky tries again to turn on Wi-Fi connections
+// wifiAllowRetry is how soon Automan tries again to turn on Wi-Fi connections
 // for a phone, on the same attach, after it failed.
 const wifiAllowRetry = time.Minute
 
-// wifiAllowed is what Pinky knows of one phone's Wi-Fi connections: what
+// wifiAllowed is what Automan knows of one phone's Wi-Fi connections: what
 // it found or did on the phone's last attach on a cable (its
 // Info.WiFi.Connections), and whether it tries now. Each change is logged
 // once, so that a person's log says what happened.
@@ -63,7 +63,7 @@ const (
 
 // allowWiFi turns on Wi-Fi connections, in the background, for the phones
 // List found on a cable that trust this computer (their lockdown values
-// read: infos[i] has a name), while Pinky uses phones over Wi-Fi, and
+// read: infos[i] has a name), while Automan uses phones over Wi-Fi, and
 // notes why it does not for the others.
 func (p *Provider) allowWiFi(entries []goios.DeviceEntry, infos []driver.Info, listed []bool) {
 	for i, e := range entries {
@@ -82,7 +82,7 @@ func (p *Provider) allowWiFi(entries []goios.DeviceEntry, infos []driver.Info, l
 		case !p.wifi.on:
 			a.result, a.detail = driver.WiFiConnectionsOff, "Use iPhones and iPads over Wi-Fi is off"
 		case p.wifi.forgot[id]:
-			a.result, a.detail = driver.WiFiConnectionsUnknown, "the person removed the phone from Pinky"
+			a.result, a.detail = driver.WiFiConnectionsUnknown, "the person removed the phone from Automan"
 		case info.State == driver.StateUnauthorized:
 			a.result, a.detail = driver.WiFiConnectionsUnknown, "the phone does not trust this computer yet"
 		case info.Name == "":
@@ -161,7 +161,7 @@ func (p *Provider) wifiConnection(id string, seen bool) driver.WiFiConnection {
 		p.wifi.allowed = map[string]wifiAllowed{}
 	}
 	if !known {
-		a = wifiAllowed{result: driver.WiFiConnectionsUnknown, detail: "not plugged in since Pinky started"}
+		a = wifiAllowed{result: driver.WiFiConnectionsUnknown, detail: "not plugged in since Automan started"}
 		if seen {
 			p.logger().Info("iphone: listed over Wi-Fi", "device", id)
 		}

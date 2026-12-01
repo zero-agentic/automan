@@ -7,22 +7,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestDeviceCaptureWait times what waiting for MayCapture costs a read with
 // OCR: the same screen read three times with it (allowing any unlocked,
 // named app, as the gateway does without blocked apps) and three times
-// without, over PINKY_CONN ("usb" or "wifi"). It only reads, and logs
+// without, over AUTOMAN_CONN ("usb" or "wifi"). It only reads, and logs
 // timings, not the text. Run it with the phone unlocked on any screen.
 func TestDeviceCaptureWait(t *testing.T) {
-	conn := os.Getenv("PINKY_CONN")
+	conn := os.Getenv("AUTOMAN_CONN")
 	if conn == "" {
-		t.Skip("PINKY_CONN not set")
+		t.Skip("AUTOMAN_CONN not set")
 	}
 	ctx := ctxFor(t, 3*time.Minute)
-	d, err := Open(ctx, driver.Info{ID: os.Getenv("PINKY_DEVICE"), Platform: driver.IOS, Connection: conn})
+	d, err := Open(ctx, driver.Info{ID: os.Getenv("AUTOMAN_DEVICE"), Platform: driver.IOS, Connection: conn})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// locate on Linux and elsewhere: Pinky unpacked from the release's archive
+// locate on Linux and elsewhere: Automan unpacked from the release's archive
 // replaces itself (archiveLocation); Linux packages are updated by the
 // package manager; other copies download the release for the person to
 // install.
@@ -25,7 +25,7 @@ func locate(exe string) Location {
 				l.Method, l.Manager, l.Command = MethodManager, owned, ""
 			}
 		case strings.Contains(exe, "/.linuxbrew/") || strings.Contains(exe, "/home/linuxbrew/"):
-			l.Method, l.Manager, l.Command = MethodManager, "Homebrew", "brew upgrade pinky"
+			l.Method, l.Manager, l.Command = MethodManager, "Homebrew", "brew upgrade automan"
 		default:
 			return archiveLocation(exe, writableDir)
 		}
@@ -37,13 +37,13 @@ func locate(exe string) Location {
 // or /opt, as far as its databases show.
 func packageOwner(exe string) string {
 	base := filepath.Base(exe)
-	for _, list := range []string{"/var/lib/dpkg/info/pinky.list", "/var/lib/dpkg/info/" + base + ".list"} {
+	for _, list := range []string{"/var/lib/dpkg/info/automan.list", "/var/lib/dpkg/info/" + base + ".list"} {
 		if data, err := os.ReadFile(list); err == nil && strings.Contains(string(data), exe) {
 			return "your package manager"
 		}
 	}
 	if _, err := os.Stat("/var/lib/pacman/local"); err == nil {
-		if m, _ := filepath.Glob("/var/lib/pacman/local/pinky-*"); len(m) > 0 {
+		if m, _ := filepath.Glob("/var/lib/pacman/local/automan-*"); len(m) > 0 {
 			return "your package manager"
 		}
 	}

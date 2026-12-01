@@ -41,7 +41,7 @@ const requestedMTU = 16000
 // developer disk image's 16 MB. With 16000, the iPhone 13 mini (iOS 27.0.1)
 // took the first full-size packets of the upload and then sent nothing more
 // on the tunnel, not even the ACKs for them, until its TCP gave up 18 s
-// later (2026-11-08); the small packets of everything else Pinky sends had
+// later (2026-11-08); the small packets of everything else Automan sends had
 // never shown it. go-ios's own tunnels ask for 1280.
 const uploadMTU = 1280
 

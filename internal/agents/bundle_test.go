@@ -32,7 +32,7 @@ func TestWriteBundle(t *testing.T) {
 		}
 		files[f.Name], _ = io.ReadAll(r)
 		r.Close()
-		if f.Name == "server/pinky.sh" && f.Mode().Perm()&0o111 == 0 {
+		if f.Name == "server/automan.sh" && f.Mode().Perm()&0o111 == 0 {
 			t.Errorf("the launcher is not executable: %v", f.Mode())
 		}
 	}
@@ -53,7 +53,7 @@ func TestWriteBundle(t *testing.T) {
 	if err := json.Unmarshal(files["manifest.json"], &m); err != nil {
 		t.Fatalf("manifest.json: %v\n%s", err, files["manifest.json"])
 	}
-	if m.Name != "pinky" || m.Version != "2026.1108.3" || m.Server.Type != "binary" || len(m.Tools) != 1 {
+	if m.Name != "automan" || m.Version != "2026.1108.3" || m.Server.Type != "binary" || len(m.Tools) != 1 {
 		t.Errorf("manifest %+v", m)
 	}
 	for _, name := range []string{m.Icon, m.Server.EntryPoint} {
@@ -127,9 +127,9 @@ func TestOpensOnWindows(t *testing.T) {
 	}
 }
 
-// TestLauncher runs the launcher with a fake Pinky in $PINKY, in
+// TestLauncher runs the launcher with a fake Automan in $AUTOMAN, in
 // ~/Applications, and with none. The places it looks in outside the home
-// folder move into the test's folder, so that it never starts the Pinky
+// folder move into the test's folder, so that it never starts the Automan
 // installed on this computer.
 func TestLauncher(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -141,34 +141,34 @@ func TestLauncher(t *testing.T) {
 	if strings.Contains(text, " /Applications") || strings.Contains(text, " /opt/") || strings.Contains(text, " /usr/") {
 		t.Fatalf("the launcher still looks outside the test's folder:\n%s", text)
 	}
-	sh := filepath.Join(dir, "pinky.sh")
+	sh := filepath.Join(dir, "automan.sh")
 	os.WriteFile(sh, []byte(text), 0o755)
 	home := filepath.Join(dir, "home")
 	fake := []byte("#!/bin/sh\necho \"started $0 $*\"\n")
-	run := func(pinky string) (string, error) {
+	run := func(automan string) (string, error) {
 		cmd := exec.Command("/bin/sh", sh)
-		cmd.Env = []string{"PINKY=" + pinky, "HOME=" + home, "PATH=/usr/bin:/bin"}
+		cmd.Env = []string{"AUTOMAN=" + automan, "HOME=" + home, "PATH=/usr/bin:/bin"}
 		out, err := cmd.CombinedOutput()
 		return strings.TrimSpace(string(out)), err
 	}
-	// None: it says where to get Pinky. An unset setting reaches the
+	// None: it says where to get Automan. An unset setting reaches the
 	// launcher empty or unexpanded.
-	for _, p := range []string{"", "${user_config.pinky}"} {
-		if out, err := run(p); err == nil || !strings.Contains(out, "Pinky is not installed") {
-			t.Errorf("PINKY=%q without Pinky: %v %q", p, err, out)
+	for _, p := range []string{"", "${user_config.automan}"} {
+		if out, err := run(p); err == nil || !strings.Contains(out, "Automan is not installed") {
+			t.Errorf("AUTOMAN=%q without Automan: %v %q", p, err, out)
 		}
 	}
-	// In ~/Applications, then in Applications, then $PINKY first.
-	userApp := filepath.Join(home, "Applications", "Pinky.app", "Contents", "MacOS", "Pinky")
-	app := filepath.Join(dir, "Applications", "Pinky.app", "Contents", "MacOS", "Pinky")
-	custom := filepath.Join(dir, "elsewhere", "Pinky")
+	// In ~/Applications, then in Applications, then $AUTOMAN first.
+	userApp := filepath.Join(home, "Applications", "Automan.app", "Contents", "MacOS", "Automan")
+	app := filepath.Join(dir, "Applications", "Automan.app", "Contents", "MacOS", "Automan")
+	custom := filepath.Join(dir, "elsewhere", "Automan")
 	for _, p := range []string{userApp, app, custom} {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, fake, 0o755)
 	}
-	for pinky, want := range map[string]string{"": app, custom: custom} {
-		if out, err := run(pinky); err != nil || out != "started "+want+" mcp" {
-			t.Errorf("PINKY=%q: %v %q, want %s", pinky, err, out, want)
+	for automan, want := range map[string]string{"": app, custom: custom} {
+		if out, err := run(automan); err != nil || out != "started "+want+" mcp" {
+			t.Errorf("AUTOMAN=%q: %v %q, want %s", automan, err, out, want)
 		}
 	}
 	os.Remove(app)

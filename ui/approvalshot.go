@@ -7,9 +7,9 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // An approval's screenshot answers "on which screen does the agent want to
@@ -499,7 +499,7 @@ func drawEnlarge(pt *mg.Painter, r, away mg.Rect, strong bool) {
 }
 
 // missingShot says why an approval about the screen has no screenshot:
-// the phone is locked, Pinky takes none of a blocked app, or the phone
+// the phone is locked, Automan takes none of a blocked app, or the phone
 // sent none. It is empty for approvals that are about no screen: copying
 // files, giving the agent a recording, reading an app's logs or network traffic, and the agent's own questions and
 // first connection.
@@ -621,7 +621,7 @@ func (a *app) viewingNeed() (gateway.NeedView, bool) {
 }
 
 // openShot shows n's screenshot larger, in a window beside the floating
-// panel, which takes the keyboard without making Pinky the active app:
+// panel, which takes the keyboard without making Automan the active app:
 // Esc closes it.
 func (a *app) openShot(n gateway.NeedView) {
 	if n.Screenshot == nil {

@@ -4,17 +4,17 @@ import (
 	"context"
 	"errors"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // An app on the phone that uses the camera or microphone (a call or
 // FaceTime, Camera, Voice Memos, a screen recording with the microphone,
 // dictation, a Mac using it as Continuity Camera) keeps iOS from mirroring
 // the screen: the display service refuses the stream with errMediaInUse
-// until the app lets go. And the other way round: while Pinky's stream
+// until the app lets go. And the other way round: while Automan's stream
 // runs, iOS takes the camera and microphone from apps (idle.go).
 //
-// So Pinky starts the stream only when something needs it, a view of the
+// So Automan starts the stream only when something needs it, a view of the
 // screen or input (live), never when it opens the phone and never in the
 // background to see whether the camera is free again: a start that lands
 // in a short pause of the person's own use (dictation between two

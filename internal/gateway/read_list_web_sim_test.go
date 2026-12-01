@@ -13,63 +13,63 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestReadListWebSimulator compares the existing step-by-step path with
 // phone_read_list on one public mobile-web feed. It resets Safari to url
-// between runs and therefore measures Pinky work rather than the outer
+// between runs and therefore measures Automan work rather than the outer
 // model's thinking time.
 //
-//	PINKY_WDA_URL=http://127.0.0.1:18100 PINKY_MJPEG_URL=http://127.0.0.1:19100 \
-//	PINKY_SIM_UDID=<udid> PINKY_WEB_URL=https://www.bilibili.com/ \
-//	PINKY_WEB_AREA=0,60,1206,2160 \
+//	AUTOMAN_WDA_URL=http://127.0.0.1:18100 AUTOMAN_MJPEG_URL=http://127.0.0.1:19100 \
+//	AUTOMAN_SIM_UDID=<udid> AUTOMAN_WEB_URL=https://www.bilibili.com/ \
+//	AUTOMAN_WEB_AREA=0,60,1206,2160 \
 //	go test -tags wdasim -count=1 -v -run TestReadListWebSimulator ./internal/gateway
 func TestReadListWebSimulator(t *testing.T) {
-	base := os.Getenv("PINKY_WDA_URL")
-	url := os.Getenv("PINKY_WEB_URL")
-	udid := os.Getenv("PINKY_SIM_UDID")
+	base := os.Getenv("AUTOMAN_WDA_URL")
+	url := os.Getenv("AUTOMAN_WEB_URL")
+	udid := os.Getenv("AUTOMAN_SIM_UDID")
 	if base == "" || url == "" || udid == "" {
-		t.Skip("PINKY_WDA_URL, PINKY_WEB_URL and PINKY_SIM_UDID are required")
+		t.Skip("AUTOMAN_WDA_URL, AUTOMAN_WEB_URL and AUTOMAN_SIM_UDID are required")
 	}
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv("PINKY_WEB_MODE")))
+	mode := strings.ToLower(strings.TrimSpace(os.Getenv("AUTOMAN_WEB_MODE")))
 	if mode == "" {
 		mode = "both"
 	}
 	if mode != "both" && mode != "old" && mode != "new" {
-		t.Fatalf("PINKY_WEB_MODE must be both, old or new")
+		t.Fatalf("AUTOMAN_WEB_MODE must be both, old or new")
 	}
-	area, err := parseWebArea(os.Getenv("PINKY_WEB_AREA"), screen.Rect{X: 0, Y: 60, W: 1206, H: 2160})
+	area, err := parseWebArea(os.Getenv("AUTOMAN_WEB_AREA"), screen.Rect{X: 0, Y: 60, W: 1206, H: 2160})
 	if err != nil {
 		t.Fatal(err)
 	}
 	screens := 30
-	if raw := os.Getenv("PINKY_WEB_SCREENS"); raw != "" {
+	if raw := os.Getenv("AUTOMAN_WEB_SCREENS"); raw != "" {
 		screens, err = strconv.Atoi(raw)
 		if err != nil || screens < 1 || screens > 30 {
-			t.Fatalf("PINKY_WEB_SCREENS must be between 1 and 30")
+			t.Fatalf("AUTOMAN_WEB_SCREENS must be between 1 and 30")
 		}
 	}
 	scrollPercent := 60
-	if raw := os.Getenv("PINKY_WEB_SCROLL"); raw != "" {
+	if raw := os.Getenv("AUTOMAN_WEB_SCROLL"); raw != "" {
 		scrollPercent, err = strconv.Atoi(raw)
 		if err != nil || scrollPercent < 30 || scrollPercent > 80 {
-			t.Fatalf("PINKY_WEB_SCROLL must be between 30 and 80")
+			t.Fatalf("AUTOMAN_WEB_SCROLL must be between 30 and 80")
 		}
 	}
 	oldSwipeMS := 300
-	if raw := os.Getenv("PINKY_WEB_OLD_MS"); raw != "" {
+	if raw := os.Getenv("AUTOMAN_WEB_OLD_MS"); raw != "" {
 		oldSwipeMS, err = strconv.Atoi(raw)
 		if err != nil || oldSwipeMS < 100 || oldSwipeMS > 3000 {
-			t.Fatalf("PINKY_WEB_OLD_MS must be between 100 and 3000")
+			t.Fatalf("AUTOMAN_WEB_OLD_MS must be between 100 and 3000")
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
-	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,13 +196,13 @@ func parseWebArea(raw string, fallback screen.Rect) (screen.Rect, error) {
 	}
 	parts := strings.Split(raw, ",")
 	if len(parts) != 4 {
-		return screen.Rect{}, fmt.Errorf("PINKY_WEB_AREA must be x,y,width,height")
+		return screen.Rect{}, fmt.Errorf("AUTOMAN_WEB_AREA must be x,y,width,height")
 	}
 	var n [4]int
 	for i := range parts {
 		v, err := strconv.Atoi(strings.TrimSpace(parts[i]))
 		if err != nil {
-			return screen.Rect{}, fmt.Errorf("PINKY_WEB_AREA: %w", err)
+			return screen.Rect{}, fmt.Errorf("AUTOMAN_WEB_AREA: %w", err)
 		}
 		n[i] = v
 	}
@@ -228,7 +228,7 @@ func benchmarkURL(raw string) (string, error) {
 		return "", err
 	}
 	q := u.Query()
-	q.Set("pinky_benchmark", strconv.FormatInt(time.Now().UnixNano(), 10))
+	q.Set("automan_benchmark", strconv.FormatInt(time.Now().UnixNano(), 10))
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }

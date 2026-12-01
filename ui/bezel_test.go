@@ -12,11 +12,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // orientAPI is the fake of three phones with the streams a test picks:
@@ -76,7 +76,7 @@ func darkBox(img *image.RGBA, r image.Rectangle) image.Rectangle {
 // TestBezelFollowsOrientation turns an iPhone, an iPad and an Android
 // phone's landscape app through their orientations (GitHub issue #16): on
 // the phone's page and in All phones the bezel takes the picture's shape
-// the right way up. With $PINKY_SCREENSHOTS set it saves both pages per
+// the right way up. With $AUTOMAN_SCREENSHOTS set it saves both pages per
 // case, to look at.
 func TestBezelFollowsOrientation(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
@@ -85,7 +85,7 @@ func TestBezelFollowsOrientation(t *testing.T) {
 	if err := video.Load(); err != nil {
 		t.Skip(err)
 	}
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	// Pictures as the phones send them, small for speed: an iPhone's
 	// display is portrait whatever way it turns, an iPad Pro's landscape
 	// (driver.Packet.Turn turns them upright), and an Android phone's

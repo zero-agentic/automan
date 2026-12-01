@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestSwipeStopsBeforeLifting: GitHub issue #148. A swipe lifted while

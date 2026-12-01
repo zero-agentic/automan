@@ -10,12 +10,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/ui/demogw"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/ui/demogw"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // handEdit saves a rules file as most editors do: to a new file renamed
@@ -187,7 +187,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	rules, apps := filepath.Join(dir, "rules.yaml"), filepath.Join(dir, "apps.yaml")
 	ga := newGatewayApp(t, true, func(o *demogw.Options) { o.ConfigDir = dir })
 	pol := ga.w.Gateway.Policy()
-	// As cmd/pinky's policySettings, with the person's blocked apps only.
+	// As cmd/automan's policySettings, with the person's blocked apps only.
 	read := func(since int) (Settings, int, bool) {
 		v := pol.Version()
 		if v == since {
@@ -203,7 +203,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	var reported [][2]Settings
 	ga.opt.OnSettings = func(old, s Settings) {
 		reported = append(reported, [2]Settings{old, s})
-		// As cmd/pinky's applySettings: what differs, nothing else.
+		// As cmd/automan's applySettings: what differs, nothing else.
 		if s.Preset != old.Preset && s.Preset >= 1 && s.Preset <= 3 {
 			pol.SetPreset(policy.Preset(s.Preset))
 		}

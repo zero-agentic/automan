@@ -3,11 +3,11 @@
 
     <application
         android:allowBackup="false"
-        android:label="Pinky input test"
+        android:label="Automan input test"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
 
-        <!-- resizeableActivity: it may open on any display, as Pinky's
+        <!-- resizeableActivity: it may open on any display, as Automan's
              background displays need. -->
         <activity
             android:name=".MainActivity"

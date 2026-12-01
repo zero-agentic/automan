@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/fake"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/traffic"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/fake"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/traffic"
 )
 
 // addrProvider is the fake provider with the phone on a network: its
@@ -131,7 +131,7 @@ func newTrafficGateway(t *testing.T) (*Gateway, *addrProvider) {
 	return g, np
 }
 
-// phoneClient is the phone, with its HTTP proxy set to Pinky's.
+// phoneClient is the phone, with its HTTP proxy set to Automan's.
 func phoneClient(proxy string) *http.Client {
 	u, _ := url.Parse("http://" + proxy)
 	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(u), DisableKeepAlives: true}}
@@ -165,7 +165,7 @@ func TestPhoneTraffic(t *testing.T) {
 	if !g.Traffic("pixel") {
 		t.Fatal("Traffic(pixel) is off after SetTraffic")
 	}
-	// On, but Pinky knows no address of the phone.
+	// On, but Automan knows no address of the phone.
 	waitUntil(t, "the capture to look", func() bool {
 		st, _ := g.TrafficSetup("pixel")
 		return st.Problem == TrafficNoAddress
@@ -188,7 +188,7 @@ func TestPhoneTraffic(t *testing.T) {
 	})
 	setupAt := "127.0.0.1:" + strconv.Itoa(g.trafficSetupPort())
 	if setup.Proxies[0] != "127.0.0.1:"+strconv.Itoa(g.trafficPort()) || setup.PACURL != "http://"+setupAt+"/proxy.pac" ||
-		setup.CertURL != "http://"+setupAt+"/pinky-ca.crt" || !strings.HasPrefix(setup.CAName, "Pinky Traffic CA ") || setup.CanRoute ||
+		setup.CertURL != "http://"+setupAt+"/automan-ca.crt" || !strings.HasPrefix(setup.CAName, "Automan Traffic CA ") || setup.CanRoute ||
 		setup.KeyPlace != traffic.KeyInFile || setup.CARenewed || time.Until(setup.CAExpires) < 300*24*time.Hour {
 		t.Fatalf("setup %+v", setup)
 	}
@@ -256,7 +256,7 @@ func TestPhoneTraffic(t *testing.T) {
 		t.Fatalf("detail leaks a secret:\n%s", res.Log)
 	}
 	if res := s.Traffic(ctx, TrafficRequest{ID: "9"}); res.Error != ErrNotFound {
-		t.Fatalf("a request Pinky does not hold: %+v", res)
+		t.Fatalf("a request Automan does not hold: %+v", res)
 	}
 	mustStatus(t, s.Traffic(ctx, TrafficRequest{ID: "2", Bodies: true}), StatusSettled)
 	if len(g.Needs()) != 0 {
@@ -380,7 +380,7 @@ func TestTrafficFirstReadWithBodies(t *testing.T) {
 	}
 }
 
-// A body in an encoding Pinky cannot decode (br, zstd) is not shown: its
+// A body in an encoding Automan cannot decode (br, zstd) is not shown: its
 // compressed bytes would read as noise.
 func TestTrafficUndecodedBody(t *testing.T) {
 	ctx := context.Background()
@@ -587,8 +587,8 @@ func newRouteGateway(t *testing.T, dir string) (*Gateway, *routeProvider) {
 	return g, rp
 }
 
-// The person's route switch points the Android phone's proxy at Pinky for
-// each task, and the setting goes back when the task ends and when Pinky
+// The person's route switch points the Android phone's proxy at Automan for
+// each task, and the setting goes back when the task ends and when Automan
 // stops.
 func TestTrafficRoute(t *testing.T) {
 	ctx := context.Background()
@@ -627,7 +627,7 @@ func TestTrafficRoute(t *testing.T) {
 		t.Fatal("loopback still taken after the task")
 	}
 
-	// Pinky stopping in a task puts it back too.
+	// Automan stopping in a task puts it back too.
 	connect(t, g, "Again")
 	waitUntil(t, "the route", func() bool { return rp.now() == "127.0.0.1:"+strconv.Itoa(port) })
 	g.Close()
@@ -636,7 +636,7 @@ func TestTrafficRoute(t *testing.T) {
 	}
 }
 
-// A Pinky that crashed with a phone routed puts its setting back at the
+// A Automan that crashed with a phone routed puts its setting back at the
 // next start, once it reaches the phone.
 func TestTrafficRouteRestoredAfterCrash(t *testing.T) {
 	ctx := context.Background()
@@ -733,17 +733,17 @@ func TestStepAt(t *testing.T) {
 	}
 }
 
-// Pinky's own setting is never the one put back: a phone still pointing
-// at Pinky (an earlier route that was never undone) gets the setting
+// Automan's own setting is never the one put back: a phone still pointing
+// at Automan (an earlier route that was never undone) gets the setting
 // noted then, or none.
-func TestTrafficRouteNeverRestoresPinky(t *testing.T) {
+func TestTrafficRouteNeverRestoresAutoman(t *testing.T) {
 	ctx := context.Background()
 	for _, noted := range []string{"", "10.0.0.8:3128"} {
 		dir := t.TempDir()
 		rp := &routeProvider{addrProvider: &addrProvider{Provider: fake.NewProvider(fake.NewDevice("pixel", "Pixel 9"))}}
 		opt := trafficOptions(t, rp, dir)
-		pinky := "127.0.0.1:" + strconv.Itoa(opt.TrafficPort)
-		rp.setting = pinky
+		automan := "127.0.0.1:" + strconv.Itoa(opt.TrafficPort)
+		rp.setting = automan
 		if noted != "" {
 			// An earlier route whose undoing failed: the phone was away.
 			st, err := history.Open(dir)
@@ -905,7 +905,7 @@ func TestTrafficListenFailedNamesThePort(t *testing.T) {
 		!strings.Contains(res.Message, "cable route") {
 		t.Fatalf("result %+v", res)
 	}
-	// Once the program lets go, Pinky listens there by itself.
+	// Once the program lets go, Automan listens there by itself.
 	other.Close()
 	g.captureSoon()
 	waitUntil(t, "the setup listener", func() bool { st, _ = g.TrafficSetup("pixel"); return st.PACURL != "" })

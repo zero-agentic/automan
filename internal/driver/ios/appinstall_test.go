@@ -21,9 +21,9 @@ import (
 )
 
 func TestAppBuildArgs(t *testing.T) {
-	args := appBuildArgs("/kit", "/dd", "UDID", "ABCDE12345", "PinkyLite", false)
-	for _, want := range []string{"-project", filepath.Join("/kit", "Pinky.xcodeproj"), "-scheme", "PinkyLite", "id=UDID",
-		"DEVELOPMENT_TEAM=ABCDE12345", "PINKY_BUNDLE_ID=pinky.abcde12345", "CODE_SIGN_STYLE=Automatic"} {
+	args := appBuildArgs("/kit", "/dd", "UDID", "ABCDE12345", "AutomanLite", false)
+	for _, want := range []string{"-project", filepath.Join("/kit", "Automan.xcodeproj"), "-scheme", "AutomanLite", "id=UDID",
+		"DEVELOPMENT_TEAM=ABCDE12345", "AUTOMAN_BUNDLE_ID=automan.abcde12345", "CODE_SIGN_STYLE=Automatic"} {
 		if !slices.Contains(args, want) {
 			t.Errorf("args lack %q: %v", want, args)
 		}
@@ -31,13 +31,13 @@ func TestAppBuildArgs(t *testing.T) {
 	if slices.Contains(args, "-allowProvisioningUpdates") {
 		t.Errorf("provisioning updates without asking: %v", args)
 	}
-	if args := appBuildArgs("/kit", "/dd", "UDID", "T", "Pinky", true); !slices.Contains(args, "-allowProvisioningUpdates") {
+	if args := appBuildArgs("/kit", "/dd", "UDID", "T", "Automan", true); !slices.Contains(args, "-allowProvisioningUpdates") {
 		t.Errorf("no provisioning updates: %v", args)
 	}
 }
 
 // TestLiteNextStep: after installing the lite build, the command line
-// says what the phone needs: LocalDevVPN from the App Store, with Pinky's
+// says what the phone needs: LocalDevVPN from the App Store, with Automan's
 // addresses, connected.
 func TestLiteNextStep(t *testing.T) {
 	if appSchemes[len(appSchemes)-1] != liteScheme {
@@ -82,7 +82,7 @@ func writeXMLPlist(t *testing.T, path string, v any) {
 
 func TestHostApp(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		// Installing Pinky on the iPhone runs only on a Mac; Windows has no
+		// Installing Automan on the iPhone runs only on a Mac; Windows has no
 		// executable bit and writes links with its own separators.
 		t.Skip("the app bundle's executable bits and links are a Mac's")
 	}
@@ -99,8 +99,8 @@ func TestHostApp(t *testing.T) {
 	if err := os.Symlink("Versions/A", filepath.Join(fw, "Current")); err != nil {
 		t.Fatal(err)
 	}
-	app := filepath.Join(dir, "PinkyLite.app")
-	writeXMLPlist(t, filepath.Join(app, "Info.plist"), map[string]any{"CFBundleIdentifier": "pinky.t.lite"})
+	app := filepath.Join(dir, "AutomanLite.app")
+	writeXMLPlist(t, filepath.Join(app, "Info.plist"), map[string]any{"CFBundleIdentifier": "automan.t.lite"})
 
 	if err := hostApp(app, runner); err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestHostApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !wdaHost(info) || info["CFBundleIdentifier"] != "pinky.t.lite" {
+	if !wdaHost(info) || info["CFBundleIdentifier"] != "automan.t.lite" {
 		t.Errorf("Info.plist = %v", info)
 	}
 	// Again, over the copy already there.
@@ -139,8 +139,8 @@ func TestHostXctestrun(t *testing.T) {
 			"TestHostBundleIdentifier": "com.facebook.WebDriverAgentRunner.xctrunner",
 		},
 	})
-	dst := filepath.Join(dir, "PinkyHost.xctestrun")
-	if err := hostXctestrun(src, dst, filepath.Join("Debug-iphoneos", "PinkyLite.app"), "pinky.t.lite", "PinkyLite"); err != nil {
+	dst := filepath.Join(dir, "AutomanHost.xctestrun")
+	if err := hostXctestrun(src, dst, filepath.Join("Debug-iphoneos", "AutomanLite.app"), "automan.t.lite", "AutomanLite"); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(dst)
@@ -152,7 +152,7 @@ func TestHostXctestrun(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := doc["WebDriverAgentRunner"]
-	if w["TestHostPath"] != "__TESTROOT__/Debug-iphoneos/PinkyLite.app" || w["TestHostBundleIdentifier"] != "pinky.t.lite" {
+	if w["TestHostPath"] != "__TESTROOT__/Debug-iphoneos/AutomanLite.app" || w["TestHostBundleIdentifier"] != "automan.t.lite" {
 		t.Errorf("test = %v", w)
 	}
 	if w["TestBundlePath"] != "__TESTHOST__/PlugIns/WebDriverAgentRunner.xctest" {
@@ -176,9 +176,9 @@ func kitArchive(t *testing.T) []byte {
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for _, h := range []*tar.Header{
-		{Name: "pinky-iphone/", Typeflag: tar.TypeDir, Mode: 0o755},
-		{Name: "pinky-iphone/Pinky.xcodeproj/", Typeflag: tar.TypeDir, Mode: 0o755},
-		{Name: "pinky-iphone/Pinky.xcodeproj/project.pbxproj", Typeflag: tar.TypeReg, Mode: 0o644, Size: 2},
+		{Name: "automan-iphone/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "automan-iphone/Automan.xcodeproj/", Typeflag: tar.TypeDir, Mode: 0o755},
+		{Name: "automan-iphone/Automan.xcodeproj/project.pbxproj", Typeflag: tar.TypeReg, Mode: 0o644, Size: 2},
 	} {
 		if err := tw.WriteHeader(h); err != nil {
 			t.Fatal(err)
@@ -194,11 +194,11 @@ func kitArchive(t *testing.T) []byte {
 
 func TestIphoneKit(t *testing.T) {
 	ctx := context.Background()
-	oldVersion, oldURL := PinkyVersion, iphoneKitURL
-	t.Cleanup(func() { PinkyVersion, iphoneKitURL = oldVersion, oldURL })
+	oldVersion, oldURL := AutomanVersion, iphoneKitURL
+	t.Cleanup(func() { AutomanVersion, iphoneKitURL = oldVersion, oldURL })
 	t.Setenv(iphoneKitEnv, "")
 
-	PinkyVersion = "0.0.0-dev"
+	AutomanVersion = "0.0.0-dev"
 	if _, err := iphoneKit(ctx, http.DefaultClient, t.TempDir(), t.TempDir()); !errors.Is(err, errNoKit) {
 		t.Fatalf("a development build: %v; want errNoKit", err)
 	}
@@ -207,22 +207,22 @@ func TestIphoneKit(t *testing.T) {
 	hits := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
-		if r.URL.Path != "/pinky-iphone-2026.1112.9.tar.gz" {
+		if r.URL.Path != "/automan-iphone-2026.1112.9.tar.gz" {
 			http.NotFound(w, r)
 			return
 		}
 		w.Write(archive)
 	}))
 	defer srv.Close()
-	PinkyVersion = "2026.1112.9"
-	iphoneKitURL = func(v string) string { return srv.URL + "/pinky-iphone-" + v + ".tar.gz" }
+	AutomanVersion = "2026.1112.9"
+	iphoneKitURL = func(v string) string { return srv.URL + "/automan-iphone-" + v + ".tar.gz" }
 	cache := t.TempDir()
 	for i := range 2 {
 		kit, err := iphoneKit(ctx, srv.Client(), cache, t.TempDir())
 		if err != nil {
 			t.Fatalf("run %d: %v", i, err)
 		}
-		if _, err := os.Stat(filepath.Join(kit, "Pinky.xcodeproj", "project.pbxproj")); err != nil {
+		if _, err := os.Stat(filepath.Join(kit, "Automan.xcodeproj", "project.pbxproj")); err != nil {
 			t.Fatalf("run %d: %v", i, err)
 		}
 	}
@@ -230,7 +230,7 @@ func TestIphoneKit(t *testing.T) {
 		t.Errorf("downloaded %d times; want once", hits)
 	}
 
-	PinkyVersion = "2026.1112.10"
+	AutomanVersion = "2026.1112.10"
 	if _, err := iphoneKit(ctx, srv.Client(), cache, t.TempDir()); err == nil {
 		t.Error("a release without a kit gave one")
 	}
@@ -248,8 +248,8 @@ func TestIphoneKit(t *testing.T) {
 // download is refused and not kept.
 func TestIphoneKitChecksItsHash(t *testing.T) {
 	ctx := context.Background()
-	oldVersion, oldURL, oldSum := PinkyVersion, iphoneKitURL, PinkyKitSHA256
-	t.Cleanup(func() { PinkyVersion, iphoneKitURL, PinkyKitSHA256 = oldVersion, oldURL, oldSum })
+	oldVersion, oldURL, oldSum := AutomanVersion, iphoneKitURL, AutomanKitSHA256
+	t.Cleanup(func() { AutomanVersion, iphoneKitURL, AutomanKitSHA256 = oldVersion, oldURL, oldSum })
 	t.Setenv(iphoneKitEnv, "")
 
 	archive := kitArchive(t)
@@ -261,11 +261,11 @@ func TestIphoneKitChecksItsHash(t *testing.T) {
 		w.Write(served)
 	}))
 	defer srv.Close()
-	PinkyVersion = "2026.1124.9"
-	iphoneKitURL = func(v string) string { return srv.URL + "/pinky-iphone-" + v + ".tar.gz" }
-	PinkyKitSHA256 = strings.ToUpper(hex.EncodeToString(sum[:])) // either case
+	AutomanVersion = "2026.1124.9"
+	iphoneKitURL = func(v string) string { return srv.URL + "/automan-iphone-" + v + ".tar.gz" }
+	AutomanKitSHA256 = strings.ToUpper(hex.EncodeToString(sum[:])) // either case
 	cache := t.TempDir()
-	cached := filepath.Join(cache, "pinky-iphone-2026.1124.9.tar.gz")
+	cached := filepath.Join(cache, "automan-iphone-2026.1124.9.tar.gz")
 
 	// The release's kit: downloaded once, then taken from the cache.
 	for i := range 2 {
@@ -316,7 +316,7 @@ func TestIphoneKitChecksItsHash(t *testing.T) {
 	}
 
 	// A build that doesn't know the hash takes the kit as it comes, as before.
-	PinkyKitSHA256 = ""
+	AutomanKitSHA256 = ""
 	if _, err := iphoneKit(ctx, srv.Client(), cache, t.TempDir()); err != nil {
 		t.Errorf("without a known hash: %v", err)
 	}

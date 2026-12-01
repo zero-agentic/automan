@@ -15,11 +15,11 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // mirror is a phone's live screen: its stream, decoded on a goroutine of
@@ -252,11 +252,11 @@ func (m *mirror) open() {
 	m.openedAt, m.firstAt, m.holdDue = time.Now(), time.Time{}, false
 	a, task, software := m.a, m.task, m.stalls > 1
 	go func() {
-		logf("pinky: mirror %s: opening the stream (gen %d, agent %v)", m.id, gen, m.agent)
+		logf("automan: mirror %s: opening the stream (gen %d, agent %v)", m.id, gen, m.agent)
 		if m.agent {
-			a.logInfo(fmt.Sprintf("pinky: mirror %s: opening the stream", m.id), "agent", true)
+			a.logInfo(fmt.Sprintf("automan: mirror %s: opening the stream", m.id), "agent", true)
 		} else {
-			a.logInfo(fmt.Sprintf("pinky: mirror %s: opening the stream", m.id))
+			a.logInfo(fmt.Sprintf("automan: mirror %s: opening the stream", m.id))
 		}
 		var s driver.Stream
 		var err error
@@ -278,14 +278,14 @@ func (m *mirror) open() {
 			}
 		}
 		if err != nil {
-			logf("pinky: mirror %s: could not open the stream (gen %d): %v", m.id, gen, err)
-			a.logInfo(fmt.Sprintf("pinky: mirror %s: could not open the stream", m.id), "err", err)
+			logf("automan: mirror %s: could not open the stream (gen %d): %v", m.id, gen, err)
+			a.logInfo(fmt.Sprintf("automan: mirror %s: could not open the stream", m.id), "err", err)
 		} else {
-			logf("pinky: mirror %s: stream opened (gen %d)", m.id, gen)
-			a.logInfo(fmt.Sprintf("pinky: mirror %s: stream opened", m.id))
+			logf("automan: mirror %s: stream opened (gen %d)", m.id, gen)
+			a.logInfo(fmt.Sprintf("automan: mirror %s: stream opened", m.id))
 		}
 		a.post(func() {
-			logf("pinky: mirror %s: posted (gen %d, closed %v, current gen %d)", m.id, gen, m.closed, m.gen)
+			logf("automan: mirror %s: posted (gen %d, closed %v, current gen %d)", m.id, gen, m.closed, m.gen)
 			if m.closed || m.gen != gen {
 				if p != nil {
 					go p.Close()
@@ -346,7 +346,7 @@ func (m *mirror) ended(err error) {
 		if errors.Is(err, video.ErrHung) {
 			m.stalls = max(m.stalls, 2)
 		}
-		m.a.logInfo(fmt.Sprintf("pinky: mirror %s: the picture stalled; opening the stream again", m.id),
+		m.a.logInfo(fmt.Sprintf("automan: mirror %s: the picture stalled; opening the stream again", m.id),
 			"err", err, "stalls", m.stalls, "software", m.stalls > 1)
 		m.open()
 		return
@@ -367,7 +367,7 @@ func (m *mirror) logFailed(err error, wait time.Duration) {
 	if wait > 0 {
 		args = append(args, "retry_in", wait)
 	}
-	m.a.logInfo(fmt.Sprintf("pinky: mirror %s: stream failed", m.id), args...)
+	m.a.logInfo(fmt.Sprintf("automan: mirror %s: stream failed", m.id), args...)
 }
 
 // retryLater opens the stream again once its retry is due, whether or not
@@ -429,8 +429,8 @@ func (m *mirror) nudge() {
 // hold lets the mirror's stream go and keeps its picture: a still, until
 // mirrorFor opens the stream again. A stream still opening is dropped.
 func (m *mirror) hold() {
-	logf("pinky: mirror %s: holding its picture", m.id)
-	m.a.logInfo(fmt.Sprintf("pinky: mirror %s: holding its picture", m.id))
+	logf("automan: mirror %s: holding its picture", m.id)
+	m.a.logInfo(fmt.Sprintf("automan: mirror %s: holding its picture", m.id))
 	m.gen++
 	if m.cancel != nil {
 		m.cancel()
@@ -445,8 +445,8 @@ func (m *mirror) hold() {
 }
 
 func (m *mirror) close() {
-	logf("pinky: mirror %s: closed", m.id)
-	m.a.logInfo(fmt.Sprintf("pinky: mirror %s: closed", m.id))
+	logf("automan: mirror %s: closed", m.id)
+	m.a.logInfo(fmt.Sprintf("automan: mirror %s: closed", m.id))
 	m.closed = true
 	if m.cancel != nil {
 		m.cancel()
@@ -745,7 +745,7 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 					// The windows stopped painting the mirror while pictures
 					// came (nudge): say so, as it looks like a frozen phone.
 					m.lateAt = time.Now()
-					a.logInfo(fmt.Sprintf("pinky: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
+					a.logInfo(fmt.Sprintf("automan: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
 				}
 				if m.firstAt.IsZero() {
 					// A tile waiting to hold its picture (stillFor) waits

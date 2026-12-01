@@ -1,11 +1,11 @@
-// Command mcpagent drives Pinky as an agent would, one call at a time: it
-// keeps a single MCP session to `pinky mcp` (one lease, one task, refs that
+// Command mcpagent drives Automan as an agent would, one call at a time: it
+// keeps a single MCP session to `automan mcp` (one lease, one task, refs that
 // carry over) and serves tool calls on a local HTTP port, so a person or a
 // model can decide each step from the last result. scripts/mcpcall runs a
 // fixed list of calls instead. Used for the field test in
 // docs/notes/field-test-iphone.md.
 //
-//	go run ./scripts/mcpagent serve -port 7701 -name claude-field-test -dir /tmp/pinky-field
+//	go run ./scripts/mcpagent serve -port 7701 -name claude-field-test -dir /tmp/automan-field
 //	go run ./scripts/mcpagent call -port 7701 phone_connect '{"task":"Check the weather"}'
 //	go run ./scripts/mcpagent call -port 7701 -timeout 5s phone_tap '{"ref":3}'   # cancels after 5 s
 //	go run ./scripts/mcpagent quit -port 7701
@@ -66,9 +66,9 @@ type callReq struct {
 func serve(argv []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	port := fs.Int("port", 7701, "local HTTP port")
-	pinky := fs.String("pinky", "pinky", "the Pinky binary (/Applications/Pinky.app/Contents/MacOS/Pinky where pinky on the PATH is another program)")
+	automan := fs.String("automan", "automan", "the Automan binary (/Applications/Automan.app/Contents/MacOS/Automan where automan on the PATH is another program)")
 	name := fs.String("name", "claude-field-test", "MCP client name")
-	title := fs.String("title", "", "MCP client title (shown by Pinky when the name is unknown)")
+	title := fs.String("title", "", "MCP client title (shown by Automan when the name is unknown)")
 	dir := fs.String("dir", ".", "where to write the call log and screenshots")
 	fs.Parse(argv)
 
@@ -105,7 +105,7 @@ func serve(argv []string) {
 	}
 	cl := sdk.NewClient(&sdk.Implementation{Name: *name, Title: *title, Version: "1.0"}, opts)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	cmd := exec.Command(*pinky, "mcp")
+	cmd := exec.Command(*automan, "mcp")
 	cmd.Stderr = os.Stderr
 	cs, err := cl.Connect(ctx, &sdk.CommandTransport{Command: cmd}, nil)
 	cancel()

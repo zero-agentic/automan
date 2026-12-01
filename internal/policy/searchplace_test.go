@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // The phone of GitHub issue #156 is 1080x2400 (Xiaomi 12X).
@@ -12,7 +12,7 @@ const issueW, issueH = 1080, 2400
 
 func rect(x, y, w, h int) screen.Rect { return screen.Rect{X: x, Y: y, W: w, H: h} }
 
-// pddBox is Pinduoduo's search box as uiautomator reads it without Pinky's
+// pddBox is Pinduoduo's search box as uiautomator reads it without Automan's
 // accessibility service: an EditText whose text is a suggested term in
 // place of a hint, and whose resource id says nothing.
 func pddBox() screen.Element {
@@ -210,7 +210,7 @@ func TestReadOnlyReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := e.Evaluate(in)
-	if v.Decision != Deny || !strings.Contains(v.Reason, "Read-only mode is on in Pinky's Settings › Safety") ||
+	if v.Decision != Deny || !strings.Contains(v.Reason, "Read-only mode is on in Automan's Settings › Safety") ||
 		strings.Contains(v.Reason, "Settings › Agents") {
 		t.Errorf("global: %+v", v)
 	}

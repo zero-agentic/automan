@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/ios/rppair"
+	"github.com/zero-agentic/automan/ios/rppair"
 )
 
 // Pairing from the phone itself, iOS 27 and later (rppair.Respond): the app
@@ -37,24 +37,24 @@ var (
 	pairing *pairRun
 )
 
-// pairStart is PinkyPairStart's JSON.
+// pairStart is AutomanPairStart's JSON.
 type pairStart struct {
 	Name string `json:"name"` // what the phone lists the app as
 }
 
-// PinkyPairStart starts listening for the phone: {"ok":true,"port":…,
+// AutomanPairStart starts listening for the phone: {"ok":true,"port":…,
 // "identifier":…,"txt":{…}}, the service's name and its TXT record, which
 // the app advertises as rppair.PairableService. A second call stops the
 // first pairing.
 //
-//export PinkyPairStart
-func PinkyPairStart(js *C.char) *C.char {
+//export AutomanPairStart
+func AutomanPairStart(js *C.char) *C.char {
 	var p pairStart
 	if err := json.Unmarshal([]byte(C.GoString(js)), &p); err != nil {
 		return fail(err)
 	}
 	if p.Name == "" {
-		p.Name = "Pinky"
+		p.Name = "Automan"
 	}
 	id, err := rppair.NewIdentity()
 	if err != nil {
@@ -85,13 +85,13 @@ func PinkyPairStart(js *C.char) *C.char {
 	return C.CString(string(b))
 }
 
-// PinkyPairNext waits for what happens next in the pairing: {"pin":…} to
+// AutomanPairNext waits for what happens next in the pairing: {"pin":…} to
 // show, {"error":…} for a try that failed (the app keeps listening),
 // {"paired":true,"udid":…,"pairing":…,"name":…}, the pairing to keep, which
 // ends it, or {"stopped":true}. Call it off the main thread.
 //
-//export PinkyPairNext
-func PinkyPairNext() *C.char {
+//export AutomanPairNext
+func AutomanPairNext() *C.char {
 	pairMu.Lock()
 	run := pairing
 	pairMu.Unlock()
@@ -106,10 +106,10 @@ func PinkyPairNext() *C.char {
 	return C.CString(string(b))
 }
 
-// PinkyPairStop stops listening.
+// AutomanPairStop stops listening.
 //
-//export PinkyPairStop
-func PinkyPairStop() {
+//export AutomanPairStop
+func AutomanPairStop() {
 	pairMu.Lock()
 	defer pairMu.Unlock()
 	if pairing != nil {

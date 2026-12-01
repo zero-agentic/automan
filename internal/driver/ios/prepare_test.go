@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 	"howett.net/plist"
 )
 
@@ -114,19 +114,19 @@ func TestFindDiskImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Pinky's folder wins over Xcode's (on a Mac with Xcode) by being newer.
-	if img.Source != sourcePinky || img.Version != "99.0.1.0" {
+	// Automan's folder wins over Xcode's (on a Mac with Xcode) by being newer.
+	if img.Source != sourceAutoman || img.Version != "99.0.1.0" {
 		t.Fatalf("findDiskImage = %+v", img)
 	}
-	// PINKY_DDI is the only folder looked in, and a wrong one is reported.
+	// AUTOMAN_DDI is the only folder looked in, and a wrong one is reported.
 	env := writeDiskImage(t, t.TempDir(), "26A1", "26.0.1.0")
 	t.Setenv(ddiEnv, env)
 	if img, err := findDiskImage(own); err != nil || img.Source != sourceEnv || img.Version != "26.0.1.0" {
-		t.Fatalf("with PINKY_DDI: %+v, %v", img, err)
+		t.Fatalf("with AUTOMAN_DDI: %+v, %v", img, err)
 	}
 	t.Setenv(ddiEnv, filepath.Join(env, "nope"))
 	if _, err := findDiskImage(own); err == nil || !strings.Contains(err.Error(), ddiEnv) {
-		t.Fatalf("with a wrong PINKY_DDI: %v", err)
+		t.Fatalf("with a wrong AUTOMAN_DDI: %v", err)
 	}
 }
 
@@ -422,7 +422,7 @@ func TestPreparerRefusedImage(t *testing.T) {
 	}
 }
 
-// writeMirrorImage puts an image in Pinky's folder as the download from
+// writeMirrorImage puts an image in Automan's folder as the download from
 // the third-party mirror leaves it.
 func writeMirrorImage(t *testing.T, own, build, version string) {
 	t.Helper()
@@ -433,7 +433,7 @@ func writeMirrorImage(t *testing.T, own, build, version string) {
 
 // TestFindDiskImageAvoiding passes over images Apple refused while there is
 // another: an official copy gives way to the mirror's download. The copy
-// is in Pinky's folder, which every system looks in; Xcode's, only on a
+// is in Automan's folder, which every system looks in; Xcode's, only on a
 // Mac, is passed over the same way.
 func TestFindDiskImageAvoiding(t *testing.T) {
 	defer func(d string) { xcodeDDI = d }(xcodeDDI)
@@ -449,18 +449,18 @@ func TestFindDiskImageAvoiding(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want %s's %s", what, img, err, source, build)
 		}
 	}
-	pick("the official copy alone", sourcePinky, "17B48")
+	pick("the official copy alone", sourceAutoman, "17B48")
 	refused["17B48"] = true
-	pick("the official copy refused, alone", sourcePinky, "17B48")
+	pick("the official copy refused, alone", sourceAutoman, "17B48")
 	writeMirrorImage(t, own, "27A5228h", "27.1.5228.8")
 	pick("the official copy refused, the mirror's downloaded", sourceMirror, "27A5228h")
-	if img, err := findDiskImage(own); err != nil || img.Source != sourcePinky {
+	if img, err := findDiskImage(own); err != nil || img.Source != sourceAutoman {
 		t.Errorf("without refusals the official copy still wins: %+v, %v", img, err)
 	}
 	refused["27A5228h"] = true
 	pick("both refused", sourceMirror, "27A5228h")
 	writeDiskImage(t, own, "27B52", "27.2.52.0")
-	pick("a newer official copy", sourcePinky, "27B52")
+	pick("a newer official copy", sourceAutoman, "27B52")
 }
 
 // imageMounter mounts with images it is told Apple refuses, by build, and
@@ -492,7 +492,7 @@ func (m *imageMounter) mounts() string {
 }
 
 // TestPreparerMirrorAfterRefusal mounts the mirror's download in the same
-// job when Apple refuses the official copy (here in Pinky's folder; Xcode's
+// job when Apple refuses the official copy (here in Automan's folder; Xcode's
 // goes the same way), keeps using it after a restart, and reports the
 // mirror's refusal without trying again when Apple refuses that one too.
 func TestPreparerMirrorAfterRefusal(t *testing.T) {
@@ -576,8 +576,8 @@ func TestRefusedDetail(t *testing.T) {
 		says string
 	}{
 		{diskImage{Source: sourceXcode, Build: "17B48", Version: "17.2.48.0", Dir: "/x"}, "Install or update Xcode from the App Store and open it once"},
-		{diskImage{Source: sourceMirror, Build: "27A5228h", Version: "27.1.5228.8", Dir: "/m"}, "update Pinky when a version with a newer image is out"},
-		{diskImage{Source: sourcePinky, Build: "17B48", Dir: "/p"}, "Replace it with the iOS_DDI folder"},
+		{diskImage{Source: sourceMirror, Build: "27A5228h", Version: "27.1.5228.8", Dir: "/m"}, "update Automan when a version with a newer image is out"},
+		{diskImage{Source: sourceAutoman, Build: "17B48", Dir: "/p"}, "Replace it with the iOS_DDI folder"},
 		{diskImage{Source: sourceEnv, Build: "17B48", Dir: "/e"}, "Replace it with the iOS_DDI folder"},
 	} {
 		d := refusedDetail(c.img, err)
@@ -782,7 +782,7 @@ func TestAskTrustKeepsAGoodRecord(t *testing.T) {
 // TestAskTrustReportsARecordItCannotReplace: a pairing the phone accepts that
 // leaves the record here as it was cannot be healed by tapping Trust, so the
 // phone says how an administrator lets Apple's device service replace it.
-// While the record stays, Pinky asks the phone to pair no more, even past
+// While the record stays, Automan asks the phone to pair no more, even past
 // the 4 s window: another pairing would only make it ask to be trusted
 // again, and a pending dialog would flip the step back to "tap Trust".
 func TestAskTrustReportsARecordItCannotReplace(t *testing.T) {

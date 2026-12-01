@@ -6,12 +6,12 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Hand edits of the rules files. The gateway takes in edits of rules.yaml
-// and apps.yaml made while Pinky runs, and Settings shows what they hold:
+// and apps.yaml made while Automan runs, and Settings shows what they hold:
 // the lists of Safety read the gateway every few seconds, and the preset,
 // Read-only mode, Hide codes and the blocked apps come again from
 // Options.GatewaySettings once the policy changed. An edit the gateway

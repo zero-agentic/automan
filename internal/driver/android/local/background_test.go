@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 type fakeShell struct{ on bool }
@@ -170,7 +170,7 @@ func (p *treePhone) Install(context.Context, string) error       { return nil }
 
 // TestBackgroundEmptyOnceItsAppLeft: once accessibility read the display,
 // a read that finds it untracked after launchGrace is an empty display
-// (its app left it), not one Pinky cannot read, and sends no nudge. A
+// (its app left it), not one Automan cannot read, and sends no nudge. A
 // display never read still fails then.
 func TestBackgroundEmptyOnceItsAppLeft(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

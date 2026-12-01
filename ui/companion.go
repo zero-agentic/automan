@@ -10,17 +10,17 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/update"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/update"
 )
 
-// Pinky on the phone (Pinky Companion before November 2026; the package is
-// still app.pinky.companion) is the Android app that reads the screen and
-// types for Pinky. It ships inside Pinky; a phone without it, or with an
+// Automan on the phone (Automan Companion before November 2026; the package is
+// still app.automan.companion) is the Android app that reads the screen and
+// types for Automan. It ships inside Automan; a phone without it, or with an
 // older one, gets an Install card on its page. Nothing is installed without
-// the person's click, except that with Update automatically on Pinky
+// the person's click, except that with Update automatically on Automan
 // updates an older one by itself while the phone is free (companionTick in
 // update.go), and replaces one signed with another key. Its accessibility
 // service is on only while an agent works on the phone: the phone's apps
@@ -35,15 +35,15 @@ type companionState struct {
 	err        map[string]string    // why the last install failed
 	// failure is the driver's own words for it, in English, for the
 	// diagnostics of Send Feedback: err is the person's language, and
-	// pinky.log's line about it may have scrolled out of the last lines.
+	// automan.log's line about it may have scrolled out of the last lines.
 	failure map[string]string
 	later   map[string]bool // phones whose card the person put off
-	// byHand: phones that refused a companion build over USB, which Pinky
+	// byHand: phones that refused a companion build over USB, which Automan
 	// leaves to the person, with the APK to install by hand
-	// (companionByHand); kept in update.json, so Pinky doesn't try the
+	// (companionByHand); kept in update.json, so Automan doesn't try the
 	// same build again after a restart. nil until refusals reads it.
 	byHand map[string]update.CompanionByHand
-	// apk and build are the APK Pinky installs and its versionCode (0 when
+	// apk and build are the APK Automan installs and its versionCode (0 when
 	// unknown), as Options.CompanionAPK found them; apkRead once it ran.
 	apk                 string
 	build               int
@@ -53,8 +53,8 @@ type companionState struct {
 // companionByHandDocs is how to install the companion app by hand, in the
 // README, and companionByHandDocsZh in its Chinese version.
 const (
-	companionByHandDocs   = "https://github.com/DIYgod/pinky#install-companion-by-hand"
-	companionByHandDocsZh = "https://github.com/DIYgod/pinky/blob/main/README.zh-CN.md#install-companion-by-hand"
+	companionByHandDocs   = "https://github.com/zero-agentic/automan#install-companion-by-hand"
+	companionByHandDocsZh = "https://github.com/zero-agentic/automan/blob/main/README.zh-CN.md#install-companion-by-hand"
 )
 
 // refusedOverUSB reports whether an install failed because the phone
@@ -78,7 +78,7 @@ func (a *app) findCompanionAPK() (string, int) {
 	return p, build
 }
 
-// companionAPK reports whether Pinky knows which companion APK it has,
+// companionAPK reports whether Automan knows which companion APK it has,
 // reading it in the background the first time.
 func (a *app) companionAPK() bool {
 	st := &a.comp
@@ -108,8 +108,8 @@ func (a *app) refusals() map[string]update.CompanionByHand {
 	return st.byHand
 }
 
-// refusedUSB reports whether a phone refused the companion build Pinky has
-// over USB, so Pinky leaves it to the person. A newer build gets one try:
+// refusedUSB reports whether a phone refused the companion build Automan has
+// over USB, so Automan leaves it to the person. A newer build gets one try:
 // the person may have allowed installs over USB since.
 func (a *app) refusedUSB(id string) bool {
 	r, ok := a.refusals()[id]
@@ -344,7 +344,7 @@ func (a *app) companionCard(c *mg.Context, d gateway.DeviceView) {
 	st := &a.comp
 	id := d.Info.ID
 	cs := a.companionFor(d)
-	// auto: Pinky updates the app by itself (companionTick), without the
+	// auto: Automan updates the app by itself (companionTick), without the
 	// phone asking anything.
 	auto := a.companionUpdating(id)
 	busy := !st.installing[id].IsZero() || auto
@@ -371,7 +371,7 @@ func (a *app) companionCard(c *mg.Context, d gateway.DeviceView) {
 		actionLabel = locales.CompanionTurnOnLabel(d.Info.Name)
 		body = locales.CompanionTurnOnBody()
 	case driver.CompanionManual:
-		// No Turn on: the phone ignores Pinky's change, so only the person
+		// No Turn on: the phone ignores Automan's change, so only the person
 		// can, on the phone. The body says why, which the error of an
 		// Install that ended here would say again.
 		title, body = locales.CompanionManualTitle(), locales.CompanionManualBody()
@@ -431,7 +431,7 @@ func (a *app) companionCard(c *mg.Context, d gateway.DeviceView) {
 	})
 }
 
-// companionManualWhere says where a phone that does not let Pinky turn the
+// companionManualWhere says where a phone that does not let Automan turn the
 // app's service on has its switch, for the maker's system (family, as the
 // checkup read it). OriginOS 6's menus could not be checked, so its words
 // describe the way rather than quote it.
@@ -442,7 +442,7 @@ func companionManualWhere(family string) string {
 	return locales.CheckCompanionManualOther()
 }
 
-// allowHint says what to do on the phone while Pinky installs its app:
+// allowHint says what to do on the phone while Automan installs its app:
 // Xiaomi's phones ask for each install and give up after 10 seconds.
 func (a *app) allowHint(id string) string {
 	switch a.chk.family[id] {
@@ -466,7 +466,7 @@ func companionLine(cs driver.CompanionState) string {
 	case driver.CompanionManual:
 		return locales.CompanionLineManual()
 	case driver.CompanionManualOn:
-		// The person turned it on, and Pinky leaves it on (issue #94).
+		// The person turned it on, and Automan leaves it on (issue #94).
 		return locales.CompanionLineManualOn()
 	case driver.CompanionMissing:
 		return locales.CompanionLineMissing()

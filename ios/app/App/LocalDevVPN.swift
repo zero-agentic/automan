@@ -3,7 +3,7 @@ import Foundation
 
 /// LocalDevVPN, the App Store app whose VPN turns the phone's connections
 /// to 10.7.0.1 back to the phone itself: the lite build, which has no
-/// packet tunnel of its own, reaches this iPhone through it. Desktop Pinky
+/// packet tunnel of its own, reaches this iPhone through it. Desktop Automan
 /// tells the person the same app and addresses after installing the lite
 /// build (internal/driver/ios, LocalDevVPNStore).
 enum LocalDevVPN {
@@ -18,7 +18,7 @@ enum LocalDevVPN {
     enum Status: Equatable {
         /// No tunnel: LocalDevVPN is off, or not installed.
         case off
-        /// A tunnel is up with another address in 10.7.0.0/16 than Pinky
+        /// A tunnel is up with another address in 10.7.0.0/16 than Automan
         /// needs: LocalDevVPN's Tunnel IP is still its default, say.
         case otherAddress(String)
         /// A tunnel is up with the phone at 10.7.0.2.
@@ -27,7 +27,7 @@ enum LocalDevVPN {
 
     /// Whether LocalDevVPN's tunnel is up, by the interfaces: one that is up
     /// and holds an IPv4 address in 10.7.0.0/16, as the core looks for it
-    /// (ios/core, pinky_tunnel_index). getifaddrs, as there: the sandbox
+    /// (ios/core, automan_tunnel_index). getifaddrs, as there: the sandbox
     /// lets an app read the interfaces but not the routes. Cheap enough to
     /// call every few seconds.
     static func status() -> Status {
@@ -54,10 +54,10 @@ enum LocalDevVPN {
     static func reason(_ r: String?) -> String {
         switch r {
         case "vpn_off":
-            String(localized: "LocalDevVPN is off. Turn it on in LocalDevVPN to let Pinky reach this iPhone.",
+            String(localized: "LocalDevVPN is off. Turn it on in LocalDevVPN to let Automan reach this iPhone.",
                    comment: "Phone not ready, in the build that relies on the App Store app LocalDevVPN")
         case "failed":
-            String(localized: "Pinky cannot reach this iPhone. Check that LocalDevVPN is connected, with Tunnel IP \(tunnelIP).",
+            String(localized: "Automan cannot reach this iPhone. Check that LocalDevVPN is connected, with Tunnel IP \(tunnelIP).",
                    comment: "Phone not ready, in the build that relies on LocalDevVPN; Tunnel IP is LocalDevVPN's setting, the argument an address")
         default:
             L.reason(r)

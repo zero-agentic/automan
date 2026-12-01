@@ -7,23 +7,23 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // iPhones and iPads over Wi-Fi (driver.WiFiFinder). usbmuxd lists a phone
 // over the network while it is on the same network as this computer and
 // was paired with it with Wi-Fi allowed (Finder's "Show this iPhone when
-// on Wi-Fi", Xcode's "Connect via network", or Pinky itself once the phone
-// trusted it on a cable: wifiallow.go). Everything Pinky uses runs
+// on Wi-Fi", Xcode's "Connect via network", or Automan itself once the phone
+// trusted it on a cable: wifiallow.go). Everything Automan uses runs
 // through that connection: lockdown, the tunnel, the screen stream, HID,
 // the accessibility services and the developer disk image.
 //
 // usbmuxd lists every phone ever paired that way, though, a family
-// member's iPad among them. So Pinky leaves a phone it reaches only over
+// member's iPad among them. So Automan leaves a phone it reaches only over
 // Wi-Fi alone until the gateway says it is the person's (UseOverWiFi):
-// Pinky used it before, it was on a cable, or the person chose Use. Until
-// then the phone is listed with driver.SetupConfirmWiFi, and Pinky reads
+// Automan used it before, it was on a cable, or the person chose Use. Until
+// then the phone is listed with driver.SetupConfirmWiFi, and Automan reads
 // its name, model and iOS version from lockdown, once per attach, and does
 // nothing else: no Developer Mode switch, no disk image, no tunnel. A phone
 // on a cable is the person's doing and is prepared as before. A phone the
@@ -44,7 +44,7 @@ type wifiState struct {
 	dropped    map[string]time.Time
 	since      map[string]time.Time
 
-	// Wi-Fi connections Pinky turned on, or found on, for phones on a
+	// Wi-Fi connections Automan turned on, or found on, for phones on a
 	// cable (wifiallow.go), and the turning on that runs.
 	allowed  map[string]wifiAllowed
 	allowing sync.WaitGroup
@@ -90,7 +90,7 @@ func (p *Provider) SetWiFi(on bool) {
 	p.wifiMux(on)
 }
 
-// wifiOn reports whether Pinky uses phones over Wi-Fi.
+// wifiOn reports whether Automan uses phones over Wi-Fi.
 func (p *Provider) wifiOn() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -114,7 +114,7 @@ func (p *Provider) UseOverWiFi(id string) {
 	delete(p.wifi.found, id)
 }
 
-// usesOverWiFi reports whether Pinky may prepare and open the phone over
+// usesOverWiFi reports whether Automan may prepare and open the phone over
 // Wi-Fi.
 func (p *Provider) usesOverWiFi(id string) bool {
 	p.mu.Lock()
@@ -123,7 +123,7 @@ func (p *Provider) usesOverWiFi(id string) bool {
 }
 
 // Forget implements driver.Forgetter: the person removed the phone from
-// Pinky, or ignored it on Wi-Fi. Pinky then leaves it alone over Wi-Fi; on
+// Automan, or ignored it on Wi-Fi. Automan then leaves it alone over Wi-Fi; on
 // a cable it is the person's again (the gateway calls Remember, then
 // UseOverWiFi).
 func (p *Provider) Forget(id string) {
@@ -145,13 +145,13 @@ func (p *Provider) Remember(id string) {
 	delete(p.wifi.forgot, id)
 }
 
-// Disconnect implements driver.Forgetter. Pinky's own connections to a
+// Disconnect implements driver.Forgetter. Automan's own connections to a
 // phone end when the gateway closes it, and usbmuxd's listing over the
 // network is the system's, so there is nothing more to drop.
 func (p *Provider) Disconnect(context.Context, string) error { return nil }
 
 // listedOverWiFi reports whether List lists a phone usbmuxd has over the
-// network: Pinky uses phones over Wi-Fi and the person did not remove it.
+// network: Automan uses phones over Wi-Fi and the person did not remove it.
 func (p *Provider) listedOverWiFi(id string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -163,7 +163,7 @@ func (p *Provider) listedOverWiFi(id string) bool {
 // minute, as a new attach each time. Opening it there starts its screen
 // stream, which lights its screen, every time (iPad Pro, iPadOS 27.0.1,
 // 2026-11-08), and the session ends a few seconds later with the listing.
-// So Pinky reads only lockdown (whether it is locked) while it is locked on
+// So Automan reads only lockdown (whether it is locked) while it is locked on
 // Wi-Fi, lists it as waiting for the person to unlock it (needs_setup with
 // driver.SetupUnlock), and opens it once it is unlocked; agents ask the
 // person to unlock it. On a cable nothing changes.
@@ -207,7 +207,7 @@ func (p *Provider) stillAsleep(id string) (driver.Info, bool) {
 
 // A phone without a passcode never reads as locked, also while it sleeps,
 // so the lock rule above does not hold it back, and an iPad without one
-// would light its screen each time it shows up while it sleeps. Pinky
+// would light its screen each time it shows up while it sleeps. Automan
 // knows a phone sleeps when usbmuxd dropped it from its Wi-Fi list a
 // moment ago; it then opens it only once usbmuxd has listed it for
 // awakeAfter in a row, which an awake phone is and a sleeping one rarely
@@ -270,7 +270,7 @@ func (p *Provider) noteWiFiListing(entries []goios.DeviceEntry) {
 }
 
 // dozing reports whether a phone the person uses, listed over Wi-Fi, most
-// likely sleeps: it has no passcode that Pinky knows of, usbmuxd dropped
+// likely sleeps: it has no passcode that Automan knows of, usbmuxd dropped
 // it a moment ago, and lists it again for less than awakeAfter.
 func (p *Provider) dozing(id string) bool {
 	p.mu.Lock()
@@ -314,8 +314,8 @@ func (p *Provider) heldAsleep(listed map[string]bool) []driver.Info {
 
 // Sentences for a phone over Wi-Fi.
 const (
-	lockedWiFiDetail = "Unlock the iPhone: it is on Wi-Fi, where Pinky connects to it only once it is unlocked, so as not to wake its screen."
-	foundDetail      = "Found on Wi-Fi: this iPhone or iPad was paired with this computer before, in Finder or Xcode, and Pinky has not used it. Pinky leaves it alone until you choose Use in Pinky."
+	lockedWiFiDetail = "Unlock the iPhone: it is on Wi-Fi, where Automan connects to it only once it is unlocked, so as not to wake its screen."
+	foundDetail      = "Found on Wi-Fi: this iPhone or iPad was paired with this computer before, in Finder or Xcode, and Automan has not used it. Automan leaves it alone until you choose Use in Automan."
 	trustWiFiDetail  = "This computer cannot read the iPhone over Wi-Fi: it no longer trusts this computer. Plug it in with a cable, unlock it and tap Trust; it asks only on a cable."
 )
 
@@ -327,7 +327,7 @@ const foundReread = 10 * time.Minute
 // foundHold is how long List keeps listing a phone found on Wi-Fi after
 // usbmuxd stopped listing it, so that one that sleeps (an iPad on a desk
 // shows up for 15 to 30 s every half minute to a minute and a half) does
-// not come and go in Pinky's list.
+// not come and go in Automan's list.
 const foundHold = 3 * time.Minute
 
 // foundInfo is what List shows of a phone that usbmuxd lists only over
@@ -373,7 +373,7 @@ func (p *Provider) foundInfo(ctx context.Context, e goios.DeviceEntry) (driver.I
 		// Nothing to show; asked again after recheckOffline.
 		p.logger().Debug("iphone: a phone found on Wi-Fi does not answer", "device", id, "err", err)
 	case !ok || f.info.Name == "":
-		p.logger().Info("iphone: found a phone on Wi-Fi that Pinky has not used; waiting for the person", "device", id, "name", info.Name, "model", info.Model)
+		p.logger().Info("iphone: found a phone on Wi-Fi that Automan has not used; waiting for the person", "device", id, "name", info.Name, "model", info.Model)
 	}
 	p.mu.Lock()
 	if p.wifi.found == nil {
@@ -417,7 +417,7 @@ func (p *Provider) heldFound(listed map[string]bool) []driver.Info {
 	return out
 }
 
-// phoneNames is what Pinky reads of a phone found on Wi-Fi.
+// phoneNames is what Automan reads of a phone found on Wi-Fi.
 type phoneNames struct{ name, productType, version string }
 
 // readNames reads a phone's name, product type and iOS version from

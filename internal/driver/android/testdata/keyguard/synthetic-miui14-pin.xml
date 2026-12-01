@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: Xiaomi MIUI 14 / HyperOS, numeric PIN.
      Based on: the keyguard runs in package com.android.keyguard; the digit keys sit
      in com.android.keyguard:id/numeric_inputview, have no ids of their own and show

@@ -12,24 +12,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// TestDeviceUnlockByTaps unlocks one of our emulators the way Pinky
+// TestDeviceUnlockByTaps unlocks one of our emulators the way Automan
 // unlocks OEM lock screens: it reads the PIN pad from its keys' labels and
 // layout, ignoring AOSP's ids, and taps its keys and its confirm key;
 // once reading the screen with uiautomator, once through the companion
 // (when it is installed), and once with a wrong PIN, which must end in
 // driver.ErrLocked after one try. It locks the emulator before each.
 // Emulators only, never a person's phone, with the emulator's PIN in
-// PINKY_TEST_PIN:
+// AUTOMAN_TEST_PIN:
 //
-//	go test -c -tags device -o /tmp/pinky-android.test ./internal/driver/android
-//	scripts/devlock.sh emulator-5560 env PINKY_DEVICE=emulator-5560 PINKY_TEST_PIN=1234 /tmp/pinky-android.test -test.run TestDeviceUnlockByTaps -test.v
+//	go test -c -tags device -o /tmp/automan-android.test ./internal/driver/android
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_DEVICE=emulator-5560 AUTOMAN_TEST_PIN=1234 /tmp/automan-android.test -test.run TestDeviceUnlockByTaps -test.v
 func TestDeviceUnlockByTaps(t *testing.T) {
-	id, pin := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_TEST_PIN")
+	id, pin := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_TEST_PIN")
 	if !strings.HasPrefix(id, "emulator-") || pin == "" {
-		t.Skip("set PINKY_DEVICE to one of our emulators (emulator-5560) and PINKY_TEST_PIN to its PIN")
+		t.Skip("set AUTOMAN_DEVICE to one of our emulators (emulator-5560) and AUTOMAN_TEST_PIN to its PIN")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()

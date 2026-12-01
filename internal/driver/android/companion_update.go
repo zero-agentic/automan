@@ -7,17 +7,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
 )
 
 // UpdateCompanion implements driver.CompanionUpdater: it installs the
 // bundled companion APK over an older installed build, as `pm install -r`
 // does, without asking anyone. A build signed with another key, such as
 // one signed with the public key every build had until 2026-11-08, cannot
-// be updated in place: it is turned off, uninstalled (Pinky's own package
+// be updated in place: it is turned off, uninstalled (Automan's own package
 // only) and replaced. Either way the service is off afterwards, as after
-// any task: Pinky turns it on while an agent works on the phone, and the
+// any task: Automan turns it on while an agent works on the phone, and the
 // person may be using the phone now. On a phone where only the person can
 // turn it on (manual), an update in place leaves one they turned on on.
 // It refuses with driver.ErrNeedsPerson when the phone would show a dialog
@@ -81,7 +81,7 @@ func (d *Device) UpdateCompanion(ctx context.Context) (driver.CompanionUpdate, e
 	k.retryAt = time.Time{}
 	k.mu.Unlock()
 	// Android keeps a service listed across an update of the same package
-	// and binds the new build: one that an older Pinky kept on for good
+	// and binds the new build: one that an older Automan kept on for good
 	// goes off, unless another client uses it, or the person turned it on
 	// on a phone where only they can (manual), where it stays on.
 	if listed, err := c.Enabled(ctx); err == nil && listed {

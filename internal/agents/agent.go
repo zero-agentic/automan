@@ -8,7 +8,7 @@ import (
 	"reflect"
 )
 
-// agent is a kind of agent Pinky can add itself to.
+// agent is a kind of agent Automan can add itself to.
 type agent struct {
 	id   string
 	name func(e *Env) string
@@ -16,18 +16,18 @@ type agent struct {
 	// found reports whether it is on this computer.
 	found func(e *Env) bool
 	// places are the settings files that may hold its MCP servers, the one
-	// Pinky adds itself to first: an entry in another one is changed where
+	// Automan adds itself to first: an entry in another one is changed where
 	// it is, so that the agent never has two.
 	places func(e *Env) []place
 	// cli is its command for MCP servers, which writes the first place;
-	// Pinky runs it, when it is there, in place of changing that file.
+	// Automan runs it, when it is there, in place of changing that file.
 	cli *cli
 	// skills is the folder of skills (SKILL.md in a folder each) it reads.
-	// Several agents read ~/.agents/skills; Pinky's skill there stays
-	// while one of them has Pinky.
+	// Several agents read ~/.agents/skills; Automan's skill there stays
+	// while one of them has Automan.
 	skills  func(e *Env) string
 	restart RestartKind
-	// bundle: without an entry, Connect opens Pinky's MCP bundle in the
+	// bundle: without an entry, Connect opens Automan's MCP bundle in the
 	// agent's app, which asks the person to install it (Claude Desktop),
 	// or, when Windows would open the bundle with another app or none,
 	// leaves it for the person to drag into the app; extension finds it
@@ -42,12 +42,12 @@ type place struct {
 	store store
 }
 
-// errExtension says Pinky is an extension of the agent's app, which only
+// errExtension says Automan is an extension of the agent's app, which only
 // the app removes.
-var errExtension = errors.New("Pinky is an extension of this app: remove it in the app's settings")
+var errExtension = errors.New("Automan is an extension of this app: remove it in the app's settings")
 
-// active is the place that holds Pinky's entry, or the one Pinky would
-// add it to; a settings file Pinky cannot read stops it, since that file
+// active is the place that holds Automan's entry, or the one Automan would
+// add it to; a settings file Automan cannot read stops it, since that file
 // may hold the entry.
 func (a *agent) active(e *Env) (p place, entry any, ok bool, err error) {
 	places := a.places(e)
@@ -66,7 +66,7 @@ func (a *agent) active(e *Env) (p place, entry any, ok bool, err error) {
 	return places[0], nil, false, nil
 }
 
-// connect adds Pinky's entry, or sets it right: with the agent's command
+// connect adds Automan's entry, or sets it right: with the agent's command
 // when it has one, else in the file. The file is backed up either way.
 func (a *agent) connect(ctx context.Context, s *Setup) (Result, error) {
 	res := Result{Restart: a.restart}
@@ -75,7 +75,7 @@ func (a *agent) connect(ctx context.Context, s *Setup) (Result, error) {
 		return res, err
 	}
 	if pl.file == "" {
-		return res, fmt.Errorf("Pinky does not know where %s keeps its settings here", a.name(s.Env))
+		return res, fmt.Errorf("Automan does not know where %s keeps its settings here", a.name(s.Env))
 	}
 	if !ok && a.bundle != nil {
 		path, byHand, err := s.openBundle(ctx, a.bundle)
@@ -107,7 +107,7 @@ func (a *agent) connectWith(ctx context.Context, s *Setup, path string, pl place
 	} else if existed && len(data) > 0 {
 		b, err := backup(s.backups(), a.id, pl.file, data, s.now())
 		if err != nil {
-			return nil, fmt.Errorf("Pinky did not change %s: it could not keep a copy of its settings: %w", a.name(s.Env), err)
+			return nil, fmt.Errorf("Automan did not change %s: it could not keep a copy of its settings: %w", a.name(s.Env), err)
 		}
 		backups = append(backups, b)
 	}
@@ -133,7 +133,7 @@ func (a *agent) connectWith(ctx context.Context, s *Setup, path string, pl place
 	return backups, nil
 }
 
-// remove takes Pinky's entries out, from every place that has one.
+// remove takes Automan's entries out, from every place that has one.
 func (a *agent) remove(ctx context.Context, s *Setup) (Result, error) {
 	res := Result{Restart: a.restart}
 	places := a.places(s.Env)
@@ -181,7 +181,7 @@ func (a *agent) removeWith(ctx context.Context, s *Setup, path string, pl place)
 	} else if existed && len(data) > 0 {
 		b, err := backup(s.backups(), a.id, pl.file, data, s.now())
 		if err != nil {
-			return nil, fmt.Errorf("Pinky did not change %s: it could not keep a copy of its settings: %w", a.name(s.Env), err)
+			return nil, fmt.Errorf("Automan did not change %s: it could not keep a copy of its settings: %w", a.name(s.Env), err)
 		}
 		backups = append(backups, b)
 	}

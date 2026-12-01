@@ -14,14 +14,14 @@ import (
 )
 
 // TestDeviceSpringBoardProbe watches what SpringBoard lists while Settings
-// is in front, for PINKY_PROBE_SECONDS (60): have a notification arrive or
+// is in front, for AUTOMAN_PROBE_SECONDS (60): have a notification arrive or
 // a timer go off meanwhile. It writes every change of SpringBoard's tree to
-// /tmp/pinky-ios-probe/springboard.txt (delete it afterwards: it holds the
+// /tmp/automan-ios-probe/springboard.txt (delete it afterwards: it holds the
 // notifications' text).
 func TestDeviceSpringBoardProbe(t *testing.T) {
 	d := testDevice(t)
 	secs := 60
-	if v, err := strconv.Atoi(os.Getenv("PINKY_PROBE_SECONDS")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(os.Getenv("AUTOMAN_PROBE_SECONDS")); err == nil && v > 0 {
 		secs = v
 	}
 	ctx := ctxFor(t, time.Duration(secs+60)*time.Second)

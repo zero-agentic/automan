@@ -64,7 +64,7 @@ func (s *Session) setup(id Identity) (Identity, error) {
 }
 
 // setupWith is pair-setup as the host with pin, sending info (OPACK) about
-// this host in M5; nil sends Pinky's.
+// this host in M5; nil sends Automan's.
 func (s *Session) setupWith(id Identity, pin string, info map[string]any) (Identity, error) {
 	m1 := tlv{}
 	m1.add(tMethod, []byte{0})
@@ -125,7 +125,7 @@ func (s *Session) setupWith(id Identity, pin string, info map[string]any) (Ident
 			"altIRK":                      make([]byte, 16),
 			"btAddr":                      "00:00:00:00:00:00",
 			"mac":                         make([]byte, 6),
-			"model":                       "Pinky",
+			"model":                       "Automan",
 			"name":                        hostName,
 			"remotepairing_serial_number": id.Identifier,
 		}
@@ -164,7 +164,7 @@ func (s *Session) setupWith(id Identity, pin string, info map[string]any) (Ident
 	if err != nil {
 		return id, fmt.Errorf("M6: %w", err)
 	}
-	// The phone's own info (OPACK) carries its altIRK; Pinky does not need
+	// The phone's own info (OPACK) carries its altIRK; Automan does not need
 	// it, so it is kept only when it is easy to find.
 	if irk := opackData(tlvRead(plain, tInfo), "altIRK"); len(irk) == 16 {
 		id.AltIRK = irk

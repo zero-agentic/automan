@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
 	"github.com/danielpaulus/go-ios/ios/springboard"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestDeviceShimDesktop checks the desktop path (usbmuxd, not tunnelOnly)
@@ -25,13 +25,13 @@ import (
 // opens no Device (so TestMain presses nothing), which lets it run on a
 // locked phone. It logs counts, never app names.
 //
-//	PINKY_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -run '^TestDeviceShimDesktop$' -v ./internal/driver/ios/
+//	AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -run '^TestDeviceShimDesktop$' -v ./internal/driver/ios/
 //
-// With PINKY_EXPECT_LOCKED=1 (or 0) it also checks the lock state it reads.
+// With AUTOMAN_EXPECT_LOCKED=1 (or 0) it also checks the lock state it reads.
 func TestDeviceShimDesktop(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx := ctxFor(t, 2*time.Minute)
 	l, err := dialLink(ctx, id, false)
@@ -130,14 +130,14 @@ func TestDeviceShimDesktop(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("locked: %v", locked)
-		switch os.Getenv("PINKY_EXPECT_LOCKED") {
+		switch os.Getenv("AUTOMAN_EXPECT_LOCKED") {
 		case "1":
 			if !locked {
-				t.Error("the phone reads as unlocked, PINKY_EXPECT_LOCKED=1")
+				t.Error("the phone reads as unlocked, AUTOMAN_EXPECT_LOCKED=1")
 			}
 		case "0":
 			if locked {
-				t.Error("the phone reads as locked, PINKY_EXPECT_LOCKED=0")
+				t.Error("the phone reads as locked, AUTOMAN_EXPECT_LOCKED=0")
 			}
 		}
 	})

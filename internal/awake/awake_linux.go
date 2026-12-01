@@ -18,7 +18,7 @@ import (
 // polkit starts, systemd-inhibit exits without running cat and Hold returns
 // its error. The lock ends when release closes cat's input, or when this
 // process exits, however it exits. systemd-inhibit --list shows it, by
-// Pinky, with the reason. logind may refuse the lock to a process outside a
+// Automan, with the reason. logind may refuse the lock to a process outside a
 // login session.
 
 // inhibitWait is how long Hold waits for logind to answer; tests shorten it.
@@ -34,7 +34,7 @@ func hold(reason string) (func(), error) {
 		return nil, fmt.Errorf("awake: %w", err)
 	}
 	defer out.Close()
-	cmd := exec.Command(path, "--what=idle:sleep", "--who=Pinky", "--why="+reason, "--mode=block", "cat")
+	cmd := exec.Command(path, "--what=idle:sleep", "--who=Automan", "--why="+reason, "--mode=block", "cat")
 	cmd.Stdout = outW
 	var stderr lockedBuffer
 	cmd.Stderr = &stderr

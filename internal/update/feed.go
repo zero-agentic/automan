@@ -20,16 +20,16 @@ import (
 	"github.com/egoist/mygo/netproxy"
 )
 
-// Repo is the GitHub repository whose releases carry Pinky's builds and
-// the feed, latest.json (docs/RELEASING.md). It must be public: Pinky
+// Repo is the GitHub repository whose releases carry Automan's builds and
+// the feed, latest.json (docs/RELEASING.md). It must be public: Automan
 // fetches without credentials.
-const Repo = "DIYgod/pinky"
+const Repo = "zero-agentic/automan"
 
 // FeedEnv overrides the feed's URL, for tests and staging feeds, such as
 // http://127.0.0.1:8080/latest.json.
-const FeedEnv = "PINKY_UPDATE_FEED"
+const FeedEnv = "AUTOMAN_UPDATE_FEED"
 
-// FeedURL is where Pinky looks for updates: $PINKY_UPDATE_FEED, else
+// FeedURL is where Automan looks for updates: $AUTOMAN_UPDATE_FEED, else
 // latest.json in the newest release of Repo.
 func FeedURL() string {
 	if u := strings.TrimSpace(os.Getenv(FeedEnv)); u != "" {
@@ -112,7 +112,7 @@ type Asset struct {
 }
 
 // Limits on what the feed may say, so a broken or hostile feed cannot make
-// Pinky read or download without end.
+// Automan read or download without end.
 const (
 	maxFeedSize  = 1 << 20
 	maxAssetSize = 2 << 30
@@ -215,7 +215,7 @@ func userAgent(version string) string {
 	if version == "" {
 		version = DevVersion
 	}
-	return "Pinky/" + version + " (" + runtime.GOOS + "; " + runtime.GOARCH + ")"
+	return "Automan/" + version + " (" + runtime.GOOS + "; " + runtime.GOARCH + ")"
 }
 
 // get fetches a URL that checkURL allows.

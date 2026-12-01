@@ -1,15 +1,16 @@
-// Command release keeps Pinky's release books: the version of the next
+// Command release keeps Automan's release books: the version of the next
 // release, CHANGELOG.md and the release's tag, and the files a release
 // publishes beside the apps (latest.json, SHA256SUMS, the Homebrew cask).
 // scripts/release.sh and the release workflow run it; see
 // docs/RELEASING.md.
 //
-//	release next                     the version the next release gets
-//	release tag [-push] [-n]         release: CHANGELOG.md's Unreleased notes
+//	release next [-bump <part>]      the version the next release gets
+//	release tag [-bump <part>] [-push] [-n]
+//	                                 release: CHANGELOG.md's Unreleased notes
 //	                                 (and their translations) under the next
 //	                                 version, a commit, its tag
 //	release notes <version>          a version's notes from CHANGELOG.md
-//	release stamp <version>          the version into cmd/pinky/mygo.json
+//	release stamp <version>          the version into cmd/automan/mygo.json
 //	release manifest -dir <dir> ...  latest.json, the cask and SHA256SUMS
 //	release cask <latest.json>       the Homebrew cask of a release
 //	release zip <out.zip> <dir>      a zip of a directory's files
@@ -17,8 +18,8 @@
 //	                                 the MCP bundle for Claude Desktop
 //	release newer <a> [<b>]          whether version a is newer than b
 //
-// Versions are the date in Asia/Shanghai and that day's count, as
-// 2026.1107.2 (see Version); tags are v<version>.
+// Versions are semver, MAJOR.MINOR.PATCH, from 0.0.1 (see Version); tags
+// are v<version>.
 package main
 
 import (
@@ -35,23 +36,24 @@ import (
 
 // The repository whose releases hold the files.
 const (
-	defaultReleasesRepo = "DIYgod/pinky"
+	defaultReleasesRepo = "zero-agentic/automan"
 	changelogFile       = "CHANGELOG.md"
-	configFile          = "cmd/pinky/mygo.json"
+	configFile          = "cmd/automan/mygo.json"
 )
 
-// timeNow is the clock the next version is dated by. TestTag puts a fixed
-// one in its place: with the computer's, a run across midnight in
-// Asia/Shanghai would tag a version of the next day.
+// timeNow is the clock a release's CHANGELOG.md heading is dated by.
+// TestTag puts a fixed one in its place.
 var timeNow = time.Now
 
 func usage() {
 	fmt.Fprint(os.Stderr, `usage: go run ./scripts/release <command> [arguments]
 
-  next                       print the version the next release gets
-  tag [-push] [-n] [-trailer <line>]...
+  next [-bump patch|minor|major]
+                             print the version the next release gets
+  tag [-bump patch|minor|major] [-push] [-n] [-trailer <line>]...
                              give CHANGELOG.md's Unreleased notes, and
-                             CHANGELOG.zh-CN.md's, the next version, commit
+                             CHANGELOG.zh-CN.md's, the next version (patch
+                             raised unless -bump says otherwise), commit
                              that and tag it v<version>; -push pushes main
                              and the tag together
   notes [-lang <language>] <version>
@@ -62,15 +64,15 @@ func usage() {
   notes -page -manifest <latest.json>
                              print the notes of its release page: the
                              English ones, then each translation's
-  stamp <version>            write the version into cmd/pinky/mygo.json
+  stamp <version>            write the version into cmd/automan/mygo.json
   manifest -dir <dir> -version <version> [-repo owner/name]
-                             write latest.json, the cask (pinky.rb) and
+                             write latest.json, the cask (automan.rb) and
                              SHA256SUMS in dir
   cask [-repo owner/name] <latest.json>
                              print the Homebrew cask of a release
   zip <out.zip> <dir>        zip the files in dir
   mcpb -version <version> -out <file.mcpb>
-                             write the MCP bundle that installs Pinky in
+                             write the MCP bundle that installs Automan in
                              Claude Desktop
   newer <a> [<b>]            exit 0 when version a is newer than b (or b is
                              empty), 1 otherwise
@@ -125,7 +127,7 @@ type stringsFlag []string
 func (s *stringsFlag) String() string     { return strings.Join(*s, ", ") }
 func (s *stringsFlag) Set(v string) error { *s = append(*s, v); return nil }
 
-// sourceRoot returns the top of Pinky's source around the working
+// sourceRoot returns the top of Automan's source around the working
 // directory: the git checkout's, else the directory of go.mod.
 func sourceRoot() (string, error) {
 	if root, err := repoRoot(); err == nil {
@@ -141,7 +143,7 @@ func sourceRoot() (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", errors.New("not in Pinky's source")
+			return "", errors.New("not in Automan's source")
 		}
 		dir = parent
 	}
@@ -172,6 +174,7 @@ func allTags(root, remote string, strict bool) ([]string, error) {
 func runNext(args []string) error {
 	fs := flag.NewFlagSet("next", flag.ContinueOnError)
 	remote := fs.String("remote", "origin", "the remote whose tags count too (\"\" for none)")
+	bump := fs.String("bump", BumpPatch, "the part of the version to raise: patch, minor or major")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -183,7 +186,7 @@ func runNext(args []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := Next(timeNow(), tags)
+	v, err := Next(tags, *bump)
 	if err != nil {
 		return err
 	}
@@ -197,6 +200,7 @@ func runTag(args []string) error {
 	branch := fs.String("branch", "main", "the branch releases are made from")
 	push := fs.Bool("push", false, "push the branch and the tag together (git push --atomic)")
 	dryRun := fs.Bool("n", false, "say what would happen, and change nothing")
+	bump := fs.String("bump", BumpPatch, "the part of the version to raise: patch, minor or major")
 	var trailers stringsFlag
 	fs.Var(&trailers, "trailer", `a trailer for the release commit, as "Co-Authored-By: …" (repeatable)`)
 	if err := fs.Parse(args); err != nil {
@@ -244,10 +248,11 @@ func runTag(args []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := Next(timeNow(), tags)
+	v, err := Next(tags, *bump)
 	if err != nil {
 		return err
 	}
+	date := releaseDate(timeNow())
 	tagged := map[string]bool{}
 	for _, t := range tags {
 		tagged[strings.TrimPrefix(t, "v")] = true
@@ -264,7 +269,7 @@ func runTag(args []string) error {
 	if err != nil {
 		return err
 	}
-	stamped, notes, err := Stamp(string(text), v, isTagged)
+	stamped, notes, err := Stamp(string(text), v, date, isTagged)
 	if err != nil {
 		return err
 	}
@@ -274,7 +279,7 @@ func runTag(args []string) error {
 		if err != nil {
 			return fmt.Errorf("%w: every release's notes go in %s too", err, t.file)
 		}
-		stamped, translated, err := StampTranslation(t.file, string(text), v, notes, isTagged)
+		stamped, translated, err := StampTranslation(t.file, string(text), v, date, notes, isTagged)
 		if err != nil {
 			return err
 		}
@@ -331,7 +336,7 @@ func runTag(args []string) error {
 		return undo(err)
 	}
 	committed = true
-	if _, err := gitInput(root, "Pinky "+v.String()+"\n\n"+notes+"\n", "tag", "--annotate", "--file=-", v.Tag()); err != nil {
+	if _, err := gitInput(root, "Automan "+v.String()+"\n\n"+notes+"\n", "tag", "--annotate", "--file=-", v.Tag()); err != nil {
 		return undo(err)
 	}
 	pushArgs := []string{"push", "--atomic", *remote, "HEAD:refs/heads/" + *branch, "refs/tags/" + v.Tag()}
@@ -430,7 +435,7 @@ func StampConfig(text, version string) (string, error) {
 
 func runStamp(args []string) error {
 	fs := flag.NewFlagSet("stamp", flag.ContinueOnError)
-	file := fs.String("config", "", "the MyGo configuration (default: cmd/pinky/mygo.json of the source)")
+	file := fs.String("config", "", "the MyGo configuration (default: cmd/automan/mygo.json of the source)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

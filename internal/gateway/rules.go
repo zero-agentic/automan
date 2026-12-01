@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // RuleView is a policy rule, as Settings › Safety shows and edits it. An
@@ -30,7 +30,7 @@ type RulesView struct {
 	// File holds the rules file's rules, in order: the ones the person
 	// edits.
 	File []RuleView
-	// BuiltIn holds the rules Pinky adds, read-only: the preset's, which
+	// BuiltIn holds the rules Automan adds, read-only: the preset's, which
 	// come before File, then the apps blocked in Settings.
 	BuiltIn []RuleView
 }
@@ -92,7 +92,7 @@ func ruleViews(rules []policy.Rule) []RuleView {
 }
 
 // FileProblem is a rules file that was edited by hand but cannot be used,
-// as Settings shows it: Pinky keeps the rules it had, and Settings does
+// as Settings shows it: Automan keeps the rules it had, and Settings does
 // not change the file, until the person fixes it.
 type FileProblem struct {
 	File  string // "rules.yaml" or "apps.yaml"
@@ -111,7 +111,7 @@ func (g *Gateway) FileProblems() []FileProblem {
 	return out
 }
 
-// rulesLoop takes in hand edits of rules.yaml and apps.yaml while Pinky
+// rulesLoop takes in hand edits of rules.yaml and apps.yaml while Automan
 // runs, so that they apply to the next action without a restart.
 func (g *Gateway) rulesLoop() {
 	defer g.wg.Done()

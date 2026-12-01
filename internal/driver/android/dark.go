@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
 )
 
 // Background displays that share the main display's power (Android 17).
@@ -29,10 +29,10 @@ import (
 // cannot read it. A display-scoped wake lock does not help. Seen on the Mi
 // 10 Pro (LineageOS 24) and on the Android 17 emulator.
 //
-// So while such a display is open, Pinky keeps the phone awake with its
+// So while such a display is open, Automan keeps the phone awake with its
 // panel off ("dark"):
 //
-//   - When the phone is asleep and locked, Pinky wakes it (it stays locked)
+//   - When the phone is asleep and locked, Automan wakes it (it stays locked)
 //     and turns the panel off at once with scrcpy's display power control,
 //     as scrcpy's --turn-screen-off does. The display power controller
 //     still thinks the screen is on, so the group stays awake and the
@@ -42,12 +42,12 @@ import (
 //   - A touch on the phone, an unlock, or a call or alarm over the lock
 //     screen turns the panel back on: the person gets their screen.
 //   - The power key puts the awake phone to sleep. After that, or any sleep
-//     other than a timeout, Pinky does not wake the phone again: the
+//     other than a timeout, Automan does not wake the phone again: the
 //     display waits until the person has turned the screen on, and the
 //     agent is told the phone needs them (driver.ErrLocked). After a
-//     timeout Pinky wakes it again, dark, once it has locked. A new task's
+//     timeout Automan wakes it again, dark, once it has locked. A new task's
 //     display may wake it whatever turned it off.
-//   - While the person uses the phone, Pinky sends no keep-awake key, so
+//   - While the person uses the phone, Automan sends no keep-awake key, so
 //     their screen times out as usual. The agent's input on the display
 //     counts as activity for the shared group, though, so it keeps their
 //     screen on while the agent acts.
@@ -95,7 +95,7 @@ const (
 	// phone locks 5 s after the screen goes off by default).
 	darkLockWait = 8 * time.Second
 	// darkWindDown bounds the wait for the phone to time out after the last
-	// display closed, before Pinky stops watching and lets go of the panel.
+	// display closed, before Automan stops watching and lets go of the panel.
 	darkWindDown = 2 * time.Minute
 )
 
@@ -205,7 +205,7 @@ func personSleep(reason string) bool {
 type dark struct {
 	d *Device
 
-	// on: the phone is awake with its panel off, by Pinky. used: a display
+	// on: the phone is awake with its panel off, by Automan. used: a display
 	// that shares its power is open (users > 0).
 	on, used atomic.Bool
 
@@ -218,9 +218,9 @@ type dark struct {
 	helpers [2]*scrcpy.Session // control-only sessions that turn the panel off and on
 	warm    [2]bool            // each ran a panel-off call
 	endedAt time.Time          // when helpers were last let go
-	onAt    time.Time          // when Pinky woke the phone dark
+	onAt    time.Time          // when Automan woke the phone dark
 	wokeAt  string             // the phone's mLastWakeTime then
-	hold    string             // why Pinky does not wake the phone now; "" = it may
+	hold    string             // why Automan does not wake the phone now; "" = it may
 	broken  error              // the panel does not turn off: never try again
 	last    phonePower         // the last state read
 	lastAt  time.Time
@@ -648,7 +648,7 @@ func (k *dark) readyLocked(ctx context.Context) error {
 		case p.interactive:
 			return nil
 		case k.hold != "":
-			return fmt.Errorf("android: %s, and on this phone (Android %s) a background display stops with the screen; Pinky does not turn the screen on again by itself, so the agent can go on once the person has turned it on: %w",
+			return fmt.Errorf("android: %s, and on this phone (Android %s) a background display stops with the screen; Automan does not turn the screen on again by itself, so the agent can go on once the person has turned it on: %w",
 				k.hold, k.d.info.OSVersion, driver.ErrLocked)
 		case k.broken != nil:
 			return fmt.Errorf("android: the phone's screen is off, and on this phone (Android %s) a background display stops with the screen (%v): %w",
@@ -656,7 +656,7 @@ func (k *dark) readyLocked(ctx context.Context) error {
 		case p.locked:
 			return k.darken(ctx)
 		case time.Now().After(deadline):
-			return fmt.Errorf("android: the phone's screen is off and the phone is not locked (it may lock a while after the screen goes off, or have no lock screen); on this phone (Android %s) a background display stops with the screen, and Pinky turns the screen on, dark, only on a locked phone: %w",
+			return fmt.Errorf("android: the phone's screen is off and the phone is not locked (it may lock a while after the screen goes off, or have no lock screen); on this phone (Android %s) a background display stops with the screen, and Automan turns the screen on, dark, only on a locked phone: %w",
 				k.d.info.OSVersion, driver.ErrLocked)
 		}
 		if err := sleepCtx(ctx, 500*time.Millisecond); err != nil {
@@ -676,7 +676,7 @@ func (k *dark) undark() bool {
 	if !k.on.Load() {
 		return false
 	}
-	k.lighten("Pinky needs the main screen")
+	k.lighten("Automan needs the main screen")
 	return true
 }
 

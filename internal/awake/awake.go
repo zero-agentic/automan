@@ -1,5 +1,5 @@
-// Package awake keeps the computer from sleeping when idle, for a Pinky
-// that runs without its window (pinky daemon): an IOKit power assertion on
+// Package awake keeps the computer from sleeping when idle, for a Automan
+// that runs without its window (automan daemon): an IOKit power assertion on
 // macOS, a power request on Windows, a systemd inhibitor lock on Linux.
 // The app holds MyGo's Power.KeepAwake instead (ui/power.go), which needs
 // the app's main loop, under the same reasons. The display may still
@@ -11,15 +11,15 @@ import (
 	"sync"
 )
 
-// The reasons Pinky keeps the computer awake, as the system lists them
+// The reasons Automan keeps the computer awake, as the system lists them
 // (pmset -g assertions on a Mac, powercfg /requests on Windows,
 // systemd-inhibit --list on Linux).
 const (
-	ReasonTask = "Pinky: an agent task is running"
-	ReasonAway = "Pinky: a phone is connected through Tailscale"
+	ReasonTask = "Automan: an agent task is running"
+	ReasonAway = "Automan: a phone is connected through Tailscale"
 )
 
-// ErrUnsupported means this system offers nothing Pinky can hold, as a
+// ErrUnsupported means this system offers nothing Automan can hold, as a
 // Linux without systemd.
 var ErrUnsupported = errors.New("keeping the computer awake is not supported here")
 

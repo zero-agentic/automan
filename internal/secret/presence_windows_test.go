@@ -80,10 +80,10 @@ func TestSignedInUser(t *testing.T) {
 		t.Errorf("%s\\%s names the account by %q, want by its SID (%s)", domain, name, by, why)
 	}
 	// A computer name Windows does not look up, with the account's name.
-	if by, why := me.named(name, "PINKY-LONG-HOSTNAME-2026"); by != "name" {
+	if by, why := me.named(name, "AUTOMAN-LONG-HOSTNAME-2026"); by != "name" {
 		t.Errorf("an unknown domain with the account's name names it by %q, want by its name (%s)", by, why)
 	}
-	if by, _ := me.named("pinky-no-such-user", ""); by != "" {
+	if by, _ := me.named("automan-no-such-user", ""); by != "" {
 		t.Errorf("an account that does not exist names the signed-in one by %q", by)
 	}
 	if !onRunner() {
@@ -239,7 +239,7 @@ func TestBlankPasswordAccount(t *testing.T) {
 	if !onRunner() {
 		t.Skip("creates a Windows account and changes a security policy; runs on GitHub's runners only")
 	}
-	const user, fullName = "pinkyblank", "Pinky Blank Test"
+	const user, fullName = "automanblank", "Automan Blank Test"
 	exec.Command("net", "user", user, "/delete").Run()
 	// No password argument: an empty one ("") is checked against the
 	// password policy, which refuses it on the runner.
@@ -288,10 +288,10 @@ func TestBlankPasswordAccount(t *testing.T) {
 		}
 		// Whatever form of the account's name the dialog returns, its
 		// empty password is right. An unknown domain stands for a
-		// computer name Pinky does not know, as a DNS name or one longer
+		// computer name Automan does not know, as a DNS name or one longer
 		// than NetBIOS's 15 characters: on a workgroup computer Windows
 		// takes it for the local account.
-		forms := []string{user, `.\` + user, `PINKY-LONG-HOSTNAME-2026\` + user, `NOTTHISDOMAIN\` + user, fullName}
+		forms := []string{user, `.\` + user, `AUTOMAN-LONG-HOSTNAME-2026\` + user, `NOTTHISDOMAIN\` + user, fullName}
 		for _, c := range computer {
 			forms = append(forms, c+`\`+user, strings.ToLower(c)+`\`+user, user+"@"+c)
 		}
@@ -309,7 +309,7 @@ func TestBlankPasswordAccount(t *testing.T) {
 			t.Errorf("as %s, a typed password: ok %v, err %v; want a wrong password", user, ok, err)
 		}
 		ms := signedInUser()
-		if ok, err := check(t, ms, `MicrosoftAccount\pinky@example.com`, ""); ok || !errors.Is(err, ErrMicrosoftAccount) {
+		if ok, err := check(t, ms, `MicrosoftAccount\automan@example.com`, ""); ok || !errors.Is(err, ErrMicrosoftAccount) {
 			t.Errorf("as %s, a Microsoft account's name with an empty password: ok %v, err %v; want %v", user, ok, err, ErrMicrosoftAccount)
 		}
 	})
@@ -320,7 +320,7 @@ func TestBlankPasswordAccount(t *testing.T) {
 	// these make 4 (the account without a password, the unknown domain
 	// with the runner's name, the runner's name, and the account that does
 	// not exist, which asks about the runner's).
-	for _, name := range []string{user, `PINKY-LONG-HOSTNAME-2026\` + runner.name, runner.name, "pinky-no-such-user"} {
+	for _, name := range []string{user, `AUTOMAN-LONG-HOSTNAME-2026\` + runner.name, runner.name, "automan-no-such-user"} {
 		buf := pack(t, credPackProtectedCredentials, name, "")
 		if ok, err := checkPassword(unsafe.Pointer(&buf[0]), uint32(len(buf)), runner); ok || err != nil {
 			t.Errorf("as the runner, %q with an empty password: ok %v, err %v; want a wrong password", name, ok, err)
@@ -331,11 +331,11 @@ func TestBlankPasswordAccount(t *testing.T) {
 	// protected alike. (net user takes at most 14 characters without
 	// asking.)
 	pw := fmt.Sprintf("Pk!%08x", uint32(time.Now().UnixNano()))
-	exec.Command("net", "user", "pinkypw", "/delete").Run()
-	netUser(t, "pinkypw", pw, "/add")
-	defer exec.Command("net", "user", "pinkypw", "/delete").Run()
-	if ok, err := check(t, runner, "pinkypw", pw); !ok || err != nil {
-		t.Errorf("pinkypw with its password: ok %v, err %v; want ok", ok, err)
+	exec.Command("net", "user", "automanpw", "/delete").Run()
+	netUser(t, "automanpw", pw, "/add")
+	defer exec.Command("net", "user", "automanpw", "/delete").Run()
+	if ok, err := check(t, runner, "automanpw", pw); !ok || err != nil {
+		t.Errorf("automanpw with its password: ok %v, err %v; want ok", ok, err)
 	}
 
 	// Windows checks the account's other restrictions first.

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Restarting the device service without a password
@@ -27,7 +27,7 @@ import (
 // told in their next result.
 //
 // A restart that did not bring a phone back is not repeated for it: one
-// still lost lostBackWait after Pinky restarted the service for it is left
+// still lost lostBackWait after Automan restarted the service for it is left
 // to a person (a cable, its network) until the service lists it again
 // (restartInVainLocked), so that a phone a restart cannot help does not
 // have every iPhone and iPad on the computer dropped every
@@ -40,7 +40,7 @@ import (
 var quietRestartEvery = 5 * time.Minute
 
 // lostBackWait is how long an agent's call waits for its phone to come
-// back after Pinky restarted the device service for it. A variable for
+// back after Automan restarted the device service for it. A variable for
 // tests.
 var lostBackWait = 30 * time.Second
 
@@ -61,10 +61,10 @@ func serviceListed(info driver.Info) bool {
 	return true
 }
 
-// restartInVainLocked reports whether Pinky's last restart of the device
+// restartInVainLocked reports whether Automan's last restart of the device
 // service for the phone did not bring it back: lostBackWait after it,
 // which the restart had to work in, the service has not listed the phone
-// since. Pinky then restarts the service no more by itself for the phone
+// since. Automan then restarts the service no more by itself for the phone
 // until the service lists it again (updateDevice). The caller holds g.mu.
 func restartInVainLocked(d *device) bool {
 	r := d.serviceRestarted
@@ -117,7 +117,7 @@ func (g *Gateway) SetQuietRestart(ctx context.Context, on bool, reason string) e
 // restartLost restarts a platform's device service without a password
 // when it lost a phone an agent uses (only, when set: that phone), the
 // person allowed it, no phone of the platform is in the middle of an
-// action, the service did not restart through Pinky within
+// action, the service did not restart through Automan within
 // quietRestartEvery, and an earlier restart for the phone did not fail to
 // bring it back (restartInVainLocked). It reports whether it restarted the
 // service.
@@ -204,7 +204,7 @@ func (g *Gateway) restartLost(ctx context.Context, only *device) bool {
 }
 
 // noteRestartLocked records a restart of the platform's device service
-// through Pinky. The caller holds g.mu.
+// through Automan. The caller holds g.mu.
 func (g *Gateway) noteRestartLocked(p driver.Platform, at time.Time) {
 	if g.serviceRestarts == nil {
 		g.serviceRestarts = map[driver.Platform]time.Time{}
@@ -212,14 +212,14 @@ func (g *Gateway) noteRestartLocked(p driver.Platform, at time.Time) {
 	g.serviceRestarts[p] = at
 }
 
-// restartedNote tells an agent that Pinky restarted the device service:
+// restartedNote tells an agent that Automan restarted the device service:
 // for its phone, which the service had lost (lost), or for another one.
 func restartedNote(name string, lost bool) string {
 	if lost {
-		return fmt.Sprintf("This computer's device service (usbmuxd) had lost %s on Wi-Fi, so Pinky restarted it without a password, as the person allowed in Settings › Phones. "+
+		return fmt.Sprintf("This computer's device service (usbmuxd) had lost %s on Wi-Fi, so Automan restarted it without a password, as the person allowed in Settings › Phones. "+
 			"Every iPhone and iPad on this computer disconnected for a second or two.", name)
 	}
-	return fmt.Sprintf("Pinky restarted this computer's device service (usbmuxd), which had lost another phone on Wi-Fi, so %s disconnected for a second or two: "+
+	return fmt.Sprintf("Automan restarted this computer's device service (usbmuxd), which had lost another phone on Wi-Fi, so %s disconnected for a second or two: "+
 		"if your last action seemed to fail, observe before you repeat it.", name)
 }
 
@@ -265,25 +265,25 @@ func (g *Gateway) recoverLost(ctx context.Context, l *lease) {
 }
 
 // deviceServiceHelpLocked is what an agent can do about a phone the device
-// service lost: wait a little when Pinky restarts the service by itself,
+// service lost: wait a little when Automan restarts the service by itself,
 // else only a person can help: at the computer, or with a cable or the
-// phone's network once Pinky's restart did not bring it back. The caller
+// phone's network once Automan's restart did not bring it back. The caller
 // holds g.mu.
 func deviceServiceHelpLocked(d *device) string {
 	if restartInVainLocked(d) {
-		return "Pinky restarted the device service without a password, as the person allowed in Settings › Phones, but that did not bring the phone back, " +
-			"and Pinky will not restart it again by itself for this phone. Only a person can help now: by plugging the phone in with a cable, " +
+		return "Automan restarted the device service without a password, as the person allowed in Settings › Phones, but that did not bring the phone back, " +
+			"and Automan will not restart it again by itself for this phone. Only a person can help now: by plugging the phone in with a cable, " +
 			"or by checking its network (the same Wi-Fi as this computer, no VPN in the way). " +
 			"If nobody is at the computer, as in a scheduled or unattended run, do not wait for it: release it with phone_release and use another phone, " +
 			"or end the task. Otherwise ask them with phone_handoff; it ends by itself once the phone is back."
 	}
 	if r := d.serviceRestarted; !r.IsZero() && time.Since(r) < quietRestartEvery {
-		return fmt.Sprintf("Pinky restarted the device service without a password %s ago, as the person allowed in Settings › Phones, but the phone is not back yet. "+
+		return fmt.Sprintf("Automan restarted the device service without a password %s ago, as the person allowed in Settings › Phones, but the phone is not back yet. "+
 			"It may take a minute: call phone_observe again in a little while. If it stays lost, release it with phone_release and use another phone, "+
 			"or end the task saying the phone needs the device service restarted.", approval.Human(time.Since(r)))
 	}
 	if d.quietRestart {
-		return fmt.Sprintf("The person allowed Pinky to restart the device service without a password (Settings › Phones), and Pinky does so by itself "+
+		return fmt.Sprintf("The person allowed Automan to restart the device service without a password (Settings › Phones), and Automan does so by itself "+
 			"once no iPhone or iPad on this computer is in the middle of an action, at most once every %s: call phone_observe again in a minute. "+
 			"If it stays lost, release it with phone_release and use another phone, or end the task.", approval.Human(quietRestartEvery))
 	}

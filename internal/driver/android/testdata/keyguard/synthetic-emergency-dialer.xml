@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: the emergency dialer opened from the lock screen (com.android.phone),
      whose dial pad must never be taken for the PIN pad.
      Based on: AOSP's EmergencyDialer and dialpad layout ids.

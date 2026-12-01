@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/ios/cryptex"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
+	"github.com/zero-agentic/automan/internal/driver/ios/cryptex"
 )
 
 // Mounting the developer disk image, the step Xcode takes when it prepares
@@ -41,7 +41,7 @@ type mountResult struct {
 }
 
 // errNewerImageMounted means the phone has a newer developer disk image
-// than the one Pinky found, which Pinky leaves alone.
+// than the one Automan found, which Automan leaves alone.
 var errNewerImageMounted = errors.New("the iPhone has a newer developer disk image than this computer")
 
 // errPhoneLocked means the phone is locked: it mounts no image until it is
@@ -63,7 +63,7 @@ var errNoCryptex = errors.New("the developer disk image has no cryptex, which iO
 // so) and as pymobiledevice3 does too; earlier iOS as a personalized image
 // through the image mounter. One way per phone: trying the other after a
 // failure could leave the phone with an image that lacks the services
-// Pinky needs.
+// Automan needs.
 func mountWay(major int, img diskImage, cryptexd bool) (string, error) {
 	if major < minIOS {
 		return mountPersonalized, nil
@@ -153,7 +153,7 @@ func mountAsCryptex(l *link, img diskImage) (mountResult, error) {
 
 // mountPersonalizedImage mounts img with the image mounter. An image
 // already mounted this way is kept when it is img, and replaced otherwise:
-// Pinky gets here only when the phone lacks the services it needs.
+// Automan gets here only when the phone lacks the services it needs.
 func mountPersonalizedImage(l *link, img diskImage) (mountResult, error) {
 	r := mountResult{How: mountPersonalized}
 	v, err := goios.GetProductVersion(l.base)

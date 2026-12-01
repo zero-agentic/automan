@@ -6,15 +6,15 @@ import (
 	"github.com/egoist/mygo/i18n"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/update"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/update"
 )
 
-// Pinky's app on a phone (Pinky on the phone) also does simple tasks on
+// Automan's app on a phone (Automan on the phone) also does simple tasks on
 // that phone by itself, with the person's own model and key, without this
-// computer. Desktop Pinky says so where people look: once in the phone's
+// computer. Desktop Automan says so where people look: once in the phone's
 // sidebar, until they put the card away, and on each phone in Settings ›
 // Phones, with how to set it up (the README) and, for an iPhone on a Mac
 // with Xcode, the install of the app.
@@ -22,8 +22,8 @@ import (
 // phoneTasksDocs is how to set it up, in the README, and phoneTasksDocsZh
 // in its Chinese version.
 const (
-	phoneTasksDocs   = "https://github.com/DIYgod/pinky#pinky-on-the-phone"
-	phoneTasksDocsZh = "https://github.com/DIYgod/pinky/blob/main/README.zh-CN.md#pinky-on-the-phone"
+	phoneTasksDocs   = "https://github.com/zero-agentic/automan#automan-on-the-phone"
+	phoneTasksDocsZh = "https://github.com/zero-agentic/automan/blob/main/README.zh-CN.md#automan-on-the-phone"
 )
 
 // tasksTipState is whether the person put the card away, read from
@@ -57,7 +57,7 @@ func (a *app) putAwayPhoneTasks() {
 	}
 }
 
-// phoneTasksFor reports whether a phone can have Pinky's app do tasks on
+// phoneTasksFor reports whether a phone can have Automan's app do tasks on
 // it: a real phone (Simulators run no packet tunnel; the companion on an
 // emulator is for testing), and on Android one with the app installed, as
 // the companion card offers it otherwise.
@@ -91,7 +91,7 @@ func phoneTasksWords(d gateway.DeviceView) string {
 // until the person puts it away: once for every phone, so it never nags.
 func (a *app) phoneTasksCard(c *mg.Context, d gateway.DeviceView) {
 	id := d.Info.ID
-	// Not while the app installs: the phone's page shows that, as Pinky
+	// Not while the app installs: the phone's page shows that, as Automan
 	// lets go of the phone meanwhile.
 	if a.phoneTasksSeen() || !a.phoneTasksFor(d) || d.Status != gateway.DeviceIdle || a.helperRunning(id) {
 		return
@@ -136,7 +136,7 @@ func (a *app) phoneTasksRow(c *mg.Context, d gateway.DeviceView) {
 // and on the card, Got it.
 func (a *app) phoneTasksActions(c *mg.Context, d gateway.DeviceView, card bool) {
 	if d.Info.Platform == driver.IOS {
-		// Draws nothing where Pinky cannot build the app (no Mac with
+		// Draws nothing where Automan cannot build the app (no Mac with
 		// Xcode); the README says how then.
 		a.helperInstall(c, d.Info.ID, d.Info.Name, helperOpt{small: true})
 	}

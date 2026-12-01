@@ -6,17 +6,17 @@ import (
 	"net"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
-// Phones the person removed from Pinky (driver.Forgetter). The gateway
+// Phones the person removed from Automan (driver.Forgetter). The gateway
 // keeps them off its list; the driver stops connecting to them by itself
 // (the Wi-Fi reconnects, Config.ReconnectWiFi) and, as the person removes
 // one, drops the connections over the network that it can. It leaves
 // adb's own files alone: the phone stays paired with this computer, which
 // other tools that share the adb server may rely on, and pairing it again
-// in Pinky, or plugging it in, adds it back.
+// in Automan, or plugging it in, adds it back.
 
 // Forget implements driver.Forgetter.
 func (p *Provider) Forget(id string) {
@@ -51,8 +51,8 @@ func (p *Provider) forgot(id string) bool {
 // over Wi-Fi that were made by address: by the driver, reconnecting it or
 // for ConnectWiFi and pairings, or by anyone else (`adb connect`). One the
 // adb server's own discovery made stays, since the server cannot drop it by
-// name (adb.Client.Disconnect) and would make it again; Pinky just no
-// longer uses it. A USB connection stays too. A phone Pinky reached over
+// name (adb.Client.Disconnect) and would make it again; Automan just no
+// longer uses it. A USB connection stays too. A phone Automan reached over
 // the network without Wireless debugging (network.go) is forgotten there,
 // and its adb stops listening, when the phone can be reached.
 func (p *Provider) Disconnect(ctx context.Context, id string) error {
@@ -82,7 +82,7 @@ func (p *Provider) Disconnect(ctx context.Context, id string) error {
 			continue
 		}
 		if !isAddr(e.Serial) {
-			p.cfg.logf("android: %s stays connected to the adb server through %s, which the server made by itself; Pinky no longer uses it", id, e.Serial)
+			p.cfg.logf("android: %s stays connected to the adb server through %s, which the server made by itself; Automan no longer uses it", id, e.Serial)
 			continue
 		}
 		if err := p.cfg.Client.Disconnect(ctx, e.Serial); err != nil && !errors.Is(err, adb.ErrDeviceNotFound) {

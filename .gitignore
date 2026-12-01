@@ -2,8 +2,8 @@
 /bin/
 /dist/
 /build/
-/pinky
-/pinky-mirrorbench
+/automan
+/automan-mirrorbench
 *.test
 *.out
 .mygo/

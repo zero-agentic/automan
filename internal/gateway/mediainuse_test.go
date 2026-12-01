@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 const mediaDetail = "An app on the iPhone is using the camera or microphone, and iOS does not allow mirroring the screen then. " +
-	"Pinky connects by itself once the camera and microphone are free."
+	"Automan connects by itself once the camera and microphone are free."
 
 // mediaProvider lists an iPhone as the iOS driver did until 2026-11-18
 // (it now opens the phone and fails a view or input with the step

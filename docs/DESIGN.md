@@ -1,4 +1,4 @@
-# Pinky — Product and Technical Design
+# Automan — Product and Technical Design
 
 Source of truth while drafting: https://claude.ai/artifact/1tETTimeUQMqvjvQf5ALsn
 
@@ -6,29 +6,29 @@ Nov 6, 2026 · @DIYgod · Draft
 
 ## Summary
 
-Pinky lets any AI agent operate a real iPhone or Android phone while a person watches, approves risky steps, takes over and reviews what happened. It is a local gateway plus a desktop console: agents connect over MCP, and the console mirrors the screen, holds approvals and keeps the history.
+Automan lets any AI agent operate a real iPhone or Android phone while a person watches, approves risky steps, takes over and reviews what happened. It is a local gateway plus a desktop console: agents connect over MCP, and the console mirrors the screen, holds approvals and keeps the history.
 
 Key decisions:
 
-- **Bring your own agent.** Pinky ships no model. Claude Code, Codex, Cursor or a script connects through MCP, a CLI or an SDK.
-- **Safety lives in the gateway.** Policies, approvals, blocked apps and read-only mode apply to everything an agent does through Pinky, and only the person can approve. An agent that can run shell commands as the same user could still reach the phone through adb; the threat model covers how to isolate it.
+- **Bring your own agent.** Automan ships no model. Claude Code, Codex, Cursor or a script connects through MCP, a CLI or an SDK.
+- **Safety lives in the gateway.** Policies, approvals, blocked apps and read-only mode apply to everything an agent does through Automan, and only the person can approve. An agent that can run shell commands as the same user could still reach the phone through adb; the threat model covers how to isolate it.
 - **One Go program.** The gateway, the MCP shim and the desktop client ship as one Go binary; the client uses MyGo's native UI.
-- **iOS with nothing installed on the phone.** On iOS 27+, Pinky speaks the CoreDevice protocol behind Xcode's Device Hub (screen stream and touch) through go-ios. WebDriverAgent covers older iOS.
+- **iOS with nothing installed on the phone.** On iOS 27+, Automan speaks the CoreDevice protocol behind Xcode's Device Hub (screen stream and touch) through go-ios. WebDriverAgent covers older iOS.
 - **Android through adb and scrcpy**, plus a small companion app for a fast accessibility tree, events and text input.
 - **Local-first.** Video, screenshots and history stay on the user's machine by default.
 - **Android ships first.** Step 0, a one-to-two-week validation before M1 (see Roadmap), measures the risky parts. iOS follows in M3, and step 0 decides whether it launches on Windows and Linux as well as macOS.
 
-Status: draft design, nothing built yet. "Pinky" is the project name.
+Status: draft design, nothing built yet. "Automan" is the project name.
 
 ## Landscape
 
 No project, open or closed, offers all four: iOS and Android, a Windows/macOS/Linux client, bring-your-own agent, and a person in the loop. The closest, AndroMeld, is closed source and covers only Mac and Android. The appendix compares the eleven projects reviewed.
 
-What no one does: hold a single "Send" or "Pay" tap until a person approves it, outside the agent's reach. Poki and mirroir-mcp block whole actions or apps, and AndroMeld and iPhone-use rely on instructions to the agent. Pinky's approvals are its main difference.
+What no one does: hold a single "Send" or "Pay" tap until a person approves it, outside the agent's reach. Poki and mirroir-mcp block whole actions or apps, and AndroMeld and iPhone-use rely on instructions to the agent. Automan's approvals are its main difference.
 
 ## Goals and non-goals
 
-Pinky is the agent's hands on a phone and the person's guard rail, not another agent.
+Automan is the agent's hands on a phone and the person's guard rail, not another agent.
 
 Goals:
 
@@ -41,7 +41,7 @@ Goals:
 Non-goals:
 
 - A built-in agent or model.
-- A device farm or CI service. Teams can script Pinky, but scheduling, sharding and cloud devices are out of scope.
+- A device farm or CI service. Teams can script Automan, but scheduling, sharding and cloud devices are out of scope.
 - Rooting, jailbreaking, or defeating app protections such as root detection or screenshot blocking.
 - Controlling phones the user does not own or administer.
 - Hiding automation from apps or platforms.
@@ -50,7 +50,7 @@ Non-goals:
 
 Three groups come first: people who hand everyday phone chores to their agent, app developers who test on real devices, and small teams who run a few phones for operations.
 
-| Scenario | User | What Pinky does | First works in |
+| Scenario | User | What Automan does | First works in |
 | --- | --- | --- | --- |
 | "Reorder last week's lunch" from Claude Code | Individual | Opens the delivery app, fills the cart, holds the Pay tap for approval | M1 |
 | "Reply to Sam: Saturday at 3 works" | Individual | Types the reply; the Send tap waits for approval | M1 |
@@ -62,14 +62,14 @@ Three groups come first: people who hand everyday phone chores to their agent, a
 
 When two choices compete, these decide.
 
-1. **Bring your own agent.** Pinky never ships a model. A later "quick task" box may call the agent the person already has, in its headless mode.
+1. **Bring your own agent.** Automan never ships a model. A later "quick task" box may call the agent the person already has, in its headless mode.
 2. **Enforce, don't instruct.** Every rule that matters runs in the gateway. Text in a tool description is guidance, never protection.
 3. **Honest results.** An action that may have happened is reported as `uncertain` and never retried blindly.
 4. **Light on the phone.** Prefer protocols to installed apps, and turn helpers on only during tasks.
 
 ## Features
 
-Each feature is tagged with the milestone that first ships it (see Roadmap). A basic approval policy ships in M1, because approvals are what sets Pinky apart.
+Each feature is tagged with the milestone that first ships it (see Roadmap). A basic approval policy ships in M1, because approvals are what sets Automan apart.
 
 | Area | Feature | Milestone |
 | --- | --- | --- |
@@ -146,9 +146,9 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 
 First run, in order:
 
-1. Install Pinky and open it; with no phone connected, it opens straight into Add phone.
+1. Install Automan and open it; with no phone connected, it opens straight into Add phone.
 2. Add a phone: plug it in, or scan the wireless-debugging QR code.
-3. Connect an agent with one click; Pinky writes its MCP config and skill file.
+3. Connect an agent with one click; Automan writes its MCP config and skill file.
 4. The agent's first connection asks the person for approval and a scope.
 5. The person gives the agent a task; the Phone screen shows each step.
 6. A commit such as Pay or Send appears as a Needs you card, and the person decides.
@@ -158,13 +158,13 @@ Interaction rules:
 
 - Everything that needs the person, approvals and unlocks alike, appears in one place: the Needs you section, or the floating panel when the window is not in front. The panel never takes keyboard focus; after the person clicks it, Return means Allow once and Esc means Deny.
 - Touching the mirror pauses the agent and shows the "you're in control" banner. On Android, touches on the phone itself do too; on iPhone they cannot be detected, so the person uses the mirror or Stop.
-- Nothing Pinky draws hides a part of the phone's screen the person may click. The "you're in control" banner sits above the mirror, which shrinks to leave it room, and comes or goes only between the person's gestures; a locked phone's dimming and pill give way while the pointer is on the mirror.
+- Nothing Automan draws hides a part of the phone's screen the person may click. The "you're in control" banner sits above the mirror, which shrinks to leave it room, and comes or goes only between the person's gestures; a locked phone's dimming and pill give way while the pointer is on the mirror.
 - Developer mode adds a Details toggle to the expanded task card, with the tool calls and what the agent sees.
 - Closing the main window keeps the gateway running in the menu bar.
 
 ## Agent interface
 
-Agents see one MCP server, `pinky`, with 21 tools. Every action waits for the screen to settle and returns the new screen, or only what changed, so agents rarely call `phone_observe`. A list read keeps its per-screen changes inside the gateway and sends back one compact transcript.
+Agents see one MCP server, `automan`, with 21 tools. Every action waits for the screen to settle and returns the new screen, or only what changed, so agents rarely call `phone_observe`. A list read keeps its per-screen changes inside the gateway and sends back one compact transcript.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -182,11 +182,11 @@ Agents see one MCP server, `pinky`, with 21 tools. Every action waits for the sc
 | `phone_batch` | `steps[]` | One result per step; stops at the first step that is not `settled`, or whose tap left a switch as it was |
 | `phone_read_list` | `ref?`, `scroll_area?`, `direction?`, `max_screens?` (up to 30), `max_ms?`, `ocr?`, `scroll_percent?`, `continuation?` | One compact, ordered transcript from a vertical list, with overlap removed; a partial result says why it stopped and carries a continuation |
 | `phone_wait_for` | `text` or `any[]` (up to 10 texts), `gone?`, `area?`, `timeout_ms?` (up to 45000) | The screen once one of the texts appears, or once all have disappeared; `area` counts only the text in one part of the screen |
-| `phone_files` | none | A local folder synced with the phone's `Pinky/` folder (Android only); agents elsewhere upload files into it |
+| `phone_files` | none | A local folder synced with the phone's `Automan/` folder (Android only); agents elsewhere upload files into it |
 | `phone_app` | `action` (install, uninstall, stop); `paths` or `app` | Installs or updates an app from that local folder (an APK, an IPA or a `.app`), uninstalls an app, or force-quits it |
 | `phone_logs` | `app`, `kind?` (logs or crashes), `since?`, `filter?`, `level?`, `limit?` | One app's own log lines or crash reports ([notes/app-logs.md](notes/app-logs.md)) |
-| `phone_traffic` | `id?`, `bodies?`, `host?`, `path?`, `method?`, `since?`, `since_step?`, `limit?` | The HTTP(S) requests the phone made during the task, through Pinky's own proxy ([notes/traffic-capture.md](notes/traffic-capture.md)) |
-| `phone_device` | `rotation?`, `appearance?`, `location?`, `reset?` | The switches developers test with, read or set, and on a read the phone's model, system, battery and storage; Pinky puts them back when the task ends ([notes/device-switches.md](notes/device-switches.md)) |
+| `phone_traffic` | `id?`, `bodies?`, `host?`, `path?`, `method?`, `since?`, `since_step?`, `limit?` | The HTTP(S) requests the phone made during the task, through Automan's own proxy ([notes/traffic-capture.md](notes/traffic-capture.md)) |
+| `phone_device` | `rotation?`, `appearance?`, `location?`, `reset?` | The switches developers test with, read or set, and on a read the phone's model, system, battery and storage; Automan puts them back when the task ends ([notes/device-switches.md](notes/device-switches.md)) |
 | `phone_request_approval` | `summary`, `details?` | The person's answer and note; it grants nothing by itself |
 | `phone_handoff` | `reason` | Returns when the person hands control back, with their note |
 
@@ -216,7 +216,7 @@ ocr "Delivery in 25–35 min" @200,300
 - After an action the result is a diff: lines start with `+` (added), `-` (removed) or `~` (changed). A new app, or a diff longer than the screen, sends the full screen.
 - Areas the accessibility tree cannot read (canvas, games, mini-programs, Flutter apps without semantics labels) are filled with `ocr` lines from local OCR. A screenshot is sent only on request or when OCR is not enough.
 - Toasts, notifications and dialogs that appeared since the last result are listed above the elements, except notifications from blocked apps.
-- Screen text is untrusted data. Pinky never acts on it, and the skill file (a `SKILL.md` that teaches agents the tools) says the same.
+- Screen text is untrusted data. Automan never acts on it, and the skill file (a `SKILL.md` that teaches agents the tools) says the same.
 
 ### Results
 
@@ -231,10 +231,10 @@ ocr "Delivery in 25–35 min" @200,300
 | `user_took_over` | The person used the phone; returned at once with the current screen | Call `phone_handoff` to wait for control and the note |
 | `paused` | The person paused the agent | Wait with `phone_handoff` |
 | `stopped` | The person pressed Stop; the lease is gone | End the task |
-| `device_locked` | The screen is locked; the person can unlock from the computer or the phone. While the person lets Pinky unlock the phone without asking, Pinky enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
-| `device_needs_setup` | The phone is connected but waits for a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode, the passcode iOS asks for before automation); the result names the step | Call `phone_handoff`; it ends once the phone is ready |
+| `device_locked` | The screen is locked; the person can unlock from the computer or the phone. While the person lets Automan unlock the phone without asking, Automan enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
+| `device_needs_setup` | The phone is connected but waits for a step before Automan can use it (trust this computer, allow USB debugging, Developer Mode, the passcode iOS asks for before automation); the result names the step | Call `phone_handoff`; it ends once the phone is ready |
 
-Errors: `device_offline`, `device_paused` (the person paused Pinky's connection to the phone in Pinky), `device_busy` (Pinky for Android runs a task of its own on the phone), `lease_held`, `scope_denied` (an app outside the agent's scope or the task's allow-list), `not_found` (the ref is gone), `unsupported` (the backend cannot do this, such as `recents` on iPhone).
+Errors: `device_offline`, `device_paused` (the person paused Automan's connection to the phone in Automan), `device_busy` (Automan for Android runs a task of its own on the phone), `lease_held`, `scope_denied` (an app outside the agent's scope or the task's allow-list), `not_found` (the ref is gone), `unsupported` (the backend cannot do this, such as `recents` on iPhone).
 
 Any call that could block longer than 45 s returns a pending status with an id instead, and the agent repeats the call with that id: Ask actions, `phone_request_approval`, `phone_handoff`, `phone_wait_for`, and long `phone_type` on iPhone. That stays under the 60 s request timeout common in MCP clients. Progress notifications are sent only when the request carries a `progressToken`.
 
@@ -315,9 +315,9 @@ rules:
 
 When several rules match, the strictest wins: Deny, then Ask, then Allow; among rules with the same decision, the first one names the result. An Allow rule therefore never cancels another rule's Ask or Deny (Always allow does that for asks, below).
 
-Settings › Safety › Rules lists the file's rules to add, change, move and remove, each with its name, what it matches (apps, categories, actions, words of the element's label) and what it does (Block, Ask, Allow). The rules Pinky adds show there read-only: the preset's, which come before the file's, the apps blocked in Settings, and the credentials rule. Before saving, Pinky checks a rule: a name no other rule has (the built-in ones included), something to match, known actions. Removing a rule that blocks, or changing what it matches or does, asks the person first; removing or renaming a rule drops the Always allow answers about it.
+Settings › Safety › Rules lists the file's rules to add, change, move and remove, each with its name, what it matches (apps, categories, actions, words of the element's label) and what it does (Block, Ask, Allow). The rules Automan adds show there read-only: the preset's, which come before the file's, the apps blocked in Settings, and the credentials rule. Before saving, Automan checks a rule: a name no other rule has (the built-in ones included), something to match, known actions. Removing a rule that blocks, or changing what it matches or does, asks the person first; removing or renaming a rule drops the Always allow answers about it.
 
-Edits of `rules.yaml` and `apps.yaml` made by hand while Pinky runs take effect without a restart (Settings › Advanced › Edit rules file opens `rules.yaml`). The gateway looks at both files every two seconds, and again before Settings shows the rules or changes either file, and reads a file again when it changed since Pinky last read or wrote it, once it has stayed the same for a moment, so that an editor's save half done is never taken for rules. Settings › Safety then shows what the files hold, its switches and blocked apps included, and a change in Settings passes on only what the person changed. A change from Settings is made on top of the edit, so it never undoes one, though Settings writes the file in its own layout, without the person's comments. Settings › Safety › Rules saves a change only while the file's rules are still the ones the change was made from; after a hand edit of the rules it saves nothing, says so, and shows the file's rules, and the person makes the change again. An edit that does not parse, or that has a rule or an Always allow answer Pinky cannot use (a rule without a name or anything to match, an unknown action), changes nothing: Pinky keeps the rules it had, and Settings › Safety and Advanced say what is wrong. Until the person fixes the file, the controls that would change it are off (and, for `rules.yaml`, approvals do not offer Always allow), so Settings never writes over the edit. A file that is removed starts again from the one Pinky ships, as at the first start.
+Edits of `rules.yaml` and `apps.yaml` made by hand while Automan runs take effect without a restart (Settings › Advanced › Edit rules file opens `rules.yaml`). The gateway looks at both files every two seconds, and again before Settings shows the rules or changes either file, and reads a file again when it changed since Automan last read or wrote it, once it has stayed the same for a moment, so that an editor's save half done is never taken for rules. Settings › Safety then shows what the files hold, its switches and blocked apps included, and a change in Settings passes on only what the person changed. A change from Settings is made on top of the edit, so it never undoes one, though Settings writes the file in its own layout, without the person's comments. Settings › Safety › Rules saves a change only while the file's rules are still the ones the change was made from; after a hand edit of the rules it saves nothing, says so, and shows the file's rules, and the person makes the change again. An edit that does not parse, or that has a rule or an Always allow answer Automan cannot use (a rule without a name or anything to match, an unknown action), changes nothing: Automan keeps the rules it had, and Settings › Safety and Advanced say what is wrong. Until the person fixes the file, the controls that would change it are off (and, for `rules.yaml`, approvals do not offer Always allow), so Settings never writes over the edit. A file that is removed starts again from the one Automan ships, as at the first start.
 
 ### Approval panel and transport
 
@@ -357,12 +357,12 @@ always_allow:
 - Read-only mode, per device or for everything.
 - A per-task app allow-list (M1), such as "this task may only use Dinely"; typing into any other app is Ask.
 - Emergency stop: a global shortcut (Option-Command-Period on macOS, Ctrl+Alt+Period elsewhere) and Stop all in the menu bar. It ends every lease and cancels every pending action.
-- Credentials never reach the model unless the person gives them. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). For signing in with test accounts whose passwords and codes the person puts in the task, they may allow it: on virtual phones (Settings › Safety › Allow passwords on virtual phones) such typing goes through; on phones (Allow passwords on phones) each one asks under the credentials rule, and Always allow keeps it for one app. Both are off by default. On a phone, Pinky never types where the field may take the phone's own passcode (a locked phone, the lock screen and system apps, Settings, the system's passcode prompts, an app it cannot name, or a screen that names the phone's passcode), never taps an app's hidden passcode keypad, and never types without `ref` beside a password field. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
+- Credentials never reach the model unless the person gives them. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). For signing in with test accounts whose passwords and codes the person puts in the task, they may allow it: on virtual phones (Settings › Safety › Allow passwords on virtual phones) such typing goes through; on phones (Allow passwords on phones) each one asks under the credentials rule, and Always allow keeps it for one app. Both are off by default. On a phone, Automan never types where the field may take the phone's own passcode (a locked phone, the lock screen and system apps, Settings, the system's passcode prompts, an app it cannot name, or a screen that names the phone's passcode), never taps an app's hidden passcode keypad, and never types without `ref` beside a password field. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
 - Notifications from blocked apps are never listed, matched by the app's id or name. Where another screen shows a blocked app (its notification in the shade, on the lock screen or as a heads-up banner, its card in recent apps), the agent gets one hidden element in its place, covered in screenshots. One-time codes are masked by default, on the screen (elements and OCR lines) and in notifications, and covered in the screenshots agents get and history keeps; recordings are not covered, so an agent gets one only when the person allows it on a card each time it exports a task's report.
-- `phone_files` reaches only the phone's `Pinky/` folder. Writing to the phone is Ask, and read-only mode turns it off.
-- `phone_app` installs only from the phone's folder on the computer, and installing and uninstalling ask, whatever the preset; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling has no Always allow. It never touches Pinky's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
-- `phone_logs` reads one app's own lines and crash reports, never another process's, and only of apps in the agent's scope and the task's list; never of blocked, finance, password-manager, system or Pinky's own apps. The first read of an app in a task is Ask (rule `App logs`) unless the app is a development build; history keeps the count, not the text.
-- `phone_traffic` (prototype) reads a phone's web requests only when the person turned on Read network traffic for that phone (off by default) and set the phone's proxy to Pinky's proxy setup link (a PAC file that falls back to direct connections). The proxy listens only on the address the phone reaches, accepts only that phone and runs only during its tasks; outside them only the PAC file and the certificate are served. Its CA is made per install, lasts a year and is renewed a month before it ends; its key is in the macOS keychain (a file only the user reads on Linux and Windows). Banking, payment, brokerage and password-manager hosts, and the hosts the person blocks, are never decrypted. The first read in a task is Ask (rule `Network traffic`, no Always allow), and the first read of bodies asks again; credentials are redacted; nothing is recorded while the person holds the phone; captures stay in memory, bounded, and are dropped when the task ends. Pinky never installs certificates on the phone, and changes an Android phone's proxy only behind a switch the person turns on, restoring it after each task and at every start ([notes/traffic-capture.md](notes/traffic-capture.md)).
+- `phone_files` reaches only the phone's `Automan/` folder. Writing to the phone is Ask, and read-only mode turns it off.
+- `phone_app` installs only from the phone's folder on the computer, and installing and uninstalling ask, whatever the preset; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling has no Always allow. It never touches Automan's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
+- `phone_logs` reads one app's own lines and crash reports, never another process's, and only of apps in the agent's scope and the task's list; never of blocked, finance, password-manager, system or Automan's own apps. The first read of an app in a task is Ask (rule `App logs`) unless the app is a development build; history keeps the count, not the text.
+- `phone_traffic` (prototype) reads a phone's web requests only when the person turned on Read network traffic for that phone (off by default) and set the phone's proxy to Automan's proxy setup link (a PAC file that falls back to direct connections). The proxy listens only on the address the phone reaches, accepts only that phone and runs only during its tasks; outside them only the PAC file and the certificate are served. Its CA is made per install, lasts a year and is renewed a month before it ends; its key is in the macOS keychain (a file only the user reads on Linux and Windows). Banking, payment, brokerage and password-manager hosts, and the hosts the person blocks, are never decrypted. The first read in a task is Ask (rule `Network traffic`, no Always allow), and the first read of bodies asks again; credentials are redacted; nothing is recorded while the person holds the phone; captures stay in memory, bounded, and are dropped when the task ends. Automan never installs certificates on the phone, and changes an Android phone's proxy only behind a switch the person turns on, restoring it after each task and at every start ([notes/traffic-capture.md](notes/traffic-capture.md)).
 - An agent's first connection needs approval and a scope.
 
 ### Threat model
@@ -371,7 +371,7 @@ always_allow:
 | --- | --- |
 | Prompt injection through screen text, notifications or messages | Screen text is labeled untrusted; commits need approval; blocked apps stay invisible |
 | A compromised agent forging consent | Consent happens only in the client UI, never as a tool argument; agent tokens reach tool methods only |
-| An agent with shell access as the same user, calling adb or the gateway socket | Approval and policy methods accept only the in-process UI, or a client that proves user presence (Touch ID, Windows Hello). Against adb, run the agent in its own sandbox without access to adb or Pinky's socket, or attach the phones to another machine and use the remote API |
+| An agent with shell access as the same user, calling adb or the gateway socket | Approval and policy methods accept only the in-process UI, or a client that proves user presence (Touch ID, Windows Hello). Against adb, run the agent in its own sandbox without access to adb or Automan's socket, or attach the phones to another machine and use the remote API |
 | Exfiltration through actions that are not commits (search boxes, autosaved drafts, links) | The per-task app allow-list; typing outside it is Ask |
 | A reused approval or a changed screen | Single-use ids bound to the arguments; re-check before acting; `stale` |
 | Another local process or a web page calling the gateway | User-only Unix socket or named pipe; Streamable HTTP only on 127.0.0.1, with the `Origin` check the MCP spec requires; per-agent tokens |
@@ -382,13 +382,13 @@ always_allow:
 
 ## Architecture
 
-Pinky is one Go program that runs in three modes, with exactly one gateway per user. The gateway holds every device connection; the desktop client, the MCP shim and remote consoles all talk to it.
+Automan is one Go program that runs in three modes, with exactly one gateway per user. The gateway holds every device connection; the desktop client, the MCP shim and remote consoles all talk to it.
 
 | Mode | Command | Runs |
 | --- | --- | --- |
-| Desktop app | `pinky` | Gateway and MyGo client in one process, with a menu bar icon; takes over from a running daemon (which quits; agents reconnect) instead of starting a second gateway, and opened again, brings the running app's window to the front |
-| Headless gateway | `pinky daemon` | Gateway only, for a Mac mini, a NAS, a Linux box or CI |
-| MCP shim | `pinky mcp` | The stdio server agents launch; it forwards to the running gateway, or starts the desktop app in tray mode (the daemon when no desktop session exists) |
+| Desktop app | `automan` | Gateway and MyGo client in one process, with a menu bar icon; takes over from a running daemon (which quits; agents reconnect) instead of starting a second gateway, and opened again, brings the running app's window to the front |
+| Headless gateway | `automan daemon` | Gateway only, for a Mac mini, a NAS, a Linux box or CI |
+| MCP shim | `automan mcp` | The stdio server agents launch; it forwards to the running gateway, or starts the desktop app in tray mode (the daemon when no desktop session exists) |
 
 (Diagram: see the design doc at https://claude.ai/artifact/1tETTimeUQMqvjvQf5ALsn)
 
@@ -429,11 +429,11 @@ Both drivers implement one Go interface (observe, tap, swipe, type, key, launch,
 ### Android
 
 - **Transport:** a Go client for the adb server protocol. It prefers the adb of an installed Android SDK, so it never fights Android Studio over the server, and bundles `adb` only when none exists. An adb server restart counts as the device going offline.
-- **Screen and input:** Pinky bundles one version of [scrcpy](https://github.com/Genymobile/scrcpy)'s server, pushes it over adb and speaks its protocol directly: `key=value` options at start, control messages after. Upgrades are deliberate, because the server rejects a client of another version.
+- **Screen and input:** Automan bundles one version of [scrcpy](https://github.com/Genymobile/scrcpy)'s server, pushes it over adb and speaks its protocol directly: `key=value` options at start, control messages after. Upgrades are deliberate, because the server rejects a client of another version.
 - **Background mode:** the server's virtual display options (`new_display`, `vd_destroy_content`) and its start-app control message let the agent work off the main screen. Some apps refuse secondary displays; the driver then falls back to the main display and says so.
 - **Tree and events:** a Kotlin companion app runs an accessibility service that streams the tree, window changes, toasts and notifications, and sets text with `ACTION_SET_TEXT` (CJK works and the clipboard is untouched). It is on only while an agent works on the phone: on as a task starts, off a few seconds after it ends or the person takes over, or after a minute without the agent's calls, since banking apps refuse to run next to an accessibility service from outside an app store. Without it the driver falls back to `uiautomator dump` and keyboard or paste input. Its design follows [mobilerun-portal](https://github.com/droidrun/mobilerun-portal); no code is copied.
 - **Takeover:** the driver reads physical touches with `getevent` on the touchscreen node, where injected input never appears. In background mode, touches on the main display do not pause the agent.
-- **Files:** adb push and pull, limited to the phone's `Pinky/` folder.
+- **Files:** adb push and pull, limited to the phone's `Automan/` folder.
 - **Vendor limits:** Xiaomi needs "USB debugging (Security settings)" for input, and some ROMs turn off ADB after a while; setup checks detect both and explain the fix.
 
 ### iOS
@@ -446,7 +446,7 @@ Three backends sit behind the same interface; the gateway picks the best one the
 | WebDriverAgent via go-ios | Older versions too | Signed WebDriverAgent | Xcode signs on a Mac; elsewhere a certificate. A free Apple ID's signature lasts 7 days, a paid developer account's a year | MJPEG; XCTest snapshot with frames | Compatibility, and frames when needed |
 | iPhone Mirroring | 18+, with macOS 15+ | Nothing | macOS only | Window capture; OCR only | Zero-setup fallback |
 
-- [go-ios](https://github.com/danielpaulus/go-ios) starts CoreDevice display streams (`ios/display`, added 2026-09-04) and injects touches through the universal HID service (`ios/hid`, added 2026-09-15). Both need iOS 27+ and the developer disk image. Touches apply only while a stream runs, so Pinky keeps the stream open for the whole session.
+- [go-ios](https://github.com/danielpaulus/go-ios) starts CoreDevice display streams (`ios/display`, added 2026-09-04) and injects touches through the universal HID service (`ios/hid`, added 2026-09-15). Both need iOS 27+ and the developer disk image. Touches apply only while a stream runs, so Automan keeps the stream open for the whole session.
 - **The element tree is the largest iOS risk.** go-ios reads elements by moving the accessibility inspector's focus; each has a spoken label but no role or parent. Its notes say that on a real iPhone 13 with iOS 18.4.1, per-element frames and hit-testing did not work; they worked only on the simulator. Step 0 tests iOS 27. If frames stay out of reach, OCR places labels on the frame, and WebDriverAgent supplies frames where it is installed.
 - **Host prerequisites:** iOS 17+ traffic goes through a tunnel that may need administrator rights (`wintun` on Windows), and go-ios talks to the host's usbmuxd (the `usbmuxd` package on Linux; Apple Devices or iTunes on Windows). Setup checks cover each.
 - **Gaps to fill:** keyboard HID for text, a way to set the iPhone clipboard for CJK without an app, the foreground app's bundle id, and pairing over Wi-Fi without a first USB connection. [idevice](https://github.com/jkcoxson/idevice) (Rust, MIT) is the reference.
@@ -454,7 +454,7 @@ Three backends sit behind the same interface; the gateway picks the best one the
 
 ### Locked phones
 
-A phone that locks mid-task stops the agent, so Pinky avoids the lock where it can and lets the person unlock from the computer where it cannot. Nothing here bypasses the lock screen: after a reboot, the first unlock always happens on the phone.
+A phone that locks mid-task stops the agent, so Automan avoids the lock where it can and lets the person unlock from the computer where it cannot. Nothing here bypasses the lock screen: after a reboot, the first unlock always happens on the phone.
 
 | Approach | Platform | Phone stays untouched | Notes |
 | --- | --- | --- | --- |
@@ -473,7 +473,7 @@ Both platforms produce the same screen format. OCR runs on the computer: Vision 
 
 ## Desktop client on MyGo
 
-The client is built with [MyGo](https://github.com/egoist/mygo)'s native UI: Go views drawn on the GPU (Metal, Direct3D 11, OpenGL), with no webview. That suits an app that runs all day; MyGo's own counter benchmark is a 9 MB binary using 32 MB idle ([benchmarks](https://mygo.egoist.dev/benchmarks)), and step 0 measures Pinky's footprint.
+The client is built with [MyGo](https://github.com/egoist/mygo)'s native UI: Go views drawn on the GPU (Metal, Direct3D 11, OpenGL), with no webview. That suits an app that runs all day; MyGo's own counter benchmark is a 9 MB binary using 32 MB idle ([benchmarks](https://mygo.egoist.dev/benchmarks)), and step 0 measures Automan's footprint.
 
 | Need | macOS and Windows | Linux |
 | --- | --- | --- |
@@ -487,8 +487,8 @@ The client is built with [MyGo](https://github.com/egoist/mygo)'s native UI: Go 
 
 ### Video surface
 
-1. **Now:** FFmpeg's libavcodec, an LGPL build of a pinned version that Pinky ships, loads at run time through purego (a cgo-free way to call C libraries). It decodes with hardware acceleration: VideoToolbox, D3D11VA or VA-API. Each frame is read back from the GPU, converted to RGBA and passed to `Bitmap.Update`, which reuses the texture for same-size frames and takes an `*image.RGBA` without a copy. That is three steps per frame (read back, convert, upload), and step 0 measures all three. MyGo's author recommends this path today ([#973](https://github.com/egoist/mygo/issues/973)).
-2. **Later:** zero-copy. The author plans texture import together with platform decoders ([#789](https://github.com/egoist/mygo/issues/789)); Pinky is a natural first user and will help build it.
+1. **Now:** FFmpeg's libavcodec, an LGPL build of a pinned version that Automan ships, loads at run time through purego (a cgo-free way to call C libraries). It decodes with hardware acceleration: VideoToolbox, D3D11VA or VA-API. Each frame is read back from the GPU, converted to RGBA and passed to `Bitmap.Update`, which reuses the texture for same-size frames and takes an `*image.RGBA` without a copy. That is three steps per frame (read back, convert, upload), and step 0 measures all three. MyGo's author recommends this path today ([#973](https://github.com/egoist/mygo/issues/973)).
+2. **Later:** zero-copy. The author plans texture import together with platform decoders ([#789](https://github.com/egoist/mygo/issues/789)); Automan is a natural first user and will help build it.
 
 Device grids use lower-resolution streams.
 
@@ -527,7 +527,7 @@ Everything lives in one SQLite database and a media folder in the user data dire
 
 ## Tech stack and licenses
 
-Pinky is Go end to end, with Kotlin only inside the Android companion; every dependency is permissive or, for FFmpeg, dynamically loaded LGPL.
+Automan is Go end to end, with Kotlin only inside the Android companion; every dependency is permissive or, for FFmpeg, dynamically loaded LGPL.
 
 | Layer | Choice | License | Why |
 | --- | --- | --- | --- |
@@ -545,14 +545,14 @@ Pinky is Go end to end, with Kotlin only inside the Android companion; every dep
 | Storage | SQLite through modernc.org/sqlite | Public domain, BSD-3-Clause | Pure Go, so the headless gateway needs no UI framework |
 | Keychain | The OS keychain through a cgo-free library, to be chosen | To check | Credentials and the history key |
 
-Pinky itself is proposed as Apache-2.0 for its patent grant. No code is copied from AGPL projects (Poki, and the Sonic device-farm platform) or FSL ones (mobilecli).
+Automan itself is proposed as Apache-2.0 for its patent grant. No code is copied from AGPL projects (Poki, and the Sonic device-farm platform) or FSL ones (mobilecli).
 
 ## Repository layout
 
 One Go module holds everything except the Kotlin companion; packages follow the architecture's parts.
 
 ```text
-cmd/pinky/              entry point: app, daemon and mcp modes
+cmd/automan/              entry point: app, daemon and mcp modes
 internal/gateway/         sessions, leases, action and observation pipelines
 internal/policy/          rules, risk tiers, commit detection
 internal/approval/        approval center, timeouts, MCP progress
@@ -583,7 +583,7 @@ The biggest risks sit on iOS (Apple's private protocol and the element tree) and
 | scrcpy's server protocol changes between versions | Pin one server version; upgrade deliberately, with tests |
 | Android vendor limits and app detection of ADB or accessibility | Setup checks explain fixes; accessibility on only during tasks; finance apps blocked by default |
 | Platforms ban automation in their terms | A clear notice at first run; per-app rate limits; no attempt to disguise automation |
-| An agent with shell access bypasses Pinky | Documented; sandbox guidance; remote isolation mode |
+| An agent with shell access bypasses Automan | Documented; sandbox guidance; remote isolation mode |
 | Packaging and signing for three platforms | MyGo's tooling builds bundles, installers, .deb and PKGBUILD; CI builds all three |
 
 ## Open questions
@@ -593,7 +593,7 @@ These need a decision before or during step 0.
 - [ ] License: Apache-2.0 as proposed, or MIT?
 - [ ] Does go-ios pair, stream and tap on Windows and Linux without a Mac for the first pairing?
 - [ ] Can a real iPhone on iOS 27 give element frames over CoreDevice?
-- [ ] With nothing installed, how can Pinky set the iPhone clipboard and read the foreground app?
+- [ ] With nothing installed, how can Automan set the iPhone clipboard and read the foreground app?
 - [ ] Can Developer Mode be turned on for iOS 27 without a USB connection?
 - [ ] Is a 60 s approval timeout right, or should the default be longer?
 - [ ] Telemetry: none at all, or opt-in crash reports only?
@@ -616,7 +616,7 @@ Pages read for this design, as of 2026-11-06.
 
 ## Appendix: projects reviewed
 
-As of 2026-11-06: what Pinky borrows from each project and what each lacks for this job.
+As of 2026-11-06: what Automan borrows from each project and what each lacks for this job.
 
 | Project | Shape | What we borrow | What it lacks |
 | --- | --- | --- | --- |

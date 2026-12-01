@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // The gateway words steps, approvals and status lines in English as it
@@ -48,7 +48,7 @@ var (
 	reSetSwitch  = re(`^[Ss]et (the screen's rotation|the appearance|the location) to ([^;]+)$`)
 	reCopyOne    = re(`^[Cc]opy “(.*)” to (.+)$`)
 	reCopyMany   = re(`^[Cc]opy (\d+) files? to (.+)$`)
-	reListFolder = re(`^[Ll]ist the phone's Pinky folder$`)
+	reListFolder = re(`^[Ll]ist the phone's Automan folder$`)
 	reCopyFrom   = re(`^[Cc]opy from the phone$`)
 	reCopyTo     = re(`^[Cc]opy to the phone$`)
 	reReceive    = re(`^[Rr]eceive “(.*)” from the agent$`)
@@ -537,7 +537,7 @@ var (
 	reYouSaid     = re(`^You said: “(.*)”$`)
 	reAgentSaid   = re(`^(.+?) said: “(.*)”$`)
 	reAskedTake   = re(`^Asked you to take over: (.*)$`)
-	reListed      = re(`^Listed the phone's Pinky folder \((\d+) files?\)$`)
+	reListed      = re(`^Listed the phone's Automan folder \((\d+) files?\)$`)
 	reListedPC    = re(`^Listed the phone's folder on the computer \((\d+) files?\)$`)
 	reInstalled   = re(`^Installed “(.*?)”(?: (.+?))? from (“.*)$`)
 	reUpdated     = re(`^Updated “(.*?)”(?: to (.+?))? from (“.*)$`)
@@ -592,7 +592,7 @@ func stepText(s string) string {
 		return locales.GwStepUnlocked()
 	case "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowWrongPIN()
-	case "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended":
+	case "Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowNoPad()
 	case "Unlocking without asking failed. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowFailed()
@@ -600,7 +600,7 @@ func stepText(s string) string {
 		return locales.GwStepYouTookOver()
 	case "You stopped the task":
 		return locales.GwStepYouStopped()
-	case "You quoted Pinky's reply":
+	case "You quoted Automan's reply":
 		return locales.GwStepYouQuoted()
 	case "Saved the task's report for the agent":
 		return locales.GwStepSavedReport()
@@ -714,7 +714,7 @@ func stepText(s string) string {
 	return s
 }
 
-// What Pinky did when a task ended to put back the settings an agent
+// What Automan did when a task ended to put back the settings an agent
 // changed (gateway/switches.go).
 var (
 	reSwitchBack      = re(`^Put (the screen's rotation|the appearance|the location) back to (.+)$`)
@@ -943,11 +943,11 @@ func needTitle(n gateway.NeedView) string {
 
 var (
 	reUnlockDetail = re(`^(.+) is waiting for the phone to unlock · (.*)$`)
-	reSetupDetail  = re(`^iOS asks for it on the phone before (?:Pinky on the iPhone|Pinky for iPhone|the WebDriverAgent helper) can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
+	reSetupDetail  = re(`^iOS asks for it on the phone before (?:Automan on the iPhone|Automan for iPhone|the WebDriverAgent helper) can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
 	reLostDetail   = re(`^This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it\. (.+) is waiting · (.*)$`)
 	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: Allowing gives it (\S+) access\.)?$`)
-	reFilesDetail  = re(`^(.+) · into the phone's Pinky folder(: .*)?$`)
-	reSettingsBack = re(`^(.+) · Pinky puts it back when the task ends$`)
+	reFilesDetail  = re(`^(.+) · into the phone's Automan folder(: .*)?$`)
+	reSettingsBack = re(`^(.+) · Automan puts it back when the task ends$`)
 )
 
 // needDetail is a Needs you card's second line.
@@ -1057,9 +1057,9 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusNeedsSetup()
 	case "Camera or microphone in use":
 		return locales.GwStatusMediaInUse()
-	case "Busy · Pinky on the phone is running a task":
+	case "Busy · Automan on the phone is running a task":
 		return locales.GwStatusBusyPhone()
-	case "Busy · Pinky on another computer is using it":
+	case "Busy · Automan on another computer is using it":
 		return locales.GwStatusBusyComputer()
 	case "Found on Wi-Fi":
 		return locales.GwStatusFoundOnWiFi()
@@ -1079,7 +1079,7 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusMovingWiFi()
 	case "Moving to the cable":
 		return locales.GwStatusMovingCable()
-	case "Switching to Pinky on the iPhone", "Switching to Pinky for iPhone", "Switching to the helper":
+	case "Switching to Automan on the iPhone", "Switching to Automan for iPhone", "Switching to the helper":
 		return locales.GwStatusSwitchHelper()
 	case "Switching to CoreDevice":
 		return locales.GwStatusSwitchCoreDevice()
@@ -1108,20 +1108,20 @@ func statusLine(d gateway.DeviceView) string {
 	return s
 }
 
-var reNotWritable = re(`^Pinky can't write to (.+), where it is installed\.$`)
+var reNotWritable = re(`^Automan can't write to (.+), where it is installed\.$`)
 
-// whereProblems are internal/update's reasons why this copy of Pinky
+// whereProblems are internal/update's reasons why this copy of Automan
 // cannot replace itself (Location.Problem).
 var whereProblems = map[string]func() string{
-	"This Pinky doesn't run from Pinky.app, so it can't replace itself.":                                                           locales.UpdateWhereNotApp,
-	"macOS runs this Pinky from a temporary copy. Move Pinky to Applications and open it from there to get updates automatically.": locales.UpdateWhereTranslocated,
-	"Pinky runs from its disk image. Drag it to Applications and open it from there to get updates automatically.":                 locales.UpdateWhereDiskImage,
-	"Pinky.app belongs to another user of this Mac, so Pinky can't replace it.":                                                    locales.UpdateWhereOtherUser,
-	"This copy of Pinky isn't signed by Pinky's developer (a build made on this Mac), so it doesn't replace itself.":               locales.UpdateWhereUnsigned,
-	"Pinky could not find where it is installed.":                                                                                  locales.UpdateWhereUnknown,
+	"This Automan doesn't run from Automan.app, so it can't replace itself.":                                                           locales.UpdateWhereNotApp,
+	"macOS runs this Automan from a temporary copy. Move Automan to Applications and open it from there to get updates automatically.": locales.UpdateWhereTranslocated,
+	"Automan runs from its disk image. Drag it to Applications and open it from there to get updates automatically.":                   locales.UpdateWhereDiskImage,
+	"Automan.app belongs to another user of this Mac, so Automan can't replace it.":                                                    locales.UpdateWhereOtherUser,
+	"This copy of Automan isn't signed by Automan's developer (a build made on this Mac), so it doesn't replace itself.":               locales.UpdateWhereUnsigned,
+	"Automan could not find where it is installed.":                                                                                    locales.UpdateWhereUnknown,
 }
 
-// whereProblem says why this copy of Pinky cannot update itself, as
+// whereProblem says why this copy of Automan cannot update itself, as
 // internal/update words it, in the app's language.
 func whereProblem(p string) string {
 	if !translated() {

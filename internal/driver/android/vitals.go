@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // vitalsSplit separates the outputs of the commands of one Vitals shell.
-const vitalsSplit = "--pinky-vitals--"
+const vitalsSplit = "--automan-vitals--"
 
 // Vitals implements driver.VitalsReader with `dumpsys battery` and `df`,
 // in one shell. Neither wakes the screen nor touches the scrcpy session.

@@ -12,10 +12,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // manyPhones are the phones of fakeapi.ManyPhones, in the order the
@@ -322,14 +322,14 @@ func TestSidebarFollowsSelection(t *testing.T) {
 }
 
 // TestAllPhonesScreenshots draws All phones with eight phones into
-// $PINKY_SCREENSHOTS, for the notes: at the top and scrolled to the end, in
+// $AUTOMAN_SCREENSHOTS, for the notes: at the top and scrolled to the end, in
 // each of the client's languages, light and dark, and the sidebar of twelve
 // phones in the smallest window, scrolled to its end. The fake's phones show
 // no picture.
 func TestAllPhonesScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write All phones' screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write All phones' screenshots")
 	}
 	shoot := func(name string, tt *mg.Tester) {
 		t.Helper()

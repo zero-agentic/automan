@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// twoWayPhone is an iPhone on iOS 27 that Pinky can reach over CoreDevice
+// twoWayPhone is an iPhone on iOS 27 that Automan can reach over CoreDevice
 // or through the WebDriverAgent helper, as the iOS provider does.
 type twoWayPhone struct {
 	*demo.Provider
@@ -106,7 +106,7 @@ func (p *twoWayPhone) Connections(_ context.Context, id string) driver.Connectio
 	defer p.mu.Unlock()
 	wda := driver.Connection{ID: wayHelper, Available: !p.noHelper}
 	if p.noHelper {
-		wda.Reason, wda.Detail = "not_installed", "Pinky is not installed on this iPhone."
+		wda.Reason, wda.Detail = "not_installed", "Automan is not installed on this iPhone."
 	}
 	return driver.Connections{Chosen: p.way, Current: p.backendLocked(),
 		Ways: []driver.Connection{{ID: "", Available: true}, {ID: wayCoreDevice, Available: true}, wda}}
@@ -198,7 +198,7 @@ func TestConnectAsksForTheHelper(t *testing.T) {
 	defer s.Close()
 	res := s.Connect(context.Background(), ConnectRequest{Task: "Balances", Connection: "helper"})
 	mustStatus(t, res, StatusSettled)
-	if !strings.Contains(res.Message, "Pinky on the iPhone") || res.Screen == nil {
+	if !strings.Contains(res.Message, "Automan on the iPhone") || res.Screen == nil {
 		t.Fatalf("connect: %q, screen %v", res.Message, res.Screen != nil)
 	}
 	if b := backendOf(g); b != wayHelper {
@@ -313,7 +313,7 @@ func TestRefusedLaunchKeepsConnection(t *testing.T) {
 
 	s, _ = connect(t, g, "Bookkeeping again")
 	res := launchAllowed(g, s, "cmb.pb")
-	if res.Error != "" || !strings.Contains(res.Message, "Pinky on the iPhone") {
+	if res.Error != "" || !strings.Contains(res.Message, "Automan on the iPhone") {
 		t.Fatalf("allowed launch: %+v", res)
 	}
 	if b := backendOf(g); b != wayHelper {
@@ -576,7 +576,7 @@ func TestLaunchJudgesTheResolvedApp(t *testing.T) {
 }
 
 // The phone asks for its passcode as the helper starts (field test,
-// 2026.1110.27): the launch says so with device_needs_setup, Pinky shows
+// 2026.1110.27): the launch says so with device_needs_setup, Automan shows
 // a card, and the task goes on through the helper once it is entered.
 func TestLaunchWaitsForThePasscode(t *testing.T) {
 	p, _ := newTwoWayPhone()

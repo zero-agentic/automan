@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: OPPO ColorOS 13 / OnePlus OxygenOS 13 / realme UI 4, six-digit PIN.
      Based on: com.android.systemui:id/keyguard_security_container and a PIN view
      named like coloros_keyguard_pin_six_view; digit keys key0..key9 whose content

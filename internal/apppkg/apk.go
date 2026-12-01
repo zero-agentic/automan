@@ -142,7 +142,7 @@ func ReadAPK(file string) (APK, error) {
 		a.Signer, err = jarSigner(z)
 	}
 	if err != nil {
-		return APK{}, fmt.Errorf("“%s” has no signature Pinky can read (%v); Android installs only signed APKs", base, err)
+		return APK{}, fmt.Errorf("“%s” has no signature Automan can read (%v); Android installs only signed APKs", base, err)
 	}
 	return a, nil
 }

@@ -1,5 +1,5 @@
-// Package update keeps Pinky current: it reads the release feed, downloads
-// and verifies a newer build, swaps it in where Pinky is installed and
+// Package update keeps Automan current: it reads the release feed, downloads
+// and verifies a newer build, swaps it in where Automan is installed and
 // starts it, and tells the person what changed (the changelog).
 //
 // The feed is latest.json in the newest GitHub release of Repo (FeedURL):
@@ -8,7 +8,7 @@
 //	 "notes": "<Markdown>",
 //	 "assets": {"darwin-arm64": {"url": "…", "sha256": "…", "size": 123}, …}}
 //
-// On macOS an asset is a zip of the signed, notarized Pinky.app (made with
+// On macOS an asset is a zip of the signed, notarized Automan.app (made with
 // `ditto -c -k --keepParent`). Development builds (0.0.0-dev) never update.
 package update
 
@@ -18,7 +18,7 @@ import (
 )
 
 // DevVersion is the version of builds made without a release version, such
-// as `go run ./cmd/pinky`. They never update themselves.
+// as `go run ./cmd/automan`. They never update themselves.
 const DevVersion = "0.0.0-dev"
 
 // Parse reads a version: integers separated by dots, such as 2026.1107.1 or

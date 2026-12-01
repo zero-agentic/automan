@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // App clones: a second copy of an installed app with its own sign-in and
@@ -185,8 +185,8 @@ func parseLauncherActivities(out string) map[int]map[string]string {
 }
 
 const (
-	userSection   = "::pinky-user "
-	localeSection = "::pinky-locale"
+	userSection   = "::automan-user "
+	localeSection = "::automan-locale"
 )
 
 // cloneScan is what scanClones found: each clone space's launcher

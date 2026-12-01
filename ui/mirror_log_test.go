@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/video"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // logAPI is a gateway whose phone has the stream a test gives it, or none
@@ -94,11 +94,11 @@ func TestMirrorLogsItsLife(t *testing.T) {
 	got := buf.String()
 	t.Logf("the log:\n%s", got)
 	for _, want := range []string{
-		`msg="pinky: mirror pixel-9: opening the stream"`,
-		`msg="pinky: mirror pixel-9: could not open the stream" err="the phone went away"`,
-		`msg="pinky: mirror pixel-9: stream failed" err="the phone went away" retry_in=3s`,
-		`msg="pinky: mirror pixel-9: stream failed" err=EOF retry_in=2s`,
-		`msg="pinky: mirror pixel-9: closed"`,
+		`msg="automan: mirror pixel-9: opening the stream"`,
+		`msg="automan: mirror pixel-9: could not open the stream" err="the phone went away"`,
+		`msg="automan: mirror pixel-9: stream failed" err="the phone went away" retry_in=3s`,
+		`msg="automan: mirror pixel-9: stream failed" err=EOF retry_in=2s`,
+		`msg="automan: mirror pixel-9: closed"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the log lacks %s:\n%s", want, got)
@@ -130,7 +130,7 @@ func TestMirrorLogsAgentDisplay(t *testing.T) {
 
 	got := buf.String()
 	t.Logf("the log:\n%s", got)
-	if want := `msg="pinky: mirror pixel-9: opening the stream" agent=true`; !strings.Contains(got, want) {
+	if want := `msg="automan: mirror pixel-9: opening the stream" agent=true`; !strings.Contains(got, want) {
 		t.Errorf("the log lacks %s:\n%s", want, got)
 	}
 }
@@ -168,9 +168,9 @@ func TestMirrorLogsTheStreamEnding(t *testing.T) {
 	got := buf.String()
 	t.Logf("the log:\n%s", got)
 	for _, want := range []string{
-		`msg="pinky: mirror pixel-9: opening the stream"`,
-		`msg="pinky: mirror pixel-9: stream opened"`,
-		`msg="pinky: mirror pixel-9: stream failed" err=EOF retry_in=2s`,
+		`msg="automan: mirror pixel-9: opening the stream"`,
+		`msg="automan: mirror pixel-9: stream opened"`,
+		`msg="automan: mirror pixel-9: stream failed" err=EOF retry_in=2s`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the log lacks %s:\n%s", want, got)

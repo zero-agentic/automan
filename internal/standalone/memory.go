@@ -3,10 +3,10 @@ package standalone
 import (
 	"errors"
 
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
-// The notes the person keeps for Pinky on this phone (pilot.Memories):
+// The notes the person keeps for Automan on this phone (pilot.Memories):
 // memory.json in DataDir, never shared with the computer or another
 // phone. Tasks read them unless StartRequest.NoMemory, and the person
 // keeps or drops each note a task suggests (AgentState.Suggested).

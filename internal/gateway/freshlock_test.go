@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // lockDev is a demo phone whose LockReporter answers what the test says,
@@ -87,7 +87,7 @@ func cachedLocked(g *Gateway) bool {
 	return g.devices["pixel"].locked
 }
 
-// TestActionRightAfterOutsideUnlock unlocks the phone outside Pinky (a
+// TestActionRightAfterOutsideUnlock unlocks the phone outside Automan (a
 // script, or the person) between two actions: the next action goes ahead
 // at once, without waiting for the lock poll to notice.
 func TestActionRightAfterOutsideUnlock(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Links: phone_launch opens web links and apps' own links ("myapp://…").
@@ -20,7 +20,7 @@ import (
 // iOS opens a custom scheme in the app that declares it (CFBundleURLTypes,
 // which the installation proxy lists). When several do, Apple's own app
 // wins over the others; among the others, which one iOS picks is not
-// defined, so Pinky refuses rather than guess. Web links open in Safari,
+// defined, so Automan refuses rather than guess. Web links open in Safari,
 // by name, whatever browser the person made their default: that is the
 // app the rules judged.
 
@@ -122,7 +122,7 @@ func (d *Device) openLink(ctx context.Context, link string, app driver.App) erro
 // wdaOpenURL is the first WebDriverAgent whose /url opens a link in the app
 // it names (bundleId, appium/WebDriverAgent 4.11.0, Xcode 14.3 and later).
 // Earlier ones ignore the app and open the link wherever iOS would, which
-// the rules did not judge, so Pinky does not open links through them.
+// the rules did not judge, so Automan does not open links through them.
 var wdaOpenURL = osVersion{Major: 4, Minor: 11}
 
 // LinkApp implements driver.LinkOpener, as on the CoreDevice path.

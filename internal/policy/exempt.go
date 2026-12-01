@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Exemption is an "Always allow" the person chose on an approval: in one
@@ -77,7 +77,7 @@ func (x Exemption) sameApp(y Exemption) bool {
 func exemptable(rule string) bool {
 	switch rule {
 	case "", RuleTaskApps, RuleEvery, RuleReadOnly, RuleAgentScope, RuleBlocked,
-		RuleInstall, RuleUninstall, RulePinkyApps, RuleSystemApps:
+		RuleInstall, RuleUninstall, RuleAutomanApps, RuleSystemApps:
 		return false
 	}
 	return true

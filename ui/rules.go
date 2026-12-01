@@ -8,12 +8,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // Settings › Safety › Rules: the rules file's rules, which the person adds,
-// changes, moves and removes, and the rules Pinky adds, read-only. The
+// changes, moves and removes, and the rules Automan adds, read-only. The
 // gateway checks and saves them in rules.yaml; the strictest matching rule
 // wins. Removing or changing a rule that blocks asks the person first.
 

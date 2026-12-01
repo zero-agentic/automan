@@ -3,7 +3,7 @@ import Foundation
 /// What a task starts with: the service, its model and address, and the
 /// limits, kept in UserDefaults (the keys stay in the Keychain). The same
 /// choices and defaults as the Android app's TaskSettings and desktop
-/// Pinky's (ui/run.go, PilotConfig).
+/// Automan's (ui/run.go, PilotConfig).
 ///
 /// Each service keeps its own model ("model.<id>") and address
 /// ("baseURL.<id>"; empty follows the service's own). Settings saved
@@ -34,7 +34,7 @@ enum TaskSettings {
     private static var legacyURL: String { cleanURL(d.string(forKey: "baseURL") ?? "") }
 
     /// Launch arguments that override the settings for one run (a debug
-    /// build's -pinkyTask, README.md): -service, or -provider and -baseURL
+    /// build's -automanTask, README.md): -service, or -provider and -baseURL
     /// for the service of before; -model; -baseURL.
     private static var launch: [String: Any] { d.volatileDomain(forName: UserDefaults.argumentDomain) }
 
@@ -147,7 +147,7 @@ enum TaskSettings {
         return name + " · " + s.label
     }
 
-    /// Whether Pinky knows the model's prices, and so counts the cost
+    /// Whether Automan knows the model's prices, and so counts the cost
     /// limit in dollars.
     static var isPriced: Bool { service.priced(model) }
 

@@ -5,10 +5,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// RuleUnsafeLinks is the built-in rule that refuses links Pinky never
+// RuleUnsafeLinks is the built-in rule that refuses links Automan never
 // opens (LinkRefused).
 const RuleUnsafeLinks = "Unsafe links"
 
@@ -42,7 +42,7 @@ func IsLink(s string) bool {
 	return refused || linkSchemeKinds[scheme] != ""
 }
 
-// refusedSchemes are the schemes Pinky never opens, whatever the rules say,
+// refusedSchemes are the schemes Automan never opens, whatever the rules say,
 // with why.
 var refusedSchemes = map[string]string{}
 
@@ -59,13 +59,13 @@ func init() {
 		"intent", "android-app")
 	refuse("they run code in the page that is open",
 		"javascript", "vbscript")
-	refuse("they run shortcuts, which can do anything without a step Pinky could judge; launch Shortcuts by its name instead",
+	refuse("they run shortcuts, which can do anything without a step Automan could judge; launch Shortcuts by its name instead",
 		"shortcuts", "shortcuts-production", "workflow")
 	refuse("they install apps from outside the App Store",
 		"itms-services")
 }
 
-// LinkRefused reports whether Pinky refuses to open a link whatever the
+// LinkRefused reports whether Automan refuses to open a link whatever the
 // rules say, and why, in a sentence for the agent.
 func LinkRefused(link string) (reason string, refused bool) {
 	scheme := LinkScheme(link)
@@ -73,25 +73,25 @@ func LinkRefused(link string) (reason string, refused bool) {
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf("Pinky does not open %s: links: %s.", scheme, why), true
+	return fmt.Sprintf("Automan does not open %s: links: %s.", scheme, why), true
 }
 
-// refusedLinkApps are the apps Pinky never opens a link in, by package or
+// refusedLinkApps are the apps Automan never opens a link in, by package or
 // bundle id, with why: Shortcuts runs a shortcut from a link under more
 // schemes than refusedSchemes can list ("shortcuts-production",
 // "workflow<id>").
 var refusedLinkApps = map[string]string{
-	"com.apple.shortcuts": "they run shortcuts, which can do anything without a step Pinky could judge; launch Shortcuts by its name instead",
+	"com.apple.shortcuts": "they run shortcuts, which can do anything without a step Automan could judge; launch Shortcuts by its name instead",
 }
 
-// linkAppRefused reports whether Pinky refuses a link because of the app
+// linkAppRefused reports whether Automan refuses a link because of the app
 // that opens it, and why.
 func linkAppRefused(link string, app screen.App) (reason string, refused bool) {
 	why, ok := refusedLinkApps[app.ID]
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf("Pinky does not open %s: links in %s: %s.", LinkScheme(link), appName(app), why), true
+	return fmt.Sprintf("Automan does not open %s: links in %s: %s.", LinkScheme(link), appName(app), why), true
 }
 
 // linkSchemeKinds are the schemes that do more than open a page or an

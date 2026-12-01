@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios/cryptex"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios/cryptex"
 )
 
 // TestDiskImageStatus reads, and only reads, how the phone's developer disk
@@ -23,9 +23,9 @@ import (
 // computer would mount is the one on the phone. Nothing is mounted,
 // unmounted or revealed.
 func TestDiskImageStatus(t *testing.T) {
-	udid := os.Getenv("PINKY_DEVICE")
+	udid := os.Getenv("AUTOMAN_DEVICE")
 	if udid == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	img, err := findDiskImage("")
 	t.Logf("image on this computer: %+v err=%v", img, err)
@@ -75,13 +75,13 @@ func TestDiskImageStatus(t *testing.T) {
 	t.Logf("personalized images (%v): %d err=%v", time.Since(start), len(imgs), err)
 }
 
-// TestDiskImageMountKeeps runs Pinky's mount on a phone that already has
+// TestDiskImageMountKeeps runs Automan's mount on a phone that already has
 // this computer's image: it must find it there and change nothing (no
 // signing request, no upload). Skipped when the phone's image differs.
 func TestDiskImageMountKeeps(t *testing.T) {
-	udid := os.Getenv("PINKY_DEVICE")
+	udid := os.Getenv("AUTOMAN_DEVICE")
 	if udid == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	img, err := findDiskImage("")
 	if err != nil {
@@ -123,13 +123,13 @@ func TestDiskImageMountKeeps(t *testing.T) {
 // lets the provider put it back, as after a restart: List must report the
 // phone as being prepared, then online, with the same image as before. It
 // changes the phone for a few seconds, so it runs only with
-// PINKY_REMOUNT=1, with the owner's leave, and only when the phone has
+// AUTOMAN_REMOUNT=1, with the owner's leave, and only when the phone has
 // this computer's image (the one it puts back).
 func TestDiskImageRemount(t *testing.T) {
-	udid := os.Getenv("PINKY_DEVICE")
-	remount := os.Getenv("PINKY_REMOUNT")
+	udid := os.Getenv("AUTOMAN_DEVICE")
+	remount := os.Getenv("AUTOMAN_REMOUNT")
 	if udid == "" || (remount != "1" && remount != "any") {
-		t.Skip("set PINKY_DEVICE and PINKY_REMOUNT=1 to take the image off and let Pinky mount it again (PINKY_REMOUNT=any also takes off another version of it, which this computer's then replaces)")
+		t.Skip("set AUTOMAN_DEVICE and AUTOMAN_REMOUNT=1 to take the image off and let Automan mount it again (AUTOMAN_REMOUNT=any also takes off another version of it, which this computer's then replaces)")
 	}
 	img, err := findDiskImage("")
 	if err != nil {
@@ -264,7 +264,7 @@ func TestDiskImageRemount(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 	t.Logf("online again %.1f s after the image was taken off", time.Since(start).Seconds())
-	if !has(cryptexes("after Pinky mounted it")) {
+	if !has(cryptexes("after Automan mounted it")) {
 		t.Fatal("the phone is online but this computer's image is not there")
 	}
 }
@@ -273,9 +273,9 @@ func TestDiskImageRemount(t *testing.T) {
 // checkup, which only reads: Developer Mode, the image, a screenshot and
 // the HID service (no event sent).
 func TestCheckupOnPhone(t *testing.T) {
-	udid := os.Getenv("PINKY_DEVICE")
+	udid := os.Getenv("AUTOMAN_DEVICE")
 	if udid == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// settingKey is the only setting Pinky changes on a phone, and only its own
+// settingKey is the only setting Automan changes on a phone, and only its own
 // entry in it.
 const settingKey = "enabled_accessibility_services"
 
@@ -28,9 +28,9 @@ type restoreState struct {
 
 // IgnoredDetail is the Detail of the error Enable and TurnOn return on a
 // phone that takes their change to enabled_accessibility_services without
-// an error and does not keep Pinky's entry: vivo's OriginOS 6 (issue #94).
-const IgnoredDetail = "the phone took the change to " + settingKey + " without an error but did not keep Pinky's entry in it, " +
-	"so it does not let Pinky turn the service on over USB debugging; the person can turn on Pinky in the phone's accessibility settings by hand"
+// an error and does not keep Automan's entry: vivo's OriginOS 6 (issue #94).
+const IgnoredDetail = "the phone took the change to " + settingKey + " without an error but did not keep Automan's entry in it, " +
+	"so it does not let Automan turn the service on over USB debugging; the person can turn on Automan in the phone's accessibility settings by hand"
 
 // settingIgnored is the error of Enable and TurnOn when the phone did not
 // keep their change.
@@ -40,12 +40,12 @@ func settingIgnored() error {
 
 // Enable turns the companion's accessibility service on for a task and
 // waits until it answers. It reads enabled_accessibility_services, adds
-// only Pinky's own service and keeps every other entry. If the service was
+// only Automan's own service and keeps every other entry. If the service was
 // already on (the person enabled it, or an earlier run did not clean up),
 // the setting is left alone and Disable will not turn it off.
 //
 // It reads the setting back after changing it: a phone that did not keep
-// Pinky's entry (vivo's OriginOS 6 takes the change without an error and
+// Automan's entry (vivo's OriginOS 6 takes the change without an error and
 // keeps nothing) fails at once with a *driver.CompanionStartError whose
 // Reason is driver.CompanionStartSettingIgnored. If the service does not
 // answer within 10 seconds, Enable restores the setting itself and
@@ -85,9 +85,9 @@ func (c *Client) Enable(ctx context.Context) error {
 }
 
 // Disable closes the client's connections and, if Enable turned the
-// service on, removes Pinky's entry again. When nothing else changed in the
+// service on, removes Automan's entry again. When nothing else changed in the
 // meantime the setting goes back to exactly what Enable found (deleted if
-// it did not exist); otherwise only Pinky's entry is removed and other
+// it did not exist); otherwise only Automan's entry is removed and other
 // changes are kept.
 func (c *Client) Disable(ctx context.Context) error {
 	c.setMu.Lock()
@@ -128,7 +128,7 @@ func (c *Client) restoreLocked(ctx context.Context) error {
 }
 
 // TurnOn turns the service on for good, when the person asks for it (the
-// client's Install button): it adds only Pinky's entry to
+// client's Install button): it adds only Automan's entry to
 // enabled_accessibility_services, keeps every other entry, waits until
 // the service answers, and stops the app's idle backstop (idle_disable_ms
 // 0), which would otherwise turn the service off after a minute without a
@@ -161,12 +161,12 @@ func (c *Client) turnOn(ctx context.Context) error {
 	return c.waitReady(ctx, startWait)
 }
 
-// withOurs is the setting's value for list with Pinky's entry added.
+// withOurs is the setting's value for list with Automan's entry added.
 func (c *Client) withOurs(list []string) string {
 	return strings.Join(append(slices.Clone(list), c.app.Component()), ":")
 }
 
-// kept reads the setting back after Pinky added its entry, and returns
+// kept reads the setting back after Automan added its entry, and returns
 // settingIgnored when the entry is not there: some phones take the change
 // without an error and keep nothing of it (vivo's OriginOS 6, issue #94),
 // and waiting for a service that cannot come on would only end in a
@@ -198,7 +198,7 @@ func (c *Client) EnabledForTask() bool {
 	return c.restore != nil
 }
 
-// ForceDisable removes Pinky's entry from enabled_accessibility_services
+// ForceDisable removes Automan's entry from enabled_accessibility_services
 // even when this client did not add it, for cleaning up after a crashed
 // run. Other entries stay; the key is deleted when nothing else is left.
 func (c *Client) ForceDisable(ctx context.Context) error {
@@ -220,7 +220,7 @@ func (c *Client) ForceDisable(ctx context.Context) error {
 	return c.writeSetting(ctx, strings.Join(rest, ":"), len(rest) == 0)
 }
 
-// Enabled reports whether Pinky's service is listed in
+// Enabled reports whether Automan's service is listed in
 // enabled_accessibility_services.
 func (c *Client) Enabled(ctx context.Context) (bool, error) {
 	raw, _, err := c.readSetting(ctx)

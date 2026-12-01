@@ -13,18 +13,18 @@ import (
 
 func TestUploadName(t *testing.T) {
 	ok := map[string]string{
-		"photo.jpg":             "photo.jpg",
-		" Pictures/cat.png ":    "Pictures/cat.png",
-		`Pictures\cat.png`:      "Pictures/cat.png",
-		"Pinky/notes/todo.txt":  "notes/todo.txt",
-		"a//b.txt":              "a/b.txt",
-		"小猫 照片.jpg":             "小猫 照片.jpg",
-		"report.v2.final.pdf":   "report.v2.final.pdf",
-		"console.log":           "console.log",
-		"COM10.txt":             "COM10.txt",
-		"no extension":          "no extension",
-		"Download/2026-11-08 a": "Download/2026-11-08 a",
-		"trimmed ":              "trimmed",
+		"photo.jpg":              "photo.jpg",
+		" Pictures/cat.png ":     "Pictures/cat.png",
+		`Pictures\cat.png`:       "Pictures/cat.png",
+		"Automan/notes/todo.txt": "notes/todo.txt",
+		"a//b.txt":               "a/b.txt",
+		"小猫 照片.jpg":              "小猫 照片.jpg",
+		"report.v2.final.pdf":    "report.v2.final.pdf",
+		"console.log":            "console.log",
+		"COM10.txt":              "COM10.txt",
+		"no extension":           "no extension",
+		"Download/2026-11-08 a":  "Download/2026-11-08 a",
+		"trimmed ":               "trimmed",
 	}
 	for in, want := range ok {
 		if got, why := uploadName(in); why != "" || got != want {
@@ -32,7 +32,7 @@ func TestUploadName(t *testing.T) {
 		}
 	}
 	for _, in := range []string{
-		"", "  ", "/etc/passwd", "../outside.txt", "a/../../b", "..", ".hidden", "a/.git/config", ".pinky-123",
+		"", "  ", "/etc/passwd", "../outside.txt", "a/../../b", "..", ".hidden", "a/.git/config", ".automan-123",
 		"Pictures/", "a:b.txt", "C:/Windows/x", "what?.txt", "a*b", "<x>", `say "hi".txt`, "a|b",
 		"name.", "folder /a.txt", "folder./a.txt", "CON", "con.txt", "Nul.tar.gz", "aux", "COM1.log", "lpt9",
 		"tab\there", "nl\nhere", "bell\x07", string([]byte{0xff, 0xfe}), strings.Repeat("a", 256), strings.Repeat("a/", 600) + "b",
@@ -149,7 +149,7 @@ func TestPhoneFilesUploadCheck(t *testing.T) {
 	}
 	mustStatus(t, upload(s, "Pictures/cat.png", "meow", false), StatusSettled)
 	res = s.Files(context.Background(), FilesRequest{Action: "upload", Paths: []string{"Pictures/cat.png"}, Check: true})
-	if res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "already in the folder on Pinky's computer (4 B,") {
+	if res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "already in the folder on Automan's computer (4 B,") {
 		t.Fatalf("check of a name that is taken: %+v", res)
 	}
 	res = s.Files(context.Background(), FilesRequest{Action: "upload", Paths: []string{"Pictures/cat.png"}, Check: true, Replace: true})
@@ -211,7 +211,7 @@ func TestPhoneFilesUploadLinks(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "Pictures")); err != nil {
 		t.Fatal(err)
 	}
-	if res := upload(s, "notes.txt", "new", false); res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "already in the folder on Pinky's computer") {
+	if res := upload(s, "notes.txt", "new", false); res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "already in the folder on Automan's computer") {
 		t.Fatalf("upload over a link: %+v", res)
 	}
 	mustStatus(t, upload(s, "notes.txt", "new", true), StatusSettled)
@@ -230,7 +230,7 @@ func TestPhoneFilesUploadLinks(t *testing.T) {
 }
 
 // Uploading follows push's rules: read-only and watch-only agents and
-// read-only mode refuse it; iPhones have no Pinky folder.
+// read-only mode refuse it; iPhones have no Automan folder.
 func TestPhoneFilesUploadRules(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	g := newExtraGateway(t, x)
@@ -259,7 +259,7 @@ func TestPhoneFilesUploadRules(t *testing.T) {
 	ig := newIPhoneGateway(t)
 	is, _ := connect(t, ig, "Files")
 	res := is.Files(context.Background(), FilesRequest{Action: "upload", Paths: []string{"cat.png"}, Body: bytes.NewReader([]byte("meow"))})
-	if res.Status != StatusSettled || !strings.HasSuffix(res.Message, "iPhone 17 has no Pinky folder, so it stays on the computer.") {
+	if res.Status != StatusSettled || !strings.HasSuffix(res.Message, "iPhone 17 has no Automan folder, so it stays on the computer.") {
 		t.Fatalf("upload for an iPhone: %+v", res)
 	}
 	res = is.Files(context.Background(), FilesRequest{Action: "upload", Paths: []string{"build/Tool.ipa"}, Body: bytes.NewReader([]byte("PK"))})

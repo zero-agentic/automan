@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestRuntimeDirWithoutXDG: a Pinky started without XDG_RUNTIME_DIR (by a
+// TestRuntimeDirWithoutXDG: a Automan started without XDG_RUNTIME_DIR (by a
 // service, say) uses the user's /run/user/<uid> when it is theirs alone, so
 // it takes the same lock and socket as one started in the desktop session.
 func TestRuntimeDirWithoutXDG(t *testing.T) {
@@ -88,7 +88,7 @@ func TestOneGatewayPerDataFolder(t *testing.T) {
 }
 
 // TestLiveSocketStays: a gateway on other data that shares the runtime
-// folder (or an older Pinky that kept its lock there) keeps its socket.
+// folder (or an older Automan that kept its lock there) keeps its socket.
 func TestLiveSocketStays(t *testing.T) {
 	a := shortDirs(t)
 	b := a

@@ -11,8 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A blocked app on another app's screen. Its own screen never reaches an
@@ -23,7 +23,7 @@ import (
 // (hideBlocked) and puts one hidden element in place of what each one
 // shows: the agent reads that something is hidden there, and pictures of
 // the screen have its place covered with a gray box, as one-time codes are
-// (coverHidden). Where Pinky can tell that a blocked app's card is on the
+// (coverHidden). Where Automan can tell that a blocked app's card is on the
 // screen but not where it ends, the hidden element has no place, and the
 // agent gets no screenshot.
 //
@@ -46,13 +46,13 @@ import (
 
 // Labels of the hidden elements, which agents read.
 const (
-	hiddenNotification = "Hidden by Pinky: a notification from a blocked app"
-	hiddenCard         = "Hidden by Pinky: a blocked app's card"
+	hiddenNotification = "Hidden by Automan: a notification from a blocked app"
+	hiddenCard         = "Hidden by Automan: a blocked app's card"
 )
 
-// errHiddenShot means a blocked app's card is on the screen and Pinky could
+// errHiddenShot means a blocked app's card is on the screen and Automan could
 // not tell where to cover it.
-var errHiddenShot = errors.New("a blocked app's card is on the screen, and Pinky could not tell where to cover it")
+var errHiddenShot = errors.New("a blocked app's card is on the screen, and Automan could not tell where to cover it")
 
 // hideHints are what hideParts knows of the blocked apps.
 type hideHints struct {
@@ -169,7 +169,7 @@ func hideParts(s *screen.Screen, h hideHints) int {
 			Path: p.path, ID: p.id, Hidden: true})
 	}
 	if h.system {
-		// A blocked app's name in recent apps whose card Pinky cannot
+		// A blocked app's name in recent apps whose card Automan cannot
 		// place.
 		for i, e := range els {
 			if drop[i] || e.Source == screen.SourceOCR || e.Label == "" || !inRecents(e) || !h.blockedName(e.Label) {

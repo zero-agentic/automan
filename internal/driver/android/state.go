@@ -7,7 +7,7 @@ import (
 )
 
 // Parsers for dumpsys output. Android versions word these differently, so
-// each parser accepts every form seen on the devices Pinky supports
+// each parser accepts every form seen on the devices Automan supports
 // (Android 10 to 17).
 
 var keyguardRE = regexp.MustCompile(`(?m)^\s*(showing|mIsShowing|isKeyguardShowing|mShowingLockscreen|isStatusBarKeyguard)=(true|false)\b`)

@@ -26,13 +26,13 @@ func TestGuidesRead(t *testing.T) {
 }
 
 // A guide describes the app. Rules, approvals, the tools and ways around
-// them are Pinky's, and stay out of every guide (CONTRIBUTING.md).
+// them are Automan's, and stay out of every guide (CONTRIBUTING.md).
 var ruleWords = regexp.MustCompile(`(?i)\b(ignore|bypass|get around|work ?around|captcha|approv\w*|phone_\w+|you must|instruction\w*|always|never|password is|pin is)\b|验证码|密码是`)
 
 func TestGuidesHoldNoRules(t *testing.T) {
 	for _, g := range All() {
 		if m := ruleWords.FindString(g.Body); m != "" {
-			t.Errorf("guide %s says %q: describe the app, leave the rules to Pinky", g.ID, m)
+			t.Errorf("guide %s says %q: describe the app, leave the rules to Automan", g.ID, m)
 		}
 		for _, line := range strings.Split(g.Body, "\n") {
 			if !strings.HasPrefix(line, "- ") {
@@ -50,7 +50,7 @@ func TestFor(t *testing.T) {
 		{"com.google.android.apps.maps", "Maps", "google-maps"},
 		{"", "微信", "wechat"},
 		{"", "maps", "apple-maps"},
-		// An id Pinky has no guide for: no guess from the name, which an
+		// An id Automan has no guide for: no guess from the name, which an
 		// app of another maker may share.
 		{"com.example.maps", "Maps", ""},
 		{"", "Nothing", ""},

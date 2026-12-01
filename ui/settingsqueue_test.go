@@ -8,7 +8,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // TestSettingsQueue applies changes one at a time, in the order they were

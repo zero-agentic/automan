@@ -11,11 +11,11 @@ import (
 
 	goios "github.com/danielpaulus/go-ios/ios"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // OpenOverTunnel opens a Device over a CoreDevice tunnel stream the caller
-// set up itself. It is for Pinky running on the phone it drives
+// set up itself. It is for Automan running on the phone it drives
 // (ios/core): there is no usbmuxd there, so the stream comes from
 // RemotePairing over the phone's own loopback, already through TLS-PSK.
 // conn must not have started the CDTunnel exchange.

@@ -11,8 +11,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // activityState is the Activity screen's: finished tasks by day.
@@ -441,7 +441,7 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 					})
 					mg.Column(c).Grow(1).MinWidth(0).Padding(sp1, 0).Gap(sp2).Children(func() {
 						mg.Column(c).MinHeight(stepThumbH).Justify(mg.Center).Gap(2).Children(func() {
-							// The passages of Pinky's reply the person's
+							// The passages of Automan's reply the person's
 							// message quoted, above it.
 							for _, q := range s.Quotes {
 								quoteText(c, q, fsSmall, 0).Margin(0, 0, 2, 0)
@@ -610,7 +610,7 @@ func (a *app) replayView(c *mg.Context, t gateway.TaskView) {
 func reportHTML(tasks []gateway.TaskView) string {
 	var b strings.Builder
 	esc := html.EscapeString
-	title := "Pinky activity"
+	title := "Automan activity"
 	if len(tasks) == 1 {
 		title = tasks[0].Title
 	}
@@ -637,6 +637,6 @@ func reportHTML(tasks []gateway.TaskView) string {
 		}
 		b.WriteString("</ol></section>")
 	}
-	b.WriteString("<p><small>Exported from Pinky.</small></p>")
+	b.WriteString("<p><small>Exported from Automan.</small></p>")
 	return b.String()
 }

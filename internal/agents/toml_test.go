@@ -5,15 +5,15 @@ import (
 	"testing"
 )
 
-var testServer = Server{Command: `C:\Users\Jane "J" Doe\AppData\Local\Programs\Pinky\Pinky.exe`, Args: []string{"mcp"}}
+var testServer = Server{Command: `C:\Users\Jane "J" Doe\AppData\Local\Programs\Automan\Automan.exe`, Args: []string{"mcp"}}
 
-const testTable = `[mcp_servers.pinky]
-command = "C:\\Users\\Jane \"J\" Doe\\AppData\\Local\\Programs\\Pinky\\Pinky.exe"
+const testTable = `[mcp_servers.automan]
+command = "C:\\Users\\Jane \"J\" Doe\\AppData\\Local\\Programs\\Automan\\Automan.exe"
 args = ["mcp"]
 `
 
 func TestSetTOMLServer(t *testing.T) {
-	key := []string{"mcp_servers", "pinky"}
+	key := []string{"mcp_servers", "automan"}
 	cases := []struct{ name, in, want string }{{
 		name: "empty",
 		want: testTable,
@@ -27,7 +27,7 @@ func TestSetTOMLServer(t *testing.T) {
 		want: "model = \"x\"\n\n" + testTable,
 	}, {
 		name: "a byte order mark stays at the start",
-		in:   "\xef\xbb\xbf[mcp_servers.pinky]\ncommand = \"old\"\n\n[other]\na = 1\n",
+		in:   "\xef\xbb\xbf[mcp_servers.automan]\ncommand = \"old\"\n\n[other]\na = 1\n",
 		want: "\xef\xbb\xbf" + testTable + "\n[other]\na = 1\n",
 	}, {
 		name: "appended after a byte order mark and the rest",
@@ -43,55 +43,55 @@ func TestSetTOMLServer(t *testing.T) {
 		want: "\xef\xbb\xbfa = 1\r\n\r\n" + strings.ReplaceAll(testTable, "\n", "\r\n"),
 	}, {
 		name: "replaces the old one where it is, with its sub-table",
-		in:   "[mcp_servers.pinky]\ncommand = \"pinky\"\nargs = [\"mcp\"]\n\n[mcp_servers.pinky.env]\nA = \"1\"\n\n[profiles.x]\nmodel = \"y\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"automan\"\nargs = [\"mcp\"]\n\n[mcp_servers.automan.env]\nA = \"1\"\n\n[profiles.x]\nmodel = \"y\"\n",
 		want: testTable + "\n[profiles.x]\nmodel = \"y\"\n",
 	}, {
 		name: "a quoted key",
-		in:   "[mcp_servers.\"pinky\"]\ncommand = \"old\"\n[other]\na = 1\n",
+		in:   "[mcp_servers.\"automan\"]\ncommand = \"old\"\n[other]\na = 1\n",
 		want: testTable + "\n[other]\na = 1\n",
 	}, {
 		name: "a header inside a multi-line string is not a header",
-		in:   "notes = \"\"\"\n[mcp_servers.pinky]\n\"\"\"\n",
-		want: "notes = \"\"\"\n[mcp_servers.pinky]\n\"\"\"\n\n" + testTable,
+		in:   "notes = \"\"\"\n[mcp_servers.automan]\n\"\"\"\n",
+		want: "notes = \"\"\"\n[mcp_servers.automan]\n\"\"\"\n\n" + testTable,
 	}, {
 		name: "single-line strings with triple quotes and escaped multi-line quotes",
-		in:   "prompt = \"avoid ''' and \\\"\\\"\\\" fences\"\ndoc = \"\"\"\nexample: \\\"\\\"\\\"\n[mcp_servers.pinky]\n\"\"\"\n\n[mcp_servers.pinky]\ncommand = \"old\"\n\n[profiles.\"c#dev[0]\"]\nmodel = \"z\"\n",
-		want: "prompt = \"avoid ''' and \\\"\\\"\\\" fences\"\ndoc = \"\"\"\nexample: \\\"\\\"\\\"\n[mcp_servers.pinky]\n\"\"\"\n\n" + testTable + "\n[profiles.\"c#dev[0]\"]\nmodel = \"z\"\n",
+		in:   "prompt = \"avoid ''' and \\\"\\\"\\\" fences\"\ndoc = \"\"\"\nexample: \\\"\\\"\\\"\n[mcp_servers.automan]\n\"\"\"\n\n[mcp_servers.automan]\ncommand = \"old\"\n\n[profiles.\"c#dev[0]\"]\nmodel = \"z\"\n",
+		want: "prompt = \"avoid ''' and \\\"\\\"\\\" fences\"\ndoc = \"\"\"\nexample: \\\"\\\"\\\"\n[mcp_servers.automan]\n\"\"\"\n\n" + testTable + "\n[profiles.\"c#dev[0]\"]\nmodel = \"z\"\n",
 	}, {
 		name: "the comment over the next table stays with it",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n\n# GitHub, for work\n[mcp_servers.github]\ncommand = \"gh\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n\n# GitHub, for work\n[mcp_servers.github]\ncommand = \"gh\"\n",
 		want: testTable + "\n# GitHub, for work\n[mcp_servers.github]\ncommand = \"gh\"\n",
 	}, {
 		name: "the comment over its own sub-table goes with it",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n# its environment\n[mcp_servers.pinky.env]\nA = \"1\"\n\n[other]\na = 1\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n# its environment\n[mcp_servers.automan.env]\nA = \"1\"\n\n[other]\na = 1\n",
 		want: testTable + "\n[other]\na = 1\n",
 	}, {
 		name: "a comment a blank line over the next table stays",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
 		want: testTable + "\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
 	}, {
 		name: "a table commented out after it stays",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n\n# [mcp_servers.github]\n# command = \"gh\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n\n# [mcp_servers.github]\n# command = \"gh\"\n",
 		want: testTable + "\n# [mcp_servers.github]\n# command = \"gh\"\n",
 	}, {
 		name: "a table commented out between it and the next table stays",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n\n# Turned off:\n# [mcp_servers.github]\n# command = \"gh\"\n\n[profiles.fast]\nmodel = \"o3\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n\n# Turned off:\n# [mcp_servers.github]\n# command = \"gh\"\n\n[profiles.fast]\nmodel = \"o3\"\n",
 		want: testTable + "\n# Turned off:\n# [mcp_servers.github]\n# command = \"gh\"\n\n[profiles.fast]\nmodel = \"o3\"\n",
 	}, {
 		name: "a comment right under its last line goes with it",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\n# timeout = 60\n\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\n# timeout = 60\n\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
 		want: testTable + "\n# Profiles\n\n[profiles.fast]\nmodel = \"o3\"\n",
 	}, {
 		name: "a table of only comments goes with them",
-		in:   "[mcp_servers.pinky]\n# command = \"old\"\n\n[other]\na = 1\n",
+		in:   "[mcp_servers.automan]\n# command = \"old\"\n\n[other]\na = 1\n",
 		want: testTable + "\n[other]\na = 1\n",
 	}, {
 		name: "a # line in a multi-line string is not a comment",
-		in:   "[mcp_servers.pinky]\ncommand = \"old\"\nnote = \"\"\"\nsee\n# not a comment\"\"\"\n# Profiles\n[profiles.fast]\nmodel = \"o3\"\n",
+		in:   "[mcp_servers.automan]\ncommand = \"old\"\nnote = \"\"\"\nsee\n# not a comment\"\"\"\n# Profiles\n[profiles.fast]\nmodel = \"o3\"\n",
 		want: testTable + "\n# Profiles\n[profiles.fast]\nmodel = \"o3\"\n",
 	}, {
 		name: "comments after it stay with Windows line ends",
-		in:   "[mcp_servers.pinky]\r\ncommand = \"old\"\r\n\r\n# Profiles\r\n\r\n[profiles.fast]\r\nmodel = \"o3\"\r\n",
+		in:   "[mcp_servers.automan]\r\ncommand = \"old\"\r\n\r\n# Profiles\r\n\r\n[profiles.fast]\r\nmodel = \"o3\"\r\n",
 		want: strings.ReplaceAll(testTable, "\n", "\r\n") + "\r\n# Profiles\r\n\r\n[profiles.fast]\r\nmodel = \"o3\"\r\n",
 	}}
 	for _, tc := range cases {
@@ -111,8 +111,8 @@ func TestSetTOMLServer(t *testing.T) {
 	}
 	for name, in := range map[string]string{
 		"broken":         "model = \n",
-		"inline":         "mcp_servers = { pinky = { command = \"x\" } }\n",
-		"dotted":         "[mcp_servers]\npinky.command = \"x\"\n",
+		"inline":         "mcp_servers = { automan = { command = \"x\" } }\n",
+		"dotted":         "[mcp_servers]\nautoman.command = \"x\"\n",
 		"inline servers": "mcp_servers = { github = { command = \"gh\" } }\n",
 	} {
 		if out, err := setTOMLServer([]byte(in), key, testServer); err == nil {
@@ -122,7 +122,7 @@ func TestSetTOMLServer(t *testing.T) {
 }
 
 func TestDeleteTOMLServer(t *testing.T) {
-	key := []string{"mcp_servers", "pinky"}
+	key := []string{"mcp_servers", "automan"}
 	cases := []struct {
 		name, in, want string
 		changed        bool
@@ -144,15 +144,15 @@ func TestDeleteTOMLServer(t *testing.T) {
 		want: "\xef\xbb\xbf",
 	}, {
 		name: "after a byte order mark, with Windows line ends", changed: true,
-		in:   "\xef\xbb\xbfa = 1\r\n\r\n[mcp_servers.pinky]\r\ncommand = \"p\"\r\n",
+		in:   "\xef\xbb\xbfa = 1\r\n\r\n[mcp_servers.automan]\r\ncommand = \"p\"\r\n",
 		want: "\xef\xbb\xbfa = 1\r\n",
 	}, {
 		name: "in the middle, with its sub-table", changed: true,
-		in:   "a = 1\n\n" + testTable + "\n[mcp_servers.pinky.env]\nB = \"2\"\n\n[mcp_servers.github]\ncommand = \"gh\"\n",
+		in:   "a = 1\n\n" + testTable + "\n[mcp_servers.automan.env]\nB = \"2\"\n\n[mcp_servers.github]\ncommand = \"gh\"\n",
 		want: "a = 1\n\n[mcp_servers.github]\ncommand = \"gh\"\n",
 	}, {
 		name: "Windows line ends", changed: true,
-		in:   "a = 1\r\n\r\n[mcp_servers.pinky]\r\ncommand = \"p\"\r\n",
+		in:   "a = 1\r\n\r\n[mcp_servers.automan]\r\ncommand = \"p\"\r\n",
 		want: "a = 1\r\n",
 	}, {
 		name: "the comment over the next table stays", changed: true,
@@ -182,14 +182,14 @@ func TestDeleteTOMLServer(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := deleteTOMLServer([]byte("[mcp_servers]\npinky = { command = \"x\" }\n"), key); err == nil {
+	if _, _, err := deleteTOMLServer([]byte("[mcp_servers]\nautoman = { command = \"x\" }\n"), key); err == nil {
 		t.Error("removed an inline table")
 	}
 }
 
 func TestTOMLTwoByteOrderMarks(t *testing.T) {
 	// Codex reads past one mark only; a second one is not valid TOML.
-	key := []string{"mcp_servers", "pinky"}
+	key := []string{"mcp_servers", "automan"}
 	for _, src := range []string{"\xef\xbb\xbf\xef\xbb\xbfa = 1\n", "\xef\xbb\xbf\xef\xbb\xbf" + testTable} {
 		if _, err := readTOML([]byte(src)); err == nil {
 			t.Errorf("read %q", src)
@@ -205,7 +205,7 @@ func TestTOMLTwoByteOrderMarks(t *testing.T) {
 
 func TestSplitKey(t *testing.T) {
 	for in, want := range map[string][]string{
-		"mcp_servers.pinky":        {"mcp_servers", "pinky"},
+		"mcp_servers.automan":      {"mcp_servers", "automan"},
 		` mcp_servers . "pin.ky" `: {"mcp_servers", "pin.ky"},
 		"a.'b c'":                  {"a", "b c"},
 	} {

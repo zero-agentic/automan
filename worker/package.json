@@ -1,8 +1,8 @@
 {
-  "name": "pinky-telemetry",
+  "name": "automan-telemetry",
   "private": true,
   "type": "module",
-  "description": "Pinky's telemetry backend, a Cloudflare Worker. No dependencies: deploy with the global wrangler.",
+  "description": "Automan's telemetry backend, a Cloudflare Worker. No dependencies: deploy with the global wrangler.",
   "scripts": {
     "test": "node --test"
   }

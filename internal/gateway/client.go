@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // This file implements API, the client side: the desktop app and remote
@@ -127,7 +127,7 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 		}
 		if d.info.State == driver.StateNeedsSetup && d.info.Setup == driver.SetupOwnHotspot {
 			// The computer is on the phone's own Personal Hotspot, where
-			// neither its device service nor Pinky reaches the phone
+			// neither its device service nor Automan reaches the phone
 			// (internal/driver/ios/lost.go).
 			return DeviceNeedsSetup, "Lost on its hotspot"
 		}
@@ -274,7 +274,7 @@ func (g *Gateway) Needs() []NeedView {
 }
 
 // setupNeedLocked is the Needs you card of a task whose phone waits for
-// a step only the person can do, which Pinky shows (and the app notifies)
+// a step only the person can do, which Automan shows (and the app notifies)
 // whether or not the agent hands over: the passcode iOS asks on the phone
 // before the WebDriverAgent helper may control it, a prompt that goes away
 // by itself unless someone sees it in time; and a phone the computer's
@@ -299,7 +299,7 @@ func setupNeedLocked(d *device) (NeedView, bool) {
 	}
 	return NeedView{ID: setupNeedPrefix + d.id, Kind: NeedSetup, DeviceID: d.id, DeviceName: d.name(),
 		Agent: l.session.agent.Name, TaskID: l.task.id, Title: "Enter the passcode on " + d.name(),
-		Detail: fmt.Sprintf("iOS asks for it on the phone before Pinky on the iPhone can control it, and stops asking after a while. %s is waiting · %s",
+		Detail: fmt.Sprintf("iOS asks for it on the phone before Automan on the iPhone can control it, and stops asking after a while. %s is waiting · %s",
 			l.session.agent.Name, l.task.title),
 		Created: time.Now()}, true
 }

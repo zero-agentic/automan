@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // lastUser is the blocks of a Messages API request's last message, which
@@ -130,7 +130,7 @@ func TestSteer(t *testing.T) {
 }
 
 func TestSteerBeforeTheModel(t *testing.T) {
-	// A message typed while Pinky connects goes with the first request.
+	// A message typed while Automan connects goes with the first request.
 	h := newHarness(t)
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
@@ -262,7 +262,7 @@ func TestContinue(t *testing.T) {
 	}
 }
 
-// The person continues a task with passages of Pinky's reply they quoted:
+// The person continues a task with passages of Automan's reply they quoted:
 // the passages go in their message, each in a <quote> of its own before
 // their words, and with the message's step, apart from their words. A
 // message may be only quotes.
@@ -344,7 +344,7 @@ func TestContinueQuoting(t *testing.T) {
 			got = append(got, s.Text+" | "+strings.Join(s.Quotes, " | "))
 		}
 	}
-	want := []string{"You quoted Pinky's reply | Wi-Fi is off.", "You said: “Turn it on” | Wi-Fi is off to save power. | Battery at 12%."}
+	want := []string{"You quoted Automan's reply | Wi-Fi is off.", "You said: “Turn it on” | Wi-Fi is off to save power. | Battery at 12%."}
 	if !slices.Equal(got, want) {
 		t.Fatalf("steps: %q", got)
 	}

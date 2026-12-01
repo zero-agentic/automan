@@ -15,7 +15,7 @@ import (
 
 // GitHubAPI is GitHub's REST API. When a release download link on
 // github.com fails (as all of them answered 504 for hours on 8 November
-// 2026 while the API worked), Pinky gets the same files as assets of
+// 2026 while the API worked), Automan gets the same files as assets of
 // Repo's releases through it. The checksums in latest.json still decide
 // whether a package is right, so the route a file took does not matter.
 //

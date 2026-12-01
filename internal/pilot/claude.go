@@ -14,10 +14,10 @@ import (
 // anthropicURL is the address of Anthropic's own API; tests change it.
 var anthropicURL = "https://api.anthropic.com"
 
-// anthropicVersion is the version of the Messages API Pinky speaks.
+// anthropicVersion is the version of the Messages API Automan speaks.
 const anthropicVersion = "2026-10-21"
 
-// claude is a conversation over the Messages API, in plain HTTP: Pinky
+// claude is a conversation over the Messages API, in plain HTTP: Automan
 // needs one endpoint, and Anthropic's Go SDK would add about 19 MB to it.
 //
 // On Anthropic's own API it uses what the API offers an agent like this:
@@ -30,7 +30,7 @@ const anthropicVersion = "2026-10-21"
 //
 // At an address of the person's, a service that speaks the Messages API
 // may know none of the betas, so it gets the plain API with the cache
-// markers alone; Pinky clears old screens itself, unless the model is a
+// markers alone; Automan clears old screens itself, unless the model is a
 // Claude model, whose thinking an edited history would lose.
 type claude struct {
 	url      string
@@ -47,7 +47,7 @@ type claude struct {
 // fallbackModels are the models that take server-side fallbacks.
 var fallbackModels = []string{"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
 
-// The request and the blocks Pinky sends.
+// The request and the blocks Automan sends.
 type (
 	anRequest struct {
 		Model             string      `json:"model"`
@@ -117,7 +117,7 @@ type (
 
 var ephemeral = &anCache{Type: "ephemeral"}
 
-// anResponse is the part of the API's answer Pinky reads.
+// anResponse is the part of the API's answer Automan reads.
 type anResponse struct {
 	Content    []json.RawMessage `json:"content"`
 	StopReason string            `json:"stop_reason"`

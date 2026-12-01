@@ -31,7 +31,7 @@ func TestHoldWaitsForLogind(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := standIn(t, c.body)
-			reason := "Pinky test: " + c.name
+			reason := "Automan test: " + c.name
 			start := time.Now()
 			release, err := Hold(reason)
 			took := time.Since(start)
@@ -60,7 +60,7 @@ func TestHoldWaitsForLogind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := []string{"--what=idle:sleep", "--who=Pinky", "--why=" + reason, "--mode=block", "cat"}
+			want := []string{"--what=idle:sleep", "--who=Automan", "--why=" + reason, "--mode=block", "cat"}
 			if got := strings.Split(strings.TrimSpace(string(args)), "\n"); !slices.Equal(got, want) {
 				t.Errorf("systemd-inhibit %q, want %q", got, want)
 			}

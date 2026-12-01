@@ -13,7 +13,7 @@ import (
 
 	"howett.net/plist"
 
-	"github.com/DIYgod/pinky/assets"
+	"github.com/zero-agentic/automan/assets"
 )
 
 // The WebDriverAgent helper's name and icon on the phone.
@@ -26,32 +26,32 @@ import (
 // "WebDriverAgen…" with Appium's logo, or a blank icon. Nothing in the
 // project names the runner otherwise: its Info.plist is the template's.
 //
-// So Pinky brands the built app afterwards: a display name, "Pinky Helper",
+// So Automan brands the built app afterwards: a display name, "Automan Helper",
 // with Chinese and Japanese ones in InfoPlist.strings for phones in those
-// languages, and Pinky's icon, compiled by Xcode's actool into the app as
+// languages, and Automan's icon, compiled by Xcode's actool into the app as
 // Xcode does for an app. The bundle id, CFBundleName and the executable
-// stay, so Pinky finds the runner as before (pickRunnerApp) and policy
-// still knows it for Pinky's own (policy.IsPinkyApp). A build for a phone
+// stay, so Automan finds the runner as before (pickRunnerApp) and policy
+// still knows it for Automan's own (policy.IsAutomanApp). A build for a phone
 // is signed again afterwards (helperinstall.go); a Simulator build is not
 // signed for one (CODE_SIGNING_ALLOWED=NO), and the Simulator runs it as
 // it is.
 
 // helperDisplayName is the helper's name on the phone.
-const helperDisplayName = "Pinky Helper"
+const helperDisplayName = "Automan Helper"
 
-// helperNames are its names in the other languages Pinky speaks, by the
-// phone's language. "Pinky 助手" is shorter than the app's 「Pinky 辅助应用」
+// helperNames are its names in the other languages Automan speaks, by the
+// phone's language. "Automan 助手" is shorter than the app's 「Automan 辅助应用」
 // and fits under the icon; Japanese uses the app's own ヘルパー.
 var helperNames = map[string]string{
-	"zh-Hans": "Pinky 助手",
-	"ja":      "Pinky ヘルパー",
+	"zh-Hans": "Automan 助手",
+	"ja":      "Automan ヘルパー",
 }
 
 // brandKey marks a branded runner in its Info.plist with brandVersion.
-// A later Pinky that changes the name or the icon raises the version, and
+// A later Automan that changes the name or the icon raises the version, and
 // brands a build again.
 const (
-	brandKey     = "PinkyHelperBrand"
+	brandKey     = "AutomanHelperBrand"
 	brandVersion = 1
 )
 
@@ -80,7 +80,7 @@ func readInfo(app string) (map[string]any, int, error) {
 	return info, format, nil
 }
 
-// branded reports whether an Info.plist is this Pinky's branded runner's.
+// branded reports whether an Info.plist is this Automan's branded runner's.
 func branded(info map[string]any) bool {
 	v, ok := info[brandKey]
 	if !ok {
@@ -171,14 +171,14 @@ func actoolArgs(info map[string]any, catalog, out, partial string) []string {
 // iconCatalog writes an asset catalog holding icon as the app icon, a
 // single 1024-pixel one from which actool makes every size.
 func iconCatalog(dir string, icon []byte) (string, error) {
-	cat := filepath.Join(dir, "Pinky.xcassets")
+	cat := filepath.Join(dir, "Automan.xcassets")
 	set := filepath.Join(cat, "AppIcon.appiconset")
 	if err := os.MkdirAll(set, 0o755); err != nil {
 		return "", err
 	}
 	files := map[string]string{
-		filepath.Join(cat, "Contents.json"): `{"info":{"author":"pinky","version":1}}`,
-		filepath.Join(set, "Contents.json"): `{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"pinky","version":1}}`,
+		filepath.Join(cat, "Contents.json"): `{"info":{"author":"automan","version":1}}`,
+		filepath.Join(set, "Contents.json"): `{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"automan","version":1}}`,
 	}
 	for p, s := range files {
 		if err := os.WriteFile(p, []byte(s+"\n"), 0o644); err != nil {
@@ -197,8 +197,8 @@ func infoStrings(name string) ([]byte, error) {
 	return plist.Marshal(map[string]string{"CFBundleDisplayName": name}, plist.BinaryFormat)
 }
 
-// brandRunner gives the runner app at app Pinky's name and icon, and
-// reports whether it changed the app; one branded by this Pinky stays as
+// brandRunner gives the runner app at app Automan's name and icon, and
+// reports whether it changed the app; one branded by this Automan stays as
 // it is. It writes the icon files and the translations first and the
 // Info.plist last, in one rename, so the app is never half branded for
 // whoever installs it meanwhile. A device build must be signed again
@@ -224,9 +224,9 @@ func brandRunnerMode(ctx context.Context, x xcode, app string, legacy bool) (boo
 		return false, nil
 	}
 	if len(assets.IOSIcon) == 0 {
-		return false, errors.New("this Pinky has no icon for its iPhone app")
+		return false, errors.New("this Automan has no icon for its iPhone app")
 	}
-	tmp, err := os.MkdirTemp("", "pinky-helper-icon-")
+	tmp, err := os.MkdirTemp("", "automan-helper-icon-")
 	if err != nil {
 		return false, err
 	}
@@ -244,7 +244,7 @@ func brandRunnerMode(ctx context.Context, x xcode, app string, legacy bool) (boo
 	cmd.Env = x.env()
 	if b, err := cmd.CombinedOutput(); err != nil {
 		if !legacy || !strings.Contains(string(b), "No available simulator runtimes") {
-			return false, fmt.Errorf("compiling the icon of Pinky on the iPhone with actool: %v: %s", err, strings.TrimSpace(string(b)))
+			return false, fmt.Errorf("compiling the icon of Automan on the iPhone with actool: %v: %s", err, strings.TrimSpace(string(b)))
 		}
 		if _, pngErr := os.Stat(filepath.Join(out, "AppIcon60x60@2x.png")); pngErr != nil {
 			return false, fmt.Errorf("actool made no legacy iPhone icon: %w", pngErr)
@@ -319,7 +319,7 @@ func copyFile(src, dst string) error {
 // writeAtomic replaces path with b in one rename, through a file next to
 // it whose name starts with a dot.
 func writeAtomic(path string, b []byte) error {
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".pinky")
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".automan")
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
 	}

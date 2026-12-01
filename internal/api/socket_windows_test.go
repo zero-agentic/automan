@@ -70,7 +70,7 @@ func TestPipeIsExclusive(t *testing.T) {
 }
 
 // TestDialOlderGateway: with no gateway on the pipe, a client reaches an
-// older Pinky that listens on the Unix socket, and a new gateway does not
+// older Automan that listens on the Unix socket, and a new gateway does not
 // start beside it.
 func TestDialOlderGateway(t *testing.T) {
 	d := shortDirs(t)

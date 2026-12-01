@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 func TestCleanFilePath(t *testing.T) {
@@ -43,11 +43,11 @@ func (f fakeLstat) Lstat(p string) (adb.FileInfo, error) {
 
 func TestCheckInside(t *testing.T) {
 	fs := fakeLstat{
-		"/sdcard/Pinky/dir":          os.ModeDir | 0o770,
-		"/sdcard/Pinky/dir/f.txt":    0o660,
-		"/sdcard/Pinky/link":         os.ModeSymlink | 0o777,
-		"/sdcard/Pinky/dir/sub-link": os.ModeSymlink | 0o777,
-		"/sdcard/Pinky/file":         0o660,
+		"/sdcard/Automan/dir":          os.ModeDir | 0o770,
+		"/sdcard/Automan/dir/f.txt":    0o660,
+		"/sdcard/Automan/link":         os.ModeSymlink | 0o777,
+		"/sdcard/Automan/dir/sub-link": os.ModeSymlink | 0o777,
+		"/sdcard/Automan/file":         0o660,
 	}
 	fi, err := checkInside(fs, "dir/f.txt")
 	if err != nil || !fi.Exists() || !fi.Mode.IsRegular() {
@@ -64,7 +64,7 @@ func TestCheckInside(t *testing.T) {
 }
 
 func TestFileURI(t *testing.T) {
-	if got := fileURI("/sdcard/Pinky/a b/\u00e9#.jpg"); got != "file:///sdcard/Pinky/a%20b/%C3%A9%23.jpg" {
+	if got := fileURI("/sdcard/Automan/a b/\u00e9#.jpg"); got != "file:///sdcard/Automan/a%20b/%C3%A9%23.jpg" {
 		t.Errorf("fileURI = %q", got)
 	}
 }

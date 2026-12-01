@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/schedule"
+	"github.com/zero-agentic/automan/internal/schedule"
 )
 
 // setNow moves the schedules' clock for the test.
@@ -57,7 +57,7 @@ func TestScheduleOnPhone(t *testing.T) {
 	if st := ctl.do(map[string]any{"cmd": "state"}).State; len(st.Notices) != 0 {
 		t.Fatalf("notice not taken: %+v", st.Notices)
 	}
-	// Pinky on the phone turned off: skipped too.
+	// Automan on the phone turned off: skipped too.
 	setNow(t, noon.Add(time.Hour))
 	ctl.do(map[string]any{"cmd": "schedule_save", "schedule": map[string]any{"id": id, "task": "Order lunch", "repeat": "daily",
 		"times": []string{"12:00", "23:00"}}})

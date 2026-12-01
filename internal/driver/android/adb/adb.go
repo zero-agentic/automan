@@ -1,10 +1,10 @@
 // Package adb is a small client for the adb server protocol. It covers the
-// host services Pinky needs (version, device list, device tracking, port
+// host services Automan needs (version, device list, device tracking, port
 // forwards) and the device services it opens through a transport: shell,
 // exec, sync (push, pull, stat) and local sockets.
 //
 // The client reuses the adb server that is already running. It never kills
-// or restarts it, except one that Pinky started itself when asked to
+// or restarts it, except one that Automan started itself when asked to
 // (StopOwnServer, own.go); StartServer (tools.go) starts one for callers
 // that find none.
 //
@@ -38,7 +38,7 @@ type Client struct {
 	// connection over the network that is not the phone it set up.
 	Guard func(ctx context.Context, serial string) error
 	// Direct, when set, opens device services itself instead of through
-	// an adb server: Pinky's app reaches its own phone's adbd directly
+	// an adb server: Automan's app reaches its own phone's adbd directly
 	// over Wireless debugging (package wadb). Dial and everything built
 	// on it (shell, exec, sync) then use it; host services and port
 	// forwards still need a server.

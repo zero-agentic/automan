@@ -14,7 +14,7 @@ const (
 	errAccountRestriction = syscall.Errno(1327) // ERROR_ACCOUNT_RESTRICTION
 )
 
-// windowsAccount is what Windows says about the account Pinky runs as,
+// windowsAccount is what Windows says about the account Automan runs as,
 // for the password check.
 type windowsAccount struct {
 	// Known: Windows named the account (its SID and name).
@@ -36,21 +36,21 @@ type passwordCheck struct {
 	Logon error
 	// Empty: nothing was typed.
 	Empty bool
-	// DialogIsMe: the dialog's name resolves to the account Pinky runs
+	// DialogIsMe: the dialog's name resolves to the account Automan runs
 	// as, or does not resolve and its user part is that account's name.
 	// Only read when Empty.
 	DialogIsMe bool
-	// Me is the account Pinky runs as.
+	// Me is the account Automan runs as.
 	Me windowsAccount
 	// Blank asks LogonUserW whether an empty password signs in the
-	// account Pinky runs as, by its own name in this computer's account
+	// account Automan runs as, by its own name in this computer's account
 	// database. passwordVerdict calls it only when it matters.
 	Blank func() error
 }
 
 // passwordVerdict reads LogonUserW's answer to the password typed in the
 // Windows credential dialog: true when it is the password of the account
-// Pinky runs as, false with no error when it is wrong (the dialog asks
+// Automan runs as, false with no error when it is wrong (the dialog asks
 // again), and an error for anything else. step says what decided, for the
 // log.
 //
@@ -69,12 +69,12 @@ type passwordCheck struct {
 // error, not this one. docs/notes/platform.md has the measurements.
 //
 // So an empty password counts as right when Windows, asked about the
-// account Pinky runs as by its own name in this computer's account
+// account Automan runs as by its own name in this computer's account
 // database, signs it in or answers ERROR_ACCOUNT_RESTRICTION. The dialog's
 // name only decides whether to ask: it comes in many forms (the computer's
 // NetBIOS or DNS name, a UPN, a display name), and Windows maps some of
 // them to the local account on a workgroup computer where
-// LookupAccountName does not, which is what failed in issue #41. Pinky
+// LookupAccountName does not, which is what failed in issue #41. Automan
 // asks when the dialog's name got ERROR_ACCOUNT_RESTRICTION, or
 // ERROR_LOGON_FAILURE while it names another account or none
 // (DialogIsMe). The second sign-in is a failed one for an account with a
@@ -127,7 +127,7 @@ func verdict(c passwordCheck) (ok bool, step string, err error) {
 		if wrong {
 			return false, step, nil
 		}
-		err := fmt.Errorf("secret: Windows refused the empty password (%w), and Pinky could not confirm that the Windows account it runs as has no password: %s", c.Logon, why)
+		err := fmt.Errorf("secret: Windows refused the empty password (%w), and Automan could not confirm that the Windows account it runs as has no password: %s", c.Logon, why)
 		if also != nil {
 			err = fmt.Errorf("%w: %w", err, also)
 		}
@@ -143,7 +143,7 @@ func verdict(c passwordCheck) (ok bool, step string, err error) {
 	case err == nil, errors.Is(err, errAccountRestriction):
 		return true, "blank password", nil
 	case errors.Is(err, errLogonFailure):
-		// The account Pinky runs as has a password: whatever account the
+		// The account Automan runs as has a password: whatever account the
 		// dialog's name reached, the empty password is not its.
 		return false, "blank: has a password", nil
 	default:

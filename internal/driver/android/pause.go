@@ -1,8 +1,8 @@
 package android
 
-import "github.com/DIYgod/pinky/internal/driver"
+import "github.com/zero-agentic/automan/internal/driver"
 
-// Phones the person paused in Pinky (driver.Pauser). The gateway does not
+// Phones the person paused in Automan (driver.Pauser). The gateway does not
 // open them, so no scrcpy session or companion connection runs; the driver
 // does not reconnect them over Wi-Fi either, as for a phone the person
 // removed (forget.go). Unlike removing, pausing drops nothing: the phone's
@@ -28,7 +28,7 @@ func (p *Provider) SetPaused(id string, paused bool) {
 var _ driver.Pauser = (*Provider)(nil)
 
 // Capturing implements driver.CaptureReporter: the scrcpy session with
-// video runs, so the phone encodes its screen for Pinky.
+// video runs, so the phone encodes its screen for Automan.
 func (d *Device) Capturing() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()

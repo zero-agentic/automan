@@ -12,34 +12,34 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestWDATypingProbe measures typing through WebDriverAgent in Settings'
-// search field: key by key (/wda/keys) at the frequencies PINKY_FREQS lists
+// search field: key by key (/wda/keys) at the frequencies AUTOMAN_FREQS lists
 // (0 is the session's own, wdaTypingFrequency; 60 is XCTest's default),
 // and pasting (/wda/setPasteboard, then Command-V
 // through /wda/element/0/keyboardInput). It saves the pasteboard first and
 // puts it back last, and logs only lengths and timings, never what the
-// pasteboard held. PINKY_PASTEPROBE=1, and either PINKY_WDA_URL (a
-// Simulator) or PINKY_DEVICE (a phone, opened through the helper):
+// pasteboard held. AUTOMAN_PASTEPROBE=1, and either AUTOMAN_WDA_URL (a
+// Simulator) or AUTOMAN_DEVICE (a phone, opened through the helper):
 //
-//	PINKY_PASTEPROBE=1 PINKY_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -v -run TestWDATypingProbe ./internal/driver/ios/
+//	AUTOMAN_PASTEPROBE=1 AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -v -run TestWDATypingProbe ./internal/driver/ios/
 func TestWDATypingProbe(t *testing.T) {
-	if os.Getenv("PINKY_PASTEPROBE") == "" {
-		t.Skip("PINKY_PASTEPROBE not set")
+	if os.Getenv("AUTOMAN_PASTEPROBE") == "" {
+		t.Skip("AUTOMAN_PASTEPROBE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	var d *WDADevice
-	if u := os.Getenv("PINKY_WDA_URL"); u != "" {
+	if u := os.Getenv("AUTOMAN_WDA_URL"); u != "" {
 		var err error
-		if d, err = OpenWDAURL(ctx, u, os.Getenv("PINKY_MJPEG_URL")); err != nil {
+		if d, err = OpenWDAURL(ctx, u, os.Getenv("AUTOMAN_MJPEG_URL")); err != nil {
 			t.Fatal(err)
 		}
 	} else {
-		id := os.Getenv("PINKY_DEVICE")
+		id := os.Getenv("AUTOMAN_DEVICE")
 		p := deviceProvider(t, id)
 		if err := p.SetConnection(id, "wda"); err != nil {
 			t.Fatal(err)
@@ -124,7 +124,7 @@ func TestWDATypingProbe(t *testing.T) {
 		"café ✓ 😀 naïve",
 		"Meet me at 7:30 near the north gate, then we walk to 世纪公园 together & grab coffee ☕️ — ok? (reply by 8pm!)",
 	}
-	if os.Getenv("PINKY_LONG") != "" {
+	if os.Getenv("AUTOMAN_LONG") != "" {
 		texts = append(texts, strings.Repeat(texts[len(texts)-1]+" ", 3))
 	}
 	value := func() string {
@@ -155,7 +155,7 @@ func TestWDATypingProbe(t *testing.T) {
 		}
 	}
 	freqs := []int{0, 600}
-	if f := os.Getenv("PINKY_FREQS"); f != "" {
+	if f := os.Getenv("AUTOMAN_FREQS"); f != "" {
 		freqs = nil
 		for _, x := range strings.Split(f, ",") {
 			n, _ := strconv.Atoi(x)
@@ -165,7 +165,7 @@ func TestWDATypingProbe(t *testing.T) {
 	for _, f := range freqs {
 		keysAt(f)
 	}
-	if os.Getenv("PINKY_NOPASTE") != "" {
+	if os.Getenv("AUTOMAN_NOPASTE") != "" {
 		return
 	}
 	sid, _ := c.session(ctx)

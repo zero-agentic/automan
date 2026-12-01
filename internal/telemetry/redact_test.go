@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestRedactor(t *testing.T) {
@@ -18,12 +18,12 @@ func TestRedactor(t *testing.T) {
 	in := strings.Join([]string{
 		`time=2026-11-07T15:21:25.380+08:00 level=INFO msg="device online" device=3e8be48e name="Mi 10 Pro"`,
 		`level=INFO msg="device online" device=00008110-001E30C9262A801E name="Ada’s iPhone"`,
-		`level=INFO msg="gateway ready" socket="` + filepath.Join(home, "Library", "Pinky", "pinky.sock") + `"`,
+		`level=INFO msg="gateway ready" socket="` + filepath.Join(home, "Library", "Automan", "automan.sock") + `"`,
 		`level=INFO msg="app refused the background display" device=3e8be48e app="Dinely Bank" err="no"`,
 		`level=INFO msg="lease idle" device=3e8be48e task="Pay Alice for dinner"`,
 		`connect adb-3e8be48e-kIY2HE._adb-tls-connect._tcp at 192.168.1.23:41233 and [fe80::1c2b:3a4d:5e6f:7a8b]`,
 		`remote agents on addr=127.0.0.1:7465 url=http://192.168.1.23:7465/mcp; token 0123456789abcdef0123456789abcdef0123456789abcdef`,
-		`mail someone.else+pinky@example.co.uk about Ada’s iPhone; mac 3c:22:fb:01:02:03`,
+		`mail someone.else+automan@example.co.uk about Ada’s iPhone; mac 3c:22:fb:01:02:03`,
 		`uuid 123e4567-e89b-12d3-a456-426614174000`,
 	}, "\n")
 	out := r.String(in)
@@ -44,11 +44,11 @@ func TestRedactor(t *testing.T) {
 	}
 }
 
-func TestRedactorKeepsPinkysModule(t *testing.T) {
+func TestRedactorKeepsAutomansModule(t *testing.T) {
 	r := &Redactor{phones: map[string]string{}}
 	r.add("DIYgod", "<user>", true)
-	out := r.String("github.com/DIYgod/pinky/internal/gateway.(*Gateway).Decide\nby DIYgod")
-	if out != "github.com/DIYgod/pinky/internal/gateway.(*Gateway).Decide\nby <user>" {
+	out := r.String("github.com/zero-agentic/automan/internal/gateway.(*Gateway).Decide\nby DIYgod")
+	if out != "github.com/zero-agentic/automan/internal/gateway.(*Gateway).Decide\nby <user>" {
 		t.Fatalf("got %q", out)
 	}
 }
@@ -80,7 +80,7 @@ func TestDiagnostics(t *testing.T) {
 		log.WriteString(`level=INFO msg="device online" device=3e8be48e name="Ada’s Mi"` + "\n")
 	}
 	log.WriteString(`level=WARN msg="list devices" platform=android err="adb server not running"` + "\n")
-	os.WriteFile(filepath.Join(dir, "pinky.log"), []byte(log.String()), 0o600)
+	os.WriteFile(filepath.Join(dir, "automan.log"), []byte(log.String()), 0o600)
 	os.WriteFile(filepath.Join(dir, "daemon.log"), []byte("\n\n"), 0o600)
 
 	t.Setenv("DO_NOT_TRACK", "")
@@ -91,8 +91,8 @@ func TestDiagnostics(t *testing.T) {
 			WiFi: driver.WiFiConnection{Connections: driver.WiFiConnectionsFailed, Detail: "no answer within 8s"}},
 	}
 	d := c.Diagnostics(phones, "Video: FFmpeg 9.0.2", "Settings: preset 1").String()
-	for _, want := range []string{"Pinky 1.2.3 · " + OSName(System().OS), "Usage statistics and crash reports: on", "Phones (2):", "android 17 · Mi 10 Pro · wifi · scrcpy · online",
-		"ios 27.1 · iPhone 13 mini · usb · online · wifi connections failed, not seen on wifi (no answer within 8s)", "Video: FFmpeg 9.0.2", "pinky.log, the last lines:", "adb server not running"} {
+	for _, want := range []string{"Automan 1.2.3 · " + OSName(System().OS), "Usage statistics and crash reports: on", "Phones (2):", "android 17 · Mi 10 Pro · wifi · scrcpy · online",
+		"ios 27.1 · iPhone 13 mini · usb · online · wifi connections failed, not seen on wifi (no answer within 8s)", "Video: FFmpeg 9.0.2", "automan.log, the last lines:", "adb server not running"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("%q is missing:\n%s", want, d)
 		}

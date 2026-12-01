@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Pinky's task screen, in the structure the Android app has too
+/// Automan's task screen, in the structure the Android app has too
 /// (docs/notes/phone-apps-ux.md): one status card (set up, not ready,
-/// computer, running or ended), what Pinky asks, the task box, the task's
+/// computer, running or ended), what Automan asks, the task box, the task's
 /// steps and the latest Activity; Activity and Settings in the toolbar.
 struct ContentView: View {
     @EnvironmentObject var m: AppModel
@@ -13,7 +13,7 @@ struct ContentView: View {
     @AppStorage("maxCost") private var maxCost = 0.0
     @State private var settingsRev = 0
     @State private var text = ""
-    /// The message for Pinky while a task runs, or to continue it.
+    /// The message for Automan while a task runs, or to continue it.
     @State private var message = ""
     @State private var showSettings = false
     @State private var showActivity = false
@@ -33,7 +33,7 @@ struct ContentView: View {
             List {
                 if let e = Profile.endsSoon() {
                     Section {
-                        Label(L.profileEnds(e), systemImage: "clock.badge.exclamationmark").foregroundStyle(Color.pinkyAmber)
+                        Label(L.profileEnds(e), systemImage: "clock.badge.exclamationmark").foregroundStyle(Color.automanAmber)
                     }
                 }
                 statusCard
@@ -50,7 +50,7 @@ struct ContentView: View {
                 }
                 if !m.recent.isEmpty { activity }
             }
-            .navigationTitle(Text(verbatim: "Pinky"))
+            .navigationTitle(Text(verbatim: "Automan"))
             .modifier(TitleWithMark())
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -68,7 +68,7 @@ struct ContentView: View {
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
             .animation(.default, value: m.state)
         }
-        .tint(.pinkyAccent)
+        .tint(.automanAccent)
     }
 
     // MARK: State
@@ -120,25 +120,25 @@ struct ContentView: View {
     private var setupCard: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Set up Pinky").font(.title3.bold())
-                Text("Pinky can do simple tasks on your iPhone by itself, with an AI model you choose.")
+                Text("Set up Automan").font(.title3.bold())
+                Text("Automan can do simple tasks on your iPhone by itself, with an AI model you choose.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
-            SetupStep(number: 1, title: "Pair Pinky with this iPhone", done: m.paired, now: !m.paired) {
+            SetupStep(number: 1, title: "Pair Automan with this iPhone", done: m.paired, now: !m.paired) {
                 if PhonePairing.available {
                     PairOnPhone()
                 } else {
-                    Text("Before iOS 27, Pinky pairs with this iPhone from a Mac with Pinky, once.")
+                    Text("Before iOS 27, Automan pairs with this iPhone from a Mac with Automan, once.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            SetupStep(number: 2, title: m.inApp ? LocalizedStringKey("Turn on LocalDevVPN") : "Turn on Pinky's VPN",
+            SetupStep(number: 2, title: m.inApp ? LocalizedStringKey("Turn on LocalDevVPN") : "Turn on Automan's VPN",
                       done: m.paired && vpnOn, now: m.paired && !vpnOn) {
                 if m.inApp {
                     LocalDevVPNSteps()
                 } else {
-                    Text("Pinky reaches this iPhone through a VPN that never leaves the phone.")
+                    Text("Automan reaches this iPhone through a VPN that never leaves the phone.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button(m.vpn == .connecting ? LocalizedStringKey("Turning on…") : "Turn on") { Task { await m.connect() } }
                         .buttonStyle(.borderedProminent)
@@ -147,22 +147,22 @@ struct ContentView: View {
             }
             SetupStep(number: 3, title: "Choose the AI model and add its API key", done: setUp,
                       now: m.paired && vpnOn && !setUp) {
-                Text("Pinky thinks with a model you choose and pays for: Claude through Anthropic's API, or another one through a service compatible with OpenAI's.")
+                Text("Automan thinks with a model you choose and pays for: Claude through Anthropic's API, or another one through a service compatible with OpenAI's.")
                     .font(.callout).foregroundStyle(.secondary)
                 Button(hasKey ? LocalizedStringKey("Choose a model") : "Add an API key") { showSettings = true }
                     .buttonStyle(.borderedProminent)
             }
         }
-        .listRowBackground(Color.pinkyAccent.opacity(0.08))
+        .listRowBackground(Color.automanAccent.opacity(0.08))
     }
 
     private func notReadyCard(_ d: DeviceState) -> some View {
         Section {
             if m.reason == nil || m.reason == "connecting" {
-                Label { Text("Starting Pinky…").font(.headline) } icon: { ProgressView() }
+                Label { Text("Starting Automan…").font(.headline) } icon: { ProgressView() }
             } else {
-                Label { Text("Pinky can't reach this iPhone").font(.headline) } icon: {
-                    Image(systemName: "iphone.slash").foregroundStyle(Color.pinkyAmber)
+                Label { Text("Automan can't reach this iPhone").font(.headline) } icon: {
+                    Image(systemName: "iphone.slash").foregroundStyle(Color.automanAmber)
                 }
                 Text(m.inApp ? LocalDevVPN.reason(m.reason) : L.reason(m.reason)).font(.callout)
                 if let detail = d.detail, !detail.isEmpty, m.reason == "failed" {
@@ -174,21 +174,21 @@ struct ContentView: View {
 
     private func computerCard(_ c: ComputerState) -> some View {
         Section {
-            Label { Text("Pinky on your computer is using this iPhone").font(.headline) } icon: {
-                Image(systemName: "desktopcomputer").foregroundStyle(Color.pinkyAccent)
+            Label { Text("Automan on your computer is using this iPhone").font(.headline) } icon: {
+                Image(systemName: "desktopcomputer").foregroundStyle(Color.automanAccent)
             }
             if let t = c.task, !t.isEmpty { Text(t).font(.callout) }
             Text("You can start a task here when it's done, or once you choose Pause connection for this iPhone there.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
-        .listRowBackground(Color.pinkyAccent.opacity(0.08))
+        .listRowBackground(Color.automanAccent.opacity(0.08))
     }
 
     // MARK: The task box
 
     private var taskBox: some View {
         Section {
-            TextField("What should Pinky do on this iPhone?", text: $text, axis: .vertical)
+            TextField("What should Automan do on this iPhone?", text: $text, axis: .vertical)
                 .lineLimit(3...8)
                 .focused($typing)
                 .padding(.vertical, 4)
@@ -255,7 +255,7 @@ struct ContentView: View {
             }
         } footer: {
             if m.state?.agent == nil {
-                Text("Pinky leaves this app and works in the other apps. You can watch it, answer when it asks, and stop it at any time.")
+                Text("Automan leaves this app and works in the other apps. You can watch it, answer when it asks, and stop it at any time.")
             }
         }
     }
@@ -314,9 +314,9 @@ struct RunningCard: View {
         Section {
             HStack {
                 Label {
-                    Text("Pinky is working on it").font(.headline)
+                    Text("Automan is working on it").font(.headline)
                 } icon: {
-                    Image(systemName: "circle.fill").font(.system(size: 10)).foregroundStyle(Color.pinkyGreen)
+                    Image(systemName: "circle.fill").font(.system(size: 10)).foregroundStyle(Color.automanGreen)
                         .symbolEffect(.pulse, options: .repeating)
                 }
                 Spacer()
@@ -328,12 +328,12 @@ struct RunningCard: View {
                 Text(agent.task).font(.body)
                 Text(verbatim: L.usage(agent)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 if let w = waiting {
-                    Text("Waiting for you: \(w.title)").font(.callout.weight(.semibold)).foregroundStyle(Color.pinkyAmber)
+                    Text("Waiting for you: \(w.title)").font(.callout.weight(.semibold)).foregroundStyle(Color.automanAmber)
                 }
             }
             .padding(.vertical, 2)
         }
-        .listRowBackground(Color.pinkyAccent.opacity(0.08))
+        .listRowBackground(Color.automanAccent.opacity(0.08))
     }
 }
 
@@ -367,7 +367,7 @@ struct EndedCard: View {
 
 /// Turning on LocalDevVPN, in the build without a VPN of its own: where to
 /// get it, what to set in it and, when its tunnel is up with another
-/// address, which. The step is done once the tunnel is up with Pinky's
+/// address, which. The step is done once the tunnel is up with Automan's
 /// address (AppModel.checkTunnel), which the app looks for every two
 /// seconds while it is in front.
 struct LocalDevVPNSteps: View {
@@ -375,7 +375,7 @@ struct LocalDevVPNSteps: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Pinky reaches this iPhone through LocalDevVPN, a free app from the App Store. Its VPN never leaves the phone.")
+            Text("Automan reaches this iPhone through LocalDevVPN, a free app from the App Store. Its VPN never leaves the phone.")
                 .font(.callout).foregroundStyle(.secondary)
             Link(destination: LocalDevVPN.store) {
                 Label("Get LocalDevVPN in the App Store", systemImage: "arrow.down.app")
@@ -398,7 +398,7 @@ struct LocalDevVPNSteps: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                 }
-                .font(.callout).foregroundStyle(Color.pinkyAmber)
+                .font(.callout).foregroundStyle(Color.automanAmber)
             } else {
                 Label { Text("Waiting for LocalDevVPN…") } icon: { ProgressView() }
                     .font(.footnote).foregroundStyle(.secondary)
@@ -416,14 +416,14 @@ struct LocalDevVPNSteps: View {
     }
 }
 
-/// Pairing Pinky with this iPhone from the iPhone itself (iOS 27): the
+/// Pairing Automan with this iPhone from the iPhone itself (iOS 27): the
 /// steps in Settings and the code to type there.
 struct PairOnPhone: View {
     @EnvironmentObject var m: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Pinky needs to pair with this iPhone once. You do it in Settings, with a code Pinky shows here.")
+            Text("Automan needs to pair with this iPhone once. You do it in Settings, with a code Automan shows here.")
                 .font(.callout).foregroundStyle(.secondary)
             switch m.pairStep {
             case .idle, .paired:
@@ -434,7 +434,7 @@ struct PairOnPhone: View {
             case .waiting, .code, .wrongCode, .retry:
                 VStack(alignment: .leading, spacing: 6) {
                     Text("1. Open Settings › Privacy & Security › Developer Mode.")
-                    Text("2. Choose to pair with “Pinky”.")
+                    Text("2. Choose to pair with “Automan”.")
                     Text("3. Type the code below. It also comes as a notification.")
                 }
                 .font(.callout)
@@ -446,7 +446,7 @@ struct PairOnPhone: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel(Text("Pairing code \(code)"))
                 case .wrongCode:
-                    Text("The code did not match. Pair again from Settings: Pinky shows a new code.").foregroundStyle(.red)
+                    Text("The code did not match. Pair again from Settings: Automan shows a new code.").foregroundStyle(.red)
                 case .retry(let why):
                     Text("Pairing did not finish. Try again from Settings.").foregroundStyle(.red)
                     Text(verbatim: why).font(.footnote).foregroundStyle(.secondary)
@@ -504,9 +504,9 @@ struct NeedCard: View {
                 EmptyView()
             }
         } header: {
-            Label("Pinky asks", systemImage: "hand.raised.fill").foregroundStyle(Color.pinkyAmber)
+            Label("Automan asks", systemImage: "hand.raised.fill").foregroundStyle(Color.automanAmber)
         }
-        .listRowBackground(Color.pinkyAmber.opacity(0.08))
+        .listRowBackground(Color.automanAmber.opacity(0.08))
     }
 
     @ViewBuilder private var approvalButtons: some View {
@@ -534,7 +534,7 @@ struct StepRow: View {
         }
     }
 
-    /// What the person told Pinky (gateway.PersonSaid).
+    /// What the person told Automan (gateway.PersonSaid).
     private var said: Bool { step.text.hasPrefix("You said: ") }
 
     private var icon: String {
@@ -549,12 +549,12 @@ struct StepRow: View {
     }
 
     private var color: Color {
-        if said { return .pinkyAccent }
+        if said { return .automanAccent }
         return switch step.status {
-        case "approval_pending": .pinkyAmber
+        case "approval_pending": .automanAmber
         case "approval_denied", "blocked_by_policy", "failed", "error": .red
         case "running", "pending", "", "user": .secondary
-        default: .pinkyGreen
+        default: .automanGreen
         }
     }
 }

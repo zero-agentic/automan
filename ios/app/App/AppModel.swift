@@ -6,16 +6,16 @@ import SwiftUI
 import NetworkExtension
 #endif
 
-/// Pinky's app: the connection to this iPhone, the state of the core, and
+/// Automan's app: the connection to this iPhone, the state of the core, and
 /// what the person does with it.
 @MainActor
 final class AppModel: ObservableObject {
     /// The core's state, its revision, and why the phone is not ready.
     @Published private(set) var state: CoreState?
     @Published private(set) var reason: String?
-    /// The VPN that reflects the phone's own connections: Pinky's own
+    /// The VPN that reflects the phone's own connections: Automan's own
     /// packet tunnel, or LocalDevVPN in a build without one, on once its
-    /// tunnel is up with Pinky's address or the core reaches the phone.
+    /// tunnel is up with Automan's address or the core reaches the phone.
     @Published private(set) var vpn = VPN.off
     /// LocalDevVPN's tunnel as the interfaces show it, in a build without a
     /// tunnel of its own (watchTunnel); .off in the full build.
@@ -37,7 +37,7 @@ final class AppModel: ObservableObject {
     private var active = true
     private var loop: Task<Void, Never>?
     private let audio = SilentAudio()
-    private let syslog = Logger(subsystem: Pinky.app, category: "app")
+    private let syslog = Logger(subsystem: Automan.app, category: "app")
     private var addr: String?
     private var notifier: Notifier?
     private lazy var phonePairing = PhonePairing { [weak self] step, p in self?.pairChanged(step, p) }
@@ -84,7 +84,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Pairing
 
-    /// Starts pairing from this iPhone: Pinky waits for the person to pick
+    /// Starts pairing from this iPhone: Automan waits for the person to pick
     /// it in Settings › Privacy & Security › Developer Mode.
     func pairOnPhone() {
         problem = nil
@@ -111,11 +111,11 @@ final class AppModel: ObservableObject {
     private func pairedOnPhone(_ p: Pairing) {
         p.save()
         paired = true
-        syslog.log("pinky paired on the phone")
+        syslog.log("automan paired on the phone")
         #if NO_TUNNEL
         Task {
-            if PinkyCore.isStarted {
-                let out = PinkyCore.start(["pairing": p.pairing, "udid": p.udid])
+            if AutomanCore.isStarted {
+                let out = AutomanCore.start(["pairing": p.pairing, "udid": p.udid])
                 if out["ok"] as? Bool != true { problem = out["error"] as? String }
             } else {
                 await startInApp()
@@ -139,9 +139,9 @@ final class AppModel: ObservableObject {
     private func coreAddress() async -> String {
         if let addr { return addr }
         let found = await PairingPortFinder.find()
-        found.notes.forEach { syslog.debug("pinky bonjour: \($0, privacy: .public)") }
+        found.notes.forEach { syslog.debug("automan bonjour: \($0, privacy: .public)") }
         let a = "10.7.0.1:\(found.port ?? 49152)"
-        syslog.log("pinky remotepairingd at \(a, privacy: .public)\(found.port == nil ? " (fallback)" : "", privacy: .public)")
+        syslog.log("automan remotepairingd at \(a, privacy: .public)\(found.port == nil ? " (fallback)" : "", privacy: .public)")
         addr = a
         return a
     }
@@ -170,10 +170,10 @@ final class AppModel: ObservableObject {
         do {
             let m = manager ?? NETunnelProviderManager()
             let proto = NETunnelProviderProtocol()
-            proto.providerBundleIdentifier = Pinky.tunnel
+            proto.providerBundleIdentifier = Automan.tunnel
             proto.serverAddress = String(localized: "This iPhone", comment: "The VPN's server, in Settings › VPN")
             m.protocolConfiguration = proto
-            m.localizedDescription = "Pinky"
+            m.localizedDescription = "Automan"
             m.isEnabled = true
             try await m.saveToPreferences()
             try await m.loadFromPreferences()
@@ -188,8 +188,8 @@ final class AppModel: ObservableObject {
             for k in ["iface", "mask"] {
                 if let v = UserDefaults.standard.string(forKey: k) { opts[k] = v as NSString }
             }
-            // ... and have the core log its memory every N seconds: -pinkyHeartbeat 1
-            let beat = UserDefaults.standard.integer(forKey: "pinkyHeartbeat")
+            // ... and have the core log its memory every N seconds: -automanHeartbeat 1
+            let beat = UserDefaults.standard.integer(forKey: "automanHeartbeat")
             if beat > 0 { opts["heartbeat"] = NSNumber(value: beat) }
             #endif
             try m.connection.startVPNTunnel(options: opts)
@@ -216,7 +216,7 @@ final class AppModel: ObservableObject {
     private func wentDown(_ err: Error?) {
         guard let err, vpn == .off else { return }
         let why = err.localizedDescription
-        syslog.log("pinky vpn went down: \(why, privacy: .public)")
+        syslog.log("automan vpn went down: \(why, privacy: .public)")
         if let r = revived, Date.now.timeIntervalSince(r) < 600 {
             problem = L.vpnDown(why)
             return
@@ -248,8 +248,8 @@ final class AppModel: ObservableObject {
         }
         guard vpn == .on else { return }
         // The core in the extension that just started has not heard that
-        // Pinky's app is in front.
-        if active { DarwinNote.post(Pinky.uiOnNote) }
+        // Automan's app is in front.
+        if active { DarwinNote.post(Automan.uiOnNote) }
         listen()
     }
     #else
@@ -259,7 +259,7 @@ final class AppModel: ObservableObject {
 
     func disconnect() {}
 
-    /// Looks at the interfaces every two seconds while Pinky is in front,
+    /// Looks at the interfaces every two seconds while Automan is in front,
     /// where its first screen waits for LocalDevVPN, which the person turns
     /// on in another app; coming to the front looks at once (phaseChanged),
     /// and going to the background stops it.
@@ -282,28 +282,28 @@ final class AppModel: ObservableObject {
     }
 
     /// The VPN is on once LocalDevVPN's tunnel is up with the phone at
-    /// Pinky's address, or the core reached the phone anyway (a tunnel set
+    /// Automan's address, or the core reached the phone anyway (a tunnel set
     /// up otherwise that works). A tunnel that just came up has the core
     /// try again at once rather than after its back-off.
     private func checkTunnel() {
         let s = LocalDevVPN.status()
-        if s != localDevVPN { syslog.log("pinky LocalDevVPN: \(String(describing: s), privacy: .public)") }
+        if s != localDevVPN { syslog.log("automan LocalDevVPN: \(String(describing: s), privacy: .public)") }
         let came = s != localDevVPN && s != .off
         localDevVPN = s
         vpn = s == .on || state?.device.ready == true ? .on : .off
-        if came && PinkyCore.isStarted { PinkyRetry() }
+        if came && AutomanCore.isStarted { AutomanRetry() }
     }
 
     private func startInApp() async {
-        guard !PinkyCore.isStarted else { return }
+        guard !AutomanCore.isStarted else { return }
         let p = Pairing.load()
         let a = await coreAddress()
-        let out = PinkyCore.start(["host": "app", "addr": a, "pairing": p?.pairing ?? "", "udid": p?.udid ?? ""])
+        let out = AutomanCore.start(["host": "app", "addr": a, "pairing": p?.pairing ?? "", "udid": p?.udid ?? ""])
         if out["ok"] as? Bool != true {
             problem = out["error"] as? String
             return
         }
-        PinkyUIActive(active ? 1 : 0)
+        AutomanUIActive(active ? 1 : 0)
         checkTunnel()
         let n = Notifier()
         n.start()
@@ -318,7 +318,7 @@ final class AppModel: ObservableObject {
         if demo { return Demo.reply(req) }
         #endif
         guard let out = await send(req) else { return CoreReply(ok: false, error: L.reason("vpn_off"), code: "no_device") }
-        return (try? JSONDecoder().decode(CoreReply.self, from: out)) ?? CoreReply(ok: false, error: "no reply from Pinky's core")
+        return (try? JSONDecoder().decode(CoreReply.self, from: out)) ?? CoreReply(ok: false, error: "no reply from Automan's core")
     }
 
     /// A request's answer as the core wrote it; nil when the VPN that
@@ -326,7 +326,7 @@ final class AppModel: ObservableObject {
     private func send(_ req: [String: Any]) async -> Data? {
         let data = try! JSONSerialization.data(withJSONObject: req)
         if inApp {
-            return await Task.detached { PinkyCore.call(data: data) }.value
+            return await Task.detached { AutomanCore.call(data: data) }.value
         }
         #if NO_TUNNEL
         return Data()
@@ -384,16 +384,16 @@ final class AppModel: ObservableObject {
 
     #if DEBUG
     /// A debug build starts a task from launch arguments once the phone is
-    /// ready (README.md): -pinkyTask, and -service (or -provider), -model
+    /// ready (README.md): -automanTask, and -service (or -provider), -model
     /// and -baseURL, which override the settings for this run only
     /// (TaskSettings); the key comes in the launch environment
-    /// (PINKY_MODEL_KEY) and stays in memory.
-    private var debugTask = UserDefaults.standard.string(forKey: "pinkyTask")
+    /// (AUTOMAN_MODEL_KEY) and stays in memory.
+    private var debugTask = UserDefaults.standard.string(forKey: "automanTask")
 
     private func debugRun(_ st: CoreState) {
         guard let t = debugTask, st.device.ready, st.agent?.running != true, st.needs.isEmpty else { return }
         debugTask = nil
-        let key = ProcessInfo.processInfo.environment["PINKY_MODEL_KEY"]
+        let key = ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"]
         Task { await startTask(t, key: key) }
     }
     #endif
@@ -420,13 +420,13 @@ final class AppModel: ObservableObject {
 
     // MARK: Foreground and background
 
-    /// Tells the core whether Pinky's own app is in front: it refuses input
+    /// Tells the core whether Automan's own app is in front: it refuses input
     /// while it is, so an agent cannot tap Approve or Stop.
     func phaseChanged(_ p: ScenePhase) {
         if demo { return }
         active = p != .background
-        DarwinNote.post(active ? Pinky.uiOnNote : Pinky.uiOffNote)
-        if inApp && PinkyCore.isStarted { PinkyUIActive(active ? 1 : 0) }
+        DarwinNote.post(active ? Automan.uiOnNote : Automan.uiOffNote)
+        if inApp && AutomanCore.isStarted { AutomanUIActive(active ? 1 : 0) }
         keepAlive(isBusy)
         #if NO_TUNNEL
         if p == .background { stopWatchingTunnel() }
@@ -451,7 +451,7 @@ final class AppModel: ObservableObject {
         problem = nil
         let key = key ?? TaskSettings.key(TaskSettings.service) ?? ""
         // iOS starts a Live Activity only for the app in front, and the core
-        // takes Pinky off the screen before the agent's first step.
+        // takes Automan off the screen before the agent's first step.
         startActivity(text)
         var req = TaskSettings.request
         req["cmd"] = "start"
@@ -468,7 +468,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// What became of a message to Pinky, for the task screen.
+    /// What became of a message to Automan, for the task screen.
     enum Sent: Equatable {
         case ok
         /// The task ended meanwhile: the text belongs in Continue.
@@ -519,7 +519,7 @@ final class AppModel: ObservableObject {
         var key = Keychain.get(Keychain.keyAccount(name)) ?? ""
         #if DEBUG
         // A task a debug build started from launch arguments has its key there.
-        if key.isEmpty { key = ProcessInfo.processInfo.environment["PINKY_MODEL_KEY"] ?? "" }
+        if key.isEmpty { key = ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"] ?? "" }
         #endif
         startActivity(state?.agent?.task ?? text)
         let r = await call(["cmd": "continue", "text": text, "key": key])
@@ -529,7 +529,7 @@ final class AppModel: ObservableObject {
     }
 
     func stop() async {
-        DarwinNote.post(Pinky.stopNote)
+        DarwinNote.post(Automan.stopNote)
         _ = await call(["cmd": "stop"])
     }
 
@@ -540,7 +540,7 @@ final class AppModel: ObservableObject {
 
     /// Answers a need. Allowing asks for Face ID or the passcode first: an
     /// injected touch cannot pass that, on top of the core refusing input
-    /// while Pinky is in front.
+    /// while Automan is in front.
     func decide(_ n: Need, _ decision: String) async {
         problem = nil
         if decision != "deny" {
@@ -589,7 +589,7 @@ final class AppModel: ObservableObject {
         }
         #endif
         guard let out = await send(req) else { return .failed(L.reason("vpn_off")) }
-        guard let r = try? JSONDecoder().decode(CheckReply.self, from: out) else { return .failed("no reply from Pinky's core") }
+        guard let r = try? JSONDecoder().decode(CheckReply.self, from: out) else { return .failed("no reply from Automan's core") }
         if r.ok, let c = r.check { return .result(c) }
         return .failed(L.refused(r.code, r.error))
     }
@@ -657,7 +657,7 @@ final class AppModel: ObservableObject {
         endActivities(nil)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         _ = try? Activity.request(
-            attributes: PinkyActivityAttributes(task: text),
+            attributes: AutomanActivityAttributes(task: text),
             content: ActivityContent(state: .init(started: .now, line: "", waiting: false, ended: ""), staleDate: nil))
     }
 
@@ -666,7 +666,7 @@ final class AppModel: ObservableObject {
     /// task running, an activity left from before (the app was not running
     /// when its task ended) ends now.
     private func updateActivity(_ st: CoreState) {
-        let acts = Activity<PinkyActivityAttributes>.activities
+        let acts = Activity<AutomanActivityAttributes>.activities
         guard !acts.isEmpty else { return }
         guard let a = st.agent, a.running else {
             endActivities(st.agent.map { L.end($0).title })
@@ -675,14 +675,14 @@ final class AppModel: ObservableObject {
         let waiting = st.needs.first
         let line = waiting?.title ?? st.task?.steps?.last?.text ?? ""
         for act in acts {
-            let s = PinkyActivityAttributes.ContentState(started: act.content.state.started, line: line,
+            let s = AutomanActivityAttributes.ContentState(started: act.content.state.started, line: line,
                                                          waiting: waiting != nil, ended: "")
             if s != act.content.state { Task { await act.update(ActivityContent(state: s, staleDate: nil)) } }
         }
     }
 
     private func endActivities(_ ended: String?) {
-        for act in Activity<PinkyActivityAttributes>.activities {
+        for act in Activity<AutomanActivityAttributes>.activities {
             var s = act.content.state
             s.ended = ended ?? ""
             s.waiting = false

@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <title>{{index .Text "title"}}</title>
 <style>
-/* Pinky's own palette (ui/style.go), light and dark. */
+/* Automan's own palette (ui/style.go), light and dark. */
 :root {
   --bg: #ffffff; --bg2: #f7f7f8; --bg3: #efeff2; --sel: #e7e7ed;
   --ink: #1d1d22; --ink2: #5b5b64; --ink3: #6c6c75;
@@ -166,7 +166,7 @@ function setState(text) {
 
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
-// The token comes after the "#" of the link Pinky gives, which browsers
+// The token comes after the "#" of the link Automan gives, which browsers
 // never send to a server. It moves to this tab's session storage and out
 // of the address bar, so it stays out of the history and of a copied URL.
 function takeToken() {
@@ -175,8 +175,8 @@ function takeToken() {
 
   let saved = "";
   try {
-    if (fromLink) sessionStorage.setItem("pinky-mirror-key", fromLink);
-    saved = sessionStorage.getItem("pinky-mirror-key") || "";
+    if (fromLink) sessionStorage.setItem("automan-mirror-key", fromLink);
+    saved = sessionStorage.getItem("automan-mirror-key") || "";
   } catch (e) {}
   if (location.hash) {
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
@@ -193,7 +193,7 @@ let missed = false;     // a picture came while there was no decoder for it
 let turn = 0;
 let retry = null;
 let stopped = false;
-let device = store("pinky-mirror-device") || "";
+let device = store("automan-mirror-device") || "";
 let control = false;    // this page's token can use the phone
 let corner = 0.137;     // the screen's corner radius, as a share of its shorter side
 
@@ -278,11 +278,11 @@ function onText(m) {
 
 function showPhones(list, current) {
   device = current;
-  if (current) store("pinky-mirror-device", current);
+  if (current) store("automan-mirror-device", current);
   const cur = list.find((d) => d.id === current);
   nameEl.textContent = cur ? cur.name : "";
-  if (cur) document.title = cur.name + " · Pinky";
-  // The screen's corners, as Pinky's window draws them (ui/bezel.go).
+  if (cur) document.title = cur.name + " · Automan";
+  // The screen's corners, as Automan's window draws them (ui/bezel.go).
   corner = !cur || cur.platform !== "ios" ? 0.137 : (cur.model || "").startsWith("iPad") ? 0.045 : 0.15;
   phones.innerHTML = "";
   for (const d of list) {
@@ -299,7 +299,7 @@ function showPhones(list, current) {
 
 phones.addEventListener("change", () => {
   device = phones.value;
-  store("pinky-mirror-device", device);
+  store("automan-mirror-device", device);
   phoneEl.classList.remove("on");
   if (ws) { const s = ws; ws = null; s.close(); }
   connect();

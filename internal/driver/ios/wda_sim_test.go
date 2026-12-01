@@ -4,12 +4,12 @@
 // Simulator, which speaks the same HTTP as on a phone. Build WDA for a
 // simulator and run it, then:
 //
-//	PINKY_WDA_URL=http://127.0.0.1:8100 PINKY_MJPEG_URL=http://127.0.0.1:9100 \
+//	AUTOMAN_WDA_URL=http://127.0.0.1:8100 AUTOMAN_MJPEG_URL=http://127.0.0.1:9100 \
 //	  go test -tags wdasim -count=1 -v -run TestWDASim ./internal/driver/ios/
 //
 // docs/notes/ios.md has the commands. They use Settings (reading only),
 // the home screen, and Safari and Calendar for links (TestWDASimLinks, which
-// needs PINKY_SIM_UDID too).
+// needs AUTOMAN_SIM_UDID too).
 package ios
 
 import (
@@ -25,21 +25,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 	"howett.net/plist"
 )
 
 func simDevice(t *testing.T) *WDADevice {
 	t.Helper()
-	base := os.Getenv("PINKY_WDA_URL")
+	base := os.Getenv("AUTOMAN_WDA_URL")
 	if base == "" {
-		t.Skip("PINKY_WDA_URL not set")
+		t.Skip("AUTOMAN_WDA_URL not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	d, err := OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	d, err := OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,8 +209,8 @@ func TestWDASim(t *testing.T) {
 	})
 
 	t.Run("stream", func(t *testing.T) {
-		if os.Getenv("PINKY_MJPEG_URL") == "" {
-			t.Skip("PINKY_MJPEG_URL not set")
+		if os.Getenv("AUTOMAN_MJPEG_URL") == "" {
+			t.Skip("AUTOMAN_MJPEG_URL not set")
 		}
 		start := time.Now()
 		s, err := d.Stream(simCtx(t, 30*time.Second), driver.StreamOptions{})
@@ -314,7 +314,7 @@ func TestWDASim(t *testing.T) {
 // every element lies on the screen, a landscape screen has elements past
 // the portrait width, and the live picture comes the right way up.
 //
-//	PINKY_WDA_URL=… PINKY_MJPEG_URL=… go test -tags wdasim -count=1 -v -run TestWDASimOrientations ./internal/driver/ios/
+//	AUTOMAN_WDA_URL=… AUTOMAN_MJPEG_URL=… go test -tags wdasim -count=1 -v -run TestWDASimOrientations ./internal/driver/ios/
 func TestWDASimOrientations(t *testing.T) {
 	d := simDevice(t)
 	setOrientation := func(o string) {
@@ -353,7 +353,7 @@ func TestWDASimOrientations(t *testing.T) {
 			if landscape && far <= short {
 				t.Errorf("no element past the portrait width %d (furthest edge %d)", short, far)
 			}
-			if os.Getenv("PINKY_MJPEG_URL") == "" {
+			if os.Getenv("AUTOMAN_MJPEG_URL") == "" {
 				return
 			}
 			st, err := d.Stream(simCtx(t, 20*time.Second), driver.StreamOptions{})
@@ -369,7 +369,7 @@ func TestWDASimOrientations(t *testing.T) {
 }
 
 // TestWDASimUpsideDown turns an iPad Simulator upside down in Settings:
-// XCTest's screenshot and picture come as the panel is, so Pinky turns
+// XCTest's screenshot and picture come as the panel is, so Automan turns
 // them; OCR then finds General's text where the tree puts the element,
 // and the picture's frames carry the half turn. iPhones never turn upside
 // down, so the test skips on them.
@@ -429,7 +429,7 @@ func TestWDASimUpsideDown(t *testing.T) {
 	if !found {
 		t.Fatalf("OCR did not find General at the tree's %+v: the screenshot is not upright", gen.Bounds)
 	}
-	if os.Getenv("PINKY_MJPEG_URL") == "" {
+	if os.Getenv("AUTOMAN_MJPEG_URL") == "" {
 		return
 	}
 	st, err := d.Stream(simCtx(t, 20*time.Second), driver.StreamOptions{})
@@ -445,11 +445,11 @@ func TestWDASimUpsideDown(t *testing.T) {
 // TestWDASimLinks opens a web link in Safari and a calshow:// link in
 // Calendar on the simulator, as phone_launch does: the app that opens each
 // is found first, from the apps' URL schemes, and the link opens in it by
-// bundle id. PINKY_SIM_UDID names the simulator, whose apps simctl lists.
+// bundle id. AUTOMAN_SIM_UDID names the simulator, whose apps simctl lists.
 func TestWDASimLinks(t *testing.T) {
-	udid := os.Getenv("PINKY_SIM_UDID")
+	udid := os.Getenv("AUTOMAN_SIM_UDID")
 	if udid == "" {
-		t.Skip("PINKY_SIM_UDID not set")
+		t.Skip("AUTOMAN_SIM_UDID not set")
 	}
 	d := simDevice(t)
 	schemes, err := simSchemes(udid)
@@ -465,7 +465,7 @@ func TestWDASimLinks(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		for range 3 {
-			res, err := http.Post(os.Getenv("PINKY_WDA_URL")+"/alert/dismiss", "application/json", nil)
+			res, err := http.Post(os.Getenv("AUTOMAN_WDA_URL")+"/alert/dismiss", "application/json", nil)
 			if err != nil {
 				break
 			}

@@ -8,8 +8,8 @@ import (
 	"image/png"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // AXDevice drives an iPhone on iOS 17.4 to 26 without anything installed on
@@ -86,7 +86,7 @@ func (a *AXDevice) Screenshot(ctx context.Context) (image.Image, error) {
 
 // errNeedsHelper explains what this path cannot do.
 func errNeedsHelper(what string) error {
-	return fmt.Errorf("%s needs Pinky on the iPhone on iPhones below iOS 27 (docs/notes/ios.md): %w", what, driver.ErrUnsupported)
+	return fmt.Errorf("%s needs Automan on the iPhone on iPhones below iOS 27 (docs/notes/ios.md): %w", what, driver.ErrUnsupported)
 }
 
 // Tap implements driver.Device.

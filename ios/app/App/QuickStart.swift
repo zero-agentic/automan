@@ -1,12 +1,12 @@
 import AppIntents
 import Foundation
 
-/// A task that Shortcuts or Siri handed to Pinky (NewTaskIntent), waiting
+/// A task that Shortcuts or Siri handed to Automan (NewTaskIntent), waiting
 /// in the task box for the person to start it.
 struct Draft: Equatable {
     var task: String
     /// Text or a link the shortcut passed along, as on Android's Share to
-    /// Pinky: it goes with the task (the core's `shared`).
+    /// Automan: it goes with the task (the core's `shared`).
     var shared: String
 }
 
@@ -17,7 +17,7 @@ final class Drafts: ObservableObject {
     @Published var pending: Draft?
 }
 
-/// "New task in Pinky" for Shortcuts and Siri: opens Pinky with the task
+/// "New task in Automan" for Shortcuts and Siri: opens Automan with the task
 /// in its box, and with what the shortcut passed along (the share sheet's
 /// text or link, for one). The person reads it and starts it; a shortcut
 /// never starts a task on its own, as automations run without anyone
@@ -29,19 +29,19 @@ final class Drafts: ObservableObject {
 /// way to hand the app what was shared. A shortcut that receives the share
 /// sheet's input and runs this intent does the same through the app.
 struct NewTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "New Task in Pinky"
+    static let title: LocalizedStringResource = "New Task in Automan"
     static let description = IntentDescription(
-        "Opens Pinky with a task in its box, and with text or a link to go with it. You start the task in Pinky.")
+        "Opens Automan with a task in its box, and with text or a link to go with it. You start the task in Automan.")
     static let openAppWhenRun = true
 
-    @Parameter(title: "Task", requestValueDialog: "What should Pinky do?")
+    @Parameter(title: "Task", requestValueDialog: "What should Automan do?")
     var task: String?
 
-    @Parameter(title: "With", description: "Text or a link for Pinky to use in the task.", inputOptions: String.IntentInputOptions(multiline: true))
+    @Parameter(title: "With", description: "Text or a link for Automan to use in the task.", inputOptions: String.IntentInputOptions(multiline: true))
     var shared: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("New task in Pinky: \(\.$task)") {
+        Summary("New task in Automan: \(\.$task)") {
             \.$shared
         }
     }
@@ -57,7 +57,7 @@ struct NewTaskIntent: AppIntent {
     static let maxShared = 20_000
 }
 
-struct PinkyShortcuts: AppShortcutsProvider {
+struct AutomanShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: NewTaskIntent(),

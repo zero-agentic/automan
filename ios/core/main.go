@@ -1,16 +1,16 @@
 //go:build ios
 
-// Command core is Pinky on the iPhone as a C library for the iPhone app
+// Command core is Automan on the iPhone as a C library for the iPhone app
 // (go build -buildmode=c-archive; see ../build.sh). The app's packet-tunnel
 // extension hosts it, since iOS keeps a VPN extension running while other
 // apps are in front; a build without the extension (a free Apple ID cannot
 // sign one) hosts it in the app.
 //
 // It connects to the phone it runs on through its own loopback: a packet
-// tunnel (Pinky's or LocalDevVPN's) turns packets for 10.7.0.1 back to the
+// tunnel (Automan's or LocalDevVPN's) turns packets for 10.7.0.1 back to the
 // phone, where remotepairingd answers as it would a computer on the
 // network. Over that it pair-verifies with the pairing the app holds, opens
-// a TLS-PSK tunnel and hands it to Pinky's iOS driver, which ios/onphone's
+// a TLS-PSK tunnel and hands it to Automan's iOS driver, which ios/onphone's
 // core drives.
 package main
 
@@ -23,15 +23,15 @@ package main
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-static void pinky_log(int level, const char *s) {
+static void automan_log(int level, const char *s) {
 	os_log_with_type(OS_LOG_DEFAULT, level ? OS_LOG_TYPE_ERROR : OS_LOG_TYPE_DEFAULT, "%{public}s", s);
 }
 
-// pinky_tunnel_index is the index of the interface holding an IPv4 address
-// in 10.7.0.0/16, the tunnel's own (10.7.0.2 in Pinky's reflector, 10.7.1.1
+// automan_tunnel_index is the index of the interface holding an IPv4 address
+// in 10.7.0.0/16, the tunnel's own (10.7.0.2 in Automan's reflector, 10.7.1.1
 // or 10.7.0.2 in LocalDevVPN's), or 0. getifaddrs, because the sandbox
 // denies the routing sysctl Go's net.Interfaces reads.
-static unsigned int pinky_tunnel_index(void) {
+static unsigned int automan_tunnel_index(void) {
 	struct ifaddrs *list, *i;
 	unsigned int idx = 0;
 	if (getifaddrs(&list) != 0) return 0;
@@ -44,7 +44,7 @@ static unsigned int pinky_tunnel_index(void) {
 	return idx;
 }
 
-static unsigned long long pinky_footprint(void) {
+static unsigned long long automan_footprint(void) {
 	task_vm_info_data_t info;
 	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
 	if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return 0;
@@ -71,15 +71,15 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/ios/onphone"
-	"github.com/DIYgod/pinky/ios/rppair"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/ios/onphone"
+	"github.com/zero-agentic/automan/ios/rppair"
 )
 
 func main() {}
 
-// config is PinkyStart's JSON.
+// config is AutomanStart's JSON.
 type config struct {
 	Pairing   string `json:"pairing"`   // the pairing file, base64; empty until the person pairs
 	UDID      string `json:"udid"`      // the phone's
@@ -104,11 +104,11 @@ var (
 
 func logLine(level int, s string) {
 	cs := C.CString(s)
-	C.pinky_log(C.int(level), cs)
+	C.automan_log(C.int(level), cs)
 	C.free(unsafe.Pointer(cs))
 }
 
-// osLog writes slog's lines to the unified log, with the prefix pinky.
+// osLog writes slog's lines to the unified log, with the prefix automan.
 type osLog struct{}
 
 func (osLog) Write(p []byte) (int, error) {
@@ -117,7 +117,7 @@ func (osLog) Write(p []byte) (int, error) {
 	if strings.Contains(s, "level=ERROR") {
 		level = 1
 	}
-	logLine(level, "pinky "+s)
+	logLine(level, "automan "+s)
 	return len(p), nil
 }
 
@@ -126,14 +126,14 @@ func fail(err error) *C.char {
 	return C.CString(string(b))
 }
 
-// PinkyStart starts the core and its connection to the phone. It returns
-// {"ok":true} or {"ok":false,"error":...}; free the result with PinkyFree.
+// AutomanStart starts the core and its connection to the phone. It returns
+// {"ok":true} or {"ok":false,"error":...}; free the result with AutomanFree.
 // A second call while the core runs changes nothing, unless the core had
 // no pairing and the call brings one (the person just paired on the
 // phone, ios/core/pair.go): then it connects with it.
 //
-//export PinkyStart
-func PinkyStart(js *C.char) *C.char {
+//export AutomanStart
+func AutomanStart(js *C.char) *C.char {
 	mu.Lock()
 	defer mu.Unlock()
 	var c config
@@ -177,7 +177,7 @@ func PinkyStart(js *C.char) *C.char {
 	}
 	core = k
 	if id == nil {
-		core.Disconnected(driver.StateNeedsSetup, onphone.ReasonNotPaired, "Pinky is not paired with this iPhone yet.")
+		core.Disconnected(driver.StateNeedsSetup, onphone.ReasonNotPaired, "Automan is not paired with this iPhone yet.")
 	} else {
 		linked = true
 		go connectLoop(*id)
@@ -195,70 +195,70 @@ func current() *onphone.Core {
 	return core
 }
 
-// PinkyCall answers one request (see ios/onphone). It may block: wait
-// until the state changes, start and decide while Pinky's app leaves the
+// AutomanCall answers one request (see ios/onphone). It may block: wait
+// until the state changes, start and decide while Automan's app leaves the
 // screen. Call it off the main thread.
 //
-//export PinkyCall
-func PinkyCall(js *C.char) *C.char {
+//export AutomanCall
+func AutomanCall(js *C.char) *C.char {
 	k := current()
 	if k == nil {
-		return fail(errors.New("Pinky's core is not running"))
+		return fail(errors.New("Automan's core is not running"))
 	}
 	return C.CString(string(k.Call([]byte(C.GoString(js)))))
 }
 
-// PinkyStop stops the task at once (the Live Activity's Stop).
+// AutomanStop stops the task at once (the Live Activity's Stop).
 //
-//export PinkyStop
-func PinkyStop() {
+//export AutomanStop
+func AutomanStop() {
 	if k := current(); k != nil {
 		k.Stop()
 	}
 }
 
-// PinkyUIActive records whether Pinky's own app is in front.
+// AutomanUIActive records whether Automan's own app is in front.
 //
-//export PinkyUIActive
-func PinkyUIActive(on C.int) {
+//export AutomanUIActive
+func AutomanUIActive(on C.int) {
 	if k := current(); k != nil {
 		k.SetUI(on != 0)
 	}
 }
 
-// PinkyComputer records that Pinky's app, in test mode, hosts
-// WebDriverAgent for Pinky on a computer (ios/onphone, claims.go).
+// AutomanComputer records that Automan's app, in test mode, hosts
+// WebDriverAgent for Automan on a computer (ios/onphone, claims.go).
 //
-//export PinkyComputer
-func PinkyComputer() {
+//export AutomanComputer
+func AutomanComputer() {
 	if k := current(); k != nil {
 		k.ComputerSeen()
 	}
 }
 
-// retry wakes connectLoop from its wait between tries (PinkyRetry).
+// retry wakes connectLoop from its wait between tries (AutomanRetry).
 var retry = make(chan struct{}, 1)
 
-// PinkyRetry has the core try to connect at once if it waits to try again:
+// AutomanRetry has the core try to connect at once if it waits to try again:
 // the app saw the VPN that reflects the phone's connections come up
 // (LocalDevVPN, in the build without a tunnel of its own).
 //
-//export PinkyRetry
-func PinkyRetry() {
+//export AutomanRetry
+func AutomanRetry() {
 	select {
 	case retry <- struct{}{}:
 	default:
 	}
 }
 
-// PinkyFree frees a string PinkyStart or PinkyCall returned.
+// AutomanFree frees a string AutomanStart or AutomanCall returned.
 //
-//export PinkyFree
-func PinkyFree(p *C.char) { C.free(unsafe.Pointer(p)) }
+//export AutomanFree
+func AutomanFree(p *C.char) { C.free(unsafe.Pointer(p)) }
 
 // connectLoop keeps the phone connected: it connects, hands the Device to
 // the core, waits for the tunnel to close, and tries again, waiting longer
-// after each failure, unless PinkyRetry says to try now.
+// after each failure, unless AutomanRetry says to try now.
 func connectLoop(id rppair.Identity) {
 	wait := time.Second
 	for {
@@ -300,7 +300,7 @@ var bound int
 var errNoTunnel = errors.New("no interface has an address in 10.7.0.0/16: is the VPN on?")
 
 func tunnelInterface() (int, error) {
-	if i := int(C.pinky_tunnel_index()); i != 0 {
+	if i := int(C.automan_tunnel_index()); i != 0 {
 		return i, nil
 	}
 	return 0, errNoTunnel
@@ -377,7 +377,7 @@ func heartbeat(every time.Duration) {
 	var ms runtime.MemStats
 	for range time.Tick(every) {
 		runtime.ReadMemStats(&ms)
-		log.Info("heartbeat", "host", cfg.Host, "footprint_mb", uint64(C.pinky_footprint())>>20,
+		log.Info("heartbeat", "host", cfg.Host, "footprint_mb", uint64(C.automan_footprint())>>20,
 			"heap_mb", ms.HeapInuse>>20, "goroutines", runtime.NumGoroutine())
 	}
 }

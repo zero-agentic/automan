@@ -81,7 +81,7 @@ type Options struct {
 	Extra []string
 }
 
-// forbiddenOptions are server options Pinky never passes. Pinky never
+// forbiddenOptions are server options Automan never passes. Automan never
 // keeps a phone awake (burn-in and heat), never presses POWER (which locks
 // a phone whose screen is on) and leaves the screen timeout alone; it
 // wakes screens itself with KEYCODE_WAKEUP. So the session always runs
@@ -107,9 +107,9 @@ func (o Options) Args(scid uint32) []string {
 		"log_level=" + level,
 		"audio=false",
 		"tunnel_forward=true",
-		// Pinky reads the clipboard only when asked; never stream it.
+		// Automan reads the clipboard only when asked; never stream it.
 		"clipboard_autosync=false",
-		// scrcpy would press POWER to wake a sleeping screen; Pinky wakes
+		// scrcpy would press POWER to wake a sleeping screen; Automan wakes
 		// the screen itself with WAKEUP, which can never turn it off.
 		"power_on=false",
 	}

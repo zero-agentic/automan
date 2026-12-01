@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Phones are never kept awake (round three, decision 3): their own screen
@@ -60,8 +60,8 @@ const (
 	unlockTimeout    = 30 * time.Second
 )
 
-// ErrWrongPIN means the phone was still locked after Pinky entered the
-// saved PIN. Pinky does not try again: phones lock out or wipe after
+// ErrWrongPIN means the phone was still locked after Automan entered the
+// saved PIN. Automan does not try again: phones lock out or wipe after
 // repeated failures.
 var ErrWrongPIN = errors.New("the phone is still locked after entering the saved PIN; check the PIN in Settings and unlock on the phone")
 
@@ -133,7 +133,7 @@ func (g *Gateway) Unlock(deviceID string) error {
 			return fmt.Errorf("%w: %w", ErrWrongPIN, driver.ErrLocked)
 		}
 		if errors.Is(err, driver.ErrPINNotEntered) {
-			return fmt.Errorf("Pinky could not get to the passcode screen, so it entered nothing; try again or unlock it on the phone: %w", err)
+			return fmt.Errorf("Automan could not get to the passcode screen, so it entered nothing; try again or unlock it on the phone: %w", err)
 		}
 		return err
 	}
@@ -348,7 +348,7 @@ func (g *Gateway) readLock(ctx context.Context, d *device, dev driver.Device) {
 // mirror would look as if it were still connecting. While someone watches
 // an idle phone, the gateway reads its screen with the lock (pollLocks),
 // says "Screen off" for it, and the person wakes it from the client
-// (Wake). Pinky still never wakes a phone by itself when nobody asked.
+// (Wake). Automan still never wakes a phone by itself when nobody asked.
 
 // checkScreen reads whether an idle, unlocked phone's own screen is off.
 func (g *Gateway) checkScreen(ctx context.Context, d *device) {

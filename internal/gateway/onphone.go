@@ -4,25 +4,25 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Pinky on the phone can run tasks on the phone by itself (on-phone mode),
+// Automan on the phone can run tasks on the phone by itself (on-phone mode),
 // and only one of the computer and the phone uses the phone at a time
 // (docs/notes/android-app.md, "Two modes on one phone"). The driver claims
 // the phone while an agent works on it and says when it cannot:
 //
-//   - driver.BusyError while Pinky on the phone (or another computer) holds
+//   - driver.BusyError while Automan on the phone (or another computer) holds
 //     it. Nothing was done; the agent gets device_busy, and the phone shows
-//     busy in Pinky until a read goes through again or the task ends.
+//     busy in Automan until a read goes through again or the task ends.
 //   - driver.ErrStoppedOnPhone once the person pressed Stop on the phone's
-//     pill. The task ends as stopped by the person, as Stop in Pinky ends it.
+//     pill. The task ends as stopped by the person, as Stop in Automan ends it.
 
 // Busy lines in the sidebar, the tiles and the menu bar (ui/gwtext.go
 // translates them).
 const (
-	busyLinePhone    = "Busy · Pinky on the phone is running a task"
-	busyLineComputer = "Busy · Pinky on another computer is using it"
+	busyLinePhone    = "Busy · Automan on the phone is running a task"
+	busyLineComputer = "Busy · Automan on another computer is using it"
 )
 
 // onPhoneResult turns the driver's claim errors into the agent's result,
@@ -46,14 +46,14 @@ func (g *Gateway) onPhoneResult(l *lease, err error) *Result {
 }
 
 func stoppedOnPhoneResult(name string) *Result {
-	return statusResult(StatusStopped, "The person stopped this task on %s itself, with Stop in Pinky on the phone; the lease is gone. End the task.", name)
+	return statusResult(StatusStopped, "The person stopped this task on %s itself, with Stop in Automan on the phone; the lease is gone. End the task.", name)
 }
 
-// busyResult is what an agent gets while another Pinky holds the phone.
+// busyResult is what an agent gets while another Automan holds the phone.
 func busyResult(name string, be *driver.BusyError) *Result {
-	who := "Pinky on the phone is running a task of its own"
+	who := "Automan on the phone is running a task of its own"
 	if be.By != "phone" {
-		who = "Pinky on another computer is using it"
+		who = "Automan on another computer is using it"
 	}
 	if be.Task != "" {
 		who += fmt.Sprintf(" (“%s”)", be.Task)
@@ -75,7 +75,7 @@ func (g *Gateway) setBusy(d *device, be *driver.BusyError) {
 }
 
 // busyLineLocked is the status line of a phone whose task waits for
-// another Pinky, "" when it does not.
+// another Automan, "" when it does not.
 func busyLineLocked(d *device) string {
 	switch {
 	case d.busy == nil || d.lease == nil:

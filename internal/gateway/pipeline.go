@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Action is one input: phone_tap, phone_type, phone_swipe, phone_pinch,
@@ -341,7 +341,7 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 	g.mu.Lock()
 	d := l.dev
 	for !l.ended && g.waitMovingLocked(wctx, d) {
-		// It was moving between its cable and Wi-Fi, or Pinky was opening
+		// It was moving between its cable and Wi-Fi, or Automan was opening
 		// it again (wifi.go).
 	}
 	switch {
@@ -352,7 +352,7 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 		g.mu.Unlock()
 		return statusResult(StatusStopped, "The lease ended (%s). End the task, or call phone_connect again.", l.endedBy)
 	case waitingLocked(d):
-		res := setupResultLocked(d, fmt.Sprintf("%s is connected but waits for a step before Pinky can use it. Nothing was done.", d.name()))
+		res := setupResultLocked(d, fmt.Sprintf("%s is connected but waits for a step before Automan can use it. Nothing was done.", d.name()))
 		g.mu.Unlock()
 		return res
 	case !d.online && d.switching != "":
@@ -487,9 +487,9 @@ type prep struct {
 	// follow follows a home screen's page under a drag (dragfollow.go).
 	follow *dragFollow
 	// secret is set when the action may enter a password, a one-time code
-	// or a passcode: typing into such a field, typing where Pinky cannot
+	// or a passcode: typing into such a field, typing where Automan cannot
 	// tell the field and the screen has one, or a tap on an app's hidden
-	// passcode keypad. What Pinky keeps and shows of it hides the text and
+	// passcode keypad. What Automan keeps and shows of it hides the text and
 	// the key (secret.go).
 	secret bool
 }
@@ -916,7 +916,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	if rule, blocked := g.policy.Blocked(fg); blocked && !fgAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
 		p.desc = describe(a, p)
 		res := &Result{Status: StatusBlocked, Rule: rule,
-			Message: fmt.Sprintf("The foreground app is blocked by the rule %q, so Pinky hides it and takes no action there. Nothing was done. Press home or launch another app.", rule)}
+			Message: fmt.Sprintf("The foreground app is blocked by the rule %q, so Automan hides it and takes no action there. Nothing was done. Press home or launch another app.", rule)}
 		return p, g.attachScreen(l, res, cur)
 	}
 
@@ -1005,7 +1005,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
-				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
+				Message: "This screen has a password or code field and Automan cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
 		}
 	case "swipe":
 		p.input.Op = policy.OpSwipe
@@ -1124,7 +1124,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 // hiddenKeypadRefusal answers a tap on an app's passcode keypad that the
 // screenshot does not show (policy.HiddenKeypad).
 const hiddenKeypadRefusal = "This tap is on the app's passcode keypad, which it draws where screenshots do not reach, so the person watching sees blank space there. " +
-	"Pinky treats its keys like a password field: every key, Face ID and delete included, may count as a passcode attempt. Nothing was done. " +
+	"Automan treats its keys like a password field: every key, Face ID and delete included, may count as a passcode attempt. Nothing was done. " +
 	"Call phone_handoff so the person can enter the passcode."
 
 func credentialOnScreen(s *screen.Screen) bool {
@@ -1386,7 +1386,7 @@ func (g *Gateway) resolveLaunch(ctx context.Context, d *device, name string) (dr
 
 // resolveLink finds the app that opens a link, as the phone would pick it
 // for a tap on the link. A link that no app opens, or that the phone would
-// let the person choose an app for, is refused: Pinky does not guess. On
+// let the person choose an app for, is refused: Automan does not guess. On
 // a phone with app clones, the link opens in the clone the agent opened
 // last (clone) while the clone's app is in front (from), and in the app
 // itself otherwise.
@@ -1403,7 +1403,7 @@ func (g *Gateway) resolveLink(ctx context.Context, d *device, link string, from 
 	var choice *driver.LinkChoiceError
 	switch {
 	case errors.As(err, &choice):
-		return driver.App{}, errResult(ErrUnsupported, "Several apps open %s (%s), and the phone would ask which; Pinky does not choose. Nothing was done. Launch the app you mean and open the link from inside it.",
+		return driver.App{}, errResult(ErrUnsupported, "Several apps open %s (%s), and the phone would ask which; Automan does not choose. Nothing was done. Launch the app you mean and open the link from inside it.",
 			link, appList(choice.Apps))
 	case errors.Is(err, driver.ErrNotFound):
 		return driver.App{}, errResult(ErrNotFound, "No app on %s opens %s. Nothing was done.", d.name(), link)
@@ -1731,14 +1731,14 @@ func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 			"a person brings it back with a cable, or with the computer and the phone on the same other Wi-Fi network. " +
 			"If nobody is at the computer, as in a scheduled or unattended run, stop waiting: release the phone with phone_release and use another one, or end the task."
 	case lost && inVain:
-		// Pinky's restart did not bring it back, and it does not restart
+		// Automan's restart did not bring it back, and it does not restart
 		// again for it (servicerestart.go).
-		msg += " The phone is still lost, and Pinky's restart of the computer's device service did not bring it back: " +
+		msg += " The phone is still lost, and Automan's restart of the computer's device service did not bring it back: " +
 			"a person brings it back with a cable, or by checking its network. " +
 			"If nobody is at the computer, as in a scheduled or unattended run, stop waiting: release the phone with phone_release and use another one, or end the task."
 	case lost && quiet:
-		// Pinky restarts the service by itself (servicerestart.go).
-		msg += " The phone still waits for the computer's device service, which Pinky restarts by itself without a password, as the person allowed: " +
+		// Automan restarts the service by itself (servicerestart.go).
+		msg += " The phone still waits for the computer's device service, which Automan restarts by itself without a password, as the person allowed: " +
 			"the handoff ends once the phone is back. If it stays lost for minutes, release the phone with phone_release and use another one, or end the task."
 	case lost:
 		// Only a person at the computer can bring the phone back; an agent
@@ -2368,7 +2368,7 @@ func (g *Gateway) readError(l *lease, err error) *Result {
 		defer g.mu.Unlock()
 		if waitingLocked(l.dev) {
 			// Closed meanwhile, as it needs a step again.
-			return setupResultLocked(l.dev, fmt.Sprintf("%s is connected but waits for a step before Pinky can use it.", l.dev.name()))
+			return setupResultLocked(l.dev, fmt.Sprintf("%s is connected but waits for a step before Automan can use it.", l.dev.name()))
 		}
 		return errResult(ErrDeviceOffline, "%s is offline.", l.dev.name())
 	case errors.Is(err, driver.ErrLocked):
@@ -2469,7 +2469,7 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 		g.mu.Lock()
 		left := false
 		if l := d.lease; l != nil && l.bg != nil && sameDevice(l.bg, dev) {
-			g.leaveBackgroundLocked(l, fmt.Sprintf("Pinky cannot read the background display (%v), so the task runs on the phone's own screen.", err))
+			g.leaveBackgroundLocked(l, fmt.Sprintf("Automan cannot read the background display (%v), so the task runs on the phone's own screen.", err))
 			left = true
 		}
 		g.mu.Unlock()
@@ -2542,7 +2542,7 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 // mayCapture reports whether a driver may capture a screen it read, to
 // read its text by OCR (driver.ObserveOptions.MayCapture): not a locked
 // phone, whose lock screen can show any app's notifications, nor an app
-// Pinky cannot name, nor a blocked app, unless the person allowed that app
+// Automan cannot name, nor a blocked app, unless the person allowed that app
 // for the lease's task (the person chose so on 2026-11-08). The picture
 // stays in the driver's memory and is dropped once read: only text and
 // positions come back, which the agent sees only where it sees the screen
@@ -2556,7 +2556,7 @@ func (g *Gateway) mayCapture(d *device, s *screen.Screen) bool {
 		return false
 	}
 	if _, blocked := g.policy.Blocked(s.App); !blocked {
-		return false // an app Pinky cannot name
+		return false // an app Automan cannot name
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -2605,10 +2605,10 @@ func notificationsOnly(evs []screen.Event) []screen.Event {
 // errScreenChanged means the screen changed while a screenshot was taken.
 var errScreenChanged = errors.New("the screen changed while the screenshot was taken")
 
-// errNoAppShot means the read names no app on the screen: Pinky cannot
+// errNoAppShot means the read names no app on the screen: Automan cannot
 // check that it is not a blocked one, so it takes no picture (on a
 // background display, Android may not show an app just started yet).
-var errNoAppShot = errors.New("Pinky cannot tell which app is on the screen yet, and takes no picture of an app it cannot check; observe again in a few seconds")
+var errNoAppShot = errors.New("Automan cannot tell which app is on the screen yet, and takes no picture of an app it cannot check; observe again in a few seconds")
 
 // errLockedShot means the phone is locked: its lock screen can show
 // notifications from blocked apps.
@@ -2711,7 +2711,7 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 	}
 	if rule != "" {
 		res.Rule = rule
-		res.Message = fmt.Sprintf("The foreground app is blocked by the rule %q; Pinky hides its screen. Press home or launch another app.", rule)
+		res.Message = fmt.Sprintf("The foreground app is blocked by the rule %q; Automan hides its screen. Press home or launch another app.", rule)
 	} else if raw.Unsettled {
 		res.Message = unsettledMessage
 	} else if raw.AppHidden {
@@ -2723,27 +2723,27 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 }
 
 // treeTooSlowMessage goes with a read whose element tree the phone did not
-// give in time (screen.Screen.TreeTooSlow): Pinky on the iPhone on a
+// give in time (screen.Screen.TreeTooSlow): Automan on the iPhone on a
 // screen whose tree takes it tens of seconds, such as a long list.
-const treeTooSlowMessage = "Pinky on the iPhone did not give this screen's elements in time (some screens, such as long lists " +
+const treeTooSlowMessage = "Automan on the iPhone did not give this screen's elements in time (some screens, such as long lists " +
 	"in some apps, take it tens of seconds), so this read has no refs: only the app, the lock state and any text OCR read " +
 	"from a picture of the screen. Tap by x and y, ask for a screenshot (phone_observe screenshot: true) to see the screen, " +
 	"or use phone_key (back, home) to leave the page; keys work as usual. For the next few minutes, reads of this app " +
 	"ask the phone for fewer of its elements, or none, so that they come sooner."
 
-// appHiddenMessage goes with a read where the phone gave Pinky's
+// appHiddenMessage goes with a read where the phone gave Automan's
 // accessibility service no window of the app in front, so that the
 // driver named the app from the window manager (screen.Screen.AppHidden,
 // GitHub issue #191).
-const appHiddenMessage = "Android did not give this app's window to Pinky's accessibility service (some phones keep certain apps, " +
-	"such as WeChat on ColorOS, from accessibility services), so Pinky gets none of the app's elements: " +
+const appHiddenMessage = "Android did not give this app's window to Automan's accessibility service (some phones keep certain apps, " +
+	"such as WeChat on ColorOS, from accessibility services), so Automan gets none of the app's elements: " +
 	"this read has only other windows' elements and any text OCR read from a picture of the screen (phone_observe ocr: true). " +
 	"Tap the app by x and y, or ask for a screenshot where the app's rules allow one. " +
 	"If the app has just started, observe again in a few seconds: it may not have shown its window yet."
 
 // unsettledMessage goes with a read whose screen kept changing, so that the
 // driver could read no element tree (screen.Screen.Unsettled).
-const unsettledMessage = "The screen kept changing (an animation or a live page), so Pinky could not read its elements: " +
+const unsettledMessage = "The screen kept changing (an animation or a live page), so Automan could not read its elements: " +
 	"this read has no refs, only the app, lock and keyboard state and any text OCR read from a picture of the screen, " +
 	"which may already be out of date. Tap by x and y, ask for a screenshot (phone_observe screenshot: true) to see the screen, " +
 	"or use phone_key (back, home) to leave the page; keys work as usual."

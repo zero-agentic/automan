@@ -8,12 +8,12 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/ui/demogw"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/ui/demogw"
 )
 
 // TestGatewayAlwaysAllow answers the lunch payment with More options ›
@@ -234,7 +234,7 @@ func TestAlwaysAllowPerAgentAndPhone(t *testing.T) {
 	install := gateway.NeedView{Rule: "Installing from the computer", Agent: "Claude Code", DeviceName: "Pixel 9", App: "Tool"}
 	for n, want := range map[*gateway.NeedView][2]string{
 		&settings: {"Always allow Claude Code to change settings on Pixel 9",
-			"Claude Code no longer asks to change settings on Pixel 9. Pinky still puts them back when each task ends. Change it in Settings."},
+			"Claude Code no longer asks to change settings on Pixel 9. Automan still puts them back when each task ends. Change it in Settings."},
 		&logs: {"Always allow Claude Code to read the logs of Crash Test on Pixel 9",
 			"Claude Code no longer asks to read the logs of Crash Test on Pixel 9. Change it in Settings."},
 		&install: {"Always allow Claude Code to install Tool from this signer on Pixel 9",
@@ -258,7 +258,7 @@ func TestAlwaysAllowPerAgentAndPhone(t *testing.T) {
 		{gateway.Exemption{Rule: "Payments", AppName: "Dinely"}, "Dinely", "", "Ask again about payments in Dinely"},
 		{gateway.Exemption{Rule: "Phone settings", Agent: "Claude Code", DeviceID: "pixel", DeviceName: "Pixel 9"},
 			"Pixel 9", "Claude Code", "Ask again about changing phone settings by Claude Code on Pixel 9"},
-		{gateway.Exemption{Rule: "App logs", AppID: "dev.pinky.crashtest", AppName: "Crash Test", Agent: "Claude Code", DeviceID: "pixel"},
+		{gateway.Exemption{Rule: "App logs", AppID: "dev.automan.crashtest", AppName: "Crash Test", Agent: "Claude Code", DeviceID: "pixel"},
 			"Crash Test", "Claude Code on pixel", "Ask again about reading the logs of Crash Test by Claude Code on pixel"},
 		{gateway.Exemption{Rule: "Installing from the computer", AppID: "com.example.tool", AppName: "Tool", Agent: "Claude Code",
 			DeviceID: "pixel", DeviceName: "Pixel 9", Signer: "ab12cd34ef", SignerName: "Example Dev (ab12cd34)"},

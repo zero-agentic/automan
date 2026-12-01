@@ -201,14 +201,14 @@ func TestGoodbye(t *testing.T) {
 	c := newCache()
 	now := time.Now()
 	types := []string{pairingType}
-	inst := "pinky-SShhWu4UcC._adb-tls-pairing._tcp.local."
+	inst := "automan-SShhWu4UcC._adb-tls-pairing._tcp.local."
 	addMsg(t, c, now, types, response(t,
 		[]rr{{name: pairingType + ".local.", typ: dnsmessage.TypePTR, ttl: 4500, data: inst}},
 		[]rr{
 			{name: inst, typ: dnsmessage.TypeSRV, ttl: 120, flush: true, data: "Android.local.:41997"},
 			{name: "Android.local.", typ: dnsmessage.TypeA, ttl: 120, flush: true, data: "192.168.5.137"},
 		}))
-	if svcs := c.services(now, types); len(svcs) != 1 || svcs[0].Addr() != "192.168.5.137:41997" || svcs[0].Instance != "pinky-SShhWu4UcC" {
+	if svcs := c.services(now, types); len(svcs) != 1 || svcs[0].Addr() != "192.168.5.137:41997" || svcs[0].Instance != "automan-SShhWu4UcC" {
 		t.Fatalf("services = %v", svcs)
 	}
 	// The phone closes the pairing dialog: a goodbye, TTL 0.

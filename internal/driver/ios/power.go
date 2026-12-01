@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Waking and unlocking. The screen's state comes from CoreDevice's display
 // info (the backlight state SpringBoard's BacklightServices reports), the
-// lock state from lockdown (see Locked). Pinky wakes a phone with the Home
+// lock state from lockdown (see Locked). Automan wakes a phone with the Home
 // button only: the side button would lock a phone whose screen is on.
 
 // Backlight states, from BacklightServices.

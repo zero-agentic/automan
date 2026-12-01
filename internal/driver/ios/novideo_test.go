@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // fakeStream is a stream fed by hand: what the receive loop would pass on.
@@ -79,7 +79,7 @@ func TestNoVideoRTCPOnly(t *testing.T) {
 }
 
 // Packets whose payload is neither HEVC nor H.264 (the forbidden bit set):
-// Pinky cannot read the stream at all.
+// Automan cannot read the stream at all.
 func TestNoVideoUnreadable(t *testing.T) {
 	f := newFakeStream(t)
 	for i := range 4 {
@@ -96,7 +96,7 @@ func TestNoVideoUnreadable(t *testing.T) {
 	}
 }
 
-// Frames come, but never a key frame: Pinky passes them over and asks for
+// Frames come, but never a key frame: Automan passes them over and asks for
 // one.
 func TestNoVideoNoKeyFrame(t *testing.T) {
 	f := newFakeStream(t)
@@ -129,7 +129,7 @@ func TestNoVideoKeyFrameWithoutConfig(t *testing.T) {
 	}
 }
 
-// An SPS Pinky cannot read leaves the picture without a size.
+// An SPS Automan cannot read leaves the picture without a size.
 func TestNoVideoBadSPS(t *testing.T) {
 	f := newFakeStream(t)
 	f.rtp(100, false, 0, hevcParams(hevcNAL(hevcSPS, 0xFF)))

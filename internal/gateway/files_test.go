@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func writeLocal(t *testing.T, dir, rel, data string, mtime time.Time) {
@@ -85,7 +85,7 @@ func TestPhoneFilesListAndPull(t *testing.T) {
 			texts = append(texts, st.Text)
 		}
 	}
-	if len(texts) < 2 || texts[0] != "Listed the phone's Pinky folder (2 files)" || texts[1] != "Copied 1 file from the phone: notes/todo.txt" {
+	if len(texts) < 2 || texts[0] != "Listed the phone's Automan folder (2 files)" || texts[1] != "Copied 1 file from the phone: notes/todo.txt" {
 		t.Fatalf("steps %q", texts)
 	}
 }
@@ -124,7 +124,7 @@ func TestPhoneFilesPullReplacesLinks(t *testing.T) {
 func TestPhoneFilesNamesWithSpaces(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		// Windows drops spaces at the end of a name, so "notes.txt " is
-		// "notes.txt" there whatever Pinky does.
+		// "notes.txt" there whatever Automan does.
 		t.Skip("Windows has no names that end with a space")
 	}
 	ctx := context.Background()
@@ -243,24 +243,24 @@ func TestPhoneFilesReadOnly(t *testing.T) {
 	}
 }
 
-// A phone without a Pinky folder lists its folder on the computer, where
+// A phone without a Automan folder lists its folder on the computer, where
 // apps to install go, and copies nothing to or from the phone.
-func TestPhoneFilesWithoutPinkyFolder(t *testing.T) {
+func TestPhoneFilesWithoutAutomanFolder(t *testing.T) {
 	ctx := context.Background()
 	g := newIPhoneGateway(t)
 	s, _ := connect(t, g, "Files")
 	res := s.Files(ctx, FilesRequest{})
-	if res.Status != StatusSettled || len(res.Files) != 0 || !strings.Contains(res.Message, "iPhone 17 has no Pinky folder") {
+	if res.Status != StatusSettled || len(res.Files) != 0 || !strings.Contains(res.Message, "iPhone 17 has no Automan folder") {
 		t.Fatalf("list: %+v", res)
 	}
 	for _, action := range []string{"pull", "push"} {
-		if res := s.Files(ctx, FilesRequest{Action: action, Paths: []string{"a.txt"}}); res.Error != ErrUnsupported || !strings.Contains(res.Message, "no Pinky folder") {
+		if res := s.Files(ctx, FilesRequest{Action: action, Paths: []string{"a.txt"}}); res.Error != ErrUnsupported || !strings.Contains(res.Message, "no Automan folder") {
 			t.Fatalf("%s: %+v", action, res)
 		}
 	}
 }
 
-// The demo's Android phones have a Pinky folder and background displays,
+// The demo's Android phones have a Automan folder and background displays,
 // as real ones do.
 func TestDemoAndroidFeatures(t *testing.T) {
 	ctx := context.Background()

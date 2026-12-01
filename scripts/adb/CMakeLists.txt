@@ -15,10 +15,10 @@
 # the folder with AOSP's adb_api.h and AdbWinApi.def.
 #
 # Without mDNS (android-tools' ANDROID_TOOLS_ADB_ENABLE_MDNS, which needs
-# Rust): Pinky looks for the phones on the network itself and pairs and
+# Rust): Automan looks for the phones on the network itself and pairs and
 # connects by address.
 cmake_minimum_required(VERSION 3.22)
-project(pinky-adb C CXX)
+project(automan-adb C CXX)
 
 foreach(v VENDOR PROTOBUF PROTOC BROTLI_SRC LZ4_SRC ZSTD_SRC)
 	if(NOT ${v})
@@ -31,9 +31,9 @@ endif()
 if(NOT APPLE AND NOT ZLIB_SRC)
 	message(FATAL_ERROR "set -DZLIB_SRC")
 endif()
-# The version adb reports ("Version 37.0.0p1-pinky") and the vendor.
+# The version adb reports ("Version 37.0.0p1-automan") and the vendor.
 set(ADB_VERSION "" CACHE STRING "the android-tools version")
-set(ADB_VENDOR pinky)
+set(ADB_VENDOR automan)
 
 set(V ${VENDOR})
 

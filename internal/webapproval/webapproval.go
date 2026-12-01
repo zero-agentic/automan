@@ -1,4 +1,4 @@
-// Package webapproval lets the person answer Pinky's approvals in a web
+// Package webapproval lets the person answer Automan's approvals in a web
 // browser on their phone, away from the computer: a page served next to
 // the web mirror (internal/webmirror), reached through `tailscale serve`.
 // docs/notes/remote-approvals.md has the design and the threat model.
@@ -7,22 +7,22 @@
 // the person who owns this computer, and still proves nothing by that
 // alone: a process on this computer can send any header to 127.0.0.1.
 // What lets a browser answer is a passkey made on the person's phone,
-// which the person adds by clicking Allow in Pinky's window after
+// which the person adds by clicking Allow in Automan's window after
 // comparing a code the phone shows; every answer is a fresh challenge
 // that names the approval and the decision, signed by that passkey with
 // the person verified (Face ID, a fingerprint, the phone's passcode). An
 // agent on this computer has no such passkey. When the person says the
-// browser runs on a phone Pinky drives, its answers are refused while an
+// browser runs on a phone Automan drives, its answers are refused while an
 // agent uses that phone: whoever drives it could tap Allow while the
 // person glances at the screen.
 //
 // Everything lives in memory only: the links that add a phone, the
 // requests waiting for the person, the phones added and their session
-// tokens. Quitting Pinky or turning the feature off forgets them.
+// tokens. Quitting Automan or turning the feature off forgets them.
 //
 // It reaches the gateway through Source, which has Needs and Decide only,
 // and answers only what docs/notes/remote-approvals.md lists, with Allow
-// once or Deny; the rest stays in Pinky's window.
+// once or Deny; the rest stays in Automan's window.
 package webapproval
 
 import (
@@ -47,9 +47,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // MaxPhones is how many phones may answer approvals at once.
@@ -108,14 +108,14 @@ const (
 var (
 	ErrGone    = errors.New("this request is gone")
 	ErrTooMany = fmt.Errorf("at most %d phones can answer approvals; remove one first", MaxPhones)
-	// ErrNoDevice is a phone Pinky does not know.
+	// ErrNoDevice is a phone Automan does not know.
 	ErrNoDevice = errors.New("no such phone")
 )
 
 // Request is a browser that asks to answer approvals, waiting for the
-// person to compare its code and allow it in Pinky's window.
+// person to compare its code and allow it in Automan's window.
 type Request struct {
-	// ID names the request in Pinky's window. It is not a secret: what
+	// ID names the request in Automan's window. It is not a secret: what
 	// the page holds to finish adding itself is another value.
 	ID      string
 	Login   string // the tailnet login `tailscale serve` named
@@ -129,7 +129,7 @@ type Phone struct {
 	ID      string
 	Login   string
 	Browser string
-	// Device is the id of the phone connected to Pinky that this browser
+	// Device is the id of the phone connected to Automan that this browser
 	// runs on, as the person said when they allowed it; "" when it runs
 	// on another device. Its answers are refused while an agent uses that
 	// phone.
@@ -292,9 +292,9 @@ func (s *Server) pairByIDLocked(id string) *pairing {
 	return nil
 }
 
-// Allow adds the browser of a request; Pinky's window calls it when the
-// person clicks Allow, with the phone connected to Pinky the browser runs
-// on ("" for another device; ErrNoDevice for a phone Pinky does not know).
+// Allow adds the browser of a request; Automan's window calls it when the
+// person clicks Allow, with the phone connected to Automan the browser runs
+// on ("" for another device; ErrNoDevice for a phone Automan does not know).
 // It is the only way a phone is added.
 func (s *Server) Allow(id, device string) error {
 	if device != "" && !s.knownDevice(device) {
@@ -418,7 +418,7 @@ func Answerable(n gateway.NeedView) bool {
 		n.DeviceID != "" && !n.Unblock
 }
 
-// knownDevice reports whether a phone is connected to Pinky, or was.
+// knownDevice reports whether a phone is connected to Automan, or was.
 func (s *Server) knownDevice(id string) bool {
 	for _, d := range s.opt.Source.Devices() {
 		if d.Info.ID == id {
@@ -431,7 +431,7 @@ func (s *Server) knownDevice(id string) bool {
 // lease says whether an agent uses the phone the browser runs on, or did
 // within leaseCooldown, and the phone's LeaseGen. Then whoever drives it
 // could open the page and tap Allow, and a glance at the phone could pass
-// Face ID, so its answers are refused. A phone Pinky no longer knows is
+// Face ID, so its answers are refused. A phone Automan no longer knows is
 // busy too.
 func (s *Server) lease(p *phone) (gen uint64, busy bool) {
 	if p.Device == "" {
@@ -616,7 +616,7 @@ func readJSON(r *http.Request, v any) error {
 
 // The pairing: the page sends the link's token (begin), makes a passkey
 // and sends its public key (finish), then asks until the person allowed or
-// denied it in Pinky's window (status). Begin gives the page a secret
+// denied it in Automan's window (status). Begin gives the page a secret
 // that finish needs; finish gives it a second one that status needs, so
 // only the page that made the passkey picks up the session.
 

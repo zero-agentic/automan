@@ -120,7 +120,7 @@ func (s *Session) SharedSecret() []byte { return s.secret }
 
 // Tunnel asks the phone for a TCP tunnel listener, dials it with dial and
 // returns the TLS-PSK stream on it. The stream starts with the CDTunnel
-// exchange (Pinky's internal/driver/ios does that part).
+// exchange (Automan's internal/driver/ios does that part).
 func (s *Session) Tunnel(ctx context.Context, dial func(ctx context.Context, port int) (net.Conn, error)) (net.Conn, error) {
 	clear := s.deadline(ctx)
 	port, err := s.CreateListener()
@@ -306,8 +306,8 @@ func (s *Session) writePairing(kind string, data []byte, newSession bool) error 
 	})
 }
 
-// hostName is what Pinky calls itself to the phone.
-const hostName = "Pinky standalone"
+// hostName is what Automan calls itself to the phone.
+const hostName = "Automan standalone"
 
 // readPairing reads the next pairing message. Other events before it (the
 // phone waiting for consent) are skipped; a rejection is an error.

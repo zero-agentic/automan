@@ -20,7 +20,7 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// Owner and the only access entry: the user. An elevated Pinky would
+	// Owner and the only access entry: the user. An elevated Automan would
 	// otherwise own the pipe as Administrators, and clients check the owner.
 	sd := "O:" + sid.String() + "D:P(A;;GA;;;" + sid.String() + ")"
 	path := d.Socket()
@@ -38,13 +38,13 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// A socket file an older Pinky left behind would only slow clients down.
+	// A socket file an older Automan left behind would only slow clients down.
 	_ = os.Remove(d.unixSocket())
 	return ln, func() {}, nil
 }
 
 // dialSocket connects to the named pipe, and, when no gateway listens
-// there, to the Unix socket an older Pinky listens on, so that clients of
+// there, to the Unix socket an older Automan listens on, so that clients of
 // this version still reach (and can quit) a gateway that was started before
 // an update.
 func dialSocket(d Dirs, timeout time.Duration) (net.Conn, error) {
@@ -84,7 +84,7 @@ func checkPipeOwner(c net.Conn) error {
 		return err
 	}
 	if !owner.Equals(me) {
-		return fmt.Errorf("the Pinky pipe %s belongs to another user (%s)", c.RemoteAddr(), owner)
+		return fmt.Errorf("the Automan pipe %s belongs to another user (%s)", c.RemoteAddr(), owner)
 	}
 	return nil
 }

@@ -3,11 +3,11 @@ package ui
 import (
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Pausing Pinky's connection to a phone: Pause connection in the ⋯ menu
+// Pausing Automan's connection to a phone: Pause connection in the ⋯ menu
 // under its mirror and in its right-click menus. A paused phone stays in
 // the list, offline, with a page that resumes it; its right-click menus
 // say Resume connection. Plugging it in by cable resumes it too (the
@@ -26,7 +26,7 @@ func (a *app) canPause() bool {
 	return ok
 }
 
-// setPaused pauses or resumes Pinky's connection to the phone.
+// setPaused pauses or resumes Automan's connection to the phone.
 func (a *app) setPaused(d gateway.DeviceView, paused bool) {
 	pp, ok := a.api.(phonePauser)
 	if !ok {

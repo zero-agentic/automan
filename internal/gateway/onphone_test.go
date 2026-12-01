@@ -7,13 +7,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// claimDev is a demo phone whose reads and taps fail as Pinky for
-// Android's companion makes them fail while Pinky on the phone holds the
+// claimDev is a demo phone whose reads and taps fail as Automan for
+// Android's companion makes them fail while Automan on the phone holds the
 // phone (busy) or after the person pressed Stop on the phone (stopped).
 type claimDev struct {
 	*demo.Device
@@ -74,7 +74,7 @@ func statusLineOf(t *testing.T, g *Gateway) (DeviceStatus, string) {
 	return ds[0].Status, ds[0].StatusLine
 }
 
-// While Pinky on the phone runs a task, the agent's calls return
+// While Automan on the phone runs a task, the agent's calls return
 // device_busy naming that task, nothing is done, and the phone shows busy
 // until a read goes through again.
 func TestBusyOnPhone(t *testing.T) {
@@ -84,7 +84,7 @@ func TestBusyOnPhone(t *testing.T) {
 
 	dev.set(&driver.BusyError{By: "phone", Task: "Water the plants"}, false)
 	res := s.Observe(ctx, ObserveRequest{})
-	if res.Error != ErrDeviceBusy || !strings.Contains(res.Message, "Pinky on the phone") || !strings.Contains(res.Message, "Water the plants") || !strings.Contains(res.Message, "Nothing was done") {
+	if res.Error != ErrDeviceBusy || !strings.Contains(res.Message, "Automan on the phone") || !strings.Contains(res.Message, "Water the plants") || !strings.Contains(res.Message, "Nothing was done") {
 		t.Fatalf("a read while the phone is busy: %q %q", res.Error, res.Message)
 	}
 	if st, line := statusLineOf(t, g); st != DeviceWorking || line != busyLinePhone {
@@ -139,7 +139,7 @@ func TestBusyAtConnect(t *testing.T) {
 }
 
 // Stop on the phone's pill ends the agent's task as stopped by the
-// person, as Stop in Pinky does: the call says so, the task reads
+// person, as Stop in Automan does: the call says so, the task reads
 // stopped, and the session may not take the phone again.
 func TestStoppedOnPhone(t *testing.T) {
 	ctx := context.Background()

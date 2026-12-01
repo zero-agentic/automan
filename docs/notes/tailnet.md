@@ -4,13 +4,13 @@ On macOS, the Tailscale app binary also provides the CLI. With Tailscale
 1.104.5, running `status --json` in a minimal desktop environment without
 terminal variables printed `The Tailscale GUI failed to start: The operation
 couldn’t be completed. (Tailscale.CLIError error 3.)` and exited successfully.
-Pinky then reported `tailscale status: invalid character 'T' looking for
+Automan then reported `tailscale status: invalid character 'T' looking for
 beginning of value`. Adding `TERM=dumb` to the same environment returned valid
 JSON with `BackendState: Running`.
 
 `runCommand` now supplies `TERM=dumb` on macOS when TERM is unset or empty.
 This applies to both status and serve status, preserves an existing TERM and
-the inherited environment, and does not change Pinky's own environment or
+the inherited environment, and does not change Automan's own environment or
 commands on other operating systems. `TestRunCommandTerminal` checks the
 actual child environment without a shell that could supply its own TERM.
 Run it with `go test ./internal/tailnet`.
@@ -22,7 +22,7 @@ pairing or reaching a particular remote phone.
 # Tailnet address entered by hand
 
 Some computers reach the tailnet without Tailscale's own app, for example
-through a proxy with a Tailscale outbound (sing-box). Pinky then has no
+through a proxy with a Tailscale outbound (sing-box). Automan then has no
 `tailscale status` to read, so **Use away from home** (Settings › Phones)
 offers **Enter address…** next to "Needs Tailscale on this computer" for a
 connected Android phone. The usual way, with Tailscale on the computer, is
@@ -45,10 +45,10 @@ takes the address only when all of these hold:
    are refused (`driver.ErrAddrNotOnPhone`). In the userspace case nothing
    on the phone names its tailnet address, so check 3 alone tells this
    phone from another device there.
-3. What answers there carries Pinky's mark for this phone (`identity.go`):
+3. What answers there carries Automan's mark for this phone (`identity.go`):
    the phone is marked first over the cable (or must pass the usual Wi-Fi
    check), and `sameAs` reads the mark back over the new connection without
-   ever writing one (`driver.ErrNotThePhone`). It needs Pinky's phone checks
+   ever writing one (`driver.ErrNotThePhone`). It needs Automan's phone checks
    (`Config.VerifyWiFi`).
 4. A TCP probe of port 5555, not Tailscale's view of the phone, says whether
    this computer reaches it, before the adb server is asked to connect
@@ -58,7 +58,7 @@ takes the address only when all of these hold:
 Any failure disconnects the address and, when adb listened only for this,
 runs `usb:` again. The kept phone has `manual: true` in
 `network-phones.json`; `driver.Away.Manual` reports it, and **Turn on again**
-reuses the address. Pinky can't see how the computer routes traffic to the
+reuses the address. Automan can't see how the computer routes traffic to the
 address, and adb's own connection is not encrypted, so the dialog and the
 row say the connection is only as private as the person's own route to the
 tailnet.

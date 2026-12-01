@@ -17,11 +17,11 @@ import (
 )
 
 // The test binary is also a fake adb, for StartServer: with
-// PINKY_FAKE_ADB=1 it answers `adb version` with PINKY_FAKE_ADB_VERSION,
+// AUTOMAN_FAKE_ADB=1 it answers `adb version` with AUTOMAN_FAKE_ADB_VERSION,
 // and `adb -L tcp:<port> fork-server server --reply-fd N` listens on that
 // port, replies OK on N and answers host:version and host:kill.
 func TestMain(m *testing.M) {
-	if os.Getenv("PINKY_FAKE_ADB") == "1" {
+	if os.Getenv("AUTOMAN_FAKE_ADB") == "1" {
 		fakeADBMain(os.Args[1:])
 		return
 	}
@@ -30,9 +30,9 @@ func TestMain(m *testing.M) {
 
 func fakeADBMain(args []string) {
 	switch {
-	case len(args) == 2 && args[0] == "pinky-hold":
+	case len(args) == 2 && args[0] == "automan-hold":
 		// Another program connected to the server, as Android Studio
-		// stays (TestStopPinkyADB): it holds a connection until the
+		// stays (TestStopAutomanADB): it holds a connection until the
 		// server or the test ends it.
 		c, err := net.Dial("tcp", args[1])
 		if err != nil {
@@ -44,7 +44,7 @@ func fakeADBMain(args []string) {
 		os.Exit(0)
 	case len(args) == 1 && args[0] == "version":
 		fmt.Println("Android Debug Bridge version 1.0.41")
-		fmt.Println("Version " + os.Getenv("PINKY_FAKE_ADB_VERSION"))
+		fmt.Println("Version " + os.Getenv("AUTOMAN_FAKE_ADB_VERSION"))
 		fmt.Println("Installed as " + os.Args[0])
 		os.Exit(0)
 	case len(args) == 6 && args[0] == "-L" && strings.HasPrefix(args[1], "tcp:") &&
@@ -84,7 +84,7 @@ func fakeADBMain(args []string) {
 				case "host:kill":
 					io.WriteString(c, "OKAY")
 					os.Exit(0)
-				case "host:pinky-autoconnect":
+				case "host:automan-autoconnect":
 					// The server's ADB_MDNS_AUTO_CONNECT, for
 					// TestStartServerNoAutoConnect.
 					v, ok := os.LookupEnv("ADB_MDNS_AUTO_CONNECT")
@@ -146,12 +146,12 @@ func TestToolsOrder(t *testing.T) {
 	home := j("/", "Users", "pat")
 	sdk := j("/", "sdk")
 	defaultSDK := j(home, "Library", "Android", "sdk", "platform-tools", "adb")
-	pinkyExe := j("/", "Applications", "Pinky.app", "Contents", "MacOS", "Pinky")
-	pinky := j("/", "Applications", "Pinky.app", "Contents", "Helpers", "adb")
+	automanExe := j("/", "Applications", "Automan.app", "Contents", "MacOS", "Automan")
+	automan := j("/", "Applications", "Automan.app", "Contents", "Helpers", "adb")
 	e := fakeEnv("darwin",
-		[]string{j(sdk, "platform-tools", "adb"), defaultSDK, "/opt/homebrew/bin/adb", "/usr/local/bin/adb", j("/", "bin2", "adb"), pinky},
+		[]string{j(sdk, "platform-tools", "adb"), defaultSDK, "/opt/homebrew/bin/adb", "/usr/local/bin/adb", j("/", "bin2", "adb"), automan},
 		map[string]string{"ANDROID_HOME": sdk, "PATH": "/usr/bin:/opt/homebrew/bin:relative:" + j("/", "bin2")},
-		home, pinkyExe,
+		home, automanExe,
 		// The adb on PATH is the SDK's, linked.
 		map[string]string{j("/", "bin2", "adb"): j(sdk, "platform-tools", "adb")})
 	want := strings.Join([]string{
@@ -159,43 +159,43 @@ func TestToolsOrder(t *testing.T) {
 		FromSDK + "=" + defaultSDK,
 		FromHomebrew + "=/opt/homebrew/bin/adb",
 		FromHomebrew + "=/usr/local/bin/adb",
-		FromPinky + "=" + pinky,
+		FromAutoman + "=" + automan,
 	}, "\n") + "\n"
 	if got := toolList(e.tools()); got != want {
 		t.Errorf("macOS:\n%s\nwant\n%s", got, want)
 	}
 
-	// Without any adb but Pinky's.
-	e = fakeEnv("darwin", []string{pinky}, map[string]string{"PATH": "/usr/bin:/bin"}, home, pinkyExe, nil)
-	if got := toolList(e.tools()); got != FromPinky+"="+pinky+"\n" {
-		t.Errorf("macOS, Pinky's only: %s", got)
+	// Without any adb but Automan's.
+	e = fakeEnv("darwin", []string{automan}, map[string]string{"PATH": "/usr/bin:/bin"}, home, automanExe, nil)
+	if got := toolList(e.tools()); got != FromAutoman+"="+automan+"\n" {
+		t.Errorf("macOS, Automan's only: %s", got)
 	}
 
-	// PINKY_ADB names the only one.
-	e = fakeEnv("darwin", []string{pinky, "/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "/elsewhere/adb"}, home, pinkyExe, nil)
+	// AUTOMAN_ADB names the only one.
+	e = fakeEnv("darwin", []string{automan, "/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "/elsewhere/adb"}, home, automanExe, nil)
 	if got := toolList(e.tools()); got != FromEnv+"=/elsewhere/adb\n" {
-		t.Errorf("PINKY_ADB: %s", got)
+		t.Errorf("AUTOMAN_ADB: %s", got)
 	}
-	e = fakeEnv("darwin", []string{pinky, "/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "pinky"}, home, pinkyExe, nil)
-	if got := toolList(e.tools()); got != FromPinky+"="+pinky+"\n" {
-		t.Errorf("PINKY_ADB=pinky: %s", got)
+	e = fakeEnv("darwin", []string{automan, "/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "automan"}, home, automanExe, nil)
+	if got := toolList(e.tools()); got != FromAutoman+"="+automan+"\n" {
+		t.Errorf("AUTOMAN_ADB=automan: %s", got)
 	}
-	e = fakeEnv("darwin", []string{"/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "pinky"}, home, j("/", "build", "pinky"), nil)
+	e = fakeEnv("darwin", []string{"/opt/homebrew/bin/adb"}, map[string]string{EnvADB: "automan"}, home, j("/", "build", "automan"), nil)
 	if got := e.tools(); len(got) != 0 {
-		t.Errorf("PINKY_ADB=pinky in a build without it: %v", got)
+		t.Errorf("AUTOMAN_ADB=automan in a build without it: %v", got)
 	}
 
-	// Linux: the SDK, Linuxbrew, the package's /usr/bin/adb, Pinky's.
+	// Linux: the SDK, Linuxbrew, the package's /usr/bin/adb, Automan's.
 	home = j("/", "home", "pat")
 	e = fakeEnv("linux",
-		[]string{j(home, "Android", "Sdk", "platform-tools", "adb"), "/home/linuxbrew/.linuxbrew/bin/adb", "/usr/bin/adb", "/opt/pinky/adb"},
+		[]string{j(home, "Android", "Sdk", "platform-tools", "adb"), "/home/linuxbrew/.linuxbrew/bin/adb", "/usr/bin/adb", "/opt/automan/adb"},
 		map[string]string{"PATH": "/usr/local/bin:/usr/bin"},
-		home, "/opt/pinky/pinky", nil)
+		home, "/opt/automan/automan", nil)
 	want = strings.Join([]string{
 		FromSDK + "=" + j(home, "Android", "Sdk", "platform-tools", "adb"),
 		FromHomebrew + "=/home/linuxbrew/.linuxbrew/bin/adb",
 		FromPath + "=/usr/bin/adb",
-		FromPinky + "=/opt/pinky/adb",
+		FromAutoman + "=/opt/automan/adb",
 	}, "\n") + "\n"
 	if got := toolList(e.tools()); got != want {
 		t.Errorf("Linux:\n%s\nwant\n%s", got, want)
@@ -211,7 +211,7 @@ func TestParseToolVersion(t *testing.T) {
 		err    bool
 	}{
 		{"Android Debug Bridge version 1.0.41\nVersion 37.0.0-14910828\nInstalled as /x/adb\nRunning on Darwin 27.2.0 (arm64)\n", 41, "37.0.0-14910828", true, false},
-		{"Android Debug Bridge version 1.0.41\r\nVersion 37.0.0p1-pinky\r\n", 41, "37.0.0p1-pinky", true, false},
+		{"Android Debug Bridge version 1.0.41\r\nVersion 37.0.0p1-automan\r\n", 41, "37.0.0p1-automan", true, false},
 		{"Android Debug Bridge version 1.0.41\nVersion 30.0.0-6374843\n", 41, "30.0.0-6374843", true, false},
 		{"Android Debug Bridge version 1.0.41\nVersion 29.0.6-debian\n", 41, "29.0.6-debian", false, false},
 		{"Android Debug Bridge version 1.0.39\nRevision debian\n", 39, "", false, false},
@@ -229,24 +229,24 @@ func TestParseToolVersion(t *testing.T) {
 	}
 }
 
-// writeFiles writes Pinky's own adb files into dir, with content that
+// writeFiles writes Automan's own adb files into dir, with content that
 // differs by tag.
 func writeFiles(t *testing.T, dir, tag string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range pinkyFiles(runtime.GOOS) {
+	for _, f := range automanFiles(runtime.GOOS) {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte(f+" "+tag), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return filepath.Join(dir, pinkyFiles(runtime.GOOS)[0])
+	return filepath.Join(dir, automanFiles(runtime.GOOS)[0])
 }
 
 func TestStage(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("PINKY_HOME", home)
+	t.Setenv("AUTOMAN_HOME", home)
 	src := writeFiles(t, filepath.Join(t.TempDir(), "app"), "one")
 	got, err := stage(src)
 	if err != nil {
@@ -256,7 +256,7 @@ func TestStage(t *testing.T) {
 	if filepath.Dir(filepath.Dir(got)) != base || filepath.Base(got) != filepath.Base(src) {
 		t.Fatalf("staged at %s, want a folder of %s", got, base)
 	}
-	for _, f := range pinkyFiles(runtime.GOOS) {
+	for _, f := range automanFiles(runtime.GOOS) {
 		b, err := os.ReadFile(filepath.Join(filepath.Dir(got), f))
 		if err != nil || string(b) != f+" one" {
 			t.Errorf("%s: %q %v", f, b, err)
@@ -290,7 +290,7 @@ func TestStage(t *testing.T) {
 	if _, err := stage(src2); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(got2); string(b) != pinkyFiles(runtime.GOOS)[0]+" two" {
+	if b, _ := os.ReadFile(got2); string(b) != automanFiles(runtime.GOOS)[0]+" two" {
 		t.Errorf("not repaired: %q", b)
 	}
 	// Windows: the DLLs must be there.
@@ -316,33 +316,33 @@ func fakeADB(t *testing.T, dir string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	name := pinkyFiles(runtime.GOOS)[0]
+	name := automanFiles(runtime.GOOS)[0]
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, b, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range pinkyFiles(runtime.GOOS)[1:] {
+	for _, f := range automanFiles(runtime.GOOS)[1:] {
 		os.WriteFile(filepath.Join(dir, f), []byte(f), 0o644)
 	}
 	return p
 }
 
 func TestCheck(t *testing.T) {
-	t.Setenv("PINKY_HOME", t.TempDir())
-	t.Setenv("PINKY_FAKE_ADB", "1")
+	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	t.Setenv("AUTOMAN_FAKE_ADB", "1")
 	ctx := context.Background()
 	adb := fakeADB(t, filepath.Join(t.TempDir(), "Helpers"))
 
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "37.0.0p1-pinky")
-	got, err := check(ctx, Tool{Path: adb, Source: FromPinky})
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0p1-automan")
+	got, err := check(ctx, Tool{Path: adb, Source: FromAutoman})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != "37.0.0p1-pinky" || !strings.HasPrefix(got.Path, filepath.Join(os.Getenv("PINKY_HOME"), "cache", "adb")) {
-		t.Errorf("Pinky's: %+v", got)
+	if got.Version != "37.0.0p1-automan" || !strings.HasPrefix(got.Path, filepath.Join(os.Getenv("AUTOMAN_HOME"), "cache", "adb")) {
+		t.Errorf("Automan's: %+v", got)
 	}
 
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "29.0.6-debian")
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "29.0.6-debian")
 	if _, err := check(ctx, Tool{Path: adb, Source: FromPath}); !errors.Is(err, errOld) {
 		t.Errorf("an old adb: %v", err)
 	}
@@ -352,7 +352,7 @@ func TestCheck(t *testing.T) {
 		t.Errorf("the old adb as the last resort: %+v %v", got, err)
 	}
 	if got, err := check(ctx, Tool{Path: adb, Source: FromEnv}); err != nil || got.Version != "29.0.6-debian" {
-		t.Errorf("an old adb that PINKY_ADB names: %+v %v", got, err)
+		t.Errorf("an old adb that AUTOMAN_ADB names: %+v %v", got, err)
 	}
 	if _, err := check(ctx, Tool{Path: filepath.Join(t.TempDir(), "missing"), Source: FromPath}); err == nil {
 		t.Errorf("a missing adb passed")
@@ -374,9 +374,9 @@ func TestStartServer(t *testing.T) {
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
-	t.Setenv("PINKY_HOME", t.TempDir())
-	t.Setenv("PINKY_FAKE_ADB", "1")
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "37.0.0-fake")
+	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	t.Setenv("AUTOMAN_FAKE_ADB", "1")
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0-fake")
 	adb := fakeADB(t, t.TempDir())
 	t.Setenv(EnvADB, adb)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -423,8 +423,8 @@ func TestStartServer(t *testing.T) {
 func TestStartServerNoAutoConnect(t *testing.T) {
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
-	t.Setenv("PINKY_FAKE_ADB", "1")
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "37.0.0-fake")
+	t.Setenv("AUTOMAN_FAKE_ADB", "1")
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0-fake")
 	t.Setenv("ADB_MDNS_AUTO_CONNECT", "adb-tls-connect")
 	adb := fakeADB(t, t.TempDir())
 	t.Setenv(EnvADB, adb)
@@ -441,7 +441,7 @@ func TestStartServerNoAutoConnect(t *testing.T) {
 			cancel()
 			t.Fatal(err)
 		}
-		got, err := (&Client{}).query(ctx, "host:pinky-autoconnect")
+		got, err := (&Client{}).query(ctx, "host:automan-autoconnect")
 		cancel()
 		if conn, err := net.Dial("tcp", ServerAddr()); err == nil {
 			writeRequest(conn, "host:kill")
@@ -467,8 +467,8 @@ func TestStartServerOld(t *testing.T) {
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
-	t.Setenv("PINKY_FAKE_ADB", "1")
-	t.Setenv("PINKY_FAKE_ADB_VERSION", "29.0.6-debian")
+	t.Setenv("AUTOMAN_FAKE_ADB", "1")
+	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "29.0.6-debian")
 	old := fakeADB(t, t.TempDir())
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -501,8 +501,8 @@ func TestStartServerNone(t *testing.T) {
 	}
 }
 
-// testToolsWindows: the SDK in LOCALAPPDATA, PATH, Pinky's next to
-// Pinky.exe, in this computer's paths.
+// testToolsWindows: the SDK in LOCALAPPDATA, PATH, Automan's next to
+// Automan.exe, in this computer's paths.
 func testToolsWindows(t *testing.T) {
 	j := filepath.Join
 	root := "/"
@@ -510,16 +510,16 @@ func testToolsWindows(t *testing.T) {
 		root = `C:\`
 	}
 	local := j(root, "AppData", "Local")
-	winExe := j(root, "Programs", "Pinky", "Pinky.exe")
+	winExe := j(root, "Programs", "Automan", "Automan.exe")
 	e := fakeEnv("windows",
-		[]string{j(local, "Android", "Sdk", "platform-tools", "adb.exe"), j(root, "scoop", "shims", "adb.exe"), j(root, "Programs", "Pinky", "adb.exe")},
-		map[string]string{"LOCALAPPDATA": local, "PATH": j(root, "scoop", "shims") + string(filepath.ListSeparator) + j(root, "Programs", "Pinky")},
+		[]string{j(local, "Android", "Sdk", "platform-tools", "adb.exe"), j(root, "scoop", "shims", "adb.exe"), j(root, "Programs", "Automan", "adb.exe")},
+		map[string]string{"LOCALAPPDATA": local, "PATH": j(root, "scoop", "shims") + string(filepath.ListSeparator) + j(root, "Programs", "Automan")},
 		j(root, "Users", "pat"), winExe, nil)
 	want := strings.Join([]string{
 		FromSDK + "=" + j(local, "Android", "Sdk", "platform-tools", "adb.exe"),
 		FromPath + "=" + j(root, "scoop", "shims", "adb.exe"),
-		// Pinky's own folder is on PATH: still Pinky's, and last.
-		FromPinky + "=" + j(root, "Programs", "Pinky", "adb.exe"),
+		// Automan's own folder is on PATH: still Automan's, and last.
+		FromAutoman + "=" + j(root, "Programs", "Automan", "adb.exe"),
 	}, "\n") + "\n"
 	if got := toolList(e.tools()); got != want {
 		t.Errorf("Windows:\n%s\nwant\n%s", got, want)

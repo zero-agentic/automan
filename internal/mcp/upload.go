@@ -14,10 +14,10 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// phone_files upload hands Pinky a file for the phone's local folder, for
+// phone_files upload hands Automan a file for the phone's local folder, for
 // agents that cannot write there themselves: on another computer, over
 // HTTP. The bytes come in the call (content, base64), which suits small
 // files and agents that call tools from code; a model would have to write
@@ -39,10 +39,10 @@ const UploadPath = "/upload/"
 // uploadTTL is how long an upload link works. It works once.
 const uploadTTL = 10 * time.Minute
 
-// linkBaseHeader carries the scheme and host an HTTP agent reached Pinky
+// linkBaseHeader carries the scheme and host an HTTP agent reached Automan
 // at to the tools, for upload links. HTTP.ServeHTTP sets it on every
 // request, over what the agent sent.
-const linkBaseHeader = "X-Pinky-Link-Base"
+const linkBaseHeader = "X-Automan-Link-Base"
 
 // uploadLink is an upload a link stands for: one file, for one phone,
 // from one session.
@@ -141,17 +141,17 @@ func (s *Server) newUploadLink(ctx context.Context, req *sdk.CallToolRequest, gs
 	s.uploads[token] = &uploadLink{gs: gs, device: res.Device, path: name, replace: fr.Replace, expires: now.Add(uploadTTL)}
 	s.mu.Unlock()
 
-	url, where := UploadPath+token, " at the address you reach Pinky's /mcp at"
+	url, where := UploadPath+token, " at the address you reach Automan's /mcp at"
 	if req.Extra != nil {
 		if base := req.Extra.Header.Get(linkBaseHeader); base != "" {
-			// Through a tunnel or proxy, this may be Pinky's own address.
-			url, where = base+UploadPath+token, " (if this address does not reach Pinky from your machine, use the one you reach its /mcp at, with the same path)"
+			// Through a tunnel or proxy, this may be Automan's own address.
+			url, where = base+UploadPath+token, " (if this address does not reach Automan from your machine, use the one you reach its /mcp at, with the same path)"
 		}
 	}
 	return render(&gateway.Result{Status: gateway.StatusSettled, DeviceName: res.DeviceName, Message: fmt.Sprintf(
 		"Send the file to this link%s within %s, once, as the request body (up to %s), from your own shell:\n"+
 			"curl --upload-file <your file> '%s'\n"+
-			"Pinky saves it as %s in its folder for the phone, on its own computer, and answers with how it went. %s",
+			"Automan saves it as %s in its folder for the phone, on its own computer, and answers with how it went. %s",
 		where, approxMinutes(uploadTTL), gateway.SizeText(gateway.MaxUpload), url, name, res.Message)})
 }
 
@@ -201,7 +201,7 @@ func (s *Server) serveUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.ContentLength > gateway.MaxUpload {
-		reply(http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %s, more than Pinky takes. Nothing was saved.", gateway.SizeText(gateway.MaxUpload)))
+		reply(http.StatusRequestEntityTooLarge, fmt.Sprintf("The file is larger than %s, more than Automan takes. Nothing was saved.", gateway.SizeText(gateway.MaxUpload)))
 		return
 	}
 	u := s.takeUpload(strings.TrimPrefix(r.URL.Path, UploadPath))
@@ -235,7 +235,7 @@ func uploadStatus(res *gateway.Result) int {
 	return http.StatusOK
 }
 
-// linkBase is the scheme and host an agent reached Pinky at, as a proxy in
+// linkBase is the scheme and host an agent reached Automan at, as a proxy in
 // front of it says or else as the request does.
 func linkBase(r *http.Request) string {
 	scheme := "http"

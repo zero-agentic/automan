@@ -7,13 +7,13 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // MCPMiddleware counts what agents do over MCP: the tools they call, by
 // name, the status or error code of each result, and the agents that
-// connect, by product. Only fixed names are counted: tool names Pinky
+// connect, by product. Only fixed names are counted: tool names Automan
 // serves, the statuses and error codes of DESIGN.md, the agent products
 // internal/mcp knows. Arguments and results are never kept.
 func (c *Client) MCPMiddleware() sdk.Middleware {
@@ -76,7 +76,7 @@ func (ss *sessions) first(s sdk.Session) bool {
 	return true
 }
 
-// toolName keeps Pinky's tool names, phone_ and a few words.
+// toolName keeps Automan's tool names, phone_ and a few words.
 func toolName(name string) string {
 	if !strings.HasPrefix(name, "phone_") || len(name) > 32 {
 		return "other"
@@ -89,7 +89,7 @@ func toolName(name string) string {
 	return name
 }
 
-// knownStatuses are the first words of Pinky's tool results.
+// knownStatuses are the first words of Automan's tool results.
 var knownStatuses = map[string]bool{}
 
 func init() {

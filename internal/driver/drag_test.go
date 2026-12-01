@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // TestDragSteps checks the samples drivers play: down at From, a rest for

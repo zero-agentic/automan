@@ -2,11 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Pinky on the phone itself talks to the AI model the person chose,
-         and fetches its updates from Pinky's releases. -->
+    <!-- Automan on the phone itself talks to the AI model the person chose,
+         and fetches its updates from Automan's releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Installing an update from Pinky's releases (UpdateInstall), after
+    <!-- Installing an update from Automan's releases (UpdateInstall), after
          Android asks the person. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -25,23 +25,23 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Android's own dialog to lift Pinky's battery limits (Battery), so
+    <!-- Android's own dialog to lift Automan's battery limits (Battery), so
          that a long task on the phone is not stopped in the background.
-         Only Pinky's screens for tasks on the phone (on_phone_ui) ask.
-         Pinky is not in Google Play, whose policy limits this. -->
+         Only Automan's screens for tasks on the phone (on_phone_ui) ask.
+         Automan is not in Google Play, whose policy limits this. -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="BatteryLife" />
 
     <!-- Lets the service resolve the display name of launchable apps, and
-         Pinky on the phone list and open them. -->
+         Automan on the phone list and open them. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- Voice input in Pinky's task boxes: Android's own speech
-             recognizer, which records in its app and gives Pinky the text
+        <!-- Voice input in Automan's task boxes: Android's own speech
+             recognizer, which records in its app and gives Automan the text
              (no microphone permission here). -->
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
@@ -55,11 +55,11 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Pinky">
+        android:theme="@style/Theme.Automan">
 
-        <!-- The debug page, for Pinky's device tests: no launcher entry
-             (am start -n <package>/app.pinky.companion.MainActivity). Its
-             own process, like any app Pinky reads: the accessibility cache
+        <!-- The debug page, for Automan's device tests: no launcher entry
+             (am start -n <package>/app.automan.companion.MainActivity). Its
+             own process, like any app Automan reads: the accessibility cache
              does not refresh windows of the service's own process. -->
         <activity
             android:name=".MainActivity"
@@ -67,7 +67,7 @@
             android:launchMode="singleTop"
             android:process=":debug" />
 
-        <!-- Pinky's screen, its one launcher entry: tasks on the phone
+        <!-- Automan's screen, its one launcher entry: tasks on the phone
              itself. In its own process too: the service must see it to
              keep agents off it. -->
         <activity
@@ -77,7 +77,7 @@
             android:label="@string/app_name"
             android:launchMode="singleTask"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen"
+            android:theme="@style/Theme.Automan.Screen"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -92,7 +92,7 @@
             android:exported="false"
             android:label="@string/phone_settings"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen"
+            android:theme="@style/Theme.Automan.Screen"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Its history and a task of it, opened only from it, in its
@@ -103,21 +103,21 @@
             android:exported="false"
             android:label="@string/phone_activity"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen" />
+            android:theme="@style/Theme.Automan.Screen" />
         <activity
             android:name=".MemoryActivity"
             android:enabled="@bool/on_phone_ui"
             android:exported="false"
             android:label="@string/phone_memory"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen" />
+            android:theme="@style/Theme.Automan.Screen" />
         <activity
             android:name=".PastTaskActivity"
             android:enabled="@bool/on_phone_ui"
             android:exported="false"
             android:label="@string/phone_activity"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen" />
+            android:theme="@style/Theme.Automan.Screen" />
 
         <!-- Settings › Background screen, opened only from Settings, in its
              process. -->
@@ -127,7 +127,7 @@
             android:exported="false"
             android:label="@string/phone_bg_title"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen"
+            android:theme="@style/Theme.Automan.Screen"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Scheduled tasks and one of them, opened only from the task
@@ -139,7 +139,7 @@
             android:exported="false"
             android:label="@string/phone_schedules"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen" />
+            android:theme="@style/Theme.Automan.Screen" />
         <activity
             android:name=".ScheduleEditActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
@@ -147,7 +147,7 @@
             android:exported="false"
             android:label="@string/phone_schedules"
             android:process=":ui"
-            android:theme="@style/Theme.Pinky.Screen"
+            android:theme="@style/Theme.Automan.Screen"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Takes the pairing code typed into the pairing notification's
@@ -161,9 +161,9 @@
 
         <!-- The ask panel over the app in front (AskActivity): a question
              about the screen from the floating button (QuickEntry), a new
-             task from a Quick Settings tile. Only Pinky opens it (other
+             task from a Quick Settings tile. Only Automan opens it (other
              apps and Android reach it through the aliases below); its own
-             task, so that it neither clears nor shows Pinky's screen. -->
+             task, so that it neither clears nor shows Automan's screen. -->
         <activity
             android:name=".AskActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
@@ -173,13 +173,13 @@
             android:label="@string/app_name"
             android:process=":ui"
             android:taskAffinity="${applicationId}.ask"
-            android:theme="@style/Theme.Pinky.Ask"
+            android:theme="@style/Theme.Automan.Ask"
             android:windowSoftInputMode="adjustResize|stateVisible" />
 
-        <!-- Share to Pinky from other apps: text, links and pictures go
+        <!-- Share to Automan from other apps: text, links and pictures go
              with a task (AskActivity, which tells this alias apart). -->
         <activity-alias
-            android:name=".ShareToPinky"
+            android:name=".ShareToAutoman"
             android:enabled="@bool/on_phone_ui"
             android:exported="true"
             android:label="@string/app_name"
@@ -197,14 +197,14 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Pinky as the phone's digital assistant app (Settings › Apps ›
+        <!-- Automan as the phone's digital assistant app (Settings › Apps ›
              Default apps): Android's assistant role takes an app with an
              activity for ASSIST, so holding the power button or the
              assistant gesture opens the ask panel about the screen in front
              (AskActivity, which tells this alias apart). No voice
              interaction service: the panel is all it opens. -->
         <activity-alias
-            android:name=".AssistPinky"
+            android:name=".AssistAutoman"
             android:enabled="@bool/on_phone_ui"
             android:exported="true"
             android:label="@string/app_name"
@@ -221,7 +221,7 @@
             android:name=".AskTileService"
             android:enabled="@bool/on_phone_ui"
             android:exported="true"
-            android:icon="@drawable/ic_stat_pinky"
+            android:icon="@drawable/ic_stat_automan"
             android:label="@string/phone_tile_task"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:process=":ui">
@@ -260,14 +260,14 @@
             </intent-filter>
         </receiver>
 
-        <!-- Hears how an update from Pinky's releases went (UpdateInstall). -->
+        <!-- Hears how an update from Automan's releases went (UpdateInstall). -->
         <receiver
             android:name=".UpdateStatusReceiver"
             android:enabled="@bool/on_phone_ui"
             android:exported="false" />
 
         <service
-            android:name=".PinkyAccessibilityService"
+            android:name=".AutomanAccessibilityService"
             android:exported="true"
             android:label="@string/service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
+	"github.com/zero-agentic/automan/internal/approval"
 )
 
 // Resuming sessions. A lease belongs to one session, and a session to one
@@ -28,7 +28,7 @@ import (
 //
 // Agents on this computer (AgentInfo.Reconnect) resume more narrowly. Their
 // MCP session lasts as long as the agent's: the stdio shim keeps it across
-// the app's restarts (cmd/pinky/shimconn.go). But a client may still drop
+// the app's restarts (cmd/automan/shimconn.go). But a client may still drop
 // it and start a new one, as Claude Desktop does after a call times out
 // (field test, 2026-11-10), and the task would end with its grants. So a
 // closed session's lease is kept for Options.LocalResumeGrace, and a newer

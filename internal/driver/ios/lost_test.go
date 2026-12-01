@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/mdns"
-	"github.com/DIYgod/pinky/internal/driver/ios/netmux"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/mdns"
+	"github.com/zero-agentic/automan/internal/driver/ios/netmux"
 )
 
 // fakeBonjour is a search that finds what the test puts on the network.
@@ -157,7 +157,7 @@ func TestLostPhonePrivateAddress(t *testing.T) {
 
 // TestLostPhoneOwnHotspot: a phone usbmuxd does not list, whose record
 // names its address on its own Personal Hotspot (172.20.10.1) while this
-// Mac has an address on that network, and that no usbmuxd of Pinky's own
+// Mac has an address on that network, and that no usbmuxd of Automan's own
 // reaches there (none here: WiFiMux is off; TestHotspotMuxNoAnswer), is
 // listed as on its own hotspot after the same wait as a lost one, and
 // logged once (#235). With this Mac on another network, or the phone only
@@ -228,16 +228,16 @@ func TestLostPhoneOwnHotspot(t *testing.T) {
 // request for an administrator, and reads a declined one as canceled.
 func TestRestartDeviceService(t *testing.T) {
 	p := NewProvider()
-	p.quiet.path = t.TempDir() + "/pinky-usbmuxd" // not this computer's rule
+	p.quiet.path = t.TempDir() + "/automan-usbmuxd" // not this computer's rule
 	var got []string
 	p.restartFn = func(_ context.Context, command, reason string) error {
 		got = append(got, command, reason)
 		return nil
 	}
-	if err := p.RestartDeviceService(context.Background(), "Pinky restarts the device service."); err != nil {
+	if err := p.RestartDeviceService(context.Background(), "Automan restarts the device service."); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != "/usr/bin/killall usbmuxd" || got[1] != "Pinky restarts the device service." {
+	if len(got) != 2 || got[0] != "/usr/bin/killall usbmuxd" || got[1] != "Automan restarts the device service." {
 		t.Fatalf("ran %q", got)
 	}
 	if s := appleScriptString(`say "hi" \ bye`); s != `"say \"hi\" \\ bye"` {
@@ -284,10 +284,10 @@ func TestLostSearchPauses(t *testing.T) {
 }
 
 // TestUnpluggedPhone: a phone whose cable was just pulled, whose Wi-Fi
-// connection Pinky knows is on, is lost unplugGrace after the pull when the
+// connection Automan knows is on, is lost unplugGrace after the pull when the
 // network shows it and usbmuxd does not, without waiting lostAfter; and not
 // seen on Wi-Fi notSeenAfter after the pull when neither shows it. Phones
-// whose Wi-Fi connection Pinky does not know is on, and pulls long ago,
+// whose Wi-Fi connection Automan does not know is on, and pulls long ago,
 // keep the slow rule.
 func TestUnpluggedPhone(t *testing.T) {
 	const mac = "08:87:c7:2a:8a:db"

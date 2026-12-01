@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
-// The server jar is pushed to a phone once per Pinky version, to a path
+// The server jar is pushed to a phone once per Automan version, to a path
 // named by its content, and each run gets its own hard link to it.
 //
 // A run needs a name of its own because the server deletes the jar it runs
@@ -28,7 +28,7 @@ import (
 
 const (
 	jarDir    = "/data/local/tmp"
-	jarPrefix = "pinky-scrcpy-"
+	jarPrefix = "automan-scrcpy-"
 )
 
 // jarPushTimeout bounds checking and pushing the shared jar. The push runs
@@ -154,9 +154,9 @@ func installJar(ctx context.Context, c *adb.Client, serial string) error {
 }
 
 // removeStaleJars deletes the jars of other versions, shared or left by
-// runs that never got to delete theirs, and the random names Pinky used
+// runs that never got to delete theirs, and the random names Automan used
 // before it shared the jar. It runs before a push, so about once per
-// phone and Pinky version. This version's files stay: a run may be
+// phone and Automan version. This version's files stay: a run may be
 // starting from one.
 func removeStaleJars(ctx context.Context, c *adb.Client, serial string) {
 	_, _ = c.Shell(ctx, serial, staleJarsCommand())

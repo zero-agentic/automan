@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // XCUIElementType values (XCTest), as the AutomationType attribute gives them.
@@ -54,7 +54,7 @@ const (
 const raxRecheckFailures = 30 * time.Second
 
 // tunnelOnly reports whether the device was opened over the tunnel alone
-// (OpenOverTunnel): Pinky runs on the phone itself, with no usbmuxd and so
+// (OpenOverTunnel): Automan runs on the phone itself, with no usbmuxd and so
 // no inspector.
 func (d *Device) tunnelOnly() bool {
 	l := d.cur()
@@ -449,7 +449,7 @@ const (
 	// an input may describe the screen before it. The phone pushes 1.1–1.5 s
 	// after a change.
 	raxPushAfter = time.Second
-	// raxPushTrust is how long after Pinky's last input a pushed tree is
+	// raxPushTrust is how long after Automan's last input a pushed tree is
 	// trusted. Later the screen may have changed on its own in ways the
 	// phone does not push (a timer's text), so Observe walks; by then the
 	// phone is not building a tree, so the walk is quick.
@@ -484,7 +484,7 @@ func latePush(t *raxTree, app *axpObject, input, now time.Time) bool {
 }
 
 // raxTree returns the elements on screen: the tree the phone pushed after
-// Pinky's last input, while that is recent, else a walk. A walk right after
+// Automan's last input, while that is recent, else a walk. A walk right after
 // a change waits behind the tree the phone is building then (1–4 s on
 // screens with many images), so after an input it walks and waits for that
 // push at once, and takes whichever comes first. A push counts only when

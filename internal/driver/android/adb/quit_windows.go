@@ -12,7 +12,7 @@ var procGetExtendedTcpTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("
 
 // listeningServer returns the process that listens on the server's port
 // and the program it runs, from the system's TCP table: whoever started
-// it, inCache then tells whether it runs Pinky's adb.
+// it, inCache then tells whether it runs Automan's adb.
 func listeningServer(port string) (int, string, bool) {
 	socks, err := tcpTable()
 	if err != nil {

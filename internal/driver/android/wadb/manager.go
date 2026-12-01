@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver/android/adb"
+	"github.com/zero-agentic/automan/internal/driver/android/adb"
 )
 
 // Manager keeps the app's one connection to its own phone's adbd for the
@@ -50,11 +50,11 @@ type Status string
 // Statuses, in the order the person meets them.
 const (
 	StatusOff       Status = "off"       // the person has not turned it on
-	StatusUnpaired  Status = "unpaired"  // on, but Pinky's key is not paired yet
+	StatusUnpaired  Status = "unpaired"  // on, but Automan's key is not paired yet
 	StatusNoPort    Status = "no_port"   // paired; Wireless debugging seems off (no port seen)
 	StatusReady     Status = "ready"     // paired, a port is known; connects when a task needs it
-	StatusConnected Status = "connected" // connected: Pinky holds shell now
-	StatusRefused   Status = "refused"   // the phone forgot Pinky's key: pair again
+	StatusConnected Status = "connected" // connected: Automan holds shell now
+	StatusRefused   Status = "refused"   // the phone forgot Automan's key: pair again
 	StatusFailed    Status = "failed"    // the last connection failed; Error says why
 )
 
@@ -134,7 +134,7 @@ func (m *Manager) On() bool {
 }
 
 // SetOn turns the feature on or off. Off drops the connection at once, so
-// that Pinky holds no shell while the feature is off; the pairing stays,
+// that Automan holds no shell while the feature is off; the pairing stays,
 // for turning it on again without a code.
 func (m *Manager) SetOn(on bool) error {
 	m.mu.Lock()
@@ -206,7 +206,7 @@ func (m *Manager) keyLocked() (*Key, error) {
 	return k, nil
 }
 
-// Pair pairs Pinky's key with the code and the pairing port that
+// Pair pairs Automan's key with the code and the pairing port that
 // Wireless debugging's "Pair device with pairing code" shows. It turns the
 // feature on: pairing is how the person asks for it.
 func (m *Manager) Pair(ctx context.Context, port int, code string) error {
@@ -240,7 +240,7 @@ func localAddr(port int) string { return net.JoinHostPort("127.0.0.1", strconv.I
 var ErrOff = errors.New("wadb: background displays are off")
 
 // ErrUnpaired is a connection asked for before the person paired.
-var ErrUnpaired = errors.New("wadb: pair Pinky in Wireless debugging first")
+var ErrUnpaired = errors.New("wadb: pair Automan in Wireless debugging first")
 
 // ErrNoPort is a connection asked for while Wireless debugging is off, as
 // far as the app can tell.

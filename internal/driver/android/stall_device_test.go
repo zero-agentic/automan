@@ -11,19 +11,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // TestDeviceStreamRecoversFromStalledReset stops the session's server with
 // SIGSTOP, standing in for an encoder that never answers a reset: the
 // stream must end within resetStall and a new one show pictures. It only
-// reads the main display, and leaves other servers (Pinky's) alone.
+// reads the main display, and leaves other servers (Automan's) alone.
 //
-//	PINKY_DEVICE=<serial> go test -tags device -run TestDeviceStreamRecoversFromStalledReset -v ./internal/driver/android/
+//	AUTOMAN_DEVICE=<serial> go test -tags device -run TestDeviceStreamRecoversFromStalledReset -v ./internal/driver/android/
 func TestDeviceStreamRecoversFromStalledReset(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -32,7 +32,7 @@ func TestDeviceStreamRecoversFromStalledReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	if c := os.Getenv("PINKY_VIDEO_CODEC"); c != "" {
+	if c := os.Getenv("AUTOMAN_VIDEO_CODEC"); c != "" {
 		d.cfg.VideoCodec = c
 	}
 

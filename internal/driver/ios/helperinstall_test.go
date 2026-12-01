@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestHelperBundleID(t *testing.T) {
@@ -35,18 +35,18 @@ func TestHelperBundleID(t *testing.T) {
 	}{
 		{"asked", "com.x.WebDriverAgentRunner.xctrunner", "ABCDE12345", owned, "com.x.WebDriverAgentRunner"},
 		{"the phone's, same team", "", "ABCDE12345", owned, "com.me.WebDriverAgentRunner"},
-		{"the phone's, other team", "", "ZZZZZ99999", owned, "pinky.zzzzz99999.WebDriverAgentRunner"},
+		{"the phone's, other team", "", "ZZZZZ99999", owned, "automan.zzzzz99999.WebDriverAgentRunner"},
 		// devicectl names no team: replace it, as one Mac usually signs with one team.
 		{"the phone's, team unknown", "", "ABCDE12345", wdaRunner{BundleID: "com.me.tool.wda.xctrunner"}, "com.me.tool.wda"},
-		{"none on the phone", "", "ABCDE12345", wdaRunner{}, "pinky.abcde12345.WebDriverAgentRunner"},
+		{"none on the phone", "", "ABCDE12345", wdaRunner{}, "automan.abcde12345.WebDriverAgentRunner"},
 	} {
 		if got := helperBundleID(c.want, c.team, c.r); got != c.bid {
 			t.Errorf("%s: %q, want %q", c.name, got, c.bid)
 		}
 	}
-	// Pinky's own id is the one it prefers among several runners.
-	if !strings.Contains(strings.ToLower(helperBundleID("", "ABCDE12345", wdaRunner{})), "pinky") {
-		t.Error("Pinky's bundle id does not say pinky")
+	// Automan's own id is the one it prefers among several runners.
+	if !strings.Contains(strings.ToLower(helperBundleID("", "ABCDE12345", wdaRunner{})), "automan") {
+		t.Error("Automan's bundle id does not say automan")
 	}
 	for in, want := range map[string]string{
 		"ABCDE12345.com.me.x": "ABCDE12345",
@@ -226,11 +226,11 @@ func TestParseDeviceApps(t *testing.T) {
 	if r.BundleID != "cc.example.tool.wda.xctrunner" || r.AppID != "" {
 		t.Errorf("runner = %+v", r)
 	}
-	// A branded one shows as Pinky Helper; its folder still names it, and
-	// Pinky's own wins.
+	// A branded one shows as Automan Helper; its folder still names it, and
+	// Automan's own wins.
 	branded := strings.Replace(devicectlApps, `]}}`, `,
- {"bundleIdentifier":"pinky.abcde12345.WebDriverAgentRunner.xctrunner","name":"Pinky Helper","url":"file:///private/var/containers/Bundle/Application/D/WebDriverAgentRunner-Runner.app/"}]}}`, 1)
-	if r, err := parseDeviceApps([]byte(branded)); err != nil || r.BundleID != "pinky.abcde12345.WebDriverAgentRunner.xctrunner" {
+ {"bundleIdentifier":"automan.abcde12345.WebDriverAgentRunner.xctrunner","name":"Automan Helper","url":"file:///private/var/containers/Bundle/Application/D/WebDriverAgentRunner-Runner.app/"}]}}`, 1)
+	if r, err := parseDeviceApps([]byte(branded)); err != nil || r.BundleID != "automan.abcde12345.WebDriverAgentRunner.xctrunner" {
 		t.Errorf("branded: %+v, %v", r, err)
 	}
 	if r, err := parseDeviceApps([]byte(`{"result":{"apps":[]}}`)); err != nil || r.BundleID != "" {
@@ -243,13 +243,13 @@ func TestParseDeviceApps(t *testing.T) {
 
 func TestBundleIDPattern(t *testing.T) {
 	for id, ok := range map[string]bool{
-		"cc.example.tool.wda":                   true,
-		"pinky.abcde12345.WebDriverAgentRunner": true,
-		"com.my-team.Runner":                    true,
-		"wda":                                   false,
-		"com..me":                               false,
-		"com.me/x":                              false,
-		".com.me":                               false,
+		"cc.example.tool.wda":                     true,
+		"automan.abcde12345.WebDriverAgentRunner": true,
+		"com.my-team.Runner":                      true,
+		"wda":                                     false,
+		"com..me":                                 false,
+		"com.me/x":                                false,
+		".com.me":                                 false,
 	} {
 		if bundleID.MatchString(id) != ok {
 			t.Errorf("%q: matches %v", id, !ok)
@@ -344,7 +344,7 @@ func TestHelperInstalls(t *testing.T) {
 	}
 	exp := time.Date(2027, 10, 8, 0, 0, 0, 0, time.UTC)
 	h.note("U1", helperRecord{Team: "TEAMAAAAA1", BundleID: "cc.me.wda", Expires: exp})
-	h.note("U2", helperRecord{Team: "TEAMBBBBB2", BundleID: "pinky.teambbbbb2.WebDriverAgentRunner"})
+	h.note("U2", helperRecord{Team: "TEAMBBBBB2", BundleID: "automan.teambbbbb2.WebDriverAgentRunner"})
 	if r := h.last("U1"); r.Team != "TEAMAAAAA1" || r.BundleID != "cc.me.wda" || !r.Expires.Equal(exp) {
 		t.Errorf("U1 = %+v", r)
 	}

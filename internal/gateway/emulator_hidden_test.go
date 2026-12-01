@@ -7,8 +7,8 @@ package gateway
 // (blocked for this run), and Settings stands in for a banking app in
 // recent apps.
 //
-//	go test -c -tags device -o /tmp/pinky-gw/gateway.test ./internal/gateway
-//	scripts/devlock.sh emulator-5560 env PINKY_EMULATOR=emulator-5560 PINKY_TEST_PIN=1234 /tmp/pinky-gw/gateway.test -test.run TestEmulatorHidesBlocked -test.v
+//	go test -c -tags device -o /tmp/automan-gw/gateway.test ./internal/gateway
+//	scripts/devlock.sh emulator-5560 env AUTOMAN_EMULATOR=emulator-5560 AUTOMAN_TEST_PIN=1234 /tmp/automan-gw/gateway.test -test.run TestEmulatorHidesBlocked -test.v
 
 import (
 	"context"
@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestEmulatorHidesBlockedNotificationsAndCards(t *testing.T) {
@@ -54,7 +54,7 @@ func TestEmulatorHidesBlockedNotificationsAndCards(t *testing.T) {
 	adbShell(t, id, "input", "keyevent", "KEYCODE_HOME")
 	// Posting with the same tag again replaces it; the shell cannot
 	// cancel it, so it stays in the emulator's shade.
-	adbShell(t, id, "cmd notification post -S bigtext -t 'Card statement ready' pinky-hidden 'Your balance is 1,234.56, due 12 Nov'")
+	adbShell(t, id, "cmd notification post -S bigtext -t 'Card statement ready' automan-hidden 'Your balance is 1,234.56, due 12 Nov'")
 	time.Sleep(time.Second)
 
 	s := g.OpenSession(agent)

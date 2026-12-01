@@ -27,7 +27,7 @@ const crash = () => ({
   started: "2026-11-07T16:54:32.286803+08:00",
   crashed: "2026-11-07T16:54:33.603537125+08:00",
   reason: "panic: runtime error: index out of range [3] with length 3",
-  stack: "goroutine 1 [running]:\nmain.main()\n\t~/pinky/cmd/pinky/main.go:44 +0x2b8",
+  stack: "goroutine 1 [running]:\nmain.main()\n\t~/automan/cmd/automan/main.go:44 +0x2b8",
 });
 
 test("a usage report is stored as sent", () => {
@@ -42,7 +42,7 @@ test("a test usage report is not stored", () => {
   assert.equal(checkUsage({ ...usage(), install_id: TEST_INSTALL_ID }, now).value.test, true);
 });
 
-test("usage reports that are not Pinky's are refused", () => {
+test("usage reports that are not Automan's are refused", () => {
   const bad = [
     null,
     [],
@@ -84,7 +84,7 @@ test("a test crash report is not stored", () => {
   assert.equal(checkCrash({ ...crash(), id: "test-smoke" }, now).value.test, true);
 });
 
-test("crash reports that are not Pinky's are refused", () => {
+test("crash reports that are not Automan's are refused", () => {
   const bad = [
     { ...crash(), id: "../x" },
     { ...crash(), id: "app-1-2; drop" },

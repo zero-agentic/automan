@@ -14,7 +14,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const testService = "app.pinky.desktop.test"
+const testService = "app.automan.desktop.test"
 
 func testCredentialStore(t *testing.T) (Store, string) {
 	t.Helper()
@@ -48,7 +48,7 @@ func TestCredentialSaveHasDelete(t *testing.T) {
 		t.Fatalf("read = %q, %v", got, err)
 	}
 	if System().Has(account) {
-		t.Errorf("Pinky's own service sees the test credential")
+		t.Errorf("Automan's own service sees the test credential")
 	}
 	if err := s.Delete(account); err != nil {
 		t.Fatal(err)

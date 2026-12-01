@@ -13,10 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/apppkg"
 )
 
-// phone_files upload: a file an agent sends Pinky, saved in the phone's
+// phone_files upload: a file an agent sends Automan, saved in the phone's
 // local folder for a push or a phone_app install after it. Agents on this
 // computer can write the folder with their own file tools; one on another
 // computer, over HTTP, cannot. An upload is the first half of a push and
@@ -30,7 +30,7 @@ const maxUploadPath = 1000
 // uploadLimit is MaxUpload, smaller in tests.
 var uploadLimit int64 = MaxUpload
 
-// uploadName cleans the name of a file to upload, a path inside the Pinky
+// uploadName cleans the name of a file to upload, a path inside the Automan
 // folder; why says what is wrong with one that cannot be a file there.
 // Names are stricter than the paths other actions take, because the file
 // is made on this computer, which may run Windows, and then on the phone:
@@ -38,7 +38,7 @@ var uploadLimit int64 = MaxUpload
 // refuse, no names Windows keeps for devices.
 func uploadName(p string) (name, why string) {
 	p = strings.TrimSpace(strings.ReplaceAll(p, `\`, "/"))
-	p = strings.TrimPrefix(p, "Pinky/")
+	p = strings.TrimPrefix(p, "Automan/")
 	switch {
 	case p == "":
 		return "", "it is empty"
@@ -69,7 +69,7 @@ func partProblem(part string) string {
 	case part == "..":
 		return ".. would leave the folder"
 	case strings.HasPrefix(part, "."):
-		return "names that start with a dot are hidden files, which Pinky does not take"
+		return "names that start with a dot are hidden files, which Automan does not take"
 	case len(part) > 255:
 		return "a name is longer than 255 bytes"
 	case strings.HasSuffix(part, " ") || strings.HasSuffix(part, "."):
@@ -97,14 +97,14 @@ func partProblem(part string) string {
 
 // upload saves the file an agent sends as rel in dir, the phone's local
 // folder, or with Check only checks that it could. canPush says whether
-// the phone has a Pinky folder to copy it to.
+// the phone has a Automan folder to copy it to.
 func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, rel, args string, canPush bool, start time.Time) *Result {
 	d := l.dev
 	if m := g.scopeOf(l.session).Mode; m == ScopeReadOnly || m == ScopeWatchOnly {
 		return errResult(ErrScopeDenied, "This agent may only list and copy from the phone: the person gave it %s access.", strings.ReplaceAll(string(m), "_", "-"))
 	}
 	if g.policy.ReadOnly(d.id) {
-		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone, and Pinky takes no files for it."}
+		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone, and Automan takes no files for it."}
 		if !req.Check {
 			g.recordFiles(l, args, "Blocked by “Read-only”: "+receiveText(rel), res, start)
 		}
@@ -113,7 +113,7 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 	old, why, err := uploadTarget(dir, rel)
 	switch {
 	case err != nil:
-		return errResult(ErrInternal, "Reading the folder on Pinky's computer failed: %v", err)
+		return errResult(ErrInternal, "Reading the folder on Automan's computer failed: %v", err)
 	case why != "":
 		return errResult(ErrInvalidArgument, "%s cannot be uploaded: %s.", rel, why)
 	case req.Check && old != nil && !req.Replace:
@@ -129,9 +129,9 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 	if err != nil {
 		return errResult(ErrInvalidArgument, "%s cannot be uploaded: %v.", rel, err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), ".pinky-*")
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".automan-*")
 	if err != nil {
-		return errResult(ErrInternal, "The file cannot be saved in the folder on Pinky's computer: %v", err)
+		return errResult(ErrInternal, "The file cannot be saved in the folder on Automan's computer: %v", err)
 	}
 	defer os.Remove(tmp.Name())
 	body := &uploadReader{ctx: ctx, r: req.Body}
@@ -145,11 +145,11 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 	case body.err != nil:
 		return errResult(ErrInvalidArgument, "The upload broke off after %s: %v. Nothing was saved.", SizeText(n), body.err)
 	case err != nil:
-		res := errResult(ErrInternal, "Saving %s in the folder on Pinky's computer failed: %v", rel, err)
+		res := errResult(ErrInternal, "Saving %s in the folder on Automan's computer failed: %v", rel, err)
 		g.recordFiles(l, args, "Failed: "+receiveText(rel), res, start)
 		return res
 	case n > uploadLimit:
-		return errResult(ErrInvalidArgument, "The file is larger than %s, more than Pinky takes. Nothing was saved.", SizeText(uploadLimit))
+		return errResult(ErrInvalidArgument, "The file is larger than %s, more than Automan takes. Nothing was saved.", SizeText(uploadLimit))
 	}
 
 	// Look again: the file may have come or gone while it was sent.
@@ -160,7 +160,7 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 			return errResult(ErrInvalidArgument, "%s cannot be uploaded: a folder of that name is there.", rel)
 		case !req.Replace && fi.Mode().IsRegular() && fi.Size() == n && sameBytes(tmp.Name(), dst):
 			res := &Result{Status: StatusSettled, Files: []FileView{{Path: rel, Size: fi.Size(), ModTime: fi.ModTime(), Where: FileComputer}},
-				Message: fmt.Sprintf("The folder on Pinky's computer already has this %s; nothing changed. %s", rel, nextHint(rel, d.name(), canPush))}
+				Message: fmt.Sprintf("The folder on Automan's computer already has this %s; nothing changed. %s", rel, nextHint(rel, d.name(), canPush))}
 			g.recordFiles(l, args, fmt.Sprintf("Received %s (%s) from the agent", quoteName(rel), SizeText(n)), res, start)
 			return res
 		case !req.Replace:
@@ -169,7 +169,7 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 		verb = "Replaced"
 	}
 	if err := os.Rename(tmp.Name(), dst); err != nil {
-		res := errResult(ErrInternal, "Saving %s in the folder on Pinky's computer failed: %v", rel, err)
+		res := errResult(ErrInternal, "Saving %s in the folder on Automan's computer failed: %v", rel, err)
 		g.recordFiles(l, args, "Failed: "+receiveText(rel), res, start)
 		return res
 	}
@@ -178,7 +178,7 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 		mod = fi.ModTime()
 	}
 	res := &Result{Status: StatusSettled, Files: []FileView{{Path: rel, Size: n, ModTime: mod, Where: FileComputer}},
-		Message: fmt.Sprintf("%s %s (%s) in the folder on Pinky's computer. %s", verb, rel, SizeText(n), nextHint(rel, d.name(), canPush))}
+		Message: fmt.Sprintf("%s %s (%s) in the folder on Automan's computer. %s", verb, rel, SizeText(n), nextHint(rel, d.name(), canPush))}
 	g.recordFiles(l, args, fmt.Sprintf("Received %s (%s) from the agent", quoteName(rel), SizeText(n)), res, start)
 	return res
 }
@@ -213,12 +213,12 @@ func uploadTarget(dir, rel string) (old fs.FileInfo, why string, err error) {
 }
 
 func existsResult(rel string, fi fs.FileInfo) *Result {
-	return errResult(ErrInvalidArgument, "%s is already in the folder on Pinky's computer (%s, %s). Pass replace: true to replace it, or choose another name.",
+	return errResult(ErrInvalidArgument, "%s is already in the folder on Automan's computer (%s, %s). Pass replace: true to replace it, or choose another name.",
 		rel, SizeText(fi.Size()), fi.ModTime().Format("2006-01-02 15:04"))
 }
 
 // nextHint says what an agent can do with a file it uploaded: install an
-// app, or copy anything else to the phone's Pinky folder when it has one.
+// app, or copy anything else to the phone's Automan folder when it has one.
 func nextHint(rel, phone string, canPush bool) string {
 	switch {
 	case apppkg.IsAPK(rel) || apppkg.IsIOSApp(rel):
@@ -226,7 +226,7 @@ func nextHint(rel, phone string, canPush bool) string {
 	case canPush:
 		return fmt.Sprintf(`Copy it to the phone with phone_files { action: "push", paths: [%q] }, which the person approves first.`, rel)
 	}
-	return fmt.Sprintf("%s has no Pinky folder, so it stays on the computer.", phone)
+	return fmt.Sprintf("%s has no Automan folder, so it stays on the computer.", phone)
 }
 
 // receiveText is an upload as steps word it when it did not happen:

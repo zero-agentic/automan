@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // A passcode keypad an app draws where screenshots do not reach (iOS's

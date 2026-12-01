@@ -3,10 +3,10 @@ package ios
 import (
 	goios "github.com/danielpaulus/go-ios/ios"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// Phones the person paused in Pinky (driver.Pauser). The gateway neither
+// Phones the person paused in Automan (driver.Pauser). The gateway neither
 // opens them nor keeps their sessions, so no display stream runs and no
 // tunnel stays up. List still lists them, by usbmuxd's entry alone: it
 // does not look at their developer services, which takes a CoreDevice

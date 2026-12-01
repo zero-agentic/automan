@@ -13,16 +13,16 @@ import (
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/schedule"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/schedule"
 )
 
-// Scheduled tasks for Ask Pinky (internal/schedule): a task the person sets
+// Scheduled tasks for Ask Automan (internal/schedule): a task the person sets
 // to run on a phone at set times, once or again and again, optionally
-// telling them only when a condition holds. They run while Pinky runs on
+// telling them only when a condition holds. They run while Automan runs on
 // this computer; a time missed while it was not running is reported, not
 // run late (docs/notes/schedules.md). The right panel lists a phone's
 // schedules under Tasks, Schedule… in the Ask box makes one, and a dialog
@@ -56,11 +56,11 @@ type schedState struct {
 	gen      int
 }
 
-// schedOn reports whether scheduled tasks show: Pinky keeps them, Ask Pinky
+// schedOn reports whether scheduled tasks show: Automan keeps them, Ask Automan
 // is on and its runner runs them.
 func (a *app) schedOn() bool {
 	_, ok := a.opt.Pilot.(schedPilot)
-	return ok && a.opt.Schedules != nil && a.sched.sc != nil && a.settings.AskPinky
+	return ok && a.opt.Schedules != nil && a.sched.sc != nil && a.settings.AskAutoman
 }
 
 // startSchedules starts running the schedules, once the client is ready.
@@ -106,7 +106,7 @@ type schedHost struct{ a *app }
 func (h schedHost) Check(s schedule.Schedule) string {
 	a := h.a
 	on := false
-	if !a.onMain(a.ctx, func() { on = a.settings.AskPinky }) {
+	if !a.onMain(a.ctx, func() { on = a.settings.AskAutoman }) {
 		return schedule.SkipBusy
 	}
 	if !on {
@@ -205,7 +205,7 @@ func (h schedHost) denyPayments(device string, denied map[string]bool) {
 		}
 		denied[n.ID] = true
 		if err := a.api.Decide(n.ID, gateway.Deny, locales.SchedPaymentDenied()); err != nil {
-			log.Printf("pinky: scheduled task: deny %s: %v", n.ID, err)
+			log.Printf("automan: scheduled task: deny %s: %v", n.ID, err)
 		}
 	}
 }
@@ -217,7 +217,7 @@ func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
 }
 
 // notifySchedule tells the person how a scheduled task went: a system
-// notification, or a toast while Pinky's window is in front.
+// notification, or a toast while Automan's window is in front.
 func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	title, detail := a.runText(s, r)
 	head := locales.SchedNotifyTitle(clipTask(s.Task))
@@ -238,7 +238,7 @@ func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	})
 	go func() {
 		if err := nt.Show(); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-			log.Printf("pinky: notification: %v", err)
+			log.Printf("automan: notification: %v", err)
 		}
 	}()
 }

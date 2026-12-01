@@ -11,10 +11,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 func TestIPhoneStep(t *testing.T) {
@@ -125,7 +125,7 @@ func TestAddIPhoneStuck(t *testing.T) {
 	defer func(os string) { guideOS = os }(guideOS)
 
 	guideOS = "darwin"
-	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Pinky needs Apple's developer disk image."})
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Automan needs Apple's developer disk image."})
 	ta.waitFor(t, "the missing image", func() bool { tt.Frame(); return hasText(tt, "This computer has no developer disk image yet") })
 	if !hasText(tt, "Install Xcode from the App Store and open it once") {
 		t.Errorf("no word of Xcode in %q", tt.Texts())
@@ -134,16 +134,16 @@ func TestAddIPhoneStuck(t *testing.T) {
 		t.Error("no App Store link")
 	}
 
-	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImage, Detail: "Pinky could not reach Apple's signing server (gs.apple.com)."})
-	ta.waitFor(t, "the failed mount", func() bool { tt.Frame(); return hasText(tt, "Pinky could not finish this step.") })
-	if !hasText(tt, "gs.apple.com") || !hasText(tt, "Pinky tries again by itself.") {
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImage, Detail: "Automan could not reach Apple's signing server (gs.apple.com)."})
+	ta.waitFor(t, "the failed mount", func() bool { tt.Frame(); return hasText(tt, "Automan could not finish this step.") })
+	if !hasText(tt, "gs.apple.com") || !hasText(tt, "Automan tries again by itself.") {
 		t.Errorf("the reason or the retry note is missing: %q", tt.Texts())
 	}
 
 	// Apple's signing server refused Xcode's image: no retry with it, the
 	// image named, and Xcode to update.
 	refused := driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImageRefused,
-		Detail:    "Apple's signing server would not sign the developer disk image Pinky found for this iPhone.",
+		Detail:    "Apple's signing server would not sign the developer disk image Automan found for this iPhone.",
 		DiskImage: &driver.DiskImage{Source: driver.DiskImageFromXcode, Build: "17B48", Version: "17.2.48.0", Dir: "/Library/Developer/DeveloperDiskImages/iOS_DDI/Restore"}}
 	ta.api.SetIPhone(id, refused)
 	ta.waitFor(t, "the refused image", func() bool { tt.Frame(); return hasText(tt, "Apple won't sign this developer disk image") })
@@ -152,7 +152,7 @@ func TestAddIPhoneStuck(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "Pinky tries again by itself.") || hasText(tt, "Pinky could not finish this step.") {
+	if hasText(tt, "Automan tries again by itself.") || hasText(tt, "Automan could not finish this step.") {
 		t.Errorf("a refused image is not one to retry: %q", tt.Texts())
 	}
 	if _, ok := tt.Find("Get Xcode in the App Store"); !ok {
@@ -168,36 +168,36 @@ func TestAddIPhoneStuck(t *testing.T) {
 	refused.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromMirror, Build: "27A5228h", Version: "27.1.5228.8"}
 	ta.api.SetIPhone(id, refused)
 	ta.waitFor(t, "the refused mirror image", func() bool { tt.Frame(); return hasText(tt, "downloaded from the third-party mirror: build 27A5228h") })
-	if !hasText(tt, "Install or update Xcode") || !hasText(tt, "update Pinky once a version with a newer image is out") {
-		t.Errorf("no word of a newer Xcode or Pinky: %q", tt.Texts())
+	if !hasText(tt, "Install or update Xcode") || !hasText(tt, "update Automan once a version with a newer image is out") {
+		t.Errorf("no word of a newer Xcode or Automan: %q", tt.Texts())
 	}
 	if hasText(tt, "Or download it from a third-party mirror") {
 		t.Errorf("the mirror offered again after Apple refused its image: %q", tt.Texts())
 	}
-	refused.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromFolder, Build: "17B48", Dir: "/Users/me/Pinky/DeveloperDiskImages/iOS_DDI/Restore"}
+	refused.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromFolder, Build: "17B48", Dir: "/Users/me/Automan/DeveloperDiskImages/iOS_DDI/Restore"}
 	ta.api.SetIPhone(id, refused)
-	ta.waitFor(t, "the refused image in Pinky's folder", func() bool {
+	ta.waitFor(t, "the refused image in Automan's folder", func() bool {
 		tt.Frame()
-		return hasText(tt, "in /Users/me/Pinky/DeveloperDiskImages/iOS_DDI/Restore: build 17B48, version –")
+		return hasText(tt, "in /Users/me/Automan/DeveloperDiskImages/iOS_DDI/Restore: build 17B48, version –")
 	})
 	if _, ok := tt.Find("Get Xcode in the App Store"); ok {
-		t.Errorf("Xcode offered for an image the person put in Pinky's folder: %q", tt.Texts())
+		t.Errorf("Xcode offered for an image the person put in Automan's folder: %q", tt.Texts())
 	}
 	// Windows and Linux have no Xcode: the mirror's image is the other way.
 	if !hasText(tt, "Or download it from a third-party mirror") {
-		t.Errorf("no mirror offered after the image in Pinky's folder was refused: %q", tt.Texts())
+		t.Errorf("no mirror offered after the image in Automan's folder was refused: %q", tt.Texts())
 	}
-	// PINKY_DDI's image is the only one Pinky uses while it is set: no
+	// AUTOMAN_DDI's image is the only one Automan uses while it is set: no
 	// download would be used.
 	refused.DiskImage = &driver.DiskImage{Source: driver.DiskImageFromEnv, Build: "17B48", Version: "17.2.48.0", Dir: "/opt/ddi/Restore"}
 	ta.api.SetIPhone(id, refused)
-	ta.waitFor(t, "the refused PINKY_DDI image", func() bool { tt.Frame(); return hasText(tt, "in /opt/ddi/Restore: build 17B48") })
+	ta.waitFor(t, "the refused AUTOMAN_DDI image", func() bool { tt.Frame(); return hasText(tt, "in /opt/ddi/Restore: build 17B48") })
 	if hasText(tt, "Or download it from a third-party mirror") {
-		t.Errorf("the mirror offered for PINKY_DDI's image: %q", tt.Texts())
+		t.Errorf("the mirror offered for AUTOMAN_DDI's image: %q", tt.Texts())
 	}
 
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupUnlock})
-	ta.waitFor(t, "the unlock step", func() bool { tt.Frame(); return hasText(tt, "Unlock the iPhone so Pinky can finish.") })
+	ta.waitFor(t, "the unlock step", func() bool { tt.Frame(); return hasText(tt, "Unlock the iPhone so Automan can finish.") })
 
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupUpdate, OSVersion: "15.7"})
 	ta.waitFor(t, "an old iOS", func() bool { tt.Frame(); return hasText(tt, "needs a newer iOS") })
@@ -219,11 +219,11 @@ func TestAddIPhoneDriver(t *testing.T) {
 }
 
 // TestAddIPhoneScreenshots draws each step in light and dark, and in
-// Chinese, into $PINKY_SCREENSHOTS, for the notes.
+// Chinese, into $AUTOMAN_SCREENSHOTS, for the notes.
 func TestAddIPhoneScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	ta, tt := addIPhoneApp(t)
 	shoot := func(name string) {
@@ -260,8 +260,8 @@ func TestAddIPhoneScreenshots(t *testing.T) {
 		{"iphone-trust", driver.Info{State: driver.StateUnauthorized, Setup: driver.SetupTrust}},
 		{"iphone-devmode", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDeveloperMode}},
 		{"iphone-preparing", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupPreparing}},
-		{"iphone-noimage", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Pinky needs Apple's developer disk image, which comes with Xcode."}},
-		{"iphone-failed", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImage, Detail: "Pinky could not reach Apple's signing server (gs.apple.com), which signs the developer disk image for each iPhone. Check the internet connection."}},
+		{"iphone-noimage", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Automan needs Apple's developer disk image, which comes with Xcode."}},
+		{"iphone-failed", driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImage, Detail: "Automan could not reach Apple's signing server (gs.apple.com), which signs the developer disk image for each iPhone. Check the internet connection."}},
 		{"iphone-refused", refusedXcodeImage},
 		{"iphone-ready", driver.Info{State: driver.StateOnline}},
 	} {
@@ -284,7 +284,7 @@ func TestAddIPhoneScreenshots(t *testing.T) {
 // refusedXcodeImage is an iPhone whose mount Apple's signing server refused,
 // with Xcode 26.0.1's image.
 var refusedXcodeImage = driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDiskImageRefused,
-	Detail:    "Apple's signing server would not sign the developer disk image Pinky found for this iPhone.",
+	Detail:    "Apple's signing server would not sign the developer disk image Automan found for this iPhone.",
 	DiskImage: &driver.DiskImage{Source: driver.DiskImageFromXcode, Build: "17B48", Version: "17.2.48.0", Dir: "/Library/Developer/DeveloperDiskImages/iOS_DDI/Restore"}}
 
 // TestAddIPhoneAlreadyReady says that an iPhone connected and ready before
@@ -437,7 +437,7 @@ func testAddIPhoneDownload(t *testing.T, height int) {
 	ta.api.ConnectIPhone()
 	ta.waitFor(t, "the phone", func() bool { tt.Frame(); return ta.add.iphone(ta.app) != nil })
 	id := ta.add.iphone(ta.app).Info.ID
-	noImage := driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Pinky needs Apple's developer disk image."}
+	noImage := driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupNoDiskImage, Detail: "Automan needs Apple's developer disk image."}
 
 	// A download that fails, then one whose files are not the expected ones.
 	for _, c := range []struct {
@@ -445,7 +445,7 @@ func testAddIPhoneDownload(t *testing.T, height int) {
 		says string
 	}{
 		{errors.New("downloading Image.dmg: connection reset"), "The download did not work."},
-		{errors.Join(errors.New("Image.dmg"), driver.ErrDiskImageMismatch), "The mirror's files are not the ones Pinky expects"},
+		{errors.Join(errors.New("Image.dmg"), driver.ErrDiskImageMismatch), "The mirror's files are not the ones Automan expects"},
 	} {
 		ta.api.SetIPhone(id, noImage)
 		ta.api.SetDownloadError(c.err)

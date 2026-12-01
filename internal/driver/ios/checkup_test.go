@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // fakeLink is a link whose phone offers services, with no tunnel behind it.
@@ -40,11 +40,11 @@ func TestCheckImage(t *testing.T) {
 	if c := checkImage(ctx, l, t.TempDir(), true); c.Status != driver.CheckWarn || c.Fix != driver.SetupNoDiskImage || !strings.Contains(c.Detail, "should it go missing") {
 		t.Errorf("no image here: %+v", c)
 	}
-	// With an image in Pinky's folder.
+	// With an image in Automan's folder.
 	own := t.TempDir()
 	writeDiskImage(t, own, "27B52", "27.2.52.0")
-	if c := checkImage(ctx, l, own, true); c.Status != driver.CheckPass || !strings.Contains(c.Detail, "Pinky's folder 27B52") {
-		t.Errorf("an image in Pinky's folder: %+v", c)
+	if c := checkImage(ctx, l, own, true); c.Status != driver.CheckPass || !strings.Contains(c.Detail, "Automan's folder 27B52") {
+		t.Errorf("an image in Automan's folder: %+v", c)
 	}
 	// Below iOS 27 the screen and HID services are not asked for, but one
 	// of the image's own: iOS lists instruments with no image mounted.
@@ -81,7 +81,7 @@ func TestImageName(t *testing.T) {
 	}{
 		{diskImage{Source: sourceXcode, Build: "27B52"}, "Xcode's image 27B52"},
 		{diskImage{Source: sourceMirror, Build: "27A5228h"}, "the image downloaded from github.com/doronz88/DeveloperDiskImage 27A5228h"},
-		{diskImage{Source: sourceEnv}, "the image PINKY_DDI names"},
+		{diskImage{Source: sourceEnv}, "the image AUTOMAN_DDI names"},
 	} {
 		if got := imageName(c.img); got != c.want {
 			t.Errorf("imageName(%+v) = %q, want %q", c.img, got, c.want)

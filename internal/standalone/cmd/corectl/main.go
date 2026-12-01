@@ -1,11 +1,11 @@
-// Command corectl talks to Pinky's core on an Android phone over its
-// control socket, as Pinky's own screens do, for checks from a shell. The
+// Command corectl talks to Automan's core on an Android phone over its
+// control socket, as Automan's own screens do, for checks from a shell. The
 // socket takes only the app's own uid, so run it with run-as, which works
 // for the development build (scripts/androidcore.sh) only:
 //
 //	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o corectl ./internal/standalone/cmd/corectl
 //	adb push corectl /data/local/tmp/
-//	adb shell run-as app.pinky.companion.dev sh -c 'cp /data/local/tmp/corectl . && ./corectl state'
+//	adb shell run-as app.automan.companion.dev sh -c 'cp /data/local/tmp/corectl . && ./corectl state'
 //
 // Commands:
 //
@@ -14,7 +14,7 @@
 //	watch [-decide D] [-after 2s]   print steps and needs until the task ends,
 //	                           answering each need with D (allow_once, deny,
 //	                           or none to leave it), and time each step
-//	stop [-computer]           stop the task, or with -computer Pinky on a
+//	stop [-computer]           stop the task, or with -computer Automan on a
 //	                           computer, as Stop on the pill does
 //	dismiss
 //	decide NEED DECISION
@@ -44,11 +44,11 @@ import (
 
 // socket is the development build's core socket (CORE_SOCKET in
 // android/companion/app/build.gradle.kts).
-const socket = "@pinky_core_dev"
+const socket = "@automan_core_dev"
 
 // serviceSocket is the development build's accessibility service socket
 // (SOCKET_NAME in android/companion/app/build.gradle.kts).
-const serviceSocket = "@pinky_companion_dev"
+const serviceSocket = "@automan_companion_dev"
 
 // The parts of standalone.State it reads. It does not import the core, so
 // it builds as a static binary for the phone's shell.
@@ -141,7 +141,7 @@ func main() {
 		}
 	case "stop":
 		fs := flag.NewFlagSet("stop", flag.ExitOnError)
-		computer := fs.Bool("computer", false, "end Pinky on a computer's claim instead of the task")
+		computer := fs.Bool("computer", false, "end Automan on a computer's claim instead of the task")
 		_ = fs.Parse(args)
 		_, err = call(map[string]any{"cmd": "stop", "computer": *computer})
 	case "dismiss":

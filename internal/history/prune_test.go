@@ -288,7 +288,7 @@ func TestDeleteTasksRemovesWhatItCan(t *testing.T) {
 	}
 }
 
-// TestEndUnfinished checks what a start ends of a Pinky that was killed: a
+// TestEndUnfinished checks what a start ends of a Automan that was killed: a
 // task without an end, at the end of its last step, or when it started
 // without a step; and a session without an end, when its last task ended.
 // What had ended stays as it was.
@@ -347,7 +347,7 @@ func TestEndUnfinished(t *testing.T) {
 	}
 }
 
-// TestEndUnfinishedWithdrawsApprovals checks the approvals a Pinky that was
+// TestEndUnfinishedWithdrawsApprovals checks the approvals a Automan that was
 // killed left open: the start takes them back and closes their steps, and
 // leaves an answered one as it is.
 func TestEndUnfinishedWithdrawsApprovals(t *testing.T) {
@@ -390,7 +390,7 @@ func TestEndUnfinishedWithdrawsApprovals(t *testing.T) {
 	}
 }
 
-// TestEndAllowedSteps checks the steps a Pinky that was killed left
+// TestEndAllowedSteps checks the steps a Automan that was killed left
 // waiting: the one the person had allowed, which was under way, becomes
 // unsure; one the person denied, one nobody answered and one that finished
 // stay as they are.

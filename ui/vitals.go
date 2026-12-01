@@ -8,13 +8,13 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // A phone's battery and storage. Its page's header shows the battery
-// beside the page's name; a click opens what Pinky knows of the phone: its
+// beside the page's name; a click opens what Automan knows of the phone: its
 // model and system, the battery (charging or not, an Android phone's
 // temperature) and the storage free. Each tile in All phones shows the
 // battery too. Only phones that are connected show them: one that is
@@ -99,7 +99,7 @@ func (a *app) vitalsOf(c *mg.Context, d gateway.DeviceView) gateway.PhoneVitals 
 
 // phoneAbout is the button at the end of a phone's page header: its
 // battery, or an info mark for a phone without one (an emulator), which
-// opens what Pinky knows of the phone. Nothing shows while Pinky knows
+// opens what Automan knows of the phone. Nothing shows while Automan knows
 // neither its battery nor its storage.
 func (a *app) phoneAbout(c *mg.Context, d gateway.DeviceView) {
 	v := a.vitalsOf(c, d)

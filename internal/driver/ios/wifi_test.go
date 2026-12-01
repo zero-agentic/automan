@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios/netmux"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios/netmux"
 )
 
 // wifiProvider is a provider over a usbmuxd list the test changes, that
@@ -363,7 +363,7 @@ func TestWiFiDozing(t *testing.T) {
 	}
 }
 
-// allowCounter records the phones Pinky turned Wi-Fi connections on for.
+// allowCounter records the phones Automan turned Wi-Fi connections on for.
 type allowCounter struct {
 	mu    sync.Mutex
 	calls map[string]int
@@ -383,7 +383,7 @@ func (a *allowCounter) count(id string) int {
 	return a.calls[id]
 }
 
-// TestWiFiAllowedOnCable: while Pinky uses phones over Wi-Fi, it turns on
+// TestWiFiAllowedOnCable: while Automan uses phones over Wi-Fi, it turns on
 // Wi-Fi connections (Finder's "Show this iPhone when on Wi-Fi") for a phone
 // on a cable that trusts this computer, once per attach; not with the
 // switch off, not for a phone that does not trust it yet, not over Wi-Fi,
@@ -466,7 +466,7 @@ func TestWiFiAllowedOnCable(t *testing.T) {
 	}
 }
 
-// TestWiFiConnectionState: List says what Pinky knows of each phone's Wi-Fi
+// TestWiFiConnectionState: List says what Automan knows of each phone's Wi-Fi
 // connection (Info.WiFi), and logs each change once.
 func TestWiFiConnectionState(t *testing.T) {
 	w := newWiFiProvider(entry("phone", 3, "USB"), entry("other", 4, "Network"))
@@ -499,7 +499,7 @@ func TestWiFiConnectionState(t *testing.T) {
 	if got := state("other"); got != (driver.WiFiConnection{Connections: driver.WiFiConnectionsOn, Seen: true}) {
 		t.Fatalf("a phone listed over the network: %+v", got)
 	}
-	// Seen on Wi-Fi too, then unplugged: Pinky turned them on, and it is
+	// Seen on Wi-Fi too, then unplugged: Automan turned them on, and it is
 	// there.
 	w.set(entry("phone", 3, "USB"), entry("phone", 9, "Network"))
 	if got := state("phone"); got != (driver.WiFiConnection{Connections: driver.WiFiConnectionsTurnedOn, Seen: true}) {

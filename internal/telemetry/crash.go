@@ -61,7 +61,7 @@ type crashHeader struct {
 
 // CrashOptions configure CaptureCrashes.
 type CrashOptions struct {
-	// Dir is Pinky's data folder; crash files go in Dir/crashes.
+	// Dir is Automan's data folder; crash files go in Dir/crashes.
 	Dir     string
 	Process string // "app" or "daemon"
 	Version string
@@ -161,7 +161,7 @@ func (c *Crashes) Stop() {
 // On a clean exit (r is nil) it is Stop. A panic, though, runs deferred
 // calls on its way up, and a deferred Stop removed this run's file before
 // the runtime wrote the panic to it: the crash left no report (Settings ›
-// Safety quit Pinky so in November 2026). With a panic, Exit leaves the
+// Safety quit Automan so in November 2026). With a panic, Exit leaves the
 // file and panics again with r, which the runtime writes to the file with
 // the stack of the first panic still under it.
 func (c *Crashes) Exit(r any) {
@@ -269,7 +269,7 @@ func (c *Crashes) scanRun(path, id string) {
 	if err != nil {
 		return
 	}
-	// O_EXCL: another Pinky starting at the same moment may have read the
+	// O_EXCL: another Automan starting at the same moment may have read the
 	// same file; one report is enough.
 	rf, err := os.OpenFile(filepath.Join(c.dir, id+".json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -308,7 +308,7 @@ func crashText(s string, red *Redactor) (stack, reason string) {
 
 // fatalReason names a fatal error whose message the crash file lacks: the
 // runtime prints "fatal error: …" before it starts copying to the crash
-// output. A daemon started by `pinky mcp` writes its standard error to
+// output. A daemon started by `automan mcp` writes its standard error to
 // daemon.log, where the line is when the log changed at the crash;
 // otherwise the reason is the function that failed, from the stack.
 func fatalReason(stack, stderrLog string, crashed time.Time) string {

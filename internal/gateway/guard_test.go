@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // lastStats returns the newest n read statistics.
@@ -36,7 +36,7 @@ func (g *guardDevice) lastStats(n int) []string {
 //     an allowlisted navigation row, never on a switch or checkbox;
 //   - swipes only scroll Settings vertically; keys are only back and home;
 //   - typing, raw touches, long presses, streams (unless the run records,
-//     PINKY_RECORD) and launching anything but the Calculator and Settings
+//     AUTOMAN_RECORD) and launching anything but the Calculator and Settings
 //     are refused.
 //
 // Every refusal is recorded, and the tests fail on any.
@@ -295,7 +295,7 @@ func (g *guardDevice) Launch(ctx context.Context, app string) error {
 func (g *guardDevice) Stream(ctx context.Context, opt driver.StreamOptions) (driver.Stream, error) {
 	// A stream only reads the screen; the recording stays in the run's
 	// temporary folder.
-	if os.Getenv("PINKY_RECORD") != "" {
+	if os.Getenv("AUTOMAN_RECORD") != "" {
 		return g.Device.Stream(ctx, opt)
 	}
 	return nil, g.refuse("stream")

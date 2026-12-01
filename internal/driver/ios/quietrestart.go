@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // Restarting usbmuxd without a password (driver.QuietDeviceServiceRestarter).
@@ -19,7 +19,7 @@ import (
 // usbmuxd runs as root, so quitting it takes an administrator. Asking for
 // the password each time leaves an agent nobody watches stuck with a phone
 // usbmuxd lost (lost.go). So the person may allow it once, in Settings ›
-// Phones: Pinky then installs a sudoers rule, through macOS's request for an
+// Phones: Automan then installs a sudoers rule, through macOS's request for an
 // administrator's password, that lets their account run exactly
 // `/usr/bin/killall usbmuxd` as root without a password, and nothing else.
 // RestartDeviceService then runs `sudo -n /usr/bin/killall usbmuxd`, and
@@ -40,7 +40,7 @@ import (
 
 const (
 	// sudoersPath is the rule's file.
-	sudoersPath = "/etc/sudoers.d/pinky-usbmuxd"
+	sudoersPath = "/etc/sudoers.d/automan-usbmuxd"
 	// killallPath and killallArg are the one command the rule allows.
 	killallPath = "/usr/bin/killall"
 	killallArg  = "usbmuxd"
@@ -117,7 +117,7 @@ func sudoersRule(user string) (string, error) {
 	if !accountName.MatchString(user) || sudoersAlias.MatchString(user) || len(user) > 255 {
 		return "", fmt.Errorf("the account name %q cannot go into a sudoers rule", user)
 	}
-	return "# Installed by Pinky (Settings > Phones): lets " + user + " restart usbmuxd,\n" +
+	return "# Installed by Automan (Settings > Phones): lets " + user + " restart usbmuxd,\n" +
 		"# which can lose an iPhone on Wi-Fi, without a password. Turning the setting off removes it.\n" +
 		user + " ALL = (root) NOPASSWD: " + restartCommand + "\n", nil
 }
@@ -125,7 +125,7 @@ func sudoersRule(user string) (string, error) {
 // installScript is the root shell command that installs rule at path.
 func installScript(rule, path string) string {
 	dir := path[:strings.LastIndex(path, "/")]
-	tmp := dir + "/.pinky-usbmuxd.XXXXXX" // a dot: sudo does not read it
+	tmp := dir + "/.automan-usbmuxd.XXXXXX" // a dot: sudo does not read it
 	lines := strings.Split(strings.TrimSuffix(rule, "\n"), "\n")
 	quoted := make([]string, len(lines))
 	for i, l := range lines {

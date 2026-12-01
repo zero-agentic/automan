@@ -9,12 +9,12 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // DecoderOptions tune a Decoder.
 type DecoderOptions struct {
-	// Software turns hardware decoding off. PINKY_VIDEO_SOFTWARE=1 does too.
+	// Software turns hardware decoding off. AUTOMAN_VIDEO_SOFTWARE=1 does too.
 	Software bool
 	// Threads is the number of software decoding threads; 0 picks one per
 	// core, up to 8. Slice threads only, which add no latency.
@@ -104,7 +104,7 @@ func NewDecoder(codec driver.Codec, opt DecoderOptions) (*Decoder, error) {
 	l.av_opt_set(d.ctx, "flags", "+low_delay", 0)
 	l.av_opt_set(d.ctx, "flags2", "+fast", 0)
 
-	if !opt.Software && os.Getenv("PINKY_VIDEO_SOFTWARE") == "" {
+	if !opt.Software && os.Getenv("AUTOMAN_VIDEO_SOFTWARE") == "" {
 		d.initHardware(c) // falls back to software on any error
 	}
 	if r := l.avcodec_open2(d.ctx, c, nil); r < 0 {
@@ -360,7 +360,7 @@ func tagBT709(frame unsafe.Pointer) {
 }
 
 // noMap forces copying hardware pictures, to compare with mapping them.
-var noMap = os.Getenv("PINKY_VIDEO_NOMAP") != ""
+var noMap = os.Getenv("AUTOMAN_VIDEO_NOMAP") != ""
 
 func (d *Decoder) mapFrame(src unsafe.Pointer) int32 {
 	if noMap {

@@ -4,5 +4,5 @@ package adb
 
 import "errors"
 
-// sockets: Pinky cannot tell who uses the server here.
+// sockets: Automan cannot tell who uses the server here.
 func sockets(server, self int) ([]sock, error) { return nil, errors.ErrUnsupported }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 func TestLinkApps(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // SecretMask is what history keeps in place of text typed into a password
@@ -20,7 +20,7 @@ const secretKey = "•"
 
 // scrubbedVersion is the schema version from which the gateway keeps typed
 // passwords and codes masked. History written before it may hold them in
-// plain text: the steps Pinky refused under the credentials rule, and the
+// plain text: the steps Automan refused under the credentials rule, and the
 // typing it let through on virtual phones. Open scrubs them once.
 const scrubbedVersion = 8
 

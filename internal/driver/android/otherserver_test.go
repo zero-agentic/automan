@@ -10,7 +10,7 @@ import (
 
 // TestOtherServerHoldsPhone: another adb server, on another port, holds a
 // phone on a cable (GitHub issue #95): CheckHost says so with the port and
-// the model but not the serial, and stops once the server Pinky uses
+// the model but not the serial, and stops once the server Automan uses
 // lists the phone. Phones with no permission, emulators and phones on
 // Wi-Fi are not held.
 func TestOtherServerHoldsPhone(t *testing.T) {
@@ -56,7 +56,7 @@ func TestOtherServerHoldsPhone(t *testing.T) {
 	if asked != 1 {
 		t.Errorf("looked for other servers %d times, want 1", asked)
 	}
-	// The server Pinky uses gets the phone: no word of it at once.
+	// The server Automan uses gets the phone: no word of it at once.
 	f.set(func(f *fakeADB) {
 		f.devices = []string{"HELD123\tdevice usb:1-1 product:k70 model:Redmi_K70 device:x transport_id:7"}
 	})
@@ -64,7 +64,7 @@ func TestOtherServerHoldsPhone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c := p.CheckHost(); c.Missing != "" {
-		t.Errorf("the phone is Pinky's again: %+v", c)
+		t.Errorf("the phone is Automan's again: %+v", c)
 	}
 }
 

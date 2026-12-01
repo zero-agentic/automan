@@ -30,7 +30,7 @@ func (e *Engine) FileRules() []Rule {
 	return cloneRules(e.file.Rules)
 }
 
-// BuiltInRules returns the rules Pinky adds to the file's, in evaluation
+// BuiltInRules returns the rules Automan adds to the file's, in evaluation
 // order: the preset's, which come before the file's, then the built-in
 // ones after it (the apps blocked in Settings). Settings shows them
 // read-only.
@@ -43,7 +43,7 @@ func (e *Engine) BuiltInRules() []Rule {
 // Errors from SetFileRules, besides the checks ParseFile makes.
 var (
 	ErrRuleNameTaken    = errors.New("two rules have the same name")
-	ErrRuleNameReserved = errors.New("the name belongs to one of Pinky's own rules")
+	ErrRuleNameReserved = errors.New("the name belongs to one of Automan's own rules")
 	// ErrRulesChanged means the file's rules are no longer the ones the
 	// change was made from: rules.yaml was edited meanwhile. Nothing
 	// changed; FileRules returns the file's rules now.
@@ -56,7 +56,7 @@ var (
 // edits of rules.yaml first, and returns ErrRulesChanged when one changed
 // the rules, so that it never undoes the edit. It checks the rules as
 // ParseFile does, and also refuses a name that two rules share or that
-// one of Pinky's own rules has, so that a question names one rule. Always
+// one of Automan's own rules has, so that a question names one rule. Always
 // allow answers about a rule that is gone are dropped with it. The engine
 // applies the rules even when saving fails, but not while rules.yaml has
 // an edit that cannot be used, which it returns (FileError).
@@ -120,7 +120,7 @@ func sameRules(a, b []Rule) bool {
 	})
 }
 
-// reservedName reports whether a name belongs to one of Pinky's own
+// reservedName reports whether a name belongs to one of Automan's own
 // rules: any preset's, or a built-in one.
 func reservedName(name string) bool {
 	for _, p := range []Preset{PresetCommits, PresetPayments, PresetEvery} {
@@ -131,7 +131,7 @@ func reservedName(name string) bool {
 		}
 	}
 	for _, n := range []string{RuleBlocked, RuleCredentials, RuleReadOnly, RuleTaskApps, RuleAgentScope,
-		RuleInstall, RuleUninstall, RulePinkyApps, RuleSystemApps} {
+		RuleInstall, RuleUninstall, RuleAutomanApps, RuleSystemApps} {
 		if strings.EqualFold(n, name) {
 			return true
 		}

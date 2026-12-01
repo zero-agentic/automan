@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/ocr"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // OCR on Android. The tree is read first. When the gateway asks for OCR

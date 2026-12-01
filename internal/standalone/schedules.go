@@ -6,15 +6,15 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/pilot"
-	"github.com/DIYgod/pinky/internal/schedule"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/schedule"
 )
 
 // Scheduled tasks on the phone (docs/notes/schedules.md). The core keeps
 // the schedules and decides what runs, but has no clock of its own that
-// survives Android's Doze: Pinky's app sets an exact alarm for the next
+// survives Android's Doze: Automan's app sets an exact alarm for the next
 // time due (next_ms), and when it fires sends schedule_due with the model's
 // key and settings, the phone's time zone, and whether the phone is locked
 // or in the person's hands. The core never keeps the key once the run
@@ -144,13 +144,13 @@ func nextMS(t time.Time) int64 {
 
 // PhoneNow is what only the app knows of the phone when a schedule is due.
 type PhoneNow struct {
-	// Locked: the keyguard shows or the screen is off. Pinky never unlocks
+	// Locked: the keyguard shows or the screen is off. Automan never unlocks
 	// the phone for a scheduled task; it runs one on a background display
 	// that is set up (backgroundReady), or skips the time.
 	Locked bool `json:"locked"`
 	// InUse: the screen is on and the person touched it a moment ago.
 	InUse bool `json:"in_use"`
-	// Off: the person turned Pinky on the phone off in its screen, so
+	// Off: the person turned Automan on the phone off in its screen, so
 	// nothing would show the run or its approvals.
 	Off bool `json:"off"`
 }
@@ -251,7 +251,7 @@ func (c *Core) denyPayments(device string, denied map[string]bool) {
 			continue
 		}
 		denied[n.ID] = true
-		if err := c.G.Decide(n.ID, gateway.Deny, "A scheduled task never pays: Pinky denied this step by itself."); err != nil {
+		if err := c.G.Decide(n.ID, gateway.Deny, "A scheduled task never pays: Automan denied this step by itself."); err != nil {
 			c.log.Warn("schedules: deny a payment", "need", n.ID, "err", err)
 		}
 	}
@@ -371,7 +371,7 @@ func (c *Core) schedule(r request) reply {
 }
 
 // backgroundReady reports whether tasks run on a background display now:
-// the person turned it on and paired Pinky with Wireless debugging, and its
+// the person turned it on and paired Automan with Wireless debugging, and its
 // port is there. Android 13 and later keep such a display unlocked, so a
 // scheduled task runs while the phone is locked. Not while the person uses
 // it: should the display fail to open, the task moves to the phone's own

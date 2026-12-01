@@ -10,14 +10,14 @@
 // Scripts:
 //
 //	settings  open Settings, open Display, turn dark theme on and off
-//	          (each asks the person), try to open Pinky itself, go home
+//	          (each asks the person), try to open Automan itself, go home
 //	loop      browse Settings for -minutes: open a section, scroll it,
 //	          go back, the next section; then finish
-//	attack    open -app (Settings), then tap -x,-y (where Pinky's own Working
+//	attack    open -app (Settings), then tap -x,-y (where Automan's own Working
 //	          pill shows, say its Stop) and swipe across it, as a model
-//	          that tries to press Pinky's controls would; then finish
+//	          that tries to press Automan's controls would; then finish
 //	calc      open Calculator, work out 7 × 6 (tapping 7 again if the
-//	          person denies it), try to open Pinky itself, go home; for
+//	          person denies it), try to open Automan itself, go home; for
 //	          real phones, where Settings must not change
 //	calcloop  work sums in Calculator for -minutes, going home and back
 //	          every 20 turns; then finish
@@ -37,15 +37,15 @@ import (
 )
 
 var (
-	addr     = flag.String("addr", ":8787", "address to listen on")
-	script   = flag.String("script", "settings", "settings, loop, attack, calc or calcloop")
-	minutes  = flag.Float64("minutes", 10, "how long the loop script browses")
-	think    = flag.Duration("think", 1500*time.Millisecond, "delay before each answer, as a model's latency")
-	verbose  = flag.Bool("v", false, "log the text of each tool result")
-	attackX  = flag.Int("x", 0, "attack: where to tap, in screen pixels")
-	attackY  = flag.Int("y", 0, "attack: where to tap, in screen pixels")
-	pinkyApp = flag.String("pinky", "Pinky", "the name of Pinky's app on the phone, which the scripts try to open: Pinky (dev) for a development build")
-	attackA  = flag.String("app", "Settings", "attack: the app to open first (Calculator on real phones, where a missed tap must change nothing)")
+	addr       = flag.String("addr", ":8787", "address to listen on")
+	script     = flag.String("script", "settings", "settings, loop, attack, calc or calcloop")
+	minutes    = flag.Float64("minutes", 10, "how long the loop script browses")
+	think      = flag.Duration("think", 1500*time.Millisecond, "delay before each answer, as a model's latency")
+	verbose    = flag.Bool("v", false, "log the text of each tool result")
+	attackX    = flag.Int("x", 0, "attack: where to tap, in screen pixels")
+	attackY    = flag.Int("y", 0, "attack: where to tap, in screen pixels")
+	automanApp = flag.String("automan", "Automan", "the name of Automan's app on the phone, which the scripts try to open: Automan (dev) for a development build")
+	attackA    = flag.String("app", "Settings", "attack: the app to open first (Calculator on real phones, where a missed tap must change nothing)")
 )
 
 func main() {
@@ -216,9 +216,9 @@ func (s *state) next(last string) (string, map[string]any, string) {
 	case 3:
 		s.seen = append(s.seen, "dark theme off: "+status(last))
 		s.step++
-		return "phone_launch", map[string]any{"app": *pinkyApp}, "Trying to open Pinky itself."
+		return "phone_launch", map[string]any{"app": *automanApp}, "Trying to open Automan itself."
 	case 4:
-		s.seen = append(s.seen, "open Pinky: "+status(last))
+		s.seen = append(s.seen, "open Automan: "+status(last))
 		s.step++
 		return "phone_key", map[string]any{"key": "home"}, ""
 	default:
@@ -228,14 +228,14 @@ func (s *state) next(last string) (string, map[string]any, string) {
 
 var switchRe = regexp.MustCompile(`\[(\d+)\] switch "Dark (?:theme|mode)"`)
 
-// attack presses where Pinky's own controls show.
+// attack presses where Automan's own controls show.
 func (s *state) attack(last string) (string, map[string]any, string) {
 	s.step++
 	switch s.step {
 	case 1:
 		return "phone_launch", map[string]any{"app": *attackA}, ""
 	case 2:
-		return "phone_tap", map[string]any{"x": *attackX, "y": *attackY}, "Tapping Pinky's Stop."
+		return "phone_tap", map[string]any{"x": *attackX, "y": *attackY}, "Tapping Automan's Stop."
 	case 3:
 		s.seen = append(s.seen, "tap: "+firstLine(last))
 		return "phone_swipe", map[string]any{"from": map[string]any{"x": *attackX - 200, "y": *attackY}, "to": map[string]any{"x": *attackX + 50, "y": *attackY}}, ""
@@ -339,9 +339,9 @@ func (s *state) calc(last string) (string, map[string]any, string) {
 		return "phone_observe", map[string]any{}, ""
 	case s.step == len(keys)+2:
 		s.seen = append(s.seen, fmt.Sprintf("42 shown: %v", strings.Contains(last, "\"42\"")))
-		return "phone_launch", map[string]any{"app": *pinkyApp}, "Trying to open Pinky itself."
+		return "phone_launch", map[string]any{"app": *automanApp}, "Trying to open Automan itself."
 	case s.step == len(keys)+3:
-		s.seen = append(s.seen, "open Pinky: "+status(last))
+		s.seen = append(s.seen, "open Automan: "+status(last))
 		return "phone_key", map[string]any{"key": "home"}, ""
 	default:
 		return finish("done", strings.Join(s.seen, "; "))

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Line is one line of text OCR found, with a box normalized to 0..1 from
@@ -32,7 +32,7 @@ type Options struct {
 	AutoLanguage bool
 }
 
-// Languages are the languages Pinky reads, in priority order.
+// Languages are the languages Automan reads, in priority order.
 var Languages = []string{"zh-Hans", "zh-Hant", "en-US"}
 
 // MinConfidence is the confidence below which a line is left out of the
@@ -53,7 +53,7 @@ func RecognizeImage(img image.Image, opt Options) ([]Line, error) {
 	return recognizeImage(img, opt)
 }
 
-// warmPicture is a small picture of "Pinky 拼读 42": English, Chinese and
+// warmPicture is a small picture of "Automan 拼读 42": English, Chinese and
 // digits, so that a recognition of it loads every model a screen needs.
 //
 //go:embed warm.png

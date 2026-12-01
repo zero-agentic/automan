@@ -1,4 +1,4 @@
-// Package demo provides scripted fake phones for `pinky daemon --fake` and
+// Package demo provides scripted fake phones for `automan daemon --fake` and
 // for tests: a home screen, a food-ordering app with a payment, a chat app,
 // Settings and a wallet app that the default rules block. Nothing here
 // touches a real device.
@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/video"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/video"
 )
 
 // PolicyApps returns the app categories the demo apps belong to, to add to
@@ -29,7 +29,7 @@ func PolicyApps() map[string]policy.CategoryEntries {
 	}
 }
 
-// World returns the phones `pinky daemon --fake` serves: a Pixel and an
+// World returns the phones `automan daemon --fake` serves: a Pixel and an
 // iPhone, each behind its own provider.
 func World() ([]driver.Provider, []*Device) {
 	pixel := NewDevice("fake-pixel-9", "Pixel 9 (fake)", driver.Android)
@@ -78,7 +78,7 @@ func (p *Provider) List(context.Context) ([]driver.Info, error) {
 }
 
 // Open implements driver.Provider. Android phones come wrapped in Android,
-// with a Pinky folder and background displays; use Of for the phone.
+// with a Automan folder and background displays; use Of for the phone.
 func (p *Provider) Open(_ context.Context, id string) (driver.Device, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -126,7 +126,7 @@ type Device struct {
 	noVideo bool
 	// screenOff is set while the screen is off (SetScreen; Wake clears it).
 	screenOff bool
-	// files is the Pinky folder of Android phones.
+	// files is the Automan folder of Android phones.
 	files map[string]file
 	// overlay is shown over every unlocked screen (SetOverlay).
 	overlay []screen.Element

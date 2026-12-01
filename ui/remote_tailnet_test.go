@@ -10,7 +10,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // remoteTailnetApp is Settings › Agents with remote agents on and a fake
@@ -51,7 +51,7 @@ func remoteTailnetApp(t *testing.T) (*testApp, *mg.Tester, func(RemoteTailnet)) 
 }
 
 // Remote agents shows nothing about the tailnet without Tailscale; the
-// command that serves Pinky on the tailnet while Tailscale is connected
+// command that serves Automan on the tailnet while Tailscale is connected
 // but does not serve it; and the tailnet URL once it does.
 func TestRemoteAgentsTailnet(t *testing.T) {
 	ta, tt, set := remoteTailnetApp(t)
@@ -63,14 +63,14 @@ func TestRemoteAgentsTailnet(t *testing.T) {
 
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net"})
 	ta.waitFor(t, "the serve command", func() bool { tt.Frame(); return hasText(tt, "Agents on your tailnet") })
-	if !hasText(tt, "Command to serve Pinky on your tailnet") || !hasText(tt, "https://macbook.tail1234.ts.net/mcp") || hasText(tt, "Tailnet URL") {
+	if !hasText(tt, "Command to serve Automan on your tailnet") || !hasText(tt, "https://macbook.tail1234.ts.net/mcp") || hasText(tt, "Tailnet URL") {
 		t.Errorf("the serve command: %q", tt.Texts())
 	}
 
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp"})
 	ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return hasText(tt, "Tailnet URL") })
-	if hasText(tt, "Agents on your tailnet") || hasText(tt, "Command to serve Pinky on your tailnet") {
-		t.Errorf("the serve command stays once Tailscale serves Pinky: %q", tt.Texts())
+	if hasText(tt, "Agents on your tailnet") || hasText(tt, "Command to serve Automan on your tailnet") {
+		t.Errorf("the serve command stays once Tailscale serves Automan: %q", tt.Texts())
 	}
 	if err := tt.Click("Copy the tailnet url"); err != nil {
 		t.Fatal(err)
@@ -99,11 +99,11 @@ func TestServeCommand(t *testing.T) {
 
 // TestRemoteAgentsTailnetScreenshots draws Remote agents with the serve
 // command and with the tailnet URL, in light and dark, in English and
-// Chinese, into $PINKY_SCREENSHOTS, for the notes.
+// Chinese, into $AUTOMAN_SCREENSHOTS, for the notes.
 func TestRemoteAgentsTailnetScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
 	ta, tt, set := remoteTailnetApp(t)
 	shoot := func(name string) {

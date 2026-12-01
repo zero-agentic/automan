@@ -120,19 +120,19 @@ func TestAPKCertificate(t *testing.T) {
 }
 
 // TestAPKCertificateOfARealBuild reads the signer of a built APK, given in
-// PINKY_COMPANION_APK, and compares it with PINKY_COMPANION_SIGNER when set
+// AUTOMAN_COMPANION_APK, and compares it with AUTOMAN_COMPANION_SIGNER when set
 // (what `dumpsys package` prints for it once installed).
 func TestAPKCertificateOfARealBuild(t *testing.T) {
-	apk := os.Getenv("PINKY_COMPANION_APK")
+	apk := os.Getenv("AUTOMAN_COMPANION_APK")
 	if apk == "" {
-		t.Skip("PINKY_COMPANION_APK is not set")
+		t.Skip("AUTOMAN_COMPANION_APK is not set")
 	}
 	app, v, err := APKVersion(apk)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("%s: %s %s (%d), signer %s", apk, app.Package, v.Name, v.Code, v.Signer)
-	if want := os.Getenv("PINKY_COMPANION_SIGNER"); want != "" && v.Signer != want {
+	if want := os.Getenv("AUTOMAN_COMPANION_SIGNER"); want != "" && v.Signer != want {
 		t.Errorf("signer %q, want %q", v.Signer, want)
 	}
 	if v.Signer == "" {

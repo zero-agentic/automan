@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 const testKey = "sk-ant-test-0123456789"
@@ -513,7 +513,7 @@ func TestStop(t *testing.T) {
 }
 
 func TestStoppedByThePerson(t *testing.T) {
-	// The person stops the task in Pinky while the model thinks: the next
+	// The person stops the task in Automan while the model thinks: the next
 	// call comes back stopped and the task ends without another request.
 	h := newHarness(t)
 	asked := make(chan struct{})
@@ -618,7 +618,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("tokens", func(t *testing.T) {
-		// A model whose prices Pinky does not know: a budget of tokens.
+		// A model whose prices Automan does not know: a budget of tokens.
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
 		st := h.run(t, Config{Model: "glm-5", BaseURL: anthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")

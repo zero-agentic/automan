@@ -7,7 +7,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/zero-agentic/automan/internal/pilot"
 )
 
 // clickSeen clicks name, first scrolling it into the window.
@@ -32,7 +32,7 @@ func clickSeen(t *testing.T, tt *mg.Tester, name string) {
 
 // After a task, the box asks whether to remember what it suggested; the
 // person keeps one and not the other.
-func TestAskPinkySuggestions(t *testing.T) {
+func TestAskAutomanSuggestions(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	fp.mu.Lock()
@@ -94,7 +94,7 @@ func TestMemorySettings(t *testing.T) {
 		t.Fatalf("after Delete: %+v", l)
 	}
 	clickSeen(t, tt, "Delete All")
-	if !ta.mem.confirm || !hasText(tt, "Delete all of Ask Pinky's memory?") {
+	if !ta.mem.confirm || !hasText(tt, "Delete all of Ask Automan's memory?") {
 		t.Fatalf("Delete All did not ask first: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEscape)

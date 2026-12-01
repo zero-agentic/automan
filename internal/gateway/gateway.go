@@ -15,13 +15,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/internal/tailnet"
-	"github.com/DIYgod/pinky/internal/traffic"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/traffic"
 )
 
 // Options configure a Gateway. Zero durations take the defaults in
@@ -76,7 +76,7 @@ type Options struct {
 	// (unlockwindow.go). Nil means no unlock windows.
 	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
 
-	// Pinky's traffic capture (capture.go). TrafficPort is the proxy's
+	// Automan's traffic capture (capture.go). TrafficPort is the proxy's
 	// port, default TrafficPort; TrafficSetupPort the port of its setup
 	// files (the certificate and the PAC file), default TrafficPort+1.
 	// TrafficCA is its certificate authority; nil loads (or makes) the one
@@ -169,19 +169,19 @@ type Gateway struct {
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
 	paused           map[string]bool           // phones the person paused: listed, but not opened (pause.go)
 	known            map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
-	names            map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
+	names            map[string]history.Device // what the history store calls the phones Automan has seen (wifi.go)
 	chosen           map[string]string         // the connection the person chose per phone, none for Automatic (connection.go)
 	started          map[string]bool           // virtual phones started with StartVirtual in this run, by platform and VirtualID (virtual.go)
 	wifiOn           bool                      // the providers use phones over Wi-Fi (SetWiFi)
 	keepDays         int                       // history retention; 0 keeps everything
 	// trafficOn lists the phones whose network traffic agents may read
-	// (traffic.go), trafficRoute the Android phones Pinky routes through
+	// (traffic.go), trafficRoute the Android phones Automan routes through
 	// itself during tasks (capture.go).
 	trafficOn    map[string]bool
 	trafficRoute map[string]bool
 	prune        chan struct{} // asks the retention loop to run now
 	// serviceRestarts is when the device service of each platform last
-	// restarted through Pinky, by the person's click or by itself
+	// restarted through Automan, by the person's click or by itself
 	// (servicerestart.go).
 	serviceRestarts map[driver.Platform]time.Time
 	// windows are the open unlock windows by phone (unlockwindow.go);
@@ -193,7 +193,7 @@ type Gateway struct {
 	pinRefused  map[string]bool
 	windowEpoch uint64
 
-	cap captureState // Pinky's traffic proxy (capture.go)
+	cap captureState // Automan's traffic proxy (capture.go)
 
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -245,14 +245,14 @@ func New(o Options) (*Gateway, error) {
 			return nil, fmt.Errorf("history: %w", err)
 		}
 		g.store = st
-		// What ran when the Pinky before this one crashed or was killed
+		// What ran when the Automan before this one crashed or was killed
 		// ended as when a gateway stops in order (Close), and the
 		// approvals it left open are taken back.
 		if n, err := st.EndUnfinished(context.Background(), string(stateForOutcome(outcomeGatewayStopped)),
 			outcomeGatewayStopped, OutcomeDisconnected, "withdrawn"); err != nil {
 			g.log.Warn("history: unfinished tasks", "err", err)
 		} else if n > 0 {
-			g.log.Info("history: ended the tasks a Pinky that did not stop in order left running", "tasks", n)
+			g.log.Info("history: ended the tasks a Automan that did not stop in order left running", "tasks", n)
 		}
 		// An action the person had allowed and that was under way then
 		// may have happened or not.
@@ -321,7 +321,7 @@ func (g *Gateway) Close() error {
 	}
 	g.mu.Lock()
 	g.endKeptLocked(outcomeGatewayStopped, false)
-	g.endWindowsLocked("Pinky stopped")
+	g.endWindowsLocked("Automan stopped")
 	g.mu.Unlock()
 	// The proxy stops and the phones' proxy settings go back, while the
 	// providers still reach the phones.
@@ -538,7 +538,7 @@ var unopenedGrace = 2 * time.Minute
 // longer lists stays on the list, offline, before it is forgotten with its
 // settings (its history stays). An emulator is listed by its adb serial,
 // which names the port it runs on, so its next run is often another phone:
-// the ones Pinky kept would pile up offline, a hundred a day for a test
+// the ones Automan kept would pile up offline, a hundred a day for a test
 // farm. One that comes back later is listed again as new. A variable for
 // tests.
 var emulatorGrace = 10 * time.Minute
@@ -550,7 +550,7 @@ func emulator(info driver.Info) bool {
 }
 
 // keepEmulatorLocked reports whether a gone emulator stays on the list
-// all the same: Pinky started its AVD in this run, which runs again on the
+// all the same: Automan started its AVD in this run, which runs again on the
 // same port and so as the same phone (Add phone's Start), or the person
 // gave it settings of its own (agents on a background display or not, a
 // connection, read-only). Its saved PIN is the client's, which forgetting
@@ -736,7 +736,7 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 			// the phone for the person. An open that began before the
 			// move, over the way it left, says nothing about the new
 			// one: a pass that listed the phone between a failed move to
-			// Pinky on the iPhone and the move back opened it over the
+			// Automan on the iPhone and the move back opened it over the
 			// helper again, and its failure ended the move back before
 			// the phone opened over CoreDevice.
 			d.moving = time.Time{}
@@ -1051,7 +1051,7 @@ func (g *Gateway) screenOfLocked(d *device) (driver.Device, bool) {
 
 // noteWorkLocked tells the phone's driver whether an agent works on it, a
 // task running while the person is not in control, when that changed
-// (driver.WorkWatcher). Pinky on the phone's accessibility service is on
+// (driver.WorkWatcher). Automan on the phone's accessibility service is on
 // only while one does.
 func (g *Gateway) noteWorkLocked(d *device) {
 	ww, ok := d.dev.(driver.WorkWatcher)

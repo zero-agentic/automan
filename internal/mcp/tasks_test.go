@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // recordedTasks keeps the phone of the task it was handed last.
@@ -43,7 +43,7 @@ func (p *listedPhones) Open(ctx context.Context, _ string) (driver.Device, error
 }
 
 // TestStepLineMessages: a message in a task's steps says whose it is, and
-// that the person quoted Pinky's reply but not what; a message that is
+// that the person quoted Automan's reply but not what; a message that is
 // quotes alone has no empty “”.
 func TestStepLineMessages(t *testing.T) {
 	for _, c := range []struct {
@@ -53,13 +53,13 @@ func TestStepLineMessages(t *testing.T) {
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Note: "Check Wi-Fi too", From: "Claude Code"},
 			"your message: “Check Wi-Fi too”"},
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Note: "Skip the drinks"},
-			"the person's message in Pinky: “Skip the drinks”"},
+			"the person's message in Automan: “Skip the drinks”"},
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Note: "Why so low?", Quoted: 2},
-			"the person's message in Pinky, quoting Pinky's reply: “Why so low?”"},
+			"the person's message in Automan, quoting Automan's reply: “Why so low?”"},
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Quoted: 1},
-			"the person's message in Pinky: a quote of Pinky's reply, with no words of their own"},
+			"the person's message in Automan: a quote of Automan's reply, with no words of their own"},
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Quoted: 3},
-			"the person's message in Pinky: 3 quotes of Pinky's reply, with no words of their own"},
+			"the person's message in Automan: 3 quotes of Automan's reply, with no words of their own"},
 		{TaskStep{Tool: "phone_tap", Status: "settled", Intent: "Open Alarms", Note: "Opening the alarm list."},
 			"phone_tap settled — Open Alarms (Opening the alarm list.)"},
 	} {

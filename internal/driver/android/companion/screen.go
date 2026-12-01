@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // ScreenOptions tune Tree.Screen.
@@ -117,7 +117,7 @@ func (w Window) covers() []screen.Rect {
 }
 
 // OverlaysOf returns what the accessibility overlays of the app pkg cover:
-// Pinky's own pill and approval card while Pinky on a computer holds the
+// Automan's own pill and approval card while Automan on a computer holds the
 // phone in on-phone mode. A tap there lands on them, not on the app below.
 // They send no nodes (accessibilityDataSensitive) and often no package, so
 // they are known by their title, the app's package.

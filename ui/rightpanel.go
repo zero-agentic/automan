@@ -7,8 +7,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // rightPanel is the column of Needs you and Tasks.
@@ -563,7 +563,7 @@ func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 						}
 					})
 					mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						// The passages of Pinky's reply the person's message
+						// The passages of Automan's reply the person's message
 						// quoted, above it.
 						for _, q := range s.Quotes {
 							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)

@@ -1,8 +1,8 @@
-// Command localbench measures the actions Pinky's core takes on the phone
+// Command localbench measures the actions Automan's core takes on the phone
 // it runs on, through the Android app's local socket only: no adb input,
 // no screencap. Run it on the phone (adb push, then adb shell, whose uid the
-// service accepts) while Pinky's accessibility service is on; -dev picks
-// the development build (app.pinky.companion.dev).
+// service accepts) while Automan's accessibility service is on; -dev picks
+// the development build (app.automan.companion.dev).
 //
 // It opens Settings, scrolls it, taps its search field, types into it,
 // long-presses it, goes back and home, and prints each action's latency.
@@ -21,18 +21,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/driver/android/local"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/driver/android/local"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 var (
 	n       = flag.Int("n", 10, "repetitions of each action")
 	app     = flag.String("app", "com.android.settings", "app to act on")
 	search  = flag.String("search", "search", "text of the label of the field to tap and type into (case-insensitive)")
-	text    = flag.String("text", "pinky", "text to type")
-	dev     = flag.Bool("dev", false, "use the development build of Pinky's app")
+	text    = flag.String("text", "automan", "text to type")
+	dev     = flag.Bool("dev", false, "use the development build of Automan's app")
 	results = map[string][]time.Duration{}
 	order   []string
 )
@@ -50,12 +50,12 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	pinky := companion.Release
+	automan := companion.Release
 	if *dev {
-		pinky = companion.Dev
+		automan = companion.Dev
 	}
 	t0 := time.Now()
-	d, err := local.Open(ctx, pinky)
+	d, err := local.Open(ctx, automan)
 	if err != nil {
 		return err
 	}
@@ -75,11 +75,11 @@ func run(ctx context.Context) error {
 	}
 	fmt.Printf("apps: %d launchable\n", len(apps))
 
-	// The service refuses to open Pinky itself.
-	if err := d.Launch(ctx, pinky.Package); !errors.Is(err, local.ErrOwnUI) {
-		return fmt.Errorf("launching Pinky itself: want ErrOwnUI, got %v", err)
+	// The service refuses to open Automan itself.
+	if err := d.Launch(ctx, automan.Package); !errors.Is(err, local.ErrOwnUI) {
+		return fmt.Errorf("launching Automan itself: want ErrOwnUI, got %v", err)
 	}
-	fmt.Println("own UI: launching Pinky itself refused")
+	fmt.Println("own UI: launching Automan itself refused")
 
 	if err := d.Key(ctx, driver.KeyHome); err != nil {
 		return err

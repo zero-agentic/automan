@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // simulatorProvider exposes one WebDriverAgent server as a gateway phone.
@@ -33,21 +33,21 @@ func (p *simulatorProvider) Open(context.Context, string) (driver.Device, error)
 
 // The baseline opens 音潮 on the Simulator and reads 20 screens through the
 // same per-action gateway pipeline that phone_swipe uses. It records the
-// infrastructure time only; an outer model's thinking is outside Pinky.
+// infrastructure time only; an outer model's thinking is outside Automan.
 //
-//	PINKY_WDA_URL=http://127.0.0.1:18100 PINKY_MJPEG_URL=http://127.0.0.1:19100 \
+//	AUTOMAN_WDA_URL=http://127.0.0.1:18100 AUTOMAN_MJPEG_URL=http://127.0.0.1:19100 \
 //	  go test -tags wdasim -count=1 -v -run TestReadListSimulatorBaseline ./internal/gateway
 func TestReadListSimulatorBaseline(t *testing.T) {
-	base := os.Getenv("PINKY_WDA_URL")
+	base := os.Getenv("AUTOMAN_WDA_URL")
 	if base == "" {
-		t.Skip("PINKY_WDA_URL not set")
+		t.Skip("AUTOMAN_WDA_URL not set")
 	}
-	if os.Getenv("PINKY_TEST_EXPLORE_READY") != "1" {
-		t.Skip("open 音潮 Explore at the top and set PINKY_TEST_EXPLORE_READY=1")
+	if os.Getenv("AUTOMAN_TEST_EXPLORE_READY") != "1" {
+		t.Skip("open 音潮 Explore at the top and set AUTOMAN_TEST_EXPLORE_READY=1")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestReadListSimulatorBaseline(t *testing.T) {
 
 	s := g.OpenSession(AgentInfo{Name: "Simulator baseline"})
 	defer s.CloseNow()
-	app := os.Getenv("PINKY_TEST_APP")
+	app := os.Getenv("AUTOMAN_TEST_APP")
 	if app == "" {
 		app = "tech.ycyx.dev.yinchao"
 	}
@@ -139,19 +139,19 @@ func TestReadListSimulatorBaseline(t *testing.T) {
 // one-call list pipeline. Partial results continue from their cursor, so the
 // total includes every call needed to reach the requested screen count.
 //
-//	PINKY_WDA_URL=http://127.0.0.1:18100 PINKY_MJPEG_URL=http://127.0.0.1:19100 \
+//	AUTOMAN_WDA_URL=http://127.0.0.1:18100 AUTOMAN_MJPEG_URL=http://127.0.0.1:19100 \
 //	  go test -tags wdasim -count=1 -v -run TestReadListSimulator ./internal/gateway
 func TestReadListSimulator(t *testing.T) {
-	base := os.Getenv("PINKY_WDA_URL")
+	base := os.Getenv("AUTOMAN_WDA_URL")
 	if base == "" {
-		t.Skip("PINKY_WDA_URL not set")
+		t.Skip("AUTOMAN_WDA_URL not set")
 	}
-	if os.Getenv("PINKY_TEST_EXPLORE_READY") != "1" {
-		t.Skip("open 音潮 Explore at the top and set PINKY_TEST_EXPLORE_READY=1")
+	if os.Getenv("AUTOMAN_TEST_EXPLORE_READY") != "1" {
+		t.Skip("open 音潮 Explore at the top and set AUTOMAN_TEST_EXPLORE_READY=1")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,15 +173,15 @@ func TestReadListSimulator(t *testing.T) {
 	defer g.Close()
 	s := g.OpenSession(AgentInfo{Name: "Simulator read-list"})
 	defer s.CloseNow()
-	app := os.Getenv("PINKY_TEST_APP")
+	app := os.Getenv("AUTOMAN_TEST_APP")
 	if app == "" {
 		app = "tech.ycyx.dev.yinchao"
 	}
 	scrollPercent := 60
-	if raw := os.Getenv("PINKY_LIST_SCROLL"); raw != "" {
+	if raw := os.Getenv("AUTOMAN_LIST_SCROLL"); raw != "" {
 		scrollPercent, err = strconv.Atoi(raw)
 		if err != nil || scrollPercent < 30 || scrollPercent > 80 {
-			t.Fatalf("PINKY_LIST_SCROLL must be between 30 and 80")
+			t.Fatalf("AUTOMAN_LIST_SCROLL must be between 30 and 80")
 		}
 	}
 	res := s.Connect(ctx, ConnectRequest{

@@ -36,7 +36,7 @@ func newGitHub(t *testing.T, version string, pkg []byte) *gitHub {
 		switch r.URL.Path {
 		case "/latest.json":
 			w.Write(g.feed())
-		case "/Pinky.zip":
+		case "/Automan.zip":
 			g.mu.Lock()
 			pkg := g.pkg
 			g.mu.Unlock()
@@ -62,32 +62,32 @@ func newGitHub(t *testing.T, version string, pkg []byte) *gitHub {
 
 func (g *gitHub) feed() []byte {
 	return fmt.Appendf(nil, `{"version": %q, "tag": "v%s", "notes": "- New", "assets": {%q: {"url": %q, "sha256": %q, "size": %d}}}`,
-		g.version, g.version, Platform(), g.links.URL+"/DIYgod/pinky/releases/download/v"+g.version+"/Pinky.zip", sum(g.pkg), len(g.pkg))
+		g.version, g.version, Platform(), g.links.URL+"/zero-agentic/automan/releases/download/v"+g.version+"/Automan.zip", sum(g.pkg), len(g.pkg))
 }
 
 func (g *gitHub) serveAPI(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.apiCalls = append(g.apiCalls, r.URL.Path)
 	g.mu.Unlock()
-	if !strings.HasPrefix(r.UserAgent(), "Pinky/") {
-		g.t.Errorf("API request without Pinky's User-Agent: %q", r.UserAgent())
+	if !strings.HasPrefix(r.UserAgent(), "Automan/") {
+		g.t.Errorf("API request without Automan's User-Agent: %q", r.UserAgent())
 	}
 	release := fmt.Sprintf(`{"tag_name": "v%s", "assets": [
-		{"name": "latest.json", "url": "%s/repos/DIYgod/pinky/releases/assets/1"},
-		{"name": "Pinky.zip", "url": "%s/repos/DIYgod/pinky/releases/assets/2"}]}`, g.version, g.api.URL, g.api.URL)
+		{"name": "latest.json", "url": "%s/repos/zero-agentic/automan/releases/assets/1"},
+		{"name": "Automan.zip", "url": "%s/repos/zero-agentic/automan/releases/assets/2"}]}`, g.version, g.api.URL, g.api.URL)
 	switch r.URL.Path {
-	case "/repos/DIYgod/pinky/releases/latest", "/repos/DIYgod/pinky/releases/tags/v" + g.version:
+	case "/repos/zero-agentic/automan/releases/latest", "/repos/zero-agentic/automan/releases/tags/v" + g.version:
 		if r.Header.Get("Accept") != "application/vnd.github+json" {
 			g.t.Errorf("release asked with Accept %q", r.Header.Get("Accept"))
 		}
 		io.WriteString(w, release)
-	case "/repos/DIYgod/pinky/releases/assets/1", "/repos/DIYgod/pinky/releases/assets/2":
+	case "/repos/zero-agentic/automan/releases/assets/1", "/repos/zero-agentic/automan/releases/assets/2":
 		if r.Header.Get("Accept") != "application/octet-stream" {
 			// The API describes the asset in JSON instead of serving it.
 			io.WriteString(w, `{"name": "not the file"}`)
 			return
 		}
-		name := map[string]string{"1": "latest.json", "2": "Pinky.zip"}[filepath.Base(r.URL.Path)]
+		name := map[string]string{"1": "latest.json", "2": "Automan.zip"}[filepath.Base(r.URL.Path)]
 		http.Redirect(w, r, g.files.URL+"/"+name, http.StatusFound)
 	default:
 		http.NotFound(w, r)
@@ -113,7 +113,7 @@ func (g *gitHub) updater(t *testing.T) *Updater {
 	dir := t.TempDir()
 	return &Updater{
 		Version:   "2026.1107.1",
-		Feed:      g.links.URL + "/DIYgod/pinky/releases/latest/download/latest.json",
+		Feed:      g.links.URL + "/zero-agentic/automan/releases/latest/download/latest.json",
 		API:       g.api.URL,
 		Location:  Location{Method: MethodDownload},
 		Cache:     filepath.Join(dir, "cache"),
@@ -133,7 +133,7 @@ func (g *gitHub) prepare(t *testing.T, u *Updater, r *Release) {
 }
 
 func TestLinksWorkWithoutAPI(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
 	if err != nil || r == nil {
@@ -146,7 +146,7 @@ func TestLinksWorkWithoutAPI(t *testing.T) {
 }
 
 func TestFeedAndPackageFallBackToAPI(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	g.failLinks(http.StatusGatewayTimeout)
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
@@ -156,19 +156,19 @@ func TestFeedAndPackageFallBackToAPI(t *testing.T) {
 	if r.Version != "2026.1107.2" {
 		t.Errorf("release %+v", r)
 	}
-	want := []string{"/repos/DIYgod/pinky/releases/latest", "/repos/DIYgod/pinky/releases/assets/1"}
+	want := []string{"/repos/zero-agentic/automan/releases/latest", "/repos/zero-agentic/automan/releases/assets/1"}
 	if c := g.calls(); fmt.Sprint(c) != fmt.Sprint(want) {
 		t.Errorf("the feed asked the API for %v, want %v", c, want)
 	}
 	// The feed came through the API, so the package needs one request.
 	g.prepare(t, u, r)
-	if c := g.calls(); fmt.Sprint(c) != "[/repos/DIYgod/pinky/releases/assets/2]" {
+	if c := g.calls(); fmt.Sprint(c) != "[/repos/zero-agentic/automan/releases/assets/2]" {
 		t.Errorf("the package asked the API for %v", c)
 	}
 }
 
 func TestPackageFallsBackToAPI(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
 	if err != nil || r == nil {
@@ -176,14 +176,14 @@ func TestPackageFallsBackToAPI(t *testing.T) {
 	}
 	g.failLinks(http.StatusBadGateway)
 	g.prepare(t, u, r)
-	want := []string{"/repos/DIYgod/pinky/releases/tags/v2026.1107.2", "/repos/DIYgod/pinky/releases/assets/2"}
+	want := []string{"/repos/zero-agentic/automan/releases/tags/v2026.1107.2", "/repos/zero-agentic/automan/releases/assets/2"}
 	if c := g.calls(); fmt.Sprint(c) != fmt.Sprint(want) {
 		t.Errorf("the package asked the API for %v, want %v", c, want)
 	}
 }
 
 func TestFeedFallsBackWhenNoConnection(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	dead := httptest.NewServer(http.NotFoundHandler())
 	dead.Close()
 	u := g.updater(t)
@@ -197,7 +197,7 @@ func TestFeedFallsBackWhenNoConnection(t *testing.T) {
 }
 
 func TestNotFoundDoesNotFallBack(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
 	if err != nil || r == nil {
@@ -216,7 +216,7 @@ func TestNotFoundDoesNotFallBack(t *testing.T) {
 }
 
 func TestFallbackFailsToo(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	g.failLinks(http.StatusGatewayTimeout)
 	u := g.updater(t)
 	u.API = g.links.URL // answers 504 as well
@@ -227,7 +227,7 @@ func TestFallbackFailsToo(t *testing.T) {
 }
 
 func TestPackageFromAPIIsChecked(t *testing.T) {
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
 	if err != nil || r == nil {
@@ -235,7 +235,7 @@ func TestPackageFromAPIIsChecked(t *testing.T) {
 	}
 	g.failLinks(http.StatusServiceUnavailable)
 	g.mu.Lock()
-	g.pkg = []byte("a zip of Pinky.apq") // the same size, another checksum
+	g.pkg = []byte("a zip of Automan.apq") // the same size, another checksum
 	g.mu.Unlock()
 	if _, err := u.Prepare(context.Background(), *r, nil); !errors.Is(err, ErrChecksum) {
 		t.Errorf("a package that does not match latest.json: %v", err)
@@ -259,7 +259,7 @@ func TestNoFallbackForCustomFeed(t *testing.T) {
 		t.Errorf("%s: API %q", FeedEnv, a)
 	}
 
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	g.failLinks(http.StatusGatewayTimeout)
 	u := g.updater(t)
 	u.API = ""
@@ -301,7 +301,7 @@ func TestRetryable(t *testing.T) {
 func TestPackageFallsBackAfterStall(t *testing.T) {
 	defer func(d time.Duration) { StallTimeout = d }(StallTimeout)
 	StallTimeout = 300 * time.Millisecond
-	g := newGitHub(t, "2026.1107.2", []byte("a zip of Pinky.app"))
+	g := newGitHub(t, "2026.1107.2", []byte("a zip of Automan.app"))
 	u := g.updater(t)
 	r, err := u.Check(context.Background())
 	if err != nil || r == nil {
@@ -316,7 +316,7 @@ func TestPackageFallsBackAfterStall(t *testing.T) {
 		}
 	}))
 	defer stuck.Close()
-	r.Asset.URL = stuck.URL + "/DIYgod/pinky/releases/download/v2026.1107.2/Pinky.zip"
+	r.Asset.URL = stuck.URL + "/zero-agentic/automan/releases/download/v2026.1107.2/Automan.zip"
 	g.prepare(t, u, r)
 	if c := g.calls(); len(c) != 2 {
 		t.Errorf("the API was asked for %v", c)

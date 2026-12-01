@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 func TestStrokeRune(t *testing.T) {

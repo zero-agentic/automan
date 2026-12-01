@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // hiddenDev is a demo phone whose foreground app the phone keeps from
@@ -63,7 +63,7 @@ func TestAppHiddenFromAccessibility(t *testing.T) {
 
 	res := s.Observe(ctx, ObserveRequest{Screenshot: true})
 	mustStatus(t, res, StatusSettled)
-	if !strings.Contains(res.Message, "did not give this app's window to Pinky's accessibility service") {
+	if !strings.Contains(res.Message, "did not give this app's window to Automan's accessibility service") {
 		t.Errorf("observe message = %q", res.Message)
 	}
 	if res.Screen == nil || !res.Screen.AppHidden || res.Screen.App.ID != demo.Calc ||

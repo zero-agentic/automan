@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
-<!-- SYNTHETIC dump, made up for Pinky's tests from what is known of this lock screen; not taken from a device.
+<!-- SYNTHETIC dump, made up for Automan's tests from what is known of this lock screen; not taken from a device.
      Models: Huawei EMUI 10 / HarmonyOS 2, six-digit PIN.
      Based on: the PIN field com.android.systemui:id/fixedPinEntry with description
      "PIN area"; digit keys described "1".."9", the 0 key special (no description);

@@ -11,9 +11,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // inputSettle is how long the device needs after a stream starts before it
@@ -24,7 +24,7 @@ const inputSettle = 500 * time.Millisecond
 
 // Device is an open session with one iPhone. It keeps one tunnel for its
 // whole life, and one video stream with an HID connection on it while
-// anyone watches or Pinky sends input (see idle.go).
+// anyone watches or Automan sends input (see idle.go).
 type Device struct {
 	info driver.Info
 	log  *slog.Logger
@@ -79,7 +79,7 @@ type Device struct {
 	echo        map[string]*echoCount // what input did on each display, by key (multiinput.go)
 	hidProbed   bool                  // the HID services were asked for once (probeHIDServices)
 
-	lastInput atomic.Int64 // unix nanos of the last input or launch Pinky sent
+	lastInput atomic.Int64 // unix nanos of the last input or launch Automan sent
 	lastShot  atomic.Int64 // unix nanos of the last screenshot the phone gave
 
 	// stuck follows reads that find the accessibility daemon not answering
@@ -156,7 +156,7 @@ type Device struct {
 	// one display by its uniqueId: later ones take the main display.
 	shotUIDOff bool
 
-	imageDir string // Pinky's folder for developer disk images (checkup.go)
+	imageDir string // Automan's folder for developer disk images (checkup.go)
 }
 
 // Open connects to a device: its tunnel and the services on it. It goes
@@ -164,7 +164,7 @@ type Device struct {
 // does not start the video stream and its HID session: the first view or
 // input does (live). While the stream runs, iOS takes the camera and
 // microphone from the phone's apps (idle.go), and the gateway opens a
-// phone whenever it shows up, with nobody using Pinky.
+// phone whenever it shows up, with nobody using Automan.
 func Open(ctx context.Context, info driver.Info) (*Device, error) {
 	return open(ctx, info, nil)
 }
@@ -274,7 +274,7 @@ const readyWait = 8 * time.Second
 const nextDisplayWait = 12 * time.Second
 
 // restartMedia (re)starts the video stream and the HID session on it. It
-// asks for the display Pinky shows; on a phone with several displays, one
+// asks for the display Automan shows; on a phone with several displays, one
 // that brings no picture (no key frame within readyWait) or that the phone
 // refuses to stream is followed by the others (streamDisplays), the one
 // that last brought this display's picture first.
@@ -428,7 +428,7 @@ func (d *Device) streamedLocked(want string, id, pw, ph int) {
 	// The listed display the picture shows: the one of its shape, else,
 	// when each display has an id of its own, the one with the id asked
 	// for. Touches and the picture's size go by it, also when it is
-	// another than the one Pinky meant.
+	// another than the one Automan meant.
 	ds := d.dinfo.Displays
 	if e, ok := pictureOf(ds, pw, ph); ok {
 		d.streamShows = e.key()
@@ -652,7 +652,7 @@ func (d *Device) gone(err error) error {
 // Stream implements driver.Device. Each call returns a new view of the
 // device's stream that starts at the next keyframe. Closing the view does
 // not stop the device's stream, which HID input needs; it stops once no
-// view is open and Pinky sends no input for a while (see idle.go).
+// view is open and Automan sends no input for a while (see idle.go).
 func (d *Device) Stream(ctx context.Context, _ driver.StreamOptions) (driver.Stream, error) {
 	d.watch() // before the stream is looked at: an idle stop must not race this view
 	m, _, err := d.live(ctx)
@@ -698,7 +698,7 @@ type MediaStats struct {
 }
 
 // screen returns the screen the right way up, as the phone last described
-// it: Pinky's coordinates (see screenInfo).
+// it: Automan's coordinates (see screenInfo).
 func (d *Device) screen() screenInfo {
 	return d.display().upright()
 }
@@ -712,7 +712,7 @@ func (d *Device) display() screenInfo {
 }
 
 // hasDisplayInfo reports whether the phone describes its display
-// (CoreDevice's display info, iOS 27); below iOS 27 Pinky knows the screen
+// (CoreDevice's display info, iOS 27); below iOS 27 Automan knows the screen
 // from screenshots alone.
 func (d *Device) hasDisplayInfo() bool {
 	d.svcMu.Lock()
@@ -769,9 +769,9 @@ func (d *Device) readDisplayNow(ctx context.Context) (screenInfo, error) {
 }
 
 // noteDisplays keeps a fresh description of the phone's displays and
-// returns the one Pinky shows. While the stream shows another listed
+// returns the one Automan shows. While the stream shows another listed
 // display than the one chosen, because the chosen one gave no picture,
-// that is the one Pinky shows; when the phone moves to another display (it
+// that is the one Automan shows; when the phone moves to another display (it
 // was folded or unfolded), the next live restarts the stream on it.
 func (d *Device) noteDisplays(di displayInfo) screenInfo {
 	d.mu.Lock()
@@ -823,9 +823,9 @@ func (d *Device) panel(p screen.Point) (uint16, uint16) {
 // panelPoint maps a point of the upright screen si describes to the touch
 // panel.
 func panelPoint(p screen.Point, si screenInfo) (uint16, uint16) {
-	// PINKY_IOS_TOUCH_RAW=1 (debugging only) takes the point as panel units, 0..65535 on each axis, with no turn
+	// AUTOMAN_IOS_TOUCH_RAW=1 (debugging only) takes the point as panel units, 0..65535 on each axis, with no turn
 	// or scaling: for measuring how a touchscreen's axes map to a display.
-	if os.Getenv("PINKY_IOS_TOUCH_RAW") == "1" {
+	if os.Getenv("AUTOMAN_IOS_TOUCH_RAW") == "1" {
 		return uint16(max(0, min(p.X, 65535))), uint16(max(0, min(p.Y, 65535)))
 	}
 	u := si.upright()
@@ -880,10 +880,10 @@ func (d *Device) waitInput(ctx context.Context) (*hidSession, error) {
 	return h, nil
 }
 
-// markInput records that Pinky is about to change the screen.
+// markInput records that Automan is about to change the screen.
 func (d *Device) markInput() { d.lastInput.Store(time.Now().UnixNano()) }
 
-// lastInputAt is when Pinky last sent input or launched an app.
+// lastInputAt is when Automan last sent input or launched an app.
 func (d *Device) lastInputAt() time.Time {
 	if n := d.lastInput.Load(); n != 0 {
 		return time.Unix(0, n)

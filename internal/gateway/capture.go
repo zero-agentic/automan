@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/history"
-	"github.com/DIYgod/pinky/internal/traffic"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/traffic"
 )
 
-// Pinky's own traffic capture (docs/notes/traffic-capture.md): one HTTP
+// Automan's own traffic capture (docs/notes/traffic-capture.md): one HTTP
 // proxy on the computer (traffic.Proxy), only on the address a phone whose
 // Read network traffic switch is on reaches, and taking connections only
 // from that phone's own addresses. It listens at two ports there:
@@ -36,35 +36,35 @@ import (
 // The phone reaches it in one of two ways:
 //
 //   - The person sets the phone's Wi-Fi proxy to Automatic with the PAC
-//     URL Pinky shows (iPhone, Android). Pinky learns the phone's address
+//     URL Automan shows (iPhone, Android). Automan learns the phone's address
 //     from its connection (driver.NetAddresser) and listens on this
 //     computer's address on the same network.
-//   - Android only, when the person turns on Route through Pinky during
-//     tasks: Pinky has the phone's 127.0.0.1:port reach the computer over
+//   - Android only, when the person turns on Route through Automan during
+//     tasks: Automan has the phone's 127.0.0.1:port reach the computer over
 //     adb (adb reverse) and sets the phone's global HTTP proxy to it for
 //     the task (driver.ProxyRouter). The port is the proxy's, or any free
 //     one on this computer's loopback when another program holds that
 //     there. It notes the setting it found first
 //     (history traffic_routes) and puts it back when the task ends, the
-//     switch goes off, the phone is removed, Pinky stops, and at the next
+//     switch goes off, the phone is removed, Automan stops, and at the next
 //     start after a crash. Never through an agent tool.
 
-// TrafficPort is the port Pinky's proxy listens at, unless
+// TrafficPort is the port Automan's proxy listens at, unless
 // Options.TrafficPort says another.
 const TrafficPort = 9277
 
 // Why a phone's traffic is not being captured (TrafficSetup.Problem).
 const (
-	// TrafficNoAddress: Pinky knows no address of the phone on a network
+	// TrafficNoAddress: Automan knows no address of the phone on a network
 	// this computer is on (an iPhone on its cable only, a phone on mobile
 	// data), and the phone is not routed over its cable.
 	TrafficNoAddress = "no_address"
 	// TrafficListenFailed: another program holds the setup or proxy port
 	// at the address the phone reaches (TrafficSetup.ProblemAddr), so the
-	// phone's Wi-Fi proxy cannot reach Pinky. The cable route is not
+	// phone's Wi-Fi proxy cannot reach Automan. The cable route is not
 	// affected.
 	TrafficListenFailed = "listen_failed"
-	// TrafficRouteListenFailed: Pinky could not listen on this computer's
+	// TrafficRouteListenFailed: Automan could not listen on this computer's
 	// loopback for the cable route, at its port or any other. The Wi-Fi
 	// proxy is not affected.
 	TrafficRouteListenFailed = "route_listen_failed"
@@ -130,7 +130,7 @@ func (g *Gateway) initCapture() {
 	g.cap.routes = map[string]liveRoute{}
 	g.cap.addrs = map[string]addrSeen{}
 	if g.store != nil {
-		// Settings a Pinky that crashed left on phones, to put back.
+		// Settings a Automan that crashed left on phones, to put back.
 		if rs, err := g.store.TrafficRoutes(context.Background()); err == nil {
 			g.cap.pending = rs
 		} else {
@@ -441,7 +441,7 @@ func (g *Gateway) phoneAddrs(ctx context.Context, w captureWant) []netip.Addr {
 	return addrs
 }
 
-// route points an Android phone's proxy at Pinky over its cable, once
+// route points an Android phone's proxy at Automan over its cable, once
 // per task. It returns the loopback address the proxy listens at for it,
 // or why it could not.
 //
@@ -497,7 +497,7 @@ func (g *Gateway) route(ctx context.Context, p *traffic.Proxy, w captureWant, po
 		g.unroute(ctx, liveRoute{TrafficRoute: tr, router: pr})
 		return "", TrafficRouteFailed
 	}
-	g.log.Info("traffic: routed the phone through Pinky", "device", w.id, "port", port)
+	g.log.Info("traffic: routed the phone through Automan", "device", w.id, "port", port)
 	g.cap.mu.Lock()
 	g.cap.routes[w.id] = liveRoute{TrafficRoute: tr, router: pr}
 	g.cap.routed = w.id
@@ -506,10 +506,10 @@ func (g *Gateway) route(ctx context.Context, p *traffic.Proxy, w captureWant, po
 }
 
 // settingToRestore is the proxy setting to put back on a phone that has
-// cur now. When cur is Pinky's own (an earlier route was never undone:
-// the cable came out, or Pinky crashed, and putting it back failed), the
+// cur now. When cur is Automan's own (an earlier route was never undone:
+// the cable came out, or Automan crashed, and putting it back failed), the
 // setting noted then is the one, and that note now belongs to the new
-// route; without one, no proxy. Pinky's own is never the one to put
+// route; without one, no proxy. Automan's own is never the one to put
 // back.
 func (g *Gateway) settingToRestore(id, cur string) string {
 	g.cap.mu.Lock()
@@ -520,17 +520,17 @@ func (g *Gateway) settingToRestore(id, cur string) string {
 		g.cap.pending = slices.Delete(slices.Clone(g.cap.pending), i, i+1)
 	}
 	switch {
-	case !pinkySetting(cur):
+	case !automanSetting(cur):
 		return cur
-	case !pinkySetting(noted):
+	case !automanSetting(noted):
 		return noted
 	}
 	return ""
 }
 
-// pinkySetting reports whether an Android proxy setting points at Pinky
+// automanSetting reports whether an Android proxy setting points at Automan
 // over the phone's cable (127.0.0.1 or localhost, any port).
-func pinkySetting(s string) bool {
+func automanSetting(s string) bool {
 	host, _, err := net.SplitHostPort(s)
 	return err == nil && (host == "127.0.0.1" || host == "localhost" || host == "::1")
 }
@@ -596,7 +596,7 @@ func (g *Gateway) restorePending(ctx context.Context) {
 	g.cap.mu.Unlock()
 }
 
-// stopCapture ends the capture as Pinky stops: listeners close and the
+// stopCapture ends the capture as Automan stops: listeners close and the
 // phones' settings go back.
 func (g *Gateway) stopCapture() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -690,13 +690,13 @@ func listenAddr(a netip.Addr, locals []netip.Prefix, peers map[netip.Addr]bool) 
 	return netip.Addr{}, false
 }
 
-// TrafficSetup is what the person needs to point a phone at Pinky's proxy
+// TrafficSetup is what the person needs to point a phone at Automan's proxy
 // and trust its certificate, for Settings › Phones.
 type TrafficSetup struct {
 	// PACURL is the proxy auto-config file the phone's Wi-Fi proxy is set
 	// to (Automatic): "http://192.168.1.5:9278/proxy.pac". It sends the
 	// phone to the proxy during tasks and directly otherwise. Empty while
-	// Pinky knows no address for the phone.
+	// Automan knows no address for the phone.
 	PACURL string
 	// CertURL is where the phone's browser downloads the certificate.
 	CertURL string
@@ -705,7 +705,7 @@ type TrafficSetup struct {
 	Proxies     []string
 	CAName      string
 	Fingerprint string
-	// CAExpires is when the certificate ends; Pinky makes a new one
+	// CAExpires is when the certificate ends; Automan makes a new one
 	// traffic.RenewBefore that, and CARenewed says it did in this run: the
 	// phone has to install it again.
 	CAExpires time.Time
@@ -716,10 +716,10 @@ type TrafficSetup struct {
 	// Blocklist is the hosts the person blocked for the phone, on top of
 	// traffic.BlockedHosts.
 	Blocklist []string
-	// CanRoute: an Android phone Pinky can route through its cable.
+	// CanRoute: an Android phone Automan can route through its cable.
 	CanRoute bool
 	// Route is the person's switch, Routed whether the phone's proxy is set
-	// to Pinky now.
+	// to Automan now.
 	Route, Routed bool
 	// RoutePort is the port the phone's proxy is set to while Routed: the
 	// proxy's, or another when that one is taken on this computer's
@@ -733,7 +733,7 @@ type TrafficSetup struct {
 	ProblemAddr string
 }
 
-// TrafficSetup returns how a phone reaches Pinky's proxy now.
+// TrafficSetup returns how a phone reaches Automan's proxy now.
 func (g *Gateway) TrafficSetup(deviceID string) (TrafficSetup, error) {
 	d, err := g.device(deviceID)
 	if err != nil {
@@ -768,7 +768,7 @@ func (g *Gateway) TrafficSetup(deviceID string) (TrafficSetup, error) {
 // MaxTrafficBlocklist bounds the hosts a person blocks for one phone.
 const MaxTrafficBlocklist = 200
 
-// SetTrafficBlocklist sets the hosts Pinky never decrypts or records for a
+// SetTrafficBlocklist sets the hosts Automan never decrypts or records for a
 // phone, on top of traffic.BlockedHosts: each is a domain, and its
 // subdomains match too. What the person typed is cleaned
 // (traffic.CleanHosts); the list is saved per phone and applies to new
@@ -802,7 +802,7 @@ func (g *Gateway) SetTrafficBlocklist(deviceID string, hosts []string) ([]string
 // ErrTrafficOff is returned when a phone's traffic switch is off.
 var ErrTrafficOff = errors.New("reading this phone's network traffic is off")
 
-// SetTrafficRoute sets whether Pinky points an Android phone's HTTP proxy
+// SetTrafficRoute sets whether Automan points an Android phone's HTTP proxy
 // at itself during tasks, over its cable. Only the person turns it on, in
 // Settings › Phones; it needs Read network traffic on, and is saved per
 // phone. Turning it off puts the phone's setting back now.

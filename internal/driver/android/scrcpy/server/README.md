@@ -1,6 +1,6 @@
 # Bundled scrcpy server
 
-`scrcpy-server-v5.0.1` is the unmodified server of [scrcpy](https://github.com/Genymobile/scrcpy) 5.0.1, copyright Genymobile and Romain Vimont, licensed under the Apache License 2.0 (see [LICENSE](LICENSE)). Pinky pushes it to the phone over adb and speaks its protocol directly; no scrcpy client code is used.
+`scrcpy-server-v5.0.1` is the unmodified server of [scrcpy](https://github.com/Genymobile/scrcpy) 5.0.1, copyright Genymobile and Romain Vimont, licensed under the Apache License 2.0 (see [LICENSE](LICENSE)). Automan pushes it to the phone over adb and speaks its protocol directly; no scrcpy client code is used.
 
 | | |
 | --- | --- |

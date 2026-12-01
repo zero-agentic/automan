@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/android/companion"
-	"github.com/DIYgod/pinky/internal/policy"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/android/companion"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // recordedScreen reads a tree the companion app sent on our Android 16
@@ -157,7 +157,7 @@ func TestHideRecentsCard(t *testing.T) {
 	}
 }
 
-// A blocked app's name in recent apps whose card has no size Pinky can
+// A blocked app's name in recent apps whose card has no size Automan can
 // trust is hidden without a place, which withholds screenshots.
 func TestHideRecentsNameWithoutCard(t *testing.T) {
 	s := &screen.Screen{Width: 1080, Height: 2400, App: screen.App{ID: "com.example.launcher"}, Elements: []screen.Element{

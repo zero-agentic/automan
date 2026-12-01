@@ -7,24 +7,24 @@ import (
 	"text/template"
 )
 
-// The Homebrew cask of Pinky, Casks/pinky.rb in the tap: the macOS zips of
+// The Homebrew cask of Automan, Casks/automan.rb in the tap: the macOS zips of
 // the release, which the app is to update itself from (auto_updates), and
-// the pinkyctl command for terminals and agents (pinkyctl mcp). The command
+// the automanctl command for terminals and agents (automanctl mcp). The command
 // is a wrapper that runs the app's executable by its own path
 // (command_wrapper) rather than a symbolic link to it, so that the app
-// finds its bundle as it does when it is opened. It is not named pinky:
-// coreutils has a pinky command, which Homebrew's coreutils links into the
-// same folder, so a cask's pinky was skipped there, and a coreutils
+// finds its bundle as it does when it is opened. It is not named automan:
+// coreutils has a automan command, which Homebrew's coreutils links into the
+// same folder, so a cask's automan was skipped there, and a coreutils
 // installed after it could not link.
-var caskTemplate = template.Must(template.New("cask").Parse(`cask "pinky" do
+var caskTemplate = template.Must(template.New("cask").Parse(`cask "automan" do
   arch arm: "arm64", intel: "amd64"
 
   version "{{.Version}}"
   sha256 arm:   "{{.ARM}}",
          intel: "{{.Intel}}"
 
-  url "https://github.com/{{.Repo}}/releases/download/v#{version}/pinky-#{version}-darwin-#{arch}.zip"
-  name "Pinky"
+  url "https://github.com/{{.Repo}}/releases/download/v#{version}/automan-#{version}-darwin-#{arch}.zip"
+  name "Automan"
   desc "Let AI agents use your phone, with you in the loop"
   homepage "https://github.com/{{.Repo}}"
 
@@ -36,33 +36,33 @@ var caskTemplate = template.Must(template.New("cask").Parse(`cask "pinky" do
   auto_updates true
   depends_on macos: :ventura
 
-  app "Pinky.app"
-  command_wrapper "pinkyctl",
-                  executable: "#{appdir}/Pinky.app/Contents/MacOS/Pinky"
+  app "Automan.app"
+  command_wrapper "automanctl",
+                  executable: "#{appdir}/Automan.app/Contents/MacOS/Automan"
 
-  uninstall quit: "app.pinky.desktop"
+  uninstall quit: "app.automan.desktop"
 
   zap trash: [
-    "~/Library/Application Support/Pinky",
-    "~/Library/Caches/app.pinky.desktop",
-    "~/Library/HTTPStorages/app.pinky.desktop",
-    "~/Library/Logs/Pinky",
-    "~/Library/Preferences/app.pinky.desktop.plist",
-    "~/Library/Saved Application State/app.pinky.desktop.savedState",
+    "~/Library/Application Support/Automan",
+    "~/Library/Caches/app.automan.desktop",
+    "~/Library/HTTPStorages/app.automan.desktop",
+    "~/Library/Logs/Automan",
+    "~/Library/Preferences/app.automan.desktop.plist",
+    "~/Library/Saved Application State/app.automan.desktop.savedState",
   ]
 
   caveats <<~EOS
-    Agents start Pinky with: pinkyctl mcp
-      claude mcp add pinky -- pinkyctl mcp
-    The command was named pinky before, a name coreutils has too: change
-    agents that run "pinky mcp" to run "pinkyctl mcp".
+    Agents start Automan with: automanctl mcp
+      claude mcp add automan -- automanctl mcp
+    The command was named automan before, a name coreutils has too: change
+    agents that run "automan mcp" to run "automanctl mcp".
   EOS
 end
 `))
 
 // caskFile is the cask's name among a release's files, from which the
 // tap's workflow takes it (scripts/release/homebrew-tap).
-const caskFile = "pinky.rb"
+const caskFile = "automan.rb"
 
 var (
 	repoRe   = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)

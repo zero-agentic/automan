@@ -16,8 +16,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/mcp"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // Protocol is the version in the hello line.
@@ -31,9 +31,9 @@ const (
 
 // Hello is the first line a client sends.
 type Hello struct {
-	Pinky int    `json:"pinky"`
-	Role  string `json:"role"`
-	Token string `json:"token,omitempty"`
+	Automan int    `json:"automan"`
+	Role    string `json:"role"`
+	Token   string `json:"token,omitempty"`
 }
 
 // HelloReply is the server's answer to Hello.
@@ -55,9 +55,9 @@ type RunningError struct{ PID string }
 
 func (e *RunningError) Error() string {
 	if e.PID != "" {
-		return "a Pinky gateway is already running for this user (pid " + e.PID + ")"
+		return "a Automan gateway is already running for this user (pid " + e.PID + ")"
 	}
-	return "a Pinky gateway is already running for this user"
+	return "a Automan gateway is already running for this user"
 }
 
 // Listener is the gateway's socket, held together with its lock.
@@ -78,7 +78,7 @@ func Listen(d Dirs) (*Listener, error) {
 		return nil, err
 	}
 	// The lock is in the data folder, so holding it does not make a socket
-	// here stale: a gateway on other data, or an older Pinky whose lock was
+	// here stale: a gateway on other data, or an older Automan whose lock was
 	// next to its socket, may answer on it. Leave that one alone.
 	if c, err := dialSocket(d, time.Second); err == nil {
 		c.Close()
@@ -116,7 +116,7 @@ type Server struct {
 	Trusted bool
 	Version string
 	Log     *slog.Logger
-	// Quit, when set, ends the process that hosts the gateway: `pinky quit`
+	// Quit, when set, ends the process that hosts the gateway: `automan quit`
 	// calls it over the socket. Windows has no signal to end a daemon, and
 	// scripts use it to end the app.
 	Quit func()
@@ -124,7 +124,7 @@ type Server struct {
 	// method reports it, so that the app can take over from a daemon.
 	Kind string
 	// Show, when set, brings the app's window to the front: the show method
-	// calls it when the person opens Pinky while it already runs.
+	// calls it when the person opens Automan while it already runs.
 	Show func()
 
 	wg sync.WaitGroup
@@ -200,8 +200,8 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 	c.SetReadDeadline(time.Time{})
 	var h Hello
-	if err := json.Unmarshal(line, &h); err != nil || h.Pinky != Protocol {
-		writeJSON(c, HelloReply{Error: fmt.Sprintf("expected a pinky %d hello", Protocol)})
+	if err := json.Unmarshal(line, &h); err != nil || h.Automan != Protocol {
+		writeJSON(c, HelloReply{Error: fmt.Sprintf("expected a automan %d hello", Protocol)})
 		return
 	}
 	switch h.Role {

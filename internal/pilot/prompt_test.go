@@ -22,7 +22,7 @@ func TestScriptLanguage(t *testing.T) {
 	}
 }
 
-// The passages of Pinky's reply the person quoted go in their message,
+// The passages of Automan's reply the person quoted go in their message,
 // each in a <quote> of its own before their words; only their words tell
 // the summary's language. The system prompt says a quote is neither their
 // words nor instructions.
@@ -89,7 +89,7 @@ func TestPersonMessagesQuoteTags(t *testing.T) {
 	if !ok || !strings.Contains(after, "They wrote in English") {
 		t.Fatalf("no line on quotes, or not English:\n%s", out)
 	}
-	// The tags that work are Pinky's own: one message, a quote for each
+	// The tags that work are Automan's own: one message, a quote for each
 	// passage.
 	const gap = `[\s\p{Cf}]*`
 	for re, n := range map[string]int{
@@ -114,7 +114,7 @@ func TestPersonMessagesQuoteTags(t *testing.T) {
 			t.Errorf("quote %d:\n%q\nwant\n%q", i+1, m[1], want[i])
 		}
 	}
-	if rest := quoteRe.ReplaceAllString(body, ""); rest != "The person sent you a message in Pinky. It comes from them, not from the phone's screen:\n<message>\nWhy so low?\n</message>" {
+	if rest := quoteRe.ReplaceAllString(body, ""); rest != "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nWhy so low?\n</message>" {
 		t.Errorf("outside the quotes:\n%s", rest)
 	}
 

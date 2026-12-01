@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/driver/ios"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 type readListSimProvider struct {
@@ -37,14 +37,14 @@ func (p *readListSimProvider) Open(context.Context, string) (driver.Device, erro
 // against a fixed local page in Safari. The public feeds and the 音潮 app
 // have separate gateway smoke tests because their content is not stable.
 //
-//	PINKY_WDA_URL=http://127.0.0.1:8100 PINKY_MJPEG_URL=http://127.0.0.1:9100 \
-//	  PINKY_SIM_UDID=<udid> go test -tags wdasim -count=1 -v \
+//	AUTOMAN_WDA_URL=http://127.0.0.1:8100 AUTOMAN_MJPEG_URL=http://127.0.0.1:9100 \
+//	  AUTOMAN_SIM_UDID=<udid> go test -tags wdasim -count=1 -v \
 //	  -run TestReadListSimulatorMCP ./internal/mcp
 func TestReadListSimulatorMCP(t *testing.T) {
-	base := os.Getenv("PINKY_WDA_URL")
-	udid := os.Getenv("PINKY_SIM_UDID")
+	base := os.Getenv("AUTOMAN_WDA_URL")
+	udid := os.Getenv("AUTOMAN_SIM_UDID")
 	if base == "" || udid == "" {
-		t.Skip("PINKY_WDA_URL and PINKY_SIM_UDID are required")
+		t.Skip("AUTOMAN_WDA_URL and AUTOMAN_SIM_UDID are required")
 	}
 	var html strings.Builder
 	html.WriteString(`<!doctype html><meta name="viewport" content="width=device-width">
@@ -66,7 +66,7 @@ p{margin:0;color:#444}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("PINKY_MJPEG_URL"))
+	dev, err := ios.OpenWDAURL(ctx, base, os.Getenv("AUTOMAN_MJPEG_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ p{margin:0;color:#444}
 	c.mustCall(t, "phone_connect", map[string]any{
 		"task": "Read a fixed list", "apps": []string{"com.apple.mobilesafari"}, "read_only": true,
 	})
-	cmd := exec.Command("xcrun", "simctl", "openurl", udid, srv.URL+"?pinky_mcp_benchmark=1")
+	cmd := exec.Command("xcrun", "simctl", "openurl", udid, srv.URL+"?automan_mcp_benchmark=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("open fixture: %v\n%s", err, out)
 	}

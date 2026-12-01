@@ -12,7 +12,7 @@ import (
 
 // responses is a conversation over OpenAI's Responses API
 // (<base>/responses), which OpenAI's newer models need to call tools
-// (GPT-6 Astra, 6.1 Sol and 6.1 Terra). Pinky keeps the history itself
+// (GPT-6 Astra, 6.1 Sol and 6.1 Terra). Automan keeps the history itself
 // and sends it whole each time, with store false, as it does on Chat
 // Completions: so old screens can leave it (clearOld) and nothing stays
 // on the service. Screenshots go in a message of the person's after the
@@ -40,7 +40,7 @@ type rTool struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description,omitempty"`
 	Parameters  map[string]any `json:"parameters"`
-	// Strict is false: Pinky's tools have optional arguments, which
+	// Strict is false: Automan's tools have optional arguments, which
 	// strict validation refuses, and the API tries it when it is left
 	// out.
 	Strict bool `json:"strict"`
@@ -71,7 +71,7 @@ type rPart struct {
 	ImageURL string `json:"image_url,omitempty"`
 }
 
-// rOutput is what Pinky reads of an item of the model's output.
+// rOutput is what Automan reads of an item of the model's output.
 type rOutput struct {
 	Type    string `json:"type"`
 	Role    string `json:"role"`
@@ -236,7 +236,7 @@ func (r *responses) send(ctx context.Context, results []result, text string) (*t
 				continue // without it, the service could not find the item
 			}
 		default:
-			continue // an item of a tool Pinky does not offer
+			continue // an item of a tool Automan does not offer
 		}
 		items = append(items, rItem{raw: withoutID(raw, o.Type)})
 	}

@@ -125,7 +125,7 @@ func TestProxyDecryptsHTTPS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The phone saw a certificate for the host, signed by Pinky's CA.
+	// The phone saw a certificate for the host, signed by Automan's CA.
 	if resp.TLS == nil || resp.TLS.PeerCertificates[0].Subject.CommonName != "api.example.test" ||
 		resp.TLS.PeerCertificates[0].Issuer.CommonName != tp.ca.Name() {
 		t.Fatalf("certificate: %+v", resp.TLS)
@@ -223,7 +223,7 @@ func TestProxyPassesPinnedHostsThrough(t *testing.T) {
 	pool.AddCert(upstream.Certificate())
 	c := tp.phone(pool, "example.com")
 	if _, err := c.Get("https://example.com/"); err == nil {
-		t.Fatal("the app accepted Pinky's certificate though it trusts only the server's")
+		t.Fatal("the app accepted Automan's certificate though it trusts only the server's")
 	}
 	waitFor(t, "the refused handshake", func() bool { return len(tp.store.Requests(Query{Device: "pixel"})) == 1 })
 	r := tp.store.Requests(Query{Device: "pixel"})[0]

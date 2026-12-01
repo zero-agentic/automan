@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/installationproxy"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // wdaSettingsTree is the shape WDA 16 sends for iOS 18's Settings, cut down:
@@ -176,18 +176,18 @@ func TestWDAGone(t *testing.T) {
 	if _, err := c.status(context.Background()); err == nil || errors.Is(err, driver.ErrOffline) {
 		t.Fatalf("before open: %v", err)
 	}
-	// A runner Pinky did not start: nothing listens on WDA's port any more.
+	// A runner Automan did not start: nothing listens on WDA's port any more.
 	d := &WDADevice{c: c}
 	c.gone = d.gone
 	if _, err := c.status(context.Background()); !errors.Is(err, driver.ErrOffline) {
-		t.Fatalf("refused, runner not Pinky's: %v, want ErrOffline", err)
+		t.Fatalf("refused, runner not Automan's: %v, want ErrOffline", err)
 	}
 	// A request that reached WDA and failed keeps the phone.
 	other := errors.New("WebDriverAgent /source: EOF")
 	if err := d.gone(other); errors.Is(err, driver.ErrOffline) {
 		t.Fatalf("other error: %v", err)
 	}
-	// Pinky's runner, still running: a refused connection is only that.
+	// Automan's runner, still running: a refused connection is only that.
 	d.run = &wdaRun{done: make(chan struct{})}
 	if _, err := c.status(context.Background()); err == nil || errors.Is(err, driver.ErrOffline) {
 		t.Fatalf("refused, run going: %v, want an error that is not ErrOffline", err)
@@ -217,36 +217,36 @@ func TestPickWDARunner(t *testing.T) {
 	}
 	got := pickWDARunner([]installationproxy.AppInfo{
 		app("com.facebook.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner"),
-		app("cc.diygod.pinky.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner"),
+		app("app.automan.iphone.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner"),
 	})
-	if got != "cc.diygod.pinky.WebDriverAgentRunner.xctrunner" {
-		t.Errorf("picked %q, want Pinky's build", got)
+	if got != "app.automan.iphone.WebDriverAgentRunner.xctrunner" {
+		t.Errorf("picked %q, want Automan's build", got)
 	}
 	if got := pickWDARunner([]installationproxy.AppInfo{app("com.facebook.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner")}); got != "com.facebook.WebDriverAgentRunner.xctrunner" {
 		t.Errorf("picked %q", got)
 	}
-	// Pinky's app hosting WDA wins over the helper the phone keeps.
-	host := installationproxy.AppInfo{"CFBundleIdentifier": "pinky.abcde12345", "CFBundleName": "Pinky",
-		"CFBundleExecutable": "Pinky", wdaHostKey: true}
-	plain := installationproxy.AppInfo{"CFBundleIdentifier": "pinky.abcde12345", "CFBundleName": "Pinky", "CFBundleExecutable": "Pinky"}
-	helper := app("pinky.abcde12345.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner")
+	// Automan's app hosting WDA wins over the helper the phone keeps.
+	host := installationproxy.AppInfo{"CFBundleIdentifier": "automan.abcde12345", "CFBundleName": "Automan",
+		"CFBundleExecutable": "Automan", wdaHostKey: true}
+	plain := installationproxy.AppInfo{"CFBundleIdentifier": "automan.abcde12345", "CFBundleName": "Automan", "CFBundleExecutable": "Automan"}
+	helper := app("automan.abcde12345.WebDriverAgentRunner.xctrunner", "WebDriverAgentRunner-Runner")
 	for _, apps := range [][]installationproxy.AppInfo{{helper, host}, {host, helper}} {
-		if got := pickWDARunner(apps); got != "pinky.abcde12345" {
-			t.Errorf("picked %q, want Pinky's app hosting WDA", got)
+		if got := pickWDARunner(apps); got != "automan.abcde12345" {
+			t.Errorf("picked %q, want Automan's app hosting WDA", got)
 		}
 	}
-	if got := pickWDARunner([]installationproxy.AppInfo{plain, helper}); got != "pinky.abcde12345.WebDriverAgentRunner.xctrunner" {
+	if got := pickWDARunner([]installationproxy.AppInfo{plain, helper}); got != "automan.abcde12345.WebDriverAgentRunner.xctrunner" {
 		t.Errorf("picked %q, want the helper: the app holds no WDA", got)
 	}
 }
 
-// TestPickHelperApp: an install replaces the helper, never Pinky's app
+// TestPickHelperApp: an install replaces the helper, never Automan's app
 // hosting WDA, which pickRunnerApp prefers; with only the app there it
 // keeps the app's team.
 func TestPickHelperApp(t *testing.T) {
-	host := installationproxy.AppInfo{"CFBundleIdentifier": "pinky.abcde12345.lite", "CFBundleName": "Pinky",
-		"CFBundleExecutable": "Pinky", wdaHostKey: true,
-		"Entitlements": map[string]any{"application-identifier": "ABCDE12345.pinky.abcde12345.lite"}}
+	host := installationproxy.AppInfo{"CFBundleIdentifier": "automan.abcde12345.lite", "CFBundleName": "Automan",
+		"CFBundleExecutable": "Automan", wdaHostKey: true,
+		"Entitlements": map[string]any{"application-identifier": "ABCDE12345.automan.abcde12345.lite"}}
 	helper := installationproxy.AppInfo{"CFBundleIdentifier": "com.example.wda.xctrunner",
 		"CFBundleName": "WebDriverAgentRunner-Runner", "CFBundleExecutable": "WebDriverAgentRunner-Runner"}
 	for _, apps := range [][]installationproxy.AppInfo{{host, helper}, {helper, host}} {
@@ -431,12 +431,12 @@ type fakeWDA struct {
 	// sourceHold, when set before the request, holds /source until it is
 	// closed or the request ends: a tree the phone takes forever to build.
 	sourceHold chan struct{}
-	sourcesIn  int    // /source requests received, counted before they are held
-	png        []byte // /screenshot's picture; nil fails it
-	shots       int           // /screenshot requests
-	shotAt      time.Time     // the last one
-	sourceAt    time.Time     // when /source last answered
-	version     string        // /status's build version: "" is 16.17.6, "none" none
+	sourcesIn  int       // /source requests received, counted before they are held
+	png        []byte    // /screenshot's picture; nil fails it
+	shots      int       // /screenshot requests
+	shotAt     time.Time // the last one
+	sourceAt   time.Time // when /source last answered
+	version    string    // /status's build version: "" is 16.17.6, "none" none
 }
 
 func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -544,7 +544,7 @@ func TestWDAClient(t *testing.T) {
 	if f.sessions != 1 || len(f.bodies["POST /appium/settings"]) != 1 {
 		t.Fatalf("sessions %d, settings %v", f.sessions, f.bodies["POST /appium/settings"])
 	}
-	// Typing goes at Pinky's speed, not XCTest's default of 60 keys a
+	// Typing goes at Automan's speed, not XCTest's default of 60 keys a
 	// second (GitHub issue #101).
 	var set struct {
 		Settings map[string]any `json:"settings"`

@@ -47,7 +47,7 @@ func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".pinky-*")
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".automan-*")
 	if err != nil {
 		return err
 	}
@@ -72,11 +72,11 @@ func writeFile(path string, data []byte) error {
 	return nil
 }
 
-// keepBackups is how many copies of an agent's files Pinky keeps.
+// keepBackups is how many copies of an agent's files Automan keeps.
 const keepBackups = 10
 
-// backup keeps a copy of a file as it was before Pinky changed it, in
-// Pinky's own folder (dir/<agent>/<time>-<name>), and returns its path.
+// backup keeps a copy of a file as it was before Automan changed it, in
+// Automan's own folder (dir/<agent>/<time>-<name>), and returns its path.
 // Only the newest copies stay.
 func backup(dir, agent, path string, data []byte, now time.Time) (string, error) {
 	if dir == "" {
@@ -107,18 +107,18 @@ func backup(dir, agent, path string, data []byte, now time.Time) (string, error)
 	return dst, nil
 }
 
-// skillName is the folder and the name of Pinky's skill.
-const skillName = "pinky"
+// skillName is the folder and the name of Automan's skill.
+const skillName = "automan"
 
-// skillState is how an agent's copy of Pinky's skill compares with this
-// Pinky's.
+// skillState is how an agent's copy of Automan's skill compares with this
+// Automan's.
 type skillState int
 
 const (
 	skillMissing skillState = iota
 	skillCurrent
-	skillOld   // Pinky's, from another version
-	skillOther // a SKILL.md that is not Pinky's: left alone
+	skillOld   // Automan's, from another version
+	skillOther // a SKILL.md that is not Automan's: left alone
 )
 
 func skillFile(dir string) string { return filepath.Join(dir, skillName, "SKILL.md") }
@@ -130,15 +130,15 @@ func readSkill(dir, text string) skillState {
 		return skillMissing
 	case string(data) == text:
 		return skillCurrent
-	case isPinkySkill(data):
+	case isAutomanSkill(data):
 		return skillOld
 	}
 	return skillOther
 }
 
-// isPinkySkill reports whether a SKILL.md is Pinky's: its front matter
-// names it pinky.
-func isPinkySkill(data []byte) bool {
+// isAutomanSkill reports whether a SKILL.md is Automan's: its front matter
+// names it automan.
+func isAutomanSkill(data []byte) bool {
 	s := strings.ReplaceAll(string(data), "\r\n", "\n")
 	if !strings.HasPrefix(s, "---\n") {
 		return false
@@ -155,19 +155,19 @@ func isPinkySkill(data []byte) bool {
 	return false
 }
 
-// installSkill writes Pinky's skill into an agent's skills folder. A
-// SKILL.md there that is not Pinky's stays.
+// installSkill writes Automan's skill into an agent's skills folder. A
+// SKILL.md there that is not Automan's stays.
 func installSkill(dir, text string) error {
 	switch readSkill(dir, text) {
 	case skillCurrent:
 		return nil
 	case skillOther:
-		return fmt.Errorf("%s is not Pinky's; it stays as it is", skillFile(dir))
+		return fmt.Errorf("%s is not Automan's; it stays as it is", skillFile(dir))
 	}
 	return writeFile(skillFile(dir), []byte(text))
 }
 
-// removeSkill takes Pinky's skill out of an agent's skills folder, and its
+// removeSkill takes Automan's skill out of an agent's skills folder, and its
 // folder when nothing else is in it.
 func removeSkill(dir string) error {
 	file := skillFile(dir)
@@ -178,7 +178,7 @@ func removeSkill(dir string) error {
 	if err != nil {
 		return err
 	}
-	if !isPinkySkill(data) {
+	if !isAutomanSkill(data) {
 		return nil
 	}
 	if err := os.Remove(file); err != nil {

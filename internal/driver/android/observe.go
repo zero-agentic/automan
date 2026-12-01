@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 const (
@@ -329,7 +329,7 @@ func (d *Device) dumpUI(ctx context.Context) (*uiTree, error) {
 	}
 	var b [6]byte
 	_, _ = rand.Read(b[:])
-	path := "/data/local/tmp/pinky-ui-" + hex.EncodeToString(b[:]) + ".xml"
+	path := "/data/local/tmp/automan-ui-" + hex.EncodeToString(b[:]) + ".xml"
 	// Only its idle error comes through: it says why there is no file.
 	out, err := d.client.Exec(ctx, d.info.ID,
 		"uiautomator dump "+path+" 2>&1 | grep -F 'could not get idle state'; cat "+path+" 2>/dev/null; rm -f "+path)

@@ -13,11 +13,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // drain runs what the views posted, without reading the fake's views
@@ -340,14 +340,14 @@ func deviceInfo(id, name string) driver.Info {
 }
 
 // TestApprovalShotScreenshots draws the approval card with its screenshot
-// into $PINKY_SCREENSHOTS, for the notes: the floating panel for each kind
+// into $AUTOMAN_SCREENSHOTS, for the notes: the floating panel for each kind
 // of screenshot in each of the client's languages, light and dark, its
 // answer, the large view, and a Needs you card. The phone screens are drawn
 // by the test, not taken from a phone.
 func TestApprovalShotScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the approval card's screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the approval card's screenshots")
 	}
 	write := func(name string, img image.Image) {
 		t.Helper()

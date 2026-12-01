@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // probeOut opens the file a probe writes to: its output holds screen
-// content, so it goes under /tmp/pinky-ios-probe (delete it when done)
+// content, so it goes under /tmp/automan-ios-probe (delete it when done)
 // rather than into the test log.
 func probeOut(t *testing.T, name string) *os.File {
 	t.Helper()
-	dir := "/tmp/pinky-ios-probe"
+	dir := "/tmp/automan-ios-probe"
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

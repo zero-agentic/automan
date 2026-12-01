@@ -14,10 +14,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/cmd/pinky/locales"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // helperApp is a test app with an iPhone plugged in, and the address the
@@ -325,7 +325,7 @@ func TestIPhoneHelperReminderCut(t *testing.T) {
 	ta.selectPhone(id)
 	const w, h = 900, 600
 
-	// A reason longer than any Pinky has, as a translation may get.
+	// A reason longer than any Automan has, as a translation may get.
 	words := strings.TrimSpace(strings.Repeat("Xcode couldn't install the helper while the phone was locked. ", 12))
 	f := reminderForm{here: true, run: &helperRun{err: words}, words: words, labels: []string{locales.HelperInstallAgain()}}
 	showReminder(ta, id, f)
@@ -745,7 +745,7 @@ func TestIPhoneHelperRanOut(t *testing.T) {
 	exp := helperDate()
 	clockAt(t, exp.Add(3*time.Hour))
 	ta, id, opened := helperApp(t)
-	const detail = "The provisioning profile of Pinky on the iPhone ran out"
+	const detail = "The provisioning profile of Automan on the iPhone ran out"
 	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, Detail: detail, HelperExpires: exp})
 	ta.sync()
 	d := ta.iphoneView(t)
@@ -789,7 +789,7 @@ func TestIPhoneHelperRanOut(t *testing.T) {
 
 	// Chosen in Settings › Phones without the helper installed.
 	ta.page = pagePhones
-	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, Detail: "Pinky is not installed on this iPhone."})
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, Detail: "Automan is not installed on this iPhone."})
 	ta.sync()
 	ta.selectPhone(id)
 	tt.Frame()
@@ -804,15 +804,15 @@ func TestIPhoneHelperRanOut(t *testing.T) {
 
 // TestIPhoneHelperScreenshots draws an iPhone's page with the reminder,
 // its checkup, and its page once the helper ran out, into
-// $PINKY_SCREENSHOTS, in each of the client's languages:
+// $AUTOMAN_SCREENSHOTS, in each of the client's languages:
 //
-//	PINKY_SCREENSHOTS=dir go test ./ui -run TestIPhoneHelperScreenshots
+//	AUTOMAN_SCREENSHOTS=dir go test ./ui -run TestIPhoneHelperScreenshots
 func TestIPhoneHelperScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
-	dark := os.Getenv("PINKY_SCREENSHOTS_DARK") != ""
+	dark := os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != ""
 	exp := helperDate()
 	clockAt(t, exp.Add(-30*time.Hour))
 	ta, id, _ := helperApp(t)
@@ -841,7 +841,7 @@ func TestIPhoneHelperScreenshots(t *testing.T) {
 		shoot("helper-checkup", lang)
 		ta.chk.showing = ""
 		ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupInstallHelper, HelperExpires: exp.Add(-48 * time.Hour),
-			Detail: "The provisioning profile of Pinky on the iPhone ran out"})
+			Detail: "The provisioning profile of Automan on the iPhone ran out"})
 		ta.sync()
 		shoot("helper-ran-out", lang)
 	}

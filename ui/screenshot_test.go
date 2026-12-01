@@ -9,16 +9,16 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/DIYgod/pinky/ui/fakeapi"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // TestPanelScreenshots renders the approval panel in light and dark into
-// $PINKY_SCREENSHOTS, for the notes. It has no video, so a tester draws
+// $AUTOMAN_SCREENSHOTS, for the notes. It has no video, so a tester draws
 // it as the window would.
 func TestPanelScreenshots(t *testing.T) {
-	dir := os.Getenv("PINKY_SCREENSHOTS")
+	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
-		t.Skip("set PINKY_SCREENSHOTS to a folder to write the panel's screenshots")
+		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the panel's screenshots")
 	}
 	ta := newTestAppTimeout(t, fakeapi.ThreePhones, 45*time.Second)
 	ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })

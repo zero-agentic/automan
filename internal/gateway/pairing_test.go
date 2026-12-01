@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/demo"
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // wifiProvider pairs phones over Wi-Fi and connects them by address.
@@ -51,7 +51,7 @@ func (p *wifiProvider) ConnectWiFi(_ context.Context, addr string) (driver.Info,
 
 type reportingPairing struct{}
 
-func (reportingPairing) QR() string { return "WIFI:T:ADB;S:pinky-x;P:y;;" }
+func (reportingPairing) QR() string { return "WIFI:T:ADB;S:automan-x;P:y;;" }
 func (reportingPairing) Wait(context.Context) (driver.Info, error) {
 	return driver.Info{}, context.Canceled
 }
@@ -111,7 +111,7 @@ func (p *failingPairer) PairWithCode(context.Context, string, string) (driver.In
 
 type failedPairing struct{ err error }
 
-func (failedPairing) QR() string { return "WIFI:T:ADB;S:pinky-x;P:y;;" }
+func (failedPairing) QR() string { return "WIFI:T:ADB;S:automan-x;P:y;;" }
 func (p failedPairing) Wait(ctx context.Context) (driver.Info, error) {
 	if ctx.Err() != nil {
 		return driver.Info{}, ctx.Err()

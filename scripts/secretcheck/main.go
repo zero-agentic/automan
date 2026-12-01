@@ -6,10 +6,10 @@
 //	go run ./scripts/secretcheck -expect timeout -timeout 5s
 //	                                             # leave the prompt: it goes away after 5 s
 //
-// It saves a made-up secret under a fresh account of Pinky's service, asks
+// It saves a made-up secret under a fresh account of Automan's service, asks
 // for it with Reveal, and deletes it again whatever happens. On macOS the
 // prompt is Touch ID or the Mac's password; on Windows, Windows Hello or
-// the account's password; on Linux, the password of Pinky's keyring.
+// the account's password; on Linux, the password of Automan's keyring.
 package main
 
 import (
@@ -22,7 +22,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/secret"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func main() {
@@ -58,7 +58,7 @@ func check(expect string, timeout time.Duration) error {
 	defer cancel()
 	fmt.Printf("Saved a secret under %s. Asking for it (%s)...\n", account, expect)
 	start := time.Now()
-	got, err := s.Reveal(ctx, account, "check that Pinky asks before it reveals a secret")
+	got, err := s.Reveal(ctx, account, "check that Automan asks before it reveals a secret")
 	took := time.Since(start).Round(10 * time.Millisecond)
 
 	switch {

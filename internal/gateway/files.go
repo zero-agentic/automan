@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// phone_files (round three, decision 7): the phone's Pinky folder
-// (driver.Files, /sdcard/Pinky on Android) and a folder on the computer,
+// phone_files (round three, decision 7): the phone's Automan folder
+// (driver.Files, /sdcard/Automan on Android) and a folder on the computer,
 // <data>/files/<phone id>/, copied either way on request. Agents use their
 // own file tools on the local folder. An agent that cannot reach that
 // folder (one on another computer, over HTTP) uploads a file into it
@@ -31,7 +31,7 @@ import (
 type FilesRequest struct {
 	Call
 	Action string   // list (default), pull, push or upload
-	Paths  []string // files or folders, relative to the Pinky folder; empty means all. upload: the one file's name
+	Paths  []string // files or folders, relative to the Automan folder; empty means all. upload: the one file's name
 
 	// For upload: the file's contents, at most MaxUpload bytes, and whether
 	// they may replace a different file of that name. Check only checks
@@ -69,7 +69,7 @@ const filesRule = "Files"
 // maxFilesShown bounds the file names in step text and approvals.
 const maxFilesShown = 5
 
-// FilesDir returns the folder on the computer that a phone's Pinky folder
+// FilesDir returns the folder on the computer that a phone's Automan folder
 // is copied to, or "" without a data folder.
 func (g *Gateway) FilesDir(deviceID string) string {
 	if g.opt.DataDir == "" {
@@ -109,7 +109,7 @@ func (s *Session) Files(ctx context.Context, req FilesRequest) *Result {
 	case action == "upload":
 		name, why := uploadName(req.Paths[0])
 		if why != "" {
-			return errResult(ErrInvalidArgument, "%q cannot be a file name in the Pinky folder: %s.", req.Paths[0], why)
+			return errResult(ErrInvalidArgument, "%q cannot be a file name in the Automan folder: %s.", req.Paths[0], why)
 		}
 		paths = []string{name}
 		req.Paths = nil
@@ -117,7 +117,7 @@ func (s *Session) Files(ctx context.Context, req FilesRequest) *Result {
 	for _, p := range req.Paths {
 		clean, ok := cleanRel(p)
 		if !ok {
-			return errResult(ErrInvalidArgument, "%q is not a path inside the Pinky folder: use a relative path without ..", p)
+			return errResult(ErrInvalidArgument, "%q is not a path inside the Automan folder: use a relative path without ..", p)
 		}
 		if clean != "" {
 			paths = append(paths, clean)
@@ -139,15 +139,15 @@ func (s *Session) Files(ctx context.Context, req FilesRequest) *Result {
 	if dev == nil {
 		return g.finish(l, errResult(ErrDeviceOffline, "%s is offline.", d.name()))
 	}
-	// A phone without a Pinky folder (an iPhone) still has its folder on
+	// A phone without a Automan folder (an iPhone) still has its folder on
 	// the computer, which phone_app installs from: list and upload work.
 	fsys, ok := dev.(driver.Files)
 	if !ok && action != "list" && action != "upload" {
-		return g.finish(l, errResult(ErrUnsupported, "%s has no Pinky folder that Pinky can reach, so nothing is copied to or from it; list and upload work on its folder on the computer.", d.name()))
+		return g.finish(l, errResult(ErrUnsupported, "%s has no Automan folder that Automan can reach, so nothing is copied to or from it; list and upload work on its folder on the computer.", d.name()))
 	}
 	dir := g.FilesDir(d.id)
 	if dir == "" {
-		return g.finish(l, errResult(ErrUnsupported, "This Pinky keeps no data folder, so it has no local folder for the phone's files."))
+		return g.finish(l, errResult(ErrUnsupported, "This Automan keeps no data folder, so it has no local folder for the phone's files."))
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return g.finish(l, errResult(ErrInternal, "The local folder %s cannot be made: %v", dir, err))
@@ -168,11 +168,11 @@ func (s *Session) Files(ctx context.Context, req FilesRequest) *Result {
 	return g.finish(l, res)
 }
 
-// cleanRel cleans a path inside the Pinky folder; ok is false for one
+// cleanRel cleans a path inside the Automan folder; ok is false for one
 // that leaves it.
 func cleanRel(p string) (string, bool) {
 	p = strings.TrimSpace(strings.ReplaceAll(p, `\`, "/"))
-	p = strings.TrimPrefix(p, "Pinky/")
+	p = strings.TrimPrefix(p, "Automan/")
 	if strings.HasPrefix(p, "/") {
 		return "", false
 	}
@@ -192,7 +192,7 @@ func (g *Gateway) listOrPull(ctx context.Context, l *lease, action string, fsys 
 	phone, err := fsys.ListFiles(ctx)
 	if err != nil {
 		res := g.filesError(l, err)
-		g.recordFiles(l, args, "Failed: list the phone's Pinky folder", res, start)
+		g.recordFiles(l, args, "Failed: list the phone's Automan folder", res, start)
 		return res
 	}
 	local, err := listLocal(dir)
@@ -203,12 +203,12 @@ func (g *Gateway) listOrPull(ctx context.Context, l *lease, action string, fsys 
 		files := mergeFiles(phone, local)
 		res := &Result{Status: StatusSettled, Files: files, Folder: dir,
 			Message: fmt.Sprintf("%s on the phone, %s on the computer.", count(len(phone)-dirs(phone), "file"), count(len(local), "file"))}
-		g.recordFiles(l, args, fmt.Sprintf("Listed the phone's Pinky folder (%s)", count(len(phone)-dirs(phone), "file")), res, start)
+		g.recordFiles(l, args, fmt.Sprintf("Listed the phone's Automan folder (%s)", count(len(phone)-dirs(phone), "file")), res, start)
 		return res
 	}
 	want, missing := pick(phone, paths)
 	if len(missing) > 0 {
-		res := errResult(ErrNotFound, "Not in the phone's Pinky folder: %s. Nothing was copied.", strings.Join(missing, ", "))
+		res := errResult(ErrNotFound, "Not in the phone's Automan folder: %s. Nothing was copied.", strings.Join(missing, ", "))
 		g.recordFiles(l, args, "Failed: copy from the phone", res, start)
 		return res
 	}
@@ -236,7 +236,7 @@ func (g *Gateway) listOrPull(ctx context.Context, l *lease, action string, fsys 
 }
 
 // listLocalOnly lists the folder on the computer of a phone without a
-// Pinky folder.
+// Automan folder.
 func (g *Gateway) listLocalOnly(l *lease, dir string, args string, start time.Time) *Result {
 	local, err := listLocal(dir)
 	if err != nil {
@@ -247,7 +247,7 @@ func (g *Gateway) listLocalOnly(l *lease, dir string, args string, start time.Ti
 		files[i].Where = FileComputer
 	}
 	res := &Result{Status: StatusSettled, Files: files, Folder: dir,
-		Message: fmt.Sprintf("%s on the computer. %s has no Pinky folder; install apps from this folder with phone_app.", count(len(files), "file"), l.dev.name())}
+		Message: fmt.Sprintf("%s on the computer. %s has no Automan folder; install apps from this folder with phone_app.", count(len(files), "file"), l.dev.name())}
 	g.recordFiles(l, args, fmt.Sprintf("Listed the phone's folder on the computer (%s)", count(len(files), "file")), res, start)
 	return res
 }
@@ -324,7 +324,7 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 		copied = append(copied, f)
 	}
 	res := &Result{Status: StatusSettled, Files: copied, Folder: dir,
-		Message: fmt.Sprintf("Copied %s to the phone's Pinky folder.", count(len(copied), "file"))}
+		Message: fmt.Sprintf("Copied %s to the phone's Automan folder.", count(len(copied), "file"))}
 	g.recordFiles(l, args, fmt.Sprintf("Copied %s to the phone%s", count(len(copied), "file"), names(copied)), res, start)
 	return res
 }
@@ -359,7 +359,7 @@ func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, wan
 		if len(want) == 1 {
 			title = fmt.Sprintf("Copy “%s” to %s?", want[0].Path, l.dev.name())
 		}
-		detail := s.agent.Name + " · into the phone's Pinky folder" + names(want)
+		detail := s.agent.Name + " · into the phone's Automan folder" + names(want)
 		if c := strings.TrimSpace(req.Intent); c != "" {
 			detail = s.agent.Name + " · " + c
 		}
@@ -447,7 +447,7 @@ func listLocal(dir string) (map[string]FileView, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if strings.HasPrefix(path.Base(rel), ".pinky-") {
+		if strings.HasPrefix(path.Base(rel), ".automan-") {
 			return nil // a pull in progress
 		}
 		out[rel] = FileView{Path: rel, Size: info.Size(), ModTime: info.ModTime(), Where: FileComputer}
@@ -533,7 +533,7 @@ func pick(phone []driver.FileInfo, paths []string) (want []driver.FileInfo, miss
 	return want, missing
 }
 
-// localPath returns where a file of the Pinky folder goes under dir. rel
+// localPath returns where a file of the Automan folder goes under dir. rel
 // is a listed or already cleaned name, used as it is: spaces at either end
 // belong to it. No folder on the way may be a link (which could lead out
 // of dir); the missing ones are made.
@@ -570,7 +570,7 @@ func pullOne(ctx context.Context, fsys driver.Files, dir string, f driver.FileIn
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), ".pinky-*")
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".automan-*")
 	if err != nil {
 		return err
 	}

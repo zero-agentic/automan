@@ -3,7 +3,7 @@ package video
 import (
 	"bytes"
 
-	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/zero-agentic/automan/internal/driver"
 )
 
 // NAL unit types the stream code looks at.

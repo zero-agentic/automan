@@ -12,25 +12,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
-	"github.com/DIYgod/pinky/internal/tailnet"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // TestDeviceWiFiSwitch moves a real phone to Wi-Fi (adb tcpip, then a
 // connection at its Wi-Fi address), drops that connection and has the
 // reconnect pass bring it back, then gives the phone a wrong address and
-// has the pass find the right one with mDNS. With PINKY_WIFI_OFF=1 it ends
+// has the pass find the right one with mDNS. With AUTOMAN_WIFI_OFF=1 it ends
 // with the Wi-Fi connection stopped (adb usb).
 //
-//	PINKY_DEVICE=<phone id> go test -tags device -run TestDeviceWiFiSwitch
+//	AUTOMAN_DEVICE=<phone id> go test -tags device -run TestDeviceWiFiSwitch
 //
 // On macOS the test binary needs the Local Network for the mDNS step:
 // sign it with an identifier, as docs/notes/android.md says.
 func TestDeviceWiFiSwitch(t *testing.T) {
-	id := os.Getenv("PINKY_DEVICE")
+	id := os.Getenv("AUTOMAN_DEVICE")
 	if id == "" {
-		t.Skip("PINKY_DEVICE not set")
+		t.Skip("AUTOMAN_DEVICE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -84,7 +84,7 @@ func TestDeviceWiFiSwitch(t *testing.T) {
 			}
 		}
 	}
-	if os.Getenv("PINKY_WIFI_OFF") == "1" {
+	if os.Getenv("AUTOMAN_WIFI_OFF") == "1" {
 		st, err = p.SetPhoneWiFi(ctx, id, false)
 		t.Logf("off: %+v, %v", st, err)
 		if err != nil || st.On {
@@ -100,23 +100,23 @@ func TestDeviceWiFiSwitch(t *testing.T) {
 // log shows how long the picture stopped and whether the connection
 // survived. It also logs what Tailscale counted for the phone.
 //
-//	PINKY_DEVICE=100.x.y.z:5555 PINKY_ROAM_SECONDS=180 go test -tags device -run TestDeviceTailnetRoam
+//	AUTOMAN_DEVICE=100.x.y.z:5555 AUTOMAN_ROAM_SECONDS=180 go test -tags device -run TestDeviceTailnetRoam
 //
 // It needs the phone's screen off and the phone locked, as
 // TestDeviceWifiStream does.
 func TestDeviceTailnetRoam(t *testing.T) {
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if serial == "" || !viaTailnet(serial) {
-		t.Skip("PINKY_DEVICE is not a connection through Tailscale")
+		t.Skip("AUTOMAN_DEVICE is not a connection through Tailscale")
 	}
 	seconds := 120
-	if s := os.Getenv("PINKY_ROAM_SECONDS"); s != "" {
+	if s := os.Getenv("AUTOMAN_ROAM_SECONDS"); s != "" {
 		fmt.Sscan(s, &seconds)
 	}
 	// How long each swipe and shell command may take: a relayed path
 	// needs several round trips of 0.1 to 0.5 s to start a session.
 	wait := 900 * time.Millisecond
-	if s := os.Getenv("PINKY_ROAM_WAIT"); s != "" {
+	if s := os.Getenv("AUTOMAN_ROAM_WAIT"); s != "" {
 		if d, err := time.ParseDuration(s); err == nil {
 			wait = d
 		}
@@ -124,13 +124,13 @@ func TestDeviceTailnetRoam(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds+120)*time.Second)
 	defer cancel()
 	d := openOff(t, ctx)
-	// PINKY_ROAM_BITRATE (bits a second) and PINKY_ROAM_FPS try another
-	// stream than the one Pinky picks.
+	// AUTOMAN_ROAM_BITRATE (bits a second) and AUTOMAN_ROAM_FPS try another
+	// stream than the one Automan picks.
 	fps := 0
-	if s := os.Getenv("PINKY_ROAM_BITRATE"); s != "" {
+	if s := os.Getenv("AUTOMAN_ROAM_BITRATE"); s != "" {
 		fmt.Sscan(s, &d.cfg.VideoBitRate)
 	}
-	if s := os.Getenv("PINKY_ROAM_FPS"); s != "" {
+	if s := os.Getenv("AUTOMAN_ROAM_FPS"); s != "" {
 		fmt.Sscan(s, &fps)
 	}
 	t.Logf("stream: %+v, fps %d", d.baseOptions(), fps)
@@ -232,11 +232,11 @@ func TestDeviceTailnetRoam(t *testing.T) {
 // Tailscale while nothing on its screen moves, then while it scrolls, to
 // estimate the data an hour of each takes.
 //
-//	PINKY_DEVICE=100.x.y.z:5555 go test -tags device -run TestDeviceTailnetIdle
+//	AUTOMAN_DEVICE=100.x.y.z:5555 go test -tags device -run TestDeviceTailnetIdle
 func TestDeviceTailnetIdle(t *testing.T) {
-	serial := os.Getenv("PINKY_DEVICE")
+	serial := os.Getenv("AUTOMAN_DEVICE")
 	if serial == "" || !viaTailnet(serial) {
-		t.Skip("PINKY_DEVICE is not a connection through Tailscale")
+		t.Skip("AUTOMAN_DEVICE is not a connection through Tailscale")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -316,19 +316,19 @@ func TestDeviceTailnetIdle(t *testing.T) {
 }
 
 // TestDeviceWiFiWatch lists the phones every 2 s for a while, with the
-// network phones kept in PINKY_NET_FILE and reconnected as Pinky does,
+// network phones kept in AUTOMAN_NET_FILE and reconnected as Automan does,
 // and logs each change of how the phone is listed: so the person can
 // unplug it, let it sleep, wake it or restart it, and the log shows what
-// Pinky made of it.
+// Automan made of it.
 //
-//	PINKY_DEVICE=<phone id> PINKY_NET_FILE=/tmp/x.json PINKY_WATCH_SECONDS=300 go test -tags device -run TestDeviceWiFiWatch
+//	AUTOMAN_DEVICE=<phone id> AUTOMAN_NET_FILE=/tmp/x.json AUTOMAN_WATCH_SECONDS=300 go test -tags device -run TestDeviceWiFiWatch
 func TestDeviceWiFiWatch(t *testing.T) {
-	id, file := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_NET_FILE")
+	id, file := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_NET_FILE")
 	if id == "" || file == "" {
-		t.Skip("PINKY_DEVICE or PINKY_NET_FILE not set")
+		t.Skip("AUTOMAN_DEVICE or AUTOMAN_NET_FILE not set")
 	}
 	seconds := 300
-	if s := os.Getenv("PINKY_WATCH_SECONDS"); s != "" {
+	if s := os.Getenv("AUTOMAN_WATCH_SECONDS"); s != "" {
 		fmt.Sscan(s, &seconds)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds+60)*time.Second)
@@ -360,13 +360,13 @@ func TestDeviceWiFiWatch(t *testing.T) {
 
 // TestDeviceAway lists the tailnet's phones and sets a real phone up for
 // away from home: adb tcpip over the connection it has, then a connection
-// at its Tailscale address. The phones it sets up go to PINKY_NET_FILE.
+// at its Tailscale address. The phones it sets up go to AUTOMAN_NET_FILE.
 //
-//	PINKY_DEVICE=<phone id> PINKY_NET_FILE=/tmp/x.json go test -tags device -run TestDeviceAway
+//	AUTOMAN_DEVICE=<phone id> AUTOMAN_NET_FILE=/tmp/x.json go test -tags device -run TestDeviceAway
 func TestDeviceAway(t *testing.T) {
-	id, file := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_NET_FILE")
+	id, file := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_NET_FILE")
 	if id == "" || file == "" {
-		t.Skip("PINKY_DEVICE or PINKY_NET_FILE not set")
+		t.Skip("AUTOMAN_DEVICE or AUTOMAN_NET_FILE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -407,14 +407,14 @@ func TestDeviceAway(t *testing.T) {
 // change of the connections adb lists, which connection the phone is
 // opened on, and how long it did not answer.
 //
-//	PINKY_DEVICE=<phone id> PINKY_NET_FILE=/tmp/x.json PINKY_WATCH_SECONDS=240 go test -tags device -run TestDeviceAwayFailover
+//	AUTOMAN_DEVICE=<phone id> AUTOMAN_NET_FILE=/tmp/x.json AUTOMAN_WATCH_SECONDS=240 go test -tags device -run TestDeviceAwayFailover
 func TestDeviceAwayFailover(t *testing.T) {
-	id, file := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_NET_FILE")
+	id, file := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_NET_FILE")
 	if id == "" || file == "" {
-		t.Skip("PINKY_DEVICE or PINKY_NET_FILE not set")
+		t.Skip("AUTOMAN_DEVICE or AUTOMAN_NET_FILE not set")
 	}
 	seconds := 240
-	if s := os.Getenv("PINKY_WATCH_SECONDS"); s != "" {
+	if s := os.Getenv("AUTOMAN_WATCH_SECONDS"); s != "" {
 		fmt.Sscan(s, &seconds)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds+60)*time.Second)
@@ -475,13 +475,13 @@ func TestDeviceAwayFailover(t *testing.T) {
 }
 
 // TestDeviceWiFiAgain plays "Use Wi-Fi again" on a phone kept in
-// PINKY_NET_FILE whose adb stopped listening when it restarted, now
+// AUTOMAN_NET_FILE whose adb stopped listening when it restarted, now
 // plugged in: the switch says it stopped, and turning it on again moves
-// the phone to Wi-Fi. PINKY_WIFI_OFF=1 then stops it.
+// the phone to Wi-Fi. AUTOMAN_WIFI_OFF=1 then stops it.
 func TestDeviceWiFiAgain(t *testing.T) {
-	id, file := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_NET_FILE")
+	id, file := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_NET_FILE")
 	if id == "" || file == "" {
-		t.Skip("PINKY_DEVICE or PINKY_NET_FILE not set")
+		t.Skip("AUTOMAN_DEVICE or AUTOMAN_NET_FILE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -500,19 +500,19 @@ func TestDeviceWiFiAgain(t *testing.T) {
 		t.Fatalf("again: %+v, %v", st, err)
 	}
 	t.Logf("on again in %v: %+v", time.Since(start).Round(time.Millisecond), st)
-	if os.Getenv("PINKY_WIFI_OFF") == "1" {
+	if os.Getenv("AUTOMAN_WIFI_OFF") == "1" {
 		st, err = p.SetPhoneWiFi(ctx, id, false)
 		t.Logf("off: %+v, %v", st, err)
 	}
 }
 
 // TestDeviceAwayOff turns Use away from home off for a phone kept in
-// PINKY_NET_FILE: its adb stops listening, its connection through
+// AUTOMAN_NET_FILE: its adb stops listening, its connection through
 // Tailscale goes.
 func TestDeviceAwayOff(t *testing.T) {
-	id, file := os.Getenv("PINKY_DEVICE"), os.Getenv("PINKY_NET_FILE")
+	id, file := os.Getenv("AUTOMAN_DEVICE"), os.Getenv("AUTOMAN_NET_FILE")
 	if id == "" || file == "" {
-		t.Skip("PINKY_DEVICE or PINKY_NET_FILE not set")
+		t.Skip("AUTOMAN_DEVICE or AUTOMAN_NET_FILE not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

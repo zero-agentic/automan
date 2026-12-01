@@ -26,7 +26,7 @@ import (
 //     of its context, leaving wdaOCRReserve for a picture. Then it answers
 //     without the tree, with the text OCR reads from the picture
 //     (screen.Screen.TreeTooSlow), instead of failing.
-//   - Pinky remembers an app whose tree did not come in time or took
+//   - Automan remembers an app whose tree did not come in time or took
 //     wdaTreeSlow or more, for wdaSlowFor: its next reads ask for a
 //     shallower tree (wdaShallowDepth, the read says "partial"), and if
 //     that is slow too, for none (OCR only). Reads of other apps are as
@@ -187,7 +187,7 @@ func (t *wdaTrees) close() {
 // device has in flight at a time: it joins the request in flight when that
 // asks for the same depth and began after the last input, and otherwise
 // waits for it to end before it asks. The request does not end with ctx:
-// the phone goes on building the tree whether or not Pinky waits, and the
+// the phone goes on building the tree whether or not Automan waits, and the
 // next read waits for it rather than queueing another behind it.
 func (d *WDADevice) tree(ctx context.Context, depth int) (*wdaNode, error) {
 	t := &d.trees

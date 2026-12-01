@@ -1,6 +1,6 @@
 // Copied from github.com/danielpaulus/go-ios v1.3.3-0.20261103131045-6910f3b585ad, ios/imagemounter/cryptex.go,
 // under go-ios's MIT License (LICENSE in this folder). See README.md for what
-// Pinky changed.
+// Automan changed.
 
 package cryptex
 
@@ -536,7 +536,7 @@ func installCryptex(conn *xpc.Connection, imagePath string, identity buildIdenti
 	if err != nil {
 		return RemoteCryptex{}, fmt.Errorf("installCryptex: failed to send install request: %w", err)
 	}
-	// Pinky: each payload goes out at once, see sendPayload.
+	// Automan: each payload goes out at once, see sendPayload.
 	for i, u := range uploads {
 		if err := sendPayload(streams[i], sources[i], u.arg); err != nil {
 			err = fmt.Errorf("installCryptex: failed to send %s: %w", u.arg, err)
@@ -562,7 +562,7 @@ func installCryptex(conn *xpc.Connection, imagePath string, identity buildIdenti
 }
 
 // sendPayload sends a payload the install request announced, on the stream
-// opened for it, and ends the stream (Pinky's change). go-ios first waited
+// opened for it, and ends the stream (Automan's change). go-ios first waited
 // for the device's FileOpenReply on the stream, but cryptexd (iOS 27.0.1)
 // sends that reply only after the payload, so both sides waited until the
 // connection dropped. pymobiledevice3 sends the payload at once too, and

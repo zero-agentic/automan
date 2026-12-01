@@ -13,12 +13,12 @@ import (
 )
 
 // This file changes one table of a TOML settings file, such as Codex's
-// [mcp_servers.pinky], line by line, leaving the rest of the file as it
+// [mcp_servers.automan], line by line, leaving the rest of the file as it
 // was. As with JSON, the change is checked by reading the file before and
 // after it.
 
 // utf8BOM is the byte order mark some Windows editors put at the start of
-// a file. Codex reads past it, as Pinky does for JSON settings.
+// a file. Codex reads past it, as Automan does for JSON settings.
 const utf8BOM = "\xef\xbb\xbf"
 
 // cutBOM returns src without its byte order mark, and the mark it had.
@@ -356,7 +356,7 @@ func tomlServer(key []string, srv Server, nl string) string {
 		"args = [" + strings.Join(args, ", ") + "]" + nl
 }
 
-// setTOMLServer returns src with the table key (as mcp_servers.pinky) set
+// setTOMLServer returns src with the table key (as mcp_servers.automan) set
 // to srv, in place of the one there or at the end of the file.
 func setTOMLServer(src []byte, key []string, srv Server) ([]byte, error) {
 	bom, src := cutBOM(src)
@@ -371,7 +371,7 @@ func setTOMLServer(src []byte, key []string, srv Server) ([]byte, error) {
 	lines, inString := tomlLines(src)
 	spans := tomlTable(lines, inString, key)
 	if _, ok := lookup(before, key...); ok && len(spans) == 0 {
-		return nil, fmt.Errorf("[%s] is written in a way Pinky does not change; change it by hand", strings.Join(key, "."))
+		return nil, fmt.Errorf("[%s] is written in a way Automan does not change; change it by hand", strings.Join(key, "."))
 	}
 	table := tomlServer(key, srv, nl)
 	var out strings.Builder
@@ -415,7 +415,7 @@ func setTOMLServer(src []byte, key []string, srv Server) ([]byte, error) {
 		return nil, errors.New("the change did not read back")
 	}
 	if !reflect.DeepEqual(without(after, key[:len(key)-1], key[len(key)-1], before), without(before, key[:len(key)-1], key[len(key)-1], before)) {
-		return nil, errors.New("the change would alter more than Pinky's entry")
+		return nil, errors.New("the change would alter more than Automan's entry")
 	}
 	return append([]byte(bom), res...), nil
 }
@@ -435,7 +435,7 @@ func deleteTOMLServer(src []byte, key []string) (out []byte, changed bool, err e
 	lines, inString := tomlLines(src)
 	spans := tomlTable(lines, inString, key)
 	if len(spans) == 0 {
-		return nil, false, fmt.Errorf("[%s] is written in a way Pinky does not change; remove it by hand", strings.Join(key, "."))
+		return nil, false, fmt.Errorf("[%s] is written in a way Automan does not change; remove it by hand", strings.Join(key, "."))
 	}
 	var b strings.Builder
 	for i, line := range lines {
@@ -466,10 +466,10 @@ func deleteTOMLServer(src []byte, key []string) (out []byte, changed bool, err e
 	if _, ok := lookup(after, key...); ok {
 		return nil, false, errors.New("the entry is still there")
 	}
-	// A table made only to hold Pinky's (mcp_servers) goes with it.
+	// A table made only to hold Automan's (mcp_servers) goes with it.
 	path := key[:len(key)-1]
 	if !reflect.DeepEqual(pruneEmpty(after, path), pruneEmpty(without(before, path, key[len(key)-1], before), path)) {
-		return nil, false, errors.New("the change would alter more than Pinky's entry")
+		return nil, false, errors.New("the change would alter more than Automan's entry")
 	}
 	return append([]byte(bom), res...), true, nil
 }

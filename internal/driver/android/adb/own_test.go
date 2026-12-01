@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// TestOwnCommandLine: a server Pinky started runs an adb by its full path
+// TestOwnCommandLine: a server Automan started runs an adb by its full path
 // with the pipe at 3; one adb's own start-server started runs "adb" with
 // the pipe at another number, and another port's is not the one asked for.
 func TestOwnCommandLine(t *testing.T) {
@@ -13,7 +13,7 @@ func TestOwnCommandLine(t *testing.T) {
 		own  bool
 	}{
 		{"/Users/me/Library/Android/sdk/platform-tools/adb -L tcp:5037 fork-server server --reply-fd 3", true},
-		{"/Users/me/Library/Caches/Pinky/adb/64df412b2df9aab8/adb -L tcp:5037 fork-server server --reply-fd 3", true},
+		{"/Users/me/Library/Caches/Automan/adb/64df412b2df9aab8/adb -L tcp:5037 fork-server server --reply-fd 3", true},
 		{"/Users/me/Library/Application Support/My SDK/adb -L tcp:5037 fork-server server --reply-fd 3", true},
 		{"/opt/homebrew/bin/adb -L tcp:5037 fork-server server --reply-fd 3", true},
 		{"adb -L tcp:5037 fork-server server --reply-fd 4", false}, // adb start-server

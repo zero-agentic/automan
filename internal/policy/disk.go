@@ -13,7 +13,7 @@ import (
 )
 
 // Hand edits. Settings writes rules.yaml and apps.yaml, and the person may
-// edit them too, also while Pinky runs (Settings › Advanced › Edit rules
+// edit them too, also while Automan runs (Settings › Advanced › Edit rules
 // file). The engine remembers the version of each file it last read or
 // wrote. Refresh, which the gateway runs every few seconds, and every
 // change from Settings before it saves, read a file again when it changed
@@ -250,7 +250,7 @@ func (e *Engine) refreshAppsLocked(force bool) {
 	})
 }
 
-// recreateLocked writes a file that is gone again with what Pinky ships,
+// recreateLocked writes a file that is gone again with what Automan ships,
 // as at start, and makes l the look at it. It returns false when the file
 // appeared meanwhile, for the next look.
 func (e *Engine) recreateLocked(d *diskFile, l *look, data []byte) bool {

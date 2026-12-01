@@ -1,6 +1,6 @@
-# Pinky input test
+# Automan input test
 
-A small Android app (`app.pinky.inputtest`) with text fields that take input in different ways, for checking how Pinky types into apps that do not behave like an ordinary `EditText`. It holds no data and asks for no permissions. It was written for GitHub issue #31, where WeChat's chat input on a background display took no text.
+A small Android app (`app.automan.inputtest`) with text fields that take input in different ways, for checking how Automan types into apps that do not behave like an ordinary `EditText`. It holds no data and asks for no permissions. It was written for GitHub issue #31, where WeChat's chat input on a background display took no text.
 
 | Field (resource id) | What it is | How text reaches it |
 | --- | --- | --- |
@@ -19,4 +19,4 @@ Build it with the companion's Gradle wrapper (it needs `ANDROID_HOME`):
 android/companion/gradlew -p android/inputtest assembleDebug
 ```
 
-The APK is `build/outputs/apk/debug/pinky-inputtest-debug.apk`. `TestEmulatorBackgroundTypeFallback` (`internal/driver/android/typing_device_test.go`) installs it on an emulator and types into every field on a background display; its comment has the commands. Use it on emulators, or on a real phone only with its owner's yes.
+The APK is `build/outputs/apk/debug/automan-inputtest-debug.apk`. `TestEmulatorBackgroundTypeFallback` (`internal/driver/android/typing_device_test.go`) installs it on an emulator and types into every field on a background display; its comment has the commands. Use it on emulators, or on a real phone only with its owner's yes.

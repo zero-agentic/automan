@@ -1,9 +1,9 @@
-// Command uicapture checks that Pinky's window shows, through MyGo's
+// Command uicapture checks that Automan's window shows, through MyGo's
 // automation socket, and saves a PNG of each visible window. CI runs it on
 // Linux under Xvfb against the e2e build:
 //
-//	go build -tags e2e -o build/e2e/pinky ./cmd/pinky
-//	MYGO_AUTOMATION=$PWD/build/e2e/ui.sock build/e2e/pinky --fake &
+//	go build -tags e2e -o build/e2e/automan ./cmd/automan
+//	MYGO_AUTOMATION=$PWD/build/e2e/ui.sock build/e2e/automan --fake &
 //	go run ./scripts/uicapture -socket build/e2e/ui.sock -out build/e2e -expect "Pixel 9 (fake)"
 //
 // It waits for the socket and a visible window, lets each window settle,

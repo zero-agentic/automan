@@ -1,8 +1,8 @@
 # On-phone tasks on a separate screen (feasibility)
 
-The question (2026-11-13): when Pinky on an Android phone runs a task by itself, with no computer, can the task's apps run on a separate virtual display that the person watches in a small floating window, while their own screen stays theirs? Other products do this (Mika, ClosePaw, below), and Pinky on a computer already does it through the scrcpy server running as the shell user ([DESIGN.md](../DESIGN.md), "Background mode").
+The question (2026-11-13): when Automan on an Android phone runs a task by itself, with no computer, can the task's apps run on a separate virtual display that the person watches in a small floating window, while their own screen stays theirs? Other products do this (Mika, ClosePaw, below), and Automan on a computer already does it through the scrcpy server running as the shell user ([DESIGN.md](../DESIGN.md), "Background mode").
 
-**Answer: not for an ordinary app.** Pinky's app can create a virtual display and draw it in a floating window, but Android does not let an app without system privileges start other apps' activities there, and does not let its accessibility service read or touch a private display. Every product that does it gets the shell user's privileges first: through wireless debugging paired with the phone itself, through Shizuku (the same thing, in another app), or through root. The closest workable route for Pinky is the same: [below](#the-closest-workable-route).
+**Answer: not for an ordinary app.** Automan's app can create a virtual display and draw it in a floating window, but Android does not let an app without system privileges start other apps' activities there, and does not let its accessibility service read or touch a private display. Every product that does it gets the shell user's privileges first: through wireless debugging paired with the phone itself, through Shizuku (the same thing, in another app), or through root. The closest workable route for Automan is the same: [below](#the-closest-workable-route).
 
 Nothing was built beyond the probe. The task brief said to stop at this point when the answer is no.
 
@@ -20,9 +20,9 @@ Accessibility services leave private displays out entirely: `getWindowsOnAllDisp
 
 ## The probe
 
-`docs/notes/virtual-display-probe/` is a small app, `app.pinky.vdprobe`: an activity that runs each test, an `allowEmbedded` activity of its own, an accessibility service that lists each display's windows, takes a screenshot of a display and dispatches a gesture on it, and a foreground service for MediaProjection. To build it, copy `gradlew`, `gradle/`, `build.gradle.kts` and `gradle.properties` from `android/companion` next to its `settings.gradle.kts`; results go to logcat under the tag `VDPROBE`.
+`docs/notes/virtual-display-probe/` is a small app, `app.automan.vdprobe`: an activity that runs each test, an `allowEmbedded` activity of its own, an accessibility service that lists each display's windows, takes a screenshot of a display and dispatches a gesture on it, and a foreground service for MediaProjection. To build it, copy `gradlew`, `gradle/`, `build.gradle.kts` and `gradle.properties` from `android/companion` next to its `settings.gradle.kts`; results go to logcat under the tag `VDPROBE`.
 
-Run on the `pinky-api36` emulator (Android 16, API 36, Google APIs, arm64), 2026-11-13:
+Run on the `automan-api36` emulator (Android 16, API 36, Google APIs, arm64), 2026-11-13:
 
 | # | Test | Result |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Not run: Android 14 and 15, Android 17 (the only API 37 emulator was another ses
 
 ### Other routes, ruled out
 
-- **Starting from an activity already on the display, a PendingIntent or the accessibility service**: the same check runs on the uid that starts the activity, and Pinky's app never gets a window on the display in the first place (T3).
+- **Starting from an activity already on the display, a PendingIntent or the accessibility service**: the same check runs on the uid that starts the activity, and Automan's app never gets a window on the display in the first place (T3).
 - **`ActivityView` / `TaskView`**: hidden, system-only.
 - **Virtual Device Manager (`VirtualDeviceManager.createVirtualDevice`, Android 14+)**: needs `CREATE_VIRTUAL_DEVICE` (signature|privileged, or a companion device role the system grants only to some apps).
 - **Android's Computer Control** (Android 17): exactly this feature, a trusted background display with input and a mirrored view the person can take over, but it needs `ACCESS_COMPUTER_CONTROL`, which "OEM-preloaded" assistants with an allowlisted certificate get ([Android developers](https://developer.android.com/ai/computer-control), [Android Authority](https://www.androidauthority.com/android-computer-control-feature-3603862/)). Worth watching should Google open it to apps from the store.
@@ -57,19 +57,19 @@ Not run: Android 14 and 15, Android 17 (the only API 37 emulator was another ses
 | DroidOS | Shizuku, hidden APIs by reflection, to start apps on display ids | [README](https://github.com/aloim/droidos) |
 | Aether, OpenCyvis | Root or Shizuku (from summaries, not their code) | [search results](https://pyshine.com/Aether-AI-Agent-for-Android-Device-Automation/) |
 
-None runs other apps on a separate display as an ordinary app. Mika's service runs next to Pinky's on the owner's Mi 10 Pro ([ACCEPTANCE.md](../ACCEPTANCE.md)); it is likely the product the owner saw.
+None runs other apps on a separate display as an ordinary app. Mika's service runs next to Automan's on the owner's Mi 10 Pro ([ACCEPTANCE.md](../ACCEPTANCE.md)); it is likely the product the owner saw.
 
 ## The closest workable route
 
-Do what Pinky on a computer does, from the phone: get a shell-user process once, through wireless debugging paired with the phone itself, and run the scrcpy server's background display from it (`new_display`, start-app, video into the floating window), with the accessibility service reading and acting on that display as it does for a computer today (the display is public and trusted, so T8b applies, not T8).
+Do what Automan on a computer does, from the phone: get a shell-user process once, through wireless debugging paired with the phone itself, and run the scrcpy server's background display from it (`new_display`, start-app, video into the floating window), with the accessibility service reading and acting on that display as it does for a computer today (the display is public and trusted, so T8b applies, not T8).
 
 What it would take, roughly in order of size:
 
-- **An adb client on the phone that pairs and connects to the phone's own adbd**: TLS with a key pair the app keeps, and the SPAKE2 pairing code exchange (Android 11+). Pinky's Go adb package speaks only the adb server protocol and leaves pairing to the adb server on a computer, so this is new code (Shizuku and Mika both carry one).
-- **Setup the person does once**: Developer options on, Wireless debugging on, the pairing code typed into Pinky (from the notification, as Shizuku does). Wireless debugging needs Wi-Fi and turns off on reboot and on some network changes; a helper already started survives until reboot. Granting the app `WRITE_SECURE_SETTINGS` over that connection would let it turn wireless debugging back on itself (`adb_wifi_enabled`), which is presumably how Mika does it (not verified).
-- **The helper**: the scrcpy server Pinky already ships for computers, started with `app_process` as shell from the app's own files, its video going to a `Surface` the app owns.
+- **An adb client on the phone that pairs and connects to the phone's own adbd**: TLS with a key pair the app keeps, and the SPAKE2 pairing code exchange (Android 11+). Automan's Go adb package speaks only the adb server protocol and leaves pairing to the adb server on a computer, so this is new code (Shizuku and Mika both carry one).
+- **Setup the person does once**: Developer options on, Wireless debugging on, the pairing code typed into Automan (from the notification, as Shizuku does). Wireless debugging needs Wi-Fi and turns off on reboot and on some network changes; a helper already started survives until reboot. Granting the app `WRITE_SECURE_SETTINGS` over that connection would let it turn wireless debugging back on itself (`adb_wifi_enabled`), which is presumably how Mika does it (not verified).
+- **The helper**: the scrcpy server Automan already ships for computers, started with `app_process` as shell from the app's own files, its video going to a `Surface` the app owns.
 - **The floating window and the pill** after [phone-apps-ux.md](phone-apps-ux.md), with takeover moving the task to the main display.
 - **Known limits that carry over from desktop background mode**: Android 13+ only; Android 17 stops a background display with the screen off, so the phone stays awake with its screen dark; Android 10 cannot read it; Xiaomi's HyperOS drops injected input on background displays, which is why gestures go through the service (GitHub issue #48); some apps refuse secondary displays and fall back to the main one.
-- **Safety**: a shell-user process can do far more than the accessibility service (install apps, read logs, grant permissions). Pinky would hold it on the person's phone at all times, not only while a computer is plugged in, which needs a decision of its own.
+- **Safety**: a shell-user process can do far more than the accessibility service (install apps, read logs, grant permissions). Automan would hold it on the person's phone at all times, not only while a computer is plugged in, which needs a decision of its own.
 
 Until then, on-phone tasks keep running on the main screen through the accessibility service.

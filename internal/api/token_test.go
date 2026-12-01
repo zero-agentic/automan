@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestEnsureTokenRace: the gateway and agents' `pinky mcp` create the
+// TestEnsureTokenRace: the gateway and agents' `automan mcp` create the
 // token at the same time on a first run (a shim connects as soon as the
 // socket listens, before the gateway has read or made the token). Each
 // must get the same, complete token: a half-written file once gave the

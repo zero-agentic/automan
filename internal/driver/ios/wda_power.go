@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/driver"
-	"github.com/DIYgod/pinky/internal/screen"
 	goios "github.com/danielpaulus/go-ios/ios"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Unlock implements driver.Unlocker through WebDriverAgent, with the steps
@@ -203,7 +203,7 @@ func padKeys(els []raxElement, scale float64) (map[rune]screen.Point, bool) {
 func (p *wdaPower) pressKey(ctx context.Context, k keyStroke) error {
 	r, ok := strokeRune(k)
 	if !ok {
-		return fmt.Errorf("a key Pinky cannot type through WebDriverAgent: %w", driver.ErrUnsupported)
+		return fmt.Errorf("a key Automan cannot type through WebDriverAgent: %w", driver.ErrUnsupported)
 	}
 	p.mu.Lock()
 	pt, isKey := p.keys[r]
