@@ -2,7 +2,7 @@
 
 Status (2026-12-01): planned and decided, **not started**. No phase 3 code exists; the owner stopped the work before the first commit. Phase 3 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md).
 
-Checked against the code on main (48d670f1): `internal/harness` (`prompt.go`, `operator.go`, `tools.go`, `knowledge.go`, `scheduled.go`, `record.go`, `resume.go`, `pilot.go`), `guides/`, `internal/transcript`, `ui/settings.go`, `ui/memory.go`, `ui/run.go`, `cmd/automan/app.go`, `internal/standalone/core.go`, `ios/onphone`. The Agent Skills format was read at https://agentskills.io/specification.
+Checked against the code on main (25d20ca2): `internal/harness` (`prompt.go`, `operator.go`, `tools.go`, `knowledge.go`, `scheduled.go`, `record.go`, `resume.go`, `pilot.go`), `guides/`, `internal/transcript`, `ui/settings.go`, `ui/memory.go`, `ui/run.go`, `cmd/automan/app.go`, `internal/standalone/core.go`, `ios/onphone`. The Agent Skills format was read at https://agentskills.io/specification.
 
 ## Decisions (owner, 2026-12-01)
 

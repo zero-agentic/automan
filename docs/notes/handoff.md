@@ -1,16 +1,16 @@
 # Handoff: where the work stands
 
-For an agent taking over. Written 2026-12-02; `main` = `origin/main` = `48d670f1`. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design) and [agent-harness-phase3.md](agent-harness-phase3.md) (the next phase).
+For an agent taking over. Written 2026-12-02; phase 2 ends at `25d20ca2`. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design) and [agent-harness-phase3.md](agent-harness-phase3.md) (the next phase).
 
 ## What was done, in order
 
 | Work | State | Commits |
 | --- | --- | --- |
-| Pinky renamed Automan, new icon, versions semver from 0.0.1 | Pushed | `22bdcbf6` |
-| Agent harness design ([agent-harness.md](agent-harness.md)) | Pushed | `66daedc1` |
-| Pinky-era compatibility and Homebrew removed; `scripts/companion-key.sh` keeps the Android key in files | Pushed | `dea7e4b1` |
-| Phase 1: `internal/llm` | Built, pushed | `4e3bca6f` .. `408be902` (7 commits) |
-| Phase 2: `internal/agent`, `internal/transcript`, `internal/harness` (was `internal/pilot`), Interrupted tasks | Built, reviewed, pushed | `10f40d03`, `299e6eb1` .. `48d670f1` |
+| Pinky renamed Automan, new icon, versions semver from 0.0.1 | Pushed | `cc5b5672` |
+| Agent harness design ([agent-harness.md](agent-harness.md)) | Pushed | `40bece96` |
+| Pinky-era compatibility and Homebrew removed; `scripts/companion-key.sh` keeps the Android key in files | Pushed | `fc6007ab` |
+| Phase 1: `internal/llm` | Built, pushed | `7396d8d9` .. `9be5a60b` (7 commits) |
+| Phase 2: `internal/agent`, `internal/transcript`, `internal/harness` (was `internal/pilot`), Interrupted tasks | Built, reviewed, pushed | `44925344`, `2678fe81` .. `25d20ca2` |
 | Phase 3: definitions, skills | Planned and decided, **not started** (the owner stopped it on 2026-12-01) | none |
 | Phase 4: jobs, datasets, orchestrator, task center | Designed in agent-harness.md; mockups only | none |
 | Phase 5: the rest of the window | Designed in agent-harness.md | none |
@@ -23,11 +23,11 @@ Start phase 3 only when the owner says so. Its plan, the owner's decisions and t
 
 This worked for phases 1 and 2; keep it.
 
-1. **Record before moving.** Before a refactor, a commit records what the code sends today: request goldens (`internal/llm/testdata/requests`, `internal/harness/testdata/requests`), pin tests for loop behaviour (`10f40d03`). The refactor must leave them byte-identical; a change to them is its own, reviewable commit. Phase 3 commit 1 records the operator's system prompt and tools, which today's goldens mask.
+1. **Record before moving.** Before a refactor, a commit records what the code sends today: request goldens (`internal/llm/testdata/requests`, `internal/harness/testdata/requests`), pin tests for loop behaviour (`44925344`). The refactor must leave them byte-identical; a change to them is its own, reviewable commit. Phase 3 commit 1 records the operator's system prompt and tools, which today's goldens mask.
 2. **Plan read-only.** A planner subagent reads the code and writes a plan with facts, ordered commits, tests and the decisions it needs. The lead checks it against the code.
 3. **The owner decides** what people see. Technical choices the lead makes and writes down.
 4. **Build in parallel where files are disjoint.** At most 3 subagents at once, each in its own git worktree, one commit each; the lead cherry-picks their commits onto `main` and runs `make check`.
-5. **Review independently.** A reviewer subagent that did not write the code reads the diff against the plan; a fix subagent fixes what it confirms (`48d670f1` is phase 2's).
+5. **Review independently.** A reviewer subagent that did not write the code reads the diff against the plan; a fix subagent fixes what it confirms (`25d20ca2` is phase 2's).
 6. **Record what was built** in agent-harness.md (the phase row says what differs from the plan, on purpose) and the CHANGELOG bullets, in the phase's docs commit.
 
 The lead used Opus; the subagents Sonnet 5.5 at high effort.
@@ -89,7 +89,7 @@ What the work did differently from its plan, and why. Phase 2's are also summed 
 - The unused `lemon` colour (`ui/style.go`) and `brand/explorations/` are gone.
 - Test fixtures redone: test APKs rebuilt (throwaway key, signer 83f5df35), netmux auth-tag vector recomputed, passcode "Agent7!", sort-order expectations.
 - Android launcher vectors have no shadow (vector drawables have no blur). The 16 px icon has plain white eyes with no pupils (pupils read as quote marks).
-- Pinky-era compatibility removed in `dea7e4b1`: the old public companion signer, implicit claims, feature fallbacks, rules-file and history migrations, settings saved before services, the coreutils check, the Windows socket fallback, the CA key move, the old label, `companionctl keepon`. `cmd/automan/shimtools.go` stays: it handles tool changes between any two Automan versions.
+- Pinky-era compatibility removed in `fc6007ab`: the old public companion signer, implicit claims, feature fallbacks, rules-file and history migrations, settings saved before services, the coreutils check, the Windows socket fallback, the CA key move, the old label, `companionctl keepon`. `cmd/automan/shimtools.go` stays: it handles tool changes between any two Automan versions.
 
 ### Phase 1: `internal/llm`
 
@@ -143,4 +143,4 @@ Owner's decisions (2026-12-01): the Runner keeps its device-keyed signatures; cl
 - A restored run's Steps is the transcript's tool-result count, Cost is computed from its tokens, Log is empty; `Suggested` and the guides already sent are not restored (a guide may be sent once more on Continue).
 - A Continue that fails to load the transcript leaves the run restored, so Dismiss still ends it.
 - A wire that ends at a `send` the crash left gets the continuing message as a second user message; `llm` merges them.
-- Review fixes (`48d670f1`): the fail-closed kept form is an MCP receiving middleware (`mcp.keepSafely`); an error result's kept text is `error: internal`. `transcript.Open` and `Append`'s rollback truncate with `os.Truncate`, not through the O_APPEND handle (Windows). `Transcript.Ended()` is new. `Runner.abandon` does its file work off the UI thread. `TestScheduledRunCutOffByARestart` pins that a scheduled unattended run cut off by a restart continues as the person's.
+- Review fixes (`25d20ca2`): the fail-closed kept form is an MCP receiving middleware (`mcp.keepSafely`); an error result's kept text is `error: internal`. `transcript.Open` and `Append`'s rollback truncate with `os.Truncate`, not through the O_APPEND handle (Windows). `Transcript.Ended()` is new. `Runner.abandon` does its file work off the UI thread. `TestScheduledRunCutOffByARestart` pins that a scheduled unattended run cut off by a restart continues as the person's.
