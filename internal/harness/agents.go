@@ -286,8 +286,8 @@ func noteOf(text string) string {
 func (ru *run) continuedBy() string {
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
-	if n := len(ru.st.Pending); n > 0 {
-		return ru.st.Pending[n-1].From
+	if p := ru.pendingLocked(); len(p) > 0 {
+		return p[len(p)-1].From
 	}
 	return ""
 }

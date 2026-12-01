@@ -413,12 +413,10 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 		end   End
 		turns []turn
 		setup func(h *harness)
-		// skip is why a case does not run: what today's loop does wrong.
-		skip string
 	}{
 		{"cost", Config{MaxCost: 2}, CostLimit, []turn{
 			func(string, *http.Request) any { return message("tool_use", 300_000, use("x", "phone_observe", nil)) },
-			twoCalls(300_000)}, nil, ""},
+			twoCalls(300_000)}, nil},
 		{"time after an answer", Config{MaxTime: 300 * time.Millisecond}, TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
 			// The budget ends right after the answer, before its calls.
 			h.r.opt.Notify = func() {
@@ -426,13 +424,9 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 					time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime)))
 				}
 			}
-		}, "the harness ends the task without a result for the turn's calls, so Continue's request has calls with no answer " +
-			"(the model service refuses it); the agent core must answer them as not run"},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.skip != "" {
-				t.Skip(tc.skip)
-			}
 			h := newHarness(t)
 			if tc.setup != nil {
 				tc.setup(h)

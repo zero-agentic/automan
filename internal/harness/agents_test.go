@@ -18,11 +18,11 @@ import (
 
 // agent is an MCP client of the harness's server, an agent on the
 // computer that hands Automan tasks.
-type agent struct {
+type mcpAgent struct {
 	cs *sdk.ClientSession
 }
 
-func (h *harness) agent(t *testing.T, name string, cfg Config, on bool) *agent {
+func (h *harness) agent(t *testing.T, name string, cfg Config, on bool) *mcpAgent {
 	t.Helper()
 	srv := h.r.opt.Server
 	srv.SetTasks(h.r.ForAgents(func() (Config, bool) { return cfg, on }))
@@ -33,10 +33,10 @@ func (h *harness) agent(t *testing.T, name string, cfg Config, on bool) *agent {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cs.Close() })
-	return &agent{cs: cs}
+	return &mcpAgent{cs: cs}
 }
 
-func (a *agent) call(t *testing.T, tool string, args map[string]any) (string, bool) {
+func (a *mcpAgent) call(t *testing.T, tool string, args map[string]any) (string, bool) {
 	t.Helper()
 	res, err := a.cs.CallTool(context.Background(), &sdk.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
@@ -58,7 +58,7 @@ func taskID(t *testing.T, text string) string {
 
 // waitEnd calls phone_task_wait until the task is no longer running or
 // waiting.
-func (a *agent) waitEnd(t *testing.T, id string) string {
+func (a *mcpAgent) waitEnd(t *testing.T, id string) string {
 	t.Helper()
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
 		text, _ := a.call(t, "phone_task_wait", map[string]any{"task_id": id, "timeout_ms": 2000})
@@ -150,7 +150,7 @@ func TestAgentHandsATask(t *testing.T) {
 // answer's Steps list gives it, a message the task read included.
 func TestAgentTaskWaitNotifiesEachStep(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
-	var a *agent
+	var a *mcpAgent
 	var id string
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
@@ -300,7 +300,7 @@ func TestAgentTaskUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cs.Close()
-	a := &agent{cs: cs}
+	a := &mcpAgent{cs: cs}
 	// No runner, as in `automan daemon`.
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.HasPrefix(text, "error: unsupported") {
 		t.Fatalf("without a runner:\n%s", text)
@@ -348,7 +348,7 @@ func TestAgentTaskUnavailable(t *testing.T) {
 
 func TestAgentTaskSteerAndContinue(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
-	var a *agent
+	var a *mcpAgent
 	var id string
 	lastText := func() string {
 		reqs := h.api.requests()

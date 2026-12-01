@@ -13,11 +13,17 @@
 // are; nothing here calls a driver. The session's agent is named Automan
 // (mcp.BuiltinName) and needs no New agent approval: the person started
 // it from Automan's window.
+//
+// The loop that asks the model and calls its tools is package agent. What
+// makes it Automan's operator is here: the phone tools over the MCP
+// session (tools.go), the system prompt and the first message (prompt.go),
+// the guides and notes that follow a screen (knowledge.go), the nudge, how
+// a run ends (end.go), and the status the window shows, fed by the agent's
+// events (operator.go).
 package harness
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -26,12 +32,10 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
+	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Defaults of a Config.
@@ -106,27 +110,12 @@ func (c Config) Priced() bool { return c.LLM().Priced() }
 
 // TokenLimit is the cost limit in tokens, for a model whose prices Automan
 // does not know: US$1 a million.
-func (c Config) TokenLimit() int64 { return int64(c.MaxCost * tokensPerDollar) }
+func (c Config) TokenLimit() int64 { return int64(c.MaxCost * agent.TokensPerDollar) }
 
-// End is how a task ended.
-type End string
-
-const (
-	Running   End = ""        // it has not ended
-	Done      End = "done"    // the model did the task; Summary says what it did
-	Failed    End = "failed"  // the model could not do it; Summary says why
-	Stopped   End = "stopped" // the person stopped it
-	StepLimit End = "steps"   // it reached Config.MaxSteps
-	TimeLimit End = "time"    // it reached Config.MaxTime
-	CostLimit End = "cost"    // it reached Config.MaxCost
-	Refused   End = "refused" // the model declined the task
-	NoKey     End = "no_key"  // no API key is saved for the provider
-	BadKey    End = "bad_key" // the API did not accept the key; Summary has its words
-	Error     End = "error"   // the API or the phone failed; Summary says how
-	// Cancelled: the agent that handed Automan the task (Status.By)
-	// cancelled it (Runner.Cancel).
-	Cancelled End = "cancelled"
-)
+// Limits are the limits of c as the agent takes them.
+func (c Config) Limits() agent.Limits {
+	return agent.Limits{Steps: c.MaxSteps, Time: c.MaxTime, Cost: c.MaxCost}
+}
 
 // Status is a task of Automan's own agent, running or ended.
 type Status struct {
@@ -384,7 +373,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	ctx, cancel := context.WithCancel(r.ctx)
 	now := time.Now()
-	ru := &run{r: r, cancel: cancel, req: req, read: map[string]bool{}, changed: make(chan struct{}),
+	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
 	ru.st.Priced = cfg.Priced()
 	r.runs[req.Device] = ru
@@ -408,7 +397,7 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 		ru.mu.Lock()
 		now := time.Now()
 		ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
-		ru.st.Continuable = ru.conv != nil && ru.st.TaskID != ""
+		ru.st.Continuable = ru.agent != nil && ru.st.TaskID != ""
 		ru.changedLocked()
 		ru.mu.Unlock()
 		r.notify()
@@ -452,26 +441,16 @@ func (ru *run) steer(text, from string) (Message, error) {
 // Edit changes a message the model has not read yet: ErrRead once it has.
 // Empty text withdraws it.
 func (r *Runner) Edit(device, id, text string) error {
-	text = strings.TrimSpace(text)
-	return r.pending(device, id, func(p []Message, i int) []Message {
-		if text == "" {
-			return append(p[:i:i], p[i+1:]...)
-		}
-		p = slices.Clone(p)
-		p[i].Text = text
-		return p
-	})
+	return r.pending(device, id, strings.TrimSpace(text))
 }
 
 // Withdraw takes back a message the model has not read yet: ErrRead once
 // it has.
-func (r *Runner) Withdraw(device, id string) error {
-	return r.pending(device, id, func(p []Message, i int) []Message { return append(p[:i:i], p[i+1:]...) })
-}
+func (r *Runner) Withdraw(device, id string) error { return r.pending(device, id, "") }
 
-// pending changes the pending message id with f, which returns the new
-// list without changing the old one (a Status may hold it).
-func (r *Runner) pending(device, id string, f func(p []Message, i int) []Message) error {
+// pending changes the pending message id to text, or withdraws it when
+// text is empty.
+func (r *Runner) pending(device, id, text string) error {
 	r.mu.Lock()
 	ru := r.runs[device]
 	r.mu.Unlock()
@@ -479,23 +458,15 @@ func (r *Runner) pending(device, id string, f func(p []Message, i int) []Message
 		return ErrNoMessage
 	}
 	ru.mu.Lock()
-	i := slices.IndexFunc(ru.st.Pending, func(m Message) bool { return m.ID == id })
-	if i < 0 {
-		read := ru.read[id]
-		ru.mu.Unlock()
-		if read {
-			return ErrRead
-		}
-		return ErrNoMessage
+	err := ru.changePendingLocked(id, text)
+	if err == nil {
+		ru.changedLocked()
 	}
-	ru.st.Pending = f(ru.st.Pending, i)
-	if len(ru.st.Pending) == 0 {
-		ru.st.Pending = nil
-	}
-	ru.changedLocked()
 	ru.mu.Unlock()
-	r.notify()
-	return nil
+	if err == nil {
+		r.notify()
+	}
+	return err
 }
 
 // Continue carries on the task on a phone that ended (done, stopped, a
@@ -563,7 +534,7 @@ func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) 
 	case !ru.st.Continuable:
 		ru.mu.Unlock()
 		return ErrCannotContinue
-	case text == "" && len(quotes) == 0 && len(ru.st.Pending) == 0:
+	case text == "" && len(quotes) == 0 && len(ru.pendingLocked()) == 0:
 		ru.mu.Unlock()
 		return ErrEmpty
 	}
@@ -574,7 +545,6 @@ func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) 
 	now := time.Now()
 	ru.st.Waited += ru.waited
 	ru.cancel, ru.stopped, ru.cancelled, ru.waited = cancel, false, false, 0
-	ru.base = ru.st
 	ru.st.Worked += max(0, ru.st.Ended.Sub(ru.st.Resumed))
 	ru.st.Ended, ru.st.End, ru.st.Summary, ru.st.Continuable = time.Time{}, Running, "", false
 	ru.st.Continues++
@@ -711,23 +681,23 @@ type run struct {
 	st      Status
 	stopped bool
 	waited  time.Duration // spent waiting for the person, in this stretch
-	// base is the status as the stretch started, which its limits count
-	// from: all zero for the first.
-	base Status
-	seq  int             // numbers the person's messages
-	read map[string]bool // the messages the model has read, by id
 	// said are the words the person wrote in the messages the model has
 	// read, without the passages they quoted: with the task, what a said
 	// note may quote.
 	said []string
 
-	// The conversation, kept after the task ends for Continue; carry are
-	// the answers to the calls of the model's last turn that never ran,
-	// for its next request, and carryGuide the guides and notes that were
-	// to follow them.
-	conv       *conversation
-	carry      []llm.Message
-	carryGuide string
+	// The conversation, kept after the task ends for Continue: the agent
+	// of the last stretch, which holds the messages, the guides that
+	// waited for a request, and the messages the model has not read
+	// (operator.go). Each stretch goes on in a new agent made of the
+	// last one's Snapshot. The tools, the system prompt and the session
+	// are the task's own, as it started. early are the messages the
+	// person sent before the first agent exists, numbered by seq.
+	agent  *agent.Agent
+	early  []agent.Message
+	seq    int
+	specs  []llm.Tool
+	system string
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
 	// all of the task's stretches: the app of the last screen, the latest
@@ -755,6 +725,7 @@ func (ru *run) status() Status {
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
 	s := ru.st
+	s.Pending = ru.pendingLocked()
 	s.Waited += ru.waited
 	// Appends to the run's log never show in a copy.
 	s.Log = s.Log[:len(s.Log):len(s.Log)]
@@ -772,49 +743,65 @@ func (ru *run) stop() {
 // addLocked adds a message from the person to those the model has not
 // read. The caller holds ru.mu.
 func (ru *run) addLocked(text, from string, quotes []string) Message {
-	ru.seq++
-	m := Message{ID: fmt.Sprintf("m%d", ru.seq), Text: text, At: time.Now(), From: from, Quotes: quotes}
-	ru.st.Pending = append(slices.Clone(ru.st.Pending), m)
+	m := agent.Message{From: from, Quotes: quotes, Message: llm.Message{Text: text}}
+	if ru.agent != nil {
+		m = ru.agent.Steer(m)
+	} else {
+		ru.seq++
+		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", ru.seq), agent.KindSaid, time.Now()
+		ru.early = append(ru.early, m)
+	}
 	ru.changedLocked()
-	return m
+	return messageOf(m)
 }
 
-// takePending takes the messages the model has not read, for the request
-// about to go: from now they are read, and steps of the task.
-func (ru *run) takePending() []Message {
-	ru.mu.Lock()
-	msgs := ru.st.Pending
-	ru.st.Pending = nil
-	for _, m := range msgs {
-		ru.read[m.ID] = true
-		if m.From == "" && m.Text != "" {
-			// The person's own words, which a said note may quote; an
-			// agent's message is not, nor are the passages of Automan's
-			// reply they quoted (Message.Quotes).
-			ru.said = append(ru.said, m.Text)
+// pendingLocked returns the messages the model has not read, oldest first:
+// nil when there are none. The caller holds ru.mu.
+func (ru *run) pendingLocked() []Message {
+	var out []Message
+	if ru.agent != nil {
+		for _, m := range ru.agent.Pending() {
+			out = append(out, messageOf(m))
 		}
 	}
-	device := ru.st.Device
-	ru.mu.Unlock()
-	if len(msgs) == 0 {
+	for _, m := range ru.early {
+		out = append(out, messageOf(m))
+	}
+	return out
+}
+
+// changePendingLocked changes the text of the pending message id, or
+// withdraws it when text is empty. The caller holds ru.mu.
+func (ru *run) changePendingLocked(id, text string) error {
+	if i := slices.IndexFunc(ru.early, func(m agent.Message) bool { return m.ID == id }); i >= 0 {
+		if text == "" {
+			ru.early = slices.Delete(ru.early, i, i+1)
+		} else {
+			ru.early[i].Text = text
+		}
 		return nil
 	}
-	for _, m := range msgs {
-		if m.From != "" {
-			_ = ru.r.opt.Server.AgentSaid(device, m.From, m.Text)
-		} else {
-			_ = ru.r.opt.Server.PersonSaidQuoting(device, m.Text, m.Quotes)
-		}
+	if ru.agent == nil {
+		return ErrNoMessage
 	}
-	ru.logMessages(msgs)
-	return msgs
+	var err error
+	if text == "" {
+		err = ru.agent.Withdraw(id)
+	} else {
+		err = ru.agent.Edit(id, text)
+	}
+	switch {
+	case errors.Is(err, agent.ErrRead):
+		return ErrRead
+	case errors.Is(err, agent.ErrNoMessage):
+		return ErrNoMessage
+	}
+	return err
 }
 
-// hasPending reports whether messages wait for the model.
-func (ru *run) hasPending() bool {
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	return len(ru.st.Pending) > 0
+// messageOf is a message of the agent as the person's window shows it.
+func messageOf(m agent.Message) Message {
+	return Message{ID: m.ID, Text: m.Text, At: m.At, From: m.From, Quotes: m.Quotes}
 }
 
 func (ru *run) update(f func(s *Status)) {
@@ -831,517 +818,6 @@ func (ru *run) changedLocked() {
 	ru.st.Version++
 	close(ru.changed)
 	ru.changed = make(chan struct{})
-}
-
-// firstReadRetry is how long a task waits before it reads the first
-// screen again, when phone_connect could not.
-var firstReadRetry = time.Second
-
-// The tools of the MCP server the model does not get: phone_connect and
-// phone_release, which the runner calls itself, and those a simple task
-// on a phone it already holds does not need.
-var leftOut = map[string]bool{
-	"phone_connect": true, "phone_release": true, "phone_app": true, "phone_device": true,
-	"phone_files": true, "phone_logs": true,
-	// Automan's own agent hands no task to itself.
-	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
-	"phone_task_list": true, "phone_task_steer": true,
-}
-
-// waits are the tools that wait for the person: their time does not count
-// against Config.MaxTime.
-var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": true}
-
-// work runs the task, or its next stretch after Continue, to its end.
-func (ru *run) work(ctx context.Context) (End, string) {
-	ru.mu.Lock()
-	cfg, device, task, taskID, conv, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.conv, ru.st.Scheduled
-	attended := ru.attended
-	ru.attended = ""
-	ru.mu.Unlock()
-	key, err := ru.r.opt.Key(ctx, cfg.KeyName())
-	if cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil) {
-		key, err = strings.TrimSpace(key), nil
-	}
-	switch {
-	case ctx.Err() != nil:
-		return ru.stoppedEnd()
-	case errors.Is(err, secret.ErrNotFound) || err == nil && strings.TrimSpace(key) == "" && !cfg.KeyOptional():
-		return NoKey, ""
-	case err != nil:
-		return Error, err.Error()
-	}
-	key = strings.TrimSpace(key)
-
-	// The MCP session lives as long as the stretch, also after a Stop
-	// cancelled ctx, so that it can still end the task. A session that
-	// continues the task takes the gateway's task back.
-	sctx, scancel := context.WithCancel(context.Background())
-	defer scancel()
-	st, ct := sdk.NewInMemoryTransports()
-	// A scheduled run nobody started: an unlock window never unlocks the
-	// phone for it. One the person continued is theirs (attendLocked).
-	unattended := sch != nil && sch.Unattended
-	connect := func(ctx context.Context, t sdk.Transport) error {
-		if unattended {
-			return ru.r.opt.Server.ConnectUnattended(ctx, t, taskID)
-		}
-		return ru.r.opt.Server.ConnectBuiltinTask(ctx, t, taskID)
-	}
-	if ru.req.Agent.Name != "" {
-		// An agent's task works as that agent, also when the person
-		// continues it: its scope, its approval as a new agent, a Stop
-		// that keeps it off the phone.
-		connect = func(ctx context.Context, t sdk.Transport) error {
-			agent := ru.req.Agent
-			agent.Unattended = unattended
-			return ru.r.opt.Server.ConnectFor(ctx, t, agent, taskID)
-		}
-	}
-	if err := connect(sctx, st); err != nil {
-		return Error, err.Error()
-	}
-	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
-	cs, err := cl.Connect(sctx, ct, nil)
-	if err != nil {
-		return Error, err.Error()
-	}
-	defer cs.Close()
-	defer func() {
-		// The agent cancelled it: the task ends as cancelled in Activity
-		// rather than as the session's going away.
-		ru.mu.Lock()
-		cancelled := ru.cancelled
-		ru.mu.Unlock()
-		if cancelled {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			st := ru.status()
-			st.End = Cancelled
-			cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: map[string]any{
-				"outcome": "cancelled", "summary": ru.r.opt.Describe(st)}})
-		}
-	}()
-
-	var tools []llm.Tool
-	if conv != nil {
-		tools = conv.tools
-	}
-	memory := !cfg.NoMemory && ru.r.opt.Memories != nil
-	if conv == nil {
-		list, err := cs.ListTools(ctx, nil)
-		if err != nil {
-			return ru.ended(ctx, cs, err)
-		}
-		for _, t := range list.Tools {
-			if leftOutFor(sch, t.Name) {
-				continue
-			}
-			s, _ := t.InputSchema.(map[string]any)
-			if s == nil {
-				b, _ := json.Marshal(t.InputSchema)
-				json.Unmarshal(b, &s)
-			}
-			tools = append(tools, llm.Tool{Name: t.Name, Description: t.Description, Schema: s})
-		}
-		// Whether the task uses the notes is decided as it starts: a
-		// continued task goes on with the same tools and system prompt.
-		if memory {
-			tools = append(tools, rememberTool)
-		}
-		tools = append(tools, finishFor(sch))
-	}
-
-	connectArgs := map[string]any{"device": device, "task": oneLine(task)}
-	if len(ru.req.Apps) > 0 {
-		connectArgs["apps"] = ru.req.Apps
-	}
-	if ru.req.ReadOnly {
-		connectArgs["read_only"] = true
-	}
-	if ru.req.Extra.Screen {
-		// A question about what the person sees: the phone's own screen,
-		// even when tasks run on a background display, whose screen is
-		// not theirs.
-		connectArgs["own_screen"] = true
-	}
-	res := ru.call(ctx, cs, "phone_connect", connectArgs)
-	if res.status == "internal" && ctx.Err() == nil {
-		// The phone is leased; only its first screen failed to read. One
-		// failed read (a busy accessibility service, as on the phone
-		// itself) need not end the task before the model is asked: read
-		// once more.
-		select {
-		case <-time.After(firstReadRetry):
-		case <-ctx.Done():
-		}
-		if again := ru.call(ctx, cs, "phone_observe", map[string]any{"device": device}); ctx.Err() == nil && !again.isError {
-			res = again
-		}
-	}
-	switch {
-	case ctx.Err() != nil || res.status == "stopped":
-		return ru.stoppedEnd()
-	case res.isError:
-		return Error, res.message()
-	case res.status == "approval_denied":
-		// An agent's first connection the person did not allow.
-		return Error, res.message()
-	}
-	if taskID == "" {
-		taskID = ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
-		ru.update(func(s *Status) { s.TaskID = taskID })
-	}
-
-	var text string
-	if conv == nil {
-		conv = &conversation{model: cfg.LLM(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: llm.NewSession()}
-		ru.mu.Lock()
-		ru.conv = conv
-		ru.mu.Unlock()
-		// The notes are those the person keeps as the task starts, and go
-		// once: those about an app with its first screen (notesFor), the
-		// others in the first message. A continued task has them in its
-		// conversation already.
-		var kept string
-		if memory {
-			var first []Memory
-			first, ru.later = splitNotes(ru.r.opt.Memories.List())
-			kept = notes(first)
-		}
-		waiting := len(ru.later) > 0
-		text = firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
-		if extra := scheduledMessage(sch); extra != "" {
-			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
-		}
-		text += ru.req.Extra.prompt()
-		if ru.req.Agent.Name != "" {
-			text += "\n\n" + fromAgent(ru.req.Agent.Name)
-			if kept != "" || waiting {
-				text += "\n\n" + agentNotes
-			}
-		}
-		conv.pending = ru.req.Extra.images()
-	} else {
-		// Guides and notes the last stretch had no request left to send,
-		// then those of the screen now, if the task has not had them.
-		ru.mu.Lock()
-		carried := ru.carryGuide
-		ru.carryGuide = ""
-		ru.mu.Unlock()
-		text = continueMessage(device, res.text, time.Now().In(zone(sch)), ru.continuedBy())
-		if attended != "" {
-			text += "\n\n" + attended
-		}
-		text = joinText(joinText(text, ru.guideFor(res.text)), carried)
-	}
-	return ru.loop(ctx, cs, conv, key, text)
-}
-
-// loop asks the model and calls its tools until the task ends. text is the
-// first request's message; the person's messages go with each request.
-func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversation, key, text string) (End, string) {
-	cfg := ru.status().Config
-	ru.mu.Lock()
-	results := ru.carry
-	ru.carry = nil
-	ru.mu.Unlock()
-	// rest are the calls of the model's last turn without an answer: when
-	// the task ends before they run, they get one with the next request.
-	var rest []llm.Call
-	// guide are the guides and notes of the screens of the last turn
-	// (guideFor), which go after their results as Automan's own text: not a
-	// tool's result, so they stay when old results are cleared. They are
-	// marked sent as they are found: those the stretch had no request left
-	// for go with the next stretch's first.
-	var guide []string
-	defer func() {
-		carry := append([]llm.Message(nil), results...)
-		for _, c := range rest {
-			carry = append(carry, notRun(c))
-		}
-		ru.mu.Lock()
-		ru.carry = carry
-		ru.carryGuide = strings.Join(guide, "\n\n")
-		ru.mu.Unlock()
-	}()
-	nudged := false
-	for {
-		if end := ru.limit(); end != Running {
-			return ru.end(cs, end, "")
-		}
-		if msgs := ru.takePending(); len(msgs) > 0 {
-			text = joinText(text, personMessages(msgs))
-			nudged = false
-		}
-		// The model request gets only the task's remaining time.
-		mctx, mcancel := ru.budget(ctx)
-		t, err := conv.send(mctx, ru.r.opt.HTTPClient, ru.r.opt.APIs, key, results, text)
-		mcancel()
-		// The results and the text, with the guides and notes in it, are in
-		// the conversation now even when the request failed: a continued
-		// task's next request adds to it.
-		results, text, guide = nil, "", nil
-		if t != nil && (err == nil || t.Tokens != (llm.Tokens{})) {
-			ru.count(t.Tokens, cfg)
-		}
-		if end := ru.limit(); ctx.Err() == nil && end == TimeLimit {
-			return ru.end(cs, end, "")
-		}
-		if err != nil {
-			return ru.ended(ctx, cs, err)
-		}
-		if t.Refused {
-			return ru.end(cs, Refused, "")
-		}
-		ru.mu.Lock()
-		ru.note = noteOf(t.Message.Text)
-		ru.mu.Unlock()
-		if len(t.Message.Calls) == 0 {
-			if ru.hasPending() {
-				// The person wrote meanwhile: their words are the answer.
-				continue
-			}
-			if nudged {
-				return ru.end(cs, Failed, strings.TrimSpace(t.Message.Text))
-			}
-			// It wrote to the person, who cannot answer: once, ask it to
-			// go on or finish.
-			nudged = true
-			text = nudge
-			continue
-		}
-		for i, c := range t.Message.Calls {
-			rest = t.Message.Calls[i:]
-			switch {
-			case c.Name == finishName:
-				return ru.finish(ctx, cs, c)
-			case c.Bad != "":
-				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: invalid_argument\n" + c.Bad, IsError: true})
-				continue
-			case leftOut[c.Name] || !has(conv.tools, c.Name):
-				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: unknown_tool\nThere is no tool " + c.Name + ".", IsError: true})
-				continue
-			case c.Name == rememberName:
-				// Not a step: it changes nothing on the phone.
-				r := ru.remember(c)
-				results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: r, IsError: strings.HasPrefix(r, "error: ")})
-				continue
-			}
-			if end := ru.limit(); end != Running {
-				return ru.end(cs, end, "")
-			}
-			ru.update(func(s *Status) { s.Steps++ })
-			res := ru.call(ctx, cs, c.Name, c.Args)
-			ru.logStep(c, res)
-			if ctx.Err() != nil || res.status == "stopped" {
-				return ru.stoppedEnd()
-			}
-			results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: res.text, Images: res.images, IsError: res.isError})
-			if g := ru.guideFor(res.text); g != "" {
-				guide = append(guide, g)
-			}
-		}
-		rest = nil
-		text = strings.Join(guide, "\n\n")
-	}
-}
-
-// notRun is the answer to a call of the model's that never ran because the
-// task ended first, sent if the person continues the task.
-func notRun(c llm.Call) llm.Message {
-	if c.Name == finishName {
-		return llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "settled\nThe task ended here."}
-	}
-	return llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: "error: not_run\nThe task ended before this call finished, so it may not have run. " +
-		"Look at the screen before you do anything else.", IsError: true}
-}
-
-// ended ends the task after err, or as stopped when the person stopped it.
-func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End, string) {
-	if ctx.Err() != nil {
-		return ru.stoppedEnd()
-	}
-	var ae *llm.APIError
-	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
-		return ru.end(cs, BadKey, ae.Message)
-	}
-	return ru.end(cs, Error, err.Error())
-}
-
-// finish ends the task with the model's own outcome and summary.
-func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c llm.Call) (End, string) {
-	outcome, _ := c.Args["outcome"].(string)
-	summary, _ := c.Args["summary"].(string)
-	summary = strings.TrimSpace(summary)
-	end := Failed
-	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
-		end = Done
-	}
-	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
-		met, _ := c.Args[conditionMet].(bool)
-		ru.update(func(s *Status) { s.Met = &met })
-	}
-	res := ru.call(ctx, cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
-	if ctx.Err() != nil || res.status == "stopped" {
-		return ru.stoppedEnd()
-	}
-	return end, summary
-}
-
-// end ends a task Automan stops itself, with its line in Activity.
-func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string) {
-	ru.mu.Lock()
-	stopped := ru.stopped
-	st := ru.st
-	ru.mu.Unlock()
-	if stopped {
-		return ru.stoppedEnd()
-	}
-	st.End, st.Summary = end, summary
-	// A context of its own: the task's may be cancelled by now.
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	ru.call(ctx, cs, "phone_release", map[string]any{"outcome": "failed", "summary": ru.r.opt.Describe(st)})
-	return end, summary
-}
-
-// limit reports the limit the task has reached, if any.
-func (ru *run) limit() End {
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	s, b := ru.st, ru.base
-	switch {
-	case s.Steps-b.Steps >= s.Config.MaxSteps:
-		return StepLimit
-	case time.Since(s.Resumed)-ru.waited >= s.Config.MaxTime:
-		return TimeLimit
-	case s.Priced && s.Cost-b.Cost >= s.Config.MaxCost,
-		!s.Priced && s.Tokens-b.Tokens >= s.Config.TokenLimit():
-		return CostLimit
-	}
-	return Running
-}
-
-// budget is ctx cut off when the task's time limit is reached.
-func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc) {
-	ru.mu.Lock()
-	left := ru.st.Config.MaxTime - (time.Since(ru.st.Resumed) - ru.waited)
-	ru.mu.Unlock()
-	return context.WithTimeout(ctx, left)
-}
-
-// tokensPerDollar is the budget of a model whose prices Automan does not
-// know.
-const tokensPerDollar = 1_000_000
-
-func (ru *run) count(u llm.Tokens, cfg Config) {
-	now := time.Now()
-	ru.r.opt.Usage.Add(now, cfg.LLM(), u)
-	ru.update(func(s *Status) {
-		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if cost, ok := cfg.LLM().Cost(now, u); ok {
-			s.Cost += cost
-		}
-	})
-}
-
-// phoneResult is a tool's result as the model gets it, with its status.
-type phoneResult struct {
-	text       string
-	images     []llm.Image
-	isError    bool
-	status     string // settled, approval_pending, …, or the error's code
-	approvalID string
-}
-
-// message is what a result says after its status line.
-func (p phoneResult) message() string {
-	_, rest, _ := strings.Cut(p.text, "\n")
-	if rest = strings.TrimSpace(rest); rest != "" {
-		line, _, _ := strings.Cut(rest, "\n")
-		return line
-	}
-	return p.status
-}
-
-// call calls a tool, waiting on by itself while the person decides on an
-// approval or a handoff: the result's approval_id goes back with the same
-// call, as the server's instructions tell agents. phone_batch is left to
-// the model, whose approval_id goes in the batch's step.
-func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, args map[string]any) phoneResult {
-	start := time.Now()
-	waited := waits[name]
-	if waited {
-		ru.waiting(waitOf(name))
-	}
-	defer func() {
-		if waited {
-			ru.mu.Lock()
-			ru.waited += time.Since(start)
-			ru.mu.Unlock()
-			ru.waiting("")
-		}
-	}()
-	for {
-		res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
-		if err != nil {
-			return phoneResult{text: "error: internal\n" + err.Error(), isError: true, status: "internal"}
-		}
-		p := parse(res)
-		if p.status != "approval_pending" {
-			return p
-		}
-		if !waited {
-			ru.waiting(WaitApproval)
-		}
-		waited = true
-		if p.approvalID == "" || name == "phone_batch" {
-			return p
-		}
-		a := make(map[string]any, len(args)+1)
-		for k, v := range args {
-			a[k] = v
-		}
-		a["approval_id"] = p.approvalID
-		args = a
-	}
-}
-
-func parse(res *sdk.CallToolResult) phoneResult {
-	var p phoneResult
-	var texts []string
-	for _, c := range res.Content {
-		switch c := c.(type) {
-		case *sdk.TextContent:
-			texts = append(texts, c.Text)
-		case *sdk.ImageContent:
-			p.images = append(p.images, llm.Image{Data: c.Data, MIME: c.MIMEType})
-		}
-	}
-	p.text = strings.Join(texts, "\n")
-	p.isError = res.IsError
-	first, _, _ := strings.Cut(p.text, "\n")
-	parts := strings.Split(first, " · ")
-	p.status = strings.TrimSpace(parts[0])
-	if code, ok := strings.CutPrefix(p.status, "error: "); ok {
-		p.status, p.isError = code, true
-	}
-	for _, part := range parts[1:] {
-		if id, ok := strings.CutPrefix(part, "approval_id: "); ok {
-			p.approvalID = strings.TrimSpace(id)
-		}
-	}
-	return p
-}
-
-func has(tools []llm.Tool, name string) bool {
-	for _, t := range tools {
-		if t.Name == name {
-			return true
-		}
-	}
-	return false
 }
 
 // oneLine makes the person's words the task's one-line name.

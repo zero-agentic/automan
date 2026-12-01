@@ -1,0 +1,200 @@
+package harness
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zero-agentic/automan/internal/agent"
+	"github.com/zero-agentic/automan/internal/llm"
+)
+
+// The tools of the MCP server the model does not get: phone_connect and
+// phone_release, which the runner calls itself, and those a simple task
+// on a phone it already holds does not need.
+var leftOut = map[string]bool{
+	"phone_connect": true, "phone_release": true, "phone_app": true, "phone_device": true,
+	"phone_files": true, "phone_logs": true,
+	// Automan's own agent hands no task to itself.
+	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
+	"phone_task_list": true, "phone_task_steer": true,
+}
+
+// waits are the tools that wait for the person: their time does not count
+// against Config.MaxTime.
+var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": true}
+
+// finishNotRun is the answer to a finish call that never ran, because a
+// call before it ended the task: it ended here.
+const finishNotRun = "settled\nThe task ended here."
+
+// finished is what the model's finish call said: how the task ended.
+type finished struct {
+	end     End
+	summary string
+}
+
+// tools makes the agent's tools of specs: the phone's over the stretch's
+// MCP session, remember and finish. Every one is Sequential: the calls of
+// a turn run in the model's order, so that a suggestion or a finish after a
+// tap sees what the tap did, and finish ends the task before the calls
+// after it.
+func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
+	out := make([]agent.Tool, len(specs))
+	for i, spec := range specs {
+		switch spec.Name {
+		case finishName:
+			// Not a step, and the last word of the task.
+			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, NotRun: finishNotRun, Run: s.finish}
+		case rememberName:
+			// Not a step: it changes nothing on the phone.
+			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, Run: s.remember}
+		default:
+			out[i] = agent.Tool{Spec: spec, Sequential: true, Run: s.phone}
+		}
+	}
+	return out
+}
+
+// phone calls a tool of the phone.
+func (s *stretch) phone(ctx context.Context, c llm.Call) (agent.Result, error) {
+	res := s.ru.call(ctx, s.cs, c.Name, c.Args)
+	return agent.Result{Text: res.text, Images: res.images, IsError: res.isError, Waited: res.waited,
+		// The person stopped the task: nothing more is done.
+		Terminate: res.status == "stopped", Details: res}, nil
+}
+
+// remember suggests a note.
+func (s *stretch) remember(_ context.Context, c llm.Call) (agent.Result, error) {
+	r := s.ru.remember(c)
+	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+}
+
+// finish ends the task with the model's own outcome and summary.
+func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) {
+	ru := s.ru
+	outcome, _ := c.Args["outcome"].(string)
+	summary, _ := c.Args["summary"].(string)
+	summary = strings.TrimSpace(summary)
+	end := Failed
+	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
+		end = Done
+	}
+	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
+		met, _ := c.Args[conditionMet].(bool)
+		ru.update(func(s *Status) { s.Met = &met })
+	}
+	res := ru.call(ctx, s.cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
+	if ctx.Err() == nil && res.status != "stopped" {
+		s.finished = &finished{end: end, summary: summary}
+	}
+	return agent.Result{Terminate: true}, nil
+}
+
+// after adds what follows a result that shows an app: its guide, and the
+// person's notes about it, each once a task. They are Automan's own text
+// after the results, not a tool's result, so they stay when old results
+// are cleared.
+func (s *stretch) after(_ context.Context, c llm.Call, r *agent.Result) []agent.Message {
+	if c.Name == rememberName {
+		return nil
+	}
+	if g := s.ru.guideFor(r.Text); g != "" {
+		return []agent.Message{{Kind: agent.KindGuide, Message: llm.Message{Text: g}}}
+	}
+	return nil
+}
+
+// phoneResult is a tool's result as the model gets it, with its status.
+type phoneResult struct {
+	text       string
+	images     []llm.Image
+	isError    bool
+	status     string // settled, approval_pending, …, or the error's code
+	approvalID string
+	// waited is how long the call waited for the person.
+	waited time.Duration
+}
+
+// message is what a result says after its status line.
+func (p phoneResult) message() string {
+	_, rest, _ := strings.Cut(p.text, "\n")
+	if rest = strings.TrimSpace(rest); rest != "" {
+		line, _, _ := strings.Cut(rest, "\n")
+		return line
+	}
+	return p.status
+}
+
+// call calls a tool, waiting on by itself while the person decides on an
+// approval or a handoff: the result's approval_id goes back with the same
+// call, as the server's instructions tell agents. phone_batch is left to
+// the model, whose approval_id goes in the batch's step.
+func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, args map[string]any) (out phoneResult) {
+	start := time.Now()
+	waited := waits[name]
+	if waited {
+		ru.waiting(waitOf(name))
+	}
+	defer func() {
+		if waited {
+			out.waited = time.Since(start)
+			ru.mu.Lock()
+			ru.waited += out.waited
+			ru.mu.Unlock()
+			ru.waiting("")
+		}
+	}()
+	for {
+		res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			return phoneResult{text: "error: internal\n" + err.Error(), isError: true, status: "internal"}
+		}
+		p := parse(res)
+		if p.status != "approval_pending" {
+			return p
+		}
+		if !waited {
+			ru.waiting(WaitApproval)
+		}
+		waited = true
+		if p.approvalID == "" || name == "phone_batch" {
+			return p
+		}
+		a := make(map[string]any, len(args)+1)
+		for k, v := range args {
+			a[k] = v
+		}
+		a["approval_id"] = p.approvalID
+		args = a
+	}
+}
+
+func parse(res *sdk.CallToolResult) phoneResult {
+	var p phoneResult
+	var texts []string
+	for _, c := range res.Content {
+		switch c := c.(type) {
+		case *sdk.TextContent:
+			texts = append(texts, c.Text)
+		case *sdk.ImageContent:
+			p.images = append(p.images, llm.Image{Data: c.Data, MIME: c.MIMEType})
+		}
+	}
+	p.text = strings.Join(texts, "\n")
+	p.isError = res.IsError
+	first, _, _ := strings.Cut(p.text, "\n")
+	parts := strings.Split(first, " · ")
+	p.status = strings.TrimSpace(parts[0])
+	if code, ok := strings.CutPrefix(p.status, "error: "); ok {
+		p.status, p.isError = code, true
+	}
+	for _, part := range parts[1:] {
+		if id, ok := strings.CutPrefix(part, "approval_id: "); ok {
+			p.approvalID = strings.TrimSpace(id)
+		}
+	}
+	return p
+}

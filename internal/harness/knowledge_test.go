@@ -429,7 +429,7 @@ func TestAgentTaskNotes(t *testing.T) {
 	mem, _ := OpenMemories("")
 	mem.Add(Said, "Likes results rounded to two decimals", "")
 	h.r.opt.Memories = mem
-	var a *agent
+	var a *mcpAgent
 	var id string
 	release := make(chan struct{})
 	h.api.turns = []func(string, *http.Request) any{
