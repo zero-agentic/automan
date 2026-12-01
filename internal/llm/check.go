@@ -122,7 +122,7 @@ func checkError(err error) CheckResult {
 		r.Problem = CheckNoCredit
 	case needsResponses(ae):
 		// Chat Completions pointed at the Responses API, which the
-		// address did not have (chatFirst).
+		// address did not have (sendChatFirst).
 		r.Problem = CheckToolsAPI
 	case ae.Status == http.StatusNotFound:
 		r.Problem = CheckNotFound

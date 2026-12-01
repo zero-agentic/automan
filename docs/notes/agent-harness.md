@@ -178,6 +178,7 @@ func (m Model) Normalize() Model
 func (m Model) KeyName() string
 func (m Model) KeyOptional() bool
 func (m Model) Priced() bool
+func (m Model) Cost(at time.Time, t Tokens) (float64, bool) // US dollars; false without prices
 
 type Role string // RoleUser, RoleAssistant, RoleTool
 
@@ -217,12 +218,20 @@ func Send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, e
 
 func ClearOld(m Model, msgs []Message, noImages bool)
 func DropImages(msgs []Message)
+func NewSession() string // a random ID for one task, for Request.Session
+
+// APIs remembers, in a small file, the models that call tools only through
+// the Responses API. A nil *APIs remembers nothing.
+func OpenAPIs(path string) *APIs
+func (a *APIs) Responses(m Model) bool
+func (a *APIs) SetResponses(m Model)
+
 func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string) (CheckResult, Tokens)
 ```
 
-`Service`, `ServiceModel`, `Services`, `KeyName`, `APIs`, `Usage`, `UsageRow`, `CheckResult`, `APIError` and the prices live in `llm` too; `go generate ./internal/llm` writes the phone apps' service files. `llm` imports nothing of Automan's, and a test fails if it does.
+`Service`, `ServiceModel`, `Services`, `KeyName`, `Usage`, `UsageRow`, `CheckResult`, `APIError` and the prices live in `llm` too; `go generate ./internal/llm` writes the phone apps' service files. `llm` imports nothing of Automan's, and a test fails if it does.
 
-How a conversation goes, which the caller (today `pilot`'s `conversation`, tomorrow the agent loop) follows:
+How a conversation goes, which the caller follows. Today `pilot`'s `conversation` does; in phase 2 this sequence lives in one place, `internal/agent`, which owns the conversation, and `pilot` and its copy go away:
 
 - Every send adds the results of the model's calls (a `RoleTool` message each), then one `RoleUser` message that ends the send: the text, empty when there is none, with the pictures the person shared. After the model answers, the caller adds `Turn.Message` when its `Role` is not empty, also when `Send` returned an error.
 - The caller runs `ClearOld` before each request, then `Send`. If `Turn.NoImages`, it keeps it, calls `DropImages` and sends `Request.NoImages` from then on. If `Turn.Replace` is set, that is the conversation now, and `Turn.Message` follows it.

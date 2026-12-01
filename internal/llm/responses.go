@@ -108,10 +108,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 		return postResponses(ctx, hc, r)
 	})
 	if err != nil {
-		if noImages {
-			return &Turn{NoImages: true}, err
-		}
-		return nil, err
+		return failed(noImages, err)
 	}
 	if resp.Status == "failed" {
 		msg := "the API could not answer"

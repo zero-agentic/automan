@@ -65,7 +65,7 @@ Settings › Agents › Ask Automan offers a list of services (`llm.Services`): 
 
 ## Keys
 
-The API key is in the system's keychain (`secret.Store`, account `model-key:<name>`, `secret.ModelKeyAccount`, where the name is `pilot.KeyName`: the service's ID, or `anthropic` / `openai` for the custom entries), like the phones' PINs: the Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux. Settings saves and removes it off the UI thread and keeps no copy of what was typed; the field is a password field. A task reads it when it starts, without Touch ID (`secret.Get`), and it is never written to a file or a log. Model, address and limits are ordinary settings.
+The API key is in the system's keychain (`secret.Store`, account `model-key:<name>`, `secret.ModelKeyAccount`, where the name is `llm.KeyName`: the service's ID, or `anthropic` / `openai` for the custom entries), like the phones' PINs: the Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux. Settings saves and removes it off the UI thread and keeps no copy of what was typed; the field is a password field. A task reads it when it starts, without Touch ID (`secret.Get`), and it is never written to a file or a log. Model, address and limits are ordinary settings.
 
 ## UI
 

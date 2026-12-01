@@ -141,10 +141,7 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 		return postChat(ctx, hc, r)
 	})
 	if err != nil {
-		if noImages {
-			return &Turn{NoImages: true}, err
-		}
-		return nil, err
+		return failed(noImages, err)
 	}
 	if len(resp.Choices) == 0 {
 		return failed(noImages, errors.New("the API answered with no message"))

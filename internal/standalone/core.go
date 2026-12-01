@@ -517,7 +517,7 @@ func (c *Core) SetPreset(p policy.Preset) error {
 	return nil
 }
 
-// Check checks a model before a task uses it (pilot.Check), with the key
+// Check checks a model before a task uses it (llm.Check, through the Runner), with the key
 // the screens send; the key is not kept. It blocks for up to a minute.
 func (c *Core) Check(r StartRequest) llm.CheckResult {
 	ctx, cancel := context.WithTimeout(c.ctx, time.Minute)
