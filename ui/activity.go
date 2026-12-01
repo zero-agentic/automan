@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // activityState is the Activity screen's: finished tasks by day.
@@ -225,6 +226,9 @@ func (a *app) finishedSince(t time.Time) bool {
 func outcome(c *mg.Context, t gateway.TaskView) (string, mg.Element) {
 	p := pal(c)
 	switch {
+	case t.Outcome == gateway.OutcomeInterrupted:
+		// Its State is TaskFailed, which it is not.
+		return locales.ActivityOutcomeInterrupted(), dot(c, p.amberDot, false)
 	case t.State == gateway.TaskStopped:
 		return locales.ActivityOutcomeStopped(), dot(c, p.ink3, false)
 	case t.State == gateway.TaskFailed:
@@ -236,6 +240,26 @@ func outcome(c *mg.Context, t gateway.TaskView) (string, mg.Element) {
 		return locales.ActivityOutcomeDenied(), hollowDot(c)
 	}
 	return locales.ActivityOutcomeDone(), dot(c, p.green, false)
+}
+
+// interruptedRun reports whether t is the task Automan's own agent can
+// still continue on its phone: it was interrupted, the runner holds it as
+// the phone's last task, and the Ask box shows. Older interrupted tasks
+// of the phone have been superseded and show their outcome only.
+func (a *app) interruptedRun(t gateway.TaskView) bool {
+	if a.opt.Pilot == nil || !a.settings.AskAutoman || t.Outcome != gateway.OutcomeInterrupted {
+		return false
+	}
+	s, ok := a.opt.Pilot.Status(t.DeviceID)
+	return ok && s.End == harness.Interrupted && s.Continuable && s.TaskID == t.ID
+}
+
+// continueInterrupted shows the phone of an interrupted task with the field
+// of Continue in its Ask box focused: Continue needs the words to go on
+// with.
+func (a *app) continueInterrupted(t gateway.TaskView) {
+	a.page, a.sel = pagePhones, t.DeviceID
+	a.ask.focusNext = true
 }
 
 // answered reports whether a step is the person's answer to an approval,
@@ -342,6 +366,15 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 			mg.Text(c, strings.Join(meta, " · ")).FontSize(fsSmall).TextColor(p.ink2)
 		})
 		mg.Row(c).Gap(sp2).Children(func() {
+			if a.interruptedRun(t) {
+				if quietButton(c, locales.AskDismiss()).Clicked() {
+					a.opt.Pilot.Dismiss(t.DeviceID)
+					a.ask.dropQuotes(t.DeviceID)
+				}
+				if button(c, locales.AskContinue(), btnOpt{kind: btnPrimary}).Clicked() {
+					a.continueInterrupted(t)
+				}
+			}
 			rec := a.recordingOf(t.ID)
 			switch {
 			case rec != nil:

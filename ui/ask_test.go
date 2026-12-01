@@ -986,3 +986,33 @@ func TestAskAutomanLimitFits(t *testing.T) {
 		})
 	}
 }
+
+// TestAskAutomanInterrupted: a task that Automan's closing cut short shows
+// as Interrupted, a title with no reason, and goes on with Continue or ends
+// with Dismiss.
+func TestAskAutomanInterrupted(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	frameUntil(t, ta, tt, "Start")
+	now := time.Now()
+	fp.mu.Lock()
+	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.settings.PilotConfig(),
+		Started: now.Add(-time.Hour), Ended: now.Add(-time.Hour), End: harness.Interrupted, Continuable: true, TaskID: "t1"}
+	fp.mu.Unlock()
+	frameUntil(t, ta, tt, "Interrupted")
+	mustHave(t, tt, "Dismiss", "Next message for Automan", "Continue")
+	if title, reason := pilotEnd(harness.Status{End: harness.Interrupted}); title != "Interrupted" || reason != "" {
+		t.Errorf("title %q, reason %q", title, reason)
+	}
+	if err := tt.Click("Dismiss"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := fp.Status(id); ok {
+		t.Error("Dismiss left the task")
+	}
+	frameUntil(t, ta, tt, "Start")
+	if hasText(tt, "Interrupted") {
+		t.Errorf("Interrupted after Dismiss: %q", tt.Texts())
+	}
+}

@@ -4,10 +4,12 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -118,4 +120,81 @@ type refusingDelete struct{ gateway.API }
 
 func (refusingDelete) DeleteTasks(context.Context, []string) error {
 	return gateway.ErrTaskRunning
+}
+
+// TestActivityInterrupted: a task Automan's closing cut short shows the
+// label Interrupted, whatever its state. Continue and Dismiss are on the
+// one the runner holds as its phone's last task, and Continue shows that
+// phone's Ask box with the field to go on in; older interrupted tasks show
+// the label only.
+func TestActivityInterrupted(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	now := testNow()
+	task := func(tid, title string, ago time.Duration) gateway.TaskView {
+		return gateway.TaskView{ID: tid, DeviceID: id, DeviceName: "Pixel 9", Agent: "Automan", Title: title, State: gateway.TaskFailed,
+			Outcome: gateway.OutcomeInterrupted, Started: now.Add(-ago), Ended: now.Add(-ago + time.Minute)}
+	}
+	older, latest := task("t-old", "Check the battery", 3*time.Hour), task("t-new", "Open the clock", time.Hour)
+	fp.mu.Lock()
+	fp.status[id] = harness.Status{Device: id, Task: latest.Title, Config: ta.settings.PilotConfig(), Started: latest.Started,
+		Ended: latest.Ended, End: harness.Interrupted, Continuable: true, TaskID: latest.ID}
+	fp.mu.Unlock()
+	ta.page = pageActivity
+	frameUntil(t, ta, tt, "Activity")
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
+	ta.act.tasks = append([]gateway.TaskView{latest, older}, ta.act.tasks...)
+	ta.act.lastRun = time.Now().Add(time.Hour) // no reading of the history again
+
+	count := func(s string) int {
+		n := 0
+		for _, x := range tt.Texts() {
+			if x == s {
+				n++
+			}
+		}
+		return n
+	}
+	ta.act.sel = older.ID
+	tt.Frame()
+	if n := count("Interrupted"); n != 2 {
+		t.Errorf("%d rows say Interrupted, want 2: %q", n, tt.Texts())
+	}
+	if hasText(tt, "Continue") || hasText(tt, "Dismiss") {
+		t.Errorf("an older task offers Continue or Dismiss: %q", tt.Texts())
+	}
+
+	ta.act.sel = latest.ID
+	tt.Frame()
+	mustHave(t, tt, "Continue", "Dismiss")
+	if err := tt.Click("Continue"); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Next message for Automan")
+	if ta.page != pagePhones || ta.sel != id {
+		t.Errorf("Continue shows page %v, phone %q", ta.page, ta.sel)
+	}
+	if ta.ask.focusNext {
+		t.Error("the Continue field was not focused")
+	}
+	if got, _ := fp.continued(); len(got) != 0 {
+		t.Errorf("Continue ran without words: %q", got)
+	}
+
+	ta.page = pageActivity
+	tt.Frame()
+	if err := tt.Click("Dismiss"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := fp.Status(id); ok {
+		t.Error("Dismiss left the task")
+	}
+	tt.Frame()
+	if hasText(tt, "Continue") || hasText(tt, "Dismiss") {
+		t.Errorf("Continue or Dismiss after Dismiss: %q", tt.Texts())
+	}
+	if n := count("Interrupted"); n != 2 {
+		t.Errorf("%d rows say Interrupted after Dismiss, want 2", n)
+	}
 }

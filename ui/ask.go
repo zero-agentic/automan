@@ -737,6 +737,8 @@ func pilotEndIn(m locales.Messages, s harness.Status) (title, reason string) {
 		return m.AskEndNotStarted(), m.AskBadKey()
 	case harness.Cancelled:
 		return m.AskEndStopped(), m.AskCancelled(s.By)
+	case harness.Interrupted:
+		return m.AskEndInterrupted(), ""
 	}
 	return m.AskEndFailed(), s.Summary
 }

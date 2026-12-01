@@ -1331,6 +1331,22 @@ func (msgs Messages) ActivityOutcomeFailed() string {
 	return Catalog.Format(msgs.locale, "activityOutcomeFailed", nil)
 }
 
+// ActivityOutcomeInterrupted says "Interrupted"
+// in the language the app shows.
+//
+// A task's outcome on its row in Activity, a state: Automan closed or
+// crashed while the task ran.
+func ActivityOutcomeInterrupted() string { return In(i18n.Locale()).ActivityOutcomeInterrupted() }
+
+// ActivityOutcomeInterrupted says "Interrupted"
+// in the language of msgs.
+//
+// A task's outcome on its row in Activity, a state: Automan closed or
+// crashed while the task ran.
+func (msgs Messages) ActivityOutcomeInterrupted() string {
+	return Catalog.Format(msgs.locale, "activityOutcomeInterrupted", nil)
+}
+
 // ActivityOutcomeStopped says "Stopped"
 // in the language the app shows.
 //
@@ -4211,6 +4227,22 @@ func AskEndFailed() string { return In(i18n.Locale()).AskEndFailed() }
 // Ask Automan after a task: it could not do the task. Why follows.
 func (msgs Messages) AskEndFailed() string {
 	return Catalog.Format(msgs.locale, "askEndFailed", nil)
+}
+
+// AskEndInterrupted says "Interrupted"
+// in the language the app shows.
+//
+// Ask Automan once its task ended: the title when Automan closed or crashed
+// while it worked; the person may continue it.
+func AskEndInterrupted() string { return In(i18n.Locale()).AskEndInterrupted() }
+
+// AskEndInterrupted says "Interrupted"
+// in the language of msgs.
+//
+// Ask Automan once its task ended: the title when Automan closed or crashed
+// while it worked; the person may continue it.
+func (msgs Messages) AskEndInterrupted() string {
+	return Catalog.Format(msgs.locale, "askEndInterrupted", nil)
 }
 
 // AskEndLine says "{title}. {reason}"

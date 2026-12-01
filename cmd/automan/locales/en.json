@@ -450,6 +450,10 @@
   "@activityOutcomeFailed": {
     "description": "A task's outcome on its row in Activity, a state: the task failed."
   },
+  "activityOutcomeInterrupted": "Interrupted",
+  "@activityOutcomeInterrupted": {
+    "description": "A task's outcome on its row in Activity, a state: Automan closed or crashed while the task ran."
+  },
   "activityOutcomeStopped": "Stopped",
   "@activityOutcomeStopped": {
     "description": "A task's outcome on its row in Activity, a state: the person or the agent stopped it."
@@ -1395,6 +1399,10 @@
   "askEndFailed": "Couldn't finish",
   "@askEndFailed": {
     "description": "Ask Automan after a task: it could not do the task. Why follows."
+  },
+  "askEndInterrupted": "Interrupted",
+  "@askEndInterrupted": {
+    "description": "Ask Automan once its task ended: the title when Automan closed or crashed while it worked; the person may continue it."
   },
   "askEndLine": "{title}. {reason}",
   "@askEndLine": {
