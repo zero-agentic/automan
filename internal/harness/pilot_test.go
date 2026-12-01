@@ -195,6 +195,7 @@ func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.O
 			}
 			return "", secret.ErrNotFound
 		}}
+	ro.Tasks = g
 	if ropts != nil {
 		ropts(&ro)
 	}

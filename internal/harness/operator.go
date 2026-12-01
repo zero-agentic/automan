@@ -13,6 +13,7 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // firstReadRetry is how long a task waits before it reads the first
@@ -43,7 +44,16 @@ type stretch struct {
 // work runs the task, or its next stretch after Continue, to its end.
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
-	cfg, device, task, taskID, first, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.agent == nil, ru.st.Scheduled
+	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
+	// A task made from its transcript at start has no agent yet, and the
+	// gateway no longer has its task: it goes on as a new one (resume.go).
+	// Its tools and system prompt are those of the task as it started.
+	rs := ru.restored
+	fresh, first := ru.agent == nil, ru.agent == nil && rs == nil
+	specSch := sch
+	if rs != nil {
+		taskID, specSch = "", rs.sched
+	}
 	attended := ru.attended
 	ru.attended = ""
 	ru.mu.Unlock()
@@ -112,14 +122,14 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}()
 
 	memory := !cfg.NoMemory && ru.r.opt.Memories != nil
-	if first {
+	if fresh {
 		list, err := cs.ListTools(ctx, nil)
 		if err != nil {
 			return ru.ended(ctx, cs, err)
 		}
 		var specs []llm.Tool
 		for _, t := range list.Tools {
-			if leftOutFor(sch, t.Name) {
+			if leftOutFor(specSch, t.Name) {
 				continue
 			}
 			s, _ := t.InputSchema.(map[string]any)
@@ -134,9 +144,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		if memory {
 			specs = append(specs, rememberTool)
 		}
-		specs = append(specs, finishFor(sch))
+		specs = append(specs, finishFor(specSch))
 		ru.mu.Lock()
-		ru.specs, ru.system = specs, systemPrompt(cfg, memory)+scheduledPrompt(sch)
+		ru.specs, ru.system = specs, systemPrompt(cfg, memory)+scheduledPrompt(specSch)
 		ru.mu.Unlock()
 	}
 
@@ -227,8 +237,11 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		msg = agent.Message{Kind: agent.KindResume, Message: llm.Message{Text: text}}
 	}
 	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key, shown: res.text, kept: res.keptText()}
-	end := ru.agentFor(s).Run(ctx, msg)
-	return ru.endOf(ctx, cs, s, end)
+	a, err := ru.agentFor(s)
+	if err != nil {
+		return ru.ended(ctx, cs, err)
+	}
+	return ru.endOf(ctx, cs, s, a.Run(ctx, msg))
 }
 
 // agentFor makes the agent of a stretch, and the agent of the task from now
@@ -238,7 +251,18 @@ func (ru *run) work(ctx context.Context) (End, string) {
 // of its Run, and the stretch's time began when the task started or was
 // continued, so what has passed since, but for what the task waited for the
 // person, is taken off its time.
-func (ru *run) agentFor(s *stretch) *agent.Agent {
+func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
+	// A task made from its transcript goes on from the file's conversation.
+	ru.mu.Lock()
+	rs := ru.restored
+	ru.mu.Unlock()
+	var loaded *transcript.Loaded
+	if rs != nil {
+		var err error
+		if loaded, err = transcript.Load(rs.path, compose); err != nil {
+			return nil, err
+		}
+	}
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
 	cfg := ru.st.Config
@@ -261,11 +285,22 @@ func (ru *run) agentFor(s *stretch) *agent.Agent {
 	}
 	pending := ru.early
 	ru.early = nil
-	if last := ru.agent; last != nil {
+	switch last := ru.agent; {
+	case loaded != nil:
+		snap := loaded.Snapshot
+		c.Snapshot = &snap
+		ru.restored = nil
+		// The words the person wrote, which a said note may quote.
+		for _, m := range snap.Messages {
+			if m.Kind == agent.KindSaid && m.From == "" && m.Text != "" {
+				ru.said = append(ru.said, m.Text)
+			}
+		}
+	case last != nil:
 		snap := last.Snapshot()
 		c.Snapshot = &snap
 		pending = append(last.Pending(), pending...)
-	} else {
+	default:
 		c.Session = ru.session
 	}
 	a := agent.New(c)
@@ -277,7 +312,7 @@ func (ru *run) agentFor(s *stretch) *agent.Agent {
 	}
 	a.Subscribe(s.on)
 	ru.agent = a
-	return a
+	return a, nil
 }
 
 // compose is the user message of a send: Automan's own text first (the

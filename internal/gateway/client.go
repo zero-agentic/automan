@@ -967,19 +967,26 @@ func (g *Gateway) HasTask(ctx context.Context, id string) (bool, error) {
 }
 
 // MarkInterrupted records the outcome OutcomeInterrupted for the tasks among
-// ids that the start of this gateway ended because an Automan before it
-// closed or crashed while they ran (outcome "gateway stopped"): Automan's own
-// agent calls it at its start, with the tasks whose conversation was cut off,
-// after New. Every other task keeps its outcome, as does one that ended
-// another way. History keeps the change.
+// ids that ended because Automan closed or crashed while they ran: those
+// that the start of this gateway ended (outcome "gateway stopped", an
+// Automan that crashed) and those whose session went away (outcome
+// "disconnected", an Automan that closed in order, whose own agent ended
+// before the gateway did). Automan's own agent calls it at its start, with
+// the tasks whose conversation was cut off, after New. Every other task
+// keeps its outcome, as does one that ended another way. History keeps the
+// change.
 func (g *Gateway) MarkInterrupted(ctx context.Context, ids []string) error {
 	if g.store == nil || len(ids) == 0 {
 		return nil
 	}
 	g.rec.flush()
-	n, err := g.store.RelabelOutcome(ctx, ids, outcomeGatewayStopped, OutcomeInterrupted)
-	if err != nil {
-		return err
+	var n int
+	for _, from := range []string{outcomeGatewayStopped, OutcomeDisconnected} {
+		c, err := g.store.RelabelOutcome(ctx, ids, from, OutcomeInterrupted)
+		n += c
+		if err != nil {
+			return err
+		}
 	}
 	if n > 0 {
 		g.emit(Event{Kind: EventTasks})

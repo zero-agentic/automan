@@ -28,6 +28,9 @@ func TestMarkInterrupted(t *testing.T) {
 		s.Release(ctx, ReleaseRequest{Outcome: task.outcome})
 		released[res.Task] = task.outcome
 	}
+	// An Automan that closed in order: its agent's session went away.
+	closed, closedRes := connect(t, g1, "Closed with Automan")
+	closed.Close()
 	_, unnamed := connect(t, g1, "Cut off, and not named")
 	g1.Flush()
 	// Killed here: the last task ran.
@@ -43,8 +46,11 @@ func TestMarkInterrupted(t *testing.T) {
 			t.Fatalf("task %s: outcome %q after the start", id, got)
 		}
 	}
+	if got := outcome(g3, closedRes.Task); got != OutcomeDisconnected {
+		t.Fatalf("the task of a session that closed: outcome %q", got)
+	}
 	// The ones that ended with a release are named too: they keep their outcome.
-	ids := []string{cut.Task, "t_unknown"}
+	ids := []string{cut.Task, closedRes.Task, "t_unknown"}
 	for id := range released {
 		ids = append(ids, id)
 	}
@@ -54,7 +60,7 @@ func TestMarkInterrupted(t *testing.T) {
 	if err := g3.MarkInterrupted(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{cut.Task: OutcomeInterrupted, unnamed.Task: "gateway stopped"}
+	want := map[string]string{cut.Task: OutcomeInterrupted, closedRes.Task: OutcomeInterrupted, unnamed.Task: "gateway stopped"}
 	for id, o := range released {
 		want[id] = o
 	}
@@ -70,7 +76,7 @@ func TestMarkInterrupted(t *testing.T) {
 
 	// Activity's view of it: the outcome, with the state the start gave.
 	tasks, err := g3.History(ctx, HistoryQuery{})
-	if err != nil || len(tasks) != 4 {
+	if err != nil || len(tasks) != 5 {
 		t.Fatalf("history: %d tasks, %v", len(tasks), err)
 	}
 	for _, v := range tasks {

@@ -155,6 +155,9 @@ func runApp(args []string) error {
 		// Each task keeps a transcript of its conversation here, on this
 		// computer only.
 		TranscriptDir: filepath.Join(dirs.Data, "transcripts"),
+		// A task that was cut off when Automan closed is Interrupted in
+		// Activity too, and a transcript goes with its tasks.
+		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
 		Usage:    llm.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
 		Memories: memories,

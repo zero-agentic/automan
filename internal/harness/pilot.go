@@ -23,6 +23,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -309,6 +310,10 @@ type Options struct {
 	// TranscriptDir is the folder where each task keeps a transcript of its
 	// conversation (internal/transcript, record.go); empty keeps none.
 	TranscriptDir string
+	// Tasks is the gateway, asked which of the tasks the transcripts ran as
+	// it still has (a transcript goes when all of its tasks have), and told
+	// which tasks a restart found cut off (resume.go); nil does neither.
+	Tasks Tasks
 }
 
 // Runner runs Automan's own agent, one task a phone at a time.
@@ -336,7 +341,13 @@ func New(o Options) *Runner {
 		o.APIs = llm.OpenAPIs("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}
+	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}
+	r.restore()
+	if o.TranscriptDir != "" && o.Tasks != nil {
+		r.wg.Add(1)
+		go r.sweeping()
+	}
+	return r
 }
 
 // Start starts a task on a phone. It returns at once; Status follows it.
@@ -371,7 +382,8 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		r.mu.Unlock()
 		return nil, ErrClosed
 	}
-	if ru := r.runs[req.Device]; ru != nil && ru.status().Running() {
+	old := r.runs[req.Device]
+	if old != nil && old.status().Running() {
 		r.mu.Unlock()
 		return nil, ErrBusy
 	}
@@ -386,6 +398,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	r.launch(ctx, cancel, ru)
 	r.mu.Unlock()
+	if old != nil {
+		old.abandon()
+	}
 	r.notify()
 	return ru, nil
 }
@@ -402,7 +417,7 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 		ru.mu.Lock()
 		now := time.Now()
 		ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
-		ru.st.Continuable = ru.agent != nil && ru.st.TaskID != ""
+		ru.st.Continuable = (ru.agent != nil || ru.restored != nil) && ru.st.TaskID != ""
 		ru.changedLocked()
 		ru.mu.Unlock()
 		r.notify()
@@ -651,13 +666,20 @@ func (r *Runner) Status(device string) (Status, bool) {
 	return ru.status(), true
 }
 
-// Dismiss forgets the ended task on a phone.
+// Dismiss forgets the ended task on a phone. A task that was cut off when
+// Automan closed (Interrupted) ends for good: its transcript says so, and no
+// later start offers it again.
 func (r *Runner) Dismiss(device string) {
 	r.mu.Lock()
+	var gone *run
 	if ru := r.runs[device]; ru != nil && !ru.status().Running() {
 		delete(r.runs, device)
+		gone = ru
 	}
 	r.mu.Unlock()
+	if gone != nil {
+		gone.abandon()
+	}
 	r.notify()
 }
 
@@ -709,6 +731,11 @@ type run struct {
 	// transcript open for the stretch that runs (record.go).
 	rec *record
 	tr  *transcript.Transcript
+	// restored is set for a task made from its transcript at start, until
+	// Continue loads it (resume.go); earlyID is the prefix of the ids of the
+	// messages sent before the agent exists, "m" unless restored.
+	restored *restored
+	earlyID  string
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
 	// all of the task's stretches: the app of the last screen, the latest
@@ -759,7 +786,8 @@ func (ru *run) addLocked(text, from string, quotes []string) Message {
 		m = ru.agent.Steer(m)
 	} else {
 		ru.seq++
-		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", ru.seq), agent.KindSaid, time.Now()
+		prefix := cmp.Or(ru.earlyID, "m")
+		m.ID, m.Kind, m.At = fmt.Sprintf("%s%d", prefix, ru.seq), agent.KindSaid, time.Now()
 		ru.early = append(ru.early, m)
 	}
 	ru.changedLocked()
