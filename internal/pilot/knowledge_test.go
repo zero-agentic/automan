@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -686,7 +687,7 @@ func TestPromptCost(t *testing.T) {
 	cfg := Config{}.Normalize()
 	base := utf8.RuneCountInString(systemPrompt(cfg, false))
 	withMemory := utf8.RuneCountInString(systemPrompt(cfg, true))
-	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.name, "description": rememberTool.description, "input_schema": rememberTool.schema})
+	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Schema})
 	m, _ := OpenMemories("")
 	for _, s := range []string{"Likes oat milk in coffee", "Orders lunch under ¥40", "Wakes up at 7:00 on weekdays", "Calls Mom on Sundays", "Prefers window seats"} {
 		m.Add(Said, s, "")
@@ -1195,28 +1196,25 @@ func TestMemoryFileAppID(t *testing.T) {
 func TestClearOldKeepsNotes(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
 	notes := appNotes("Calculator", []Memory{{Kind: Learned, Text: "Clear with AC before a new sum"}})
-	c := newClaude(Config{Provider: Anthropic, Model: "glm-5", BaseURL: "http://example.invalid"}, "k", http.DefaultClient, "s", nil)
-	c.history = append(c.history, anMessage{Role: "user", Content: []any{toolResult(result{id: "0", text: big}), anText{Type: "text", Text: notes}}})
+	msgs := []lmMessage{{Role: lmRoleAssistant, API: apiChat}, toolMsg("0", big), {Role: lmRoleUser, Text: notes}}
 	for i := 1; i < 8; i++ {
-		c.history = append(c.history, anthropicUser(result{id: strconv.Itoa(i), text: big}))
+		msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), lmMessage{Role: lmRoleUser})
 	}
-	c.clearOld()
-	if got := c.history[0].Content[0].(*anToolResult).Content[0].(anText).Text; got != cleared {
-		t.Fatalf("result 0: %.20q", got)
+	for _, m := range []lmModel{
+		{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
+		{Provider: OpenAI, Name: "m"},
+	} {
+		msgs := slices.Clone(msgs)
+		lmClearOld(m, msgs, false)
+		if !msgs[1].Cleared || msgs[2].Cleared || msgs[2].Text != notes {
+			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.Provider, msgs[1].Cleared, msgs[2])
+		}
 	}
-	if got := c.history[0].Content[1].(anText).Text; got != notes {
-		t.Fatalf("notes: %.40q", got)
-	}
-
-	o := newOpenAI(Config{Provider: OpenAI, Model: "m"}, "k", http.DefaultClient, "s", nil)
-	o.history = append(o.history, oaMessage{Role: "assistant"}, oaMessage{Role: "tool", ToolCallID: "0", Content: big}, oaMessage{Role: "user", Content: notes})
-	for i := 1; i < 8; i++ {
-		o.history = append(o.history, oaMessage{Role: "assistant"}, oaMessage{Role: "tool", ToolCallID: strconv.Itoa(i), Content: big})
-	}
-	o.clearOld()
-	// history[0] is the system prompt.
-	if o.history[2].Content != cleared || o.history[3].Content != notes {
-		t.Fatalf("result 0: %.20q; notes: %.40q", o.history[2].Content, o.history[3].Content)
+	// What the model reads: the result is cleared, the notes are there.
+	lmClearOld(lmModel{Provider: OpenAI, Name: "m"}, msgs, false)
+	sent, _ := chatMessages(lmRequest{Messages: msgs})
+	if sent[2].(oaMessage).Content != cleared || sent[3].(oaMessage).Content != notes {
+		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)
 	}
 }
 

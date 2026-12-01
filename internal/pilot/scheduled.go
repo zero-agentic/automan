@@ -45,18 +45,18 @@ const conditionMet = "condition_met"
 
 // finishFor is the finish tool of a task: with condition_met when it has a
 // condition.
-func finishFor(s *Scheduled) tool {
+func finishFor(s *Scheduled) lmTool {
 	if s == nil || s.Condition == "" {
 		return finishTool
 	}
 	t := finishTool
 	props := map[string]any{}
-	for k, v := range finishTool.schema["properties"].(map[string]any) {
+	for k, v := range finishTool.Schema["properties"].(map[string]any) {
 		props[k] = v
 	}
 	props[conditionMet] = map[string]any{"type": "boolean",
 		"description": "Whether the person's condition holds, from what you found on the phone. The person hears of the result only when it does. false when you could not tell."}
-	t.schema = map[string]any{
+	t.Schema = map[string]any{
 		"type":       "object",
 		"properties": props,
 		"required":   []any{"outcome", "summary", conditionMet},

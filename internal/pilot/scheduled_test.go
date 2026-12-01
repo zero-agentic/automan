@@ -65,7 +65,7 @@ func TestScheduled(t *testing.T) {
 		}
 	}
 	// finishTool itself is left as it was.
-	if _, ok := finishTool.schema["properties"].(map[string]any)[conditionMet]; ok {
+	if _, ok := finishTool.Schema["properties"].(map[string]any)[conditionMet]; ok {
 		t.Error("finishTool changed")
 	}
 }

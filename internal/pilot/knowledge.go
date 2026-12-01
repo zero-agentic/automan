@@ -20,13 +20,13 @@ import (
 // rememberName is the tool that suggests a note.
 const rememberName = "remember"
 
-var rememberTool = tool{
-	name: rememberName,
-	description: "Suggest a note for Automan to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
+var rememberTool = lmTool{
+	Name: rememberName,
+	Description: "Suggest a note for Automan to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
 		"Suggest only what will matter again: something the person's task says about them or how they like things done (kind said, with their words from the task or their messages as quote), " +
 		"or a way of doing something in an app that you found and that will save steps next time (kind learned). At most 3 a task. " +
 		"Never secrets, codes, card, account, ID or phone numbers, email or street addresses, or what the screen says about other people.",
-	schema: map[string]any{
+	Schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"kind": map[string]any{"type": "string", "enum": []any{string(Said), string(Learned)}},
@@ -59,11 +59,11 @@ func (s Suggestion) Decided() bool { return s.Kept != nil || s.Dropped }
 
 // remember answers the model's remember: a suggestion for the person, or
 // why not.
-func (ru *run) remember(c call) string {
-	kind, _ := c.args["kind"].(string)
-	text, _ := c.args["text"].(string)
-	quote, _ := c.args["quote"].(string)
-	app, _ := c.args["app"].(string)
+func (ru *run) remember(c lmCall) string {
+	kind, _ := c.Args["kind"].(string)
+	text, _ := c.Args["text"].(string)
+	quote, _ := c.Args["quote"].(string)
+	app, _ := c.Args["app"].(string)
 	refuse := func(why string) string { return "error: refused\n" + why + " Do not suggest it again." }
 	text, err := CheckMemory(text)
 	switch {

@@ -17,8 +17,8 @@ var anthropicURL = "https://api.anthropic.com"
 // anthropicVersion is the version of the Messages API Automan speaks.
 const anthropicVersion = "2026-10-21"
 
-// claude is a conversation over the Messages API, in plain HTTP: Automan
-// needs one endpoint, and Anthropic's Go SDK would add about 19 MB to it.
+// The Messages API, in plain HTTP: Automan needs one endpoint, and
+// Anthropic's Go SDK would add about 19 MB to it.
 //
 // On Anthropic's own API it uses what the API offers an agent like this:
 // the prompt cache (the system prompt and tools never change during a
@@ -30,19 +30,9 @@ const anthropicVersion = "2026-10-21"
 //
 // At an address of the person's, a service that speaks the Messages API
 // may know none of the betas, so it gets the plain API with the cache
-// markers alone; Automan clears old screens itself, unless the model is a
-// Claude model, whose thinking an edited history would lose.
-type claude struct {
-	url      string
-	key      string
-	official bool
-	hc       *http.Client
-	req      anRequest // all but the messages
-	betas    []string
-	history  []anMessage
-	trim     bool
-	pending  []image // pictures for the person's next message (attach)
-}
+// markers alone; Automan clears old screens itself (lmClearOld), unless
+// the model is a Claude model, whose thinking an edited history would
+// lose.
 
 // fallbackModels are the models that take server-side fallbacks.
 var fallbackModels = []string{"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
@@ -129,97 +119,62 @@ type anResponse struct {
 	} `json:"usage"`
 }
 
-func newClaude(cfg Config, key string, hc *http.Client, system string, tools []tool) *claude {
-	official := cfg.BaseURL == "" || cfg.BaseURL == strings.TrimRight(anthropicURL, "/")
-	base := cfg.BaseURL
+// anthropicOfficial reports whether m is at Anthropic's own address.
+func anthropicOfficial(m lmModel) bool {
+	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(anthropicURL, "/")
+}
+
+// anthropicTrims reports whether Automan clears the old screens of a
+// conversation with m itself.
+func anthropicTrims(m lmModel) bool {
+	return !anthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
+}
+
+// sendMessages sends the conversation over the Messages API.
+func sendMessages(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
+	m := r.Model
+	official := anthropicOfficial(m)
+	base := m.BaseURL
 	if base == "" {
 		base = anthropicURL
 	}
-	c := &claude{url: strings.TrimRight(base, "/") + "/v1/messages", key: key, official: official, hc: hc}
-	r := anRequest{
-		Model:     cfg.Model,
+	req := anRequest{
+		Model:     m.Name,
 		MaxTokens: 16000,
-		System:    []anText{{Type: "text", Text: system, CacheControl: ephemeral}},
+		System:    []anText{{Type: "text", Text: r.System, CacheControl: ephemeral}},
 	}
-	for i, t := range tools {
-		at := anTool{Name: t.name, Description: t.description, InputSchema: parameters(t.schema)}
-		if i == len(tools)-1 {
+	for i, t := range r.Tools {
+		at := anTool{Name: t.Name, Description: t.Description, InputSchema: parameters(t.Schema)}
+		if i == len(r.Tools)-1 {
 			at.CacheControl = ephemeral
 		}
-		r.Tools = append(r.Tools, at)
+		req.Tools = append(req.Tools, at)
 	}
+	var betas []string
 	if official {
 		// The conversation itself: the cache moves to its last block.
-		r.CacheControl = ephemeral
-		if _, known := priceOf(cfg); known {
-			r.OutputConfig = &anOutput{Effort: "medium"}
+		req.CacheControl = ephemeral
+		if _, known := priceOf(m); known {
+			req.OutputConfig = &anOutput{Effort: "medium"}
 		}
-		r.ContextManagement = &anContext{Edits: []anEdit{{
+		req.ContextManagement = &anContext{Edits: []anEdit{{
 			Type:         "clear_tool_uses_20250919",
 			Trigger:      anAmount{Type: "input_tokens", Value: keepChars / 4},
 			Keep:         anAmount{Type: "tool_uses", Value: keepResults},
 			ClearAtLeast: anAmount{Type: "input_tokens", Value: keepChars / 4 / 2},
 		}}}
-		c.betas = []string{"context-management-2025-06-27"}
-		if slices.ContainsFunc(fallbackModels, func(m string) bool { return cfg.Model == m || strings.HasPrefix(cfg.Model, m+"-2") }) {
-			r.Fallbacks = "default"
-			c.betas = append(c.betas, "server-side-fallback-2026-07-01")
-		}
-	} else {
-		c.trim = !strings.HasPrefix(strings.ToLower(cfg.Model), "claude")
-	}
-	c.req = r
-	return c
-}
-
-func (c *claude) setKey(key string) { c.key = key }
-
-// header is what each request carries besides its body. The key goes as
-// a bearer token, as the API's version asks; a service of the person's
-// gets it in X-Api-Key too, as Claude Code's ANTHROPIC_AUTH_TOKEN and
-// ANTHROPIC_API_KEY send it.
-func (c *claude) header() http.Header {
-	h := http.Header{}
-	h.Set("Anthropic-Version", anthropicVersion)
-	if c.key != "" {
-		h.Set("Authorization", "Bearer "+c.key)
-		if !c.official {
-			h.Set("X-Api-Key", c.key)
+		betas = []string{"context-management-2025-06-27"}
+		if slices.ContainsFunc(fallbackModels, func(f string) bool { return m.Name == f || strings.HasPrefix(m.Name, f+"-2") }) {
+			req.Fallbacks = "default"
+			betas = append(betas, "server-side-fallback-2026-07-01")
 		}
 	}
-	if len(c.betas) > 0 {
-		h.Set("Anthropic-Beta", strings.Join(c.betas, ","))
-	}
-	return h
-}
-
-func (c *claude) send(ctx context.Context, results []result, text string) (*turn, error) {
-	var blocks []any
-	for _, r := range results {
-		blocks = append(blocks, toolResult(r))
-	}
-	if text != "" {
-		blocks = append(blocks, imageBlocks(c.pending)...)
-		c.pending = nil
-		blocks = append(blocks, anText{Type: "text", Text: text})
-	}
-	if n := len(c.history); n > 0 && c.history[n-1].Role == "user" {
-		// The last send failed, and the task went on after it (Continue):
-		// the model never answered that turn, so this one adds to it.
-		c.history[n-1].Content = append(c.history[n-1].Content, blocks...)
-	} else {
-		c.history = append(c.history, anMessage{Role: "user", Content: blocks})
-	}
-	if c.trim {
-		c.clearOld()
-	}
-	r := c.req
-	r.Messages = c.history
-	body, err := marshal(r)
+	req.Messages = anMessages(r.Messages)
+	body, err := marshal(req)
 	if err != nil {
 		return nil, err
 	}
-	data, err := post(ctx, c.hc, c.url, c.header(), body)
+	data, err := post(ctx, hc, strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.Key, official, betas), body)
 	if err != nil {
 		return nil, err
 	}
@@ -227,19 +182,23 @@ func (c *claude) send(ctx context.Context, results []result, text string) (*turn
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
-	if content := echo(resp.Content); len(content) > 0 {
-		c.history = append(c.history, anMessage{Role: "assistant", Content: content})
-	}
 
-	t := &turn{usage: usage{
-		input:      resp.Usage.InputTokens,
-		output:     resp.Usage.OutputTokens,
-		cacheRead:  resp.Usage.CacheReadInputTokens,
-		cacheWrite: resp.Usage.CacheCreationInputTokens,
+	t := &lmTurn{Tokens: lmTokens{
+		Input:      resp.Usage.InputTokens,
+		Output:     resp.Usage.OutputTokens,
+		CacheRead:  resp.Usage.CacheReadInputTokens,
+		CacheWrite: resp.Usage.CacheCreationInputTokens,
 	}}
+	if content := echo(resp.Content); len(content) > 0 {
+		raw, err := marshal(content)
+		if err != nil {
+			return nil, err
+		}
+		t.Message = lmMessage{Role: lmRoleAssistant, Raw: raw, API: apiMessages}
+	}
 	switch resp.StopReason {
 	case "refusal":
-		t.refused = true
+		t.Refused = true
 		return t, nil
 	case "model_context_window_exceeded":
 		return t, errors.New("the task outgrew what the model can read at once")
@@ -260,17 +219,101 @@ func (c *claude) send(ctx context.Context, results []result, text string) (*turn
 		case "text":
 			texts = append(texts, b.Text)
 		case "tool_use":
-			cl := call{id: b.ID, name: b.Name}
+			cl := lmCall{ID: b.ID, Name: b.Name}
 			if len(b.Input) > 0 {
-				if err := json.Unmarshal(b.Input, &cl.args); err != nil {
-					cl.bad = "The arguments are not a JSON object: " + err.Error()
+				if err := json.Unmarshal(b.Input, &cl.Args); err != nil {
+					cl.Bad = "The arguments are not a JSON object: " + err.Error()
 				}
 			}
-			t.calls = append(t.calls, cl)
+			t.Message.Calls = append(t.Message.Calls, cl)
 		}
 	}
-	t.text = strings.Join(texts, "\n")
+	t.Message.Text = strings.Join(texts, "\n")
 	return t, nil
+}
+
+// anHeader is what each request carries besides its body. The key goes as
+// a bearer token, as the API's version asks; a service of the person's
+// gets it in X-Api-Key too, as Claude Code's ANTHROPIC_AUTH_TOKEN and
+// ANTHROPIC_API_KEY send it.
+func anHeader(key string, official bool, betas []string) http.Header {
+	h := http.Header{}
+	h.Set("Anthropic-Version", anthropicVersion)
+	if key != "" {
+		h.Set("Authorization", "Bearer "+key)
+		if !official {
+			h.Set("X-Api-Key", key)
+		}
+	}
+	if len(betas) > 0 {
+		h.Set("Anthropic-Beta", strings.Join(betas, ","))
+	}
+	return h
+}
+
+// anMessages are the messages of a request: the results of the calls and
+// the person's texts that follow each other are one turn of the person's,
+// in the order they were added.
+func anMessages(msgs []lmMessage) []anMessage {
+	var out []anMessage
+	var user []any
+	inUser := false
+	flush := func() {
+		if inUser {
+			out = append(out, anMessage{Role: "user", Content: user})
+			user, inUser = nil, false
+		}
+	}
+	for _, m := range msgs {
+		switch m.Role {
+		case lmRoleAssistant:
+			flush()
+			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m)})
+		case lmRoleTool:
+			user = append(user, toolResult(m))
+			inUser = true
+		default:
+			user = append(user, imageBlocks(m.Images)...)
+			if m.Text != "" {
+				user = append(user, anText{Type: "text", Text: m.Text})
+			}
+			inUser = true
+		}
+	}
+	flush()
+	return out
+}
+
+// anAssistant is the content of the model's turn: the blocks it came
+// back as, or, for a message that has none, built from its text and calls.
+func anAssistant(m lmMessage) []any {
+	var blocks []json.RawMessage
+	if len(m.Raw) > 0 {
+		if json.Unmarshal(m.Raw, &blocks) == nil {
+			out := make([]any, len(blocks))
+			for i, b := range blocks {
+				out[i] = b
+			}
+			return out
+		}
+	}
+	var out []any
+	if m.Text != "" {
+		out = append(out, anText{Type: "text", Text: m.Text})
+	}
+	for _, c := range m.Calls {
+		input := c.Args
+		if input == nil {
+			input = map[string]any{}
+		}
+		out = append(out, struct {
+			Type  string         `json:"type"`
+			ID    string         `json:"id"`
+			Name  string         `json:"name"`
+			Input map[string]any `json:"input"`
+		}{"tool_use", c.ID, c.Name, input})
+	}
+	return out
 }
 
 // echo is the model's content as the next request sends it back: each
@@ -325,61 +368,54 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-func toolResult(r result) *anToolResult {
-	tr := &anToolResult{Type: "tool_result", ToolUseID: r.id, IsError: r.isError}
-	if r.text != "" || len(r.images) == 0 {
-		tr.Content = append(tr.Content, anText{Type: "text", Text: r.text})
+func toolResult(m lmMessage) *anToolResult {
+	tr := &anToolResult{Type: "tool_result", ToolUseID: m.CallID, IsError: m.IsError}
+	if m.Cleared {
+		tr.Content = []any{anText{Type: "text", Text: cleared}}
+		return tr
 	}
-	tr.Content = append(tr.Content, imageBlocks(r.images)...)
+	if m.Text != "" || len(m.Images) == 0 {
+		tr.Content = append(tr.Content, anText{Type: "text", Text: m.Text})
+	}
+	tr.Content = append(tr.Content, imageBlocks(m.Images)...)
 	return tr
 }
 
-// attach keeps pictures the person shared for their next message, before
-// its text.
-func (c *claude) attach(images []image) { c.pending = append(c.pending, images...) }
-
-func imageBlocks(images []image) []any {
+func imageBlocks(images []lmImage) []any {
 	var out []any
 	for _, im := range images {
-		mt := im.mime
+		mt := im.MIME
 		if mt == "" {
 			mt = "image/jpeg"
 		}
 		out = append(out, anImage{Type: "image", Source: anImageSource{
-			Type: "base64", MediaType: mt, Data: base64.StdEncoding.EncodeToString(im.data),
+			Type: "base64", MediaType: mt, Data: base64.StdEncoding.EncodeToString(im.Data),
 		}})
 	}
 	return out
 }
 
-// clearOld clears old tool results once the history grows past keepChars.
-func (c *claude) clearOld() {
-	var trs []*anToolResult
+// clearOldMessages clears the old tool results of a conversation with a
+// service that does not do it itself, once they grow past keepChars.
+func clearOldMessages(msgs []lmMessage) {
+	var tools []int
 	size := 0
-	for _, m := range c.history {
-		if m.Role != "user" {
+	for i, m := range msgs {
+		if m.Role != lmRoleTool {
 			continue
 		}
-		for _, b := range m.Content {
-			tr, ok := b.(*anToolResult)
-			if !ok {
-				continue
-			}
-			trs = append(trs, tr)
-			for _, p := range tr.Content {
-				switch p := p.(type) {
-				case anText:
-					size += len(p.Text)
-				case anImage:
-					size += imageChars
-				}
-			}
+		tools = append(tools, i)
+		if m.Cleared {
+			size += len(cleared)
+		} else {
+			size += len(m.Text) + imageChars*len(m.Images)
 		}
 	}
 	if size <= keepChars {
 		return
 	}
-	for _, tr := range trs[:max(0, len(trs)-keepResults)] {
-		tr.Content = []any{anText{Type: "text", Text: cleared}}
+	for _, i := range tools[:max(0, len(tools)-keepResults)] {
+		msgs[i].Cleared = true
+		msgs[i].Images = forgetPictures(msgs[i].Images)
 	}
 }

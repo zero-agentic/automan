@@ -248,14 +248,14 @@ func waitOf(tool string) string {
 }
 
 // logStep adds a phone tool the model called to the task's log.
-func (ru *run) logStep(c call, res phoneResult) {
-	intent, _ := c.args["intent"].(string)
+func (ru *run) logStep(c lmCall, res phoneResult) {
+	intent, _ := c.Args["intent"].(string)
 	ru.mu.Lock()
 	note := ru.note
 	ru.note = ""
 	ru.mu.Unlock()
 	ru.update(func(s *Status) {
-		s.Log = append(s.Log, Step{At: time.Now(), Tool: c.name, Intent: oneLine(intent), Status: res.status, Note: note})
+		s.Log = append(s.Log, Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note})
 		trimLog(s)
 	})
 }

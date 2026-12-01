@@ -11,11 +11,11 @@ import (
 // finishName is the tool that ends a task: the model's own phone_release.
 const finishName = "finish"
 
-var finishTool = tool{
-	name: finishName,
-	description: "End the task: done when you did what the person asked, failed when you could not or should not. " +
+var finishTool = lmTool{
+	Name: finishName,
+	Description: "End the task: done when you did what the person asked, failed when you could not or should not. " +
 		"The summary is what the person reads in Automan afterwards.",
-	schema: map[string]any{
+	Schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"outcome": map[string]any{"type": "string", "enum": []any{"done", "failed"},

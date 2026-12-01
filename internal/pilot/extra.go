@@ -92,15 +92,10 @@ func (x Extra) prompt() string {
 }
 
 // images are x's pictures as the models take them.
-func (x Extra) images() []image {
-	var out []image
+func (x Extra) images() []lmImage {
+	var out []lmImage
 	for _, im := range x.Images {
-		out = append(out, image{data: im.Data, mime: im.MIME})
+		out = append(out, lmImage{Data: im.Data, MIME: im.MIME})
 	}
 	return out
-}
-
-// attacher is a model that takes pictures with the person's next message.
-type attacher interface {
-	attach(images []image)
 }

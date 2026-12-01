@@ -35,7 +35,7 @@ func recordRunner(t *testing.T, k kind) {
 	h := newHarness(t)
 	cfg := k.cfg(anthropicURL)
 	if k.responses {
-		h.r.opt.APIs.setResponses(cfg)
+		h.r.opt.APIs.setResponses(cfg.llm())
 	}
 	say := func(a answer) any { return json.RawMessage(k.reply(a).body) }
 	observe := map[string]any{"screenshot": true}
@@ -71,7 +71,7 @@ func recordRunner(t *testing.T, k kind) {
 			return say(answer{calls: []acall{{id: "call_7", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}})
 		},
 	}
-	if err := h.r.StartWith(cfg, "pixel", "Open Calculator & look at it", Extra{Images: []Image{{Data: png.data, MIME: png.mime}}}); err != nil {
+	if err := h.r.StartWith(cfg, "pixel", "Open Calculator & look at it", Extra{Images: []Image{{Data: png.Data, MIME: png.MIME}}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Error || !st.Continuable {

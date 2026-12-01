@@ -21,11 +21,12 @@ import (
 	"unicode/utf8"
 )
 
-// TestRecordedRequests drives the models through newModel against fake
-// servers and compares what the servers receive (method, path, headers
-// and body, byte for byte) with the files under testdata/requests. It is
-// the safety net for moving the model code: what is sent to a service
-// must not change. After a change meant to alter what is sent, run
+// TestRecordedRequests drives conversations (testConv, which sends as the
+// Runner's loop does) against fake servers and compares what the servers
+// receive (method, path, headers and body, byte for byte) with the files
+// under testdata/requests. It is the safety net for moving the model code:
+// what is sent to a service must not change. After a change meant to alter
+// what is sent, run
 //
 //	go test ./internal/pilot -run TestRecordedRequests -update
 //
@@ -43,11 +44,11 @@ import (
 //   - A string of a body longer than longString bytes (a long screen) is
 //     shortened to its start, its length and a hash of all of it.
 //
-// Nothing else is nondeterministic: the models are built through
-// newModel, below the Runner, which puts the time in the first message.
-// Replies are scripted and never a rate limit or a server's error, which
-// post retries after a real wait; there is no seam to shorten that wait,
-// so the retries are not recorded.
+// Nothing else is nondeterministic: the conversations are made below the
+// Runner, which puts the time in the first message (TestRecordedRunner
+// records a task through it). Replies are scripted and never a rate limit
+// or a server's error, which post retries after a real wait; there is no
+// seam to shorten that wait, so the retries are not recorded.
 var update = flag.Bool("update", false, "rewrite the golden files of TestRecordedRequests")
 
 const (
@@ -235,7 +236,7 @@ type env struct {
 	srv  *httptest.Server
 	// tools are the conversation's tools; recTools unless a scenario says
 	// otherwise.
-	tools []tool
+	tools []lmTool
 
 	mu       sync.Mutex
 	queue    []reply
@@ -267,17 +268,13 @@ func (e *env) setBase(base string, hc *http.Client) {
 func (e *env) resetAPIs() {
 	e.apis = OpenAPIs("")
 	if e.kind.responses {
-		e.apis.setResponses(e.cfg)
+		e.apis.setResponses(e.cfg.llm())
 	}
 }
 
 // newModel builds a conversation as the Runner does.
-func (e *env) newModel() model {
-	m, err := newModel(e.cfg, e.key, e.hc, recSystem, e.tools, e.apis)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return m
+func (e *env) newModel() *testConv {
+	return newTestConv(e.cfg, e.key, e.hc, recSystem, e.tools, e.apis)
 }
 
 func (e *env) ans(a answer) reply { return e.kind.reply(a) }
@@ -285,7 +282,7 @@ func (e *env) ans(a answer) reply { return e.kind.reply(a) }
 // send sends a request of the conversation and records what the server
 // gets; the server answers each request it receives with the next of
 // replies, so a send that makes two requests gets two.
-func (e *env) send(m model, label string, results []result, text string, replies ...reply) (*turn, error) {
+func (e *env) send(m *testConv, label string, results []lmMessage, text string, replies ...reply) (*lmTurn, error) {
 	e.t.Helper()
 	e.mu.Lock()
 	e.queue = append(e.queue, replies...)
@@ -302,7 +299,7 @@ func (e *env) send(m model, label string, results []result, text string, replies
 	return tr, err
 }
 
-func (e *env) ok(m model, label string, results []result, text string, replies ...reply) *turn {
+func (e *env) ok(m *testConv, label string, results []lmMessage, text string, replies ...reply) *lmTurn {
 	e.t.Helper()
 	tr, err := e.send(m, label, results, text, replies...)
 	if err != nil {
@@ -311,7 +308,7 @@ func (e *env) ok(m model, label string, results []result, text string, replies .
 	return tr
 }
 
-func (e *env) fails(m model, label string, results []result, text string, replies ...reply) error {
+func (e *env) fails(m *testConv, label string, results []lmMessage, text string, replies ...reply) error {
 	e.t.Helper()
 	_, err := e.send(m, label, results, text, replies...)
 	if err == nil {
@@ -320,14 +317,7 @@ func (e *env) fails(m model, label string, results []result, text string, replie
 	return err
 }
 
-func (e *env) attach(m model, images ...image) {
-	e.t.Helper()
-	a, ok := m.(attacher)
-	if !ok {
-		e.t.Fatalf("%T takes no pictures to attach", m)
-	}
-	a.attach(images)
-}
+func (e *env) attach(m *testConv, images ...lmImage) { m.attach(images...) }
 
 // ignoredHeaders are set by Go's HTTP client, not by the code under test.
 var ignoredHeaders = []string{"Content-Length", "User-Agent", "Accept-Encoding"}
@@ -561,27 +551,31 @@ const (
 	recTask   = "<task>Open Settings & read the version.</task>"
 )
 
-var recTools = []tool{
-	{name: "phone_observe", description: "Look at the screen.", schema: map[string]any{
+var recTools = []lmTool{
+	{Name: "phone_observe", Description: "Look at the screen.", Schema: map[string]any{
 		"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": map[string]any{}}},
-	{name: "phone_tap", description: "Tap a thing on the screen.", schema: map[string]any{
+	{Name: "phone_tap", Description: "Tap a thing on the screen.", Schema: map[string]any{
 		"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
 		"properties": map[string]any{"ref": map[string]any{"type": "integer", "description": "The ref."}},
 		"required":   []string{"ref"}}},
-	{name: "remember", description: "Keep a note."},
-	{name: "finish", description: "End the task.", schema: map[string]any{
+	{Name: "remember", Description: "Keep a note."},
+	{Name: "finish", Description: "End the task.", Schema: map[string]any{
 		"type": "object", "properties": map[string]any{"outcome": map[string]any{"type": "string"}}}},
 }
 
 var (
-	jpg  = image{data: []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}, mime: "image/jpeg"}
-	png  = image{data: []byte{0x89, 'P', 'N', 'G', 4, 5}, mime: "image/png"}
-	bare = image{data: []byte{7, 8, 9}} // no type: sent as a JPEG
+	jpg  = lmImage{Data: []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}, MIME: "image/jpeg"}
+	png  = lmImage{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}
+	bare = lmImage{Data: []byte{7, 8, 9}} // no type: sent as a JPEG
 )
 
-func res(id, text string, images ...image) result { return result{id: id, text: text, images: images} }
+func res(id, text string, images ...lmImage) lmMessage { return toolMsg(id, text, images...) }
 
-func fail(id, text string) result { return result{id: id, text: text, isError: true} }
+func fail(id, text string) lmMessage {
+	m := toolMsg(id, text)
+	m.IsError = true
+	return m
+}
 
 func tapCall(n int) acall {
 	return acall{id: fmt.Sprintf("call_%d", n), name: "phone_tap", args: fmt.Sprintf(`{"ref":%d}`, n)}
@@ -601,26 +595,26 @@ func scenarioSteps(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask,
 		e.ans(answer{think: "Look first.", text: "Starting.", calls: []acall{observeCall(1)}}))
-	e.ok(m, "2 a result with a screenshot", []result{res("call_1", "settled\n[1] Settings\n[2] Wi-Fi & <Bluetooth>", jpg)}, "",
+	e.ok(m, "2 a result with a screenshot", []lmMessage{res("call_1", "settled\n[1] Settings\n[2] Wi-Fi & <Bluetooth>", jpg)}, "",
 		e.ans(answer{think: "Tap it.", calls: callsOf(2)}))
-	e.ok(m, "3 a result without one", []result{res("call_2", "settled\n[1] About")}, "",
+	e.ok(m, "3 a result without one", []lmMessage{res("call_2", "settled\n[1] About")}, "",
 		e.ans(answer{calls: callsOf(3)}))
-	e.ok(m, "4 two calls in parallel, one failed", []result{res("call_3", "settled", png), fail("call_3b", "stale: look again")}, "",
+	e.ok(m, "4 two calls in parallel, one failed", []lmMessage{res("call_3", "settled", png), fail("call_3b", "stale: look again")}, "",
 		e.ans(answer{think: "Two.", calls: []acall{
 			observeCall(4),
 			{id: "call_4b", name: "phone_tap", args: `{"ref":9}`, extra: `{"google":{"thought_signature":"c2ln"}}`}}}))
 	e.ok(m, "5 an empty result with a picture of no type, and a failed one that starts with error",
-		[]result{res("call_4", "", bare), fail("call_4b", "error: not_found\nNo such ref.")}, "",
+		[]lmMessage{res("call_4", "", bare), fail("call_4b", "error: not_found\nNo such ref.")}, "",
 		e.ans(answer{calls: callsOf(5)}))
-	e.ok(m, "6 a result with the person's message", []result{res("call_5", "settled\nVersion 12")}, "Steer: use the dark theme.",
+	e.ok(m, "6 a result with the person's message", []lmMessage{res("call_5", "settled\nVersion 12")}, "Steer: use the dark theme.",
 		e.ans(answer{think: "Dark.", calls: callsOf(6)}))
-	e.ok(m, "7 a result with a screenshot and a guide", []result{res("call_6", "settled", jpg)}, "<guide>Settings: tap About.</guide>",
+	e.ok(m, "7 a result with a screenshot and a guide", []lmMessage{res("call_6", "settled", jpg)}, "<guide>Settings: tap About.</guide>",
 		e.ans(answer{calls: callsOf(7)}))
-	e.ok(m, "8 a turn without calls", []result{res("call_7", "settled")}, "",
+	e.ok(m, "8 a turn without calls", []lmMessage{res("call_7", "settled")}, "",
 		e.ans(answer{text: "I am done reading."}))
 	e.ok(m, "9 the nudge", nil, "Go on or finish.",
 		e.ans(answer{calls: callsOf(9)}))
-	e.ok(m, "10 the last result", []result{res("call_9", "settled\nVersion 12", jpg)}, "",
+	e.ok(m, "10 the last result", []lmMessage{res("call_9", "settled\nVersion 12", jpg)}, "",
 		e.ans(answer{calls: []acall{{id: "call_10", name: "finish", args: `{"outcome":"done"}`}}}))
 	e.golden("steps")
 }
@@ -639,7 +633,7 @@ func scenarioTrim(e *env) {
 		if i == 8 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, label, []result{res(fmt.Sprintf("call_%d", i), screen, jpg)}, "", e.ans(a))
+		e.ok(m, label, []lmMessage{res(fmt.Sprintf("call_%d", i), screen, jpg)}, "", e.ans(a))
 	}
 	e.golden("trim")
 }
@@ -650,13 +644,13 @@ func scenarioNoImages(e *env) {
 	m := e.newModel()
 	refuse := errReply(http.StatusBadRequest, "image input is not supported")
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a screenshot, taken", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "2 a screenshot, taken", []lmMessage{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
 	e.ok(m, "3 a screenshot with a message, refused, then sent again without pictures",
-		[]result{res("call_2", "settled", jpg)}, "Keep it short.", refuse, e.ans(answer{calls: callsOf(3)}))
+		[]lmMessage{res("call_2", "settled", jpg)}, "Keep it short.", refuse, e.ans(answer{calls: callsOf(3)}))
 	e.attach(m, png)
-	e.ok(m, "4 the person's picture and a screenshot, none sent", []result{res("call_3", "settled", jpg)}, "Hurry.",
+	e.ok(m, "4 the person's picture and a screenshot, none sent", []lmMessage{res("call_3", "settled", jpg)}, "Hurry.",
 		e.ans(answer{calls: callsOf(4)}))
-	e.ok(m, "5 a result", []result{res("call_4", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "5 a result", []lmMessage{res("call_4", "settled")}, "", e.ans(answer{text: "Done."}))
 	e.golden("noimages")
 }
 
@@ -667,19 +661,19 @@ func scenarioFailure(e *env) {
 	bad := errReply(http.StatusUnauthorized, "invalid api key")
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
-	e.fails(m, "3 results with a screenshot, the request fails", []result{res("call_2", "settled\nVersion 12", jpg), fail("call_2b", "stale")}, "", bad)
+	e.ok(m, "2 a result", []lmMessage{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.fails(m, "3 results with a screenshot, the request fails", []lmMessage{res("call_2", "settled\nVersion 12", jpg), fail("call_2b", "stale")}, "", bad)
 	e.key = recKey2
-	m.setKey(e.key)
+	m.key = e.key
 	e.ok(m, "4 the task is continued with a new key", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(3)}))
-	e.ok(m, "5 a result", []result{res("call_3", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "5 a result", []lmMessage{res("call_3", "settled")}, "", e.ans(answer{text: "Done."}))
 
 	e.key = recKey1
 	m = e.newModel()
 	e.fails(m, "6 a second conversation, its first request fails", nil, recTask, bad)
 	e.fails(m, "7 continued, fails again", nil, "<task>Continue.</task>", bad)
 	e.ok(m, "8 continued, answered", nil, "<task>Once more.</task>", e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "9 a result", []result{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "9 a result", []lmMessage{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
 	e.golden("failure")
 }
 
@@ -696,15 +690,15 @@ func scenarioFallback(e *env) {
 		`{"type":"thinking","thinking":"b","signature":"s2"}`,
 		`{"type":"tool_use","id":"call_2","name":"phone_tap","input":{"ref":3}}`,
 	}}))
-	e.ok(m, "2 results; the turn starts with the fallback", []result{res("call_1", "settled"), res("call_2", "settled", jpg)}, "",
+	e.ok(m, "2 results; the turn starts with the fallback", []lmMessage{res("call_1", "settled"), res("call_2", "settled", jpg)}, "",
 		e.ans(answer{raw: []string{
 			`{"type":"fallback","model":"claude-opus-5"}`,
 			`{"type":"text","text":"Second.","citations":null}`,
 			`{"type":"tool_use","id":"call_3","name":"phone_tap","input":{"ref":4}}`,
 		}}))
-	e.ok(m, "3 a result; the turn has no fallback", []result{res("call_3", "settled")}, "",
+	e.ok(m, "3 a result; the turn has no fallback", []lmMessage{res("call_3", "settled")}, "",
 		e.ans(answer{think: "c", text: "Third.", calls: callsOf(4)}))
-	e.ok(m, "4 a result", []result{res("call_4", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "4 a result", []lmMessage{res("call_4", "settled")}, "", e.ans(answer{text: "Done."}))
 	e.golden("fallback")
 }
 
@@ -720,7 +714,7 @@ func scenarioChatFirst(e *env) {
 	e.attach(m, png)
 	e.ok(m, "1 Chat Completions refuses the tools, Responses answers", nil, "First words.",
 		refuse, responsesReply(answer{think: "r1", calls: callsOf(1)}))
-	e.ok(m, "2 the conversation stays on Responses", []result{res("call_1", "ready", jpg)}, "",
+	e.ok(m, "2 the conversation stays on Responses", []lmMessage{res("call_1", "ready", jpg)}, "",
 		responsesReply(answer{text: "Done."}))
 	m = e.newModel()
 	e.ok(m, "3 the next conversation of the service starts on Responses", nil, "Second task.",
@@ -750,15 +744,15 @@ func scenarioShared(e *env) {
 	e.attach(m, png, bare)
 	e.ok(m, "1 the task with two pictures", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	e.attach(m, png)
-	e.ok(m, "2 a picture, a screenshot and a message", []result{res("call_1", "settled", jpg)}, "Here is another picture.",
+	e.ok(m, "2 a picture, a screenshot and a message", []lmMessage{res("call_1", "settled", jpg)}, "Here is another picture.",
 		e.ans(answer{calls: callsOf(2)}))
 	e.attach(m, jpg)
-	e.ok(m, "3 a picture and a message, no screenshot", []result{res("call_2", "settled")}, "And one more.",
+	e.ok(m, "3 a picture and a message, no screenshot", []lmMessage{res("call_2", "settled")}, "And one more.",
 		e.ans(answer{calls: callsOf(3)}))
 	e.attach(m, png)
-	e.ok(m, "4 a picture waits: there is no message", []result{res("call_3", "settled", jpg)}, "",
+	e.ok(m, "4 a picture waits: there is no message", []lmMessage{res("call_3", "settled", jpg)}, "",
 		e.ans(answer{calls: callsOf(4)}))
-	e.ok(m, "5 the picture goes with the next message", []result{res("call_4", "settled")}, "The one from before.",
+	e.ok(m, "5 the picture goes with the next message", []lmMessage{res("call_4", "settled")}, "The one from before.",
 		e.ans(answer{text: "Done."}))
 	e.golden("shared")
 }
@@ -774,8 +768,8 @@ func scenarioOpenCode(e *env) {
 	e.setBase("http://opencode.ai/zen", hc)
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
-	e.ok(m, "3 a result", []result{res("call_2", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "2 a result", []lmMessage{res("call_1", "settled", jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "3 a result", []lmMessage{res("call_2", "settled")}, "", e.ans(answer{text: "Done."}))
 	m = e.newModel()
 	e.ok(m, "4 another conversation has another session", nil, recTask, e.ans(answer{text: "Hi."}))
 	e.golden("opencode")
@@ -786,7 +780,7 @@ func scenarioNoKey(e *env) {
 	e.key = ""
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "2 a result", []lmMessage{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
 	e.golden("nokey")
 }
 
@@ -802,17 +796,17 @@ func bigScreen(i int) string {
 func scenarioTrimStraddle(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
-	e.ok(m, "3 a result", []result{res("call_2", bigScreen(2), jpg)}, "", e.ans(answer{calls: []acall{
+	e.ok(m, "2 a result", []lmMessage{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "3 a result", []lmMessage{res("call_2", bigScreen(2), jpg)}, "", e.ans(answer{calls: []acall{
 		{id: "call_3", name: "phone_observe"}, {id: "call_3b", name: "phone_tap", args: `{"ref":1}`}}}))
-	e.ok(m, "4 two results, one with a screenshot", []result{res("call_3", bigScreen(3), jpg), res("call_3b", bigScreen(33))}, "",
+	e.ok(m, "4 two results, one with a screenshot", []lmMessage{res("call_3", bigScreen(3), jpg), res("call_3b", bigScreen(33))}, "",
 		e.ans(answer{calls: callsOf(4)}))
 	for i := 4; i <= 7; i++ {
 		a := answer{calls: callsOf(i + 1)}
 		if i == 7 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 	e.golden("trimstraddle")
 }
@@ -829,7 +823,7 @@ func scenarioTrimShared(e *env) {
 		if i == 7 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 	e.golden("trimshared")
 }
@@ -842,28 +836,28 @@ func scenarioTrimDropped(e *env) {
 	m := e.newModel()
 	e.attach(m, png)
 	e.ok(m, "1 the task with a picture", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "2 a result", []lmMessage{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
 	e.ok(m, "3 a result and a message, refused, then sent again without pictures",
-		[]result{res("call_2", bigScreen(2), jpg)}, "Keep it short.", refuse, e.ans(answer{calls: callsOf(3)}))
+		[]lmMessage{res("call_2", bigScreen(2), jpg)}, "Keep it short.", refuse, e.ans(answer{calls: callsOf(3)}))
 	for i := 3; i <= 8; i++ {
 		a := answer{calls: callsOf(i + 1)}
 		if i == 8 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, fmt.Sprintf("%d a result", i+1), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+		e.ok(m, fmt.Sprintf("%d a result", i+1), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 
 	m = e.newModel()
 	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	e.fails(m, "11 a result with a screenshot, refused, and the retry refused too",
-		[]result{res("call_1", bigScreen(1), jpg), res("call_1b", "settled", png)}, "", refuse, refuse)
+		[]lmMessage{res("call_1", bigScreen(1), jpg), res("call_1b", "settled", png)}, "", refuse, refuse)
 	e.ok(m, "12 continued: no pictures", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
 	for i := 2; i <= 7; i++ {
 		a := answer{calls: callsOf(i + 1)}
 		if i == 7 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, fmt.Sprintf("%d a result", i+11), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+		e.ok(m, fmt.Sprintf("%d a result", i+11), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 	e.golden("trimdropped")
 }
@@ -874,25 +868,25 @@ func scenarioFailTrim(e *env) {
 	bad := errReply(http.StatusUnauthorized, "invalid api key")
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "2 a result", []result{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "2 a result", []lmMessage{res("call_1", bigScreen(1), jpg)}, "", e.ans(answer{calls: callsOf(2)}))
 	e.fails(m, "3 results with screenshots, the request fails",
-		[]result{res("call_2", bigScreen(2), jpg), res("call_2b", bigScreen(22), png)}, "", bad)
+		[]lmMessage{res("call_2", bigScreen(2), jpg), res("call_2b", bigScreen(22), png)}, "", bad)
 	e.ok(m, "4 continued with a message", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(3)}))
 	for i := 3; i <= 6; i++ {
-		e.ok(m, fmt.Sprintf("%d a result", i+2), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(answer{calls: callsOf(i + 1)}))
+		e.ok(m, fmt.Sprintf("%d a result", i+2), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(answer{calls: callsOf(i + 1)}))
 	}
 
 	m = e.newModel()
 	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	e.fails(m, "11 results with screenshots, the request fails",
-		[]result{res("call_1", bigScreen(1), jpg), res("call_1b", bigScreen(11), jpg)}, "", bad)
-	e.ok(m, "12 continued with a result only", []result{fail("call_1c", "error: not_run\nThe task ended first.")}, "", e.ans(answer{calls: callsOf(2)}))
+		[]lmMessage{res("call_1", bigScreen(1), jpg), res("call_1b", bigScreen(11), jpg)}, "", bad)
+	e.ok(m, "12 continued with a result only", []lmMessage{fail("call_1c", "error: not_run\nThe task ended first.")}, "", e.ans(answer{calls: callsOf(2)}))
 	for i := 2; i <= 6; i++ {
 		a := answer{calls: callsOf(i + 1)}
 		if i == 6 {
 			a = answer{text: "That is all."}
 		}
-		e.ok(m, fmt.Sprintf("%d a result", i+11), []result{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
+		e.ok(m, fmt.Sprintf("%d a result", i+11), []lmMessage{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 	e.golden("failtrim")
 }
@@ -903,17 +897,17 @@ func scenarioFailTrim(e *env) {
 func scenarioRefusal(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	tr := e.ok(m, "2 a result; the model declines", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{refuse: true, text: "I can't help with that."}))
-	if !tr.refused {
+	tr := e.ok(m, "2 a result; the model declines", []lmMessage{res("call_1", "settled", jpg)}, "", e.ans(answer{refuse: true, text: "I can't help with that."}))
+	if !tr.Refused {
 		e.t.Error("the turn is not refused")
 	}
 	e.ok(m, "3 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
-	e.ok(m, "4 a result", []result{res("call_2", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "4 a result", []lmMessage{res("call_2", "settled")}, "", e.ans(answer{text: "Done."}))
 
 	m = e.newModel()
 	e.ok(m, "5 another conversation: the model declines the task", nil, recTask, e.ans(answer{refuse: true, text: "No."}))
 	e.ok(m, "6 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "7 a result", []result{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.ok(m, "7 a result", []lmMessage{res("call_1", "settled")}, "", e.ans(answer{text: "Done."}))
 	e.golden("refusal")
 }
 
@@ -925,7 +919,7 @@ func scenarioEmpty(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task; the answer is empty", nil, recTask, e.ans(answer{other: true}))
 	e.ok(m, "2 the nudge", nil, "Go on or finish.", e.ans(answer{calls: callsOf(1)}))
-	e.ok(m, "3 a result; the answer is empty", []result{res("call_1", "settled", jpg)}, "", e.ans(answer{other: true}))
+	e.ok(m, "3 a result; the answer is empty", []lmMessage{res("call_1", "settled", jpg)}, "", e.ans(answer{other: true}))
 	e.ok(m, "4 the nudge", nil, "Go on or finish.", e.ans(answer{other: true}))
 	e.ok(m, "5 a message of the person's", nil, "Do the other thing.", e.ans(answer{text: "Done."}))
 	e.golden("empty")
@@ -936,7 +930,7 @@ func scenarioEmpty(e *env) {
 func scenarioWindow(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
-	err := e.fails(m, "2 a result; the turn outgrew the context", []result{res("call_1", "settled")}, "",
+	err := e.fails(m, "2 a result; the turn outgrew the context", []lmMessage{res("call_1", "settled")}, "",
 		e.ans(answer{text: "Too much.", stop: "model_context_window_exceeded"}))
 	if !strings.Contains(err.Error(), "outgrew") {
 		e.t.Errorf("error: %v", err)
@@ -956,18 +950,18 @@ func scenarioChatFirstAfter(e *env) {
 	e.attach(m, png, jpg)
 	e.ok(m, "2 continued with pictures: Chat Completions refuses the tools, Responses answers with both messages", nil, "More words.",
 		refuse, responsesReply(answer{think: "r1", text: "On it.", calls: callsOf(1)}))
-	e.ok(m, "3 a result on Responses", []result{res("call_1", "ready", jpg)}, "Steer: be brief.",
+	e.ok(m, "3 a result on Responses", []lmMessage{res("call_1", "ready", jpg)}, "Steer: be brief.",
 		responsesReply(answer{calls: callsOf(2)}))
-	e.ok(m, "4 a result", []result{res("call_2", "ready")}, "", responsesReply(answer{calls: callsOf(3)}))
-	e.ok(m, "5 a result with a screenshot", []result{res("call_3", "ready", png)}, "", responsesReply(answer{text: "Done."}))
+	e.ok(m, "4 a result", []lmMessage{res("call_2", "ready")}, "", responsesReply(answer{calls: callsOf(3)}))
+	e.ok(m, "5 a result with a screenshot", []lmMessage{res("call_3", "ready", png)}, "", responsesReply(answer{text: "Done."}))
 
 	e.resetAPIs()
 	m = e.newModel()
 	e.ok(m, "6 a conversation that starts on Chat Completions", nil, "Third task.", chatReply(answer{calls: callsOf(1)}))
-	e.apis.setResponses(e.cfg)
-	e.ok(m, "7 the service learned Responses meanwhile: this conversation stays", []result{res("call_1", "ready", jpg)}, "",
+	e.apis.setResponses(e.cfg.llm())
+	e.ok(m, "7 the service learned Responses meanwhile: this conversation stays", []lmMessage{res("call_1", "ready", jpg)}, "",
 		chatReply(answer{calls: callsOf(2)}))
-	e.ok(m, "8 a result", []result{res("call_2", "ready")}, "", chatReply(answer{text: "Done."}))
+	e.ok(m, "8 a result", []lmMessage{res("call_2", "ready")}, "", chatReply(answer{text: "Done."}))
 	m = e.newModel()
 	e.ok(m, "9 the next conversation starts on Responses", nil, "Fourth task.", responsesReply(answer{text: "Hi."}))
 	e.golden("chatfirstafter")
@@ -992,7 +986,7 @@ func scenarioEscapes(e *env) {
 			`"usage":{"input_tokens":10,"output_tokens":5}}`}
 	}
 	e.ok(m, "1 the task; the answer has <, > and &", nil, "<task>Look & <think>.</task>", rp)
-	e.ok(m, "2 a result", []result{res("call_1", "settled <ok> & done", jpg)}, "", e.ans(answer{text: "<done/>"}))
+	e.ok(m, "2 a result", []lmMessage{res("call_1", "settled <ok> & done", jpg)}, "", e.ans(answer{text: "<done/>"}))
 	e.golden("escapes")
 }
 

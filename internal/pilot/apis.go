@@ -1,7 +1,6 @@
 package pilot
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,92 +24,15 @@ import (
 // Responses has not been run against a live key yet, so a model that
 // works on Chat Completions stays there.
 
-// usesResponses reports whether a conversation with the model of cfg
-// starts on the Responses API: a GPT-6 model at OpenAI's own address
-// (GPT-6 Astra and Luna, 6.1 Sol and 6.1 Terra), which OpenAI documents
-// as calling tools only through it, or on Chat Completions only without
-// reasoning.
-func usesResponses(cfg Config) bool {
-	if cfg.Provider != OpenAI || (cfg.BaseURL != "" && cfg.BaseURL != DefaultOpenAIURL) {
+// usesResponses reports whether a conversation with the model m starts on
+// the Responses API: a GPT-6 model at OpenAI's own address (GPT-6 Astra
+// and Luna, 6.1 Sol and 6.1 Terra), which OpenAI documents as calling tools
+// only through it, or on Chat Completions only without reasoning.
+func usesResponses(m lmModel) bool {
+	if m.Provider != OpenAI || (m.BaseURL != "" && m.BaseURL != DefaultOpenAIURL) {
 		return false
 	}
-	return strings.HasPrefix(strings.ToLower(cfg.Model), "gpt-6")
-}
-
-// newOpenAIModel starts a conversation with an OpenAI-compatible service:
-// on the Responses API for the models usesResponses names and for a
-// service and model apis remembers, else on Chat Completions, which moves
-// to Responses as the comment above says.
-func newOpenAIModel(cfg Config, key string, hc *http.Client, system string, tools []tool, apis *APIs) model {
-	if usesResponses(cfg) || apis.responses(cfg) {
-		return newResponses(cfg, key, hc, system, tools)
-	}
-	return &chatFirst{m: newOpenAI(cfg, key, hc, system, tools), chat: true,
-		cfg: cfg, key: key, hc: hc, system: system, tools: tools, apis: apis}
-}
-
-// chatFirst is a conversation on Chat Completions that moves to the
-// Responses API when Chat Completions refuses the model's tools and
-// points there, before any turn was answered.
-type chatFirst struct {
-	m    model
-	chat bool // m is Chat Completions and has answered no turn yet
-	cfg  Config
-	key  string
-	hc   *http.Client
-	// system and tools start the Responses conversation.
-	system string
-	tools  []tool
-	apis   *APIs
-	// texts and images are the person's turn the model has not answered,
-	// which Responses gets whole.
-	texts  []string
-	images []image
-}
-
-func (c *chatFirst) setKey(key string) {
-	c.key = key
-	c.m.setKey(key)
-}
-
-func (c *chatFirst) attach(images []image) {
-	if a, ok := c.m.(attacher); ok {
-		a.attach(images)
-	}
-	if c.chat {
-		c.images = append(c.images, images...)
-	}
-}
-
-func (c *chatFirst) send(ctx context.Context, results []result, text string) (*turn, error) {
-	if !c.chat {
-		return c.m.send(ctx, results, text)
-	}
-	if text != "" {
-		c.texts = append(c.texts, text)
-	}
-	t, err := c.m.send(ctx, results, text)
-	if err == nil {
-		c.chat, c.texts, c.images = false, nil, nil
-		return t, nil
-	}
-	if !needsResponses(err) || len(results) > 0 {
-		return nil, err
-	}
-	r := newResponses(c.cfg, c.key, c.hc, c.system, c.tools)
-	r.attach(c.images)
-	t, rerr := r.send(ctx, nil, strings.Join(c.texts, "\n\n"))
-	switch {
-	case rerr == nil:
-		c.m, c.chat, c.texts, c.images = r, false, nil, nil
-		c.apis.setResponses(c.cfg)
-		return t, nil
-	case noEndpoint(rerr):
-		// No Responses API at this address: what Chat Completions said
-		// is what the person can act on.
-		return nil, err
-	}
-	return nil, rerr
+	return strings.HasPrefix(strings.ToLower(m.Name), "gpt-6")
 }
 
 // needsResponses reports whether Chat Completions refused a request
@@ -207,32 +129,32 @@ type apisFile struct {
 // file is read when first needed.
 func OpenAPIs(path string) *APIs { return &APIs{path: path} }
 
-func choiceOf(cfg Config) apiChoice {
-	return apiChoice{Service: cfg.Service, BaseURL: cfg.BaseURL, Model: cfg.Model}
+func choiceOf(m lmModel) apiChoice {
+	return apiChoice{Service: m.Service, BaseURL: m.BaseURL, Model: m.Name}
 }
 
-// responses reports whether the service and model of cfg use the
-// Responses API.
-func (a *APIs) responses(cfg Config) bool {
+// responses reports whether the service and model m use the Responses
+// API.
+func (a *APIs) responses(m lmModel) bool {
 	if a == nil {
 		return false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.load()
-	return slices.Contains(a.list, choiceOf(cfg))
+	return slices.Contains(a.list, choiceOf(m))
 }
 
-// setResponses remembers that the service and model of cfg use the
-// Responses API.
-func (a *APIs) setResponses(cfg Config) {
+// setResponses remembers that the service and model m use the Responses
+// API.
+func (a *APIs) setResponses(m lmModel) {
 	if a == nil {
 		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.load()
-	c := choiceOf(cfg)
+	c := choiceOf(m)
 	if slices.Contains(a.list, c) {
 		return
 	}

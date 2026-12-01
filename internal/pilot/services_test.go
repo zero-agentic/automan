@@ -65,7 +65,7 @@ func TestServices(t *testing.T) {
 		}
 		// A service's own table prices its models, not another's.
 		for _, m := range s.PricedModels {
-			if _, ok := priceOf(Config{Service: s.ID, Provider: s.API, Model: m}); !ok {
+			if _, ok := priceOf(lmModel{Service: s.ID, Provider: s.API, Name: m}); !ok {
 				t.Errorf("%s: %s listed as priced", s.ID, m)
 			}
 		}
@@ -128,11 +128,11 @@ func TestNormalizeService(t *testing.T) {
 func TestServicePrices(t *testing.T) {
 	cost := func(cfg Config, at time.Time) float64 {
 		t.Helper()
-		p, ok := priceOf(cfg)
+		p, ok := priceOf(cfg.llm())
 		if !ok {
 			t.Fatalf("%+v not priced", cfg)
 		}
-		return p.at(at).cost(usage{input: 1_000_000})
+		return p.at(at).cost(lmTokens{Input: 1_000_000})
 	}
 	ds := Config{Service: "deepseek", Provider: OpenAI, Model: "deepseek-flash"}
 	wed := time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC)
@@ -158,7 +158,7 @@ func TestServicePrices(t *testing.T) {
 		{Service: "glm-cn", Provider: OpenAI, Model: "glm-5.3-flash"},
 		{Service: "openrouter", Provider: OpenAI, Model: "anthropic/claude-sonnet-5.5"},
 	} {
-		if _, ok := priceOf(cfg); ok {
+		if _, ok := priceOf(cfg.llm()); ok {
 			t.Errorf("%s priced on %s", cfg.Model, cfg.Service)
 		}
 	}
@@ -282,11 +282,11 @@ func TestUsage(t *testing.T) {
 	u := OpenUsage(path)
 	day := time.Date(2026, 11, 13, 12, 0, 0, 0, time.Local)
 	opus := Config{Service: Anthropic, Model: "claude-opus-5-5"}
-	u.add(day, opus, usage{input: 1_000_000, output: 100_000})
-	u.add(day, opus, usage{input: 1_000_000})
-	u.add(day, Config{Service: "kimi-cn", Model: "kimi-k3"}, usage{input: 5_000_000})
-	u.add(day.AddDate(0, 0, -1), opus, usage{input: 10})
-	u.add(day, opus, usage{}) // nothing used: no request counted
+	u.add(day, opus, lmTokens{Input: 1_000_000, Output: 100_000})
+	u.add(day, opus, lmTokens{Input: 1_000_000})
+	u.add(day, Config{Service: "kimi-cn", Model: "kimi-k3"}, lmTokens{Input: 5_000_000})
+	u.add(day.AddDate(0, 0, -1), opus, lmTokens{Input: 10})
+	u.add(day, opus, lmTokens{}) // nothing used: no request counted
 	rows := u.Rows("")
 	if len(rows) != 3 {
 		t.Fatalf("%+v", rows)
@@ -323,7 +323,7 @@ func TestUsage(t *testing.T) {
 	}
 
 	// Old days go.
-	u.add(day.AddDate(0, 0, UsageKeepDays), opus, usage{input: 1})
+	u.add(day.AddDate(0, 0, UsageKeepDays), opus, lmTokens{Input: 1})
 	if got := u.Rows(""); len(got) != 1 {
 		t.Errorf("after %d days: %+v", UsageKeepDays, got)
 	}
@@ -334,7 +334,7 @@ func TestUsage(t *testing.T) {
 		t.Errorf("file after Clear: %v", err)
 	}
 	var none *Usage
-	none.add(day, opus, usage{input: 1})
+	none.add(day, opus, lmTokens{Input: 1})
 	if none.Rows("") != nil {
 		t.Error("a nil Usage counted")
 	}

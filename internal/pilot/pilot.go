@@ -129,8 +129,13 @@ func (c Config) KeyOptional() bool {
 // Priced reports whether Automan knows the model's prices, so that the
 // cost limit is in dollars; otherwise it is a budget of tokens.
 func (c Config) Priced() bool {
-	_, ok := priceOf(c)
+	_, ok := priceOf(c.llm())
 	return ok
+}
+
+// llm is the model of c.
+func (c Config) llm() lmModel {
+	return lmModel{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL}
 }
 
 // TokenLimit is the cost limit in tokens, for a model whose prices Automan
@@ -415,7 +420,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, read: map[string]bool{}, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
-	_, ru.st.Priced = priceOf(cfg)
+	_, ru.st.Priced = priceOf(cfg.llm())
 	r.runs[req.Device] = ru
 	if ru.st.By != "" {
 		r.keepLocked(ru)
@@ -437,12 +442,7 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 		ru.mu.Lock()
 		now := time.Now()
 		ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
-		ru.st.Continuable = ru.m != nil && ru.st.TaskID != ""
-		if ru.m != nil {
-			// The key stays no longer than the stretch; Continue asks
-			// for it again.
-			ru.m.setKey("")
-		}
+		ru.st.Continuable = ru.conv != nil && ru.st.TaskID != ""
 		ru.changedLocked()
 		ru.mu.Unlock()
 		r.notify()
@@ -759,9 +759,8 @@ type run struct {
 	// the answers to the calls of the model's last turn that never ran,
 	// for its next request, and carryGuide the guides and notes that were
 	// to follow them.
-	m          model
-	tools      []tool
-	carry      []result
+	conv       *conversation
+	carry      []lmMessage
 	carryGuide string
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
@@ -890,7 +889,7 @@ var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": tru
 // work runs the task, or its next stretch after Continue, to its end.
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
-	cfg, device, task, taskID, m, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.m, ru.st.Scheduled
+	cfg, device, task, taskID, conv, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.conv, ru.st.Scheduled
 	attended := ru.attended
 	ru.attended = ""
 	ru.mu.Unlock()
@@ -958,9 +957,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 	}()
 
-	tools := ru.tools
+	var tools []lmTool
+	if conv != nil {
+		tools = conv.tools
+	}
 	memory := !cfg.NoMemory && ru.r.opt.Memories != nil
-	if m == nil {
+	if conv == nil {
 		list, err := cs.ListTools(ctx, nil)
 		if err != nil {
 			return ru.ended(ctx, cs, err)
@@ -974,7 +976,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				b, _ := json.Marshal(t.InputSchema)
 				json.Unmarshal(b, &s)
 			}
-			tools = append(tools, tool{name: t.Name, description: t.Description, schema: s})
+			tools = append(tools, lmTool{Name: t.Name, Description: t.Description, Schema: s})
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
@@ -1026,13 +1028,10 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 
 	var text string
-	if m == nil {
-		m, err = newModel(cfg, key, ru.r.opt.HTTPClient, systemPrompt(cfg, memory)+scheduledPrompt(sch), tools, ru.r.opt.APIs)
-		if err != nil {
-			return ru.end(cs, Error, err.Error())
-		}
+	if conv == nil {
+		conv = &conversation{model: cfg.llm(), system: systemPrompt(cfg, memory) + scheduledPrompt(sch), tools: tools, session: lmNewSession()}
 		ru.mu.Lock()
-		ru.m, ru.tools = m, tools
+		ru.conv = conv
 		ru.mu.Unlock()
 		// The notes are those the person keeps as the task starts, and go
 		// once: those about an app with its first screen (notesFor), the
@@ -1056,11 +1055,8 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				text += "\n\n" + agentNotes
 			}
 		}
-		if a, ok := m.(attacher); ok && len(ru.req.Extra.Images) > 0 {
-			a.attach(ru.req.Extra.images())
-		}
+		conv.pending = ru.req.Extra.images()
 	} else {
-		m.setKey(key)
 		// Guides and notes the last stretch had no request left to send,
 		// then those of the screen now, if the task has not had them.
 		ru.mu.Lock()
@@ -1073,12 +1069,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		text = joinText(joinText(text, ru.guideFor(res.text)), carried)
 	}
-	return ru.loop(ctx, cs, m, tools, key, text)
+	return ru.loop(ctx, cs, conv, key, text)
 }
 
 // loop asks the model and calls its tools until the task ends. text is the
 // first request's message; the person's messages go with each request.
-func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools []tool, key, text string) (End, string) {
+func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, conv *conversation, key, text string) (End, string) {
 	cfg := ru.status().Config
 	ru.mu.Lock()
 	results := ru.carry
@@ -1086,7 +1082,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 	ru.mu.Unlock()
 	// rest are the calls of the model's last turn without an answer: when
 	// the task ends before they run, they get one with the next request.
-	var rest []call
+	var rest []lmCall
 	// guide are the guides and notes of the screens of the last turn
 	// (guideFor), which go after their results as Automan's own text: not a
 	// tool's result, so they stay when old results are cleared. They are
@@ -1094,7 +1090,7 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 	// for go with the next stretch's first.
 	var guide []string
 	defer func() {
-		carry := append([]result(nil), results...)
+		carry := append([]lmMessage(nil), results...)
 		for _, c := range rest {
 			carry = append(carry, notRun(c))
 		}
@@ -1114,34 +1110,34 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 		}
 		// The model request gets only the task's remaining time.
 		mctx, mcancel := ru.budget(ctx)
-		t, err := m.send(mctx, results, text)
+		t, err := conv.send(mctx, ru.r.opt.HTTPClient, ru.r.opt.APIs, key, results, text)
 		mcancel()
 		// The results and the text, with the guides and notes in it, are in
 		// the conversation now even when the request failed: a continued
 		// task's next request adds to it.
 		results, text, guide = nil, "", nil
-		if t != nil {
-			ru.count(t.usage, cfg)
+		if t != nil && (err == nil || t.Tokens != (lmTokens{})) {
+			ru.count(t.Tokens, cfg)
 		}
 		if end := ru.limit(); ctx.Err() == nil && end == TimeLimit {
 			return ru.end(cs, end, "")
 		}
 		if err != nil {
-			return ru.ended(ctx, cs, redact(err, key))
+			return ru.ended(ctx, cs, err)
 		}
-		if t.refused {
+		if t.Refused {
 			return ru.end(cs, Refused, "")
 		}
 		ru.mu.Lock()
-		ru.note = noteOf(t.text)
+		ru.note = noteOf(t.Message.Text)
 		ru.mu.Unlock()
-		if len(t.calls) == 0 {
+		if len(t.Message.Calls) == 0 {
 			if ru.hasPending() {
 				// The person wrote meanwhile: their words are the answer.
 				continue
 			}
 			if nudged {
-				return ru.end(cs, Failed, strings.TrimSpace(t.text))
+				return ru.end(cs, Failed, strings.TrimSpace(t.Message.Text))
 			}
 			// It wrote to the person, who cannot answer: once, ask it to
 			// go on or finish.
@@ -1149,33 +1145,33 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 			text = nudge
 			continue
 		}
-		for i, c := range t.calls {
-			rest = t.calls[i:]
+		for i, c := range t.Message.Calls {
+			rest = t.Message.Calls[i:]
 			switch {
-			case c.name == finishName:
+			case c.Name == finishName:
 				return ru.finish(ctx, cs, c)
-			case c.bad != "":
-				results = append(results, result{id: c.id, text: "error: invalid_argument\n" + c.bad, isError: true})
+			case c.Bad != "":
+				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: invalid_argument\n" + c.Bad, IsError: true})
 				continue
-			case leftOut[c.name] || !has(tools, c.name):
-				results = append(results, result{id: c.id, text: "error: unknown_tool\nThere is no tool " + c.name + ".", isError: true})
+			case leftOut[c.Name] || !has(conv.tools, c.Name):
+				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: unknown_tool\nThere is no tool " + c.Name + ".", IsError: true})
 				continue
-			case c.name == rememberName:
+			case c.Name == rememberName:
 				// Not a step: it changes nothing on the phone.
 				r := ru.remember(c)
-				results = append(results, result{id: c.id, text: r, isError: strings.HasPrefix(r, "error: ")})
+				results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: r, IsError: strings.HasPrefix(r, "error: ")})
 				continue
 			}
 			if end := ru.limit(); end != Running {
 				return ru.end(cs, end, "")
 			}
 			ru.update(func(s *Status) { s.Steps++ })
-			res := ru.call(ctx, cs, c.name, c.args)
+			res := ru.call(ctx, cs, c.Name, c.Args)
 			ru.logStep(c, res)
 			if ctx.Err() != nil || res.status == "stopped" {
 				return ru.stoppedEnd()
 			}
-			results = append(results, result{id: c.id, text: res.text, images: res.images, isError: res.isError})
+			results = append(results, lmMessage{Role: lmRoleTool, CallID: c.ID, Text: res.text, Images: res.images, IsError: res.isError})
 			if g := ru.guideFor(res.text); g != "" {
 				guide = append(guide, g)
 			}
@@ -1187,12 +1183,12 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 
 // notRun is the answer to a call of the model's that never ran because the
 // task ended first, sent if the person continues the task.
-func notRun(c call) result {
-	if c.name == finishName {
-		return result{id: c.id, text: "settled\nThe task ended here."}
+func notRun(c lmCall) lmMessage {
+	if c.Name == finishName {
+		return lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "settled\nThe task ended here."}
 	}
-	return result{id: c.id, text: "error: not_run\nThe task ended before this call finished, so it may not have run. " +
-		"Look at the screen before you do anything else.", isError: true}
+	return lmMessage{Role: lmRoleTool, CallID: c.ID, Text: "error: not_run\nThe task ended before this call finished, so it may not have run. " +
+		"Look at the screen before you do anything else.", IsError: true}
 }
 
 // ended ends the task after err, or as stopped when the person stopped it.
@@ -1208,16 +1204,16 @@ func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End
 }
 
 // finish ends the task with the model's own outcome and summary.
-func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c call) (End, string) {
-	outcome, _ := c.args["outcome"].(string)
-	summary, _ := c.args["summary"].(string)
+func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c lmCall) (End, string) {
+	outcome, _ := c.Args["outcome"].(string)
+	summary, _ := c.Args["summary"].(string)
 	summary = strings.TrimSpace(summary)
 	end := Failed
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
 		end = Done
 	}
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
-		met, _ := c.args[conditionMet].(bool)
+		met, _ := c.Args[conditionMet].(bool)
 		ru.update(func(s *Status) { s.Met = &met })
 	}
 	res := ru.call(ctx, cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
@@ -1273,11 +1269,11 @@ func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc)
 // know.
 const tokensPerDollar = 1_000_000
 
-func (ru *run) count(u usage, cfg Config) {
+func (ru *run) count(u lmTokens, cfg Config) {
 	ru.r.opt.Usage.add(time.Now(), cfg, u)
 	ru.update(func(s *Status) {
-		s.Tokens += u.input + u.output + u.cacheRead + u.cacheWrite
-		if p, ok := priceOf(cfg); ok {
+		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
+		if p, ok := priceOf(cfg.llm()); ok {
 			s.Cost += p.at(time.Now()).cost(u)
 		}
 	})
@@ -1286,7 +1282,7 @@ func (ru *run) count(u usage, cfg Config) {
 // phoneResult is a tool's result as the model gets it, with its status.
 type phoneResult struct {
 	text       string
-	images     []image
+	images     []lmImage
 	isError    bool
 	status     string // settled, approval_pending, …, or the error's code
 	approvalID string
@@ -1353,7 +1349,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 		case *sdk.TextContent:
 			texts = append(texts, c.Text)
 		case *sdk.ImageContent:
-			p.images = append(p.images, image{data: c.Data, mime: c.MIMEType})
+			p.images = append(p.images, lmImage{Data: c.Data, MIME: c.MIMEType})
 		}
 	}
 	p.text = strings.Join(texts, "\n")
@@ -1372,9 +1368,9 @@ func parse(res *sdk.CallToolResult) phoneResult {
 	return p
 }
 
-func has(tools []tool, name string) bool {
+func has(tools []lmTool, name string) bool {
 	for _, t := range tools {
-		if t.name == name {
+		if t.Name == name {
 			return true
 		}
 	}
@@ -1388,20 +1384,6 @@ func oneLine(s string) string {
 		s = string(r[:119]) + "…"
 	}
 	return s
-}
-
-// redact keeps the API key out of an error, should the API repeat it.
-func redact(err error, key string) error {
-	if key == "" || !strings.Contains(err.Error(), key) {
-		return err
-	}
-	var ae *apiError
-	if errors.As(err, &ae) {
-		c := *ae
-		c.message = strings.ReplaceAll(c.message, key, "…")
-		return &c
-	}
-	return errors.New(strings.ReplaceAll(err.Error(), key, "…"))
 }
 
 // Describe is the line, in English, Automan gives a task it ends itself.

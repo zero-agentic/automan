@@ -763,8 +763,17 @@ func TestCustomAnthropicAddress(t *testing.T) {
 func TestFallbacksOnlyWhereSupported(t *testing.T) {
 	for model, want := range map[string]bool{"claude-opus-5-5": true, "claude-opus-5": true, "claude-fable-5-2": true,
 		"claude-sonnet-5-5": true, "claude-fable-5-1": true, "claude-sonnet-5": false, "claude-haiku-5-5": false, "claude-opus-5-5-20261101": true} {
-		c := newClaude(Config{Model: model}.Normalize(), testKey, http.DefaultClient, "s", nil)
-		got := len(c.betas) == 2
+		var betas string
+		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			betas = r.Header.Get("Anthropic-Beta")
+			return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
+				Body: io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`))}, nil
+		})}
+		c := newTestConv(Config{Model: model}.Normalize(), testKey, hc, "s", nil, nil)
+		if _, err := c.send(context.Background(), nil, "hi"); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Contains(betas, "server-side-fallback")
 		if got != want {
 			t.Errorf("%s: fallbacks %v, want %v", model, got, want)
 		}
@@ -868,7 +877,8 @@ func TestOpenCodeSession(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))}, nil
 	})}
-	o := newOpenAI(Config{Provider: OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}, "k", hc, "sys", nil)
+	cfg := Config{Provider: OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
+	o := newTestConv(cfg, "k", hc, "sys", nil, nil)
 	for range 2 {
 		if _, err := o.send(context.Background(), nil, "hi"); err != nil {
 			t.Fatal(err)
@@ -877,11 +887,11 @@ func TestOpenCodeSession(t *testing.T) {
 	if len(got) != 2 || got[0] == "" || got[0] != got[1] {
 		t.Fatalf("sessions %q", got)
 	}
-	if o2 := newOpenAI(Config{Provider: OpenAI, Model: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}, "k", hc, "sys", nil); o2.session == o.session {
+	if o2 := newTestConv(cfg, "k", hc, "sys", nil, nil); o2.session == o.session {
 		t.Fatal("two tasks share a session")
 	}
 	got = nil
-	o = newOpenAI(Config{Provider: OpenAI, Model: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil)
+	o = newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
 	if _, err := o.send(context.Background(), nil, "hi"); err != nil || len(got) != 1 || got[0] != "" {
 		t.Fatalf("err %v, sessions %q", err, got)
 	}
@@ -903,12 +913,12 @@ func TestOpenAIExtraContent(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
-	o := newOpenAI(Config{Provider: OpenAI, Model: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil)
+	o := newTestConv(Config{Provider: OpenAI, Model: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
-	if err != nil || len(tn.calls) != 1 {
+	if err != nil || len(tn.Message.Calls) != 1 {
 		t.Fatalf("first turn: %+v, %v", tn, err)
 	}
-	if _, err := o.send(context.Background(), []result{{id: "c1", text: "apps"}}, ""); err != nil {
+	if _, err := o.send(context.Background(), []lmMessage{toolMsg("c1", "apps")}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(posts) != 2 || !strings.Contains(posts[1], `"extra_content":`+extra) {
@@ -938,14 +948,14 @@ func TestOpenAIImages(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newOpenAI(Config{Provider: OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil)
-	o.history = append(o.history, oaMessage{Role: "assistant", ToolCalls: []oaToolCall{{ID: "c1", Type: "function"}}})
-	tr, err := o.send(context.Background(), []result{{id: "c1", text: "settled", images: []image{{data: []byte{1, 2, 3}, mime: "image/jpeg"}}}}, "")
-	if err != nil || tr.text != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
+	o := newTestConv(Config{Provider: OpenAI, Model: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o.msgs = append(o.msgs, lmMessage{Role: lmRoleAssistant, Calls: []lmCall{{ID: "c1"}}, API: apiChat})
+	tr, err := o.send(context.Background(), []lmMessage{toolMsg("c1", "settled", lmImage{Data: []byte{1, 2, 3}, MIME: "image/jpeg"})}, "")
+	if err != nil || tr.Message.Text != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
 		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
 	}
-	o.history = append(o.history, oaMessage{Role: "assistant", ToolCalls: []oaToolCall{{ID: "c2", Type: "function"}}})
-	if _, err := o.send(context.Background(), []result{{id: "c2", text: "settled", images: []image{{data: []byte{1}}}}}, ""); err != nil || len(posts) != 3 {
+	o.msgs = append(o.msgs, lmMessage{Role: lmRoleAssistant, Calls: []lmCall{{ID: "c2"}}, API: apiChat})
+	if _, err := o.send(context.Background(), []lmMessage{toolMsg("c2", "settled", lmImage{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
 		t.Fatalf("err %v, posts %d", err, len(posts))
 	}
 }
@@ -963,11 +973,11 @@ func TestOpenAIRetries(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
 	}))
 	defer srv.Close()
-	o := newOpenAI(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil)
-	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.text != "ok" || n != 2 {
+	o := newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text != "ok" || n != 2 {
 		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
 	}
-	o = newOpenAI(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil)
+	o = newTestConv(Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		w.Write([]byte(`{"error":"no such model"}`))
@@ -979,56 +989,67 @@ func TestOpenAIRetries(t *testing.T) {
 
 func TestClearOld(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	c := newClaude(Config{Provider: Anthropic, Model: "glm-5", BaseURL: "http://example.invalid"}, "k", http.DefaultClient, "s", nil)
-	if !c.trim {
+	tools := func(n int) []lmMessage {
+		var msgs []lmMessage
+		for i := range n {
+			msgs = append(msgs, lmMessage{Role: lmRoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), lmMessage{Role: lmRoleUser})
+		}
+		return msgs
+	}
+	clearedOf := func(msgs []lmMessage) (out []int) {
+		for i, m := range msgs {
+			if m.Cleared {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
+
+	custom := lmModel{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
+	if !anthropicTrims(custom) {
 		t.Fatal("no trimming for a model of another maker")
 	}
-	for i := range 6 {
-		c.history = append(c.history, anthropicUser(result{id: strconv.Itoa(i), text: big}))
+	msgs := tools(6)
+	lmClearOld(custom, msgs, false)
+	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
+		t.Fatalf("cleared %v", got)
 	}
-	c.clearOld()
-	for i, m := range c.history {
-		got := m.Content[0].(*anToolResult).Content[0].(anText).Text
-		if (i == 0) != (got == cleared) {
-			t.Fatalf("result %d: %.20q", i, got)
-		}
-	}
-	if c := newClaude(Config{Provider: Anthropic, Model: "claude-opus-5-5", BaseURL: "http://example.invalid"}, "k", http.DefaultClient, "s", nil); c.trim {
+	if claude := (lmModel{Provider: Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}); anthropicTrims(claude) {
 		t.Fatal("a Claude model's history edited")
 	}
 
-	o := newOpenAI(Config{Provider: OpenAI, Model: "m"}, "k", http.DefaultClient, "s", nil)
-	for i := range 6 {
-		o.history = append(o.history, oaMessage{Role: "assistant"}, oaMessage{Role: "tool", ToolCallID: strconv.Itoa(i), Content: big})
+	// Chat Completions: all but the last five results, none before the
+	// size passes keepChars.
+	chat := lmModel{Provider: OpenAI, Name: "m"}
+	msgs = tools(6)
+	lmClearOld(chat, msgs, false)
+	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
+		t.Fatalf("cleared %v", got)
 	}
-	o.clearOld()
-	for i, m := range o.history {
-		if m.Role != "tool" {
-			continue
-		}
-		if (i == 2) != (m.Content == cleared) {
-			t.Fatalf("message %d: %.20q", i, m.Content)
-		}
+	msgs = tools(4)
+	lmClearOld(chat, msgs, false)
+	if got := clearedOf(msgs); len(got) != 0 {
+		t.Fatalf("cleared %v of 4 results", got)
 	}
 }
 
 func TestPrices(t *testing.T) {
 	for model, want := range map[string]float64{"claude-opus-5-5": 4, "claude-opus-5": 5, "claude-sonnet-5-5-20261001": 2, "claude-haiku-5-5": 0.10} {
 		// Per million tokens, counted on 10,000.
-		p, ok := priceOf(Config{Provider: Anthropic, Model: model})
-		if got := p.cost(usage{input: 10_000}) * 100; !ok || math.Abs(got-want) > 1e-9 {
+		p, ok := priceOf(lmModel{Provider: Anthropic, Name: model})
+		if got := p.cost(lmTokens{Input: 10_000}) * 100; !ok || math.Abs(got-want) > 1e-9 {
 			t.Errorf("%s: %v %v", model, got, ok)
 		}
 	}
 	// Haiku 5.5 costs 5 times as much once a prompt is over 100K tokens.
-	p, _ := priceOf(Config{Provider: Anthropic, Model: "claude-haiku-5-5"})
-	if got := p.cost(usage{input: 50_000, cacheRead: 60_000}); math.Abs(got-(50_000*0.50+60_000*0.05)/1e6) > 1e-9 {
+	p, _ := priceOf(lmModel{Provider: Anthropic, Name: "claude-haiku-5-5"})
+	if got := p.cost(lmTokens{Input: 50_000, CacheRead: 60_000}); math.Abs(got-(50_000*0.50+60_000*0.05)/1e6) > 1e-9 {
 		t.Errorf("Haiku 5.5 above 100K tokens: %v", got)
 	}
-	if _, ok := priceOf(Config{Provider: OpenAI, Model: "claude-opus-5-5"}); ok {
+	if _, ok := priceOf(lmModel{Provider: OpenAI, Name: "claude-opus-5-5"}); ok {
 		t.Error("priced over another API")
 	}
-	if _, ok := priceOf(Config{Provider: Anthropic, Model: "glm-5"}); ok {
+	if _, ok := priceOf(lmModel{Provider: Anthropic, Name: "glm-5"}); ok {
 		t.Error("priced an unknown model")
 	}
 }
@@ -1041,8 +1062,4 @@ func TestNormalize(t *testing.T) {
 	if c := (Config{}).Normalize(); c.Provider != Anthropic || c.Model != DefaultModel {
 		t.Fatalf("%+v", c)
 	}
-}
-
-func anthropicUser(r result) anMessage {
-	return anMessage{Role: "user", Content: []any{toolResult(r)}}
 }

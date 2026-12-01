@@ -10,30 +10,17 @@ import (
 	"strings"
 )
 
-// responses is a conversation over OpenAI's Responses API
-// (<base>/responses), which OpenAI's newer models need to call tools
-// (GPT-6 Astra, 6.1 Sol and 6.1 Terra). Automan keeps the history itself
-// and sends it whole each time, with store false, as it does on Chat
-// Completions: so old screens can leave it (clearOld) and nothing stays
-// on the service. Screenshots go in a message of the person's after the
-// tool results, as on Chat Completions.
+// The Responses API (<base>/responses), which OpenAI's newer models need
+// to call tools (GPT-6 Astra, 6.1 Sol and 6.1 Terra). Automan keeps the
+// history itself and sends it whole each time, with store false, as it
+// does on Chat Completions: so old screens can leave it (lmClearOld) and
+// nothing stays on the service. Screenshots go in a message of the person's
+// after the tool results, as on Chat Completions.
 //
 // The model's own output items go back as they came, without their ids:
 // a reasoning item carries its encrypted_content, which the API returns
 // by default, so the model keeps its reasoning between calls; one without
 // it is left out, as the service could not find it.
-type responses struct {
-	url      string
-	key      string
-	model    string
-	hc       *http.Client
-	system   string
-	tools    []rTool
-	history  []rItem
-	noImages bool    // the model took no images: send none
-	pending  []image // pictures for the person's next message (attach)
-	session  string  // x-opencode-session, as openAI's
-}
 
 type rTool struct {
 	Type        string         `json:"type"`
@@ -46,21 +33,19 @@ type rTool struct {
 	Strict bool `json:"strict"`
 }
 
-// rItem is an item of the Responses API's input: a message, a tool's
-// result, or an item of the model's output as it came (raw).
+// rItem is an item of the Responses API's input: a message or a tool's
+// result; the model's own items go back as they came.
 type rItem struct {
 	Type    string `json:"type,omitempty"`
 	Role    string `json:"role,omitempty"`
 	Content any    `json:"content,omitempty"` // a string or []rPart
 	CallID  string `json:"call_id,omitempty"`
 	Output  string `json:"output,omitempty"`
-	raw     json.RawMessage
 }
 
+// MarshalJSON escapes <, > and & in the item, as it always did: the
+// requests Automan sends to Responses must not change.
 func (it rItem) MarshalJSON() ([]byte, error) {
-	if it.raw != nil {
-		return it.raw, nil
-	}
 	type plain rItem
 	return json.Marshal(plain(it))
 }
@@ -104,87 +89,28 @@ type rResponse struct {
 	} `json:"usage"`
 }
 
-func newResponses(cfg Config, key string, hc *http.Client, system string, tools []tool) *responses {
-	base := cfg.BaseURL
-	if base == "" {
-		base = DefaultOpenAIURL
-	}
-	r := &responses{url: base + "/responses", key: key, model: cfg.Model, hc: hc, system: system}
-	if isOpenCode(base) {
-		r.session = newSessionID()
-	}
-	for _, t := range tools {
-		r.tools = append(r.tools, rTool{Type: "function", Name: t.name, Description: t.description, Parameters: parameters(t.schema)})
-	}
-	return r
-}
-
-func (r *responses) setKey(key string) { r.key = key }
-
-func (r *responses) attach(images []image) { r.pending = append(r.pending, images...) }
-
-func rImageParts(images []image) []rPart {
+func rImageParts(images []lmImage) []rPart {
 	var out []rPart
 	for _, im := range images {
-		mime := im.mime
+		mime := im.MIME
 		if mime == "" {
 			mime = "image/jpeg"
 		}
 		out = append(out, rPart{Type: "input_image",
-			ImageURL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.data)})
+			ImageURL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.Data)})
 	}
 	return out
 }
 
-func (r *responses) send(ctx context.Context, results []result, text string) (*turn, error) {
-	var images []rPart
-	for _, res := range results {
-		content := res.text
-		if res.isError && !strings.HasPrefix(content, "error") {
-			content = "error: " + content
-		}
-		if content == "" {
-			content = "ok" // output is required
-		}
-		r.history = append(r.history, rItem{Type: "function_call_output", CallID: res.id, Output: content})
-		images = append(images, rImageParts(res.images)...)
-	}
-	var shared []rPart
-	if text != "" {
-		shared = rImageParts(r.pending)
-		r.pending = nil
-	}
-	if r.noImages {
-		images, shared = nil, nil
-	}
-	switch {
-	case len(shared) > 0:
-		parts := append(shared, rPart{Type: "input_text", Text: text})
-		if len(images) > 0 {
-			parts = append(append([]rPart{{Type: "input_text", Text: shotLabel}}, images...), parts...)
-		}
-		images = append(images, shared...)
-		r.history = append(r.history, rItem{Role: "user", Content: parts})
-	case len(images) > 0:
-		parts := append([]rPart{{Type: "input_text", Text: shotLabel}}, images...)
-		if text != "" {
-			parts = append(parts, rPart{Type: "input_text", Text: text})
-		}
-		r.history = append(r.history, rItem{Role: "user", Content: parts})
-	case text != "":
-		r.history = append(r.history, rItem{Role: "user", Content: text})
-	}
-	r.clearOld()
-
-	resp, err := r.post(ctx)
-	var ae *apiError
-	if len(images) > 0 && errors.As(err, &ae) && ae.status == http.StatusBadRequest && !toolsRefused(ae.message) {
-		// Likely a model that takes no images: the screens' text will do.
-		r.noImages = true
-		r.dropImages()
-		resp, err = r.post(ctx)
-	}
+// sendResponses sends the conversation over the Responses API.
+func sendResponses(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r lmRequest) (*rResponse, bool, error) {
+		return postResponses(ctx, hc, r)
+	})
 	if err != nil {
+		if noImages {
+			return &lmTurn{NoImages: true}, err
+		}
 		return nil, err
 	}
 	if resp.Status == "failed" {
@@ -192,20 +118,21 @@ func (r *responses) send(ctx context.Context, results []result, text string) (*t
 		if resp.Error != nil && resp.Error.Message != "" {
 			msg += ": " + resp.Error.Message
 		}
-		return nil, errors.New(msg)
+		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	t := &turn{usage: usage{
-		input:     max(0, resp.Usage.InputTokens-cached),
-		output:    resp.Usage.OutputTokens,
-		cacheRead: cached,
+	t := &lmTurn{NoImages: noImages, Tokens: lmTokens{
+		Input:     max(0, resp.Usage.InputTokens-cached),
+		Output:    resp.Usage.OutputTokens,
+		CacheRead: cached,
 	}}
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
-		t.refused = true
+		t.Refused = true
 		return t, nil
 	}
 	var texts []string
-	var items []rItem
+	items := []json.RawMessage{}
+	msg := lmMessage{Role: lmRoleAssistant, API: apiResponses}
 	for _, raw := range resp.Output {
 		var o rOutput
 		if json.Unmarshal(raw, &o) != nil {
@@ -216,21 +143,21 @@ func (r *responses) send(ctx context.Context, results []result, text string) (*t
 			for _, p := range o.Content {
 				switch p.Type {
 				case "refusal":
-					t.refused = true
+					t.Refused = true
 				case "output_text":
 					texts = append(texts, p.Text)
 				}
 			}
 		case "function_call":
-			cl := call{id: o.CallID, name: o.Name}
+			cl := lmCall{ID: o.CallID, Name: o.Name}
 			args := strings.TrimSpace(o.Arguments)
 			if args == "" {
 				args = "{}"
 			}
-			if err := json.Unmarshal([]byte(args), &cl.args); err != nil {
-				cl.bad = "The arguments are not a JSON object: " + err.Error()
+			if err := json.Unmarshal([]byte(args), &cl.Args); err != nil {
+				cl.Bad = "The arguments are not a JSON object: " + err.Error()
 			}
-			t.calls = append(t.calls, cl)
+			msg.Calls = append(msg.Calls, cl)
 		case "reasoning":
 			if o.EncryptedContent == "" {
 				continue // without it, the service could not find the item
@@ -238,16 +165,23 @@ func (r *responses) send(ctx context.Context, results []result, text string) (*t
 		default:
 			continue // an item of a tool Automan does not offer
 		}
-		items = append(items, rItem{raw: withoutID(raw, o.Type)})
+		items = append(items, withoutID(raw, o.Type))
 	}
-	if t.refused {
+	if t.Refused {
 		return t, nil
 	}
-	t.text = strings.Join(texts, "")
+	msg.Text = strings.Join(texts, "")
 	if len(resp.Output) == 0 {
-		return nil, errors.New("the API answered with no message")
+		return failed(noImages, errors.New("the API answered with no message"))
 	}
-	r.history = append(r.history, items...)
+	// A turn with no items is kept too, as an empty one: the conversation
+	// stays on this API.
+	raw, err := marshal(items)
+	if err != nil {
+		return failed(noImages, err)
+	}
+	msg.Raw = raw
+	t.Message = msg
 	return t, nil
 }
 
@@ -270,102 +204,115 @@ func withoutID(raw json.RawMessage, typ string) json.RawMessage {
 	return b
 }
 
-// post sends the conversation.
-func (r *responses) post(ctx context.Context) (*rResponse, error) {
+// postResponses sends the conversation of r; pictures says it carried
+// some.
+func postResponses(ctx context.Context, hc *http.Client, r lmRequest) (resp *rResponse, pictures bool, err error) {
+	input, pictures := responsesInput(r)
+	var tools []rTool
+	for _, t := range r.Tools {
+		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Schema)})
+	}
 	body, err := marshal(map[string]any{
-		"model":        r.model,
-		"instructions": r.system,
-		"input":        r.history,
-		"tools":        r.tools,
+		"model":        r.Model.Name,
+		"instructions": r.System,
+		"input":        input,
+		"tools":        tools,
 		"tool_choice":  "auto",
 		"store":        false,
 	})
 	if err != nil {
-		return nil, err
+		return nil, pictures, err
 	}
-	h := http.Header{}
-	if r.key != "" {
-		h.Set("Authorization", "Bearer "+r.key)
+	base := r.Model.BaseURL
+	if base == "" {
+		base = DefaultOpenAIURL
 	}
-	if r.session != "" {
-		h.Set("x-opencode-session", r.session)
-	}
-	data, err := post(ctx, r.hc, r.url, h, body)
+	data, err := post(ctx, hc, base+"/responses", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {
-		return nil, err
+		return nil, pictures, err
 	}
-	var resp rResponse
-	if err := json.Unmarshal(data, &resp); err != nil {
-		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
+	var out rResponse
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, pictures, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
-	return &resp, nil
+	return &out, pictures, nil
 }
 
-// dropImages takes the screenshots out of the history.
-func (r *responses) dropImages() {
-	for i := range r.history {
-		parts, ok := r.history[i].Content.([]rPart)
-		if !ok {
-			continue
-		}
-		var texts []string
-		pictures := false
-		for _, p := range parts {
-			if p.Type == "input_text" && p.Text != shotLabel {
-				texts = append(texts, p.Text)
-			}
-			pictures = pictures || p.Type == "input_image"
-		}
-		if len(texts) == 0 {
-			texts = []string{"[The screenshot could not be sent: this model takes no images.]"}
-		} else if pictures {
-			texts = append(texts, "[The pictures could not be sent: this model takes no images.]")
-		}
-		r.history[i].Content = strings.Join(texts, "\n")
+// toolOutput is a tool message's output as Responses takes it: its text,
+// with the error's prefix, and "ok" for an empty one, which it needs.
+func toolOutput(m lmMessage) string {
+	if m.Cleared {
+		return cleared
 	}
+	content := m.Text
+	if m.IsError && !strings.HasPrefix(content, "error") {
+		content = "error: " + content
+	}
+	if content == "" {
+		content = "ok" // output is required
+	}
+	return content
 }
 
-// clearOld clears old tool results and screenshots once the history grows
-// past keepChars, as openAI's does.
-func (r *responses) clearOld() {
-	var outs []int
-	size := 0
-	for i, it := range r.history {
-		switch {
-		case it.Type == "function_call_output":
-			outs = append(outs, i)
-			size += len(it.Output)
+// responsesInput is the input of a request; pictures says whether it sends
+// any of this send's.
+func responsesInput(r lmRequest) (out []any, pictures bool) {
+	last := lastAssistant(r.Messages)
+	for _, u := range wireUnits(r.Messages) {
+		switch u.role {
+		case lmRoleAssistant:
+			out = append(out, responsesAssistant(r.Messages[u.i])...)
+		case lmRoleTool:
+			m := r.Messages[u.i]
+			out = append(out, rItem{Type: "function_call_output", CallID: m.CallID, Output: toolOutput(m)})
 		default:
-			if parts, ok := it.Content.([]rPart); ok {
-				for _, p := range parts {
-					if p.Type == "input_image" {
-						size += imageChars
-					}
-				}
+			w, ok := wireUserOf(r.Messages, u, r.NoImages)
+			if !ok {
+				continue
 			}
-		}
-	}
-	if size <= keepChars || len(outs) <= keepResults {
-		return
-	}
-	keep := outs[len(outs)-keepResults]
-	for i := range r.history[:keep] {
-		it := &r.history[i]
-		if it.Type == "function_call_output" {
-			it.Output = cleared
-			continue
-		}
-		parts, ok := it.Content.([]rPart)
-		if !ok {
-			continue
-		}
-		var texts []string
-		for _, p := range parts {
-			if p.Type == "input_text" && p.Text != shotLabel {
-				texts = append(texts, p.Text)
+			pictures = pictures || w.parts && u.i > last
+			if !w.parts {
+				out = append(out, rItem{Role: "user", Content: w.text})
+				continue
 			}
+			var parts []rPart
+			if len(w.run) > 0 {
+				parts = append(parts, rPart{Type: "input_text", Text: shotLabel})
+				parts = append(parts, rImageParts(w.run)...)
+			}
+			parts = append(parts, rImageParts(w.shared)...)
+			if w.text != "" {
+				parts = append(parts, rPart{Type: "input_text", Text: w.text})
+			}
+			out = append(out, rItem{Role: "user", Content: parts})
 		}
-		texts = append(texts, cleared)
-		it.Content = strings.Join(texts, "\n")
 	}
+	return out, pictures
+}
+
+// responsesAssistant are the items of the model's turn as the request
+// sends them back: as they came, or, for a message that has none, built
+// from its text and calls.
+func responsesAssistant(m lmMessage) []any {
+	var items []json.RawMessage
+	if len(m.Raw) > 0 && json.Unmarshal(m.Raw, &items) == nil {
+		out := make([]any, len(items))
+		for i, it := range items {
+			out[i] = it
+		}
+		return out
+	}
+	var out []any
+	if m.Text != "" {
+		out = append(out, map[string]any{"type": "message", "role": "assistant",
+			"content": []any{map[string]any{"type": "output_text", "text": m.Text}}})
+	}
+	for _, c := range m.Calls {
+		args, _ := marshal(c.Args)
+		if c.Args == nil {
+			args = []byte("{}")
+		}
+		out = append(out, map[string]any{"type": "function_call", "call_id": c.ID, "name": c.Name, "arguments": string(args)})
+	}
+	return out
 }

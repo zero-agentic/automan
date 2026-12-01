@@ -13,26 +13,12 @@ import (
 	"strings"
 )
 
-// openAI is a conversation over an OpenAI-compatible Chat Completions
-// API (responses.go has the Responses API, apis.go which one a
-// conversation uses). Many services speak it; Automan uses only what they share: tools as
-// functions, tool_choice auto, and screenshots as images in a message of
-// the person's after the tool results (a tool message holds only text).
-// A service that takes no images gets the screens' text alone.
-type openAI struct {
-	url      string
-	key      string
-	model    string
-	hc       *http.Client
-	tools    []oaTool
-	history  []oaMessage
-	noImages bool    // the model took no images: send none
-	pending  []image // pictures for the person's next message (attach)
-	// session names the conversation to services that ask for it in a
-	// header (OpenCode Go refuses requests without x-opencode-session);
-	// empty for the others.
-	session string
-}
+// A conversation over an OpenAI-compatible Chat Completions API
+// (responses.go has the Responses API, apis.go which one a conversation
+// uses). Many services speak it; Automan uses only what they share: tools
+// as functions, tool_choice auto, and screenshots as images in a message
+// of the person's after the tool results (a tool message holds only
+// text). A service that takes no images gets the screens' text alone.
 
 // shotLabel starts the message that carries a turn's screenshots.
 const shotLabel = "The screenshot from the call above."
@@ -98,25 +84,6 @@ type oaResponse struct {
 	} `json:"usage"`
 }
 
-func newOpenAI(cfg Config, key string, hc *http.Client, system string, tools []tool) *openAI {
-	base := cfg.BaseURL
-	if base == "" {
-		base = DefaultOpenAIURL
-	}
-	o := &openAI{url: base + "/chat/completions", key: key, model: cfg.Model, hc: hc}
-	if isOpenCode(base) {
-		o.session = newSessionID()
-	}
-	for _, t := range tools {
-		var ot oaTool
-		ot.Type = "function"
-		ot.Function.Name, ot.Function.Description, ot.Function.Parameters = t.name, t.description, parameters(t.schema)
-		o.tools = append(o.tools, ot)
-	}
-	o.history = []oaMessage{{Role: "system", Content: system}}
-	return o
-}
-
 // isOpenCode reports whether base is one of OpenCode's services, which
 // want every request of a conversation to carry the same
 // x-opencode-session.
@@ -129,8 +96,9 @@ func isOpenCode(base string) bool {
 	return h == "opencode.ai" || strings.HasSuffix(h, ".opencode.ai")
 }
 
-// newSessionID is a random ID for one task's conversation.
-func newSessionID() string {
+// lmNewSession is a random ID for one task's conversation, for
+// lmRequest.Session.
+func lmNewSession() string {
 	var b [16]byte
 	rand.Read(b[:])
 	return "automan-" + hex.EncodeToString(b[:])
@@ -154,213 +122,187 @@ func parameters(s map[string]any) map[string]any {
 	return p
 }
 
-func (o *openAI) setKey(key string) { o.key = key }
-
-// attach keeps pictures the person shared for their next message, before
-// its text.
-func (o *openAI) attach(images []image) { o.pending = append(o.pending, images...) }
-
-func imageParts(images []image) []oaPart {
+func imageParts(images []lmImage) []oaPart {
 	var out []oaPart
 	for _, im := range images {
-		mime := im.mime
+		mime := im.MIME
 		if mime == "" {
 			mime = "image/jpeg"
 		}
 		out = append(out, oaPart{Type: "image_url", ImageURL: &oaImageURL{
-			URL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.data)}})
+			URL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.Data)}})
 	}
 	return out
 }
 
-func (o *openAI) send(ctx context.Context, results []result, text string) (*turn, error) {
-	var images []oaPart
-	for _, r := range results {
-		content := r.text
-		if r.isError && !strings.HasPrefix(content, "error") {
-			content = "error: " + content
-		}
-		o.history = append(o.history, oaMessage{Role: "tool", ToolCallID: r.id, Content: content})
-		images = append(images, imageParts(r.images)...)
-	}
-	var shared []oaPart // pictures the person shared, with their text
-	if text != "" {
-		shared = imageParts(o.pending)
-		o.pending = nil
-	}
-	if o.noImages {
-		images, shared = nil, nil
-	}
-	switch {
-	case len(shared) > 0:
-		// The person's message, with the pictures they shared, after
-		// any screenshots of the calls above.
-		parts := append(shared, oaPart{Type: "text", Text: text})
-		if len(images) > 0 {
-			parts = append(append([]oaPart{{Type: "text", Text: shotLabel}}, images...), parts...)
-		}
-		images = append(images, shared...)
-		o.history = append(o.history, oaMessage{Role: "user", Content: parts})
-	case len(images) > 0:
-		parts := append([]oaPart{{Type: "text", Text: shotLabel}}, images...)
-		if text != "" {
-			parts = append(parts, oaPart{Type: "text", Text: text})
-		}
-		o.history = append(o.history, oaMessage{Role: "user", Content: parts})
-	case text != "":
-		o.history = append(o.history, oaMessage{Role: "user", Content: text})
-	}
-	o.clearOld()
-
-	resp, err := o.post(ctx)
-	var ae *apiError
-	if len(images) > 0 && errors.As(err, &ae) && ae.status == http.StatusBadRequest && !toolsRefused(ae.message) {
-		// Likely a model that takes no images: the screens' text will do.
-		o.noImages = true
-		o.dropImages()
-		resp, err = o.post(ctx)
-	}
+// sendChat sends the conversation over Chat Completions.
+func sendChat(ctx context.Context, hc *http.Client, r lmRequest) (*lmTurn, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r lmRequest) (*oaResponse, bool, error) {
+		return postChat(ctx, hc, r)
+	})
 	if err != nil {
+		if noImages {
+			return &lmTurn{NoImages: true}, err
+		}
 		return nil, err
 	}
 	if len(resp.Choices) == 0 {
-		return nil, errors.New("the API answered with no message")
+		return failed(noImages, errors.New("the API answered with no message"))
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	t := &turn{usage: usage{
-		input:     max(0, resp.Usage.PromptTokens-cached),
-		output:    resp.Usage.CompletionTokens,
-		cacheRead: cached,
+	t := &lmTurn{NoImages: noImages, Tokens: lmTokens{
+		Input:     max(0, resp.Usage.PromptTokens-cached),
+		Output:    resp.Usage.CompletionTokens,
+		CacheRead: cached,
 	}}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
-		t.refused = true
+		t.Refused = true
 		return t, nil
 	}
 	var content string
 	if len(ch.Message.Content) > 0 {
 		json.Unmarshal(ch.Message.Content, &content) // a string; anything else is left out
 	}
-	t.text = content
 	m := oaMessage{Role: "assistant", ToolCalls: ch.Message.ToolCalls, ReasoningContent: ch.Message.ReasoningContent}
 	if content != "" {
 		m.Content = content
 	}
+	msg := lmMessage{Role: lmRoleAssistant, Text: content, API: apiChat}
 	for i := range m.ToolCalls {
 		if m.ToolCalls[i].Type == "" {
 			m.ToolCalls[i].Type = "function"
 		}
 		tc := m.ToolCalls[i]
-		cl := call{id: tc.ID, name: tc.Function.Name}
+		cl := lmCall{ID: tc.ID, Name: tc.Function.Name}
 		args := strings.TrimSpace(tc.Function.Arguments)
 		if args == "" {
 			args = "{}"
 		}
-		if err := json.Unmarshal([]byte(args), &cl.args); err != nil {
-			cl.bad = "The arguments are not a JSON object: " + err.Error()
+		if err := json.Unmarshal([]byte(args), &cl.Args); err != nil {
+			cl.Bad = "The arguments are not a JSON object: " + err.Error()
 		}
-		t.calls = append(t.calls, cl)
+		msg.Calls = append(msg.Calls, cl)
 	}
-	o.history = append(o.history, m)
+	raw, err := marshal(m)
+	if err != nil {
+		return failed(noImages, err)
+	}
+	msg.Raw = raw
+	t.Message = msg
 	return t, nil
 }
 
-// post sends the conversation.
-func (o *openAI) post(ctx context.Context) (*oaResponse, error) {
+// postChat sends the conversation of r; pictures says it carried some.
+func postChat(ctx context.Context, hc *http.Client, r lmRequest) (resp *oaResponse, pictures bool, err error) {
+	msgs, pictures := chatMessages(r)
+	var tools []oaTool
+	for _, t := range r.Tools {
+		var ot oaTool
+		ot.Type = "function"
+		ot.Function.Name, ot.Function.Description, ot.Function.Parameters = t.Name, t.Description, parameters(t.Schema)
+		tools = append(tools, ot)
+	}
 	body, err := marshal(map[string]any{
-		"model":       o.model,
-		"messages":    o.history,
-		"tools":       o.tools,
+		"model":       r.Model.Name,
+		"messages":    msgs,
+		"tools":       tools,
 		"tool_choice": "auto",
 	})
 	if err != nil {
-		return nil, err
+		return nil, pictures, err
 	}
-	h := http.Header{}
-	if o.key != "" { // a local server may need none
-		h.Set("Authorization", "Bearer "+o.key)
+	base := r.Model.BaseURL
+	if base == "" {
+		base = DefaultOpenAIURL
 	}
-	if o.session != "" {
-		h.Set("x-opencode-session", o.session)
-	}
-	data, err := post(ctx, o.hc, o.url, h, body)
+	data, err := post(ctx, hc, base+"/chat/completions", openAIHeader(r.Key, r.Session, base), body)
 	if err != nil {
-		return nil, err
+		return nil, pictures, err
 	}
-	var r oaResponse
-	if err := json.Unmarshal(data, &r); err != nil {
-		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
+	var out oaResponse
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, pictures, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
-	return &r, nil
+	return &out, pictures, nil
 }
 
-// dropImages takes the screenshots out of the history.
-func (o *openAI) dropImages() {
-	for i := range o.history {
-		parts, ok := o.history[i].Content.([]oaPart)
-		if !ok {
-			continue
-		}
-		var texts []string
-		pictures := false
-		for _, p := range parts {
-			if p.Type == "text" && p.Text != shotLabel {
-				texts = append(texts, p.Text)
-			}
-			pictures = pictures || p.Type == "image_url"
-		}
-		if len(texts) == 0 {
-			texts = []string{"[The screenshot could not be sent: this model takes no images.]"}
-		} else if pictures {
-			texts = append(texts, "[The pictures could not be sent: this model takes no images.]")
-		}
-		o.history[i].Content = strings.Join(texts, "\n")
+// openAIHeader is what a request to an OpenAI-compatible service carries
+// besides its body: the key, which a local server may need none of, and
+// the session, for the services that ask for it.
+func openAIHeader(key, session, base string) http.Header {
+	h := http.Header{}
+	if key != "" {
+		h.Set("Authorization", "Bearer "+key)
 	}
+	if session != "" && isOpenCode(base) {
+		h.Set("x-opencode-session", session)
+	}
+	return h
 }
 
-// clearOld clears old tool results and screenshots once the history grows
-// past keepChars.
-func (o *openAI) clearOld() {
-	var tools []int
-	size := 0
-	for i, m := range o.history {
-		switch c := m.Content.(type) {
-		case string:
-			if m.Role == "tool" {
-				tools = append(tools, i)
-				size += len(c)
+// chatMessages are the messages of a request, the system prompt first;
+// pictures says whether the request sends any of this send's.
+func chatMessages(r lmRequest) (out []any, pictures bool) {
+	out = []any{oaMessage{Role: "system", Content: r.System}}
+	last := lastAssistant(r.Messages)
+	for _, u := range wireUnits(r.Messages) {
+		switch u.role {
+		case lmRoleAssistant:
+			out = append(out, chatAssistant(r.Messages[u.i]))
+		case lmRoleTool:
+			m := r.Messages[u.i]
+			content := m.Text
+			if m.Cleared {
+				content = cleared
+			} else if m.IsError && !strings.HasPrefix(content, "error") {
+				content = "error: " + content
 			}
-		case []oaPart:
-			for _, p := range c {
-				if p.ImageURL != nil {
-					size += imageChars
-				}
+			out = append(out, oaMessage{Role: "tool", ToolCallID: m.CallID, Content: content})
+		default:
+			w, ok := wireUserOf(r.Messages, u, r.NoImages)
+			if !ok {
+				continue
 			}
+			pictures = pictures || w.parts && u.i > last
+			if !w.parts {
+				out = append(out, oaMessage{Role: "user", Content: w.text})
+				continue
+			}
+			var parts []oaPart
+			if len(w.run) > 0 {
+				parts = append(parts, oaPart{Type: "text", Text: shotLabel})
+				parts = append(parts, imageParts(w.run)...)
+			}
+			parts = append(parts, imageParts(w.shared)...)
+			if w.text != "" {
+				parts = append(parts, oaPart{Type: "text", Text: w.text})
+			}
+			out = append(out, oaMessage{Role: "user", Content: parts})
 		}
 	}
-	if size <= keepChars {
-		return
+	return out, pictures
+}
+
+// chatAssistant is the model's turn as the request sends it back: its
+// message as it came, or, for one that has none, built from its text and
+// calls.
+func chatAssistant(m lmMessage) any {
+	if len(m.Raw) > 0 {
+		return m.Raw
 	}
-	if len(tools) <= keepResults {
-		return
+	am := oaMessage{Role: "assistant"}
+	if m.Text != "" {
+		am.Content = m.Text
 	}
-	keep := tools[len(tools)-keepResults]
-	for i := range o.history[:keep] {
-		m := &o.history[i]
-		switch c := m.Content.(type) {
-		case string:
-			if m.Role == "tool" {
-				m.Content = cleared
-			}
-		case []oaPart:
-			var texts []string
-			for _, p := range c {
-				if p.Type == "text" && p.Text != shotLabel {
-					texts = append(texts, p.Text)
-				}
-			}
-			texts = append(texts, cleared)
-			m.Content = strings.Join(texts, "\n")
+	for _, c := range m.Calls {
+		args, _ := marshal(c.Args)
+		if c.Args == nil {
+			args = []byte("{}")
 		}
+		tc := oaToolCall{ID: c.ID, Type: "function"}
+		tc.Function.Name, tc.Function.Arguments = c.Name, string(args)
+		am.ToolCalls = append(am.ToolCalls, tc)
 	}
+	return am
 }

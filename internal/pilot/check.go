@@ -50,10 +50,10 @@ const (
 const checkWait = 45 * time.Second
 
 // checkTool is the one tool a check offers.
-var checkTool = tool{
-	name:        "ready",
-	description: "Say that you are ready.",
-	schema: map[string]any{
+var checkTool = lmTool{
+	Name:        "ready",
+	Description: "Say that you are ready.",
+	Schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"word": map[string]any{"type": "string", "description": "The word ready."},
@@ -76,8 +76,8 @@ func Check(ctx context.Context, cfg Config, key string, hc *http.Client) CheckRe
 	return r
 }
 
-// check is Check, with what the request used. apis is as newModel's.
-func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *APIs) (CheckResult, usage) {
+// check is Check, with what the request used. apis is as lmSend's.
+func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *APIs) (CheckResult, lmTokens) {
 	start := time.Now()
 	cfg = cfg.Normalize()
 	key = strings.TrimSpace(key)
@@ -88,27 +88,24 @@ func check(ctx context.Context, cfg Config, key string, hc *http.Client, apis *A
 	}
 	switch {
 	case cfg.Model == "":
-		return done(CheckResult{Problem: CheckNoModel}), usage{}
+		return done(CheckResult{Problem: CheckNoModel}), lmTokens{}
 	case key == "" && !cfg.KeyOptional():
-		return done(CheckResult{Problem: CheckNoKey}), usage{}
+		return done(CheckResult{Problem: CheckNoKey}), lmTokens{}
 	}
 	if hc == nil {
 		hc = http.DefaultClient
 	}
 	ctx, cancel := context.WithTimeout(ctx, checkWait)
 	defer cancel()
-	m, err := newModel(cfg, key, hc, checkSystem, []tool{checkTool}, apis)
+	t, err := lmSend(ctx, hc, apis, lmRequest{Model: cfg.llm(), Key: key, System: checkSystem, Tools: []lmTool{checkTool},
+		Messages: []lmMessage{{Role: lmRoleUser, Text: checkText}}, Session: lmNewSession()})
 	if err != nil {
-		return done(CheckResult{Problem: CheckRejected, Detail: err.Error()}), usage{}
+		return done(checkError(err)), lmTokens{}
 	}
-	t, err := m.send(ctx, nil, checkText)
-	if err != nil {
-		return done(checkError(redact(err, key))), usage{}
+	if len(t.Message.Calls) == 0 {
+		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text))}), t.Tokens
 	}
-	if len(t.calls) == 0 {
-		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.text))}), t.usage
-	}
-	return done(CheckResult{}), t.usage
+	return done(CheckResult{}), t.Tokens
 }
 
 // checkError is the problem of a failed request.

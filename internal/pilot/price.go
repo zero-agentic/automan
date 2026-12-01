@@ -101,15 +101,15 @@ func deepseekPeak(t time.Time) bool {
 	return h >= 1 && h < 4 || h >= 6 && h < 10
 }
 
-// priceTable is the price table of the service of cfg, if Automan has one.
-func priceTable(cfg Config) map[string]price {
-	if t, ok := servicePrices[cfg.Service]; ok {
+// priceTable is the price table of the service of m, if Automan has one.
+func priceTable(m lmModel) map[string]price {
+	if t, ok := servicePrices[m.Service]; ok {
 		return t
 	}
-	if cfg.Provider != Anthropic {
+	if m.Provider != Anthropic {
 		return nil
 	}
-	if s, ok := lookup(cfg.Service); ok && !s.Custom && s.ID != Anthropic {
+	if s, ok := lookup(m.Service); ok && !s.Custom && s.ID != Anthropic {
 		// Another service that speaks the Messages API sets its own
 		// prices.
 		return nil
@@ -117,14 +117,14 @@ func priceTable(cfg Config) map[string]price {
 	return prices
 }
 
-// priceOf returns the prices of the model of cfg, if Automan knows them:
-// for Claude models on the Messages API, and for the models of the
-// services in servicePrices.
-func priceOf(cfg Config) (price, bool) {
-	t := priceTable(cfg)
+// priceOf returns the prices of the model m, if Automan knows them: for
+// Claude models on the Messages API, and for the models of the services in
+// servicePrices.
+func priceOf(m lmModel) (price, bool) {
+	t := priceTable(m)
 	best := ""
 	for name := range t {
-		if strings.HasPrefix(cfg.Model, name) && len(name) > len(best) {
+		if strings.HasPrefix(m.Name, name) && len(name) > len(best) {
 			best = name
 		}
 	}
@@ -137,7 +137,7 @@ func priceOf(cfg Config) (price, bool) {
 // pricedModels are the starts of the model names whose prices Automan knows
 // on s (Service.PricedModels).
 func pricedModels(s Service) []string {
-	t := priceTable(Config{Service: s.ID, Provider: s.API})
+	t := priceTable(lmModel{Service: s.ID, Provider: s.API})
 	return slices.Sorted(maps.Keys(t))
 }
 
@@ -153,10 +153,10 @@ func (p price) at(t time.Time) price {
 }
 
 // cost is what a request cost, in US dollars.
-func (p price) cost(u usage) float64 {
-	if p.long != nil && u.input+u.cacheRead+u.cacheWrite > p.longPrompt {
+func (p price) cost(u lmTokens) float64 {
+	if p.long != nil && u.Input+u.CacheRead+u.CacheWrite > p.longPrompt {
 		p = *p.long
 	}
-	return (float64(u.input)*p.input + float64(u.output)*p.output +
-		float64(u.cacheRead)*p.cacheRead + float64(u.cacheWrite)*p.cacheWrite) / 1e6
+	return (float64(u.Input)*p.input + float64(u.Output)*p.output +
+		float64(u.CacheRead)*p.cacheRead + float64(u.CacheWrite)*p.cacheWrite) / 1e6
 }

@@ -62,8 +62,8 @@ type usageFile struct {
 }
 
 // add counts a request's usage at t.
-func (u *Usage) add(t time.Time, cfg Config, us usage) {
-	if u == nil || us == (usage{}) {
+func (u *Usage) add(t time.Time, cfg Config, us lmTokens) {
+	if u == nil || us == (lmTokens{}) {
 		return
 	}
 	cfg = cfg.Normalize()
@@ -83,14 +83,14 @@ func (u *Usage) add(t time.Time, cfg Config, us usage) {
 	}
 	r := &u.rows[i]
 	r.Requests++
-	r.Input += us.input
-	r.Output += us.output
-	r.CacheRead += us.cacheRead
-	r.CacheWrite += us.cacheWrite
-	if p, ok := priceOf(cfg); ok {
+	r.Input += us.Input
+	r.Output += us.Output
+	r.CacheRead += us.CacheRead
+	r.CacheWrite += us.CacheWrite
+	if p, ok := priceOf(cfg.llm()); ok {
 		r.Cost += p.at(t).cost(us)
 	} else {
-		r.Unpriced += us.input + us.output + us.cacheRead + us.cacheWrite
+		r.Unpriced += us.Input + us.Output + us.CacheRead + us.CacheWrite
 	}
 	u.prune(t)
 	u.save()
