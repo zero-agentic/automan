@@ -93,7 +93,7 @@ func TestStaleRefTypeIsMasked(t *testing.T) {
 		if st.Tool == "phone_type" && strings.Contains(st.Text+st.Args, leakPassword) {
 			t.Errorf("live step %s: %q · %s", st.Tool, st.Text, st.Args)
 		}
-		if st.Text == "Failed: Typed “"+secretMask+"”" {
+		if st.Text == "Failed: Typed “"+SecretMask+"”" {
 			failed++
 		}
 	}
@@ -192,7 +192,7 @@ func TestTypedSecretsAreNeverKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer(t, g, AllowOnce, func(n NeedView) {
-		if strings.Contains(n.Title+n.Detail, leakPassword) || !strings.Contains(n.Detail, secretMask) {
+		if strings.Contains(n.Title+n.Detail, leakPassword) || !strings.Contains(n.Detail, SecretMask) {
 			t.Errorf("the card shows the password: %q · %q", n.Title, n.Detail)
 		}
 	})
@@ -254,7 +254,7 @@ func TestTypedSecretsAreNeverKept(t *testing.T) {
 	var masked, email, keys int
 	for _, st := range steps {
 		leaks("live step "+st.Tool, st.Text+"\n"+st.Args)
-		if strings.Contains(st.Text, "Typed “"+secretMask+"”") {
+		if strings.Contains(st.Text, "Typed “"+SecretMask+"”") {
 			masked++
 		}
 		if strings.Contains(st.Text, "Typed “sam@example.com” into “Email”") {
@@ -411,7 +411,7 @@ func TestHideTyped(t *testing.T) {
 	if !strings.Contains(got, "Forgot it?") {
 		t.Errorf("hid OCR text outside the fields:\n%s", got)
 	}
-	if strings.Contains(got, leakCode) || !strings.Contains(got, `"Verification code, `+secretMask+`"`) || !strings.Contains(got, "sam@example.com") {
+	if strings.Contains(got, leakCode) || !strings.Contains(got, `"Verification code, `+SecretMask+`"`) || !strings.Contains(got, "sam@example.com") {
 		t.Fatalf("history's screen text:\n%s", got)
 	}
 	if !strings.Contains(body(s), leakCode) {
@@ -523,7 +523,7 @@ func TestBatchIntentIsMasked(t *testing.T) {
 	}
 	const (
 		withPassword = "Sign in with " + leakPassword
-		masked       = "Sign in with " + secretMask
+		masked       = "Sign in with " + SecretMask
 		mine         = "Sign in as sam@example.com"
 	)
 	obs := s.Observe(ctx, ObserveRequest{})
@@ -537,7 +537,7 @@ func TestBatchIntentIsMasked(t *testing.T) {
 	batch(withPassword, Action{Tool: "tap", Ref: ref(t, obs, "Next")}, Action{Tool: "type", Text: leakPassword},
 		Action{Tool: "key", Key: "enter"})
 
-	want := []string{masked, masked, "Done with " + secretMask, mine, mine, masked, masked, masked}
+	want := []string{masked, masked, "Done with " + SecretMask, mine, mine, masked, masked, masked}
 	check := func(where string, intents []string) {
 		t.Helper()
 		if len(intents) != len(want) {
@@ -637,7 +637,7 @@ func TestTypedCodeFieldIsNamedMasked(t *testing.T) {
 	if res := s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, obs, "Verification code"), Text: leakCode}); res.IsError() || res.Status == StatusBlocked {
 		t.Fatalf("code: %+v", res)
 	}
-	field := "Verification code, " + secretMask
+	field := "Verification code, " + SecretMask
 	obs = s.Observe(ctx, ObserveRequest{})
 	// The agent quotes the field as it read it; its own result keeps it so.
 	quoted := Call{Intent: "Tap Verification code, " + leakCode}
@@ -658,7 +658,7 @@ func TestTypedCodeFieldIsNamedMasked(t *testing.T) {
 	if res := s.Act(ctx, quoted, Action{Tool: "tap", Ref: ref(t, obs, "Verification code, "+leakCode)}); res.IsError() || res.Status == StatusBlocked {
 		t.Fatalf("asked tap: %+v", res)
 	}
-	if n, _ := card.Load().(NeedView); n.Title != "Tap “"+field+"”?" || strings.Contains(n.Detail, leakCode) || !strings.Contains(n.Detail, "Tap Verification code, "+secretMask) {
+	if n, _ := card.Load().(NeedView); n.Title != "Tap “"+field+"”?" || strings.Contains(n.Detail, leakCode) || !strings.Contains(n.Detail, "Tap Verification code, "+SecretMask) {
 		t.Errorf("the card: %q · %q", n.Title, n.Detail)
 	}
 

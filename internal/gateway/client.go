@@ -947,6 +947,25 @@ func (g *Gateway) DeleteTasks(ctx context.Context, ids []string) error {
 	return nil
 }
 
+// HasTask reports whether the gateway still has the task: it runs, ended
+// recently, or is in history. A task deleted or pruned is gone. It is for
+// what keeps records that point at tasks, such as the transcripts of Automan's
+// own agent, to learn which of their tasks are gone.
+func (g *Gateway) HasTask(ctx context.Context, id string) (bool, error) {
+	if id == "" {
+		return false, nil
+	}
+	g.mu.Lock()
+	has := slices.Contains(g.liveTasksLocked(), id) || slices.ContainsFunc(g.ended, func(t *task) bool { return t.id == id })
+	g.mu.Unlock()
+	if has || g.store == nil {
+		return has, nil
+	}
+	g.rec.flush() // a task that ended a moment ago may not be written yet
+	_, ok, err := g.store.Task(ctx, id)
+	return ok, err
+}
+
 // AgentView is an agent in Settings.
 type AgentView struct {
 	Name     string

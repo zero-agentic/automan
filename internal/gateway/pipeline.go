@@ -300,6 +300,18 @@ func argsJSON(m map[string]any) string {
 
 // Act runs one action through the pipeline.
 func (s *Session) Act(ctx context.Context, c Call, a Action) *Result {
+	res := s.act(ctx, c, a)
+	if s.agent.Pilot {
+		// A call that did not reach the pipeline's judgement (refused
+		// before the screen was read, or waiting for the person) is judged
+		// by its action alone.
+		markSecret(a, res)
+		keepResult(res)
+	}
+	return res
+}
+
+func (s *Session) act(ctx context.Context, c Call, a Action) *Result {
 	if res := a.check(); res != nil {
 		return res
 	}
@@ -310,7 +322,11 @@ func (s *Session) Act(ctx context.Context, c Call, a Action) *Result {
 	defer s.done(l)
 	ctx, cancel := s.g.callCtx(ctx, l)
 	defer cancel()
-	return s.g.finish(l, s.g.act(ctx, l, c, a))
+	res = s.g.act(ctx, l, c, a)
+	if s.agent.Pilot {
+		markSecret(a, res)
+	}
+	return s.g.finish(l, res)
 }
 
 // gate refuses a call the device cannot take now. Reads (action false) pass
@@ -432,7 +448,7 @@ func (g *Gateway) withCurrentScreen(l *lease, res *Result) *Result {
 
 func (g *Gateway) attachScreen(l *lease, res *Result, cur *screen.Screen) *Result {
 	sr := g.screenResult(l, cur, false)
-	res.Screen, res.Diff, res.Full = sr.Screen, sr.Diff, sr.Full
+	res.Screen, res.Diff, res.Full, res.kept = sr.Screen, sr.Diff, sr.Full, sr.kept
 	if res.Rule == "" && sr.Rule != "" && res.Status != StatusBlocked {
 		res.Message = strings.TrimSpace(res.Message + " " + sr.Message)
 	}
@@ -2706,6 +2722,9 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 		res.Full = true
 	} else {
 		res.Diff = lines
+	}
+	if l.session.agent.Pilot {
+		res.kept = g.keptView(raw, view, prev, res.Full)
 	}
 	if rule != "" {
 		res.Rule = rule

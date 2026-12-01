@@ -93,6 +93,9 @@ func (s *Session) ReadList(ctx context.Context, req ReadListRequest) *Result {
 		// Stop, pause and takeover end the call with nothing more for
 		// the agent, as phone_batch drops its finished steps' screens.
 		res.Scan = nil
+		if res.Kept != nil {
+			res.Kept.Scan = nil
+		}
 	}
 	return res
 }

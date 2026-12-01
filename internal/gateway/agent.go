@@ -139,6 +139,31 @@ type Result struct {
 	Switches   []SwitchView // phone_device
 	About      *PhoneAbout  // phone_device's read: the phone's model, system, battery and storage
 
+	// Secret and Kept are set only on results to Automan's own agent
+	// (AgentInfo.Pilot), which keeps a transcript of its conversation and
+	// must keep no more of a call than the history does (kept.go).
+	//
+	// Secret: the call typed, or may have typed, into a password or code
+	// field, or tapped an app's hidden passcode keypad: its arguments carry
+	// the text or the key, and the transcript keeps them as SecretMask.
+	Secret bool
+	// SecretSteps are, for phone_batch, the indexes of the steps (of the
+	// request's, not only those that ran) that are secret.
+	SecretSteps []int
+	// Kept is this result as the transcript may keep it: the screen with
+	// the text of password and code fields masked (hideTyped), no events,
+	// no screenshot, and no screen at all for an app the rules block that
+	// the person allowed for the task. A phone_batch's Kept holds each
+	// step's Kept.
+	Kept *Result
+
+	// kept is the screen part of Kept, set where the screen is read
+	// (screenResult) and put into Kept when the call ends (keepResult).
+	kept *keptScreen
+	// secretKnown: the pipeline judged whether the call is secret
+	// (recordStep, recordRefusal), so Secret is not a guess.
+	secretKnown bool
+
 	// outOfTime: the call's budget ran out before the screen could be
 	// read (outOfTimeBeforeAction, outOfTimeAfterAction).
 	outOfTime bool
@@ -522,20 +547,27 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	}
 	if ended && by == OutcomePaused {
 		ran := r.Status == StatusSettled || r.Status == StatusUncertain
+		secret, steps, known := r.Secret, r.SecretSteps, r.secretKnown
 		r = pausedResult(name)
+		r.Secret, r.SecretSteps, r.secretKnown = secret, steps, known
 		if ran {
 			r.Message += " The last action may have happened before the pause."
 		}
 	}
 	if ended && by == OutcomeStopped && r.Status != StatusStopped {
 		ran := r.Status == StatusSettled || r.Status == StatusUncertain
+		secret, steps, known := r.Secret, r.SecretSteps, r.secretKnown
 		r = statusResult(StatusStopped, "The person pressed Stop; the lease is gone. End the task.")
+		r.Secret, r.SecretSteps, r.secretKnown = secret, steps, known
 		if ran {
 			r.Message += " The last action may have happened before the stop."
 		}
 	}
 	if r.Device == "" {
 		r.Device, r.DeviceName = l.dev.id, name
+	}
+	if l.session.agent.Pilot {
+		keepResult(r)
 	}
 	return r
 }
@@ -2232,6 +2264,20 @@ func (g *Gateway) readBack(ctx context.Context, l *lease) (*screen.Screen, error
 // them would bury the step's note under their results, as a launch of
 // another app did in the field report of 2026-11-26.
 func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
+	res := s.batch(ctx, req)
+	if s.agent.Pilot {
+		if len(res.Steps) == 0 && res.SecretSteps == nil {
+			// Refused before any step ran.
+			if res.SecretSteps = batchSecretSteps(req.Steps, nil); len(res.SecretSteps) > 0 {
+				res.Secret = true
+			}
+		}
+		keepResult(res)
+	}
+	return res
+}
+
+func (s *Session) batch(ctx context.Context, req BatchRequest) *Result {
 	if len(req.Steps) == 0 {
 		return errResult(ErrInvalidArgument, "steps is empty.")
 	}
@@ -2274,7 +2320,11 @@ func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 		}
 		c.Intent = scrubSecrets(c.Intent, secrets)
 		start := time.Now()
-		r := g.finish(l, g.act(ctx, l, c, a))
+		r := g.act(ctx, l, c, a)
+		if s.agent.Pilot {
+			markSecret(a, r)
+		}
+		r = g.finish(l, r)
 		longest = max(longest, time.Since(start))
 		out.Steps = append(out.Steps, r)
 		if r.IsError() || r.Status != StatusSettled || r.unchanged {
@@ -2284,6 +2334,11 @@ func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 	last := out.Steps[len(out.Steps)-1]
 	out.Status, out.Error, out.ApprovalID, out.Rule, out.Note = last.Status, last.Error, last.ApprovalID, last.Rule, last.Note
 	out.Screen = last.Screen
+	if s.agent.Pilot {
+		if out.SecretSteps = batchSecretSteps(req.Steps, out.Steps); len(out.SecretSteps) > 0 {
+			out.Secret = true
+		}
+	}
 	n, total := len(out.Steps), len(req.Steps)
 	switch {
 	case outOfTime:

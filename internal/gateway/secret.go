@@ -26,13 +26,16 @@ import (
 //     cover such fields where they show text (credentialPlaces).
 //
 // The agent's own result keeps the screen as it reads, field included: the
-// agent gave the text, and checks the field with it. Screen recordings show
+// agent gave the text, and checks the field with it. For Automan's own
+// agent, which keeps a transcript of its conversation, the result also
+// carries what the history would keep (Result.Kept, kept.go). Screen recordings show
 // the screen as the phone drew it, as for one-time codes (codes.go): they
 // stay on this computer and reach an agent only when the person allows it.
 
-// secretMask stands for the text typed into a password or code field: of
-// one length, whatever the text's.
-const secretMask = history.SecretMask
+// SecretMask stands for the text typed into a password or code field: of
+// one length, whatever the text's. Automan's own agent keeps it in place of
+// such text too (Result.Kept).
+const SecretMask = history.SecretMask
 
 // secretKey stands for the key tapped on an app's hidden passcode keypad.
 const secretKey = "•"
@@ -40,7 +43,7 @@ const secretKey = "•"
 // hideSecret returns a with the text it types masked.
 func hideSecret(a Action) Action {
 	if a.Tool == "type" && a.Text != "" {
-		a.Text = secretMask
+		a.Text = SecretMask
 	}
 	if a.Tool == "tap" {
 		// Which key of the passcode keypad.
@@ -74,7 +77,7 @@ func scrubSecret(s, secret string) string {
 	if s == "" || len([]rune(secret)) < 3 {
 		return s
 	}
-	return strings.ReplaceAll(s, secret, secretMask)
+	return strings.ReplaceAll(s, secret, SecretMask)
 }
 
 // typedSecret reports whether e is a text field that holds a password or
@@ -112,7 +115,7 @@ func hideTyped(s *screen.Screen) *screen.Screen {
 		}
 		m := &out.Elements[i]
 		m.Label = maskContent(m.Label, m.Content)
-		m.Content = secretMask
+		m.Content = SecretMask
 		// OCR reads the field's pixels too, and a line it misread is an
 		// element of its own.
 		for j := range out.Elements {
@@ -121,7 +124,7 @@ func hideTyped(s *screen.Screen) *screen.Screen {
 				continue
 			}
 			if o.Label = scrubSecret(o.Label, e.Content); e.Bounds.Contains(o.Bounds.Center()) {
-				o.Label = secretMask
+				o.Label = SecretMask
 			}
 		}
 	}
@@ -135,12 +138,12 @@ func hideTyped(s *screen.Screen) *screen.Screen {
 // after the field's name) with the mask.
 func maskContent(label, content string) string {
 	if label == content {
-		return secretMask
+		return SecretMask
 	}
 	if rest, ok := strings.CutSuffix(label, content); ok {
-		return rest + secretMask
+		return rest + SecretMask
 	}
-	return strings.ReplaceAll(label, content, secretMask)
+	return strings.ReplaceAll(label, content, SecretMask)
 }
 
 // credentialPlaces returns where reads show password and code fields with

@@ -115,6 +115,9 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 			st.Text += "\n" + exemptedLine(p)
 		}
 	}
+	if l.session.agent.Pilot {
+		res.Secret, res.secretKnown = p != nil && p.secret, true
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if step >= 0 {
@@ -149,6 +152,9 @@ func (g *Gateway) recordRefusal(l *lease, c Call, a Action, p *prep, res *Result
 	st := StepView{Text: text, Tool: "phone_" + a.Tool, Args: sa.args(sc), Status: status, At: time.Now()}
 	if p.target != nil && !(p.secret && a.Tool == "tap") {
 		st.Target = p.target.Bounds
+	}
+	if l.session.agent.Pilot {
+		res.Secret, res.secretKnown = p.secret, true
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()

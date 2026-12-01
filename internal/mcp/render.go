@@ -26,7 +26,33 @@ func render(res *gateway.Result) *sdk.CallToolResult {
 			out.Content = append(out.Content, &sdk.ImageContent{Data: buf.Bytes(), MIMEType: "image/jpeg"})
 		}
 	}
+	if res.Kept != nil {
+		out.Meta = keptMeta(res)
+	}
 	return out
+}
+
+// MetaKey is the key under the result's _meta that holds what Automan's own
+// agent keeps of a call (KeptMeta): its in-memory session gets it, no other
+// session does.
+const MetaKey = "automan"
+
+// KeptMeta is the value under MetaKey: the result's text as the transcript
+// may keep it (gateway.Result.Kept), whether the call's arguments are secret
+// (they carry text typed into a password or code field, or a key of a
+// passcode keypad) and, for phone_batch, which of its steps are, by index in
+// the call's steps.
+type KeptMeta struct {
+	Kept        string `json:"kept"`
+	Secret      bool   `json:"secret,omitempty"`
+	SecretSteps []int  `json:"secret_steps,omitempty"`
+}
+
+func keptMeta(res *gateway.Result) sdk.Meta {
+	var b strings.Builder
+	writeResult(&b, res.Kept, "")
+	m := KeptMeta{Kept: strings.TrimRight(b.String(), "\n"), Secret: res.Secret, SecretSteps: res.SecretSteps}
+	return sdk.Meta{MetaKey: m}
 }
 
 // StatusLine is the first line of a result.
