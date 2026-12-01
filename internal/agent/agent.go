@@ -1,0 +1,170 @@
+// Package agent is the loop of an agent that talks to a model and calls its
+// tools: the model's turns, the tools' results, the person's messages that
+// arrive while it works, the limits, and the order in which these reach the
+// model. It knows nothing of phones, MCP, gateways or files: what makes an
+// agent a phone operator (the system prompt, the tools, the guides) is the
+// caller's (internal/harness), and what is kept of a conversation is the
+// caller's too (internal/transcript, fed by Subscribe). It imports the
+// standard library and internal/llm only.
+//
+// An Agent keeps two views of one conversation. The log (Messages) is
+// what happened, as the person reads it: every message has an id, a kind
+// and a sender. The wire is what the model is given (llm.Message), in the
+// order the APIs need: the results of the model's calls, then one user
+// message that Config.Compose makes of everything sent with them. The
+// loop owns the wire, so that llm.ClearOld, llm.DropImages and
+// llm.Turn.Replace, which change messages and never take a flag back,
+// keep working on one slice for the life of the agent.
+//
+// Per Run (a "stretch": the first one, or each Continue of a task) the
+// limits start anew.
+package agent
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// TokensPerDollar is the cost budget of a model whose prices llm does not
+// know (llm.Model.Priced is false): Limits.Cost then counts tokens, at
+// this many to one unit of cost.
+const TokensPerDollar = 1_000_000
+
+var (
+	// ErrNoMessage: Edit or Withdraw named a message that is not there.
+	ErrNoMessage = errors.New("agent: no such message")
+	// ErrRead: Edit or Withdraw named a message the model has read
+	// already (it was taken for a request).
+	ErrRead = errors.New("agent: the model has already read the message")
+	// ErrRunning: Run was called while another Run of the agent is going.
+	ErrRunning = errors.New("agent: already running")
+)
+
+// Agent runs one conversation with one model. Its methods may be called
+// from any goroutine, except that two Runs must not overlap. Subscribers
+// and the hooks of Config run on the goroutine of Run, one at a time.
+type Agent struct {
+	// The loop's fields are added when the loop is built.
+}
+
+// New returns an agent that starts with c.Snapshot, or an empty
+// conversation. It panics when c.Send is nil.
+func New(c Config) *Agent { panic("not built") }
+
+// Run sends first, and whatever else waits to be sent, to the model and goes
+// on until the run ends (End). It blocks. The loop of a turn:
+//
+//  1. Limits are checked against this Run's own counters: steps, cost, and
+//     time from Run's start minus Result.Waited. A limit reached ends the
+//     Run with Steps, Time or Cost.
+//  2. The messages of Steer are taken, in arrival order, each with a
+//     MessageAdded, before the request.
+//  3. The send is composed: the results of the last turn's calls (one
+//     llm.RoleTool message each, in the model's order), then one
+//     llm.RoleUser message, Compose of the parts: first (in the order
+//     given; first turn of the Run only), then the messages AfterTool and
+//     FinishTurn left unsent (in the order added; they may come from an
+//     earlier Run that ended before sending them), then the messages taken
+//     from Steer. A send with no parts still adds a user message (Compose
+//     of none).
+//  4. llm.ClearOld runs on a copy of the wire; its marks (Cleared, and the
+//     freed bytes of Images) are written back to the wire, and the ids
+//     newly cleared are announced (Cleared) before TurnStart.
+//  5. Send is called with a context that ends when the time limit does.
+//  6. Turn.Replace, if set, becomes the wire (and NoImages is cleared); then
+//     Turn.Message is added to the wire when its Role is not empty (also
+//     when Send returned an error); then, if Turn.NoImages, the agent sets
+//     NoImages, runs llm.DropImages on the wire and announces it (State).
+//     In this order. TurnEnd follows when the Turn is not nil and either
+//     Send returned no error or Turn.Tokens is not zero. The turn's tokens
+//     count towards Limits.Cost.
+//  7. If the parent context is alive and the time limit is now reached, the
+//     Run ends with Time. Otherwise, an error from Send ends it with
+//     Aborted (the parent context is done) or Failed. Turn.Refused ends
+//     it with Refused. Steps and Cost are not checked here, only at a call.
+//  8. A turn with no calls: if messages wait in Steer, the next turn takes
+//     them (the person's words are the answer; FinishTurn is not asked).
+//     Otherwise FinishTurn is asked: Stop ends the Run with Idle; its
+//     FollowUp messages are added, and the next turn sends them. When it
+//     returned neither, or Config.FinishTurn is nil, one message of
+//     FollowUp is taken if there is one; if not, the Run ends with Idle.
+//  9. A turn with calls: each call in the model's order. A call with Bad
+//     set gets an "error: invalid_argument\n<Bad>" result, and a call to
+//     a tool Config.Tools does not have "error: unknown_tool\nThere is no
+//     tool <name>."; neither counts as a step or is checked against a
+//     limit. A Free tool runs without a limit check and is not a step. For
+//     any other tool the limits are checked first (a limit reached ends the
+//     Run, and this call and the rest are not run), then ToolStart, Run,
+//     AfterTool, ToolEnd. If the context is done after a call, or the
+//     Result says Terminate, the Run ends (Aborted or Terminated), and the
+//     call's own result is discarded: that call and every call after it
+//     get their Tool.NotRun answer instead.
+//  10. Tools run one after the other in the model's order when any of the
+//     turn's calls is to a Sequential tool, and together otherwise. The
+//     results are added in the model's order either way.
+//  11. A Run that ends with calls unanswered still answers them: the
+//     results that ran, then the NotRun answers, all in the model's
+//     order, so that the next request is valid. The messages AfterTool and
+//     FinishTurn left unsent stay in the agent and go with the next Run.
+//
+// Run reports the end through RunEnd as well. It returns End{Failed,
+// ErrRunning} at once when another Run is going.
+func (a *Agent) Run(ctx context.Context, first ...Message) End { panic("not built") }
+
+// Steer adds m to the messages the model reads with its next request and
+// returns it with its id ("m<n>", from the agent's own counter), Kind
+// KindSaid when it had none, and At now when it was zero. m.Text is what
+// the person wrote; Config.Compose makes the model's text of it. A message
+// stays pending until a turn takes it; taking it fires MessageAdded. Steer
+// does not fire an event itself, and may be called while no Run is going.
+func (a *Agent) Steer(m Message) Message { panic("not built") }
+
+// FollowUp queues m (given an id as Steer does) for a turn that ends with no
+// calls and no steering: one message per such turn, in order, after
+// Config.FinishTurn had nothing to say. It fires MessageAdded when taken.
+func (a *Agent) FollowUp(m Message) { panic("not built") }
+
+// Pending returns the messages of Steer that no request has taken yet, in
+// arrival order. It never returns a message that was taken.
+func (a *Agent) Pending() []Message { panic("not built") }
+
+// Edit replaces the text of the pending message id. ErrNoMessage when
+// there is no such message, ErrRead when it was taken already. An empty
+// text is the caller's to refuse: the agent stores whatever it is given.
+func (a *Agent) Edit(id, text string) error { panic("not built") }
+
+// Withdraw removes the pending message id, with the same errors as Edit.
+func (a *Agent) Withdraw(id string) error { panic("not built") }
+
+// Messages returns a copy of the log: every message that joined the
+// conversation (those of a Snapshot's Messages first), in the order of
+// their MessageAdded.
+func (a *Agent) Messages() []Message { panic("not built") }
+
+// Snapshot returns a copy of the agent's state as Config.Snapshot takes
+// it: the wire with its Cleared and Dropped marks, the id of each wire
+// message, the log, NoImages and the session. A New agent given this
+// Snapshot builds the same next request as this one.
+func (a *Agent) Snapshot() Snapshot { panic("not built") }
+
+// Subscribe calls f with every Event, in order, on the goroutine of Run,
+// until the returned cancel is called (it may be called more than once).
+// A subscriber must not block, and must not call Run. Subscribers are
+// called in the order they subscribed. Events of a Run that began before
+// Subscribe are not replayed.
+func (a *Agent) Subscribe(f func(Event)) (cancel func()) { panic("not built") }
+
+// Limits are what a Run may use; the first one reached ends it. A zero
+// field is no limit. The caller's defaults are its own business.
+type Limits struct {
+	// Steps is how many calls to tools that are not Free a Run may make.
+	Steps int
+	// Time is how long a Run may take, from the start of Run, without the
+	// time its tools report as Result.Waited.
+	Time time.Duration
+	// Cost is the budget for the tokens the model's turns used: US dollars
+	// when Config.Model is priced (llm.Model.Cost), else tokens at
+	// TokensPerDollar to the dollar.
+	Cost float64
+}
