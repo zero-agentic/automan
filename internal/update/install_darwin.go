@@ -19,7 +19,7 @@ import (
 // TeamID is the Apple team whose Developer ID signs Automan.app.
 const TeamID = "492J8Q67PF"
 
-// requirement is what a Automan.app must satisfy to be installed: signed with
+// requirement is what an Automan.app must satisfy to be installed: signed with
 // a Developer ID Application certificate of Automan's team, as Automan.app.
 const requirement = `anchor apple generic and identifier "` + BundleID + `"` +
 	` and certificate 1[field.1.2.840.113635.100.6.2.6] exists` +

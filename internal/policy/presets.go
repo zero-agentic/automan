@@ -23,7 +23,7 @@ const (
 	PresetNone Preset = 0
 	// PresetCommits asks before payments, messages, deletions and other
 	// commits, calls, installs, links that leave the app and settings
-	// changes. The default before 2026-11-07's change to PresetPayments.
+	// changes.
 	PresetCommits Preset = 1
 	// PresetPayments asks before payments only. The default and
 	// recommended preset.
@@ -81,28 +81,6 @@ func (e *Engine) rulesLocked() []Rule {
 	out := append([]Rule(nil), presetRules(e.presetLocked())...)
 	out = append(out, e.file.Rules...)
 	return append(out, builtinRules...)
-}
-
-// migrate turns a rules file from before presets (no preset key, the old
-// default Ask rules spelled out) into preset 1 without those rules.
-func migrate(f *File) {
-	if f.Preset != nil {
-		return
-	}
-	old := map[string]bool{}
-	for _, r := range commitRules {
-		old[r.Name] = true
-	}
-	kept := f.Rules[:0:0]
-	for _, r := range f.Rules {
-		if old[r.Name] && r.Decision == Ask {
-			continue
-		}
-		kept = append(kept, r)
-	}
-	f.Rules = kept
-	one := int(PresetCommits)
-	f.Preset = &one
 }
 
 // Preset returns the current preset.

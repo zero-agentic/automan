@@ -139,7 +139,7 @@ func (s *Session) Files(ctx context.Context, req FilesRequest) *Result {
 	if dev == nil {
 		return g.finish(l, errResult(ErrDeviceOffline, "%s is offline.", d.name()))
 	}
-	// A phone without a Automan folder (an iPhone) still has its folder on
+	// A phone without an Automan folder (an iPhone) still has its folder on
 	// the computer, which phone_app installs from: list and upload work.
 	fsys, ok := dev.(driver.Files)
 	if !ok && action != "list" && action != "upload" {

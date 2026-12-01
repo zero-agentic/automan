@@ -443,9 +443,6 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 			}
 		case driver.FixUpdateCompanion:
 			w.text, w.detail = locales.CheckCompanionOutdated(), false
-			if a.comp.state[d.Info.ID] == driver.CompanionPublicKey {
-				w.text = locales.CheckCompanionPublicKey()
-			}
 		case driver.FixTurnOnCompanionByHand:
 			// The phone ignores Automan's change to its accessibility
 			// settings (vivo's OriginOS 6): the text says so and the note

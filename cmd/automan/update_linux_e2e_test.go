@@ -14,7 +14,7 @@ import (
 	"github.com/zero-agentic/automan/internal/update"
 )
 
-// TestLinuxUpdate updates a Automan unpacked from the release's archive into
+// TestLinuxUpdate updates an Automan unpacked from the release's archive into
 // a folder of its own, as on a person's computer. It builds three e2e
 // versions as archives, unpacks the oldest into a temporary folder, serves
 // the next one from a local feed and leaves Automan alone with its window

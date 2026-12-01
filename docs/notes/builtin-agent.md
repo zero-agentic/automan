@@ -64,7 +64,7 @@ Settings › Agents › Ask Automan offers a list of services (`pilot.Services`)
 
 ## Keys
 
-The API key is in the system's keychain (`secret.Store`, account `model-key:<name>`, `secret.ModelKeyAccount`, where the name is `pilot.KeyName`: the service's ID, or `anthropic` / `openai` for the custom entries, the names all keys had before there were services), like the phones' PINs: the Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux. Settings saves and removes it off the UI thread and keeps no copy of what was typed; the field is a password field. A task reads it when it starts, without Touch ID (`secret.Get`), and it is never written to a file or a log. Model, address and limits are ordinary settings.
+The API key is in the system's keychain (`secret.Store`, account `model-key:<name>`, `secret.ModelKeyAccount`, where the name is `pilot.KeyName`: the service's ID, or `anthropic` / `openai` for the custom entries), like the phones' PINs: the Keychain on macOS, Credential Manager on Windows, the Secret Service on Linux. Settings saves and removes it off the UI thread and keeps no copy of what was typed; the field is a password field. A task reads it when it starts, without Touch ID (`secret.Get`), and it is never written to a file or a log. Model, address and limits are ordinary settings.
 
 ## UI
 
@@ -192,7 +192,7 @@ Decided with the owner's lead session (defaults: the person may steer it; Contin
 ## Tests
 
 - `internal/pilot`: fake Messages and Chat Completions APIs (`httptest`) script the model's turns against a gateway with demo phones: a task to its end, each status (approval, take over, locked, stopped), the limits, a refusal, a bad key, trimming, and the request's shape (tools, cache markers, betas, no key anywhere but its headers).
-- `internal/pilot`: the service list and the generated files (`TestServicesFiles`), settings of before, each service's prices (DeepSeek's peak hours, Gemini's change), the check against each kind of answer (the key never in its detail), usage counted, kept and cleared.
+- `internal/pilot`: the service list and the generated files (`TestServicesFiles`), each service's prices (DeepSeek's peak hours, Gemini's change), the check against each kind of answer (the key never in its detail), usage counted, kept and cleared.
 - `internal/pilot/steer_test.go`: messages while it works (edit, withdraw, read, before the first request, as the answer to text), Continue (one task in the history, the conversation's shape on both APIs, the limits anew, after Stop with a message waiting, a task that cannot continue), Continue with quotes (a quote alone and with words, in the request and on the steps), and `Elapsed`; `prompt_test.go` the quotes in a message, tags in a quote that end and open nothing (any case and spacing; the person's and the agent's words untouched), the summary's language from the person's words alone, and the system prompt's rule.
 - `internal/gateway/said_test.go`: a message with quotes on the task's step, in its `Args` and back from the history; a quote alone; nothing to say.
 - `internal/standalone/steer_test.go`: steer, withdraw and continue over the control socket, the codes, the step in another language, one task in the history.

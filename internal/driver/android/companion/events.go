@@ -24,7 +24,7 @@ const (
 	EventToast        EventKind = "toast"        // a toast appeared
 	EventNotification EventKind = "notification" // a notification was posted
 	EventDropped      EventKind = "dropped"      // the app dropped Count events for a slow reader
-	// EventClaim: who drives the phone changed (FeatureClaim). One arrives
+	// EventClaim: who drives the phone changed. One arrives
 	// right after subscribing, with who holds it then.
 	EventClaim EventKind = "claim"
 )
@@ -36,9 +36,8 @@ type Event struct {
 	Package string    // the app it came from
 	// Display is the display the event came from, or -1 when that is not
 	// known: notifications, which belong to the phone; a window that has
-	// only just opened (Android 11 and 12); every event from apps built
-	// before round three below Android 13, which leave the field out.
-	// Never read -1 as the main display.
+	// only just opened (Android 11 and 12). Never read -1 as the main
+	// display.
 	Display  int
 	Class    string   // window: the activity or dialog class
 	Title    string   // window: its title; notification: the title
@@ -87,7 +86,6 @@ type wireEvent struct {
 	Count    int      `json:"count"`
 	By       string   `json:"by"`
 	Task     string   `json:"task"`
-	Implicit bool     `json:"implicit"`
 	Stopped  bool     `json:"stopped"`
 
 	// A reply to a request on the subscription (Claim) has no event.
@@ -236,7 +234,7 @@ func (s *Subscription) read(ctx context.Context, rd *bufio.Reader) {
 			Stopped:  w.Stopped,
 		}
 		if w.By != "" {
-			ev.Claim = &Claim{By: w.By, Task: w.Task, Implicit: w.Implicit}
+			ev.Claim = &Claim{By: w.By, Task: w.Task}
 		}
 		select {
 		case s.c <- ev:

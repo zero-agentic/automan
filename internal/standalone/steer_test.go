@@ -69,7 +69,7 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	close(goOn)
 
 	st = sub.until("the end", func(s State) bool { return s.Agent != nil && !s.Agent.Running })
-	if a := st.Agent; a.End != "done" || len(a.Pending) != 0 || !a.Continuable || a.Continues != 0 || a.Provider != "anthropic" {
+	if a := st.Agent; a.End != "done" || len(a.Pending) != 0 || !a.Continuable || a.Continues != 0 || a.KeyName != "anthropic" {
 		t.Fatalf("agent: %+v", a)
 	}
 	taskID := st.Task.ID

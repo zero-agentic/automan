@@ -10,14 +10,7 @@ import (
 	"testing"
 )
 
-func TestSignerNameOfTheOldPublicKey(t *testing.T) {
-	cert, err := os.ReadFile(filepath.Join("testdata", "old-public-signer.der"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := SignerName(cert); got != OldPublicSigner {
-		t.Errorf("SignerName = %q, want %q (dumpsys package of a build signed with it)", got, OldPublicSigner)
-	}
+func TestSignerName(t *testing.T) {
 	// Java's Integer.toHexString drops leading zeros, and so must we.
 	if got := SignerName(nil); got != "1" {
 		t.Errorf("SignerName(nil) = %q, want 1", got)

@@ -13,7 +13,7 @@
 #   scripts/dist.sh darwin <out>      Automan.app for Apple silicon and Intel Macs,
 #                                     signed with the Developer ID, notarized and
 #                                     stapled: automan-<version>-darwin-<arch>.zip
-#                                     (the updater's and Homebrew's) and
+#                                     (the updater's) and
 #                                     automan-<version>-<arch>.dmg
 #   scripts/dist.sh windows <out>     automan-setup-<version>-amd64.exe (the installer,
 #                                     which the updater opens too) and
@@ -421,8 +421,7 @@ darwin() {
 		zip=$out/automan-$version-darwin-$arch.zip
 		rm -f "$zip"
 		ditto -c -k --keepParent "$app" "$zip"
-		# What the updater and Homebrew unpack must still be signed (and
-		# stapled).
+		# What the updater unpacks must still be signed (and stapled).
 		check=$stage/check-$arch
 		rm -rf "$check"
 		ditto -x -k "$zip" "$check"

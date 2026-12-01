@@ -13,11 +13,10 @@ import (
 
 // An agent's MCP client reads Automan's tools once, at the start of its
 // session, and the shim keeps that session open across Automan's updates
-// (shimconn.go). The new version's tools may differ: phone_connect gained
-// its connection argument in 2026.1110.21, and a session started before
-// kept calling the old phone_connect, whose definition lacks it, so the
-// connection the agent meant to pass never reached Automan (field run of
-// 2026-11-10). So, when it reconnects, the shim reads the new gateway's
+// (shimconn.go). The new version's tools may differ: when a tool gains an
+// argument, a session started before keeps calling it by the old
+// definition, which lacks the argument, so what the agent meant to pass
+// never reaches Automan. So, when it reconnects, the shim reads the new gateway's
 // tools, and when they differ from those the agent listed:
 //
 //   - it tells the agent with notifications/tools/list_changed, after which

@@ -636,7 +636,7 @@ func TestTrafficRoute(t *testing.T) {
 	}
 }
 
-// A Automan that crashed with a phone routed puts its setting back at the
+// An Automan that crashed with a phone routed puts its setting back at the
 // next start, once it reaches the phone.
 func TestTrafficRouteRestoredAfterCrash(t *testing.T) {
 	ctx := context.Background()

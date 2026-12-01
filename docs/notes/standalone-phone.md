@@ -587,7 +587,7 @@ On a computer, the agent is someone else's program (Claude Code, Codex, a script
 2. **Automan runs the loop itself and calls a cloud model.**
    - The app sends the model the task, the screen and Automan's own tool definitions (`phone_observe`, `phone_tap` and the rest). For the screen, the text tree comes first and a screenshot only when needed.
    - Each tool call the model returns goes through the gateway exactly as an MCP call does today, under the same rules, approvals, history and Stop all.
-   - The phone needs an API key, either the person's own (kept in the Android Keystore or the iOS Keychain) or one tied to a Automan account.
+   - The phone needs an API key, either the person's own (kept in the Android Keystore or the iOS Keychain) or one tied to an Automan account.
    - With Claude, the default would be `claude-opus-5-5`, with `claude-sonnet-5-5` as the cheaper choice. The calls would go through the Go SDK (`github.com/anthropics/anthropic-sdk-go/v2`) inside the Go core.
    - Both stores require clear consent before personal data goes to a third-party AI: Apple in 5.1.2(i), Google in Play's User Data policy.
 3. **An on-device model.** None is ready to run the loop:
@@ -701,7 +701,7 @@ This is being built: [android-app.md](android-app.md).
 
   That is an enthusiast build for people who already sideload, not a product Automan can offer everyone.
 - Watch two things: whether Apple accepts the HID-dongle app in App Review, and whether Siri gains third-party in-app actions (rumored for iOS 27.5 or 27.6). Either could change this verdict.
-- Meanwhile, the iPhone can be the remote control for a Automan that runs on a computer: approvals, Stop all and the task view on the phone. Nothing in this study blocks that, and it needs no private API.
+- Meanwhile, the iPhone can be the remote control for an Automan that runs on a computer: approvals, Stop all and the task view on the phone. Nothing in this study blocks that, and it needs no private API.
 
 ## Effort
 

@@ -24,7 +24,7 @@ import (
 func TestPackagedADB(t *testing.T) {
 	app := os.Getenv("AUTOMAN_ADB_APP")
 	if app == "" {
-		t.Skip("set AUTOMAN_ADB_APP to a Automan.app or the folder of an unpacked package")
+		t.Skip("set AUTOMAN_ADB_APP to an Automan.app or the folder of an unpacked package")
 	}
 	path := filepath.Join(app, automanFiles(runtime.GOOS)[0])
 	if fi, err := os.Stat(filepath.Join(app, "Contents")); err == nil && fi.IsDir() {

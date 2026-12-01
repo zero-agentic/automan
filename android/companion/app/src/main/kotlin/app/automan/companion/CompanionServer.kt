@@ -38,11 +38,10 @@ class CompanionServer(private val service: AutomanAccessibilityService) {
 
     /**
      * Who drives the phone: Automan on a computer or Automan on the phone, and
-     * the task it named. implicit is an older desktop Automan, which does not
-     * claim but holds an event subscription while its agent works.
+     * the task it named.
      */
-    data class Holder(val by: String, val task: String, val implicit: Boolean) {
-        fun write(j: Json): Json = j.field("by", by).fieldIfNotEmpty("task", task).flag("implicit", implicit)
+    data class Holder(val by: String, val task: String) {
+        fun write(j: Json): Json = j.field("by", by).fieldIfNotEmpty("task", task)
     }
 
     @Volatile
@@ -119,7 +118,6 @@ class CompanionServer(private val service: AutomanAccessibilityService) {
      */
     fun claim(c: Connection, task: String): Holder? {
         synchronized(claimLock) {
-            c.claims = true
             val mine = claimer === c || (claimer?.own == true && c.own)
             if (!mine) holderLocked(c)?.let { return it }
             claimer = c
@@ -132,7 +130,6 @@ class CompanionServer(private val service: AutomanAccessibilityService) {
     /** Ends c's claim, if it holds one. */
     fun release(c: Connection) {
         synchronized(claimLock) {
-            c.claims = true
             if (claimer === c) {
                 claimer = null
                 claimTask = ""
@@ -143,8 +140,7 @@ class CompanionServer(private val service: AutomanAccessibilityService) {
 
     /**
      * Ends a computer's claim for Automan on the phone (Stop on its pill) and
-     * tells the computer with stopped. False when no computer holds an
-     * explicit claim: an implicit one cannot be stopped from here.
+     * tells the computer with stopped. False when no computer holds a claim.
      */
     fun stopClaim(): Boolean {
         synchronized(claimLock) {
@@ -163,8 +159,7 @@ class CompanionServer(private val service: AutomanAccessibilityService) {
     }
 
     private fun holderLocked(except: Connection?): Holder? {
-        claimer?.let { if (it !== except) return Holder(if (it.own) BY_PHONE else BY_COMPUTER, claimTask, false) }
-        if (connections.any { it !== except && it.implicitClaim }) return Holder(BY_COMPUTER, "", true)
+        claimer?.let { if (it !== except) return Holder(if (it.own) BY_PHONE else BY_COMPUTER, claimTask) }
         return null
     }
 
@@ -287,18 +282,6 @@ class Connection(private val socket: LocalSocket, private val server: CompanionS
     @Volatile
     var subscriber: EventHub.Subscriber? = null
         private set
-
-    /** Set once the connection sends claim: it knows about claims. */
-    @Volatile
-    var claims = false
-
-    /**
-     * An older desktop Automan does not claim, but holds an event subscription
-     * while its agent works: a subscription from a computer that neither
-     * asked for claim events nor sent claim counts as a claim.
-     */
-    val implicitClaim: Boolean
-        get() = !own && !claims && subscriber?.let { EventHub.KIND_CLAIM !in it.kinds } == true
 
     fun run() {
         try {

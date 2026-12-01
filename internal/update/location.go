@@ -22,8 +22,8 @@ const (
 	// MethodDownload: Automan downloads the release and shows the file, to be
 	// installed by hand.
 	MethodDownload
-	// MethodManager: what installed Automan updates it (Homebrew, a Linux
-	// package); Automan only says so.
+	// MethodManager: the package manager that installed Automan (a Linux
+	// package) updates it; Automan only says so.
 	MethodManager
 )
 
@@ -51,9 +51,6 @@ type Location struct {
 	App string
 	// Method is how this installation gets updates.
 	Method Method
-	// Manager names what installed Automan, for MethodManager ("Homebrew"),
-	// and Command is how it updates it ("brew upgrade --cask automan").
-	Manager, Command string
 	// Problem says, in words for people, why Automan cannot replace itself
 	// here; "" with MethodSelf.
 	Problem string
@@ -78,7 +75,7 @@ func Locate() Location {
 }
 
 // setupLocation is locate on Windows, where registered is the folder that
-// Settings › Apps says Automan's installer installed into: a Automan.exe there
+// Settings › Apps says Automan's installer installed into: an Automan.exe there
 // replaces itself by running the next installer quietly, into the same
 // folder; any other copy (the portable zip, a build) downloads the installer
 // and opens it for the person.
@@ -93,7 +90,7 @@ func setupLocation(exe, registered string, writable func(dir string) error) Loca
 	return l
 }
 
-// archiveLocation is locate on Linux for a Automan unpacked from the
+// archiveLocation is locate on Linux for an Automan unpacked from the
 // release's archive into a folder of its own, which the archive's file list
 // (.mygo-files, MyGo's) shows: Automan replaces the folder's files with the
 // next archive's and starts again. Any other copy (a build, a automan copied

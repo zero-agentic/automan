@@ -10,7 +10,7 @@ import (
 )
 
 // checkRunning checks the signature of the running bundle; tests replace
-// it. Only a Automan.app signed by Automan's team replaces itself, so that a
+// it. Only an Automan.app signed by Automan's team replaces itself, so that a
 // build made on this Mac (`make app`, signed ad hoc) is never overwritten
 // by a release.
 var checkRunning = func(bundle string) error {
@@ -20,11 +20,8 @@ var checkRunning = func(bundle string) error {
 }
 
 // locate on macOS: Automan.app replaces itself where it is, unless macOS
-// runs it from a translocated or read-only copy, a Homebrew formula
-// manages it, the folder is not writable, or the bundle is not signed by
-// Automan's team. Automan's Homebrew cask declares auto_updates, so Homebrew
-// leaves a cask's Automan.app to update itself, as here, and upgrades it only
-// when the app's own version falls behind the tap (docs/notes/updates.md).
+// runs it from a translocated or read-only copy, the folder is not
+// writable, or the bundle is not signed by Automan's team.
 func locate(exe string) Location {
 	l := Location{Exe: exe, App: exe, Method: MethodDownload}
 	macOS := filepath.Dir(exe)
@@ -35,10 +32,6 @@ func locate(exe string) Location {
 		return l
 	}
 	l.App = bundle
-	if cmd := homebrew(exe); cmd != "" {
-		l.Method, l.Manager, l.Command = MethodManager, "Homebrew", cmd
-		return l
-	}
 	parent := filepath.Dir(bundle)
 	switch {
 	case strings.Contains(bundle, "/AppTranslocation/"):
@@ -57,15 +50,4 @@ func locate(exe string) Location {
 		l.Method = MethodSelf
 	}
 	return l
-}
-
-// homebrew returns the command that updates a Automan that a Homebrew
-// formula installed (in the Cellar), or "". A cask moves Automan.app to the
-// Applications folder, and Automan's cask says it updates itself
-// (auto_updates true), so that is Automan's to do.
-func homebrew(exe string) string {
-	if strings.Contains(exe, "/Cellar/") {
-		return "brew upgrade automan"
-	}
-	return ""
 }

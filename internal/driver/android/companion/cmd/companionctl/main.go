@@ -30,9 +30,6 @@ commands:
                        already has this exact file
   installed            print the installed version
   enable               turn the accessibility service on and leave it on
-  keepon               turn it on and keep it on until it is turned off
-                       (idle_disable_ms 0), as Automan's Install did until
-                       2026-11-08, to put a phone back as it was
   disable              remove Automan's entry from the setting
   status               show whether the service is listed and answering
   ping                 print the ping result
@@ -40,9 +37,7 @@ commands:
                        print the screen (or the raw JSON tree)
   settext [-append] [-submit] [-id ID] [-x X -y Y] TEXT
                        write TEXT into the focused (or chosen) field
-  events [KIND...]     print events until interrupted; without "claim"
-                       among the kinds, the phone counts it as a desktop
-                       Automan's implicit claim
+  events [KIND...]     print events until interrupted
   claim [-task T]      claim the phone as desktop Automan does while its
                        agent works, print claim events, and give it back
                        when interrupted; Stop on the phone ends it sooner
@@ -127,8 +122,6 @@ func dispatch(ctx context.Context, c *companion.Client, run *companion.ExecRunne
 	case "enable":
 		// Leaves the service on; "disable" turns it off again.
 		return c.Enable(ctx)
-	case "keepon":
-		return c.TurnOn(ctx)
 	case "disable":
 		return c.ForceDisable(ctx)
 	case "status":
@@ -288,8 +281,8 @@ func showEvent(ev companion.Event) {
 	fmt.Printf("%s %s\n", ev.Time.Format("15:04:05.000"), b)
 }
 
-// claim holds the phone as desktop Automan does while its agent works
-// (FeatureClaim): it claims on a subscription to claim events and prints
+// claim holds the phone as desktop Automan does while its agent works: it
+// claims on a subscription to claim events and prints
 // them until interrupted, then gives the phone back. Stop on the phone
 // ends the claim sooner.
 func claim(ctx context.Context, c *companion.Client, args []string) error {
@@ -298,12 +291,8 @@ func claim(ctx context.Context, c *companion.Client, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	info, err := c.Ping(ctx) // also measures the clock skew
-	if err != nil {
+	if _, err := c.Ping(ctx); err != nil { // also measures the clock skew
 		return err
-	}
-	if !info.Has(companion.FeatureClaim) {
-		return errors.New("claim: this app takes no claims")
 	}
 	// Not ctx: the subscription has to outlive the interrupt to give the
 	// phone back.
@@ -334,7 +323,7 @@ func claim(ctx context.Context, c *companion.Client, args []string) error {
 	err = ask(func(ctx context.Context) error { return sub.Claim(ctx, companion.ByComputer, *task) })
 	var busy *companion.Error
 	if errors.As(err, &busy) && busy.Code == companion.CodeBusy {
-		return fmt.Errorf("claim: the phone is busy: %s holds it (task %q, implicit %v)", busy.By, busy.Task, busy.Implicit)
+		return fmt.Errorf("claim: the phone is busy: %s holds it (task %q)", busy.By, busy.Task)
 	}
 	if err != nil {
 		return err

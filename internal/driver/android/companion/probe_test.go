@@ -72,16 +72,16 @@ func TestProbe(t *testing.T) {
 			// (FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) is not the reason.
 			name: "bound next to ui automation", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2, Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
-     Bound services:{Service[label=Other, feedbackType[FEEDBACK_SPOKEN], capabilities=1], Service[label=Automan Companion, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
+     Bound services:{Service[label=Other, feedbackType[FEEDBACK_SPOKEN], capabilities=1], Service[label=Automan, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
      Enabled services:{{com.example.other/com.example.other.Svc}{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}]
 `, "socket": "1\n"}),
 			facts: []string{"Android has bound it", "its socket is listening"},
 		},
 		{
-			// Since the app was renamed Automan, its service's label is
-			// Automan; the development build's, Automan (dev), is not it.
-			name: "bound, renamed", app: Release,
+			// The development build's label, Automan (dev), is not the
+			// release build's.
+			name: "bound next to the development build", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2, Ui Automation[eventTypes=TYPES_ALL_MASK, notificationTimeout=0]
      Bound services:{Service[label=Automan (dev), feedbackType[FEEDBACK_GENERIC]], Service[label=Automan, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=TYPES_ALL_MASK, notificationTimeout=0]}
      Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
@@ -90,7 +90,7 @@ func TestProbe(t *testing.T) {
 			facts: []string{"Android has bound it", "its socket is listening"},
 		},
 		{
-			name: "renamed development build bound, release not", app: Release,
+			name: "development build bound, release not", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=1}
      Bound services:{Service[label=Automan (dev), feedbackType[FEEDBACK_GENERIC]]}
      Enabled services:{{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
@@ -104,7 +104,7 @@ func TestProbe(t *testing.T) {
 			// build's label is not the release build's.
 			name: "crashed", app: Release,
 			sections: with(probeUIAutomation, map[string]string{"a11y": `User state[attributes:{id=0, installedServiceCount=2}
-     Bound services:{Service[label=Automan Companion (dev), feedbackType[FEEDBACK_GENERIC]]}
+     Bound services:{Service[label=Automan (dev), feedbackType[FEEDBACK_GENERIC]]}
      Enabled services:{{app.automan.companion.dev/app.automan.companion.AutomanAccessibilityService}{app.automan.companion/app.automan.companion.AutomanAccessibilityService}}
      Binding services:{}
      Crashed services:{{app.automan.companion/.AutomanAccessibilityService}}]

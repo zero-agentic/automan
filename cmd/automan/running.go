@@ -61,7 +61,7 @@ func takeOver(c gatewayConfig, dirs api.Dirs, background bool, start func(gatewa
 		ctl.Close()
 		return nil, errShownOther
 	}
-	c.Log.Info("taking over from a Automan daemon", "its version", v.Version)
+	c.Log.Info("taking over from an Automan daemon", "its version", v.Version)
 	// Agents' shims wait for the app, as for an update's restart.
 	upd := newUpdater(dirs, c.Log)
 	upd.MarkRestart()

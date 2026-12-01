@@ -2552,10 +2552,6 @@
   "@checkCompanionPass": {
     "description": "The checkup, Automan on the phone: passed. Automan turns the app's accessibility service on only while an agent works on the phone, and off again afterwards."
   },
-  "checkCompanionPublicKey": "Installed, but signed with an old key that is public; Automan carries the version signed with its private key.",
-  "@checkCompanionPublicKey": {
-    "description": "The checkup, Automan on the phone: the installed app is signed with the key of the builds until 8 November 2026, which was public, so anyone could make a fake update of it; an Update button follows."
-  },
   "checkCompanionTitle": "Automan on the phone",
   "@checkCompanionTitle": {
     "description": "The checkup: the item for Automan's app on Android phones. Automan on the phone is what the computer calls the app (on the phone it is just Automan): translate it the same way everywhere, as the phone's word and Automan."
@@ -3248,10 +3244,6 @@
   "@companionLineOutdated": {
     "description": "Settings › Phones: a phone's line about Automan on the phone when this Automan comes with a newer version."
   },
-  "companionLinePublicKey": "Automan on the phone has a security update",
-  "@companionLinePublicKey": {
-    "description": "Settings › Phones: a phone's line about Automan on the phone when the installed app is signed with the old public key and this Automan carries the version signed with its private key."
-  },
   "companionLineReady": "Automan on the phone turns on only while an agent works",
   "@companionLineReady": {
     "description": "Settings › Phones: a phone's line about Automan on the phone, Automan's app for the phone, when it is installed and ready: Automan turns its accessibility service on only while an agent works on the phone, so that the phone's apps (banking apps check for such services) see it only then."
@@ -3354,10 +3346,6 @@
       }
     }
   },
-  "companionPublicKeyBody": "Automan on this phone is signed with an old key that is public, so anyone could make a fake update of it. The new version is signed with Automan's private key: once you update, it is safe.",
-  "@companionPublicKeyBody": {
-    "description": "The Automan on the phone card, when the installed app is signed with the key of the builds until 8 November 2026, which was public, and this Automan carries the version signed with its private key: why to update soon. Shown in place of the usual update text, often on phones where the person has to click Update because the phone asks before installs over USB. Keep it plain, not alarming. The card is in a narrow side panel."
-  },
   "companionStillWaiting": "Still waiting for the phone. Look for a prompt on its screen.",
   "@companionStillWaiting": {
     "description": "The Automan on the phone card: when the install has taken more than 20 seconds, as the phone may be asking to allow it."
@@ -3438,7 +3426,7 @@
   },
   "connectCardBroken": "{agent} can't start Automan",
   "@connectCardBroken": {
-    "description": "The title of the sidebar's card for an agent whose entry for Automan starts something that does not work (connectWhyMissing or connectWhyCoreutils under it), and its accessibility label.",
+    "description": "The title of the sidebar's card for an agent whose entry for Automan starts something that does not work (connectWhyMissing under it), and its accessibility label.",
     "placeholders": {
       "agent": {
         "type": "String",
@@ -3610,7 +3598,7 @@
   },
   "connectIntroByHand": "Agents on this computer start Automan with a command, and you allow each one the first time it connects.",
   "@connectIntroByHand": {
-    "description": "Settings › Agents › Connect an agent, in a Automan that cannot change agents' settings: the line under the heading, above the commands."
+    "description": "Settings › Agents › Connect an agent, in an Automan that cannot change agents' settings: the line under the heading, above the commands."
   },
   "connectKeptCopy": "Automan kept a copy of the settings as they were.",
   "@connectKeptCopy": {
@@ -3806,7 +3794,7 @@
   },
   "connectUpdate": "Update",
   "@connectUpdate": {
-    "description": "Settings › Agents › Connect an agent: the button on the row of an agent whose entry for Automan is out of date (it starts a Automan that moved, say), which sets it right."
+    "description": "Settings › Agents › Connect an agent: the button on the row of an agent whose entry for Automan is out of date (it starts an Automan that moved, say), which sets it right."
   },
   "connectUpdateLabel": "Update Automan in {agent}",
   "@connectUpdateLabel": {
@@ -3818,11 +3806,7 @@
       }
     }
   },
-  "connectWhyCoreutils": "Starts “automan”, which may be another program of that name",
-  "@connectWhyCoreutils": {
-    "description": "The second line of an agent set up with the old command automan mcp, which many computers run as coreutils' own automan, in Settings › Agents and on the sidebar's card. Keep “automan” as it is."
-  },
-  "connectWhyMissing": "Starts a Automan that is no longer there",
+  "connectWhyMissing": "Starts an Automan that is no longer there",
   "@connectWhyMissing": {
     "description": "The second line of an agent whose entry for Automan starts a program that is gone (Automan moved), in Settings › Agents and on the sidebar's card."
   },
@@ -5779,10 +5763,6 @@
   "gwOutcomePartial": "partial",
   "@gwOutcomePartial": {
     "description": "How a task ended, inside gwStepFinished: partial. Shown only in other languages; in English the gateway's own words show."
-  },
-  "gwOutcomeReplaced": "replaced",
-  "@gwOutcomeReplaced": {
-    "description": "How a task ended, inside gwStepFinished: replaced. Shown only in other languages; in English the gateway's own words show."
   },
   "gwOutcomeStopped": "stopped",
   "@gwOutcomeStopped": {
@@ -12064,9 +12044,9 @@
   "@updateCompanionNeedsYou": {
     "description": "The Automan on the phone card: the phone asks the person before installs, so Automan cannot update it by itself."
   },
-  "updateCompanionReplacedToast": "Reinstalled Automan on {phone} with Automan's private signing key",
+  "updateCompanionReplacedToast": "Reinstalled Automan on {phone}: the app there was signed with another key",
   "@updateCompanionReplacedToast": {
-    "description": "A toast after Automan replaced Automan on the phone on a phone by itself: the installed one was signed with another key (the public one of builds until 2026-11-08), so Automan removed it and installed its own, signed with Automan's private key.",
+    "description": "A toast after Automan replaced Automan on the phone on a phone by itself: the installed one was signed with another key, so Automan removed it and installed its own.",
     "placeholders": {
       "phone": {
         "type": "String",
@@ -12105,24 +12085,6 @@
   "updateConfirmTitle": "Update Automan now?",
   "@updateConfirmTitle": {
     "description": "The title of the dialog that asks before an update stops something."
-  },
-  "updateCopiedCommand": "Copied {command}",
-  "@updateCopiedCommand": {
-    "description": "A toast after copying the update command.",
-    "placeholders": {
-      "command": {
-        "type": "String",
-        "example": "brew upgrade automan"
-      }
-    }
-  },
-  "updateCopy": "Copy",
-  "@updateCopy": {
-    "description": "The tooltip of the button that copies the update command."
-  },
-  "updateCopyCommandLabel": "Copy the command",
-  "@updateCopyCommandLabel": {
-    "description": "The accessibility label of the button that copies the package manager's update command."
   },
   "updateDevBuild": "This is a development build, which doesn't update itself.",
   "@updateDevBuild": {
@@ -12228,19 +12190,9 @@
       }
     }
   },
-  "updateLineManager": "{manager} updates this copy: {command}.",
+  "updateLineManager": "Your package manager updates this copy.",
   "@updateLineManager": {
-    "description": "Settings › Advanced › Updates when a package manager installed Automan.",
-    "placeholders": {
-      "manager": {
-        "type": "String",
-        "example": "Homebrew"
-      },
-      "command": {
-        "type": "String",
-        "example": "brew upgrade automan"
-      }
-    }
+    "description": "Settings › Advanced › Updates when a Linux package manager (dpkg, pacman) installed Automan."
   },
   "updateLineUpToDate": "Up to date. Checked {ago}.",
   "@updateLineUpToDate": {
@@ -12252,15 +12204,9 @@
       }
     }
   },
-  "updateManagerInstalled": "{manager} installed Automan; update it there:",
+  "updateManagerInstalled": "Your package manager installed Automan; update it there.",
   "@updateManagerInstalled": {
-    "description": "The update card when a package manager installed Automan; its update command shows under it.",
-    "placeholders": {
-      "manager": {
-        "type": "String",
-        "example": "Homebrew"
-      }
-    }
+    "description": "The update card when a Linux package manager (dpkg, pacman) installed Automan."
   },
   "updateNewsAt": ", {when, date, ::MMMd} at {when, time, ::Hm}",
   "@updateNewsAt": {
@@ -12294,9 +12240,9 @@
       }
     }
   },
-  "updateNewsCompanionReplaced": "Reinstalled on {phone} as {version}, signed with Automan's private key. The earlier build was signed with a public key, with which anyone could sign an update of it.",
+  "updateNewsCompanionReplaced": "Reinstalled on {phone} as {version}. The earlier build was signed with another key, so it could not be updated in place.",
   "@updateNewsCompanionReplaced": {
-    "description": "What's new, under the Automan on the phone heading: Automan replaced Automan on the phone on a phone with a build signed with its private key, because the installed one was signed with a public key.",
+    "description": "What's new, under the Automan on the phone heading: Automan replaced Automan on the phone on a phone, because the installed one was signed with another key and could not be updated in place.",
     "placeholders": {
       "phone": {
         "type": "String",

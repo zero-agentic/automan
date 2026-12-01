@@ -243,7 +243,7 @@ func TestPhoneFilesReadOnly(t *testing.T) {
 	}
 }
 
-// A phone without a Automan folder lists its folder on the computer, where
+// A phone without an Automan folder lists its folder on the computer, where
 // apps to install go, and copies nothing to or from the phone.
 func TestPhoneFilesWithoutAutomanFolder(t *testing.T) {
 	ctx := context.Background()
@@ -260,7 +260,7 @@ func TestPhoneFilesWithoutAutomanFolder(t *testing.T) {
 	}
 }
 
-// The demo's Android phones have a Automan folder and background displays,
+// The demo's Android phones have an Automan folder and background displays,
 // as real ones do.
 func TestDemoAndroidFeatures(t *testing.T) {
 	ctx := context.Background()

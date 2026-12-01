@@ -36,10 +36,10 @@ Other ways were weighed and left out:
 
 `traffic.LoadCA(dir, keys)` reads or makes the CA. The certificate is `traffic-ca.crt` (PEM, mode `0600`) in Automan's data directory (`~/Library/Application Support/Automan` on a Mac). The private key is kept:
 
-- **on macOS, in the login keychain**, as the generic password `traffic-ca-key` of Automan's keychain service (`secret.TrafficCAKeyAccount`), read without a prompt like the model keys. A Automan built from source with another signature may get the system's "wants to use confidential information" prompt the first time;
+- **on macOS, in the login keychain**, as the generic password `traffic-ca-key` of Automan's keychain service (`secret.TrafficCAKeyAccount`), read without a prompt like the model keys. An Automan built from source with another signature may get the system's "wants to use confidential information" prompt the first time;
 - **on Linux and Windows, and for `--fake` phones**, as `traffic-ca.key` (PEM, mode `0600`) next to the certificate, readable by the person's user only.
 
-An earlier Automan's `traffic-ca.key` moves into the keychain at the first start on macOS and the file is deleted, so the CA the phones trust keeps working. When the keychain cannot save the key, the proxy does not start and the setup says Automan couldn't read or make its certificate; the key never falls back to a file on macOS. The key is never in the repository and never leaves the computer; only the public certificate goes to the phone.
+On macOS the CA's key is in the keychain. When the keychain cannot save the key, the proxy does not start and the setup says Automan couldn't read or make its certificate; the key never falls back to a file on macOS. The key is never in the repository and never leaves the computer; only the public certificate goes to the phone.
 
 - ECDSA P-256, valid 1 year, named "Automan Traffic CA" with a short random suffix so that two installs are told apart on a phone. It can sign only leaf certificates (`MaxPathLen 0`).
 - **Renewal**: a CA within 30 days of its end (`traffic.RenewBefore`) is replaced, at start or while Automan runs (each capture pass checks). The setup then says Automan made a new certificate and the phone has to install it (steps 2 to 4) and remove the old one; it shows the end date the rest of the time. The warning lasts until Automan restarts. A phone that keeps only the old certificate sees HTTPS as not decrypted until it installs the new one.
@@ -111,7 +111,7 @@ While the phone is routed, its web goes through the cable. When the cable comes 
 
 ### iPhone without a Wi-Fi proxy (design only)
 
-An iPhone over USB has no `adb reverse`, and a Wi-Fi proxy only covers that Wi-Fi network. The way to route it without the person touching Wi-Fi settings would be Automan's own VPN on the phone: a Network Extension (`NEPacketTunnelProvider`, or `NEProxySettings` on a tunnel with no routes) in a Automan iPhone app that sets the HTTP proxy to the computer's address while a task runs. That needs an iOS app with the Network Extension entitlement, takes the phone's only VPN slot, and does not exist yet. Not built.
+An iPhone over USB has no `adb reverse`, and a Wi-Fi proxy only covers that Wi-Fi network. The way to route it without the person touching Wi-Fi settings would be Automan's own VPN on the phone: a Network Extension (`NEPacketTunnelProvider`, or `NEProxySettings` on a tunnel with no routes) in an Automan iPhone app that sets the HTTP proxy to the computer's address while a task runs. That needs an iOS app with the Network Extension entitlement, takes the phone's only VPN slot, and does not exist yet. Not built.
 
 ## What is kept
 
@@ -205,6 +205,6 @@ The owner took the recommendations on 2026-11-17.
 8. **A phone left pointing at Automan.** *Decided and built:* the PAC file, served whenever the switch is on from its own port, with the proxy port closed outside tasks so the phone goes direct. What phones do when the PAC URL itself is unreachable is described above: Android goes direct (tried 2026-11-21), iOS is unverified.
 9. **Changing the Android proxy setting.** Behind the person's switch, off by default, reverted at the task's end, on stop and at every start, one phone at a time. *Decided:* keep it out of the agent's tools for good. It sets a fixed proxy (`127.0.0.1:9277`) for the task only, not the PAC file.
 10. **The pinning heuristic.** One failed handshake passes a host through undecrypted for 10 minutes. *Decided:* keep; show the pinned hosts in the setup if people get confused.
-11. **iPhone without a Wi-Fi proxy.** Needs a Automan iPhone app with a Network Extension. *Decided:* wait until the iPhone app exists for other reasons.
+11. **iPhone without a Wi-Fi proxy.** Needs an Automan iPhone app with a Network Extension. *Decided:* wait until the iPhone app exists for other reasons.
 12. **No "Always allow".** Every task asks once (and once more for bodies). *Decided:* keep it until people say the ask is in the way; then allow "Always allow" per agent and phone, as for app logs.
 13. **WebSocket and HTTP/2.** The proxy speaks HTTP/1.1 only (most clients fall back when ALPN offers only `http/1.1`); WebSocket and other upgrades are refused with `501` and listed as failed requests. *Decided:* pass WebSocket on (and show its frames) when an agent needs it; HTTP/2 only if a client refuses to fall back.

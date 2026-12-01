@@ -911,17 +911,18 @@ func TestAskAutomanServices(t *testing.T) {
 	}
 }
 
-func TestPilotConfigOfBefore(t *testing.T) {
+func TestPilotConfig(t *testing.T) {
 	s := DefaultSettings()
-	s.PilotProvider, s.PilotOpenAIModel, s.PilotOpenAIURL = pilot.OpenAI, "glm-5", "https://open.example/v1"
-	if c := s.PilotConfig(); c.Service != pilot.CustomOpenAI || c.Model != "glm-5" || c.BaseURL != "https://open.example/v1" || c.KeyName() != pilot.OpenAI {
+	if c := s.PilotConfig(); c.Service != pilot.Anthropic || c.Model != pilot.DefaultModel || c.KeyName() != pilot.Anthropic {
 		t.Fatalf("%+v", c)
 	}
-	s.PilotProvider, s.PilotAnthropicModel = pilot.Anthropic, "claude-sonnet-5-5"
-	if c := s.PilotConfig(); c.Service != pilot.Anthropic || c.Model != "claude-sonnet-5-5" || c.KeyName() != pilot.Anthropic {
+	s.PilotService = pilot.CustomOpenAI
+	s.setPilotModel(pilot.CustomOpenAI, "glm-5")
+	s.setPilotURL(pilot.CustomOpenAI, "https://open.example/v1")
+	if c := s.PilotConfig(); c.Provider != pilot.OpenAI || c.Model != "glm-5" || c.BaseURL != "https://open.example/v1" || c.KeyName() != pilot.OpenAI {
 		t.Fatalf("%+v", c)
 	}
-	// A service this version does not know falls back to the API's.
+	// A service this version does not offer falls back to the default.
 	s.PilotService = "gone"
 	if c := s.PilotConfig(); c.Service != pilot.Anthropic {
 		t.Fatalf("%+v", c)
@@ -949,7 +950,7 @@ func TestAskAutomanLimitFits(t *testing.T) {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			ta.settings.PilotAnthropicModel = "a-model-automan-has-no-prices-for"
+			ta.settings.setPilotModel(pilot.Anthropic, "a-model-automan-has-no-prices-for")
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
 			for _, w := range []int{960, 1280, 1920} {

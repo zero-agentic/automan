@@ -286,7 +286,7 @@ func writeAPK(t *testing.T, path, info string) {
 	}
 }
 
-func TestManifestAndCask(t *testing.T) {
+func TestManifest(t *testing.T) {
 	dir := t.TempDir()
 	writeArchives(t, dir, "0.2.1")
 	if err := os.WriteFile(filepath.Join(dir, "automan-0.2.1-arm64.dmg"), []byte("dmg"), 0o644); err != nil {
@@ -352,33 +352,6 @@ func TestManifestAndCask(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(sums)), "\n")
 	if len(lines) != 7 || !strings.HasSuffix(lines[0], "  automan-0.2.1-arm64.dmg") || !strings.HasSuffix(lines[6], "  latest.json") {
 		t.Errorf("SHA256SUMS = %s", sums)
-	}
-
-	cask, err := Cask(m, "zero-agentic/automan")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`version "0.2.1"`,
-		`sha256 arm:   "` + m.Assets["darwin-arm64"].SHA256 + `",`,
-		`intel: "` + m.Assets["darwin-amd64"].SHA256 + `"`,
-		`url "https://github.com/zero-agentic/automan/releases/download/v#{version}/automan-#{version}-darwin-#{arch}.zip"`,
-		"auto_updates true",
-		// Ventura or later, as the Go toolchain builds Automan (macOS 13);
-		// Homebrew 7 deprecates the ">= :ventura" form.
-		"depends_on macos: :ventura\n",
-		`app "Automan.app"`,
-		`command_wrapper "automanctl",`,
-	} {
-		if !strings.Contains(cask, want) {
-			t.Errorf("the cask lacks %s:\n%s", want, cask)
-		}
-	}
-	if got := caskVersion(cask); got != "0.2.1" {
-		t.Errorf("caskVersion = %q", got)
-	}
-	if _, err := Cask(m, "DIYgod/elsewhere"); err == nil {
-		t.Error("Cask for another repository than the manifest's URLs: no error")
 	}
 
 	os.Remove(filepath.Join(dir, archiveName("windows-amd64", "0.2.1")))
@@ -671,12 +644,11 @@ func TestManifestCommand(t *testing.T) {
 	if page := PageNotes(m); page != "- One.\n\n---\n\n### 中文\n\n- 一。" {
 		t.Errorf("the release page:\n%s", page)
 	}
-	cask, err := os.ReadFile(filepath.Join(dir, caskFile))
-	if err != nil || !strings.Contains(string(cask), `homepage "https://github.com/zero-agentic/automan"`) {
-		t.Errorf("%s = %s, %v", caskFile, cask, err)
-	}
 	sums, _ := os.ReadFile(filepath.Join(dir, checksumsName))
-	if !strings.Contains(string(sums), "  latest.json\n") || !strings.Contains(string(sums), "  "+caskFile+"\n") {
+	if !strings.Contains(string(sums), "  latest.json\n") {
 		t.Errorf("SHA256SUMS = %s", sums)
+	}
+	if err := runManifest([]string{"-dir", dir, "-version", "0.2.1", "-changelog", changelog, "-repo", "not a repository"}); err == nil {
+		t.Error("manifest with a -repo that is no GitHub repository: no error")
 	}
 }

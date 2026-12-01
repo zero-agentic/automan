@@ -35,27 +35,18 @@ type App struct {
 	Package string // the application id
 	Socket  string // the abstract socket its service listens on
 	Label   string // its service's label, as dumpsys accessibility shows it
-	// OldLabel is the label of builds from before the app was renamed
-	// from Automan Companion to Automan (November 2026), which phones keep
-	// until Automan updates them.
-	OldLabel string
 }
 
 // The app's builds.
 var (
-	Release = App{Package: "app.automan.companion", Socket: "automan_companion", Label: "Automan", OldLabel: "Automan Companion"}
-	Dev     = App{Package: "app.automan.companion.dev", Socket: "automan_companion_dev", Label: "Automan (dev)", OldLabel: "Automan Companion (dev)"}
+	Release = App{Package: "app.automan.companion", Socket: "automan_companion", Label: "Automan"}
+	Dev     = App{Package: "app.automan.companion.dev", Socket: "automan_companion_dev", Label: "Automan (dev)"}
 )
 
 // labeled reports whether a service list from dumpsys accessibility, such
 // as "Bound services:{Service[label=Automan, …]}", has this build's service.
 func (a App) labeled(line string) bool {
-	for _, l := range []string{a.Label, a.OldLabel} {
-		if l != "" && (strings.Contains(line, "label="+l+",") || strings.Contains(line, "label="+l+"]")) {
-			return true
-		}
-	}
-	return false
+	return strings.Contains(line, "label="+a.Label+",") || strings.Contains(line, "label="+a.Label+"]")
 }
 
 // ServiceClass is the accessibility service's class, the same in every
@@ -279,8 +270,8 @@ type SetTextOptions struct {
 
 // SetText writes text into an editable node with ACTION_SET_TEXT. Any
 // script works, and neither the clipboard nor the keyboard is involved.
-// Apps with FeatureSetTextFallback go on to the field's input connection
-// and to a paste when the app refuses it.
+// When the field refuses it, the app goes on to the field's input
+// connection and to a paste.
 func (c *Client) SetText(ctx context.Context, t Target, text string, opt SetTextOptions) (*SetTextResult, error) {
 	params := map[string]any{"text": text, "target": t.params()}
 	if opt.Display != 0 {
@@ -328,8 +319,7 @@ func (c *Client) SetIncludeNotImportant(ctx context.Context, on bool) error {
 }
 
 // SetIdleDisable sets how long the service waits without any connection
-// before it turns itself off; 0 keeps it on. The default is a minute
-// (three in builds until 2026-11-08).
+// before it turns itself off; 0 keeps it on. The default is a minute.
 func (c *Client) SetIdleDisable(ctx context.Context, d time.Duration) error {
 	return c.call(ctx, "config", map[string]any{"idle_disable_ms": d.Milliseconds()}, nil, true)
 }

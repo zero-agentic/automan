@@ -18,7 +18,7 @@ import (
 	"github.com/zero-agentic/automan/internal/update"
 )
 
-// TestWindowsUpdate updates a Automan that its installer installed, as on a
+// TestWindowsUpdate updates an Automan that its installer installed, as on a
 // person's computer. It installs the oldest of three installers of e2e
 // builds quietly, into a temporary folder (which Settings › Apps then
 // names), serves the next one from a local feed and leaves Automan alone in

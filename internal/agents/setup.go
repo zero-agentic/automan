@@ -21,8 +21,7 @@ const (
 	// one.
 	Connected
 	// Outdated: it has an entry for Automan that starts something else (a
-	// Automan that moved, coreutils' automan), or an old skill. Connecting
-	// again sets it right.
+	// Automan that moved), or an old skill. Connecting again sets it right.
 	Outdated
 )
 
@@ -65,9 +64,8 @@ type Why int
 
 const (
 	WhyNone         Why = iota
-	WhyOtherAutoman     // it starts a Automan at another path
+	WhyOtherAutoman     // it starts an Automan at another path
 	WhyMissing          // the program it starts is not there
-	WhyCoreutils        // it starts "automan", which is coreutils' command on many computers
 	WhySkill            // the entry is right, the skill is old or missing
 	WhyOtherCommand     // it starts something else under the name automan
 	WhyOff              // Automan's extension is turned off in the app
@@ -194,11 +192,9 @@ func (s *Setup) compare(cmd string, args []string) Why {
 	}
 	base := strings.TrimSuffix(strings.ToLower(filepath.Base(cmd)), ".exe")
 	switch {
-	case cmd == "automan":
-		return WhyCoreutils
 	case base == "automanctl" && !filepath.IsAbs(cmd):
 		if s.Env.lookPath("automanctl") != "" {
-			return WhyNone // the cask's or a package's command, which works too
+			return WhyNone // a Linux package's command, which works too
 		}
 		return WhyMissing
 	case !filepath.IsAbs(cmd):

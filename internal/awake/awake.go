@@ -1,4 +1,4 @@
-// Package awake keeps the computer from sleeping when idle, for a Automan
+// Package awake keeps the computer from sleeping when idle, for an Automan
 // that runs without its window (automan daemon): an IOKit power assertion on
 // macOS, a power request on Windows, a systemd inhibitor lock on Linux.
 // The app holds MyGo's Power.KeepAwake instead (ui/power.go), which needs

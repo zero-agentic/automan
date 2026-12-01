@@ -252,7 +252,7 @@ func New(o Options) (*Gateway, error) {
 			outcomeGatewayStopped, OutcomeDisconnected, "withdrawn"); err != nil {
 			g.log.Warn("history: unfinished tasks", "err", err)
 		} else if n > 0 {
-			g.log.Info("history: ended the tasks a Automan that did not stop in order left running", "tasks", n)
+			g.log.Info("history: ended the tasks an Automan that did not stop in order left running", "tasks", n)
 		}
 		// An action the person had allowed and that was under way then
 		// may have happened or not.

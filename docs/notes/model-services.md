@@ -13,13 +13,13 @@ Everything below was checked against the service's own documentation on 2026-11-
 
 ## What a preset holds
 
-- `id`: the service in settings and in usage, and the name its key is saved under (`KeyName`). The two custom entries (`anthropic-compatible`, `openai-compatible`) keep the key names of before there were services, `anthropic` and `openai`, so nobody's saved key is lost.
+- `id`: the service in settings and in usage, and the name its key is saved under (`KeyName`). The two custom entries (`anthropic-compatible`, `openai-compatible`) save their keys under their API's name, `anthropic` and `openai`.
 - `region`: `china` or `global` for a service with a mainland China address and an international one. Their keys are not interchangeable (Qwen, Kimi, SiliconFlow and Zhipu each say so), so each region is its own entry with its own key.
 - `models`: the suggested models, the default first. Each reads images and calls tools through the API Automan speaks to it (Responses for OpenAI's GPT-6 models, Chat Completions for the rest), as its service documents. The person may type any other.
 - `key_optional`, `local`: Ollama and LM Studio run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
 - `priced_models`: the models whose prices Automan knows on that service (`internal/pilot/price.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens.
 
-Settings saved before there were services map to one (`ServiceFor`): Anthropic or OpenAI at their own address, or the custom entry for an address the person typed, even a service's own address, so the key saved for it still applies. One change in behaviour: OpenAI with no address used to need a model typed; it is now the OpenAI preset with its default model.
+No service chosen is Anthropic (`pilot.Config.Normalize`, and the phone apps' `TaskSettings`); so is one the version running does not offer, a service a later version added or this one dropped. The core's `start` and `check` take the service's `id`, not its API.
 
 ## The services
 

@@ -81,8 +81,7 @@ class AutomanAccessibilityService : AccessibilityService() {
 
     // What config set, kept until the service is turned off, so that it
     // survives the service restarting: a reboot, an app update, a
-    // uiautomator dump. Automan until 2026-11-08 kept the service on for
-    // good this way (idle_disable_ms 0).
+    // uiautomator dump.
     private val prefs: SharedPreferences by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
     private val modePrefs: SharedPreferences by lazy { getSharedPreferences(MODE_PREFS, MODE_PRIVATE) }
 
@@ -283,7 +282,7 @@ class AutomanAccessibilityService : AccessibilityService() {
         events.closeAll()
     }
 
-    // A backstop for a Automan that crashed or lost the phone without turning
+    // A backstop for an Automan that crashed or lost the phone without turning
     // the service off: no computer for idleDisableMs turns it off. While an
     // agent works, Automan keeps an event subscription open. This app's own
     // connections (the core, Automan's screens) do not count: in on-phone

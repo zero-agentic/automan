@@ -100,7 +100,7 @@ func TestWiFiMuxLeavesAGivenUsbmuxd(t *testing.T) {
 	}
 }
 
-// TestWiFiMuxAfterAnUpdate: a Automan started by one that ran its own
+// TestWiFiMuxAfterAnUpdate: an Automan started by one that ran its own
 // usbmuxd (the update helper's relaunch on Windows) inherits its address,
 // at a port or socket that is gone. It starts its own all the same, and
 // the processes it starts in turn forget its address.
@@ -127,7 +127,7 @@ func TestWiFiMuxAfterAnUpdate(t *testing.T) {
 }
 
 // TestRemoveOldMuxDirs: the folders of Automans that ended go, a running
-// Automan's and one that a Automan made a moment ago stay.
+// Automan's and one that an Automan made a moment ago stay.
 func TestRemoveOldMuxDirs(t *testing.T) {
 	base, err := os.MkdirTemp("/tmp", "automanmux") // short: socket paths are limited
 	if err != nil {
@@ -148,7 +148,7 @@ func TestRemoveOldMuxDirs(t *testing.T) {
 	running := listen("running")
 	defer running.Close()
 	ended := listen("ended")
-	ended.SetUnlinkOnClose(false) // as a Automan that was killed leaves it
+	ended.SetUnlinkOnClose(false) // as an Automan that was killed leaves it
 	ended.Close()
 	old := time.Now().Add(-time.Hour)
 	for _, name := range []string{"starting", "empty"} {

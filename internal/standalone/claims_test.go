@@ -148,7 +148,7 @@ func TestClaims(t *testing.T) {
 	if r := start(" "); r.Code != CodeNoTask {
 		t.Fatalf("start without a task: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "start", "task": "Set a timer", "key": "sk-test", "provider": "openai",
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Set a timer", "key": "sk-test", "service": "openai-compatible",
 		"base_url": h.url}); r.Code != CodeNoModel {
 		t.Fatalf("start without a model: %+v", r)
 	}

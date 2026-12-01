@@ -173,8 +173,8 @@ type device struct {
 	background bool                  // agents work on a background display
 	checkup    *driver.Checkup       // what its own checkup finds; nil for the default
 	installErr error                 // what installing the companion app fails with
-	// signedElsewhere: the installed companion is signed with the public
-	// key of builds until 2026-11-08, so updating replaces it.
+	// signedElsewhere: the installed companion is signed with another key,
+	// so updating replaces it.
 	signedElsewhere bool
 	// updateAsks: the phone asks before installs over USB, so automatic
 	// companion updates need the person.

@@ -536,12 +536,10 @@ class TaskActivity : Activity() {
         continueError.say("")
         updateContinue()
         // The key of the service the task runs on, which Settings may have
-        // changed since: the name it is saved under, or, from a core of
-        // before, the API's, the name keys had then. A local server needs
+        // changed since: the name it is saved under. A local server needs
         // none.
         val agent = state?.optJSONObject("agent")
         val keyName = agent?.optString("key_name").orEmpty()
-            .ifEmpty { agent?.optString("provider").orEmpty() }
             .ifEmpty { settings.keyName() }
         val optional = agent?.optBoolean("key_optional") == true
         CoreClient.background {

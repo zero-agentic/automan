@@ -5,8 +5,8 @@ name: Windows update
 # NSIS installers, and cmd/automan's TestWindowsUpdate installs the oldest
 # quietly, lets it update itself to the next from a local feed, and has the
 # helper roll back the newest, which exits as it starts. Everything stays on
-# the runner: nothing is published, and the job reads neither the releases,
-# latest.json nor the Homebrew tap.
+# the runner: nothing is published, and the job reads neither the releases
+# nor latest.json.
 #
 # It takes some ten minutes, so it runs only when the update code, the
 # Windows packaging or this workflow changes: on main, on pull requests and

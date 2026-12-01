@@ -99,20 +99,6 @@ struct ModelService: Decodable, Identifiable, Hashable {
     }()
 
     static func byID(_ id: String) -> ModelService? { all.first { $0.id == id } }
-
-    /// The service of settings saved before there were services
-    /// (pilot.ServiceFor): Anthropic's or OpenAI's own at the API's default
-    /// address, else the custom entry for that API.
-    static func serviceFor(provider: String, baseURL: String) -> String {
-        let base = TaskSettings.cleanURL(baseURL)
-        if provider.trimmingCharacters(in: .whitespaces).lowercased() == TaskSettings.openai {
-            if (base.isEmpty || base == "https://api.openai.com/v1") && byID(TaskSettings.openai) != nil {
-                return TaskSettings.openai
-            }
-            return customOpenAI
-        }
-        return base.isEmpty ? TaskSettings.anthropic : customAnthropic
-    }
 }
 
 /// How a model answered a check (pilot.CheckResult).

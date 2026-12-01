@@ -384,7 +384,7 @@ final class AppModel: ObservableObject {
 
     #if DEBUG
     /// A debug build starts a task from launch arguments once the phone is
-    /// ready (README.md): -automanTask, and -service (or -provider), -model
+    /// ready (README.md): -automanTask, and -service, -model
     /// and -baseURL, which override the settings for this run only
     /// (TaskSettings); the key comes in the launch environment
     /// (AUTOMAN_MODEL_KEY) and stays in memory.
@@ -513,9 +513,7 @@ final class AppModel: ObservableObject {
         problem = nil
         // The key of the service the task runs on, which Settings may have
         // changed since.
-        // A core of before names only the API, the name keys had then.
-        let a = state?.agent
-        let name = a?.key_name ?? a?.provider ?? TaskSettings.service.keyName
+        let name = state?.agent?.key_name ?? TaskSettings.service.keyName
         var key = Keychain.get(Keychain.keyAccount(name)) ?? ""
         #if DEBUG
         // A task a debug build started from launch arguments has its key there.

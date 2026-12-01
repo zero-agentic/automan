@@ -6,10 +6,7 @@ import Foundation
 /// Automan's (ui/run.go, PilotConfig).
 ///
 /// Each service keeps its own model ("model.<id>") and address
-/// ("baseURL.<id>"; empty follows the service's own). Settings saved
-/// before there were services ("provider", "model", "baseURL") still
-/// count until the person chooses again: they name the service, and the
-/// model and address of their API's entries.
+/// ("baseURL.<id>"; empty follows the service's own).
 enum TaskSettings {
     static let anthropic = "anthropic"
     static let openai = "openai"
@@ -25,56 +22,31 @@ enum TaskSettings {
 
     private static var d: UserDefaults { .standard }
 
-    // MARK: Settings of before there were services
-
-    private static var legacyProvider: String {
-        (d.string(forKey: "provider") ?? anthropic).trimmingCharacters(in: .whitespaces).lowercased() == openai ? openai : anthropic
-    }
-    private static var legacyModel: String { d.string(forKey: "model") ?? "" }
-    private static var legacyURL: String { cleanURL(d.string(forKey: "baseURL") ?? "") }
-
     /// Launch arguments that override the settings for one run (a debug
-    /// build's -automanTask, README.md): -service, or -provider and -baseURL
-    /// for the service of before; -model; -baseURL.
+    /// build's -automanTask, README.md): -service, -model, -baseURL.
     private static var launch: [String: Any] { d.volatileDomain(forName: UserDefaults.argumentDomain) }
 
     // MARK: The service
 
-    /// The id of the service chosen: the one saved, else the one the
-    /// settings of before name (pilot.ServiceFor). One this version does
-    /// not know falls back to those as well.
+    /// The id of the service chosen: the launch argument's, else the one
+    /// saved, else Anthropic. One this version does not offer (a later
+    /// version added it, or this one dropped it) counts as none.
     static var serviceID: String {
-        let args = launch
-        if let s = args["service"] as? String, ModelService.byID(s) != nil { return s }
-        if args["provider"] != nil || args["baseURL"] != nil {
-            return ModelService.serviceFor(provider: args["provider"] as? String ?? legacyProvider,
-                                           baseURL: args["baseURL"] as? String ?? "")
-        }
+        if let s = launch["service"] as? String, ModelService.byID(s) != nil { return s }
         if let s = d.string(forKey: "service"), ModelService.byID(s) != nil { return s }
-        return ModelService.serviceFor(provider: legacyProvider, baseURL: legacyURL)
+        return anthropic
     }
 
     static var service: ModelService {
-        ModelService.byID(serviceID) ?? ModelService.byID(ModelService.customAnthropic) ?? ModelService.all[0]
+        ModelService.byID(serviceID) ?? ModelService.all[0]
     }
 
     static func setService(_ id: String) { d.set(id, forKey: "service") }
 
     // MARK: Model and address, per service
 
-    /// The model saved for a service: its own, else the one saved for its
-    /// API before there were services; nil when neither is.
-    static func savedModel(_ svc: ModelService) -> String? {
-        if let m = d.string(forKey: "model." + svc.id) { return m }
-        switch svc.id {
-        case anthropic, ModelService.customAnthropic:
-            return legacyProvider == anthropic ? legacyModel : nil
-        case openai, ModelService.customOpenAI:
-            return legacyProvider == openai ? legacyModel : nil
-        default:
-            return nil
-        }
-    }
+    /// The model saved for a service; nil when none is.
+    static func savedModel(_ svc: ModelService) -> String? { d.string(forKey: "model." + svc.id) }
 
     /// The model a service uses: the one saved, else its default.
     static func model(_ svc: ModelService) -> String {
@@ -87,12 +59,8 @@ enum TaskSettings {
     }
 
     /// The address the person set for a service; empty follows the
-    /// service's own. Only the custom entries take the address of before.
-    static func savedURL(_ svc: ModelService) -> String {
-        if let u = d.string(forKey: "baseURL." + svc.id) { return u }
-        if svc.isCustom && svc.api == legacyProvider { return legacyURL }
-        return ""
-    }
+    /// service's own.
+    static func savedURL(_ svc: ModelService) -> String { d.string(forKey: "baseURL." + svc.id) ?? "" }
 
     /// Saves an address; the service's own is saved as empty, so that
     /// the service's address is followed when it changes.
@@ -133,7 +101,7 @@ enum TaskSettings {
     /// (standalone.StartRequest), without the key.
     static var request: [String: Any] {
         let s = service
-        return ["service": s.id, "provider": s.api, "model": model, "base_url": baseURL, "no_memory": !useMemory]
+        return ["service": s.id, "model": model, "base_url": baseURL, "no_memory": !useMemory]
     }
 
     // MARK: What the task box says

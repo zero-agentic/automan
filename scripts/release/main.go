@@ -1,6 +1,6 @@
 // Command release keeps Automan's release books: the version of the next
 // release, CHANGELOG.md and the release's tag, and the files a release
-// publishes beside the apps (latest.json, SHA256SUMS, the Homebrew cask).
+// publishes beside the apps (latest.json, SHA256SUMS).
 // scripts/release.sh and the release workflow run it; see
 // docs/RELEASING.md.
 //
@@ -11,8 +11,7 @@
 //	                                 version, a commit, its tag
 //	release notes <version>          a version's notes from CHANGELOG.md
 //	release stamp <version>          the version into cmd/automan/mygo.json
-//	release manifest -dir <dir> ...  latest.json, the cask and SHA256SUMS
-//	release cask <latest.json>       the Homebrew cask of a release
+//	release manifest -dir <dir> ...  latest.json and SHA256SUMS
 //	release zip <out.zip> <dir>      a zip of a directory's files
 //	release mcpb -version <v> -out <file>
 //	                                 the MCP bundle for Claude Desktop
@@ -41,6 +40,9 @@ const (
 	configFile          = "cmd/automan/mygo.json"
 )
 
+// repoRe matches a GitHub repository, owner/name.
+var repoRe = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
+
 // timeNow is the clock a release's CHANGELOG.md heading is dated by.
 // TestTag puts a fixed one in its place.
 var timeNow = time.Now
@@ -66,10 +68,7 @@ func usage() {
                              English ones, then each translation's
   stamp <version>            write the version into cmd/automan/mygo.json
   manifest -dir <dir> -version <version> [-repo owner/name]
-                             write latest.json, the cask (automan.rb) and
-                             SHA256SUMS in dir
-  cask [-repo owner/name] <latest.json>
-                             print the Homebrew cask of a release
+                             write latest.json and SHA256SUMS in dir
   zip <out.zip> <dir>        zip the files in dir
   mcpb -version <version> -out <file.mcpb>
                              write the MCP bundle that installs Automan in
@@ -96,7 +95,6 @@ func main() {
 		"notes":    runNotes,
 		"stamp":    runStamp,
 		"manifest": runManifest,
-		"cask":     runCask,
 		"zip":      runZip,
 		"mcpb":     runMCPB,
 		"newer":    runNewer,
@@ -476,6 +474,9 @@ func runManifest(args []string) error {
 	if *dir == "" || *version == "" || fs.NArg() > 0 {
 		return errors.New("usage: release manifest -dir <dir> -version <version> [-repo owner/name]")
 	}
+	if !repoRe.MatchString(*repo) {
+		return fmt.Errorf("%q is not a GitHub repository (owner/name)", *repo)
+	}
 	// The version's notes, or the Unreleased ones for a dry run.
 	notesOf := func(file, text string) (string, error) {
 		notes, err := notesIn(file, text, *version)
@@ -527,36 +528,7 @@ func runManifest(args []string) error {
 	if err := writeJSON(filepath.Join(*dir, "latest.json"), m); err != nil {
 		return err
 	}
-	// The tap takes the cask from the latest release.
-	cask, err := Cask(m, *repo)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(*dir, caskFile), []byte(cask), 0o644); err != nil {
-		return err
-	}
 	return WriteChecksums(*dir)
-}
-
-func runCask(args []string) error {
-	fs := flag.NewFlagSet("cask", flag.ContinueOnError)
-	repo := fs.String("repo", defaultReleasesRepo, "the repository the release is published in")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() != 1 {
-		return errors.New("usage: release cask [-repo owner/name] <latest.json>")
-	}
-	m, err := readManifest(fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	cask, err := Cask(m, *repo)
-	if err != nil {
-		return err
-	}
-	fmt.Print(cask)
-	return nil
 }
 
 func runZip(args []string) error {

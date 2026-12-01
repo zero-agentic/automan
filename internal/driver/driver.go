@@ -960,12 +960,7 @@ const (
 	CompanionReady    CompanionState = "ready"
 	CompanionMissing  CompanionState = "missing"  // not installed
 	CompanionOutdated CompanionState = "outdated" // installed, older than the one Automan bundles or signed with another key
-	// CompanionPublicKey: installed, but signed with the key of the builds
-	// until 2026-11-08, which is public, so anyone could sign an update of
-	// it. The bundled build, signed with Automan's private key, replaces it.
-	// Clients treat it as CompanionOutdated and say why.
-	CompanionPublicKey CompanionState = "public_key"
-	CompanionNoAPK     CompanionState = "no_apk" // Automan has no APK to install (a build without it)
+	CompanionNoAPK    CompanionState = "no_apk"   // Automan has no APK to install (a build without it)
 	// CompanionManual: installed and current, its service is off, and the
 	// phone does not let Automan turn it on over USB debugging: it took
 	// Automan's change to its accessibility settings without an error and

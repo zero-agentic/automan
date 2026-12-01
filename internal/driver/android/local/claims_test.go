@@ -118,7 +118,7 @@ func (a *fakeApp) serve(c *fakeConn) {
 			var perr *companion.Error
 			switch {
 			case req.Stop:
-				stopped := a.computer != nil && !a.computer.Implicit
+				stopped := a.computer != nil
 				if stopped {
 					a.computer = nil
 					a.announceLocked()
@@ -158,7 +158,7 @@ func (a *fakeApp) eventLocked() map[string]any {
 	case a.claimer != nil:
 		ev["by"], ev["task"] = companion.ByPhone, a.task
 	case a.computer != nil:
-		ev["by"], ev["task"], ev["implicit"] = a.computer.By, a.computer.Task, a.computer.Implicit
+		ev["by"], ev["task"] = a.computer.By, a.computer.Task
 	}
 	return ev
 }
@@ -263,15 +263,6 @@ func TestClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the computer's claim ends", func() bool { _, _, ok := computer(); return !ok })
-
-	// An older desktop Automan's claim shows too, and cannot be stopped.
-	app.computerClaims(&companion.Claim{By: companion.ByComputer, Implicit: true})
-	eventually(t, "the implicit claim shows", func() bool {
-		task, stoppable, ok := computer()
-		return ok && !stoppable && task == ""
-	})
-	app.computerClaims(nil)
-	eventually(t, "the implicit claim ends", func() bool { _, _, ok := computer(); return !ok })
 
 	// The core holds the phone while its task runs, also across a restart
 	// of the service, and gives it back.

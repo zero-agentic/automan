@@ -130,7 +130,7 @@ func (g *Gateway) initCapture() {
 	g.cap.routes = map[string]liveRoute{}
 	g.cap.addrs = map[string]addrSeen{}
 	if g.store != nil {
-		// Settings a Automan that crashed left on phones, to put back.
+		// Settings an Automan that crashed left on phones, to put back.
 		if rs, err := g.store.TrafficRoutes(context.Background()); err == nil {
 			g.cap.pending = rs
 		} else {

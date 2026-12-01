@@ -78,7 +78,7 @@ func (p *Provider) List(context.Context) ([]driver.Info, error) {
 }
 
 // Open implements driver.Provider. Android phones come wrapped in Android,
-// with a Automan folder and background displays; use Of for the phone.
+// with an Automan folder and background displays; use Of for the phone.
 func (p *Provider) Open(_ context.Context, id string) (driver.Device, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

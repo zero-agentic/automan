@@ -43,7 +43,7 @@ var installLocation = func() string {
 	return dir
 }
 
-// locate on Windows: a Automan that Automan's installer installed (where
+// locate on Windows: an Automan that Automan's installer installed (where
 // Settings › Apps says) updates itself by running the release's installer
 // quietly; any other copy, such as the portable zip, downloads the
 // installer for the person.
@@ -51,7 +51,7 @@ func locate(exe string) Location {
 	return setupLocation(exe, installLocation(), writableDir)
 }
 
-// SetupInstaller updates a Automan that Automan's installer put in Dir: it runs
+// SetupInstaller updates an Automan that Automan's installer put in Dir: it runs
 // the release's installer quietly once Automan has quit, starts the new
 // version and keeps the old files until it is up (helper.go).
 type SetupInstaller struct {
@@ -140,7 +140,7 @@ func (st *stagedSetup) Swap(opt StartOptions) error {
 	p, err := startDetached(func() *exec.Cmd {
 		cmd := exec.Command(st.helper, "update-helper", job)
 		cmd.Dir = st.work
-		// The helper is a Automan.exe: MyGo's automation, in e2e builds,
+		// The helper is an Automan.exe: MyGo's automation, in e2e builds,
 		// would take the socket the new version listens on.
 		cmd.Env = withoutVar(os.Environ(), "MYGO_AUTOMATION")
 		return cmd

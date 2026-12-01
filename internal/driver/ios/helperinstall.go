@@ -136,7 +136,7 @@ func InstallHelper(ctx context.Context, o HelperInstall) error {
 	// The helper already on the phone: the new one keeps its team and id.
 	runner, rerr := phoneRunner(ctx, x, ph.UDID)
 	if ph.lockdown.DeviceID != 0 && !strings.HasPrefix(runner.BundleID, "automan.") {
-		// Use a Automan-owned bundle for iOS 16 and leave other runners installed.
+		// Use an Automan-owned bundle for iOS 16 and leave other runners installed.
 		runner = wdaRunner{}
 	}
 	switch {

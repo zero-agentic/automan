@@ -13,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * The person's model keys, one per service under its key name
  * (TaskSettings.keyName: the service's ID, or the API's for the custom
- * entries and for keys saved before there were services), kept encrypted with an AES key
+ * entries), kept encrypted with an AES key
  * that lives in the Android Keystore and never leaves it. Only the
  * ciphertext is in this app's files, and neither backups nor transfers to
  * a new phone take it (allowBackup="false", data_extraction_rules.xml):

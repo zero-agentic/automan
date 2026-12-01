@@ -72,8 +72,7 @@ func TestKeyOptionalTaskContinuesAndCounts(t *testing.T) {
 		t.Fatalf("start: %+v", r)
 	}
 	st := sub.until("the end", func(s State) bool { return s.Agent != nil && !s.Agent.Running })
-	if a := st.Agent; a.End != "done" || !a.Continuable || a.Service != "ollama" || a.KeyName != "ollama" || !a.KeyOptional ||
-		a.Provider != pilot.OpenAI {
+	if a := st.Agent; a.End != "done" || !a.Continuable || a.Service != "ollama" || a.KeyName != "ollama" || !a.KeyOptional {
 		t.Fatalf("agent: %+v", a)
 	}
 	if r := ctl.do(map[string]any{"cmd": "continue", "text": "Now the timer"}); !r.OK {

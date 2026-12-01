@@ -15,20 +15,16 @@
 #   scripts/release.sh publish <tag> build and publish a release from this
 #                                    Mac, for when the workflow cannot
 #   scripts/release.sh trigger <tag> run the release workflow for a tag again
-#   scripts/release.sh setup         copy the tap's workflow and README into
-#                                    the Homebrew tap (CREATE=1 creates it, as
-#                                    a public repository), and list the secrets
-#                                    the release workflow lacks
+#   scripts/release.sh setup         list the secrets the release workflow
+#                                    lacks
 #
-# RELEASES_REPO and TAP_REPO name the repositories (zero-agentic/automan,
-# zero-agentic/homebrew-tap).
+# RELEASES_REPO names the repository of the releases (zero-agentic/automan).
 set -eu
 
 cd "$(dirname "$0")/.."
 root=$(pwd)
 repo=${RELEASES_REPO:-zero-agentic/automan}
-tap=${TAP_REPO:-zero-agentic/homebrew-tap}
-export RELEASES_REPO=$repo TAP_REPO=$tap
+export RELEASES_REPO=$repo
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -122,29 +118,6 @@ trigger)
 	say "started; see https://github.com/$repo/actions/workflows/release.yml"
 	;;
 setup)
-	if ! gh repo view "$tap" --json name >/dev/null 2>&1; then
-		[ "${CREATE:-0}" = 1 ] || die "$tap does not exist; CREATE=1 scripts/release.sh setup creates it, as a public repository"
-		say "creating the public repository $tap"
-		gh repo create "$tap" --public --disable-wiki \
-			--description "Homebrew casks: brew install --cask $(printf '%s' "${tap%%/*}" | tr '[:upper:]' '[:lower:]')/tap/automan"
-	fi
-	# The tap gets its files from scripts/release/homebrew-tap/.
-	work=$(mktemp -d "${TMPDIR:-/tmp}/automan-setup.XXXXXX")
-	trap 'rm -rf "$work"' EXIT
-	src=scripts/release/homebrew-tap
-	gh repo clone "$tap" "$work/tap" -- --quiet
-	(cd "$src" && find . -type f) | while read -r f; do
-		mkdir -p "$work/tap/$(dirname "$f")"
-		cp "$src/$f" "$work/tap/$f"
-	done
-	git -C "$work/tap" add -A
-	if git -C "$work/tap" diff --cached --quiet; then
-		say "$tap is up to date"
-	else
-		git -C "$work/tap" commit --quiet -m "chore: update from zero-agentic/automan's scripts/release/homebrew-tap"
-		git -C "$work/tap" push --quiet origin HEAD:refs/heads/main
-		say "updated $tap"
-	fi
 	# The secrets of the release workflow, by name; docs/RELEASING.md says
 	# what each is.
 	have=$(gh secret list --repo "$repo" --json name --jq '.[].name' 2>/dev/null || true)

@@ -201,40 +201,27 @@ func TestLoadCA(t *testing.T) {
 	}
 }
 
-// An earlier Automan's key file moves into the keychain, keeping the CA the
-// phones trust; later loads read it from there.
-func TestLoadCAMovesTheKeyIntoTheKeychain(t *testing.T) {
+// With keys the key is in the keychain, and no key file is kept.
+func TestLoadCAInTheKeychain(t *testing.T) {
 	dir := t.TempDir()
-	old, err := LoadCA(dir, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	keys := &secret.Memory{}
 	ca, err := LoadCA(dir, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(ca.CertDER(), old.CertDER()) || ca.KeyPlace != KeyInKeychain || ca.Renewed {
-		t.Fatalf("migrated: %s renewed %v", ca.KeyPlace, ca.Renewed)
+	if ca.KeyPlace != KeyInKeychain || ca.Renewed {
+		t.Fatalf("new: %s renewed %v", ca.KeyPlace, ca.Renewed)
 	}
 	if _, err := os.Stat(filepath.Join(dir, CAKeyFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("the key file stayed: %v", err)
+		t.Fatalf("a key file next to the keychain: %v", err)
 	}
 	k, _ := keys.Get(context.Background(), secret.TrafficCAKeyAccount)
 	if blk, _ := pem.Decode([]byte(k)); blk == nil || blk.Type != "PRIVATE KEY" {
 		t.Fatalf("keychain holds %q", k)
 	}
 	again, err := LoadCA(dir, keys)
-	if err != nil || !bytes.Equal(again.CertDER(), old.CertDER()) {
+	if err != nil || !bytes.Equal(again.CertDER(), ca.CertDER()) || again.KeyPlace != KeyInKeychain {
 		t.Fatalf("from the keychain: %v", err)
-	}
-	// A new install keeps no key file at all.
-	dir2 := t.TempDir()
-	if _, err := LoadCA(dir2, &secret.Memory{}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir2, CAKeyFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("a key file next to the keychain: %v", err)
 	}
 }
 

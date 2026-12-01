@@ -357,7 +357,7 @@
     <!-- Quick ways to Automan (QuickEntry, AskActivity, QuickTiles.kt). -->
     <string name="phone_bubble">Automan floating button</string>
     <string name="phone_floating">Floating button</string>
-    <string name="phone_floating_desc">A Automan button over other apps. Tap to open Automan, double-tap to ask about the screen, touch and hold to speak. It hides while Automan works.</string>
+    <string name="phone_floating_desc">An Automan button over other apps. Tap to open Automan, double-tap to ask about the screen, touch and hold to speak. It hides while Automan works.</string>
     <string name="phone_tile_task">Automan task</string>
     <string name="phone_tile_bubble">Automan button</string>
     <string name="phone_ask">Ask</string>

@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ArchiveInstaller updates a Automan unpacked from the release's archive into
+// ArchiveInstaller updates an Automan unpacked from the release's archive into
 // a folder of its own (archiveLocation). It unpacks the next archive next to
 // the folder, and a copy of Automan's executable, the helper of helper.go,
 // swaps the files once Automan has quit: it moves the old ones aside and the

@@ -299,7 +299,7 @@ func TestAutomaticUpdateWaitsForUnlockWindow(t *testing.T) {
 	ut.waitFor(t, "the automatic update", func() bool { return ut.quits > 0 })
 }
 
-// TestUpdateOnWindows: a Automan that its installer installed on Windows
+// TestUpdateOnWindows: an Automan that its installer installed on Windows
 // updates itself with the release's installer, which runs quietly: the card
 // offers Update now, and Automan installs it by itself while idle.
 func TestUpdateOnWindows(t *testing.T) {
@@ -371,14 +371,14 @@ func TestUpdateLater(t *testing.T) {
 
 func TestUpdateWhereItCannotReplaceItself(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
-	ut.u.Location = update.Location{Method: update.MethodManager, Manager: "Homebrew", Command: "brew upgrade --cask automan"}
+	ut.u.Location = update.Location{Method: update.MethodManager}
 	ut.check(t)
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Homebrew installed Automan; update it there:") || !hasText(tt, "brew upgrade --cask automan") {
-		t.Errorf("Homebrew: %q", tt.Texts())
+	if !hasText(tt, "Your package manager installed Automan; update it there.") {
+		t.Errorf("a package: %q", tt.Texts())
 	}
 	if hasText(tt, "Update now") {
-		t.Error("Homebrew's Automan offers to replace itself")
+		t.Error("a package's Automan offers to replace itself")
 	}
 
 	ut2 := newUpdateTest(t, fakeapi.Companion)
@@ -684,7 +684,7 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 		t.Error("the dismissed build comes back after a restart")
 	}
 
-	// A Automan update brings a newer build: one try, and its refusal one
+	// An Automan update brings a newer build: one try, and its refusal one
 	// card.
 	ut = start(140)
 	if !tried(ut) {
@@ -701,17 +701,17 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 	}
 }
 
-func TestCompanionSignedWithThePublicKeyIsReplaced(t *testing.T) {
+func TestCompanionSignedWithAnotherKeyIsReplaced(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
 	ut.api.SetCompanionSignedElsewhere("pixel-9")
 	ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
 	ut.updateTick(time.Now()) // looks the companion up
-	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionPublicKey })
+	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionOutdated })
 	ut.updateTick(time.Now())
 	ut.waitFor(t, "the replacement", func() bool { return len(ut.api.CompanionUpdates()) == 1 && !ut.companionUpdating("pixel-9") })
 	tt := mg.NewTester(ut.view, 1280, 820)
 	tt.Frame()
-	if !hasText(tt, "Reinstalled Automan on Pixel 9 with Automan's private signing key") {
+	if !hasText(tt, "Reinstalled Automan on Pixel 9: the app there was signed with another key") {
 		t.Errorf("no notice of the replacement: %q", tt.Texts())
 	}
 	if st := ut.u.State(); len(st.Changes) != 1 || st.Changes[0].Kind != "companion-replaced" {
@@ -721,88 +721,11 @@ func TestCompanionSignedWithThePublicKeyIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Reinstalled on Pixel 9 as 0.1.0 (130), signed with Automan's private key.") {
+	if !hasText(tt, "Reinstalled on Pixel 9 as 0.1.0 (130). The earlier build was signed with another key, so it could not be updated in place.") {
 		t.Errorf("the dialog: %q", tt.Texts())
 	}
 	if ut.comp.state["pixel-9"] != driver.CompanionReady {
 		t.Errorf("state after the replacement: %q", ut.comp.state["pixel-9"])
-	}
-}
-
-// TestCompanionCardSaysWhyForThePublicKey: on a phone that asks before
-// installs over USB, Automan cannot replace a companion signed with the old
-// public key by itself, so its card says why the person should update, and
-// the notice after their Update says what happened.
-func TestCompanionCardSaysWhyForThePublicKey(t *testing.T) {
-	ut := newUpdateTest(t, fakeapi.Companion)
-	ut.api.SetCompanionSignedElsewhere("pixel-9")
-	ut.api.SetCompanionUpdateAsks("pixel-9")
-	ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
-	ut.updateTick(time.Now()) // looks the companion up
-	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionPublicKey })
-	ut.updateTick(time.Now())
-	ut.waitFor(t, "the phone to say it asks", func() bool {
-		ca := ut.upd.comp["pixel-9"]
-		return ca != nil && ca.needsYou && !ca.running
-	})
-	if len(ut.api.CompanionUpdates()) != 0 {
-		t.Fatal("updated a phone that asks before installs")
-	}
-	tt := mg.NewTester(ut.view, 1280, 820)
-	tt.Frame()
-	for _, want := range []string{
-		"Update Automan on the phone",
-		"Automan on this phone is signed with an old key that is public, so anyone could make a fake update of it.",
-		"The new version is signed with Automan's private key: once you update, it is safe.",
-		"The phone asks before apps are installed over USB, so this update needs you.",
-	} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q on the card: %q", want, tt.Texts())
-		}
-	}
-	if hasText(tt, "Updating keeps control fast and steady.") {
-		t.Errorf("the usual update text is there too: %q", tt.Texts())
-	}
-	if err := tt.Click("Update Automan on Pixel 9"); err != nil {
-		t.Fatal(err)
-	}
-	ut.waitFor(t, "the person's update", func() bool { tt.Frame(); return ut.comp.state["pixel-9"] == driver.CompanionReady })
-	tt.Frame()
-	if !hasText(tt, "Reinstalled Automan on Pixel 9 with Automan's private signing key") {
-		t.Errorf("no notice of the replacement: %q", tt.Texts())
-	}
-	if got := ut.api.Installs(); len(got) != 1 || got[0] != "pixel-9" {
-		t.Errorf("installs %v", got)
-	}
-	if hasText(tt, "anyone could make a fake update") {
-		t.Errorf("the card stays: %q", tt.Texts())
-	}
-}
-
-func TestCompanionLineAndCheckupForThePublicKey(t *testing.T) {
-	if got := companionLine(driver.CompanionPublicKey); got != "Automan on the phone has a security update" {
-		t.Errorf("companionLine = %q", got)
-	}
-	ta := newTestApp(t, fakeapi.Companion)
-	ta.api.SetCompanionSignedElsewhere("pixel-9")
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionPublicKey })
-	if err := tt.Click("More phone controls"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Checkup"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have })
-	if !hasText(tt, locales.CheckCompanionPublicKey()) {
-		t.Errorf("the checkup does not say why: %q", tt.Texts())
-	}
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt.Frame()
-	if !hasText(tt, "Automan on the phone has a security update") {
-		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
 

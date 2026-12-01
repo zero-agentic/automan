@@ -8,7 +8,7 @@ plugins {
 // versionName is Automan's version (cmd/automan/mygo.json). versionCode is the
 // number of commits up to the latest one that changed the companion (this
 // Gradle project, android/companion), so it moves only when the app does:
-// a Automan release that leaves the companion alone bundles the same build,
+// an Automan release that leaves the companion alone bundles the same build,
 // and a phone where Automan cannot install over USB has nothing new to
 // install by hand. The Go driver calls the installed app outdated when its
 // versionCode is lower than the bundled APK's. -Pautoman.versionCode=N
@@ -21,10 +21,7 @@ plugins {
 // between two builds, the later build's count is higher than every commit
 // behind the earlier one, the earlier build's versionCode with them, and a
 // branch that changed the companion before merging main still lands above
-// every release made on main meanwhile. Until 2026-11-10 versionCode was the
-// count of all commits (git rev-list --count HEAD); the commit that made the
-// change is itself a companion change, so it, and every build after it,
-// counts above every build of before.
+// every release made on main meanwhile.
 val companionVersionName: String = providers
     .fileContents(rootProject.layout.projectDirectory.file("../../cmd/automan/mygo.json"))
     .asText
@@ -68,8 +65,7 @@ val companionVersionCode: Int = providers.gradleProperty("automan.versionCode").
 // installs an update only when it is signed with the installed app's key,
 // so nobody else can sign an update of a released Companion. The workflow
 // passes the keystore's path and password in these variables; a release
-// build without them stops. Builds until 2026-11-08 were all signed with
-// a key that was committed here, and so is public: Automan replaces them.
+// build without them stops.
 val releaseKeystore: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEYSTORE")
 val releaseKeystorePassword: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEYSTORE_PASSWORD")
 val releaseKeyAlias: Provider<String> = providers.environmentVariable("AUTOMAN_COMPANION_KEY_ALIAS").orElse("automan-companion")

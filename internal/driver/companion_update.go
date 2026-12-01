@@ -14,10 +14,8 @@ type CompanionUpdate struct {
 	// newer one.
 	Updated bool
 	// Replaced: the installed app was signed with another key, so it was
-	// removed and the bundled one installed in its place. OldPublicKey: that
-	// key was the public one every build was signed with until 2026-11-08,
-	// with which anyone could sign an update of it.
-	Replaced, OldPublicKey bool
+	// removed and the bundled one installed in its place.
+	Replaced bool
 	// ServiceOn: the app's accessibility service is on afterwards. An
 	// update leaves it off: it comes on while an agent works on the phone.
 	ServiceOn bool

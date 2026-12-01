@@ -13,9 +13,8 @@ import (
 
 // UpdateCompanion implements driver.CompanionUpdater: it installs the
 // bundled companion APK over an older installed build, as `pm install -r`
-// does, without asking anyone. A build signed with another key, such as
-// one signed with the public key every build had until 2026-11-08, cannot
-// be updated in place: it is turned off, uninstalled (Automan's own package
+// does, without asking anyone. A build signed with another key cannot be
+// updated in place: it is turned off, uninstalled (Automan's own package
 // only) and replaced. Either way the service is off afterwards, as after
 // any task: Automan turns it on while an agent works on the phone, and the
 // person may be using the phone now. On a phone where only the person can
@@ -72,7 +71,6 @@ func (d *Device) UpdateCompanion(ctx context.Context) (driver.CompanionUpdate, e
 			return res, err
 		}
 		res.Replaced = true
-		res.OldPublicKey = before.Signer == companion.OldPublicSigner
 	}
 	res.Updated = true
 	k := &d.comp
@@ -81,9 +79,9 @@ func (d *Device) UpdateCompanion(ctx context.Context) (driver.CompanionUpdate, e
 	k.retryAt = time.Time{}
 	k.mu.Unlock()
 	// Android keeps a service listed across an update of the same package
-	// and binds the new build: one that an older Automan kept on for good
-	// goes off, unless another client uses it, or the person turned it on
-	// on a phone where only they can (manual), where it stays on.
+	// and binds the new build: one left on goes off, unless another client
+	// uses it, or the person turned it on on a phone where only they can
+	// (manual), where it stays on.
 	if listed, err := c.Enabled(ctx); err == nil && listed {
 		if d.companionManualPhone() {
 			if answers(ctx, c, 10*time.Second) {

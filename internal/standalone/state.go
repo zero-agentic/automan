@@ -28,7 +28,7 @@ type State struct {
 
 // ComputerState is Automan on a computer while it holds the phone: the
 // screens start no task meanwhile, and the pill offers Stop when it is
-// Stoppable (an older desktop Automan is not).
+// Stoppable (on an iPhone it is not: Stop cannot reach the computer).
 type ComputerState struct {
 	Task      string `json:"task,omitempty"`
 	Stoppable bool   `json:"stoppable"`
@@ -53,10 +53,6 @@ type DeviceState struct {
 type AgentState struct {
 	Task  string `json:"task"`
 	Model string `json:"model"`
-	// Provider is the API the task's model speaks (pilot.Anthropic or
-	// pilot.OpenAI), the name keys were saved under before there were
-	// services: apps of before read continue's key by it.
-	Provider string `json:"provider,omitempty"`
 	// Service is the task's model service (pilot.Services), and KeyName
 	// the name its key is saved under (pilot.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
@@ -201,7 +197,7 @@ func (c *Core) State() State {
 
 func agentState(s pilot.Status) *AgentState {
 	cfg := s.Config.Normalize()
-	a := &AgentState{Task: s.Task, Model: s.Config.Model, Provider: cfg.Provider, Service: cfg.Service, KeyName: cfg.KeyName(),
+	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Service, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
 		Summary: s.Summary, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens,
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,

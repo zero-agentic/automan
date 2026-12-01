@@ -144,9 +144,7 @@ type CompanionInstall struct {
 }
 
 // CompanionState implements driver.CompanionInstaller: missing (or no_apk
-// when Automan has no APK to install either); public_key when the installed
-// build is signed with the public key of the builds until 2026-11-08 and
-// the bundled APK with another; outdated when the installed versionCode is
+// when Automan has no APK to install either); outdated when the installed versionCode is
 // lower than the bundled APK's, or it is signed with another key; on when
 // its accessibility service is on now (an agent works, or the person
 // turned it on), manual_on instead on a phone where only the person can
@@ -171,10 +169,7 @@ func (d *Device) CompanionState(ctx context.Context) (driver.CompanionState, err
 	}
 	if apkErr == nil {
 		if _, bundled, err := apkVersion(apk); err == nil {
-			switch {
-			case inst.SignedElsewhere(bundled) && inst.Signer == companion.OldPublicSigner:
-				return driver.CompanionPublicKey, nil
-			case inst.Code > 0 && inst.Code < bundled.Code || inst.SignedElsewhere(bundled):
+			if inst.Code > 0 && inst.Code < bundled.Code || inst.SignedElsewhere(bundled) {
 				return driver.CompanionOutdated, nil
 			}
 		}
@@ -351,11 +346,8 @@ func (d *Device) replaceCompanion(ctx context.Context, c *companion.Client, apk 
 
 // signerLine names a signer for the log.
 func signerLine(s string) string {
-	switch s {
-	case "":
+	if s == "" {
 		return "unknown key"
-	case companion.OldPublicSigner:
-		return "the old public key"
 	}
 	return "key " + s
 }

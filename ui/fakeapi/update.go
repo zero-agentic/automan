@@ -21,12 +21,12 @@ func (a *API) SetCompanion(deviceID string, s driver.CompanionState) {
 }
 
 // SetCompanionSignedElsewhere makes a fake Android phone's companion app one
-// signed with the old public key (driver.CompanionPublicKey), which
-// UpdateCompanion and InstallCompanion replace.
+// signed with another key (driver.CompanionOutdated), which UpdateCompanion
+// and InstallCompanion replace.
 func (a *API) SetCompanionSignedElsewhere(deviceID string) {
 	a.mu.Lock()
 	if d := a.device(deviceID); d != nil {
-		d.companion, d.signedElsewhere = driver.CompanionPublicKey, true
+		d.companion, d.signedElsewhere = driver.CompanionOutdated, true
 	}
 	a.mu.Unlock()
 	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
@@ -53,7 +53,7 @@ func (a *API) UpdateCompanion(ctx context.Context, deviceID string) (driver.Comp
 		return driver.CompanionUpdate{}, err
 	}
 	res := driver.CompanionUpdate{From: "0.1.0 (75)", To: "0.1.0 (130)"}
-	if cs != driver.CompanionOutdated && cs != driver.CompanionPublicKey {
+	if cs != driver.CompanionOutdated {
 		res.From = res.To
 		return res, nil
 	}
@@ -88,7 +88,7 @@ func (a *API) UpdateCompanion(ctx context.Context, deviceID string) (driver.Comp
 		return driver.CompanionUpdate{}, fmt.Errorf("fakeapi: no device %q: %w", deviceID, driver.ErrNotFound)
 	}
 	d.companion = driver.CompanionReady
-	res.Replaced, res.OldPublicKey = d.signedElsewhere, d.signedElsewhere
+	res.Replaced = d.signedElsewhere
 	d.signedElsewhere = false
 	a.updates = append(a.updates, deviceID)
 	a.mu.Unlock()

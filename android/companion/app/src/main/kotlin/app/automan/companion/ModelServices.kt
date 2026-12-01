@@ -48,7 +48,6 @@ object ModelServices {
     const val REGION_GLOBAL = "global"
     const val CUSTOM_ANTHROPIC = "anthropic-compatible"
     const val CUSTOM_OPENAI = "openai-compatible"
-    const val OPENAI_URL = "https://api.openai.com/v1"
 
     @Volatile private var list: List<Service>? = null
 
@@ -58,20 +57,6 @@ object ModelServices {
     }
 
     fun byId(context: Context, id: String): Service? = all(context).firstOrNull { it.id == id }
-
-    /**
-     * The service of settings of before there were services: the API, and
-     * the address the person typed (pilot.ServiceFor). An address typed by
-     * hand stays the person's, even a service's own.
-     */
-    fun serviceFor(provider: String, baseUrl: String): String {
-        val base = TaskSettings.cleanUrl(baseUrl)
-        return if (provider == TaskSettings.OPENAI) {
-            if (base.isEmpty() || base == OPENAI_URL) TaskSettings.OPENAI else CUSTOM_OPENAI
-        } else {
-            if (base.isEmpty()) TaskSettings.ANTHROPIC else CUSTOM_ANTHROPIC
-        }
-    }
 
     /** The list in the generated file; one the app does not understand is left out. */
     fun parse(json: String): List<Service> {

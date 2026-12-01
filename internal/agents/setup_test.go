@@ -202,7 +202,7 @@ func TestOutdatedEntries(t *testing.T) {
 	gone := filepath.Join(ts.home, "Downloads", "Automan.app", "Contents", "MacOS", "Automan")
 	other := ts.write(t, "dev/automan", "")
 	cases := map[string]Why{
-		`{"command": "automan", "args": ["mcp"]}`:                         WhyCoreutils,
+		`{"command": "automan", "args": ["mcp"]}`:                         WhyOtherCommand,
 		`{"command": ` + quote(gone) + `, "args": ["mcp"]}`:               WhyMissing,
 		`{"command": ` + quote(other) + `, "args": ["mcp"]}`:              WhyOtherAutoman,
 		`{"command": "npx", "args": ["some-mcp"]}`:                        WhyOtherCommand,
@@ -255,7 +255,7 @@ func TestClaudeCodeThroughItsCommand(t *testing.T) {
 		}
 		return nil, os.WriteFile(file, out, 0o600)
 	}
-	if st := ts.status(t, "claude-code"); st.State != Outdated || st.Why != WhyCoreutils {
+	if st := ts.status(t, "claude-code"); st.State != Outdated || st.Why != WhyOtherCommand {
 		t.Fatalf("before: %+v", st)
 	}
 	if _, err := ts.Connect(context.Background(), "claude-code"); err != nil {

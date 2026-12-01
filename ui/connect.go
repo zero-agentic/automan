@@ -16,11 +16,9 @@ import (
 )
 
 // agentProgram is the program that agents on this computer run to reach
-// this Automan: its own executable, by its full path. No other program can
-// stand in for a path, as one named automan can on the PATH (coreutils has a
-// automan command, and Homebrew's coreutils links it), and agents started
-// from the Dock or the Start menu find it without the terminal's PATH,
-// where the cask's automanctl and the Linux packages' are.
+// this Automan: its own executable, by its full path. Agents started from
+// the Dock or the Start menu find it without the terminal's PATH, where the
+// Linux packages' automanctl is.
 func agentProgram() string {
 	exe, err := os.Executable()
 	if err != nil {
@@ -375,8 +373,6 @@ func agentLine(st agents.Status) string {
 			return locales.ConnectWhyOff(st.Name)
 		case agents.WhyMissing:
 			return locales.ConnectWhyMissing()
-		case agents.WhyCoreutils:
-			return locales.ConnectWhyCoreutils()
 		case agents.WhyOtherAutoman:
 			return locales.ConnectWhyOtherAutoman()
 		case agents.WhySkill:
@@ -494,7 +490,7 @@ func (a *app) agentCard(c *mg.Context) {
 	p := pal(c)
 	// An agent whose entry starts nothing that works: fix it.
 	for _, st := range s.list {
-		if st.State == agents.Outdated && (st.Why == agents.WhyMissing || st.Why == agents.WhyCoreutils) && st.Problem == "" {
+		if st.State == agents.Outdated && st.Why == agents.WhyMissing && st.Problem == "" {
 			sideCard(c, "agent-card", locales.ConnectCardBroken(st.Name), func() {
 				cardHead(c, locales.ConnectCardBroken(st.Name))
 				mg.Text(c, agentLine(st)).FontSize(fsSmall).TextColor(p.ink2)

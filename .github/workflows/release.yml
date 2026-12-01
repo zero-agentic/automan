@@ -11,8 +11,7 @@ run-name: Release ${{ inputs.tag || github.ref_name }}
 # FFmpeg decodes and that every package's adb runs a server (on Ubuntu,
 # GitHub's Windows runner and macOS), then publishes the GitHub release,
 # latest.json last. The steps are the scripts at the tag: scripts/dist.sh
-# builds, scripts/publish.sh publishes. The Homebrew tap takes the cask
-# that the release carries. See docs/RELEASING.md.
+# builds, scripts/publish.sh publishes. See docs/RELEASING.md.
 on:
   push:
     tags: ["v*"]

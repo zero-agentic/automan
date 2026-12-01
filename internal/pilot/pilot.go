@@ -54,12 +54,13 @@ const (
 
 // Config is how a task runs: the model and the limits.
 type Config struct {
-	// Service is the service Settings chose (Services, by ID). A known
-	// one sets Provider, and BaseURL and Model when they are empty. Empty
-	// is the service of Provider and BaseURL (ServiceFor), as settings
-	// saved before there were services have it.
-	Service  string
-	Provider string // Anthropic (default) or OpenAI
+	// Service is the service Settings chose (Services, by ID); empty is
+	// Anthropic. Normalize sets Provider from it, and BaseURL and Model
+	// when they are empty.
+	Service string
+	// Provider is the API the service speaks, Anthropic or OpenAI, as
+	// Normalize sets it.
+	Provider string
 	// Model is the model's name; empty is DefaultModel with Anthropic. An
 	// OpenAI-compatible API needs one.
 	Model string
@@ -84,12 +85,12 @@ type Config struct {
 // Normalize fills in the defaults.
 func (c Config) Normalize() Config {
 	c.Service = strings.TrimSpace(c.Service)
-	c.Provider = strings.ToLower(strings.TrimSpace(c.Provider))
 	c.Model = strings.TrimSpace(c.Model)
 	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if c.Service == "" {
-		c.Service = ServiceFor(c.Provider, c.BaseURL)
+		c.Service = Anthropic
 	}
+	c.Provider = Anthropic
 	if s, ok := lookup(c.Service); ok {
 		c.Provider = s.API
 		if c.BaseURL == "" {
@@ -98,9 +99,6 @@ func (c Config) Normalize() Config {
 		if c.Model == "" && len(s.Models) > 0 {
 			c.Model = s.Models[0].ID
 		}
-	}
-	if c.Provider != OpenAI {
-		c.Provider = Anthropic
 	}
 	if c.Model == "" && c.Provider == Anthropic {
 		c.Model = DefaultModel
@@ -119,7 +117,7 @@ func (c Config) Normalize() Config {
 
 // KeyName is the name the service's API key is saved under (KeyName),
 // which Options.Key is asked for.
-func (c Config) KeyName() string { return KeyName(c.Service, c.Provider) }
+func (c Config) KeyName() string { return KeyName(c.Service) }
 
 // KeyOptional reports whether the service may be used without a key: a
 // server on the person's own computer.

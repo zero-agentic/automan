@@ -10,8 +10,7 @@ import (
 
 // FeatureClaim means the app takes claims (Subscription.Claim) and sends
 // claim events (EventClaim): who drives the phone, Automan on a computer or
-// Automan on the phone. An app without it answers claim with
-// unknown_command.
+// Automan on the phone.
 const FeatureClaim = "claim"
 
 // Who holds a claim (Claim.By).
@@ -28,10 +27,6 @@ const CodeBusy = "busy"
 type Claim struct {
 	By   string `json:"by,omitempty"`   // ByComputer or ByPhone
 	Task string `json:"task,omitempty"` // the task it named, if any
-	// Implicit is a desktop Automan that does not claim: the app counts the
-	// event subscription it holds while its agent works as its claim. It
-	// has no task and cannot be stopped from the phone.
-	Implicit bool `json:"implicit,omitempty"`
 }
 
 // requestWait bounds how long a request on a subscription waits for its
@@ -56,7 +51,7 @@ func (s *Subscription) Release(ctx context.Context) error {
 
 // StopClaim ends a computer's claim, for the app's own core (Stop on the
 // phone's pill); the computer hears it as a claim event with Stopped. It
-// reports whether a claim ended: an implicit one cannot be stopped.
+// reports whether a claim ended.
 func (s *Subscription) StopClaim(ctx context.Context) (bool, error) {
 	var r struct {
 		Stopped bool `json:"stopped"`

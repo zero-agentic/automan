@@ -515,3 +515,16 @@ func TestVersion(t *testing.T) {
 	step("the same problem", false, func() { e.Refresh() })
 	step("the fix", true, func() { handEdit(t, apps, "add: {}\n"); e.Refresh() })
 }
+
+// TestBundledFilesAsCommitted: the rules files Automan bundles have Unix
+// line ends on every system, as they are committed. A checkout that gives
+// them Windows ones (Git for Windows' core.autocrlf, which .gitattributes
+// turns off) builds an Automan unlike the released one, and the tests that
+// edit rules.yaml by hand, line by line, fail on it.
+func TestBundledFilesAsCommitted(t *testing.T) {
+	for name, data := range map[string][]byte{"defaults.yaml": defaultRulesYAML, "apps.yaml": bundledAppsYAML} {
+		if strings.Contains(string(data), "\r") {
+			t.Errorf("%s has Windows line ends: the checkout changed it (see .gitattributes)", name)
+		}
+	}
+}

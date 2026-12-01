@@ -1,20 +1,18 @@
 #!/bin/sh
 # Publishes a release that scripts/dist.sh built and `release manifest`
-# finished (latest.json, the cask automan.rb, SHA256SUMS), for the release
-# workflow and scripts/release.sh (see docs/RELEASING.md):
+# finished (latest.json, SHA256SUMS), for the release workflow and
+# scripts/release.sh (see docs/RELEASING.md):
 #
 #   scripts/publish.sh <dir>
 #
 # It creates the GitHub release v<version> in RELEASES_REPO as a draft,
 # uploads every file in <dir> to it, latest.json last, and publishes it:
 # as the latest release, unless a newer one is out already, so that
-# releases/latest/download/latest.json (and automan.rb, which the Homebrew
-# tap takes) is always the newest version's. A release that is published
-# already keeps its files.
+# releases/latest/download/latest.json is always the newest version's. A
+# release that is published already keeps its files.
 #
 # Environment:
 #   RELEASES_REPO  the repository of the releases (zero-agentic/automan)
-#   TAP_REPO       the Homebrew tap the release page names (zero-agentic/homebrew-tap)
 #   GH_TOKEN       for gh, which must be able to write RELEASES_REPO
 #                  (default: gh's own login)
 set -eu
@@ -23,9 +21,6 @@ dir=${1:?usage: scripts/publish.sh <dir>}
 case $dir in /*) ;; *) dir=$(pwd)/$dir ;; esac
 cd "$(dirname "$0")/.."
 repo=${RELEASES_REPO:-zero-agentic/automan}
-tap=${TAP_REPO:-zero-agentic/homebrew-tap}
-# brew's name of the tap: zero-agentic/homebrew-tap is diygod/tap.
-tapname=$(printf '%s/%s' "${tap%%/*}" "${tap#*/homebrew-}" | tr '[:upper:]' '[:lower:]')
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -50,7 +45,7 @@ tag=v$version
 
 ---
 
-**macOS:** \`brew install --cask $tapname/automan\`, or the \`.dmg\` for your Mac below (\`arm64\` for Apple silicon, \`amd64\` for Intel).
+**macOS:** the \`.dmg\` for your Mac below (\`arm64\` for Apple silicon, \`amd64\` for Intel).
 **Windows:** \`automan-setup-$version-amd64.exe\`. **Linux:** \`automan_${version}_amd64.deb\`, or \`automan-$version-linux-amd64.tar.gz\`.
 **Claude Desktop:** with Automan installed, open \`automan-$version.mcpb\` to add Automan to Claude Desktop as an extension; Settings › Agents in Automan connects Claude Code, Codex, Cursor and others with a click.
 EOF

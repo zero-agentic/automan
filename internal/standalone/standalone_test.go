@@ -299,7 +299,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		!strings.Contains(r.Error, "API key") || r.Code != CodeNoKey {
 		t.Fatalf("start without a key: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "provider": "openai",
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "service": pilot.CustomOpenAI,
 		"base_url": h.url}); r.OK || r.Code != CodeNoModel {
 		t.Fatalf("start without a model: %+v", r)
 	}

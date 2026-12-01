@@ -97,7 +97,7 @@ func partProblem(part string) string {
 
 // upload saves the file an agent sends as rel in dir, the phone's local
 // folder, or with Check only checks that it could. canPush says whether
-// the phone has a Automan folder to copy it to.
+// the phone has an Automan folder to copy it to.
 func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, rel, args string, canPush bool, start time.Time) *Result {
 	d := l.dev
 	if m := g.scopeOf(l.session).Mode; m == ScopeReadOnly || m == ScopeWatchOnly {

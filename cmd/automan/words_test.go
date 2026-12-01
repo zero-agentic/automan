@@ -13,7 +13,7 @@ import (
 // it was asked only to look for, and `automan mcp stdio --fake` started a
 // gateway with the real phones.
 func TestStrayWord(t *testing.T) {
-	// A Automan home under a file, which no command can make: should a
+	// An Automan home under a file, which no command can make: should a
 	// command get past the check, it fails at once. Else `automan daemon`
 	// would start a gateway on the real phones, as --fake is dropped, and
 	// `automan mcp` would start this test binary in the background as the

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"time"
 
 	"github.com/Microsoft/go-winio"
@@ -38,30 +37,20 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	// A socket file an older Automan left behind would only slow clients down.
-	_ = os.Remove(d.unixSocket())
 	return ln, func() {}, nil
 }
 
-// dialSocket connects to the named pipe, and, when no gateway listens
-// there, to the Unix socket an older Automan listens on, so that clients of
-// this version still reach (and can quit) a gateway that was started before
-// an update.
+// dialSocket connects to the named pipe.
 func dialSocket(d Dirs, timeout time.Duration) (net.Conn, error) {
 	c, err := winio.DialPipe(d.Socket(), &timeout)
-	if err == nil {
-		if err := checkPipeOwner(c); err != nil {
-			c.Close()
-			return nil, err
-		}
-		return c, nil
+	if err != nil {
+		return nil, err
 	}
-	if _, serr := os.Stat(d.unixSocket()); serr == nil {
-		if lc, lerr := net.DialTimeout("unix", d.unixSocket(), timeout); lerr == nil {
-			return lc, nil
-		}
+	if err := checkPipeOwner(c); err != nil {
+		c.Close()
+		return nil, err
 	}
-	return nil, err
+	return c, nil
 }
 
 // checkPipeOwner makes sure the user's own gateway created the pipe, not

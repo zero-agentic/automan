@@ -128,7 +128,7 @@ func TestUpdateEndToEnd(t *testing.T) {
 	t.Logf("the new version shows: %s", strings.Join(labels[:min(len(labels), 12)], " · "))
 }
 
-// buildBundle makes a Automan.app of version at app, as mygo build does, with
+// buildBundle makes an Automan.app of version at app, as mygo build does, with
 // the e2e build of cmd/automan, and signs it.
 func buildBundle(t *testing.T, app, version, sign string) {
 	t.Helper()

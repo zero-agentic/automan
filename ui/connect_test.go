@@ -178,7 +178,7 @@ func TestConnectAgentsFound(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })
 	tt.Frame()
-	for _, want := range []string{"Claude Code", "Not connected", "Codex", "Starts a Automan that is no longer there", "Cursor", "Connected",
+	for _, want := range []string{"Claude Code", "Not connected", "Codex", "Starts an Automan that is no longer there", "Cursor", "Connected",
 		"Not on this computer: VS Code and Gemini CLI.", "Add an agent by hand"} {
 		if !hasText(tt, want) {
 			t.Fatalf("lacks %q: %q", want, tt.Texts())
@@ -391,7 +391,7 @@ func TestAgentCard(t *testing.T) {
 
 	// An agent that can't start Automan: Fix.
 	ta, f = firstRun(t, fakeapi.NoPhones, []agents.Status{
-		{ID: "claude-code", Name: "Claude Code", Found: true, State: agents.Outdated, Why: agents.WhyCoreutils},
+		{ID: "claude-code", Name: "Claude Code", Found: true, State: agents.Outdated, Why: agents.WhyMissing},
 	})
 	tt = mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.setup.loaded && ta.agents.loaded })

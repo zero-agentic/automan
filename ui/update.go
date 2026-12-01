@@ -601,19 +601,7 @@ func (a *app) updateActions(c *mg.Context) {
 	m := a.opt.Updates.MethodFor(*s.rel)
 	switch m {
 	case update.MethodManager:
-		mg.Text(c, locales.UpdateManagerInstalled(loc.Manager)).FontSize(fsSmall).TextColor(p.ink2)
-		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, loc.Command).FontSize(12).Font("monospace").Grow(1).MinWidth(0).Selectable()
-			b := mg.ButtonBase(c).Size(24, 24).Radius(6).Center().Label(locales.UpdateCopyCommandLabel()).Tooltip(locales.UpdateCopy())
-			if b.Hovered() {
-				b.Background(p.bg3)
-			}
-			if b.Clicked() {
-				mygo.Clipboard.WriteText(loc.Command)
-				a.toasts = append(a.toasts, locales.UpdateCopiedCommand(loc.Command))
-			}
-			b.TextColor(p.ink2).Children(func() { mg.Icon(c, icCopy).FontSize(iconSmall) })
-		})
+		mg.Text(c, locales.UpdateManagerInstalled()).FontSize(fsSmall).TextColor(p.ink2)
 		if quietButton(c, locales.UpdateLater()).Clicked() {
 			a.laterUpdate()
 		}
@@ -909,7 +897,7 @@ func (a *app) updateLine() string {
 	if loc := u.Where(); !loc.CanReplace() {
 		switch {
 		case loc.Method == update.MethodManager:
-			line = locales.SentencePair(line, locales.UpdateLineManager(loc.Manager, loc.Command))
+			line = locales.SentencePair(line, locales.UpdateLineManager())
 		case loc.Problem != "":
 			line = locales.SentencePair(line, whereProblem(loc.Problem))
 		}
@@ -973,7 +961,7 @@ func (a *app) companionTick(now time.Time) {
 		if a.refusedUSB(id) {
 			continue
 		}
-		if cs := a.comp.state[id]; cs != driver.CompanionOutdated && cs != driver.CompanionPublicKey || !a.phoneFree(d, now) {
+		if a.comp.state[id] != driver.CompanionOutdated || !a.phoneFree(d, now) {
 			continue
 		}
 		a.updateCompanion(cu, d, ca)

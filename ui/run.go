@@ -244,15 +244,6 @@ type Settings struct {
 	PilotService string
 	PilotModels  map[string]string `json:",omitempty"`
 	PilotURLs    map[string]string `json:",omitempty"`
-	// PilotProvider and the four after it are the settings of before
-	// there were services: the API, pilot.Anthropic or pilot.OpenAI, and
-	// each API's model and address. PilotConfig still reads them when
-	// PilotService, or its model or address, is not set.
-	PilotProvider       string
-	PilotAnthropicModel string
-	PilotAnthropicURL   string
-	PilotOpenAIModel    string
-	PilotOpenAIURL      string
 	// The limits of each task: steps, minutes (time spent waiting for the
 	// person aside) and US dollars.
 	PilotMaxSteps   int
@@ -265,60 +256,18 @@ type Settings struct {
 
 // PilotConfig is the pilot.Config of the settings.
 func (s Settings) PilotConfig() pilot.Config {
-	svc := s.pilotService()
+	svc := s.PilotService
 	if _, ok := pilot.ServiceByID(svc); !ok {
-		// A service this version does not know: the API of before.
-		s.PilotService = ""
-		svc = s.pilotService()
+		// A service this version does not offer (one a later version
+		// added, or one it dropped): the default one.
+		svc = pilot.Anthropic
 	}
 	cfg := pilot.Config{
-		Service: svc, Model: s.pilotModel(svc), BaseURL: s.pilotURL(svc),
+		Service: svc, Model: s.PilotModels[svc], BaseURL: s.PilotURLs[svc],
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
 		NoMemory: s.PilotNoMemory,
 	}
 	return cfg.Normalize()
-}
-
-// pilotService is the service chosen, or the one the settings of before
-// there were services name.
-func (s Settings) pilotService() string {
-	if s.PilotService != "" {
-		return s.PilotService
-	}
-	url := s.PilotAnthropicURL
-	if s.PilotProvider == pilot.OpenAI {
-		url = s.PilotOpenAIURL
-	}
-	return pilot.ServiceFor(s.PilotProvider, url)
-}
-
-// pilotModel is the model chosen for a service: the one saved for it, else
-// the one saved for its API before there were services.
-func (s Settings) pilotModel(svc string) string {
-	if m, ok := s.PilotModels[svc]; ok {
-		return m
-	}
-	switch svc {
-	case pilot.Anthropic, pilot.CustomAnthropic:
-		return s.PilotAnthropicModel
-	case pilot.OpenAI, pilot.CustomOpenAI:
-		return s.PilotOpenAIModel
-	}
-	return ""
-}
-
-// pilotURL is the address chosen for a service, as pilotModel.
-func (s Settings) pilotURL(svc string) string {
-	if u, ok := s.PilotURLs[svc]; ok {
-		return u
-	}
-	switch svc {
-	case pilot.CustomAnthropic:
-		return s.PilotAnthropicURL
-	case pilot.CustomOpenAI:
-		return s.PilotOpenAIURL
-	}
-	return ""
 }
 
 // setPilotModel saves the model chosen for a service.
@@ -375,7 +324,7 @@ func DefaultSettings() Settings {
 		IOSWiFi:       true,
 		StopADBOnQuit: true,
 		AskAutoman:    true,
-		PilotProvider: pilot.Anthropic,
+		PilotService:  pilot.Anthropic,
 		PilotMaxSteps: pilot.DefaultMaxSteps, PilotMaxMinutes: int(pilot.DefaultMaxTime / time.Minute), PilotMaxCost: pilot.DefaultMaxCost,
 	}
 }

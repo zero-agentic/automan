@@ -103,7 +103,7 @@ func (d *Device) checkCompanion(ctx context.Context) driver.Check {
 		c.Detail += ": " + companion.IgnoredDetail
 	case driver.CompanionMissing:
 		c.Status, c.Fix = driver.CheckFail, driver.FixInstallCompanion
-	case driver.CompanionOutdated, driver.CompanionPublicKey:
+	case driver.CompanionOutdated:
 		c.Status, c.Fix = driver.CheckWarn, driver.FixUpdateCompanion
 	default: // this build of Automan carries no companion app
 		c.Status, c.Detail = driver.CheckSkip, "this build of Automan has no companion app to install"

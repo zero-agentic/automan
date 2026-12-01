@@ -106,7 +106,7 @@ func TestReconnectServerBlind(t *testing.T) {
 
 // TestReconnectPhoneOnWiFiAlready: a paired phone that is connected on the
 // computer's network at an address the reconnector does not know (adb
-// tcpip's port, another tool's, a Automan that ran before, its IPv6 address)
+// tcpip's port, another tool's, an Automan that ran before, its IPv6 address)
 // gets no other connection; on a cable or through Tailscale only, it gets
 // one, as the server's discovery would give it.
 func TestReconnectPhoneOnWiFiAlready(t *testing.T) {

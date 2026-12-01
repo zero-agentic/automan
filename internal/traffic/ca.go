@@ -133,9 +133,8 @@ func (c *CA) NeedsRenewal(now time.Time) bool { return !now.Before(c.cert.NotAft
 // again). The certificate is kept in dir as CACertFile.
 //
 // keys, when not nil, keeps the private key (the macOS keychain, under
-// secret.TrafficCAKeyAccount). A key an earlier Automan left in dir as
-// CAKeyFile moves into keys, and the file goes. Without keys the key is
-// kept in dir as CAKeyFile, readable by this user only.
+// secret.TrafficCAKeyAccount). Without keys the key is kept in dir as
+// CAKeyFile, readable by this user only.
 func LoadCA(dir string, keys secret.Store) (*CA, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -152,16 +151,6 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 			ca, err := parseCA(certPEM, keyPEM)
 			if err == nil && !ca.NeedsRenewal(time.Now()) {
 				ca.KeyPlace = place
-				if place == KeyInFile && keys != nil {
-					// An earlier Automan kept it in a file: move it.
-					if err := keys.Save(secret.TrafficCAKeyAccount, string(keyPEM)); err != nil {
-						return nil, fmt.Errorf("traffic: move the certificate authority's key into the keychain: %w", err)
-					}
-					ca.KeyPlace = KeyInKeychain
-					if err := os.Remove(keyPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-						return nil, fmt.Errorf("traffic: remove the old key file: %w", err)
-					}
-				}
 				return ca, nil
 			}
 		case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, secret.ErrNotFound):
@@ -186,9 +175,6 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 			return nil, fmt.Errorf("traffic: keep the certificate authority's key in the keychain: %w", err)
 		}
 		ca.KeyPlace = KeyInKeychain
-		if err := os.Remove(keyPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
 	} else {
 		if err := writeFile(keyPath, keyPEM, 0o600); err != nil {
 			return nil, err
@@ -201,17 +187,14 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 	return ca, nil
 }
 
-// readKey reads the CA's key from keys, or from the file an earlier Automan
-// (or one without keys) wrote.
+// readKey reads the CA's key from keys, or without keys from its file.
 func readKey(ctx context.Context, keyPath string, keys secret.Store) ([]byte, string, error) {
 	if keys != nil {
 		k, err := secret.Get(ctx, keys, secret.TrafficCAKeyAccount)
-		if err == nil {
-			return []byte(k), KeyInKeychain, nil
-		}
-		if !errors.Is(err, secret.ErrNotFound) {
+		if err != nil {
 			return nil, "", err
 		}
+		return []byte(k), KeyInKeychain, nil
 	}
 	b, err := os.ReadFile(keyPath)
 	if err != nil {

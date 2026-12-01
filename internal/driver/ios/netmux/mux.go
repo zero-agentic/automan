@@ -75,7 +75,7 @@ type Mux struct {
 	// the system's usbmuxd is not running. Not on Windows (New), where the
 	// Mux listens on a loopback port any local user can reach and the pair
 	// records, the computer's private key among them, are readable by
-	// administrators only: a Automan run as one would hand them out. Apple's
+	// administrators only: an Automan run as one would hand them out. Apple's
 	// usbmuxd keeps running there anyway, as launchd keeps it on macOS,
 	// which has no PairDir either.
 	ServePairDir bool

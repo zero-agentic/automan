@@ -374,7 +374,6 @@ const (
 	OutcomeExpired      = "expired"      // idle too long
 	OutcomeDisconnected = "disconnected" // the agent's session closed
 	OutcomeOffline      = "offline"      // the phone did not come back in time
-	OutcomeReplaced     = "replaced"     // the agent started another task on the device; only in history from before phone_connect refused that (shared.go)
 	OutcomePaused       = "paused"       // the person paused Automan's connection to the phone (pause.go)
 )
 
@@ -388,7 +387,7 @@ const outcomeGatewayStopped = "gateway stopped"
 // done; history keeps the exact outcome.
 func stateForOutcome(o string) TaskState {
 	switch o {
-	case OutcomeDone, OutcomeReplaced, OutcomeDisconnected, OutcomeExpired, "partial":
+	case OutcomeDone, OutcomeDisconnected, OutcomeExpired, "partial":
 		return TaskDone
 	case OutcomeStopped, OutcomePaused:
 		return TaskStopped

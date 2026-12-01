@@ -255,5 +255,5 @@ Not proposed: the emulator's gRPC stream (above) and a higher scrcpy bit rate (n
 - **The Mi 10 Pro**: what changes in its status bar every 2 to 6 s, and scrcpy at 16 against 8 Mbit/s. It locks itself 2 minutes after the last touch, so start a run right after it is unlocked and check its lock state before each one.
 - **The iPhone's pictures 4 to 8 s after a drag** that moved samples by 97 to 175 levels: what changed.
 - **Proposal 2's gain**: how many trailing pictures on both phones lie within a few levels of the last one handed over, over every sample, not only the bench's grid.
-- **The mirror's painting with a real phone**, in a Automan built from the branch: how soon it stops after the screen does.
+- **The mirror's painting with a real phone**, in an Automan built from the branch: how soon it stops after the screen does.
 - **The 120 Hz built-in display**: the fix's numbers there, and proposal 1.

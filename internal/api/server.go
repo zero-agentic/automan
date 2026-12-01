@@ -55,9 +55,9 @@ type RunningError struct{ PID string }
 
 func (e *RunningError) Error() string {
 	if e.PID != "" {
-		return "a Automan gateway is already running for this user (pid " + e.PID + ")"
+		return "an Automan gateway is already running for this user (pid " + e.PID + ")"
 	}
-	return "a Automan gateway is already running for this user"
+	return "an Automan gateway is already running for this user"
 }
 
 // Listener is the gateway's socket, held together with its lock.
@@ -78,8 +78,8 @@ func Listen(d Dirs) (*Listener, error) {
 		return nil, err
 	}
 	// The lock is in the data folder, so holding it does not make a socket
-	// here stale: a gateway on other data, or an older Automan whose lock was
-	// next to its socket, may answer on it. Leave that one alone.
+	// here stale: a gateway on other data may answer on it. Leave that one
+	// alone.
 	if c, err := dialSocket(d, time.Second); err == nil {
 		c.Close()
 		lk.Close()

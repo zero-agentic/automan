@@ -2,7 +2,6 @@ package companion
 
 import (
 	"archive/zip"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -44,10 +43,6 @@ func TestAPKVersion(t *testing.T) {
 	if app, v, err := APKVersion(dev); err != nil || app != Dev || v.Code != 470 {
 		t.Errorf("development build: %+v, %+v, %v", app, v, err)
 	}
-	old := writeAPK(t, map[string]string{"AndroidManifest.xml": "binary"})
-	if _, _, err := APKVersion(old); !errors.Is(err, ErrNoVersion) {
-		t.Errorf("APK without the version file: %v, want ErrNoVersion", err)
-	}
 	other := writeAPK(t, map[string]string{versionAsset: `{"package":"com.example","version_name":"1","version_code":5}`})
 	if _, _, err := APKVersion(other); err == nil {
 		t.Error("another package's version file was accepted")
@@ -69,10 +64,10 @@ func TestParsePackageVersion(t *testing.T) {
 	mi := "Packages:\n  Package [app.automan.companion] (5e1a2f0):\n    versionCode=384 minSdk=29 targetSdk=36\n    versionName=2026.1108.3\n" +
 		"    signatures=PackageSignatures{97e501d version:2, signatures:[dd80ed25], past signatures:[]}\n"
 	v, ok := parsePackageVersion(mi)
-	if !ok || v != (Version{Name: "2026.1108.3", Code: 384, Signer: OldPublicSigner}) {
+	if !ok || v != (Version{Name: "2026.1108.3", Code: 384, Signer: "dd80ed25"}) {
 		t.Errorf("parsePackageVersion = %+v, %v", v, ok)
 	}
-	if !v.SignedElsewhere(Version{Signer: "1f2e3d4c"}) || v.SignedElsewhere(Version{Signer: OldPublicSigner}) || v.SignedElsewhere(Version{}) {
+	if !v.SignedElsewhere(Version{Signer: "1f2e3d4c"}) || v.SignedElsewhere(Version{Signer: "dd80ed25"}) || v.SignedElsewhere(Version{}) {
 		t.Error("SignedElsewhere is wrong")
 	}
 }

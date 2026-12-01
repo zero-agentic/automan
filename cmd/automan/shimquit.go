@@ -20,7 +20,7 @@ import (
 // Automan the session goes on with it.
 //
 // A shim that ran when Automan quit knows the agent's session from Automan;
-// this one has never met a Automan. So it starts the session with an MCP
+// this one has never met an Automan. So it starts the session with an MCP
 // server of its own in this process: the same server, version and tools as
 // Automan's, without a gateway behind it, whose tool calls all get that
 // answer. The agent lists Automan's real tools and reads Automan's

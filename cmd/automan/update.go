@@ -105,7 +105,7 @@ func daemonUpdates(ctx context.Context, u *update.Updater, log *slog.Logger) {
 func howToUpdate(l update.Location) string {
 	switch {
 	case l.Method == update.MethodManager:
-		return l.Command
+		return "update it with your package manager"
 	case l.CanReplace():
 		return "automan update"
 	case l.Problem != "":
@@ -162,7 +162,7 @@ func runUpdate(args []string) error {
 	}
 	loc := u.Where()
 	if loc.Method == update.MethodManager {
-		return fmt.Errorf("%s installed Automan; update it with: %s", loc.Manager, loc.Command)
+		return errors.New("your package manager installed Automan; update it there")
 	}
 	if loc.Method == update.MethodSelf && loc.Setup {
 		// This command runs from the Automan.exe that the installer

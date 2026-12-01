@@ -127,7 +127,7 @@ func writeFile(t *testing.T, content string) string {
 	return p
 }
 
-// TestSignatureOfARelease checks the requirements against a Automan.app signed
+// TestSignatureOfARelease checks the requirements against an Automan.app signed
 // with the Developer ID, when one is at hand: AUTOMAN_SIGNED_APP, a release
 // (notarized and stapled, as a release's zip holds it), else make release's
 // build in the repository's build folder, which is not notarized. With
@@ -562,14 +562,6 @@ func TestLocate(t *testing.T) {
 	defer os.Chmod(ro, 0o755)
 	if l := locate(exeOf(roApp)); l.CanReplace() || !strings.Contains(l.Problem, "can't write") {
 		t.Errorf("a read-only folder: %+v", l)
-	}
-	if l := locate("/opt/homebrew/Cellar/automan/1.0/Automan.app/Contents/MacOS/Automan"); l.Method != MethodManager || l.Command != "brew upgrade automan" {
-		t.Errorf("a Homebrew formula: %+v", l)
-	}
-	// Automan's cask moves Automan.app to Applications and declares
-	// auto_updates: it updates itself.
-	if l := locate(exeOf(app)); !l.CanReplace() {
-		t.Errorf("a cask's Automan.app: %+v", l)
 	}
 }
 

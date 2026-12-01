@@ -102,7 +102,7 @@ func (g *fakeToolsGateway) stop() {
 // TestShimToolsAfterAnUpdate: when the shim reconnects to a newer Automan
 // whose tools differ, it tells the agent to list them again, and until the
 // agent does, the results of calls of a changed tool say the definitions
-// are out of date (field run of 2026-11-10: phone_connect's connection).
+// are out of date.
 func TestShimToolsAfterAnUpdate(t *testing.T) {
 	base := "/tmp"
 	if runtime.GOOS == "windows" {

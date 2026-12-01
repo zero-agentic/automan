@@ -84,7 +84,7 @@ object UpdateCheck {
         val sha256 = p.getString("sha256", null) ?: return null
         val size = p.getLong("size", 0)
         if (!enabled || code <= BuildConfig.VERSION_CODE || p.getString("put_off", null) == version) return null
-        // Kept by an older build, which took any address: checked again.
+        // Checked again as it is read, not only as it is kept.
         if (!UpdateRules.isReleaseApk(url) || !UpdateRules.isSha256(sha256) || !UpdateRules.sizeOk(size)) return null
         return Update(version, code, url, sha256, size, p.getString("notes", null).orEmpty())
     }

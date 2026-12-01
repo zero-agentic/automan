@@ -19,14 +19,12 @@ import (
 // updates do, on an emulator, then runs a task's worth of the service:
 //
 //  1. an older build with its service off is updated and stays off;
-//  2. an older build with its service on for good, as Automan before
-//     2026-11-08 left it, is updated and its service goes off: Automan turns
-//     it on only while an agent works;
+//  2. an older build with its service left on is updated and its service
+//     goes off: Automan turns it on only while an agent works;
 //  3. an agent starts working: the service comes on by itself, the first
 //     read finds it, and it goes off a few seconds after the agent stops.
 //
-// When the two builds are signed with different keys (an old build signed
-// with the public key, a release build), the update replaces the app, and
+// When the two builds are signed with different keys, the update replaces the app, and
 // the person's other accessibility services are kept. It needs the older
 // build (AUTOMAN_COMPANION_OLD) and the one Automan bundles
 // (AUTOMAN_COMPANION_APK); AUTOMAN_COMPANION_RESTORE puts back the build the
@@ -172,9 +170,6 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 	}
 	before := setting()
 	want := driver.CompanionOutdated
-	if replaces && oldV.Signer == companion.OldPublicSigner {
-		want = driver.CompanionPublicKey
-	}
 	if st, err := d.CompanionState(ctx); err != nil || st != want {
 		t.Fatalf("CompanionState = %v, %v; want %s", st, err, want)
 	}
@@ -195,8 +190,7 @@ func TestDeviceCompanionUpdate(t *testing.T) {
 		t.Errorf("a second UpdateCompanion = %+v, %v; want nothing to do", res, err)
 	}
 
-	// 2. On for good, as Automan until 2026-11-08 left it: off after the
-	// update, the person's other services kept.
+	// 2. Left on: off after the update, the person's other services kept.
 	put(oldAPK)
 	others := strings.Trim(strings.ReplaceAll(strings.ReplaceAll(setting(), oldApp.Component(), ""), "::", ":"), ":")
 	if err := c.TurnOn(ctx); err != nil {
@@ -362,9 +356,6 @@ func TestDevicePhoneCompanionReplace(t *testing.T) {
 	time.Sleep(time.Second)
 
 	want := driver.CompanionOutdated
-	if before.Signer == companion.OldPublicSigner {
-		want = driver.CompanionPublicKey
-	}
 	if st, err := d.CompanionState(ctx); err != nil || st != want {
 		t.Fatalf("CompanionState = %v, %v; want %s", st, err, want)
 	}

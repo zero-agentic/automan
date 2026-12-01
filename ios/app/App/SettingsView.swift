@@ -7,8 +7,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.dismiss) private var dismiss
-    /// The service chosen; empty until the person chooses, when the
-    /// settings of before name it (TaskSettings.serviceID).
+    /// The service chosen; empty until the person chooses, which is
+    /// Anthropic (TaskSettings.serviceID).
     @AppStorage("service") private var storedService = ""
     @AppStorage("maxSteps") private var maxSteps = TaskSettings.defaultSteps
     @AppStorage("maxMinutes") private var maxMinutes = TaskSettings.defaultMinutes

@@ -1,6 +1,6 @@
 # Companion protocol
 
-Automan's Android app (`android/companion`, package `app.automan.companion`; Automan Companion until 2026-11-11) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
+Automan's Android app (`android/companion`, package `app.automan.companion`) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
 
 Protocol version: **1**. Additive changes (new commands, new fields, new event kinds) keep the number; incompatible changes bump it. Clients read `protocol` from `ping`, and `features` for additions they must not assume an older app has: an older app ignores parameters it does not know, so a `set_text` with a `display` would write on the main display there.
 
@@ -63,8 +63,8 @@ Every command that reads or writes the screen takes `display`, an Android displa
 | `displays` | Ids of displays that have accessibility windows (always `[0]` before Android 11) |
 | `connections` | Open connections, including this one: those over adb, and the app's own (its core and screens) only while on-phone mode is on. Automan on a computer leaves the service on after a task when this is more than 1. Until 2026-11-12 the app's own always counted, so a core that had run once kept the service on after every task from a computer. |
 | `include_not_important`, `idle_disable_ms` | Current `config` values |
-| `on_phone` | Whether on-phone mode is on: Automan runs tasks on this phone by itself and keeps the service on ([android-app.md](android-app.md#on-phone-mode)). Absent in apps built before 2026-11-11. |
-| `claim` | Who holds the phone ([`claim`](#claim)): `by`, `task` when the holder named one, and `implicit` when true. Absent while the phone is free, and in apps built before 2026-11-12. |
+| `on_phone` | Whether on-phone mode is on: Automan runs tasks on this phone by itself and keeps the service on ([android-app.md](android-app.md#on-phone-mode)). |
+| `claim` | Who holds the phone ([`claim`](#claim)): `by`, and `task` when the holder named one. Absent while the phone is free. |
 
 ### `tree`
 
@@ -171,7 +171,7 @@ Subscribes the connection to events. The reply comes first; events follow on the
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `kinds` | `window`, `toast`, `notification` | Event kinds. `claim` comes only when asked for: a connection from a computer that subscribes without it, and has never sent `claim`, holds an implicit claim ([`claim`](#claim)). |
+| `kinds` | `window`, `toast`, `notification` | Event kinds. `claim` comes only when asked for ([`claim`](#claim)). |
 | `display` | all displays | Only events of this display. Notifications and claims belong to the phone and always pass; so does `dropped`. See [Displays](#displays). |
 
 The result is `{"kinds": [...], "display": <id, when given>, "time": <ms>}`.
@@ -186,7 +186,7 @@ Every event has `event` (the kind), `time` (when it happened on the phone), `pac
 | `toast` | A toast appeared, including toasts SystemUI draws for apps targeting Android 11+ | `text`. SystemUI's toasts (Android 12+) also report the app's name; when the event has several texts, the one equal to the app's name is dropped. |
 | `notification` | A notification was posted or alerted again | `title`, `text` (falls back to the big text, then the ticker), `category` |
 | `dropped` | The connection fell behind and the app dropped events (its queue holds 2048); `display` is -1 | `count` |
-| `claim` | Who holds the phone changed ([`claim`](#claim)), and once right after the reply, with who holds it then | `by`, `task` and `implicit` as in `ping`'s `claim`, all absent while the phone is free; `stopped: true` for the connection whose claim Automan on the phone just ended |
+| `claim` | Who holds the phone changed ([`claim`](#claim)), and once right after the reply, with who holds it then | `by` and `task` as in `ping`'s `claim`, all absent while the phone is free; `stopped: true` for the connection whose claim Automan on the phone just ended |
 
 Notifications can carry personal data. The app forwards what Android reports; filtering (for example of blocked apps) is the gateway's job.
 
@@ -213,7 +213,7 @@ Changes the service's settings until the service is turned off. The app saves th
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `include_not_important` | false | Include views that are not important for accessibility (layout containers), as `uiautomator dump` does. Before Android 13 the app cannot clear its node cache, so the change takes full effect at the next window change. |
-| `idle_disable_ms` | 60000 (180000 in builds until 2026-11-08) | The service turns itself off (`disableSelf`) after this long without any client: no connection open and none opened, closed or used meanwhile. Time the phone spends asleep counts, and so does time across a restart of the service (a `uiautomator dump` rebinds it). 0 keeps it on until it is turned off, also after a reboot or an update. Automan's Install sent 0 until 2026-11-08; Automan now sends nothing, as it turns the service on only while an agent works. |
+| `idle_disable_ms` | 60000 | The service turns itself off (`disableSelf`) after this long without any client: no connection open and none opened, closed or used meanwhile. Time the phone spends asleep counts, and so does time across a restart of the service (a `uiautomator dump` rebinds it). 0 keeps it on until it is turned off, also after a reboot or an update. Automan sends it only on a phone where only the person can turn the service on; elsewhere it turns the service on only while an agent works. |
 
 The result holds the current values.
 
@@ -236,8 +236,7 @@ The result is who holds the phone afterwards, as `ping`'s `claim` gives it, or `
 
 - **A claim belongs to its connection.** It lasts until `release` or until the connection closes, so a client that crashes or loses the phone frees it by itself. Automan on the phone claims on the connection of its event subscription, which lives as long as its work, and desktop Automan is to do the same. Claiming again on the same connection changes the task. Claims from the app's own connections take over each other's, so the core that reconnects claims again even before the app notices that its old connection ended.
 - **Busy.** While another connection holds the phone, `claim` fails with `busy`, and the error names the holder: `{"code":"busy","message":"Automan on the phone is using the phone","by":"phone","task":"Browse Settings"}`.
-- **Implicit claims.** A desktop Automan from before claims never sends `claim`, but it keeps an event subscription while its agent works. So a connection over adb that is subscribed to events without `claim` events, and has never sent `claim`, holds the phone too: `by` is `computer`, with `implicit: true` and no task. The claim ends with that subscription, and the phone cannot stop it: `stop` gives `stopped: false`. A client that knows about claims is never implicit: it asks for `claim` events, or it sends `claim` (a `release` will do).
-- **Stop.** `stop` ends a computer's explicit claim. Every subscriber of `claim` events hears who holds the phone now; the connection whose claim ended hears it with `stopped: true`, and its agent must stop.
+- **Stop.** `stop` ends a computer's claim. Every subscriber of `claim` events hears who holds the phone now; the connection whose claim ended hears it with `stopped: true`, and its agent must stop.
 - **Claims are cooperative.** The app checks them only on `claim`: it refuses no other command and no subscription while someone holds the phone. Automan on the phone claims before it starts a task and keeps the claim until the task ends; Automan on a computer is to claim before its agent acts and stop the agent on `stopped`.
 - The reply to `claim` and the `claim` event it causes can arrive in either order. The Go client claims on a subscription (`Subscription.Claim`, `Release` and `StopClaim`), whose reader hands it the reply among the events.
 

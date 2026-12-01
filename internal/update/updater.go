@@ -210,7 +210,7 @@ func (u *Updater) Prepare(ctx context.Context, r Release, progress func(done, to
 	loc := u.Where()
 	m := u.MethodFor(r)
 	if m == MethodManager {
-		return nil, fmt.Errorf("%s updates this Automan: %s", loc.Manager, loc.Command)
+		return nil, errors.New("the package manager that installed this Automan updates it")
 	}
 	dir := u.Cache
 	if m == MethodDownload && u.Downloads != "" {

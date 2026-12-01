@@ -55,41 +55,12 @@ class ModelServicesTest {
     }
 
     @Test
-    fun settingsOfBefore() {
-        for ((case, want) in listOf(
-            Triple(TaskSettings.ANTHROPIC, "", TaskSettings.ANTHROPIC),
-            Triple(TaskSettings.ANTHROPIC, "https://proxy.example/", ModelServices.CUSTOM_ANTHROPIC),
-            Triple(TaskSettings.OPENAI, "", TaskSettings.OPENAI),
-            Triple(TaskSettings.OPENAI, "https://api.openai.com/v1/", TaskSettings.OPENAI),
-            // An address typed by hand stays the person's, even a service's.
-            Triple(TaskSettings.OPENAI, "https://api.deepseek.com", ModelServices.CUSTOM_OPENAI),
-        ).map { (p, u, w) -> (p to u) to w }) {
-            assertEquals(case.toString(), want, ModelServices.serviceFor(case.first, case.second))
-        }
-
-        // An OpenAI-compatible service with a model, as Settings kept it before.
-        val old = mapOf("provider" to "openai", "base_url_openai" to "https://open.example/v1", "model_openai" to "glm-5",
-            "model_anthropic" to "claude-sonnet-5-5")
-        val get = { k: String -> old[k] }
+    fun serviceSaved() {
         val all = list.map { it.id }.toSet()
-        assertEquals(ModelServices.CUSTOM_OPENAI, TaskSettings.serviceIn(get) { it in all })
-        assertEquals("glm-5", TaskSettings.modelIn(get, ModelServices.CUSTOM_OPENAI))
-        assertEquals("https://open.example/v1", TaskSettings.urlIn(get, ModelServices.CUSTOM_OPENAI))
-        // OpenAI's own service shares the model, not the address.
-        assertEquals("glm-5", TaskSettings.modelIn(get, TaskSettings.OPENAI))
-        assertEquals("", TaskSettings.urlIn(get, TaskSettings.OPENAI))
-        assertEquals("claude-sonnet-5-5", TaskSettings.modelIn(get, TaskSettings.ANTHROPIC))
-        assertEquals("", TaskSettings.modelIn(get, "deepseek"))
-        // Nothing set at all: Anthropic.
-        assertEquals(TaskSettings.ANTHROPIC, TaskSettings.serviceIn({ null }) { it in all })
-
-        // Settings of now: per service, and an unknown service falls back.
-        val now = old + mapOf("service" to "kimi-cn", "svc_model_kimi-cn" to "kimi-k3", "svc_url_openai-compatible" to "")
-        val get2 = { k: String -> now[k] }
-        assertEquals("kimi-cn", TaskSettings.serviceIn(get2) { it in all })
-        assertEquals("kimi-k3", TaskSettings.modelIn(get2, "kimi-cn"))
-        assertEquals("", TaskSettings.urlIn(get2, ModelServices.CUSTOM_OPENAI)) // set back to the default
-        assertEquals(ModelServices.CUSTOM_OPENAI, TaskSettings.serviceIn({ k: String -> (now + ("service" to "gone"))[k] }) { it in all })
+        assertEquals("kimi-cn", TaskSettings.serviceIn("kimi-cn") { it in all })
+        // None saved, or one this version does not offer: Anthropic.
+        assertEquals(TaskSettings.ANTHROPIC, TaskSettings.serviceIn(null) { it in all })
+        assertEquals(TaskSettings.ANTHROPIC, TaskSettings.serviceIn("gone") { it in all })
     }
 
     @Test

@@ -88,9 +88,9 @@ func DefaultDirs() (Dirs, error) {
 // folder, /run/user/<uid>; tests change it.
 var runtimeBase = "/run/user"
 
-// runtimeDir is the runtime folder of a Automan started without
+// runtimeDir is the runtime folder of an Automan started without
 // XDG_RUNTIME_DIR (by a service or a program that clears it): the user's
-// /run/user/<uid> when it is theirs alone, as a Automan started in the
+// /run/user/<uid> when it is theirs alone, as an Automan started in the
 // desktop session finds it, so that both take the same lock and socket and
 // a second gateway does not start beside the first on the same data;
 // ~/.local/state on systems without one.
@@ -111,13 +111,8 @@ func (d Dirs) Socket() string {
 	if runtime.GOOS == "windows" {
 		return pipeName(d.Run)
 	}
-	return d.unixSocket()
+	return filepath.Join(d.Run, "automan.sock")
 }
-
-// unixSocket is the socket file in the runtime folder. Automan on Windows
-// listened there before it used a named pipe; clients still try it so that
-// they reach an older gateway that is running.
-func (d Dirs) unixSocket() string { return filepath.Join(d.Run, "automan.sock") }
 
 // pipeName is the named pipe for a runtime folder: one per folder, as with
 // the socket, so that gateways with their own AUTOMAN_HOME stay apart. Windows

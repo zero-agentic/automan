@@ -60,7 +60,7 @@ func TestSearchDirsOrder(t *testing.T) {
 func TestPackagedFFmpeg(t *testing.T) {
 	app := os.Getenv("AUTOMAN_FFMPEG_APP")
 	if app == "" {
-		t.Skip("set AUTOMAN_FFMPEG_APP to a Automan.app, or to the folder of a Windows or Linux Automan, to check the FFmpeg it carries")
+		t.Skip("set AUTOMAN_FFMPEG_APP to an Automan.app, or to the folder of a Windows or Linux Automan, to check the FFmpeg it carries")
 	}
 	dir := app
 	if runtime.GOOS == "darwin" {

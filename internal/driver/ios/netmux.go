@@ -55,10 +55,10 @@ import (
 //
 // The variable is set for the whole process, so every process Automan starts
 // inherits it: the update helper and the Automan it starts after an update,
-// a restart, an agent and what the agent runs. A Automan that inherits the
+// a restart, an agent and what the agent runs. An Automan that inherits the
 // address of another Automan's usbmuxd, gone with it, must not take it for
 // one the person set, or no iPhone connects (Windows after an update). So
-// Automan sets ownMuxVar to the same address, and a Automan that starts with
+// Automan sets ownMuxVar to the same address, and an Automan that starts with
 // both equal forgets them (forgetInheritedMux), before go-ios reads the
 // address.
 
@@ -354,7 +354,7 @@ func muxBase(goos, runtimeDir, tempDir string) string {
 // Nothing tells the provider that Automan ends, so it cannot remove its own,
 // and every start left one more until the person logged out. A folder is
 // left over when nothing listens at its socket any more; one without a
-// socket may be a Automan's that is starting right now, unless it is old.
+// socket may be an Automan's that is starting right now, unless it is old.
 func removeOldMuxDirs(base string) {
 	dirs, _ := filepath.Glob(filepath.Join(base, "automan-usbmuxd-*"))
 	for _, dir := range dirs {

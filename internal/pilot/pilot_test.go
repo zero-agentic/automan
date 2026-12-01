@@ -763,7 +763,7 @@ func TestCustomAnthropicAddress(t *testing.T) {
 func TestFallbacksOnlyWhereSupported(t *testing.T) {
 	for model, want := range map[string]bool{"claude-opus-5-5": true, "claude-opus-5": true, "claude-fable-5-2": true,
 		"claude-sonnet-5-5": true, "claude-fable-5-1": true, "claude-sonnet-5": false, "claude-haiku-5-5": false, "claude-opus-5-5-20261101": true} {
-		c := newClaude(Config{Provider: Anthropic, Model: model}.Normalize(), testKey, http.DefaultClient, "s", nil)
+		c := newClaude(Config{Model: model}.Normalize(), testKey, http.DefaultClient, "s", nil)
 		got := len(c.betas) == 2
 		if got != want {
 			t.Errorf("%s: fallbacks %v, want %v", model, got, want)
@@ -830,7 +830,7 @@ func TestOpenAI(t *testing.T) {
 		},
 	}
 	h.keys[OpenAI] = "sk-openai-test"
-	st := h.run(t, Config{Provider: OpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}, "Open Dinely")
+	st := h.run(t, Config{Service: CustomOpenAI, Model: "gpt-6", BaseURL: anthropicURL + "/v1"}, "Open Dinely")
 	if st.End != Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -1034,7 +1034,7 @@ func TestPrices(t *testing.T) {
 }
 
 func TestNormalize(t *testing.T) {
-	c := Config{Provider: " OpenAI ", Model: " m ", BaseURL: "https://x/v1/ "}.Normalize()
+	c := Config{Service: " openai-compatible ", Model: " m ", BaseURL: "https://x/v1/ "}.Normalize()
 	if c.Provider != OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
 		t.Fatalf("%+v", c)
 	}

@@ -1,37 +1,41 @@
 #!/bin/zsh
-# Makes the release signing key of Automan for Android (app.automan.companion,
-# called Automan Companion before November 2026), keeps a copy in 1Password
-# and sets the release workflow's secrets COMPANION_KEYSTORE and
-# COMPANION_KEYSTORE_PASSWORD with it (docs/RELEASING.md › Setting it up):
+# Makes the release signing key of Automan for Android (app.automan.companion),
+# writes the owner's copy to a folder they choose, and sets the release
+# workflow's secrets COMPANION_KEYSTORE and COMPANION_KEYSTORE_PASSWORD with
+# it (docs/RELEASING.md › Setting it up):
 #
-#   scripts/companion-key.sh
+#   scripts/companion-key.sh <folder outside the repository>
 #
 # The key: one RSA 4096 key in a PKCS12 keystore under the alias
 # automan-companion, with a certificate for CN=Automan Companion, O=Automan,
-# valid for 30 years, and a random password, which is the key's too. It
-# never touches a file or a command line: it lives in this process's
-# variables and goes through pipes (printf is zsh's builtin) to 1Password
-# (op, the 1Password CLI, which asks the person to allow it) and GitHub
-# (gh). The copy in 1Password is checked before the secrets are set. It
-# prints only public facts: the certificate and the name Android shows for
-# its signer.
+# valid for 30 years, and a random password, which is the key's too. The
+# folder gets automan-companion.p12, automan-companion.password (both
+# readable by the user alone) and automan-companion.txt (the certificate,
+# the Android signer name, and how to set the secrets again). The copy is
+# read back before the secrets are set. The script prints only public
+# facts. Keep the folder somewhere safe and off this Mac: without the key,
+# no release can update the copies of Automan for Android installed until
+# then.
 #
-# OP_ACCOUNT (rsshub) and OP_VAULT (Employee) say where 1Password keeps the
-# copy, REPO (zero-agentic/automan) the repository. A new key replaces the one in
-# the secrets: copies of Automan for Android signed with the old one cannot
-# be updated by releases signed with the new one, so Automan replaces each of
-# them once.
+# REPO (zero-agentic/automan) names the repository. A new key replaces the
+# one in the secrets: copies of Automan for Android signed with the old one
+# cannot be updated by releases signed with the new one, so Automan replaces
+# each of them once.
 set -eu -o pipefail
 cd "${0:A:h}/.."
-account=${OP_ACCOUNT:-rsshub}
-vault=${OP_VAULT:-Employee}
 repo=${REPO:-zero-agentic/automan}
-title="Automan release: Companion signing key (Android) for GitHub Actions"
 die() {
 	print -u2 "companion-key: $*"
 	exit 1
 }
-for t in openssl keytool op gh go python3; do
+[ $# -eq 1 ] || die "usage: scripts/companion-key.sh <folder outside the repository>"
+out=${1:A}
+[ -d "$out" ] || die "$out is not a folder"
+[[ $out/ == ${PWD:A}/* ]] && die "$out is inside the repository; choose a folder outside it"
+for f in automan-companion.p12 automan-companion.password automan-companion.txt; do
+	[ -e "$out/$f" ] && die "$out/$f exists; move it away first"
+done
+for t in openssl keytool gh go; do
 	command -v $t >/dev/null || die "$t is missing"
 done
 go build -o build/bin/companionctl ./internal/driver/android/companion/cmd/companionctl
@@ -56,17 +60,31 @@ listing=$(printf '%s' "$ks" | base64 --decode | keytool -list -storetype PKCS12 
 kssum=$(printf '%s' "$ks" | shasum -a 256 | cut -d' ' -f1)
 pwsum=$(printf '%s' "$pw" | shasum -a 256 | cut -d' ' -f1)
 
-# 1. The copy in 1Password, read back before the secrets change.
-notes="Automan Companion release signing key, made by scripts/companion-key.sh on $(date +%Y-%m-%d). keystore (base64) is a PKCS12 keystore, exactly what the GitHub secret COMPANION_KEYSTORE of $repo holds; password is its password (COMPANION_KEYSTORE_PASSWORD), which is the key's too. One RSA 4096 key under the alias automan-companion, certificate CN=Automan Companion, O=Automan, valid 30 years. Every release of Automan must sign the companion with it, or the Companions installed until then cannot update: see docs/RELEASING.md, The companion's signing key. To set the secrets again: op read op://$vault/<this item>/keystore | gh secret set COMPANION_KEYSTORE --repo $repo, and the same with password for COMPANION_KEYSTORE_PASSWORD."
-id=$(printf '{"title":"%s","category":"PASSWORD","fields":[{"id":"password","type":"CONCEALED","purpose":"PASSWORD","label":"password","value":"%s"},{"id":"keystore","type":"CONCEALED","label":"keystore (base64)","value":"%s"},{"id":"alias","type":"STRING","label":"alias","value":"automan-companion"},{"id":"certificate","type":"STRING","label":"certificate SHA-256","value":"%s"},{"id":"signer","type":"STRING","label":"Android signer (dumpsys package)","value":"%s"},{"id":"secrets","type":"STRING","label":"GitHub secrets","value":"COMPANION_KEYSTORE, COMPANION_KEYSTORE_PASSWORD in %s"},{"id":"notesPlain","type":"STRING","purpose":"NOTES","label":"notesPlain","value":"%s"}]}' \
-	"$title" "$pw" "$ks" "$fp" "$android" "$repo" "$notes" |
-	op item create --account "$account" --vault "$vault" --format json - | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-print "1Password: created \"$title\" ($id) in $account / $vault"
-[ "$(op read --account "$account" "op://$vault/$id/keystore" | tr -d '\n' | shasum -a 256 | cut -d' ' -f1)" = "$kssum" ] ||
-	die "the keystore read back from 1Password differs; the secrets were not set"
-[ "$(op read --account "$account" "op://$vault/$id/password" | tr -d '\n' | shasum -a 256 | cut -d' ' -f1)" = "$pwsum" ] ||
-	die "the password read back from 1Password differs; the secrets were not set"
-print "1Password: the keystore and the password read back the same"
+# 1. The owner's copy, read back before the secrets change.
+umask 077
+printf '%s' "$ks" | base64 --decode > "$out/automan-companion.p12"
+printf '%s' "$pw" > "$out/automan-companion.password"
+cat > "$out/automan-companion.txt" <<EOT
+Automan for Android release signing key, made by scripts/companion-key.sh on $(date +%Y-%m-%d).
+
+automan-companion.p12       PKCS12 keystore, one RSA 4096 key under the alias automan-companion
+automan-companion.password  its password, which is the key's too
+
+$cert
+Android signer name (dumpsys package): $android
+
+Every release of Automan must sign Automan for Android with this key, or the
+copies installed until then cannot update (docs/RELEASING.md). To set the
+GitHub secrets again:
+
+  base64 -i automan-companion.p12 | tr -d '\n' | gh secret set COMPANION_KEYSTORE --repo $repo
+  gh secret set COMPANION_KEYSTORE_PASSWORD --repo $repo < automan-companion.password
+EOT
+[ "$(base64 -i "$out/automan-companion.p12" | tr -d '\n' | shasum -a 256 | cut -d' ' -f1)" = "$kssum" ] ||
+	die "the keystore read back from $out differs; the secrets were not set"
+[ "$(shasum -a 256 < "$out/automan-companion.password" | cut -d' ' -f1)" = "$pwsum" ] ||
+	die "the password read back from $out differs; the secrets were not set"
+print "Wrote the key to $out; it reads back the same"
 
 # 2. The secrets.
 printf '%s' "$ks" | gh secret set COMPANION_KEYSTORE --repo "$repo"

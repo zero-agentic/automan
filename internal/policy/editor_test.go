@@ -117,17 +117,16 @@ func TestEditRulesChecks(t *testing.T) {
 		t.Fatalf("a refused change changed the rules: %+v", got)
 	}
 
-	// A file from before presets may keep a rule named like a preset's.
+	// A hand-edited file may keep a rule named like a preset's.
 	f, err := ParseFile([]byte("rules:\n  - name: Payments\n    match: { action: payment }\n    decision: deny\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	migrateLegacy(&f)
 	e = New(f, nil)
 	rules := e.FileRules()
 	rules[0].Match.App = StringList{"Dinely"}
 	if err := e.SetFileRules(e.FileRules(), rules); err != nil {
-		t.Fatalf("keeping a legacy name: %v", err)
+		t.Fatalf("keeping a hand-edited name: %v", err)
 	}
 }
 

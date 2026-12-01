@@ -25,7 +25,7 @@ type Info struct {
 	UptimeMS     int64  `json:"uptime_ms"`
 	Displays     []int  `json:"displays"`
 	// Features lists additions to protocol 1 this app has on this phone,
-	// such as FeatureDisplays. Apps built before round 3 send none.
+	// such as FeatureDisplays.
 	Features            []string `json:"features,omitempty"`
 	Connections         int      `json:"connections"` // open connections, this one included; the app's own only in on-phone mode
 	IncludeNotImportant bool     `json:"include_not_important"`
@@ -33,8 +33,7 @@ type Info struct {
 	// Claim is who holds the phone (FeatureClaim); nil when it is free.
 	Claim *Claim `json:"claim,omitempty"`
 	// OnPhone: on-phone mode is on, so Automan on the phone runs tasks and
-	// keeps the service on; a computer leaves it on. Absent before
-	// 2026-11-11.
+	// keeps the service on; a computer leaves it on.
 	OnPhone bool `json:"on_phone,omitempty"`
 }
 
@@ -49,13 +48,12 @@ const FeatureDisplays = "displays"
 // connection (Android 13 and later) or as a paste, and the error lists
 // why each way was refused. The app waits for the text to land, reports
 // SetTextResult.Method and Password, and does not submit a field that
-// reads otherwise than asked. An app without it reads the field back at
-// once, so its Verified may miss text that lands a moment later.
+// reads otherwise than asked.
 const FeatureSetTextFallback = "set_text_fallback"
 
 // FeatureGesture means the app plays gestures (Client.Gesture) on the main
 // display: Android must allow it (canPerformGestures), which Automan for
-// Android asks for in every build since 2026-11.
+// Android asks for.
 const FeatureGesture = "gesture"
 
 // FeatureGlobal means the app presses back, home, recents, notifications
@@ -190,14 +188,12 @@ type SetTextResult struct {
 	Verified bool `json:"verified"`
 	// Submitted reports whether the IME action ran (Android 11+). The
 	// client falls back to the Enter key when it did not, unless the field
-	// reads otherwise than asked (FeatureSetTextFallback).
+	// reads otherwise than asked.
 	Submitted bool `json:"submitted"`
-	// Method is how the text went in, one of the Method constants; empty
-	// from apps without FeatureSetTextFallback, which only use
-	// ACTION_SET_TEXT.
+	// Method is how the text went in, one of the Method constants.
 	Method string `json:"method,omitempty"`
 	// Password reports a password field, whose text cannot be read back:
-	// Text and Verified say nothing then (FeatureSetTextFallback).
+	// Text and Verified say nothing then.
 	Password bool `json:"password,omitempty"`
 }
 

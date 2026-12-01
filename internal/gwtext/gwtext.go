@@ -560,8 +560,7 @@ var (
 var outcomes = map[string]func() string{
 	"done": locales.GwOutcomeDone, "failed": locales.GwOutcomeFailed, "partial": locales.GwOutcomePartial,
 	"cancelled": locales.GwOutcomeCancelled, "stopped": locales.GwOutcomeStopped, "expired": locales.GwOutcomeExpired,
-	"disconnected": locales.GwOutcomeDisconnected, "offline": locales.GwOutcomeOffline, "replaced": locales.GwOutcomeReplaced,
-	"paused": locales.GwOutcomePaused,
+	"disconnected": locales.GwOutcomeDisconnected, "offline": locales.GwOutcomeOffline, "paused": locales.GwOutcomePaused,
 }
 
 // stepText says a step's first line as the gateway wrote it.
@@ -879,8 +878,8 @@ var askedVerbs = map[string]string{
 
 // parseQuestion reads an action as an approval's title asks for it,
 // without the question mark: in the imperative ("Tap at 540,1200", "Type
-// “hi” and submit"), or in describe's past tense ("Tapped at 540,1200"),
-// as earlier gateways asked and the approvals they stored still do.
+// “hi” and submit"), which it turns into describe's past tense for
+// parseAction, or as parseAction reads it ("Set the appearance to dark").
 func parseQuestion(s string) (action, bool) {
 	verb, rest, _ := strings.Cut(s, " ")
 	if past, ok := askedVerbs[verb]; ok {
@@ -943,7 +942,7 @@ func needTitle(n gateway.NeedView) string {
 
 var (
 	reUnlockDetail = re(`^(.+) is waiting for the phone to unlock · (.*)$`)
-	reSetupDetail  = re(`^iOS asks for it on the phone before (?:Automan on the iPhone|Automan for iPhone|the WebDriverAgent helper) can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
+	reSetupDetail  = re(`^iOS asks for it on the phone before Automan on the iPhone can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
 	reLostDetail   = re(`^This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it\. (.+) is waiting · (.*)$`)
 	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: Allowing gives it (\S+) access\.)?$`)
 	reFilesDetail  = re(`^(.+) · into the phone's Automan folder(: .*)?$`)

@@ -60,7 +60,7 @@ func TestServices(t *testing.T) {
 		if s.Region != "" && s.Region != RegionChina && s.Region != RegionGlobal {
 			t.Errorf("%s: region %q", s.ID, s.Region)
 		}
-		if KeyName(s.ID, s.API) == "" {
+		if KeyName(s.ID) == "" {
 			t.Errorf("%s: no key name", s.ID)
 		}
 		// A service's own table prices its models, not another's.
@@ -86,22 +86,14 @@ func TestServices(t *testing.T) {
 	}
 }
 
-func TestServiceForAndKeyName(t *testing.T) {
-	for _, c := range []struct{ provider, url, service, key string }{
-		{"", "", Anthropic, Anthropic},
-		{"anthropic", "https://proxy.example/", CustomAnthropic, Anthropic},
-		{"openai", "", OpenAI, OpenAI},
-		{"OpenAI", DefaultOpenAIURL + "/", OpenAI, OpenAI},
-		// An address typed by hand stays the person's, even a service's.
-		{"openai", "https://api.deepseek.com", CustomOpenAI, OpenAI},
+func TestKeyName(t *testing.T) {
+	for svc, key := range map[string]string{
+		"": Anthropic, Anthropic: Anthropic, CustomAnthropic: Anthropic,
+		OpenAI: OpenAI, CustomOpenAI: OpenAI, "deepseek": "deepseek",
 	} {
-		svc := ServiceFor(c.provider, c.url)
-		if svc != c.service || KeyName(svc, c.provider) != c.key {
-			t.Errorf("%q %q: %s, key %s", c.provider, c.url, svc, KeyName(svc, c.provider))
+		if got := KeyName(svc); got != key {
+			t.Errorf("%q: %s", svc, got)
 		}
-	}
-	if KeyName("", OpenAI) != OpenAI || KeyName("", "") != Anthropic || KeyName("deepseek", OpenAI) != "deepseek" {
-		t.Error("KeyName")
 	}
 }
 
@@ -110,7 +102,7 @@ func TestNormalizeService(t *testing.T) {
 	if c.Provider != OpenAI || c.BaseURL != "https://api.deepseek.com" || c.Model != "deepseek-flash" || c.KeyName() != "deepseek" || c.KeyOptional() {
 		t.Fatalf("%+v", c)
 	}
-	c = Config{Service: "deepseek", Provider: Anthropic, Model: "deepseek-v4-pro", BaseURL: "https://proxy.example/v1/"}.Normalize()
+	c = Config{Service: "deepseek", Model: "deepseek-v4-pro", BaseURL: "https://proxy.example/v1/"}.Normalize()
 	if c.Provider != OpenAI || c.BaseURL != "https://proxy.example/v1" || c.Model != "deepseek-v4-pro" {
 		t.Fatalf("%+v", c)
 	}
@@ -122,9 +114,13 @@ func TestNormalizeService(t *testing.T) {
 	if c.Provider != Anthropic || c.Model != DefaultModel || c.KeyName() != Anthropic {
 		t.Fatalf("%+v", c)
 	}
-	// Settings of before there were services.
-	c = Config{Provider: OpenAI, Model: "m"}.Normalize()
-	if c.Service != OpenAI || c.BaseURL != DefaultOpenAIURL || c.KeyName() != OpenAI {
+	c = Config{Service: OpenAI, Model: "m"}.Normalize()
+	if c.Provider != OpenAI || c.BaseURL != DefaultOpenAIURL || c.KeyName() != OpenAI {
+		t.Fatalf("%+v", c)
+	}
+	// No service is Anthropic's.
+	c = Config{}.Normalize()
+	if c.Service != Anthropic || c.Provider != Anthropic || c.Model != DefaultModel {
 		t.Fatalf("%+v", c)
 	}
 }

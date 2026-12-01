@@ -213,21 +213,11 @@ func (e *Engine) refreshRulesLocked(force bool) {
 	if !ok || (l.gone && !e.recreateLocked(d, &l, defaultRulesYAML)) {
 		return
 	}
-	// At start, a file an earlier version wrote and nobody changed takes
-	// today's defaults (upgrade.go). Should writing fail, it stays as it is.
-	if force && l.err == nil && !l.gone {
-		if fresh, up := upgradeDefaults(l.data); up {
-			if info, err := writeFile(d.path, fresh); err == nil {
-				l = look{data: fresh, info: info}
-			}
-		}
-	}
 	e.settleLocked(d, l, force, func(data []byte) (func(), error) {
 		f, err := ParseFile(data)
 		if err != nil {
 			return nil, err
 		}
-		migrateLegacy(&f)
 		return func() { e.file = f }, nil
 	})
 }

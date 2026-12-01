@@ -1546,8 +1546,6 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 		return fmt.Sprintf("%s “%s”?", capitalize(verbFor(a)), label)
 	}
 	// History's p.desc says it in the past tense ("Tapped at 540,1200").
-	// Earlier gateways asked that ("Tapped at 540,1200?"), and the client
-	// still reads it from them and from the approvals they stored.
 	return capitalize(question(a, p)) + "?"
 }
 

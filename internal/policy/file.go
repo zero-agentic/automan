@@ -12,8 +12,8 @@ var defaultRulesYAML []byte
 
 // File is the rules file, rules.yaml in the config directory.
 type File struct {
-	// Preset adds a ready-made set of Ask rules (see Preset). Nil in files
-	// from before presets, which Load migrates.
+	// Preset adds a ready-made set of Ask rules (see Preset). Nil is
+	// PresetNone.
 	Preset *int `yaml:"preset,omitempty"`
 	// ReadOnly turns on read-only mode for every device.
 	ReadOnly bool `yaml:"read_only"`
@@ -120,30 +120,6 @@ func Load(rulesPath, appsPath string) (*Engine, error) {
 		}
 	}
 	return e, nil
-}
-
-// migrateLegacy gives a rules file from before presets a preset. A file
-// that spells out all six old default Ask rules becomes preset 1 without
-// them; any other file keeps its rules as they are, with no preset.
-func migrateLegacy(f *File) {
-	if f.Preset != nil {
-		return
-	}
-	have := 0
-	for _, want := range commitRules {
-		for _, r := range f.Rules {
-			if r.Name == want.Name && r.Decision == Ask {
-				have++
-				break
-			}
-		}
-	}
-	if have == len(commitRules) {
-		migrate(f)
-		return
-	}
-	none := int(PresetNone)
-	f.Preset = &none
 }
 
 // Reload reads the files again, as Load does, keeping runtime read-only

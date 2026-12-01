@@ -171,9 +171,6 @@ func TestTypeCompanionChecksWhatLanded(t *testing.T) {
 		{name: "a password field", features: fallback,
 			result:   map[string]any{"window": 1, "node": 7, "password": true, "submitted": true, "method": "set_text"},
 			wantNote: noteHidden},
-		{name: "an app without the fallback", // its verified is not checked, as before
-			result:    map[string]any{"window": 1, "node": 7, "text": "你", "verified": false},
-			wantEnter: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, d, logs := newTextPhone(t, tc.features...)

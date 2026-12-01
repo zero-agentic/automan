@@ -17,8 +17,7 @@ import (
 type Service struct {
 	// ID names the service in settings and in usage. It is also the name
 	// its API key is saved under (KeyName), except for the two custom
-	// entries, whose keys keep the names they had before there were
-	// services.
+	// entries, whose keys are saved under their API's name.
 	ID string `json:"id"`
 	// Name is the service's own name, in no language in particular.
 	Name string `json:"name"`
@@ -71,8 +70,7 @@ const (
 )
 
 // The IDs of the two entries for an address the person types. Their keys
-// are saved under the API's name, as all keys were before there were
-// services (KeyName).
+// are saved under the API's name (KeyName).
 const (
 	CustomOpenAI    = "openai-compatible"
 	CustomAnthropic = "anthropic-compatible"
@@ -218,39 +216,15 @@ func lookup(id string) (Service, bool) {
 	return Service{}, false
 }
 
-// ServiceFor is the service of settings saved before there were services:
-// Anthropic's or OpenAI's own at the API's default address, else the
-// custom entry for that API. An address the person typed stays theirs,
-// with the key saved for it, even when it is a service's own.
-func ServiceFor(provider, baseURL string) string {
-	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	if strings.ToLower(strings.TrimSpace(provider)) == OpenAI {
-		if base == "" || base == DefaultOpenAIURL {
-			if _, ok := lookup(OpenAI); ok {
-				return OpenAI
-			}
-		}
-		return CustomOpenAI
-	}
-	if base == "" {
-		return Anthropic
-	}
-	return CustomAnthropic
-}
-
 // KeyName is the name the API key of a service is saved under
 // (secret.ModelKeyAccount on a computer, the phone apps' own stores): its
-// ID, or the API's name for the custom entries and for no service.
-func KeyName(service, provider string) string {
+// ID, or the API's name for the custom entries. Empty is Anthropic, as in
+// Config.
+func KeyName(service string) string {
 	switch service {
 	case CustomOpenAI:
 		return OpenAI
-	case CustomAnthropic:
-		return Anthropic
-	case "":
-		if strings.ToLower(strings.TrimSpace(provider)) == OpenAI {
-			return OpenAI
-		}
+	case "", CustomAnthropic:
 		return Anthropic
 	}
 	return service

@@ -68,7 +68,7 @@ type TrafficRoute struct {
 }
 
 // SaveTrafficRoute notes, before Automan sets a phone's HTTP proxy, what to
-// put back, so that a Automan that crashed puts it back at its next start.
+// put back, so that an Automan that crashed puts it back at its next start.
 func (s *Store) SaveTrafficRoute(ctx context.Context, r TrafficRoute) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

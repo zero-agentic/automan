@@ -21,11 +21,9 @@ func locate(exe string) Location {
 		case os.Getenv("APPIMAGE") != "":
 			l.App = os.Getenv("APPIMAGE")
 		case strings.HasPrefix(exe, "/usr/") || strings.HasPrefix(exe, "/opt/"):
-			if owned := packageOwner(exe); owned != "" {
-				l.Method, l.Manager, l.Command = MethodManager, owned, ""
+			if packaged(exe) {
+				l.Method = MethodManager
 			}
-		case strings.Contains(exe, "/.linuxbrew/") || strings.Contains(exe, "/home/linuxbrew/"):
-			l.Method, l.Manager, l.Command = MethodManager, "Homebrew", "brew upgrade automan"
 		default:
 			return archiveLocation(exe, writableDir)
 		}
@@ -33,19 +31,19 @@ func locate(exe string) Location {
 	return l
 }
 
-// packageOwner names the package manager that installed a file under /usr
+// packaged reports whether a package manager installed a file under /usr
 // or /opt, as far as its databases show.
-func packageOwner(exe string) string {
+func packaged(exe string) bool {
 	base := filepath.Base(exe)
 	for _, list := range []string{"/var/lib/dpkg/info/automan.list", "/var/lib/dpkg/info/" + base + ".list"} {
 		if data, err := os.ReadFile(list); err == nil && strings.Contains(string(data), exe) {
-			return "your package manager"
+			return true
 		}
 	}
 	if _, err := os.Stat("/var/lib/pacman/local"); err == nil {
 		if m, _ := filepath.Glob("/var/lib/pacman/local/automan-*"); len(m) > 0 {
-			return "your package manager"
+			return true
 		}
 	}
-	return ""
+	return false
 }

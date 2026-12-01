@@ -19,8 +19,9 @@ import (
 // (https://github.com/modelcontextprotocol/mcpb). Automan's does not carry
 // Automan, which is an app of its own that agents share: it starts the Automan
 // installed on the computer. On macOS a small launcher does, looking in
-// Applications, ~/Applications and for the cask's automanctl; on Windows the
-// bundle names the installer's Automan.exe.
+// Applications and ~/Applications (and for the Linux packages' automanctl in
+// a bundle made for a Linux computer); on Windows the bundle names the
+// installer's Automan.exe.
 
 // BundleTool is a tool the bundle's manifest lists for Claude Desktop to
 // show.
@@ -49,7 +50,7 @@ const launcher = `#!/bin/sh
 for p in "$AUTOMAN" /Applications/Automan.app/Contents/MacOS/Automan "$HOME/Applications/Automan.app/Contents/MacOS/Automan"; do
 	case $p in /*) [ -x "$p" ] && exec "$p" mcp ;; esac
 done
-for p in /opt/homebrew/bin/automanctl /usr/local/bin/automanctl /usr/bin/automanctl "$HOME/.local/bin/automanctl"; do
+for p in /usr/bin/automanctl "$HOME/.local/bin/automanctl"; do
 	[ -x "$p" ] && exec "$p" mcp
 done
 echo "Automan is not installed. Get it from https://github.com/zero-agentic/automan/releases/latest" >&2

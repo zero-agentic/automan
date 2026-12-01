@@ -7173,24 +7173,6 @@ func (msgs Messages) CheckCompanionPass() string {
 	return Catalog.Format(msgs.locale, "checkCompanionPass", nil)
 }
 
-// CheckCompanionPublicKey says "Installed, but signed with an old key that is public; Automan carries the version signed with its private key."
-// in the language the app shows.
-//
-// The checkup, Automan on the phone: the installed app is signed with the
-// key of the builds until 8 November 2026, which was public, so anyone
-// could make a fake update of it; an Update button follows.
-func CheckCompanionPublicKey() string { return In(i18n.Locale()).CheckCompanionPublicKey() }
-
-// CheckCompanionPublicKey says "Installed, but signed with an old key that is public; Automan carries the version signed with its private key."
-// in the language of msgs.
-//
-// The checkup, Automan on the phone: the installed app is signed with the
-// key of the builds until 8 November 2026, which was public, so anyone
-// could make a fake update of it; an Update button follows.
-func (msgs Messages) CheckCompanionPublicKey() string {
-	return Catalog.Format(msgs.locale, "checkCompanionPublicKey", nil)
-}
-
 // CheckCompanionTitle says "Automan on the phone"
 // in the language the app shows.
 //
@@ -9539,24 +9521,6 @@ func (msgs Messages) CompanionLineOutdated() string {
 	return Catalog.Format(msgs.locale, "companionLineOutdated", nil)
 }
 
-// CompanionLinePublicKey says "Automan on the phone has a security update"
-// in the language the app shows.
-//
-// Settings › Phones: a phone's line about Automan on the phone when the
-// installed app is signed with the old public key and this Automan carries
-// the version signed with its private key.
-func CompanionLinePublicKey() string { return In(i18n.Locale()).CompanionLinePublicKey() }
-
-// CompanionLinePublicKey says "Automan on the phone has a security update"
-// in the language of msgs.
-//
-// Settings › Phones: a phone's line about Automan on the phone when the
-// installed app is signed with the old public key and this Automan carries
-// the version signed with its private key.
-func (msgs Messages) CompanionLinePublicKey() string {
-	return Catalog.Format(msgs.locale, "companionLinePublicKey", nil)
-}
-
 // CompanionLineReady says "Automan on the phone turns on only while an agent works"
 // in the language the app shows.
 //
@@ -9865,30 +9829,6 @@ func (msgs Messages) CompanionOnToast(name string) string {
 	return Catalog.Format(msgs.locale, "companionOnToast", map[string]any{"name": name})
 }
 
-// CompanionPublicKeyBody says "Automan on this phone is signed with an old key that is public, so anyone could make a fake update of it. The new ver…"
-// in the language the app shows.
-//
-// The Automan on the phone card, when the installed app is signed with the
-// key of the builds until 8 November 2026, which was public, and this
-// Automan carries the version signed with its private key: why to update
-// soon. Shown in place of the usual update text, often on phones where the
-// person has to click Update because the phone asks before installs over
-// USB. Keep it plain, not alarming. The card is in a narrow side panel.
-func CompanionPublicKeyBody() string { return In(i18n.Locale()).CompanionPublicKeyBody() }
-
-// CompanionPublicKeyBody says "Automan on this phone is signed with an old key that is public, so anyone could make a fake update of it. The new ver…"
-// in the language of msgs.
-//
-// The Automan on the phone card, when the installed app is signed with the
-// key of the builds until 8 November 2026, which was public, and this
-// Automan carries the version signed with its private key: why to update
-// soon. Shown in place of the usual update text, often on phones where the
-// person has to click Update because the phone asks before installs over
-// USB. Keep it plain, not alarming. The card is in a narrow side panel.
-func (msgs Messages) CompanionPublicKeyBody() string {
-	return Catalog.Format(msgs.locale, "companionPublicKeyBody", nil)
-}
-
 // CompanionStillWaiting says "Still waiting for the phone. Look for a prompt on its screen."
 // in the language the app shows.
 //
@@ -10135,16 +10075,16 @@ func (msgs Messages) ConnectByHandHide() string {
 // in the language the app shows.
 //
 // The title of the sidebar's card for an agent whose entry for Automan
-// starts something that does not work (connectWhyMissing or
-// connectWhyCoreutils under it), and its accessibility label.
+// starts something that does not work (connectWhyMissing under it), and its
+// accessibility label.
 func ConnectCardBroken(agent string) string { return In(i18n.Locale()).ConnectCardBroken(agent) }
 
 // ConnectCardBroken says "{agent} can't start Automan"
 // in the language of msgs.
 //
 // The title of the sidebar's card for an agent whose entry for Automan
-// starts something that does not work (connectWhyMissing or
-// connectWhyCoreutils under it), and its accessibility label.
+// starts something that does not work (connectWhyMissing under it), and its
+// accessibility label.
 func (msgs Messages) ConnectCardBroken(agent string) string {
 	return Catalog.Format(msgs.locale, "connectCardBroken", map[string]any{"agent": agent})
 }
@@ -10540,15 +10480,15 @@ func (msgs Messages) ConnectIntro() string {
 // ConnectIntroByHand says "Agents on this computer start Automan with a command, and you allow each one the first time it connects."
 // in the language the app shows.
 //
-// Settings › Agents › Connect an agent, in a Automan that cannot change
-// agents' settings: the line under the heading, above the commands.
+// Settings › Agents › Connect an agent, in an Automan that cannot
+// change agents' settings: the line under the heading, above the commands.
 func ConnectIntroByHand() string { return In(i18n.Locale()).ConnectIntroByHand() }
 
 // ConnectIntroByHand says "Agents on this computer start Automan with a command, and you allow each one the first time it connects."
 // in the language of msgs.
 //
-// Settings › Agents › Connect an agent, in a Automan that cannot change
-// agents' settings: the line under the heading, above the commands.
+// Settings › Agents › Connect an agent, in an Automan that cannot
+// change agents' settings: the line under the heading, above the commands.
 func (msgs Messages) ConnectIntroByHand() string {
 	return Catalog.Format(msgs.locale, "connectIntroByHand", nil)
 }
@@ -11021,7 +10961,7 @@ func (msgs Messages) ConnectToastOpened(agent string) string {
 // in the language the app shows.
 //
 // Settings › Agents › Connect an agent: the button on the row of an
-// agent whose entry for Automan is out of date (it starts a Automan that
+// agent whose entry for Automan is out of date (it starts an Automan that
 // moved, say), which sets it right.
 func ConnectUpdate() string { return In(i18n.Locale()).ConnectUpdate() }
 
@@ -11029,7 +10969,7 @@ func ConnectUpdate() string { return In(i18n.Locale()).ConnectUpdate() }
 // in the language of msgs.
 //
 // Settings › Agents › Connect an agent: the button on the row of an
-// agent whose entry for Automan is out of date (it starts a Automan that
+// agent whose entry for Automan is out of date (it starts an Automan that
 // moved, say), which sets it right.
 func (msgs Messages) ConnectUpdate() string {
 	return Catalog.Format(msgs.locale, "connectUpdate", nil)
@@ -11051,25 +10991,7 @@ func (msgs Messages) ConnectUpdateLabel(agent string) string {
 	return Catalog.Format(msgs.locale, "connectUpdateLabel", map[string]any{"agent": agent})
 }
 
-// ConnectWhyCoreutils says "Starts “automan”, which may be another program of that name"
-// in the language the app shows.
-//
-// The second line of an agent set up with the old command automan mcp,
-// which many computers run as coreutils' own automan, in Settings ›
-// Agents and on the sidebar's card. Keep “automan” as it is.
-func ConnectWhyCoreutils() string { return In(i18n.Locale()).ConnectWhyCoreutils() }
-
-// ConnectWhyCoreutils says "Starts “automan”, which may be another program of that name"
-// in the language of msgs.
-//
-// The second line of an agent set up with the old command automan mcp,
-// which many computers run as coreutils' own automan, in Settings ›
-// Agents and on the sidebar's card. Keep “automan” as it is.
-func (msgs Messages) ConnectWhyCoreutils() string {
-	return Catalog.Format(msgs.locale, "connectWhyCoreutils", nil)
-}
-
-// ConnectWhyMissing says "Starts a Automan that is no longer there"
+// ConnectWhyMissing says "Starts an Automan that is no longer there"
 // in the language the app shows.
 //
 // The second line of an agent whose entry for Automan starts a program that
@@ -11077,7 +10999,7 @@ func (msgs Messages) ConnectWhyCoreutils() string {
 // card.
 func ConnectWhyMissing() string { return In(i18n.Locale()).ConnectWhyMissing() }
 
-// ConnectWhyMissing says "Starts a Automan that is no longer there"
+// ConnectWhyMissing says "Starts an Automan that is no longer there"
 // in the language of msgs.
 //
 // The second line of an agent whose entry for Automan starts a program that
@@ -15691,22 +15613,6 @@ func GwOutcomePartial() string { return In(i18n.Locale()).GwOutcomePartial() }
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwOutcomePartial() string {
 	return Catalog.Format(msgs.locale, "gwOutcomePartial", nil)
-}
-
-// GwOutcomeReplaced says "replaced"
-// in the language the app shows.
-//
-// How a task ended, inside gwStepFinished: replaced. Shown only in other
-// languages; in English the gateway's own words show.
-func GwOutcomeReplaced() string { return In(i18n.Locale()).GwOutcomeReplaced() }
-
-// GwOutcomeReplaced says "replaced"
-// in the language of msgs.
-//
-// How a task ended, inside gwStepFinished: replaced. Shown only in other
-// languages; in English the gateway's own words show.
-func (msgs Messages) GwOutcomeReplaced() string {
-	return Catalog.Format(msgs.locale, "gwOutcomeReplaced", nil)
 }
 
 // GwOutcomeStopped says "stopped"
@@ -32831,24 +32737,22 @@ func (msgs Messages) UpdateCompanionNeedsYou() string {
 	return Catalog.Format(msgs.locale, "updateCompanionNeedsYou", nil)
 }
 
-// UpdateCompanionReplacedToast says "Reinstalled Automan on {phone} with Automan's private signing key"
+// UpdateCompanionReplacedToast says "Reinstalled Automan on {phone}: the app there was signed with another key"
 // in the language the app shows.
 //
 // A toast after Automan replaced Automan on the phone on a phone by itself:
-// the installed one was signed with another key (the public one of builds
-// until 2026-11-08), so Automan removed it and installed its own, signed
-// with Automan's private key.
+// the installed one was signed with another key, so Automan removed it and
+// installed its own.
 func UpdateCompanionReplacedToast(phone string) string {
 	return In(i18n.Locale()).UpdateCompanionReplacedToast(phone)
 }
 
-// UpdateCompanionReplacedToast says "Reinstalled Automan on {phone} with Automan's private signing key"
+// UpdateCompanionReplacedToast says "Reinstalled Automan on {phone}: the app there was signed with another key"
 // in the language of msgs.
 //
 // A toast after Automan replaced Automan on the phone on a phone by itself:
-// the installed one was signed with another key (the public one of builds
-// until 2026-11-08), so Automan removed it and installed its own, signed
-// with Automan's private key.
+// the installed one was signed with another key, so Automan removed it and
+// installed its own.
 func (msgs Messages) UpdateCompanionReplacedToast(phone string) string {
 	return Catalog.Format(msgs.locale, "updateCompanionReplacedToast", map[string]any{"phone": phone})
 }
@@ -32923,52 +32827,6 @@ func UpdateConfirmTitle() string { return In(i18n.Locale()).UpdateConfirmTitle()
 // The title of the dialog that asks before an update stops something.
 func (msgs Messages) UpdateConfirmTitle() string {
 	return Catalog.Format(msgs.locale, "updateConfirmTitle", nil)
-}
-
-// UpdateCopiedCommand says "Copied {command}"
-// in the language the app shows.
-//
-// A toast after copying the update command.
-func UpdateCopiedCommand(command string) string {
-	return In(i18n.Locale()).UpdateCopiedCommand(command)
-}
-
-// UpdateCopiedCommand says "Copied {command}"
-// in the language of msgs.
-//
-// A toast after copying the update command.
-func (msgs Messages) UpdateCopiedCommand(command string) string {
-	return Catalog.Format(msgs.locale, "updateCopiedCommand", map[string]any{"command": command})
-}
-
-// UpdateCopy says "Copy"
-// in the language the app shows.
-//
-// The tooltip of the button that copies the update command.
-func UpdateCopy() string { return In(i18n.Locale()).UpdateCopy() }
-
-// UpdateCopy says "Copy"
-// in the language of msgs.
-//
-// The tooltip of the button that copies the update command.
-func (msgs Messages) UpdateCopy() string {
-	return Catalog.Format(msgs.locale, "updateCopy", nil)
-}
-
-// UpdateCopyCommandLabel says "Copy the command"
-// in the language the app shows.
-//
-// The accessibility label of the button that copies the package manager's
-// update command.
-func UpdateCopyCommandLabel() string { return In(i18n.Locale()).UpdateCopyCommandLabel() }
-
-// UpdateCopyCommandLabel says "Copy the command"
-// in the language of msgs.
-//
-// The accessibility label of the button that copies the package manager's
-// update command.
-func (msgs Messages) UpdateCopyCommandLabel() string {
-	return Catalog.Format(msgs.locale, "updateCopyCommandLabel", nil)
 }
 
 // UpdateDevBuild says "This is a development build, which doesn't update itself."
@@ -33269,22 +33127,20 @@ func (msgs Messages) UpdateLineLastFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "updateLineLastFailed", map[string]any{"detail": detail})
 }
 
-// UpdateLineManager says "{manager} updates this copy: {command}."
+// UpdateLineManager says "Your package manager updates this copy."
 // in the language the app shows.
 //
-// Settings › Advanced › Updates when a package manager installed
-// Automan.
-func UpdateLineManager(manager string, command string) string {
-	return In(i18n.Locale()).UpdateLineManager(manager, command)
-}
+// Settings › Advanced › Updates when a Linux package manager (dpkg,
+// pacman) installed Automan.
+func UpdateLineManager() string { return In(i18n.Locale()).UpdateLineManager() }
 
-// UpdateLineManager says "{manager} updates this copy: {command}."
+// UpdateLineManager says "Your package manager updates this copy."
 // in the language of msgs.
 //
-// Settings › Advanced › Updates when a package manager installed
-// Automan.
-func (msgs Messages) UpdateLineManager(manager string, command string) string {
-	return Catalog.Format(msgs.locale, "updateLineManager", map[string]any{"manager": manager, "command": command})
+// Settings › Advanced › Updates when a Linux package manager (dpkg,
+// pacman) installed Automan.
+func (msgs Messages) UpdateLineManager() string {
+	return Catalog.Format(msgs.locale, "updateLineManager", nil)
 }
 
 // UpdateLineUpToDate says "Up to date. Checked {ago}."
@@ -33303,22 +33159,20 @@ func (msgs Messages) UpdateLineUpToDate(ago string) string {
 	return Catalog.Format(msgs.locale, "updateLineUpToDate", map[string]any{"ago": ago})
 }
 
-// UpdateManagerInstalled says "{manager} installed Automan; update it there:"
+// UpdateManagerInstalled says "Your package manager installed Automan; update it there."
 // in the language the app shows.
 //
-// The update card when a package manager installed Automan; its update
-// command shows under it.
-func UpdateManagerInstalled(manager string) string {
-	return In(i18n.Locale()).UpdateManagerInstalled(manager)
-}
+// The update card when a Linux package manager (dpkg, pacman) installed
+// Automan.
+func UpdateManagerInstalled() string { return In(i18n.Locale()).UpdateManagerInstalled() }
 
-// UpdateManagerInstalled says "{manager} installed Automan; update it there:"
+// UpdateManagerInstalled says "Your package manager installed Automan; update it there."
 // in the language of msgs.
 //
-// The update card when a package manager installed Automan; its update
-// command shows under it.
-func (msgs Messages) UpdateManagerInstalled(manager string) string {
-	return Catalog.Format(msgs.locale, "updateManagerInstalled", map[string]any{"manager": manager})
+// The update card when a Linux package manager (dpkg, pacman) installed
+// Automan.
+func (msgs Messages) UpdateManagerInstalled() string {
+	return Catalog.Format(msgs.locale, "updateManagerInstalled", nil)
 }
 
 // UpdateNewsAt says ", {when, date, ::MMMd} at {when, time, ::Hm}"
@@ -33385,22 +33239,22 @@ func (msgs Messages) UpdateNewsCompanionLine(phone string, version string) strin
 	return Catalog.Format(msgs.locale, "updateNewsCompanionLine", map[string]any{"phone": phone, "version": version})
 }
 
-// UpdateNewsCompanionReplaced says "Reinstalled on {phone} as {version}, signed with Automan's private key. The earlier build was signed with a public ke…"
+// UpdateNewsCompanionReplaced says "Reinstalled on {phone} as {version}. The earlier build was signed with another key, so it could not be updated in place."
 // in the language the app shows.
 //
 // What's new, under the Automan on the phone heading: Automan replaced
-// Automan on the phone on a phone with a build signed with its private key,
-// because the installed one was signed with a public key.
+// Automan on the phone on a phone, because the installed one was signed
+// with another key and could not be updated in place.
 func UpdateNewsCompanionReplaced(phone string, version string) string {
 	return In(i18n.Locale()).UpdateNewsCompanionReplaced(phone, version)
 }
 
-// UpdateNewsCompanionReplaced says "Reinstalled on {phone} as {version}, signed with Automan's private key. The earlier build was signed with a public ke…"
+// UpdateNewsCompanionReplaced says "Reinstalled on {phone} as {version}. The earlier build was signed with another key, so it could not be updated in place."
 // in the language of msgs.
 //
 // What's new, under the Automan on the phone heading: Automan replaced
-// Automan on the phone on a phone with a build signed with its private key,
-// because the installed one was signed with a public key.
+// Automan on the phone on a phone, because the installed one was signed
+// with another key and could not be updated in place.
 func (msgs Messages) UpdateNewsCompanionReplaced(phone string, version string) string {
 	return Catalog.Format(msgs.locale, "updateNewsCompanionReplaced", map[string]any{"phone": phone, "version": version})
 }

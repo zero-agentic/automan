@@ -412,7 +412,7 @@ func (s *secretService) Reveal(ctx context.Context, account, reason string) (str
 		return "", err
 	}
 	// Lock first, so that unlocking asks the person even when the keyring
-	// was left open (by another program, or a Automan that stopped while it
+	// was left open (by another program, or an Automan that stopped while it
 	// was open).
 	if err := lock(conn, coll); err != nil {
 		return "", err

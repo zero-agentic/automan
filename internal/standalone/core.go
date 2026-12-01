@@ -259,9 +259,8 @@ func (c *Core) device() (gateway.DeviceView, bool) {
 type StartRequest struct {
 	Task string `json:"task"`
 	// Service is the service Settings chose (pilot.Services); empty is
-	// the one of Provider and BaseURL, as the apps sent before.
+	// Anthropic.
 	Service  string  `json:"service"`
-	Provider string  `json:"provider"`
 	Model    string  `json:"model"`
 	BaseURL  string  `json:"base_url"`
 	Key      string  `json:"key"` // kept in memory until the task ends
@@ -296,7 +295,7 @@ func (r StartRequest) extra() pilot.Extra {
 
 // Config is the task's pilot.Config.
 func (r StartRequest) Config() pilot.Config {
-	return pilot.Config{Service: r.Service, Provider: r.Provider, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
+	return pilot.Config{Service: r.Service, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
 		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory}
 }
 

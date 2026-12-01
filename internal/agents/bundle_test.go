@@ -136,8 +136,7 @@ func TestLauncher(t *testing.T) {
 		t.Skip("the launcher is for macOS")
 	}
 	dir := t.TempDir()
-	text := strings.NewReplacer(" /Applications/", " "+dir+"/Applications/", " /opt/homebrew/bin/", " "+dir+"/brew/",
-		" /usr/local/bin/", " "+dir+"/local/", " /usr/bin/", " "+dir+"/usrbin/").Replace(launcher)
+	text := strings.NewReplacer(" /Applications/", " "+dir+"/Applications/", " /usr/bin/", " "+dir+"/usrbin/").Replace(launcher)
 	if strings.Contains(text, " /Applications") || strings.Contains(text, " /opt/") || strings.Contains(text, " /usr/") {
 		t.Fatalf("the launcher still looks outside the test's folder:\n%s", text)
 	}

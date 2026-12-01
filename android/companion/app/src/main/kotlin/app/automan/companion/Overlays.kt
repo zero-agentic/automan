@@ -105,7 +105,6 @@ class Overlays(
         TASK, // the task runs: Stop
         ENDED, // the task ended: Close
         COMPUTER, // Automan on a computer drives the phone: Stop
-        COMPUTER_UNSTOPPABLE, // an older desktop Automan does: no button
     }
 
     private class Window(val root: View, val text: TextView, val buttons: LinearLayout) {
@@ -202,15 +201,11 @@ class Overlays(
                 showPill(line, Pill.TASK, waiting = need != null)
             }
             // Automan on a computer drives the phone (its claim): say so, and
-            // offer Stop when it can be stopped from here. A task that ended
-            // before it is old news once the computer is done.
+            // offer Stop. A task that ended before it is old news once the
+            // computer is done.
             computer != null -> {
                 if (agent != null) ended = endKey(agent)
-                showPill(
-                    service.getString(R.string.phone_pill_computer),
-                    if (computer.optBoolean("stoppable")) Pill.COMPUTER else Pill.COMPUTER_UNSTOPPABLE,
-                    waiting = need != null,
-                )
+                showPill(service.getString(R.string.phone_pill_computer), Pill.COMPUTER, waiting = need != null)
             }
             agent == null -> {
                 ended = null
@@ -309,7 +304,6 @@ class Overlays(
             when (mode) {
                 Pill.TASK -> w.buttons.addView(stopButton(CoreClient.cmd("stop")))
                 Pill.COMPUTER -> w.buttons.addView(stopButton(CoreClient.cmd("stop", "computer" to true)))
-                Pill.COMPUTER_UNSTOPPABLE -> {}
                 Pill.ENDED -> w.buttons.addView(button(service.getString(R.string.phone_close)) { hidePill() })
             }
         }

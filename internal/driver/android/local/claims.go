@@ -198,15 +198,15 @@ func (c *Claims) next(ctx context.Context, old *companion.Subscription) (*compan
 	}
 }
 
-// Computer reports a computer's claim: its task, and whether it can be
-// stopped from the phone (an older desktop Automan's cannot).
+// Computer reports a computer's claim: its task, and that it can be
+// stopped from the phone.
 func (c *Claims) Computer() (task string, stoppable, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.holder == nil || c.holder.By != companion.ByComputer {
 		return "", false, false
 	}
-	return c.holder.Task, !c.holder.Implicit, true
+	return c.holder.Task, true, true
 }
 
 // connected waits a moment for the subscription the claims go over.

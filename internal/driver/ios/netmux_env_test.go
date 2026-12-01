@@ -12,9 +12,9 @@ func TestForgetInheritedMux(t *testing.T) {
 	for _, c := range []struct {
 		name, addr, own, want string
 	}{
-		{"inherited from a Automan", "tcp://127.0.0.1:50123", "tcp://127.0.0.1:50123", ""},
+		{"inherited from an Automan", "tcp://127.0.0.1:50123", "tcp://127.0.0.1:50123", ""},
 		{"set by the person", "unix:///run/user/1000/netmuxd.sock", "", "unix:///run/user/1000/netmuxd.sock"},
-		{"set by the person after a Automan", "unix:///run/user/1000/netmuxd.sock", "tcp://127.0.0.1:50123", "unix:///run/user/1000/netmuxd.sock"},
+		{"set by the person after an Automan", "unix:///run/user/1000/netmuxd.sock", "tcp://127.0.0.1:50123", "unix:///run/user/1000/netmuxd.sock"},
 		{"neither", "", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -20,12 +20,12 @@
 //	decide NEED DECISION
 //	history [-before MS] [-limit N]   list the tasks that ended, newest first
 //	history ID                 print one task with its steps
-//	model [-service S | -provider P] [-base-url U] [-model M]   set the
+//	model [-service S] [-base-url U] [-model M]   set the
 //	                           model as Settings does and save the key read
 //	                           from standard input (one line), so that it
 //	                           never appears on a command line (debug
 //	                           builds only)
-//	check [-service S] [-provider P] [-base-url U] [-model M] [-key K]
+//	check [-service S] [-base-url U] [-model M] [-key K]
 //	                           check a model as Settings does
 //	usage [-since 2006-01-02]  print what the model used, by day
 package main
@@ -107,25 +107,23 @@ func main() {
 		fs := flag.NewFlagSet("start", flag.ExitOnError)
 		task := fs.String("task", "", "the task")
 		key := fs.String("key", "fake", "the API key (a fake one for fakemodel)")
-		service := fs.String("service", "", "the service's ID (internal/pilot/services.go); empty: from -provider and -base-url")
-		provider := fs.String("provider", "", "anthropic (the default) or openai")
+		service := fs.String("service", "", "the service's ID (internal/pilot/services.go); empty: anthropic")
 		base := fs.String("base-url", "", "the API's address")
 		model := fs.String("model", "", "the model")
 		steps := fs.Int("max-steps", 0, "step limit")
 		mins := fs.Int("max-minutes", 0, "time limit")
 		_ = fs.Parse(args)
-		_, err = call(map[string]any{"cmd": "start", "task": *task, "key": *key, "service": *service, "provider": *provider,
+		_, err = call(map[string]any{"cmd": "start", "task": *task, "key": *key, "service": *service,
 			"base_url": *base, "model": *model, "max_steps": *steps, "max_minutes": *mins})
 	case "check":
 		fs := flag.NewFlagSet("check", flag.ExitOnError)
 		key := fs.String("key", "fake", "the API key (a fake one for fakemodel)")
-		service := fs.String("service", "", "the service's ID; empty: from -provider and -base-url")
-		provider := fs.String("provider", "", "anthropic (the default) or openai")
+		service := fs.String("service", "", "the service's ID; empty: anthropic")
 		base := fs.String("base-url", "", "the API's address")
 		model := fs.String("model", "", "the model")
 		_ = fs.Parse(args)
 		var r reply
-		r, err = call(map[string]any{"cmd": "check", "key": *key, "service": *service, "provider": *provider,
+		r, err = call(map[string]any{"cmd": "check", "key": *key, "service": *service,
 			"base_url": *base, "model": *model})
 		if err == nil {
 			fmt.Println(string(r.Check))
@@ -186,12 +184,11 @@ func main() {
 		}
 	case "model":
 		fs := flag.NewFlagSet("model", flag.ExitOnError)
-		service := fs.String("service", "", "the service's ID (internal/pilot/services.go); empty: from -provider and -base-url")
-		provider := fs.String("provider", "anthropic", "anthropic or openai")
+		service := fs.String("service", "anthropic", "the service's ID (internal/pilot/services.go)")
 		base := fs.String("base-url", "", "the API's address (empty: the service's default)")
 		model := fs.String("model", "", "the model")
 		_ = fs.Parse(args)
-		err = setModel(*service, *provider, *base, *model)
+		err = setModel(*service, *base, *model)
 	default:
 		err = fmt.Errorf("unknown command %q", cmd)
 	}
@@ -222,7 +219,7 @@ func call(req map[string]any) (reply, error) {
 
 // setModel sends debug_model to the service with the key read from
 // standard input. It prints only whether a key is saved, never the key.
-func setModel(service, provider, base, model string) error {
+func setModel(service, base, model string) error {
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && line == "" {
 		return fmt.Errorf("no key on standard input")
@@ -236,7 +233,7 @@ func setModel(service, provider, base, model string) error {
 		return err
 	}
 	defer conn.Close()
-	if err := json.NewEncoder(conn).Encode(map[string]any{"id": 1, "cmd": "debug_model", "service": service, "provider": provider,
+	if err := json.NewEncoder(conn).Encode(map[string]any{"id": 1, "cmd": "debug_model", "service": service,
 		"base_url": base, "model": model, "key": key}); err != nil {
 		return err
 	}
@@ -244,7 +241,6 @@ func setModel(service, provider, base, model string) error {
 		OK     bool `json:"ok"`
 		Result struct {
 			Service  string `json:"service"`
-			Provider string `json:"provider"`
 			KeySaved bool   `json:"key_saved"`
 		} `json:"result"`
 		Error any `json:"error"`
@@ -255,7 +251,7 @@ func setModel(service, provider, base, model string) error {
 	if !r.OK {
 		return fmt.Errorf("%v", r.Error)
 	}
-	fmt.Printf("service %s (%s), key saved: %v\n", r.Result.Service, r.Result.Provider, r.Result.KeySaved)
+	fmt.Printf("service %s, key saved: %v\n", r.Result.Service, r.Result.KeySaved)
 	return nil
 }
 

@@ -214,11 +214,10 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 
 func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	// Settings that never chose a model keep GPT-5.6 Terra, on Chat
-	// Completions as before: settings of before there were services too.
+	// Completions.
 	for _, cfg := range []Config{
 		{Service: OpenAI},
-		{Provider: OpenAI},
-		{Provider: OpenAI, BaseURL: DefaultOpenAIURL + "/"},
+		{Service: OpenAI, BaseURL: DefaultOpenAIURL + "/"},
 	} {
 		cfg = cfg.Normalize()
 		if cfg.Model != "gpt-5.6-terra" {

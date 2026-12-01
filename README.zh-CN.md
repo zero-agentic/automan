@@ -52,7 +52,7 @@ Automan 让任何 Agent（Claude Code、Claude Desktop、Codex、Cursor，或者
 
 从[最新发布](https://github.com/zero-agentic/automan/releases/latest)下载 Automan：
 
-- **Mac**：Apple 芯片（M1 或更新）的 Mac 下载 `automan-<version>-arm64.dmg`，Intel Mac 下载 `automan-<version>-amd64.dmg`。打开后把 Automan 拖进「应用程序」。用 [Homebrew](https://brew.sh) 的话，`brew install --cask zero-agentic/tap/automan` 也一样。
+- **Mac**：Apple 芯片（M1 或更新）的 Mac 下载 `automan-<version>-arm64.dmg`，Intel Mac 下载 `automan-<version>-amd64.dmg`。打开后把 Automan 拖进「应用程序」。
 - **Windows**：下载 `automan-setup-<version>-amd64.exe` 并运行。它会把 Automan 装在你自己的账户下，不需要管理员权限。安装程序暂时还没有签名，所以 SmartScreen 可能会提示「Windows 已保护你的电脑」：点「更多信息」，再点「仍要运行」。不想安装的话，解压 `automan-<version>-windows-amd64.zip`，打开里面的 `Automan.exe` 就行。
 - **Linux**：Debian 和 Ubuntu 下载 `automan_<version>_amd64.deb`，用 `sudo apt install ./automan_<version>_amd64.deb` 安装。其他系统把 `automan-<version>-linux-amd64.tar.gz` 解压到一个单独的文件夹，运行里面的 `automan`。
 
@@ -147,7 +147,7 @@ Automan 打开手机、或者在有线和 Wi-Fi 之间切换时，会显示「�
 
 #### iOS 17.4 到 26 的 iPhone
 
-iOS 17.4 到 26 的 iPhone 通过手机上一个运行 WebDriverAgent 的应用接收来自电脑的点按和输入：iPhone 上的 Automan，也就是 Automan 自己的 App，要在装有 Xcode 的 Mac 上用你自己的 Apple ID 签名并安装一次：插上 iPhone，在 Automan 里它的页面上点「安装 iPhone 上的 Automan」（或者在「添加手机 › 连接旧款 iPhone」里点），或者在「终端」运行 `automanctl helper install`。两种方式都会构建、签名并装好；在 Automan 窗口里装时，每一步都会显示出来，Xcode 等手机解锁时也会提醒你（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）。电脑上的 Automan 使用这台手机时，iPhone 上的 App 会显示出来。2026 年 11 月之前 Automan 装的是「Automan 助手」，它照样能用；构建不了 iPhone 上的 Automan 时，Automan 仍会装 Automan 助手（`automanctl helper install --helper-only` 指定装它）。用免费 Apple ID 的话，每 7 天要重新安装一次：到期前两天，手机页面和体检会提醒你，点「重新安装」即可；到期后，手机会显示为「需要设置」并说明原因（[怎么重新安装](docs/notes/ios.md#when-the-signature-of-automan-on-the-iphone-runs-out)）。Automan 助手已经在 Windows 上、用一台 iOS 18.7.11 的 iPhone XS Max 试过（有线和 Wi-Fi）；iPhone 上的 Automan 已在 iOS 27.0.1 的 iPhone 13 mini 上覆盖 Automan 助手装好，电脑能启动和停止它的测试服务；在 iOS 17.4 到 26 上还没试过。不装它的话，Automan 只能显示和读取屏幕（限 Mac）、打开 App，不能点按、滑动或输入。
+iOS 17.4 到 26 的 iPhone 通过手机上一个运行 WebDriverAgent 的应用接收来自电脑的点按和输入：iPhone 上的 Automan，也就是 Automan 自己的 App，要在装有 Xcode 的 Mac 上用你自己的 Apple ID 签名并安装一次：插上 iPhone，在 Automan 里它的页面上点「安装 iPhone 上的 Automan」（或者在「添加手机 › 连接旧款 iPhone」里点），或者在「终端」运行 `/Applications/Automan.app/Contents/MacOS/Automan helper install`。两种方式都会构建、签名并装好；在 Automan 窗口里装时，每一步都会显示出来，Xcode 等手机解锁时也会提醒你（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）。电脑上的 Automan 使用这台手机时，iPhone 上的 App 会显示出来。「Automan 助手」照样能用；构建不了 iPhone 上的 Automan 时，Automan 仍会装 Automan 助手（`/Applications/Automan.app/Contents/MacOS/Automan helper install --helper-only` 指定装它）。用免费 Apple ID 的话，每 7 天要重新安装一次：到期前两天，手机页面和体检会提醒你，点「重新安装」即可；到期后，手机会显示为「需要设置」并说明原因（[怎么重新安装](docs/notes/ios.md#when-the-signature-of-automan-on-the-iphone-runs-out)）。Automan 助手已经在 Windows 上、用一台 iOS 18.7.11 的 iPhone XS Max 试过（有线和 Wi-Fi）；iPhone 上的 Automan 已在 iOS 27.0.1 的 iPhone 13 mini 上覆盖 Automan 助手装好，电脑能启动和停止它的测试服务；在 iOS 17.4 到 26 上还没试过。不装它的话，Automan 只能显示和读取屏幕（限 Mac）、打开 App，不能点按、滑动或输入。
 
 #### iOS 16 到 17.3 的 iPhone
 
@@ -160,7 +160,7 @@ iOS 17.4 到 26 的 iPhone 通过手机上一个运行 WebDriverAgent 的应用�
 <p align="center"><img src="assets/readme/agents-zh.png" width="620" alt="「设置 › 智能体 › 接入智能体」：Claude Code 已接入；Claude Desktop、Codex、Cursor 和 VS Code 旁边是「接入」按钮"></p>
 
 - **Claude Desktop**：「接入」会在 Claude Desktop 里打开 Automan 的扩展，在那里点「Install」。双击[发布页](https://github.com/zero-agentic/automan/releases/latest)上的 `automan-<version>.mcpb` 效果一样。在 Windows 上，如果 Claude Desktop 没有被设为打开这类文件（比如从 Microsoft Store 安装的版本），「接入」会改为在文件资源管理器中显示 `Automan.mcpb`，请把它拖到 Claude Desktop 的「设置 › 扩展」里。
-- **其他 Agent**：「设置 › 智能体 › 手动添加智能体」会给出适用于你这份 Automan 的命令，旁边有复制按钮。添加一个运行这条命令的 MCP 服务器（stdio）。用 Homebrew cask 或 Linux 软件包安装时，JSON 配置写成：
+- **其他 Agent**：「设置 › 智能体 › 手动添加智能体」会给出适用于你这份 Automan 的命令，旁边有复制按钮。添加一个运行这条命令的 MCP 服务器（stdio）。用 Linux 软件包安装时，JSON 配置写成：
 
   ```json
   { "mcpServers": { "automan": { "command": "automanctl", "args": ["mcp"] } } }
@@ -168,7 +168,7 @@ iOS 17.4 到 26 的 iPhone 通过手机上一个运行 WebDriverAgent 的应用�
 
   Claude Code 在终端里运行：`claude mcp add --scope user automan -- automanctl mcp`。大多数 Agent 从 `~/.agents/skills/automan/SKILL.md` 读取指南，Claude Code 从 `~/.claude/skills/automan/SKILL.md` 读取。
 
-命令是 `automanctl` 而不是 `automan`：很多电脑上已经有另一个叫 `automan` 的程序。另一台电脑上或容器里的 Agent 可以改用 HTTP 连接（[怎么连](docs/mcp.md#over-http)）。「接入」对每个 Agent 具体改了什么，见 [docs/mcp.md](docs/mcp.md#connecting-an-agent)。
+Linux 安装包装的命令是 `automanctl`；Mac 上用 `/Applications/Automan.app/Contents/MacOS/Automan`，命令都一样。另一台电脑上或容器里的 Agent 可以改用 HTTP 连接（[怎么连](docs/mcp.md#over-http)）。「接入」对每个 Agent 具体改了什么，见 [docs/mcp.md](docs/mcp.md#connecting-an-agent)。
 
 ### 4. 试一试
 
@@ -187,11 +187,11 @@ iOS 17.4 到 26 的 iPhone 通过手机上一个运行 WebDriverAgent 的应用�
   | iOS | 方式 | 能做什么 | 测试过的设备 |
   | --- | --- | --- | --- |
   | 27 及以上 | Xcode 的 Device Hub 协议；手机上什么都不装 | 除双指缩放外的全部功能。输入文字时会先粘贴，再把你的剪贴板恢复原样 | iPhone 13 mini，iOS 27.0.1 |
-  | 17.4 及以上，装了 iPhone 上的 Automan | 内含 WebDriverAgent 的 iPhone 上的 Automan（或以前装的 Automan 助手），在装有 Xcode 的 Mac 上从 Automan 窗口或用 `automanctl helper install` 装一次（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）：iOS 17.4 到 26 自动使用，iOS 27 上由你选 | 全部功能，而且手机不共享屏幕，所以拒绝屏幕共享的银行 App 照常能用（测试中有星展银行 digibank 和招商银行）。比 Device Hub 慢：读一次主屏幕约 7 秒（Device Hub 不到 0.5 秒），点一下要 0.5 到 0.8 秒。它启动前，iOS 偶尔会要求在手机上输入锁屏密码。实时画面在 macOS 和 Windows 上都能用 | 用 iPhone 上的 Automan：iPhone 13 mini，iOS 27.0.1，已装好，电脑能启动和停止它的测试服务。用 Automan 助手：iPhone 13 mini，iOS 27.0.1，选了它；iPhone XS Max，iOS 18.7.11，在 Windows 上试过实时画面（有线和 Wi-Fi），以及它的按键和滑动；iOS 18.5 和 26.5 模拟器 |
+  | 17.4 及以上，装了 iPhone 上的 Automan | 内含 WebDriverAgent 的 iPhone 上的 Automan（或以前装的 Automan 助手），在装有 Xcode 的 Mac 上从 Automan 窗口或用 `/Applications/Automan.app/Contents/MacOS/Automan helper install` 装一次（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）：iOS 17.4 到 26 自动使用，iOS 27 上由你选 | 全部功能，而且手机不共享屏幕，所以拒绝屏幕共享的银行 App 照常能用（测试中有星展银行 digibank 和招商银行）。比 Device Hub 慢：读一次主屏幕约 7 秒（Device Hub 不到 0.5 秒），点一下要 0.5 到 0.8 秒。它启动前，iOS 偶尔会要求在手机上输入锁屏密码。实时画面在 macOS 和 Windows 上都能用 | 用 iPhone 上的 Automan：iPhone 13 mini，iOS 27.0.1，已装好，电脑能启动和停止它的测试服务。用 Automan 助手：iPhone 13 mini，iOS 27.0.1，选了它；iPhone XS Max，iOS 18.7.11，在 Windows 上试过实时画面（有线和 Wi-Fi），以及它的按键和滑动；iOS 18.5 和 26.5 模拟器 |
   | 17.4 到 26，不装 iPhone 上的 Automan | 只用开发者服务；什么都不装 | 看画面（每秒几帧，限 macOS 和 Windows）、读屏幕（位置靠 OCR，限 macOS）、打开 App 和链接。不能点按、滑动、输入或回到主屏幕：没有 iPhone 上的 Automan，手机不接受输入 | 同样的服务在 iOS 27.0.1 上测过；还没在 iOS 27 以下的真机上试过 |
   | 16 到 17.3 | [借助 Xcode 设置](#ios-16-到-173-的-iphone)，再通过 USB 连接 WebDriverAgent | 通过 WebDriverAgent 读屏、截图和输入 | 已在 iOS 16.5.1 的 iPhone 12 Pro 上验证；iOS 17.0 到 17.3 尚未在真机上验证（[验证记录](docs/notes/ios.md#iphones-on-ios-16-to-173)） |
 
-  iPhone 上的 Automan 内含 Appium 的 WebDriverAgent，用你自己的 Apple ID 签名。用免费 Apple ID 签名可以用 7 天，付费开发者账户可以用一年。Automan 会在 iPhone 上读取签名的到期时间：到期前两天，手机页面和体检会提醒你重新安装（在装有 Xcode 的 Mac 上点 Automan 里的「重新安装」，或运行 `automanctl helper install`）；到期后，手机会显示为「需要设置」并说明原因，而不是启动失败（[怎么重新安装](docs/notes/ios.md#when-the-signature-of-automan-on-the-iphone-runs-out)）。
+  iPhone 上的 Automan 内含 Appium 的 WebDriverAgent，用你自己的 Apple ID 签名。用免费 Apple ID 签名可以用 7 天，付费开发者账户可以用一年。Automan 会在 iPhone 上读取签名的到期时间：到期前两天，手机页面和体检会提醒你重新安装（在装有 Xcode 的 Mac 上点 Automan 里的「重新安装」，或运行 `/Applications/Automan.app/Contents/MacOS/Automan helper install`）；到期后，手机会显示为「需要设置」并说明原因，而不是启动失败（[怎么重新安装](docs/notes/ios.md#when-the-signature-of-automan-on-the-iphone-runs-out)）。
 - **iPhone 的屏幕共享**：Automan 串流 iPhone 的画面时，iOS 会告诉各个 App 屏幕正在共享，有些银行 App（比如星展银行 digibank 和招商银行）会拒绝运行或者发出警告。这时 iOS 也不让 App 使用相机和麦克风，所以相机里是黑的，扫不了码。反过来也一样：有 App 正在使用相机或麦克风时（比如通话、FaceTime、相机、语音备忘录），iOS 27 不让 Automan 通过 Device Hub 显示这台 iPhone。这时它的页面会显示「相机或麦克风正在使用中」和处理方法，通话结束或那个 App 关掉后，Automan 会自动连接。Automan 只在这些时候串流：手机页面或卡片在 Automan 里打开着、有 Agent 在操作它，以及之后的 30 秒；过后这些 App 就恢复正常。通过 CoreDevice 连接时，Agent 用不了这些 App。再装上 iPhone 上的 Automan，连接方式保持「自动」（「设置 › 手机」）：任务平时走 CoreDevice，打开星展银行 digibank、招商银行或相机时，或者 Agent 要求时（在别的 App 里扫码，比如微信扫一扫，要 Agent 自己要求），Automan 会把这个任务临时切到不共享屏幕的 iPhone 上的 Automan，任务结束后再切回 CoreDevice。也可以让这台 iPhone 的所有任务都通过 iPhone 上的 Automan 连接。
 - **模拟器**：iOS 模拟器（Mac 上要装 Xcode）和 Android 模拟器（来自 Android Studio）也能当手机用。「添加手机 › 虚拟手机」列出这台电脑上的模拟器：点「启动」启动一台，运行起来后它就作为手机出现，标着「模拟器」；点「关闭」关掉它。Automan 启动的 Android 模拟器没有声音，这样蓝牙耳机不会被切到麦克风模式。只有你能启动模拟器，Agent 没有这个工具。实时画面、录屏、审批和规则都和真机一样。Automan 像 Android Studio 那样找 Android SDK（先看 `ANDROID_HOME`，再看 `ANDROID_SDK_ROOT`，最后是 Android Studio 默认的安装位置），找到后 Android 模拟器用起来就像一台插着线的 Android 手机。iOS 模拟器第一次用时，Automan 会用你的 Xcode 构建 Appium 的 WebDriverAgent：源码来自固定的一个版本，构建前先校验文件，不签名，也不需要 Apple ID。这需要 20 秒到几分钟，构建结果一直沿用到 Xcode 更新。Automan 不会创建模拟器，也不会下载系统映像：请在 Xcode（Window › Devices and Simulators）或 Android Studio 的 Device Manager 里创建（[详情](docs/notes/ios.md#ios-simulators)）。
 - **锁着的手机**：Automan 从不让手机一直亮着，只在每一步之前唤醒屏幕。在「设置 › 手机」里保存手机的 PIN 码，就能在电脑上用 Touch ID 解锁。Agent 永远看不到 PIN 码。Android 上，这在 AOSP 风格的锁屏上验证过（Mi 10 Pro 上的 LineageOS，Android 10、16 和 17 模拟器）；小米、三星、OPPO、一加、vivo、荣耀和华为的锁屏只有根据已知信息写的测试覆盖，Automan 读不准 PIN 码键盘时什么都不会输入（[详情](docs/notes/integration.md#unlocking-other-android-phones)）。
@@ -249,13 +249,13 @@ Android 手机不必和电脑在同一个网络里。电脑和手机都装上 [T
   - 像电脑上一样执行定时任务（见上文）。
 
   已在 Mi 10 Pro（LineageOS，Android 17）上用真实模型试过。
-- **iPhone**：在装有 Xcode 的 Mac 上安装 Automan 的应用：在手机页面或「设置 › 手机」里点「安装 iPhone 上的 Automan」，或者运行 `automanctl helper install`（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）。在 iPhone 上打开 Automan，按它的步骤来：先「让 Automan 与这台 iPhone 配对」（iOS 27 上在 iPhone 的「设置」里输入 Automan 显示的配对码；iOS 27 以下要在装有 Automan 的 Mac 上配对一次），再「打开 Automan 的 VPN」（它让 Automan 在手机上就能连到这台手机），最后选择 AI 模型并添加 API 密钥。需要你确认的事会在 Automan 里等你，也会发通知；实时活动会显示任务和「停止」按钮。「在 Automan 中新建任务」快捷指令会打开 Automan，带上任务，以及从共享表单传来的文字或链接，直接就能开始。带自己 VPN 的应用需要付费的 Apple 开发者账号；用免费 Apple ID 时，Automan 会构建一个轻量版应用，它用 App Store 上的免费应用 [LocalDevVPN](https://apps.apple.com/app/localdevvpn/id6755608044) 代替 Automan 的 VPN：在 iPhone 上安装它，在它的 Settings › Network Configuration 中把 Tunnel IP 设为 `10.7.0.2/30`、Device IP 设为 `10.7.0.1/32`，再点按 Connect。Mac 上的 Automan 装好轻量版后会提示这些步骤；iPhone 上 Automan 的第二步「打开 LocalDevVPN」会等到 LocalDevVPN 连上为止（[详情](docs/notes/iphone-app.md)）。已在 iPhone 13 mini（iOS 27.0.1）上用真实模型试过一个简单任务，任务由调试版启动（[这次运行](docs/notes/iphone-app.md#a-real-model-on-the-phone-run)）。
+- **iPhone**：在装有 Xcode 的 Mac 上安装 Automan 的应用：在手机页面或「设置 › 手机」里点「安装 iPhone 上的 Automan」，或者运行 `/Applications/Automan.app/Contents/MacOS/Automan helper install`（[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)）。在 iPhone 上打开 Automan，按它的步骤来：先「让 Automan 与这台 iPhone 配对」（iOS 27 上在 iPhone 的「设置」里输入 Automan 显示的配对码；iOS 27 以下要在装有 Automan 的 Mac 上配对一次），再「打开 Automan 的 VPN」（它让 Automan 在手机上就能连到这台手机），最后选择 AI 模型并添加 API 密钥。需要你确认的事会在 Automan 里等你，也会发通知；实时活动会显示任务和「停止」按钮。「在 Automan 中新建任务」快捷指令会打开 Automan，带上任务，以及从共享表单传来的文字或链接，直接就能开始。带自己 VPN 的应用需要付费的 Apple 开发者账号；用免费 Apple ID 时，Automan 会构建一个轻量版应用，它用 App Store 上的免费应用 [LocalDevVPN](https://apps.apple.com/app/localdevvpn/id6755608044) 代替 Automan 的 VPN：在 iPhone 上安装它，在它的 Settings › Network Configuration 中把 Tunnel IP 设为 `10.7.0.2/30`、Device IP 设为 `10.7.0.1/32`，再点按 Connect。Mac 上的 Automan 装好轻量版后会提示这些步骤；iPhone 上 Automan 的第二步「打开 LocalDevVPN」会等到 LocalDevVPN 连上为止（[详情](docs/notes/iphone-app.md)）。已在 iPhone 13 mini（iOS 27.0.1）上用真实模型试过一个简单任务，任务由调试版启动（[这次运行](docs/notes/iphone-app.md#a-real-model-on-the-phone-run)）。
 
 ### 更新
 
-Automan 在启动时和之后每隔几小时检查一次新版本，有新版本时会显示一张卡片，写着更新了什么，附「立即更新」和「以后再说」。打开「设置 › 高级 › 自动更新」时（默认打开），它会在没有 Agent 在干活、没有手机开着「免确认解锁」、你也有十分钟没用 Automan 时自己装好，还会更新空闲手机上的 Automan 应用，更新后它的无障碍服务保持关闭，直到下一个任务。截至 2026 年 11 月 8 日的版本都用公开的密钥签名，遇到这样的手机上的 Automan，Automan 会卸载它，重新安装用 Automan 私有密钥签名的版本，并告诉你；如果手机在通过 USB 安装应用前会询问，手机页面会说明原因，等你点「更新」；手机不让通过 USB 安装应用时，每个新版本侧栏都会有一张卡片告诉你一次，由你手动安装（[怎么装](#install-companion-by-hand)）。更新之后，「新功能」会列出自你原来的版本以来的变化（Automan 显示中文时来自 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)，否则来自英文的 [CHANGELOG.md](CHANGELOG.md)）。
+Automan 在启动时和之后每隔几小时检查一次新版本，有新版本时会显示一张卡片，写着更新了什么，附「立即更新」和「以后再说」。打开「设置 › 高级 › 自动更新」时（默认打开），它会在没有 Agent 在干活、没有手机开着「免确认解锁」、你也有十分钟没用 Automan 时自己装好，还会更新空闲手机上的 Automan 应用，更新后它的无障碍服务保持关闭，直到下一个任务。手机上的 Automan 如果用其他密钥签名，Automan 会卸载它再重新安装，并告诉你；如果手机在通过 USB 安装应用前会询问，手机页面会说明原因，等你点「更新」；手机不让通过 USB 安装应用时，每个新版本侧栏都会有一张卡片告诉你一次，由你手动安装（[怎么装](#install-companion-by-hand)）。更新之后，「新功能」会列出自你原来的版本以来的变化（Automan 显示中文时来自 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)，否则来自英文的 [CHANGELOG.md](CHANGELOG.md)）。
 
-- **macOS**：Automan.app 会先核对下载文件的校验和、确认它由 Automan 的开发者签名并经过 Apple 公证，再替换自己；新版本启动不了就退回旧版本。Homebrew cask 装的那份也会这样自己更新，它已经是最新时 `brew upgrade` 不会动它。直接从磁盘映像里运行的、或者放在你没有写权限的文件夹里的 Automan，会告诉你怎么更新。
+- **macOS**：Automan.app 会先核对下载文件的校验和、确认它由 Automan 的开发者签名并经过 Apple 公证，再替换自己；新版本启动不了就退回旧版本。直接从磁盘映像里运行的、或者放在你没有写权限的文件夹里的 Automan，会告诉你怎么更新。
 - **Windows**：用安装程序装的 Automan 会在核对校验和后静默运行新的安装程序，启动新版本，新版本启动不了就退回旧版本。免安装版会帮你下载安装程序。
 - **Linux**：从 `.tar.gz` 解压到单独文件夹的 Automan 会先核对下载的校验和，再用新版本的文件替换自己的文件，启动新版本，新版本起不来就换回旧版本。`.deb` 由包管理器更新；其他方式运行的 Automan 会把新版本下载好，由你来安装。
 - **终端**：Automan 没在运行时，`automanctl update` 会安装更新；`automanctl daemon` 只会在日志里提示有新版本。
@@ -280,7 +280,7 @@ Automan 会发送匿名的使用统计（只有计数，比如跑了几个任务
 
 Automan 的设置、历史记录，以及 Agent 用来连接它的 socket，都放在你的用户目录里：Mac 上是 `~/Library/Application Support/Automan`；Windows 上是 `%APPDATA%\Automan` 和 `%LOCALAPPDATA%\Automan`；Linux 上是 `~/.config/automan`、`~/.local/share/automan` 和 `$XDG_RUNTIME_DIR/automan`。想把它们都放到你自己选的一个文件夹里，就把环境变量 `AUTOMAN_HOME` 设成那个文件夹，Automan 会用其中的 `config`、`data` 和 `run`。要让 Automan 和 Agent 都能看到这个变量，比如在 Windows 上设成用户环境变量，或者同时写进 Agent 的 MCP 设置（`"env": { "AUTOMAN_HOME": "…" }`）：没带这个变量启动的 Automan 会用默认位置，也就找不到另一个。macOS 和 Linux 上 socket 的路径不能太长（大约 100 个字符），`AUTOMAN_HOME` 让它超长时 Automan 会直接说明。
 
-Windows 上 Agent 通过命名管道连接 Automan，Claude、Codex 桌面版这类打包（MSIX）的应用里也能连上。旧版 Automan 用的是 AppData 里的 socket 文件，这些应用看不到它；如果其中的 Agent 连不上 Automan，请先更新 Automan。
+Windows 上 Agent 通过命名管道连接 Automan，Claude、Codex 桌面版这类打包（MSIX）的应用里也能连上。
 
 </details>
 
@@ -310,7 +310,7 @@ Automan 不会传。截图、录屏和记录都存在你的电脑上，默认保
 <details>
 <summary><b>Automan 会在手机上装什么？</b></summary>
 
-Android 上，你点「安装」后会装上手机上的 Automan，它在手机上显示为 Automan（2026 年 11 月之前叫 Automan Companion）。之后 Automan 会帮它保持最新，并且只在 Agent 工作时开启它的无障碍服务（[原因](#常见问题)）。iPhone 上，iOS 27 及以上不装任何应用：Automan 只是像 Xcode 那样挂载 Apple 的开发者磁盘映像。iOS 17.4 到 26 上是内含 WebDriverAgent 的 iPhone 上的 Automan，要你在装有 Xcode 的 Mac 上装一次（在 Automan 里点「安装 iPhone 上的 Automan」，或运行 `automanctl helper install`，[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)），手机上显示为 Automan（2026 年 11 月之前是「Automan 助手」）。
+Android 上，你点「安装」后会装上手机上的 Automan，它在手机上显示为 Automan。之后 Automan 会帮它保持最新，并且只在 Agent 工作时开启它的无障碍服务（[原因](#常见问题)）。iPhone 上，iOS 27 及以上不装任何应用：Automan 只是像 Xcode 那样挂载 Apple 的开发者磁盘映像。iOS 17.4 到 26 上是内含 WebDriverAgent 的 iPhone 上的 Automan，要你在装有 Xcode 的 Mac 上装一次（在 Automan 里点「安装 iPhone 上的 Automan」，或运行 `/Applications/Automan.app/Contents/MacOS/Automan helper install`，[怎么装](docs/notes/ios.md#installing-automan-on-the-iphone)），手机上显示为 Automan。
 
 </details>
 

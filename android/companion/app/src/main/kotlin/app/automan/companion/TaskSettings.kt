@@ -14,17 +14,10 @@ class TaskSettings(private val context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * The service's ID (ModelServices). Settings of before there were
-     * services have only an API, "provider", and its address: those give
-     * the service (ModelServices.serviceFor), and their keys, models and
-     * addresses keep their names.
-     */
+    /** The service's ID (ModelServices). */
     var service: String
-        get() = serviceIn(get) { ModelServices.byId(context, it) != null }
+        get() = serviceIn(prefs.getString("service", null)) { ModelServices.byId(context, it) != null }
         set(v) = prefs.edit().putString("service", v).apply()
-
-    private val get: (String) -> String? = { prefs.getString(it, null) }
 
     /** The service of id, or the one chosen. */
     fun svc(id: String = service): ModelServices.Service =
@@ -41,22 +34,14 @@ class TaskSettings(private val context: Context) {
         else -> s.name
     }
 
-    /** The API the service speaks: ANTHROPIC or OPENAI. */
-    fun provider(id: String = service): String = svc(id).api
-
     /** The name the service's key is saved under in Secrets (pilot.KeyName). */
     fun keyName(id: String = service): String = svc(id).keyName
 
     /** Whether the service may run with no key: a server the person runs. */
     fun keyOptional(id: String = service): Boolean = svc(id).keyOptional
 
-    /**
-     * The model the person set for a service, or "". Those of before there
-     * were services were kept per API: Anthropic's and the
-     * Anthropic-compatible entry share one, as do OpenAI's and the
-     * OpenAI-compatible one (ui/run.go, pilotModel).
-     */
-    fun modelSet(id: String = service): String = modelIn(get, id)
+    /** The model the person set for a service, or "". */
+    fun modelSet(id: String = service): String = prefs.getString("svc_model_$id", null).orEmpty()
 
     /** The model a task uses: the one set, else the service's default; "" when it has none. */
     fun model(id: String = service): String = modelSet(id).ifEmpty { svc(id).defaultModel }
@@ -65,12 +50,8 @@ class TaskSettings(private val context: Context) {
         prefs.edit().putString("svc_model_$id", v.trim()).apply()
     }
 
-    /**
-     * The address the person set for a service, or "" for the service's
-     * own. Only the custom entries had addresses before there were
-     * services (ui/run.go, pilotURL).
-     */
-    fun baseUrl(id: String = service): String = urlIn(get, id)
+    /** The address the person set for a service, or "" for the service's own. */
+    fun baseUrl(id: String = service): String = prefs.getString("svc_url_$id", null).orEmpty()
 
     /** The address a task uses: the one set, else the service's own; "" for Anthropic's own API. */
     fun address(id: String = service): String = baseUrl(id).ifEmpty { svc(id).baseUrl }
@@ -131,7 +112,6 @@ class TaskSettings(private val context: Context) {
         cmd,
         "service" to id,
         "key" to key,
-        "provider" to provider(id),
         "model" to model(id),
         "base_url" to baseUrl(id),
         "max_steps" to maxSteps,
@@ -154,35 +134,12 @@ class TaskSettings(private val context: Context) {
         val MINUTE_CHOICES = listOf(5, 10, 20, 30, 60)
         val COST_CHOICES = listOf(0.5, 1.0, 2.0, 5.0, 10.0)
 
-        // The rules of the settings kept, over get, which reads a setting
-        // (null for none): pure, for the unit tests.
-
-        /** The service chosen, or the one of settings of before there were services; known says whether this version has a service. */
-        fun serviceIn(get: (String) -> String?, known: (String) -> Boolean): String {
-            get("service")?.takeIf(known)?.let { return it }
-            val p = if (get("provider") == OPENAI) OPENAI else ANTHROPIC
-            return ModelServices.serviceFor(p, get("base_url_$p").orEmpty())
-        }
-
-        /** The model set for a service, or the one set for its API before there were services. */
-        fun modelIn(get: (String) -> String?, id: String): String {
-            get("svc_model_$id")?.let { return it }
-            return when (id) {
-                ANTHROPIC, ModelServices.CUSTOM_ANTHROPIC -> get("model_$ANTHROPIC").orEmpty()
-                OPENAI, ModelServices.CUSTOM_OPENAI -> get("model_$OPENAI").orEmpty()
-                else -> ""
-            }
-        }
-
-        /** The address set for a service, or for a custom entry the one set for its API before there were services. */
-        fun urlIn(get: (String) -> String?, id: String): String {
-            get("svc_url_$id")?.let { return it }
-            return when (id) {
-                ModelServices.CUSTOM_ANTHROPIC -> get("base_url_$ANTHROPIC").orEmpty()
-                ModelServices.CUSTOM_OPENAI -> get("base_url_$OPENAI").orEmpty()
-                else -> ""
-            }
-        }
+        /**
+         * The service saved, or Anthropic when none is or this version does
+         * not offer it (one a later version added, or one it dropped);
+         * known says whether it offers a service. Pure, for the unit tests.
+         */
+        fun serviceIn(saved: String?, known: (String) -> Boolean): String = saved?.takeIf(known) ?: ANTHROPIC
 
         /** An address as it is kept: trimmed, without a trailing slash. */
         fun cleanUrl(v: String): String = v.trim().trimEnd('/')

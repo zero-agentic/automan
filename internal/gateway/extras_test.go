@@ -18,7 +18,7 @@ import (
 )
 
 // extraDev adds the optional driver features of round three to a demo
-// phone: waking, unlocking with a PIN, a Automan folder and background
+// phone: waking, unlocking with a PIN, an Automan folder and background
 // displays.
 type extraDev struct {
 	*demo.Device

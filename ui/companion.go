@@ -16,15 +16,15 @@ import (
 	"github.com/zero-agentic/automan/internal/update"
 )
 
-// Automan on the phone (Automan Companion before November 2026; the package is
-// still app.automan.companion) is the Android app that reads the screen and
-// types for Automan. It ships inside Automan; a phone without it, or with an
-// older one, gets an Install card on its page. Nothing is installed without
-// the person's click, except that with Update automatically on Automan
-// updates an older one by itself while the phone is free (companionTick in
-// update.go), and replaces one signed with another key. Its accessibility
-// service is on only while an agent works on the phone: the phone's apps
-// can see it then, and banking apps refuse to sign in next to one.
+// Automan on the phone (the package is app.automan.companion) is the Android
+// app that reads the screen and types for Automan. It ships inside Automan;
+// a phone without it, or with an older one, gets an Install card on its
+// page. Nothing is installed without the person's click, except that with
+// Update automatically on Automan updates an older one by itself while the
+// phone is free (companionTick in update.go), and replaces one signed with
+// another key. Its accessibility service is on only while an agent works on
+// the phone: the phone's apps can see it then, and banking apps refuse to
+// sign in next to one.
 
 // companionState is what the client knows of each phone's companion app.
 type companionState struct {
@@ -250,8 +250,6 @@ func (a *app) installCompanion(d gateway.DeviceView) {
 	st.installing[id] = time.Now()
 	delete(st.err, id)
 	delete(st.failure, id)
-	// One signed with the old public key gets replaced: say so after.
-	replacing := st.state[id] == driver.CompanionPublicKey
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute)
 		defer cancel()
@@ -281,10 +279,6 @@ func (a *app) installCompanion(d gateway.DeviceView) {
 			if err != nil {
 				st.err[id] = companionError(err, a.chk.family[id], timedOut)
 				st.failure[id] = err.Error()
-				return
-			}
-			if replacing {
-				a.toasts = append(a.toasts, locales.UpdateCompanionReplacedToast(name))
 				return
 			}
 			a.toasts = append(a.toasts, locales.CompanionOnToast(name))
@@ -357,14 +351,10 @@ func (a *app) companionCard(c *mg.Context, d gateway.DeviceView) {
 		title, action = locales.CompanionInstallTitle(), locales.CompanionInstall()
 		actionLabel = locales.CompanionInstallLabel(d.Info.Name)
 		body = locales.CompanionInstallBody(d.Info.Name)
-	case driver.CompanionOutdated, driver.CompanionPublicKey:
+	case driver.CompanionOutdated:
 		title, action = locales.CompanionUpdateTitle(), locales.CompanionUpdate()
 		actionLabel = locales.CompanionUpdateLabel(d.Info.Name)
 		body = locales.CompanionUpdateBody()
-		if cs == driver.CompanionPublicKey {
-			// Why this update matters: anyone could sign one of the old.
-			body = locales.CompanionPublicKeyBody()
-		}
 		extra = a.companionAutoLine(id)
 	case driver.CompanionOff:
 		title, action = locales.CompanionTurnOnTitle(), locales.CompanionTurnOn()
@@ -472,8 +462,6 @@ func companionLine(cs driver.CompanionState) string {
 		return locales.CompanionLineMissing()
 	case driver.CompanionOutdated:
 		return locales.CompanionLineOutdated()
-	case driver.CompanionPublicKey:
-		return locales.CompanionLinePublicKey()
 	case driver.CompanionNoAPK:
 		return locales.CompanionLineNoAPK()
 	}

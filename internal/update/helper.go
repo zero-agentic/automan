@@ -27,7 +27,7 @@ import (
 //  1. waits for the app to exit;
 //  2. moves everything in the install folder to work\old, so that the
 //     installer finds it empty and the old version stays whole for a
-//     rollback (a rename works even on a Automan.exe that an agent's `automan
+//     rollback (a rename works even on an Automan.exe that an agent's `automan
 //     mcp` still runs from);
 //  3. runs the release's installer quietly (/S) into the folder and checks
 //     that what it installed is the release's version;
@@ -229,7 +229,7 @@ func runHelper(j helperJob, ops helperOps) error {
 		}
 	}
 	if err := os.RemoveAll(old); err != nil {
-		// A Automan.exe that an agent's `automan mcp` still runs; CheckSwap
+		// An Automan.exe that an agent's `automan mcp` still runs; CheckSwap
 		// removes it at a later start.
 		h.say("left some of the old version: %v", err)
 	}

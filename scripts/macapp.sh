@@ -1,5 +1,5 @@
 #!/bin/sh
-# Finishes a Automan.app that `mygo build` made (make app), then makes its
+# Finishes an Automan.app that `mygo build` made (make app), then makes its
 # disk image again so the .dmg carries the finished app:
 #
 #   SIGN=<identity> [ADB=<adb folder>] scripts/macapp.sh <Automan.app> <ffmpeg prefix> [<disk image>]

@@ -147,22 +147,6 @@ func TestCompanionStoppedOnPhone(t *testing.T) {
 	}
 }
 
-// An app without claims works as before: no claim, no claim events.
-func TestCompanionWithoutClaims(t *testing.T) {
-	p := newQuietPhone(t)
-	cl := &claims{}
-	p.reply = cl.reply
-	d, _ := quietDevice(t, p, "")
-	d.AgentWorking(true)
-	waitFor(t, "the service is on", func() bool { return d.companionInUse() })
-	if err := d.held(context.Background()); err != nil {
-		t.Errorf("held = %v", err)
-	}
-	if cl.count(false) != 0 || get(p, func() int { return len(p.claimSubs) }) != 0 {
-		t.Error("claimed on an app without claims")
-	}
-}
-
 // A service that on-phone mode keeps on stays on when no agent works:
 // turning it off would turn that mode off too.
 func TestCompanionOnPhoneStaysOn(t *testing.T) {

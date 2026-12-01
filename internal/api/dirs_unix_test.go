@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestRuntimeDirWithoutXDG: a Automan started without XDG_RUNTIME_DIR (by a
+// TestRuntimeDirWithoutXDG: an Automan started without XDG_RUNTIME_DIR (by a
 // service, say) uses the user's /run/user/<uid> when it is theirs alone, so
 // it takes the same lock and socket as one started in the desktop session.
 func TestRuntimeDirWithoutXDG(t *testing.T) {

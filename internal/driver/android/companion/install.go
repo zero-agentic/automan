@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -82,13 +81,6 @@ type Version struct {
 	Signer string
 }
 
-// OldPublicSigner is the signing certificate of every build from 2026-11-07
-// to 2026-11-08, android/companion/automan-companion-debug.keystore, whose
-// key and password are public since the repository is: anyone can sign an
-// update of those builds. Automan replaces them with a build signed with its
-// private release key.
-const OldPublicSigner = "dd80ed25"
-
 // SignedElsewhere reports whether an installed build is signed with
 // another key than an APK, so that the APK cannot install over it; false
 // when either signer is unknown.
@@ -132,10 +124,6 @@ func parsePackageVersion(out string) (Version, bool) {
 // so it can be read without the Android SDK.
 const versionAsset = "assets/automan-companion.json"
 
-// ErrNoVersion means an APK carries no version file: a build from before
-// the version file was added (2026-11-07).
-var ErrNoVersion = errors.New("the APK has no " + versionAsset)
-
 // APKVersion reads which build a companion APK is and its version, from
 // assets/automan-companion.json, written by the same build as the manifest,
 // and its signer from its signing block. An APK whose signing block cannot
@@ -173,7 +161,7 @@ func APKVersion(apk string) (App, Version, error) {
 		}
 		return app, ver, nil
 	}
-	return App{}, Version{}, fmt.Errorf("%s: %w", apk, ErrNoVersion)
+	return App{}, Version{}, fmt.Errorf("%s: the APK has no %s", apk, versionAsset)
 }
 
 // InstalledSHA256 hashes the installed base APK on the phone.

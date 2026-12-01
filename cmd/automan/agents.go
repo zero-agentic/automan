@@ -36,7 +36,7 @@ func agentSetup(dirs api.Dirs) *agents.Setup {
 // refreshSkills brings the copies of Automan's skill that an older Automan
 // installed in agents up to this Automan's text, as the app or the daemon
 // starts: Automan updates often, and agents should read the guide of the
-// Automan they start. Builds from source (version …-dev) and a Automan in a
+// Automan they start. Builds from source (version …-dev) and an Automan in a
 // folder of its own (AUTOMAN_HOME: tests, a second copy) leave them alone, so
 // a branch's draft of the guide does not replace the released one.
 func refreshSkills(log *slog.Logger) {

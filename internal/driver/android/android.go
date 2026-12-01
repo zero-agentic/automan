@@ -356,7 +356,7 @@ func (p *Provider) unread(entries []adb.DeviceEntry, infos []driver.Info, props 
 // connPhone is the id of the phone at a connection over the network as far
 // as the driver knows it without asking the phone: knownID, else the
 // paired phone that was last connected at that address
-// (netStore.pairedAddr), where a Automan that ran before, or the adb server
+// (netStore.pairedAddr), where an Automan that ran before, or the adb server
 // it left running, connected it. Another device may have the address by
 // now, so this only places a connection that is not in use.
 func (p *Provider) connPhone(e adb.DeviceEntry) string {

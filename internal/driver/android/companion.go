@@ -41,8 +41,7 @@ import (
 // that the phone's own tasks wait and its pill says a computer is using
 // it; the agent's calls fail with driver.BusyError while Automan on the phone
 // holds it, and with driver.ErrStoppedOnPhone once the person pressed Stop
-// there. A service that on-phone mode keeps on stays on. Apps from before
-// claims (2026-11-12) work as before.
+// there. A service that on-phone mode keeps on stays on.
 //
 // Without the app, or when it is too old or does not answer, the driver
 // falls back to uiautomator and the keyboard. The two never run together:
@@ -97,8 +96,8 @@ type companionLink struct {
 	lastUse atomic.Int64 // Unix nanoseconds of the last driver call
 	sub     *companion.Subscription
 	stop    context.CancelFunc // ends the subscription's context
-	// claimed: the subscription holds the phone for the agent
-	// (FeatureClaim), so Automan on the phone does not start a task meanwhile.
+	// claimed: the subscription holds the phone for the agent, so Automan
+	// on the phone does not start a task meanwhile.
 	// busy is who held it at the last try, at busyAt.
 	claimed bool
 	busy    *driver.BusyError
@@ -230,7 +229,7 @@ func (d *Device) companionOnLocked(ctx context.Context) error {
 		err = fmt.Errorf("it speaks protocol %d, the driver %d", info.Protocol, companion.ProtocolVersion)
 	}
 	if err == nil {
-		err = d.subscribeLocked(info)
+		err = d.subscribeLocked()
 	}
 	if err != nil {
 		d.disableLocked()
@@ -374,9 +373,8 @@ func (d *Device) acting(ctx context.Context) error {
 // waits and shows that a computer is using it. It returns a
 // *driver.BusyError while Automan on the phone (or another computer) holds
 // it, and driver.ErrStoppedOnPhone once the person stopped the task there.
-// Without an app that takes claims, or while no agent works (the person
-// unlocking the phone from the computer), it lets everything through, as
-// before claims.
+// Without the app, or while no agent works (the person unlocking the phone
+// from the computer), it lets everything through.
 func (d *Device) held(ctx context.Context) error {
 	k := &d.comp
 	if k.gated.Load() && !k.working.Load() {
@@ -386,7 +384,7 @@ func (d *Device) held(ctx context.Context) error {
 		return driver.ErrStoppedOnPhone
 	}
 	if d.companionClient(ctx) == nil {
-		return nil // without the app: as before
+		return nil // without the app nothing claims the phone
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -412,7 +410,7 @@ func (d *Device) claimLocked(ctx context.Context) error {
 		k.claimed, k.lost = false, false
 	}
 	k.evMu.Unlock()
-	if !k.on || k.claimed || k.info == nil || !k.info.Has(companion.FeatureClaim) {
+	if !k.on || k.claimed {
 		return nil
 	}
 	if k.busy != nil && time.Since(k.busyAt) < claimRetry {
@@ -472,8 +470,8 @@ func (d *Device) releaseLocked() {
 }
 
 // quietLocked turns the service off when it is on although no agent works
-// and no client uses it: Automan until 2026-11-08 kept it on for good once
-// installed. One that another client uses, or that the phone does not let
+// and no client uses it (one a crashed Automan left on). One that another
+// client uses, or that the phone does not let
 // the computer turn off, stays on, and so does one the person turned on on
 // a phone where only they can (manual).
 func (d *Device) quietLocked() {
@@ -522,17 +520,13 @@ func (d *Device) closeCompanion() {
 }
 
 // subscribeLocked starts the event subscription, which outlives the call
-// that started it. With an app that takes claims it asks for claim events
-// too: the app then counts the subscription as a claim only once the
-// driver claims on it (claimLocked), and says when the person stops it.
-func (d *Device) subscribeLocked(info *companion.Info) error {
+// that started it. It asks for claim events too: the driver claims the
+// phone on it (claimLocked), and the app says when the person stops it.
+func (d *Device) subscribeLocked() error {
 	k := &d.comp
 	ctx, stop := context.WithCancel(context.Background())
 	kinds := []companion.EventKind{companion.EventWindow, companion.EventWindows, companion.EventContent,
-		companion.EventToast, companion.EventNotification}
-	if info.Has(companion.FeatureClaim) {
-		kinds = append(kinds, companion.EventClaim)
-	}
+		companion.EventToast, companion.EventNotification, companion.EventClaim}
 	sub, err := k.client.Events(ctx, kinds...)
 	if err != nil {
 		stop()
@@ -599,8 +593,7 @@ func (k *companionLink) takeEvents() []screen.Event {
 
 // lastChange is the arrival of the last window or content event on a
 // display, or of one whose display is not known; ok is false when no
-// subscription is delivering. Apps from before round 3 send no display,
-// which reads as 0, the main display.
+// subscription is delivering.
 func (k *companionLink) lastChange(display int) (time.Time, bool) {
 	k.evMu.Lock()
 	defer k.evMu.Unlock()
@@ -624,7 +617,7 @@ func (k *companionLink) windowSince(display int, t time.Time) (changed, ok bool)
 }
 
 // displays reports whether the app on the phone takes displays other than
-// the main one for set_text (Android 11 and later, apps from round 3).
+// the main one for set_text (Android 11 and later).
 func (k *companionLink) displays() bool {
 	return k.has(companion.FeatureDisplays)
 }
@@ -697,8 +690,8 @@ func (d *Device) companionOffLocked(why string) {
 
 // disableLocked ends the subscription and turns the service off: exactly
 // as Enable found the setting when the driver turned it on, or by removing
-// only Automan's entry when it was on already (an older Automan kept it on for
-// good, or another client turned it on for its reads). One that another
+// only Automan's entry when it was on already (another client turned it on
+// for its reads). One that another
 // client still uses stays on: several drivers (two Automan processes, Automan
 // and androidctl) may share it, and the last to leave turns it off. On a
 // phone where only the person can turn it on (manual), one they turned on
@@ -1005,9 +998,8 @@ func refusedText(err error) bool {
 // a display, or else into the field under the last tap there (tap
 // returns it), and presses Enter with enter when Submit was asked and the
 // companion could not submit. It returns done=false, with the companion's
-// refusal, when the caller should type another way. An app with
-// FeatureSetTextFallback reads the field back: text that reads otherwise
-// is an error, and is not submitted.
+// refusal, when the caller should type another way. The app reads the
+// field back: text that reads otherwise is an error, and is not submitted.
 func (d *Device) typeCompanion(ctx context.Context, c *companion.Client, text string, append, submit bool, display int, tap func() (screen.Point, bool), enter func() error) (done bool, refused, err error) {
 	o := companion.SetTextOptions{Append: append, Submit: submit, Display: display}
 	res, err := c.SetText(ctx, companion.Target{}, text, o)
@@ -1021,13 +1013,11 @@ func (d *Device) typeCompanion(ctx context.Context, c *companion.Client, text st
 		if res.Method != "" && res.Method != companion.MethodSetText {
 			d.cfg.logf("android: %s: the companion wrote the text by %s", d.info.ID, res.Method)
 		}
-		if d.comp.has(companion.FeatureSetTextFallback) {
-			switch {
-			case res.Password:
-				d.setInputNote(noteHidden)
-			case !res.Verified:
-				return true, nil, typedOtherwise(res.Text, text, append, submit, "")
-			}
+		switch {
+		case res.Password:
+			d.setInputNote(noteHidden)
+		case !res.Verified:
+			return true, nil, typedOtherwise(res.Text, text, append, submit, "")
 		}
 		if submit && !res.Submitted {
 			return true, nil, enter()

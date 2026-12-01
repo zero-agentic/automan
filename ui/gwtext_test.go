@@ -226,14 +226,14 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Tap “Delete”?":                              zh.GwAskTap("Delete"),
 		"Type into “Message”?":                       zh.GwAskTypeInto("Message"),
 		"Press enter in “Message”?":                  zh.GwAskPressIn(zh.GwKeyEnter(), "Message"),
-		"Tapped at 540,1200?":                        zh.GwAskQuestion(zh.GwDoTapAt("540", "1200")),
+		"Tap at 540,1200?":                           zh.GwAskQuestion(zh.GwDoTapAt("540", "1200")),
 		"Let Codex use your phones?":                 zh.GwAskAgent("Codex"),
 		"Copy “ticket.pdf” to Pixel 9?":              zh.GwAskQuestion(zh.GwDoCopyFile("ticket.pdf", "Pixel 9")),
 		"Copy 3 files to Pixel 9?":                   zh.GwAskQuestion(zh.GwDoCopyFiles("3", "Pixel 9")),
-		"Zoomed out on “Map”?":                       zh.GwAskQuestion(zh.GwDoZoomOutOn("Map")),
-		"Turned with two fingers?":                   zh.GwAskQuestion(zh.GwDoTurn()),
+		"Zoom out on “Map”?":                         zh.GwAskQuestion(zh.GwDoZoomOutOn("Map")),
+		"Turn with two fingers?":                     zh.GwAskQuestion(zh.GwDoTurn()),
 		"Drag “Maps”?":                               zh.GwAskDrag("Maps"),
-		"Dragged from 200,2000 to 1070,1200?":        zh.GwAskQuestion(zh.GwDoDragFromTo("200", "2000", "1070", "1200")),
+		"Drag from 200,2000 to 1070,1200?":           zh.GwAskQuestion(zh.GwDoDragFromTo("200", "2000", "1070", "1200")),
 		"Install “Dinely” 1.3 (14) on Pixel 9?":      zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoInstallApp("Dinely", "1.3 (14)"), "Pixel 9")),
 		"Update “Dinely” to 1.4 (15) on Pixel 9?":    zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoUpdateApp("Dinely", "1.4 (15)"), "Pixel 9")),
 		"Uninstall “Dinely” from Pixel 9?":           zh.GwAskQuestion(zh.GwDoFromPhone(zh.GwDoUninstallApp("Dinely"), "Pixel 9")),
@@ -316,45 +316,41 @@ func TestGatewayWordsInChinese(t *testing.T) {
 	}
 }
 
-// TestApprovalTitlesInEitherTense: when nothing more particular fits, the
-// gateway asks for the action itself in the imperative ("Tap at
-// 540,1200?"); earlier gateways asked in history's past tense ("Tapped at
-// 540,1200?"), and the approvals they stored still do. In Chinese and
-// Japanese both read as the same question; in English the card shows the
-// gateway's words.
-func TestApprovalTitlesInEitherTense(t *testing.T) {
+// TestApprovalTitlesAsk: when nothing more particular fits, the gateway
+// asks for the action itself in the imperative ("Tap at 540,1200?"). In
+// Chinese and Japanese it reads as a question; in English the card shows
+// the gateway's words.
+func TestApprovalTitlesAsk(t *testing.T) {
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
 		l := locales.In(lang)
-		for _, c := range []struct{ now, before, want string }{
-			{"Tap at 540,1200?", "Tapped at 540,1200?", l.GwDoTapAt("540", "1200")},
-			{"Long-press at 540,1200?", "Long-pressed at 540,1200?", l.GwDoLongPressAt("540", "1200")},
-			{"Tap?", "Tapped?", l.GwDoTapBare()},
-			{"Long-press?", "Long-pressed?", l.GwDoLongPressBare()},
-			{"Type “no cilantro”?", "Typed “no cilantro”?", l.GwDoType("no cilantro")},
-			{"Type “chicken rice” and submit?", "Typed “chicken rice” and submitted?", l.GwDoTypeSubmit("chicken rice")},
-			{"Type “chicken rice” into “Search” and submit?", "Typed “chicken rice” into “Search” and submitted?", l.GwDoTypeIntoSubmit("chicken rice", "Search")},
-			{"Swipe up?", "Swiped up?", l.GwDoSwipe(l.GwDirUp())},
-			{"Swipe down in “Messages”?", "Swiped down in “Messages”?", l.GwDoSwipeIn(l.GwDirDown(), "Messages")},
-			{"Swipe from 540,1800 to 540,600?", "Swiped from 540,1800 to 540,600?", l.GwDoSwipeFromTo("540", "1800", "540", "600")},
-			{"Zoom in?", "Zoomed in?", l.GwDoZoomIn()},
-			{"Zoom out on “Map”?", "Zoomed out on “Map”?", l.GwDoZoomOutOn("Map")},
-			{"Turn “Photo” with two fingers?", "Turned “Photo” with two fingers?", l.GwDoTurnOn("Photo")},
-			{"Turn with two fingers?", "Turned with two fingers?", l.GwDoTurn()},
-			{"Drag?", "Dragged?", l.GwDoDragBare()},
-			{"Drag from 200,2000 to 1070,1200?", "Dragged from 200,2000 to 1070,1200?", l.GwDoDragFromTo("200", "2000", "1070", "1200")},
-			{"Press back?", "Pressed back?", l.GwDoPress(l.GwKeyBack())},
-			{"Press forward delete?", "Pressed forward delete?", l.GwDoPress(l.GwKeyForwardDelete())},
+		for _, c := range []struct{ title, want string }{
+			{"Tap at 540,1200?", l.GwDoTapAt("540", "1200")},
+			{"Long-press at 540,1200?", l.GwDoLongPressAt("540", "1200")},
+			{"Tap?", l.GwDoTapBare()},
+			{"Long-press?", l.GwDoLongPressBare()},
+			{"Type “no cilantro”?", l.GwDoType("no cilantro")},
+			{"Type “chicken rice” and submit?", l.GwDoTypeSubmit("chicken rice")},
+			{"Type “chicken rice” into “Search” and submit?", l.GwDoTypeIntoSubmit("chicken rice", "Search")},
+			{"Swipe up?", l.GwDoSwipe(l.GwDirUp())},
+			{"Swipe down in “Messages”?", l.GwDoSwipeIn(l.GwDirDown(), "Messages")},
+			{"Swipe from 540,1800 to 540,600?", l.GwDoSwipeFromTo("540", "1800", "540", "600")},
+			{"Zoom in?", l.GwDoZoomIn()},
+			{"Zoom out on “Map”?", l.GwDoZoomOutOn("Map")},
+			{"Turn “Photo” with two fingers?", l.GwDoTurnOn("Photo")},
+			{"Turn with two fingers?", l.GwDoTurn()},
+			{"Drag?", l.GwDoDragBare()},
+			{"Drag from 200,2000 to 1070,1200?", l.GwDoDragFromTo("200", "2000", "1070", "1200")},
+			{"Press back?", l.GwDoPress(l.GwKeyBack())},
+			{"Press forward delete?", l.GwDoPress(l.GwKeyForwardDelete())},
 		} {
-			for _, title := range []string{c.now, c.before} {
-				want := l.GwAskQuestion(c.want)
-				if lang == locales.Catalog.Source() {
-					want = title // the gateway's own words
-				}
-				n := gateway.NeedView{Kind: gateway.NeedApproval, Title: title, Rule: "Payments"}
-				if got := needTitle(n); got != want {
-					t.Errorf("%s: needTitle(%q) = %q, want %q", lang, title, got, want)
-				}
+			want := l.GwAskQuestion(c.want)
+			if lang == locales.Catalog.Source() {
+				want = c.title // the gateway's own words
+			}
+			n := gateway.NeedView{Kind: gateway.NeedApproval, Title: c.title, Rule: "Payments"}
+			if got := needTitle(n); got != want {
+				t.Errorf("%s: needTitle(%q) = %q, want %q", lang, c.title, got, want)
 			}
 		}
 		// A phone's status line carries the title too.

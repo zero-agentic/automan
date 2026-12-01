@@ -170,8 +170,8 @@ func isCommandFlag(arg string) bool {
 func usage() {
 	fmt.Fprint(os.Stderr, `Usage: automanctl [command] [flags]
 
-automanctl is the command that Homebrew's cask and the Linux packages
-install; Automan's own executable takes the same commands.
+automanctl is the command that the Linux packages install; Automan's own
+executable takes the same commands.
 
 Commands:
   (none)    start the desktop app (gateway and window); same as "app"

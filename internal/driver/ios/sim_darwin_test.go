@@ -83,7 +83,7 @@ func TestRunGuardHelper(t *testing.T) {
 	time.Sleep(time.Minute)
 }
 
-// A Automan that is killed takes its xcodebuild run with it: the run's
+// An Automan that is killed takes its xcodebuild run with it: the run's
 // guard stops the run's process group and removes its folder.
 func TestKilledAutomanEndsItsRun(t *testing.T) {
 	dev := fakeXcodebuild(t)

@@ -7,29 +7,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 )
-
-// macOSNames are Homebrew's names for the versions of macOS that a cask's
-// depends_on takes.
-var macOSNames = map[int]string{
-	12: "monterey",
-	13: "ventura",
-	14: "sonoma",
-	15: "sequoia",
-	26: "tahoe",
-}
 
 // TestMacOSMinimum checks that what Automan says about its oldest macOS
 // matches what the Go linker builds. The linker writes its own minimum into
 // every Mac binary (LC_BUILD_VERSION's minos, 13.0 in Go 1.27), and macOS
 // refuses to run the binary on an older system whatever Info.plist says.
 // So macos.minimumSystemVersion in mygo.json, which becomes Info.plist's
-// LSMinimumSystemVersion, must name that version, and the cask's
-// depends_on macos must ask for it. Automan once said 12 while Go built it
+// LSMinimumSystemVersion, must name that version. Automan once said 12 while Go built it
 // for 13; a Go upgrade that raises the minimum fails here instead.
 // scripts/macapp.sh checks the packaged app's own binaries the same way.
 func TestMacOSMinimum(t *testing.T) {
@@ -74,22 +62,8 @@ func TestMacOSMinimum(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if got := config.MacOS.MinimumSystemVersion; !sameVersion(got, built) {
-			t.Errorf("%s: macos.minimumSystemVersion is %q, but Go builds Mac binaries for macOS %s and later; make them agree, and change the README's and the cask's macOS too", name, got, built)
+			t.Errorf("%s: macos.minimumSystemVersion is %q, but Go builds Mac binaries for macOS %s and later; make them agree, and change the README's macOS too", name, got, built)
 		}
-	}
-
-	m := regexp.MustCompile(`depends_on macos: :([a-z]+)\n`).FindStringSubmatch(caskTemplate.Tree.Root.String())
-	if m == nil {
-		t.Fatal("the cask has no depends_on macos: :<name>")
-	}
-	major, _, _ := strings.Cut(built, ".")
-	n, _ := strconv.Atoi(major)
-	want, ok := macOSNames[n]
-	if !ok {
-		t.Fatalf("Go builds for macOS %s, whose name in Homebrew this test does not know; add it to macOSNames", built)
-	}
-	if m[1] != want {
-		t.Errorf("the cask depends on macos: :%s, but Go builds for macOS %s (:%s)", m[1], built, want)
 	}
 }
 

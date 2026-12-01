@@ -89,8 +89,8 @@ func (e *Engine) SetFileRules(base, rules []Rule) error {
 			return fmt.Errorf("%w: %q", ErrRuleNameTaken, r.Name)
 		}
 		seen[k] = true
-		// A rule a file had before keeps its name, as one from before
-		// presets may share a preset rule's.
+		// A rule the file already has keeps its name, even one a hand
+		// edit gave the name of a preset's rule.
 		if reservedName(r.Name) && !old[r.Name] {
 			return fmt.Errorf("%w: %q", ErrRuleNameReserved, r.Name)
 		}
