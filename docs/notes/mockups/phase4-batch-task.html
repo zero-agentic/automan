@@ -1,0 +1,473 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Automan batch data</title>
+<style>
+body{margin:0;padding:18px;font-family:var(--font-sans,-apple-system,system-ui,sans-serif);background:var(--background,#fff);color:var(--foreground,#171717)}
+h2{margin:0 0 4px;font-size:17px}
+.sub{color:var(--muted-foreground,#666);font-size:13px;margin:0 0 12px;line-height:1.5}
+.bar0{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--border,#e5e5e5);border-radius:8px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:5px 12px;font-size:12.5px;color:var(--muted-foreground,#666)}
+.seg button.on{background:var(--primary,#171717);color:var(--primary-foreground,#fff)}
+.dir{border:1px solid var(--border,#e5e5e5);border-radius:12px;background:var(--card,#fff);color:var(--card-foreground,#171717);margin-bottom:18px;overflow:hidden}
+.dh{padding:12px 14px 10px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dh b{font-size:15px}.dh p{margin:3px 0 0;font-size:12.5px;color:var(--muted-foreground,#666);line-height:1.5;max-width:720px}
+.dh ul{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--muted-foreground,#666);line-height:1.6}
+.dh .seg{margin-left:auto}
+.stage{background:#d9d9d6;padding:16px;overflow:hidden}
+.fit{transform-origin:0 0}
+
+/* ---------- window base ---------- */
+.w{width:1040px;height:640px;border-radius:12px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);font:13px/1.35 -apple-system,"PingFang SC",system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.tl{display:flex;gap:7px;padding:0 0 0 2px}.tl i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.logo{width:22px;height:22px;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--run)}.dot.need{background:var(--need)}.dot.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink3)}.dot.lock{background:var(--ink3)}.dot.idle{background:var(--ink3)}
+.ico{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:8px;font-weight:600;font-size:13px;white-space:nowrap}
+.kbd{font:500 10.5px ui-monospace,monospace;opacity:.6;padding:1px 4px;border-radius:4px;background:rgba(127,127,127,.18)}
+.tg{width:34px;height:20px;border-radius:10px;background:var(--line2);position:relative;flex:none}.tg i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}.tg.on{background:var(--prim)}.tg.on i{left:16px}
+.muted{color:var(--ink2)}.faint{color:var(--ink3)}
+.grow{flex:1;min-width:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* phone */
+.ph{border-radius:30px;background:var(--phone);padding:7px;position:relative;flex:none;box-shadow:0 0 0 1px var(--phoneRim)}
+.ph .s{width:100%;height:100%;border-radius:24px;overflow:hidden;position:relative;background:#f2f2f6;color:#111;font-size:11px}
+.ph.off{background:transparent;box-shadow:inset 0 0 0 2px var(--line2)}.ph.off .s{background:transparent;display:grid;place-items:center;color:var(--ink3)}
+.ph.lock .s{background:linear-gradient(160deg,#2a3350,#0f1320);display:grid;place-items:center;color:#fff}
+.sbar{display:flex;justify-content:space-between;padding:9px 16px 4px;font-weight:600;font-size:10.5px}
+.o-h{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;padding:6px 0 8px;position:relative}.o-h span{position:absolute;left:12px;color:#ff6a1f;font-weight:500}
+.o-c{background:#fff;border-radius:10px;margin:0 10px 8px;padding:9px 10px}
+.o-r{display:flex;justify-content:space-between;padding:2px 0}
+.o-store{display:flex;gap:8px;align-items:center}.o-store i{width:26px;height:26px;border-radius:7px;background:#ff6a1f;color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center}
+.o-pay{position:absolute;left:10px;right:10px;bottom:16px;height:34px;border-radius:17px;background:#ff6a1f;color:#fff;font-weight:700;display:grid;place-items:center}
+.target{position:absolute;left:4px;right:4px;bottom:11px;height:44px;border-radius:22px;box-shadow:0 0 0 2.5px var(--need),0 0 0 7px color-mix(in srgb,var(--need) 25%,transparent)}
+.chat{padding:4px 10px;display:flex;flex-direction:column;gap:6px}.bub{max-width:70%;padding:6px 9px;border-radius:12px;background:#fff}.bub.me{align-self:flex-end;background:#95ec69}
+.lst{background:#fff;margin:6px 10px;border-radius:10px}.lst div{padding:8px 10px;border-top:1px solid #eee}.lst div:first-child{border:0}
+.home{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;padding:18px 14px}.home i{aspect-ratio:1;border-radius:10px;display:block}
+.navpill{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:70px;height:4px;border-radius:2px;background:#111;opacity:.8}
+</style></head><body><h2>Automan · 批量任务（通用数据）</h2>
+<p class="sub">批量任务 = 步骤 + 数据集 + 手机。数据集是一张表，每行一个子任务，每列是「文本」或「机密」：账号、密码、token、密钥、地址都只是列。步骤里用变量引用列；机密列只在输入那一刻由 Automan 填进去，模型、日志、截图、导出里都看不到值。</p>
+<div class="bar0"><div class="seg" id="view"><button data-v="new" class="on">新建批量任务</button><button data-v="data">数据集</button><button data-v="run">运行中</button><button data-v="done">结果</button></div><div class="seg" id="mode"><button data-m="light" class="on">浅色</button><button data-m="dark">深色</button></div></div>
+<div class="stage" id="st"><div class="fit" id="fit"></div></div>
+<ul id="notes" style="font-size:12.5px;color:var(--muted-foreground,#666);line-height:1.7;padding-left:18px"></ul>
+<script>
+const LOGO=`<svg class="logo" viewBox="0 0 32 32"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFA24D"/><stop offset="1" stop-color="#FF5A1F"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="url(#lg)"/><g transform="rotate(-8 16 16)"><rect x="8" y="4" width="16" height="24" rx="5" fill="#fff"/><rect x="10" y="6" width="12" height="20" rx="3.2" fill="#151923"/><circle cx="13.3" cy="14.5" r="2.3" fill="#fff"/><circle cx="18.7" cy="14.5" r="2.3" fill="#fff"/><circle cx="13.9" cy="14.8" r="1.35" fill="#151923"/><circle cx="19.3" cy="14.8" r="1.35" fill="#151923"/></g></svg>`;
+const I={
+ grid:'<path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z"/>',
+ clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+ gear:'<circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/>',
+ stop:'<rect x="4" y="4" width="8" height="8" rx="1.5"/>',
+ plus:'<path d="M8 3v10M3 8h10"/>',
+ back:'<path d="M10 3 5 8l5 5"/>',home:'<circle cx="8" cy="8" r="5"/>',recent:'<rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/>',
+ hand:'<path d="M5.5 8V3.5a1 1 0 0 1 2 0V7M7.5 7V2.5a1 1 0 0 1 2 0V7M9.5 7V3.5a1 1 0 0 1 2 0v5.5a4.5 4.5 0 0 1-9 .5L2 8a1 1 0 0 1 1.7-1l1.8 2"/>',
+ pause:'<path d="M5.5 3.5v9M10.5 3.5v9"/>',
+ lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+ plug:'<path d="M6 2v3M10 2v3M4.5 5h7v3a3.5 3.5 0 0 1-7 0zM8 11.5V14"/>',
+ phone:'<rect x="4.5" y="1.5" width="7" height="13" rx="1.8"/>',
+ shield:'<path d="M8 1.8 13 3.6v4.1c0 3.2-2.2 5.4-5 6.5-2.8-1.1-5-3.3-5-6.5V3.6z"/>',
+ eye:'<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+ sliders:'<path d="M2.5 4.5h11M2.5 11.5h11"/><circle cx="6" cy="4.5" r="1.6"/><circle cx="10" cy="11.5" r="1.6"/>',
+ bot:'<rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/>',
+ check:'<path d="M3.5 8.5 6.5 11.5 12.5 4.5"/>',x:'<path d="M4 4l8 8M12 4l-8 8"/>',
+ chev:'<path d="M6 3.5 10.5 8 6 12.5"/>',search:'<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>',
+ inbox:'<path d="M2 9h3.5l1 2h3l1-2H14M2 9l2-5.5h8L14 9v4H2z"/>',
+};
+const ic=(n,s)=>`<svg class="ico" viewBox="0 0 16 16" ${s?`style="width:${s}px;height:${s}px"`:''}>${I[n]}</svg>`;
+
+const PH=[
+ {n:'Pixel 9',ab:'P9',os:'Android 16',st:'need',task:'给午饭付 ¥12.80',ag:'Claude Code',step:4,scr:'order'},
+ {n:'iPhone 17',ab:'17',os:'iOS 26',st:'run',task:'测试新手引导',ag:'Codex',step:7,scr:'chat'},
+ {n:'Galaxy S25',ab:'S25',os:'Android 16',st:'off',scr:'off'},
+ {n:'OnePlus 13',ab:'1+',os:'Android 15',st:'lock',scr:'lock'},
+ {n:'iPhone 15 Pro',ab:'15',os:'iOS 26',st:'idle',scr:'home'},
+];
+const stTxt={need:'待你确认',run:'运行中',off:'离线',lock:'已锁定',idle:'空闲'};
+const STEPS=[['打开 Dinely','done'],['选择「鸡肉饭」','done'],['去结算','done'],['提交订单 · ¥12.80','need']];
+
+function screen(k,target){
+ if(k==='off')return `<div class="s">${ic('plug',22)}</div>`;
+ if(k==='lock')return `<div class="s">${ic('lock',22)}</div>`;
+ const sb=`<div class="sbar"><span>9:41</span><span>▮▮ ▬</span></div>`;
+ if(k==='chat')return `<div class="s" style="background:#ededed">${sb}<div class="o-h">欢迎</div><div class="chat"><div class="bub">选择你的兴趣</div><div class="bub me">旅行、摄影</div><div class="bub">好的，下一步</div></div><div class="o-pay" style="background:#07c160">继续</div><div class="navpill"></div></div>`;
+ if(k==='home'){const c=['#ff9f0a','#30d158','#0a84ff','#ff375f','#bf5af2','#64d2ff','#ffd60a','#5e5ce6','#ff453a','#32ade6','#a2845e','#8e8e93'];return `<div class="s" style="background:linear-gradient(170deg,#9fb6ff,#f7b2c8)">${sb}<div class="home">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="navpill"></div></div>`;}
+ return `<div class="s">${sb}<div class="o-h"><span>‹ 购物车</span>确认订单</div>
+ <div class="o-c o-store"><i>金</i><div><b>金碗小厨</b><div style="color:#888;font-size:9.5px">配送 · 20–30 分钟</div></div></div>
+ <div class="o-c"><div class="o-r"><span>1× 鸡肉饭</span><span>¥11.50</span></div><div class="o-r" style="color:#888"><span>配送费</span><span>¥1.30</span></div><div class="o-r" style="font-weight:700"><span>合计</span><span>¥12.80</span></div></div>
+ <div class="o-c o-r"><span>招商银行储蓄卡 (4242)</span><span style="color:#aaa">›</span></div>
+ <div class="o-pay">提交订单 · ¥12.80</div>${target?'<div class="target"></div>':''}<div class="navpill"></div></div>`;
+}
+const phone=(p,w,target,extra='')=>`<div class="ph ${p.scr==='off'?'off':p.scr==='lock'?'lock':''}" style="width:${w}px;height:${Math.round(w*2.12)}px;${extra}"><div style="zoom:${(w-14)/200};width:200px;height:${Math.round((w*2.12-14)/((w-14)/200))}px">${screen(p.scr,target)}</div></div>`;
+
+
+Object.assign(I,{
+ tap:'<circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r="5.5" opacity=".5"/>',
+ launch:'<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><path d="M6.5 9.5 9.5 6.5M7 6.5h2.5V9"/>',
+ read:'<path d="M3 4h10M3 8h10M3 12h6"/>',
+ camera:'<rect x="2" y="4.5" width="12" height="9" rx="2"/><circle cx="8" cy="9" r="2.3"/><path d="M6 4.5 7 3h2l1 1.5"/>',
+ rotate:'<path d="M12.5 8A4.5 4.5 0 1 1 8 3.5h2.5M9 1.8l1.7 1.7L9 5.2"/>',
+ vol:'<path d="M3 6.5h2.5L9 3.5v9L5.5 9.5H3zM11.5 6a3 3 0 0 1 0 4"/>',
+ send:'<path d="M8 13V3M4 7l4-4 4 4"/>',down:'<path d="M4 6l4 4 4-4"/>',
+ more:'<circle cx="4" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12" cy="8" r=".9"/>',
+ wifi:'<path d="M2 6.5a9 9 0 0 1 12 0M4.2 9a6 6 0 0 1 7.6 0M6.4 11.4a3 3 0 0 1 3.2 0"/>',
+ usb:'<path d="M8 2v10M5.5 5 8 2l2.5 3M5 8v1.5L8 11M11 7v2.5L8 11"/><circle cx="8" cy="13" r="1"/>',
+ tile:'<rect x="2" y="3" width="3" height="10" rx="1"/><rect x="6.5" y="3" width="3" height="10" rx="1"/><rect x="11" y="3" width="3" height="10" rx="1"/>',
+ single:'<rect x="5" y="2" width="6" height="12" rx="1.5"/>',
+ open:'<path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/>',
+});
+const PAL={
+ light:{bg:'#ffffff',panel:'#ffffff',side:'#f6f6f5',canvas:'#f1f1ef',ink:'#18181b',ink2:'#5c5c63',ink3:'#9a9aa1',line:'#e7e7e4',line2:'#d4d4d0',prim:'#18181b',primInk:'#fff',need:'#ff6a1f',needInk:'#b8430a',needTint:'#fff3eb',run:'#1f9d55',danger:'#d42f3c',phone:'#18181b',phoneRim:'#00000020',sel:'#e9e9e6',selInk:'#18181b',chip:'#efefed',wall:'linear-gradient(135deg,#c8d3f5,#ecd3e4 55%,#f5e3cf)',glass:'rgba(255,255,255,.78)'},
+ dark:{bg:'#161618',panel:'#1c1c1f',side:'#131315',canvas:'#0f0f11',ink:'#f2f2f0',ink2:'#a2a2a8',ink3:'#6c6c73',line:'#29292d',line2:'#3b3b40',prim:'#f2f2f0',primInk:'#161618',need:'#ff7a33',needInk:'#ffa06b',needTint:'#2b1a0f',run:'#3ccf7e',danger:'#ff5d6a',phone:'#000',phoneRim:'#ffffff1f',sel:'#2a2a2e',selInk:'#f2f2f0',chip:'#26262a',wall:'linear-gradient(135deg,#1d2440,#2b1f36 55%,#3a2a20)',glass:'rgba(30,30,33,.78)'}
+};
+const TL='<div class="tl"><i></i><i></i><i></i></div>';
+const LED=[['launch','打开 Dinely','12:30:02'],['tap','点「我的订单」','12:30:05'],['tap','点「再来一单」','12:30:09'],['read','读取订单','12:30:11'],['tap','点「去结算」','12:30:14']];
+const gateBtns=(sz='')=>`<span class="btn deny ${sz}">拒绝 <span class="kbd">esc</span></span><span class="btn allow ${sz}">允许 <span class="kbd">⏎</span></span>`;
+
+Object.assign(I,{spark:'<path d="M8 1.5c.6 3.3 1.9 4.6 6.5 6.5-4.6 1.9-5.9 3.2-6.5 6.5-.6-3.3-1.9-4.6-6.5-6.5C6.1 6.1 7.4 4.8 8 1.5z"/>',
+ branch:'<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="6.5" r="1.5"/><path d="M4 5v6M12 8c0 2.5-3 2.5-6.5 3.5"/>',
+ cal:'<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 7h11M5.5 2v3M10.5 2v3"/>',
+ msg:'<path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/>',coin:'<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M6.3 6.5h2.6a1.2 1.2 0 0 1 0 2.4H7.1a1.2 1.2 0 0 0 0 2.4h2.6"/>',
+ phone2:'<rect x="4.5" y="1.5" width="7" height="13" rx="1.8"/><path d="M7 12.2h2"/>',crumb:'<path d="M6 4l4 4-4 4"/>',
+ fail:'<circle cx="8" cy="8" r="5.5"/><path d="M6 6l4 4M10 6l-4 4"/>'});
+const _scr2=screen;screen=function(k,t){
+ const L=(btn,col,title,field)=>`<div class="s"><div class="sbar"><span>9:41</span><span>▮▮ ▬</span></div><div class="o-h">${title}</div>
+  <div style="padding:14px 14px 0;display:flex;flex-direction:column;gap:10px"><div style="font-size:15px;font-weight:800">欢迎回来</div>${field.map(f=>`<div style="height:30px;border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 10px;color:#999">${f}</div>`).join('')}</div>
+  <div class="o-pay" style="background:${col}">${btn}</div>${t?'<div class="target"></div>':''}<div class="navpill"></div></div>`;
+ if(k==='sms')return L('获取验证码','#3b6cff','登录',['+86 138 0013 8000','验证码']);
+ if(k==='apple')return L(' 通过 Apple 登录','#111','登录',['Apple ID']);
+ if(k==='wx')return L('微信登录','#07c160','登录',['授权 微信 账号']);
+ if(k==='forgot')return L('重置密码','#ff6a1f','忘记密码',['手机号','新密码','确认新密码']);
+ if(k==='done')return `<div class="s" style="display:grid;place-items:center;background:#f2f2f6"><div style="text-align:center"><div style="width:44px;height:44px;border-radius:50%;background:#1f9d55;color:#fff;display:grid;place-items:center;margin:0 auto 8px;font-size:22px">✓</div><b>登录成功</b></div></div>`;
+ return _scr2(k,t)};
+const W2=1280,H2=780;
+const SUB=[
+ {p:'Pixel 9',os:'Android 16',scr:'sms',t:'手机号 + 验证码登录',st:'need',step:9,el:'02:41',cost:'0.18',cur:'点「获取验证码」',ask:'发短信',chips:'ddddddddN'},
+ {p:'iPhone 17',os:'iOS 26',scr:'apple',t:'通过 Apple 登录',st:'run',step:12,el:'03:05',cost:'0.24',cur:'等待 Face ID 面板',chips:'ddddddddddR'},
+ {p:'Galaxy S25',os:'Android 16',scr:'done',t:'微信授权登录',st:'done',step:8,el:'01:52',cost:'0.11',cur:'完成：登录成功，首页正常',chips:'dddddddD'},
+ {p:'Xiaomi 15',os:'HyperOS 3',scr:'forgot',t:'忘记密码流程',st:'fail',step:15,el:'04:10',cost:'0.31',cur:'失败：「重置密码」后无响应',chips:'dddddddddddddF'},
+];
+const SP={need:['待确认','need'],run:['运行中','run'],done:['已完成','done'],fail:['失败','fail'],wait:['排队','idle'],plan:['定时','idle']};
+const spill=st=>`<span class="pill q-${st}">${SP[st][0]}</span>`;
+const JOBS=[
+ {t:'新版 App 登录回归',src:'Claude Code',n:4,subs:['need','run','done','fail'],el:'04:10',cost:'0.84',start:'09:41',st:'need'},
+ {t:'比价：鸡肉饭在 3 个外卖 App',src:'Automan 主控',n:3,subs:['run','run','done'],el:'01:20',cost:'0.22',start:'10:02',st:'run'},
+ {t:'每天 9:00 检查系统更新',src:'Automan 主控',n:5,subs:['plan','plan','plan','plan','plan'],el:'—',cost:'—',start:'明天 09:00',st:'plan'},
+ {t:'清理 6 台测试机的相册',src:'Codex',n:6,subs:['done','done','done','done','done','done'],el:'06:32',cost:'0.41',start:'08:10',st:'done'},
+ {t:'导出 2 台手机的本月账单',src:'Claude Code',n:2,subs:['done','fail'],el:'03:18',cost:'0.27',start:'昨天',st:'fail'},
+];
+const ribbon=(subs,h=6)=>`<span class="rib" style="height:${h}px">${subs.map(s=>`<i class="r-${s}"></i>`).join('')}</span>`;
+const TC={
+ css:`
+ .TC{width:${W2}px;height:${H2}px;flex-direction:row;font-variant-numeric:tabular-nums}
+ .TC .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11.5px}
+ .TC .nav{width:200px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:0 10px 12px}
+ .TC .nav.mini{width:56px;padding:0 8px 12px}
+ .TC .nh{height:52px;display:flex;align-items:center;gap:9px;padding:0 4px}
+ .TC .nav.mini .nh{justify-content:center;padding:0}.TC .nav.mini .tl{gap:5px}.TC .nav.mini .tl i{width:10px;height:10px}
+ .TC .ni{height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:7px;color:var(--ink2);position:relative}
+ .TC .ni.on{background:var(--sel);color:var(--selInk);font-weight:600}
+ .TC .ni .c{margin-left:auto;font-size:12px;color:var(--ink3)}.TC .ni .c.need{background:var(--need);color:#fff;font-weight:700;border-radius:9px;padding:0 6px;line-height:17px}
+ .TC .nav.mini .ni{justify-content:center;padding:0}.TC .nav.mini .lb,.TC .nav.mini .c:not(.need){display:none}.TC .nav.mini .c.need{position:absolute;top:1px;right:1px;font-size:10px;line-height:14px;padding:0 4px}
+ .TC .stopall{margin-top:auto;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:7px;color:var(--danger);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--danger) 35%,transparent);font-weight:600}
+ .TC .main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+ .TC .bar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line)}
+ .TC .h{font-size:15px;font-weight:700}
+ .TC .b1{height:30px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+ .TC .b1.p{background:var(--prim);color:var(--primInk)}.TC .b1.o{box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink)}.TC .b1.d{box-shadow:inset 0 0 0 1px var(--line2);color:var(--danger)}
+ .TC .tabs{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--chip)}.TC .tabs>span{height:26px;padding:0 11px;border-radius:6px;display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:12.5px}.TC .tabs>.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+ .TC .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 20px 4px}
+ .TC .kpi{border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:12px 14px}
+ .TC .kpi .k{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px}.TC .kpi .v{font-size:22px;font-weight:700;margin-top:4px;letter-spacing:-.01em}.TC .kpi .v small{font-size:13px;color:var(--ink3);font-weight:500}
+ .TC .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap}
+ .TC .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+ .TC .q-need{background:var(--needTint);color:var(--needInk)}.TC .q-run{background:color-mix(in srgb,var(--run) 12%,transparent);color:var(--run)}
+ .TC .q-done{background:var(--chip);color:var(--ink2)}.TC .q-fail{background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--danger)}.TC .q-plan,.TC .q-wait{color:var(--ink3);box-shadow:inset 0 0 0 1px var(--line)}.TC .q-plan::before{background:transparent;box-shadow:inset 0 0 0 1.3px currentColor}
+ .TC .rib{display:flex;gap:2px;width:100%;min-width:80px}.TC .rib i{flex:1;border-radius:2px;background:var(--chip)}
+ .TC .r-need{background:var(--need)!important}.TC .r-run{background:var(--run)!important}.TC .r-done{background:var(--ink3)!important}.TC .r-fail{background:var(--danger)!important}.TC .r-plan{background:transparent!important;box-shadow:inset 0 0 0 1px var(--line2)}
+ .TC table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}
+ .TC th{height:34px;text-align:left;font-weight:500;color:var(--ink3);font-size:12px;border-bottom:1px solid var(--line);padding:0 10px;white-space:nowrap}
+ .TC td{height:58px;border-bottom:1px solid var(--line);padding:0 10px;white-space:nowrap}
+ .TC th:first-child,.TC td:first-child{padding-left:20px}.TC th:last-child,.TC td:last-child{padding-right:20px;text-align:right}
+ .TC tr.hov td{background:var(--side)}
+ .TC .src{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}
+ .TC .jh{padding:14px 20px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+ .TC .crumb{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink3)}
+ .TC .body{flex:1;display:flex;min-height:0}
+ .TC .orch{width:300px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--side)}
+ .TC .sec{font-size:11.5px;font-weight:600;color:var(--ink3);padding:14px 16px 6px;display:flex;align-items:center;gap:6px}
+ .TC .goal{margin:0 16px;padding:10px 12px;border-radius:10px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.5}
+ .TC .pl{display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:12.5px}
+ .TC .pl .ck{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px var(--line2)}
+ .TC .pl .ck.done{background:var(--ink3);box-shadow:none;color:var(--panel)}.TC .pl .ck.run{box-shadow:inset 0 0 0 2px var(--run)}.TC .pl .ck.need{box-shadow:inset 0 0 0 2px var(--need)}.TC .pl .ck.fail{background:var(--danger);box-shadow:none;color:#fff}
+ .TC .tag{font-size:11.5px;color:var(--ink2);padding:0 6px;border-radius:5px;background:var(--chip);line-height:18px;white-space:nowrap}
+ .TC .log{display:flex;gap:10px;padding:4px 16px;font-size:12px;color:var(--ink2)}.TC .log .mono{color:var(--ink3);flex:none}
+ .TC .comp{margin:10px 12px 12px;height:40px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;color:var(--ink3);font-size:12.5px}
+ .TC .send{width:28px;height:28px;border-radius:50%;background:var(--prim);color:var(--primInk);display:grid;place-items:center}
+ .TC .lanes{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+ .TC .lh{height:40px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink3)}
+ .TC .lane{border-bottom:1px solid var(--line)}
+ .TC .lr{display:flex;align-items:center;gap:16px;padding:12px 20px;height:122px}
+ .TC .lane.on{background:var(--sel)}
+ .TC .thumb{width:46px;height:98px;border-radius:9px;background:var(--phone);padding:2px;flex:none;position:relative}
+ .TC .thumb .s{position:relative;height:100%;overflow:hidden;background:#f2f2f6;border-radius:7px}
+ .TC .thumb.need{box-shadow:0 0 0 2px var(--need)}
+ .TC .li{width:230px;flex:none;display:flex;flex-direction:column;gap:4px}
+ .TC .chips{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+ .TC .sq{display:flex;gap:3px;flex-wrap:nowrap}.TC .sq i{width:12px;height:12px;border-radius:3px;background:var(--line2)}
+ .TC .sq i.N{background:var(--need);box-shadow:0 0 0 3px color-mix(in srgb,var(--need) 25%,transparent)}.TC .sq i.R{background:var(--run);box-shadow:0 0 0 3px color-mix(in srgb,var(--run) 22%,transparent)}.TC .sq i.D{background:var(--ink3)}.TC .sq i.F{background:var(--danger)}
+ .TC .lm{width:120px;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+ .TC .acts{display:flex;gap:2px}.TC .acts span{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+ .TC .gate{display:flex;align-items:center;gap:10px;margin:-4px 20px 12px 82px;padding:10px 12px;border-radius:10px;background:var(--needTint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 35%,transparent)}
+ .TC .allow{background:var(--prim);color:var(--primInk);height:28px}.TC .deny{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2);height:28px}
+ .TC .res{margin:12px 20px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink2)}
+ .TC .scrim{position:absolute;inset:0;background:rgba(10,10,12,.32);display:grid;place-items:center;z-index:5}
+ .TC .dlg{width:680px;background:var(--panel);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.35),0 0 0 1px var(--line);display:flex;flex-direction:column;overflow:hidden}
+ .TC .dh{height:52px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
+ .TC .db{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+ .TC .fl{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:start}.TC .fl>span:first-child{color:var(--ink3);font-size:12.5px;padding-top:6px}
+ .TC .ta{min-height:58px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line2);padding:9px 12px;line-height:1.5}
+ .TC .pc{display:flex;gap:6px;flex-wrap:wrap}.TC .pc>span{height:28px;padding:0 10px;border-radius:14px;display:flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2)}.TC .pc>.on{background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink);font-weight:600}
+ .TC .pv{border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}.TC .pv div{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-top:1px solid var(--line);font-size:12.5px}.TC .pv div:first-child{border:0}
+ .TC .df{height:56px;display:flex;align-items:center;gap:8px;padding:0 20px;border-top:1px solid var(--line);background:var(--side)}
+ .TC .sub{flex:1;display:flex;min-height:0}
+ .TC .stg{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;background:var(--canvas)}
+ .TC .vt{display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:12px;background:var(--panel);box-shadow:0 0 0 1px var(--line)}.TC .vt span{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--ink2)}.TC .vt .sep{height:1px;width:auto;margin:3px 5px;background:var(--line)}
+ .TC .tr{width:420px;border-left:1px solid var(--line);display:flex;flex-direction:column}
+ .TC .stp{display:flex;gap:10px;padding:7px 18px;font-size:12.5px;align-items:flex-start}.TC .stp .n{width:18px;text-align:right;color:var(--ink3);flex:none}.TC .stp .ti{color:var(--ink3);font-size:12px;margin-top:1px}
+ .TC .sib{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--line)}
+ .TC .sib>span{height:28px;padding:0 11px;border-radius:8px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}.TC .sib>.on{background:var(--sel);box-shadow:none;color:var(--ink);font-weight:600}
+ `,
+ nav(cur,mini){return `<div class="nav ${mini?'mini':''}"><div class="nh">${mini?TL:TL+'<div class="grow"></div>'+LOGO}</div>
+  ${[['branch','任务中心','2','tc','need'],['grid','设备','12','dev'],['clock','活动','','act'],['cal','定时','1','plan'],['gear','设置','','set']].map(([i,t,c,k,cl])=>`<div class="ni ${cur===k?'on':''}">${ic(i)}<span class="lb">${t}</span><span class="c ${cl||''}">${c}</span></div>`).join('')}
+  <div class="stopall">${ic('stop',13)}${mini?'':'<span>全部停止</span>'}</div></div>`},
+ thumb(s,big){return `<div class="thumb ${s.st==='need'?'need':''}"><div class="s" style="padding:0"><div style="zoom:${42/200};width:200px;height:${94/(42/200)}px;position:relative">${screen(s.scr,false).replace('<div class="s"','<div class="s" style="position:relative;height:100%;overflow:hidden;background:#f2f2f6"')}</div></div></div>`},
+ list(){return `<div class="w TC">${this.nav('tc')}<div class="main">
+  <div class="bar"><span class="h">任务中心</span><div class="tabs" style="margin-left:6px"><span class="on">进行中 2</span><span>定时 1</span><span>已结束</span></div><div class="grow"></div>
+   <span class="b1 o" style="width:220px;color:var(--ink3);font-weight:400">${ic('search',14)}搜索任务</span><span class="b1 p">${ic('plus',14)}新建任务 <span class="kbd" style="color:inherit">⌘N</span></span></div>
+  <div class="kpis">
+   <div class="kpi"><div class="k">${ic('phone2',14)}子任务运行中</div><div class="v">5 <small>/ 12 部手机</small></div></div>
+   <div class="kpi" style="box-shadow:inset 0 0 0 1.5px var(--need);background:var(--needTint)"><div class="k" style="color:var(--needInk)">${ic('inbox',14)}待你确认</div><div class="v" style="color:var(--needInk)">1</div></div>
+   <div class="kpi"><div class="k">${ic('check',14)}今天完成</div><div class="v">14 <small>失败 2</small></div></div>
+   <div class="kpi"><div class="k">${ic('coin',14)}今天花费</div><div class="v">$3.42</div></div></div>
+  <table><tr><th>任务</th><th style="width:220px">子任务</th><th>状态</th><th>用时</th><th>花费</th><th>开始</th></tr>
+  ${JOBS.map((j,i)=>`<tr class="${i===0?'hov':''}"><td><div style="font-weight:600;font-size:13px">${j.t}</div><div class="src" style="margin-top:3px">${ic(j.src==='Automan 主控'?'spark':'bot',12)}${j.src} · ${j.n} 部手机</div></td>
+   <td><div style="display:flex;flex-direction:column;gap:5px">${ribbon(j.subs)}<span class="faint" style="font-size:11.5px">${['done','fail','need','run','plan'].map(k=>{const n=j.subs.filter(x=>x===k).length;return n?`${SP[k][0]} ${n}`:''}).filter(Boolean).join(' · ')}</span></div></td>
+   <td>${spill(j.st)}</td><td class="mono muted">${j.el}</td><td class="mono muted">${j.cost==='—'?'—':'$'+j.cost}</td><td class="faint">${j.start}</td></tr>`).join('')}</table>
+ </div></div>`},
+ job(){const sel=0;return `<div class="w TC">${this.nav('tc',1)}<div class="main">
+  <div class="jh"><div class="crumb">任务中心 ${ic('crumb',12)} <span style="color:var(--ink)">新版 App 登录回归</span></div>
+   <div style="display:flex;align-items:center;gap:12px"><span style="font-size:19px;font-weight:700">新版 App 登录回归</span>${spill('need')}<span class="src">${ic('bot',13)}Claude Code · 主控</span><div class="grow"></div>
+    <span class="mono muted">04:10</span><span class="mono muted">$0.84</span><span class="b1 o">${ic('pause',13)}全部暂停</span><span class="b1 d">${ic('stop',12)}全部停止</span></div>
+   <div style="display:flex;align-items:center;gap:12px">${ribbon(JOBS[0].subs,8)}<span class="faint" style="font-size:12px;white-space:nowrap">完成 1 · 运行 1 · 待你 1 · 失败 1</span></div></div>
+  <div class="body"><div class="orch">
+   <div class="sec">${ic('bot',13)}主控 · Claude Code</div>
+   <div class="goal">在 4 台测试机上跑新版登录回归，每台用一种登录方式，最后汇总成表格。</div>
+   <div class="sec">计划</div>
+   ${SUB.map(s=>`<div class="pl"><span class="ck ${s.st}">${s.st==='done'?ic('check',10):s.st==='fail'?ic('x',9):''}</span><span class="grow ell">${s.t}</span><span class="tag">${s.p}</span></div>`).join('')}
+   <div class="pl"><span class="ck"></span><span class="grow ell faint">汇总成表格</span><span class="tag">等 4 个</span></div>
+   <div class="sec">记录</div>
+   ${[['09:41','拆成 4 个子任务'],['09:41','派给 4 部手机'],['09:43','Galaxy S25 完成'],['09:45','Xiaomi 15 失败，等你决定是否重试'],['09:45','Pixel 9 等你确认']].map(([t,m])=>`<div class="log"><span class="mono">${t}</span><span>${m}</span></div>`).join('')}
+   <div class="grow"></div><div class="comp"><span class="grow">告诉主控</span><span class="send">${ic('send',14)}</span></div></div>
+  <div class="lanes"><div class="lh"><span style="width:46px"></span><span style="width:230px">子任务</span><span class="grow">步骤</span><span style="width:120px;text-align:right">用时 · 花费</span></div>
+   ${SUB.map((s,i)=>`<div class="lane ${i===sel?'on':''}"><div class="lr">${this.thumb(s)}
+    <div class="li"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3)"><span class="dot ${s.st==='done'?'idle':s.st==='fail'?'':s.st}" style="${s.st==='fail'?'background:var(--danger)':''}"></span>${s.p} · ${s.os}</div><div style="font-weight:600;font-size:13.5px">${s.t}</div><div class="ell" style="font-size:12.5px;color:${s.st==='fail'?'var(--danger)':'var(--ink2)'}">${s.cur}</div></div>
+    <div class="chips"><div class="sq">${[...s.chips].map(c=>`<i class="${c==='d'?'':c}"></i>`).join('')}</div><span class="faint" style="font-size:12px">${s.step} 步</span></div>
+    <div class="lm">${spill(s.st)}<span class="mono muted">${s.el} · $${s.cost}</span><div class="acts">${s.st==='fail'?`<span>${ic('rotate',14)}</span>`:`<span>${ic('msg',14)}</span>`}<span>${ic('hand',14)}</span><span>${ic('stop',13)}</span></div></div></div>
+    ${s.st==='need'?`<div class="gate"><b style="color:var(--needInk)">发短信</b><span>点「获取验证码」会发一条短信到 +86 138 0013 8000</span><div class="grow"></div><span class="btn deny">拒绝 <span class="kbd">esc</span></span><span class="btn allow">允许 <span class="kbd">⏎</span></span></div>`:''}</div>`).join('')}
+  </div></div></div></div>`},
+ sub(){const s=SUB[0];return `<div class="w TC">${this.nav('tc',1)}<div class="main">
+  <div class="bar"><div class="crumb">任务中心 ${ic('crumb',12)} 新版 App 登录回归 ${ic('crumb',12)} <span style="color:var(--ink);font-weight:600">Pixel 9</span></div><div class="grow"></div><span class="b1 o">${ic('hand',14)}接管</span><span class="b1 d">${ic('stop',12)}停止</span></div>
+  <div class="sib">${SUB.map((x,i)=>`<span class="${i===0?'on':''}"><span class="dot ${x.st==='done'?'idle':x.st}" style="${x.st==='fail'?'background:var(--danger)':''}"></span>${x.p}</span>`).join('')}</div>
+  <div class="sub"><div class="stg">${phone({scr:s.scr},250,true)}<div class="vt"><span>${ic('back')}</span><span>${ic('home')}</span><span>${ic('recent')}</span><span class="sep"></span><span>${ic('rotate')}</span><span>${ic('camera')}</span></div></div>
+   <div class="tr"><div style="padding:14px 18px 6px"><div class="faint" style="font-size:12px">子任务 · Automan 智能体 · claude-opus-5-5</div><div style="font-size:16px;font-weight:700;margin-top:2px">${s.t}</div>
+    <div style="display:flex;gap:14px;margin-top:8px;font-size:12px" class="muted"><span class="mono">9 / 100 步</span><span class="mono">02:41 / 20:00</span><span class="mono">$0.18 / $2.00</span></div></div>
+    <div style="border-top:1px solid var(--line);margin:8px 0 4px"></div>
+    ${[['launch','打开 Demo App'],['tap','点「我的」'],['tap','点「登录」'],['tap','选「手机号登录」'],['type','输入 138 0013 8000'],['read','读取页面'],['tap','勾选「同意协议」'],['read','确认按钮可点']].map(([i,t],k)=>`<div class="stp"><span class="n mono">${k+1}</span><span class="faint">${ic(i==='type'?'read':i,14)}</span><span class="grow">${t}</span><span class="mono faint">09:4${1+Math.floor(k/3)}</span></div>`).join('')}
+    <div class="stp" style="color:var(--needInk);font-weight:600"><span class="n mono">9</span>${ic('tap',14)}<span class="grow">点「获取验证码」</span></div>
+    <div class="grow"></div>
+    <div style="margin:0 14px 10px;padding:12px;border-radius:10px;background:var(--needTint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--need) 35%,transparent)"><div style="color:var(--needInk);font-weight:700;font-size:12px">发短信 · Demo App</div><div style="font-weight:700;margin:3px 0 10px">点「获取验证码」</div><div style="display:flex;gap:8px"><span class="btn deny grow">拒绝 <span class="kbd">esc</span></span><span class="btn allow grow">允许 <span class="kbd">⏎</span></span></div></div>
+    <div class="comp" style="margin:0 14px 14px"><span class="grow">告诉这个子任务</span><span class="send">${ic('send',14)}</span></div></div></div></div></div>`},
+ new(){return `<div class="w TC">${this.nav('tc')}<div class="main" style="filter:saturate(.9)">${this.list().replace(/^[\s\S]*?<div class="main">/,'').replace(/<\/div><\/div>$/,'')}</div>
+  <div class="scrim"><div class="dlg"><div class="dh"><b class="grow" style="font-size:15px">新建任务</b><span class="faint">${ic('x',14)}</span></div>
+   <div class="db"><div class="fl"><span>目标</span><div class="ta">在 4 台测试机上跑新版登录回归，每台用一种登录方式，最后汇总成表格。</div></div>
+    <div class="fl"><span>手机</span><div class="pc">${['Pixel 9','iPhone 17','Galaxy S25','Xiaomi 15'].map(n=>`<span class="on"><span class="dot"></span>${n}</span>`).join('')}${['OnePlus 13','Pixel 8a'].map(n=>`<span><span class="dot idle"></span>${n}</span>`).join('')}<span style="color:var(--ink3)">${ic('plus',13)}</span></div></div>
+    <div class="fl"><span>拆分</span><div><div class="tabs" style="display:inline-flex"><span class="on">${ic('spark',13)}主控拆分</span><span>每台同一任务</span><span>逐台填写</span></div></div></div>
+    <div class="fl"><span>子任务</span><div class="pv">${SUB.map(s=>`<div><span class="tag" style="width:72px;text-align:center">${s.p}</span><span class="grow">${s.t}</span><span class="faint">${ic('more',14)}</span></div>`).join('')}<div style="color:var(--ink3)"><span style="width:72px"></span>${ic('branch',13)}汇总成表格 · 等全部完成</div></div></div>
+    <div class="fl"><span>执行</span><div style="display:flex;gap:10px;align-items:center"><div class="tabs"><span class="on">同时</span><span>依次</span></div><div class="tabs"><span class="on">现在</span><span>${ic('cal',13)}定时</span></div><span class="faint mono" style="margin-left:auto">每个 100 步 · 20 分钟 · $2.00</span></div></div></div>
+   <div class="df"><span class="faint" style="font-size:12px">${ic('bot',13)} 主控</span><span class="tag">Automan</span><div class="grow"></div><span class="b1 o">取消</span><span class="b1 p">开始 <span class="kbd" style="color:inherit">⌘⏎</span></span></div></div></div></div>`},
+};
+Object.assign(I,{key:'<circle cx="5.5" cy="10.5" r="3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5M10 6l1.2 1.2"/>',
+ upload:'<path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v3h11v-3"/>',mail:'<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
+ box:'<path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11z"/><path d="M2.5 5 8 7.5 13.5 5M8 7.5v6"/>',users:'<circle cx="6" cy="5.5" r="2.3"/><path d="M2 13c.5-2.5 2-3.8 4-3.8s3.5 1.3 4 3.8"/><circle cx="11.5" cy="6" r="1.8"/><path d="M11 9.3c1.6 0 2.7 1.1 3 3.2"/>',
+ retry:'<path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5V5h2.5"/>',download:'<path d="M8 2.5V11M4.5 7.5 8 11l3.5-3.5M2.5 13.5h11"/>',shieldk:'<path d="M8 1.8 13 3.6v4.1c0 3.2-2.2 5.4-5 6.5-2.8-1.1-5-3.3-5-6.5V3.6z"/><path d="M6 8.2 7.5 9.7 10.2 6.8"/>'});
+const ACC=['li.na','wang.qiang','zhang.min','chen.jie','liu.yang','yang.fan','zhao.lei','huang.ting','zhou.bo','wu.xue','xu.hao','sun.li','ma.chao','zhu.yu','hu.jun','guo.mei','he.tao','gao.ning','lin.feng','luo.qi'].map(u=>u+'@corp-test.com');
+const PHN=[['Pixel 9','sms'],['iPhone 17','apple'],['Galaxy S25','wx'],['Xiaomi 15','forgot']];
+const ROWS=ACC.map((a,i)=>{const ph=PHN[i%4][0];
+ const st=i<6?(i===3?'fail':'ok'):i===6?'code':i<10?'run':'wait';
+ const cur={ok:'已进入首页',fail:'密码错误',code:'等验证码',run:['安装 Demo App','输入密码','打开 Demo App'][i-7]||'',wait:'—'}[st];
+ const el={ok:['01:52','02:10','01:47','01:05','02:31','01:58'][i],fail:'01:05',code:'02:44',run:['00:41','01:12','00:18'][i-7],wait:'—'}[st];
+ return {i:i+1,a,ph,st,cur,el}});
+const RS={ok:['成功','done2'],fail:['失败','fail'],code:['待你','need'],run:['进行中','run'],wait:['排队','wait']};
+const BT={
+ css:`
+ .BT .pill.q-done2{background:color-mix(in srgb,var(--run) 12%,transparent);color:var(--run)}
+ .BT .pg{flex:1;display:flex;min-height:0}
+ .BT .form{flex:1;padding:12px 24px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+ .BT .card{border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:var(--panel)}
+ .BT .ch{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-bottom:1px solid var(--line)}
+ .BT .ch .num{width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--panel);display:grid;place-items:center;font-size:11.5px;font-weight:700}
+ .BT .cb2{padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+ .BT .stepl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+ .BT .stepl>span{height:28px;padding:0 10px;border-radius:8px;display:flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:inset 0 0 0 1px var(--line);background:var(--side);white-space:nowrap}
+ .BT .stepl .arr{box-shadow:none;background:none;padding:0;color:var(--ink3)}
+ .BT .fieldr{display:flex;align-items:center;gap:10px;font-size:12.5px}.BT .fieldr>span:first-child{width:56px;color:var(--ink3)}
+ .BT .sel2{height:30px;padding:0 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line2);display:inline-flex;align-items:center;gap:7px;font-size:12.5px;white-space:nowrap}
+ .BT table.ac{width:100%;border-collapse:collapse;font-size:12.5px}
+ .BT .ac th{height:30px;text-align:left;font-weight:500;color:var(--ink3);font-size:12px;border-bottom:1px solid var(--line);padding:0 14px}
+ .BT .ac td{height:30px;border-bottom:1px solid var(--line);padding:0 14px}
+ .BT .lockk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink3)}
+ .BT .side2{width:310px;flex:none;border-left:1px solid var(--line);background:var(--side);padding:18px;display:flex;flex-direction:column;gap:12px}
+ .BT .kv2{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;border-bottom:1px solid var(--line)}.BT .kv2 span:first-child{color:var(--ink3)}
+ .BT .auth{border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);padding:12px;display:flex;flex-direction:column;gap:8px}
+ .BT .ckb{width:16px;height:16px;border-radius:4px;background:var(--prim);color:var(--primInk);display:grid;place-items:center;flex:none}
+ .BT .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+ .BT .pcard{display:flex;gap:12px;padding:10px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);align-items:center}
+ .BT .pcard.need{box-shadow:inset 0 0 0 1.5px var(--need);background:var(--needTint)}
+ .BT .fchips{display:flex;gap:6px;padding:12px 20px 8px}
+ .BT .fchips>span{height:26px;padding:0 10px;border-radius:13px;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}.BT .fchips>.on{background:var(--sel);box-shadow:none;color:var(--ink);font-weight:600}
+ .BT table.rt{width:100%;border-collapse:collapse;font-size:12.5px}
+ .BT .rt th{height:30px;text-align:left;font-weight:500;color:var(--ink3);font-size:12px;border-bottom:1px solid var(--line);padding:0 10px;white-space:nowrap}
+ .BT .rt td{height:38px;border-bottom:1px solid var(--line);padding:0 10px;white-space:nowrap}
+ .BT .rt th:first-child,.BT .rt td:first-child{padding-left:20px;width:24px;color:var(--ink3)}.BT .rt th:last-child,.BT .rt td:last-child{padding-right:20px;text-align:right}
+ .BT .rt tr.code td{background:var(--needTint)}.BT .rt tr.wait td{color:var(--ink3)}
+ .BT .codein{display:inline-flex;align-items:center;gap:6px}.BT .codein i{width:96px;height:26px;border-radius:7px;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--need);display:flex;align-items:center;padding:0 8px;font-style:normal;color:var(--ink3);letter-spacing:.2em;font-family:ui-monospace,monospace}
+ .BT .rib2{display:flex;gap:2px;flex:1}.BT .rib2 i{flex:1;height:8px;border-radius:2px;background:var(--chip)}
+ .BT .rib2 .ok{background:var(--run)}.BT .rib2 .fail{background:var(--danger)}.BT .rib2 .code{background:var(--need)}.BT .rib2 .run{background:color-mix(in srgb,var(--run) 45%,transparent)}
+ .BT .big{font-size:26px;font-weight:700;letter-spacing:-.01em}
+ `,
+ nav(cur,mini){return TC.nav(cur,mini).replace(/(<div class="ni [^"]*">.*?<span class="lb">设备<\/span>.*?<\/div>)/,'$1<div class="ni '+(cur==='acct'?'on':'')+'">'+ic('key')+'<span class="lb">账号</span><span class="c">20</span></div>')},
+ thumb(scr,need){return `<div class="thumb ${need?'need':''}" style="width:38px;height:80px"><div class="s"><div style="zoom:${34/200};width:200px;height:${76/(34/200)}px;position:relative">${screen(scr,false).replace('<div class="s"','<div class="s" style="position:relative;height:100%;overflow:hidden;background:#f2f2f6"')}</div></div></div>`},
+ new(){return `<div class="w TC BT">${this.nav('tc')}<div class="main">
+  <div class="bar"><div class="crumb">任务中心 ${ic('crumb',12)} <span style="color:var(--ink);font-weight:600">新建批量任务</span></div><div class="grow"></div><span class="b1 o">存为模板</span></div>
+  <div class="pg"><div class="form">
+   <div class="card"><div class="ch"><span class="num">1</span><b>操作</b></div><div class="cb2">
+    <div class="fieldr"><span>应用</span><span class="sel2">${ic('box',14)}Demo App 1.4 · app-release.apk ${ic('down',12)}</span><span class="sel2" style="color:var(--ink3)">应用商店</span></div>
+    <div class="fieldr"><span>步骤</span><div class="stepl">${['安装','打开','邮箱 + 密码登录','验证码','确认首页','截图'].map((t,i,a)=>`<span>${i===2?ic('key',13):i===3?ic('mail',13):''}${t}</span>${i<a.length-1?'<span class="arr">'+ic('crumb',12)+'</span>':''}`).join('')}<span style="color:var(--ink3)">${ic('plus',13)}</span></div></div>
+   </div></div>
+   <div class="card"><div class="ch"><span class="num">2</span><b>账号</b><span class="faint">20</span><span class="lockk" style="margin-left:8px">${ic('lock',13)}模型不可见</span><div class="grow"></div><span class="b1 o" style="height:28px">${ic('upload',13)}导入 CSV</span><span class="b1 o" style="height:28px">粘贴</span><span class="b1 o" style="height:28px">${ic('key',13)}账号库</span></div>
+    <table class="ac"><tr><th style="width:28px">#</th><th>邮箱</th><th>密码</th><th>备注</th></tr>${ACC.slice(0,3).map((a,i)=>`<tr><td class="faint">${i+1}</td><td>${a}</td><td class="faint" style="letter-spacing:.15em">••••••••</td><td class="faint">—</td></tr>`).join('')}
+    <tr><td></td><td colspan="3" class="faint">还有 17 个</td></tr></table></div>
+   <div class="card"><div class="ch"><span class="num">3</span><b>手机与分配</b></div><div class="cb2">
+    <div class="fieldr"><span>手机</span><div class="pc">${PHN.map(([n])=>`<span class="on"><span class="dot"></span>${n}</span>`).join('')}<span><span class="dot idle"></span>OnePlus 13</span><span style="color:var(--ink3)">${ic('plus',13)}</span></div></div>
+    <div class="fieldr"><span>分配</span><div class="tabs"><span>一机一号</span><span class="on">轮流 · 每台 5 个</span></div><span class="faint">做完一个账号</span><div class="tabs"><span class="on">退出登录</span><span>保持登录</span></div></div>
+   </div></div>
+   <div class="card"><div class="ch"><span class="num">4</span><b>执行</b></div><div class="cb2" style="flex-direction:row;flex-wrap:wrap;gap:16px">
+    <div class="fieldr"><span>并发</span><div class="tabs"><span class="on">4 台同时</span><span>依次</span></div></div>
+    <div class="fieldr"><span>验证码</span><span class="sel2">${ic('inbox',13)}等我输入 ${ic('down',12)}</span></div>
+    <div class="fieldr"><span>失败</span><span class="sel2">重试 1 次 ${ic('down',12)}</span></div>
+    <div class="fieldr"><span>开始</span><div class="tabs"><span class="on">现在</span><span>${ic('cal',13)}定时</span></div></div>
+   </div></div>
+  </div>
+  <div class="side2"><b style="font-size:15px">Demo App 批量登录</b>
+   <div><div class="kv2"><span>账号</span><span>20</span></div><div class="kv2"><span>手机</span><span>4 · 每台 5 个</span></div><div class="kv2"><span>每个账号上限</span><span class="mono">40 步 · 5 分钟 · $0.50</span></div><div class="kv2"><span>总上限</span><span class="mono">$10.00</span></div></div>
+   <div class="auth"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--needInk)">${ic('shieldk',15)}</span><b>本任务授权</b></div>
+    ${[['安装 Demo App 1.4','4 部手机'],['在 Demo App 输入密码','20 个账号']].map(([a,b])=>`<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span class="ckb">${ic('check',10)}</span><span class="grow">${a}</span><span class="faint">${b}</span></div>`).join('')}
+    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink3)"><span class="ckb" style="background:transparent;box-shadow:inset 0 0 0 1.5px var(--line2)"></span><span class="grow">付款、发消息</span><span>每次问我</span></div></div>
+   <div class="grow"></div><span class="btn" style="height:38px;background:var(--prim);color:var(--primInk);border-radius:10px">${ic('touch',15)}用 Touch ID 授权并开始</span></div>
+  </div></div></div>`},
+ run(){const cnt=k=>ROWS.filter(r=>r.st===k).length;return `<div class="w TC BT">${this.nav('tc',1)}<div class="main">
+  <div class="jh"><div class="crumb">任务中心 ${ic('crumb',12)} <span style="color:var(--ink)">Demo App 批量登录</span></div>
+   <div style="display:flex;align-items:center;gap:12px"><span style="font-size:19px;font-weight:700">Demo App 批量登录</span>${spill('run')}<span class="src">${ic('spark',13)}Automan 主控 · 4 部手机 · 20 个账号</span><div class="grow"></div>
+    <span class="mono muted">12:40</span><span class="mono muted">$2.10 / $10.00</span><span class="b1 o">${ic('pause',13)}暂停</span><span class="b1 d">${ic('stop',12)}停止</span></div>
+   <div style="display:flex;align-items:center;gap:12px"><div class="rib2">${ROWS.map(r=>`<i class="${r.st==='wait'?'':r.st}"></i>`).join('')}</div><span style="font-size:13px;font-weight:700" class="mono">6 / 20</span></div></div>
+  <div class="strip">${PHN.map(([n,scr],k)=>{const r=ROWS.filter(x=>x.ph===n&&['run','code'].includes(x.st))[0]||ROWS[k];const need=r.st==='code';const left=ROWS.filter(x=>x.ph===n&&x.st==='wait').length;return `<div class="pcard ${need?'need':''}">${this.thumb(scr,need)}<div class="grow" style="min-width:0"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink3)"><span class="dot ${need?'need':''}"></span>${n}<span style="margin-left:auto">剩 ${left}</span></div><div class="ell" style="font-weight:600;margin-top:3px">${r.a}</div><div style="font-size:12.5px;color:${need?'var(--needInk)':'var(--ink2)'};margin-top:2px">${r.cur}</div></div></div>`}).join('')}</div>
+  <div class="fchips"><span class="on">全部 20</span><span><span class="dot need"></span>待你 ${cnt('code')}</span><span><span class="dot"></span>进行中 ${cnt('run')}</span><span><span class="dot" style="background:var(--run)"></span>成功 ${cnt('ok')}</span><span><span class="dot" style="background:var(--danger)"></span>失败 ${cnt('fail')}</span><span><span class="dot off"></span>排队 ${cnt('wait')}</span></div>
+  <table class="rt"><tr><th>#</th><th>账号</th><th>手机</th><th>状态</th><th>步骤</th><th>用时</th><th></th></tr>
+   ${ROWS.slice(0,12).map(r=>`<tr class="${r.st}"><td class="mono">${r.i}</td><td style="font-weight:${r.st==='wait'?400:500}">${r.a}</td><td class="muted">${r.ph}</td><td><span class="pill q-${RS[r.st][1]}">${RS[r.st][0]}</span></td>
+    <td style="color:${r.st==='fail'?'var(--danger)':''}">${r.st==='code'?`<span class="codein">${ic('mail',13)}<i>······</i><span class="btn" style="height:26px;padding:0 10px;background:var(--prim);color:var(--primInk)">提交</span></span>`:r.cur}</td><td class="mono muted">${r.el}</td>
+    <td>${r.st==='fail'?`<span class="b1 o" style="height:26px">${ic('retry',13)}重试</span>`:r.st==='ok'?`<span class="faint">${ic('camera',14)}</span>`:''}</td></tr>`).join('')}</table>
+  </div></div>`},
+ done(){return `<div class="w TC BT">${this.nav('tc',1)}<div class="main">
+  <div class="jh"><div class="crumb">任务中心 ${ic('crumb',12)} <span style="color:var(--ink)">Demo App 批量登录</span></div>
+   <div style="display:flex;align-items:center;gap:12px"><span style="font-size:19px;font-weight:700">Demo App 批量登录</span>${spill('done')}<div class="grow"></div><span class="b1 o">${ic('download',13)}导出结果</span><span class="b1 p">${ic('retry',13)}重试失败的 2 个</span></div></div>
+  <div class="kpis"><div class="kpi"><div class="k">成功</div><div class="big" style="color:var(--run)">18</div></div><div class="kpi"><div class="k">失败</div><div class="big" style="color:var(--danger)">2</div></div><div class="kpi"><div class="k">用时</div><div class="big mono" style="font-size:22px">38:12</div></div><div class="kpi"><div class="k">花费</div><div class="big mono" style="font-size:22px">$6.20</div></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 20px">
+   <div class="card"><div class="ch"><b>失败</b><span class="faint">2</span></div>
+    ${[['chen.jie@corp-test.com','Xiaomi 15','密码错误'],['he.tao@corp-test.com','Pixel 9','验证码超时']].map(([a,p,e])=>`<div style="display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid var(--line);font-size:12.5px"><span class="grow">${a}</span><span class="muted">${p}</span><span style="color:var(--danger);width:110px;white-space:nowrap">${e}</span><span class="faint">${ic('camera',14)}</span></div>`).join('')}</div>
+   <div class="card"><div class="ch"><b>按手机</b></div>
+    ${PHN.map(([n],k)=>`<div style="display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid var(--line);font-size:12.5px"><span style="width:90px">${n}</span><div class="rib2">${[0,1,2,3,4].map(j=>`<i class="${(k===0&&j===4)||(k===3&&j===0)?'fail':'ok'}"></i>`).join('')}</div><span class="mono muted" style="width:52px;text-align:right">${['09:12','10:40','08:55','09:25'][k]}</span></div>`).join('')}</div>
+  </div></div></div>`},
+};
+
+Object.assign(I,{db:'<ellipse cx="8" cy="3.8" rx="5" ry="1.8"/><path d="M3 3.8v8.4c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.8M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/>',
+ vx:'<path d="M5.5 3C3.5 3 4 6.5 2.5 8c1.5 1.5 1 5 3 5M10.5 3c2 0 1.5 3.5 3 5-1.5 1.5-1 5-3 5"/>',eye2:'<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'});
+const COLS=[['邮箱','text'],['密码','secret'],['API Token','secret'],['区域','text']];
+const REG=['华东','华北','华南','西南'];
+const v=(n)=>{const c=COLS.find(x=>x[0]===n);return `<span class="var ${c&&c[1]==='secret'?'sec':''}">${c&&c[1]==='secret'?ic('lock',11):''}${n}</span>`};
+const tbadge=t=>t==='secret'?`<span class="tb sec">${ic('lock',10)}机密</span>`:`<span class="tb">文本</span>`;
+ROWS.forEach((r,i)=>{if(r.st==='fail'){r.cur='API Token 无效'}if(r.st==='run'){r.cur=['安装 Demo App','填入 '+v('API Token'),'填入 '+v('密码')][i-7]}});
+BT.css+=`
+ .BT .var{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;border-radius:5px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line2);font-size:12px;font-weight:600;color:var(--ink);vertical-align:middle;white-space:nowrap}
+ .BT .var.sec{background:var(--ink);color:var(--panel);box-shadow:none}
+ .BT .tb{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--ink3);padding:0 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line2);line-height:16px;margin-left:6px}
+ .BT .tb.sec{background:var(--ink);color:var(--panel);box-shadow:none}
+ .BT .sl{display:flex;align-items:center;gap:10px;height:29px;font-size:12.5px;border-bottom:1px solid var(--line)}.BT .sl:last-child{border:0}.BT .sl .n{width:18px;color:var(--ink3);text-align:right}
+ .BT .dsl{width:260px;flex:none;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+ .BT .dsi{padding:9px 10px;border-radius:8px}.BT .dsi.on{background:var(--sel)}
+ .BT .mask{letter-spacing:.15em;color:var(--ink3)}
+`;
+BT.nav=function(cur,mini){return TC.nav(cur,mini).replace(/(<div class="ni [^"]*">.*?<span class="lb">设备<\/span>.*?<\/div>)/,'$1<div class="ni '+(cur==='data'?'on':'')+'">'+ic('db')+'<span class="lb">数据集</span><span class="c">3</span></div>')};
+BT.new=function(){return `<div class="w TC BT">${this.nav('tc')}<div class="main">
+  <div class="bar"><div class="crumb">任务中心 ${ic('crumb',12)} <span style="color:var(--ink);font-weight:600">新建批量任务</span></div><div class="grow"></div><span class="b1 o">存为模板</span></div>
+  <div class="pg"><div class="form">
+   <div class="card"><div class="ch"><span class="num">1</span><b>步骤</b><div class="grow"></div><span class="b1 o" style="height:26px">${ic('vx',13)}插入变量</span></div><div class="cb2" style="padding:2px 14px">
+    ${[`安装 ${'<span class="var">'+ic('box',11)+'Demo App 1.4</span>'}`,`用 ${v('邮箱')} 和 ${v('密码')} 登录`,`打开「设置 › 开发者」，填入 ${v('API Token')}`,`区域选 ${v('区域')}`,'截图首页'].map((t,i)=>`<div class="sl"><span class="n mono">${i+1}</span><span class="grow">${t}</span><span class="faint">${ic('more',14)}</span></div>`).join('')}
+   </div></div>
+   <div class="card"><div class="ch"><span class="num">2</span><b>数据</b><span class="sel2" style="height:26px">${ic('db',13)}Demo App 测试账号 ${ic('down',12)}</span><span class="faint" style="font-size:12px">20 行 · 每行一个子任务</span><div class="grow"></div><span class="b1 o" style="height:26px">${ic('upload',13)}导入 CSV / JSON</span><span class="b1 o" style="height:26px">粘贴</span></div>
+    <table class="ac"><tr><th style="width:28px">#</th>${COLS.map(([n,t])=>`<th>${n}${tbadge(t)}</th>`).join('')}</tr>
+    ${ACC.slice(0,3).map((a,i)=>`<tr><td class="faint">${i+1}</td><td>${a}</td><td class="mask">••••••••</td><td class="mask">••••••••</td><td>${REG[i%4]}</td></tr>`).join('')}
+    <tr><td></td><td colspan="4" class="faint">还有 17 行</td></tr></table></div>
+   <div class="card"><div class="ch"><span class="num">3</span><b>手机与分配</b></div><div class="cb2">
+    <div class="fieldr"><span>手机</span><div class="pc">${PHN.map(([n])=>`<span class="on"><span class="dot"></span>${n}</span>`).join('')}<span><span class="dot idle"></span>OnePlus 13</span><span style="color:var(--ink3)">${ic('plus',13)}</span></div></div>
+    <div class="fieldr"><span>分配</span><div class="tabs"><span>一机一行</span><span class="on">轮流 · 每台 5 行</span></div><span class="faint">每行做完</span><div class="tabs"><span class="on">清除应用数据</span><span>保留</span></div></div>
+   </div></div>
+   <div class="card"><div class="ch"><span class="num">4</span><b>执行</b></div><div class="cb2" style="flex-direction:row;flex-wrap:wrap;gap:16px">
+    <div class="fieldr"><span>并发</span><div class="tabs"><span class="on">4 台同时</span><span>依次</span></div></div>
+    <div class="fieldr"><span>验证码</span><span class="sel2">${ic('inbox',13)}等我输入 ${ic('down',12)}</span></div>
+    <div class="fieldr"><span>失败</span><span class="sel2">重试 1 次 ${ic('down',12)}</span></div>
+    <div class="fieldr"><span>开始</span><div class="tabs"><span class="on">现在</span><span>${ic('cal',13)}定时</span></div></div>
+   </div></div>
+  </div>
+  <div class="side2"><b style="font-size:15px">Demo App 批量配置</b>
+   <div><div class="kv2"><span>数据</span><span>20 行 · 4 列</span></div><div class="kv2"><span>机密列</span><span>密码、API Token</span></div><div class="kv2"><span>手机</span><span>4 · 每台 5 行</span></div><div class="kv2"><span>每行上限</span><span class="mono">40 步 · 5 分钟 · $0.50</span></div><div class="kv2"><span>总上限</span><span class="mono">$10.00</span></div></div>
+   <div class="auth"><div style="display:flex;align-items:center;gap:8px"><span style="color:var(--needInk)">${ic('shieldk',15)}</span><b>本任务授权</b></div>
+    ${[['安装 Demo App 1.4','4 部手机'],['在 Demo App 填入机密','2 列 × 20 行']].map(([a,b])=>`<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span class="ckb">${ic('check',10)}</span><span class="grow">${a}</span><span class="faint">${b}</span></div>`).join('')}
+    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink3)"><span class="ckb" style="background:transparent;box-shadow:inset 0 0 0 1.5px var(--line2)"></span><span class="grow">付款、发消息</span><span>每次问我</span></div></div>
+   <div class="grow"></div><span class="btn" style="height:38px;background:var(--prim);color:var(--primInk);border-radius:10px">${ic('touch',15)}用 Touch ID 授权并开始</span></div>
+  </div></div></div>`};
+BT.data=function(){return `<div class="w TC BT">${this.nav('data')}<div class="main">
+  <div class="bar"><span class="h">数据集</span><span class="faint">3</span><div class="grow"></div><span class="b1 p">${ic('plus',14)}新建</span></div>
+  <div class="pg"><div class="dsl">${[['Demo App 测试账号','20 行 · 4 列 · 2 机密',1],['内部 API Token','8 行 · 2 列 · 1 机密'],['门店地址','35 行 · 3 列']].map(([n,m,on])=>`<div class="dsi ${on?'on':''}"><div style="font-weight:600;display:flex;align-items:center;gap:7px">${ic('db',14)}${n}</div><div class="faint" style="font-size:12px;margin:2px 0 0 21px">${m}</div></div>`).join('')}</div>
+  <div class="form" style="gap:12px">
+   <div style="display:flex;align-items:center;gap:10px"><span style="font-size:18px;font-weight:700">Demo App 测试账号</span><span class="lockk">${ic('lock',13)}机密存于钥匙串</span><div class="grow"></div><span class="b1 o">${ic('upload',13)}导入</span><span class="b1 o">${ic('download',13)}导出（不含机密）</span><span class="b1 o">${ic('plus',13)}列</span></div>
+   <div class="card"><table class="ac"><tr><th style="width:28px">#</th>${COLS.map(([n,t])=>`<th>${n}${tbadge(t)}<span class="faint" style="margin-left:4px">${ic('down',11)}</span></th>`).join('')}<th style="width:28px"></th></tr>
+    ${ACC.slice(0,10).map((a,i)=>`<tr><td class="faint">${i+1}</td><td>${a}</td><td class="mask">••••••••</td><td class="mask">••••••••</td><td>${REG[i%4]}</td><td class="faint">${i===1?ic('eye2',14):''}</td></tr>`).join('')}
+    <tr><td></td><td colspan="5" class="faint">还有 10 行</td></tr></table></div>
+   <div style="display:flex;gap:18px;font-size:12.5px" class="muted"><span>用在：Demo App 批量配置</span><span>更新于 今天 09:20</span></div>
+  </div></div></div></div>`};
+const _done=BT.done;BT.done=function(){return _done.call(this).replace("'密码错误'",'').replace('密码错误','API Token 无效').replace('导出结果','导出结果（不含机密）').replace(/Demo App 批量登录/g,'Demo App 批量配置')};
+const _run=BT.run;BT.run=function(){return _run.call(this).replace(/Demo App 批量登录/g,'Demo App 批量配置').replace('20 个账号','20 行数据').replace('<th>账号</th>','<th>邮箱</th>')};
+
+document.head.insertAdjacentHTML('beforeend','<style>'+TC.css+BT.css+'</style>');
+const NOTES={new:['步骤用自然语言写，变量用「插入变量」放进去：白底是文本，黑底带锁的是机密','数据可以选已有数据集，也可以当场导入 CSV / JSON 或粘贴；每行一个子任务','授权按列和行算：「在 Demo App 填入机密 · 2 列 × 20 行」，Touch ID 确认一次'],
+ data:['数据集单独管理，可以给多个批量任务复用','每列的类型在表头切换：文本 / 机密；机密列存于系统钥匙串，查看要 Touch ID','导出只导出文本列'],
+ run:['子任务的名字取第一个文本列（这里是邮箱），机密永远不进名字和日志','步骤里显示「填入 🔒API Token」，不显示值','验证码、失败重试和上一版一样'],
+ done:['失败原因、重试、按手机统计和上一版一样','导出结果不含机密列']};
+let view=location.hash.slice(1)||'new',mode=location.search?'dark':'light';
+const fit_=document.getElementById('fit');
+function fit(){const k=Math.min(1,(st.clientWidth-32)/W2);fit_.style.transform=`scale(${k})`;st.style.height=(H2*k)+'px';}
+function render(){fit_.setAttribute('style',Object.entries(PAL[mode]).map(([k,v])=>`--${k}:${v}`).join(';'));fit_.innerHTML=BT[view]();notes.innerHTML=NOTES[view].map(n=>`<li>${n}</li>`).join('');st.style.background=mode==='dark'?'#2b2b2b':'#d9d9d6';fit();
+ document.querySelectorAll('#view button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));}
+document.getElementById('view').onclick=e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;render();}};
+document.getElementById('mode').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;render();}};
+addEventListener('resize',fit);render();
+</script></body></html>

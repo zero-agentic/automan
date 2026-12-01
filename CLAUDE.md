@@ -31,7 +31,7 @@ To release:
 3. On an up-to-date `main` with nothing else to commit, run
 
    ```sh
-   scripts/release.sh tag -push -trailer "Co-Authored-By: <the line your commits end with>"
+   scripts/release.sh tag -push
    ```
 
    Add `-bump minor` for a release with new features people notice, `-bump major` for one that breaks what they rely on. It gives the notes in both files the next version, commits `chore(release): <version>`, tags it `v<version>` and pushes `main` and the tag together. It refuses when CHANGELOG.zh-CN.md has no notes under `## Unreleased` or another number of bullets than CHANGELOG.md. The tag starts the release workflow, which builds, signs, notarizes and publishes the release; build nothing yourself. `-n` shows what it would do.
