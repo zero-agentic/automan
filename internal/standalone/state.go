@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // State is what Automan's screens show: the phone, the agent's task with its
@@ -47,7 +47,7 @@ type DeviceState struct {
 }
 
 // AgentState is Ask Automan's task: running, or the last one that ended.
-// End is a pilot.End; the screens say it in the person's language, and
+// End is a harness.End; the screens say it in the person's language, and
 // Summary only says more for done, failed and error (it is the model's or
 // the API's own words, and English for the other ends).
 type AgentState struct {
@@ -195,7 +195,7 @@ func (c *Core) State() State {
 	return st
 }
 
-func agentState(s pilot.Status) *AgentState {
+func agentState(s harness.Status) *AgentState {
 	cfg := s.Config.Normalize()
 	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Service, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
@@ -211,7 +211,7 @@ func agentState(s pilot.Status) *AgentState {
 		a.Scheduled, a.Unattended = true, s.Scheduled.Unattended
 	}
 	if !s.Running() && a.Summary == "" {
-		a.Summary = pilot.Describe(s)
+		a.Summary = harness.Describe(s)
 	}
 	return a
 }

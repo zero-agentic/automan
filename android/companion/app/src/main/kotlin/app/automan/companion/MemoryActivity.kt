@@ -186,7 +186,7 @@ class MemoryActivity : Activity() {
     companion object {
         private const val TAG = "AutomanScreens"
 
-        // pilot.MaxMemories and pilot.MaxMemoryChars.
+        // harness.MaxMemories and harness.MaxMemoryChars.
         const val MAX_NOTES = 50
         const val MAX_CHARS = 200
 

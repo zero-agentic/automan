@@ -10,7 +10,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // TestAskScreenshots writes Ask Automan's box (before a key is saved, ready,
@@ -70,7 +70,7 @@ func TestAskScreenshots(t *testing.T) {
 			words := tasks[langShort(lang)]
 			now := time.Now()
 			fp.mu.Lock()
-			fp.status[id] = pilot.Status{Device: id, Task: words[0], Config: ta.settings.PilotConfig(),
+			fp.status[id] = harness.Status{Device: id, Task: words[0], Config: ta.settings.PilotConfig(),
 				Started: now.Add(-2 * time.Minute), Steps: 12, Cost: 0.18, Priced: true}
 			fp.mu.Unlock()
 			tt.Frame()
@@ -78,7 +78,7 @@ func TestAskScreenshots(t *testing.T) {
 
 			fp.mu.Lock()
 			s := fp.status[id]
-			s.Ended, s.End, s.Summary = now, pilot.Done, words[1]
+			s.Ended, s.End, s.Summary = now, harness.Done, words[1]
 			fp.status[id] = s
 			fp.mu.Unlock()
 			tt.Frame()

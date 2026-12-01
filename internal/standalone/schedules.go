@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -43,7 +43,7 @@ type Notice struct {
 	Schedule  string `json:"schedule"`
 	Task      string `json:"task"`
 	Condition string `json:"condition,omitempty"`
-	// End is a pilot.End, or "skipped" with Reason one of schedule's Skip
+	// End is a harness.End, or "skipped" with Reason one of schedule's Skip
 	// constants (Missed earlier times passed over with it).
 	End     string `json:"end"`
 	Reason  string `json:"reason,omitempty"`
@@ -190,25 +190,25 @@ func (h schedHost) Check(s schedule.Schedule) string {
 func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run) schedule.Run {
 	c := h.c
 	loc, _ := s.Location(c.sched.Local())
-	ps := pilot.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
+	ps := harness.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
 	if l := s.LastDone(); l != nil {
-		ps.Last = &pilot.Earlier{At: l.Due, Summary: l.Summary}
+		ps.Last = &harness.Earlier{At: l.Due, Summary: l.Summary}
 	}
 	if m := s.LastMet; m != nil {
-		ps.LastMet = &pilot.Earlier{At: m.Due, Summary: m.Summary}
+		ps.LastMet = &harness.Earlier{At: m.Due, Summary: m.Summary}
 	}
 	req := h.req
 	req.Task = s.Task
 	if err := c.start(req, &ps); err != nil {
 		switch {
-		case errors.Is(err, pilot.ErrBusy), errors.Is(err, ErrComputer):
+		case errors.Is(err, harness.ErrBusy), errors.Is(err, ErrComputer):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
 		case errors.Is(err, ErrNoDevice):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipOffline
-		case errors.Is(err, ErrNoKey), errors.Is(err, pilot.ErrNoModel):
+		case errors.Is(err, ErrNoKey), errors.Is(err, harness.ErrNoModel):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipNoKey
 		default:
-			r.End, r.Summary = string(pilot.Error), err.Error()
+			r.End, r.Summary = string(harness.Error), err.Error()
 		}
 		return r
 	}
@@ -219,7 +219,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	for {
 		st, ok := c.pilot.Status(d.Info.ID)
 		if !ok {
-			r.End = string(pilot.Error)
+			r.End = string(harness.Error)
 			return r
 		}
 		if !st.Running() {
@@ -234,7 +234,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		select {
 		case <-ctx.Done():
 			c.Stop()
-			r.End, r.Reason = string(pilot.Error), schedule.Interrupted
+			r.End, r.Reason = string(harness.Error), schedule.Interrupted
 			return r
 		case <-ch:
 		case <-time.After(time.Second):
@@ -308,7 +308,7 @@ func (c *Core) RunSchedule(id string, req StartRequest) error {
 	}
 	if d, ok := c.device(); ok {
 		if st, ok := c.pilot.Status(d.Info.ID); ok && st.Running() {
-			return pilot.ErrBusy
+			return harness.ErrBusy
 		}
 	}
 	return c.sc.RunNow(id, schedNow(), schedHost{c: c, req: req})

@@ -21,8 +21,8 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -123,7 +123,7 @@ func refOf(t *testing.T, text, label string) int {
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-type harness struct {
+type rig struct {
 	core *Core
 	dev  *demo.Device
 	api  *model
@@ -133,11 +133,11 @@ type harness struct {
 
 // newHarness starts a core on a demo phone, with tune's changes to its
 // options.
-func newHarness(t *testing.T, tune ...func(*Options)) *harness {
+func newHarness(t *testing.T, tune ...func(*Options)) *rig {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	dev.AddApp("app.automan.companion", "Automan")
-	h := &harness{dev: dev, api: &model{}}
+	h := &rig{dev: dev, api: &model{}}
 	srv := httptest.NewServer(h.api)
 	h.url = srv.URL
 	o := Options{
@@ -147,7 +147,7 @@ func newHarness(t *testing.T, tune ...func(*Options)) *harness {
 		Preset:    policy.PresetCommits,
 		Gateway: gateway.Options{NoScreenshots: true, SettleMax: 200 * time.Millisecond,
 			PollInterval: 5 * time.Millisecond, MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: pilot.Options{HTTPClient: srv.Client()},
+		Pilot: harness.Options{HTTPClient: srv.Client()},
 		Log:   quiet,
 	}
 	for _, f := range tune {
@@ -196,7 +196,7 @@ func newHarness(t *testing.T, tune ...func(*Options)) *harness {
 }
 
 // key is the API key the core holds.
-func (h *harness) key() string {
+func (h *rig) key() string {
 	h.core.mu.Lock()
 	defer h.core.mu.Unlock()
 	return h.core.key
@@ -219,7 +219,7 @@ type conn struct {
 	enc *json.Encoder
 }
 
-func (h *harness) dial(t *testing.T) *conn {
+func (h *rig) dial(t *testing.T) *conn {
 	t.Helper()
 	c, err := net.Dial("unix", h.sock)
 	if err != nil {
@@ -324,8 +324,8 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 	// The defaults, and a model whose prices Automan does not know.
-	if a := st.Agent; a.MaxSteps != pilot.DefaultMaxSteps || a.MaxMinutes != int(pilot.DefaultMaxTime/time.Minute) ||
-		a.MaxCost != pilot.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
+	if a := st.Agent; a.MaxSteps != harness.DefaultMaxSteps || a.MaxMinutes != int(harness.DefaultMaxTime/time.Minute) ||
+		a.MaxCost != harness.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
 		t.Fatalf("limits: %+v", a)
 	}
 	if st.Task == nil || st.Task.Title != "Order lunch" {

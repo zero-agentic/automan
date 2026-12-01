@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"context"
@@ -426,7 +426,7 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 					time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime)))
 				}
 			}
-		}, "pilot ends the task without a result for the turn's calls, so Continue's request has calls with no answer " +
+		}, "the harness ends the task without a result for the turn's calls, so Continue's request has calls with no answer " +
 			"(the model service refuses it); the agent core must answer them as not run"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

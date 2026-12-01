@@ -464,8 +464,8 @@ class AskActivity : Activity() {
         private const val GRACE_MS = 3_000L
         private const val GONE_MS = 2_000L // at most this for the panel's close
         private const val LEAVE_MS = 400L // after it, for the accessibility service to see the app's window
-        private const val MAX_SHARED = 20_000 // pilot.MaxSharedChars
-        private const val MAX_IMAGES = 4 // pilot.MaxImages
+        private const val MAX_SHARED = 20_000 // harness.MaxSharedChars
+        private const val MAX_IMAGES = 4 // harness.MaxImages
         private const val MAX_SIDE = 1568 // Claude's recommended longest side
         private const val JPEG_QUALITY = 85
     }

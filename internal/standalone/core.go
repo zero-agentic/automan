@@ -3,7 +3,7 @@
 // Android it runs inside the accessibility service of Automan's app
 // (android/companion) and holds what the desktop app holds: the gateway
 // with its rules, approvals and steps, the MCP server, and Ask Automan's
-// agent loop (internal/pilot), which drives the phone through the local
+// agent loop (internal/harness), which drives the phone through the local
 // driver (internal/driver/android/local). It knows nothing of Android
 // itself, so that Automan on an iPhone can use it too.
 //
@@ -27,9 +27,9 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -60,7 +60,7 @@ type Options struct {
 	Gateway gateway.Options
 	// Pilot tunes the agent; Server, Version, Key, Notify, Blocked and,
 	// unless set, Memories are set by the Core.
-	Pilot pilot.Options
+	Pilot harness.Options
 	// Claims is who drives the phone: the core claims it while a task
 	// runs, and starts none while Automan on a computer holds it. Nil claims
 	// nothing.
@@ -80,8 +80,8 @@ type Core struct {
 	log    *slog.Logger
 	G      *gateway.Gateway
 	MCP    *mcp.Server
-	pilot  *pilot.Runner
-	mem    *pilot.Memories // the person's notes for the agent (memory.go)
+	pilot  *harness.Runner
+	mem    *harness.Memories // the person's notes for the agent (memory.go)
 	ctx    context.Context
 	cancel context.CancelFunc
 
@@ -172,12 +172,12 @@ func New(o Options) (*Core, error) {
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "memory.json")
 		}
-		mem, err := pilot.OpenMemories(path)
+		mem, err := harness.OpenMemories(path)
 		if err != nil {
 			// A file Automan cannot read: tasks run without notes rather
 			// than not at all, and the file stays for the person.
 			o.Log.Error("memory", "err", err)
-			mem, _ = pilot.OpenMemories("")
+			mem, _ = harness.OpenMemories("")
 		}
 		popt.Memories = mem
 	}
@@ -195,7 +195,7 @@ func New(o Options) (*Core, error) {
 		defer c.mu.Unlock()
 		return c.key, nil
 	}
-	c.pilot = pilot.New(popt)
+	c.pilot = harness.New(popt)
 	go c.follow()
 	if o.Claims != nil {
 		go o.Claims.Watch(ctx, c.changed, c.claimLost)
@@ -268,13 +268,13 @@ type StartRequest struct {
 	MaxSteps int     `json:"max_steps"`
 	MaxMin   int     `json:"max_minutes"`
 	MaxCost  float64 `json:"max_cost"`
-	// What the person gave with the task besides its words (pilot.Extra):
+	// What the person gave with the task besides its words (harness.Extra):
 	// a question about the screen the phone shows as it starts (Automan's
 	// floating entry), and what they shared into Automan from another app.
 	Screen bool         `json:"screen,omitempty"`
 	Shared string       `json:"shared,omitempty"`
 	Images []StartImage `json:"images,omitempty"`
-	// NoMemory leaves the person's notes out of the task (pilot.Config).
+	// NoMemory leaves the person's notes out of the task (harness.Config).
 	NoMemory bool `json:"no_memory"`
 }
 
@@ -286,17 +286,17 @@ type StartImage struct {
 	Data []byte `json:"data"`
 }
 
-func (r StartRequest) extra() pilot.Extra {
-	x := pilot.Extra{Screen: r.Screen, Shared: r.Shared}
+func (r StartRequest) extra() harness.Extra {
+	x := harness.Extra{Screen: r.Screen, Shared: r.Shared}
 	for _, im := range r.Images {
-		x.Images = append(x.Images, pilot.Image{Data: im.Data, MIME: im.MIME})
+		x.Images = append(x.Images, harness.Image{Data: im.Data, MIME: im.MIME})
 	}
 	return x
 }
 
-// Config is the task's pilot.Config.
-func (r StartRequest) Config() pilot.Config {
-	return pilot.Config{Service: r.Service, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
+// Config is the task's harness.Config.
+func (r StartRequest) Config() harness.Config {
+	return harness.Config{Service: r.Service, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
 		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory}
 }
 
@@ -307,7 +307,7 @@ func (r StartRequest) Config() pilot.Config {
 func (c *Core) Start(r StartRequest) error { return c.start(r, nil) }
 
 // start starts a task the person starts, or a scheduled one.
-func (c *Core) start(r StartRequest, sched *pilot.Scheduled) error {
+func (c *Core) start(r StartRequest, sched *harness.Scheduled) error {
 	d, ok := c.device()
 	if !ok || d.Info.State != driver.StateOnline {
 		return ErrNoDevice
@@ -319,10 +319,10 @@ func (c *Core) start(r StartRequest, sched *pilot.Scheduled) error {
 	}
 	task := strings.TrimSpace(r.Task)
 	if task == "" {
-		return pilot.ErrNoTask
+		return harness.ErrNoTask
 	}
 	if cfg.Normalize().Model == "" {
-		return pilot.ErrNoModel
+		return harness.ErrNoModel
 	}
 	if _, err := r.extra().Check(); err != nil {
 		return err
@@ -332,7 +332,7 @@ func (c *Core) start(r StartRequest, sched *pilot.Scheduled) error {
 	// The running task holds the claim: claiming again would rename it,
 	// and the failed start would give it back.
 	if s, ok := c.pilot.Status(d.Info.ID); ok && s.Running() {
-		return pilot.ErrBusy
+		return harness.ErrBusy
 	}
 	if cl := c.opt.Claims; cl != nil {
 		ctx, cancel := context.WithTimeout(c.ctx, claimWait)
@@ -365,17 +365,17 @@ func (c *Core) start(r StartRequest, sched *pilot.Scheduled) error {
 }
 
 // Steer sends the person's message to the running task; the model reads
-// it at its next step (pilot.Runner.Steer).
-func (c *Core) Steer(text string) (pilot.Message, error) {
+// it at its next step (harness.Runner.Steer).
+func (c *Core) Steer(text string) (harness.Message, error) {
 	d, ok := c.device()
 	if !ok {
-		return pilot.Message{}, ErrNoDevice
+		return harness.Message{}, ErrNoDevice
 	}
 	return c.pilot.Steer(d.Info.ID, text)
 }
 
 // EditMessage changes a message the model has not read; empty text
-// withdraws it (pilot.Runner.Edit).
+// withdraws it (harness.Runner.Edit).
 func (c *Core) EditMessage(id, text string) error {
 	d, ok := c.device()
 	if !ok {
@@ -394,7 +394,7 @@ func (c *Core) Withdraw(id string) error {
 }
 
 // Continue goes on with the task that ended, with the person's message
-// (pilot.Runner.Continue): the same task in the history, its limits
+// (harness.Runner.Continue): the same task in the history, its limits
 // counted anew. Like Start, it needs the key again and claims the phone.
 func (c *Core) Continue(text, key string) error {
 	d, ok := c.device()
@@ -411,11 +411,11 @@ func (c *Core) Continue(text, key string) error {
 		// (AgentState.KeyName).
 		return ErrNoKey
 	case has && s.Running():
-		return pilot.ErrBusy
+		return harness.ErrBusy
 	case !has || !s.Continuable:
-		return pilot.ErrCannotContinue
+		return harness.ErrCannotContinue
 	case strings.TrimSpace(text) == "" && len(s.Pending) == 0:
-		return pilot.ErrEmpty
+		return harness.ErrEmpty
 	}
 	if cl := c.opt.Claims; cl != nil {
 		ctx, cancel := context.WithTimeout(c.ctx, claimWait)

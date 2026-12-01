@@ -19,8 +19,8 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -122,7 +122,7 @@ type Options struct {
 	// person's feedback carries, and the one whoever fixes a broken live
 	// picture goes on. nil writes nothing, as before.
 	Log *slog.Logger
-	// Pilot runs Ask Automan, Automan's own agent (a *pilot.Runner): the box
+	// Pilot runs Ask Automan, Automan's own agent (a *harness.Runner): the box
 	// at the top of Tasks and its part of Settings › Agents. nil leaves
 	// them out.
 	Pilot Pilot
@@ -133,20 +133,20 @@ type Options struct {
 }
 
 // Pilot runs Automan's own agent, one task a phone at a time, as
-// pilot.Runner does. The client calls it on the main thread: each call
+// harness.Runner does. The client calls it on the main thread: each call
 // returns at once.
 type Pilot interface {
-	Start(cfg pilot.Config, device, task string) error
+	Start(cfg harness.Config, device, task string) error
 	// StartWith starts a task with what goes with it: a question about
-	// the screen the phone shows (pilot.Extra.Screen).
-	StartWith(cfg pilot.Config, device, task string, x pilot.Extra) error
+	// the screen the phone shows (harness.Extra.Screen).
+	StartWith(cfg harness.Config, device, task string, x harness.Extra) error
 	Stop(device string)
 	StopAll()
-	Status(device string) (pilot.Status, bool)
+	Status(device string) (harness.Status, bool)
 	Dismiss(device string)
 	// Steer, Edit and Withdraw are the person's messages to the task while
-	// it runs; Continue goes on with the task that ended (pilot.Runner).
-	Steer(device, text string) (pilot.Message, error)
+	// it runs; Continue goes on with the task that ended (harness.Runner).
+	Steer(device, text string) (harness.Message, error)
 	Edit(device, id, text string) error
 	Withdraw(device, id string) error
 	Continue(device, text string) error
@@ -155,31 +155,31 @@ type Pilot interface {
 	// the runner keeps none).
 	Keep(device string, i int) error
 	Drop(device string, i int) error
-	Memories() *pilot.Memories
+	Memories() *harness.Memories
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
-// pilot.Runner.Check does: one tiny request with one tool. Check blocks;
+// harness.Runner.Check does: one tiny request with one tool. Check blocks;
 // the client calls it off the main thread.
 type PilotChecker interface {
-	Check(ctx context.Context, cfg pilot.Config) llm.CheckResult
+	Check(ctx context.Context, cfg harness.Config) llm.CheckResult
 }
 
 // PilotUsage is a Pilot that counts the tokens its model used, as
-// pilot.Runner.Usage does: by day, service and model, newest first.
+// harness.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {
 	Usage(since string) []llm.UsageRow
 }
 
 // PilotQuoting is a Pilot that continues a task with passages of Automan's
-// reply the person quoted, as pilot.Runner.ContinueQuoting does; text may
+// reply the person quoted, as harness.Runner.ContinueQuoting does; text may
 // be empty when quotes are not. Without it, the reply on an ended task
 // offers no Quote.
 type PilotQuoting interface {
 	ContinueQuoting(device, text string, quotes []string) error
 }
 
-var _ PilotQuoting = (*pilot.Runner)(nil)
+var _ PilotQuoting = (*harness.Runner)(nil)
 
 // Settings are what the Settings screen changes.
 type Settings struct {
@@ -239,9 +239,9 @@ type Settings struct {
 	// PilotService is the service Automan's own agent reaches its model
 	// through (llm.Services, by ID). Each service keeps its own model
 	// and address in PilotModels and PilotURLs, so switching back finds
-	// them; empty ones are the service's defaults (pilot.Config.Normalize).
+	// them; empty ones are the service's defaults (harness.Config.Normalize).
 	// The API keys are in the system's keychain (secret.ModelKeyAccount of
-	// pilot.Config.KeyName), never here.
+	// harness.Config.KeyName), never here.
 	PilotService string
 	PilotModels  map[string]string `json:",omitempty"`
 	PilotURLs    map[string]string `json:",omitempty"`
@@ -255,15 +255,15 @@ type Settings struct {
 	PilotNoMemory bool
 }
 
-// PilotConfig is the pilot.Config of the settings.
-func (s Settings) PilotConfig() pilot.Config {
+// PilotConfig is the harness.Config of the settings.
+func (s Settings) PilotConfig() harness.Config {
 	svc := s.PilotService
 	if _, ok := llm.ServiceByID(svc); !ok {
 		// A service this version does not offer (one a later version
 		// added, or one it dropped): the default one.
 		svc = llm.Anthropic
 	}
-	cfg := pilot.Config{
+	cfg := harness.Config{
 		Service: svc, Model: s.PilotModels[svc], BaseURL: s.PilotURLs[svc],
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
 		NoMemory: s.PilotNoMemory,
@@ -326,7 +326,7 @@ func DefaultSettings() Settings {
 		StopADBOnQuit: true,
 		AskAutoman:    true,
 		PilotService:  llm.Anthropic,
-		PilotMaxSteps: pilot.DefaultMaxSteps, PilotMaxMinutes: int(pilot.DefaultMaxTime / time.Minute), PilotMaxCost: pilot.DefaultMaxCost,
+		PilotMaxSteps: harness.DefaultMaxSteps, PilotMaxMinutes: int(harness.DefaultMaxTime / time.Minute), PilotMaxCost: harness.DefaultMaxCost,
 	}
 }
 

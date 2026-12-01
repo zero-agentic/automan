@@ -15,8 +15,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -47,7 +47,7 @@ type askState struct {
 	focusNext bool
 
 	// keys says which services have an API key saved, by the name it is
-	// saved under (pilot.Config.KeyName), once looked up off the main
+	// saved under (harness.Config.KeyName), once looked up off the main
 	// thread.
 	keys     map[string]bool
 	checking map[string]bool
@@ -92,7 +92,7 @@ const (
 
 // modelName is a model as the person reads it: the name its service
 // gives it, or its ID.
-func modelName(cfg pilot.Config) string {
+func modelName(cfg harness.Config) string {
 	if svc, ok := llm.ServiceByID(cfg.Service); ok {
 		for _, m := range svc.Models {
 			if m.ID == cfg.Model {
@@ -105,7 +105,7 @@ func modelName(cfg pilot.Config) string {
 
 // modelLine is the model of the box: its name, and its service's unless
 // the service is Anthropic's or one the person typed.
-func modelLine(cfg pilot.Config) string {
+func modelLine(cfg harness.Config) string {
 	svc, ok := llm.ServiceByID(cfg.Service)
 	if !ok || svc.Custom || svc.ID == llm.Anthropic || cfg.Model == "" {
 		return modelName(cfg)
@@ -129,7 +129,7 @@ func serviceLabel(s llm.Service) string {
 }
 
 // askKey reports whether an API key is saved under a name
-// (pilot.Config.KeyName), and whether that is known yet: the keychain is
+// (harness.Config.KeyName), and whether that is known yet: the keychain is
 // asked once, off the main thread.
 func (a *app) askKey(name string) (has, known bool) {
 	st := &a.ask
@@ -322,14 +322,14 @@ func (a *app) askStart(id string, screen bool) {
 	if screen && strings.TrimSpace(task) == "" {
 		task = locales.AskScreenDefault()
 	}
-	err := a.opt.Pilot.StartWith(a.settings.PilotConfig(), id, task, pilot.Extra{Screen: screen})
+	err := a.opt.Pilot.StartWith(a.settings.PilotConfig(), id, task, harness.Extra{Screen: screen})
 	switch {
 	case err == nil:
 		st.draft, st.err, st.errFor = "", "", ""
 		st.gen++
 		st.dropQuotes(id)
-	case errors.Is(err, pilot.ErrNoTask):
-	case errors.Is(err, pilot.ErrNoModel):
+	case errors.Is(err, harness.ErrNoTask):
+	case errors.Is(err, harness.ErrNoModel):
 		a.openAskSettings()
 	default:
 		st.err, st.errFor = locales.AskErrStart(err.Error()), id
@@ -337,7 +337,7 @@ func (a *app) askStart(id string, screen bool) {
 }
 
 // askRunning is the box while Automan works: how far it is, and Stop.
-func (a *app) askRunning(c *mg.Context, s pilot.Status) {
+func (a *app) askRunning(c *mg.Context, s harness.Status) {
 	p := pal(c)
 	c.After(time.Second)
 	mg.Column(c).Gap(2).Children(func() {
@@ -361,7 +361,7 @@ func (a *app) askRunning(c *mg.Context, s pilot.Status) {
 
 // askPending is the person's messages Automan has not read yet, each with
 // Edit and Withdraw.
-func (a *app) askPending(c *mg.Context, s pilot.Status) {
+func (a *app) askPending(c *mg.Context, s harness.Status) {
 	p := pal(c)
 	st := &a.ask
 	for _, m := range s.Pending {
@@ -450,11 +450,11 @@ func (a *app) askSteer(device string) {
 	case err == nil:
 		st.steer, st.msgErr = "", ""
 		st.mgen++
-	case errors.Is(err, pilot.ErrNotRunning):
+	case errors.Is(err, harness.ErrNotRunning):
 		// The task ended meanwhile: the words wait in Continue's field.
 		st.next, st.steer, st.msgErr = st.steer, "", ""
 		st.mgen++
-	case errors.Is(err, pilot.ErrEmpty):
+	case errors.Is(err, harness.ErrEmpty):
 	default:
 		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
 	}
@@ -472,9 +472,9 @@ func (a *app) askEdit(device, id, text string) {
 	st.editID, st.edit = "", ""
 	st.mgen++
 	switch {
-	case err == nil, errors.Is(err, pilot.ErrNoMessage):
+	case err == nil, errors.Is(err, harness.ErrNoMessage):
 		st.msgErr = ""
-	case errors.Is(err, pilot.ErrRead):
+	case errors.Is(err, harness.ErrRead):
 		st.msgErr, st.msgFor = locales.AskRead(), device
 	default:
 		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
@@ -503,10 +503,10 @@ func (a *app) askContinue(device string) {
 
 // askEnded says how Automan's last task on the phone ended, until the
 // person dismisses it or starts another.
-func (a *app) askEnded(c *mg.Context, s pilot.Status) {
+func (a *app) askEnded(c *mg.Context, s harness.Status) {
 	p := pal(c)
 	title, reason := pilotEnd(s)
-	if (s.End == pilot.NoKey || s.End == pilot.BadKey) && !s.Ended.Equal(a.ask.rechecked) {
+	if (s.End == harness.NoKey || s.End == harness.BadKey) && !s.Ended.Equal(a.ask.rechecked) {
 		// The key may have changed since: ask the keychain again, once.
 		a.ask.rechecked = s.Ended
 		a.forgetKey(s.Config.KeyName())
@@ -514,9 +514,9 @@ func (a *app) askEnded(c *mg.Context, s pilot.Status) {
 	mg.Column(c).Padding(sp3).Radius(rControl).Background(p.bg2).Gap(sp1).Role(mg.RoleStatus).Children(func() {
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 			switch s.End {
-			case pilot.Done:
+			case harness.Done:
 				mg.Icon(c, icCheck).FontSize(iconBody).TextColor(p.green)
-			case pilot.Stopped:
+			case harness.Stopped:
 				dot(c, p.ink3, false)
 			default:
 				dot(c, p.amberDot, false)
@@ -556,22 +556,22 @@ func (a *app) askEnded(c *mg.Context, s pilot.Status) {
 // ended, for Continue: a reply the model wrote (Done, Failed), not
 // Automan's own words about a limit or an error, on a task that can go on,
 // with a runner that takes quotes (PilotQuoting).
-func (a *app) quotable(s pilot.Status) bool {
+func (a *app) quotable(s harness.Status) bool {
 	if _, ok := a.opt.Pilot.(PilotQuoting); !ok || !s.Continuable || strings.TrimSpace(s.Summary) == "" {
 		return false
 	}
-	return s.End == pilot.Done || s.End == pilot.Failed
+	return s.End == harness.Done || s.End == harness.Failed
 }
 
 // quoteKey tells an ended task's reply from another: the task's start
 // and its end, which Continue moves.
-func quoteKey(s pilot.Status) string {
+func quoteKey(s harness.Status) string {
 	return fmt.Sprintf("%d/%d", s.Started.UnixNano(), s.Ended.UnixNano())
 }
 
 // askQuotes are the passages the person quoted of the reply on the ended
 // task s, nil when none.
-func (a *app) askQuotes(s pilot.Status) []string {
+func (a *app) askQuotes(s harness.Status) []string {
 	if q := a.ask.quoted; q.device == s.Device && q.task == quoteKey(s) && a.quotable(s) {
 		return q.quotes
 	}
@@ -589,7 +589,7 @@ func (st *askState) dropQuotes(device string) {
 // select and quote for Continue: its menu has Quote, which needs a
 // selection, before Copy and Select All. Quote again adds another passage,
 // as long as it is not quoted already.
-func (a *app) askReply(c *mg.Context, s pilot.Status, reply string) {
+func (a *app) askReply(c *mg.Context, s harness.Status, reply string) {
 	box := mg.Column(c.Key("ask-reply")).Selectable()
 	box.ContextMenu(func(m *mg.Menu) {
 		q := selectedQuote(box.SelectedTexts())
@@ -621,7 +621,7 @@ func selectedQuote(parts []mg.SelectedText) string {
 // addQuote adds a passage of the reply on the ended task s to the quotes
 // for Continue, unless it is there already. Quotes of another reply make
 // way for it.
-func (a *app) addQuote(s pilot.Status, q string) {
+func (a *app) addQuote(s harness.Status, q string) {
 	st := &a.ask
 	if k := quoteKey(s); st.quoted.device != s.Device || st.quoted.task != k {
 		st.quoted = askQuoted{device: s.Device, task: k}
@@ -634,7 +634,7 @@ func (a *app) addQuote(s pilot.Status, q string) {
 
 // askQuoteList is the passages of Automan's reply quoted for Continue, above
 // its field, each with a button that takes it out.
-func (a *app) askQuoteList(c *mg.Context, s pilot.Status) {
+func (a *app) askQuoteList(c *mg.Context, s harness.Status) {
 	qs := a.askQuotes(s)
 	if len(qs) == 0 {
 		return
@@ -686,7 +686,7 @@ func (a *app) askSetup(c *mg.Context) {
 }
 
 // usageText is how much a task did and used: "12 steps · US$0.18 · 2 min".
-func usageText(s pilot.Status, now time.Time) string {
+func usageText(s harness.Status, now time.Time) string {
 	parts := []string{locales.AskSteps(s.Steps)}
 	switch {
 	case s.Priced:
@@ -699,7 +699,7 @@ func usageText(s pilot.Status, now time.Time) string {
 
 // limitText is a task's cost limit: in dollars, or in tokens for a model
 // whose prices Automan does not know.
-func limitText(cfg pilot.Config) string {
+func limitText(cfg harness.Config) string {
 	if !cfg.Priced() {
 		return locales.AskTokens(int(cfg.TokenLimit()))
 	}
@@ -710,40 +710,40 @@ func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v
 
 // pilotEnd is how a task of Automan's own agent ended, in the language
 // shown: a title ("Stopped") and, when there is more to say, why.
-func pilotEnd(s pilot.Status) (title, reason string) {
+func pilotEnd(s harness.Status) (title, reason string) {
 	return pilotEndIn(locales.In(i18n.Locale()), s)
 }
 
-func pilotEndIn(m locales.Messages, s pilot.Status) (title, reason string) {
+func pilotEndIn(m locales.Messages, s harness.Status) (title, reason string) {
 	switch s.End {
-	case pilot.Done:
+	case harness.Done:
 		return m.AskEndDone(), s.Summary
-	case pilot.Stopped:
+	case harness.Stopped:
 		return m.AskEndStopped(), ""
-	case pilot.StepLimit:
+	case harness.StepLimit:
 		return m.AskEndStopped(), m.AskLimitSteps(s.Config.MaxSteps)
-	case pilot.TimeLimit:
+	case harness.TimeLimit:
 		return m.AskEndStopped(), m.AskLimitTime(int(s.Config.MaxTime / time.Minute))
-	case pilot.CostLimit:
+	case harness.CostLimit:
 		if s.Priced {
 			return m.AskEndStopped(), m.AskLimitCost(m.AskDollars(strconv.FormatFloat(s.Config.MaxCost, 'f', 2, 64)))
 		}
 		return m.AskEndStopped(), m.AskLimitTokens(int(s.Config.TokenLimit()))
-	case pilot.Refused:
+	case harness.Refused:
 		return m.AskEndFailed(), m.AskRefused()
-	case pilot.NoKey:
+	case harness.NoKey:
 		return m.AskEndNotStarted(), m.AskNoKey()
-	case pilot.BadKey:
+	case harness.BadKey:
 		return m.AskEndNotStarted(), m.AskBadKey()
-	case pilot.Cancelled:
+	case harness.Cancelled:
 		return m.AskEndStopped(), m.AskCancelled(s.By)
 	}
 	return m.AskEndFailed(), s.Summary
 }
 
 // DescribePilot is the line Automan's own agent leaves in Activity for a
-// task it ends itself, in the app's language (pilot.Options.Describe).
-func DescribePilot(s pilot.Status) string {
+// task it ends itself, in the app's language (harness.Options.Describe).
+func DescribePilot(s harness.Status) string {
 	m := locales.In(i18n.Locale())
 	title, reason := pilotEndIn(m, s)
 	if reason == "" {
@@ -802,7 +802,7 @@ func (a *app) askSettings(c *mg.Context) {
 	})
 }
 
-func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
+func (a *app) askKeyRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
 	p := pal(c)
 	st := &a.ask
 	store := a.secrets()
@@ -862,7 +862,7 @@ func keyKeep() string {
 }
 
 // saveKey saves an API key in the keychain under a name
-// (pilot.Config.KeyName), off the main thread, then checks the model with
+// (harness.Config.KeyName), off the main thread, then checks the model with
 // it. The key leaves the client's state at once and is never read back.
 func (a *app) saveKey(name, key string) {
 	st := &a.ask
@@ -902,7 +902,7 @@ func (a *app) removeKey(name string) {
 	}()
 }
 
-func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
+func (a *app) askModelRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
 	st := &a.ask
 	s := &a.settings
 	set := func(v string) {
@@ -960,7 +960,7 @@ func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
 	})
 }
 
-func (a *app) askURLRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
+func (a *app) askURLRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
 	st := &a.ask
 	s := &a.settings
 	var desc string
@@ -997,7 +997,7 @@ func (a *app) askURLRow(c *mg.Context, cfg pilot.Config, svc llm.Service) {
 }
 
 // checkSig names the model a check is of.
-func checkSig(cfg pilot.Config) string {
+func checkSig(cfg harness.Config) string {
 	return cfg.Service + "\n" + cfg.BaseURL + "\n" + cfg.Model
 }
 
@@ -1007,7 +1007,7 @@ const checkWait = 90 * time.Second
 
 // runCheck checks the model of cfg off the main thread (PilotChecker),
 // as each key, model or address is saved.
-func (a *app) runCheck(cfg pilot.Config) {
+func (a *app) runCheck(cfg harness.Config) {
 	ck, ok := a.opt.Pilot.(PilotChecker)
 	if !ok {
 		return
@@ -1034,7 +1034,7 @@ func (a *app) runCheck(cfg pilot.Config) {
 
 // askCheckRow checks the model now, and says how the last check of it
 // went.
-func (a *app) askCheckRow(c *mg.Context, cfg pilot.Config) {
+func (a *app) askCheckRow(c *mg.Context, cfg harness.Config) {
 	if _, ok := a.opt.Pilot.(PilotChecker); !ok {
 		return
 	}
@@ -1260,7 +1260,7 @@ func usageWho(r llm.UsageRow) string {
 	if who == "" {
 		who = r.Service
 	}
-	return who + " · " + modelName(pilot.Config{Service: r.Service, Model: r.Model})
+	return who + " · " + modelName(harness.Config{Service: r.Service, Model: r.Model})
 }
 
 // askValueRow is a setting with its value and Change.
@@ -1316,7 +1316,7 @@ var (
 	costChoices   = []float64{0.5, 1, 2, 5, 10}
 )
 
-func (a *app) askLimitRows(c *mg.Context, cfg pilot.Config) {
+func (a *app) askLimitRows(c *mg.Context, cfg harness.Config) {
 	s := &a.settings
 	limitRow(c, "ask-steps", locales.SettingsAskSteps(), locales.SettingsAskStepsDesc(), false,
 		stepChoices, cfg.MaxSteps, func(v int) string { return locales.AskSteps(v) },

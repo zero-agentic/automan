@@ -565,7 +565,7 @@ class SettingsActivity : Activity() {
         }
     }
 
-    /** The cost limit as the person reads it: dollars, or tokens for a model without prices (pilot.Config.TokenLimit). */
+    /** The cost limit as the person reads it: dollars, or tokens for a model without prices (harness.Config.TokenLimit). */
     private fun costLabel(v: Double): String = Words.limit(resources, settings.priced(), v, (v * 1_000_000).toLong())
 
     // When Automan asks.

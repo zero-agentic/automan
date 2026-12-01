@@ -3,10 +3,10 @@ package standalone
 import (
 	"errors"
 
-	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
-// The notes the person keeps for Automan on this phone (pilot.Memories):
+// The notes the person keeps for Automan on this phone (harness.Memories):
 // memory.json in DataDir, never shared with the computer or another
 // phone. Tasks read them unless StartRequest.NoMemory, and the person
 // keeps or drops each note a task suggests (AgentState.Suggested).
@@ -14,7 +14,7 @@ import (
 // MemoryState is a note as the screens show it.
 type MemoryState struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind"` // pilot.Said or pilot.Learned
+	Kind string `json:"kind"` // harness.Said or harness.Learned
 	Text string `json:"text"`
 	App  string `json:"app,omitempty"` // for learned: the app it is about
 	// CreatedMS and UpdatedMS are Unix milliseconds; UpdatedMS is 0 for a
@@ -34,31 +34,31 @@ type SuggestionState struct {
 
 // The codes of the notes' errors.
 const (
-	CodeMemorySensitive = "memory_sensitive" // pilot.ErrSensitive
-	CodeMemoryLong      = "memory_long"      // pilot.ErrMemoryLong: more than pilot.MaxMemoryChars
-	CodeMemoryFull      = "memory_full"      // pilot.ErrMemoryFull: pilot.MaxMemories already
-	CodeMemoryEmpty     = "memory_empty"     // pilot.ErrMemoryEmpty
-	CodeMemoryGone      = "memory_gone"      // pilot.ErrMemoryGone: no such note, or decided already
+	CodeMemorySensitive = "memory_sensitive" // harness.ErrSensitive
+	CodeMemoryLong      = "memory_long"      // harness.ErrMemoryLong: more than harness.MaxMemoryChars
+	CodeMemoryFull      = "memory_full"      // harness.ErrMemoryFull: harness.MaxMemories already
+	CodeMemoryEmpty     = "memory_empty"     // harness.ErrMemoryEmpty
+	CodeMemoryGone      = "memory_gone"      // harness.ErrMemoryGone: no such note, or decided already
 )
 
 // MemoryCode is the code of a notes command's error, or "".
 func MemoryCode(err error) string {
 	switch {
-	case errors.Is(err, pilot.ErrSensitive):
+	case errors.Is(err, harness.ErrSensitive):
 		return CodeMemorySensitive
-	case errors.Is(err, pilot.ErrMemoryLong):
+	case errors.Is(err, harness.ErrMemoryLong):
 		return CodeMemoryLong
-	case errors.Is(err, pilot.ErrMemoryFull):
+	case errors.Is(err, harness.ErrMemoryFull):
 		return CodeMemoryFull
-	case errors.Is(err, pilot.ErrMemoryEmpty):
+	case errors.Is(err, harness.ErrMemoryEmpty):
 		return CodeMemoryEmpty
-	case errors.Is(err, pilot.ErrMemoryGone):
+	case errors.Is(err, harness.ErrMemoryGone):
 		return CodeMemoryGone
 	}
 	return ""
 }
 
-func suggestionStates(list []pilot.Suggestion) []SuggestionState {
+func suggestionStates(list []harness.Suggestion) []SuggestionState {
 	if len(list) == 0 {
 		return nil
 	}
@@ -85,7 +85,7 @@ func (c *Core) Memories() []MemoryState {
 
 // AddMemory keeps a note the person wrote.
 func (c *Core) AddMemory(text string) error {
-	_, err := c.mem.Add(pilot.Said, text, "")
+	_, err := c.mem.Add(harness.Said, text, "")
 	return err
 }
 
@@ -103,7 +103,7 @@ func (c *Core) DeleteAllMemories() error { return c.mem.DeleteAll() }
 func (c *Core) Keep(i int) error {
 	d, ok := c.device()
 	if !ok {
-		return pilot.ErrMemoryGone
+		return harness.ErrMemoryGone
 	}
 	return c.pilot.Keep(d.Info.ID, i)
 }
@@ -112,7 +112,7 @@ func (c *Core) Keep(i int) error {
 func (c *Core) Drop(i int) error {
 	d, ok := c.device()
 	if !ok {
-		return pilot.ErrMemoryGone
+		return harness.ErrMemoryGone
 	}
 	return c.pilot.Drop(d.Info.ID, i)
 }

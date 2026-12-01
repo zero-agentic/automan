@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"crypto/rand"
@@ -75,11 +75,11 @@ const (
 
 // Errors of the notes.
 var (
-	ErrMemoryEmpty = errors.New("pilot: the note is empty")
-	ErrMemoryLong  = fmt.Errorf("pilot: a note has at most %d characters", MaxMemoryChars)
-	ErrMemoryFull  = fmt.Errorf("pilot: Automan keeps at most %d notes", MaxMemories)
-	ErrSensitive   = errors.New("pilot: notes never hold passwords, codes, card, account, ID or phone numbers, email or street addresses")
-	ErrMemoryGone  = errors.New("pilot: no such note")
+	ErrMemoryEmpty = errors.New("harness: the note is empty")
+	ErrMemoryLong  = fmt.Errorf("harness: a note has at most %d characters", MaxMemoryChars)
+	ErrMemoryFull  = fmt.Errorf("harness: Automan keeps at most %d notes", MaxMemories)
+	ErrSensitive   = errors.New("harness: notes never hold passwords, codes, card, account, ID or phone numbers, email or street addresses")
+	ErrMemoryGone  = errors.New("harness: no such note")
 )
 
 // Memories are the person's notes, in a file of their own (memory.json in
@@ -108,7 +108,7 @@ func OpenMemories(path string) (*Memories, error) {
 	}
 	var f memoryFile
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("pilot: %s: %w", path, err)
+		return nil, fmt.Errorf("harness: %s: %w", path, err)
 	}
 	m.items = f.Memories
 	return m, nil

@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"encoding/json"

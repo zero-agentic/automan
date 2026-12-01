@@ -13,8 +13,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -25,39 +25,39 @@ type fakePilot struct {
 	mu      sync.Mutex
 	started []fakeStart
 	stopped []string
-	status  map[string]pilot.Status
+	status  map[string]harness.Status
 	seq     int
 	cont    []string   // the texts Continue was given
 	quotes  [][]string // the quotes it was given with each of them
-	mem     *pilot.Memories
+	mem     *harness.Memories
 }
 
 type fakeStart struct {
-	cfg          pilot.Config
+	cfg          harness.Config
 	device, task string
-	extra        pilot.Extra
+	extra        harness.Extra
 }
 
 func newFakePilot() *fakePilot {
-	mem, _ := pilot.OpenMemories("")
-	return &fakePilot{status: map[string]pilot.Status{}, mem: mem}
+	mem, _ := harness.OpenMemories("")
+	return &fakePilot{status: map[string]harness.Status{}, mem: mem}
 }
 
-func (f *fakePilot) Memories() *pilot.Memories { return f.mem }
+func (f *fakePilot) Memories() *harness.Memories { return f.mem }
 
 func (f *fakePilot) Keep(device string, i int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
-		return pilot.ErrMemoryGone
+		return harness.ErrMemoryGone
 	}
 	sg := s.Suggested[i]
 	m, err := f.mem.Add(sg.Kind, sg.Text, sg.App)
 	if err != nil {
 		return err
 	}
-	s.Suggested = append([]pilot.Suggestion(nil), s.Suggested...)
+	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Kept = &m
 	f.status[device] = s
 	return nil
@@ -68,26 +68,26 @@ func (f *fakePilot) Drop(device string, i int) error {
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
-		return pilot.ErrMemoryGone
+		return harness.ErrMemoryGone
 	}
-	s.Suggested = append([]pilot.Suggestion(nil), s.Suggested...)
+	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Dropped = true
 	f.status[device] = s
 	return nil
 }
 
-func (f *fakePilot) Start(cfg pilot.Config, device, task string) error {
-	return f.StartWith(cfg, device, task, pilot.Extra{})
+func (f *fakePilot) Start(cfg harness.Config, device, task string) error {
+	return f.StartWith(cfg, device, task, harness.Extra{})
 }
 
-func (f *fakePilot) StartWith(cfg pilot.Config, device, task string, x pilot.Extra) error {
+func (f *fakePilot) StartWith(cfg harness.Config, device, task string, x harness.Extra) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if strings.TrimSpace(task) == "" {
-		return pilot.ErrNoTask
+		return harness.ErrNoTask
 	}
 	f.started = append(f.started, fakeStart{cfg, device, task, x})
-	f.status[device] = pilot.Status{Device: device, Task: task, Config: cfg, Started: time.Now(), Steps: 3,
+	f.status[device] = harness.Status{Device: device, Task: task, Config: cfg, Started: time.Now(), Steps: 3,
 		Cost: 0.12, Priced: true}
 	return nil
 }
@@ -97,7 +97,7 @@ func (f *fakePilot) Stop(device string) {
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
-		s.Ended, s.End, s.Continuable = time.Now(), pilot.Stopped, true
+		s.Ended, s.End, s.Continuable = time.Now(), harness.Stopped, true
 		f.status[device] = s
 	}
 }
@@ -114,7 +114,7 @@ func (f *fakePilot) StopAll() {
 	}
 }
 
-func (f *fakePilot) Status(device string) (pilot.Status, bool) {
+func (f *fakePilot) Status(device string) (harness.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
@@ -129,15 +129,15 @@ func (f *fakePilot) Dismiss(device string) {
 	}
 }
 
-func (f *fakePilot) Steer(device, text string) (pilot.Message, error) {
+func (f *fakePilot) Steer(device, text string) (harness.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
 	if !ok || !s.Running() {
-		return pilot.Message{}, pilot.ErrNotRunning
+		return harness.Message{}, harness.ErrNotRunning
 	}
 	f.seq++
-	m := pilot.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
+	m := harness.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
 	s.Pending = append(slices.Clone(s.Pending), m)
 	f.status[device] = s
 	return m, nil
@@ -159,7 +159,7 @@ func (f *fakePilot) Edit(device, id, text string) error {
 			return nil
 		}
 	}
-	return pilot.ErrRead
+	return harness.ErrRead
 }
 
 func (f *fakePilot) Withdraw(device, id string) error { return f.Edit(device, id, "") }
@@ -173,7 +173,7 @@ func (f *fakePilot) ContinueQuoting(device, text string, quotes []string) error 
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
 	if !ok || !s.Continuable {
-		return pilot.ErrCannotContinue
+		return harness.ErrCannotContinue
 	}
 	f.cont = append(f.cont, text)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
@@ -184,7 +184,7 @@ func (f *fakePilot) ContinueQuoting(device, text string, quotes []string) error 
 }
 
 // end ends the phone's task as the model does, with summary as its reply.
-func (f *fakePilot) end(device string, end pilot.End, summary string) {
+func (f *fakePilot) end(device string, end harness.End, summary string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -323,7 +323,7 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 	st := fp.started[0]
 	if st.device != id || st.task != "Check the battery level" || st.cfg.Provider != llm.Anthropic ||
-		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != pilot.DefaultMaxTime {
+		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
 	if ta.ask.draft != "" {
@@ -412,19 +412,19 @@ func TestAskAutomanOff(t *testing.T) {
 }
 
 func TestDescribePilot(t *testing.T) {
-	cfg := pilot.Config{MaxSteps: 100, MaxTime: 20 * time.Minute, MaxCost: 2}
+	cfg := harness.Config{MaxSteps: 100, MaxTime: 20 * time.Minute, MaxCost: 2}
 	for _, c := range []struct {
-		s    pilot.Status
+		s    harness.Status
 		want string
 	}{
-		{pilot.Status{End: pilot.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
-		{pilot.Status{End: pilot.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
-		{pilot.Status{End: pilot.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
-		{pilot.Status{End: pilot.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
-		{pilot.Status{End: pilot.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
-		{pilot.Status{End: pilot.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
-		{pilot.Status{End: pilot.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
-		{pilot.Status{End: pilot.Stopped, Config: cfg}, "Stopped"},
+		{harness.Status{End: harness.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
+		{harness.Status{End: harness.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
+		{harness.Status{End: harness.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
+		{harness.Status{End: harness.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
+		{harness.Status{End: harness.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
+		{harness.Status{End: harness.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
+		{harness.Status{End: harness.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
+		{harness.Status{End: harness.Stopped, Config: cfg}, "Stopped"},
 	} {
 		if got := DescribePilot(c.s); got != c.want {
 			t.Errorf("%s: %q, want %q", c.s.End, got, c.want)
@@ -576,7 +576,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
 	const reply = "Battery at 82%, charging. Low Power Mode is off."
-	ended := func(end pilot.End, shown string) {
+	ended := func(end harness.End, shown string) {
 		t.Helper()
 		if err := fp.Start(ta.settings.PilotConfig(), id, "Check the battery level"); err != nil {
 			t.Fatal(err)
@@ -620,7 +620,7 @@ func TestAskAutomanQuote(t *testing.T) {
 		}
 		return out
 	}
-	ended(pilot.Done, reply)
+	ended(harness.Done, reply)
 
 	// Without a selection, Quote is there but cannot be chosen.
 	if m := menuOn(reply); !slices.Equal(m, []string{"Quote", "-", "Copy", "-", "Select All"}) {
@@ -698,7 +698,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	}
 
 	// With words, Continue takes both.
-	fp.end(id, pilot.Done, reply)
+	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	if len(quoted()) != 0 {
 		t.Fatalf("a new reply shows the last one's quotes: %q", quoted())
@@ -724,7 +724,7 @@ func TestAskAutomanQuote(t *testing.T) {
 			t.Fatalf("quoted %q", quoted())
 		}
 	}
-	fp.end(id, pilot.Done, reply)
+	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	selectAndQuote()
 	if err := tt.Click("Dismiss"); err != nil {
@@ -734,12 +734,12 @@ func TestAskAutomanQuote(t *testing.T) {
 	if len(ta.ask.quoted.quotes) != 0 {
 		t.Fatalf("quotes after Dismiss: %q", ta.ask.quoted.quotes)
 	}
-	ended(pilot.Failed, reply)
+	ended(harness.Failed, reply)
 	selectAndQuote()
 	if err := fp.Start(ta.settings.PilotConfig(), id, "Check the storage"); err != nil {
 		t.Fatal(err)
 	}
-	fp.end(id, pilot.Done, reply)
+	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	if len(quoted()) != 0 || len(ta.ask.quoted.quotes) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
@@ -760,11 +760,11 @@ func TestAskAutomanQuote(t *testing.T) {
 
 	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {
-		end   pilot.End
+		end   harness.End
 		shown string
 	}{
-		{pilot.StepLimit, locales.AskLimitSteps(ta.settings.PilotConfig().MaxSteps)},
-		{pilot.Error, reply},
+		{harness.StepLimit, locales.AskLimitSteps(ta.settings.PilotConfig().MaxSteps)},
+		{harness.Error, reply},
 	} {
 		ended(c.end, c.shown)
 		if m := menuOn(c.shown); slices.Contains(m, "Quote") {
@@ -775,7 +775,7 @@ func TestAskAutomanQuote(t *testing.T) {
 
 	// Nor is a reply when the runner takes no quotes.
 	ta.app.opt.Pilot = struct{ Pilot }{fp}
-	ended(pilot.Done, reply)
+	ended(harness.Done, reply)
 	if m := menuOn(reply); slices.Contains(m, "Quote") {
 		t.Errorf("menu %q without PilotQuoting", m)
 	}
@@ -829,15 +829,15 @@ func TestQuotedStep(t *testing.T) {
 }
 
 // checkingPilot is fakePilot that checks models and counts usage, as
-// pilot.Runner does.
+// harness.Runner does.
 type checkingPilot struct {
 	*fakePilot
 	mu      sync.Mutex
-	checked []pilot.Config
+	checked []harness.Config
 	rows    []llm.UsageRow
 }
 
-func (f *checkingPilot) Check(_ context.Context, cfg pilot.Config) llm.CheckResult {
+func (f *checkingPilot) Check(_ context.Context, cfg harness.Config) llm.CheckResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, cfg)
@@ -859,10 +859,10 @@ func (f *checkingPilot) Usage(since string) []llm.UsageRow {
 	return out
 }
 
-func (f *checkingPilot) checks() []pilot.Config {
+func (f *checkingPilot) checks() []harness.Config {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]pilot.Config(nil), f.checked...)
+	return append([]harness.Config(nil), f.checked...)
 }
 
 func TestAskAutomanServices(t *testing.T) {

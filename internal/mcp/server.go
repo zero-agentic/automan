@@ -123,7 +123,7 @@ func (s *Server) Serve(ctx context.Context, t sdk.Transport) error {
 	return err
 }
 
-// BuiltinName is the name of Automan's own agent (internal/pilot). No MCP
+// BuiltinName is the name of Automan's own agent (internal/harness). No MCP
 // client gets it (DisplayName).
 const BuiltinName = "Automan"
 

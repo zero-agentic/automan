@@ -8,7 +8,7 @@ import org.json.JSONObject
  * The services that run the model of Automan on the phone, as desktop
  * Automan offers them (internal/llm/services.go). The list is the core's,
  * written into assets/model_services.json by `go generate ./internal/llm`;
- * the pilot package's tests fail when the file is out of date.
+ * the llm package's TestServicesFiles fails when the file is out of date.
  */
 object ModelServices {
 
@@ -33,11 +33,11 @@ object ModelServices {
         /** The name the key of this service is saved under in Secrets (llm.KeyName). */
         val keyName: String get() = if (custom) api else id
 
-        /** The model a task uses when the person chose none (pilot.Config.Normalize). */
+        /** The model a task uses when the person chose none (harness.Config.Normalize). */
         val defaultModel: String
             get() = models.firstOrNull()?.id ?: if (api == TaskSettings.ANTHROPIC && !local) TaskSettings.DEFAULT_MODEL else ""
 
-        /** Whether Automan knows the prices of model here (pilot.Config.Priced). */
+        /** Whether Automan knows the prices of model here (harness.Config.Priced). */
         fun priced(model: String): Boolean = model.isNotEmpty() && priced.any { model.startsWith(it) }
 
         /** A model as the person reads it: its name, or its ID. */

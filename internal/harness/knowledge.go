@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"fmt"
@@ -71,7 +71,7 @@ func (ru *run) remember(c llm.Call) string {
 	case err == ErrSensitive:
 		return refuse("Notes never hold secrets, codes, card, account, ID or phone numbers, email or street addresses.")
 	case err != nil:
-		return "error: invalid_argument\n" + strings.TrimPrefix(err.Error(), "pilot: ") + "."
+		return "error: invalid_argument\n" + strings.TrimPrefix(err.Error(), "harness: ") + "."
 	}
 	if blocked := ru.r.opt.Blocked; blocked != nil && (blocked(ru.app) || app != "" && blocked(screen.App{Name: app})) {
 		return refuse("The app is one the person blocked: nothing from it is kept.")

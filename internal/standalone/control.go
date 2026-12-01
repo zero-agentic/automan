@@ -11,8 +11,8 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -124,9 +124,9 @@ type reply struct {
 	Memories *[]MemoryState `json:"memories,omitempty"`
 }
 
-// maxLine bounds a command: pilot.MaxImages pictures in base64, and room
+// maxLine bounds a command: harness.MaxImages pictures in base64, and room
 // for the rest.
-const maxLine = pilot.MaxImages*pilot.MaxImageBytes*4/3 + 1<<20
+const maxLine = harness.MaxImages*harness.MaxImageBytes*4/3 + 1<<20
 
 // historyWait bounds a history command, which reads the database.
 const historyWait = 10 * time.Second
@@ -146,7 +146,7 @@ const (
 	CodeRead           = "read"            // the model read it already: it can no longer change
 	CodeNoMessage      = "no_message"      // no such message: withdrawn already
 	CodeCannotContinue = "cannot_continue" // no task that ended can go on
-	CodeShared         = "shared"          // pilot.ErrExtra: what was shared is too large or not a picture
+	CodeShared         = "shared"          // harness.ErrExtra: what was shared is too large or not a picture
 )
 
 // Code is the code of a control command's error, or "" for one the
@@ -162,27 +162,27 @@ func codeOf(err error) string {
 		return CodeNoDevice
 	case errors.Is(err, ErrNoKey):
 		return CodeNoKey
-	case errors.Is(err, pilot.ErrNoModel):
+	case errors.Is(err, harness.ErrNoModel):
 		return CodeNoModel
-	case errors.Is(err, pilot.ErrNoTask):
+	case errors.Is(err, harness.ErrNoTask):
 		return CodeNoTask
-	case errors.Is(err, pilot.ErrBusy):
+	case errors.Is(err, harness.ErrBusy):
 		return CodeBusy
 	case errors.Is(err, ErrComputer):
 		return CodeComputer
-	case errors.Is(err, pilot.ErrExtra):
+	case errors.Is(err, harness.ErrExtra):
 		return CodeShared
 	case errors.Is(err, ErrGone):
 		return CodeGone
-	case errors.Is(err, pilot.ErrEmpty):
+	case errors.Is(err, harness.ErrEmpty):
 		return CodeEmpty
-	case errors.Is(err, pilot.ErrNotRunning):
+	case errors.Is(err, harness.ErrNotRunning):
 		return CodeNotRunning
-	case errors.Is(err, pilot.ErrRead):
+	case errors.Is(err, harness.ErrRead):
 		return CodeRead
-	case errors.Is(err, pilot.ErrNoMessage):
+	case errors.Is(err, harness.ErrNoMessage):
 		return CodeNoMessage
-	case errors.Is(err, pilot.ErrCannotContinue):
+	case errors.Is(err, harness.ErrCannotContinue):
 		return CodeCannotContinue
 	case errors.Is(err, ErrNoShell):
 		return CodeNoShell

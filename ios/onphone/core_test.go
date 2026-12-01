@@ -20,7 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/pilot"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/standalone"
@@ -192,7 +192,7 @@ func (p *person) openAutoman(t *testing.T) {
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-type harness struct {
+type rig struct {
 	core   *Core
 	dev    *demo.Device
 	person *person
@@ -202,17 +202,17 @@ type harness struct {
 
 // newHarness starts a core on a demo iPhone, with tune's changes to its
 // options.
-func newHarness(t *testing.T, tune ...func(*Options)) *harness {
+func newHarness(t *testing.T, tune ...func(*Options)) *rig {
 	t.Helper()
 	return newHarnessLog(t, quiet, tune...)
 }
 
 // newHarnessLog is newHarness with the core logging to log.
-func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *harness {
+func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *rig {
 	t.Helper()
 	dev := demo.NewDevice("iphone", "iPhone", driver.IOS)
 	dev.AddApp(policy.IPhoneApp, "Automan")
-	h := &harness{dev: dev, api: &model{}}
+	h := &rig{dev: dev, api: &model{}}
 	srv := httptest.NewServer(h.api)
 	h.url = srv.URL
 	o := Options{
@@ -221,7 +221,7 @@ func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *harn
 		Version: "test",
 		Gateway: gateway.Options{SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
 			MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: pilot.Options{HTTPClient: srv.Client()},
+		Pilot: harness.Options{HTTPClient: srv.Client()},
 		Log:   log,
 	}
 	for _, f := range tune {
@@ -264,7 +264,7 @@ type out struct {
 	Memories []standalone.MemoryState `json:"memories"`
 }
 
-func (h *harness) do(t *testing.T, req map[string]any) out {
+func (h *rig) do(t *testing.T, req map[string]any) out {
 	t.Helper()
 	data, _ := json.Marshal(req)
 	var o out
@@ -275,7 +275,7 @@ func (h *harness) do(t *testing.T, req map[string]any) out {
 }
 
 // until waits through "wait" for a state that passes ok.
-func (h *harness) until(t *testing.T, what string, ok func(standalone.State) bool) standalone.State {
+func (h *rig) until(t *testing.T, what string, ok func(standalone.State) bool) standalone.State {
 	t.Helper()
 	rev := uint64(0)
 	deadline := time.Now().Add(10 * time.Second)

@@ -43,12 +43,12 @@ type AgentInfo struct {
 	Trusted bool
 	// Continue is, for Automan's own agent (Pilot), the id of a task of its
 	// that ended which the session's phone_connect continues: the person
-	// gave the task a new message (pilot.Runner.Continue). The task
+	// gave the task a new message (harness.Runner.Continue). The task
 	// runs again as the same task, in Activity and the history, with its
 	// steps so far; a task the gateway no longer has, or one on another
 	// phone, starts afresh.
 	Continue string
-	// Pilot marks a session of Automan's own agent (internal/pilot): one the
+	// Pilot marks a session of Automan's own agent (internal/harness): one the
 	// person started (Trusted), or one doing a task another agent handed
 	// it, under that agent's name and without Trusted. Only Automan's MCP
 	// server sets it; it lets the session continue a task (Continue) and

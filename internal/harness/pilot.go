@@ -1,4 +1,4 @@
-// Package pilot is Ask Automan: Automan's own agent, which does one task on
+// Package harness is Ask Automan: Automan's own agent, which does one task on
 // one phone with a model the person chose. It is for simple tasks, for
 // people who use no other agent: one task, one phone. What it carries
 // from one task to the next is the person's notes, which they approve and
@@ -13,7 +13,7 @@
 // are; nothing here calls a driver. The session's agent is named Automan
 // (mcp.BuiltinName) and needs no New agent approval: the person started
 // it from Automan's window.
-package pilot
+package harness
 
 import (
 	"context"
@@ -261,28 +261,28 @@ type Message struct {
 
 // Errors of Start.
 var (
-	ErrNoTask  = errors.New("pilot: no task")
-	ErrNoModel = errors.New("pilot: no model")
-	ErrBusy    = errors.New("pilot: Automan is already doing a task on this phone")
-	ErrClosed  = errors.New("pilot: closed")
+	ErrNoTask  = errors.New("harness: no task")
+	ErrNoModel = errors.New("harness: no model")
+	ErrBusy    = errors.New("harness: Automan is already doing a task on this phone")
+	ErrClosed  = errors.New("harness: closed")
 	// ErrNotFound: no task has that ID.
-	ErrNotFound = errors.New("pilot: no such task")
+	ErrNotFound = errors.New("harness: no such task")
 )
 
 // Errors of Steer, Edit, Withdraw and Continue.
 var (
 	// ErrEmpty: the message has no words.
-	ErrEmpty = errors.New("pilot: empty message")
+	ErrEmpty = errors.New("harness: empty message")
 	// ErrNotRunning: Automan does no task on the phone; an ended one takes
 	// Continue.
-	ErrNotRunning = errors.New("pilot: Automan is doing no task on this phone")
+	ErrNotRunning = errors.New("harness: Automan is doing no task on this phone")
 	// ErrRead: the model has read the message, which can no longer change.
-	ErrRead = errors.New("pilot: Automan has already read the message")
+	ErrRead = errors.New("harness: Automan has already read the message")
 	// ErrNoMessage: the task has no such message, or it was withdrawn.
-	ErrNoMessage = errors.New("pilot: no such message")
+	ErrNoMessage = errors.New("harness: no such message")
 	// ErrCannotContinue: the phone has no task that ended which Automan can
 	// carry on (Status.Continuable).
-	ErrCannotContinue = errors.New("pilot: this task cannot be continued")
+	ErrCannotContinue = errors.New("harness: this task cannot be continued")
 )
 
 // Options set up a Runner.

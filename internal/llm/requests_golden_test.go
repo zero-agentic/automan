@@ -20,7 +20,7 @@ import (
 )
 
 // TestRecordedRequests drives conversations (testConv, which sends as the
-// pilot's loop does) against fake servers and compares what the servers
+// the harness's loop does) against fake servers and compares what the servers
 // receive (method, path, headers and body, byte for byte) with the files
 // under testdata/requests. What is sent to a service must not change
 // without a reason. After a change meant to alter
@@ -43,8 +43,8 @@ import (
 //     shortened to its start, its length and a hash of all of it.
 //
 // Nothing else is nondeterministic: the conversations are made below the
-// pilot's Runner, which puts the time in the first message
-// (pilot's TestRecordedRunner records a task through it). Replies are scripted and never a rate limit
+// the harness's Runner, which puts the time in the first message
+// (the harness's TestRecordedRunner records a task through it). Replies are scripted and never a rate limit
 // or a server's error, which post retries after a real wait; there is no
 // seam to shorten that wait, so the retries are not recorded.
 const (

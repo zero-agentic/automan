@@ -94,7 +94,7 @@ enum L {
     /// How an ended task reads: green, grey or amber.
     enum Tone { case done, stopped, failed }
 
-    /// How a task ended (pilot.End): a title, why (which may be empty), and
+    /// How a task ended (harness.End): a title, why (which may be empty), and
     /// its tone.
     static func end(_ a: AgentState) -> (title: String, reason: String, tone: Tone) {
         let summary = a.summary ?? ""

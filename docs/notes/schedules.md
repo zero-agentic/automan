@@ -8,7 +8,7 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 | --- | --- | --- |
 | Schedules and their store | `internal/schedule` (`schedule.go`, `store.go`) | The `Schedule` and `Run` types, validation, the next times (`Next`, `Upcoming` for the preview of the next three), the last 10 runs (`MaxRuns`), and whether a run is told (`notify`). Kept in `schedules.json` in Automan's data folder. |
 | Scheduler | `internal/schedule/scheduler.go` | `Tick(now, Host)` runs or skips what is due, one task at a time; `RunNow`; `NextTick` for the host's timer or alarm. |
-| Agent | `internal/pilot/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. |
+| Agent | `internal/harness/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. |
 | Desktop | `ui/schedules.go`, `cmd/automan/app.go` | The Schedules screen of Ask Automan, the host (`schedHost`) and its notifications. |
 | Android core | `internal/standalone/schedules.go` | The control commands (`schedules`, `schedule_save`, `schedule_preview`, `schedule_delete`, `schedule_pause`, `schedule_run`, `schedule_due`, `notice_seen`) and the host on the phone, with `State.Notices`. |
 | Android app | `android/companion/.../Schedules.kt`, `ScheduleNotices.kt`, `SchedulesActivity.kt`, `ScheduleEditActivity.kt` | The alarm, the notifications, and the two screens. |
@@ -25,7 +25,7 @@ Saving a schedule moves its cursor to now, so that an edit never runs a time tha
 
 ## Limits
 
-A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`pilot.Config`), and ends at the first it reaches. One task at a time per phone: a time due while the phone runs another waits (below).
+A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`harness.Config`), and ends at the first it reaches. One task at a time per phone: a time due while the phone runs another waits (below).
 
 ## When nobody watches
 
@@ -121,7 +121,7 @@ A scheduled task on the iPhone alone would be skipped almost every time, so Auto
 ## Verified
 
 - `internal/schedule`: next times across repeats, zones and daylight saving; validation; the scheduler's grace, waits and skips; notify with conditions and cooldowns; the last runs.
-- `internal/pilot`: the unattended prompt, no `phone_handoff`, `condition_met`, and Continue of an unattended run (`TestScheduledContinue`).
+- `internal/harness`: the unattended prompt, no `phone_handoff`, `condition_met`, and Continue of an unattended run (`TestScheduledContinue`).
 - `ui`: the desktop host with a fake model: a run, a skipped time, payments denied.
 - `internal/standalone`: the phone's commands with a fake model: a run with its notice, locked, in use, off, a payment denied, run now (not told), pause, delete; when the background screen counts as ready (`TestScheduleBackgroundReady`, without a phone that has background displays).
 - Android: unit tests of the rules (`ScheduleRulesTest`) and a debug build. Not yet tried on a real phone with a real model.

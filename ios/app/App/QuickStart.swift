@@ -53,7 +53,7 @@ struct NewTaskIntent: AppIntent {
         return .result()
     }
 
-    /// pilot.MaxSharedChars.
+    /// harness.MaxSharedChars.
     static let maxShared = 20_000
 }
 

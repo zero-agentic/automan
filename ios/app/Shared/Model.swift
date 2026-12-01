@@ -92,7 +92,7 @@ struct Memory: Decodable, Equatable, Identifiable {
     var text: String
     var app: String?
 
-    // pilot.MaxMemories and pilot.MaxMemoryChars.
+    // harness.MaxMemories and harness.MaxMemoryChars.
     static let most = 50
     static let maxChars = 200
 }

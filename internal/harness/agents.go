@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"context"
@@ -204,7 +204,7 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 
 // ErrStoppedByPerson: the person stopped the task, which its agent may
 // not carry on.
-var ErrStoppedByPerson = errors.New("pilot: the person stopped this task")
+var ErrStoppedByPerson = errors.New("harness: the person stopped this task")
 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.

@@ -12,8 +12,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -22,10 +22,10 @@ import (
 type schedFakePilot struct {
 	*fakePilot
 	smu       sync.Mutex
-	scheduled []pilot.Scheduled
+	scheduled []harness.Scheduled
 }
 
-func (f *schedFakePilot) StartScheduled(cfg pilot.Config, device, task string, s pilot.Scheduled) error {
+func (f *schedFakePilot) StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error {
 	if err := f.Start(cfg, device, task); err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func (f *schedFakePilot) StartScheduled(cfg pilot.Config, device, task string, s
 }
 
 // end ends the device's task as the agent would.
-func (f *schedFakePilot) end(device string, end pilot.End, summary string, met *bool) {
+func (f *schedFakePilot) end(device string, end harness.End, summary string, met *bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -170,7 +170,7 @@ func TestScheduleCheck(t *testing.T) {
 	if got := checkOn("gone"); got != schedule.SkipNoPhone {
 		t.Errorf("no phone: %q", got)
 	}
-	_ = sp.Start(pilot.Config{}, id, "Open Clock")
+	_ = sp.Start(harness.Config{}, id, "Open Clock")
 	if got := check(); got != schedule.SkipBusy {
 		t.Errorf("Ask Automan busy: %q", got)
 	}
@@ -202,7 +202,7 @@ func TestScheduleRun(t *testing.T) {
 		t.Errorf("scheduled: %+v", got)
 	}
 	met := true
-	sp.end(id, pilot.Done, "Rain from 3 pm.", &met)
+	sp.end(id, harness.Done, "Rain from 3 pm.", &met)
 	var r schedule.Run
 	ta.waitFor(t, "the run to end", func() bool {
 		select {
@@ -212,7 +212,7 @@ func TestScheduleRun(t *testing.T) {
 			return false
 		}
 	})
-	if r.End != string(pilot.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met {
+	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met {
 		t.Errorf("run = %+v", r)
 	}
 	title, detail := ta.runText(s, r)

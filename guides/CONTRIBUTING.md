@@ -34,4 +34,4 @@ ios: [com.tencent.xin]               # iPhone bundle ids
 
 ## Checking
 
-`go test ./guides` reads every guide: its front matter, the length of its body, that its ids are unique, and that it holds none of the words that belong to Automan's rules. `go test ./internal/pilot -run Guide -v` prints what the guides add to a task.
+`go test ./guides` reads every guide: its front matter, the length of its body, that its ids are unique, and that it holds none of the words that belong to Automan's rules. `go test ./internal/harness -run Guide -v` prints what the guides add to a task.

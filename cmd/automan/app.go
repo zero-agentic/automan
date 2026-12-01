@@ -24,8 +24,8 @@ import (
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -140,12 +140,12 @@ func runApp(args []string) error {
 	// Ask Automan: Automan's own agent, a client of the same MCP server as
 	// any agent. Its API keys stay in the keychain until a task starts;
 	// the notes the person keeps for it are this computer's own.
-	memories, err := pilot.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
+	memories, err := harness.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
 	if err != nil {
 		c.Log.Error("memory", "err", err)
-		memories, _ = pilot.OpenMemories("")
+		memories, _ = harness.OpenMemories("")
 	}
-	ask := pilot.New(pilot.Options{
+	ask := harness.New(harness.Options{
 		Server:  rg.MCP,
 		Version: version,
 		Key: func(ctx context.Context, name string) (string, error) {
@@ -171,7 +171,7 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.MCP.SetTasks(ask.ForAgents(func() (pilot.Config, bool) {
+	rg.MCP.SetTasks(ask.ForAgents(func() (harness.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(), s.AskAutoman
 	}))

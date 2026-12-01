@@ -15,8 +15,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -28,9 +28,9 @@ import (
 // schedules under Tasks, Schedule… in the Ask box makes one, and a dialog
 // edits one, with its next times and last runs.
 
-// schedPilot is the Pilot that runs scheduled tasks (pilot.Runner).
+// schedPilot is the Pilot that runs scheduled tasks (harness.Runner).
 type schedPilot interface {
-	StartScheduled(cfg pilot.Config, device, task string, s pilot.Scheduled) error
+	StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error
 }
 
 // schedState is the scheduled tasks': the scheduler, the schedules as the
@@ -142,27 +142,27 @@ var schedPoll = 500 * time.Millisecond
 
 func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run) schedule.Run {
 	a := h.a
-	var cfg pilot.Config
+	var cfg harness.Config
 	if !a.onMain(ctx, func() { cfg = a.settings.PilotConfig() }) {
-		r.End = string(pilot.Stopped)
+		r.End = string(harness.Stopped)
 		return r
 	}
 	loc, _ := s.Location(time.Local)
-	ps := pilot.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
+	ps := harness.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
 	if l := s.LastDone(); l != nil {
-		ps.Last = &pilot.Earlier{At: l.Due, Summary: l.Summary}
+		ps.Last = &harness.Earlier{At: l.Due, Summary: l.Summary}
 	}
 	if m := s.LastMet; m != nil {
-		ps.LastMet = &pilot.Earlier{At: m.Due, Summary: m.Summary}
+		ps.LastMet = &harness.Earlier{At: m.Due, Summary: m.Summary}
 	}
 	if err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, s.Device, s.Task, ps); err != nil {
 		switch {
-		case errors.Is(err, pilot.ErrBusy):
+		case errors.Is(err, harness.ErrBusy):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
-		case errors.Is(err, pilot.ErrNoModel):
-			r.End = string(pilot.NoKey)
+		case errors.Is(err, harness.ErrNoModel):
+			r.End = string(harness.NoKey)
 		default:
-			r.End, r.Summary = string(pilot.Error), err.Error()
+			r.End, r.Summary = string(harness.Error), err.Error()
 		}
 		return r
 	}
@@ -172,7 +172,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	for {
 		st, ok := a.opt.Pilot.Status(s.Device)
 		if !ok {
-			r.End = string(pilot.Error)
+			r.End = string(harness.Error)
 			return r
 		}
 		if !st.Running() {
@@ -187,7 +187,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		select {
 		case <-ctx.Done():
 			a.opt.Pilot.Stop(s.Device)
-			r.End, r.Reason = string(pilot.Error), schedule.Interrupted
+			r.End, r.Reason = string(harness.Error), schedule.Interrupted
 			return r
 		case <-t.C:
 		}
@@ -285,7 +285,7 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	case r.Reason == schedule.Interrupted:
 		return locales.AskEndFailed(), locales.SchedInterrupted()
 	}
-	title, detail = pilotEnd(pilot.Status{End: pilot.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.settings.PilotConfig()})
+	title, detail = pilotEnd(harness.Status{End: harness.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.settings.PilotConfig()})
 	if r.Met != nil && s.Condition != "" {
 		met := locales.SchedNotMet()
 		if *r.Met {

@@ -1,5 +1,5 @@
 // Package schedule is scheduled tasks for Automan's own agent
-// (internal/pilot): a task the person sets to run at a time, once or
+// (internal/harness): a task the person sets to run at a time, once or
 // again and again, optionally telling them only when a condition holds
 // ("every day at 8, check the weather; tell me only if it will rain").
 //
@@ -92,7 +92,7 @@ type Run struct {
 	Manual  bool      `json:"manual,omitempty"` // Run now
 	Started time.Time `json:"started,omitempty"`
 	Ended   time.Time `json:"ended,omitempty"`
-	// End is how it ended: a pilot.End ("done", "failed", "stopped",
+	// End is how it ended: a harness.End ("done", "failed", "stopped",
 	// "steps", …), Running while it runs, or Skipped.
 	End string `json:"end"`
 	// Reason is why a run was skipped (the Skip constants).
@@ -113,7 +113,7 @@ type Run struct {
 	Priced bool    `json:"priced,omitempty"`
 }
 
-// Ends of a Run besides pilot's.
+// Ends of a Run besides the harness's.
 const (
 	Running = "running"
 	Skipped = "skipped"

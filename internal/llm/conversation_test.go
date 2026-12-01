@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-// testConv is a conversation for tests that sends the way the pilot's
+// testConv is a conversation for tests that sends the way the harness's
 // loop does: it keeps the messages, clears the old ones before a request
 // and takes the turn back.
 type testConv struct {

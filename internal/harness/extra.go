@@ -1,4 +1,4 @@
-package pilot
+package harness
 
 import (
 	"errors"
@@ -40,7 +40,7 @@ const (
 )
 
 // ErrExtra is what StartWith returns for an Extra past its limits.
-var ErrExtra = errors.New("pilot: what was shared with the task is too large or not a picture")
+var ErrExtra = errors.New("harness: what was shared with the task is too large or not a picture")
 
 // Check returns x cleaned up, or ErrExtra when it is past its limits.
 func (x Extra) Check() (Extra, error) {

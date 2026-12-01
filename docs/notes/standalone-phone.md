@@ -211,7 +211,7 @@ The prototype has since become Automan's Android app ([android-app.md](android-a
 - **The Go core**, `libautomancore.so` (`internal/standalone/libcore`), is built with `-buildmode=c-shared` for `android/arm64` with the NDK's clang (`scripts/standalone.sh`). It is loaded over JNI inside the service's process and holds:
   - the gateway, with the default rules and history in SQLite in the app's files folder;
   - the MCP server;
-  - Ask Automan's agent loop (`internal/pilot`), unchanged.
+  - Ask Automan's agent loop (`internal/harness`), unchanged.
 - **The local driver** (`internal/driver/android/local`) is a `driver.Device` over `companion.NewLocal`, which dials the abstract socket directly instead of through an adb forward. Taps, swipes, long presses and drags are gestures; keys are global actions; typing is `set_text`; apps start by package.
 - **A control socket for Automan's own screens**, `@automan_standalone_core` (`internal/standalone/control.go`). It speaks line JSON: state, subscribe, start, decide, preset, stop and dismiss. Only the app's own uid may connect (`SO_PEERCRED`). The agent has only the MCP tools, so it cannot reach it.
 - **The UI, in Kotlin:**
@@ -270,7 +270,7 @@ These were run on the emulator with `fakemodel` on the computer in place of a cl
 | --- | --- |
 | The model's calls go through the gateway | Each became a step under the usual rules, with history |
 | An approval shows on the card | The card showed over Settings with the step's title. Allow once settled the step (dark theme turned on); Deny returned `approval_denied` with nothing done |
-| The agent waits while the card shows | `internal/pilot` holds the call until the person answers, so the model gets no turn meanwhile (safety rule 2) |
+| The agent waits while the card shows | `internal/harness` holds the call until the person answers, so the model gets no turn meanwhile (safety rule 2) |
 | The agent opens Automan | `blocked_by_policy` |
 | The agent taps and swipes on the pill's Stop | Refused and reported as not done; the task kept running |
 | A gesture on the card's Allow once, sent to the service directly (not through the gateway) | Refused by the service (`own_ui`); the approval stayed pending and nothing changed |
@@ -471,7 +471,7 @@ It answers three questions: can a sideloaded app act on another app (Q1), does i
 
 - **A loopback of its own.** A packet-tunnel extension routes 10.7.0.1 and sends each packet back with source and destination swapped, as LocalDevVPN does. A connection to 10.7.0.1 reaches `remotepairingd` on the same phone.
 - **Pairing.** A RemotePairing host identity, paired once from a Mac the phone already trusts (`ios/cmd/rppair`). The phone shows nothing. The app carries the identity, pair-verifies, opens the TLS-PSK tunnel and gives it to Automan's own iOS driver. From there the driver works as on a Mac: display stream, HID, `remoteAXService` and screenshots over RSD. The driver gained only an entry point for that (`OpenOverTunnel` and three small helpers in `internal/driver/ios/standalone.go`, built for iOS only); nothing the desktop app uses changed.
-- **The engine.** A Go core, linked as a C library into both the app and the extension; either one can host it. It guards input: never while Automan's own app is in front, never while an approval waits, never on a locked phone, and it cannot open Automan. It runs the tests below and a small agent loop on the Messages API, with eight tools (observe, tap, swipe, type, key, launch, wait and request approval). The loop follows Ask Automan (`internal/pilot` on the builtin-agent branch), but without the gateway: the engine's guard stands in for Automan's rules.
+- **The engine.** A Go core, linked as a C library into both the app and the extension; either one can host it. It guards input: never while Automan's own app is in front, never while an approval waits, never on a locked phone, and it cannot open Automan. It runs the tests below and a small agent loop on the Messages API, with eight tools (observe, tap, swipe, type, key, launch, wait and request approval). The loop follows Ask Automan (`internal/harness` on the builtin-agent branch), but without the gateway: the engine's guard stands in for Automan's rules.
 - **The app.** SwiftUI screens for the task, the model, the API key (kept in memory only), Start and Stop, and the approval card, whose Approve asks for Face ID or the passcode. A Live Activity offers Stop. Local notifications announce approvals and ended tasks; they carry no buttons and only open the app.
 - **For measuring.** A debug build starts a run from launch arguments, so a test needs no taps once the VPN configuration is allowed. The engine logs a heartbeat every 10 s and each tool call's name, time and outcome, never its arguments.
 
@@ -724,7 +724,7 @@ For iOS, the enthusiast build above, starting from the prototype (now Automan's 
 | --- | --- | --- |
 | The gateway, rules, approvals and history in the extension, and a control channel to the app | 1–2 | The gateway packages; the prototype's core and its control calls |
 | Driver over the loopback: app list, lock state and device values through the `.shim.remote` services, the display stream only around taps, noticing a hung `remoteAXService` and falling back to pixels | 2–3 | `internal/driver/ios` and its `OpenOverTunnel` |
-| Agent loop | 1 | Ask Automan's loop (`internal/pilot`) and the prototype's tools |
+| Agent loop | 1 | Ask Automan's loop (`internal/harness`) and the prototype's tools |
 | Phone UI in SwiftUI: task view, approvals, Stop all, settings for rules and agents, history, Live Activity | 3–5 | The prototype's screens; the client API and its strings |
 | Setup on the phone: pairing in Developer Mode (iOS 27), mounting the DDI, guiding through the VPN configuration and trusting the developer | 2–3 | StikDebug's open code as a reference |
 | **Total** | **about 9–14** | |

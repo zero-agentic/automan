@@ -93,7 +93,7 @@ func (f *fakeClaims) phone() (task string, held bool, asked, releases int) {
 
 // waitingTask scripts a task that looks at the phone once, then waits for
 // the model until it is stopped; waiting hears when it waits.
-func (h *harness) waitingTask(waiting chan<- struct{}) {
+func (h *rig) waitingTask(waiting chan<- struct{}) {
 	h.api.mu.Lock()
 	defer h.api.mu.Unlock()
 	h.api.n, h.api.turns = 0, []func(string, *http.Request) map[string]any{

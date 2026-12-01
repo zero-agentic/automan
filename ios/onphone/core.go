@@ -57,8 +57,8 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/pilot"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/standalone"
 )
@@ -85,7 +85,7 @@ type Options struct {
 	Version string
 	// Gateway and Pilot tune the gateway and the agent, for tests.
 	Gateway gateway.Options
-	Pilot   pilot.Options
+	Pilot   harness.Options
 	Log     *slog.Logger
 }
 
@@ -372,9 +372,9 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 	case d == nil || !st.Device.Ready:
 		return fail("no_device", errNoDevice)
 	case strings.TrimSpace(r.Task) == "":
-		return fail("no_task", pilot.ErrNoTask)
+		return fail("no_task", harness.ErrNoTask)
 	case cfg.Model == "":
-		return fail("no_model", pilot.ErrNoModel)
+		return fail("no_model", harness.ErrNoModel)
 	case strings.TrimSpace(r.Key) == "" && !cfg.KeyOptional():
 		return fail("no_key", standalone.ErrNoKey)
 	case st.Agent != nil && st.Agent.Running:
@@ -390,7 +390,7 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 		switch {
 		case errors.Is(err, standalone.ErrNoDevice):
 			code, err = "no_device", errNoDevice
-		case errors.Is(err, pilot.ErrBusy):
+		case errors.Is(err, harness.ErrBusy):
 			code = "busy"
 		case errors.Is(err, standalone.ErrComputer):
 			code = standalone.CodeComputer
@@ -420,9 +420,9 @@ func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 	case st.Agent != nil && st.Agent.Running:
 		return fail("busy", errBusy)
 	case st.Agent == nil || !st.Agent.Continuable:
-		return fail(standalone.CodeCannotContinue, pilot.ErrCannotContinue)
+		return fail(standalone.CodeCannotContinue, harness.ErrCannotContinue)
 	case strings.TrimSpace(text) == "" && len(st.Agent.Pending) == 0:
-		return fail(standalone.CodeEmpty, pilot.ErrEmpty)
+		return fail(standalone.CodeEmpty, harness.ErrEmpty)
 	case st.Computer != nil:
 		return fail(standalone.CodeComputer, standalone.ErrComputer)
 	}
@@ -648,7 +648,7 @@ func (c *Core) publish() bool {
 // may tell what was on the screen.
 func (c *Core) logEnd(a standalone.AgentState) {
 	args := []any{"end", a.End, "steps", a.Steps, "seconds", a.Seconds}
-	if a.End == string(pilot.Error) {
+	if a.End == string(harness.Error) {
 		args = append(args, "error", a.Summary)
 	}
 	c.log.Info("task ended", args...)

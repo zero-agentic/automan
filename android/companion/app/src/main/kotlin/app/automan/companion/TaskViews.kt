@@ -143,7 +143,7 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
         show(agent.optString("end"), t, why, Words.usage(res, agent))
     }
 
-    /** Shows an end (a pilot.End, or a past task's outcome) with its title, why it ended and what the task used. */
+    /** Shows an end (a harness.End, or a past task's outcome) with its title, why it ended and what the task used. */
     fun show(end: String, title: String, why: String, used: String) {
         mark.text = if (end == "done") "✓" else "●"
         mark.setTextColor(color(look, end))

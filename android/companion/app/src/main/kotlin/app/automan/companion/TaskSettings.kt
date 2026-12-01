@@ -8,7 +8,7 @@ import org.json.JSONObject
  * How Automan on the phone runs a task: the model's service, model and
  * address, each kept per service, and a task's limits. The keys are in
  * Secrets. Desktop Automan's Settings › Ask Automan has the same choices
- * (ui/ask.go), and the core fills in the same defaults (pilot.Normalize).
+ * (ui/ask.go), and the core fills in the same defaults (harness.Normalize).
  */
 class TaskSettings(private val context: Context) {
 
@@ -82,10 +82,10 @@ class TaskSettings(private val context: Context) {
         get() = prefs.getBoolean("use_memory", true)
         set(v) = prefs.edit().putBoolean("use_memory", v).apply()
 
-    /** Whether Automan knows the model's prices, and so counts the cost limit in dollars (pilot.Config.Priced). */
+    /** Whether Automan knows the model's prices, and so counts the cost limit in dollars (harness.Config.Priced). */
     fun priced(id: String = service): Boolean = svc(id).priced(model(id))
 
-    /** The cost limit in tokens, for a model whose prices Automan does not know (pilot.Config.TokenLimit). */
+    /** The cost limit in tokens, for a model whose prices Automan does not know (harness.Config.TokenLimit). */
     val tokenLimit: Long get() = (maxCost * 1_000_000).toLong()
 
     /** Whether the person put off the task screen's card about battery limits (Battery); Settings still has them. */
