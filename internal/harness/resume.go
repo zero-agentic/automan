@@ -195,12 +195,18 @@ func (r *Runner) sweeping() {
 	}
 }
 
-// sweep deletes the transcripts, with their pictures, whose tasks the
+// sweep lets go of what the gateway let go of: transcripts and jobs.
+func (r *Runner) sweep(ctx context.Context) {
+	r.sweepTranscripts(ctx)
+	r.sweepJobs(ctx)
+}
+
+// sweepTranscripts deletes the transcripts, with their pictures, whose tasks the
 // gateway has all let go (Tasks.HasTask), but not one of a task Status still
 // holds, one written in the last minute, or one whose tasks it could not ask
 // about. A transcript with no task, which the gateway cannot be asked
 // about, goes when it has ended or has lain open for a day.
-func (r *Runner) sweep(ctx context.Context) {
+func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
 	}

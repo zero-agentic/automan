@@ -29,6 +29,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -77,7 +79,31 @@ type Options struct {
 	// it still has (a transcript goes when all of its tasks have), and told
 	// which tasks a restart found cut off (resume.go); nil does neither.
 	Tasks Tasks
+	// Datasets are the person's tables of rows that batch tasks run over; nil
+	// keeps none.
+	Datasets *dataset.Store
+	// Templates are the batch tasks the person saved to start again; nil keeps
+	// them in memory only.
+	Templates *Templates
+	// JobsDir is the folder where each batch task keeps its file
+	// (jobstore.go); empty keeps none.
+	JobsDir string
+	// Phones is the gateway, asked for the folders where a job's rows saved
+	// their files; nil has none.
+	Phones Phones
 }
+
+// Phones is what the Runner asks of the gateway about the phones.
+// *gateway.Gateway is one.
+type Phones interface {
+	Devices() []gateway.DeviceView
+	Stop(device string) error
+	// FilesDir is the folder on the computer a phone's Automan folder is
+	// copied to, or "" without a data folder.
+	FilesDir(device string) string
+}
+
+var _ Phones = (*gateway.Gateway)(nil)
 
 // Runner runs Automan's own agent, one task a phone at a time.
 type Runner struct {
@@ -106,10 +132,16 @@ func New(o Options) *Runner {
 	if o.Definitions == nil {
 		o.Definitions = OpenDefinitions("")
 	}
+	if o.Datasets == nil {
+		o.Datasets = dataset.Open("")
+	}
+	if o.Templates == nil {
+		o.Templates, _ = OpenTemplates("")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}
 	r.restore()
-	if o.TranscriptDir != "" && o.Tasks != nil {
+	if (o.TranscriptDir != "" || o.JobsDir != "") && o.Tasks != nil {
 		r.wg.Add(1)
 		go r.sweeping()
 	}
@@ -404,6 +436,12 @@ func (r *Runner) WriteSkill(old string, e SkillEdit) error {
 
 // Definitions returns the agents a task can run.
 func (r *Runner) Definitions() *Definitions { return r.opt.Definitions }
+
+// Datasets returns the person's tables.
+func (r *Runner) Datasets() *dataset.Store { return r.opt.Datasets }
+
+// Templates returns the batch tasks the person saved.
+func (r *Runner) Templates() *Templates { return r.opt.Templates }
 
 // Keep keeps the i-th note the task on a phone suggested.
 func (r *Runner) Keep(device string, i int) error {

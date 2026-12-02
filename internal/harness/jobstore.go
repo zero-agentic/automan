@@ -1,0 +1,240 @@
+package harness
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+// JobState is where a job stands.
+type JobState string
+
+const (
+	JobRunning     JobState = "running"
+	JobPaused      JobState = "paused"      // no new row starts; running ones finish
+	JobInterrupted JobState = "interrupted" // Automan closed while it ran; Resume goes on
+	JobDone        JobState = "done"        // every row is done
+	JobFailed      JobState = "failed"      // it ended with a row not done
+	JobStopped     JobState = "stopped"
+)
+
+// Live reports whether the job is at work or waits to go on: running or paused.
+func (s JobState) Live() bool { return s == JobRunning || s == JobPaused }
+
+// SubState is where one attempt at a row stands.
+type SubState string
+
+const (
+	SubQueued      SubState = "queued"
+	SubRunning     SubState = "running"
+	SubDone        SubState = "done"
+	SubFailed      SubState = "failed"
+	SubSkipped     SubState = "skipped"
+	SubStopped     SubState = "stopped"
+	SubInterrupted SubState = "interrupted"
+)
+
+// Job is a batch task: a spec run over rows on phones.
+type Job struct {
+	ID   string  `json:"id"`
+	Spec JobSpec `json:"spec"`
+	// Config is the model and limits every row runs with, as the job started.
+	Config Config `json:"config"`
+	// Columns and Rows are the dataset's text cells as the job started, so
+	// that editing or deleting the dataset changes nothing about the job.
+	Columns []string   `json:"columns,omitempty"`
+	Rows    [][]string `json:"rows"`
+	State   JobState   `json:"state"`
+	Created time.Time  `json:"created"`
+	Started time.Time  `json:"started,omitzero"`
+	Ended   time.Time  `json:"ended,omitzero"`
+	// Subs is one per attempt.
+	Subs []SubTask `json:"subs,omitempty"`
+}
+
+// SubTask is one attempt at a row.
+type SubTask struct {
+	ID         string   `json:"id"` // Status.ID
+	Name       string   `json:"name"`
+	Row        int      `json:"row"`     // from 1
+	Attempt    int      `json:"attempt"` // from 1
+	Device     string   `json:"device"`
+	DeviceName string   `json:"device_name"`
+	State      SubState `json:"state"`
+	End        End      `json:"end,omitempty"`
+	Summary    string   `json:"summary,omitempty"`
+	TaskID     string   `json:"task_id,omitempty"` // the gateway's, for Activity
+	Steps      int64    `json:"steps,omitempty"`
+	Tokens     int64    `json:"tokens,omitempty"`
+	Cost       float64  `json:"cost,omitempty"`
+	// Files are what the attempt saved, under jobs/<job>/row-<n>/ in the
+	// phone's folder.
+	Files   []string  `json:"files,omitempty"`
+	Started time.Time `json:"started,omitzero"`
+	Ended   time.Time `json:"ended,omitzero"`
+}
+
+var jobIDPattern = regexp.MustCompile(`^j[0-9a-f]{16}$`)
+
+func newJobID() string { return "j" + randomID() }
+
+// jobDir is where a job's saved files go in a phone's folder: jobs/<job>.
+func jobDir(id string) string { return filepath.Join("jobs", id) }
+
+// jobStore keeps each job in a file of its own, <id>.json in a folder,
+// readable by the person alone: a job of a thousand rows is written on each
+// change, and the folder is read when the jobs are listed.
+type jobStore struct{ dir string }
+
+// storedJob is a job read from its file, with the time the file was written.
+type storedJob struct {
+	Job
+	last time.Time
+}
+
+func (s jobStore) path(id string) string { return filepath.Join(s.dir, id+".json") }
+
+// list returns the jobs of the folder, newest first. A file that cannot be
+// read is left and logged.
+func (s jobStore) list() []storedJob {
+	if s.dir == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			log.Printf("harness: jobs: %v", err)
+		}
+		return nil
+	}
+	var out []storedJob
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || e.IsDir() || !jobIDPattern.MatchString(id) {
+			continue
+		}
+		j, err := s.read(id)
+		if err != nil {
+			log.Printf("harness: job %s: %v", id, err)
+			continue
+		}
+		out = append(out, j)
+	}
+	slices.SortFunc(out, func(a, b storedJob) int { return b.Created.Compare(a.Created) })
+	return out
+}
+
+func (s jobStore) read(id string) (storedJob, error) {
+	data, err := os.ReadFile(s.path(id))
+	if err != nil {
+		return storedJob{}, err
+	}
+	fi, err := os.Stat(s.path(id))
+	if err != nil {
+		return storedJob{}, err
+	}
+	var j Job
+	if err := json.Unmarshal(data, &j); err != nil {
+		return storedJob{}, err
+	}
+	if j.ID != id {
+		return storedJob{}, fmt.Errorf("the file holds job %q", j.ID)
+	}
+	return storedJob{j, fi.ModTime()}, nil
+}
+
+// save writes the job whole.
+func (s jobStore) save(j Job) error {
+	if s.dir == "" {
+		return nil
+	}
+	if !jobIDPattern.MatchString(j.ID) {
+		return fmt.Errorf("harness: job id %q", j.ID)
+	}
+	data, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	return replaceFile(s.path(j.ID), data)
+}
+
+// remove deletes a job's file.
+func (s jobStore) remove(id string) error {
+	if s.dir == "" || !jobIDPattern.MatchString(id) {
+		return nil
+	}
+	if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// sweepJobs deletes the jobs, with the files their rows saved, whose
+// gateway tasks are all gone (Tasks.HasTask), as sweep does the transcripts.
+// It keeps a job that runs or is paused, one written in the last minute, and
+// one whose tasks it could not ask about. A job with no task goes a day after
+// it was last written.
+func (r *Runner) sweepJobs(ctx context.Context) {
+	if r.opt.JobsDir == "" || r.opt.Tasks == nil {
+		return
+	}
+	store := jobStore{r.opt.JobsDir}
+	for _, j := range store.list() {
+		if ctx.Err() != nil {
+			return
+		}
+		if j.State.Live() || time.Since(j.last) < sweepAfter {
+			continue
+		}
+		var tasks []string
+		for _, sub := range j.Subs {
+			if sub.TaskID != "" {
+				tasks = append(tasks, sub.TaskID)
+			}
+		}
+		if len(tasks) == 0 && time.Since(j.last) < noTaskAfter {
+			continue
+		}
+		gone := true
+		for _, id := range tasks {
+			if has, err := r.opt.Tasks.HasTask(ctx, id); err != nil || has {
+				gone = false
+				break
+			}
+		}
+		if !gone {
+			continue
+		}
+		r.removeJob(store, j.Job)
+	}
+}
+
+// removeJob deletes a job's file and the files its rows saved on the phones.
+func (r *Runner) removeJob(store jobStore, j Job) {
+	if r.opt.Phones != nil {
+		seen := map[string]bool{}
+		for _, sub := range j.Subs {
+			if seen[sub.Device] {
+				continue
+			}
+			seen[sub.Device] = true
+			if dir := r.opt.Phones.FilesDir(sub.Device); dir != "" {
+				if err := os.RemoveAll(filepath.Join(dir, jobDir(j.ID))); err != nil {
+					log.Printf("harness: removing the files of job %s: %v", j.ID, err)
+				}
+			}
+		}
+	}
+	if err := store.remove(j.ID); err != nil {
+		log.Printf("harness: removing job %s: %v", j.ID, err)
+	}
+}

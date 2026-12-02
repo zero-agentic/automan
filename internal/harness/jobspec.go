@@ -1,0 +1,290 @@
+package harness
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/zero-agentic/automan/internal/dataset"
+)
+
+// Limits of a job's spec.
+const (
+	MaxSpecSteps = 20
+	MaxStepText  = 2000 // characters
+	MaxRetry     = 3
+	MaxTitle     = 120 // characters
+)
+
+// Errors of a job's spec.
+var (
+	ErrNoSteps         = errors.New("harness: a job needs a step")
+	ErrTooManySteps    = fmt.Errorf("harness: a job has at most %d steps", MaxSpecSteps)
+	ErrStepText        = fmt.Errorf("harness: a step is 1 to %d characters", MaxStepText)
+	ErrTitle           = fmt.Errorf("harness: a title is at most %d characters on one line", MaxTitle)
+	ErrNoPhones        = errors.New("harness: a job needs a phone")
+	ErrPhone           = errors.New("harness: a phone is named twice or not at all")
+	ErrAssign          = errors.New("harness: assign is queue or round robin")
+	ErrRetry           = fmt.Errorf("harness: retry is 0 to %d", MaxRetry)
+	ErrConcurrency     = errors.New("harness: more phones at once than the job has")
+	ErrLimits          = errors.New("harness: a limit is not a number of at least 0")
+	ErrApp             = errors.New("harness: an app is named by its id")
+	ErrNoDataset       = errors.New("harness: the job's dataset is gone")
+	ErrEmptyDataset    = errors.New("harness: the job's dataset has no rows")
+	ErrNameColumn      = errors.New("harness: the column that names a row is not in the dataset")
+	ErrUnknownVariable = errors.New("harness: a step uses a variable that is no column")
+)
+
+// Assign is how a job hands its rows to its phones.
+type Assign string
+
+const (
+	// AssignQueue: a free phone takes the next row.
+	AssignQueue Assign = "queue"
+	// AssignRoundRobin: row i runs on phone (i-1) mod N, for data that belongs
+	// to a phone.
+	AssignRoundRobin Assign = "round_robin"
+)
+
+// NameRowNumber is JobSpec.NameColumn for rows named "Row N". It is no
+// column's name: a column name has no {{.
+const NameRowNumber = "{{row}}"
+
+// Limits bound what a job's row, or the job, may use; 0 is no limit set,
+// and a row then runs with Ask Automan's.
+type Limits struct {
+	Steps   int     `json:"steps,omitempty"`
+	Minutes int     `json:"minutes,omitempty"`
+	Cost    float64 `json:"cost,omitempty"` // US dollars
+}
+
+// JobSpec is what the person fills in to start a batch task, and what a
+// template keeps.
+type JobSpec struct {
+	// Title is the job's name; empty is the first line of Steps (Heading).
+	Title string `json:"title,omitempty"`
+	// Steps are the person's words, one step each, up to MaxSpecSteps. A
+	// {{column}} in a step is replaced by the row's value (expand).
+	Steps []string `json:"steps"`
+	// Dataset is a dataset's id; empty is one row per phone and no variables.
+	Dataset string `json:"dataset,omitempty"`
+	// NameColumn is the column whose value names a row, in Activity, in cards
+	// and in notifications: empty is the first column, NameRowNumber is
+	// "Row N". Without a dataset a row is named after its phone.
+	NameColumn  string   `json:"name_column,omitempty"`
+	Phones      []string `json:"phones"` // device ids
+	Assign      Assign   `json:"assign,omitempty"`
+	Concurrency int      `json:"concurrency,omitempty"` // phones working at once; 0 is all of them
+	Retry       int      `json:"retry,omitempty"`       // more attempts for a row that fails, 0 to MaxRetry
+	Agent       string   `json:"agent,omitempty"`       // a definition; empty is operator
+	Apps        []string `json:"apps,omitempty"`        // phone_connect's app list
+	ReadOnly    bool     `json:"read_only,omitempty"`
+	PerRow      Limits   `json:"per_row"`
+	// Total is the most the whole job may cost, in US dollars; 0 is none. The
+	// form pre-fills SuggestedTotal.
+	Total float64 `json:"total,omitempty"`
+}
+
+// Heading is the job's title: the one the person gave, else the first line
+// of its first step.
+func (s JobSpec) Heading() string {
+	if t := strings.TrimSpace(s.Title); t != "" {
+		return t
+	}
+	if len(s.Steps) == 0 {
+		return ""
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(s.Steps[0]), "\n")
+	return oneLine(first)
+}
+
+// RowConfig is the Config a row runs with: base, the model and limits of Ask
+// Automan, with the job's definition and the limits the job sets over them.
+func (s JobSpec) RowConfig(base Config) Config {
+	base.Agent = s.Agent
+	if s.PerRow.Steps > 0 {
+		base.MaxSteps = s.PerRow.Steps
+	}
+	if s.PerRow.Minutes > 0 {
+		base.MaxTime = time.Duration(s.PerRow.Minutes) * time.Minute
+	}
+	if s.PerRow.Cost > 0 {
+		base.MaxCost = s.PerRow.Cost
+	}
+	return base
+}
+
+// SuggestedTotal is what the form pre-fills as the job's total: the cost
+// limit of a row times the number of rows, so that the person sees what the
+// job may cost.
+func (s JobSpec) SuggestedTotal(base Config, rows int) float64 {
+	return s.RowConfig(base).Normalize().MaxCost * float64(rows)
+}
+
+// Check reports why the spec cannot start a job, before the dataset, the
+// phones or the model are looked at.
+func (s JobSpec) Check() error { return s.check(true) }
+
+// check is Check; a template may leave its phones for the person to pick when
+// it starts, so it passes needPhones false.
+func (s JobSpec) check(needPhones bool) error {
+	switch {
+	case len(s.Steps) == 0:
+		return ErrNoSteps
+	case len(s.Steps) > MaxSpecSteps:
+		return ErrTooManySteps
+	}
+	for _, step := range s.Steps {
+		if n := utf8.RuneCountInString(strings.TrimSpace(step)); n == 0 || n > MaxStepText {
+			return ErrStepText
+		}
+	}
+	if n := utf8.RuneCountInString(s.Title); n > MaxTitle || strings.ContainsFunc(s.Title, unicode.IsControl) {
+		return ErrTitle
+	}
+	if needPhones && len(s.Phones) == 0 {
+		return ErrNoPhones
+	}
+	for i, p := range s.Phones {
+		if p == "" || slices.Contains(s.Phones[:i], p) {
+			return ErrPhone
+		}
+	}
+	switch s.Assign {
+	case "", AssignQueue, AssignRoundRobin:
+	default:
+		return ErrAssign
+	}
+	switch {
+	case s.Retry < 0 || s.Retry > MaxRetry:
+		return ErrRetry
+	case s.Concurrency < 0 || len(s.Phones) > 0 && s.Concurrency > len(s.Phones):
+		return ErrConcurrency
+	}
+	for _, v := range []float64{s.Total, s.PerRow.Cost} {
+		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+			return ErrLimits
+		}
+	}
+	if s.PerRow.Steps < 0 || s.PerRow.Minutes < 0 {
+		return ErrLimits
+	}
+	for _, app := range s.Apps {
+		if strings.TrimSpace(app) == "" {
+			return ErrApp
+		}
+	}
+	return nil
+}
+
+// Resolve checks the spec and returns the columns and rows the job runs
+// over, as the dataset is now: the job keeps its own copy. Without a dataset
+// there is one row per phone and no columns, and a step may use no variable.
+func (s JobSpec) Resolve(store *dataset.Store) (columns []string, rows [][]string, err error) {
+	if err := s.Check(); err != nil {
+		return nil, nil, err
+	}
+	if s.Dataset == "" {
+		rows = make([][]string, len(s.Phones))
+		for i := range rows {
+			rows[i] = []string{}
+		}
+	} else {
+		t, err := store.Get(s.Dataset)
+		switch {
+		case errors.Is(err, dataset.ErrNotFound):
+			return nil, nil, ErrNoDataset
+		case err != nil:
+			return nil, nil, err
+		case len(t.Cells) == 0:
+			return nil, nil, ErrEmptyDataset
+		}
+		for _, c := range t.Columns {
+			columns = append(columns, c.Name)
+		}
+		rows = t.Cells
+	}
+	if s.NameColumn != "" && s.NameColumn != NameRowNumber && !slices.Contains(columns, s.NameColumn) {
+		return nil, nil, fmt.Errorf("%w: %q", ErrNameColumn, s.NameColumn)
+	}
+	for _, step := range s.Steps {
+		for _, m := range variable.FindAllStringSubmatch(step, -1) {
+			if !slices.Contains(columns, strings.TrimSpace(m[1])) {
+				return nil, nil, fmt.Errorf("%w: %s", ErrUnknownVariable, strings.TrimSpace(m[1]))
+			}
+		}
+	}
+	return columns, rows, nil
+}
+
+// variable matches {{column}} in a step.
+var variable = regexp.MustCompile(`\{\{([^{}\n]*)\}\}`)
+
+// expand is a row's words: the steps, numbered, with each {{column}} replaced
+// by the row's value. A value goes in once and is not read again, so one
+// that holds {{x}} stays as it is. It is the person's data, not their
+// words: tags in it that could end the task's wrapper are made harmless
+// (defang) and a long one is cut at dataset.MaxCell characters.
+func expand(steps, columns, cells []string) (string, error) {
+	var b strings.Builder
+	unknown, missing := "", false
+	for i, step := range steps {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "%d. ", i+1)
+		b.WriteString(variable.ReplaceAllStringFunc(strings.TrimSpace(step), func(m string) string {
+			name := strings.TrimSpace(m[2 : len(m)-2])
+			c := slices.Index(columns, name)
+			if c < 0 || c >= len(cells) {
+				if !missing {
+					unknown, missing = name, true
+				}
+				return m
+			}
+			return cut(defang(cells[c], skillTags), dataset.MaxCell)
+		}))
+	}
+	if missing {
+		return "", fmt.Errorf("%w: %s", ErrUnknownVariable, unknown)
+	}
+	return b.String(), nil
+}
+
+// cut shortens s to n characters, ending with … when it cut.
+func cut(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
+}
+
+// rowName is the name of row n (from 1) in Activity, cards and
+// notifications: its value in the NameColumn, which is the first column when
+// none is set; "Row N" when the person chose that, or the value is empty; the
+// phone's name when the job has no dataset.
+func (s JobSpec) rowName(columns, cells []string, n int, phone string) string {
+	if len(columns) == 0 {
+		return phone
+	}
+	col := 0
+	switch s.NameColumn {
+	case "":
+	case NameRowNumber:
+		col = -1
+	default:
+		col = slices.Index(columns, s.NameColumn)
+	}
+	if col >= 0 && col < len(cells) {
+		if name := oneLine(cells[col]); name != "" {
+			return name
+		}
+	}
+	return fmt.Sprintf("Row %d", n)
+}

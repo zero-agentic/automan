@@ -167,7 +167,7 @@ func (m *Memories) add(kind MemoryKind, text string, app screen.App) (Memory, er
 	if len(m.items) >= MaxMemories {
 		return Memory{}, ErrMemoryFull
 	}
-	it := Memory{ID: newMemoryID(), Kind: kind, Text: text, App: name, AppID: id, Created: time.Now().UTC().Truncate(time.Second)}
+	it := Memory{ID: randomID(), Kind: kind, Text: text, App: name, AppID: id, Created: time.Now().UTC().Truncate(time.Second)}
 	m.items = append(m.items, it)
 	if err := m.saveLocked(); err != nil {
 		m.items = m.items[:len(m.items)-1]
@@ -283,8 +283,8 @@ func replaceFile(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// newMemoryID returns a note's ID.
-func newMemoryID() string {
+// randomID returns a new ID of 16 hex digits.
+func randomID() string {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
