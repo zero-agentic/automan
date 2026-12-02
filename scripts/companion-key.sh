@@ -35,7 +35,7 @@ out=${1:A}
 for f in automan-companion.p12 automan-companion.password automan-companion.txt; do
 	[ -e "$out/$f" ] && die "$out/$f exists; move it away first"
 done
-for t in openssl keytool gh go; do
+for t in openssl gh go; do
 	command -v $t >/dev/null || die "$t is missing"
 done
 go build -o build/bin/companionctl ./internal/driver/android/companion/cmd/companionctl
@@ -53,10 +53,15 @@ android=$(printf '%s' "$ks" | base64 --decode | openssl pkcs12 -nokeys -passin e
 	openssl x509 -outform DER | build/bin/companionctl signer -)
 printf '%s\n' "$cert"
 print "Android signer name (dumpsys package): $android"
-# keytool lists a keystore from a pipe, then exits 1 because /dev/stdin is
-# not a regular file: its listing is what counts.
-listing=$(printf '%s' "$ks" | base64 --decode | keytool -list -storetype PKCS12 -keystore /dev/stdin -storepass:env pw 2>/dev/null || true)
-[[ $listing == *automan-companion*PrivateKeyEntry* ]] || die "keytool cannot read the keystore"
+# The keystore opens with the password and holds the key under the alias,
+# with the certificate that matches it.
+p12=$(printf '%s' "$ks" | base64 --decode | openssl pkcs12 -passin env:pw -noenc 2>/dev/null) ||
+	die "openssl cannot read the keystore"
+[[ $p12 == *"friendlyName: automan-companion"*"-----BEGIN PRIVATE KEY-----"* ]] ||
+	die "the keystore holds no key under the alias automan-companion"
+[ "$(printf '%s\n' "$p12" | openssl pkey -pubout)" = "$(printf '%s\n' "$p12" | openssl x509 -noout -pubkey)" ] ||
+	die "the keystore's key does not match its certificate"
+unset p12
 kssum=$(printf '%s' "$ks" | shasum -a 256 | cut -d' ' -f1)
 pwsum=$(printf '%s' "$pw" | shasum -a 256 | cut -d' ' -f1)
 
