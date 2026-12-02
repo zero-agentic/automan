@@ -93,20 +93,23 @@ func skillAbout(app string, sk Skill) string {
 }
 
 // skill answers the model's skill: the text it asks for, or why not.
-func (ru *run) skill(c llm.Call) string {
+func (ru *run) skill(c llm.Call) string { return answerSkill(ru.skills, c) }
+
+// answerSkill answers a skill call from the skills of set.
+func answerSkill(set SkillSet, c llm.Call) string {
 	name, _ := c.Args["name"].(string)
 	file, _ := c.Args["file"].(string)
 	name, file = strings.TrimSpace(name), strings.TrimSpace(file)
 	if name == "" {
 		return "error: invalid_argument\nname is required."
 	}
-	sk, ok := ru.skills.Get(name)
+	sk, ok := set.Get(name)
 	if !ok {
 		g, ok := guideByID(name)
 		switch {
 		case !ok:
 			var names []string
-			for _, sk := range ru.skills.List() {
+			for _, sk := range set.List() {
 				names = append(names, sk.Name)
 			}
 			for _, g := range guides.All() {
@@ -129,7 +132,7 @@ func (ru *run) skill(c llm.Call) string {
 		}
 		return out
 	}
-	text, err := ru.skills.Read(name, file)
+	text, err := set.Read(name, file)
 	switch {
 	case errors.Is(err, ErrSkillFileNotFound):
 		return fmt.Sprintf("error: not_found\nNo file %q in the skill.", file)

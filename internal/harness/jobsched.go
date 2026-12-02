@@ -16,6 +16,9 @@ const (
 	skipNone    = "Skipped: no phone is left in the job."
 	skipStopped = "Skipped: the job was stopped."
 	skipKey     = "Skipped: the model's API key does not work."
+	skipClosed  = "Skipped: Automan closed before it started."
+	skipEnded   = "Skipped: the job ended before it started."
+	skipChain   = "Skipped: the step before did not end done."
 )
 
 // schedPhone is a phone of a job as the scheduler sees it.

@@ -219,6 +219,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	ru.asked, ru.skills = asked, skills
 	if j := req.job; j != nil {
 		ru.st.Job, ru.st.Row, ru.st.Name = j.id, j.row, j.name
+		if j.task != "" {
+			ru.st.ID = j.task
+		}
 	}
 	for _, key := range read {
 		ru.firstTime(key)

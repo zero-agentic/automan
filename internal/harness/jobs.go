@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -44,6 +45,9 @@ type jobRef struct {
 	// secrets: the row types secret columns, so its model gets no
 	// phone_traffic: a sign-in's request holds what was typed.
 	secrets bool
+	// task is the id the task takes (Status.ID) when the orchestrator named
+	// it before it started, as for a step of a chain.
+	task string
 }
 
 // jobIntro is the line the first message of a row adds: which row of which
@@ -83,6 +87,8 @@ type jobRun struct {
 	revoked bool
 	// setup is what each phone has had of the job's install and clear.
 	setup map[string]*phoneSetup
+	// orch is the orchestrator of a job with a goal while it runs.
+	orch *orchRun
 	// stopping: the person stopped the job. halt: every row would end the
 	// same way (a key the API does not accept).
 	stopping, halt bool
@@ -107,6 +113,11 @@ func newJobRun(r *Runner, j Job) *jobRun {
 func cloneJob(j Job) Job {
 	j.Spec = j.Spec.clone()
 	j.Subs = slices.Clone(j.Subs)
+	if j.Orch != nil {
+		o := *j.Orch
+		o.Log = slices.Clone(o.Log)
+		j.Orch = &o
+	}
 	return j
 }
 
@@ -115,6 +126,15 @@ func (jr *jobRun) poke() {
 	select {
 	case jr.wake <- struct{}{}:
 	default:
+	}
+}
+
+// bumpLocked wakes what waits for a change of the job's tasks: the
+// orchestrator's wait. The caller holds jr.mu.
+func (jr *jobRun) bumpLocked() {
+	if o := jr.orch; o != nil {
+		close(o.changed)
+		o.changed = make(chan struct{})
 	}
 }
 
@@ -212,11 +232,12 @@ func (r *Runner) phoneNames(devices []string) (map[string]string, error) {
 	return names, nil
 }
 
-// phonesFreeLocked reports ErrPhoneInJob when a job other than except, that
-// runs or is paused, has one of the phones. The caller holds r.jmu.
-func (r *Runner) phonesFreeLocked(devices []string, except string) error {
+// phonesFreeLocked reports ErrPhoneInJob when a job other than those named in
+// except, that runs or is paused, has one of the phones. The caller holds
+// r.jmu.
+func (r *Runner) phonesFreeLocked(devices []string, except ...string) error {
 	for id, jr := range r.jobs {
-		if id == except {
+		if slices.Contains(except, id) {
 			continue
 		}
 		jr.mu.Lock()
@@ -307,7 +328,7 @@ func (r *Runner) PauseJob(id string) error {
 		return ErrNoJob
 	}
 	jr.mu.Lock()
-	if jr.job.State != JobRunning {
+	if jr.job.State != JobRunning || jr.job.Goal != "" {
 		jr.mu.Unlock()
 		return ErrJobState
 	}
@@ -325,6 +346,9 @@ func (r *Runner) ResumeJob(id string) error {
 	jr := r.findJob(id)
 	if jr == nil {
 		return ErrNoJob
+	}
+	if jr.job.Goal != "" {
+		return r.resumeGoal(jr)
 	}
 	// A job whose grant ended asks the person again, before anything is locked.
 	if snap := jr.snapshot(); snap.NeedsGrant {
@@ -410,10 +434,25 @@ func (jr *jobRun) stop() {
 		return
 	}
 	jr.stopping, jr.dirty = true, true
+	var cancel context.CancelFunc
+	if o := jr.orch; o != nil {
+		o.stopped, cancel = true, o.cancel
+	}
+	jr.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	jr.stopRuns()
+	jr.poke()
+}
+
+// stopRuns stops the rows, or the tasks, of the job that run.
+func (jr *jobRun) stopRuns() {
 	type row struct {
 		device string
 		ru     *run
 	}
+	jr.mu.Lock()
 	var rows []row
 	for i, ru := range jr.runs {
 		rows = append(rows, row{jr.job.Subs[i].Device, ru})
@@ -427,7 +466,6 @@ func (jr *jobRun) stop() {
 		}
 		x.ru.stop()
 	}
-	jr.poke()
 }
 
 // stopJobs stops every job that is live (Stop all).
@@ -506,8 +544,12 @@ func (r *Runner) loadJobs() {
 		if j.State.Live() {
 			jr.job.State = JobInterrupted
 			for i, s := range jr.job.Subs {
-				if s.State == SubRunning {
+				switch {
+				case s.State == SubRunning:
 					jr.job.Subs[i].State, jr.job.Subs[i].End = SubInterrupted, Interrupted
+				case s.State == SubQueued && jr.job.Goal != "":
+					// A chain's later steps wait for their orchestrator's goroutine, which is gone.
+					jr.job.Subs[i].State, jr.job.Subs[i].Summary = SubSkipped, skipClosed
 				}
 			}
 			jr.dirty = true
@@ -795,7 +837,13 @@ func (jr *jobRun) watch(i int, ru *run) {
 		if !st.Running() {
 			jr.finishLocked(i, st, files)
 		}
+		jr.bumpLocked()
+		goal := jr.job.Goal != ""
 		jr.mu.Unlock()
+		if goal {
+			// No loop writes the file of a job with a goal.
+			jr.save()
+		}
 		if !st.Running() {
 			jr.poke()
 			jr.r.notify()
@@ -832,6 +880,15 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 		s.Summary = jr.r.opt.Describe(st)
 	}
 	jr.dirty = true
+	if jr.job.Orch != nil {
+		// A task of an orchestrator is not run again: it reads how it ended.
+		// The person's Stop keeps Automan off the phone, as in a batch.
+		if st.End == Stopped {
+			jr.out[s.Device] = true
+		}
+		jr.bumpLocked()
+		return
+	}
 	switch {
 	case jr.stopping:
 	case jr.revoked && st.End == Stopped:

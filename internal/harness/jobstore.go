@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // JobState is where a job stands.
@@ -65,8 +67,38 @@ type Job struct {
 	Created    time.Time `json:"created"`
 	Started    time.Time `json:"started,omitzero"`
 	Ended      time.Time `json:"ended,omitzero"`
-	// Subs is one per attempt.
+	// Subs is one per attempt; for a job with a goal, one per task the
+	// orchestrator handed out, with Row 0.
 	Subs []SubTask `json:"subs,omitempty"`
+	// Goal is the person's words for a job an orchestrator runs: it has no
+	// rows and no steps, and Orch is its model's part (orch.go).
+	Goal string        `json:"goal,omitempty"`
+	Orch *Orchestrator `json:"orchestrator,omitempty"`
+	// Transcript is the orchestrator's conversation, which goes with the job.
+	Transcript string `json:"transcript,omitempty"`
+	// Parent is the job with a goal whose orchestrator proposed this batch.
+	Parent string `json:"parent,omitempty"`
+}
+
+// Orchestrator is what the model of a job with a goal did: how it ended, what
+// it used, and what it did, a line each.
+type Orchestrator struct {
+	End     End     `json:"end,omitempty"`
+	Summary string  `json:"summary,omitempty"`
+	Steps   int     `json:"steps,omitempty"`
+	Tokens  int64   `json:"tokens,omitempty"`
+	Cost    float64 `json:"cost,omitempty"`
+	// Log is what it did and what the person told it, the newest last, at
+	// most maxOrchLog lines.
+	Log []OrchLine `json:"log,omitempty"`
+}
+
+// OrchLine is one thing the orchestrator did: Tool is the tool it called, or
+// "message" for the person's words to it, and Text a line about it.
+type OrchLine struct {
+	At   time.Time `json:"at"`
+	Tool string    `json:"tool"`
+	Text string    `json:"text"`
 }
 
 // SubTask is one attempt at a row.
@@ -230,7 +262,8 @@ func (r *Runner) sweepJobs(ctx context.Context) {
 	}
 }
 
-// removeJob deletes a job's file and the files its rows saved on the phones.
+// removeJob deletes a job's file, its orchestrator's transcript and the files
+// its rows saved on the phones.
 func (r *Runner) removeJob(store jobStore, j Job) {
 	if r.opt.Phones != nil {
 		seen := map[string]bool{}
@@ -244,6 +277,11 @@ func (r *Runner) removeJob(store jobStore, j Job) {
 					log.Printf("harness: removing the files of job %s: %v", j.ID, err)
 				}
 			}
+		}
+	}
+	if j.Transcript != "" {
+		if err := transcript.Remove(j.Transcript); err != nil {
+			log.Printf("harness: removing the transcript of job %s: %v", j.ID, err)
 		}
 	}
 	if err := store.remove(j.ID); err != nil {

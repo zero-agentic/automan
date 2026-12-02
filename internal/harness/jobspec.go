@@ -165,6 +165,12 @@ func (s JobSpec) check(needPhones bool) error {
 			return ErrStepText
 		}
 	}
+	return s.checkRun(needPhones)
+}
+
+// checkRun is check without the steps: the title, the phones, how rows are
+// handed out and the limits, which a job with a goal has too.
+func (s JobSpec) checkRun(needPhones bool) error {
 	if n := utf8.RuneCountInString(s.Title); n > MaxTitle || strings.ContainsFunc(s.Title, unicode.IsControl) {
 		return ErrTitle
 	}

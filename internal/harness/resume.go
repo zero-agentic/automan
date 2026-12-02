@@ -205,7 +205,8 @@ func (r *Runner) sweep(ctx context.Context) {
 // gateway has all let go (Tasks.HasTask), but not one of a task Status still
 // holds, one written in the last minute, or one whose tasks it could not ask
 // about. A transcript with no task, which the gateway cannot be asked
-// about, goes when it has ended or has lain open for a day.
+// about, goes when it has ended or has lain open for a day, but an
+// orchestrator's, which goes with its job (removeJob).
 func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
@@ -220,6 +221,10 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 			return
 		}
 		if held[in.Path] || time.Since(in.Last) < sweepAfter {
+			continue
+		}
+		// An orchestrator has no gateway task: its transcript goes with its job.
+		if h := in.Header; h.Agent == orchestratorName && h.Job != "" && r.findJob(h.Job) != nil {
 			continue
 		}
 		if len(in.Tasks) == 0 && !in.Ended && time.Since(in.Last) < noTaskAfter {

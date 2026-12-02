@@ -117,7 +117,7 @@ func (r *Runner) RetryRows(id string, rows []int) error {
 	defer r.jmu.Unlock()
 	jr.mu.Lock()
 	state := jr.job.State
-	if state == JobInterrupted || jr.stopping {
+	if state == JobInterrupted || jr.stopping || jr.job.Goal != "" {
 		jr.mu.Unlock()
 		return ErrJobState
 	}
