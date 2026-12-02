@@ -3,6 +3,7 @@ package secret
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,10 @@ func TestValueNeverFormats(t *testing.T) {
 	type holder struct {
 		Token Value
 		Ptr   *Value
+	}
+	type hidden struct {
+		token Value
+		ptr   *Value
 	}
 	var logs bytes.Buffer
 	slog.New(slog.NewTextHandler(&logs, nil)).Info("typed", "value", v)
@@ -40,6 +45,16 @@ func TestValueNeverFormats(t *testing.T) {
 		}
 		if !strings.Contains(got, "🔒API Token") {
 			t.Errorf("%s has no mask: %s", name, got)
+		}
+	}
+	// fmt prints an unexported field without calling its methods: it must
+	// show no text, whatever else it shows.
+	h := hidden{v, &v}
+	for name, got := range map[string]string{
+		"%v": fmt.Sprintf("%v", h), "%+v": fmt.Sprintf("%+v", h), "%#v": fmt.Sprintf("%#v", h), "%d": fmt.Sprintf("%d", h), "list": fmt.Sprint([]hidden{h}), "map": fmt.Sprint(map[string]hidden{"a": h}),
+	} {
+		if strings.Contains(got, plain) || strings.Contains(got, "tok_") || strings.Contains(got, hex.EncodeToString([]byte(plain))) || strings.Contains(got, "116 111 107") {
+			t.Errorf("unexported field, %s, shows the text: %s", name, got)
 		}
 	}
 }
