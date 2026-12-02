@@ -751,3 +751,37 @@ func TestRestoreSkipsATranscriptWithNoDevice(t *testing.T) {
 		t.Errorf("marked %v", marked)
 	}
 }
+
+// A row of a job keeps its transcript by its gateway tasks, as any task's: a
+// live task keeps it, a gone one lets it go, whatever its job file says.
+func TestSweepKeepsARowsTranscriptByItsTasks(t *testing.T) {
+	dir, jobs := t.TempDir(), t.TempDir()
+	old := time.Now().Add(-time.Hour)
+	job := sampleJob(newJobID(), JobDone, old, "t_alive", "t_gone")
+	if err := (jobStore{jobs}).save(job); err != nil {
+		t.Fatal(err)
+	}
+	write := func(row int, task string) string {
+		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: "pixel", Task: task, Words: "row",
+			Created: old, Job: job.ID, Row: row})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tr.Close()
+		if err := tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: "done", At: old.Add(time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+		return tr.Path()
+	}
+	alive, gone := write(1, "t_alive"), write(2, "t_gone")
+	tasks := &fakeTasks{live: map[string]bool{"t_alive": true}}
+	r := New(Options{TranscriptDir: dir, JobsDir: jobs, Tasks: tasks})
+	t.Cleanup(r.Close)
+	eventually(t, "the sweep at start", func() bool { _, err := os.Stat(gone); return os.IsNotExist(err) })
+	if _, err := os.Stat(alive); err != nil {
+		t.Errorf("a row whose task lives lost its transcript: %v", err)
+	}
+	if _, ok := r.Job(job.ID); !ok {
+		t.Error("the sweep of transcripts took the job")
+	}
+}

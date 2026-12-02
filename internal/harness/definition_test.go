@@ -598,3 +598,36 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 		t.Errorf("restored %v, want a (operator) and b (mine)", got)
 	}
 }
+
+// An operator has the tools of Automan's server and its own three: a name
+// that is neither is refused, the names of the orchestrator's tools included,
+// and what Automan never grants is refused by name, not as a removal.
+func TestOperatorToolNames(t *testing.T) {
+	for _, c := range []struct{ tool, want string }{
+		{"phone_tap", ""},
+		{"phone_*", ""},
+		{"-phone_app", ""},
+		{"-phone_connect", ""},
+		{"remember", ""},
+		{"skill", ""},
+		{"finish", ""},
+		{"phone_connect", "never gives phone_connect"},
+		{"phone_task_run", "never gives phone_task_run"},
+		{"phones", `no tool named "phones"`},
+		{"rows", `no tool named "rows"`},
+		{"subagent", `no tool named "subagent"`},
+		{"batch", `no tool named "batch"`},
+		{"wait", `no tool named "wait"`},
+		{"steer", `no tool named "steer"`},
+		{"cancel", `no tool named "cancel"`},
+		{"-subagent", `no tool named "subagent"`},
+	} {
+		_, err := check(Definition{Name: "mine", Description: "d", Body: "b", Tools: []string{c.tool}})
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: refused: %v", c.tool, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: error %v, want one with %q", c.tool, err, c.want)
+		}
+	}
+}
