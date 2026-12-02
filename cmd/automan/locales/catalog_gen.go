@@ -4141,6 +4141,22 @@ func (msgs Messages) AskByAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "askByAgent", map[string]any{"agent": agent})
 }
 
+// AskOfJob says "Row {row} of “{title}”"
+// in the language the app shows.
+//
+// Ask Automan, under the state of a row of a batch task on this phone:
+// which row of which batch task it is. A link to the batch task's page.
+func AskOfJob(row int, title string) string { return In(i18n.Locale()).AskOfJob(row, title) }
+
+// AskOfJob says "Row {row} of “{title}”"
+// in the language of msgs.
+//
+// Ask Automan, under the state of a row of a batch task on this phone:
+// which row of which batch task it is. A link to the batch task's page.
+func (msgs Messages) AskOfJob(row int, title string) string {
+	return Catalog.Format(msgs.locale, "askOfJob", map[string]any{"row": row, "title": title})
+}
+
 // AskCancelled says "{agent} cancelled the task."
 // in the language the app shows.
 //
@@ -33477,6 +33493,22 @@ func UpdateBusyUnlocking(phone string) string { return In(i18n.Locale()).UpdateB
 // updateConfirmBusy: unlocking a phone.
 func (msgs Messages) UpdateBusyUnlocking(phone string) string {
 	return Catalog.Format(msgs.locale, "updateBusyUnlocking", map[string]any{"phone": phone})
+}
+
+// UpdateBusyJob says "the batch task “{title}”"
+// in the language the app shows.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: a batch task that runs, also between two of its rows.
+func UpdateBusyJob(title string) string { return In(i18n.Locale()).UpdateBusyJob(title) }
+
+// UpdateBusyJob says "the batch task “{title}”"
+// in the language of msgs.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: a batch task that runs, also between two of its rows.
+func (msgs Messages) UpdateBusyJob(title string) string {
+	return Catalog.Format(msgs.locale, "updateBusyJob", map[string]any{"title": title})
 }
 
 // UpdateBusyUpdating says "updating Automan on {phone}"

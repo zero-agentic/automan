@@ -248,6 +248,9 @@ func (a *app) activity(now time.Time) update.Activity {
 			act.Busy = append(act.Busy, locales.UpdateBusyUnlocking(a.deviceName(id)))
 		}
 	}
+	for _, title := range a.runningJobs() {
+		act.Busy = append(act.Busy, locales.UpdateBusyJob(title))
+	}
 	for id := range a.comp.installing {
 		act.Busy = append(act.Busy, locales.UpdateBusyInstalling(a.deviceName(id)))
 	}

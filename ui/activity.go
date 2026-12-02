@@ -309,7 +309,12 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 	row.Children(func() {
 		appIcon(c, nonEmpty(app, t.Title), 32, rControl, 14, "")
 		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, t.Title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine()
+			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+				mg.Text(c, t.Title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
+				if l, ok := a.jobLabelOf(t.ID); ok {
+					chip(c, l.title, icTasks, false)
+				}
+			})
 			sub := strings.Join(nonBlank(t.Agent, t.DeviceName, t.Started.Format("15:04")), " · ")
 			mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
 		})

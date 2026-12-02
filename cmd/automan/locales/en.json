@@ -1364,6 +1364,20 @@
       }
     }
   },
+  "askOfJob": "Row {row} of “{title}”",
+  "@askOfJob": {
+    "description": "Ask Automan, under the state of a row of a batch task on this phone: which row of which batch task it is. A link to the batch task's page.",
+    "placeholders": {
+      "row": {
+        "type": "int",
+        "example": "7"
+      },
+      "title": {
+        "type": "String",
+        "example": "Demo App setup"
+      }
+    }
+  },
   "askCancelled": "{agent} cancelled the task.",
   "@askCancelled": {
     "description": "Why an Ask Automan task ended: the agent that handed Automan the task cancelled it (phone_task_cancel).",
@@ -12267,6 +12281,16 @@
       "phone": {
         "type": "String",
         "example": "Pixel 9"
+      }
+    }
+  },
+  "updateBusyJob": "the batch task “{title}”",
+  "@updateBusyJob": {
+    "description": "What a restart for an update would stop, in the list of updateConfirmBusy: a batch task that runs, also between two of its rows.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Demo App setup"
       }
     }
   },

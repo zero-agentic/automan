@@ -357,9 +357,28 @@ func (a *app) askRunning(c *mg.Context, s harness.Status) {
 		if s.By != "" {
 			mg.Text(c, locales.AskByAgent(s.By)).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, 0, 8+sp2)
 		}
+		a.askJobRow(c, s, 8+sp2)
 	})
 	a.askPending(c, s)
 	a.askMessageRow(c, s.Device, false)
+}
+
+// askJobRow says which row of which batch task the task on the phone is, as
+// a link to the batch task. A row cannot be continued or dismissed: the batch
+// task owns it.
+func (a *app) askJobRow(c *mg.Context, s harness.Status, inset float32) {
+	if s.Job == "" {
+		return
+	}
+	a.readJobs()
+	title := s.Job
+	if j, ok := a.jobs.job(s.Job); ok {
+		title = j.Spec.Heading()
+	}
+	if linkButton(c, locales.AskOfJob(s.Row, title)).AlignSelf(mg.Start).Margin(0, 0, 0, inset).Clicked() {
+		a.page = pageTasks
+		a.openJob(s.Job)
+	}
 }
 
 // askPending is the person's messages Automan has not read yet, each with
@@ -525,7 +544,7 @@ func (a *app) askEnded(c *mg.Context, s harness.Status) {
 				dot(c, p.amberDot, false)
 			}
 			mg.Text(c, title).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-			if quietButton(c, locales.AskDismiss()).Clicked() {
+			if s.Job == "" && quietButton(c, locales.AskDismiss()).Clicked() {
 				a.opt.Pilot.Dismiss(s.Device)
 				a.ask.dropQuotes(s.Device)
 			}
@@ -541,6 +560,7 @@ func (a *app) askEnded(c *mg.Context, s harness.Status) {
 		if s.By != "" {
 			mg.Text(c, locales.AskByAgent(s.By)).FontSize(fsCaption).TextColor(p.ink3)
 		}
+		a.askJobRow(c, s, 0)
 		a.askSuggestions(c, s)
 	})
 	if !s.Continuable {
