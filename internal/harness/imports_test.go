@@ -14,15 +14,16 @@ import (
 func TestImports(t *testing.T) {
 	const own = "github.com/zero-agentic/automan/"
 	allowed := map[string]bool{
-		"internal/agent":      true,
-		"internal/transcript": true,
-		"internal/dataset":    true,
-		"internal/llm":        true,
-		"internal/mcp":        true,
-		"internal/gateway":    true,
-		"internal/screen":     true,
-		"internal/secret":     true,
-		"guides":              true,
+		"internal/agent":       true,
+		"internal/transcript":  true,
+		"internal/dataset":     true,
+		"internal/frontmatter": true,
+		"internal/llm":         true,
+		"internal/mcp":         true,
+		"internal/gateway":     true,
+		"internal/screen":      true,
+		"internal/secret":      true,
+		"guides":               true,
 	}
 	pkg, err := build.ImportDir(".", 0)
 	if err != nil {

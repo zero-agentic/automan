@@ -4,7 +4,6 @@
 package guides
 
 import (
-	"bytes"
 	"embed"
 	"errors"
 	"fmt"
@@ -16,7 +15,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"go.yaml.in/yaml/v3"
+	"github.com/zero-agentic/automan/internal/frontmatter"
 )
 
 //go:embed *.md
@@ -50,18 +49,12 @@ func Parse(id string, data []byte) (Guide, error) {
 	if !idPattern.MatchString(id) {
 		return Guide{}, fmt.Errorf("guide %q: the file name must be lowercase letters, digits and hyphens", id)
 	}
-	rest, ok := bytes.CutPrefix(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")), []byte("---\n"))
-	if !ok {
-		return Guide{}, fmt.Errorf("guide %q: no front matter", id)
-	}
-	head, body, ok := bytes.Cut(rest, []byte("\n---\n"))
-	if !ok {
-		return Guide{}, fmt.Errorf("guide %q: the front matter does not end", id)
+	head, body, err := frontmatter.Split(data)
+	if err != nil {
+		return Guide{}, fmt.Errorf("guide %q: %w", id, err)
 	}
 	var f front
-	dec := yaml.NewDecoder(bytes.NewReader(head))
-	dec.KnownFields(true)
-	if err := dec.Decode(&f); err != nil {
+	if err := frontmatter.Decode(head, &f, true); err != nil {
 		return Guide{}, fmt.Errorf("guide %q: %w", id, err)
 	}
 	g := Guide{ID: id, App: strings.TrimSpace(f.App), Names: f.Names, Android: f.Android, IOS: f.IOS,
