@@ -1,6 +1,6 @@
 # Handoff: where the work stands
 
-For an agent taking over. Written 2026-12-02; phase 3 ends at `c1bca1b3`, with its docs commit after it. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design) and [agent-harness-phase3.md](agent-harness-phase3.md) (phase 3, built; phase 4 is next).
+For an agent taking over. Written 2026-12-02; phase 3 ends at `c1bca1b3` and phase 4 at `ec2be4a6`, each with its docs commit after it. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design), [agent-harness-phase3.md](agent-harness-phase3.md) and [agent-harness-phase4.md](agent-harness-phase4.md) (phases 3 and 4, built; phase 5 is next).
 
 ## What was done, in order
 
@@ -12,16 +12,16 @@ For an agent taking over. Written 2026-12-02; phase 3 ends at `c1bca1b3`, with i
 | Phase 1: `internal/llm` | Built, pushed | `7396d8d9` .. `9be5a60b` (7 commits) |
 | Phase 2: `internal/agent`, `internal/transcript`, `internal/harness` (was `internal/pilot`), Interrupted tasks | Built, reviewed, pushed | `44925344`, `2678fe81` .. `25d20ca2` |
 | Phase 3: definitions, skills (templates moved to phase 4) | Built, reviewed, not pushed | `adc1d528` .. `c1bca1b3` (15 commits), then the docs commit |
-| Phase 4: jobs, templates, datasets, orchestrator, task center | **Next.** Designed in agent-harness.md; mockups only | none |
-| Phase 5: the rest of the window | Designed in agent-harness.md | none |
+| Phase 4: jobs, templates, datasets, secrets, grants, orchestrator, task center | Built, reviewed, not pushed | `4cb2c068` .. `ec2be4a6` (63 commits), then the docs commit |
+| Phase 5: the rest of the window | **Next.** Designed in agent-harness.md | none |
 
-Nothing has been released under the name Automan. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` hold the bullets of phases 2 and 3 under `## Unreleased`; the release waits for the signing setup below.
+Nothing has been released under the name Automan. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` hold the bullets of phases 2, 3 and 4 under `## Unreleased`; the release waits for the signing setup below.
 
-Start phase 4 only when the owner says so. Phase 3's plan, the owner's decisions and the order of its commits are in [agent-harness-phase3.md](agent-harness-phase3.md), kept as written.
+Start phase 5 only when the owner says so. The plans of phases 3 and 4, the owner's decisions and the order of their commits are in [agent-harness-phase3.md](agent-harness-phase3.md) and [agent-harness-phase4.md](agent-harness-phase4.md), kept as written.
 
 ## How the phases were built
 
-This worked for phases 1 to 3; keep it.
+This worked for phases 1 to 4; keep it.
 
 1. **Record before moving.** Before a refactor, a commit records what the code sends today: request goldens (`internal/llm/testdata/requests`, `internal/harness/testdata/requests`), pin tests for loop behaviour (`44925344`). The refactor must leave them byte-identical; a change to them is its own, reviewable commit. `TestRecordedOperator` (`internal/harness/testdata/operator`) records the operator's system prompt and tools, which the request goldens mask.
 2. **Plan read-only.** A planner subagent reads the code and writes a plan with facts, ordered commits, tests and the decisions it needs. The lead checks it against the code.
@@ -30,7 +30,7 @@ This worked for phases 1 to 3; keep it.
 5. **Review independently.** A reviewer subagent that did not write the code reads the diff against the plan; a fix subagent fixes what it confirms (`25d20ca2` is phase 2's).
 6. **Record what was built** in agent-harness.md (the phase row says what differs from the plan, on purpose) and the CHANGELOG bullets, in the phase's docs commit.
 
-The lead used Opus; the subagents Sonnet 5.5 at high effort.
+The lead used Opus; the subagents Sonnet 5.5 at high effort. Phase 4 used one fresh subagent for each stage (4a, 4b, 4c) and two review rounds.
 
 The owner's bar for the code (phase 3): no low-quality tests, no explanatory text, short comments.
 
@@ -64,8 +64,17 @@ The owner's bar for the code (phase 3): no low-quality tests, no explanatory tex
 8. Phase 3's phone-core builds were not run (no Android NDK, no XcodeGen on this machine): `scripts/androidcore.sh` and `ios/build.sh`.
 9. No manual end-to-end task with `--fake` has read an imported skill yet.
 
+### Left from phase 4
+
+10. **iPhone jobs that install or clear need `.ipa` support.** A job takes an `.apk` only and refuses a phone that is not an Android at start (`NotAndroidError`). `phone_app { clear }` itself works on an iPhone (uninstall, then install the `.ipa`). Whether jobs take an `.ipa` is the owner's decision, pending.
+11. Phase 4's phone-core builds were not run (no Android NDK, no XcodeGen on this machine): `scripts/androidcore.sh` and `ios/build.sh`.
+12. No manual run with a real model and `--fake` phones of a batch task or of a goal. The scripted scenarios (20 rows on 4 demo phones, a goal on 3) pass with the leak check.
+13. The owner runs the 4-phone scenario once on their own phones or emulators ([agent-harness.md](agent-harness.md#phases), phase 4 row): [WORKING.md](../WORKING.md) keeps agents from signing in, installing or clearing data on them.
+
 ## Known issues
 
+- Masking has limits it says on the grant card and in Settings › Safety: a Base64 form, a part of a value, a value split over two lines or drawn as a picture, and a screenshot on a computer that cannot read pictures (decision 9).
+- The comment on `Job.Subs` (`internal/harness/jobstore.go`) says an orchestrator's tasks have Row 0; they have their ordinal (`orchsub.go`). Not fixed: the docs commit changes no code.
 - `go test -race ./ui` can time out: `TestBezelFollowsOrientation` runs ffmpeg and is slow under the race detector. Unrelated to the harness work.
 - After the rename one `make check` failed once and passed in the two full runs after; not reproduced. The runner test also hung once for 15 s in phase 1 and never in 40 runs after.
 - `GOOS=android` and `GOOS=ios` vet cannot run on the computer (no cgo); the phone cores build with `scripts/androidcore.sh` and `ios/build.sh`.
@@ -75,12 +84,12 @@ The owner's bar for the code (phase 3): no low-quality tests, no explanatory tex
 Self-contained HTML in [mockups/](mockups/); open in a browser. Not the app's code, and not exact: the decisions in the phase notes win.
 
 - `phase3-settings-agents.html` (+ four PNGs): Settings › Agents with Connected / Definitions / Skills, the import sheet, a new definition. Approved direction for phase 3.
-- `phase4-batch-task.html`, `phase4-task-center.html`: the batch task form and the task center, for phase 4.
+- `phase4-batch-task.html`, `phase4-task-center.html`: the batch task form and the task center. Approved direction for phase 4; built with the differences under Deviations (Phase 4).
 - `agent-architecture.html`: Automan's agent layers next to pi's.
 
 ## Deviations
 
-What the work did differently from its plan, and why. Phase 2's are also summed up in its row of the phase table in agent-harness.md.
+What the work did differently from its plan, and why. Phases 2, 3 and 4 are also summed up in their rows of the phase table in agent-harness.md.
 
 ### Rename: Pinky to Automan
 
@@ -168,3 +177,22 @@ Also summed up in its row of the phase table in agent-harness.md. Verified again
 - Resume: a phone's newest transcript decides even when its definition is gone (then nothing is restored for the phone).
 - UI: one Apps field (an id already on one platform stays there; a new one goes to both). The delete dialog has a title only, and refused files can be deleted. The Agent select shows when the person has a definition or `PilotAgent` names one, and follows a rename or delete. Schedules take the agent when they run. A definition's skills are All or a list (missing names show until unticked). The model is a text field. Settings reads the stores again every 2 s.
 - Review fixes: resume by the newest transcript, `scanFiles` stops at its caps, the `phone_task_` prefix, defanged message tags (`53b4a365`).
+
+### Phase 4
+
+Also summed up in its row of the phase table in agent-harness.md. Verified against the code at `ec2be4a6`.
+
+- One phase, one release (decision 1); stages 4a, 4b and 4c in order. The Runner stays keyed by phone (decision 2): jobs and orchestrators are held by their ids, and the points of the plan's section 0.2 are fixed in agent-harness.md.
+- `pilot.go` split into `config.go`, `runner.go` and `run.go`, a pure move.
+- Job store: a file per job, `jobs/<id>.json`, and `<id>.rows.json`, written once. The sweep deletes a job with no gateway task 24 hours after its file was written, but keeps a proposed or interrupted job that never started a task, and a goal with a proposed batch. The sweep and `DeleteJob` go through one `removeIfIdle`.
+- Datasets: the CSV export has a byte order mark and a formula guard (a `'` before a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return; an import strips it by the same rule). `Parse` drops empty rows of CSV and TSV (not of JSON). `LooksSecret` matches whole words, `apiKey`, `otp` and the Japanese words included. `List` reads headers only. Secret cells are sealed per save, a blob and a keychain account for each seal, switched by renaming the JSON, so a failure changes nothing. Structural edits of secret columns need an unlock.
+- `StartJob` takes a `Config`. A job without a dataset is Round robin, one row per phone. `RetryRows` ignores the retry budget, works on a stopped job and asks for the grant again. Per-row limits override the definition's.
+- Masking is one implementation, `secret.Masker` (raw, JSON-escaped and URL-escaped forms; not Base64). Gateway results are masked by reflection over every string field. `secret.Value` holds its bytes behind a pointer. Transcripts show `🔒` or `🔒Label`.
+- The grant answers a credential only for a typed column, and never where another rule asks too, nor for finance, password-manager, messaging, system, settings or blocked apps, nor for an uninstall. An install must match the picked `.apk`'s hash and signer; a clear is for the installed app only. It ends with the job, a saved or deleted dataset, 24 hours, Revoke or quit; a live job then pauses and its running rows end Interrupted (the job needs authorizing), and Resume asks again. A step the grant allowed says so in its text, with no separate approval row.
+- The app is installed once per phone per job, an `.apk` only. A job that installs or clears refuses a phone that is not an Android at start (`NotAndroidError`).
+- `phone_app { clear }` is public and asks every time, with no Allow for this task; a job's grant answers it in its own session.
+- A row of a job never has `phone_app` or `remember`, and one that types secrets has no `phone_traffic`. (The built-in operator already has no `phone_device`, `phone_files` or `phone_logs`; the plan's list for jobs was not widened beyond that.)
+- The gateway's OCR is an option, `Options.ReadPicture`; tests replace it.
+- Orchestrator: built-in, listed read-only, and a person's orchestrator definition is refused. 60 steps (and 30 minutes, US$1). A `wait` answer is capped at 64 KB; the caps make a summary harmless, cut it, then cut the whole answer. Its log lines are structured and worded by the window. Its end text goes through `Describe`. Compaction is not built: after 200 turns a request is at least 168 KB against 160,000 characters of `keepChars`, and the step cap ends a conversation long before (about 190 KB at 60 steps with 8 KB reports; `internal/agent/longrun_test.go`). Its tasks live in the job and `Row` is the ordinal. `StartGoal(cfg, GoalSpec)`. `DeleteJob` of a goal deletes its batches and refuses while one lives. A goal finishes only after its running tasks.
+- UI: New task offers Orchestrator and Same on every phone, not "each phone its own" (no per-phone words without a dataset). The job page uses the rows table, not the mockup's phone lanes. Proposed batches are rows of their own in the list, not nested. Reveal asks every time, and edits close the secrets they open. The paste sheet shows the pasted text until it closes. One table maps typed errors to labels, and a test fails when an exported error has none. A template keeps the total only when it was typed.
+- Tests: the 4-phone, 20-row scenario with the leak check over requests, transcripts, history, media, job files, datasets, exports, logs and status; a goal on 3 phones with the same check.

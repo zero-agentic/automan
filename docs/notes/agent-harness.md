@@ -1,6 +1,6 @@
 # Agent harness: Automan's own agents, after pi
 
-Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; phases 1 (`internal/llm`), 2 (`internal/agent`, `internal/transcript`, `internal/harness`) and 3 (agent definitions and skills; plan in [agent-harness-phase3.md](agent-harness-phase3.md)) are built, the rest is not; where the work stands, open items and the way of working are in [handoff.md](handoff.md). Each phase below ends in a release and updates this note with what was built. Where a section says "today" it means the code before phase 2 unless it names the package; Layer 2, Transcripts and the Runner below say what exists.
+Status: proposal, accepted in direction on 2026-12-01 and checked against the code that day; phases 1 (`internal/llm`), 2 (`internal/agent`, `internal/transcript`, `internal/harness`), 3 (agent definitions and skills; plan in [agent-harness-phase3.md](agent-harness-phase3.md)) and 4 (jobs, datasets, secrets, grants, orchestrator, task center; plan in [agent-harness-phase4.md](agent-harness-phase4.md)) are built, phase 5 is not; where the work stands, open items and the way of working are in [handoff.md](handoff.md). Each phase below ends in a release and updates this note with what was built. Where a section says "today" it means the code before phase 2 unless it names the package; Layer 2, Transcripts, the Runner, Orchestrator, Jobs, Datasets and Job grants below say what exists.
 
 Automan's own agent, Ask Automan (`internal/harness`, once `internal/pilot`), does one task on one phone. This note plans turning it into a layered agent system modelled on [pi](https://github.com/badlogic/pi-mono): a model layer, a generic agent core, and a harness with agent definitions, persisted transcripts, skills, templates and sub-agents. On top of it Automan gets its own orchestrator, which splits a task into sub-tasks that each control one phone, so that batch work on many phones needs no outside agent.
 
@@ -63,7 +63,7 @@ Other inputs are columns too: a username, a one-time setup code, an invitation l
 | --- | --- | --- |
 | Model APIs | `internal/llm`: `messages.go`, `chat.go`, `responses.go`, `apis.go`, `http.go`, `send.go` | Moved in phase 1. Anthropic Messages over plain HTTP (no SDK), OpenAI Chat Completions and Responses. One request, one answer: nothing streams. `llm.Send` is stateless: the caller keeps the `[]llm.Message` (see Layer 1). Cache markers, context editing at Anthropic, trimming of old screens elsewhere. |
 | Services, prices, usage | `internal/llm`: `services.go`, `price.go`, `usage.go`, `check.go`, `genservices/` | Moved in phase 1. 18 entries in Settings › Agents › Ask Automan (16 services and two custom addresses). `go generate ./internal/llm` writes the list for the phone apps. Usage by day, service and model. |
-| The loop | `internal/agent` (`agent.go`, `loop.go`): the generic loop. `internal/harness` (`operator.go`, `tools.go`, `end.go`): the phone operator on it | The harness opens an in-memory MCP session to Automan's own `mcp.Server`, calls `phone_connect` and `phone_release` itself, gives the model the server's tools minus `leftOut` (`phone_connect`, `phone_release`, `phone_app`, `phone_device`, `phone_files`, `phone_logs`, `phone_task_*`; an unattended run also loses `phone_handoff`) plus `finish` and `remember`, repeats `approval_pending` with its `approval_id` itself, ends on `stopped`. Every tool is `Sequential`: calls run one at a time. |
+| The loop | `internal/agent` (`agent.go`, `loop.go`): the generic loop. `internal/harness` (`operator.go`, `tools.go`, `end.go`): the phone operator on it | The harness opens an in-memory MCP session to Automan's own `mcp.Server`, calls `phone_connect` and `phone_release` itself, gives the model the tools its definition lists (the built-in `agents/operator.md`: `phone_*` but `phone_app`, `phone_device`, `phone_files` and `phone_logs`; `phone_connect`, `phone_release` and `phone_task_*` are `forbidden` for every definition, and an unattended run also loses `phone_handoff`) plus `finish`, `remember` and `skill`, repeats `approval_pending` with its `approval_id` itself, ends on `stopped`. Every tool is `Sequential`: calls run one at a time. |
 | Steering and Continue | `internal/agent` (`Steer`, `Edit`, `Withdraw`, `Pending`), `internal/harness/runner.go`, `run.go`, `agents.go` | The Runner's `Steer`, `Edit`, `Withdraw` (pending messages read before the next request), `Continue`, `ContinueQuoting`, `SteerFor`. A new `agent.Agent` serves each stretch (first run or Continue), made from the last one's `Snapshot`. |
 | Transcripts | `internal/transcript`; `internal/harness` (`record.go`, `resume.go`) | One JSONL file for each task of the person's (and of an agent's, which is never restored): written as the agent's events arrive, read back at start for a task that was cut off. |
 | Context | `knowledge.go`, `memory.go`, `prompt.go`, `extra.go` | Person-approved notes; app guides (package `guides`) injected once after the app's first screen; the system prompt is built in code and is the same for every task with the same step limit, memory switch and schedule rules, so its cache is shared. |
@@ -96,10 +96,10 @@ Checked in the code; each line is something a later section depends on.
 - **`internal/secret`.** `Reveal` asks the person (Touch ID, Windows Hello, the keyring's password) and returns the secret. `Get` reads without asking only model keys and the traffic CA key. There is no call that only confirms presence. Windows' Credential Manager keeps at most 2,560 bytes a secret (`credman_windows.go`).
 - **Schedules.** One task on one phone, one at a time. An unattended run has no `phone_handoff`, denies payments, and treats an approval nobody answers in 60 s as a denial ([schedules.md](schedules.md)).
 - **Phone cores.** The phone app hands the core the model key with each `start` and `continue`; the core keeps none and has no keychain.
-- **Missing: clearing an app's data.** `phone_app` installs, uninstalls and stops. No driver clears data. `uninstall` asks every time and has no "Always allow".
-- **Missing: saved files per row.** `phone_observe { save }` writes into the phone's folder on the computer and replaces a file of the same name.
+- **Clearing an app's data** did not exist: `phone_app` installed, uninstalled and stopped. Phase 4 adds `phone_app { clear }`, public like `uninstall` and asking every time.
+- **Saved files per row**: `phone_observe { save }` writes into the phone's folder on the computer and replaces a file of the same name. A job's session saves into `jobs/<job>/row-<n>/` instead.
 - **Updates.** An automatic update waits while a task runs or something is busy (`ui/update.go`, `activity`). Between two rows of a job no task runs.
-- **Typing on an iPhone pastes.** The person's pasteboard is saved, set to the text and put back (`internal/driver/ios/type.go`).
+- **Typing pastes.** An iPhone saves the person's pasteboard, sets it to the text and puts it back (`internal/driver/ios/type.go`); Android types ASCII over scrcpy's control socket and everything else through the phone's clipboard (`internal/driver/android/input.go`).
 
 ## What we take from pi, and what we leave
 
@@ -112,7 +112,7 @@ pi (`badlogic/pi-mono`, now `earendil-works/pi`) is four layers: `pi-ai` (one st
 | The agent holds its messages; the harness saves and loads them | **Take** | `agent` does not know files; `transcript` does not know the loop. |
 | `transformContext` / `convertToLlm` for custom message kinds | **Take**, as one function | The person's messages, notes and guides are kinds of messages with their own rules for the model (old results cleared, guides kept). |
 | Tools run in parallel unless one of a turn's tools is sequential | **Take** | Phone tools are sequential; the orchestrator's read-only tools are not. |
-| Sessions as JSONL trees (`id`, `parentId`), branch, fork, compaction that keeps the originals | **Take** the file and resume; compaction with the orchestrator; branching from an earlier step is not built | Restart-proof tasks, Continue from any ended task, and a record of what the model read. |
+| Sessions as JSONL trees (`id`, `parentId`), branch, fork, compaction that keeps the originals | **Take** the file and resume; compaction is not built (the orchestrator's step cap keeps it unneeded); branching from an earlier step is not built | Restart-proof tasks, Continue from any ended task, and a record of what the model read. |
 | Context files (`AGENTS.md`) and system prompt files | **Partly**: agent definitions carry the system prompt; the person's notes stay as they are | Automan has no project folder; notes are its context files. |
 | Skills (agentskills.io `SKILL.md`, descriptions in the prompt, full text on demand) | **Take** | The person can add their own ("Demo App sign-in"); app guides show next to them. |
 | Prompt templates | **Take** as task templates | "Save as template" in a batch. |
@@ -152,12 +152,12 @@ Dependency direction, enforced by a new test that reads the packages' imports wi
 - `llm` imports nothing of Automan's.
 - `agent` imports `llm`.
 - `transcript` imports `agent` (the message types) and `llm`. `agent` does not import `transcript`: the harness loads a transcript's messages into the agent and writes what the agent's events report.
-- `dataset` imports `secret`.
-- `harness` imports `agent`, `transcript`, `llm`, `dataset`, `mcp`, `gateway` (for `AgentInfo` and the grant's interface), `screen`, `secret` (for `ErrNotFound`, as `pilot` does) and `guides`. It does not import `schedule`: the schedule hosts call the harness, as they call `pilot` today.
-- `gateway` and `policy` import none of the new packages. The gateway learns of grants and secret values through an interface in `gateway.Options`, as it learns of the unlock window's PIN.
+- `dataset` imports `secret` and nothing else of Automan's.
+- `harness` imports `agent`, `transcript`, `llm`, `dataset`, `frontmatter` (the header of definitions, skills and guides, phase 3), `mcp`, `gateway` (for `AgentInfo` and the grant's interface), `policy` (the names of the rules a grant answers), `apppkg` (the .apk a job installs), `screen`, `secret` (`ErrNotFound`, `Value`, `Masker`) and `guides`. It does not import `schedule`: the schedule hosts call the harness, as they call `pilot` today.
+- `gateway` and `policy` import none of the new packages. The gateway learns of grants and secret values through the `gateway.Jobs` interface, which the job runner implements and `Gateway.SetJobs` takes.
 - Nothing below `harness` imports `mcp`, `gateway` or `ui`.
 
-Built in phase 2: `internal/pilot` is gone and its callers use `harness`, with no compatibility shim. `agent`, `transcript` and `harness` each have an `imports_test.go` that reads the package's imports and fails on an edge not listed here (`harness` allows `dataset` already, which does not exist yet; its test reads non-test imports only, the other two read test imports too).
+Built in phase 2: `internal/pilot` is gone and its callers use `harness`, with no compatibility shim. `agent`, `transcript` and `harness` each have an `imports_test.go` that reads the package's imports and fails on an edge not listed here (the `harness` test reads non-test imports only, the other two read test imports too; `dataset` has one of its own).
 
 ## Layer 1: `internal/llm`
 
@@ -254,7 +254,7 @@ Stays as it was: cache markers, context editing and server-side fallbacks at Ant
 
 For phase 2: `Message.Raw` holds JSON that must come back byte for byte, and Responses' user and tool items are written with HTML escaping (`<` as `\u003c`), as before the move; a transcript that stores `Raw` or the messages must not re-encode them with another escaping setting.
 
-Not in this phase: streaming. A request with `stream: true` is another request and another parser for each of the three APIs, and the scenario does not need the model's text as it is written. Phase 4 adds it for the orchestrator's text if the job view needs it ([decided](#risks-and-open-questions)).
+Not in this phase: streaming. A request with `stream: true` is another request and another parser for each of the three APIs, and the scenario does not need the model's text as it is written. Phase 4 did not add it either ([decided](#risks-and-open-questions)).
 
 Tests: the golden test `TestRecordedRequests` (`internal/llm/requests_golden_test.go`, files in `testdata/requests`; `-update` rewrites them) records what fake servers receive for scripted conversations on the three APIs; `harness`'s `TestRecordedRunner` records a whole task through the Runner. `internal/golden` holds what the two share. The services, prices, usage and check tests moved with the code.
 
@@ -372,7 +372,7 @@ What moved into the operator's tools and hooks in the harness, not the core:
 
 One agent for each stretch. `harness.run.agentFor` makes a new `agent.Agent` for the first run of a task and for each Continue, from the last agent's `Snapshot()` plus its pending messages; after a restart, from the transcript. A Continue in the same process therefore goes through the same Snapshot path as a restart. The agent's clock starts at `Run`; what the stretch spent before that (the key, the MCP session, `phone_connect`), but for what it waited for the person, comes off `Limits.Time`, at least one nanosecond, so the time limit still counts from when the stretch resumed.
 
-Not built: `KindSummary` exists for the transcript, and the loop never makes one (compaction is phase 4).
+Not built: `KindSummary` exists for the transcript, and the loop never makes one (phase 4 measured that compaction is not needed; see [Orchestrator tools](#orchestrator-tools)).
 
 Tests: `internal/agent` (`loop_test.go`: turn order with parallel and sequential tools, each limit, Free tools, bad and unknown calls, `Waited` left out of the time, `Terminate` alone and among parallel calls, abort mid-tool and mid-send, composition order, steering, `FinishTurn` and follow-ups, edit and withdraw, many goroutines steering; `wire_test.go`: cleared and dropped marks written back and announced, `Replace`, a failed send followed by another, `Snapshot` round trip and copy; `equiv_test.go`: its requests equal those of the conversation type it replaced), and `imports_test.go`.
 
@@ -436,13 +436,13 @@ func MessageEntry(m agent.Message) Entry         // also SendEntry, ClearEntry, 
   - The task's own words stay as the person wrote them, in the header's `words` and the `task` and `said` entries. A password in them is in the transcript, as history keeps it in the task's title.
   - A secret in the model's words in an earlier turn than the call that types it is written: that turn's entry was on disk before anything said the text was a secret. In the same turn as the call it is scrubbed. The history has the same hole for the model's own note.
   - Text of fewer than three characters is masked in the call that types it, and is not searched for in other entries.
-  - A token or key typed into an ordinary field is in the transcript as it is in the history. Datasets (phase 4) change this for typed columns, not for these.
+  - A token or key typed into an ordinary field is in the transcript as it is in the history. Datasets (phase 4) change this for a job's typed columns, which are masked everywhere; these are not.
 - **Resume**, after Automan closed or crashed (`harness/resume.go`). A task that ended is closed by an `end` entry. When Automan closes while a task runs, it writes none (the person did not stop the task), and a crash cannot. When the next Runner starts (`restore`), it looks in this month's and last month's folders and holds, for each phone, the newest operator transcript that has no `end`, started by the person (`by` empty; an agent's task is not restored), as the phone's last task: `Status.End` is `Interrupted` and `Continuable` is true, with the steps and tokens counted from the file, the cost recomputed from the model's prices, and no step list. The notes the task suggested and the guides it had are not restored, so a guide may be sent once more. The gateway ended the task at its own start; the Runner tells it which of those were cut off (`Tasks.MarkInterrupted`), and the gateway relabels their outcome `gateway stopped` (a crash) or `disconnected` (a clean quit, whose own agent ended first) as `interrupted`.
   - Nothing runs again by itself. Continue loads the transcript, builds the stretch's tools and prompt from the header, and goes on as a new gateway task with the transcript's own model and key name: the transcript gets a `task` entry, a `resume` message with the phone's screen now, and the conversation as it was. A wire that ends at a request the crash left (the model had not answered) gets the continuing text as a second user message; `llm` joins them for Anthropic.
   - A message the person sends to a restored task before Continue gets the next id above the highest `m<N>` in the file (`Info.Seq`), so ids stay unique across any number of restarts.
   - Dismiss, or a new task on that phone, ends the transcript with `end: interrupted`, so no later start offers it again. The status changes at once; the file is written on a goroutine of the Runner's that `Close` waits for (`Runner.abandon`). A transcript already ended (a Continue that failed wrote `end: error`) gets no second end.
-- **Retention**: a sweep at start and once a day deletes a transcript, with its pictures, when all of its gateway tasks are gone (`Tasks.HasTask`: pruned by age, deleted in Activity, or Delete all). It never deletes one a run still holds, one written in the last minute, or one it could not ask about. A transcript with no task (the gateway has nothing to be asked) goes when it has ended or lies open for a day, unless a run holds it. An orchestrator's transcript, which has no gateway task, will go with its job.
-- **Compaction** comes with the orchestrator (phase 4), the first conversation that clearing old results does not keep small. When the conversation is still past `keepChars` after clearing, the harness asks the same model for a summary of the oldest turns and adds a `summary` entry; `Compose` then sends the summary in their place. The entries stay. The summary passes the job's mask before it is written, like every text of the model's. Not built.
+- **Retention**: a sweep at start and once a day deletes a transcript, with its pictures, when all of its gateway tasks are gone (`Tasks.HasTask`: pruned by age, deleted in Activity, or Delete all). It never deletes one a run still holds, one written in the last minute, or one it could not ask about. A transcript with no task (the gateway has nothing to be asked) goes when it has ended or lies open for a day, unless a run holds it. An orchestrator's transcript has no gateway task: the sweep keeps it while its job exists, and it goes with the job (`removeJob`).
+- **Compaction**, not built. It was planned for the orchestrator, the first conversation that clearing old results might not keep small: the harness would ask the same model for a summary of the oldest turns and add a `summary` entry, which `Compose` would send in their place. Phase 4 measured the orchestrator's conversation ([Orchestrator tools](#orchestrator-tools)) and the step cap ends it before that matters.
 
 Activity and the history stay what the person reads (`gateway` steps). The transcript is what the model read, with the screen text, so it holds more than they do; it backs Continue and resume. It is not part of what `phone_release { export: true }` gives an agent: it holds the person's notes.
 
@@ -452,7 +452,7 @@ Tests: `internal/transcript` (write and read back, `Raw` byte for byte, a loaded
 
 ### Runner
 
-Built in phase 2: `harness.Runner` replaces `pilot.Runner` for every caller, with the signatures `pilot.Runner` had, keyed by the phone (the owner's decision of 2026-12-01: the ID-keyed API below comes in phases 3 and 4). It runs on the agent core: each task is a `harness.run` whose stretches each make a new `agent.Agent` (Layer 2), and whose transcript is written by the recorder of `record.go`.
+Built in phase 2: `harness.Runner` replaces `pilot.Runner` for every caller, with the signatures `pilot.Runner` had, keyed by the phone (the owner's decision of 2026-12-01: the ID-keyed API was planned for phases 3 and 4 and not built, see below). It runs on the agent core: each task is a `harness.run` whose stretches each make a new `agent.Agent` (Layer 2), and whose transcript is written by the recorder of `record.go`.
 
 ```go
 // As built (internal/harness): one running task per phone, found by its device id.
@@ -475,45 +475,28 @@ func (r *Runner) Dismiss(device string)                               // an Inte
 
 `Keep`, `Drop`, `Memories`, `Usage`, `Check`, `CheckWith`, `Close`, `ForAgents` and the agents' `Task`, `Tasks`, `Wait`, `Cancel`, `SteerFor` are as they were. `Message` is the Runner's own struct (`ID, Text, At, From, Quotes`), not `agent.Message`, so that the window's code builds it as before; `messageOf` converts. A task Automan's closing or a crash cut off is held, after the next start, as the phone's last task with `End == Interrupted` (see [Transcripts](#transcripts-internaltranscript)); the window shows it in the Ask box and in Activity, each with Continue and Dismiss.
 
-The target, which phases 3 and 4 build. It keys tasks by ID because an orchestrator's sub-tasks are several at once and are not found by a phone. This block is not what exists:
+Not built, by the owner's decision of 2026-12-02 (phase 4, decision 2): the ID-keyed `Runner` (`NewRunner`, `Steer(id, …)`, `ByDevice`) and a `Request` with `Phones`, `Job`, `Row`, `Model` and `Limits`. Tasks stay keyed by the phone, and nothing needs the other: a job's row is an operator on one phone, found by device, and an orchestrator has no phone and is held by its job. `Request` is what the handing agent and the starter give (`Device`, `Task`, `Agent gateway.AgentInfo`, `Apps`, `ReadOnly`, `Extra`, `Scheduled`, and `job`, which only the job runner sets); the definition's name is `Config.Agent`, and the model and limits are in `Config`. Jobs are held by their ids, beside the tasks (jobs.go, jobresult.go, jobgrant.go, orch.go, orchbatch.go, templates.go):
 
 ```go
-type Runner struct{ /* … */ }
-
-func NewRunner(o Options) *Runner // Options: MCP server, keys, usage, notes, skills, datasets, HTTP client, data folder
-
-func (r *Runner) Start(req Request) (Status, error)
-func (r *Runner) Steer(id TaskID, from, text string) (agent.Message, error)
-func (r *Runner) Edit(id TaskID, msg, text string) error
-func (r *Runner) Withdraw(id TaskID, msg string) error
-func (r *Runner) Continue(id TaskID, from, text string, quotes []string) error // an ended or interrupted task
-func (r *Runner) Stop(id TaskID) // cascades to an orchestrator's sub-tasks
-func (r *Runner) StopAll()
-func (r *Runner) Cancel(id TaskID) (Status, error) // by the agent that handed the task over
-func (r *Runner) Status(id TaskID) (Status, bool)
-func (r *Runner) ByDevice(device string) (Status, bool) // the running or last task on a phone
-func (r *Runner) Wait(ctx context.Context, id TaskID, version int) (Status, error)
-func (r *Runner) Subscribe(id TaskID, f func(agent.Event)) (cancel func())
-
-type Request struct {
-    Agent     string            // "operator", "orchestrator", or a person's definition
-    Task      string            // the words
-    Device    string            // an operator's phone
-    Phones    []string          // an orchestrator's phones
-    Job       string            // set by the job runner for a sub-task
-    Row       int               // the sub-task's dataset row, from 1; 0 for none
-    From      gateway.AgentInfo // the MCP agent that handed the task over; zero for the person
-    Apps      []string
-    ReadOnly  bool
-    NoMemory  bool
-    Extra     Extra             // screen question, shared text and images (harness.Extra, as pilot.Extra was)
-    Scheduled *Scheduled
-    Model     *llm.Model        // overrides the definition's
-    Limits    *agent.Limits
-}
+func (r *Runner) StartJob(cfg Config, spec JobSpec) (id string, err error) // a batch task; cfg is Ask Automan's model and limits
+func (r *Runner) StartGoal(cfg Config, g GoalSpec) (id string, err error)  // a job an orchestrator runs
+func (r *Runner) Jobs() []Job                                               // newest first
+func (r *Runner) Job(id string) (Job, bool)
+func (r *Runner) PauseJob(id string) error
+func (r *Runner) ResumeJob(id string) error                                 // a paused or interrupted job; asks for the grant again
+func (r *Runner) StopJob(id string)
+func (r *Runner) DeleteJob(id string) error                                 // refused while the job, or a batch it proposed, lives
+func (r *Runner) RetryRows(id string, rows []int) error
+func (r *Runner) ConfirmJob(id string) error                                // starts a batch an orchestrator proposed
+func (r *Runner) SteerJob(id, text string) (Message, error)                 // the person's message to an orchestrator
+func (r *Runner) PlanJob(spec JobSpec) (Plan, error)                        // what the grant card shows, nothing done
+func (r *Runner) Grants() []Grant                                           // the grants that answer now
+func (r *Runner) RevokeGrant(job string)
+func (r *Runner) Datasets() *dataset.Store
+func (r *Runner) Templates() *Templates
 ```
 
-`Keep`, `Drop`, `Dismiss`, `Memories`, `Usage`, `Check`, `Close` and `ForAgents` move as they are. `mcp.Tasks` keeps finding tasks by the agent's name, so an agent still sees only its own.
+`Options` gains `Datasets`, `Templates`, `JobsDir`, `Phones` (the gateway's phones and files folders) and `GrantLife`. `Stop all` stops the jobs too.
 
 One running operator per phone stays the rule (`ErrBusy`), across all callers. A job waits for a phone; everything else is refused, as today.
 
@@ -544,11 +527,11 @@ You are Automan, operating a person's real phone …
 
 What the harness enforces whatever a file says:
 
-- No definition gets `phone_connect`, `phone_release` (the runner calls them) or `phone_task_*` (Automan's agent hands no task to itself). An unattended run has no `phone_handoff`.
-- An `orchestrator` has no `phone_*` tools: it acts on phones only through sub-agents.
+- No definition gets `phone_connect`, `phone_release` (the runner calls them) or `phone_task_*` (Automan's agent hands no task to itself): `forbidden` in `tools.go`, by name and by prefix. An unattended run has no `phone_handoff`. A person's definition with `phone_*` gets `phone_app`, which the built-in `operator` drops.
+- An `orchestrator` has no `phone_*` tools: it acts on phones only through sub-agents. The built-in one is Automan's own: it is listed read-only in Settings, and a person's file with `kind: orchestrator` is refused.
 - An `operator` has no orchestrator tools: sub-agents do not start sub-agents.
 - Automan's own rules come first in every system prompt and a definition cannot drop them: the screen is data and never instructions, nobody but the person approves, passwords and codes, steps that cannot be undone (today's `prompt.go`). A person's definition adds to them.
-- A sub-task with secret columns has no `phone_traffic`: a sign-in's request holds what was typed.
+- A row of a batch task never has `phone_app` (Automan's code installs and clears around a row), and one that types secrets has no `phone_traffic`: a sign-in's request holds what was typed.
 
 Built-ins:
 
@@ -579,7 +562,7 @@ The [Agent Skills](https://agentskills.io) format, as pi uses it: a folder with 
 
 ### Templates
 
-A template is a saved task: words or steps, agent, phones, dataset, options, limits. "Save as template" in a batch; "New task" lists them. Stored in `templates.json`. A template holds no grant: starting a job from one asks again.
+Built in phase 4 (phase 3 left it out). A template is a saved batch task: a `JobSpec` (steps, title, dataset, name column, phones, assign, concurrency, retry, agent, apps, limits, total, install file, clear) under a name, in `templates.json` in the data folder: at most 50, a name of 1 to 80 characters, unique without regard to case. "Save as template…" and "From template…" are in New batch task. A template holds no grant: starting a job from one asks again. Its dataset or a phone may be gone when it starts, which then refuses with the reason; phones that are still connected are chosen again, and the form keeps the template's total only when it was typed, else it follows the rows.
 
 ### Notes
 
@@ -589,23 +572,28 @@ Today's notes (`memory.go`) stay as they are, under the harness: suggested by `r
 
 ### Orchestrator tools
 
-| Tool | Arguments | Returns | Sequential |
-| --- | --- | --- | --- |
-| `phones` | `filter?` | each phone: name, id, OS, connection, state, the task it runs | no |
-| `rows` | `dataset`, `from?`, `count?` (≤ 50) | rows with text values; secret columns as `🔒name` | no |
-| `subagent` | `mode: single\|parallel\|chain`, `tasks: [{phone, task, agent?, apps?, read_only?}]` | sub-task ids, at once | yes |
-| `batch` | `steps`, `dataset`, `phones`, `assign`, `install?`, `clear_after_row?`, `retry?`, `apps` | a job id; the job waits for the person to confirm it | yes |
-| `wait` | `ids`, `timeout_ms` | each: state, summary (capped), steps, cost; returns when any ends or waits for the person | no |
-| `steer` | `id`, `message` | state | yes |
-| `cancel` | `id` | state | yes |
-| `skill` | `name`, `file?` | text | no |
-| `finish` | `outcome`, `summary` | ends the orchestrator | yes |
+Built in phase 4 (`orchestrator.go`, `orchtools.go`, `orchsub.go`, `orchbatch.go`, `orch.go`). The orchestrator is a built-in definition (`agents/orchestrator.md`; 60 steps, 30 minutes and US$1 of its own). It has no MCP session and no gateway session: its tools are the harness's own, like `finish`, and it acts on phones only through the operators it hands tasks to. Every tool is `Sequential`, so a `wait` sees the tasks a `subagent` before it started; `skill` and `finish` are not steps.
 
-- **`subagent`** follows pi's tool: `parallel` runs its tasks at once, at most one per phone; `chain` runs them in order and replaces `{previous}` in a task's words with the summary of the one before, and stops at the first that does not end done. Its sub-tasks have no row: only a batch types secret values.
-- **`batch`** hands the work to the job runner (below), which is code. The orchestrator proposes; a batch starts only when the person has seen its card, and confirmed its grant when it needs one. The task center's "New batch task" calls the same job runner without a model when the person filled in the steps.
-- **Results**: each sub-task's summary is capped at 8 KB for the orchestrator, the whole `wait` answer at 64 KB; the full summaries stay in the jobs store and the window.
-- **Approvals and handoffs**: neither sub-agents nor the orchestrator approve anything. A sub-task waiting for the person shows `waiting: approval` or `waiting: handoff` in `wait`; the person answers its card, as for any task.
-- **Stop**: stopping the orchestrator or the job stops its sub-tasks; Stop all stops everything. Stopping one sub-task ends its row, which is not retried, and takes its phone out of the job: the person's Stop keeps Automan off that phone. The other phones go on.
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `phones` | `filter?` | each phone: name, device id, system, state, the task it runs; `left` for a phone the person stopped a task on |
+| `rows` | `dataset?` (id or name), `from?`, `count?` (default 20, at most 50) | without `dataset`, the tables (id, name, columns, rows); else rows with text values, secret columns as `🔒name` |
+| `subagent` | `mode: single\|parallel\|chain`, `tasks: [{phone, task, agent?, apps?, read_only?}]` | the tasks' ids, at once |
+| `batch` | `title?`, `steps`, `dataset`, `phones`, `assign?`, `retry?`, `apps?`, `install?`, `clear_after_row?` | a batch id; the batch waits for the person |
+| `wait` | `ids?`, `timeout_ms?` (default 120,000, at most 600,000) | each id: state, steps, cost, and once ended its summary; returns when one ends or waits for the person |
+| `steer` | `id`, `message` | state |
+| `cancel` | `id` (a task or a batch) | state |
+| `skill` | `name`, `file?` | text |
+| `finish` | `outcome`, `summary` | ends the orchestrator |
+
+- **`subagent`** follows pi's tool: `parallel` runs its tasks at once, at most 8 and one per phone; `chain` runs them in order, replaces `{previous}` in a task's words with the summary of the one before, and stops at the first that does not end done. A phone busy with anything is refused. Its tasks are rows of the job (`SubTask.Row` is their ordinal) and none types a secret column: only a batch does.
+- **`batch`** hands the work to the job runner as a job in state `proposed`, with the goal's job as its `Parent`. It starts only when the person confirms it (`ConfirmJob`, after the grant card when it needs one), and Stop takes it back. Its phones are the goal's, its limits and total are the person's: no tool changes them. The orchestrator reads the batch's progress with `wait`. A goal's job ends only after its running tasks have ended.
+- **Results.** A task's summary is made harmless, cut to 8 KB (less when a `wait` follows many), and every tool's answer is cut at 64 KB after that. The full summaries are in the job and the window. A `wait` does not count against the orchestrator's time.
+- **Approvals and handoffs**: neither sub-agents nor the orchestrator approve anything. A task waiting for the person shows as waiting in `wait`; the person answers its card, as for any task.
+- **Stop**: stopping the job stops the orchestrator, its tasks and its batches; a goal cannot be paused. Stopping one task ends it, without a retry, and takes its phone out of the job: the person's Stop keeps Automan off that phone. A goal that Automan's closing interrupted goes on from the orchestrator's transcript on Resume, told which tasks were cut off.
+- **Log.** The job keeps the last 200 things the orchestrator did and what the person told it, as structured lines (`OrchLine`: kind and fields, no sentence); the window words them in the person's language. How the orchestrator ended is worded by `Options.Describe`, as for any task.
+- **Transcript.** The orchestrator's conversation is a transcript with the header's `agent` `orchestrator` and the job's id. Resume does not restore it as a task of the person's, the sweep keeps it while its job exists, and it goes with the job (`removeJob`).
+- **No compaction.** Clearing old results keeps a long conversation from growing with the number of reports; what stays is the model's own calls, which the loop never drops. `internal/agent/longrun_test.go` runs 200 turns of `subagent` and `wait`: with reports of 8 KB the smallest request of the last 40 turns is 168 KB (the history's `keepChars` is 160,000 characters) and the largest 306 KB; with reports of 64 KB, 267 KB and 363 KB. The 60-step cap ends a conversation long before 200 turns (about 190 KB at the cap with 8 KB reports, 249 KB with 64 KB ones), and a person's definition cannot be an orchestrator, so nothing summarizes. `KindSummary` stays unused.
 
 ### Words that come back from a phone
 
@@ -617,7 +605,7 @@ A sub-task's summary is written by a model that read a phone's screen, so it may
 
 ### Variables in a sub-agent's task
 
-A sub-task's words are the steps with the row's text values put in: `用 {{邮箱}} 和 {{密码}} 登录` becomes `用 li.na@corp-test.com 和 🔒密码 登录`. Values go in once: a value that holds `{{…}}` is not expanded again. The first message also lists the secret columns the sub-task may type and how: `phone_type { ref, column: "密码" }`. The operator never sees a value. See [Datasets](#datasets-and-secret-values).
+A sub-task's words are the steps with the row's text values put in: `用 {{邮箱}} 和 {{密码}} 登录` becomes `用 li.na@corp-test.com 和 🔒密码 登录`. Values go in once: a value that holds `{{…}}` is not expanded again. A value is data, not the person's words: tags in it that could end the task's wrapper are made harmless and it is cut at 2,000 characters. The first message also names the row and the job, and lists the secret columns the sub-task may type and how: `phone_type { ref, column: "密码" }`; a second attempt says that the first may have done some of the steps. The operator never sees a value. See [Datasets](#datasets-and-secret-values).
 
 ### Limits and cost
 
@@ -628,146 +616,156 @@ A sub-task's words are the steps with the row's text values put in: `用 {{邮�
 
 ### Who the sub-tasks run as
 
-A sub-task's gateway session is Automan's own (`Name: "Automan"`, `Trusted`, `Pilot`), with two new fields of `gateway.AgentInfo`, `Job` and `Row`, set by a new `mcp.Server.ConnectJob` and by nothing else. Scope, read-only and the rules apply as they do to any task of Automan's. Jobs are the person's: an agent's `phone_task_run` starts one task, as today.
+A sub-task's gateway session is Automan's own (`Name: "Automan"`, `Trusted`, `Pilot`), with two new fields of `gateway.AgentInfo`, `Job` and `Row`, set by `mcp.Server.ConnectJob` and by nothing else. `ConnectJob` connects to a server of its own, whose `phone_type` and `phone_batch` type steps take `column`; no other server lists it. The gateway task's name is the row's name, so Activity, cards and notifications show it. Scope, read-only and the rules apply as they do to any task of Automan's. Jobs are the person's: an agent's `phone_task_run` starts one task, as today.
 
 ## Jobs
 
-`internal/harness/jobs.go`, stored in `jobs.json`. A job's sub-tasks are also tasks in Activity and the history, each tagged with the job (a new column of the history's tasks).
+Built in phase 4 in `internal/harness`: `jobspec.go` (`JobSpec`, `Resolve`, the variables), `jobstore.go` (`Job`, `SubTask`, the files and the sweep), `jobs.go` (the runner and its controls), `jobsched.go` (`nextRows`, which reads no clock and no phone), `jobsteps.go` (install and clear), `jobresult.go` (exports, `RetryRows`), `jobgrant.go` (grants), `templates.go`. A batch task is a `JobSpec` run over rows on phones; a job with a goal is the orchestrator's (above).
 
 ```go
-type Job struct {
-    ID           string
-    Title        string    // the first line of the goal, or the template's name
-    Goal         string    // free-form words, for an orchestrator's job
-    Steps        []string  // for a batch, with {{column}} variables
-    Dataset      string
-    Rows         [][]string // the text cells as the job started
-    Phones       []string
-    Apps         []string
-    Assign       Assign    // Queue, Fixed
-    Install      *Install  // the file to install before a phone's first row
-    ClearAfterRow bool
-    Retry        int
-    PerRow       agent.Limits
-    Total        agent.Limits
-    Orchestrator TaskID    // empty for a batch the person filled in
-    State        JobState  // WaitingForGrant, Running, WaitingForPerson, Interrupted, Done, Failed, Stopped
-    Created, Ended time.Time
-    Template     string
+type JobSpec struct {
+    Title         string      // "" is the first line of the first step
+    Steps         []string    // at most 20 of at most 2,000 characters; {{column}} variables
+    Dataset       string      // a dataset's id; "" is one row per phone and no variables
+    NameColumn    string      // names a row: "" is the first text column, NameRowNumber is "Row N"
+    Phones        []string    // device ids
+    Assign        Assign      // AssignQueue or AssignRoundRobin
+    Concurrency   int         // phones working at once; 0 is all of them
+    Retry         int         // more attempts for a row that fails, 0 to 3
+    Agent         string      // a definition that does tasks on a phone; "" is operator
+    Apps          []string
+    ReadOnly      bool
+    PerRow        Limits      // Steps, Minutes, Cost; 0 is Ask Automan's
+    Total         float64     // US dollars; 0 is none; the form pre-fills per-row cost times rows
+    Install       *InstallSpec // an .apk: its app, signer and SHA-256
+    ClearAfterRow bool        // needs Install
 }
 
-type SubTask struct {
-    ID      TaskID
-    Job     string
-    Row     int
-    Device  string
-    Attempt int
-    State   SubState // Queued, Running, WaitingForPerson, Done, Failed, Skipped, Stopped
-    Summary string
-    Files   []string // what it saved, in the job's folder
-    Cost    float64 // US dollars, zero for a model without prices
-    Tokens  int64
-    Started, Ended time.Time
+type Job struct { // one file per job
+    ID      string
+    Spec    JobSpec
+    Config  Config       // the model and limits the rows run with, as the job started
+    Columns []string     // the dataset's text columns, and
+    Rows    [][]string   // their cells as the job started: editing the dataset changes nothing
+    Secrets []string     // the secret columns' names; their cells are never here
+    State   JobState     // running, paused, interrupted, done, failed, stopped, proposed
+    Subs    []SubTask    // one per attempt: queued, running, done, failed, skipped, stopped, interrupted
+    Goal    string       // a job with a goal: no rows, no steps
+    Orch    *Orchestrator
+    Parent  string       // the goal whose orchestrator proposed this batch
+    // ...
 }
 ```
 
 How the job runner hands out rows:
 
-- **`Queue`** (default): each free phone takes the next row. 20 rows on 4 phones run 4 at a time.
-- **`Fixed`**: row *n* runs on the *n*-th phone, for data that belongs to one phone.
-- **A phone that is busy** with another task (the person's, an agent's) is waited for. **A phone that is offline or paused**, or that the person stopped a sub-task on, leaves the job: in `Queue` its rows go to the other phones; in `Fixed` its row ends `Skipped`, with the reason. A job with no phone left ends, its remaining rows `Skipped`.
-- **A phone the person took over** keeps its sub-task waiting, as today.
-- **Retry**: a row that ended `failed`, at a limit, or with an error of the phone runs again up to `Retry` times, in `Queue` on the next free phone. Its first message says it is a second attempt and that the first may have done some of the steps. Not retried: a row the person stopped, a refusal. `no_key` and `bad_key` stop the whole job: every row would end the same way.
-- **Restart**: a job that was running when Automan stopped shows `Interrupted`, and so do its running sub-tasks. Nothing starts by itself, and its grant is gone. Resume confirms the grant again, counts an interrupted row as a failed attempt, and queues the rows that are not done.
-- While a job runs, Automan does not update itself, also between two rows (the job counts as busy in `ui/update.go`).
+- **`StartJob(cfg, spec)`** takes Ask Automan's `Config`; the job's per-row limits go over it and over the definition's. The rows are the dataset's as it is at that moment, copied into the job. It returns at once, except for a job that needs a grant, which waits for the person first. It refuses a phone that is gone, a phone that is in another job that runs or is paused, an agent that does no task on a phone, an empty dataset, a variable that is no column, and, for a job that installs or clears, a phone that is not an Android (`NotAndroidError`).
+- **Queue** (default with a dataset): each free phone takes the next row, preferring a phone that did not fail it. **Round robin**: row *i* runs on phone (*i*−1) mod *N*. A job without a dataset is Round robin: one row per phone, on that phone, named after the phone.
+- **A phone that is busy** (not idle to the gateway, or running another task of Automan's) is waited for. **A phone that is offline, paused or in need of setup** for more than a minute leaves the job, as does one the person stopped a row on: in Queue its rows go to the others, in Round robin they are skipped, with the reason. A job with no phone left skips what remains.
+- **Retry**: a row that failed, ended at a limit or with an error runs again up to `Retry` times, and its first message says it is another attempt. Not retried: a row the person stopped, a refusal. `no_key` and `bad_key` end the job: every row would end the same way, and the rest is skipped. `RetryRows` queues rows that failed, were skipped or were stopped, ignores the budget, works on a job that ended (also one that was stopped) and asks for the grant again.
+- **Pause** starts no new row; the rows that run finish. **Total**: no row starts once the cost reaches it; rows that run end by their own limits.
+- **Restart**: a job that was running or paused is `interrupted`, its running attempts too. Nothing starts by itself and its grant is gone; Resume asks for the grant again and runs an interrupted attempt again as a new one.
+- **Files**: `jobs/<id>.json` for the job, written at each change of state and its progress at most once a second, and `jobs/<id>.rows.json` for its rows, written once, in the data folder. A sweep with the transcripts' (at start and daily) deletes a job, with the files its rows saved, when none of its gateway tasks is left; a job with no task goes 24 hours after its file was written, but a proposed or interrupted job that never started a task, and a goal that has a proposed batch, are kept. The sweep and `DeleteJob` go through one `removeIfIdle`; a goal's delete takes its batches, and is refused while one lives.
+- While a job runs, Automan does not update itself, also between two rows (the job counts as busy in `ui/update.go`). Activity shows a row as a task named after its row, with the job's title.
 
 What a job shows and writes:
 
-- A sub-task's name is its row's first text column ("li.na@corp-test.com"), or "Row 7" without one; never a secret column's value. Names show in Activity, notifications and logs.
-- A sub-task's saved files (`phone_observe { save }`, the `saved:` lines of its results) move to `jobs/<job id>/row-<n>/` when it ends, so two rows on one phone do not replace each other's.
-- Exports: a job's result as CSV and JSON (row number, the text columns, phone, outcome, reason, files), without the secret columns.
+- A row's name is its first text column ("li.na@corp-test.com"), the column the person chose, or "Row 7"; never a secret column's value. The name is the gateway task's name: it shows in Activity, cards and notifications.
+- A row's saved files (`phone_observe { save }`) go to `jobs/<job id>/row-<n>/` in the phone's folder, so two rows on one phone do not replace each other's.
+- Exports, from the job page: CSV (with a byte order mark; a cell a spreadsheet would run as a formula, one that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, gets a `'` in front) and JSON: row number, the text columns, phone, outcome, reason and files, never the secret columns. The latest attempt of each row.
 
 ### What Automan's code does around a row
 
-Not the model: the harness calls these in the sub-task's own MCP session, so each is a step of the sub-task in Activity and passes the gateway like any call.
+Not the model: the harness calls these in the row's own MCP session, so each is a step of the row in Activity and passes the gateway like any call.
 
-- **Install**, before a phone's first row: `phone_app { action: "install" }` of the job's file, copied into the phone's folder on the computer. Skipped when the phone has that version by that signer.
-- **Clear the app's data**, as a sub-task's last step before the phone is released, and as the next one's first step when the last one ended without it (stopped, interrupted). This needs a new action, `phone_app { action: "clear" }`: `pm clear` on Android. An iPhone has no such call: there it removes the app and installs the job's file again, so it needs the job to have one. It asks the person under a rule of its own, like `uninstall`, unless the job's grant covers it.
+- **Install**, once per phone per job, before the phone's first row: `phone_app { action: "install" }` of the job's file, one `.apk`, copied into the phone's folder on the computer after its SHA-256 is checked again. A failure ends the row failed.
+- **Clear the app's data** after each row, with `phone_app { action: "clear" }` (`pm clear`), and as the next row's first step when a row left the app used and not cleared (stopped, interrupted). The job installs the app and clears only that one. An iPhone needs an `.ipa`, which jobs do not take yet: a job that installs or clears refuses a phone that is not an Android at start.
 
 ## Datasets and secret values
 
 ### Model
 
-```go
-package dataset // internal/dataset
+Built in phase 4: `internal/dataset` (`dataset.go`, `parse.go`, `store.go`, `secrets.go`), which imports `internal/secret` and nothing else of Automan's. A dataset is an editable grid.
 
-type Kind string // "text", "secret"
+```go
+type Kind string // KindText (the zero value) or KindSecret
 
 type Column struct {
     Name string
     Kind Kind
 }
 
-type Dataset struct {
-    ID      string
-    Name    string
-    Columns []Column
-    Rows    int
-    Updated time.Time
+type Info struct {
+    ID, Name string
+    Columns  []Column
+    Rows     int
+    Updated  time.Time
+    Locked   bool // it has secret columns and the key of their cells is gone; Get sets it
+}
+
+type Table struct { // Cells[row][column]; a secret cell holds Filled ("••••••") or "", never its text
+    Info
+    Cells [][]string
 }
 
 func Open(dir string, keys secret.Store) *Store
-func (s *Store) List() []Dataset
-func (s *Store) Get(id string) (Dataset, [][]string, error) // secret cells come back empty
-func (s *Store) Save(d Dataset, cells [][]string) (Dataset, error)
+func (s *Store) List() ([]Info, []Problem)                          // reads each file up to its cells: headers only, no keychain
+func (s *Store) Get(id string) (Table, error)
+func (s *Store) Save(t Table) (Info, error)                         // ID "" creates
 func (s *Store) Delete(id string) error
-// Unlock asks the person to confirm, then returns the secret cells, held in memory.
-func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error)
+func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error) // asks the person
+func (s *Store) OnChange(f func(id string)) (cancel func())          // saved or deleted
+func Parse(name string, data []byte, secrets bool) (Table, []Left, error)
+func (t Table) CSV() []byte
+func LooksSecret(header string) bool
 
 func (x *Secrets) Value(row int, column string) (secret.Value, bool)
 func (x *Secrets) Close() // zeroes them
 ```
 
-- Text cells in `datasets/<id>.json` in the data folder.
-- Secret cells in `datasets/<id>.secret`, sealed with AES-256-GCM under a random key of the dataset's own. The key is in the keychain (`internal/secret`, account `dataset-key:<id>`). Not the cells themselves: Windows keeps at most 2,560 bytes a secret, which 20 rows of tokens pass.
-- The key is read with `Reveal` only, so opening a dataset's secrets always asks the person: to start a job (its grant), or to show a value in the window. `secret.Get` does not learn of it.
-- Import reads CSV or JSON. Column kinds are guessed from the header (`password`, `token`, `secret`, `key`, `pin`, `code`, `cookie`, `密码`, `令牌`, `密钥` → secret) and the person confirms before anything is saved. Automan does not touch the file it read from, and says so: the secrets are still in it.
-- A secret cell needs at least 4 characters. A shorter value cannot be masked on a screen without masking ordinary text (`scrubSecret` leaves text under 3 characters alone for the same reason).
+`Table` has an edit for each thing the grid does (`SetCell`, `SetSecret`, `InsertRow`, `DeleteRow`, `InsertColumn`, `DeleteColumn`, `RenameColumn`, `SetKind`, `Rename`); each returns the changed copy.
+
+- Limits: 50 datasets, 1,000 rows, 30 columns, a cell of 2,000 characters, a column name of 1 to 40 characters with no `{{` or `}}`, a name of 1 to 80, names unique in any case. Text cells are in `datasets/<id>.json` in the data folder (the person alone reads it, written whole and renamed into place).
+- **Secret cells** are sealed with AES-256-GCM under a random key, in a blob of their own, `<id>.<seal>.secret`, and the key is an item of the keychain (`secret.DatasetKeyAccount("<id>.<seal>")`). Not the cells themselves: Windows keeps at most 2,560 bytes a secret, which 20 rows of tokens pass. Each save of secret cells makes a new seal (a blob and a keychain account); `<id>.json`, which names its seal, is renamed into place last and switches to it, so a failed save changes nothing, and a delete removes the key always.
+- The key is read with `Reveal` only, so opening a dataset's secrets always asks the person (`Unlock`): to start a job (its grant), or to show or edit a value in the window. `secret.Get` does not learn of it. A structural edit that touches secret columns (changing a column's kind, inserting or deleting a row or column) needs the cells unlocked, else `ErrLocked`.
+- A secret cell has at least 4 characters, or none. A shorter value cannot be masked on a screen without masking ordinary text (`scrubSecret` leaves text under 3 characters alone for the same reason).
+- **Import** (`Parse`) reads CSV, TSV (the delimiter is the one the first line uses most) and JSON (an array of objects, or of arrays under a header row), or pasted text. It strips a byte order mark, refuses a file with a NUL or invalid UTF-8, and drops the empty rows of CSV and TSV. A header that looks secret (`LooksSecret`: a whole word, however cased or joined, of `password`, `token`, `secret`, `key`, `pin`, `code`, `cookie`, `otp` and their plurals, so `apiKey` and `API_token` count, or a Chinese or Japanese word of the same) becomes a secret column; where the computer has no keychain, or a value is under 4 characters, the column is left out and listed ("Not imported"), so no password is kept as text. A CSV's guard `'` (see Jobs) is stripped by the same rule. The import sheet shows the table, and what was pasted, until it is kept or closed. Automan does not touch the file it read from, and says so: the secrets are still in it.
 - A system without a keychain Automan can use (`secret.Supported`) has no secret columns. The phone cores have no datasets at all: jobs are the computer's.
 
 ### Typing a secret: `phone_type { column }`
 
-`phone_type` gains `column` (string), exclusive with `text`; a `phone_batch` type step takes it too.
+`phone_type` gains `column` (string), exclusive with `text`; a `phone_batch` type step takes it too. Only the server of a job's row (`ConnectJob`) lists it.
 
-- Only a gateway session of a job row (`AgentInfo.Job`, `AgentInfo.Row`) whose grant has that column may use it; otherwise `invalid_argument`. The harness leaves `column` out of the tool's schema for every other task.
-- The gateway asks for the value at the moment of typing, through `gateway.Options.Jobs` (below), types it, and keeps nothing.
-- Only in the grant's apps. With another app in front it is `blocked_by_policy`, without a card: text on a screen must not be able to make Automan ask the person twenty times to type a token somewhere else.
+- Only a gateway session of a job row (`AgentInfo.Job`, `AgentInfo.Row`) whose grant has that column may use it; elsewhere it is `invalid_argument`.
+- The gateway asks for the value at the moment of typing, through `gateway.Jobs`, types it, and keeps nothing: the value is plain only inside `secret.Value.Open`, and a driver error that quotes it is masked.
+- Only in the grant's apps, and on the grant's phones. With another app in front it is `blocked_by_policy`, without a card: text on a screen must not be able to make Automan ask the person twenty times to type a token somewhere else.
 - Into a password or one-time-code field it is the `credentials` rule as today; into an ordinary field (a token is often pasted into one) the grant decides.
 - The step reads `Typed 🔒API Token into “Token”` in Activity, the history and the transcript; an approval card says `Type 🔒API Token into “Token”?`.
+- A verification code in a row is not a column: the operator calls `phone_handoff` and the person types it.
 
 ### Masking
 
-In a gateway session of a job, every secret value of the job's dataset is masked from the first read on: all rows, not only this one, since a phone may still show the row before. The mask names the column, `🔒API Token`, so the model can tell that a field holds what it typed.
+Built in phase 4. In a gateway session of a job, every secret value of the job's dataset is masked from the first read on: all rows, not only this one, since a phone may still show the row before. The mask names the column, `🔒API Token`, so the model can tell that a field holds what it typed. One implementation does all of it: `secret.Masker` replaces a value as it is, JSON-escaped (with and without HTML escaping, and once more inside a JSON string) and escaped for a URL, longest value first. Base64 is not replaced.
 
-- **Text for the model**: `agentView` replaces every occurrence in elements' labels and contents, OCR lines included, and the same pass runs over events (toasts, notifications, dialogs), a result's message, `phone_read_list` and `phone_wait_for`. Longer values first. This is new: today's `scrubSecrets` covers intents only.
-- **Screenshots for the model and saved files**: covered where the masked elements are, and, where this computer reads text from pictures, where the picture itself shows a value, as for one-time codes (`coverCodes`). When a value cannot be placed, no screenshot is returned or saved, and the result says so.
-- **What Automan keeps**: the history's screen text and screenshots of these tasks get the same masks and covers, also for ordinary fields. Steps and call arguments hold the column's name.
-- **The model's own words**: intents, notes before a call, `finish` summaries and compaction summaries pass the same replacement before they are kept, shown, sent in a notification or given to the orchestrator. The model should never have a value to write; this catches what masking missed on the way in.
-- **Logs and crash reports**: a secret value travels as `secret.Value`, a new type whose `String` and `LogValue` give the mask and whose `Reveal` only the driver's typing calls, so it cannot be formatted into a log line, an error or a panic. New counters in usage statistics have fixed names; no dataset, column or job name becomes one ([TELEMETRY.md](../TELEMETRY.md)).
+- **Text for the model**: the one seam where a read comes in (`observeOCR`, beside the one-time codes) masks elements' labels, contents and hints, OCR lines and events (toasts, notifications, dialogs), and marks the elements it changed `Masked`; refs, the agent's views, `phone_read_list`, `phone_wait_for`, history and the kept form are all built from that read. Every text of a job's results then passes the masks again (`maskResult`, by reflection over every string field, so a field added to `Result` is masked without a line).
+- **Screenshots for the model and saved files**: covered where the masked elements are, and, where this computer reads text from pictures (`Options.ReadPicture`, which tests replace), where the picture itself shows a value, as for one-time codes (`coverCodes`, also when "Hide codes" is off). When a value cannot be placed, no screenshot is returned or saved, and the result says so.
+- **What Automan keeps**: the history's screen text and screenshots of these tasks get the same masks and covers, also for ordinary fields. Steps and call arguments hold the column's name. Transcripts show `🔒` and the column's name; the recorder is given the job's values before the first entry.
+- **The model's own words**: intents, summaries and notes pass the same replacement in the harness (`run.scrub`) before they are kept, shown, sent in a notification or given to the orchestrator; the gateway does not mask them. The model never has a value to write; this catches what masking missed on the way in.
+- **Logs and crash reports**: a secret value travels as `secret.Value`, which keeps its bytes behind a pointer (so `fmt` of a struct that holds one prints an address, not the bytes) and gives the mask for every `fmt` verb, `String`, `LogValue`, `MarshalJSON` and `MarshalText`; only `Open` hands the text out, to one function. Usage statistics have no counter for jobs, datasets or columns.
 - **Recordings** show the screen as the phone drew it, as for one-time codes today; they stay on the computer.
 
 Where it is best effort, which Settings › Safety and the grant's card say:
 
-- Masking matches a value as typed. An encoded form (Base64, URL-encoded), a part of it ("tok_…9f2c"), a value an app breaks over two lines, and one OCR misreads are not matched. GitHub's secret masking has the same limit.
-- A value an app draws as a picture reaches the model in a screenshot on a computer that cannot read pictures (Linux).
-- On an iPhone the value is on the phone's pasteboard for the moment of typing.
+- Masking matches a value as typed, JSON-escaped or URL-escaped. A Base64 form, a part of it ("tok_…9f2c"), a value an app breaks over two lines, and one OCR misreads are not matched. GitHub's secret masking has the same limit.
+- A value an app draws as a picture reaches the model in a screenshot on a computer that cannot read pictures (Linux): the card and Settings › Safety say "Best effort" for screenshots there (owner's decision 9).
+- On an iPhone the value is on the phone's pasteboard for the moment of typing, and on an Android phone, for anything but ASCII, on its clipboard.
 - The mirror and the recording show the person the phone's real screen.
 
 ## Job grants
 
 Today, on a phone, typing into a password field with **Allow passwords on phones** on asks once per task and app (`Allow for this task`) or keeps an `Always allow` for the app; installing from the computer asks unless the person always allows that agent, phone, app id and signer (`internal/policy/standing.go`). A batch over 4 phones and 20 rows would ask many times.
 
-A job grant is one authorization for one job, made after the unlock window: one confirmation, kept in memory, gone when it ends.
+Built in phase 4 (`internal/harness/jobgrant.go`, `internal/gateway/jobs.go`). A job grant is one authorization for one job: one confirmation, kept in memory, gone when it ends.
 
 ```go
 // in internal/harness
@@ -776,28 +774,28 @@ type Grant struct {
     Devices []string  // the job's phones
     Apps    []string  // app ids: secret columns are typed only there
     Columns []string  // secret columns it may type
-    Install *Install  // app id, signer, file hash
-    Clear   bool      // clearing the installed app's data between rows
-    Expires time.Time // the job's end, at most 24 h
+    Install *InstallSpec // the one .apk: app id, signer, SHA-256
+    Clear   bool      // clearing the installed app's data after each row
+    Expires time.Time // at most 24 h (Options.GrantLife)
 }
 
-// in internal/gateway; nil grants nothing
+// in internal/gateway (Gateway.SetJobs); none grants and masks nothing
 type Jobs interface {
     // Secret returns a cell for typing, when the job's grant covers the column on this phone in this app.
     Secret(job string, row int, column, device string, app screen.App) (secret.Value, bool)
     // Masks returns the job's secret values, each with its column's name, longest first.
     Masks(job string) []Mask
     // Covers reports whether the grant answers an ask. Ask names the rule (credentials,
-    // an install, a clear) and the app, and for an install its signer and file hash.
+    // an install, a clear), the operation, the app, and for an install its signer and file hash.
     Covers(job, device string, ask Ask) bool
 }
 ```
 
-- Shown before the job starts, in "New batch task" or on the card of a batch the orchestrator proposed: install Demo App 1.4 (signer, file) on 4 phones; type 2 secret columns in Demo App, 20 rows; clear Demo App's data after each row. The person confirms with Touch ID or the system's equivalent. The confirmation is `dataset.Store.Unlock`, which is `secret.Reveal` of the dataset's key: one prompt both confirms the person and opens the values. A job without secret columns, installs or clearing needs no grant.
-- The harness holds the grant and the values in memory, never on disk, and zeroes them when the grant ends: the job ended or was stopped, Stop all, Revoke in Settings › Safety, the dataset was changed or deleted, 24 hours passed, Automan quit.
-- The gateway asks the grant where it would ask the person, as it asks `Standing`: after `policy.Engine.Evaluate` returned an ask whose only rule is `credentials`, and before the card of an install or a clear. A deny stays a deny. When another rule asks too, the person is asked.
-- Never answered by a grant: the phone's own passcode (`PhoneLockScreen`); payments, messages and the other asks of the person's preset; finance apps; password managers; blocked apps; system apps; read-only mode and scope; uninstalling any app, and clearing any app but the one the grant installs; anything while every action asks.
-- **Allow passwords on phones** stays the master switch: without it the engine denies password fields before the grant is asked, and "New batch task" says so and links to Settings › Safety.
+- Shown before the job starts, on the card beside "New batch task" and on the card of a batch the orchestrator proposed: install Demo App 1.4 on 4 phones; type secrets in Demo App (columns × rows); clear Demo App's data after each row; payments and messages ask every time; until the end of the task, 24 hours at most. **Authorize and start** is the confirmation. For a job with secret columns it also waits for Touch ID or the system's equivalent: the prompt is `dataset.Store.Unlock`, which is `secret.Reveal` of the dataset's key, so one prompt both confirms the person and opens the values. A job that only installs or clears is authorized by the button; a job that does none of these needs no card.
+- The harness holds the grant and the values in memory, never on disk, and zeroes them when the grant ends: the job ended or was stopped (Stop all too), Revoke (Settings › Safety lists the authorizations that answer now, each with Revoke), the dataset was saved or deleted, 24 hours passed, Automan quit. A live job then pauses and its running rows are stopped and end Interrupted; the job shows it needs authorizing, and Resume asks again.
+- The gateway asks the grant where it would ask the person, as it asks `Standing`: when every rule that asks is one the grant may answer (`grantable`: `credentials` for a typed column, installing from the computer, clearing app data). A deny stays a deny. When another rule asks too, "Every action" included, the person is asked.
+- What a grant answers is exact: typing a secret column the job uses, in the apps the grant names, on its phones; installing the one `.apk` the person picked, by its SHA-256 and signer, checked again on the copy that goes on the phone; clearing the app the job installs. Never: apps of finance, password managers, messaging, system, settings or blocked apps; uninstalling any app, and clearing any other app; anything while every action asks. A step the grant allowed says so in its text (`Allowed by the job's authorization: “credentials” in Demo App`); there is no separate approval row.
+- **Allow passwords on phones** stays the master switch: without it the engine denies password fields before the grant is asked, and the card shows it Off, with a link to Settings › Safety, for a real or a virtual phone as the job uses.
 - A phone that locks during a job makes its sub-task wait for the person (`device_locked`, then `phone_handoff`), as today. A long job needs phones that stay awake, or the person's unlock window.
 - Not for schedules: a grant needs the person there.
 
@@ -805,24 +803,27 @@ type Jobs interface {
 
 All call `harness.Runner`; none keeps its own loop.
 
-| Entry point | Now | After |
-| --- | --- | --- |
-| Window: Ask Automan, schedules | `harness.Runner.Start…` (phase 2; was `pilot`) | `Runner.Start{Agent: "operator"}` |
-| Window: task center | none | the job runner, or `Runner.Start{Agent: "orchestrator"}` |
-| MCP `phone_task_*` | `harness.Runner.StartFor` … | unchanged tools; `Runner.Start{Agent: "operator", From: agent}` |
-| `automanctl task` | MCP | unchanged |
-| Android core control socket | `harness` (phase 2) | `harness`, the operator only |
-| iOS on-phone core | `harness` (phase 2) | `harness`, the operator only |
+| Entry point | Built |
+| --- | --- |
+| Window: Ask Automan, schedules | `harness.Runner.Start…` (phase 2; was `pilot`), with the person's or the built-in definition (phase 3) |
+| Window: Tasks | `Runner.StartJob` (New batch task), `Runner.StartGoal` (New task with a goal); phase 4 |
+| MCP `phone_task_*` | `harness.Runner.StartFor`, always the built-in `operator`; unchanged |
+| `automanctl task` | MCP; unchanged |
+| Android core control socket | `harness`, the operator only |
+| iOS on-phone core | `harness`, the operator only |
 
 ## The window
 
-Prototypes (the mockups made while planning, to be added to `docs/notes/screenshots/` when built):
+Built in phase 4 (`ui/tasks.go`, `jobs.go`, `newjob.go`, `jobtemplates.go`, `newtask.go`, `orchestra.go`, `datasets.go`, `datasetsimport.go`, `grants.go`, `errors.go`), from the mockups ([phase4-batch-task.html](mockups/phase4-batch-task.html), [phase4-task-center.html](mockups/phase4-task-center.html)), which the code differs from where noted. Tasks and Datasets are two sidebar rows above Activity, shown when the runner keeps datasets and templates (not on the phone cores). Screenshot tests (`ui/*_shots_test.go`, run with `AUTOMAN_SCREENSHOTS` set to a folder) draw them in each language and theme; the images are not kept in the repo.
 
-- **Task center**: running jobs and their totals (sub-tasks running, waiting for you, done today, cost today); one row per job with a bar of its sub-tasks' states.
-- **Job**: the goal, the orchestrator's plan and log on the left, with a box to write to it; one lane per sub-task with a live thumbnail, the current step, step squares, time and cost; approvals and codes inline.
-- **Sub-task**: the phone large, the steps, the sub-task's limits, a box that writes to this sub-task only.
-- **New batch task**: steps with variables (text white, secret dark with a lock), dataset, phones and assignment, install and clearing, and the job grant with Touch ID.
-- **Datasets**: list, columns with their kind, masked secret cells, import, export without secrets.
+- **Tasks**: the batch tasks (Automan's own jobs only; outside agents' tasks stay in Activity): done today, failed and cost today; a search; one row per job with a bar of its rows' states. A batch an orchestrator proposed is a row of its own with the state Proposed, not nested under its goal. New task and New batch task start one.
+- **Job** (a batch task): a header with Pause, Resume, Stop, Retry failed, Export (CSV or JSON) and Delete; a progress bar; the phones' cards while it runs and totals once it ended; a filter and the **rows table** (number, name, phone, state, step, time), not the mockup's lanes with live thumbnails. A row has Open (its phone's page), Show files and Retry.
+- **Job with a goal**: the orchestrator's pane on the left (the goal, its cost, the plan, its log worded in the person's language, a field to tell it something) and the tasks as a rows table on the right, with the batches it proposed above, each with its grant card.
+- **New batch task**: steps with an Insert variable button, the dataset and the column that names a row (default the first text column, or "Row N"), phones, Queue or Round robin, one at a time or all at once, retry, per-row limits, total (pre-filled, editable), the agent, the apps, install (an .apk) and clearing, "Save as template…" and "From template…". The authorization card is beside the form; **Authorize and start** waits for the person.
+- **New task**: a goal in the person's words, the phones and the apps it may use, the limits and the total. The split is **Orchestrator**, or **Same on every phone**, which starts a batch task of one step with a row for each phone (the mockup's "each phone its own" has no words per phone to take without a dataset, so it is not offered).
+- **Datasets**: a list beside an editable grid: import from a file or paste, rename, delete, a column's kind, add and delete rows and columns, edit any cell, export CSV without the secret columns. A secret cell is dots, edited in a masked field and never drawn as text; **Reveal** shows the secrets after the system's prompt, asks every time, and an edit closes the secrets it opened when its save is done. Saves run off the main thread.
+- **Settings › Safety**: the authorizations that answer now, each with Until and **Revoke**.
+- One table (`ui/errors.go`) maps the typed errors of `dataset` and `harness` to their labels, and a test fails for an exported error that has none.
 
 UI rules for these screens: selection is a full-row or full-block fill, never a short bar; labels and states only, no explanatory sentences. Every message goes into `cmd/automan/locales` in English, Simplified Chinese and Japanese in the same commit.
 
@@ -835,13 +836,13 @@ Each phase is a release (`CHANGELOG.md` and `CHANGELOG.zh-CN.md` bullets when pe
 | 1. `internal/llm` (built) | Model APIs, services, prices, usage and the check out of `pilot`, with the caller keeping the messages | `pilot` holds no provider code and its loop keeps `[]llm.Message`. The recorded requests of before the move match byte for byte on the three APIs, for: a task of 10 steps, trimming past `keepChars`, a service that refuses images, a failed request followed by Continue, a server-side fallback, Chat Completions moving to Responses. `llm` imports nothing of Automan's. `model-usage.json`, `model-apis.json` and saved settings read as before. `TestServicesFiles` passes from `internal/llm` |
 | 2. `internal/agent` + `internal/transcript` + `harness.Runner` with `operator` (built) | Generic loop, hooks, events; JSONL transcripts with resume; results as the history keeps them, for Automan's own MCP sessions; every caller of `pilot` moved; `pilot` deleted | No file imports `internal/pilot`. The behaviour tests of `pilot`, `ui`, `standalone`, `ios/onphone` and `mcp` pass with only names changed, and phase 1's recorded requests still match. A test stops a Runner mid-task, opens another on the same folder, and Continue's next request holds the whole conversation. Another fills every password field a scripted task meets and finds none of the typed texts in any transcript file. The import test passes. Built with these differences from the plan, each on purpose: (a) the Runner keeps its device-keyed signatures, and `Request`, agent definitions and the ID-keyed API wait for phases 3 and 4; `pilot.go` still holds `Config`, `Status`, `Runner` and `run`, and `harness.Message` is its own struct; (b) in `agent`, `Config.Compose` stands for `ToLLM`, `Config.Snapshot` for `Messages`, and `Cleared` and `State` are events of their own; each stretch makes a new agent from the last one's `Snapshot` and the time already spent comes off its `Limits.Time`; (c) a transcript is a flat list with `send` entries and no `parent`, and the wire is rebuilt from it; (d) the person's Interrupted task shows in the Ask box and in Activity, the gateway records a new outcome `interrupted` for it (`Gateway.MarkInterrupted`, which also relabels `disconnected`, the outcome of a clean quit), and Continue after a restart is a new gateway task; closing Automan writes no `end`; (e) tasks agents hand Automan (`phone_task_run`) keep a transcript and are not restored; the phone cores keep none; notifications are not written; (f) a `phone_read_list` result has a kept form of its own, masked; a `finish` call with arguments that cannot be read gets `invalid_argument` and the model may retry (it used to end the task as failed with no summary); a time limit that ends a task between the model's answer and its calls used to leave calls without results, which the model's service refused on Continue; the agent now answers them as not run (`TestLoopContinueAfterALimit` runs both cases). Phase 2's recorded requests (`TestRecordedRunner`, `TestRecordedRequests`) are unchanged |
 | 3. Definitions, skills (built; templates moved to phase 4; plan: [agent-harness-phase3.md](agent-harness-phase3.md)) | Agent definitions (built-in and the person's), skills (the person's, about an app, guides listed, `skill` tool) | The built-in `operator`'s requests match phase 1's records but for the skills list and the `skill` tool. Tests: a definition that asks for `phone_connect` or drops Automan's rules is refused or corrected; a person's skill is read with `skill`; a skill about an app follows that app's first screen once. Settings › Agents lists definitions and skills (UI test and screenshots). Built with these differences from the plan, each on purpose: (a) `TestRecordedOperator` (`testdata/operator`) records the operator's system prompt and the harness's own tools, in three variants (the scheduled one with memory on); on Anthropic the system blocks are joined and their `cache_control` is not recorded; (b) `internal/frontmatter` reads the header of guides, definitions and skills, with errors a person can read (`unknown field "x"`), and accepts a closing `---` at the end of a file; (c) tool names a definition may use come from `mcp.ToolNames()` (an in-memory session of the server, listed once); `phone_task_` tools are forbidden by prefix, a `-name` of a forbidden tool is accepted, and the orchestrator's tools do not exist yet, so naming one is "no tool named"; (d) a task whose definition is missing or refused ends as Error before any request, and is not refused at start; (e) the Notes section is in the prompt only when the definition has `remember`; the notes still go in the first message; (f) `skill` and the skills section go to every operator definition, as `finish` does; `skills:` narrows only the person's skills (`skills: []` keeps the guides); `/skill:` names are not narrowed by the definition, and a fourth and later `/skill:` stays literal; the instructions are not cut (SKILL.md is capped at 32 KB) and `file: SKILL.md` returns the raw file; skill text has its skill, available_skills, message, quote and task tags defanged; `agentNotes` covers the notes and skills in a task an agent hands Automan; (g) `Skills.Write(old, SkillEdit)` creates, edits and renames (files and On/Off stay), `Definitions.Write(old, def)` does the same, `Delete` takes any existing folder or file stem so that refused ones can go, and one `CheckName` serves both; the Off state is `skills/off.json`, and one that cannot be read turns every skill off; the file caps count the files besides SKILL.md and the scan stops at them; Import reads the source again and refuses it if it changed since the preview, Replace keeps On/Off, a source of over 1,000 entries is refused and a file with a NUL is not kept; skills past the 30th show as problems; Write rewrites the front matter through `yaml.Node`, which may re-quote it; (h) on resume a phone's newest transcript decides even when its definition is gone, and then nothing is restored for the phone; (i) in Settings, one Apps field takes a skill's ids (an id already on one platform stays there, a new one goes to both); the delete dialog has a title only, and refused files can be deleted; the Agent select shows when the person has a definition or `PilotAgent` names one, and follows a rename or delete; schedules take the agent when they run; a definition's skills are All or a list (names that are gone show until unticked); the model is a text field; Settings reads the stores again every 2 s |
-| 4. Jobs, templates, datasets, secrets, grants, orchestrator, task center | `internal/dataset`, templates (`templates.json`), `phone_type {column}`, masking, `phone_app {clear}`, `Grant`, the job runner, `batch`, `subagent`, `wait`, the orchestrator definition, compaction, task center screens | `go test` runs the scenario on 4 demo phones (`internal/demo`) with a scripted model and a 20-row dataset in `secret.Memory`: 20 rows done, one retried. None of the 40 secret values is in any request the fake model received, transcript file, history row, `jobs.json`, export, saved file's name, log line or notification. The other tests listed below pass. A free-form goal runs on 3 demo phones. The owner runs the scenario once on 4 phones or emulators of theirs: [WORKING.md](../WORKING.md) keeps agents from signing in, installing or clearing data on the owner's phones |
+| 4. Jobs, templates, datasets, secrets, grants, orchestrator, task center (built, in one release; plan: [agent-harness-phase4.md](agent-harness-phase4.md)) | `internal/dataset`, templates (`templates.json`), `phone_type {column}`, masking, `phone_app {clear}`, the job grant, the job runner, `batch`, `subagent`, `wait`, the orchestrator definition, task center screens (compaction was not needed) | `go test` runs the scenario on 4 demo phones (`internal/demo`) with a scripted model and a 20-row dataset in `secret.Memory`: 20 rows done, one retried. None of the 40 secret values is in any request the fake model received, transcript file, history row, job file, dataset file, export, saved file's name, log line or status. The other tests listed below pass. A free-form goal runs on 3 demo phones, with the same leak check. The owner runs the scenario once on 4 phones or emulators of theirs: [WORKING.md](../WORKING.md) keeps agents from signing in, installing or clearing data on the owner's phones. Built with these differences from the plan, each on purpose: (a) one phase and one release (decision 1), as stages 4a, 4b and 4c in order; `pilot.go` was split into `config.go`, `runner.go` and `run.go`, a pure move; (b) the Runner stays keyed by phone (decision 2): jobs and orchestrators are held by their ids, `StartJob(cfg, spec)` and `StartGoal(cfg, GoalSpec)` take a `Config`, and `Request` and `Config.Agent` are as phase 2 left them; (c) a job is a file of its own, `jobs/<id>.json`, with its rows in `<id>.rows.json`, written once, and gateway tasks are found by their job, not by a history column or `jobs.json`; the sweep deletes a job with no gateway task 24 hours after its file was written, but keeps a proposed or interrupted job that never started a task, and the sweep and `DeleteJob` go through one `removeIfIdle`; (d) datasets are an editable grid (decision 10) whose secret cells are sealed per save, a blob and a keychain account for each seal, switched by renaming the JSON, so a failed save changes nothing; `List` reads headers only; structural edits of secret columns need an unlock; the CSV export has a byte order mark and a guard for cells that a spreadsheet would run as formulas, which an import strips by the same rule; `Parse` drops empty rows of CSV and TSV; `LooksSecret` matches whole words (`apiKey`, `otp`, and the Japanese words too); (e) a job without a dataset is Round robin, one row per phone; per-row limits override the definition's; `RetryRows` ignores the retry budget and works on a stopped job too; the app is installed once per phone per job, an `.apk` only, and a job that installs or clears refuses a phone that is not an Android at start (`NotAndroidError`; an iPhone needs `.ipa` support); (f) masking is one implementation, `secret.Masker` (raw, JSON-escaped and URL-escaped forms; not Base64), and every string of a job's gateway results is masked by reflection; `secret.Value` keeps its bytes behind a pointer; transcripts show `🔒` or `🔒Label`; screenshots on a computer that cannot read pictures are best effort (decision 9), said in Settings › Safety and on the grant card; the gateway's OCR is an option, `Options.ReadPicture`, which tests replace; (g) the grant answers a credential only for a typed column and never where another rule asks too, nor for finance, password-manager, messaging, system, settings or blocked apps, nor for an uninstall; an install must match the picked `.apk`'s hash and signer, and a clear is for the installed app only; it ends with the job, a saved or deleted dataset, 24 hours, Revoke or quit, and a live job then pauses and its running rows end Interrupted (the job needs authorizing), and Resume asks again; a step the grant allowed says so in its text, with no separate approval row; (h) `phone_app { clear }` is public and asks every time, with no Allow for this task (decision 6), and a job's grant answers it in its own session; a row never has `phone_app` or `remember`, and one that types secrets has no `phone_traffic`; (i) the orchestrator is built-in, listed read-only, and a person's orchestrator definition is refused; it has 60 steps, 30 minutes and US$1; a `wait` answer is capped at 64 KB, and the caps make a summary harmless, cut it, then cut the whole answer; its log lines are structured and worded by the window; its end goes through `Options.Describe`; its transcript goes with its job and the sweep keeps it meanwhile; compaction is not built: after 200 turns a request is at least 168 KB against 160,000 characters of `keepChars`, and the step cap ends a conversation long before; its tasks are rows of the job, `Row` their ordinal; `DeleteJob` of a goal deletes its batches and refuses while one lives; (j) New task offers Orchestrator and Same on every phone, not "each phone its own"; the job page uses the rows table, not the mockup's phone lanes; proposed batches are rows of their own in Tasks; Reveal asks every time and an edit closes the secrets it opened; the paste sheet shows the pasted text until it closes; one table maps typed errors to labels and a test fails when an exported error has none; a template keeps the total only when it was typed |
 | 5. The rest of the window | Devices table and wall, control view, Settings, per the redesign | UI tests for each screen; screenshots in `docs/notes/screenshots/` |
 
 Tests to add, beyond moving today's:
 
 - `agent` and `transcript` (built, phase 2): turn order with parallel and sequential tools, steering and follow-up timing, abort mid-tool, each limit, `Waited` left out of the time, `Terminate`, `not_run` results; write and read back, a file cut mid-line, cleared marks kept, no screenshots, no typed passwords. Still to add for `transcript`: a summary in place of its turns (compaction).
-- `harness`: definition parsing and the kind rules; one cached prefix for two sub-tasks of a job; skill discovery and `skill`; a sub-agent has no orchestrator tools; stop cascades; the job runner's `Queue` and `Fixed`, a busy phone waited for, a phone going offline, a stopped sub-task taking its phone out, retry on another phone, no retry after Stop, the total limit; a job interrupted by a restart starts nothing until Resume; a summary with tags and instructions in it reaches the orchestrator as data.
+- `harness`: definition parsing and the kind rules; one cached prefix for two sub-tasks of a job; skill discovery and `skill`; a sub-agent has no orchestrator tools; stop cascades; the job runner's Queue and Round robin, a busy phone waited for, a phone going offline, a stopped sub-task taking its phone out, retry on another phone, no retry after Stop, the total limit; a job interrupted by a restart starts nothing until Resume; a summary with tags and instructions in it reaches the orchestrator as data.
 - `dataset`: save and read back, a secret file that does not open without the key, a cell too large for one keychain item, kinds guessed, a secret cell under 4 characters refused.
 - `gateway`: `phone_type {column}` resolved, refused without a job row, refused in an app outside the grant; masking in elements, OCR lines, events, messages, `phone_read_list` and diffs; another row's value masked; screenshots covered, and withheld when a value cannot be placed; history's text and pictures masked for an ordinary field.
 - `policy` and `gateway`: what a grant answers by phone, app, column and install; what it never answers (the phone's passcode, a blocked app, a finance app, read-only, every action asks, a second rule that asks); a grant that ended answers nothing.
@@ -856,6 +857,7 @@ Tests to add, beyond moving today's:
 - **Jobs with secret columns from a schedule or unattended**: the grant needs the person's Touch ID.
 - **Jobs from outside agents** (`phone_job_run`) and **jobs on the phone cores**: each needs an answer to who confirms the grant.
 - **Branching a transcript from an earlier step.**
+- **Jobs that install or clear on an iPhone**: a job takes an `.apk` only, and refuses an iPhone at start. `phone_app { clear }` on an iPhone reinstalls from an `.ipa`; a job would need `.ipa` support, which the owner has not decided.
 
 ## Risks and open questions
 
@@ -867,15 +869,16 @@ Tests to add, beyond moving today's:
   - **The outcome `interrupted` depends on the order at start.** The gateway ends unfinished tasks in `New`; the Runner then relabels those whose transcript has no `end`. A Runner without the gateway (`Options.Tasks` nil) restores tasks and marks none.
   - **A restored task's totals are estimates.** Steps are the count of results in the file, cost is recomputed from the model's prices at the last entry's time, and the step list is empty until the task goes on.
 - **A secret typed in the wrong place.** Within the grant's apps the model chooses the field. Text on a screen could talk it into typing the password into a search box or a web page the app shows. The grant keeps this inside the app; it cannot tell one field of the app from another.
+- **Phase 4 is large and was reviewed in two rounds**, with the security core (masking, the grant, the datasets' store) read against the leak check. What is still unseen: a batch task or a goal run with a real model on `--fake` phones, the phone-core builds, and the scenario on the owner's own phones or emulators ([handoff.md](handoff.md#left-from-phase-4)).
 - **Android and iOS cores** run the harness on the phone and keep no transcripts in phase 2 (`TranscriptDir` is empty there; a task that Automan on the phone loses is lost, as before). When they do, the files go in the core's data folder, and the iPhone's core in a network extension with little memory should read them for Continue and not keep them in memory between tasks.
 - **Abuse.** Batch sign-ins on many phones is also how fake-account farms work. Automan keeps its rules (no CAPTCHAs solved, no device fingerprint changes, no proxies per phone) and does not add features whose only use is evading a platform's limits.
 - **Decided** by the owner on 2026-12-01:
-  - Streaming: none in phases 1 to 3, so that requests stay the same. Phase 4 adds it for the orchestrator's text only if the job view needs it.
-  - Clearing an app's data: the job's grant covers it, for the app the job installs only; on an iPhone it removes the app and installs the job's file again. Any other clear or uninstall asks as today.
+  - Streaming: none in phases 1 to 3, so that requests stay the same. Phase 4 did not add it: the orchestrator's `wait` returns summaries and nothing reads its text as it is written.
+  - Clearing an app's data: the job's grant covers it, for the app the job installs only; any other clear or uninstall asks as today. (On an iPhone `phone_app { clear }` removes the app and installs its files again; jobs do not do that yet, see Not doing.)
   - Jobs with secret columns do not run from a schedule or unattended: the grant needs the person's Touch ID, and dataset keys are never read without it.
   - The conversation package is `internal/transcript`.
   - A person's Stop on one sub-task ends its row without a retry and takes its phone out of the job.
-  - A job's sub-tasks read the person's notes and suggest none (no `remember`).
+  - A job's sub-tasks read the person's notes and suggest none (no `remember`); built.
 
 ## References
 

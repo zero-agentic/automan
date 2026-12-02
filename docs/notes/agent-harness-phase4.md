@@ -1,6 +1,6 @@
 # Phase 4 plan: datasets, secrets, jobs, orchestrator, task center
 
-Status (2026-12-02): planned and decided (see Decisions), not started. Phase 4 of [agent-harness.md](agent-harness.md#phases); the way of working is in [handoff.md](handoff.md#how-the-phases-were-built).
+Status (2026-12-02): built and reviewed, not pushed (`4cb2c068` .. `ec2be4a6`, 63 commits, then the docs commit). The plan below is kept as written, for the record; what the code did differently is in [handoff.md](handoff.md#phase-4) under Deviations and in the phase 4 row of [agent-harness.md](agent-harness.md#phases), and the points of section 0.2 are fixed in agent-harness.md. Phase 4 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md#how-the-phases-were-built).
 
 ## Decisions (owner, 2026-12-02)
 
