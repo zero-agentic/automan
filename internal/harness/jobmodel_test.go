@@ -134,6 +134,10 @@ func textOf(content any) string {
 	return ""
 }
 
+// rigGateway, when a test sets it (and restores it), changes the gateway's
+// options before a rig starts it.
+var rigGateway func(*gateway.Options)
+
 // jobRig is n demo phones, a gateway and a Runner with the job folders.
 type jobRig struct {
 	t     *testing.T
@@ -167,9 +171,13 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 	for cat, e := range demo.PolicyApps() {
 		pol.AddApps(cat, e)
 	}
-	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, rig.devs...)}, Policy: pol, DataDir: data,
+	gopts := gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, rig.devs...)}, Policy: pol, DataDir: data,
 		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
-		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond})
+		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond}
+	if rigGateway != nil {
+		rigGateway(&gopts)
+	}
+	g, err := gateway.New(gopts)
 	if err != nil {
 		t.Fatal(err)
 	}

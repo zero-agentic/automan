@@ -222,6 +222,7 @@ type secretRig struct {
 	smodel   *secretModel
 	accounts accounts
 	tableID  string
+	setsDir  string // the datasets' folder
 	mu       sync.Mutex
 	asked    []string // the reasons the person was asked to confirm
 }
@@ -238,6 +239,7 @@ func newSecretRig(t *testing.T, n, rows int, ropts ...func(*Options)) *secretRig
 		return nil
 	}
 	sets := t.TempDir()
+	sr.setsDir = sets
 	opts := append([]func(*Options){func(o *Options) { o.Datasets = dataset.Open(sets, sr.keys) }}, ropts...)
 	sr.jobRig = newJobRigIn(t, n, t.TempDir(), t.TempDir(), sets, opts...)
 	sr.jobRig.serve = sr.smodel
