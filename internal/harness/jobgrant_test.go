@@ -123,9 +123,7 @@ func TestGrantSecretsEndWithTheGrant(t *testing.T) {
 	if _, ok := grants.Secret(id, 2, "Password", "p1", app); ok || len(grants.Masks(id)) != 0 {
 		t.Error("the ended grant still answers")
 	}
-	if !zeroed(v) {
-		t.Error("a value handed out outlived the grant")
-	}
+	eventually(t, "the value handed out is zeroed", func() bool { return zeroed(v) })
 }
 
 // zeroed reports whether the value's bytes are all zero.

@@ -96,12 +96,48 @@ type Orchestrator struct {
 	Log []OrchLine `json:"log,omitempty"`
 }
 
-// OrchLine is one thing the orchestrator did: Tool is the tool it called, or
-// "message" for the person's words to it, and Text a line about it.
+// OrchKind is what an OrchLine records: the tool the orchestrator called, or
+// the person's words to it.
+type OrchKind string
+
+// The kinds of OrchLine.
+const (
+	OrchPhones   OrchKind = phonesName
+	OrchRows     OrchKind = rowsName
+	OrchSubagent OrchKind = subagentName
+	OrchBatch    OrchKind = batchName
+	OrchWait     OrchKind = waitName
+	OrchSteer    OrchKind = steerName
+	OrchCancel   OrchKind = cancelName
+	OrchFinish   OrchKind = finishName
+	OrchMessage  OrchKind = "message"
+)
+
+// OrchLine is one thing the orchestrator did. The window words it in the
+// person's language from Kind and the fields that kind uses; the lines hold no
+// sentence of Automan's.
 type OrchLine struct {
 	At   time.Time `json:"at"`
-	Tool string    `json:"tool"`
-	Text string    `json:"text"`
+	Kind OrchKind  `json:"kind"`
+	// Count is the phones listed, the tasks and batches waited for, or the
+	// tasks of a chain; Seconds how long a wait took.
+	Count   int `json:"count,omitempty"`
+	Seconds int `json:"seconds,omitempty"`
+	// Mode is how a subagent call ran its tasks: single, parallel or chain.
+	Mode string `json:"mode,omitempty"`
+	// Name is the table rows read, or the title of the batch proposed; From and
+	// To are the rows read.
+	Name string `json:"name,omitempty"`
+	From int    `json:"from,omitempty"`
+	To   int    `json:"to,omitempty"`
+	// IDs are the tasks a subagent call handed out, or the task or batch a
+	// batch, cancel or steer call is about.
+	IDs []string `json:"ids,omitempty"`
+	// End is how a finish call ended the job.
+	End End `json:"end,omitempty"`
+	// Text is what was written: the person's words, what it told a task, or
+	// its summary.
+	Text string `json:"text,omitempty"`
 }
 
 // SubTask is one attempt at a row.

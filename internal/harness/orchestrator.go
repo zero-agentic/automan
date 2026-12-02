@@ -42,7 +42,7 @@ const (
 	maxRowsAtOnce   = 50       // rows of one rows call
 	maxTaskText     = 4000     // characters of a task's words, or of a message
 	maxSummaryBytes = 8 << 10  // of one task's summary in a wait answer
-	maxWaitBytes    = 64 << 10 // of a whole wait answer
+	maxAnswerBytes  = 64 << 10 // of any tool's answer
 	defaultWaitMS   = 120_000
 	maxWaitMS       = 600_000
 	minWaitMS       = 100

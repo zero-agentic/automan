@@ -18,12 +18,8 @@ import (
 // something. The right side is the tasks as the rows of any batch task are,
 // and the batches the orchestrator proposed, which wait for the person.
 
-// orchPaneW is the orchestrator's pane, and orchMessage the tool of a log line
-// that holds the person's words to it (harness.OrchLine).
-const (
-	orchPaneW   = 300
-	orchMessage = "message"
-)
+// orchPaneW is the orchestrator's pane.
+const orchPaneW = 300
 
 // goalBody is a job with a goal, under its header.
 func (a *app) goalBody(c *mg.Context, j harness.Job, rows []jobRow, counts map[rowKind]int) {
@@ -115,24 +111,54 @@ func planRow(c *mg.Context, r jobRow) {
 	})
 }
 
-// logLine is a line of the orchestrator's log: the time, and what it did, or
-// the person's words to it.
+// logLine is a line of the orchestrator's log: the time, and what it did said
+// in the app's language, or the person's words to it.
 func logLine(c *mg.Context, l harness.OrchLine) {
 	p := pal(c)
 	mg.Row(c).Gap(sp2).Padding(3, sp4).AlignItems(mg.Start).Children(func() {
 		mg.Text(c, l.At.Format("15:04")).Font("monospace").FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
-		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			if l.Tool == orchMessage {
-				mg.Row(c).Gap(sp1).AlignItems(mg.Start).Children(func() {
-					mg.Icon(c, icPerson).FontSize(iconSmall).TextColor(p.ink2).Margin(1, 0, 0, 0)
-					mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
-				})
-				return
-			}
-			mg.Text(c, l.Tool).Font("monospace").FontSize(fsCaption).TextColor(p.ink3)
-			mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Selectable()
-		})
+		if l.Kind == harness.OrchMessage {
+			mg.Row(c).Gap(sp1).AlignItems(mg.Start).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				mg.Icon(c, icPerson).FontSize(iconSmall).TextColor(p.ink2).Margin(1, 0, 0, 0)
+				mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
+			})
+			return
+		}
+		mg.Text(c, orchLineText(l)).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Grow(1).Basis(0).MinWidth(0).Selectable()
 	})
+}
+
+// orchLineText is what an orchestrator's log line says, in the app's language.
+func orchLineText(l harness.OrchLine) string {
+	ids := strings.Join(l.IDs, ", ")
+	switch l.Kind {
+	case harness.OrchPhones:
+		return locales.JobsLogPhones(l.Count)
+	case harness.OrchRows:
+		return locales.JobsLogRows(l.Name, l.From, l.To)
+	case harness.OrchWait:
+		return locales.JobsLogWait(l.Count, l.Seconds)
+	case harness.OrchSubagent:
+		switch l.Mode {
+		case "chain":
+			return locales.JobsLogChain(l.Count, ids)
+		case "parallel":
+			return locales.JobsLogParallel(ids)
+		}
+		return locales.JobsLogSingle(ids)
+	case harness.OrchBatch:
+		return locales.JobsLogBatch(l.Name)
+	case harness.OrchCancel:
+		return locales.JobsLogCancel(ids)
+	case harness.OrchSteer:
+		return locales.JobsLogSteer(ids, l.Text)
+	case harness.OrchFinish:
+		if l.End == harness.Done {
+			return locales.JobsLogDone(l.Text)
+		}
+		return locales.JobsLogFailed(l.Text)
+	}
+	return string(l.Kind)
 }
 
 // steerField is the field that tells the orchestrator something, with Send.

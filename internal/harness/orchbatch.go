@@ -67,7 +67,7 @@ func (o *orchRun) batch(_ context.Context, c llm.Call) (agent.Result, error) {
 	if err != nil {
 		return fail("invalid_argument", strings.TrimPrefix(err.Error(), "harness: ")), nil
 	}
-	o.note(batchName, fmt.Sprintf("%s %q", job, spec.Heading()))
+	o.note(OrchLine{Kind: OrchBatch, IDs: []string{job}, Name: spec.Heading()})
 	snap, _ := r.Job(job)
 	return agent.Result{Text: fmt.Sprintf("Proposed batch %s %q: %d rows on %d phones. It waits for the person to start it, and to authorize what it types, installs or clears. Follow it with wait.",
 		job, cut(spec.Heading(), 80), len(snap.Rows), len(spec.Phones))}, nil
@@ -240,15 +240,15 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 	}
 	var b strings.Builder
 	for n, s := range latest {
-		if b.Len() >= share || n >= maxRowsAtOnce {
+		row := fmt.Sprintf("row %d %q: %s\n", s.Row, cut(oneLine(s.Name), 60), s.State)
+		if s.Summary != "" {
+			row += summaryBlock(fmt.Sprintf("%s/%d", snap.ID, s.Row), s.Summary, batchRowSummary) + "\n"
+		}
+		if n >= maxRowsAtOnce || b.Len()+len(row) > share {
 			fmt.Fprintf(&b, "… and %d more rows\n", len(latest)-n)
 			break
 		}
-		fmt.Fprintf(&b, "row %d %q: %s\n", s.Row, cut(oneLine(s.Name), 60), s.State)
-		if s.Summary != "" {
-			text := o.jr.r.scrubFor(snap.ID, s.Summary)
-			b.WriteString(summaryBlock(fmt.Sprintf("%s/%d", snap.ID, s.Row), cutBytes(text, batchRowSummary)) + "\n")
-		}
+		b.WriteString(row)
 	}
 	it.body = strings.TrimRight(b.String(), "\n")
 	return it

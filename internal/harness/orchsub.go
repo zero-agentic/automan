@@ -29,9 +29,11 @@ type subSpec struct {
 
 // summaryBlock is a task's summary as the orchestrator, or the next task of a
 // chain, reads it: a report written after reading a phone's screen, in a tag
-// that nothing in it can end.
-func summaryBlock(id, text string) string {
-	return fmt.Sprintf("<summary task=%q>\n%s\n</summary>", id, defang(cutBytes(strings.TrimSpace(text), maxSummaryBytes), summaryTags))
+// that nothing in it can end, at most limit bytes long. It is made harmless
+// first and cut after, for making it harmless makes it longer.
+func summaryBlock(id, text string, limit int) string {
+	text = cutBytes(defang(strings.TrimSpace(text), summaryTags), limit)
+	return fmt.Sprintf("<summary task=%q>\n%s\n</summary>", id, text)
 }
 
 // cutBytes shortens s to n bytes at most, ending with … when it cut.
@@ -100,7 +102,7 @@ func (o *orchRun) subagent(_ context.Context, c llm.Call) (agent.Result, error) 
 			jr.skipSubs(idx, skipClosed)
 			return fail("closed", "Automan is closing."), nil
 		}
-		o.note(subagentName, fmt.Sprintf("chain of %d: %s", len(ids), strings.Join(ids, ", ")))
+		o.note(OrchLine{Kind: OrchSubagent, Mode: mode, Count: len(ids), IDs: ids})
 		return agent.Result{Text: fmt.Sprintf("Started a chain of %d tasks: %s. Each starts when the one before ended done. Follow them with wait.", len(ids), strings.Join(ids, ", "))}, nil
 	}
 	var lines []string
@@ -111,7 +113,7 @@ func (o *orchRun) subagent(_ context.Context, c llm.Call) (agent.Result, error) 
 		}
 		lines = append(lines, line)
 	}
-	o.note(subagentName, fmt.Sprintf("%s: %s", mode, strings.Join(ids, ", ")))
+	o.note(OrchLine{Kind: OrchSubagent, Mode: mode, Count: len(ids), IDs: ids})
 	return agent.Result{Text: "Started:\n" + strings.Join(lines, "\n") + "\nFollow them with wait."}, nil
 }
 
@@ -226,7 +228,7 @@ func (jr *jobRun) runChain(o *orchRun, idx []int, specs []subSpec) {
 			if err := jr.launchSub(i, specs[k], previous); err == nil {
 				sub, ok := jr.awaitSub(o, i)
 				if ok && sub.State == SubDone {
-					previous = summaryBlock(sub.ID, sub.Summary)
+					previous = summaryBlock(sub.ID, sub.Summary, maxSummaryBytes)
 					continue
 				}
 			}
@@ -299,7 +301,7 @@ func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error
 			return fail("not_running", fmt.Sprintf("Batch %s ended already (%s).", id, st)), nil
 		}
 		c.stop()
-		o.note(cancelName, id)
+		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
 		return agent.Result{Text: "Stopped batch " + id + "."}, nil
 	}
 	sub, ru := jr.job.Subs[i], jr.runs[i]
@@ -310,7 +312,7 @@ func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error
 		jr.dirty = true
 		jr.bumpLocked()
 		jr.mu.Unlock()
-		o.note(cancelName, id)
+		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
 		return agent.Result{Text: "Cancelled " + id + ": it had not started."}, nil
 	case SubRunning:
 		jr.mu.Unlock()
@@ -319,7 +321,7 @@ func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error
 			jr.r.opt.Phones.Stop(sub.Device)
 		}
 		ru.stop()
-		o.note(cancelName, id)
+		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
 		return agent.Result{Text: "Stopping " + id + ": wait shows when it ended."}, nil
 	}
 	jr.mu.Unlock()
@@ -352,6 +354,6 @@ func (o *orchRun) steer(_ context.Context, c llm.Call) (agent.Result, error) {
 	if _, err := ru.steer(defang(text, quoteTags), orchestratorName); err != nil {
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
-	o.note(steerName, id+": "+text)
+	o.note(OrchLine{Kind: OrchSteer, IDs: []string{id}, Text: text})
 	return agent.Result{Text: "Sent. " + id + " reads it with its next step."}, nil
 }

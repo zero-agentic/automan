@@ -14328,6 +14328,136 @@
   "@jobsTell": {
     "description": "The page of a task with a goal: the accessible name and placeholder of the field where the person writes to the orchestrator while it works."
   },
+  "jobsLogPhones": "Looked at {count, plural, one {# phone} other {# phones}}",
+  "@jobsLogPhones": {
+    "description": "The page of a task with a goal, the log: the orchestrator looked at the phones of the job; count is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "jobsLogRows": "Read rows {from} to {to} of “{name}”",
+  "@jobsLogRows": {
+    "description": "The page of a task with a goal, the log: the orchestrator read these rows of one of the person's tables.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Accounts"
+      },
+      "from": {
+        "type": "int",
+        "example": "1"
+      },
+      "to": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "jobsLogWait": "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}",
+  "@jobsLogWait": {
+    "description": "The page of a task with a goal, the log: the orchestrator waited for tasks or batch tasks to end; seconds is how long it waited.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      },
+      "seconds": {
+        "type": "int",
+        "example": "130"
+      }
+    }
+  },
+  "jobsLogSingle": "Handed out a task: {ids}",
+  "@jobsLogSingle": {
+    "description": "The page of a task with a goal, the log: the orchestrator handed one task to an agent; ids is the task's id.",
+    "placeholders": {
+      "ids": {
+        "type": "String",
+        "example": "t1a2b3c4d5e6"
+      }
+    }
+  },
+  "jobsLogParallel": "Handed out tasks to several phones: {ids}",
+  "@jobsLogParallel": {
+    "description": "The page of a task with a goal, the log: the orchestrator handed a task to each of several phones at once; ids are the tasks' ids, separated by commas.",
+    "placeholders": {
+      "ids": {
+        "type": "String",
+        "example": "t1a2b3c4d5e6, t7f8a9b0c1d2"
+      }
+    }
+  },
+  "jobsLogChain": "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}",
+  "@jobsLogChain": {
+    "description": "The page of a task with a goal, the log: the orchestrator handed out tasks that run one after the other; ids are the tasks' ids, separated by commas.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "ids": {
+        "type": "String",
+        "example": "t1a2b3c4d5e6, t7f8a9b0c1d2"
+      }
+    }
+  },
+  "jobsLogBatch": "Proposed the batch task “{name}”",
+  "@jobsLogBatch": {
+    "description": "The page of a task with a goal, the log: the orchestrator proposed a batch task, which waits for the person to start it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Sign-in regression"
+      }
+    }
+  },
+  "jobsLogCancel": "Stopped {id}",
+  "@jobsLogCancel": {
+    "description": "The page of a task with a goal, the log: the orchestrator stopped a task or batch task; id is its id.",
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "example": "t1a2b3c4d5e6"
+      }
+    }
+  },
+  "jobsLogSteer": "Told {id}: {text}",
+  "@jobsLogSteer": {
+    "description": "The page of a task with a goal, the log: the orchestrator sent a message to a task that runs; id is the task's id and text what it wrote.",
+    "placeholders": {
+      "id": {
+        "type": "String",
+        "example": "t1a2b3c4d5e6"
+      },
+      "text": {
+        "type": "String",
+        "example": "Skip the email method"
+      }
+    }
+  },
+  "jobsLogDone": "Finished: {summary}",
+  "@jobsLogDone": {
+    "description": "The page of a task with a goal, the log: the orchestrator ended the job, saying it was done; summary is what it wrote.",
+    "placeholders": {
+      "summary": {
+        "type": "String",
+        "example": "All four sign-ins work"
+      }
+    }
+  },
+  "jobsLogFailed": "Could not finish: {summary}",
+  "@jobsLogFailed": {
+    "description": "The page of a task with a goal, the log: the orchestrator ended the job, saying it could not do the goal; summary is what it wrote.",
+    "placeholders": {
+      "summary": {
+        "type": "String",
+        "example": "The code never arrived"
+      }
+    }
+  },
   "jobsDiscard": "Discard",
   "@jobsDiscard": {
     "description": "Tasks: the button that takes back a batch task an orchestrator proposed."

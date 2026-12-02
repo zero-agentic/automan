@@ -251,7 +251,7 @@ func (f *fakePilot) SteerJob(id, text string) (harness.Message, error) {
 		return harness.Message{}, harness.ErrJobState
 	}
 	f.setJob(id, func(j *harness.Job) {
-		j.Orch.Log = append(j.Orch.Log, harness.OrchLine{At: time.Now(), Tool: "message", Text: text})
+		j.Orch.Log = append(j.Orch.Log, harness.OrchLine{At: time.Now(), Kind: harness.OrchMessage, Text: text})
 	})
 	return harness.Message{Text: text}, nil
 }

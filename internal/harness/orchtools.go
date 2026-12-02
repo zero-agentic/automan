@@ -26,6 +26,8 @@ func (o *orchRun) tools(specs []llm.Tool) []agent.Tool {
 		f := run[spec.Name]
 		t := agent.Tool{Spec: spec, Sequential: true, Run: func(ctx context.Context, c llm.Call) (agent.Result, error) {
 			res, err := f(ctx, c)
+			// Whatever the tool wrote, an answer is at most this long.
+			res.Text = cutBytes(res.Text, maxAnswerBytes)
 			o.jr.save()
 			return res, err
 		}}
@@ -96,7 +98,7 @@ func (o *orchRun) finish(_ context.Context, c llm.Call) (agent.Result, error) {
 	}
 	summary := argString(c.Args, "summary")
 	o.finished = &finished{end: end, summary: summary}
-	o.note(finishName, string(end)+": "+summary)
+	o.note(OrchLine{Kind: OrchFinish, End: end, Text: summary})
 	return agent.Result{Terminate: true}, nil
 }
 
@@ -142,7 +144,7 @@ func (o *orchRun) phones(_ context.Context, c llm.Call) (agent.Result, error) {
 	if len(lines) == 0 {
 		return agent.Result{Text: "No phone matches."}, nil
 	}
-	o.note(phonesName, fmt.Sprintf("%d phones", len(lines)))
+	o.note(OrchLine{Kind: OrchPhones, Count: len(lines)})
 	return agent.Result{Text: "Phones of this job (device id · name · system · state):\n" + strings.Join(lines, "\n")}, nil
 }
 
@@ -195,7 +197,7 @@ func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
 		}
 		fmt.Fprintf(&b, "\n%d: %s", n, strings.Join(cells, " | "))
 	}
-	o.note(rowsName, fmt.Sprintf("%s %d to %d", t.Name, from, to))
+	o.note(OrchLine{Kind: OrchRows, Name: t.Name, From: from, To: to})
 	return agent.Result{Text: b.String()}, nil
 }
 
@@ -234,7 +236,7 @@ type waitItem struct {
 
 // waitShare is how many bytes of a wait answer one of n items may take.
 func waitShare(n int) int {
-	return min(maxSummaryBytes, max(maxWaitBytes/max(n, 1)-512, 256))
+	return min(maxSummaryBytes, max(maxAnswerBytes/max(n, 1)-512, 256))
 }
 
 // wait follows tasks and batches until one ended or waits for the person, or
@@ -284,7 +286,7 @@ func (o *orchRun) wait(ctx context.Context, c llm.Call) (agent.Result, error) {
 		}
 	}
 	res := agent.Result{Text: o.waitText(items, timedOut), Waited: time.Since(start)}
-	o.note(waitName, fmt.Sprintf("%d of yours, %s", len(ids), time.Since(start).Round(time.Second)))
+	o.note(OrchLine{Kind: OrchWait, Count: len(ids), Seconds: int(time.Since(start).Round(time.Second) / time.Second)})
 	return res, nil
 }
 
@@ -373,7 +375,7 @@ func (jr *jobRun) subItemLocked(i int) waitItem {
 }
 
 // waitText is the answer of a wait: a line for each task or batch, and the
-// summary of those that ended, each cut to its share of maxWaitBytes.
+// summary of those that ended, each cut to its share of maxAnswerBytes.
 func (o *orchRun) waitText(items []waitItem, timedOut bool) string {
 	var b strings.Builder
 	if timedOut {
@@ -383,7 +385,7 @@ func (o *orchRun) waitText(items []waitItem, timedOut bool) string {
 	for _, it := range items {
 		b.WriteString(it.head + "\n")
 		if it.summary != "" {
-			b.WriteString(summaryBlock(it.id, cutBytes(it.summary, share)) + "\n")
+			b.WriteString(summaryBlock(it.id, it.summary, share) + "\n")
 		}
 		if it.body != "" {
 			b.WriteString(it.body + "\n")

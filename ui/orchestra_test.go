@@ -31,9 +31,9 @@ func demoGoalJob(device string) harness.Job {
 	j.Subs = []harness.SubTask{done, failed, task(3, "Read the Tally menu", harness.SubRunning)}
 	at := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	j.Orch = &harness.Orchestrator{Steps: 12, Cost: 0.04, Log: []harness.OrchLine{
-		{At: at(8), Tool: "phones", Text: "1 phones"},
-		{At: at(7), Tool: "subagent", Text: "parallel: Read the Dinely menu, Read the Chatter menu"},
-		{At: at(5), Tool: "wait", Text: "2 of yours, 1m3s"},
+		{At: at(8), Kind: harness.OrchPhones, Count: 1},
+		{At: at(7), Kind: harness.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"Read the Dinely menu", "Read the Chatter menu"}},
+		{At: at(5), Kind: harness.OrchWait, Count: 2, Seconds: 63},
 	}}
 	return j
 }
@@ -58,7 +58,7 @@ func TestGoalPage(t *testing.T) {
 	for _, want := range []string{
 		"Compare the lunch prices of the Dinely and Chatter apps", locales.JobsMetaGoal(1, 3),
 		locales.AskSteps(12) + " · " + dollars(0.04), "Read the Dinely menu", "Read the Chatter menu", "Read the Tally menu", "Pixel 9",
-		"subagent", "parallel: Read the Dinely menu, Read the Chatter menu", "2 of yours, 1m3s", "1 / 3",
+		locales.JobsLogPhones(1), locales.JobsLogParallel("Read the Dinely menu, Read the Chatter menu"), locales.JobsLogWait(2, 63), "1 / 3",
 	} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q on the page: %q", want, tt.Texts())
@@ -71,6 +71,46 @@ func TestGoalPage(t *testing.T) {
 	}
 	if _, ok := tt.Access(locales.TasksStop()); !ok {
 		t.Error("a job with a goal at work has no Stop")
+	}
+}
+
+// Every kind of log line is said from the catalog, in each language: a line
+// shows the words of its fields and never the kind's own name.
+func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
+	lines := []struct {
+		line harness.OrchLine
+		has  []string
+	}{
+		{harness.OrchLine{Kind: harness.OrchPhones, Count: 3}, []string{"3"}},
+		{harness.OrchLine{Kind: harness.OrchRows, Name: "Accounts", From: 4, To: 9}, []string{"Accounts", "4", "9"}},
+		{harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 63}, []string{"2", "63"}},
+		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "single", IDs: []string{"t1"}}, []string{"t1"}},
+		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"t1", "t2"}}, []string{"t1, t2"}},
+		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "chain", Count: 2, IDs: []string{"t1", "t2"}}, []string{"2", "t1, t2"}},
+		{harness.OrchLine{Kind: harness.OrchBatch, IDs: []string{"j1"}, Name: "Sign in"}, []string{"Sign in"}},
+		{harness.OrchLine{Kind: harness.OrchCancel, IDs: []string{"t1"}}, []string{"t1"}},
+		{harness.OrchLine{Kind: harness.OrchSteer, IDs: []string{"t1"}, Text: "skip it"}, []string{"t1", "skip it"}},
+		{harness.OrchLine{Kind: harness.OrchFinish, End: harness.Done, Text: "all good"}, []string{"all good"}},
+		{harness.OrchLine{Kind: harness.OrchFinish, End: harness.Failed, Text: "no code"}, []string{"no code"}},
+	}
+	inLanguage(t, "en")
+	english := make([]string, len(lines))
+	for i, c := range lines {
+		english[i] = orchLineText(c.line)
+	}
+	for _, lang := range testLanguages() {
+		inLanguage(t, lang)
+		for i, c := range lines {
+			got := orchLineText(c.line)
+			if got == string(c.line.Kind) || lang != "en" && got == english[i] {
+				t.Errorf("%s: %v is not said in the language: %q", lang, c.line.Kind, got)
+			}
+			for _, h := range c.has {
+				if !strings.Contains(got, h) {
+					t.Errorf("%s: %q lacks %q", lang, got, h)
+				}
+			}
+		}
 	}
 }
 

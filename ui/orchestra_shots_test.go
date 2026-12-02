@@ -12,26 +12,25 @@ import (
 
 // shotGoalWords are the sample task with a goal in each language: the goal,
 // the title of a batch it proposed, four tasks with what two of them
-// reported, the orchestrator's log and its words to the person.
+// reported, and the orchestrator's words to the person.
 var shotGoalWords = map[string]struct {
 	goal, batch string
 	tasks       [4]string
 	reports     [2]string
-	log         [3]string
 	tell        string
 }{
 	"en": {"Run the new sign-in regression on four test phones, one sign-in method on each, and report the results in a table.", "Sign-in regression, every store account",
 		[4]string{"Sign in with a phone number", "Sign in with Google", "Sign in with Apple", "Sign in with an email"},
 		[2]string{"Signed in, the home page opened", "The code never arrived"},
-		[3]string{"4 phones", "parallel: 4 tasks", "4 of yours, 2m10s"}, "Skip the email method"},
+		"Skip the email method"},
 	"zh": {"在 4 部测试手机上跑新版登录回归，每部用一种登录方式，最后汇总成表格。", "登录回归，全部门店账号",
 		[4]string{"用手机号登录", "用 Google 登录", "用 Apple 登录", "用邮箱登录"},
 		[2]string{"已登录，进入首页", "验证码没有收到"},
-		[3]string{"4 部手机", "并行：4 个任务", "4 个，2m10s"}, "不用测邮箱登录"},
+		"不用测邮箱登录"},
 	"ja": {"4台のテスト用スマホで新しいログインの回帰テストを行い、1台ずつ別のログイン方法で試して、結果を表にまとめる。", "ログイン回帰、全店舗のアカウント",
 		[4]string{"電話番号でログイン", "Google でログイン", "Apple でログイン", "メールでログイン"},
 		[2]string{"ログインしてホーム画面を開いた", "コードが届かなかった"},
-		[3]string{"4台", "並列: 4件", "4件、2m10s"}, "メールでの方法は省く"},
+		"メールでの方法は省く"},
 }
 
 // shotGoalJob is the sample task with a goal at work: two tasks ended, one
@@ -58,10 +57,10 @@ func shotGoalJob(device, lang string) harness.Job {
 		j.Subs = append(j.Subs, s)
 	}
 	j.Orch = &harness.Orchestrator{Steps: 12, Cost: 0.04, Log: []harness.OrchLine{
-		{At: at(8), Tool: "phones", Text: w.log[0]},
-		{At: at(8), Tool: "subagent", Text: w.log[1]},
-		{At: at(6), Tool: "wait", Text: w.log[2]},
-		{At: at(2), Tool: "message", Text: w.tell},
+		{At: at(8), Kind: harness.OrchPhones, Count: 4},
+		{At: at(8), Kind: harness.OrchSubagent, Mode: "parallel", Count: 4, IDs: []string{"s0", "s1", "s2", "s3"}},
+		{At: at(6), Kind: harness.OrchWait, Count: 4, Seconds: 130},
+		{At: at(2), Kind: harness.OrchMessage, Text: w.tell},
 	}}
 	return j
 }

@@ -33,9 +33,6 @@ var (
 // maxOrchLog is how many lines of what the orchestrator did a job keeps.
 const maxOrchLog = 200
 
-// messageName is the Tool of an OrchLine that holds the person's words.
-const messageName = "message"
-
 // orchNudge is sent once when the orchestrator writes instead of calling a
 // tool.
 const orchNudge = "Nobody reads your text, and the person cannot reply to it. Go on with the tools, or end with finish."
@@ -237,7 +234,7 @@ func (o *orchRun) on(e agent.Event) {
 	case agent.MessageAdded:
 		if e.Message.Kind == agent.KindSaid {
 			o.nudged = false
-			o.note(messageName, e.Message.Text)
+			o.note(OrchLine{Kind: OrchMessage, Text: e.Message.Text})
 		}
 	case agent.ToolStart:
 		jr := o.jr
@@ -276,9 +273,10 @@ func (o *orchRun) count(u llm.Tokens) {
 }
 
 // note adds a line to what the orchestrator did.
-func (o *orchRun) note(tool, text string) {
+func (o *orchRun) note(line OrchLine) {
 	jr := o.jr
-	line := OrchLine{At: time.Now(), Tool: tool, Text: cut(oneLine(text), 300)}
+	line.At = time.Now()
+	line.Name, line.Text = cut(oneLine(line.Name), 80), cut(oneLine(line.Text), 300)
 	jr.mu.Lock()
 	log := append(jr.job.Orch.Log, line)
 	if n := len(log); n > maxOrchLog {
@@ -345,7 +343,8 @@ func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
 		case stopped:
 			e = Stopped
 		case limit == CostLimit:
-			e, summary = CostLimit, fmt.Sprintf("Stopped: the job's total of US$%.2f was reached.", total)
+			// The job's total, in US dollars, is the limit that ended it.
+			e, summary = CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: CostLimit})
 		case jr.r.ctx.Err() != nil:
 			jr.closeOrch(o)
 			return
@@ -368,9 +367,9 @@ func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
 		case errors.Is(end.Err, errNoKey):
 			e = NoKey
 		case errors.As(end.Err, &ae) && ae.Status == http.StatusUnauthorized:
-			e, summary = BadKey, ae.Message
+			e = BadKey
 		case end.Err != nil:
-			e, summary = Error, end.Err.Error()
+			e, summary = Error, jr.r.opt.Describe(Status{Config: o.cfg, End: Error, Summary: end.Err.Error()})
 		}
 	}
 	if summary == "" {

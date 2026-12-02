@@ -15,6 +15,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/dataset"
@@ -239,8 +240,11 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 			t.Errorf("an operator was told %q", first)
 		}
 	}
-	if len(j.Orch.Log) != 5 || j.Orch.Log[0].Tool != phonesName || j.Orch.Log[4].Tool != finishName {
+	if len(j.Orch.Log) != 5 || j.Orch.Log[0].Kind != OrchPhones || j.Orch.Log[0].Count != 2 || j.Orch.Log[4].Kind != OrchFinish || j.Orch.Log[4].End != Done {
 		t.Errorf("log %+v", j.Orch.Log)
+	}
+	if sub := j.Orch.Log[1]; sub.Kind != OrchSubagent || sub.Mode != "parallel" || sub.Count != 2 || len(sub.IDs) != 2 {
+		t.Errorf("the line of the subagent call: %+v", sub)
 	}
 }
 
@@ -427,30 +431,144 @@ func TestWaitReturns(t *testing.T) {
 	})
 }
 
-// A wait's answer is at most maxWaitBytes, and a summary at most
-// maxSummaryBytes of it.
-func TestWaitAnswerIsBounded(t *testing.T) {
-	g := newGoalRig(t, 1)
-	_, o := g.held("p1")
-	long := strings.Repeat("é", 2*maxSummaryBytes)
-	items := make([]waitItem, 12)
-	for i := range items {
-		items[i] = waitItem{id: fmt.Sprintf("t%012d", i), ended: true, head: "task", summary: long}
-	}
-	text := o.waitText(items, false)
-	if len(text) > maxWaitBytes {
-		t.Errorf("%d bytes", len(text))
-	}
-	for _, block := range strings.Split(text, "</summary>") {
-		if i := strings.Index(block, "\n"); i >= 0 && len(block) > maxSummaryBytes+200 {
-			t.Errorf("a summary of %d bytes", len(block))
+// runTool calls the orchestrator's tool as the agent does.
+func runTool(t *testing.T, o *orchRun, name string, args map[string]any) agent.Result {
+	t.Helper()
+	for _, tool := range o.tools(orchestratorSpecs) {
+		if tool.Spec.Name == name {
+			res, err := tool.Run(context.Background(), toolCall(name, args))
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			return res
 		}
 	}
-	if !strings.Contains(text, "…") {
-		t.Error("a cut summary does not say so")
+	t.Fatalf("no tool %s", name)
+	return agent.Result{}
+}
+
+// inner is the text of a summaryBlock.
+func inner(t *testing.T, block string) string {
+	t.Helper()
+	text, ok := strings.CutPrefix(block, "<summary task=")
+	if !ok {
+		t.Fatalf("no summary block in %.60q", block)
+	}
+	_, text, _ = strings.Cut(text, ">\n")
+	return strings.TrimSuffix(text, "\n</summary>")
+}
+
+// A summary is at most its limit of bytes after it is made harmless, which
+// makes it longer, at the limit and a byte either side of it.
+func TestSummaryBlockCap(t *testing.T) {
+	const limit = 100
+	expanding := strings.Repeat("<summary>", limit)
+	for _, c := range []struct {
+		name string
+		text string
+		cut  bool
+	}{
+		{"a byte under", strings.Repeat("a", limit-1), false},
+		{"at the limit", strings.Repeat("a", limit), false},
+		{"a byte over", strings.Repeat("a", limit+1), true},
+		{"a letter that straddles the limit", strings.Repeat("a", limit-1) + "é", true},
+		{"text that grows when it is made harmless", expanding, true},
+		{"harmless text that is short enough", "<summary>", false},
+	} {
+		got := inner(t, summaryBlock("t1", c.text, limit))
+		if len(got) > limit || strings.HasSuffix(got, "…") != c.cut || !utf8.ValidString(got) || strings.Contains(got, "<summary") {
+			t.Errorf("%s: %d bytes %.40q", c.name, len(got), got)
+		}
+	}
+}
+
+// What the orchestrator is told by wait is at most maxAnswerBytes whatever
+// the tasks wrote and however many it asks about, and a summary at most its
+// share of it.
+func TestWaitAnswerIsBounded(t *testing.T) {
+	g := newGoalRig(t, 1)
+	id, o := g.held("p1")
+	long := strings.Repeat("<summary>é", maxSummaryBytes)
+	jr := g.r.findJob(id)
+	var ids []any
+	jr.mu.Lock()
+	for i := range 300 {
+		sub := SubTask{ID: fmt.Sprintf("t%012d", i), Row: i + 1, Attempt: 1, Device: "p1", State: SubDone, Summary: long}
+		jr.job.Subs = append(jr.job.Subs, sub)
+		ids = append(ids, sub.ID)
+	}
+	jr.mu.Unlock()
+	for _, n := range []int{1, 3, 12, 300} {
+		text := runTool(t, o, waitName, map[string]any{"ids": ids[:n]}).Text
+		if len(text) > maxAnswerBytes || !utf8.ValidString(text) {
+			t.Errorf("%d tasks: %d bytes", n, len(text))
+		}
+		for _, block := range strings.Split(text, "</summary>") {
+			if strings.Contains(block, "<summary task=") && len(inner(t, block[strings.Index(block, "<summary task="):]+"</summary>")) > waitShare(n) {
+				t.Errorf("%d tasks: a summary of %d bytes, the share is %d", n, len(block), waitShare(n))
+			}
+		}
 	}
 	if got := cutBytes("ééé", 5); got != "é…" {
 		t.Errorf("cut at a letter's edge: %q", got)
+	}
+}
+
+// The rows of a batch a wait reports are at most maxRowsAtOnce, and what is
+// written of them at most the item's share, whole rows only.
+func TestBatchRowsInAWaitAreBounded(t *testing.T) {
+	g := newGoalRig(t, 1)
+	ds := g.dataset(queries(maxRowsAtOnce + 1)...)
+	_, o := g.held("p1")
+	batch := g.propose(o, dishes(ds, "p1"))
+	c := g.r.findJob(batch)
+	set := func(summary string) {
+		c.mu.Lock()
+		c.job.State, c.job.Subs = JobDone, nil
+		for row := 1; row <= maxRowsAtOnce+1; row++ {
+			c.job.Subs = append(c.job.Subs, SubTask{Row: row, Attempt: 1, State: SubDone, Summary: summary})
+		}
+		c.mu.Unlock()
+	}
+	set("ok")
+	if body := o.lookBatch(c, maxAnswerBytes).body; strings.Count(body, "\nrow ")+1 != maxRowsAtOnce || !strings.HasSuffix(body, "… and 1 more rows") {
+		t.Errorf("rows at the row cap: %.100q … %q", body, body[max(0, len(body)-40):])
+	}
+	set(strings.Repeat("<summary>é", batchRowSummary))
+	for _, share := range []int{300, 2 << 10, 8 << 10} {
+		body := o.lookBatch(c, share).body
+		if len(body) > share+len("… and 50 more rows") || !utf8.ValidString(body) || strings.Count(body, "<summary task=") != strings.Count(body, "</summary>") {
+			t.Errorf("share %d: %d bytes", share, len(body))
+		}
+	}
+}
+
+// A table read by rows is at most maxAnswerBytes, however wide and long its
+// cells are.
+func TestRowsAnswerIsBounded(t *testing.T) {
+	g := newGoalRig(t, 1)
+	var b strings.Builder
+	cols := make([]string, 12)
+	for i := range cols {
+		cols[i] = fmt.Sprintf("Col%d", i)
+	}
+	b.WriteString(strings.Join(cols, ",") + "\n")
+	cell := strings.Repeat("é", 200)
+	for range maxRowsAtOnce {
+		b.WriteString(strings.Join(slices.Repeat([]string{cell}, len(cols)), ",") + "\n")
+	}
+	tbl, _, err := dataset.Parse("Wide.csv", []byte(b.String()), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := g.datasets.Save(tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, o := g.held("p1")
+	text := runTool(t, o, rowsName, map[string]any{"dataset": info.ID, "count": maxRowsAtOnce}).Text
+	if len(text) > maxAnswerBytes || len(text) < maxAnswerBytes-4 || !utf8.ValidString(text) || !strings.HasSuffix(text, "…") {
+		t.Errorf("%d bytes", len(text))
 	}
 }
 
@@ -557,6 +675,45 @@ func TestStopCascades(t *testing.T) {
 	}
 }
 
+// What Automan says of the end of an orchestrator it ends itself (the job's
+// total, an error, a key that is refused) is Options.Describe's, in the
+// person's language, as for an operator's task; the orchestrator's own words
+// are kept as they are.
+func TestGoalEndIsDescribed(t *testing.T) {
+	describe := func(s Status) string {
+		return fmt.Sprintf("D:%s:%.4f:%v:%s", s.End, s.Config.MaxCost, s.Priced, s.Summary)
+	}
+	for _, c := range []struct {
+		name  string
+		turn  turn
+		total float64
+		want  string
+	}{
+		{"the job's total", calls(tool("c1", phonesName, nil)), 0.0001, "D:cost:0.0001:true:"},
+		{"a refused key", func(string, *http.Request) any { return nil }, 0, "D:bad_key:"},
+		{"its own words", finishes("all done"), 0, "all done"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newGoalRig(t, 1, func(o *Options) { o.Describe = describe })
+			if c.name == "a refused key" {
+				g.serve = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusUnauthorized)
+					io.WriteString(w, `{"type":"error","error":{"type":"authentication_error","message":"bad key"}}`)
+				})
+			} else {
+				g.play(c.turn)
+			}
+			id, err := g.r.StartGoal(Config{}, "Look", []string{"p1"}, nil, Limits{}, c.total)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if j := g.settled(id); !strings.HasPrefix(j.Orch.Summary, c.want) {
+				t.Errorf("summary %q, want %q", j.Orch.Summary, c.want)
+			}
+		})
+	}
+}
+
 // The job's total counts what the orchestrator and its tasks cost: when it is
 // reached no task starts, and the orchestrator ends.
 func TestGoalTotal(t *testing.T) {
@@ -567,7 +724,7 @@ func TestGoalTotal(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := g.settled(id)
-	if j.State != JobFailed || j.Orch.End != CostLimit || !strings.Contains(j.Orch.Summary, "total") || j.Orch.Cost <= 0 {
+	if j.State != JobFailed || j.Orch.End != CostLimit || j.Orch.Cost <= 0 {
 		t.Errorf("job %s, orchestrator %+v", j.State, j.Orch)
 	}
 
@@ -603,7 +760,7 @@ func TestSteerJob(t *testing.T) {
 	if text := lastText(reqs[0].body); !strings.Contains(text, "The person sent you a message in Automan") || !strings.Contains(text, "use p1 first") {
 		t.Errorf("the orchestrator read %q", text)
 	}
-	if !slices.ContainsFunc(j.Orch.Log, func(l OrchLine) bool { return l.Tool == messageName && l.Text == "use p1 first" }) {
+	if !slices.ContainsFunc(j.Orch.Log, func(l OrchLine) bool { return l.Kind == OrchMessage && l.Text == "use p1 first" }) {
 		t.Errorf("log %+v", j.Orch.Log)
 	}
 	for _, c := range []struct {

@@ -39261,6 +39261,188 @@ func (msgs Messages) JobsTell() string {
 	return Catalog.Format(msgs.locale, "jobsTell", nil)
 }
 
+// JobsLogPhones says "Looked at {count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator looked at the
+// phones of the job; count is how many.
+func JobsLogPhones(count int) string { return In(i18n.Locale()).JobsLogPhones(count) }
+
+// JobsLogPhones says "Looked at {count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator looked at the
+// phones of the job; count is how many.
+func (msgs Messages) JobsLogPhones(count int) string {
+	return Catalog.Format(msgs.locale, "jobsLogPhones", map[string]any{"count": count})
+}
+
+// JobsLogRows says "Read rows {from} to {to} of “{name}”"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator read these rows
+// of one of the person's tables.
+func JobsLogRows(name string, from int, to int) string {
+	return In(i18n.Locale()).JobsLogRows(name, from, to)
+}
+
+// JobsLogRows says "Read rows {from} to {to} of “{name}”"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator read these rows
+// of one of the person's tables.
+func (msgs Messages) JobsLogRows(name string, from int, to int) string {
+	return Catalog.Format(msgs.locale, "jobsLogRows", map[string]any{"name": name, "from": from, "to": to})
+}
+
+// JobsLogWait says "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator waited for
+// tasks or batch tasks to end; seconds is how long it waited.
+func JobsLogWait(count int, seconds int) string { return In(i18n.Locale()).JobsLogWait(count, seconds) }
+
+// JobsLogWait says "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator waited for
+// tasks or batch tasks to end; seconds is how long it waited.
+func (msgs Messages) JobsLogWait(count int, seconds int) string {
+	return Catalog.Format(msgs.locale, "jobsLogWait", map[string]any{"count": count, "seconds": seconds})
+}
+
+// JobsLogSingle says "Handed out a task: {ids}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator handed one task
+// to an agent; ids is the task's id.
+func JobsLogSingle(ids string) string { return In(i18n.Locale()).JobsLogSingle(ids) }
+
+// JobsLogSingle says "Handed out a task: {ids}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator handed one task
+// to an agent; ids is the task's id.
+func (msgs Messages) JobsLogSingle(ids string) string {
+	return Catalog.Format(msgs.locale, "jobsLogSingle", map[string]any{"ids": ids})
+}
+
+// JobsLogParallel says "Handed out tasks to several phones: {ids}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator handed a task
+// to each of several phones at once; ids are the tasks' ids, separated by
+// commas.
+func JobsLogParallel(ids string) string { return In(i18n.Locale()).JobsLogParallel(ids) }
+
+// JobsLogParallel says "Handed out tasks to several phones: {ids}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator handed a task
+// to each of several phones at once; ids are the tasks' ids, separated by
+// commas.
+func (msgs Messages) JobsLogParallel(ids string) string {
+	return Catalog.Format(msgs.locale, "jobsLogParallel", map[string]any{"ids": ids})
+}
+
+// JobsLogChain says "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator handed out
+// tasks that run one after the other; ids are the tasks' ids, separated by
+// commas.
+func JobsLogChain(count int, ids string) string { return In(i18n.Locale()).JobsLogChain(count, ids) }
+
+// JobsLogChain says "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator handed out
+// tasks that run one after the other; ids are the tasks' ids, separated by
+// commas.
+func (msgs Messages) JobsLogChain(count int, ids string) string {
+	return Catalog.Format(msgs.locale, "jobsLogChain", map[string]any{"count": count, "ids": ids})
+}
+
+// JobsLogBatch says "Proposed the batch task “{name}”"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator proposed a
+// batch task, which waits for the person to start it.
+func JobsLogBatch(name string) string { return In(i18n.Locale()).JobsLogBatch(name) }
+
+// JobsLogBatch says "Proposed the batch task “{name}”"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator proposed a
+// batch task, which waits for the person to start it.
+func (msgs Messages) JobsLogBatch(name string) string {
+	return Catalog.Format(msgs.locale, "jobsLogBatch", map[string]any{"name": name})
+}
+
+// JobsLogCancel says "Stopped {id}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator stopped a task
+// or batch task; id is its id.
+func JobsLogCancel(id string) string { return In(i18n.Locale()).JobsLogCancel(id) }
+
+// JobsLogCancel says "Stopped {id}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator stopped a task
+// or batch task; id is its id.
+func (msgs Messages) JobsLogCancel(id string) string {
+	return Catalog.Format(msgs.locale, "jobsLogCancel", map[string]any{"id": id})
+}
+
+// JobsLogSteer says "Told {id}: {text}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator sent a message
+// to a task that runs; id is the task's id and text what it wrote.
+func JobsLogSteer(id string, text string) string { return In(i18n.Locale()).JobsLogSteer(id, text) }
+
+// JobsLogSteer says "Told {id}: {text}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator sent a message
+// to a task that runs; id is the task's id and text what it wrote.
+func (msgs Messages) JobsLogSteer(id string, text string) string {
+	return Catalog.Format(msgs.locale, "jobsLogSteer", map[string]any{"id": id, "text": text})
+}
+
+// JobsLogDone says "Finished: {summary}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator ended the job,
+// saying it was done; summary is what it wrote.
+func JobsLogDone(summary string) string { return In(i18n.Locale()).JobsLogDone(summary) }
+
+// JobsLogDone says "Finished: {summary}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator ended the job,
+// saying it was done; summary is what it wrote.
+func (msgs Messages) JobsLogDone(summary string) string {
+	return Catalog.Format(msgs.locale, "jobsLogDone", map[string]any{"summary": summary})
+}
+
+// JobsLogFailed says "Could not finish: {summary}"
+// in the language the app shows.
+//
+// The page of a task with a goal, the log: the orchestrator ended the job,
+// saying it could not do the goal; summary is what it wrote.
+func JobsLogFailed(summary string) string { return In(i18n.Locale()).JobsLogFailed(summary) }
+
+// JobsLogFailed says "Could not finish: {summary}"
+// in the language of msgs.
+//
+// The page of a task with a goal, the log: the orchestrator ended the job,
+// saying it could not do the goal; summary is what it wrote.
+func (msgs Messages) JobsLogFailed(summary string) string {
+	return Catalog.Format(msgs.locale, "jobsLogFailed", map[string]any{"summary": summary})
+}
+
 // JobsDiscard says "Discard"
 // in the language the app shows.
 //
