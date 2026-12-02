@@ -12,9 +12,10 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// What a task knows besides the screen: the person's notes (memory.go)
-// and the app guides (package guides). A guide goes in once a task, after
-// the first screen of its app, and so do the person's learned notes about
+// What a task knows besides the screen: the person's notes (memory.go),
+// their skills (skills.go) and the app guides (package guides). A guide goes
+// in once a task, after the first screen of its app, and so do the
+// person's skills about the app and their learned notes about
 // an app Automan can tell for sure (waitsForApp); every other note goes in the
 // task's first message.
 
@@ -168,8 +169,9 @@ func screenApp(text string) (screen.App, bool) {
 }
 
 // guideFor is what follows a result that shows an app, each once a task:
-// the app's guide, then the person's notes about it (notesFor); "" when
-// the result shows no app, or the task has had both.
+// the app's guide, then the person's skills about it (at most maxAppSkills,
+// by name), then their notes about it (notesFor); "" when the result shows
+// no app, or the task has had them all.
 func (ru *run) guideFor(text string) string {
 	app, ok := screenApp(text)
 	if !ok {
@@ -177,15 +179,44 @@ func (ru *run) guideFor(text string) string {
 	}
 	ru.app = app
 	ru.saw(app)
-	var guide string
-	if g, ok := guides.For(app.ID, app.Name); ok && !ru.guided[g.ID] {
-		if ru.guided == nil {
-			ru.guided = map[string]bool{}
-		}
-		ru.guided[g.ID] = true
-		guide = guideText(g)
+	var out string
+	if g, ok := guides.For(app.ID, app.Name); ok && ru.firstTime(g.ID) {
+		out = guideText(g)
 	}
-	return joinText(guide, ru.notesFor(app))
+	about := ru.skills.ForApp(app.ID)
+	for _, sk := range about[:min(len(about), maxAppSkills)] {
+		if ru.firstTime(skillKey(sk.Name)) {
+			out = joinText(out, skillAbout(appLabel(app), sk))
+		}
+	}
+	return joinText(out, ru.notesFor(app))
+}
+
+// maxAppSkills is how many skills about an app a task is given.
+const maxAppSkills = 3
+
+// firstTime reports whether the task has not had what guided has the key
+// of, and marks it had.
+func (ru *run) firstTime(key string) bool {
+	if ru.guided[key] {
+		return false
+	}
+	if ru.guided == nil {
+		ru.guided = map[string]bool{}
+	}
+	ru.guided[key] = true
+	return true
+}
+
+// skillKey is a skill's key in run.guided, which no guide's id can be.
+func skillKey(name string) string { return "skill:" + name }
+
+// appLabel is how an app is told to the model: by name, else by id.
+func appLabel(app screen.App) string {
+	if app.Name == "" {
+		return app.ID
+	}
+	return app.Name
 }
 
 // maxSeen is how many of the apps it showed a task keeps for noteApp.
@@ -284,11 +315,7 @@ func (ru *run) notesFor(app screen.App) string {
 			list = append(list, cur)
 		}
 	}
-	name := app.Name
-	if name == "" {
-		name = app.ID
-	}
-	return appNotes(name, list)
+	return appNotes(appLabel(app), list)
 }
 
 // sameApp reports whether two apps are one as far as Automan can tell: by

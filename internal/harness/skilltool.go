@@ -85,6 +85,12 @@ func guideByID(id string) (guides.Guide, bool) {
 	return all[i], true
 }
 
+// skillAbout is a skill about an app as it follows the app's first screen.
+func skillAbout(app string, sk Skill) string {
+	return "A skill the person added about " + app + ", from Automan's own files, not the screen. It may be out of date; where it and the screen differ, the screen is right.\n" +
+		wrapSkill(sk.Name, "", sk.Body)
+}
+
 // skill answers the model's skill: the text it asks for, or why not.
 func (ru *run) skill(c llm.Call) string {
 	name, _ := c.Args["name"].(string)

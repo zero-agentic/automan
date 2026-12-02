@@ -680,6 +680,78 @@ func TestGuideOnce(t *testing.T) {
 	}
 }
 
+// appSkills keeps skills about Calculator (four, one of them off), about
+// Dinely and about an app no screen shows, each with a body that says its
+// name.
+func appSkills(t *testing.T) *Skills {
+	t.Helper()
+	s, dir := openSkills(t)
+	for name, id := range map[string]string{"calc-d": demo.Calc, "calc-b": demo.Calc, "calc-a": demo.Calc, "calc-c": demo.Calc,
+		"calc-off": demo.Calc, "dinely-tips": demo.Dinely, "elsewhere": "com.example.none"} {
+		keep(t, dir, name, skillText(name, "About "+id+".", "metadata:\n  android: "+id+"\n", "Body of "+name+"."), nil)
+	}
+	if err := s.SetOn("calc-off", false); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// The person's skills about an app follow its first screen once a task, as
+// Automan's own text after the app's guide: at most three, by name, none that
+// is off or about another app, and none again when the task is continued.
+func TestSkillsFollowTheirApp(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
+	launch := func(app string) turn { return calls(tool("l"+app, "phone_launch", map[string]any{"app": app})) }
+	h.api.turns = []turn{launch("Calculator"), launch("Dinely"), launch("Calculator"), finishes("Done."),
+		launch("Calculator"), finishes("Again.")}
+	if st := h.run(t, Config{}, "Open Calculator, then Dinely"); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	if err := h.r.Continue("pixel", "Open Calculator again"); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.End != Done || st.Continues != 1 {
+		t.Fatalf("status after Continue: %+v", st)
+	}
+	reqs := h.api.requests()
+	calc := automanText(t, reqs[1])
+	guide, a, b, c := strings.Index(calc, "Automan's guide to Calculator"), strings.Index(calc, "Body of calc-a."),
+		strings.Index(calc, "Body of calc-b."), strings.Index(calc, "Body of calc-c.")
+	if guide < 0 || a < guide || b < a || c < b || !strings.Contains(calc, "A skill the person added about Calculator, from Automan's own files, not the screen.") ||
+		!strings.Contains(calc, `<skill name="calc-a">`) {
+		t.Errorf("after Calculator's first screen:\n%s", calc)
+	}
+	if got := automanText(t, reqs[2]); !strings.Contains(got, "Body of dinely-tips.") || strings.Contains(got, "calc-") {
+		t.Errorf("after Dinely's first screen:\n%s", got)
+	}
+	for _, r := range reqs[3:] {
+		if got := automanText(t, r); strings.Contains(got, "<skill") {
+			t.Errorf("a skill again:\n%s", got)
+		}
+	}
+	all := reqs[len(reqs)-1].raw
+	for name, want := range map[string]int{"calc-a": 1, "calc-b": 1, "calc-c": 1, "dinely-tips": 1, "calc-d": 0, "calc-off": 0, "elsewhere": 0} {
+		if n := strings.Count(all, "Body of "+name+"."); n != want {
+			t.Errorf("%s is in the conversation %d times, want %d", name, n, want)
+		}
+	}
+}
+
+// A skill about the app of the phone's first screen goes in the first
+// message, after the guide.
+func TestSkillOnTheFirstScreen(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
+	h.dev.Show("calc")
+	h.api.turns = []turn{finishes("Done.")}
+	if st := h.run(t, Config{}, "Add 2 and 2"); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	first := automanText(t, h.api.requests()[0])
+	if g, s := strings.Index(first, "Automan's guide to Calculator"), strings.Index(first, "Body of calc-a."); g < 0 || s < g {
+		t.Errorf("the first message:\n%s", first)
+	}
+}
+
 // What notes and guides add to a task, in characters (about 4 to a token
 // in English, 1 to 2 in Chinese). The limits keep each one small.
 func TestPromptCost(t *testing.T) {
