@@ -463,10 +463,7 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 	// Settings › Advanced shows this version's notes again.
 	ut.page, ut.set.sec = pageSettings, secAdvanced
 	tt.Frame()
-	if err := tt.Click("Show what's new"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	clickSeen(t, tt, "Show what's new")
 	if !hasText(tt, "Automan updates itself") {
 		t.Errorf("Settings' What's new: %q", tt.Texts())
 	}

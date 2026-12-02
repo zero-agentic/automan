@@ -24,6 +24,7 @@ import (
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
@@ -87,6 +88,7 @@ func runApp(args []string) error {
 
 	settingsPath := filepath.Join(dirs.Config, "settings.json")
 	settings := loadSettings(settingsPath, c.Log)
+	applyProxy(settings, c.Log)
 	var unlock pinSource
 	unlock.on.Store(settings.UnlockFromComputer)
 	c.PIN, c.UnlockWindowPIN = unlock.pin, unlock.windowPIN
@@ -242,6 +244,9 @@ func runApp(args []string) error {
 			// Before applySettings ends the unlock windows: one the person
 			// confirms meanwhile must not open after (pinSource.windowPIN).
 			unlock.on.Store(s.UnlockFromComputer)
+			if s.ProxyMode != old.ProxyMode || s.ProxyURL != old.ProxyURL {
+				applyProxy(s, c.Log)
+			}
 			applySettings(rg, old, s, c.Log)
 			applyTelemetry(tel, s)
 			stopADB.Store(s.StopADBOnQuit)
@@ -533,6 +538,15 @@ func forHours(d time.Duration) string {
 		return fmt.Sprintf("for the next %d hours", h)
 	}
 	return "for the next hour"
+}
+
+// applyProxy routes Automan's requests to the internet as Settings ›
+// Advanced › Network proxy says. The error never holds the proxy's URL,
+// which may hold a password.
+func applyProxy(s ui.Settings, log *slog.Logger) {
+	if err := egress.Set(egress.Mode(s.ProxyMode), s.ProxyURL); err != nil {
+		log.Warn("settings: network proxy", "mode", s.ProxyMode, "err", err)
+	}
 }
 
 // applySettings passes what changed in Settings to the gateway.

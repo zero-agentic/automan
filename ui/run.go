@@ -19,6 +19,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
@@ -270,6 +271,12 @@ type Settings struct {
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
 	// them there (gateway.SetWiFi); off, only on a cable.
 	IOSWiFi bool
+	// ProxyMode is how Automan's requests to the internet leave this
+	// computer (egress.Mode): "system", "off" or "custom", through
+	// ProxyURL, such as socks5://127.0.0.1:1080, which may hold a user name
+	// and password.
+	ProxyMode string
+	ProxyURL  string `json:",omitempty"`
 	// StopADBOnQuit stops, when Automan quits, the adb server that runs the
 	// adb that comes with Automan, unless another program uses it
 	// (adb.Client.StopAutomanADB); not when Automan quits for an update.
@@ -369,6 +376,7 @@ func DefaultSettings() Settings {
 		KeepAwakeAway: true,
 		IOSWiFi:       true,
 		StopADBOnQuit: true,
+		ProxyMode:     string(egress.System),
 		AskAutoman:    true,
 		PilotService:  llm.Anthropic,
 		PilotMaxSteps: harness.DefaultMaxSteps, PilotMaxMinutes: int(harness.DefaultMaxTime / time.Minute), PilotMaxCost: harness.DefaultMaxCost,
@@ -509,6 +517,7 @@ type app struct {
 	tasksTip  tasksTipState  // the card about tasks on the phone itself (phonetasks.go)
 	rec       recState       // task recordings in Activity
 	remote    remoteState    // Settings › Agents › Remote agents
+	proxy     proxyState     // Settings › Advanced › Network proxy
 	webMirror webMirrorState // Settings › Phones › Web mirror
 	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
 	upd       updateState    // new versions of Automan and the companion app

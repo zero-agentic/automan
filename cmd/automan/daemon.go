@@ -66,9 +66,11 @@ func runDaemon(args []string) error {
 	defer rg.Close()
 	// Agents' copies of Automan's skill follow this version.
 	go refreshSkills(c.Log)
-	// Recording and its folder, retention, iPhones over Wi-Fi and usage statistics follow
-	// the app's settings, when there are any.
+	// The network proxy, recording and its folder, retention, iPhones over
+	// Wi-Fi and usage statistics follow the app's settings, when there are
+	// any.
 	s := loadSettings(filepath.Join(rg.Dirs.Config, "settings.json"), c.Log)
+	applyProxy(s, c.Log)
 	if err := rg.G.SetRecordingsDir(s.RecordingsDir); err != nil {
 		c.Log.Warn("settings: recordings folder", "err", err)
 	}

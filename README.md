@@ -272,6 +272,16 @@ Automan looks for a new version at launch and every few hours, and shows a card 
 
 Details: [docs/notes/updates.md](docs/notes/updates.md).
 
+### Network proxy
+
+Settings › Advanced › **Network proxy** chooses how Automan reaches the internet from the computer: AI models, updates, usage statistics and what it downloads for iPhones.
+
+- **System proxy** (the default) uses the proxy in the computer's network settings, PAC files included, or the one `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` names when one is set.
+- **No proxy** connects directly.
+- **Custom proxy** goes through the proxy you type: `http://`, `https://`, `socks5://` or `socks5h://` (the proxy looks up host names), with a user name and password before the host when it needs them, such as `socks5://name:password@127.0.0.1:1080`. The address is kept in Automan's settings file, readable by you alone. The computer itself and addresses on the local network are reached directly.
+
+A change applies at once; `automanctl daemon` reads it when it starts. Phones use their own network settings, and Xcode, which installs Automan on the iPhone, follows the computer's.
+
 ### Usage statistics, crash reports and feedback
 
 Automan shares anonymous usage statistics (counters such as tasks run, tools called and phones connected, about once a day, with a random install id) and crash reports; turn both off in Settings › Privacy or with `DO_NOT_TRACK=1`. Screens, typed text, app names, phone names and ids, PINs and file names are never sent. Help › Send Feedback… opens a GitHub issue with your message and diagnostics filled in, which you read and submit yourself. [docs/TELEMETRY.md](docs/TELEMETRY.md) lists everything.
@@ -444,6 +454,7 @@ internal/mcp/                 the MCP server
 internal/api/                 the local socket for agents and clients
 internal/demo/                scripted fake phones
 internal/update/              new versions: the feed, checks, the swap, What's new
+internal/egress/              the network proxy of Automan's requests to the internet
 internal/video/, ui/          the desktop client (MyGo native UI, FFmpeg decoding)
 internal/telemetry/           usage statistics, crash reports and feedback
 worker/                       the Cloudflare Worker that receives usage statistics and crash reports

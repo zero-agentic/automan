@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/netproxy"
 )
 
 // Repo is the GitHub repository whose releases carry Automan's builds and
@@ -195,11 +194,12 @@ func isLoopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// NewClient is the HTTP client for the feed and downloads: the system's
-// proxy (as browsers use it), HTTPS only, also across redirects.
+// NewClient is the HTTP client for the feed and downloads: the proxy of
+// Settings › Advanced (internal/egress, on http.DefaultTransport), HTTPS
+// only, also across redirects.
 func NewClient() *http.Client {
 	return &http.Client{
-		Transport: netproxy.Transport(),
+		Transport: http.DefaultTransport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
 				return errors.New("too many redirects")

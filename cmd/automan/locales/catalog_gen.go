@@ -25117,6 +25117,240 @@ func (msgs Messages) SettingsAdvancedStopAdbDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedStopAdbDesc", nil)
 }
 
+// ProxyTitle says "Network proxy"
+// in the language the app shows.
+//
+// Settings › Advanced: the heading of the part that chooses how Automan
+// reaches the internet from this computer.
+func ProxyTitle() string { return In(i18n.Locale()).ProxyTitle() }
+
+// ProxyTitle says "Network proxy"
+// in the language of msgs.
+//
+// Settings › Advanced: the heading of the part that chooses how Automan
+// reaches the internet from this computer.
+func (msgs Messages) ProxyTitle() string {
+	return Catalog.Format(msgs.locale, "proxyTitle", nil)
+}
+
+// ProxyIntro says "How Automan reaches the internet from this computer: AI models, updates, usage statistics and what it downloads for i…"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the heading, what the
+// setting covers and what it does not.
+func ProxyIntro() string { return In(i18n.Locale()).ProxyIntro() }
+
+// ProxyIntro says "How Automan reaches the internet from this computer: AI models, updates, usage statistics and what it downloads for i…"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the heading, what the
+// setting covers and what it does not.
+func (msgs Messages) ProxyIntro() string {
+	return Catalog.Format(msgs.locale, "proxyIntro", nil)
+}
+
+// ProxyMode says "Proxy"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the row with the menu that
+// chooses System proxy, No proxy or Custom proxy, and the accessibility
+// label of the menu.
+func ProxyMode() string { return In(i18n.Locale()).ProxyMode() }
+
+// ProxyMode says "Proxy"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the row with the menu that
+// chooses System proxy, No proxy or Custom proxy, and the accessibility
+// label of the menu.
+func (msgs Messages) ProxyMode() string {
+	return Catalog.Format(msgs.locale, "proxyMode", nil)
+}
+
+// ProxySystem says "System proxy"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the menu choice that uses the
+// proxy of the computer's own network settings. The default.
+func ProxySystem() string { return In(i18n.Locale()).ProxySystem() }
+
+// ProxySystem says "System proxy"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the menu choice that uses the
+// proxy of the computer's own network settings. The default.
+func (msgs Messages) ProxySystem() string {
+	return Catalog.Format(msgs.locale, "proxySystem", nil)
+}
+
+// ProxyOff says "No proxy"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the menu choice that connects
+// directly, without a proxy.
+func ProxyOff() string { return In(i18n.Locale()).ProxyOff() }
+
+// ProxyOff says "No proxy"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the menu choice that connects
+// directly, without a proxy.
+func (msgs Messages) ProxyOff() string {
+	return Catalog.Format(msgs.locale, "proxyOff", nil)
+}
+
+// ProxyCustom says "Custom proxy"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the menu choice that uses a
+// proxy address the person types.
+func ProxyCustom() string { return In(i18n.Locale()).ProxyCustom() }
+
+// ProxyCustom says "Custom proxy"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the menu choice that uses a
+// proxy address the person types.
+func (msgs Messages) ProxyCustom() string {
+	return Catalog.Format(msgs.locale, "proxyCustom", nil)
+}
+
+// ProxySystemDesc says "Uses the proxy in this computer's network settings, or the one HTTPS_PROXY or ALL_PROXY names."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the row while System proxy
+// is chosen. HTTPS_PROXY and ALL_PROXY are environment variable names; keep
+// them as is.
+func ProxySystemDesc() string { return In(i18n.Locale()).ProxySystemDesc() }
+
+// ProxySystemDesc says "Uses the proxy in this computer's network settings, or the one HTTPS_PROXY or ALL_PROXY names."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the row while System proxy
+// is chosen. HTTPS_PROXY and ALL_PROXY are environment variable names; keep
+// them as is.
+func (msgs Messages) ProxySystemDesc() string {
+	return Catalog.Format(msgs.locale, "proxySystemDesc", nil)
+}
+
+// ProxyOffDesc says "Connects directly, whatever this computer's settings say."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the row while No proxy is
+// chosen.
+func ProxyOffDesc() string { return In(i18n.Locale()).ProxyOffDesc() }
+
+// ProxyOffDesc says "Connects directly, whatever this computer's settings say."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the row while No proxy is
+// chosen.
+func (msgs Messages) ProxyOffDesc() string {
+	return Catalog.Format(msgs.locale, "proxyOffDesc", nil)
+}
+
+// ProxyCustomDesc says "Goes through the proxy below. This computer and addresses on your local network are reached directly."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the row while Custom proxy
+// is chosen.
+func ProxyCustomDesc() string { return In(i18n.Locale()).ProxyCustomDesc() }
+
+// ProxyCustomDesc says "Goes through the proxy below. This computer and addresses on your local network are reached directly."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the row while Custom proxy
+// is chosen.
+func (msgs Messages) ProxyCustomDesc() string {
+	return Catalog.Format(msgs.locale, "proxyCustomDesc", nil)
+}
+
+// ProxyAddress says "Proxy address"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the row of the custom proxy's
+// address, and the accessibility label of its field.
+func ProxyAddress() string { return In(i18n.Locale()).ProxyAddress() }
+
+// ProxyAddress says "Proxy address"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the row of the custom proxy's
+// address, and the accessibility label of its field.
+func (msgs Messages) ProxyAddress() string {
+	return Catalog.Format(msgs.locale, "proxyAddress", nil)
+}
+
+// ProxyAddressDesc says "Starts with http://, https://, socks5:// or socks5h://. A user name and password go before the host: socks5://name:pa…"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under Proxy address. Keep the
+// schemes and the example as is, but you may translate name, password, host
+// and port.
+func ProxyAddressDesc() string { return In(i18n.Locale()).ProxyAddressDesc() }
+
+// ProxyAddressDesc says "Starts with http://, https://, socks5:// or socks5h://. A user name and password go before the host: socks5://name:pa…"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under Proxy address. Keep the
+// schemes and the example as is, but you may translate name, password, host
+// and port.
+func (msgs Messages) ProxyAddressDesc() string {
+	return Catalog.Format(msgs.locale, "proxyAddressDesc", nil)
+}
+
+// ProxyChangeAddress says "Change the proxy address"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the accessibility label of the
+// Change button beside the proxy address.
+func ProxyChangeAddress() string { return In(i18n.Locale()).ProxyChangeAddress() }
+
+// ProxyChangeAddress says "Change the proxy address"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the accessibility label of the
+// Change button beside the proxy address.
+func (msgs Messages) ProxyChangeAddress() string {
+	return Catalog.Format(msgs.locale, "proxyChangeAddress", nil)
+}
+
+// ProxyErrScheme says "Start with http://, https://, socks5:// or socks5h://, like socks5://127.0.0.1:1080."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the address field, when
+// what was typed does not start with a proxy scheme Automan supports. Keep
+// the schemes and the example as is.
+func ProxyErrScheme() string { return In(i18n.Locale()).ProxyErrScheme() }
+
+// ProxyErrScheme says "Start with http://, https://, socks5:// or socks5h://, like socks5://127.0.0.1:1080."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the address field, when
+// what was typed does not start with a proxy scheme Automan supports. Keep
+// the schemes and the example as is.
+func (msgs Messages) ProxyErrScheme() string {
+	return Catalog.Format(msgs.locale, "proxyErrScheme", nil)
+}
+
+// ProxyErrAddress says "Enter a host and port after the scheme, like socks5://127.0.0.1:1080, with nothing after them."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: under the address field, when
+// the host or port is missing or wrong, or a path follows them. Keep the
+// example as is.
+func ProxyErrAddress() string { return In(i18n.Locale()).ProxyErrAddress() }
+
+// ProxyErrAddress says "Enter a host and port after the scheme, like socks5://127.0.0.1:1080, with nothing after them."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: under the address field, when
+// the host or port is missing or wrong, or a path follows them. Keep the
+// example as is.
+func (msgs Messages) ProxyErrAddress() string {
+	return Catalog.Format(msgs.locale, "proxyErrAddress", nil)
+}
+
 // SettingsAdvancedVideo says "Video"
 // in the language the app shows.
 //

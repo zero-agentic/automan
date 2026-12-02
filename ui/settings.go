@@ -1018,6 +1018,7 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 		})
 	})
 	a.fileProblemNotes(c)
+	a.settingsProxy(c)
 	a.settingsUpdates(c)
 	_ = p
 }
