@@ -296,9 +296,9 @@ type filesIn struct {
 
 type appIn struct {
 	Device     string   `json:"device,omitempty" jsonschema:"The phone, by device id or name. Required when this session holds more than one phone, or once Automan says several tasks share it."`
-	Action     string   `json:"action" jsonschema:"install: install an app, or update it keeping its data, from files in the phone's folder on the computer; uninstall: remove an app and its data; stop: force-quit an app."`
-	Paths      []string `json:"paths,omitempty" jsonschema:"For install: the .apk, the split APKs of one app, the .ipa or the .app folder, relative to the phone's folder on the computer, such as [\"app-debug.apk\"]."`
-	App        string   `json:"app,omitempty" jsonschema:"For uninstall and stop: the app's name, package name or bundle id, as phone_apps lists it."`
+	Action     string   `json:"action" jsonschema:"install: install an app, or update it keeping its data, from files in the phone's folder on the computer; uninstall: remove an app and its data; clear: delete an app's data and leave it installed, as new; stop: force-quit an app."`
+	Paths      []string `json:"paths,omitempty" jsonschema:"For install, and for clear on an iPhone: the .apk, the split APKs of one app, the .ipa or the .app folder, relative to the phone's folder on the computer, such as [\"app-debug.apk\"]."`
+	App        string   `json:"app,omitempty" jsonschema:"For uninstall, clear and stop: the app's name, package name or bundle id, as phone_apps lists it."`
 	Intent     string   `json:"intent,omitempty" jsonschema:"One sentence on why, shown to the person on the approval panel and in history."`
 	ApprovalID string   `json:"approval_id,omitempty" jsonschema:"From an approval_pending result: repeat the same call with this id to keep waiting."`
 }
@@ -668,12 +668,14 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_app", Title: "Install or remove an app",
-		Description: "Install, update, uninstall or stop (force-quit) an app, to try a build you made. install takes files in the phone's folder on the computer that phone_files names " +
+		Description: "Install, update, uninstall, clear the data of, or stop (force-quit) an app, to try a build you made. install takes files in the phone's folder on the computer that phone_files names " +
 			"(from another computer, phone_files upload them first): an .apk or the split APKs of one app for Android; an .ipa or .app folder, development-signed for this iPhone, for an iPhone. " +
-			"Installing over an installed app updates it and keeps its data. install and uninstall always ask the person (up to 45 s, then approval_pending with an approval_id to repeat the call with); stop does not. " +
+			"Installing over an installed app updates it and keeps its data. clear deletes one app's data and leaves it installed, signed out and as new: Android clears it in place; " +
+			"an iPhone cannot, so pass the app's .ipa or .app folder in paths and Automan uninstalls the app and installs it again. " +
+			"install, uninstall and clear always ask the person (up to 45 s, then approval_pending with an approval_id to repeat the call with); stop does not. " +
 			"Automan's own apps, system apps, finance apps, password managers and blocked apps return blocked_by_policy. " +
-			"Read-only refuses install and uninstall, and stop of anything but a development build (debuggable on Android, signed with get-task-allow on an iPhone).",
-		InputSchema: schema[appIn](func(p map[string]*jsonschema.Schema) { enum(p["action"], "install", "uninstall", "stop") }),
+			"Read-only refuses install, uninstall and clear, and stop of anything but a development build (debuggable on Android, signed with get-task-allow on an iPhone).",
+		InputSchema: schema[appIn](func(p map[string]*jsonschema.Schema) { enum(p["action"], "install", "uninstall", "clear", "stop") }),
 		Annotations: &sdk.ToolAnnotations{DestructiveHint: boolp(true), OpenWorldHint: boolp(false)}},
 		func(ctx context.Context, req *sdk.CallToolRequest, in appIn) (*sdk.CallToolResult, any, error) {
 			return render(s.session(req, remote).App(ctx, gateway.AppRequest{

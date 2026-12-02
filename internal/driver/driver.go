@@ -1043,6 +1043,17 @@ type AppManager interface {
 	StopApp(ctx context.Context, id string) error
 }
 
+// AppClearer is the optional part of an AppManager that deletes one app's
+// data and leaves the app installed (phone_app clear): Android's `pm clear`.
+// A driver without it is cleared by uninstalling the app and installing its
+// files again. The gateway asks the person first, as for an uninstall.
+type AppClearer interface {
+	// ClearApp deletes an installed app's data, as its settings' Clear
+	// storage does, and stops it. id may name an app clone (CloneID),
+	// which alone is cleared. An app that is not installed is ErrNotFound.
+	ClearApp(ctx context.Context, id string) error
+}
+
 // Package is an app in files on the computer, as AppManager reads it.
 type Package struct {
 	ID      string // package name or bundle id

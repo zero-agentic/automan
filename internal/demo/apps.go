@@ -145,6 +145,28 @@ func (d *Device) UninstallApp(ctx context.Context, id string) error {
 	return nil
 }
 
+// ClearApp implements driver.AppClearer: the app's fields go (the Demo App's
+// sign-in and token among them) and it is closed; the app stays installed.
+func (d *Device) ClearApp(ctx context.Context, id string) error {
+	if err := d.check(ctx); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	if !d.hasLocked(id) {
+		d.mu.Unlock()
+		return fmt.Errorf("demo: %s is not installed: %w", id, driver.ErrNotFound)
+	}
+	for k := range d.fields {
+		if strings.HasPrefix(k, id+":") {
+			delete(d.fields, k)
+		}
+	}
+	d.closeLocked(id)
+	d.mu.Unlock()
+	d.record(Input{Kind: "clear", Text: id})
+	return nil
+}
+
 // StopApp implements driver.AppManager.
 func (d *Device) StopApp(ctx context.Context, id string) error {
 	if err := d.check(ctx); err != nil {
@@ -182,4 +204,7 @@ func (d *Device) closeLocked(id string) {
 	}
 }
 
-var _ driver.AppManager = (*Device)(nil)
+var (
+	_ driver.AppManager = (*Device)(nil)
+	_ driver.AppClearer = (*Device)(nil)
+)

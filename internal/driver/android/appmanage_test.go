@@ -201,3 +201,27 @@ func TestUninstallAndStopAndroid(t *testing.T) {
 		t.Fatalf("admin: %v", err)
 	}
 }
+
+func TestClearAppAndroid(t *testing.T) {
+	ctx := context.Background()
+	pm := &scriptedPM{answers: []pmAnswer{{prefix: "pm clear", out: "Success"}}}
+	d := pmDevice(pm)
+	for _, id := range []string{"app.automan.testapp", "com.tencent.mm@999"} {
+		if err := d.ClearApp(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "pm clear --user current app.automan.testapp\npm clear --user 999 com.tencent.mm"
+	if got := strings.Join(pm.ran, "\n"); got != want {
+		t.Fatalf("ran %q", pm.ran)
+	}
+
+	pm.answers = []pmAnswer{{prefix: "pm clear", out: "Failed", code: 1}, {prefix: "pm list packages", out: ""}}
+	if err := d.ClearApp(ctx, "app.gone"); !errors.Is(err, driver.ErrNotFound) {
+		t.Fatalf("not installed: %v", err)
+	}
+	pm.answers = []pmAnswer{{prefix: "pm clear", out: "Failed", code: 1}, {prefix: "pm list packages", out: "package:app.stuck"}}
+	if err := d.ClearApp(ctx, "app.stuck"); !errors.Is(err, driver.ErrPackage) {
+		t.Fatalf("refused: %v", err)
+	}
+}

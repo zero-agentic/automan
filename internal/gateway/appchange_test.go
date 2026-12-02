@@ -2,15 +2,18 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // scripted packages: a file whose contents are a key of extraDev.pkgs
@@ -308,6 +311,8 @@ func TestPhoneAppRefuses(t *testing.T) {
 		{AppRequest{Action: "install", Paths: []string{"companion.apk"}}, policy.RuleAutomanApps},
 		{AppRequest{Action: "install", Paths: []string{"settings.apk"}}, policy.RuleSystemApps},
 		{AppRequest{Action: "install", Paths: []string{"chase.apk"}}, policy.RuleFinance},
+		{AppRequest{Action: "clear", App: "Settings"}, policy.RuleSystemApps},
+		{AppRequest{Action: "clear", App: "Google Wallet"}, policy.RuleFinance},
 	} {
 		for k := range x.pkgs {
 			putFile(t, g, k+".apk", k)
@@ -333,6 +338,9 @@ func TestPhoneAppRefuses(t *testing.T) {
 	}
 	if res := s.App(ctx, AppRequest{Action: "stop", App: "Dinely"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
 		t.Fatalf("read-only stop: %+v", res)
+	}
+	if res := s.App(ctx, AppRequest{Action: "clear", App: "Dinely"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
+		t.Fatalf("read-only clear: %+v", res)
 	}
 	if err := g.SetReadOnly("pixel", false); err != nil {
 		t.Fatal(err)
@@ -379,7 +387,7 @@ func TestPhoneAppReadOnlyDevBuild(t *testing.T) {
 		t.Fatalf("read-only stop of another build: %+v", res)
 	}
 	// Installs and uninstalls stay refused, of a development build too.
-	for _, req := range []AppRequest{{Action: "uninstall", App: "Dinely"}, {Action: "install", Paths: []string{"dinely.apk"}}} {
+	for _, req := range []AppRequest{{Action: "uninstall", App: "Dinely"}, {Action: "clear", App: "Dinely"}, {Action: "install", Paths: []string{"dinely.apk"}}} {
 		if res := s.App(ctx, req); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
 			t.Errorf("read-only %s of a development build: %+v", req.Action, res)
 		}
@@ -470,7 +478,7 @@ func TestPhoneAppPaths(t *testing.T) {
 	}{
 		{AppRequest{Action: "uninstall"}, "takes app"},
 		{AppRequest{Action: "stop", App: "Dinely", Paths: []string{"a.apk"}}, "not paths"},
-		{AppRequest{Action: "reinstall", App: "Dinely"}, "install, uninstall or stop"},
+		{AppRequest{Action: "reinstall", App: "Dinely"}, "install, uninstall, clear or stop"},
 		{AppRequest{Action: "stop", App: "https://example.com"}, "is a link"},
 		{AppRequest{Action: "stop", App: "Nopeapp"}, "No installed app"},
 	} {
@@ -541,5 +549,266 @@ func TestPhoneAppIPhone(t *testing.T) {
 	}
 	if res := s.Files(ctx, FilesRequest{Action: "push"}); res.Error != ErrUnsupported {
 		t.Fatalf("push to an iPhone: %+v", res)
+	}
+}
+
+// clearScreen launches the Demo App and returns what it shows.
+func clearScreen(t *testing.T, s *Session) *Result {
+	t.Helper()
+	mustStatus(t, s.Act(context.Background(), Call{}, Action{Tool: "launch", App: demo.DemoApp}), StatusSettled)
+	return s.Observe(context.Background(), ObserveRequest{})
+}
+
+// clear deletes an app's data and leaves it installed, asking the person
+// every time as an uninstall does: Allow for this task covers clearing the
+// same app again and nothing else.
+func TestPhoneAppClear(t *testing.T) {
+	ctx := context.Background()
+	x := newExtraDev("pixel", "Pixel 9")
+	g := newExtraGateway(t, x)
+	if err := x.Device.InstallPackage(ctx, []string{testAPK}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := connect(t, g, "Reset the build")
+	obs := clearScreen(t, s)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, obs, "Email"), Text: "li.na@example.com"}), StatusSettled)
+	signedIn := func() bool {
+		return strings.Contains(s.Observe(ctx, ObserveRequest{}).Screen.Render(), "li.na@example.com")
+	}
+	clear := func(decide func(NeedView) Decision) *Result {
+		done := make(chan *Result, 1)
+		go func() { done <- s.App(ctx, AppRequest{Action: "clear", App: "Automan Test"}) }()
+		n := waitNeedKind(t, g, NeedApproval)
+		if n.Rule != policy.RuleClear || n.Title != "Clear the data of “Automan Test” on Pixel 9?" ||
+			n.Detail != "Claude Code · app.automan.testapp · its data on the phone is deleted" || n.AlwaysAllow || !n.AllowTask {
+			t.Errorf("approval %+v", n)
+		}
+		if err := g.Decide(n.ID, decide(n), ""); err != nil {
+			t.Fatal(err)
+		}
+		return <-done
+	}
+
+	// Denied: nothing is cleared.
+	if res := clear(func(NeedView) Decision { return Deny }); res.Status != StatusDenied || !signedIn() {
+		t.Fatalf("denied: %+v", res)
+	}
+	// Allowed for this task: cleared, and the app is still installed.
+	res := clear(func(NeedView) Decision { return AllowTask })
+	mustStatus(t, res, StatusSettled)
+	if !installed(t, x, demo.DemoApp) {
+		t.Fatal("the app is gone")
+	}
+	if got := clearScreen(t, s).Screen.Render(); strings.Contains(got, "li.na@example.com") || !strings.Contains(got, `input "Email"`) {
+		t.Fatalf("the data is still there:\n%s", got)
+	}
+	// The same app again does not ask; an uninstall of it still does.
+	mustStatus(t, s.App(ctx, AppRequest{Action: "clear", App: "Automan Test"}), StatusSettled)
+	done := make(chan *Result, 1)
+	go func() { done <- s.App(ctx, AppRequest{Action: "uninstall", App: "Automan Test"}) }()
+	n := waitNeedKind(t, g, NeedApproval)
+	if n.Rule != policy.RuleUninstall {
+		t.Errorf("approval %+v", n)
+	}
+	if err := g.Decide(n.ID, Deny, ""); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+
+	// Android clears in place: files make no sense.
+	if res := s.App(ctx, AppRequest{Action: "clear", App: "Automan Test", Paths: []string{"x.apk"}}); res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "in place") {
+		t.Errorf("paths on a phone that clears in place: %+v", res)
+	}
+	if res := s.App(ctx, AppRequest{Action: "clear", App: "No Such App"}); res.Error != ErrNotFound {
+		t.Errorf("an app that is not installed: %+v", res)
+	}
+	if res := s.App(ctx, AppRequest{Action: "clear"}); res.Error != ErrInvalidArgument {
+		t.Errorf("no app: %+v", res)
+	}
+
+	want := []string{
+		"Waiting for you: Clear the data of “Automan Test” on Pixel 9 [approval_denied]",
+		"Waiting for you: Clear the data of “Automan Test” on Pixel 9 [allowed]",
+		"Cleared the data of “Automan Test” [settled]",
+		"Cleared the data of “Automan Test” [settled]",
+		"Waiting for you: Uninstall “Automan Test” from Pixel 9 [approval_denied]",
+	}
+	var got []string
+	for _, st := range appSteps(g, s) {
+		if !strings.HasPrefix(st, "Failed") {
+			got = append(got, st)
+		}
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("steps:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// reinstallOnly is a driver that has Uninstall and Install and no way to
+// clear one app's data, as an iPhone: it hides the demo phone's ClearApp and
+// keeps the calls it got.
+type reinstallOnly struct {
+	driver.Device
+	am         driver.AppManager
+	installErr error
+	mu         sync.Mutex
+	calls      []string
+}
+
+func (r *reinstallOnly) note(call string) {
+	r.mu.Lock()
+	r.calls = append(r.calls, call)
+	r.mu.Unlock()
+}
+
+func (r *reinstallOnly) InspectPackage(ctx context.Context, paths []string) (driver.Package, error) {
+	return r.am.InspectPackage(ctx, paths)
+}
+
+func (r *reinstallOnly) InstallPackage(ctx context.Context, paths []string) error {
+	r.note("install")
+	if r.installErr != nil {
+		return r.installErr
+	}
+	return r.am.InstallPackage(ctx, paths)
+}
+
+func (r *reinstallOnly) UninstallApp(ctx context.Context, id string) error {
+	r.note("uninstall " + id)
+	return r.am.UninstallApp(ctx, id)
+}
+
+func (r *reinstallOnly) StopApp(ctx context.Context, id string) error { return r.am.StopApp(ctx, id) }
+
+type deviceProvider struct {
+	driver.Provider
+	dev driver.Device
+}
+
+func (p deviceProvider) Open(context.Context, string) (driver.Device, error) { return p.dev, nil }
+
+// An iPhone has no clear: Automan uninstalls the app and installs the files
+// again, in one call with one question, and checks the files first.
+func TestPhoneAppClearByReinstall(t *testing.T) {
+	ctx := context.Background()
+	base := demo.NewDevice("iphone", "iPhone 17", driver.IOS)
+	dev := &reinstallOnly{Device: base, am: base}
+	g, err := New(Options{Providers: []driver.Provider{deviceProvider{demo.NewProvider(driver.IOS, base), dev}}, Policy: testPolicy(t),
+		TrustNewAgents: true, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour,
+		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { g.Close() })
+	s := g.OpenSession(agent)
+	t.Cleanup(s.Close)
+	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Reset the build"}), StatusSettled)
+	plist := func(id, name, version string) string {
+		return `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>` +
+			`<key>CFBundleIdentifier</key><string>` + id + `</string><key>CFBundleName</key><string>` + name + `</string>` +
+			`<key>CFBundleShortVersionString</key><string>` + version + `</string><key>CFBundleVersion</key><string>7</string>` +
+			`<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array></dict></plist>`
+	}
+	put := func(rel, data string) {
+		p := filepath.Join(g.FilesDir("iphone"), filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o700)
+		os.WriteFile(p, []byte(data), 0o600)
+	}
+	put("Tool.app/Info.plist", plist("com.example.tool", "Tool", "2.1"))
+	put("Tool.app/Tool", "binary")
+	put("Other.app/Info.plist", plist("com.example.other", "Other", "1.0"))
+	if err := base.InstallPackage(ctx, []string{filepath.Join(g.FilesDir("iphone"), "Tool.app")}); err != nil {
+		t.Fatal(err)
+	}
+	calls := func() string {
+		dev.mu.Lock()
+		defer dev.mu.Unlock()
+		out := strings.Join(dev.calls, ", ")
+		dev.calls = nil
+		return out
+	}
+	calls()
+
+	// Refused before anything is asked or done.
+	for _, c := range []struct {
+		name string
+		req  AppRequest
+		want string
+	}{
+		{"no files", AppRequest{Action: "clear", App: "Tool"}, "pass paths"},
+		{"another app's files", AppRequest{Action: "clear", App: "Tool", Paths: []string{"Other.app"}}, "holds Other"},
+		{"a missing file", AppRequest{Action: "clear", App: "Tool", Paths: []string{"Gone.app"}}, "Nothing was done"},
+	} {
+		if res := s.App(ctx, c.req); res.IsError() == false || !strings.Contains(res.Message, c.want) {
+			t.Errorf("%s: %+v", c.name, res)
+		}
+	}
+	if n := len(g.Needs()); n != 0 || calls() != "" {
+		t.Fatalf("asked %d, called %q", n, calls())
+	}
+
+	run := func(decide func(NeedView)) *Result {
+		done := make(chan *Result, 1)
+		go func() { done <- s.App(ctx, AppRequest{Action: "clear", App: "Tool", Paths: []string{"Tool.app"}}) }()
+		n := waitNeedKind(t, g, NeedApproval)
+		if n.Rule != policy.RuleClear || n.Title != "Clear the data of “Tool” on iPhone 17?" ||
+			!strings.Contains(n.Detail, "deleted by uninstalling it and installing “Tool.app” again") {
+			t.Errorf("approval %+v", n)
+		}
+		decide(n)
+		return <-done
+	}
+	allow := func(n NeedView) {
+		if err := g.Decide(n.ID, AllowOnce, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The files change after the question: nothing is uninstalled.
+	res := run(func(n NeedView) {
+		put("Tool.app/Info.plist", plist("com.example.tool", "Tool", "9.9"))
+		allow(n)
+	})
+	if res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "changed after it was read") || calls() != "" {
+		t.Fatalf("changed files: %+v", res)
+	}
+	put("Tool.app/Info.plist", plist("com.example.tool", "Tool", "2.1"))
+
+	// Allowed: uninstalled and installed again, in this order.
+	res = run(allow)
+	mustStatus(t, res, StatusSettled)
+	if got := calls(); got != "uninstall com.example.tool, install" || !installed(t, &extraDev{Device: base}, "com.example.tool") {
+		t.Fatalf("calls %q", got)
+	}
+
+	// The install fails: the person is told the data is gone.
+	dev.installErr = errors.New("no space left")
+	res = run(allow)
+	if res.Error != ErrInternal || !strings.Contains(res.Message, "data of “Tool” is gone, but installing it again failed: no space left") {
+		t.Fatalf("failed install: %+v", res)
+	}
+}
+
+// Allow for this task covers one op on one app; an install, or a clear that
+// installs the app again, only for the signer the person saw.
+func TestAppGrantKey(t *testing.T) {
+	app := screen.App{ID: "com.example.tool"}
+	mk := func(op policy.Op, signer string, files ...string) appTarget {
+		return appTarget{op: op, app: app, pkg: driver.Package{SignerKey: signer}, files: files}
+	}
+	for _, c := range []struct {
+		name string
+		a, b appTarget
+		same bool
+	}{
+		{"an install by the same signer", mk(policy.OpInstall, "A"), mk(policy.OpInstall, "A"), true},
+		{"an install by another signer", mk(policy.OpInstall, "A"), mk(policy.OpInstall, "B"), false},
+		{"a reinstalling clear by another signer", mk(policy.OpClear, "A", "x"), mk(policy.OpClear, "B", "x"), false},
+		{"a clear in place", mk(policy.OpClear, ""), mk(policy.OpClear, ""), true},
+		{"a clear and an uninstall", mk(policy.OpClear, ""), mk(policy.OpUninstall, ""), false},
+	} {
+		if got := appGrantKey(c.a) == appGrantKey(c.b); got != c.same {
+			t.Errorf("%s: same key %v", c.name, got)
+		}
 	}
 }

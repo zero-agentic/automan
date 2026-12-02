@@ -331,6 +331,24 @@ func (d *Device) UninstallApp(ctx context.Context, id string) error {
 	return driver.PackageError("The phone did not uninstall %s: %s", pkg, pmLine(out))
 }
 
+// ClearApp implements driver.AppClearer with `pm clear`: the app's data and
+// cache go for the current user, or a clone's own, and the app is stopped.
+func (d *Device) ClearApp(ctx context.Context, id string) error {
+	pkg, user := pkgUser(id)
+	out, code, err := d.pkgShell().run(ctx, "pm clear --user "+user+" "+adb.Quote(pkg))
+	if err != nil {
+		return err
+	}
+	if code == 0 && strings.Contains(out, "Success") {
+		d.cfg.logf("android: %s: cleared the data of %s for user %s", d.info.ID, pkg, user)
+		return nil
+	}
+	if strings.Contains(out, "Unknown package") || !d.hasPackage(ctx, pkg, user) {
+		return fmt.Errorf("android: %s is not installed: %w", id, driver.ErrNotFound)
+	}
+	return driver.PackageError("The phone did not clear the data of %s: %s", pkg, pmLine(out))
+}
+
 // hasPackage reports whether user has pkg; on a failure to ask, true.
 func (d *Device) hasPackage(ctx context.Context, pkg, user string) bool {
 	out, _, err := d.pkgShell().run(ctx, listUser(user)+`pm list packages --user "$u" `+adb.Quote(pkg))
@@ -367,4 +385,7 @@ func (d *Device) appsChanged() {
 	d.appsMu.Unlock()
 }
 
-var _ driver.AppManager = (*Device)(nil)
+var (
+	_ driver.AppManager = (*Device)(nil)
+	_ driver.AppClearer = (*Device)(nil)
+)

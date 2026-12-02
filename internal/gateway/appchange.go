@@ -19,22 +19,25 @@ import (
 )
 
 // phone_app (docs/notes/apps.md): install or update an app from files in
-// the phone's folder on the computer, uninstall an app, or stop one. An
-// install or uninstall asks the person; Allow for this task covers the
-// same app (and, for an install, the same signer) for the rest of the
-// task. An install also offers Always allow, kept for the agent on the
-// phone and for the app id and signer (standingAsk), so that a developer's
-// next builds go in without asking; an uninstall deletes data and asks
-// every time. Automan's own apps, system apps, finance apps, password
-// managers and blocked apps are refused. Read-only refuses all three but a
-// stop of a development build (devBuild).
+// the phone's folder on the computer, uninstall an app, clear an app's
+// data, or stop one. An install, uninstall or clear asks the person; Allow
+// for this task covers the same app (and, for an install, the same signer)
+// for the rest of the task. An install also offers Always allow, kept for
+// the agent on the phone and for the app id and signer (standingAsk), so
+// that a developer's next builds go in without asking; an uninstall or a
+// clear deletes data and asks every time. A phone whose driver cannot clear
+// one app's data (driver.AppClearer: an iPhone) is cleared by uninstalling
+// the app and installing its files again, in one step with one question.
+// Automan's own apps, system apps, finance apps, password managers and
+// blocked apps are refused. Read-only refuses all four but a stop of a
+// development build (devBuild).
 
 // AppRequest is phone_app.
 type AppRequest struct {
 	Call
-	Action string   // install, uninstall or stop
-	Paths  []string // install: the files, relative to the phone's folder on the computer
-	App    string   // uninstall and stop: an installed app's name or id
+	Action string   // install, uninstall, clear or stop
+	Paths  []string // install, and clear on a phone that cannot clear in place: the files, relative to the phone's folder on the computer
+	App    string   // uninstall, clear and stop: an installed app's name or id
 }
 
 // appAsk is the Data of a phone_app approval: Allow for this task lasts
@@ -50,9 +53,9 @@ type appTarget struct {
 	app   screen.App     // as the rules judge it: a clone's original, the package's app
 	name  string         // the app's name for the person, a clone's own
 	id    string         // the id the driver acts on: a clone's own, so the clone alone goes
-	pkg   driver.Package // install
-	files []string       // install: absolute paths
-	from  string         // install: the files, for the history ("“app-debug.apk”")
+	pkg   driver.Package // install, and clear by reinstalling
+	files []string       // install, and clear by reinstalling: absolute paths
+	from  string         // the files, for the history ("“app-debug.apk”")
 }
 
 // update reports whether an install replaces an installed app.
@@ -68,13 +71,13 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 		if len(req.Paths) == 0 {
 			return errResult(ErrInvalidArgument, `install takes paths: the .apk, the split APKs of one app, the .ipa or the .app folder, relative to the phone's folder on the computer (phone_files list shows it), such as ["app-debug.apk"].`)
 		}
-	case "uninstall", "stop":
+	case "uninstall", "clear", "stop":
 		op = policy.Op(action)
 		if strings.TrimSpace(req.App) == "" {
 			return errResult(ErrInvalidArgument, "%s takes app: an installed app's name or id, as phone_apps lists it.", action)
 		}
 	default:
-		return errResult(ErrInvalidArgument, "action must be install, uninstall or stop.")
+		return errResult(ErrInvalidArgument, "action must be install, uninstall, clear or stop.")
 	}
 	var rels []string
 	for _, p := range req.Paths {
@@ -87,7 +90,7 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 		}
 		rels = append(rels, clean)
 	}
-	if op != policy.OpInstall && len(rels) > 0 {
+	if op != policy.OpInstall && op != policy.OpClear && len(rels) > 0 {
 		return errResult(ErrInvalidArgument, "%s takes app, not paths.", action)
 	}
 
@@ -109,7 +112,7 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 	}
 	am, ok := dev.(driver.AppManager)
 	if !ok {
-		return g.finish(l, errResult(ErrUnsupported, "Automan cannot install, uninstall or stop apps on %s.", d.name()))
+		return g.finish(l, errResult(ErrUnsupported, "Automan cannot install, uninstall, clear or stop apps on %s.", d.name()))
 	}
 	args := argsJSON(map[string]any{"action": action, "paths": rels, "app": strings.TrimSpace(req.App)})
 	start := time.Now()
@@ -151,7 +154,9 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 }
 
 // appTarget resolves what a call acts on: the package in the files for an
-// install, the installed app for an uninstall or stop.
+// install, the installed app for an uninstall, clear or stop (and, for a
+// clear on a phone that cannot clear in place, the files that install it
+// again).
 func (g *Gateway) appTarget(ctx context.Context, l *lease, am driver.AppManager, op policy.Op, rels []string, name string) (appTarget, *Result) {
 	d := l.dev
 	t := appTarget{op: op}
@@ -170,30 +175,30 @@ func (g *Gateway) appTarget(ctx context.Context, l *lease, am driver.AppManager,
 		if app.System {
 			return t, systemApp(op, t.name)
 		}
+		if op != policy.OpClear {
+			return t, nil
+		}
+		if _, inPlace := am.(driver.AppClearer); inPlace {
+			if len(rels) > 0 {
+				return t, errResult(ErrInvalidArgument, "This phone clears an app's data in place: leave paths out. Nothing was done.")
+			}
+			return t, nil
+		}
+		if len(rels) == 0 {
+			return t, errResult(ErrInvalidArgument, "This phone cannot clear one app's data. Automan can uninstall %s and install it again: pass paths, its .ipa or .app folder in the phone's folder on the computer. Nothing was done.", t.name)
+		}
+		if res := g.packageFiles(ctx, l, am, &t, rels, "Nothing was done."); res != nil {
+			return t, res
+		}
+		if t.pkg.ID != t.app.ID {
+			return t, errResult(ErrInvalidArgument, "%s holds %s (%s), not %s (%s). Nothing was done.", t.from, t.pkg.Name, t.pkg.ID, t.name, t.app.ID)
+		}
 		return t, nil
 	}
-	dir := g.FilesDir(d.id)
-	if dir == "" {
-		return t, errResult(ErrUnsupported, "This Automan keeps no data folder, so it has no folder on the computer to install from.")
+	if res := g.packageFiles(ctx, l, am, &t, rels, "Nothing was installed."); res != nil {
+		return t, res
 	}
-	seen := map[string]bool{}
-	for _, rel := range rels {
-		if seen[rel] {
-			return t, errResult(ErrInvalidArgument, "%q is listed twice.", rel)
-		}
-		seen[rel] = true
-		file, err := appFile(dir, rel)
-		if err != nil {
-			return t, errResult(ErrNotFound, "%v Nothing was installed. Put the file in %s first (phone_files upload sends one from another computer).", err, dir)
-		}
-		t.files = append(t.files, file)
-	}
-	t.from = fromText(rels)
-	pkg, err := am.InspectPackage(ctx, t.files)
-	if err != nil {
-		return t, g.appError(l, err, "Reading the app failed")
-	}
-	t.pkg = pkg
+	pkg := t.pkg
 	t.app, t.id = screen.App{ID: pkg.ID, Name: pkg.Name}, pkg.ID
 	t.name = appLabel(t.app)
 	// An install over an app the phone ships with is refused like an
@@ -206,6 +211,35 @@ func (g *Gateway) appTarget(ctx context.Context, l *lease, am driver.AppManager,
 		}
 	}
 	return t, nil
+}
+
+// packageFiles resolves the files of an install, or of the reinstall of a
+// clear, in the phone's folder on the computer, and reads the package they
+// hold. none ends the message of a missing file.
+func (g *Gateway) packageFiles(ctx context.Context, l *lease, am driver.AppManager, t *appTarget, rels []string, none string) *Result {
+	dir := g.FilesDir(l.dev.id)
+	if dir == "" {
+		return errResult(ErrUnsupported, "This Automan keeps no data folder, so it has no folder on the computer to install from.")
+	}
+	seen := map[string]bool{}
+	for _, rel := range rels {
+		if seen[rel] {
+			return errResult(ErrInvalidArgument, "%q is listed twice.", rel)
+		}
+		seen[rel] = true
+		file, err := appFile(dir, rel)
+		if err != nil {
+			return errResult(ErrNotFound, "%v %s Put the file in %s first (phone_files upload sends one from another computer).", err, none, dir)
+		}
+		t.files = append(t.files, file)
+	}
+	t.from = fromText(rels)
+	pkg, err := am.InspectPackage(ctx, t.files)
+	if err != nil {
+		return g.appError(l, err, "Reading the app failed")
+	}
+	t.pkg = pkg
+	return nil
 }
 
 // devBuilder is the part of driver.AppLogger that tells a development
@@ -228,7 +262,7 @@ func devBuild(ctx context.Context, dev driver.Device, t appTarget) bool {
 }
 
 func systemApp(op policy.Op, name string) *Result {
-	verb := map[policy.Op]string{policy.OpInstall: "install over", policy.OpUninstall: "uninstall", policy.OpStop: "stop"}[op]
+	verb := map[policy.Op]string{policy.OpInstall: "install over", policy.OpUninstall: "uninstall", policy.OpClear: "clear the data of", policy.OpStop: "stop"}[op]
 	return refusal(policy.Verdict{Decision: policy.Deny, Rule: policy.RuleSystemApps,
 		Reason: fmt.Sprintf("Agents cannot %s %s: it is part of the phone's system.", verb, name)})
 }
@@ -272,10 +306,11 @@ func fromText(rels []string) string {
 }
 
 // appGrantKey identifies what Allow for this task covers: the same op on
-// the same app, and for an install the same signer.
+// the same app, and for an install, or a clear that installs the app again,
+// the same signer.
 func appGrantKey(t appTarget) string {
 	key := string(t.op) + "\x00" + t.app.ID
-	if t.op == policy.OpInstall {
+	if t.op == policy.OpInstall || len(t.files) > 0 {
 		key += "\x00" + t.pkg.SignerKey
 	}
 	return key
@@ -298,6 +333,8 @@ func appTitle(t appTarget, device string) string {
 		return fmt.Sprintf("Install “%s”%s on %s?", t.name, ver, device)
 	case policy.OpUninstall:
 		return fmt.Sprintf("Uninstall “%s” from %s?", t.name, device)
+	case policy.OpClear:
+		return fmt.Sprintf("Clear the data of “%s” on %s?", t.name, device)
 	}
 	return fmt.Sprintf("Stop “%s” on %s?", t.name, device)
 }
@@ -316,6 +353,12 @@ func appDetail(agent, intent string, t appTarget) string {
 		}
 	case policy.OpUninstall:
 		parts = append(parts, "its data on the phone is deleted too")
+	case policy.OpClear:
+		if len(t.files) > 0 {
+			parts = append(parts, "its data on the phone is deleted by uninstalling it and installing "+t.from+" again")
+		} else {
+			parts = append(parts, "its data on the phone is deleted")
+		}
 	}
 	if c := strings.TrimSpace(intent); c != "" {
 		parts = append(parts, c)
@@ -418,28 +461,42 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 	var err error
 	switch t.op {
 	case policy.OpInstall:
-		var tmp string
-		var files []string
-		tmp, files, err = stageFiles(t.files)
-		if err != nil {
-			res := errResult(ErrInternal, "Copying the app's files failed: %v. Nothing was installed.", err)
+		files, cleanup, res, rerr := stagedFiles(ctx, am, t, "Nothing was installed.")
+		if res != nil {
 			g.recordApp(l, args, "Failed: "+appDoing(t), res, start)
 			return res
 		}
-		defer os.RemoveAll(tmp)
-		again, err2 := am.InspectPackage(ctx, files)
-		if err2 == nil && (again.ID != t.pkg.ID || again.Version != t.pkg.Version || again.SignerKey != t.pkg.SignerKey) {
-			res := errResult(ErrInvalidArgument, "%s changed after it was read: it now holds %s %s. Nothing was installed. Call phone_app again without approval_id.",
-				t.from, again.ID, again.Version)
-			g.recordApp(l, args, "Failed: "+appDoing(t), res, start)
-			return res
-		}
-		err = err2
-		if err == nil {
+		defer cleanup()
+		if err = rerr; err == nil {
 			err = am.InstallPackage(ctx, files)
 		}
 	case policy.OpUninstall:
 		err = am.UninstallApp(ctx, t.id)
+	case policy.OpClear:
+		if ac, ok := am.(driver.AppClearer); ok {
+			err = ac.ClearApp(ctx, t.id)
+			break
+		}
+		// Uninstalling and installing again: the files are copied and read
+		// first, so that nothing goes before the install is sure to be
+		// what the person was shown.
+		files, cleanup, res, rerr := stagedFiles(ctx, am, t, "Nothing was done.")
+		if res != nil {
+			g.recordApp(l, args, "Failed: "+appDoing(t), res, start)
+			return res
+		}
+		defer cleanup()
+		if err = rerr; err != nil {
+			break
+		}
+		if err = am.UninstallApp(ctx, t.id); err != nil {
+			break
+		}
+		if err = am.InstallPackage(ctx, files); err != nil {
+			res := errResult(ErrInternal, "The data of “%s” is gone, but installing it again failed: %v. Install it with phone_app install.", t.name, err)
+			g.recordApp(l, args, "Failed: "+appDoing(t), res, start)
+			return res
+		}
 	case policy.OpStop:
 		err = am.StopApp(ctx, t.id)
 	}
@@ -458,6 +515,8 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 		}
 	case policy.OpUninstall:
 		res.Message = fmt.Sprintf("Uninstalled “%s” (%s); its data on the phone is gone.", t.name, t.app.ID)
+	case policy.OpClear:
+		res.Message = fmt.Sprintf("Cleared the data of “%s” (%s); it is installed, as new.", t.name, t.app.ID)
 	case policy.OpStop:
 		res.Message = fmt.Sprintf("Stopped “%s”.", t.name)
 	}
@@ -466,6 +525,25 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 		return g.withCurrentScreen(l, res)
 	}
 	return res
+}
+
+// stagedFiles copies the files of an install, or of the reinstall of a clear,
+// and reads the copy again: it must hold what the person was shown. res is
+// set when the call ends there, with none ending its message; err is the
+// driver's failure to read the copy. cleanup removes the copy.
+func stagedFiles(ctx context.Context, am driver.AppManager, t appTarget, none string) (files []string, cleanup func(), res *Result, err error) {
+	tmp, files, err := stageFiles(t.files)
+	if err != nil {
+		return nil, nil, errResult(ErrInternal, "Copying the app's files failed: %v. %s", err, none), nil
+	}
+	cleanup = func() { os.RemoveAll(tmp) }
+	again, err := am.InspectPackage(ctx, files)
+	if err == nil && (again.ID != t.pkg.ID || again.Version != t.pkg.Version || again.SignerKey != t.pkg.SignerKey) {
+		cleanup()
+		return nil, nil, errResult(ErrInvalidArgument, "%s changed after it was read: it now holds %s %s. %s Call phone_app again without approval_id.",
+			t.from, again.ID, again.Version, none), nil
+	}
+	return files, cleanup, nil, err
 }
 
 // stageFiles copies the files to a new temporary folder, keeping their
@@ -538,6 +616,8 @@ func appFailedVerb(op policy.Op) string {
 		return "Installing failed"
 	case policy.OpUninstall:
 		return "Uninstalling failed"
+	case policy.OpClear:
+		return "Clearing the app's data failed"
 	}
 	return "Stopping the app failed"
 }
@@ -597,6 +677,8 @@ func appDoing(t appTarget) string {
 		return fmt.Sprintf("install “%s”%s", t.name, ver)
 	case policy.OpUninstall:
 		return fmt.Sprintf("uninstall “%s”", t.name)
+	case policy.OpClear:
+		return fmt.Sprintf("clear the data of “%s”", t.name)
 	}
 	return fmt.Sprintf("stop “%s”", t.name)
 }
@@ -619,6 +701,8 @@ func appDone(t appTarget) string {
 		return fmt.Sprintf("Installed “%s”%s from %s", t.name, ver, t.from)
 	case policy.OpUninstall:
 		return fmt.Sprintf("Uninstalled “%s”", t.name)
+	case policy.OpClear:
+		return fmt.Sprintf("Cleared the data of “%s”", t.name)
 	}
 	return fmt.Sprintf("Stopped “%s”", t.name)
 }

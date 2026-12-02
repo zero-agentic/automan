@@ -131,7 +131,7 @@ func reservedName(name string) bool {
 		}
 	}
 	for _, n := range []string{RuleBlocked, RuleCredentials, RuleReadOnly, RuleTaskApps, RuleAgentScope,
-		RuleInstall, RuleUninstall, RuleAutomanApps, RuleSystemApps} {
+		RuleInstall, RuleUninstall, RuleClear, RuleAutomanApps, RuleSystemApps} {
 		if strings.EqualFold(n, name) {
 			return true
 		}

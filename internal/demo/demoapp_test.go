@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -98,5 +99,46 @@ func TestDemoApp(t *testing.T) {
 	}
 	if s := read(t, d); s.App.ID == DemoApp {
 		t.Fatalf("stopped, still in the app:\n%s", s.Render())
+	}
+}
+
+// Clearing the Demo App's data signs it out and forgets its token and
+// region, and leaves it installed; another app's fields stay.
+func TestClearApp(t *testing.T) {
+	ctx := context.Background()
+	d := NewDevice("p", "Pixel 9", driver.Android)
+	if err := d.InstallPackage(ctx, []string{testAPK}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Launch(ctx, DemoApp); err != nil {
+		t.Fatal(err)
+	}
+	typeInto(t, d, "Email", "li.na@example.com")
+	typeInto(t, d, "Password", "Hunter2-zq9!")
+	tapLabel(t, d, "Sign in")
+	tapLabel(t, d, "Developer")
+	typeInto(t, d, "Developer token", "tok_live_9f2c1d77ab")
+	tapLabel(t, d, "EU")
+	d.fields["other:name"] = "kept"
+
+	if err := d.ClearApp(ctx, DemoApp); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Launch(ctx, DemoApp); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, d).Render()
+	if !strings.Contains(got, `input "Email"`) || strings.Contains(got, "li.na@example.com") {
+		t.Fatalf("still signed in:\n%s", got)
+	}
+	tapLabel(t, d, "Developer")
+	if got := read(t, d).Render(); strings.Contains(got, "tok_live") || !regexp.MustCompile(`button "US" @\S+ selected`).MatchString(got) {
+		t.Fatalf("token or region kept:\n%s", got)
+	}
+	if d.fields["other:name"] != "kept" {
+		t.Error("another app's data went")
+	}
+	if err := d.ClearApp(ctx, "app.not.installed"); !errors.Is(err, driver.ErrNotFound) {
+		t.Errorf("not installed: %v", err)
 	}
 }

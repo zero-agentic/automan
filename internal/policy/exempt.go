@@ -77,7 +77,7 @@ func (x Exemption) sameApp(y Exemption) bool {
 func exemptable(rule string) bool {
 	switch rule {
 	case "", RuleTaskApps, RuleEvery, RuleReadOnly, RuleAgentScope, RuleBlocked,
-		RuleInstall, RuleUninstall, RuleAutomanApps, RuleSystemApps:
+		RuleInstall, RuleUninstall, RuleClear, RuleAutomanApps, RuleSystemApps:
 		return false
 	}
 	return true

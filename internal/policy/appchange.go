@@ -13,6 +13,7 @@ import (
 const (
 	OpInstall   Op = "install"
 	OpUninstall Op = "uninstall"
+	OpClear     Op = "clear"
 	OpStop      Op = "stop"
 )
 
@@ -24,6 +25,8 @@ const (
 	RuleInstall = "Installing from the computer"
 	// RuleUninstall asks before every uninstall.
 	RuleUninstall = "Uninstalling apps"
+	// RuleClear asks before clearing an app's data.
+	RuleClear = "Clearing app data"
 	// RuleAutomanApps refuses to touch Automan on the phone and the iPhone's
 	// helper (an XCTest runner, see IsAutomanApp), which give Automan its access
 	// to the phone.
@@ -37,9 +40,10 @@ const (
 	RulePasswords = "Password managers"
 )
 
-// AppChange reports whether the op installs, uninstalls or stops an app.
+// AppChange reports whether the op installs, uninstalls, clears or stops an
+// app.
 func (op Op) AppChange() bool {
-	return op == OpInstall || op == OpUninstall || op == OpStop
+	return op == OpInstall || op == OpUninstall || op == OpClear || op == OpStop
 }
 
 // automanScreens are the packages of Automan's Android app (android/companion,
@@ -112,16 +116,16 @@ func IsAutomanApp(app screen.App) bool {
 	return strings.HasSuffix(id, ".xctrunner") || IsAutomanScreen(app)
 }
 
-// appChangeLocked decides an install, uninstall or stop. Unlike the screen
-// steps, the agent cannot be watched doing them: the apps that hold money,
-// passwords or Automan itself are refused outright, a task's unblock lifts
-// nothing, read-only refuses installs, uninstalls and stops of anything but
-// a development build (Input.DevBuild), and an install or uninstall always
-// asks.
+// appChangeLocked decides an install, uninstall, clear or stop. Unlike the
+// screen steps, the agent cannot be watched doing them: the apps that hold
+// money, passwords or Automan itself are refused outright, a task's unblock
+// lifts nothing, read-only refuses installs, uninstalls, clears and stops of
+// anything but a development build (Input.DevBuild), and an install,
+// uninstall or clear always asks.
 func (e *Engine) appChangeLocked(in Input) Verdict {
 	app := in.Launch
 	cats := e.apps.Categories(app)
-	verb := map[Op]string{OpInstall: "install over", OpUninstall: "uninstall", OpStop: "stop"}[in.Op]
+	verb := map[Op]string{OpInstall: "install over", OpUninstall: "uninstall", OpClear: "clear the data of", OpStop: "stop"}[in.Op]
 	deny := func(rule, why string) Verdict {
 		return Verdict{Decision: Deny, Rule: rule, Reason: fmt.Sprintf("Agents cannot %s %s: %s", verb, appName(app), why)}
 	}
@@ -149,6 +153,8 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 		asks = append(asks, RuleInstall)
 	case OpUninstall:
 		asks = append(asks, RuleUninstall)
+	case OpClear:
+		asks = append(asks, RuleClear)
 	}
 	// The person's own rules about the app apply as to any action: a deny
 	// refuses, an ask asks too.
@@ -172,8 +178,12 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 			return Verdict{Decision: Deny, Rule: RuleReadOnly,
 				Reason: fmt.Sprintf("%s: agents can stop only development builds of apps, and %s is not one. %s", why, appName(app), fix)}
 		case in.Op != OpStop:
+			what := "install or uninstall apps"
+			if in.Op == OpClear {
+				what = "clear an app's data"
+			}
 			return Verdict{Decision: Deny, Rule: RuleReadOnly,
-				Reason: why + ": agents cannot install or uninstall apps. " + fix}
+				Reason: why + ": agents cannot " + what + ". " + fix}
 		case len(asks) > 0 && !onlyEvery(asks):
 			// A development build's stop runs as a step on the screen
 			// would: what the person's own rules ask about is refused,
@@ -191,11 +201,13 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 		v.Reason = "Installing or updating an app from the computer needs the person's approval."
 	case RuleUninstall:
 		v.Reason = "Uninstalling an app deletes its data on the phone and always needs the person's approval."
+	case RuleClear:
+		v.Reason = "Clearing an app's data deletes it on the phone and always needs the person's approval."
 	default:
 		v.Reason = reason(v, app)
 	}
 	// Always allow answers lift the person's own asks, never the two above:
 	// the gateway keeps an install's Always allow per agent, phone and
-	// signer (standing.go), and an uninstall asks every time.
+	// signer (standing.go), and an uninstall or a clear asks every time.
 	return e.liftLocked(v, app)
 }

@@ -18,6 +18,7 @@ func TestAppChangeAsks(t *testing.T) {
 	}{
 		{OpInstall, Ask, RuleInstall},
 		{OpUninstall, Ask, RuleUninstall},
+		{OpClear, Ask, RuleClear},
 		{OpStop, Allow, ""},
 	} {
 		v := e.Evaluate(appIn3(c.op, dinely))
@@ -66,7 +67,7 @@ func TestAppChangeRefuses(t *testing.T) {
 		{screen.App{ID: "com.example.vault", Name: "Vault"}, RulePasswords},
 		{screen.App{ID: "com.example.diary", Name: "Diary"}, RuleBlocked},
 	} {
-		for _, op := range []Op{OpInstall, OpUninstall, OpStop} {
+		for _, op := range []Op{OpInstall, OpUninstall, OpClear, OpStop} {
 			in := appIn3(op, c.app)
 			in.AllowBlocked = true // a task's unblock lifts nothing here
 			v := e.Evaluate(in)
@@ -113,7 +114,7 @@ func TestAppChangeScope(t *testing.T) {
 
 func TestAppChangeReadOnly(t *testing.T) {
 	e := Default()
-	for _, op := range []Op{OpInstall, OpUninstall, OpStop} {
+	for _, op := range []Op{OpInstall, OpUninstall, OpClear, OpStop} {
 		in := appIn3(op, dinely)
 		in.ReadOnly = true
 		if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleReadOnly {
@@ -158,8 +159,8 @@ func TestAppChangeReadOnlyDevBuild(t *testing.T) {
 		!strings.Contains(v.Reason, "Dinely is not one") {
 		t.Errorf("read-only stop of another build: %+v", v)
 	}
-	for _, op := range []Op{OpInstall, OpUninstall} {
-		if v := e.Evaluate(dev(op, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, "cannot install or uninstall") {
+	for op, what := range map[Op]string{OpInstall: "cannot install or uninstall", OpUninstall: "cannot install or uninstall", OpClear: "cannot clear an app's data"} {
+		if v := e.Evaluate(dev(op, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, what) {
 			t.Errorf("read-only %s of a development build: %+v", op, v)
 		}
 	}
@@ -229,6 +230,7 @@ func TestAppChangeRulesAndAlwaysAllow(t *testing.T) {
 	}, AlwaysAllow: []Exemption{
 		{Rule: RuleInstall, App: "com.whatsapp"},
 		{Rule: RuleUninstall, App: "com.whatsapp"},
+		{Rule: RuleClear, App: "com.whatsapp"},
 	}}
 	e := New(f, nil)
 	if v := e.Evaluate(appIn3(OpInstall, dinely)); v.Decision != Deny || v.Rule != "No Dinely" {
@@ -240,6 +242,9 @@ func TestAppChangeRulesAndAlwaysAllow(t *testing.T) {
 	}
 	if v := e.Evaluate(appIn3(OpUninstall, whatsapp)); v.Decision != Ask || v.Rule != RuleUninstall {
 		t.Errorf("uninstall with an always allow: %+v", v)
+	}
+	if v := e.Evaluate(appIn3(OpClear, whatsapp)); v.Decision != Ask || v.Rule != RuleClear {
+		t.Errorf("clear with an always allow: %+v", v)
 	}
 	if v := e.Evaluate(appIn3(OpStop, whatsapp)); v.Decision != Ask || v.Rule != "Chats" {
 		t.Errorf("stop under the person's ask rule: %+v", v)
