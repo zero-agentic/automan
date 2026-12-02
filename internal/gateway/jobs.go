@@ -54,6 +54,14 @@ type Jobs interface {
 	Covers(job, device string, ask Ask) bool
 }
 
+// jobAllowedLine is the second line of the step a job's grant allowed in
+// place of the person, so that Activity and history show who answered: "Allowed
+// by the job's authorization: “credentials” in Dinely". The client reads it
+// back by its pattern (internal/gwtext).
+func jobAllowedLine(rule string, app screen.App) string {
+	return fmt.Sprintf("Allowed by the job's authorization: “%s” in %s", rule, exemptionApp(app))
+}
+
 // grantable are the rules a job's grant may answer: typing a column into a
 // password field, installing the job's file and clearing an app's data.
 // Every other rule, "Every action" and uninstalling among them, is the

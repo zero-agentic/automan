@@ -501,6 +501,9 @@ type prep struct {
 	// let the action run without asking (policy.Verdict.Exempted); its
 	// step says so (exemptedLine).
 	exempted []string
+	// jobRule is the rule a job's grant answered in place of the person; its
+	// step says so (jobAllowedLine).
+	jobRule string
 	// ocr lists the text that only OCR reads under or next to the finger
 	// (ocrForVerdict). It counts in the verdict like the elements under
 	// the finger but is never the target, which an approval checks again
@@ -913,7 +916,11 @@ func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	if len(rest) == 0 {
 		return true
 	}
-	return p.column != nil && g.jobCoversAll(l, rest, Ask{Op: p.input.Op, App: app})
+	if p.column == nil || !g.jobCoversAll(l, rest, Ask{Op: p.input.Op, App: app}) {
+		return false
+	}
+	p.jobRule = rest[0]
+	return true
 }
 
 // grantApp is the app a task grant applies to: the app being opened for

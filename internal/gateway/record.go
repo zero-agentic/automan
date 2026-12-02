@@ -90,7 +90,8 @@ func (g *Gateway) saveStepLocked(t *task, st StepView, intent, screenText string
 // recordStep records an executed (or failed) action and returns its index.
 // step is the index of a step an approval opened, or -1 for a new one. An
 // action that ran, or may have, without asking because of the person's
-// Always allow says so on a second line (exemptedLine).
+// Always allow says so on a second line (exemptedLine), and so does one that
+// a job's grant allowed (jobAllowedLine).
 func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res *Result, start time.Time, before, after, screenText string) int {
 	status := string(res.Status)
 	if res.Error != "" {
@@ -113,6 +114,9 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 	if p != nil {
 		if len(p.exempted) > 0 && (res.Status == StatusSettled || res.Status == StatusUncertain) {
 			st.Text += "\n" + exemptedLine(p)
+		}
+		if p.jobRule != "" && (res.Status == StatusSettled || res.Status == StatusUncertain) {
+			st.Text += "\n" + jobAllowedLine(p.jobRule, grantApp(p))
 		}
 	}
 	if l.session.agent.Pilot {

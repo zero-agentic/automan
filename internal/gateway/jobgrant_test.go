@@ -78,6 +78,10 @@ func TestJobGrantAnswersCredentials(t *testing.T) {
 			if c.asked && (f.seen[0].Rule != c.wantRule || f.seen[0].Op != policy.OpType || f.seen[0].App.ID != demo.Dinely) {
 				t.Errorf("asked %+v", f.seen[0])
 			}
+			// The step says who answered: the job's grant, and not when the person did.
+			if got := stepsSay(taskSteps(g, s), "phone_type", "Allowed by the job's authorization: “credentials” in Dinely"); got != (c.covers && !c.card) {
+				t.Errorf("the step names the grant: %v", got)
+			}
 			for _, r := range rules {
 				if r != policy.RuleCredentials {
 					t.Errorf("the grant was asked about %q", r)
@@ -177,6 +181,9 @@ func TestJobGrantAnswersInstallAndClear(t *testing.T) {
 			if got := len(f.seen) > 0; got != c.asked {
 				t.Errorf("the grant was asked %v: %v", got, f.seen)
 			}
+			if got := stepsSay(taskSteps(g, s), "phone_app", "Allowed by the job's authorization: “"); got != (c.asked && !c.card) {
+				t.Errorf("the step names the grant: %v", got)
+			}
 			switch c.req.Action {
 			case "install":
 				if len(x.installed) != 1 {
@@ -211,4 +218,14 @@ func TestJobGrantAnswersInstallAndClear(t *testing.T) {
 	if !strings.Contains(res.Message, "changed after it was read") || len(x.installed) != 0 {
 		t.Errorf("a file that changed after the grant answered: %+v, installed %v", res, x.installed)
 	}
+}
+
+// stepsSay reports whether a step of the tool has the text in its words.
+func stepsSay(steps []StepView, tool, text string) bool {
+	for _, st := range steps {
+		if st.Tool == tool && strings.Contains(st.Text, text) {
+			return true
+		}
+	}
+	return false
 }

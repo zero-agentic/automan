@@ -57,6 +57,9 @@ type appTarget struct {
 	files []string       // install, and clear by reinstalling: absolute paths
 	from  string         // the files, for the history ("“app-debug.apk”")
 	hash  string         // a job's install: the one file's SHA-256, checked again before it goes on the phone (fileSHA256)
+	// jobRule is the rule a job's grant answered for it in place of the
+	// person (askApp); its step says so (jobAllowedLine).
+	jobRule string
 }
 
 // update reports whether an install replaces an installed app.
@@ -147,7 +150,7 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 		g.recordApp(l, args, appRefused(t, res), res, start)
 		return g.finish(l, res)
 	case policy.Ask:
-		if res := g.askApp(ctx, l, req, t, v, args); res != nil {
+		if res := g.askApp(ctx, l, req, t, v, args, &t.jobRule); res != nil {
 			return g.finish(l, res)
 		}
 	}
@@ -385,8 +388,9 @@ func installStanding(l *lease, t appTarget, v policy.Verdict) *standingAsk {
 
 // askApp asks the person, unless they allowed the same for the task, or
 // always allow the agent to install the app by this signer on the phone.
-// It returns nil once allowed.
-func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, args string) *Result {
+// It returns nil once allowed, and then sets byJob to the rule the job's grant
+// answered when it, not the person, allowed it.
+func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, args string, byJob *string) *Result {
 	key := appGrantKey(t)
 	g.mu.Lock()
 	granted := l.appGrants[key]
@@ -400,6 +404,7 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 	}
 	// A job's grant answers an install of its file and a clear of its app.
 	if g.jobCoversAll(l, v.Asks, Ask{Op: t.op, App: t.app, Signer: t.pkg.SignerKey, FileHash: t.hash}) {
+		*byJob = v.Asks[0]
 		return nil
 	}
 	s := l.session
@@ -528,7 +533,11 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 	case policy.OpStop:
 		res.Message = fmt.Sprintf("Stopped “%s”.", t.name)
 	}
-	g.recordApp(l, args, appDone(t), res, start)
+	done := appDone(t)
+	if t.jobRule != "" {
+		done += "\n" + jobAllowedLine(t.jobRule, t.app)
+	}
+	g.recordApp(l, args, done, res, start)
 	if t.op == policy.OpStop {
 		return g.withCurrentScreen(l, res)
 	}
