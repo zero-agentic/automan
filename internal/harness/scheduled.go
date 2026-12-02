@@ -121,7 +121,7 @@ func zone(s *Scheduled) *time.Location {
 // Automan never grants, and for an unattended task, which has nobody to
 // hand the phone to, phone_handoff.
 func forbiddenFor(s *Scheduled, name string) bool {
-	return forbidden[name] || s != nil && s.Unattended && name == "phone_handoff"
+	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff"
 }
 
 // attendLocked makes a scheduled task the person continued (Continue) one

@@ -163,12 +163,14 @@ func tagsOf(names ...string) *regexp.Regexp {
 
 var (
 	quoteTags = tagsOf("quote", "message")
-	skillTags = tagsOf("skill", "available_skills")
+	// A skill is also kept from posing as the person's message or task: its
+	// text reaches the model in Automan's own messages, where those tags
+	// carry the person's words.
+	skillTags = tagsOf("skill", "available_skills", "message", "quote", "task")
 )
 
-// defang keeps a text inside the tag it is wrapped in: a passage the person
-// quoted may hold text from the phone's screen, and a skill is text from a
-// folder, and a tag in either would end the wrapper early and pass what
+// defang keeps a text inside the tag it is wrapped in: a quoted passage or a
+// skill that holds one of tags could end the wrapper early and pass what
 // follows off as the person's words or Automan's. The < of each such tag
 // becomes ‹ (U+2039), which opens and closes nothing.
 func defang(text string, tags *regexp.Regexp) string {

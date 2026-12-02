@@ -81,12 +81,14 @@ func (r *Runner) restore() {
 		if h.Device == "" || seen[h.Device] {
 			continue
 		}
+		// Only the phone's newest transcript counts, whether or not it can
+		// be restored.
+		seen[h.Device] = true
 		// The definition may have changed or gone since: a task whose
 		// agent cannot run it is left on disk for the sweep.
 		if def, err := r.opt.Definitions.load(h.Agent); err != nil || def.Kind != KindOperator {
 			continue
 		}
-		seen[h.Device] = true
 		if in.Ended || h.By != "" {
 			continue
 		}

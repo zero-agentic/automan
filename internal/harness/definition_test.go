@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -266,9 +267,11 @@ func TestDefinitionTools(t *testing.T) {
 		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", finishName}},
 		{name: "none", exactly: []string{finishName}},
 	} {
-		got := toolNames(Definition{Tools: c.tools}.tools(server(t), c.sch, c.memory))
-		for n := range forbidden {
-			if slices.Contains(got, n) {
+		// A phone_task_ tool added to the server later is never given either.
+		offered := append(server(t), llm.Tool{Name: "phone_task_later"})
+		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, c.memory))
+		for _, n := range got {
+			if forbidden(n) {
 				t.Errorf("%s: %s offered", c.name, n)
 			}
 		}
@@ -394,15 +397,19 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 }
 
 // A restart restores a task cut off for any operator definition that is
-// still there, and leaves one whose definition is gone or refused.
+// still there, and leaves one whose definition is gone or refused, without
+// reaching back to an older task of that phone.
 func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 	defs := t.TempDir()
 	writeFile(t, defs, "mine.md", defText("name: mine\ndescription: d\n", "Be brief."))
 	writeFile(t, defs, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
 	dir := t.TempDir()
-	for agent, device := range map[string]string{operatorName: "a", "mine": "b", "gone": "c", "broken": "d"} {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: agent, Device: device, Task: "t_" + device, Words: device,
-			Created: time.Now().Add(-time.Hour), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
+	for i, c := range []struct{ agent, device string }{
+		{operatorName, "a"}, {"mine", "b"}, {"gone", "c"}, {"broken", "d"},
+		{"mine", "e"}, {"gone", "e"}, // e: the older task is cut off, the newer one's agent is gone
+	} {
+		tr, err := transcript.Create(dir, transcript.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
+			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -411,7 +418,7 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 	r := New(Options{TranscriptDir: dir, Tasks: &fakeTasks{}, Definitions: OpenDefinitions(defs)})
 	t.Cleanup(r.Close)
 	got := map[string]string{}
-	for _, device := range []string{"a", "b", "c", "d"} {
+	for _, device := range []string{"a", "b", "c", "d", "e"} {
 		if st, ok := r.Status(device); ok {
 			got[device] = st.Config.Agent
 		}

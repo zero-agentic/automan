@@ -117,6 +117,7 @@ var builtins = sync.OnceValue(func() []Definition {
 })
 
 // isBuiltin reports whether a built-in has the name: its file is named so.
+// It reads the files rather than builtins, which parse them with it.
 func isBuiltin(name string) bool {
 	_, err := fs.Stat(builtinFiles, "agents/"+name+".md")
 	return err == nil
@@ -380,7 +381,7 @@ func checkTool(p string) error {
 	switch {
 	case strings.ContainsAny(name, `*?[\`):
 		return nil
-	case forbidden[name] && !strings.HasPrefix(p, "-"):
+	case forbidden(name) && !strings.HasPrefix(p, "-"):
 		return fmt.Errorf("tools: Automan never gives %s to a task", name)
 	case name != rememberName && name != skillName && name != finishName && !slices.Contains(mcp.ToolNames(), name):
 		return fmt.Errorf("tools: no tool named %q", name)

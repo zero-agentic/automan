@@ -242,6 +242,7 @@ var errTooManyEntries = invalidSkill("the folder has more than %d entries", maxS
 func scanFiles(root *os.Root) (kept []keptFile, left []NotKept, err error) {
 	fsys := root.FS()
 	n := 0
+	var total int64
 	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -284,20 +285,19 @@ func scanFiles(root *os.Root) (kept []keptFile, left []NotKept, err error) {
 			return skip(NotKeptNotText)
 		}
 		kept = append(kept, keptFile{SkillFile{p, int64(len(data))}, data})
+		// Refuse as soon as there is too much, rather than read a folder of
+		// large files whole.
+		total += int64(len(data))
+		switch {
+		case len(kept) > MaxSkillFiles:
+			return invalidSkill("more than %d files", MaxSkillFiles)
+		case total > MaxSkillBytes:
+			return invalidSkill("the files have more than %d bytes", MaxSkillBytes)
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, nil, err
-	}
-	if len(kept) > MaxSkillFiles {
-		return nil, nil, invalidSkill("%d files, more than %d", len(kept), MaxSkillFiles)
-	}
-	var total int64
-	for _, k := range kept {
-		total += k.Size
-	}
-	if total > MaxSkillBytes {
-		return nil, nil, invalidSkill("the files have %d bytes, more than %d", total, MaxSkillBytes)
 	}
 	return kept, left, nil
 }

@@ -13,14 +13,12 @@ import (
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
-// The tools of the MCP server that Automan never gives the model, whatever
-// a definition says: phone_connect and phone_release, which the runner calls
-// itself.
-var forbidden = map[string]bool{
-	"phone_connect": true, "phone_release": true,
-	// Automan's own agent hands no task to itself.
-	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
-	"phone_task_list": true, "phone_task_steer": true,
+// forbidden reports whether Automan never gives a tool of the MCP server to
+// the model, whatever a definition says: phone_connect and phone_release,
+// which the runner calls itself, and the phone_task_ tools, since Automan's
+// own agent hands no task to itself.
+func forbidden(name string) bool {
+	return name == "phone_connect" || name == "phone_release" || strings.HasPrefix(name, "phone_task_")
 }
 
 // waits are the tools that wait for the person: their time does not count
@@ -38,10 +36,10 @@ type finished struct {
 }
 
 // tools makes the agent's tools of specs: the phone's over the stretch's
-// MCP session, remember, skill and finish. Every one is Sequential: the calls of
-// a turn run in the model's order, so that a suggestion or a finish after a
-// tap sees what the tap did, and finish ends the task before the calls
-// after it.
+// MCP session, remember, skill and finish. Every one is Sequential: the
+// calls of a turn run in the model's order, so that a suggestion or a finish
+// after a tap sees what the tap did, and finish ends the task before the
+// calls after it.
 func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
 	out := make([]agent.Tool, len(specs))
 	for i, spec := range specs {
