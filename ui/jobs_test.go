@@ -99,6 +99,44 @@ func TestJobListAndPage(t *testing.T) {
 	}
 }
 
+// What the day cost counts a job's orchestrator, as the job's own cost does.
+func TestJobCostTodayCountsTheOrchestrator(t *testing.T) {
+	ta, fp, tt, j := newJobsApp(t)
+	j.Orch = &harness.Orchestrator{Cost: 0.5}
+	j.Config = harness.Config{Service: "anthropic", Provider: "anthropic", Model: "claude-opus-5-5"}
+	fp.jobList = []harness.Job{j}
+	refreshJobs(ta, tt)
+	if want := dollars(0.02 + 0.03 + 0.5); !hasText(tt, want) {
+		t.Errorf("no %q for the day: %q", want, tt.Texts())
+	}
+	press(t, tt, "Check stores")
+	if !hasText(tt, jobCost(j)) || jobCost(j) != dollars(0.55) {
+		t.Errorf("the job's cost %q: %q", jobCost(j), tt.Texts())
+	}
+}
+
+// The rows of any number of jobs ask for a phone's task once for a frame.
+func TestJobRowsAskForEachPhoneOncePerFrame(t *testing.T) {
+	ta, fp, _, j := newJobsApp(t)
+	second := j
+	second.ID = "job2"
+	calls := func() int {
+		fp.mu.Lock()
+		defer fp.mu.Unlock()
+		return fp.statusCalls
+	}
+	for frame := 1; frame <= 2; frame++ {
+		ta.buildSeq++
+		before := calls()
+		ta.jobRows(j)
+		ta.jobRows(second)
+		ta.jobRows(j)
+		if got := calls() - before; got != 1 {
+			t.Errorf("frame %d asked for the phone's task %d times", frame, got)
+		}
+	}
+}
+
 // A filter chip shows the rows that stand a way and says how many.
 func TestJobFilters(t *testing.T) {
 	_, _, tt, _ := newJobsApp(t)
@@ -124,7 +162,7 @@ func TestJobFilters(t *testing.T) {
 // A row that failed runs again from its Retry, and Retry failed runs every
 // one that failed, was skipped or was stopped.
 func TestJobRetry(t *testing.T) {
-	ta, fp, tt, j := newJobsApp(t)
+	ta, fp, tt, _ := newJobsApp(t)
 	press(t, tt, "Check stores")
 	press(t, tt, locales.JobsRetry())
 	settle(ta, tt)
@@ -133,7 +171,6 @@ func TestJobRetry(t *testing.T) {
 	if got := strings.Join(fp.jobCalls, ","); got != "retry job1 [3],retry job1 [3]" {
 		t.Errorf("calls %q", got)
 	}
-	_ = j
 }
 
 // Pause, Resume and Stop reach the runner; Stop asks first.
@@ -192,6 +229,9 @@ func TestJobExport(t *testing.T) {
 	})
 	press(t, tt, "Check stores")
 	refreshJobs(ta, tt)
+	if j, _ := fp.Job("job1"); !strings.Contains(string(j.CSV()), "\n4,West Bay,Pixel 9,failed,Out of steps,\n") {
+		t.Fatalf("the export lacks the failed row: %q", j.CSV())
+	}
 	for format, want := range map[string]func(harness.Job) ([]byte, error){
 		"csv":  func(j harness.Job) ([]byte, error) { return j.CSV(), nil },
 		"json": func(j harness.Job) ([]byte, error) { return j.JSON() },
@@ -213,6 +253,9 @@ func TestJobExport(t *testing.T) {
 		got, err := os.ReadFile(path)
 		j, _ := fp.Job("job1")
 		wantData, _ := want(j)
+		if !strings.Contains(string(got), "West Bay") {
+			t.Errorf("%s: the file lacks the failed row: %s", format, got)
+		}
 		if err != nil || string(got) != string(wantData) {
 			t.Errorf("%s: %v\n%s\nwant\n%s", format, err, got, wantData)
 		}
@@ -255,10 +298,16 @@ func TestJobRowFiles(t *testing.T) {
 // A row at work on a phone offers that phone's page, and the Tasks row of
 // the sidebar counts the jobs that run.
 func TestJobOpenPhoneAndCount(t *testing.T) {
-	ta, _, tt, j := newJobsApp(t)
-	if !hasText(tt, "1") {
-		t.Fatalf("no count on the Tasks row: %q", tt.Texts())
+	ta, fp, tt, j := newJobsApp(t)
+	second := j
+	second.ID, second.Spec.Title = "job2", "Check prices"
+	fp.jobList = []harness.Job{j, second}
+	ta.page = pageActivity
+	refreshJobs(ta, tt)
+	if !slices.Contains(tt.Texts(), "2") {
+		t.Fatalf("no count of the 2 running jobs on the Tasks row: %q", tt.Texts())
 	}
+	press(t, tt, locales.SidebarTasks())
 	press(t, tt, "Check stores")
 	press(t, tt, locales.JobsOpen())
 	if ta.page != pagePhones || ta.sel != j.Spec.Phones[0] {

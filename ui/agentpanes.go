@@ -192,9 +192,13 @@ func paneHead(c *mg.Context, name string, builtin bool, buttons func()) {
 }
 
 // chip is a short label in a pill: an app's id, a kind, a state.
-func chip(c *mg.Context, text string, ic *mg.SVG, mono bool) {
+func chip(c *mg.Context, text string, ic *mg.SVG, mono bool) { chipShrinking(c, text, ic, mono, 0) }
+
+// chipShrinking is a chip that gives way, its text cut short, before the
+// words beside it do: shrink is how fast, against theirs.
+func chipShrinking(c *mg.Context, text string, ic *mg.SVG, mono bool, shrink float32) {
 	p := pal(c)
-	mg.Row(c).Gap(5).AlignItems(mg.Center).Padding(3, 8).Radius(rSmall).Background(p.bg3).Shrink(0).MaxWidthPercent(100).Children(func() {
+	mg.Row(c).Gap(5).AlignItems(mg.Center).Padding(3, 8).Radius(rSmall).Background(p.bg3).Shrink(shrink).MinWidth(0).MaxWidthPercent(100).Children(func() {
 		if ic != nil {
 			mg.Icon(c, ic).FontSize(iconMicro).TextColor(p.ink2)
 		}

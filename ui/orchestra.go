@@ -137,7 +137,7 @@ func orchLineText(l harness.OrchLine) string {
 	case harness.OrchRows:
 		return locales.JobsLogRows(l.Name, l.From, l.To)
 	case harness.OrchWait:
-		return locales.JobsLogWait(l.Count, l.Seconds)
+		return locales.JobsLogWait(l.Count, elapsed(time.Duration(l.Seconds)*time.Second))
 	case harness.OrchSubagent:
 		switch l.Mode {
 		case "chain":

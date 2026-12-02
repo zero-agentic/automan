@@ -120,11 +120,12 @@ func (a *app) pickInstall() {
 }
 
 // grantLine is a line of the authorization card: ticked for what the person
-// authorizes, empty for what still asks.
+// authorizes, empty for what still asks; the detail sits under its words so
+// that they keep the width of the card.
 func grantLine(c *mg.Context, on bool, text, detail string) {
 	p := pal(c)
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-		box := mg.Box(c).Size(16, 16).Radius(4).Shrink(0).Justify(mg.Center).AlignItems(mg.Center)
+	mg.Row(c).Gap(sp2).AlignItems(mg.Start).Children(func() {
+		box := mg.Box(c).Size(16, 16).Radius(4).Shrink(0).Justify(mg.Center).AlignItems(mg.Center).Margin(1, 0, 0, 0)
 		if on {
 			box.Background(p.ink).Children(func() { mg.Icon(c, icCheck).FontSize(10).TextColor(p.bg) })
 		} else {
@@ -134,20 +135,22 @@ func grantLine(c *mg.Context, on bool, text, detail string) {
 		if !on {
 			ink = p.ink3
 		}
-		mg.Text(c, text).FontSize(fsSmall).TextColor(ink).Grow(1).MinWidth(0)
-		if detail != "" {
-			mg.Text(c, detail).FontSize(fsCaption).TextColor(p.ink3).Shrink(0).FontFeatures("tnum")
-		}
+		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(1).Children(func() {
+			mg.Text(c, text).FontSize(fsSmall).TextColor(ink)
+			if detail != "" {
+				mg.Text(c, detail).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+			}
+		})
 	})
 }
 
-// grantState is a state of the authorization card: a label and its value,
-// with what comes after them.
-func grantState(c *mg.Context, label, value string, after func()) {
+// grantState is a state of the authorization card: a label and its value, in
+// the ink of the value, with what comes after them.
+func grantState(c *mg.Context, label, value string, ink mg.Color, after func()) {
 	p := pal(c)
 	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() {
 		mg.Text(c, label).FontSize(fsCaption).TextColor(p.ink3)
-		mg.Text(c, value).FontSize(fsCaption).TextColor(p.amber)
+		mg.Text(c, value).FontSize(fsCaption).TextColor(ink)
 		if after != nil {
 			after()
 		}
@@ -174,7 +177,7 @@ func (a *app) grantCard(c *mg.Context, plan harness.Plan, phones []string) {
 			grantLine(c, true, locales.JobsGrantClear(g.Install.App.Name), "")
 		}
 		grantLine(c, false, locales.JobsGrantAsk(), locales.JobsGrantAskEvery())
-		mg.Text(c, locales.JobsGrantExpires()).FontSize(fsCaption).TextColor(p.ink3)
+		grantState(c, locales.JobsGrantUntil(), locales.JobsGrantUntilValue(), p.ink2, nil)
 		if plan.Secrets {
 			a.grantStates(c, phones)
 		}
@@ -194,7 +197,7 @@ func (a *app) grantStates(c *mg.Context, phones []string) {
 		}
 	}
 	off := func(label string) {
-		grantState(c, label, locales.SettingsSkillsOff(), func() {
+		grantState(c, label, locales.SettingsSkillsOff(), pal(c).amber, func() {
 			if linkButton(c, locales.SettingsSectionSafety()).Clicked() {
 				a.page, a.set.sec = pageSettings, secSafety
 			}
@@ -207,7 +210,7 @@ func (a *app) grantStates(c *mg.Context, phones []string) {
 		off(locales.SettingsSafetyVirtualCredentials())
 	}
 	if !ocrSupported() {
-		grantState(c, locales.JobsGrantShots(), locales.JobsGrantShotsBest(), nil)
+		grantState(c, locales.JobsGrantShots(), locales.JobsGrantShotsBest(), pal(c).amber, nil)
 	}
 }
 

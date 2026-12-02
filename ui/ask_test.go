@@ -37,6 +37,7 @@ type fakePilot struct {
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
 	startErr           error // what StartWith and StartJob answer, when set
+	statusCalls        int   // how often Status was asked
 
 	datasets    *dataset.Store
 	datasetsDir string
@@ -398,6 +399,7 @@ func (f *fakePilot) StopAll() {
 func (f *fakePilot) Status(device string) (harness.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.statusCalls++
 	s, ok := f.status[device]
 	return s, ok
 }

@@ -39531,20 +39531,24 @@ func (msgs Messages) JobsLogRows(name string, from int, to int) string {
 	return Catalog.Format(msgs.locale, "jobsLogRows", map[string]any{"name": name, "from": from, "to": to})
 }
 
-// JobsLogWait says "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}"
+// JobsLogWait says "Waited {duration} for {count, plural, one {# task} other {# tasks}}"
 // in the language the app shows.
 //
 // The page of a task with a goal, the log: the orchestrator waited for
-// tasks or batch tasks to end; seconds is how long it waited.
-func JobsLogWait(count int, seconds int) string { return In(i18n.Locale()).JobsLogWait(count, seconds) }
+// tasks or batch tasks to end; duration is how long it waited, as 2 min 10
+// s.
+func JobsLogWait(count int, duration string) string {
+	return In(i18n.Locale()).JobsLogWait(count, duration)
+}
 
-// JobsLogWait says "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}"
+// JobsLogWait says "Waited {duration} for {count, plural, one {# task} other {# tasks}}"
 // in the language of msgs.
 //
 // The page of a task with a goal, the log: the orchestrator waited for
-// tasks or batch tasks to end; seconds is how long it waited.
-func (msgs Messages) JobsLogWait(count int, seconds int) string {
-	return Catalog.Format(msgs.locale, "jobsLogWait", map[string]any{"count": count, "seconds": seconds})
+// tasks or batch tasks to end; duration is how long it waited, as 2 min 10
+// s.
+func (msgs Messages) JobsLogWait(count int, duration string) string {
+	return Catalog.Format(msgs.locale, "jobsLogWait", map[string]any{"count": count, "duration": duration})
 }
 
 // JobsLogSingle says "Handed out a task: {ids}"
@@ -40119,18 +40123,36 @@ func (msgs Messages) JobsGrantAskEvery() string {
 	return Catalog.Format(msgs.locale, "jobsGrantAskEvery", nil)
 }
 
-// JobsGrantExpires says "Ends with the batch task, in 24 hours at most"
+// JobsGrantUntil says "Until"
 // in the language the app shows.
 //
-// New batch task, the authorization card: when the authorization ends.
-func JobsGrantExpires() string { return In(i18n.Locale()).JobsGrantExpires() }
+// New batch task, the authorization card: the label of when the
+// authorization ends (jobsGrantUntilValue).
+func JobsGrantUntil() string { return In(i18n.Locale()).JobsGrantUntil() }
 
-// JobsGrantExpires says "Ends with the batch task, in 24 hours at most"
+// JobsGrantUntil says "Until"
 // in the language of msgs.
 //
-// New batch task, the authorization card: when the authorization ends.
-func (msgs Messages) JobsGrantExpires() string {
-	return Catalog.Format(msgs.locale, "jobsGrantExpires", nil)
+// New batch task, the authorization card: the label of when the
+// authorization ends (jobsGrantUntilValue).
+func (msgs Messages) JobsGrantUntil() string {
+	return Catalog.Format(msgs.locale, "jobsGrantUntil", nil)
+}
+
+// JobsGrantUntilValue says "End of task · 24 h max"
+// in the language the app shows.
+//
+// New batch task, the authorization card: the value of Until: the
+// authorization ends with the batch task, in 24 hours at most.
+func JobsGrantUntilValue() string { return In(i18n.Locale()).JobsGrantUntilValue() }
+
+// JobsGrantUntilValue says "End of task · 24 h max"
+// in the language of msgs.
+//
+// New batch task, the authorization card: the value of Until: the
+// authorization ends with the batch task, in 24 hours at most.
+func (msgs Messages) JobsGrantUntilValue() string {
+	return Catalog.Format(msgs.locale, "jobsGrantUntilValue", nil)
 }
 
 // JobsGrantShots says "Screenshots"
@@ -40149,20 +40171,20 @@ func (msgs Messages) JobsGrantShots() string {
 	return Catalog.Format(msgs.locale, "jobsGrantShots", nil)
 }
 
-// JobsGrantShotsBest says "A secret drawn as a picture may show"
+// JobsGrantShotsBest says "Best effort"
 // in the language the app shows.
 //
 // The state of screenshots in a batch task with secrets, on a computer that
 // cannot read text from pictures: Automan hides the secrets it reads, and
-// not one an app draws as an image.
+// not one an app draws as an image, so it is best effort.
 func JobsGrantShotsBest() string { return In(i18n.Locale()).JobsGrantShotsBest() }
 
-// JobsGrantShotsBest says "A secret drawn as a picture may show"
+// JobsGrantShotsBest says "Best effort"
 // in the language of msgs.
 //
 // The state of screenshots in a batch task with secrets, on a computer that
 // cannot read text from pictures: Automan hides the secrets it reads, and
-// not one an app draws as an image.
+// not one an app draws as an image, so it is best effort.
 func (msgs Messages) JobsGrantShotsBest() string {
 	return Catalog.Format(msgs.locale, "jobsGrantShotsBest", nil)
 }

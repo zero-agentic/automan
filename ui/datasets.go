@@ -33,7 +33,8 @@ type datasetsState struct {
 	table  dataset.Table
 	err    string // why it could not be read
 	grid   mg.ListState
-	chosen int // the row chosen in grid, -1 for none
+	chosen int               // the row last chosen in grid, -1 for none
+	picked mg.Selection[int] // the rows chosen
 
 	// secrets are the secret cells Reveal opened, which the grid shows: closed
 	// on Hide, when another dataset is chosen, when the dataset is deleted and
@@ -151,7 +152,7 @@ func (a *app) chooseDataset(id string) {
 	st.closeSecrets()
 	st.sel, st.chosen, st.err = id, -1, ""
 	st.table = dataset.Table{}
-	st.grid = mg.ListState{}
+	st.grid, st.picked = mg.ListState{}, mg.Selection[int]{}
 	if t, err := a.opt.Pilot.Datasets().Get(id); err != nil {
 		st.err = a.errorText(err)
 	} else {
@@ -294,9 +295,9 @@ func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
 		cols = append(cols, mg.TableColumn{Title: col.Name, ID: fmt.Sprintf("%d:%s", i, col.Name), MinWidth: 120})
 	}
 	cols = append(cols, mg.TableColumn{Title: "", ID: "menu", Width: 44, Fixed: true})
-	st.grid.Selected = &st.chosen
+	st.grid.Selected, st.grid.Selection = &st.chosen, &st.picked
 	st.grid.CellSelect = true
-	st.grid.CellsStyle = mg.CellsStyle{Cell: p.sel, CellText: p.ink, Row: p.bg3}
+	st.grid.CellsStyle = mg.CellsStyle{Cell: p.sel, CellText: p.ink, Row: p.sel}
 	st.grid.Label = func(row int) string { return locales.DatasetsRowLabel(row + 1) }
 	st.grid.HeaderCell = func(cell mg.Element, col int) { a.columnHeader(c, t, col-1) }
 	st.grid.CellMenu = func(m *mg.Menu, row, col int) { a.rowMenu(m, t, row) }
@@ -305,7 +306,7 @@ func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
 		mg.Table(c, &st.grid, cols, len(t.Cells), func(row, col int) {
 			switch {
 			case col == 0:
-				mg.Text(c, fmt.Sprint(row+1)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+				mg.Text(c, fmt.Sprint(row+1)).FontSize(fsCaption).TextColor(pickInk(st.picked.Has(row), p.ink2, p.ink3)).FontFeatures("tnum")
 			case col > len(t.Columns):
 				more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsRowMenu(row + 1)}).Width(28).Padding(0)
 				more.PopoverMenuButton(func(m *mg.Menu) { a.rowMenu(m, t, row) })
@@ -389,7 +390,7 @@ func (a *app) secretCell(c *mg.Context, t dataset.Table, row, col int) {
 		a.setSecret(row, col)
 	}
 	b.Children(func() {
-		line := mg.Text(c, text).FontSize(fsBody).SingleLine().TextColor(p.ink3)
+		line := mg.Text(c, text).FontSize(fsBody).SingleLine().TextColor(pickInk(st.picked.Has(row), p.ink2, p.ink3))
 		if st.revealed() {
 			line.Font("monospace").TextColor(p.ink)
 		}

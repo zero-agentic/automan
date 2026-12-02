@@ -35,7 +35,10 @@ type jobsState struct {
 	open   string // the job whose page shows; "" is the list
 	// byTask names the job of a gateway task, for Activity and the phone's
 	// card: its title by the task's id.
-	byTask map[string]jobLabel
+	byTask map[string]string
+
+	// view is what the pages read of the tasks and the phones, once per frame.
+	view jobsView
 
 	filter  jobFilter
 	grid    mg.ListState
@@ -53,10 +56,38 @@ type jobsState struct {
 	plans    map[string]jobPlan
 }
 
-// jobLabel is what a task of a job says of its job: the job and the row.
-type jobLabel struct {
-	job, title string
-	row        int
+// jobsView is what the pages of jobs read of the gateway's tasks and of the
+// phones' tasks, for the frame it was made in (seq): the pages ask for it
+// once, not for each job and row.
+type jobsView struct {
+	seq    int
+	tasks  map[string]*gateway.TaskView
+	status map[string]harness.Status // by phone, of those with a row at work
+}
+
+// jobsView is the view of this frame.
+func (a *app) jobsView() *jobsView {
+	st := &a.jobs
+	if v := &st.view; v.seq == a.buildSeq && v.tasks != nil {
+		return v
+	}
+	v := jobsView{seq: a.buildSeq, tasks: map[string]*gateway.TaskView{}, status: map[string]harness.Status{}}
+	for i := range a.tasks {
+		v.tasks[a.tasks[i].ID] = &a.tasks[i]
+	}
+	if a.opt.Pilot != nil {
+		for _, j := range st.list {
+			for _, s := range j.Subs {
+				if _, seen := v.status[s.Device]; s.State == harness.SubRunning && !seen {
+					if status, ok := a.opt.Pilot.Status(s.Device); ok {
+						v.status[s.Device] = status
+					}
+				}
+			}
+		}
+	}
+	st.view = v
+	return &st.view
 }
 
 // readJobs reads the jobs again when they are older than jobsRefresh.
@@ -66,7 +97,7 @@ func (a *app) readJobs() {
 		return
 	}
 	st.list, st.grants, st.read = a.opt.Pilot.Jobs(), a.opt.Pilot.Grants(), time.Now()
-	st.byTask = map[string]jobLabel{}
+	st.byTask = map[string]string{}
 	for id := range st.plans {
 		if j, ok := st.job(id); !ok || j.State != harness.JobProposed {
 			delete(st.plans, id)
@@ -75,7 +106,7 @@ func (a *app) readJobs() {
 	for _, j := range st.list {
 		for _, s := range j.Subs {
 			if s.TaskID != "" {
-				st.byTask[s.TaskID] = jobLabel{job: j.ID, title: j.Spec.Heading(), row: s.Row}
+				st.byTask[s.TaskID] = j.Spec.Heading()
 			}
 		}
 	}
@@ -103,14 +134,14 @@ func (st *jobsState) proposals(job string) []harness.Job {
 	return out
 }
 
-// jobLabelOf is the job a gateway task ran for, when it did.
-func (a *app) jobLabelOf(task string) (jobLabel, bool) {
+// jobTitleOf is the title of the job a gateway task ran for, when it did.
+func (a *app) jobTitleOf(task string) (string, bool) {
 	if a.opt.Pilot == nil {
-		return jobLabel{}, false
+		return "", false
 	}
 	a.readJobs()
-	l, ok := a.jobs.byTask[task]
-	return l, ok
+	title, ok := a.jobs.byTask[task]
+	return title, ok
 }
 
 // runningJobs are the titles of the jobs that run, which keep an update from
@@ -278,30 +309,27 @@ func latestSubs(j harness.Job) []harness.SubTask {
 
 // waiting reports whether the row at work on the sub's phone waits for the
 // person: its task is Automan's, and an approval or a handoff is open.
-func (a *app) waiting(j harness.Job, s harness.SubTask) bool {
-	if s.State != harness.SubRunning || a.opt.Pilot == nil {
+func (v *jobsView) waiting(j harness.Job, s harness.SubTask) bool {
+	if s.State != harness.SubRunning {
 		return false
 	}
-	st, ok := a.opt.Pilot.Status(s.Device)
+	st, ok := v.status[s.Device]
 	return ok && st.Job == j.ID && st.Row == s.Row && st.Waiting != ""
 }
 
 // jobRows are the job's rows as the page shows them, with the step each is
 // at: the last step of the task of a row at work, how an ended row ended.
 func (a *app) jobRows(j harness.Job) []jobRow {
-	tasks := map[string]*gateway.TaskView{}
-	for i := range a.tasks {
-		tasks[a.tasks[i].ID] = &a.tasks[i]
-	}
+	v := a.jobsView()
 	var rows []jobRow
 	for i, s := range latestSubs(j) {
-		r := jobRow{n: i + 1, name: s.Name, sub: s, kind: kindOfSub(s, a.waiting(j, s))}
+		r := jobRow{n: i + 1, name: s.Name, sub: s, kind: kindOfSub(s, v.waiting(j, s))}
 		if r.name == "" {
 			r.name = locales.DatasetsRowLabel(r.n)
 		}
 		switch r.kind {
 		case rowRunning, rowNeeds:
-			if t := tasks[s.TaskID]; t != nil && len(t.Steps) > 0 {
+			if t := v.tasks[s.TaskID]; t != nil && len(t.Steps) > 0 {
 				first, _ := splitStep(t.Steps[len(t.Steps)-1].Text)
 				r.step = stepText(first)
 			}
@@ -340,17 +368,20 @@ func countsLine(rows []jobRow) string {
 // jobCost is what the job's attempts cost, and its orchestrator's, in the
 // words the job's model is priced in: dollars, or tokens.
 func jobCost(j harness.Job) string {
-	cost, tokens := jobSpent(j)
+	cost, tokens := jobSpent(j, time.Time{})
 	return costWords(j.Config, cost, tokens)
 }
 
-// jobSpent is what the job's attempts and its orchestrator used.
-func jobSpent(j harness.Job) (cost float64, tokens int64) {
+// jobSpent is what the job's attempts that started since then, and its
+// orchestrator when the job did, used; no time is all of it.
+func jobSpent(j harness.Job, since time.Time) (cost float64, tokens int64) {
 	for _, s := range j.Subs {
-		cost += s.Cost
-		tokens += s.Tokens
+		if !s.Started.Before(since) {
+			cost += s.Cost
+			tokens += s.Tokens
+		}
 	}
-	if j.Orch != nil {
+	if j.Orch != nil && !j.Started.Before(since) {
 		cost += j.Orch.Cost
 		tokens += j.Orch.Tokens
 	}
@@ -539,10 +570,13 @@ func (a *app) jobCounters(c *mg.Context) {
 	var cost float64
 	y, m, d := c.Now().Date()
 	midnight := time.Date(y, m, d, 0, 0, 0, 0, c.Now().Location())
+	v := a.jobsView()
 	for _, j := range a.jobs.list {
+		today, _ := jobSpent(j, midnight)
+		cost += today
 		for _, s := range j.Subs {
 			switch {
-			case s.State == harness.SubRunning && a.waiting(j, s):
+			case s.State == harness.SubRunning && v.waiting(j, s):
 				needs++
 			case s.State == harness.SubRunning:
 				running++
@@ -550,9 +584,6 @@ func (a *app) jobCounters(c *mg.Context) {
 				done++
 			case s.State == harness.SubFailed && !s.Ended.Before(midnight):
 				failed++
-			}
-			if !s.Started.Before(midnight) {
-				cost += s.Cost
 			}
 		}
 	}

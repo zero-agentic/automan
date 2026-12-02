@@ -34,6 +34,9 @@ func (a *app) saveTemplate() {
 		a.jobFailed(err)
 		return
 	}
+	if !f.totalSet {
+		spec.Total = 0 // what follows the rows is not the template's
+	}
 	name := spec.Heading()
 	if utf8.RuneCountInString(name) > harness.MaxTemplateName {
 		name = string([]rune(name)[:harness.MaxTemplateName])

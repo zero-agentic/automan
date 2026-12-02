@@ -14434,17 +14434,17 @@
       }
     }
   },
-  "jobsLogWait": "Waited {seconds} s for {count, plural, one {# task} other {# tasks}}",
+  "jobsLogWait": "Waited {duration} for {count, plural, one {# task} other {# tasks}}",
   "@jobsLogWait": {
-    "description": "The page of a task with a goal, the log: the orchestrator waited for tasks or batch tasks to end; seconds is how long it waited.",
+    "description": "The page of a task with a goal, the log: the orchestrator waited for tasks or batch tasks to end; duration is how long it waited, as 2 min 10 s.",
     "placeholders": {
       "count": {
         "type": "int",
         "example": "4"
       },
-      "seconds": {
-        "type": "int",
-        "example": "130"
+      "duration": {
+        "type": "String",
+        "example": "2 min 10 s"
       }
     }
   },
@@ -14694,17 +14694,21 @@
   "@jobsGrantAskEvery": {
     "description": "New batch task, the authorization card: at the end of the Payments, messages line."
   },
-  "jobsGrantExpires": "Ends with the batch task, in 24 hours at most",
-  "@jobsGrantExpires": {
-    "description": "New batch task, the authorization card: when the authorization ends."
+  "jobsGrantUntil": "Until",
+  "@jobsGrantUntil": {
+    "description": "New batch task, the authorization card: the label of when the authorization ends (jobsGrantUntilValue)."
+  },
+  "jobsGrantUntilValue": "End of task · 24 h max",
+  "@jobsGrantUntilValue": {
+    "description": "New batch task, the authorization card: the value of Until: the authorization ends with the batch task, in 24 hours at most."
   },
   "jobsGrantShots": "Screenshots",
   "@jobsGrantShots": {
     "description": "The authorization card and Settings › Safety: the label of the state that follows (jobsGrantShotsBest)."
   },
-  "jobsGrantShotsBest": "A secret drawn as a picture may show",
+  "jobsGrantShotsBest": "Best effort",
   "@jobsGrantShotsBest": {
-    "description": "The state of screenshots in a batch task with secrets, on a computer that cannot read text from pictures: Automan hides the secrets it reads, and not one an app draws as an image."
+    "description": "The state of screenshots in a batch task with secrets, on a computer that cannot read text from pictures: Automan hides the secrets it reads, and not one an app draws as an image, so it is best effort."
   },
   "jobsAuthorize": "Authorize and start",
   "@jobsAuthorize": {

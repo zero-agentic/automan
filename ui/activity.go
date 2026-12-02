@@ -311,8 +311,8 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 				mg.Text(c, t.Title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
-				if l, ok := a.jobLabelOf(t.ID); ok {
-					chip(c, l.title, icTasks, false)
+				if title, ok := a.jobTitleOf(t.ID); ok {
+					chipShrinking(c, title, icTasks, false, 8)
 				}
 			})
 			sub := strings.Join(nonBlank(t.Agent, t.DeviceName, t.Started.Format("15:04")), " · ")

@@ -58,7 +58,7 @@ func TestGoalPage(t *testing.T) {
 	for _, want := range []string{
 		"Compare the lunch prices of the Dinely and Chatter apps", locales.JobsMetaGoal(1, 3),
 		locales.AskSteps(12) + " · " + dollars(0.04), "Read the Dinely menu", "Read the Chatter menu", "Read the Tally menu", "Pixel 9",
-		locales.JobsLogPhones(1), locales.JobsLogParallel("Read the Dinely menu, Read the Chatter menu"), locales.JobsLogWait(2, 63), "1 / 3",
+		locales.JobsLogPhones(1), locales.JobsLogParallel("Read the Dinely menu, Read the Chatter menu"), locales.JobsLogWait(2, elapsed(63*time.Second)), "1 / 3",
 	} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q on the page: %q", want, tt.Texts())
@@ -83,7 +83,7 @@ func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
 	}{
 		{harness.OrchLine{Kind: harness.OrchPhones, Count: 3}, []string{"3"}},
 		{harness.OrchLine{Kind: harness.OrchRows, Name: "Accounts", From: 4, To: 9}, []string{"Accounts", "4", "9"}},
-		{harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 63}, []string{"2", "63"}},
+		{harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 130}, []string{"2"}},
 		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "single", IDs: []string{"t1"}}, []string{"t1"}},
 		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"t1", "t2"}}, []string{"t1, t2"}},
 		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "chain", Count: 2, IDs: []string{"t1", "t2"}}, []string{"2", "t1, t2"}},
@@ -110,6 +110,17 @@ func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
 					t.Errorf("%s: %q lacks %q", lang, got, h)
 				}
 			}
+		}
+	}
+}
+
+// A wait is said in the app's duration words, not in seconds or Go's.
+func TestOrchestratorLogWaitDuration(t *testing.T) {
+	for _, lang := range testLanguages() {
+		inLanguage(t, lang)
+		got := orchLineText(harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 130})
+		if want := elapsed(130 * time.Second); !strings.Contains(got, want) || strings.Contains(got, "130") || strings.Contains(got, "2m10s") {
+			t.Errorf("%s: %q lacks %q", lang, got, want)
 		}
 	}
 }

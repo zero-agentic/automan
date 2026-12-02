@@ -67,6 +67,13 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("grid"))
 
+			ta.ds.chosen = 1
+			ta.ds.picked.Add(1)
+			tt.Frame()
+			shot(tt, name("grid-row"))
+			ta.ds.chosen = -1
+			ta.ds.picked.Clear()
+
 			ta.ds.imp = datasetImport{}
 			ta.pasteDataset()
 			ta.ds.imp.text = text

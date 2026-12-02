@@ -169,6 +169,9 @@ func TestNewJobTemplate(t *testing.T) {
 	if len(list) != 1 || list[0].Name != "Stores open" || list[0].Spec.Dataset != id || list[0].Spec.Assign != harness.AssignRoundRobin {
 		t.Fatalf("templates: %+v", list)
 	}
+	if list[0].Spec.Total != 0 {
+		t.Errorf("the total that followed the rows is pinned in the template: %v", list[0].Spec.Total)
+	}
 
 	// The breadcrumb is the Tasks button right of the sidebar's.
 	var crumb mg.AccessInfo
@@ -187,6 +190,38 @@ func TestNewJobTemplate(t *testing.T) {
 	if f := ta.nj; !f.open || !slices.Equal(f.steps, []string{"Open {{Name}}"}) || f.dataset != id || !f.robin ||
 		!slices.Equal(f.phones, []string{ta.devices[0].Info.ID}) {
 		t.Errorf("the form from the template: %+v", f)
+	}
+}
+
+// A template keeps the total only when the person typed it; one that followed
+// the rows follows them again, in the form it fills.
+func TestNewJobTemplateTotal(t *testing.T) {
+	ta, fp, tt, _ := newJobApp(t)
+	typeIn(t, tt, locales.JobsStepField(1), "Open {{Name}}")
+	chooseOption(t, tt, locales.JobsDataset(), "Stores")
+	tick(t, tt, ta.devices[0].Info.Name)
+	typeIn(t, tt, locales.JobsTotal(), "7.5")
+	press(t, tt, locales.JobsSaveTemplate())
+	typeIn(t, tt, locales.SettingsName(), "Typed")
+	press(t, tt, locales.SettingsSave())
+	tt.Key(0, mg.KeyEscape)
+	tt.Frame()
+	if list := fp.templates.List(); len(list) != 1 || list[0].Spec.Total != 7.5 {
+		t.Fatalf("a typed total is not kept: %+v", list)
+	}
+
+	// Used again, it is the typed one; a template with none follows the rows.
+	ta.useTemplate(fp.templates.List()[0])
+	tt.Frame()
+	if !ta.nj.totalSet || ta.nj.total != "7.50" {
+		t.Errorf("total %q, typed %v", ta.nj.total, ta.nj.totalSet)
+	}
+	tp := fp.templates.List()[0]
+	tp.Spec.Total = 0
+	ta.useTemplate(tp)
+	tt.Frame()
+	if ta.nj.totalSet || ta.nj.total != ta.suggestedTotal() || ta.nj.total == "" {
+		t.Errorf("total %q, typed %v, want %q that follows the rows", ta.nj.total, ta.nj.totalSet, ta.suggestedTotal())
 	}
 }
 
