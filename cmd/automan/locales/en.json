@@ -14070,6 +14070,184 @@
   "@jobsErrNoTemplate": {
     "description": "The sheet that names a template: in red when the template to replace was deleted."
   },
+  "jobsSearch": "Search batch tasks",
+  "@jobsSearch": {
+    "description": "Tasks: the placeholder and the accessible name of the search field over the list of batch tasks."
+  },
+  "jobsStateRunning": "Running",
+  "@jobsStateRunning": {
+    "description": "Tasks: a batch task or one of its rows that is at work, in the counters, the state column and the filters."
+  },
+  "jobsStatePaused": "Paused",
+  "@jobsStatePaused": {
+    "description": "Tasks: the state of a batch task the person paused: no new row starts."
+  },
+  "jobsStateQueued": "Queued",
+  "@jobsStateQueued": {
+    "description": "Tasks: the state of a row that waits for a phone, and its filter."
+  },
+  "jobsStateSkipped": "Skipped",
+  "@jobsStateSkipped": {
+    "description": "Tasks: the state of a row that did not run, for instance because the total was reached."
+  },
+  "jobsDoneToday": "Done today",
+  "@jobsDoneToday": {
+    "description": "Tasks: the counter above the list of batch tasks: rows that finished today."
+  },
+  "jobsFailedCount": "Failed {count}",
+  "@jobsFailedCount": {
+    "description": "Tasks: under the Done today counter, how many rows failed today.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "jobsCostToday": "Cost today",
+  "@jobsCostToday": {
+    "description": "Tasks: the counter above the list of batch tasks: what the rows that ran today cost."
+  },
+  "jobsColTask": "Task",
+  "@jobsColTask": {
+    "description": "Tasks: the heading of the column of batch tasks' titles."
+  },
+  "jobsColState": "State",
+  "@jobsColState": {
+    "description": "Tasks: the heading of the state column of the list and of a batch task's rows."
+  },
+  "jobsColTime": "Time",
+  "@jobsColTime": {
+    "description": "Tasks: the heading of the column with how long a batch task or a row has run."
+  },
+  "jobsColCost": "Cost",
+  "@jobsColCost": {
+    "description": "Tasks: the heading of the column with what a batch task cost, and the label of its total on a finished one."
+  },
+  "jobsColStarted": "Started",
+  "@jobsColStarted": {
+    "description": "Tasks: the heading of the column with when a batch task started."
+  },
+  "jobsColStep": "Step",
+  "@jobsColStep": {
+    "description": "Tasks: the heading of the column with the step a row is at, or how it ended."
+  },
+  "jobsMeta": "Automan · {phones, plural, one {# phone} other {# phones}} · {rows, plural, one {# row} other {# rows}}",
+  "@jobsMeta": {
+    "description": "Tasks: under a batch task's title, who runs it and over how many phones and rows.",
+    "placeholders": {
+      "phones": {
+        "type": "int",
+        "example": "4"
+      },
+      "rows": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "jobsPause": "Pause",
+  "@jobsPause": {
+    "description": "A batch task's page: the button that starts no new row; the rows at work finish."
+  },
+  "jobsResume": "Resume",
+  "@jobsResume": {
+    "description": "A batch task's page: the button that goes on with a paused or interrupted batch task."
+  },
+  "jobsRetryFailed": "Retry failed {count}",
+  "@jobsRetryFailed": {
+    "description": "A batch task's page: the button that runs the rows that failed, were skipped or stopped again; count is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "jobsOpen": "Open",
+  "@jobsOpen": {
+    "description": "A batch task's page: the button of a row at work that shows its phone."
+  },
+  "jobsFiles": "Show files",
+  "@jobsFiles": {
+    "description": "A batch task's page: the accessible name of the button of a row that saved files, which shows them in the folder."
+  },
+  "jobsExport": "Export",
+  "@jobsExport": {
+    "description": "A batch task's page: the menu button that saves its results as a file."
+  },
+  "jobsExportJSON": "Export JSON",
+  "@jobsExportJSON": {
+    "description": "A batch task's page: the item of the Export menu that saves the results as JSON (datasetsExport saves CSV)."
+  },
+  "jobsExportTitle": "Export results",
+  "@jobsExportTitle": {
+    "description": "A batch task's page: the title of the save dialog of the results."
+  },
+  "jobsFilterAll": "All",
+  "@jobsFilterAll": {
+    "description": "A batch task's page: the filter that shows every row."
+  },
+  "jobsNoRows": "No rows",
+  "@jobsNoRows": {
+    "description": "A batch task's page: what the table says when no row has the state the filter names."
+  },
+  "jobsLeft": "{count} left",
+  "@jobsLeft": {
+    "description": "A batch task's page: on a phone's card, how many rows are still to run on it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "jobsStopTitle": "Stop “{title}”?",
+  "@jobsStopTitle": {
+    "description": "The question before a batch task stops: the rows at work end Stopped and the ones that wait are skipped. Its buttons are Cancel and Stop.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Demo App setup"
+      }
+    }
+  },
+  "jobsErrState": "Not possible right now",
+  "@jobsErrState": {
+    "description": "A batch task's page: why a button did nothing: the batch task is not in a state for it."
+  },
+  "jobsErrGone": "That batch task is gone",
+  "@jobsErrGone": {
+    "description": "A batch task's page: why a button did nothing: the batch task was deleted."
+  },
+  "jobsErrRows": "Only a row that failed, was skipped or stopped can run again",
+  "@jobsErrRows": {
+    "description": "A batch task's page: why Retry did nothing for a row."
+  },
+  "jobsErrDatasetChanged": "The dataset changed after the batch task started",
+  "@jobsErrDatasetChanged": {
+    "description": "A batch task's page: why Resume could not authorize it again: its secret cells belong to the dataset as it was."
+  },
+  "jobsCallPause": "pause the batch task",
+  "@jobsCallPause": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Pause of a batch task fails."
+  },
+  "jobsCallResume": "resume the batch task",
+  "@jobsCallResume": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Resume of a batch task fails."
+  },
+  "jobsCallStop": "stop the batch task",
+  "@jobsCallStop": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Stop of a batch task fails."
+  },
+  "jobsCallRetry": "run the rows again",
+  "@jobsCallRetry": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Retry of rows fails."
+  },
+  "jobsCallDelete": "delete the batch task",
+  "@jobsCallDelete": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Delete of a batch task fails."
+  },
   "ruleClearApps": "Clearing app data",
   "@ruleClearApps": {
     "description": "The name of the built-in rule that always asks before an agent clears an app's data."

@@ -43,6 +43,9 @@ type fakePilot struct {
 	templates   *harness.Templates
 	keys        *secret.Memory // the keychain of the datasets' secret cells
 	jobs        []fakeJob      // the batch tasks StartJob accepted
+	jobList     []harness.Job  // the runner's jobs, newest first: StartJob adds, tests set
+	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
+	resumeErr   error          // what ResumeJob answers, when set
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -88,11 +91,101 @@ func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, 
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	if _, err := spec.Resolve(f.datasets); err != nil {
+	res, err := spec.Resolve(f.datasets)
+	if err != nil {
 		return "", err
 	}
 	f.jobs = append(f.jobs, fakeJob{cfg, spec})
-	return fmt.Sprintf("job%d", len(f.jobs)), nil
+	j := harness.Job{ID: fmt.Sprintf("job%d", len(f.jobs)), Spec: spec, Config: cfg, Columns: res.Columns, Rows: res.Rows,
+		State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	for i := range res.Rows {
+		j.Subs = append(j.Subs, harness.SubTask{Name: fmt.Sprintf("Row %d", i+1), Row: i + 1, Attempt: 1, State: harness.SubQueued})
+	}
+	f.jobList = slices.Insert(f.jobList, 0, j)
+	return j.ID, nil
+}
+
+func (f *fakePilot) Jobs() []harness.Job {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.jobList)
+}
+
+func (f *fakePilot) Job(id string) (harness.Job, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, j := range f.jobList {
+		if j.ID == id {
+			return j, true
+		}
+	}
+	return harness.Job{}, false
+}
+
+// setJob changes the job with that id, as the runner does on its own.
+func (f *fakePilot) setJob(id string, change func(*harness.Job)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.jobList {
+		if f.jobList[i].ID == id {
+			change(&f.jobList[i])
+		}
+	}
+}
+
+func (f *fakePilot) PauseJob(id string) error {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, "pause "+id)
+	f.mu.Unlock()
+	f.setJob(id, func(j *harness.Job) { j.State = harness.JobPaused })
+	return nil
+}
+
+func (f *fakePilot) ResumeJob(id string) error {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, "resume "+id)
+	err := f.resumeErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	f.setJob(id, func(j *harness.Job) { j.State, j.NeedsGrant = harness.JobRunning, false })
+	return nil
+}
+
+func (f *fakePilot) StopJob(id string) {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, "stop "+id)
+	f.mu.Unlock()
+	f.setJob(id, func(j *harness.Job) { j.State = harness.JobStopped })
+}
+
+func (f *fakePilot) RetryRows(id string, rows []int) error {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, fmt.Sprintf("retry %s %v", id, rows))
+	f.mu.Unlock()
+	return nil
+}
+
+func (f *fakePilot) DeleteJob(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.jobCalls = append(f.jobCalls, "delete "+id)
+	f.jobList = slices.DeleteFunc(f.jobList, func(j harness.Job) bool { return j.ID == id })
+	return nil
+}
+
+func (f *fakePilot) JobOfTask(task string) (string, int, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, j := range f.jobList {
+		for _, s := range j.Subs {
+			if task != "" && s.TaskID == task {
+				return j.ID, s.Row, true
+			}
+		}
+	}
+	return "", 0, false
 }
 
 func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {

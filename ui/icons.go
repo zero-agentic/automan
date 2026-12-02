@@ -98,6 +98,7 @@ var (
 	icRotate    = mingcute("rotate_to_horizontal_line")
 	icLayer     = mingcute("layer_line")
 	icDelete    = mingcute("delete_2_line")
+	icRetry     = mingcute("refresh_2_line")
 	icWindow    = mingcute("external_link_line")
 	icPin       = mingcute("pin_line")
 	icPinOn     = mingcute("pin_fill")

@@ -170,6 +170,19 @@ type Pilot interface {
 	Datasets() *dataset.Store
 	Templates() *harness.Templates
 	StartJob(cfg harness.Config, spec harness.JobSpec) (string, error)
+	// Jobs are the batch tasks, newest first; Job is one of them. Pause,
+	// Resume, Stop, RetryRows and Delete act on one; ResumeJob blocks while
+	// it asks the person to authorize the job again (Job.NeedsGrant), so
+	// the client calls it off the main thread. JobOfTask names the job and
+	// the row that ran as a task of the gateway.
+	Jobs() []harness.Job
+	Job(id string) (harness.Job, bool)
+	PauseJob(id string) error
+	ResumeJob(id string) error
+	StopJob(id string)
+	RetryRows(id string, rows []int) error
+	DeleteJob(id string) error
+	JobOfTask(task string) (job string, row int, ok bool)
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
@@ -457,6 +470,7 @@ type app struct {
 	previews   map[string]bool        // steps whose screenshot shows in a task card
 	agents     agentsState
 	ds         datasetsState     // Datasets
+	jobs       jobsState         // Tasks: the batch tasks
 	nj         jobForm           // New batch task
 	tpl        jobTemplates      // the templates' sheets
 	always     alwaysState       // Settings › Safety › Always allowed
@@ -505,6 +519,9 @@ type app struct {
 	// openDialog is the system's open dialog (mygo.Dialog.Open) when nil;
 	// tests replace it.
 	openDialog func(mygo.OpenDialogOptions) ([]string, error)
+	// saveDialog is the system's save dialog (mygo.Dialog.Save) when nil;
+	// tests replace it.
+	saveDialog func(mygo.SaveDialogOptions) (string, error)
 }
 
 // Run starts the client and returns when it quits. It owns the main

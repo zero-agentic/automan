@@ -38527,6 +38527,560 @@ func (msgs Messages) JobsErrNoTemplate() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoTemplate", nil)
 }
 
+// JobsSearch says "Search batch tasks"
+// in the language the app shows.
+//
+// Tasks: the placeholder and the accessible name of the search field over
+// the list of batch tasks.
+func JobsSearch() string { return In(i18n.Locale()).JobsSearch() }
+
+// JobsSearch says "Search batch tasks"
+// in the language of msgs.
+//
+// Tasks: the placeholder and the accessible name of the search field over
+// the list of batch tasks.
+func (msgs Messages) JobsSearch() string {
+	return Catalog.Format(msgs.locale, "jobsSearch", nil)
+}
+
+// JobsStateRunning says "Running"
+// in the language the app shows.
+//
+// Tasks: a batch task or one of its rows that is at work, in the counters,
+// the state column and the filters.
+func JobsStateRunning() string { return In(i18n.Locale()).JobsStateRunning() }
+
+// JobsStateRunning says "Running"
+// in the language of msgs.
+//
+// Tasks: a batch task or one of its rows that is at work, in the counters,
+// the state column and the filters.
+func (msgs Messages) JobsStateRunning() string {
+	return Catalog.Format(msgs.locale, "jobsStateRunning", nil)
+}
+
+// JobsStatePaused says "Paused"
+// in the language the app shows.
+//
+// Tasks: the state of a batch task the person paused: no new row starts.
+func JobsStatePaused() string { return In(i18n.Locale()).JobsStatePaused() }
+
+// JobsStatePaused says "Paused"
+// in the language of msgs.
+//
+// Tasks: the state of a batch task the person paused: no new row starts.
+func (msgs Messages) JobsStatePaused() string {
+	return Catalog.Format(msgs.locale, "jobsStatePaused", nil)
+}
+
+// JobsStateQueued says "Queued"
+// in the language the app shows.
+//
+// Tasks: the state of a row that waits for a phone, and its filter.
+func JobsStateQueued() string { return In(i18n.Locale()).JobsStateQueued() }
+
+// JobsStateQueued says "Queued"
+// in the language of msgs.
+//
+// Tasks: the state of a row that waits for a phone, and its filter.
+func (msgs Messages) JobsStateQueued() string {
+	return Catalog.Format(msgs.locale, "jobsStateQueued", nil)
+}
+
+// JobsStateSkipped says "Skipped"
+// in the language the app shows.
+//
+// Tasks: the state of a row that did not run, for instance because the
+// total was reached.
+func JobsStateSkipped() string { return In(i18n.Locale()).JobsStateSkipped() }
+
+// JobsStateSkipped says "Skipped"
+// in the language of msgs.
+//
+// Tasks: the state of a row that did not run, for instance because the
+// total was reached.
+func (msgs Messages) JobsStateSkipped() string {
+	return Catalog.Format(msgs.locale, "jobsStateSkipped", nil)
+}
+
+// JobsDoneToday says "Done today"
+// in the language the app shows.
+//
+// Tasks: the counter above the list of batch tasks: rows that finished
+// today.
+func JobsDoneToday() string { return In(i18n.Locale()).JobsDoneToday() }
+
+// JobsDoneToday says "Done today"
+// in the language of msgs.
+//
+// Tasks: the counter above the list of batch tasks: rows that finished
+// today.
+func (msgs Messages) JobsDoneToday() string {
+	return Catalog.Format(msgs.locale, "jobsDoneToday", nil)
+}
+
+// JobsFailedCount says "Failed {count}"
+// in the language the app shows.
+//
+// Tasks: under the Done today counter, how many rows failed today.
+func JobsFailedCount(count int) string { return In(i18n.Locale()).JobsFailedCount(count) }
+
+// JobsFailedCount says "Failed {count}"
+// in the language of msgs.
+//
+// Tasks: under the Done today counter, how many rows failed today.
+func (msgs Messages) JobsFailedCount(count int) string {
+	return Catalog.Format(msgs.locale, "jobsFailedCount", map[string]any{"count": count})
+}
+
+// JobsCostToday says "Cost today"
+// in the language the app shows.
+//
+// Tasks: the counter above the list of batch tasks: what the rows that ran
+// today cost.
+func JobsCostToday() string { return In(i18n.Locale()).JobsCostToday() }
+
+// JobsCostToday says "Cost today"
+// in the language of msgs.
+//
+// Tasks: the counter above the list of batch tasks: what the rows that ran
+// today cost.
+func (msgs Messages) JobsCostToday() string {
+	return Catalog.Format(msgs.locale, "jobsCostToday", nil)
+}
+
+// JobsColTask says "Task"
+// in the language the app shows.
+//
+// Tasks: the heading of the column of batch tasks' titles.
+func JobsColTask() string { return In(i18n.Locale()).JobsColTask() }
+
+// JobsColTask says "Task"
+// in the language of msgs.
+//
+// Tasks: the heading of the column of batch tasks' titles.
+func (msgs Messages) JobsColTask() string {
+	return Catalog.Format(msgs.locale, "jobsColTask", nil)
+}
+
+// JobsColState says "State"
+// in the language the app shows.
+//
+// Tasks: the heading of the state column of the list and of a batch task's
+// rows.
+func JobsColState() string { return In(i18n.Locale()).JobsColState() }
+
+// JobsColState says "State"
+// in the language of msgs.
+//
+// Tasks: the heading of the state column of the list and of a batch task's
+// rows.
+func (msgs Messages) JobsColState() string {
+	return Catalog.Format(msgs.locale, "jobsColState", nil)
+}
+
+// JobsColTime says "Time"
+// in the language the app shows.
+//
+// Tasks: the heading of the column with how long a batch task or a row has
+// run.
+func JobsColTime() string { return In(i18n.Locale()).JobsColTime() }
+
+// JobsColTime says "Time"
+// in the language of msgs.
+//
+// Tasks: the heading of the column with how long a batch task or a row has
+// run.
+func (msgs Messages) JobsColTime() string {
+	return Catalog.Format(msgs.locale, "jobsColTime", nil)
+}
+
+// JobsColCost says "Cost"
+// in the language the app shows.
+//
+// Tasks: the heading of the column with what a batch task cost, and the
+// label of its total on a finished one.
+func JobsColCost() string { return In(i18n.Locale()).JobsColCost() }
+
+// JobsColCost says "Cost"
+// in the language of msgs.
+//
+// Tasks: the heading of the column with what a batch task cost, and the
+// label of its total on a finished one.
+func (msgs Messages) JobsColCost() string {
+	return Catalog.Format(msgs.locale, "jobsColCost", nil)
+}
+
+// JobsColStarted says "Started"
+// in the language the app shows.
+//
+// Tasks: the heading of the column with when a batch task started.
+func JobsColStarted() string { return In(i18n.Locale()).JobsColStarted() }
+
+// JobsColStarted says "Started"
+// in the language of msgs.
+//
+// Tasks: the heading of the column with when a batch task started.
+func (msgs Messages) JobsColStarted() string {
+	return Catalog.Format(msgs.locale, "jobsColStarted", nil)
+}
+
+// JobsColStep says "Step"
+// in the language the app shows.
+//
+// Tasks: the heading of the column with the step a row is at, or how it
+// ended.
+func JobsColStep() string { return In(i18n.Locale()).JobsColStep() }
+
+// JobsColStep says "Step"
+// in the language of msgs.
+//
+// Tasks: the heading of the column with the step a row is at, or how it
+// ended.
+func (msgs Messages) JobsColStep() string {
+	return Catalog.Format(msgs.locale, "jobsColStep", nil)
+}
+
+// JobsMeta says "Automan · {phones, plural, one {# phone} other {# phones}} · {rows, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+//
+// Tasks: under a batch task's title, who runs it and over how many phones
+// and rows.
+func JobsMeta(phones int, rows int) string { return In(i18n.Locale()).JobsMeta(phones, rows) }
+
+// JobsMeta says "Automan · {phones, plural, one {# phone} other {# phones}} · {rows, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+//
+// Tasks: under a batch task's title, who runs it and over how many phones
+// and rows.
+func (msgs Messages) JobsMeta(phones int, rows int) string {
+	return Catalog.Format(msgs.locale, "jobsMeta", map[string]any{"phones": phones, "rows": rows})
+}
+
+// JobsPause says "Pause"
+// in the language the app shows.
+//
+// A batch task's page: the button that starts no new row; the rows at work
+// finish.
+func JobsPause() string { return In(i18n.Locale()).JobsPause() }
+
+// JobsPause says "Pause"
+// in the language of msgs.
+//
+// A batch task's page: the button that starts no new row; the rows at work
+// finish.
+func (msgs Messages) JobsPause() string {
+	return Catalog.Format(msgs.locale, "jobsPause", nil)
+}
+
+// JobsResume says "Resume"
+// in the language the app shows.
+//
+// A batch task's page: the button that goes on with a paused or interrupted
+// batch task.
+func JobsResume() string { return In(i18n.Locale()).JobsResume() }
+
+// JobsResume says "Resume"
+// in the language of msgs.
+//
+// A batch task's page: the button that goes on with a paused or interrupted
+// batch task.
+func (msgs Messages) JobsResume() string {
+	return Catalog.Format(msgs.locale, "jobsResume", nil)
+}
+
+// JobsRetryFailed says "Retry failed {count}"
+// in the language the app shows.
+//
+// A batch task's page: the button that runs the rows that failed, were
+// skipped or stopped again; count is how many.
+func JobsRetryFailed(count int) string { return In(i18n.Locale()).JobsRetryFailed(count) }
+
+// JobsRetryFailed says "Retry failed {count}"
+// in the language of msgs.
+//
+// A batch task's page: the button that runs the rows that failed, were
+// skipped or stopped again; count is how many.
+func (msgs Messages) JobsRetryFailed(count int) string {
+	return Catalog.Format(msgs.locale, "jobsRetryFailed", map[string]any{"count": count})
+}
+
+// JobsOpen says "Open"
+// in the language the app shows.
+//
+// A batch task's page: the button of a row at work that shows its phone.
+func JobsOpen() string { return In(i18n.Locale()).JobsOpen() }
+
+// JobsOpen says "Open"
+// in the language of msgs.
+//
+// A batch task's page: the button of a row at work that shows its phone.
+func (msgs Messages) JobsOpen() string {
+	return Catalog.Format(msgs.locale, "jobsOpen", nil)
+}
+
+// JobsFiles says "Show files"
+// in the language the app shows.
+//
+// A batch task's page: the accessible name of the button of a row that
+// saved files, which shows them in the folder.
+func JobsFiles() string { return In(i18n.Locale()).JobsFiles() }
+
+// JobsFiles says "Show files"
+// in the language of msgs.
+//
+// A batch task's page: the accessible name of the button of a row that
+// saved files, which shows them in the folder.
+func (msgs Messages) JobsFiles() string {
+	return Catalog.Format(msgs.locale, "jobsFiles", nil)
+}
+
+// JobsExport says "Export"
+// in the language the app shows.
+//
+// A batch task's page: the menu button that saves its results as a file.
+func JobsExport() string { return In(i18n.Locale()).JobsExport() }
+
+// JobsExport says "Export"
+// in the language of msgs.
+//
+// A batch task's page: the menu button that saves its results as a file.
+func (msgs Messages) JobsExport() string {
+	return Catalog.Format(msgs.locale, "jobsExport", nil)
+}
+
+// JobsExportJSON says "Export JSON"
+// in the language the app shows.
+//
+// A batch task's page: the item of the Export menu that saves the results
+// as JSON (datasetsExport saves CSV).
+func JobsExportJSON() string { return In(i18n.Locale()).JobsExportJSON() }
+
+// JobsExportJSON says "Export JSON"
+// in the language of msgs.
+//
+// A batch task's page: the item of the Export menu that saves the results
+// as JSON (datasetsExport saves CSV).
+func (msgs Messages) JobsExportJSON() string {
+	return Catalog.Format(msgs.locale, "jobsExportJSON", nil)
+}
+
+// JobsExportTitle says "Export results"
+// in the language the app shows.
+//
+// A batch task's page: the title of the save dialog of the results.
+func JobsExportTitle() string { return In(i18n.Locale()).JobsExportTitle() }
+
+// JobsExportTitle says "Export results"
+// in the language of msgs.
+//
+// A batch task's page: the title of the save dialog of the results.
+func (msgs Messages) JobsExportTitle() string {
+	return Catalog.Format(msgs.locale, "jobsExportTitle", nil)
+}
+
+// JobsFilterAll says "All"
+// in the language the app shows.
+//
+// A batch task's page: the filter that shows every row.
+func JobsFilterAll() string { return In(i18n.Locale()).JobsFilterAll() }
+
+// JobsFilterAll says "All"
+// in the language of msgs.
+//
+// A batch task's page: the filter that shows every row.
+func (msgs Messages) JobsFilterAll() string {
+	return Catalog.Format(msgs.locale, "jobsFilterAll", nil)
+}
+
+// JobsNoRows says "No rows"
+// in the language the app shows.
+//
+// A batch task's page: what the table says when no row has the state the
+// filter names.
+func JobsNoRows() string { return In(i18n.Locale()).JobsNoRows() }
+
+// JobsNoRows says "No rows"
+// in the language of msgs.
+//
+// A batch task's page: what the table says when no row has the state the
+// filter names.
+func (msgs Messages) JobsNoRows() string {
+	return Catalog.Format(msgs.locale, "jobsNoRows", nil)
+}
+
+// JobsLeft says "{count} left"
+// in the language the app shows.
+//
+// A batch task's page: on a phone's card, how many rows are still to run on
+// it.
+func JobsLeft(count int) string { return In(i18n.Locale()).JobsLeft(count) }
+
+// JobsLeft says "{count} left"
+// in the language of msgs.
+//
+// A batch task's page: on a phone's card, how many rows are still to run on
+// it.
+func (msgs Messages) JobsLeft(count int) string {
+	return Catalog.Format(msgs.locale, "jobsLeft", map[string]any{"count": count})
+}
+
+// JobsStopTitle says "Stop “{title}”?"
+// in the language the app shows.
+//
+// The question before a batch task stops: the rows at work end Stopped and
+// the ones that wait are skipped. Its buttons are Cancel and Stop.
+func JobsStopTitle(title string) string { return In(i18n.Locale()).JobsStopTitle(title) }
+
+// JobsStopTitle says "Stop “{title}”?"
+// in the language of msgs.
+//
+// The question before a batch task stops: the rows at work end Stopped and
+// the ones that wait are skipped. Its buttons are Cancel and Stop.
+func (msgs Messages) JobsStopTitle(title string) string {
+	return Catalog.Format(msgs.locale, "jobsStopTitle", map[string]any{"title": title})
+}
+
+// JobsErrState says "Not possible right now"
+// in the language the app shows.
+//
+// A batch task's page: why a button did nothing: the batch task is not in a
+// state for it.
+func JobsErrState() string { return In(i18n.Locale()).JobsErrState() }
+
+// JobsErrState says "Not possible right now"
+// in the language of msgs.
+//
+// A batch task's page: why a button did nothing: the batch task is not in a
+// state for it.
+func (msgs Messages) JobsErrState() string {
+	return Catalog.Format(msgs.locale, "jobsErrState", nil)
+}
+
+// JobsErrGone says "That batch task is gone"
+// in the language the app shows.
+//
+// A batch task's page: why a button did nothing: the batch task was
+// deleted.
+func JobsErrGone() string { return In(i18n.Locale()).JobsErrGone() }
+
+// JobsErrGone says "That batch task is gone"
+// in the language of msgs.
+//
+// A batch task's page: why a button did nothing: the batch task was
+// deleted.
+func (msgs Messages) JobsErrGone() string {
+	return Catalog.Format(msgs.locale, "jobsErrGone", nil)
+}
+
+// JobsErrRows says "Only a row that failed, was skipped or stopped can run again"
+// in the language the app shows.
+//
+// A batch task's page: why Retry did nothing for a row.
+func JobsErrRows() string { return In(i18n.Locale()).JobsErrRows() }
+
+// JobsErrRows says "Only a row that failed, was skipped or stopped can run again"
+// in the language of msgs.
+//
+// A batch task's page: why Retry did nothing for a row.
+func (msgs Messages) JobsErrRows() string {
+	return Catalog.Format(msgs.locale, "jobsErrRows", nil)
+}
+
+// JobsErrDatasetChanged says "The dataset changed after the batch task started"
+// in the language the app shows.
+//
+// A batch task's page: why Resume could not authorize it again: its secret
+// cells belong to the dataset as it was.
+func JobsErrDatasetChanged() string { return In(i18n.Locale()).JobsErrDatasetChanged() }
+
+// JobsErrDatasetChanged says "The dataset changed after the batch task started"
+// in the language of msgs.
+//
+// A batch task's page: why Resume could not authorize it again: its secret
+// cells belong to the dataset as it was.
+func (msgs Messages) JobsErrDatasetChanged() string {
+	return Catalog.Format(msgs.locale, "jobsErrDatasetChanged", nil)
+}
+
+// JobsCallPause says "pause the batch task"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Pause of a batch task
+// fails.
+func JobsCallPause() string { return In(i18n.Locale()).JobsCallPause() }
+
+// JobsCallPause says "pause the batch task"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Pause of a batch task
+// fails.
+func (msgs Messages) JobsCallPause() string {
+	return Catalog.Format(msgs.locale, "jobsCallPause", nil)
+}
+
+// JobsCallResume says "resume the batch task"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Resume of a batch task
+// fails.
+func JobsCallResume() string { return In(i18n.Locale()).JobsCallResume() }
+
+// JobsCallResume says "resume the batch task"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Resume of a batch task
+// fails.
+func (msgs Messages) JobsCallResume() string {
+	return Catalog.Format(msgs.locale, "jobsCallResume", nil)
+}
+
+// JobsCallStop says "stop the batch task"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Stop of a batch task
+// fails.
+func JobsCallStop() string { return In(i18n.Locale()).JobsCallStop() }
+
+// JobsCallStop says "stop the batch task"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Stop of a batch task
+// fails.
+func (msgs Messages) JobsCallStop() string {
+	return Catalog.Format(msgs.locale, "jobsCallStop", nil)
+}
+
+// JobsCallRetry says "run the rows again"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Retry of rows fails.
+func JobsCallRetry() string { return In(i18n.Locale()).JobsCallRetry() }
+
+// JobsCallRetry says "run the rows again"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Retry of rows fails.
+func (msgs Messages) JobsCallRetry() string {
+	return Catalog.Format(msgs.locale, "jobsCallRetry", nil)
+}
+
+// JobsCallDelete says "delete the batch task"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Delete of a batch task
+// fails.
+func JobsCallDelete() string { return In(i18n.Locale()).JobsCallDelete() }
+
+// JobsCallDelete says "delete the batch task"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Delete of a batch task
+// fails.
+func (msgs Messages) JobsCallDelete() string {
+	return Catalog.Format(msgs.locale, "jobsCallDelete", nil)
+}
+
 // RuleClearApps says "Clearing app data"
 // in the language the app shows.
 //

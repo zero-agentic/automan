@@ -2,6 +2,7 @@ package ui
 
 import (
 	"runtime"
+	"strconv"
 	"time"
 
 	mg "github.com/egoist/mygo/ui"
@@ -127,14 +128,20 @@ func (a *app) sidebar(c *mg.Context) {
 		a.updateCards(c)
 		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
 			if a.batch() {
-				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), a.page == pageTasks, func() { a.page = pageTasks })
-				footRow(c, icDatasets, icDatasetsOn, locales.SidebarDatasets(), a.page == pageDatasets, func() { a.page = pageDatasets })
+				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), len(a.runningJobs()), a.page == pageTasks, func() {
+					// The row of the page that shows leads back to the list.
+					if a.page == pageTasks {
+						a.jobs.open, a.nj.open = "", false
+					}
+					a.page = pageTasks
+				})
+				footRow(c, icDatasets, icDatasetsOn, locales.SidebarDatasets(), 0, a.page == pageDatasets, func() { a.page = pageDatasets })
 			}
-			footRow(c, icHistory, icHistoryOn, locales.SidebarActivity(), a.page == pageActivity, func() {
+			footRow(c, icHistory, icHistoryOn, locales.SidebarActivity(), 0, a.page == pageActivity, func() {
 				a.page = pageActivity
 				a.act.load(a)
 			})
-			footRow(c, icSettings, icSettingsOn, locales.SidebarSettings(), a.page == pageSettings, func() { a.page = pageSettings })
+			footRow(c, icSettings, icSettingsOn, locales.SidebarSettings(), 0, a.page == pageSettings, func() { a.page = pageSettings })
 			// Stop all shows once Automan lists a phone: before that it has
 			// nothing to stop. Its shortcut works either way.
 			if len(a.devices) == 0 {
@@ -272,14 +279,19 @@ func navInk(c *mg.Context, row mg.Element, on bool) mg.Color {
 
 // footRow is a row at the foot of the sidebar: Activity, Settings. Its
 // icon is icOn while the row is selected.
-func footRow(c *mg.Context, ic, icOn *mg.SVG, text string, on bool, click func()) {
+func footRow(c *mg.Context, ic, icOn *mg.SVG, text string, count int, on bool, click func()) {
 	row := phoneRow(c, on).Height(32).Label(text)
 	if row.Clicked() {
 		click()
 	}
 	row.TextColor(navInk(c, row, on)).Children(func() {
 		mg.Icon(c, pick(on, icOn, ic)).FontSize(iconBody)
-		mg.Text(c, text).FontSize(fsBody)
+		mg.Text(c, text).FontSize(fsBody).Grow(1)
+		if count > 0 {
+			p := pal(c)
+			mg.Text(c, strconv.Itoa(count)).FontSize(fsCaption).FontWeight(fwSemibold).FontFeatures("tnum").TextColor(p.white).
+				Padding(1, 6).Radius(999).Background(p.accentBtn)
+		}
 	})
 }
 
