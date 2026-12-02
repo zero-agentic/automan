@@ -29,6 +29,7 @@ type fakeJobs struct {
 	cells map[string]string // column -> text
 	apps  map[string]bool   // app ids the grant covers
 	asks  func(job, device string, ask Ask) bool
+	seen  []Ask // what Covers was asked
 	// left is how many times Secret answers before the grant ends; negative
 	// is for ever.
 	left int
@@ -76,6 +77,7 @@ func (f *fakeJobs) Masks(job string) []Mask {
 func (f *fakeJobs) Covers(job, device string, ask Ask) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.seen = append(f.seen, ask)
 	return job == f.job && f.asks != nil && f.asks(job, device, ask)
 }
 

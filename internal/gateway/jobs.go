@@ -1,8 +1,12 @@
 package gateway
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/zero-agentic/automan/internal/policy"
@@ -24,8 +28,11 @@ type Mask struct {
 }
 
 // Ask is a question the grant may answer in place of the person: the rule
-// that asks, the operation, the app it concerns and, for an install, the
-// package's signer and file hash.
+// that asks, the operation, the app it concerns and, for an install or a
+// clear that installs the app again, the package's signer and the SHA-256
+// (hex) of the one file that goes on the phone; FileHash is empty for
+// several files or a folder, which a grant should not cover. The gateway asks
+// only for the rules in grantable, and never for the apps in grantNever.
 type Ask struct {
 	Rule             string
 	Op               policy.Op
@@ -42,8 +49,65 @@ type Jobs interface {
 	// Masks are every secret value of the job's table, longest first.
 	Masks(job string) []Mask
 	// Covers reports whether the grant answers ask on device in place of
-	// the person.
+	// the person. It may be asked again for the same question and must
+	// answer the same, until the grant ends.
 	Covers(job, device string, ask Ask) bool
+}
+
+// grantable are the rules a job's grant may answer: typing a column into a
+// password field, installing the job's file and clearing an app's data.
+// Every other rule, "Every action" and uninstalling among them, is the
+// person's, and a question where one of them asks too goes to the person.
+var grantable = []string{policy.RuleCredentials, policy.RuleInstall, policy.RuleClear}
+
+// grantNever are the categories of the apps whose questions no grant
+// answers, whatever the person pre-answered.
+var grantNever = []string{policy.CatFinance, policy.CatPasswords, policy.CatMessaging, policy.CatSystem, policy.CatSettings, policy.CatBlocked}
+
+// jobCovers reports whether the job of the lease's session answers the
+// question rule asks about ask.App in place of the person.
+func (g *Gateway) jobCovers(l *lease, rule string, ask Ask) bool {
+	j := g.jobsOrNil()
+	if job := l.session.agent.Job; job == "" || j == nil || !slices.Contains(grantable, rule) {
+		return false
+	}
+	for _, c := range g.policy.Categories(ask.App) {
+		if slices.Contains(grantNever, c) {
+			return false
+		}
+	}
+	ask.Rule = rule
+	return j.Covers(l.session.agent.Job, l.dev.id, ask)
+}
+
+// jobCoversAll reports whether the job answers every rule that asks.
+func (g *Gateway) jobCoversAll(l *lease, asks []string, ask Ask) bool {
+	if len(asks) == 0 {
+		return false
+	}
+	for _, r := range asks {
+		if !g.jobCovers(l, r, ask) {
+			return false
+		}
+	}
+	return true
+}
+
+// fileSHA256 is the SHA-256 (hex) of the one regular file in paths, and ""
+// for several files, a folder or a file that cannot be read.
+func fileSHA256(paths []string) string {
+	if len(paths) != 1 {
+		return ""
+	}
+	if fi, err := os.Stat(paths[0]); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	b, err := os.ReadFile(paths[0])
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // SetJobs sets the job runner the sessions of jobs ask. Nil sets none.

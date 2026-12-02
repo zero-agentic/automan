@@ -56,6 +56,7 @@ type appTarget struct {
 	pkg   driver.Package // install, and clear by reinstalling
 	files []string       // install, and clear by reinstalling: absolute paths
 	from  string         // the files, for the history ("“app-debug.apk”")
+	hash  string         // a job's install: the one file's SHA-256, checked again before it goes on the phone (fileSHA256)
 }
 
 // update reports whether an install replaces an installed app.
@@ -239,6 +240,9 @@ func (g *Gateway) packageFiles(ctx context.Context, l *lease, am driver.AppManag
 		return g.appError(l, err, "Reading the app failed")
 	}
 	t.pkg = pkg
+	if l.session.agent.Job != "" {
+		t.hash = fileSHA256(t.files)
+	}
 	return nil
 }
 
@@ -394,6 +398,10 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 	if st != nil && g.policy.Standing(st.grant()) {
 		return nil
 	}
+	// A job's grant answers an install of its file and a clear of its app.
+	if g.jobCoversAll(l, v.Asks, Ask{Op: t.op, App: t.app, Signer: t.pkg.SignerKey, FileHash: t.hash}) {
+		return nil
+	}
 	s := l.session
 	bind := key + "\x00" + t.pkg.Version + "\x00" + strings.Join(t.files, "\x00")
 	b := approval.Binding{Session: s.id, Device: l.dev.id, Lease: l.id, Tool: "phone_app", Args: digest(bind)}
@@ -538,7 +546,8 @@ func stagedFiles(ctx context.Context, am driver.AppManager, t appTarget, none st
 	}
 	cleanup = func() { os.RemoveAll(tmp) }
 	again, err := am.InspectPackage(ctx, files)
-	if err == nil && (again.ID != t.pkg.ID || again.Version != t.pkg.Version || again.SignerKey != t.pkg.SignerKey) {
+	if err == nil && (again.ID != t.pkg.ID || again.Version != t.pkg.Version || again.SignerKey != t.pkg.SignerKey ||
+		t.hash != "" && fileSHA256(files) != t.hash) {
 		cleanup()
 		return nil, nil, errResult(ErrInvalidArgument, "%s changed after it was read: it now holds %s %s. %s Call phone_app again without approval_id.",
 			t.from, again.ID, again.Version, none), nil

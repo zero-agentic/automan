@@ -894,20 +894,26 @@ func refusal(v policy.Verdict) *Result {
 }
 
 // granted reports whether the person allowed, for the rest of the task,
-// every rule that asked about this action, in this app.
+// every rule that asked about this action, in this app, or the job the
+// session belongs to answers it (jobs.go): a column typed into a password
+// field is the one thing it answers here.
 func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	if len(v.Asks) == 0 {
 		return false
 	}
 	app := grantApp(p)
 	g.mu.Lock()
-	defer g.mu.Unlock()
+	var rest []string
 	for _, r := range v.Asks {
 		if !l.grants[grantKey(r, app)] {
-			return false
+			rest = append(rest, r)
 		}
 	}
-	return true
+	g.mu.Unlock()
+	if len(rest) == 0 {
+		return true
+	}
+	return p.column != nil && g.jobCoversAll(l, rest, Ask{Op: p.input.Op, App: app})
 }
 
 // grantApp is the app a task grant applies to: the app being opened for
