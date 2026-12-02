@@ -1,6 +1,22 @@
 # Phase 4 plan: datasets, secrets, jobs, orchestrator, task center
 
-Status (2026-12-02): plan, nothing built. Phase 4 of [agent-harness.md](agent-harness.md#phases); the way of working is in [handoff.md](handoff.md#how-the-phases-were-built). Phase 3's plan ([agent-harness-phase3.md](agent-harness-phase3.md)) is the format. The owner's decisions on this plan are not made yet: section 6 lists them with a recommendation each; where the plan and a decision differ, the decision wins.
+Status (2026-12-02): planned and decided (see Decisions), not started. Phase 4 of [agent-harness.md](agent-harness.md#phases); the way of working is in [handoff.md](handoff.md#how-the-phases-were-built).
+
+## Decisions (owner, 2026-12-02)
+
+These override the plan below wherever they differ (numbers as in section 6).
+
+1. **One phase, one release.** 4a, 4b and 4c are built in that order as stages of one phase; one review and one release at the end. The sub-phases' "release bullets" and docs commits become one docs commit.
+2. The Runner stays keyed by phone; jobs and orchestrators are held by their ids.
+3. Tasks and Datasets are two sidebar rows above Activity.
+4. Tasks lists Automan's own jobs only; outside agents' tasks stay in Activity.
+5. A verification code in a row goes through `phone_handoff`.
+6. **`phone_app { action: "clear" }` is public**: every agent may call it, and it asks the person every time, as uninstall does. The recorded public tool list (S1.1) changes in the commit that adds it, and only there; `docs/mcp.md` documents it.
+7. Per-row limits default to Ask Automan's; the job total is pre-filled as per-row cost × rows, editable.
+8. No Schedule for jobs in phase 4.
+9. Screenshots in a secret job without OCR: best effort, stated in Settings › Safety and on the grant card.
+10. **Datasets are an editable grid**, secret cells included: import, replace, rename, delete, change a column's kind, add and delete rows and columns, edit any cell. Lead's choices: a secret cell is edited in a masked field and its value is never drawn as text; Reveal shows it after Touch ID (or the platform's prompt), as the plan's eye does; an edit goes through the same sealed store as an import.
+11. A row's name is its first text column by default, with a Name field in the form to choose another column or "Row N".
 
 Checked against the code on `main` (`5e537fc3`): `internal/{agent,harness,transcript,llm,gateway,mcp,policy,secret,demo,history,driver}`, `ui/`, `cmd/automan/app.go`. The mockups [phase4-batch-task.html](mockups/phase4-batch-task.html) and [phase4-task-center.html](mockups/phase4-task-center.html) were read as HTML (they switch screens: new batch task, datasets, running, results; task center list, job, sub-task, new task). Nothing was run: this task is read-only.
 
