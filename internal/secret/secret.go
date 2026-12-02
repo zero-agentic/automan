@@ -8,6 +8,10 @@
 // authority Automan's traffic proxy signs with (TrafficCAKeyAccount). Those
 // are read without asking the person (Get): Automan sends the API keys to the
 // service the person chose, and the CA key never leaves Automan.
+//
+// The cells of a dataset's secret columns are sealed under a key saved
+// under DatasetKeyAccount, which only Reveal reads; a cell travels as a
+// Value, which formats as its mask.
 package secret
 
 import (
