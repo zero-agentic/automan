@@ -111,12 +111,12 @@ func TestLongOrchestratorConversationStaysBounded(t *testing.T) {
 	for _, c := range []struct {
 		provider string
 		report   int
-		peak     int // the most bytes a request may hold
+		peak     int // the most bytes a request may hold: the measured peak and a tenth
 	}{
-		{llm.Anthropic, 8 << 10, 400_000},
-		{llm.OpenAI, 8 << 10, 400_000},
-		{llm.Anthropic, 64 << 10, 500_000},
-		{llm.OpenAI, 64 << 10, 500_000},
+		{llm.Anthropic, 8 << 10, 340_000},
+		{llm.OpenAI, 8 << 10, 340_000},
+		{llm.Anthropic, 64 << 10, 400_000},
+		{llm.OpenAI, 64 << 10, 400_000},
 	} {
 		t.Run(fmt.Sprintf("%s %d KB", c.provider, c.report>>10), func(t *testing.T) {
 			srv, run := serveLongRun(t, c.provider, turns)

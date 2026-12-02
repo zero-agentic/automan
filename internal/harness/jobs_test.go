@@ -426,7 +426,7 @@ func TestRestartInterruptsAJob(t *testing.T) {
 			t.Errorf("row %d: %+v", row, l[row])
 		}
 	}
-	if l[1].Attempt != 2 && l[2].Attempt != 2 {
+	if l[1].Attempt != 2 || l[2].Attempt != 2 {
 		t.Errorf("the rows that were cut off did not run again as attempt 2: %+v", j.Subs)
 	}
 }
@@ -464,23 +464,26 @@ func TestJobsOnOtherPhonesRunBesideEachOther(t *testing.T) {
 func TestStartJobRefuses(t *testing.T) {
 	rig := newJobRig(t, 2)
 	set := rig.dataset("q1")
+	withAgent := func(name string) JobSpec { s := rig.spec(set, "p1"); s.Agent = name; return s }
 	tests := []struct {
 		name string
 		cfg  Config
 		spec JobSpec
 		want error
+		text string // what the error says, for one with no type
 	}{
-		{"a phone that is gone", Config{}, rig.spec(set, "p1", "nope"), ErrPhoneGone},
-		{"no model", Config{Service: llm.CustomOpenAI}, rig.spec(set, "p1"), ErrNoModel},
-		{"a spec that cannot start", Config{}, JobSpec{Phones: []string{"p1"}}, ErrNoSteps},
-		{"a dataset that is gone", Config{}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset},
-		{"an agent that is not there", Config{}, func() JobSpec { s := rig.spec(set, "p1"); s.Agent = "ghost"; return s }(), nil},
+		{"a phone that is gone", Config{}, rig.spec(set, "p1", "nope"), ErrPhoneGone, ""},
+		{"no model", Config{Service: llm.CustomOpenAI}, rig.spec(set, "p1"), ErrNoModel, ""},
+		{"a spec that cannot start", Config{}, JobSpec{Phones: []string{"p1"}}, ErrNoSteps, ""},
+		{"a dataset that is gone", Config{}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
+		{"an agent that is not there", Config{}, withAgent("ghost"), nil, `no agent named "ghost"`},
+		{"an agent that does no task on a phone", Config{}, withAgent(orchestratorName), ErrNoAgent, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := rig.r.StartJob(tc.cfg, tc.spec)
-			if err == nil || tc.want != nil && !errors.Is(err, tc.want) {
-				t.Errorf("error %v, want %v", err, tc.want)
+			if err == nil || tc.want != nil && !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.text) {
+				t.Errorf("error %v, want %v %q", err, tc.want, tc.text)
 			}
 		})
 	}
