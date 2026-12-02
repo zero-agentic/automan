@@ -58,6 +58,12 @@ func (f *fakePilot) Skills() *harness.Skills { return f.skills }
 
 func (f *fakePilot) Definitions() *harness.Definitions { return f.defs }
 
+func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {
+	r := harness.New(harness.Options{Skills: f.skills, Definitions: f.defs})
+	defer r.Close()
+	return r.WriteSkill(old, e)
+}
+
 func (f *fakePilot) Keep(device string, i int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

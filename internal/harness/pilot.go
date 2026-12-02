@@ -648,6 +648,18 @@ func (r *Runner) Memories() *Memories { return r.opt.Memories }
 // Skills returns the person's skills, nil when Automan keeps none.
 func (r *Runner) Skills() *Skills { return r.opt.Skills }
 
+// WriteSkill is Skills.Write, and a rename of a skill also renames it in the
+// agents that list it; the Runner holds both stores.
+func (r *Runner) WriteSkill(old string, e SkillEdit) error {
+	if err := r.opt.Skills.Write(old, e); err != nil {
+		return err
+	}
+	if old != "" && old != e.Name {
+		return r.opt.Definitions.RenameSkill(old, e.Name)
+	}
+	return nil
+}
+
 // Definitions returns the agents a task can run.
 func (r *Runner) Definitions() *Definitions { return r.opt.Definitions }
 

@@ -265,6 +265,106 @@ func TestDefinitionsWriteOld(t *testing.T) {
 	}
 }
 
+// agentsAndSkills returns a Runner over skills a and b and over agents that
+// list them in the ways that matter, with the agents' folder.
+func agentsAndSkills(t *testing.T) (*Runner, string) {
+	t.Helper()
+	skills, sdir := openSkills(t)
+	keep(t, sdir, "a", skillText("a", "A.", "", "a"), nil)
+	keep(t, sdir, "b", skillText("b", "B.", "", "b"), nil)
+	dir := t.TempDir()
+	defs := OpenDefinitions(dir)
+	for name, list := range map[string][]string{
+		"lists-a":    {"a", "b"},
+		"lists-only": {"a"},
+		"lists-b":    {"b"},
+		"lists-new":  {"c", "a"},
+		"lists-none": {},
+		"lists-all":  nil,
+	} {
+		if err := defs.Write("", Definition{Name: name, Description: "d", Body: "Be brief.", Skills: list}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A refused file that lists a is kept as it is.
+	writeFile(t, dir, "refused.md", defText("name: refused\ndescription: d\nskills: [a]\nbogus: 1\n", "Be brief."))
+	r := New(Options{Skills: skills, Definitions: defs})
+	t.Cleanup(r.Close)
+	return r, dir
+}
+
+func agentSkills(t *testing.T, r *Runner, name string) []string {
+	t.Helper()
+	d, ok := r.Definitions().Get(name)
+	if !ok {
+		t.Fatalf("no agent %s", name)
+	}
+	return d.Skills
+}
+
+// Renaming a skill renames it in the agents that list it and leaves the
+// other agents, and the refused file, as they were.
+func TestWriteSkillRenamesInAgents(t *testing.T) {
+	r, dir := agentsAndSkills(t)
+	refused, _ := os.ReadFile(filepath.Join(dir, "refused.md"))
+	if err := r.WriteSkill("a", edit("renamed", "A.", "a")); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string][]string{
+		"lists-a":    {"renamed", "b"},
+		"lists-only": {"renamed"},
+		"lists-b":    {"b"},
+		"lists-new":  {"c", "renamed"},
+		"lists-none": {},
+	} {
+		if got := agentSkills(t, r, name); !slices.Equal(got, want) || got == nil {
+			t.Errorf("%s skills = %#v, want %v", name, got, want)
+		}
+	}
+	if got := agentSkills(t, r, "lists-all"); got != nil {
+		t.Errorf("lists-all skills = %#v, want nil", got)
+	}
+	if now, _ := os.ReadFile(filepath.Join(dir, "refused.md")); string(now) != string(refused) {
+		t.Errorf("the refused file changed:\n%s", now)
+	}
+}
+
+// A skill renamed onto a name an agent already lists is listed once.
+func TestWriteSkillRenameOntoListedName(t *testing.T) {
+	r, _ := agentsAndSkills(t)
+	if err := r.WriteSkill("a", edit("c", "A.", "a")); err != nil {
+		t.Fatal(err)
+	}
+	if got := agentSkills(t, r, "lists-new"); !slices.Equal(got, []string{"c"}) {
+		t.Errorf("lists-new skills = %v, want [c]", got)
+	}
+}
+
+// A skill that cannot be renamed changes no agent, and editing a skill in
+// place does not touch them.
+func TestWriteSkillRefusedChangesNoAgent(t *testing.T) {
+	r, dir := agentsAndSkills(t)
+	read := func() map[string]string {
+		out := map[string]string{}
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			data, _ := os.ReadFile(filepath.Join(dir, e.Name()))
+			out[e.Name()] = string(data)
+		}
+		return out
+	}
+	before := read()
+	if err := r.WriteSkill("a", edit("b", "A.", "a")); !errors.Is(err, ErrSkillExists) {
+		t.Fatalf("onto a taken name: error = %v", err)
+	}
+	if err := r.WriteSkill("a", edit("a", "Edited.", "a")); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(read(), before) {
+		t.Error("an agent file changed")
+	}
+}
+
 // Delete takes a file List refused, by the name List gives: one with no
 // valid name, and one named as a built-in.
 func TestDefinitionsDeleteRefused(t *testing.T) {

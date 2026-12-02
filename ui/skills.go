@@ -334,7 +334,7 @@ func (a *app) saveSkill(store *harness.Skills) {
 	}
 	android, ios := skillApps(idList(f.apps), old)
 	name := strings.TrimSpace(f.name)
-	err := store.Write(f.old, harness.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
+	err := a.opt.Pilot.WriteSkill(f.old, harness.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
 		Android: android, IOS: ios, Body: f.body})
 	if err != nil {
 		f.err = locales.SettingsErrSave(err.Error())

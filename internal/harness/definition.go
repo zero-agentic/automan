@@ -223,11 +223,11 @@ func (d *Definitions) Write(old string, def Definition) error {
 			return err
 		}
 	}
-	head, err := yaml.Marshal(fileOf(def))
+	text, err := fileText(def)
 	if err != nil {
 		return err
 	}
-	if err := replaceFile(dest, []byte("---\n"+string(head)+"---\n"+def.Body+"\n")); err != nil {
+	if err := replaceFile(dest, text); err != nil {
 		return err
 	}
 	if from != "" && from != dest {
@@ -237,6 +237,42 @@ func (d *Definitions) Write(old string, def Definition) error {
 		}
 	}
 	return nil
+}
+
+// RenameSkill renames the skill old to name in every agent that lists it. A
+// refused file is left as it is; a file that cannot be written does not stop
+// the others, and the errors are joined.
+func (d *Definitions) RenameSkill(old, name string) error {
+	if d.dir == "" {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	defs, _ := d.List()
+	var errs []error
+	for _, def := range defs {
+		if def.Builtin || !slices.Contains(def.Skills, old) {
+			continue
+		}
+		var list []string
+		for _, s := range def.Skills {
+			if s == old {
+				s = name
+			}
+			if !slices.Contains(list, s) {
+				list = append(list, s)
+			}
+		}
+		def.Skills = list
+		text, err := fileText(def)
+		if err == nil {
+			err = replaceFile(def.Path, text)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("agent %s: %w", def.Name, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Delete removes a file of the person's agents: a definition, or a refused
@@ -277,6 +313,15 @@ type defFile struct {
 	Limits      *defLimits `yaml:"limits,omitempty"`
 	// A pointer, so that skills: [] (none) is told from no skills: (all).
 	Skills *[]string `yaml:"skills,omitempty"`
+}
+
+// fileText is the file of a definition: its header and its prompt.
+func fileText(def Definition) ([]byte, error) {
+	head, err := yaml.Marshal(fileOf(def))
+	if err != nil {
+		return nil, err
+	}
+	return []byte("---\n" + string(head) + "---\n" + def.Body + "\n"), nil
 }
 
 // defLimits is limits: inherit, or the mapping.

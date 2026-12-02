@@ -160,6 +160,9 @@ type Pilot interface {
 	// the runner keeps none).
 	Skills() *harness.Skills
 	Definitions() *harness.Definitions
+	// WriteSkill is Skills().Write, which also renames a skill in the
+	// agents that list it.
+	WriteSkill(old string, e harness.SkillEdit) error
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as

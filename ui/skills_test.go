@@ -178,6 +178,12 @@ func TestSkillEdit(t *testing.T) {
 		Android: []string{"com.a"}, IOS: []string{"com.i"}}); err != nil {
 		t.Fatal(err)
 	}
+	writeDef(t, fp, "careful", "Careful")
+	d, _ := fp.defs.Get("careful")
+	d.Skills = []string{"demo"}
+	if err := fp.defs.Write("careful", d); err != nil {
+		t.Fatal(err)
+	}
 	reread(ta, tt)
 	press(t, tt, locales.SettingsEdit())
 	if f := ta.skills.form; f.old != "demo" || f.apps != "com.a, com.i" || f.body != "body" {
@@ -190,6 +196,9 @@ func TestSkillEdit(t *testing.T) {
 	if len(list) != 1 || list[0].Name != "demo-two" ||
 		!slices.Equal(list[0].Android, []string{"com.a", "com.n"}) || !slices.Equal(list[0].IOS, []string{"com.i", "com.n"}) {
 		t.Fatalf("after Edit: %+v", list)
+	}
+	if d, _ := fp.defs.Get("careful"); !slices.Equal(d.Skills, []string{"demo-two"}) {
+		t.Errorf("the agent lists %v after the rename", d.Skills)
 	}
 }
 
