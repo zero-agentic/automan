@@ -1,0 +1,421 @@
+package harness
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/transcript"
+)
+
+// operator is the built-in operator.
+func operator(t *testing.T) Definition {
+	t.Helper()
+	d, ok := OpenDefinitions("").Get(operatorName)
+	if !ok {
+		t.Fatal("no built-in operator")
+	}
+	return d
+}
+
+// defText is a definition's file with the header head and the body.
+func defText(head, body string) string { return "---\n" + head + "---\n" + body + "\n" }
+
+func writeFile(t *testing.T, dir, name, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A file that asks for what Automan never grants, or is not a definition, is
+// refused with a reason a person can act on.
+func TestParseDefinitionRefuses(t *testing.T) {
+	const ok = "name: mine\ndescription: Does it my way.\n"
+	for _, c := range []struct{ name, file, head, body, want string }{
+		{"phone_connect by name", "mine.md", ok + "tools: [phone_tap, phone_connect]\n", "", "never gives phone_connect"},
+		{"phone_release by name", "mine.md", ok + "tools: [phone_release]\n", "", "never gives phone_release"},
+		{"a task tool by name", "mine.md", ok + "tools: [phone_task_run]\n", "", "never gives phone_task_run"},
+		{"a tool that exists nowhere", "mine.md", ok + "tools: [phone_tapp]\n", "", `no tool named "phone_tapp"`},
+		{"a removal that names nothing", "mine.md", ok + "tools: [phone_*, -phone_tapp]\n", "", `no tool named "phone_tapp"`},
+		{"a broken pattern", "mine.md", ok + "tools: ['phone_[']\n", "", "not a pattern"},
+		{"a field Automan does not know", "mine.md", ok + "rules: off\n", "", `unknown field "rules"`},
+		{"a name with capitals", "Mine.md", "name: Mine\ndescription: d\n", "", `name "Mine"`},
+		{"a doubled hyphen", "my--agent.md", "name: my--agent\ndescription: d\n", "", "doubled hyphen"},
+		{"a name that is not the file's", "other.md", ok, "", "not the file's name"},
+		{"a built-in's name", "operator.md", "name: operator\ndescription: d\n", "", "built in"},
+		{"the orchestrator", "mine.md", ok + "kind: orchestrator\n", "", "not available yet"},
+		{"another kind", "mine.md", ok + "kind: pirate\n", "", "only operator"},
+		{"no description", "mine.md", "name: mine\n", "", "no description"},
+		{"a long description", "mine.md", "name: mine\ndescription: " + strings.Repeat("x", 301) + "\n", "", "300 at most"},
+		{"no prompt", "mine.md", ok, " ", "no prompt"},
+		{"a long prompt", "mine.md", ok, strings.Repeat("x", 8001), "8000 at most"},
+		{"the rules twice", "mine.md", ok, "{{rules}} and {{rules}}", "more than once"},
+		{"steps over the limit", "mine.md", ok + "limits: {steps: 501}\n", "", "steps"},
+		{"minutes over the limit", "mine.md", ok + "limits: {minutes: 241}\n", "", "minutes"},
+		{"cost over the limit", "mine.md", ok + "limits: {cost: 50.5}\n", "", "cost"},
+		{"a limit Automan does not know", "mine.md", ok + "limits: {hours: 2}\n", "", `unknown field "hours"`},
+	} {
+		body := c.body
+		if body == "" {
+			body = "Be brief."
+		}
+		_, err := ParseDefinition(c.file, []byte(defText(c.head, body)), false)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error %v, want one with %q", c.name, err, c.want)
+		}
+	}
+}
+
+// What a definition may say is read as written: patterns, limits, the
+// skills it has (none, which is not all), and "inherit".
+func TestParseDefinition(t *testing.T) {
+	text := defText(`name: quick-look
+description: Looks and reports.
+tools: [phone_*, -phone_app, remember]
+model: claude-sonnet-5-5
+limits: {steps: 12, minutes: 5, cost: 0.5}
+skills: []
+`, "\nLook.\n\n")
+	got, err := ParseDefinition("/data/agents/quick-look.md", []byte(text), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Definition{Name: "quick-look", Description: "Looks and reports.", Kind: KindOperator,
+		Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5,
+		Skills: []string{}, Body: "Look.", Path: "/data/agents/quick-look.md"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+
+	text = defText("name: plain\ndescription: d\nmodel: inherit\nlimits: inherit\n", "Be brief.")
+	got, err = ParseDefinition("plain.md", []byte(text), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "" || got.Steps != 0 || got.Minutes != 0 || got.Cost != 0 || got.Skills != nil {
+		t.Errorf("inherit and no skills: %+v", got)
+	}
+}
+
+// The folder's list: the built-in first, the person's by name, and each
+// file that was refused with why; what is not a definition file is left
+// alone.
+func TestDefinitionsList(t *testing.T) {
+	dir := t.TempDir()
+	good := func(name string) string { return defText("name: "+name+"\ndescription: d\n", "Be brief.") }
+	writeFile(t, dir, "zebra.md", good("zebra"))
+	writeFile(t, dir, "apple.md", good("apple"))
+	writeFile(t, dir, "bad.md", defText("name: bad\ndescription: d\nrules: off\n", "Be brief."))
+	writeFile(t, dir, "ghost.md", good("other"))
+	writeFile(t, dir, "notes.txt", "not a definition")
+	writeFile(t, dir, ".hidden.md", good("hidden"))
+	if err := os.Mkdir(filepath.Join(dir, "sub.md"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	defs, problems := OpenDefinitions(dir).List()
+	var names []string
+	for _, d := range defs {
+		names = append(names, d.Name)
+	}
+	if strings.Join(names, " ") != "operator apple zebra" || !defs[0].Builtin || defs[1].Builtin || defs[1].Path != filepath.Join(dir, "apple.md") {
+		t.Errorf("definitions %v: %+v", names, defs)
+	}
+	got := map[string]string{}
+	for _, p := range problems {
+		got[p.File] = p.Err.Error()
+	}
+	if len(got) != 2 || got["bad.md"] != `unknown field "rules"` || !strings.Contains(got["ghost.md"], "not the file's name") {
+		t.Errorf("problems %v", got)
+	}
+
+	// No folder, or none yet: the built-ins, and nothing to report.
+	for _, d := range []string{"", filepath.Join(dir, "none")} {
+		defs, problems := OpenDefinitions(d).List()
+		if len(defs) != 1 || defs[0].Name != operatorName || len(problems) != 0 {
+			t.Errorf("%q: %v, %v", d, defs, problems)
+		}
+	}
+}
+
+func TestDefinitionsWriteAndDelete(t *testing.T) {
+	dir := t.TempDir()
+	d := OpenDefinitions(filepath.Join(dir, "agents"))
+	def := Definition{Name: "quick-look", Description: "Looks: and reports.", Tools: []string{"phone_*", "-phone_app", "remember"},
+		Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5, Skills: []string{}, Body: "Look.\n\n---\nThen stop."}
+	if err := d.Write(def); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "agents", "quick-look.md")
+	if fi, err := os.Stat(file); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("file: %v, %v", fi, err)
+	}
+	if es, _ := os.ReadDir(filepath.Join(dir, "agents")); len(es) != 1 {
+		t.Errorf("the folder holds %d files, want the one", len(es))
+	}
+	got, ok := d.Get("quick-look")
+	def.Kind, def.Path = KindOperator, file
+	if !ok || !reflect.DeepEqual(got, def) {
+		t.Errorf("read back %+v, wrote %+v", got, def)
+	}
+	// Writing it again replaces it.
+	def.Description = "Looks."
+	if err := d.Write(def); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := d.Get("quick-look"); got.Description != "Looks." {
+		t.Errorf("description %q after the second write", got.Description)
+	}
+	if err := d.Delete("quick-look"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.Get("quick-look"); ok {
+		t.Error("still there after Delete")
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("file after Delete: %v", err)
+	}
+}
+
+// Write judges a definition as reading its file would, and writes nothing
+// it refuses; Delete leaves the built-ins and anything outside the folder.
+func TestDefinitionsRefusals(t *testing.T) {
+	dir := t.TempDir()
+	d := OpenDefinitions(dir)
+	ok := Definition{Name: "mine", Description: "d", Body: "Be brief."}
+	for _, c := range []struct {
+		name string
+		edit func(*Definition)
+		want string
+	}{
+		{"a built-in's name", func(d *Definition) { d.Name = "operator" }, "built in"},
+		{"a built-in's name marked as one", func(d *Definition) { d.Name, d.Builtin = "operator", true }, "built in"},
+		{"a tool never granted", func(d *Definition) { d.Tools = []string{"phone_release"} }, "never gives"},
+		{"the orchestrator", func(d *Definition) { d.Kind = "orchestrator" }, "not available yet"},
+		{"a name that leaves the folder", func(d *Definition) { d.Name = "../mine" }, "name"},
+	} {
+		def := ok
+		c.edit(&def)
+		if err := d.Write(def); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("Write, %s: %v, want one with %q", c.name, err, c.want)
+		}
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 0 {
+		t.Errorf("a refused Write left %d files", len(es))
+	}
+	if err := OpenDefinitions("").Write(ok); err == nil {
+		t.Error("Write without a folder")
+	}
+	for _, name := range []string{"operator", "missing", "../operator"} {
+		if err := d.Delete(name); err == nil {
+			t.Errorf("Delete(%q) succeeded", name)
+		}
+	}
+}
+
+// server is the tools the MCP server offers, as a task lists them.
+func server(t *testing.T) []llm.Tool {
+	t.Helper()
+	var out []llm.Tool
+	for _, n := range mcp.ToolNames() {
+		out = append(out, llm.Tool{Name: n})
+	}
+	return out
+}
+
+func toolNames(ts []llm.Tool) []string {
+	var out []string
+	for _, t := range ts {
+		out = append(out, t.Name)
+	}
+	return out
+}
+
+// What a definition's patterns give a task: the forbidden set never,
+// whatever they say, finish always and last, remember when the task uses
+// notes and the file asks for it, and phone_handoff not when nobody watches.
+func TestDefinitionTools(t *testing.T) {
+	unattended := &Scheduled{Unattended: true}
+	for _, c := range []struct {
+		name    string
+		tools   []string
+		memory  bool
+		sch     *Scheduled
+		has     []string
+		lacks   []string
+		exactly []string
+	}{
+		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff"}, lacks: []string{rememberName}},
+		{name: "* with notes", tools: []string{"*"}, memory: true, has: []string{"phone_tap", rememberName}},
+		{name: "* without notes", tools: []string{"*"}, has: []string{"phone_tap"}, lacks: []string{rememberName}},
+		{name: "notes the file does not ask for", tools: []string{"phone_*"}, memory: true, lacks: []string{rememberName}},
+		{name: "a removal", tools: []string{"phone_*", "-phone_app", "-phone_logs"}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_logs"}},
+		{name: "a removal first does nothing", tools: []string{"-phone_app", "phone_*"}, has: []string{"phone_app"}},
+		{name: "unattended", tools: []string{"phone_*"}, sch: unattended, has: []string{"phone_request_approval"}, lacks: []string{"phone_handoff"}},
+		{name: "unattended by name", tools: []string{"phone_handoff", "phone_tap"}, sch: unattended, exactly: []string{"phone_tap", finishName}},
+		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", finishName}},
+		{name: "none", exactly: []string{finishName}},
+	} {
+		got := toolNames(Definition{Tools: c.tools}.tools(server(t), c.sch, c.memory))
+		for n := range forbidden {
+			if slices.Contains(got, n) {
+				t.Errorf("%s: %s offered", c.name, n)
+			}
+		}
+		if got[len(got)-1] != finishName || slices.Index(got, finishName) != len(got)-1 {
+			t.Errorf("%s: finish is not last, once: %v", c.name, got)
+		}
+		for _, n := range c.has {
+			if !slices.Contains(got, n) {
+				t.Errorf("%s: no %s in %v", c.name, n, got)
+			}
+		}
+		for _, n := range c.lacks {
+			if slices.Contains(got, n) {
+				t.Errorf("%s: %s in %v", c.name, n, got)
+			}
+		}
+		if c.exactly != nil && !slices.Equal(got, c.exactly) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.exactly)
+		}
+	}
+	// remember goes just before finish, after the phone's tools.
+	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, true))
+	if n := len(got); got[n-2] != rememberName || got[n-1] != finishName {
+		t.Errorf("order %v", got)
+	}
+}
+
+// Automan's rules are in every prompt: where the body puts them, or before
+// the body when it does not.
+func TestSystemPromptRules(t *testing.T) {
+	cfg := Config{MaxSteps: 7}
+	inside := Definition{Body: "Intro.\n\nRules:\n{{rules}}\n- Mine.\n\nStay within {{steps}} steps."}
+	want := "Intro.\n\nRules:\n" + rules + "\n- Mine.\n\nStay within 7 steps."
+	if got := systemPrompt(inside, cfg, false, nil); got != want {
+		t.Errorf("rules inside the body:\n%s\nwant:\n%s", got, want)
+	}
+	before := Definition{Body: "Be brief."}
+	want = "Automan's rules:\n" + rules + "\n\nBe brief."
+	if got := systemPrompt(before, cfg, false, nil); got != want {
+		t.Errorf("rules before the body:\n%s\nwant:\n%s", got, want)
+	}
+	// What follows, in order: the notes, then the schedule's rules.
+	got := systemPrompt(before, cfg, true, &Scheduled{Unattended: true})
+	i, j, k := strings.Index(got, "Be brief."), strings.Index(got, "\n\nNotes:\n"), strings.Index(got, "This task was scheduled")
+	if i < 0 || j < i || k < j {
+		t.Errorf("order of body, notes and schedule: %d %d %d", i, j, k)
+	}
+}
+
+func TestAPersonsDefinitionRunsATask(t *testing.T) {
+	defs := OpenDefinitions(t.TempDir())
+	err := defs.Write(Definition{Name: "quick-look", Description: "Looks.", Tools: []string{"phone_observe"},
+		Model: "claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Definitions = dir, defs })
+	h.api.turns = []turn{finishes("Looked.")}
+	st := h.run(t, Config{Agent: "quick-look"}, "Look at the screen")
+	if st.End != Done || st.Config.MaxSteps != 7 || st.Config.Model != "claude-sonnet-5-5" {
+		t.Fatalf("status: %+v", st)
+	}
+	reqs := h.api.requests()
+	if len(reqs) != 1 || reqs[0].body["model"] != "claude-sonnet-5-5" {
+		t.Fatalf("requests: %v", reqs)
+	}
+	got := describeOperator(t, reqs[0].raw)
+	for _, want := range []string{"You only look. Stay within 7 steps.", "Automan's rules:\n" + rules, "=== tool names\nphone_observe\nfinish\n\n=== tool finish"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "You are Automan, operating") {
+		t.Errorf("the operator's prompt in\n%s", got)
+	}
+	h2 := onlyTranscript(t, dir).Header
+	if h2.Agent != "quick-look" || h2.Model.Name != "claude-sonnet-5-5" || h2.Limits.Steps != 7 {
+		t.Errorf("header: %+v", h2)
+	}
+}
+
+// A task that names a definition that is gone or refused does not start its
+// model: it ends as an error with the reason.
+func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
+	h := newHarnessWith(t, func(o *Options) { o.Definitions = OpenDefinitions(dir) })
+	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`} {
+		st := h.run(t, Config{Agent: agent}, "Look at the screen")
+		if st.End != Error || !strings.Contains(st.Summary, want) {
+			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
+		}
+	}
+	if n := len(h.api.requests()); n != 0 {
+		t.Errorf("%d requests", n)
+	}
+}
+
+// An agent's task (phone_task_run) runs the built-in operator, whatever
+// agent Ask Automan's settings name.
+func TestStartForRunsTheBuiltInOperator(t *testing.T) {
+	defs := OpenDefinitions(t.TempDir())
+	if err := defs.Write(Definition{Name: "quick-look", Description: "Looks.", Body: "You only look."}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Definitions = dir, defs },
+		func(o *gateway.Options) { o.TrustNewAgents = true })
+	h.api.turns = []turn{finishes("Looked.")}
+	if _, err := h.r.StartFor(Config{Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.End != Done || st.Config.Agent != "" {
+		t.Fatalf("status: %+v", st)
+	}
+	if got := describeOperator(t, h.api.requests()[0].raw); !strings.Contains(got, "You are Automan, operating") || strings.Contains(got, "You only look.") {
+		t.Errorf("not the operator's prompt:\n%s", got)
+	}
+	if a := onlyTranscript(t, dir).Header.Agent; a != operatorName {
+		t.Errorf("header agent %q", a)
+	}
+}
+
+// A restart restores a task cut off for any operator definition that is
+// still there, and leaves one whose definition is gone or refused.
+func TestRestoreSkipsAMissingDefinition(t *testing.T) {
+	defs := t.TempDir()
+	writeFile(t, defs, "mine.md", defText("name: mine\ndescription: d\n", "Be brief."))
+	writeFile(t, defs, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
+	dir := t.TempDir()
+	for agent, device := range map[string]string{operatorName: "a", "mine": "b", "gone": "c", "broken": "d"} {
+		tr, err := transcript.Create(dir, transcript.Header{Agent: agent, Device: device, Task: "t_" + device, Words: device,
+			Created: time.Now().Add(-time.Hour), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr.Close()
+	}
+	r := New(Options{TranscriptDir: dir, Tasks: &fakeTasks{}, Definitions: OpenDefinitions(defs)})
+	t.Cleanup(r.Close)
+	got := map[string]string{}
+	for _, device := range []string{"a", "b", "c", "d"} {
+		if st, ok := r.Status(device); ok {
+			got[device] = st.Config.Agent
+		}
+	}
+	if len(got) != 2 || got["a"] != operatorName || got["b"] != "mine" {
+		t.Errorf("restored %v, want a (operator) and b (mine)", got)
+	}
+}

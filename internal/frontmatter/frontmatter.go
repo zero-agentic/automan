@@ -5,7 +5,10 @@ package frontmatter
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
+	"regexp"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -34,7 +37,26 @@ func Decode(head []byte, v any, strict bool) error {
 		if errors.Is(err, io.EOF) {
 			return errors.New("the front matter is empty")
 		}
-		return err
+		return readable(err)
 	}
 	return nil
+}
+
+var unknownField = regexp.MustCompile(`^(?:line \d+: )?field (.*) not found in type `)
+
+// readable words the library's type errors for a person: a key the file
+// should not have is named without the Go type it was looked up in.
+func readable(err error) error {
+	var te *yaml.TypeError
+	if !errors.As(err, &te) {
+		return err
+	}
+	msgs := make([]string, len(te.Errors))
+	for i, m := range te.Errors {
+		if f := unknownField.FindStringSubmatch(m); f != nil {
+			m = fmt.Sprintf("unknown field %q", f[1])
+		}
+		msgs[i] = m
+	}
+	return errors.New(strings.Join(msgs, "; "))
 }

@@ -1,0 +1,432 @@
+package harness
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/zero-agentic/automan/internal/frontmatter"
+	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/mcp"
+)
+
+// A definition is an agent's file: the Markdown of agents/<name>.md in the
+// data folder, which the person writes in Settings or by hand, or one of
+// Automan's own (agents/ here). Its header says which tools the agent has
+// and with what limits; its body is the system prompt. Automan's rules, the
+// tools a task cannot go without and the schedule's rules are added to what
+// the file says (systemPrompt, Definition.tools); what Automan never grants
+// is refused (check).
+
+//go:embed agents/*.md
+var builtinFiles embed.FS
+
+// The words of a body that Automan fills in.
+const (
+	rulesMark = "{{rules}}"
+	stepsMark = "{{steps}}"
+)
+
+// What a definition may ask for.
+const (
+	maxDescription = 300
+	maxBody        = 8000
+	maxSteps       = 500
+	maxMinutes     = 240
+	maxCost        = 50.0
+)
+
+// Kind is what a definition does.
+type Kind string
+
+// KindOperator does one task on one phone. The orchestrator, which hands
+// tasks to operators, comes with batch tasks.
+const KindOperator Kind = "operator"
+
+// Definition is an agent: how a task is done, as a file says it.
+type Definition struct {
+	Name        string
+	Description string
+	Kind        Kind
+	// Tools are the patterns of the file: names, with * and ? globs, and
+	// -name to take out what an earlier one put in.
+	Tools []string
+	// Model is a model of the person's service; empty is the person's own.
+	Model string
+	// Steps, Minutes and Cost are the limits; 0 keeps the person's own.
+	Steps, Minutes int
+	Cost           float64
+	// Skills are the person's skills the agent has; nil is all of them.
+	Skills []string
+	// Body is the system prompt, which may hold the words {{rules}} and
+	// {{steps}}.
+	Body    string
+	Builtin bool
+	// Path is the person's file; empty for a built-in.
+	Path string
+}
+
+// DefProblem is a person's file that was refused, and why.
+type DefProblem struct {
+	File string
+	Err  error
+}
+
+// Definitions are the agents a task can run: Automan's own and the person's.
+type Definitions struct {
+	dir string
+}
+
+// OpenDefinitions returns the definitions of a folder; "" has the built-ins
+// only. The folder is read on each call, so the person's edits show at once.
+func OpenDefinitions(dir string) *Definitions { return &Definitions{dir: dir} }
+
+// builtins are the definitions that come with Automan, by name. They are
+// never refused: a test parses them all.
+var builtins = sync.OnceValue(func() []Definition {
+	entries, err := builtinFiles.ReadDir("agents")
+	if err != nil {
+		panic("harness: " + err.Error())
+	}
+	var out []Definition
+	for _, e := range entries {
+		data, err := builtinFiles.ReadFile("agents/" + e.Name())
+		if err == nil {
+			var d Definition
+			if d, err = ParseDefinition(e.Name(), data, true); err == nil {
+				out = append(out, d)
+			}
+		}
+		if err != nil {
+			panic(fmt.Sprintf("harness: built-in agent %s: %v", e.Name(), err))
+		}
+	}
+	return out
+})
+
+// isBuiltin reports whether a built-in has the name: its file is named so.
+func isBuiltin(name string) bool {
+	_, err := fs.Stat(builtinFiles, "agents/"+name+".md")
+	return err == nil
+}
+
+// List returns the definitions, the built-ins first, then the person's by
+// name, and the person's files that were refused.
+func (d *Definitions) List() (defs []Definition, problems []DefProblem) {
+	defs = slices.Clone(builtins())
+	if d.dir == "" {
+		return defs, nil
+	}
+	entries, err := os.ReadDir(d.dir)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			problems = append(problems, DefProblem{File: d.dir, Err: err})
+		}
+		return defs, problems
+	}
+	first := len(defs)
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".md") || strings.HasPrefix(name, ".") {
+			continue
+		}
+		file := filepath.Join(d.dir, name)
+		def, err := readDefinition(file)
+		if err != nil {
+			problems = append(problems, DefProblem{File: name, Err: err})
+			continue
+		}
+		defs = append(defs, def)
+	}
+	slices.SortFunc(defs[first:], func(a, b Definition) int { return strings.Compare(a.Name, b.Name) })
+	return defs, problems
+}
+
+func readDefinition(file string) (Definition, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return Definition{}, err
+	}
+	return ParseDefinition(file, data, false)
+}
+
+// Get returns the definition with the name; false when there is none or the
+// person's file was refused.
+func (d *Definitions) Get(name string) (Definition, bool) {
+	def, err := d.load(name)
+	return def, err == nil
+}
+
+// load is Get with the reason; the empty name is the built-in operator.
+func (d *Definitions) load(name string) (Definition, error) {
+	if name == "" {
+		name = operatorName
+	}
+	if i := slices.IndexFunc(builtins(), func(b Definition) bool { return b.Name == name }); i >= 0 {
+		return builtins()[i], nil
+	}
+	if d.dir == "" || !namePattern.MatchString(name) {
+		return Definition{}, fmt.Errorf("no agent named %q", name)
+	}
+	def, err := readDefinition(filepath.Join(d.dir, name+".md"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Definition{}, fmt.Errorf("no agent named %q", name)
+	}
+	return def, err
+}
+
+// Write checks def as ParseDefinition checks a file, and saves it as the
+// person's <name>.md. A built-in's name is refused. A rename is Write of the
+// new name, then Delete of the old.
+func (d *Definitions) Write(def Definition) error {
+	def.Builtin = false
+	def, err := check(def)
+	if err != nil {
+		return err
+	}
+	if d.dir == "" {
+		return errors.New("no folder to keep agents in")
+	}
+	head, err := yaml.Marshal(fileOf(def))
+	if err != nil {
+		return err
+	}
+	return replaceFile(filepath.Join(d.dir, def.Name+".md"), []byte("---\n"+string(head)+"---\n"+def.Body+"\n"))
+}
+
+// Delete removes the person's definition with the name.
+func (d *Definitions) Delete(name string) error {
+	switch {
+	case isBuiltin(name):
+		return fmt.Errorf("%q is built in", name)
+	case d.dir == "" || !namePattern.MatchString(name):
+		return fmt.Errorf("no agent named %q", name)
+	}
+	err := os.Remove(filepath.Join(d.dir, name+".md"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("no agent named %q", name)
+	}
+	return err
+}
+
+// defFile is the header of a definition's file.
+type defFile struct {
+	Name        string     `yaml:"name"`
+	Kind        string     `yaml:"kind,omitempty"`
+	Description string     `yaml:"description"`
+	Tools       []string   `yaml:"tools,omitempty"`
+	Model       string     `yaml:"model,omitempty"`
+	Limits      *defLimits `yaml:"limits,omitempty"`
+	// A pointer, so that skills: [] (none) is told from no skills: (all).
+	Skills *[]string `yaml:"skills,omitempty"`
+}
+
+// defLimits is limits: inherit, or the mapping.
+type defLimits struct {
+	Steps   int     `yaml:"steps,omitempty"`
+	Minutes int     `yaml:"minutes,omitempty"`
+	Cost    float64 `yaml:"cost,omitempty"`
+}
+
+func (l *defLimits) UnmarshalYAML(n *yaml.Node) error {
+	switch {
+	case n.Kind == yaml.ScalarNode && n.Value == "inherit":
+		*l = defLimits{}
+		return nil
+	case n.Kind != yaml.MappingNode:
+		return errors.New("limits: want inherit, or steps, minutes and cost")
+	}
+	// A node decodes loosely, so the keys are checked here.
+	for i := 0; i < len(n.Content); i += 2 {
+		if k := n.Content[i].Value; k != "steps" && k != "minutes" && k != "cost" {
+			return fmt.Errorf("limits: unknown field %q", k)
+		}
+	}
+	type plain defLimits
+	return n.Decode((*plain)(l))
+}
+
+func fileOf(d Definition) defFile {
+	f := defFile{Name: d.Name, Kind: string(d.Kind), Description: d.Description, Tools: d.Tools, Model: d.Model}
+	if d.Steps != 0 || d.Minutes != 0 || d.Cost != 0 {
+		f.Limits = &defLimits{Steps: d.Steps, Minutes: d.Minutes, Cost: d.Cost}
+	}
+	if d.Skills != nil {
+		f.Skills = &d.Skills
+	}
+	return f
+}
+
+// ParseDefinition reads a definition from the bytes of a file, named
+// <name>.md, and refuses it when it asks for what Automan never grants. A
+// built-in is Automan's own and may be named what a person's may not.
+func ParseDefinition(file string, data []byte, builtin bool) (Definition, error) {
+	head, body, err := frontmatter.Split(data)
+	if err != nil {
+		return Definition{}, err
+	}
+	var f defFile
+	if err := frontmatter.Decode(head, &f, true); err != nil {
+		return Definition{}, err
+	}
+	def := Definition{Name: f.Name, Kind: Kind(f.Kind), Description: f.Description, Tools: f.Tools, Model: f.Model,
+		Body: string(body), Builtin: builtin}
+	if f.Limits != nil {
+		def.Steps, def.Minutes, def.Cost = f.Limits.Steps, f.Limits.Minutes, f.Limits.Cost
+	}
+	if f.Skills != nil {
+		def.Skills = slices.Clone(*f.Skills)
+	}
+	if def, err = check(def); err != nil {
+		return Definition{}, err
+	}
+	if want := strings.TrimSuffix(filepath.Base(file), ".md"); def.Name != want {
+		return Definition{}, fmt.Errorf("name %q is not the file's name %q", def.Name, want)
+	}
+	if !builtin {
+		def.Path = file
+	}
+	return def, nil
+}
+
+// namePattern is a name's letters: lowercase, digits and single hyphens.
+var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// check is where a definition is judged, whether it was read from a file or
+// written in Settings. It returns the definition tidied (trimmed, "inherit"
+// as empty, the kind as the operator when it says none), or why it is
+// refused.
+func check(d Definition) (Definition, error) {
+	d.Name, d.Description = strings.TrimSpace(d.Name), strings.TrimSpace(d.Description)
+	d.Model, d.Body = strings.TrimSpace(d.Model), strings.TrimSpace(d.Body)
+	switch {
+	case len(d.Name) > 64 || !namePattern.MatchString(d.Name):
+		return d, fmt.Errorf("name %q: lowercase letters, digits and hyphens, 64 at most, no leading, trailing or doubled hyphen", d.Name)
+	case !d.Builtin && isBuiltin(d.Name):
+		return d, fmt.Errorf("name %q is built in", d.Name)
+	}
+	switch d.Kind {
+	case "":
+		d.Kind = KindOperator
+	case KindOperator:
+	case "orchestrator":
+		return d, errors.New("kind orchestrator is not available yet")
+	default:
+		return d, fmt.Errorf("kind %q: only operator", d.Kind)
+	}
+	switch n := utf8.RuneCountInString(d.Description); {
+	case n == 0:
+		return d, errors.New("no description")
+	case n > maxDescription:
+		return d, fmt.Errorf("description has %d characters, %d at most", n, maxDescription)
+	}
+	switch n := utf8.RuneCountInString(d.Body); {
+	case n == 0:
+		return d, errors.New("no prompt")
+	case n > maxBody:
+		return d, fmt.Errorf("the prompt has %d characters, %d at most", n, maxBody)
+	case strings.Count(d.Body, rulesMark) > 1:
+		return d, fmt.Errorf("the prompt has %s more than once", rulesMark)
+	}
+	d.Tools = slices.Clone(d.Tools)
+	for i, p := range d.Tools {
+		d.Tools[i] = strings.TrimSpace(p)
+		if err := checkTool(d.Tools[i]); err != nil {
+			return d, err
+		}
+	}
+	if d.Model == "inherit" {
+		d.Model = ""
+	}
+	switch {
+	case d.Steps < 0 || d.Steps > maxSteps:
+		return d, fmt.Errorf("steps: 1 to %d", maxSteps)
+	case d.Minutes < 0 || d.Minutes > maxMinutes:
+		return d, fmt.Errorf("minutes: 1 to %d", maxMinutes)
+	case !(d.Cost >= 0 && d.Cost <= maxCost): // also true for NaN
+		return d, fmt.Errorf("cost: up to US$%.0f", maxCost)
+	}
+	return d, nil
+}
+
+// checkTool refuses a pattern of a definition's tools that names what
+// Automan never grants, or a tool that exists nowhere. A glob never matches
+// what is never granted: the task leaves it out (Definition.tools).
+func checkTool(p string) error {
+	name := strings.TrimPrefix(p, "-")
+	if name == "" {
+		return errors.New("tools: an empty entry")
+	}
+	if _, err := path.Match(name, ""); err != nil {
+		return fmt.Errorf("tools: %q is not a pattern", p)
+	}
+	switch {
+	case strings.ContainsAny(name, `*?[\`):
+		return nil
+	case forbidden[name] && !strings.HasPrefix(p, "-"):
+		return fmt.Errorf("tools: Automan never gives %s to a task", name)
+	case name != rememberName && name != finishName && !slices.Contains(mcp.ToolNames(), name):
+		return fmt.Errorf("tools: no tool named %q", name)
+	}
+	return nil
+}
+
+// tools are the tools a task of d has, from those the MCP server offers (in
+// its order): what the patterns pick, less what Automan never grants
+// (forbiddenFor); then remember when the task uses notes and d picked it;
+// finish, which every task needs, last.
+func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.Tool {
+	names := make([]string, 0, len(server)+2)
+	for _, t := range server {
+		names = append(names, t.Name)
+	}
+	names = append(names, rememberName, finishName)
+	picked := map[string]bool{}
+	for _, p := range d.Tools {
+		name, drop := strings.CutPrefix(p, "-")
+		for _, n := range names {
+			if ok, _ := path.Match(name, n); ok {
+				picked[n] = !drop
+			}
+		}
+	}
+	var out []llm.Tool
+	for _, t := range server {
+		if picked[t.Name] && !forbiddenFor(sch, t.Name) {
+			out = append(out, t)
+		}
+	}
+	if memory && picked[rememberName] {
+		out = append(out, rememberTool)
+	}
+	return append(out, finishFor(sch))
+}
+
+// apply is cfg with the model and limits d sets, for a task that starts.
+func (d Definition) apply(cfg Config) Config {
+	if d.Model != "" {
+		cfg.Model = d.Model
+	}
+	if d.Steps > 0 {
+		cfg.MaxSteps = d.Steps
+	}
+	if d.Minutes > 0 {
+		cfg.MaxTime = time.Duration(d.Minutes) * time.Minute
+	}
+	if d.Cost > 0 {
+		cfg.MaxCost = d.Cost
+	}
+	return cfg
+}

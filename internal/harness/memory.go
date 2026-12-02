@@ -246,8 +246,7 @@ func (m *Memories) changedLocked() {
 	}
 }
 
-// saveLocked writes the file through a temporary one, readable by the
-// person alone.
+// saveLocked writes the file.
 func (m *Memories) saveLocked() error {
 	if m.path == "" {
 		return nil
@@ -256,10 +255,16 @@ func (m *Memories) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(m.path), 0o700); err != nil {
+	return replaceFile(m.path, data)
+}
+
+// replaceFile writes a file through a temporary one, readable by the person
+// alone, so that it is whole or not changed.
+func replaceFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(m.path), ".memory-*.json")
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -275,7 +280,7 @@ func (m *Memories) saveLocked() error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), m.path)
+	return os.Rename(tmp.Name(), path)
 }
 
 // newMemoryID returns a note's ID.

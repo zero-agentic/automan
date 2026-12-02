@@ -684,8 +684,8 @@ func TestGuideOnce(t *testing.T) {
 // in English, 1 to 2 in Chinese). The limits keep each one small.
 func TestPromptCost(t *testing.T) {
 	cfg := Config{}.Normalize()
-	base := utf8.RuneCountInString(systemPrompt(cfg, false))
-	withMemory := utf8.RuneCountInString(systemPrompt(cfg, true))
+	base := utf8.RuneCountInString(systemPrompt(operator(t), cfg, false, nil))
+	withMemory := utf8.RuneCountInString(systemPrompt(operator(t), cfg, true, nil))
 	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Schema})
 	m, _ := OpenMemories("")
 	for _, s := range []string{"Likes oat milk in coffee", "Orders lunch under ¥40", "Wakes up at 7:00 on weekdays", "Calls Mom on Sundays", "Prefers window seats"} {

@@ -74,6 +74,18 @@ type Config struct {
 	// NoMemory leaves the person's notes out of the task: it neither reads
 	// them nor suggests new ones.
 	NoMemory bool
+	// Agent is the definition the task runs (Definitions); empty is the
+	// built-in operator. A definition's model and limits replace the
+	// ones above for the tasks that run it.
+	Agent string
+}
+
+// agentName is the name of the definition c runs.
+func (c Config) agentName() string {
+	if c.Agent == "" {
+		return operatorName
+	}
+	return c.Agent
 }
 
 // LLM is the model of c, as it is.
@@ -306,6 +318,9 @@ type Options struct {
 	// tools only through the Responses API; nil remembers them while the
 	// Runner runs.
 	APIs *llm.APIs
+	// Definitions are the agents a task can run (Config.Agent); nil has the
+	// built-in operator only.
+	Definitions *Definitions
 	// TranscriptDir is the folder where each task keeps a transcript of its
 	// conversation (internal/transcript, record.go); empty keeps none.
 	TranscriptDir string
@@ -338,6 +353,9 @@ func New(o Options) *Runner {
 	}
 	if o.APIs == nil {
 		o.APIs = llm.OpenAPIs("")
+	}
+	if o.Definitions == nil {
+		o.Definitions = OpenDefinitions("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}

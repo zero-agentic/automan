@@ -75,7 +75,12 @@ func (r *Runner) restore() {
 	var ids []string
 	for _, in := range infos { // newest first
 		h := in.Header
-		if h.Agent != operatorName || h.Device == "" || seen[h.Device] {
+		if h.Device == "" || seen[h.Device] {
+			continue
+		}
+		// The definition may have changed or gone since: a task whose
+		// agent cannot run it is left on disk for the sweep.
+		if def, err := r.opt.Definitions.load(h.Agent); err != nil || def.Kind != KindOperator {
 			continue
 		}
 		seen[h.Device] = true
@@ -100,7 +105,7 @@ func (r *Runner) restoredRun(in transcript.Info) *run {
 	h := in.Header
 	cfg := Config{Service: h.Model.Service, Provider: h.Model.Provider, Model: h.Model.Name, BaseURL: h.Model.BaseURL,
 		MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
-		NoMemory: h.NoMemory}.Normalize()
+		NoMemory: h.NoMemory, Agent: h.Agent}.Normalize()
 	req := Request{Device: h.Device, Task: h.Words, Apps: h.Apps, ReadOnly: h.ReadOnly, Extra: Extra{Screen: h.Screen}}
 	var sch *Scheduled
 	if h.Scheduled.On {

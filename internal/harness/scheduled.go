@@ -117,10 +117,11 @@ func zone(s *Scheduled) *time.Location {
 	return time.Local
 }
 
-// leftOutFor reports whether a task's model goes without a tool: an
-// unattended task has nobody to hand the phone to.
-func leftOutFor(s *Scheduled, name string) bool {
-	return leftOut[name] || s != nil && s.Unattended && name == "phone_handoff"
+// forbiddenFor reports whether a task's model never gets a tool: what
+// Automan never grants, and for an unattended task, which has nobody to
+// hand the phone to, phone_handoff.
+func forbiddenFor(s *Scheduled, name string) bool {
+	return forbidden[name] || s != nil && s.Unattended && name == "phone_handoff"
 }
 
 // attendLocked makes a scheduled task the person continued (Continue) one

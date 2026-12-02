@@ -1,9 +1,6 @@
 package frontmatter
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 type doc struct {
 	Name string `yaml:"name"`
@@ -68,8 +65,8 @@ func TestSplitBodyKeepsLaterFences(t *testing.T) {
 func TestDecodeStrictRefusesUnknownKey(t *testing.T) {
 	var d doc
 	err := Decode([]byte("name: a\nextra: 1"), &d, true)
-	if err == nil || !strings.Contains(err.Error(), "extra") {
-		t.Errorf("error = %v, want one naming extra", err)
+	if err == nil || err.Error() != `unknown field "extra"` {
+		t.Errorf("error = %v, want unknown field \"extra\"", err)
 	}
 }
 

@@ -13,12 +13,11 @@ import (
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
-// The tools of the MCP server the model does not get: phone_connect and
-// phone_release, which the runner calls itself, and those a simple task
-// on a phone it already holds does not need.
-var leftOut = map[string]bool{
-	"phone_connect": true, "phone_release": true, "phone_app": true, "phone_device": true,
-	"phone_files": true, "phone_logs": true,
+// The tools of the MCP server that Automan never gives the model, whatever
+// a definition says: phone_connect and phone_release, which the runner calls
+// itself.
+var forbidden = map[string]bool{
+	"phone_connect": true, "phone_release": true,
 	// Automan's own agent hands no task to itself.
 	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
 	"phone_task_list": true, "phone_task_steer": true,

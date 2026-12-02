@@ -355,7 +355,7 @@ func TestDoneTask(t *testing.T) {
 			t.Errorf("no %s in %v", n, names)
 		}
 	}
-	for n := range leftOut {
+	for n := range forbidden {
 		if names[n] {
 			t.Errorf("%s offered", n)
 		}

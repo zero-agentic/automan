@@ -161,6 +161,8 @@ func runApp(args []string) error {
 		// What it used, by day, service and model, on this computer only.
 		Usage:    llm.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
 		Memories: memories,
+		// The agents the person defined, for Ask Automan to run.
+		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
 		APIs: llm.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),

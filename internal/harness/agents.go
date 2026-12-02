@@ -58,6 +58,9 @@ func (r *Runner) StartFor(cfg Config, req Request) (Status, error) {
 		return Status{}, ErrNoTask
 	}
 	req.Agent.Trusted = false
+	// An outside agent's task always runs the built-in operator, never the
+	// person's own prompt.
+	cfg.Agent = ""
 	// A session of its own: it continues nothing the agent's sessions
 	// left, and nothing continues it.
 	req.Agent.Resume, req.Agent.Reconnect = false, false

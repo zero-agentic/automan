@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,6 +58,22 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	attended := ru.attended
 	ru.attended = ""
 	ru.mu.Unlock()
+	// The definition the task runs, as it is now: a new task takes its
+	// model and limits, and a task made from its transcript keeps those it
+	// started with.
+	var def Definition
+	if fresh {
+		var err error
+		if def, err = ru.r.opt.Definitions.load(cfg.Agent); err != nil {
+			return Error, err.Error()
+		}
+		if first {
+			cfg = def.apply(cfg)
+			ru.mu.Lock()
+			ru.st.Config, ru.st.Priced = cfg, cfg.Priced()
+			ru.mu.Unlock()
+		}
+	}
 	key, err := ru.r.opt.Key(ctx, cfg.KeyName())
 	if cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil) {
 		key, err = strings.TrimSpace(key), nil
@@ -127,26 +144,21 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		if err != nil {
 			return ru.ended(ctx, cs, err)
 		}
-		var specs []llm.Tool
+		offered := make([]llm.Tool, 0, len(list.Tools))
 		for _, t := range list.Tools {
-			if leftOutFor(specSch, t.Name) {
-				continue
-			}
 			s, _ := t.InputSchema.(map[string]any)
 			if s == nil {
 				b, _ := json.Marshal(t.InputSchema)
 				json.Unmarshal(b, &s)
 			}
-			specs = append(specs, llm.Tool{Name: t.Name, Description: t.Description, Schema: s})
+			offered = append(offered, llm.Tool{Name: t.Name, Description: t.Description, Schema: s})
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
-		if memory {
-			specs = append(specs, rememberTool)
-		}
-		specs = append(specs, finishFor(specSch))
+		specs := def.tools(offered, specSch, memory)
+		notes := slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == rememberName })
 		ru.mu.Lock()
-		ru.specs, ru.system = specs, systemPrompt(cfg, memory)+scheduledPrompt(specSch)
+		ru.specs, ru.system = specs, systemPrompt(def, cfg, notes, specSch)
 		ru.mu.Unlock()
 	}
 
