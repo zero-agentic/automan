@@ -9,6 +9,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"unicode"
@@ -161,6 +162,18 @@ func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task st
 	agent := s.builtinAgent()
 	agent.Unattended = true
 	return s.connectBuiltin(ctx, t, &agent, task)
+}
+
+// ConnectJob is ConnectBuiltin for a row of a batch job: the gateway
+// session carries the job's id and the row's number from 1
+// (gateway.AgentInfo.Job). Nothing else sets them.
+func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int) error {
+	if job == "" || row < 1 {
+		return errors.New("mcp: a job's session needs the job's id and a row from 1")
+	}
+	agent := s.builtinAgent()
+	agent.Job, agent.Row = job, row
+	return s.connectBuiltin(ctx, t, &agent, "")
 }
 
 // builtinAgent is Automan's own agent, as the person starts it.

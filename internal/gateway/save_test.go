@@ -414,3 +414,46 @@ func TestObserveSaveAllowedFinanceApp(t *testing.T) {
 		t.Fatalf("written: %v", err)
 	}
 }
+
+// A job's rows save into folders of their own: two rows on one phone never
+// replace each other's file, and the name's rules stay.
+func TestObserveSaveInAJobRow(t *testing.T) {
+	ctx := context.Background()
+	g, dev := newTestGateway(t, func(o *Options) { o.DataDir = t.TempDir() })
+	dir := g.FilesDir("pixel")
+	dev.Show("settings")
+	for _, c := range []struct {
+		name string
+		info AgentInfo
+		save string
+		want string // under dir; "" is refused
+	}{
+		{"row 1", AgentInfo{Job: "j1", Row: 1}, "shot.png", "jobs/j1/row-1/shot.png"},
+		{"row 2", AgentInfo{Job: "j1", Row: 2}, "shot.png", "jobs/j1/row-2/shot.png"},
+		{"a folder of the row's", AgentInfo{Job: "j1", Row: 2}, "a/b", "jobs/j1/row-2/a/b.png"},
+		{"no job", AgentInfo{}, "shot.png", "shot.png"},
+		{"leaving the row", AgentInfo{Job: "j1", Row: 1}, "../shot.png", ""},
+		{"leaving the job", AgentInfo{Job: "..", Row: 1}, "shot.png", ""},
+	} {
+		info := c.info
+		info.Name, info.Trusted, info.Pilot = "Automan", true, true
+		s := g.OpenSession(info)
+		mustStatus(t, s.Connect(ctx, ConnectRequest{Task: c.name}), StatusSettled)
+		res := s.Observe(ctx, ObserveRequest{Save: c.save})
+		if c.want == "" {
+			if res.Error != ErrInvalidArgument || len(res.Saved) != 0 {
+				t.Errorf("%s: %+v", c.name, res)
+			}
+		} else if len(res.Saved) != 1 || res.Saved[0].Name != c.want || res.Saved[0].Path != filepath.Join(dir, filepath.FromSlash(c.want)) ||
+			!strings.Contains(res.Message, "Saved the screenshot as "+c.want+" ") {
+			t.Errorf("%s: %+v", c.name, res)
+		}
+		s.Close()
+	}
+	// Row 1's file is still there beside row 2's.
+	for _, rel := range []string{"jobs/j1/row-1/shot.png", "jobs/j1/row-2/shot.png"} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); err != nil {
+			t.Error(err)
+		}
+	}
+}

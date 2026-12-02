@@ -58,6 +58,13 @@ type AgentInfo struct {
 	// own agent that ran by itself. An unlock window never unlocks the
 	// phone for it (unlockwindow.go). Only Automan's MCP server sets it.
 	Unattended bool
+	// Job and Row are, for a row of one of Automan's batch jobs
+	// (internal/harness), the job's id and the row's number from 1. A row
+	// is the person's own agent: Trusted and Pilot. The row's files are
+	// saved in a folder of their own (jobFolder). Only Automan's MCP server
+	// sets them (mcp.Server.ConnectJob).
+	Job string
+	Row int
 }
 
 // Status is the outcome of a call, from DESIGN.md's Results table.
@@ -1529,7 +1536,10 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 		if s.g.opt.DataDir == "" {
 			return errResult(ErrUnsupported, "This Automan keeps no data folder, so it cannot save files.")
 		}
-		save = name
+		save = s.agent.jobPath(name)
+		if _, why := shotName(save); why != "" {
+			return errResult(ErrInvalidArgument, "%q cannot be a file name in the phone's folder on Automan's computer: %s.", req.Save, why)
+		}
 	}
 	l, res := s.acquireRead(req.Device)
 	if res != nil {

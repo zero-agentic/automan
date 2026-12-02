@@ -60,6 +60,17 @@ func shotName(p string) (name, why string) {
 	return name, ""
 }
 
+// jobPath puts the file of a row of a job in the row's own folder of the
+// phone's folder, so two rows on one phone never replace each other's
+// files. name is a cleaned shotName. Any other agent's file stays where it
+// is.
+func (a AgentInfo) jobPath(name string) string {
+	if a.Job == "" {
+		return name
+	}
+	return fmt.Sprintf("jobs/%s/row-%d/%s", a.Job, a.Row, name)
+}
+
 // saveFile writes rel in dir, the phone's folder on this computer, through
 // a temporary file, so a failed write leaves nothing half written and a
 // link in the way is replaced, not followed. A file of that name is
