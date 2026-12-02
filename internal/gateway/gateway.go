@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/approval"
@@ -139,6 +140,7 @@ type Gateway struct {
 	store     *history.Store // nil without DataDir
 	approvals *approval.Center
 	rec       *recorder
+	jobs      atomic.Pointer[Jobs] // the job runner, SetJobs
 
 	mu          sync.Mutex
 	devices     map[string]*device

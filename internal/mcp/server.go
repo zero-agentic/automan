@@ -46,6 +46,7 @@ type Server struct {
 	g       *gateway.Gateway
 	version string
 	srv     *sdk.Server
+	jobSrv  *sdk.Server // the rows of batch jobs connect here (jobtools.go)
 
 	mu       sync.Mutex
 	sessions map[*sdk.ServerSession]*gateway.Session
@@ -68,6 +69,7 @@ func New(g *gateway.Gateway, version string) *Server {
 		downloads: map[string]*downloadLink{}, builtin: map[*sdk.ServerSession]*gateway.AgentInfo{},
 		continues: map[*sdk.ServerSession]string{}}
 	s.srv = s.newSDK(false)
+	s.jobSrv = s.newJobSDK()
 	return s
 }
 
@@ -92,6 +94,7 @@ func (s *Server) Use(mw ...sdk.Middleware) {
 	s.middleware = append(s.middleware, mw...)
 	s.mu.Unlock()
 	s.srv.AddReceivingMiddleware(mw...)
+	s.jobSrv.AddReceivingMiddleware(mw...)
 }
 
 // RemoteSuffix ends the names of agents that connect over HTTP. A name is
@@ -142,7 +145,7 @@ func (s *Server) ConnectBuiltin(ctx context.Context, t sdk.Transport) error {
 // takes the task back rather than starting another
 // (gateway.AgentInfo.Continue). An empty id is ConnectBuiltin.
 func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task string) error {
-	return s.connectBuiltin(ctx, t, nil, task)
+	return s.connectBuiltin(ctx, s.srv, t, nil, task)
 }
 
 // ConnectFor starts an MCP session of Automan's own agent doing a task that
@@ -152,7 +155,7 @@ func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task s
 // itself. task continues an ended task of it, as in ConnectBuiltinTask.
 func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string) error {
 	agent.Trusted = false
-	return s.connectBuiltin(ctx, t, &agent, task)
+	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
 
 // ConnectUnattended is ConnectBuiltinTask for a run of a scheduled task
@@ -161,19 +164,20 @@ func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.
 func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task string) error {
 	agent := s.builtinAgent()
 	agent.Unattended = true
-	return s.connectBuiltin(ctx, t, &agent, task)
+	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
 
 // ConnectJob is ConnectBuiltin for a row of a batch job: the gateway
 // session carries the job's id and the row's number from 1
-// (gateway.AgentInfo.Job). Nothing else sets them.
+// (gateway.AgentInfo.Job), and the session's phone_type and phone_batch
+// take a column (jobtools.go). Nothing else sets them.
 func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int) error {
 	if job == "" || row < 1 {
 		return errors.New("mcp: a job's session needs the job's id and a row from 1")
 	}
 	agent := s.builtinAgent()
 	agent.Job, agent.Row = job, row
-	return s.connectBuiltin(ctx, t, &agent, "")
+	return s.connectBuiltin(ctx, s.jobSrv, t, &agent, "")
 }
 
 // builtinAgent is Automan's own agent, as the person starts it.
@@ -181,8 +185,8 @@ func (s *Server) builtinAgent() gateway.AgentInfo {
 	return gateway.AgentInfo{Name: BuiltinName, Client: strings.TrimSpace("automan " + s.version), Trusted: true}
 }
 
-func (s *Server) connectBuiltin(ctx context.Context, t sdk.Transport, agent *gateway.AgentInfo, task string) error {
-	ss, err := s.srv.Connect(ctx, t, nil)
+func (s *Server) connectBuiltin(ctx context.Context, srv *sdk.Server, t sdk.Transport, agent *gateway.AgentInfo, task string) error {
+	ss, err := srv.Connect(ctx, t, nil)
 	if err != nil {
 		return err
 	}

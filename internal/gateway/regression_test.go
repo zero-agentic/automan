@@ -20,8 +20,21 @@ import (
 type hookDev struct {
 	*demo.Device
 	mu        sync.Mutex
-	onObserve func(s *screen.Screen) // may block
-	onShot    func()                 // may block
+	onObserve func(s *screen.Screen)  // may block
+	onShot    func()                  // may block
+	onType    func(text string) error // fails a Type
+}
+
+func (h *hookDev) Type(ctx context.Context, text string, o driver.TypeOptions) error {
+	h.mu.Lock()
+	f := h.onType
+	h.mu.Unlock()
+	if f != nil {
+		if err := f(text); err != nil {
+			return err
+		}
+	}
+	return h.Device.Type(ctx, text, o)
 }
 
 func (h *hookDev) Observe(ctx context.Context, o driver.ObserveOptions) (*screen.Screen, error) {

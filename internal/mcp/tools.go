@@ -111,6 +111,45 @@ type typeIn struct {
 	Submit bool   `json:"submit,omitempty" jsonschema:"Press Enter afterwards. In a chat app this sends the message, which asks the person first if they chose to approve messages."`
 }
 
+func actingTool() *sdk.ToolAnnotations {
+	return &sdk.ToolAnnotations{DestructiveHint: boolp(true), OpenWorldHint: boolp(true)}
+}
+
+func typeTool() *sdk.Tool {
+	return &sdk.Tool{Name: "phone_type", Title: "Type text", Description: typeDescription,
+		InputSchema: schema[typeIn](func(p map[string]*jsonschema.Schema) { max := 16384; p["text"].MaxLength = &max; patchSettle(p) }),
+		Annotations: actingTool()}
+}
+
+func batchTool() *sdk.Tool {
+	return &sdk.Tool{Name: "phone_batch", Title: "Run several steps",
+		Description: "Run up to 50 tap, type, swipe, pinch, drag, key and launch steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout, does not stop it) or whose tap left a switch or checkbox as it was. " +
+			"If a step returns approval_pending, repeat that step alone (with its approval_id), then continue.",
+		InputSchema: schema[batchIn](func(p map[string]*jsonschema.Schema) {
+			item := p["steps"].Items
+			enum(item.Properties["tool"], stepTools...)
+			patchSwipe(item.Properties)
+			patchPinch(item.Properties)
+			patchDrag(item.Properties)
+			bounds(item.Properties["duration_ms"], 80, gateway.MaxDragMoveMS)
+			patchSettle(item.Properties)
+			nonNull(item.Properties, "x", "y")
+			enum(item.Properties["key"], gateway.KeyNames()...)
+			max := 50
+			p["steps"].MaxItems = &max
+		}), Annotations: actingTool()}
+}
+
+// typeDescription is phone_type's description.
+const typeDescription = "Type text into a field (ref) or the focused field, replacing its text unless append is set; submit presses Enter. " +
+	"Password and one-time-code fields are refused (blocked_by_policy, rule credentials) unless the person allows them in Settings › Safety: " +
+	"on a virtual phone they then go through, on a phone each one asks the person (approval_pending) unless they always allow it in that app. " +
+	"Type only what the task gives you, pass ref, and never the phone's own passcode; otherwise call phone_handoff so the person fills them."
+
+func (in typeIn) action() gateway.Action {
+	return gateway.Action{Tool: "type", Ref: in.Ref, Text: in.Text, Append: in.Append, Submit: in.Submit, Settle: settleArg(in.SettleMS)}
+}
+
 type swipeIn struct {
 	actionArgs
 	Direction  string `json:"direction,omitempty" jsonschema:"Where the finger moves: up, down, left or right. up scrolls the content down to show what is below."`
@@ -189,6 +228,23 @@ type batchIn struct {
 	Device string      `json:"device,omitempty" jsonschema:"The phone, by device id or name. Required when this session holds more than one phone, or once Automan says several tasks share it."`
 	Intent string      `json:"intent,omitempty" jsonschema:"Why, for steps without their own intent."`
 	Steps  []batchStep `json:"steps" jsonschema:"The steps, in order, each an object naming its action in tool and that action's arguments beside it: [{\"tool\":\"tap\",\"ref\":12},{\"tool\":\"type\",\"text\":\"coffee\",\"submit\":true},{\"tool\":\"swipe\",\"direction\":\"up\"}]. The batch stops at the first step that does not settle, or whose tap left a switch as it was."`
+}
+
+// batchRequest is phone_batch's call as the gateway takes it, or the
+// result of a step whose arguments do not make an action.
+func batchRequest(ctx context.Context, req *sdk.CallToolRequest, in batchIn) (gateway.BatchRequest, *sdk.CallToolResult) {
+	br := gateway.BatchRequest{Call: gateway.Call{Device: strings.TrimSpace(in.Device), Intent: in.Intent, Progress: progress(ctx, req)}}
+	for _, st := range in.Steps {
+		a := gateway.Action{Tool: strings.TrimPrefix(st.Tool, "phone_"), Ref: st.Ref, LongPress: st.LongPress, Text: st.Text,
+			Append: st.Append, Submit: st.Submit, Direction: strings.ToLower(st.Direction), From: st.From.screen(), To: st.To.screen(),
+			DurationMS: st.DurationMS, Scale: st.Scale, Rotation: st.Rotation, Via: waypoints(st.Via), HoldMS: st.HoldMS, PauseMS: st.PauseMS, Key: st.Key, App: st.App, Language: st.Language, Region: st.Region, Intent: st.Intent, ApprovalID: st.ApprovalID,
+			Settle: settleArg(st.SettleMS)}
+		if res := pointArg(st.X, st.Y, &a.Point); res != nil {
+			return br, res
+		}
+		br.Steps = append(br.Steps, a)
+	}
+	return br, nil
 }
 
 type readListIn struct {
@@ -416,7 +472,7 @@ func boolp(b bool) *bool { return &b }
 
 func (s *Server) addTools(srv *sdk.Server, remote bool) {
 	readOnly := &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolp(false)}
-	acting := &sdk.ToolAnnotations{DestructiveHint: boolp(true), OpenWorldHint: boolp(true)}
+	acting := actingTool()
 	actingNonDestructive := &sdk.ToolAnnotations{DestructiveHint: boolp(false), OpenWorldHint: boolp(true)}
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_connect", Title: "Connect to a phone",
@@ -467,17 +523,9 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			return render(s.session(req, remote).Act(ctx, in.call(ctx, req), a)), nil, nil
 		})
 
-	sdk.AddTool(srv, &sdk.Tool{Name: "phone_type", Title: "Type text",
-		Description: "Type text into a field (ref) or the focused field, replacing its text unless append is set; submit presses Enter. " +
-			"Password and one-time-code fields are refused (blocked_by_policy, rule credentials) unless the person allows them in Settings › Safety: " +
-			"on a virtual phone they then go through, on a phone each one asks the person (approval_pending) unless they always allow it in that app. " +
-			"Type only what the task gives you, pass ref, and never the phone's own passcode; otherwise call phone_handoff so the person fills them.",
-		InputSchema: schema[typeIn](func(p map[string]*jsonschema.Schema) { max := 16384; p["text"].MaxLength = &max; patchSettle(p) }),
-		Annotations: acting},
+	sdk.AddTool(srv, typeTool(),
 		func(ctx context.Context, req *sdk.CallToolRequest, in typeIn) (*sdk.CallToolResult, any, error) {
-			a := gateway.Action{Tool: "type", Ref: in.Ref, Text: in.Text, Append: in.Append, Submit: in.Submit,
-				Settle: settleArg(in.SettleMS)}
-			return render(s.session(req, remote).Act(ctx, in.call(ctx, req), a)), nil, nil
+			return render(s.session(req, remote).Act(ctx, in.call(ctx, req), in.action())), nil, nil
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_swipe", Title: "Swipe",
@@ -552,33 +600,11 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			return render(s.session(req, remote).Apps(ctx, gateway.AppsRequest{Call: gateway.Call{Device: strings.TrimSpace(in.Device)}, Query: in.Query})), nil, nil
 		})
 
-	sdk.AddTool(srv, &sdk.Tool{Name: "phone_batch", Title: "Run several steps",
-		Description: "Run up to 50 tap, type, swipe, pinch, drag, key and launch steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout, does not stop it) or whose tap left a switch or checkbox as it was. " +
-			"If a step returns approval_pending, repeat that step alone (with its approval_id), then continue.",
-		InputSchema: schema[batchIn](func(p map[string]*jsonschema.Schema) {
-			item := p["steps"].Items
-			enum(item.Properties["tool"], stepTools...)
-			patchSwipe(item.Properties)
-			patchPinch(item.Properties)
-			patchDrag(item.Properties)
-			bounds(item.Properties["duration_ms"], 80, gateway.MaxDragMoveMS)
-			patchSettle(item.Properties)
-			nonNull(item.Properties, "x", "y")
-			enum(item.Properties["key"], gateway.KeyNames()...)
-			max := 50
-			p["steps"].MaxItems = &max
-		}), Annotations: acting},
+	sdk.AddTool(srv, batchTool(),
 		func(ctx context.Context, req *sdk.CallToolRequest, in batchIn) (*sdk.CallToolResult, any, error) {
-			br := gateway.BatchRequest{Call: gateway.Call{Device: strings.TrimSpace(in.Device), Intent: in.Intent, Progress: progress(ctx, req)}}
-			for _, st := range in.Steps {
-				a := gateway.Action{Tool: strings.TrimPrefix(st.Tool, "phone_"), Ref: st.Ref, LongPress: st.LongPress, Text: st.Text,
-					Append: st.Append, Submit: st.Submit, Direction: strings.ToLower(st.Direction), From: st.From.screen(), To: st.To.screen(),
-					DurationMS: st.DurationMS, Scale: st.Scale, Rotation: st.Rotation, Via: waypoints(st.Via), HoldMS: st.HoldMS, PauseMS: st.PauseMS, Key: st.Key, App: st.App, Language: st.Language, Region: st.Region, Intent: st.Intent, ApprovalID: st.ApprovalID,
-					Settle: settleArg(st.SettleMS)}
-				if res := pointArg(st.X, st.Y, &a.Point); res != nil {
-					return res, nil, nil
-				}
-				br.Steps = append(br.Steps, a)
+			br, res := batchRequest(ctx, req, in)
+			if res != nil {
+				return res, nil, nil
 			}
 			return render(s.session(req, remote).Batch(ctx, br)), nil, nil
 		})

@@ -2303,6 +2303,10 @@ func (s *Session) batch(ctx context.Context, req BatchRequest) *Result {
 			res.Message = fmt.Sprintf("step %d: %s", i+1, res.Message)
 			return res
 		}
+		if res := s.checkColumn(a); res != nil {
+			res.Message = fmt.Sprintf("step %d: %s", i+1, res.Message)
+			return res
+		}
 	}
 	l, res := s.acquire(req.Device)
 	if res != nil {

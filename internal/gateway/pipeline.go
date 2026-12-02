@@ -17,16 +17,21 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Action is one input: phone_tap, phone_type, phone_swipe, phone_pinch,
 // phone_drag, phone_key or phone_launch, or a step of phone_batch.
 type Action struct {
-	Tool       string // tap, type, swipe, pinch, drag, key or launch
-	Ref        int
-	Point      *screen.Point // tap at x,y instead of a ref; a pinch's centre
-	LongPress  bool
-	Text       string
+	Tool      string // tap, type, swipe, pinch, drag, key or launch
+	Ref       int
+	Point     *screen.Point // tap at x,y instead of a ref; a pinch's centre
+	LongPress bool
+	Text      string
+	// Column is, for a type in a batch job's row, the secret column whose
+	// cell is typed in place of Text: exclusive with it. Only the cell's
+	// name travels; the cell is resolved at the driver call (typeColumn).
+	Column     string
 	Append     bool
 	Submit     bool
 	Direction  string // up, down, left or right: where the finger moves
@@ -109,7 +114,10 @@ func (a Action) check() *Result {
 			return bad("phone_tap takes either ref or x and y.")
 		}
 	case "type":
-		if a.Text == "" && !a.Submit {
+		if a.Column != "" && a.Text != "" {
+			return bad("pass text or column, not both.")
+		}
+		if a.Text == "" && a.Column == "" && !a.Submit {
 			return bad("text is required.")
 		}
 		if n := len([]rune(a.Text)); n > MaxTextLen {
@@ -153,6 +161,9 @@ func (a Action) check() *Result {
 	default:
 		return bad("unknown action %q.", a.Tool)
 	}
+	if a.Tool != "type" && a.Column != "" {
+		return bad("column goes with phone_type only.")
+	}
 	if a.Tool != "launch" && (a.Language != "" || a.Region != "") {
 		return bad("language and region go with phone_launch only.")
 	}
@@ -184,8 +195,8 @@ func (a Action) digest() string {
 		}
 		return fmt.Sprintf("%d,%d", pt.X, pt.Y)
 	}
-	s := fmt.Sprintf("%s|ref=%d|at=%s|long=%v|text=%q|append=%v|submit=%v|dir=%s|from=%s|to=%s|dur=%d|key=%s|app=%s",
-		a.Tool, a.Ref, p(a.Point), a.LongPress, a.Text, a.Append, a.Submit, a.Direction, p(a.From), p(a.To), a.DurationMS, a.Key, a.App)
+	s := fmt.Sprintf("%s|ref=%d|at=%s|long=%v|text=%q|column=%q|append=%v|submit=%v|dir=%s|from=%s|to=%s|dur=%d|key=%s|app=%s",
+		a.Tool, a.Ref, p(a.Point), a.LongPress, a.Text, a.Column, a.Append, a.Submit, a.Direction, p(a.From), p(a.To), a.DurationMS, a.Key, a.App)
 	if a.Scale != 0 || a.Rotation != 0 {
 		s += fmt.Sprintf("|scale=%g|rot=%g", a.Scale, a.Rotation)
 	}
@@ -225,6 +236,9 @@ func (a Action) args(c Call) string {
 	}
 	if a.Text != "" {
 		m["text"] = a.Text
+	}
+	if a.Column != "" {
+		m["column"] = a.Column
 	}
 	if a.Append {
 		m["append"] = true
@@ -313,6 +327,9 @@ func (s *Session) Act(ctx context.Context, c Call, a Action) *Result {
 
 func (s *Session) act(ctx context.Context, c Call, a Action) *Result {
 	if res := a.check(); res != nil {
+		return res
+	}
+	if res := s.checkColumn(a); res != nil {
 		return res
 	}
 	l, res := s.acquire(c.Device)
@@ -508,6 +525,8 @@ type prep struct {
 	// passcode keypad. What Automan keeps and shows of it hides the text and
 	// the key (secret.go).
 	secret bool
+	// column resolves the cell a type of a column types (columnSource).
+	column func() (secret.Value, bool)
 }
 
 // personAllowed reports whether an action that runs with verdict v runs
@@ -1134,6 +1153,15 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	}
 	p.input.Target = p.target
 	p.desc = describe(a, p)
+	if a.Column != "" {
+		// Only a job's grant types a column, and only where it covers it.
+		if p.column = g.columnSource(l, a, fg); p.column == nil {
+			return p, errResult(ErrInvalidArgument, "column is for the rows of a batch job's table; pass text.")
+		}
+		if _, ok := p.column(); !ok {
+			return p, g.attachScreen(l, columnRefusal(a.Column), cur)
+		}
+	}
 	return p, nil
 }
 
@@ -1554,6 +1582,8 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 			return fmt.Sprintf("Send “%s”?", clip(a.Text, 80))
 		}
 		return "Send the message?"
+	case a.Tool == "type" && a.Column != "":
+		return capitalize(question(a, p)) + "?"
 	case a.Tool == "launch":
 		return fmt.Sprintf("Open %s%s?", p.launch.Name, localeWords(a))
 	case v.Has(policy.ChangeSetting) && label != "":
@@ -2281,7 +2311,11 @@ func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *p
 				return ctx.Err()
 			}
 		}
-		return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit})
+		opt := driver.TypeOptions{Append: a.Append, Submit: a.Submit}
+		if a.Column != "" {
+			return typeColumn(p, a, func(plain string) error { return dev.Type(ctx, plain, opt) })
+		}
+		return dev.Type(ctx, a.Text, opt)
 	case "swipe":
 		return dev.Swipe(ctx, p.from, p.to, p.dur)
 	case "pinch":
@@ -3083,6 +3117,9 @@ func sayAction(a Action, p *prep, ask bool) string {
 		return verb
 	case "type":
 		s := fmt.Sprintf("%s “%s”", tense("Typed", "Type"), clip(a.Text, 60))
+		if a.Column != "" {
+			s = fmt.Sprintf("%s 🔒%s", tense("Typed", "Type"), clip(a.Column, 60))
+		}
 		if label != "" {
 			s += " into " + label
 		}
