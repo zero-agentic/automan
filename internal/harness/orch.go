@@ -407,13 +407,25 @@ func (jr *jobRun) closeOrch(o *orchRun) {
 
 // finishGoal ends the job with how its orchestrator ended: the tasks that
 // still run are stopped, and the job ends when they have, and those that wait
-// are skipped.
+// are skipped. The transcript is closed before the job shows its end, as a
+// task's is (Runner.launch): a job deleted then takes its transcript with it,
+// which Windows does not remove while it is open.
 func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	jr.mu.Lock()
 	jr.stopping = true
 	jr.mu.Unlock()
 	jr.stopRuns()
 	jr.awaitRuns(o)
+	jr.mu.Lock()
+	tr := o.tr
+	o.tr, o.agent = nil, nil
+	jr.mu.Unlock()
+	if tr != nil {
+		if err := tr.Append(transcript.EndEntry(string(e), summary)); err == nil {
+			tr.Sync()
+		}
+		tr.Close()
+	}
 	now := time.Now()
 	jr.mu.Lock()
 	for i := range jr.job.Subs {
@@ -431,17 +443,9 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 		jr.job.State = JobFailed
 	}
 	jr.job.Ended = now
-	tr := o.tr
-	o.tr, o.agent = nil, nil
 	jr.dirty = true
 	jr.bumpLocked()
 	jr.mu.Unlock()
-	if tr != nil {
-		if err := tr.Append(transcript.EndEntry(string(e), summary)); err == nil {
-			tr.Sync()
-		}
-		tr.Close()
-	}
 	jr.r.stopChildren(jr.job.ID, e == Stopped)
 	jr.save()
 }
