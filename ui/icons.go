@@ -88,6 +88,7 @@ var (
 	icSliders  = mingcute("settings_6_line")
 	icInbox    = mingcute("inbox_line")
 	icPlug     = mingcute("plugin_line")
+	icImport   = mingcute("download_2_line")
 
 	icVideo     = mingcute("video_line")
 	icPrivacy   = icEyeOff

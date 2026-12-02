@@ -156,6 +156,10 @@ type Pilot interface {
 	Keep(device string, i int) error
 	Drop(device string, i int) error
 	Memories() *harness.Memories
+	// Skills and Definitions are the person's skills and agents (nil when
+	// the runner keeps none).
+	Skills() *harness.Skills
+	Definitions() *harness.Definitions
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
@@ -465,6 +469,7 @@ type app struct {
 	ask       askState       // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
 	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
 	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
+	skills    skillsState    // Settings › Agents › Skills (skills.go)
 	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)

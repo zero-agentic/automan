@@ -25405,6 +25405,56 @@ func (msgs Messages) SettingsAgentsScopeLabel(agent string) string {
 	return Catalog.Format(msgs.locale, "settingsAgentsScopeLabel", map[string]any{"agent": agent})
 }
 
+// SettingsAgentsTabConnected says "Connected"
+// in the language the app shows.
+//
+// Settings › Agents: the first tab of the segmented control, the agents
+// connected to Automan and Ask Automan's settings.
+func SettingsAgentsTabConnected() string { return In(i18n.Locale()).SettingsAgentsTabConnected() }
+
+// SettingsAgentsTabConnected says "Connected"
+// in the language of msgs.
+//
+// Settings › Agents: the first tab of the segmented control, the agents
+// connected to Automan and Ask Automan's settings.
+func (msgs Messages) SettingsAgentsTabConnected() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsTabConnected", nil)
+}
+
+// SettingsAgentsTabDefs says "Definitions"
+// in the language the app shows.
+//
+// Settings › Agents: the second tab, the definitions Ask Automan's agent
+// can run.
+func SettingsAgentsTabDefs() string { return In(i18n.Locale()).SettingsAgentsTabDefs() }
+
+// SettingsAgentsTabDefs says "Definitions"
+// in the language of msgs.
+//
+// Settings › Agents: the second tab, the definitions Ask Automan's agent
+// can run.
+func (msgs Messages) SettingsAgentsTabDefs() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsTabDefs", nil)
+}
+
+// SettingsAgentsTabSkills says "Skills"
+// in the language the app shows.
+//
+// Settings › Agents: the third tab, the skills and guides Ask Automan can
+// read; also the label of the filter above its list and the label of a
+// definition's skills.
+func SettingsAgentsTabSkills() string { return In(i18n.Locale()).SettingsAgentsTabSkills() }
+
+// SettingsAgentsTabSkills says "Skills"
+// in the language of msgs.
+//
+// Settings › Agents: the third tab, the skills and guides Ask Automan can
+// read; also the label of the filter above its list and the label of a
+// definition's skills.
+func (msgs Messages) SettingsAgentsTabSkills() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsTabSkills", nil)
+}
+
 // SettingsAgentsUnlisted says "This gateway does not list its agents; these are the ones seen in tasks."
 // in the language the app shows.
 //
@@ -26533,6 +26583,104 @@ func (msgs Messages) SettingsClose() string {
 	return Catalog.Format(msgs.locale, "settingsClose", nil)
 }
 
+// SettingsDelete says "Delete"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the button that deletes
+// the skill or definition chosen, and the confirming button of its dialog.
+func SettingsDelete() string { return In(i18n.Locale()).SettingsDelete() }
+
+// SettingsDelete says "Delete"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the button that deletes
+// the skill or definition chosen, and the confirming button of its dialog.
+func (msgs Messages) SettingsDelete() string {
+	return Catalog.Format(msgs.locale, "settingsDelete", nil)
+}
+
+// SettingsDeleteTitle says "Delete “{name}”?"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the title of the dialog
+// that asks before deleting a skill or a definition; name is its name.
+func SettingsDeleteTitle(name string) string { return In(i18n.Locale()).SettingsDeleteTitle(name) }
+
+// SettingsDeleteTitle says "Delete “{name}”?"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the title of the dialog
+// that asks before deleting a skill or a definition; name is its name.
+func (msgs Messages) SettingsDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "settingsDeleteTitle", map[string]any{"name": name})
+}
+
+// SettingsDescription says "Description"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the label of the one-line
+// description of a skill or definition, in the form and the import sheet.
+func SettingsDescription() string { return In(i18n.Locale()).SettingsDescription() }
+
+// SettingsDescription says "Description"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the label of the one-line
+// description of a skill or definition, in the form and the import sheet.
+func (msgs Messages) SettingsDescription() string {
+	return Catalog.Format(msgs.locale, "settingsDescription", nil)
+}
+
+// SettingsEdit says "Edit"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the button that edits the
+// skill or definition chosen.
+func SettingsEdit() string { return In(i18n.Locale()).SettingsEdit() }
+
+// SettingsEdit says "Edit"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the button that edits the
+// skill or definition chosen.
+func (msgs Messages) SettingsEdit() string {
+	return Catalog.Format(msgs.locale, "settingsEdit", nil)
+}
+
+// SettingsErrChange says "Couldn't change it: {error}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: a toast when switching a skill on or off,
+// deleting it or choosing a folder failed; the reason is English.
+func SettingsErrChange(error string) string { return In(i18n.Locale()).SettingsErrChange(error) }
+
+// SettingsErrChange says "Couldn't change it: {error}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: a toast when switching a skill on or off,
+// deleting it or choosing a folder failed; the reason is English.
+func (msgs Messages) SettingsErrChange(error string) string {
+	return Catalog.Format(msgs.locale, "settingsErrChange", map[string]any{"error": error})
+}
+
+// SettingsErrSave says "Couldn't save it: {error}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: in red under the form or
+// the import sheet, why it was not saved; the reason is English as the
+// harness words it.
+func SettingsErrSave(error string) string { return In(i18n.Locale()).SettingsErrSave(error) }
+
+// SettingsErrSave says "Couldn't save it: {error}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: in red under the form or
+// the import sheet, why it was not saved; the reason is English as the
+// harness words it.
+func (msgs Messages) SettingsErrSave(error string) string {
+	return Catalog.Format(msgs.locale, "settingsErrSave", map[string]any{"error": error})
+}
+
 // SettingsFileProblemDesc says "It was edited outside Settings and can't be read as it is. Automan keeps the rules it had, and the settings kept in t…"
 // in the language the app shows.
 //
@@ -26861,6 +27009,22 @@ func SettingsMemoryPlaceholder() string { return In(i18n.Locale()).SettingsMemor
 // a note.
 func (msgs Messages) SettingsMemoryPlaceholder() string {
 	return Catalog.Format(msgs.locale, "settingsMemoryPlaceholder", nil)
+}
+
+// SettingsName says "Name"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the label of the name of
+// a skill or definition, in the form and the import sheet.
+func SettingsName() string { return In(i18n.Locale()).SettingsName() }
+
+// SettingsName says "Name"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the label of the name of
+// a skill or definition, in the form and the import sheet.
+func (msgs Messages) SettingsName() string {
+	return Catalog.Format(msgs.locale, "settingsName", nil)
 }
 
 // SettingsNeedsYou says "Needs you"
@@ -27627,6 +27791,24 @@ func SettingsPrivacyRecordSmaller() string { return In(i18n.Locale()).SettingsPr
 // recording smaller when its task ends (the default).
 func (msgs Messages) SettingsPrivacyRecordSmaller() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecordSmaller", nil)
+}
+
+// SettingsRefused says "Not loaded: {error}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills and Definitions: the state of a skill
+// folder or definition file Automan cannot use, with the reason, which is
+// English as the harness words it.
+func SettingsRefused(error string) string { return In(i18n.Locale()).SettingsRefused(error) }
+
+// SettingsRefused says "Not loaded: {error}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills and Definitions: the state of a skill
+// folder or definition file Automan cannot use, with the reason, which is
+// English as the harness words it.
+func (msgs Messages) SettingsRefused(error string) string {
+	return Catalog.Format(msgs.locale, "settingsRefused", map[string]any{"error": error})
 }
 
 // SettingsRules says "Rules"
@@ -29519,6 +29701,408 @@ func SettingsSectionsLabel() string { return In(i18n.Locale()).SettingsSectionsL
 // (Phones, Agents, Safety, Privacy, Advanced).
 func (msgs Messages) SettingsSectionsLabel() string {
 	return Catalog.Format(msgs.locale, "settingsSectionsLabel", nil)
+}
+
+// SettingsSkillsAll says "All"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the filter that lists every skill and
+// guide.
+func SettingsSkillsAll() string { return In(i18n.Locale()).SettingsSkillsAll() }
+
+// SettingsSkillsAll says "All"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the filter that lists every skill and
+// guide.
+func (msgs Messages) SettingsSkillsAll() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsAll", nil)
+}
+
+// SettingsSkillsAnyApp says "Any app"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: what a skill that is about no app says it
+// is about.
+func SettingsSkillsAnyApp() string { return In(i18n.Locale()).SettingsSkillsAnyApp() }
+
+// SettingsSkillsAnyApp says "Any app"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: what a skill that is about no app says it
+// is about.
+func (msgs Messages) SettingsSkillsAnyApp() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsAnyApp", nil)
+}
+
+// SettingsSkillsBuiltIn says "Built in"
+// in the language the app shows.
+//
+// Settings › Agents: the filter that lists the guides that come with
+// Automan, the label under each, and the label of a built-in skill or
+// definition that cannot be changed.
+func SettingsSkillsBuiltIn() string { return In(i18n.Locale()).SettingsSkillsBuiltIn() }
+
+// SettingsSkillsBuiltIn says "Built in"
+// in the language of msgs.
+//
+// Settings › Agents: the filter that lists the guides that come with
+// Automan, the label under each, and the label of a built-in skill or
+// definition that cannot be changed.
+func (msgs Messages) SettingsSkillsBuiltIn() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsBuiltIn", nil)
+}
+
+// SettingsSkillsChoose says "Choose folder…"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the button of the import sheet that
+// chooses another folder.
+func SettingsSkillsChoose() string { return In(i18n.Locale()).SettingsSkillsChoose() }
+
+// SettingsSkillsChoose says "Choose folder…"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the button of the import sheet that
+// chooses another folder.
+func (msgs Messages) SettingsSkillsChoose() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsChoose", nil)
+}
+
+// SettingsSkillsEditTitle says "Edit skill"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the title of the form that edits a skill.
+func SettingsSkillsEditTitle() string { return In(i18n.Locale()).SettingsSkillsEditTitle() }
+
+// SettingsSkillsEditTitle says "Edit skill"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the title of the form that edits a skill.
+func (msgs Messages) SettingsSkillsEditTitle() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsEditTitle", nil)
+}
+
+// SettingsSkillsErrRead says "Couldn't read it: {error}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: in red in the import sheet, why the
+// folder is not a skill; the reason is English as the harness words it.
+func SettingsSkillsErrRead(error string) string {
+	return In(i18n.Locale()).SettingsSkillsErrRead(error)
+}
+
+// SettingsSkillsErrRead says "Couldn't read it: {error}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: in red in the import sheet, why the
+// folder is not a skill; the reason is English as the harness words it.
+func (msgs Messages) SettingsSkillsErrRead(error string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsErrRead", map[string]any{"error": error})
+}
+
+// SettingsSkillsFiles says "Files"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the heading of a skill's files, with
+// their number.
+func SettingsSkillsFiles() string { return In(i18n.Locale()).SettingsSkillsFiles() }
+
+// SettingsSkillsFiles says "Files"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the heading of a skill's files, with
+// their number.
+func (msgs Messages) SettingsSkillsFiles() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsFiles", nil)
+}
+
+// SettingsSkillsImport says "Import…"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the button that chooses a folder to
+// import a skill from.
+func SettingsSkillsImport() string { return In(i18n.Locale()).SettingsSkillsImport() }
+
+// SettingsSkillsImport says "Import…"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the button that chooses a folder to
+// import a skill from.
+func (msgs Messages) SettingsSkillsImport() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsImport", nil)
+}
+
+// SettingsSkillsImportTitle says "Import skill"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the title of the sheet that shows a
+// folder before its skill is kept, and of the folder picker.
+func SettingsSkillsImportTitle() string { return In(i18n.Locale()).SettingsSkillsImportTitle() }
+
+// SettingsSkillsImportTitle says "Import skill"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the title of the sheet that shows a
+// folder before its skill is kept, and of the folder picker.
+func (msgs Messages) SettingsSkillsImportTitle() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsImportTitle", nil)
+}
+
+// SettingsSkillsKeep says "Keep"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the button of the import sheet that keeps
+// the skill.
+func SettingsSkillsKeep() string { return In(i18n.Locale()).SettingsSkillsKeep() }
+
+// SettingsSkillsKeep says "Keep"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the button of the import sheet that keeps
+// the skill.
+func (msgs Messages) SettingsSkillsKeep() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsKeep", nil)
+}
+
+// SettingsSkillsLines says "{count, plural, one {# line} other {# lines}}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: how many lines a text has, before its
+// size, as in 16 lines · 0.9 KB.
+func SettingsSkillsLines(count int) string { return In(i18n.Locale()).SettingsSkillsLines(count) }
+
+// SettingsSkillsLines says "{count, plural, one {# line} other {# lines}}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: how many lines a text has, before its
+// size, as in 16 lines · 0.9 KB.
+func (msgs Messages) SettingsSkillsLines(count int) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsLines", map[string]any{"count": count})
+}
+
+// SettingsSkillsNew says "New skill"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the button that writes a skill, and the
+// title of the form.
+func SettingsSkillsNew() string { return In(i18n.Locale()).SettingsSkillsNew() }
+
+// SettingsSkillsNew says "New skill"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the button that writes a skill, and the
+// title of the form.
+func (msgs Messages) SettingsSkillsNew() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsNew", nil)
+}
+
+// SettingsSkillsNotKept says "Not kept"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the heading in the import sheet of the
+// files import leaves out, with their number.
+func SettingsSkillsNotKept() string { return In(i18n.Locale()).SettingsSkillsNotKept() }
+
+// SettingsSkillsNotKept says "Not kept"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the heading in the import sheet of the
+// files import leaves out, with their number.
+func (msgs Messages) SettingsSkillsNotKept() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsNotKept", nil)
+}
+
+// SettingsSkillsOff says "Off"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the state of a skill the person switched
+// off.
+func SettingsSkillsOff() string { return In(i18n.Locale()).SettingsSkillsOff() }
+
+// SettingsSkillsOff says "Off"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the state of a skill the person switched
+// off.
+func (msgs Messages) SettingsSkillsOff() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsOff", nil)
+}
+
+// SettingsSkillsOn says "On"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the state of a skill Ask Automan can
+// read.
+func SettingsSkillsOn() string { return In(i18n.Locale()).SettingsSkillsOn() }
+
+// SettingsSkillsOn says "On"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the state of a skill Ask Automan can
+// read.
+func (msgs Messages) SettingsSkillsOn() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsOn", nil)
+}
+
+// SettingsSkillsReplace says "Replace"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the button of the import sheet that
+// replaces the skill of the same name that is kept already.
+func SettingsSkillsReplace() string { return In(i18n.Locale()).SettingsSkillsReplace() }
+
+// SettingsSkillsReplace says "Replace"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the button of the import sheet that
+// replaces the skill of the same name that is kept already.
+func (msgs Messages) SettingsSkillsReplace() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsReplace", nil)
+}
+
+// SettingsSkillsSearch says "Search skills"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the accessible name of the search field
+// above the list.
+func SettingsSkillsSearch() string { return In(i18n.Locale()).SettingsSkillsSearch() }
+
+// SettingsSkillsSearch says "Search skills"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the accessible name of the search field
+// above the list.
+func (msgs Messages) SettingsSkillsSearch() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSearch", nil)
+}
+
+// SettingsSkillsSwitch says "Use {name}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the accessible name of the switch that
+// turns a skill on or off; name is the skill's.
+func SettingsSkillsSwitch(name string) string { return In(i18n.Locale()).SettingsSkillsSwitch(name) }
+
+// SettingsSkillsSwitch says "Use {name}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the accessible name of the switch that
+// turns a skill on or off; name is the skill's.
+func (msgs Messages) SettingsSkillsSwitch(name string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSwitch", map[string]any{"name": name})
+}
+
+// SettingsSkillsText says "Instructions"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the label of the field with what the
+// skill tells the agent, in the form that writes a skill.
+func SettingsSkillsText() string { return In(i18n.Locale()).SettingsSkillsText() }
+
+// SettingsSkillsText says "Instructions"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the label of the field with what the
+// skill tells the agent, in the form that writes a skill.
+func (msgs Messages) SettingsSkillsText() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsText", nil)
+}
+
+// SettingsSkillsWhyHidden says "Hidden"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: why import leaves a file out: its name
+// starts with a dot.
+func SettingsSkillsWhyHidden() string { return In(i18n.Locale()).SettingsSkillsWhyHidden() }
+
+// SettingsSkillsWhyHidden says "Hidden"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: why import leaves a file out: its name
+// starts with a dot.
+func (msgs Messages) SettingsSkillsWhyHidden() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsWhyHidden", nil)
+}
+
+// SettingsSkillsWhyLarge says "Too large"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is over
+// 256 KB.
+func SettingsSkillsWhyLarge() string { return In(i18n.Locale()).SettingsSkillsWhyLarge() }
+
+// SettingsSkillsWhyLarge says "Too large"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is over
+// 256 KB.
+func (msgs Messages) SettingsSkillsWhyLarge() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsWhyLarge", nil)
+}
+
+// SettingsSkillsWhyNotText says "Not text"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is not
+// text.
+func SettingsSkillsWhyNotText() string { return In(i18n.Locale()).SettingsSkillsWhyNotText() }
+
+// SettingsSkillsWhyNotText says "Not text"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is not
+// text.
+func (msgs Messages) SettingsSkillsWhyNotText() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsWhyNotText", nil)
+}
+
+// SettingsSkillsWhySpecial says "Not a file"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is a
+// device, socket or pipe.
+func SettingsSkillsWhySpecial() string { return In(i18n.Locale()).SettingsSkillsWhySpecial() }
+
+// SettingsSkillsWhySpecial says "Not a file"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is a
+// device, socket or pipe.
+func (msgs Messages) SettingsSkillsWhySpecial() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsWhySpecial", nil)
+}
+
+// SettingsSkillsWhySymlink says "Link"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is a
+// link.
+func SettingsSkillsWhySymlink() string { return In(i18n.Locale()).SettingsSkillsWhySymlink() }
+
+// SettingsSkillsWhySymlink says "Link"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: why import leaves a file out: it is a
+// link.
+func (msgs Messages) SettingsSkillsWhySymlink() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsWhySymlink", nil)
+}
+
+// SettingsSkillsYours says "Yours"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: the filter that lists the skills the
+// person made or imported, and the label under each of them.
+func SettingsSkillsYours() string { return In(i18n.Locale()).SettingsSkillsYours() }
+
+// SettingsSkillsYours says "Yours"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: the filter that lists the skills the
+// person made or imported, and the label under each of them.
+func (msgs Messages) SettingsSkillsYours() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsYours", nil)
 }
 
 // SettingsUnlockFromComputer says "Unlock from this computer"

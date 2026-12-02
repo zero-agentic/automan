@@ -9512,6 +9512,18 @@
       }
     }
   },
+  "settingsAgentsTabConnected": "Connected",
+  "@settingsAgentsTabConnected": {
+    "description": "Settings › Agents: the first tab of the segmented control, the agents connected to Automan and Ask Automan's settings."
+  },
+  "settingsAgentsTabDefs": "Definitions",
+  "@settingsAgentsTabDefs": {
+    "description": "Settings › Agents: the second tab, the definitions Ask Automan's agent can run."
+  },
+  "settingsAgentsTabSkills": "Skills",
+  "@settingsAgentsTabSkills": {
+    "description": "Settings › Agents: the third tab, the skills and guides Ask Automan can read; also the label of the filter above its list and the label of a definition's skills."
+  },
   "settingsAgentsUnlisted": "This gateway does not list its agents; these are the ones seen in tasks.",
   "@settingsAgentsUnlisted": {
     "description": "Settings › Agents: a note under the list when the gateway cannot list its agents, so the list shows the agents of the tasks the app saw."
@@ -9846,6 +9858,48 @@
   "@settingsClose": {
     "description": "Settings › Agents: replaces Change while the editor of what an agent may do is open; closes it without saving."
   },
+  "settingsDelete": "Delete",
+  "@settingsDelete": {
+    "description": "Settings › Agents › Skills and Definitions: the button that deletes the skill or definition chosen, and the confirming button of its dialog."
+  },
+  "settingsDeleteTitle": "Delete “{name}”?",
+  "@settingsDeleteTitle": {
+    "description": "Settings › Agents › Skills and Definitions: the title of the dialog that asks before deleting a skill or a definition; name is its name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "demo-app-sign-in"
+      }
+    }
+  },
+  "settingsDescription": "Description",
+  "@settingsDescription": {
+    "description": "Settings › Agents › Skills and Definitions: the label of the one-line description of a skill or definition, in the form and the import sheet."
+  },
+  "settingsEdit": "Edit",
+  "@settingsEdit": {
+    "description": "Settings › Agents › Skills and Definitions: the button that edits the skill or definition chosen."
+  },
+  "settingsErrChange": "Couldn't change it: {error}",
+  "@settingsErrChange": {
+    "description": "Settings › Agents › Skills: a toast when switching a skill on or off, deleting it or choosing a folder failed; the reason is English.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "settingsErrSave": "Couldn't save it: {error}",
+  "@settingsErrSave": {
+    "description": "Settings › Agents › Skills and Definitions: in red under the form or the import sheet, why it was not saved; the reason is English as the harness words it.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "a skill of that name exists"
+      }
+    }
+  },
   "settingsFileProblemDesc": "It was edited outside Settings and can't be read as it is. Automan keeps the rules it had, and the settings kept in the file can't be changed here until you fix it.",
   "@settingsFileProblemDesc": {
     "description": "Under settingsFileProblemTitle: what that means. The settings kept in the file are the ones Safety dims meanwhile: for rules.yaml the preset, Always allowed, Read-only mode, Hide codes and the rules; for apps.yaml the blocked apps."
@@ -9953,6 +10007,10 @@
   "settingsMemoryPlaceholder": "For example: Prefers window seats",
   "@settingsMemoryPlaceholder": {
     "description": "Settings › Agents › Memory: the placeholder of the field that writes a note."
+  },
+  "settingsName": "Name",
+  "@settingsName": {
+    "description": "Settings › Agents › Skills and Definitions: the label of the name of a skill or definition, in the form and the import sheet."
   },
   "settingsNeedsYou": "Needs you",
   "@settingsNeedsYou": {
@@ -10183,6 +10241,16 @@
   "settingsPrivacyRecordSmaller": "Smaller",
   "@settingsPrivacyRecordSmaller": {
     "description": "Settings › Privacy › Recording size: the choice that makes each recording smaller when its task ends (the default)."
+  },
+  "settingsRefused": "Not loaded: {error}",
+  "@settingsRefused": {
+    "description": "Settings › Agents › Skills and Definitions: the state of a skill folder or definition file Automan cannot use, with the reason, which is English as the harness words it.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "name must be lowercase"
+      }
+    }
   },
   "settingsRules": "Rules",
   "@settingsRules": {
@@ -10769,6 +10837,124 @@
   "settingsSectionsLabel": "Settings sections",
   "@settingsSectionsLabel": {
     "description": "Settings: the accessibility label of the list of sections on the left (Phones, Agents, Safety, Privacy, Advanced)."
+  },
+  "settingsSkillsAll": "All",
+  "@settingsSkillsAll": {
+    "description": "Settings › Agents › Skills: the filter that lists every skill and guide."
+  },
+  "settingsSkillsAnyApp": "Any app",
+  "@settingsSkillsAnyApp": {
+    "description": "Settings › Agents › Skills: what a skill that is about no app says it is about."
+  },
+  "settingsSkillsBuiltIn": "Built in",
+  "@settingsSkillsBuiltIn": {
+    "description": "Settings › Agents: the filter that lists the guides that come with Automan, the label under each, and the label of a built-in skill or definition that cannot be changed."
+  },
+  "settingsSkillsChoose": "Choose folder…",
+  "@settingsSkillsChoose": {
+    "description": "Settings › Agents › Skills: the button of the import sheet that chooses another folder."
+  },
+  "settingsSkillsEditTitle": "Edit skill",
+  "@settingsSkillsEditTitle": {
+    "description": "Settings › Agents › Skills: the title of the form that edits a skill."
+  },
+  "settingsSkillsErrRead": "Couldn't read it: {error}",
+  "@settingsSkillsErrRead": {
+    "description": "Settings › Agents › Skills: in red in the import sheet, why the folder is not a skill; the reason is English as the harness words it.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "no SKILL.md"
+      }
+    }
+  },
+  "settingsSkillsFiles": "Files",
+  "@settingsSkillsFiles": {
+    "description": "Settings › Agents › Skills: the heading of a skill's files, with their number."
+  },
+  "settingsSkillsImport": "Import…",
+  "@settingsSkillsImport": {
+    "description": "Settings › Agents › Skills: the button that chooses a folder to import a skill from."
+  },
+  "settingsSkillsImportTitle": "Import skill",
+  "@settingsSkillsImportTitle": {
+    "description": "Settings › Agents › Skills: the title of the sheet that shows a folder before its skill is kept, and of the folder picker."
+  },
+  "settingsSkillsKeep": "Keep",
+  "@settingsSkillsKeep": {
+    "description": "Settings › Agents › Skills: the button of the import sheet that keeps the skill."
+  },
+  "settingsSkillsLines": "{count, plural, one {# line} other {# lines}}",
+  "@settingsSkillsLines": {
+    "description": "Settings › Agents › Skills: how many lines a text has, before its size, as in 16 lines · 0.9 KB.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "16"
+      }
+    }
+  },
+  "settingsSkillsNew": "New skill",
+  "@settingsSkillsNew": {
+    "description": "Settings › Agents › Skills: the button that writes a skill, and the title of the form."
+  },
+  "settingsSkillsNotKept": "Not kept",
+  "@settingsSkillsNotKept": {
+    "description": "Settings › Agents › Skills: the heading in the import sheet of the files import leaves out, with their number."
+  },
+  "settingsSkillsOff": "Off",
+  "@settingsSkillsOff": {
+    "description": "Settings › Agents › Skills: the state of a skill the person switched off."
+  },
+  "settingsSkillsOn": "On",
+  "@settingsSkillsOn": {
+    "description": "Settings › Agents › Skills: the state of a skill Ask Automan can read."
+  },
+  "settingsSkillsReplace": "Replace",
+  "@settingsSkillsReplace": {
+    "description": "Settings › Agents › Skills: the button of the import sheet that replaces the skill of the same name that is kept already."
+  },
+  "settingsSkillsSearch": "Search skills",
+  "@settingsSkillsSearch": {
+    "description": "Settings › Agents › Skills: the accessible name of the search field above the list."
+  },
+  "settingsSkillsSwitch": "Use {name}",
+  "@settingsSkillsSwitch": {
+    "description": "Settings › Agents › Skills: the accessible name of the switch that turns a skill on or off; name is the skill's.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "demo-app-sign-in"
+      }
+    }
+  },
+  "settingsSkillsText": "Instructions",
+  "@settingsSkillsText": {
+    "description": "Settings › Agents › Skills: the label of the field with what the skill tells the agent, in the form that writes a skill."
+  },
+  "settingsSkillsWhyHidden": "Hidden",
+  "@settingsSkillsWhyHidden": {
+    "description": "Settings › Agents › Skills: why import leaves a file out: its name starts with a dot."
+  },
+  "settingsSkillsWhyLarge": "Too large",
+  "@settingsSkillsWhyLarge": {
+    "description": "Settings › Agents › Skills: why import leaves a file out: it is over 256 KB."
+  },
+  "settingsSkillsWhyNotText": "Not text",
+  "@settingsSkillsWhyNotText": {
+    "description": "Settings › Agents › Skills: why import leaves a file out: it is not text."
+  },
+  "settingsSkillsWhySpecial": "Not a file",
+  "@settingsSkillsWhySpecial": {
+    "description": "Settings › Agents › Skills: why import leaves a file out: it is a device, socket or pipe."
+  },
+  "settingsSkillsWhySymlink": "Link",
+  "@settingsSkillsWhySymlink": {
+    "description": "Settings › Agents › Skills: why import leaves a file out: it is a link."
+  },
+  "settingsSkillsYours": "Yours",
+  "@settingsSkillsYours": {
+    "description": "Settings › Agents › Skills: the filter that lists the skills the person made or imported, and the label under each of them."
   },
   "settingsUnlockFromComputer": "Unlock from this computer",
   "@settingsUnlockFromComputer": {

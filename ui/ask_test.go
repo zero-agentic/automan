@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,8 @@ type fakePilot struct {
 	cont    []string   // the texts Continue was given
 	quotes  [][]string // the quotes it was given with each of them
 	mem     *harness.Memories
+	skills  *harness.Skills
+	defs    *harness.Definitions
 }
 
 type fakeStart struct {
@@ -38,12 +41,18 @@ type fakeStart struct {
 	extra        harness.Extra
 }
 
-func newFakePilot() *fakePilot {
+func newFakePilot(t testing.TB) *fakePilot {
 	mem, _ := harness.OpenMemories("")
-	return &fakePilot{status: map[string]harness.Status{}, mem: mem}
+	dir := t.TempDir()
+	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
+		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents"))}
 }
 
 func (f *fakePilot) Memories() *harness.Memories { return f.mem }
+
+func (f *fakePilot) Skills() *harness.Skills { return f.skills }
+
+func (f *fakePilot) Definitions() *harness.Definitions { return f.defs }
 
 func (f *fakePilot) Keep(device string, i int) error {
 	f.mu.Lock()
@@ -211,7 +220,7 @@ func (f *fakePilot) stops() []string {
 func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()
 	ta := newTestApp(t, fakeapi.OnePhone)
-	fp := newFakePilot()
+	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
 	if idle {
@@ -461,7 +470,7 @@ func TestCheckText(t *testing.T) {
 // The box's phone on All phones is the one chosen in it.
 func TestAskAutomanAllPhones(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
-	fp := newFakePilot()
+	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	saveTestKey(t, ta, llm.Anthropic)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })

@@ -116,6 +116,12 @@ func (a *app) settingsPage(c *mg.Context) {
 		})
 		a.watchFileProblems(c)
 		a.watchGatewaySettings(c)
+		if s.sec == secAgents && a.paneTab() != tabConnected {
+			mg.Column(c.Key("agent-panes")).Grow(1).MinWidth(0).MinHeight(0).Padding(28, 40).Gap(sp4).Children(func() {
+				a.settingsAgentPanes(c)
+			})
+			return
+		}
 		mg.Scroll(c).Grow(1).MinWidth(0).Padding(28, 40).Children(func() {
 			mg.Column(c.Key(s.sec)).MaxWidth(640).Gap(28).Transition(swapIn()).Children(func() {
 				switch s.sec {
@@ -139,7 +145,9 @@ func settingsTitle(c *mg.Context, title, desc string) {
 	p := pal(c)
 	mg.Column(c).Margin(0, 0, -sp1, 0).Children(func() {
 		mg.Text(c, title).FontSize(fsTitle2).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Margin(6, 0, 0, 0)
+		if desc != "" {
+			mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Margin(6, 0, 0, 0)
+		}
 	})
 }
 
@@ -499,6 +507,7 @@ type agentsState struct {
 	err      error
 	seq      int
 	lastLoad time.Time
+	tab      int               // the tab shown: tabConnected, tabDefs or tabSkills
 	asks     int               // open first-connection requests, when last read
 	editing  string            // the agent whose scope is being changed
 	choice   map[string]string // scope mode being chosen, by agent or need id
@@ -600,6 +609,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 	p := pal(c)
 	st := &a.agents
 	settingsTitle(c, locales.SettingsSectionAgents(), locales.SettingsAgentsIntro())
+	a.agentTabs(c)
 	_, canList := a.api.(agentLister)
 	_, canScope := a.api.(agentScoper)
 	if canList {

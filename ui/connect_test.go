@@ -283,7 +283,7 @@ func TestConnectAgentsInView(t *testing.T) {
 			func() string { return locales.ConnectGet("Claude Code") }},
 	} {
 		ta, _ := firstRun(t, fakeapi.OnePhone, f.list)
-		ta.app.opt.Pilot = newFakePilot()
+		ta.app.opt.Pilot = newFakePilot(t)
 		ta.page, ta.set.sec = pageSettings, secAgents
 		for _, lang := range testLanguages() {
 			inLanguage(t, lang)
@@ -314,7 +314,7 @@ func TestConnectAgentsInView(t *testing.T) {
 	}
 
 	ta, _ := setupApp(t, fakeapi.OnePhone, someAgents())
-	ta.app.opt.Pilot = newFakePilot()
+	ta.app.opt.Pilot = newFakePilot(t)
 	ta.page, ta.set.sec = pageSettings, secAgents
 	tall := mg.NewTester(ta.view, 1280, 4000)
 	ta.waitFor(t, "the agents", func() bool { tall.Frame(); return ta.setup.loaded && ta.agents.loaded && len(ta.agents.list) > 0 })
@@ -464,7 +464,7 @@ func TestAgentSetupScreenshots(t *testing.T) {
 		// Automan, in the default window and the smallest.
 		ta, _ := firstRun(t, fakeapi.NoPhones, []agents.Status{{ID: "claude-code", Name: "Claude Code", Found: true},
 			{ID: "claude-desktop", Name: "Claude Desktop", Found: true}, {ID: "codex", Name: "Codex"}})
-		ta.app.opt.Pilot = newFakePilot()
+		ta.app.opt.Pilot = newFakePilot(t)
 		ta.page, ta.set.sec = pageSettings, secAgents
 		loaded(ta)
 		save(ta, "agents-first-"+lang)

@@ -1,0 +1,258 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+)
+
+// The views of Settings › Agents are tabs: Connected, which is the page as it
+// was, and Definitions and Skills, each a list beside a detail (definitions.go,
+// skills.go).
+const (
+	tabConnected = iota
+	tabDefs
+	tabSkills
+)
+
+// agentPanes reports whether Settings › Agents has the Definitions and Skills
+// tabs: the runner keeps both.
+func (a *app) agentPanes() bool {
+	return a.opt.Pilot != nil && a.opt.Pilot.Skills() != nil && a.opt.Pilot.Definitions() != nil
+}
+
+// paneTab is the tab Settings › Agents shows.
+func (a *app) paneTab() int {
+	if !a.agentPanes() {
+		return tabConnected
+	}
+	return a.agents.tab
+}
+
+// agentTabs is the row of tabs under the title, with the buttons of the
+// tab at its end.
+func (a *app) agentTabs(c *mg.Context) {
+	if !a.agentPanes() {
+		return
+	}
+	mg.Row(c.Key("agent-tabs")).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
+		mg.Segmented(c.Key("agent-tab"), &a.agents.tab,
+			locales.SettingsAgentsTabConnected(), locales.SettingsAgentsTabDefs(), locales.SettingsAgentsTabSkills()).
+			Label(locales.SettingsSectionAgents())
+		mg.Spacer(c)
+		if a.agents.tab == tabSkills {
+			if button(c, locales.SettingsSkillsImport(), btnOpt{small: true, icon: icImport}).Clicked() {
+				a.importSkill()
+			}
+			if button(c, locales.SettingsSkillsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+				a.newSkill()
+			}
+		}
+	})
+}
+
+// settingsAgentPanes is the Definitions and Skills tabs: a page that does
+// not scroll, whose list and detail do.
+func (a *app) settingsAgentPanes(c *mg.Context) {
+	settingsTitle(c, locales.SettingsSectionAgents(), "")
+	a.agentTabs(c)
+	if a.agents.tab == tabSkills {
+		a.skillsPane(c)
+	}
+}
+
+// panes is a list beside a detail, side by side from the tabs to the bottom
+// of the page.
+func panes(c *mg.Context, key string, list, detail func()) {
+	p := pal(c)
+	pane := func(e mg.Element) mg.Element {
+		return e.MinHeight(0).Background(p.group).Border(1, p.line).Radius(rCard).Clip()
+	}
+	mg.Row(c.Key(key)).Grow(1).MinHeight(0).Gap(sp4).AlignItems(mg.Stretch).Children(func() {
+		pane(mg.Column(c.Key("list"))).Basis(320).Grow(1).MinWidth(240).MaxWidth(360).Children(list)
+		pane(mg.Column(c.Key("detail"))).Basis(440).Grow(2).MinWidth(0).Padding(sp5).Gap(sp4).Children(detail)
+	})
+}
+
+// paneRow is a row of a list: filled to its full height and width when it is
+// the one chosen. words are its lines; trailing, what follows them, which
+// does not choose the row. It reports a click on the row.
+func paneRow(c *mg.Context, key string, on, last bool, label string, words, trailing func()) bool {
+	p := pal(c)
+	row := mg.Row(c.Key(key)).AlignItems(mg.Center).Shrink(0).Padding(0, sp4, 0, 0)
+	switch {
+	case on:
+		row.Background(p.sel)
+	case row.Hovered():
+		row.Background(p.bg3)
+	}
+	if !last {
+		row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
+			pt.Fill(mg.Rect{X: r.X + sp4, Y: r.Y + r.H - 1, W: r.W - 2*sp4, H: 1}, p.line, 0)
+		})
+	}
+	clicked := false
+	row.Children(func() {
+		hit := mg.ButtonBase(c.Key("hit")).Grow(1).MinWidth(0).Padding(10, 0, 10, sp4).Justify(mg.Start).AlignItems(mg.Center).
+			Role(mg.RoleTab).AccessSelected(on).Label(label)
+		ringInside(c, hit)
+		clicked = hit.Clicked()
+		hit.Children(func() {
+			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(words)
+		})
+		if trailing != nil {
+			trailing()
+		}
+	})
+	return clicked
+}
+
+// paneWords are the two lines of a row: a name and what is under it, in red
+// when bad.
+func paneWords(c *mg.Context, name, sub string, bad, mono bool) func() {
+	p := pal(c)
+	return func() {
+		mg.Text(c, name).FontWeight(fwMedium).SingleLine()
+		line := mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+		if bad {
+			line.TextColor(p.red)
+		}
+		if mono {
+			line.Font("monospace")
+		}
+	}
+}
+
+// paneHead is the head of a detail: the name, and the buttons.
+func paneHead(c *mg.Context, name string, builtin bool, buttons func()) {
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+		mg.Text(c, name).FontSize(fsHeadline).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
+		if builtin {
+			chip(c, locales.SettingsSkillsBuiltIn(), icLock, false)
+		}
+		mg.Spacer(c)
+		if buttons != nil {
+			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(buttons)
+		}
+	})
+}
+
+// chip is a short label in a pill: an app's id, a kind, a state.
+func chip(c *mg.Context, text string, ic *mg.SVG, mono bool) {
+	p := pal(c)
+	mg.Row(c).Gap(5).AlignItems(mg.Center).Padding(3, 8).Radius(rSmall).Background(p.bg3).Shrink(0).MaxWidthPercent(100).Children(func() {
+		if ic != nil {
+			mg.Icon(c, ic).FontSize(iconMicro).TextColor(p.ink2)
+		}
+		t := mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink2).SingleLine().MinWidth(0)
+		if mono {
+			t.Font("monospace")
+		}
+	})
+}
+
+// stateChip is a state with its dot: green when on.
+func stateChip(c *mg.Context, on bool) {
+	p := pal(c)
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(3, 8).Radius(rSmall).Background(p.bg3).Shrink(0).Children(func() {
+		word := locales.SettingsSkillsOff()
+		if on {
+			dot(c, p.green, false)
+			word = locales.SettingsSkillsOn()
+		} else {
+			hollowDot(c)
+		}
+		mg.Text(c, word).FontSize(fsCaption).TextColor(p.ink2)
+	})
+}
+
+// paneLabel is the small heading of a part of a detail, with what counts
+// at its end.
+func paneLabel(c *mg.Context, text, note string) {
+	p := pal(c)
+	mg.Row(c).AlignItems(mg.Center).Children(func() {
+		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink2).Grow(1)
+		if note != "" {
+			mg.Text(c, note).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+		}
+	})
+}
+
+// codeBox is text as it is written, in a box that scrolls.
+func codeBox(c *mg.Context, key, text string) mg.Element {
+	p := pal(c)
+	box := mg.Scroll(c.Key(key)).MinHeight(60).Padding(sp3).Radius(rControl).Background(p.bg).Border(1, p.line)
+	box.Children(func() {
+		mg.Text(c, text).Font("monospace").FontSize(fsCaption).LineHeight(1.55).Selectable()
+	})
+	return box
+}
+
+// fileList is files with their sizes, a row each.
+func fileList(c *mg.Context, names []string, sizes []int64) {
+	p := pal(c)
+	mg.Column(c).Radius(rControl).Background(p.bg).Border(1, p.line).Clip().Children(func() {
+		for i, n := range names {
+			last := i == len(names)-1
+			row := mg.Row(c).Gap(sp3).Padding(7, sp3).AlignItems(mg.Center)
+			if !last {
+				row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
+					pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.line, 0)
+				})
+			}
+			row.Children(func() {
+				mg.Text(c, n).Font("monospace").FontSize(fsCaption).Grow(1).MinWidth(0).SingleLine()
+				mg.Text(c, fileSize(sizes[i])).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+			})
+		}
+	})
+}
+
+// fileSize is a size as a file manager says it: "0.9 KB".
+func fileSize(n int64) string {
+	switch {
+	case n < 1<<10:
+		return fmt.Sprintf("%d B", n)
+	case n < 1<<20:
+		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}
+
+// textNote is the lines and the size of a text: "16 lines · 0.9 KB".
+func textNote(text string) string {
+	lines := strings.Count(text, "\n")
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		lines++
+	}
+	return locales.SettingsSkillsLines(lines) + " · " + fileSize(int64(len(text)))
+}
+
+// deleteAsk is a Delete that asks first: the name, and whether it asks.
+type deleteAsk struct {
+	open bool
+	name string
+}
+
+// ask opens the question for name.
+func (d *deleteAsk) ask(name string) { d.open, d.name = true, name }
+
+// answered shows the question while it is open and reports whether the
+// person chose Delete.
+func (d *deleteAsk) answered(c *mg.Context) bool {
+	if !d.open {
+		return false
+	}
+	return mg.AlertDialog(c, &d.open, locales.SettingsDeleteTitle(d.name), "", locales.SettingsCancel(), locales.SettingsDelete()) == 1
+}
+
+// redText is a reason in red, under what it is about.
+func redText(c *mg.Context, text string) {
+	if text == "" {
+		return
+	}
+	mg.Text(c, text).FontSize(fsSmall).LineHeight(1.4).TextColor(pal(c).red).Role(mg.RoleStatus).Selectable()
+}
