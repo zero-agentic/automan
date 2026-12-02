@@ -9858,6 +9858,58 @@
   "@settingsClose": {
     "description": "Settings › Agents: replaces Change while the editor of what an agent may do is open; closes it without saving."
   },
+  "settingsDefsCost": "Cost",
+  "@settingsDefsCost": {
+    "description": "Settings › Agents › Definitions: the label of the field for the most a task of the definition may cost, in US dollars."
+  },
+  "settingsDefsDuplicate": "Duplicate",
+  "@settingsDefsDuplicate": {
+    "description": "Settings › Agents › Definitions: the button of a built-in definition that opens the form with a copy of it, to keep as one of the person's."
+  },
+  "settingsDefsEditTitle": "Edit definition",
+  "@settingsDefsEditTitle": {
+    "description": "Settings › Agents › Definitions: the title of the form that edits a definition."
+  },
+  "settingsDefsFields": "Fields",
+  "@settingsDefsFields": {
+    "description": "Settings › Agents › Definitions: the heading of the fields of the definition chosen, as its file names them."
+  },
+  "settingsDefsInherit": "Inherit",
+  "@settingsDefsInherit": {
+    "description": "Settings › Agents › Definitions: what a definition says for its model or its limits when it sets none and the person's own are used."
+  },
+  "settingsDefsKind": "Kind",
+  "@settingsDefsKind": {
+    "description": "Settings › Agents › Definitions: the label of the kind of a definition in the form."
+  },
+  "settingsDefsKindOperator": "Operator",
+  "@settingsDefsKindOperator": {
+    "description": "Settings › Agents › Definitions: the kind of a definition that does one task on one phone; the only kind there is."
+  },
+  "settingsDefsLimits": "Limits",
+  "@settingsDefsLimits": {
+    "description": "Settings › Agents › Definitions: the label of the limits of a definition in the form."
+  },
+  "settingsDefsMinutes": "Minutes",
+  "@settingsDefsMinutes": {
+    "description": "Settings › Agents › Definitions: the label of the field for the most minutes a task of the definition may take."
+  },
+  "settingsDefsNew": "New definition",
+  "@settingsDefsNew": {
+    "description": "Settings › Agents › Definitions: the button that writes a definition, and the title of the form."
+  },
+  "settingsDefsPrompt": "System prompt",
+  "@settingsDefsPrompt": {
+    "description": "Settings › Agents › Definitions: the heading of a definition's system prompt, and the label of its field in the form."
+  },
+  "settingsDefsSteps": "Steps",
+  "@settingsDefsSteps": {
+    "description": "Settings › Agents › Definitions: the label of the field for the most steps a task of the definition may take."
+  },
+  "settingsDefsTools": "Tools",
+  "@settingsDefsTools": {
+    "description": "Settings › Agents › Definitions: the label of the field with the tools the agent may use, as patterns with commas between them."
+  },
   "settingsDelete": "Delete",
   "@settingsDelete": {
     "description": "Settings › Agents › Skills and Definitions: the button that deletes the skill or definition chosen, and the confirming button of its dialog."

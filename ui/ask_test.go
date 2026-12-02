@@ -33,6 +33,7 @@ type fakePilot struct {
 	mem     *harness.Memories
 	skills  *harness.Skills
 	defs    *harness.Definitions
+	defsDir string
 }
 
 type fakeStart struct {
@@ -45,7 +46,8 @@ func newFakePilot(t testing.TB) *fakePilot {
 	mem, _ := harness.OpenMemories("")
 	dir := t.TempDir()
 	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
-		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents"))}
+		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
+		defsDir: filepath.Join(dir, "agents")}
 }
 
 func (f *fakePilot) Memories() *harness.Memories { return f.mem }

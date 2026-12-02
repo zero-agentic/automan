@@ -26583,6 +26583,214 @@ func (msgs Messages) SettingsClose() string {
 	return Catalog.Format(msgs.locale, "settingsClose", nil)
 }
 
+// SettingsDefsCost says "Cost"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// a task of the definition may cost, in US dollars.
+func SettingsDefsCost() string { return In(i18n.Locale()).SettingsDefsCost() }
+
+// SettingsDefsCost says "Cost"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// a task of the definition may cost, in US dollars.
+func (msgs Messages) SettingsDefsCost() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCost", nil)
+}
+
+// SettingsDefsDuplicate says "Duplicate"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the button of a built-in definition
+// that opens the form with a copy of it, to keep as one of the person's.
+func SettingsDefsDuplicate() string { return In(i18n.Locale()).SettingsDefsDuplicate() }
+
+// SettingsDefsDuplicate says "Duplicate"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the button of a built-in definition
+// that opens the form with a copy of it, to keep as one of the person's.
+func (msgs Messages) SettingsDefsDuplicate() string {
+	return Catalog.Format(msgs.locale, "settingsDefsDuplicate", nil)
+}
+
+// SettingsDefsEditTitle says "Edit definition"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the title of the form that edits a
+// definition.
+func SettingsDefsEditTitle() string { return In(i18n.Locale()).SettingsDefsEditTitle() }
+
+// SettingsDefsEditTitle says "Edit definition"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the title of the form that edits a
+// definition.
+func (msgs Messages) SettingsDefsEditTitle() string {
+	return Catalog.Format(msgs.locale, "settingsDefsEditTitle", nil)
+}
+
+// SettingsDefsFields says "Fields"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the heading of the fields of the
+// definition chosen, as its file names them.
+func SettingsDefsFields() string { return In(i18n.Locale()).SettingsDefsFields() }
+
+// SettingsDefsFields says "Fields"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the heading of the fields of the
+// definition chosen, as its file names them.
+func (msgs Messages) SettingsDefsFields() string {
+	return Catalog.Format(msgs.locale, "settingsDefsFields", nil)
+}
+
+// SettingsDefsInherit says "Inherit"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: what a definition says for its model
+// or its limits when it sets none and the person's own are used.
+func SettingsDefsInherit() string { return In(i18n.Locale()).SettingsDefsInherit() }
+
+// SettingsDefsInherit says "Inherit"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: what a definition says for its model
+// or its limits when it sets none and the person's own are used.
+func (msgs Messages) SettingsDefsInherit() string {
+	return Catalog.Format(msgs.locale, "settingsDefsInherit", nil)
+}
+
+// SettingsDefsKind says "Kind"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the kind of a
+// definition in the form.
+func SettingsDefsKind() string { return In(i18n.Locale()).SettingsDefsKind() }
+
+// SettingsDefsKind says "Kind"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the kind of a
+// definition in the form.
+func (msgs Messages) SettingsDefsKind() string {
+	return Catalog.Format(msgs.locale, "settingsDefsKind", nil)
+}
+
+// SettingsDefsKindOperator says "Operator"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the kind of a definition that does
+// one task on one phone; the only kind there is.
+func SettingsDefsKindOperator() string { return In(i18n.Locale()).SettingsDefsKindOperator() }
+
+// SettingsDefsKindOperator says "Operator"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the kind of a definition that does
+// one task on one phone; the only kind there is.
+func (msgs Messages) SettingsDefsKindOperator() string {
+	return Catalog.Format(msgs.locale, "settingsDefsKindOperator", nil)
+}
+
+// SettingsDefsLimits says "Limits"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the limits of a
+// definition in the form.
+func SettingsDefsLimits() string { return In(i18n.Locale()).SettingsDefsLimits() }
+
+// SettingsDefsLimits says "Limits"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the limits of a
+// definition in the form.
+func (msgs Messages) SettingsDefsLimits() string {
+	return Catalog.Format(msgs.locale, "settingsDefsLimits", nil)
+}
+
+// SettingsDefsMinutes says "Minutes"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// minutes a task of the definition may take.
+func SettingsDefsMinutes() string { return In(i18n.Locale()).SettingsDefsMinutes() }
+
+// SettingsDefsMinutes says "Minutes"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// minutes a task of the definition may take.
+func (msgs Messages) SettingsDefsMinutes() string {
+	return Catalog.Format(msgs.locale, "settingsDefsMinutes", nil)
+}
+
+// SettingsDefsNew says "New definition"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the button that writes a definition,
+// and the title of the form.
+func SettingsDefsNew() string { return In(i18n.Locale()).SettingsDefsNew() }
+
+// SettingsDefsNew says "New definition"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the button that writes a definition,
+// and the title of the form.
+func (msgs Messages) SettingsDefsNew() string {
+	return Catalog.Format(msgs.locale, "settingsDefsNew", nil)
+}
+
+// SettingsDefsPrompt says "System prompt"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the heading of a definition's system
+// prompt, and the label of its field in the form.
+func SettingsDefsPrompt() string { return In(i18n.Locale()).SettingsDefsPrompt() }
+
+// SettingsDefsPrompt says "System prompt"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the heading of a definition's system
+// prompt, and the label of its field in the form.
+func (msgs Messages) SettingsDefsPrompt() string {
+	return Catalog.Format(msgs.locale, "settingsDefsPrompt", nil)
+}
+
+// SettingsDefsSteps says "Steps"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// steps a task of the definition may take.
+func SettingsDefsSteps() string { return In(i18n.Locale()).SettingsDefsSteps() }
+
+// SettingsDefsSteps says "Steps"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the field for the most
+// steps a task of the definition may take.
+func (msgs Messages) SettingsDefsSteps() string {
+	return Catalog.Format(msgs.locale, "settingsDefsSteps", nil)
+}
+
+// SettingsDefsTools says "Tools"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the field with the
+// tools the agent may use, as patterns with commas between them.
+func SettingsDefsTools() string { return In(i18n.Locale()).SettingsDefsTools() }
+
+// SettingsDefsTools says "Tools"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the field with the
+// tools the agent may use, as patterns with commas between them.
+func (msgs Messages) SettingsDefsTools() string {
+	return Catalog.Format(msgs.locale, "settingsDefsTools", nil)
+}
+
 // SettingsDelete says "Delete"
 // in the language the app shows.
 //

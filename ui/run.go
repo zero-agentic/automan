@@ -470,6 +470,7 @@ type app struct {
 	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
 	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
 	skills    skillsState    // Settings › Agents › Skills (skills.go)
+	defs      defsState      // Settings › Agents › Definitions (definitions.go)
 	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)

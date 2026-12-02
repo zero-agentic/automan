@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -24,9 +25,20 @@ var shotSkill = map[string][3]string{
 		"Dinely で直近の昼食をもう一度注文します。"},
 }
 
-// TestAgentsScreenshots writes Settings › Agents' Skills tab (the list and
-// its search, the import sheet, the form), in each language and theme, to
-// the folder AUTOMAN_SCREENSHOTS names.
+// shotPrompt is a definition's description and system prompt in each
+// language, for the screenshots.
+var shotPrompt = map[string][2]string{
+	"en": {"Look at each step first; stop and ask when unsure.",
+		"Observe first, then act.\nBefore a tap, make sure the target is the button I mean; do not tap one with a similar name.\nWhen unsure, call phone_handoff and let me decide; do not guess.\nEnd with one sentence on what you did and did not do."},
+	"zh": {"每一步先观察再操作；拿不准就停下来问我。",
+		"每一步先观察，再操作。\n点击之前确认目标是我要的那个按钮，名字相近的不要点。\n拿不准时调用 phone_handoff，让我来决定，不要猜。\n结束时用一句话说清楚做了什么、没做什么。"},
+	"ja": {"各ステップでまず画面を確認し、迷ったら止めて私に尋ねる。",
+		"まず観察してから操作します。\nタップする前に、目的のボタンであることを確認し、名前が似たボタンは押さないでください。\n迷ったときは phone_handoff を呼び、推測せず私に判断させてください。\n最後に、したことと、しなかったことを一文で伝えてください。"},
+}
+
+// TestAgentsScreenshots writes Settings › Agents' Skills and Definitions
+// tabs (the lists, the import sheet, the forms), in each language and
+// theme, to the folder AUTOMAN_SCREENSHOTS names.
 func TestAgentsScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
@@ -115,6 +127,34 @@ func TestAgentsScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("skills-new"))
+			ta.skills.form.open = false
+
+			// Definitions: the built-in one, the person's, and a file refused.
+			pr := shotPrompt[langShort(lang)]
+			if err := fp.defs.Write(harness.Definition{Name: "careful-operator", Description: pr[0], Kind: harness.KindOperator,
+				Tools: []string{"phone_*", "-phone_app", "-phone_device", "-phone_files", "-phone_logs", "remember", "finish"},
+				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me"}, Body: pr[1]}); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(fp.defsDir, "risky.md"),
+				[]byte("---\nname: risky\ndescription: x\ntools: [phone_connect]\n---\nx\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ta.agents.tab, ta.defs.read = tabDefs, time.Time{}
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("defs-builtin"))
+			ta.defs.sel = "careful-operator"
+			tt.Frame()
+			shot(tt, name("defs"))
+			ta.defs.sel = "problem:risky.md"
+			tt.Frame()
+			shot(tt, name("defs-refused"))
+			d, _ := fp.defs.Get("careful-operator")
+			ta.editDefinition(d)
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("defs-edit"))
 		}
 	}
 }

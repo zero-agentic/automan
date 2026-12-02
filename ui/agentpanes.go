@@ -43,7 +43,12 @@ func (a *app) agentTabs(c *mg.Context) {
 			locales.SettingsAgentsTabConnected(), locales.SettingsAgentsTabDefs(), locales.SettingsAgentsTabSkills()).
 			Label(locales.SettingsSectionAgents())
 		mg.Spacer(c)
-		if a.agents.tab == tabSkills {
+		switch a.agents.tab {
+		case tabDefs:
+			if button(c, locales.SettingsDefsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+				a.newDefinition()
+			}
+		case tabSkills:
 			if button(c, locales.SettingsSkillsImport(), btnOpt{small: true, icon: icImport}).Clicked() {
 				a.importSkill()
 			}
@@ -59,7 +64,10 @@ func (a *app) agentTabs(c *mg.Context) {
 func (a *app) settingsAgentPanes(c *mg.Context) {
 	settingsTitle(c, locales.SettingsSectionAgents(), "")
 	a.agentTabs(c)
-	if a.agents.tab == tabSkills {
+	switch a.agents.tab {
+	case tabDefs:
+		a.definitionsPane(c)
+	case tabSkills:
 		a.skillsPane(c)
 	}
 }
@@ -110,12 +118,17 @@ func paneRow(c *mg.Context, key string, on, last bool, label string, words, trai
 	return clicked
 }
 
-// paneWords are the two lines of a row: a name and what is under it, in red
-// when bad.
-func paneWords(c *mg.Context, name, sub string, bad, mono bool) func() {
+// paneWords are the two lines of a row: a name, with a lock when it is built
+// in, and what is under it, in red when bad.
+func paneWords(c *mg.Context, name, sub string, lock, bad, mono bool) func() {
 	p := pal(c)
 	return func() {
-		mg.Text(c, name).FontWeight(fwMedium).SingleLine()
+		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
+			mg.Text(c, name).FontWeight(fwMedium).SingleLine().Shrink(1).MinWidth(0)
+			if lock {
+				mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
+			}
+		})
 		line := mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
 		if bad {
 			line.TextColor(p.red)

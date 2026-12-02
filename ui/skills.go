@@ -199,7 +199,7 @@ func (a *app) skillsHead(c *mg.Context) {
 func (a *app) skillRow(c *mg.Context, store *harness.Skills, r skillRow, on, last bool) {
 	p := pal(c)
 	st := &a.skills
-	clicked := paneRow(c, r.key, on, last, r.name, paneWords(c, r.name, r.sub, r.problem != nil, r.mono), func() {
+	clicked := paneRow(c, r.key, on, last, r.name, paneWords(c, r.name, r.sub, false, r.problem != nil, r.mono), func() {
 		switch {
 		case r.skill != nil:
 			use := r.skill.On
@@ -306,8 +306,8 @@ func (a *app) editSkill(sk harness.Skill) {
 		body: sk.Body, gen: f.gen + 1}
 }
 
-// appIDs reads the apps field: ids with commas or spaces between.
-func appIDs(s string) []string {
+// idList reads a field of ids: commas or spaces between them.
+func idList(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '，' || r == '、' || unicode.IsSpace(r) })
 }
 
@@ -370,7 +370,7 @@ func (a *app) skillFormSheet(c *mg.Context, store *harness.Skills) {
 						old = sk
 					}
 				}
-				android, ios := skillApps(appIDs(f.apps), old)
+				android, ios := skillApps(idList(f.apps), old)
 				name := strings.TrimSpace(f.name)
 				err := store.Write(f.old, harness.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
 					Android: android, IOS: ios, Body: f.body})
