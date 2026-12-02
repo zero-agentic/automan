@@ -386,6 +386,65 @@ func TestRevokedJobStartsNoRow(t *testing.T) {
 	}
 }
 
+// stopGate holds the phones' Stop, which the end of a grant calls before it
+// stops the rows, until the test lets it go.
+type stopGate struct {
+	Phones
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (g *stopGate) Stop(device string) error {
+	select {
+	case g.reached <- struct{}{}:
+		<-g.release
+	default:
+	}
+	return g.Phones.Stop(device)
+}
+
+// A job that goes on while the end of its grant is still stopping a row runs
+// that row again: the row ends Interrupted, not Stopped by the person, and
+// its phone stays in the job.
+func TestResumeWhileARevokeStillStopsARow(t *testing.T) {
+	gate := &stopGate{reached: make(chan struct{}), release: make(chan struct{})}
+	sr := newSecretRig(t, 1, 2, func(o *Options) { gate.Phones, o.Phones = o.Phones, gate })
+	sr.smodel.setHold(make(chan struct{}))
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a row runs", func() bool { j, _ := sr.r.Job(id); return running(j) == 1 })
+	revoked := make(chan struct{})
+	go func() {
+		sr.r.RevokeGrant(id)
+		close(revoked)
+	}()
+	<-gate.reached
+	if j, _ := sr.r.Job(id); j.State != JobPaused || !j.NeedsGrant {
+		t.Fatalf("a revoked job is %s, needs a grant %v", j.State, j.NeedsGrant)
+	}
+	if err := sr.r.ResumeJob(id); err != nil {
+		t.Fatal(err)
+	}
+	sr.smodel.setHold(nil)
+	close(gate.release)
+	<-revoked
+	j := sr.settled(id)
+	if j.State != JobDone {
+		t.Fatalf("%s: %+v", j.State, j.Subs)
+	}
+	first := j.Subs[0]
+	if first.State != SubInterrupted || first.Row != 1 {
+		t.Errorf("the row the revoke stopped: %+v", first)
+	}
+	for row, s := range latest(j) {
+		if s.State != SubDone || row == 1 && s.Attempt != 2 {
+			t.Errorf("row %d: %s, attempt %d", row, s.State, s.Attempt)
+		}
+	}
+}
+
 // A job that is paused lets no phone's time away run: nothing leaves the job,
 // and a phone that is still away when the job goes on has its minute anew.
 func TestPausedJobKeepsNoAwayClock(t *testing.T) {

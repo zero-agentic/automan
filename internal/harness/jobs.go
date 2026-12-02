@@ -90,6 +90,10 @@ type jobRun struct {
 	// rows it stopped run again when the job goes on.
 	grant   *grantRun
 	revoked bool
+	// cut are the rows (by index in job.Subs) the grant's end stops while
+	// they run: such a row ends Interrupted, not Stopped by the person, and
+	// runs again however the end and the job going on interleave.
+	cut map[int]bool
 	// setup is what each phone has had of the job's install and clear.
 	setup map[string]*phoneSetup
 	// orch is the orchestrator of a job with a goal while it runs.
@@ -111,7 +115,7 @@ type jobRun struct {
 }
 
 func newJobRun(r *Runner, j Job) *jobRun {
-	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
+	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, cut: map[int]bool{}, setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
 }
 
 func cloneJob(j Job) Job {
@@ -312,10 +316,11 @@ func (r *Runner) Job(id string) (Job, bool) {
 
 func (jr *jobRun) snapshot() Job {
 	jr.mu.Lock()
-	gr := jr.grant
+	gr, revoked := jr.grant, jr.revoked
 	j := cloneJob(jr.job)
 	jr.mu.Unlock()
-	j.NeedsGrant = j.needsGrant() && j.State != JobRunning && (gr == nil || !gr.live())
+	// A revoked grant is as good as ended, while the rows it cut are stopping.
+	j.NeedsGrant = j.needsGrant() && j.State != JobRunning && (gr == nil || revoked || !gr.live())
 	return j
 }
 
@@ -820,6 +825,9 @@ func (jr *jobRun) startAttempt(i int, cfg Config, req Request, deviceName string
 	s.ID, s.State, s.Device, s.DeviceName, s.Started = ru.status().ID, SubRunning, req.Device, deviceName, time.Now()
 	jr.runs[i] = ru
 	jr.dirty, cut = true, cutNow()
+	if cut && jr.revoked {
+		jr.cut[i] = true
+	}
 	jr.bumpLocked()
 	if !r.goTracked(func() { jr.watch(i, ru) }) {
 		return ErrClosed
@@ -904,6 +912,8 @@ func (jr *jobRun) note(i int, st Status) {
 func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	s := &jr.job.Subs[i]
 	delete(jr.runs, i)
+	cut := jr.cut[i]
+	delete(jr.cut, i)
 	s.State, s.End, s.Ended, s.Files = stateOf(st.End), st.End, st.Ended, files
 	s.Summary = st.Summary
 	if s.Summary == "" {
@@ -921,9 +931,13 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	}
 	switch {
 	case jr.stopping:
-	case jr.revoked && st.End == Stopped:
-		// The grant the row ran under ended: it runs again when the job goes on.
+	case cut && st.End == Stopped:
+		// The grant the row ran under ended: it runs again when the job goes
+		// on, or at once when it went on already.
 		s.State, s.End = SubInterrupted, Interrupted
+		if !jr.revoked {
+			jr.job.Subs = append(jr.job.Subs, SubTask{Name: s.Name, Row: s.Row, Attempt: s.Attempt + 1, State: SubQueued})
+		}
 	case st.End == Stopped:
 		// The person stopped the row on its phone: no retry, and the phone
 		// is out of the job.

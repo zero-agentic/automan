@@ -333,6 +333,7 @@ func (jr *jobRun) endGrant(gr *grantRun) {
 			jr.job.State = JobPaused
 		}
 		for i, ru := range jr.runs {
+			jr.cut[i] = true
 			rows = append(rows, ru)
 			devices = append(devices, jr.job.Subs[i].Device)
 		}
