@@ -15,3 +15,12 @@ What changed for people in each release of Automan, newest first. Versions are s
 - A batch task that types secrets, installs an app or clears its data asks once, with Authorize and start; Settings › Safety lists the active authorizations, each with Revoke.
 - New task takes a goal in your words: Automan splits it across your phones and reports back. A batch it proposes waits for your OK.
 - Agents can clear an app's data with phone_app; Automan asks you every time.
+- Settings › Advanced › Network proxy chooses how Automan reaches the internet: the system's proxy (the default), no proxy, or your own HTTP or SOCKS5 proxy, with a user name and password if it needs them.
+- When an iPhone says its screen is upright while the app in front is in landscape, Automan now reads the screen the way the app shows it, so elements are where they appear. Taps and swipes are refused with the reason instead of landing in the wrong place, and work again once the iPhone is held upright.
+- Automan's log now records what an iPhone says about its screen when that disagrees with the app in front, and when Automan can't read it, so a report sent with Help › Send Feedback… shows why.
+- On some Android phones, the Xiaomi Mi 10 Pro among them, screenshots, the live picture and recordings now show the phone's own colors; vivid colors used to look off.
+- Screenshots Automan takes from a phone's video, when an Android phone works in the background or an iPhone is connected over Wi-Fi, are no longer slightly darker than the phone's own.
+- PNG screenshots Automan saves are now marked as sRGB, as the phone's own screenshots are.
+- On Windows, deleting a batch task with a goal right as it ends now also deletes its conversation.
+- In a narrow window, Import… and New skill in Settings › Agents › Skills move to a line of their own instead of running past the edge.
+- `automan helper` now exits with status 2 instead of 1 when its command line is wrong, as Automan's other commands do, and reports a flag it doesn't take once instead of twice.
