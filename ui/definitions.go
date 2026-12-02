@@ -153,7 +153,7 @@ func (a *app) defRow(c *mg.Context, r defRow, on, last bool) {
 	p := pal(c)
 	var words, trailing func()
 	if r.def != nil {
-		words = paneWords(c, r.name, locales.SettingsDefsKindOperator()+" · "+defModel(*r.def), r.def.Builtin, false, false)
+		words = paneWords(c, r.name, locales.SettingsDefsKindOperator()+" · "+defModel(*r.def), "", r.def.Builtin, false, false)
 		trailing = func() {
 			who := locales.SettingsSkillsYours()
 			if r.def.Builtin {
@@ -162,7 +162,7 @@ func (a *app) defRow(c *mg.Context, r defRow, on, last bool) {
 			mg.Text(c, who).FontSize(fsSmall).TextColor(p.ink2).Shrink(0)
 		}
 	} else {
-		words = paneWords(c, r.name, locales.SettingsRefused(r.problem.Err.Error()), false, true, false)
+		words = paneWords(c, r.name, locales.SettingsRefused(r.problem.Err.Error()), "", false, true, false)
 	}
 	if paneRow(c, "def-"+r.key, on, last, r.name, words, trailing) {
 		a.defs.sel = r.key

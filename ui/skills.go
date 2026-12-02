@@ -69,6 +69,7 @@ type skillRow struct {
 	key     string
 	name    string
 	sub     string
+	tag     string // after sub, which gives way to it
 	search  string
 	mono    bool
 	skill   *harness.Skill
@@ -95,7 +96,7 @@ func (st *skillsState) rows() []skillRow {
 		for i := range st.list {
 			sk := &st.list[i]
 			scope, mono := skillScope(sk.Android, sk.IOS)
-			all = append(all, skillRow{key: "skill:" + sk.Name, name: sk.Name, sub: scope + " · " + locales.SettingsSkillsYours(),
+			all = append(all, skillRow{key: "skill:" + sk.Name, name: sk.Name, sub: scope, tag: locales.SettingsSkillsYours(),
 				mono: mono, search: sk.Name + " " + sk.Description, skill: sk})
 		}
 		for i := range st.problems {
@@ -108,11 +109,11 @@ func (st *skillsState) rows() []skillRow {
 		gs := guides.All()
 		for i := range gs {
 			g := &gs[i]
-			sub, mono := locales.SettingsSkillsBuiltIn(), false
-			if ids := appIDs(g.Android, g.IOS); len(ids) > 0 {
-				sub, mono = strings.Join(ids, ", ")+" · "+sub, true
+			sub, tag, mono := strings.Join(appIDs(g.Android, g.IOS), ", "), locales.SettingsSkillsBuiltIn(), true
+			if sub == "" {
+				sub, tag, mono = tag, "", false
 			}
-			all = append(all, skillRow{key: "guide:" + g.ID, name: g.App, sub: sub, mono: mono,
+			all = append(all, skillRow{key: "guide:" + g.ID, name: g.App, sub: sub, tag: tag, mono: mono,
 				search: strings.Join(append([]string{g.App, g.ID}, g.Names...), " "), guide: g})
 		}
 	}
@@ -200,7 +201,7 @@ func (a *app) skillRow(c *mg.Context, store *harness.Skills, r skillRow, on, las
 			}
 		}
 	}
-	if paneRow(c, r.key, on, last, r.name, paneWords(c, r.name, r.sub, false, r.problem != nil, r.mono), trailing) {
+	if paneRow(c, r.key, on, last, r.name, paneWords(c, r.name, r.sub, r.tag, false, r.problem != nil, r.mono), trailing) {
 		st.sel = r.key
 	}
 }

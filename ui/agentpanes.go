@@ -151,8 +151,9 @@ func paneRow(c *mg.Context, key string, on, last bool, label string, words, trai
 }
 
 // paneWords are the two lines of a row: a name, with a lock when it is built
-// in, and what is under it, in red when bad.
-func paneWords(c *mg.Context, name, sub string, lock, bad, mono bool) func() {
+// in, and what is under it, in red when bad. The tag after it always shows;
+// the sub line gives way.
+func paneWords(c *mg.Context, name, sub, tag string, lock, bad, mono bool) func() {
 	p := pal(c)
 	return func() {
 		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
@@ -161,13 +162,18 @@ func paneWords(c *mg.Context, name, sub string, lock, bad, mono bool) func() {
 				mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
 			}
 		})
-		line := mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
-		if bad {
-			line.TextColor(p.red)
-		}
-		if mono {
-			line.Font("monospace")
-		}
+		mg.Row(c).Gap(4).AlignItems(mg.Center).Children(func() {
+			line := mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine().Shrink(1).MinWidth(0)
+			if bad {
+				line.TextColor(p.red)
+			}
+			if mono {
+				line.Font("monospace")
+			}
+			if tag != "" {
+				mg.Text(c, "· "+tag).FontSize(fsCaption).TextColor(p.ink2).SingleLine().Shrink(0)
+			}
+		})
 	}
 }
 

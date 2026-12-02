@@ -333,6 +333,30 @@ func TestAgentsTabs(t *testing.T) {
 	}
 }
 
+// A guide with many app ids keeps its "Built in" label in view: the ids give
+// way to it.
+func TestSkillGuideRowKeepsItsLabel(t *testing.T) {
+	ta, _, tt := newAgentsApp(t, tabSkills)
+	ta.skills.filter = filterBuiltIn
+	labelAt := func(guide string) (mg.Rect, mg.Rect) {
+		t.Helper()
+		ta.skills.query = guide
+		tt.Frame()
+		tt.Frame()
+		row, ok := tt.AccessByRole(mg.RoleTab, guide)
+		label, found := tt.Find("· " + locales.SettingsSkillsBuiltIn())
+		if !ok || !found {
+			t.Fatalf("%s: no row or label in %q", guide, tt.Texts())
+		}
+		return row.Bounds, label
+	}
+	_, whole := labelAt("Apple Maps")
+	row, label := labelAt("Calculator")
+	if label.W < whole.W-0.5 || label.X+label.W > row.X+row.W+0.5 {
+		t.Errorf("the label is %v in the row %v, whole it is %v", label, row, whole)
+	}
+}
+
 // The tab's buttons and the detail's stay inside the window, in each
 // language and at each width.
 func TestSkillsPaneFits(t *testing.T) {
