@@ -311,6 +311,8 @@ type Options struct {
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories
+	// Skills are the person's skills (skills.go); nil keeps none.
+	Skills *Skills
 	// Blocked reports whether the person blocked an app (the gateway's
 	// policy.Engine.Blocked): a note about it is refused. nil blocks none.
 	Blocked func(screen.App) bool

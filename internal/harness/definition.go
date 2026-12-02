@@ -177,7 +177,7 @@ func (d *Definitions) load(name string) (Definition, error) {
 	if i := slices.IndexFunc(builtins(), func(b Definition) bool { return b.Name == name }); i >= 0 {
 		return builtins()[i], nil
 	}
-	if d.dir == "" || !namePattern.MatchString(name) {
+	if d.dir == "" || !validName(name) {
 		return Definition{}, fmt.Errorf("no agent named %q", name)
 	}
 	def, err := readDefinition(filepath.Join(d.dir, name+".md"))
@@ -211,7 +211,7 @@ func (d *Definitions) Delete(name string) error {
 	switch {
 	case isBuiltin(name):
 		return fmt.Errorf("%q is built in", name)
-	case d.dir == "" || !namePattern.MatchString(name):
+	case d.dir == "" || !validName(name):
 		return fmt.Errorf("no agent named %q", name)
 	}
 	err := os.Remove(filepath.Join(d.dir, name+".md"))
@@ -301,8 +301,13 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 	return def, nil
 }
 
-// namePattern is a name's letters: lowercase, digits and single hyphens.
 var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// validName reports whether name is one of an agent definition or a skill:
+// 64 characters at most, lowercase letters, digits and single hyphens.
+func validName(name string) bool {
+	return len(name) <= 64 && namePattern.MatchString(name)
+}
 
 // check is where a definition is judged, whether it was read from a file or
 // written in Settings. It returns the definition tidied (trimmed, "inherit"
@@ -312,7 +317,7 @@ func check(d Definition) (Definition, error) {
 	d.Name, d.Description = strings.TrimSpace(d.Name), strings.TrimSpace(d.Description)
 	d.Model, d.Body = strings.TrimSpace(d.Model), strings.TrimSpace(d.Body)
 	switch {
-	case len(d.Name) > 64 || !namePattern.MatchString(d.Name):
+	case !validName(d.Name):
 		return d, fmt.Errorf("name %q: lowercase letters, digits and hyphens, 64 at most, no leading, trailing or doubled hyphen", d.Name)
 	case !d.Builtin && isBuiltin(d.Name):
 		return d, fmt.Errorf("name %q is built in", d.Name)
