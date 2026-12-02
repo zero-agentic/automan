@@ -52,6 +52,7 @@ var (
 	ErrNoKeychain      = errors.New("dataset: no keychain to keep secrets in")
 	ErrKeyGone         = errors.New("dataset: the key of the secret cells is gone")
 	ErrBlob            = errors.New("dataset: the secret cells are damaged")
+	ErrChanged         = errors.New("dataset: the dataset was saved while its secret cells were being opened")
 )
 
 // Kind is what a column holds. The zero value is text.
@@ -88,7 +89,7 @@ type Info struct {
 	Rows    int
 	Updated time.Time
 	// Locked: the dataset has secret columns and the key of their cells is
-	// gone (set by the store).
+	// gone. Store.Get sets it; Store.List does not look.
 	Locked bool
 }
 
@@ -117,6 +118,13 @@ func (t Table) Validate() error {
 }
 
 func (t Table) validateContent() error {
+	if err := t.validateColumns(); err != nil {
+		return err
+	}
+	return t.validateCells()
+}
+
+func (t Table) validateColumns() error {
 	if len(t.Columns) == 0 {
 		return ErrNoColumns
 	}
@@ -134,6 +142,10 @@ func (t Table) validateContent() error {
 			return fmt.Errorf("%w: %q", ErrDuplicateColumn, c.Name)
 		}
 	}
+	return nil
+}
+
+func (t Table) validateCells() error {
 	if len(t.Cells) > MaxRows {
 		return ErrTooManyRows
 	}

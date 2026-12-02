@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -21,13 +22,17 @@ import (
 
 // Store keeps the datasets in a folder, <id>.json each, readable by the person
 // alone. A file is written whole and renamed into place. The secret cells of
-// a dataset are in <id>.secret, sealed with AES-256-GCM under a key of that
-// dataset's own, which is an item of the keychain (secret.DatasetKeyAccount)
-// that only Reveal reads: opening the cells asks the person.
+// a dataset are in <id>.<seal>.secret, sealed with AES-256-GCM under a key
+// that is an item of the keychain (secret.DatasetKeyAccount of "<id>.<seal>")
+// that only Reveal reads: opening the cells asks the person. Each save of
+// secret cells makes a new seal, and <id>.json, which names the seal it is
+// for, is what switches to it: until it is renamed into place the old file,
+// blob and key are the dataset.
 type Store struct {
-	dir  string
-	keys secret.Store
-	mu   sync.Mutex // Save, Delete and the files they write
+	dir   string
+	keys  secret.Store
+	write func(path string, data []byte) error // writeFile; a test's failing one
+	mu    sync.Mutex                           // Save, Delete and the files they write
 
 	smu  sync.Mutex
 	subs map[int]func(id string)
@@ -41,7 +46,7 @@ func Open(dir string, keys secret.Store) *Store {
 	if keys != nil && !secret.Supported(keys) {
 		keys = nil
 	}
-	return &Store{dir: dir, keys: keys}
+	return &Store{dir: dir, keys: keys, write: writeFile}
 }
 
 // Keychain reports whether the store can keep secret columns.
@@ -84,12 +89,16 @@ type Problem struct {
 	Err  error
 }
 
-// file is a dataset as its file holds it; the id is the file's name.
+// file is a dataset as its file holds it; the id is the file's name. Cells
+// come last: readHeader stops before them.
 type file struct {
-	Name    string     `json:"name"`
-	Columns []Column   `json:"columns"`
-	Cells   [][]string `json:"cells"`
-	Updated time.Time  `json:"updated"`
+	Name    string    `json:"name"`
+	Columns []Column  `json:"columns"`
+	Rows    int       `json:"rows"`
+	Updated time.Time `json:"updated"`
+	// Seal names the sealed cells' blob and key; empty when there are none.
+	Seal  string     `json:"seal,omitempty"`
+	Cells [][]string `json:"cells"`
 }
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -102,10 +111,14 @@ func newID() string {
 
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+".json") }
 
-func (s *Store) blobPath(id string) string { return filepath.Join(s.dir, id+".secret") }
+func (s *Store) blobPath(id, seal string) string { return filepath.Join(s.dir, id+"."+seal+".secret") }
+
+func keyAccount(id, seal string) string { return secret.DatasetKeyAccount(id + "." + seal) }
 
 // List returns the datasets by name, read from the folder each time, and what
-// is wrong with the files that are not datasets.
+// is wrong with the files that are not datasets. It reads each file up to its
+// cells and does not ask the keychain: a file with bad cells shows up in Get,
+// and Locked is Get's.
 func (s *Store) List() (list []Info, problems []Problem) {
 	if s.dir == "" {
 		return nil, nil
@@ -122,12 +135,12 @@ func (s *Store) List() (list []Info, problems []Problem) {
 		if e.IsDir() || strings.HasPrefix(name, ".") || filepath.Ext(name) != ".json" {
 			continue
 		}
-		t, err := s.read(strings.TrimSuffix(name, ".json"))
+		info, err := s.header(strings.TrimSuffix(name, ".json"))
 		if err != nil {
 			problems = append(problems, Problem{name, err})
 			continue
 		}
-		list = append(list, t.Info)
+		list = append(list, info)
 	}
 	slices.SortFunc(list, func(a, b Info) int {
 		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
@@ -141,26 +154,108 @@ func (s *Store) List() (list []Info, problems []Problem) {
 // Get returns a dataset.
 func (s *Store) Get(id string) (Table, error) { return s.read(id) }
 
-func (s *Store) read(id string) (Table, error) {
+// openFile opens a dataset's file.
+func (s *Store) openFile(id string) (*os.File, error) {
 	if s.dir == "" || !idPattern.MatchString(id) {
-		return Table{}, ErrNotFound
+		return nil, ErrNotFound
 	}
-	data, err := os.ReadFile(s.path(id))
+	f, err := os.Open(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
-		return Table{}, ErrNotFound
+		return nil, ErrNotFound
 	}
+	return f, err
+}
+
+// readFile reads a dataset's file whole.
+func (s *Store) readFile(id string) (file, error) {
+	r, err := s.openFile(id)
 	if err != nil {
-		return Table{}, err
+		return file{}, err
+	}
+	defer r.Close()
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return file{}, err
 	}
 	var f file
 	if err := json.Unmarshal(data, &f); err != nil {
-		return Table{}, fmt.Errorf("dataset: %s.json: %w", id, err)
+		return file{}, fmt.Errorf("dataset: %s.json: %w", id, err)
 	}
+	return f, nil
+}
+
+// header is a dataset's Info, read from its file up to the cells; Locked is
+// not set.
+func (s *Store) header(id string) (Info, error) {
+	r, err := s.openFile(id)
+	if err != nil {
+		return Info{}, err
+	}
+	defer r.Close()
+	f, err := readHeader(r)
+	if err == nil {
+		err = checkName(f.Name, MaxName)
+	}
+	t := Table{Info: Info{Name: f.Name, Columns: f.Columns}}
+	if err == nil {
+		err = t.validateColumns()
+	}
+	if err != nil {
+		return Info{}, fmt.Errorf("dataset: %s.json: %w", id, err)
+	}
+	return Info{ID: id, Name: f.Name, Columns: f.Columns, Rows: f.Rows, Updated: f.Updated}, nil
+}
+
+// readHeader decodes a dataset's file up to its cells, which it leaves unread.
+func readHeader(r io.Reader) (f file, err error) {
+	dec := json.NewDecoder(r)
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return f, errors.New("not an object")
+	}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return f, err
+		}
+		var into any
+		switch tok {
+		case "name":
+			into = &f.Name
+		case "columns":
+			into = &f.Columns
+		case "rows":
+			into = &f.Rows
+		case "updated":
+			into = &f.Updated
+		case "seal":
+			into = &f.Seal
+		case "cells":
+			return f, nil
+		default:
+			into = new(json.RawMessage)
+		}
+		if err := dec.Decode(into); err != nil {
+			return f, err
+		}
+	}
+	return f, nil
+}
+
+func (s *Store) read(id string) (Table, error) {
+	f, err := s.readFile(id)
+	if err != nil {
+		return Table{}, err
+	}
+	return s.table(id, f)
+}
+
+// table is the dataset of a file; Locked asks the keychain.
+func (s *Store) table(id string, f file) (Table, error) {
 	t := Table{Info: Info{ID: id, Name: f.Name, Columns: f.Columns, Rows: len(f.Cells), Updated: f.Updated}, Cells: f.Cells}
 	if err := t.Validate(); err != nil {
 		return Table{}, fmt.Errorf("dataset: %s.json: %w", id, err)
 	}
-	t.Locked = t.hasSecret() && (s.keys == nil || !s.keys.Has(secret.DatasetKeyAccount(id)))
+	t.Locked = t.hasSecret() && (s.keys == nil || f.Seal == "" || !s.keys.Has(keyAccount(id, f.Seal)))
 	return t, nil
 }
 
@@ -208,17 +303,16 @@ func (s *Store) save(t Table) (Info, error) {
 		}
 	}
 	t.Rows, t.Updated = len(t.Cells), time.Now()
-	data, err := json.Marshal(file{t.Name, t.Columns, t.Cells, t.Updated})
-	if err != nil {
-		return Info{}, err
-	}
-	account := secret.DatasetKeyAccount(t.ID)
 	var blob, key []byte
-	fresh := false
+	var gen string
+	var stored file
+	if !created {
+		stored, _ = s.readFile(t.ID)
+	}
 	switch {
 	case !t.hasSecret():
 	case t.secrets.usable():
-		key, fresh = t.secrets.keyFor(t.ID)
+		gen, key = newID(), newKey()
 		plain, err := t.secrets.plain()
 		if err != nil {
 			return Info{}, err
@@ -230,44 +324,70 @@ func (s *Store) save(t Table) (Info, error) {
 		}
 	default:
 		// The secret cells stay as they are, so the table may not have moved them.
-		stored, err := s.read(t.ID)
-		if err != nil || !slices.EqualFunc(secretCells(stored), secretCells(t), slices.Equal) {
+		prev, err := s.table(t.ID, stored)
+		if err != nil || !slices.EqualFunc(secretCells(prev), secretCells(t), slices.Equal) {
 			return Info{}, ErrLocked
 		}
+		gen = stored.Seal
+	}
+	data, err := json.Marshal(file{t.Name, t.Columns, t.Rows, t.Updated, gen, t.Cells})
+	if err != nil {
+		return Info{}, err
 	}
 	if blob != nil {
-		hadKey := s.keys.Has(account)
-		fresh = fresh || !hadKey
-		if fresh {
-			if err := s.keys.Save(account, encodeKey(key)); err != nil {
-				return Info{}, err
-			}
+		// The key and the blob go in under the new seal; the file that names it
+		// switches to them, and what a failure leaves of them is taken away.
+		account, blobPath := keyAccount(t.ID, gen), s.blobPath(t.ID, gen)
+		if err := s.keys.Save(account, encodeKey(key)); err != nil {
+			return Info{}, err
 		}
 		undo := func() {
-			if fresh && !hadKey {
-				s.keys.Delete(account)
-			}
+			os.Remove(blobPath)
+			s.keys.Delete(account)
 		}
-		if err := writeFile(s.blobPath(t.ID), blob); err != nil {
+		if err := s.write(blobPath, blob); err != nil {
 			undo()
 			return Info{}, err
 		}
-		if err := writeFile(s.path(t.ID), data); err != nil {
-			if created {
-				os.Remove(s.blobPath(t.ID))
-				undo()
-			}
+		if err := s.write(s.path(t.ID), data); err != nil {
+			undo()
 			return Info{}, err
 		}
 		t.secrets.bind(t.ID, key)
-	} else if err := writeFile(s.path(t.ID), data); err != nil {
+	} else if err := s.write(s.path(t.ID), data); err != nil {
 		return Info{}, err
 	}
-	if !t.hasSecret() && s.keys != nil && os.Remove(s.blobPath(t.ID)) == nil {
-		s.keys.Delete(account)
-	}
+	// The dataset is saved; what the old seals leave is cleaned up when it can be.
+	s.removeSeals(t.ID, gen, stored.Seal)
 	t.Columns = slices.Clone(t.Columns)
 	return t.Info, nil
+}
+
+// removeSeals removes the blobs and keys of the dataset's seals but keep: the
+// seals named, and every blob of the folder that is the dataset's. It returns
+// the first error; a key that is not there is none.
+func (s *Store) removeSeals(id, keep string, named ...string) (err error) {
+	seals := slices.Clone(named)
+	blobs, _ := filepath.Glob(s.blobPath(id, "*"))
+	for _, b := range blobs {
+		seals = append(seals, strings.TrimSuffix(strings.TrimPrefix(filepath.Base(b), id+"."), ".secret"))
+	}
+	slices.Sort(seals)
+	for _, seal := range slices.Compact(seals) {
+		if seal == "" || seal == keep {
+			continue
+		}
+		if e := os.Remove(s.blobPath(id, seal)); e != nil && !errors.Is(e, fs.ErrNotExist) && err == nil {
+			err = e
+		}
+		if s.keys == nil {
+			continue
+		}
+		if e := s.keys.Delete(keyAccount(id, seal)); e != nil && !errors.Is(e, secret.ErrNotFound) && err == nil {
+			err = e
+		}
+	}
+	return err
 }
 
 // secretCells are the cells of the secret columns as the file shows them, by
@@ -290,17 +410,20 @@ func secretCells(t Table) [][]string {
 // job to type; the caller closes them. ErrCancelled when the person does not
 // confirm, ErrKeyGone when the key is no longer in the keychain.
 func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error) {
-	t, err := s.read(id)
+	f, err := s.readFile(id)
 	if err != nil {
 		return nil, err
 	}
-	if !t.hasSecret() {
+	if !slices.ContainsFunc(f.Columns, func(c Column) bool { return c.Kind == KindSecret }) {
 		return nil, ErrNoSecrets
 	}
 	if s.keys == nil {
 		return nil, ErrNoKeychain
 	}
-	encoded, err := s.keys.Reveal(ctx, secret.DatasetKeyAccount(id), reason)
+	if f.Seal == "" {
+		return nil, ErrKeyGone
+	}
+	encoded, err := s.keys.Reveal(ctx, keyAccount(id, f.Seal), reason)
 	if errors.Is(err, secret.ErrNotFound) {
 		return nil, ErrKeyGone
 	}
@@ -311,15 +434,20 @@ func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error)
 	if err != nil {
 		return nil, err
 	}
+	// A save while the person was asked moved the dataset to another seal and key.
 	s.mu.Lock()
-	t, err = s.read(id)
+	cur, err := s.readFile(id)
 	var blob []byte
-	if err == nil {
-		blob, err = os.ReadFile(s.blobPath(id))
+	switch {
+	case err != nil:
+	case cur.Seal != f.Seal:
+		err = ErrChanged
+	default:
+		blob, err = os.ReadFile(s.blobPath(id, f.Seal))
 	}
 	s.mu.Unlock()
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%w: no %s.secret", ErrBlob, id)
+		return nil, fmt.Errorf("%w: no %s.%s.secret", ErrBlob, id, f.Seal)
 	}
 	if err != nil {
 		return nil, err
@@ -334,12 +462,12 @@ func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error)
 		return nil, fmt.Errorf("%w: %v", ErrBlob, err)
 	}
 	var names []string
-	for _, c := range t.Columns {
+	for _, c := range cur.Columns {
 		if c.Kind == KindSecret {
 			names = append(names, c.Name)
 		}
 	}
-	if len(m) != len(t.Cells) {
+	if len(m) != len(cur.Cells) {
 		return nil, fmt.Errorf("%w: rows", ErrBlob)
 	}
 	x := newSecrets(names, len(m))
@@ -356,7 +484,8 @@ func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error)
 	return x, nil
 }
 
-// Delete removes a dataset, its secret cells and their key.
+// Delete removes a dataset, its secret cells and their key; the key goes
+// whether or not the blob is there.
 func (s *Store) Delete(id string) error {
 	if s.dir == "" {
 		return ErrNoFolder
@@ -365,6 +494,7 @@ func (s *Store) Delete(id string) error {
 		return ErrNotFound
 	}
 	s.mu.Lock()
+	stored, _ := s.readFile(id)
 	err := os.Remove(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		s.mu.Unlock()
@@ -374,9 +504,7 @@ func (s *Store) Delete(id string) error {
 		s.mu.Unlock()
 		return err
 	}
-	if os.Remove(s.blobPath(id)) == nil && s.keys != nil {
-		err = s.keys.Delete(secret.DatasetKeyAccount(id))
-	}
+	err = s.removeSeals(id, "", stored.Seal)
 	s.mu.Unlock()
 	s.changed(id)
 	return err

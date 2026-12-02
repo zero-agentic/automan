@@ -25,6 +25,20 @@ func keyed(t *testing.T) (*Store, *secret.Memory) {
 	return Open(t.TempDir(), mem), mem
 }
 
+// sealOf is the seal the dataset's file names; the blob and the key are
+// under it.
+func sealOf(t *testing.T, s *Store, id string) string {
+	t.Helper()
+	f, err := s.readFile(id)
+	if err != nil || f.Seal == "" {
+		t.Fatalf("seal of %s: %q, %v", id, f.Seal, err)
+	}
+	return f.Seal
+}
+
+// keyOf is the account of the dataset's key.
+func keyOf(t *testing.T, s *Store, id string) string { return keyAccount(id, sealOf(t, s, id)) }
+
 // imported is the table Parse makes of csvWithSecrets, named Leads.
 func imported(t *testing.T) Table {
 	t.Helper()
@@ -104,7 +118,10 @@ func TestSecretCellsAreSealed(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{tb.ID + ".json", tb.ID + ".secret"}; !slices.Equal(names, want) {
+	want := []string{tb.ID + ".json", tb.ID + "." + sealOf(t, s, tb.ID) + ".secret"}
+	slices.Sort(names)
+	slices.Sort(want)
+	if !slices.Equal(names, want) {
 		t.Errorf("files %v, want %v", names, want)
 	}
 	if want := rows("Email|Password|Note", "li@x.test|"+Filled+"|a", "bo@x.test|"+Filled+"|b"); !reflect.DeepEqual(grid(tb), want) || tb.Locked {
@@ -155,7 +172,7 @@ func TestSealOpensOnlyForItsKeyAndDataset(t *testing.T) {
 func TestUnlockRefusesADamagedBlob(t *testing.T) {
 	s, _ := keyed(t)
 	tb := savedSecrets(t, s)
-	path := s.blobPath(tb.ID)
+	path := s.blobPath(tb.ID, sealOf(t, s, tb.ID))
 	data, _ := os.ReadFile(path)
 	data[len(data)-1] ^= 1
 	os.WriteFile(path, data, 0o600)
@@ -350,7 +367,7 @@ func TestSecretEditsRefuse(t *testing.T) {
 func TestKindChanges(t *testing.T) {
 	s, mem := keyed(t)
 	id := savedSecrets(t, s).ID
-	account := secret.DatasetKeyAccount(id)
+	account, blob := keyOf(t, s, id), s.blobPath(id, sealOf(t, s, id))
 	tb := unlocked(t, s, id)
 	tb, err := tb.SetKind(1, KindText)
 	if err != nil {
@@ -362,7 +379,7 @@ func TestKindChanges(t *testing.T) {
 	if _, err := s.Save(tb); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(s.blobPath(id)); err == nil || mem.Has(account) {
+	if _, err := os.Stat(blob); err == nil || mem.Has(account) {
 		t.Errorf("no secret column is left: the blob is %v and the key %v", err == nil, mem.Has(account))
 	}
 	if got, _ := s.Get(id); got.Locked || got.Cells[1][1] != "swordfish" {
@@ -405,39 +422,45 @@ func TestRenamingASecretColumnRelabelsItsValues(t *testing.T) {
 	}
 }
 
-// A save keeps the dataset's key; secrets that were not opened with it
-// (an import that replaces the dataset) get a new one.
-func TestSaveKeepsOrReplacesTheKey(t *testing.T) {
+// Every save of secrets is a new seal: a new key and blob, and the old ones
+// go once the file names the new. A key lost while the secrets were open is
+// there again after the save.
+func TestSaveSealsAnew(t *testing.T) {
 	s, mem := keyed(t)
 	tb := savedSecrets(t, s)
-	account := secret.DatasetKeyAccount(tb.ID)
-	key := func() string { k, _ := mem.Get(context.Background(), account); return k }
-	first := key()
-	if len(first) == 0 {
-		t.Fatal("no key was kept")
+	first := sealOf(t, s, tb.ID)
+	for i, edit := range []string{"new-pass", "newer-pass"} {
+		edited, err := unlocked(t, s, tb.ID).SetSecret(0, 1, edit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Save(edited); err != nil {
+			t.Fatal(err)
+		}
+		if sealOf(t, s, tb.ID) == first {
+			t.Errorf("save %d: the seal is the same", i+1)
+		}
+		if mem.Has(keyAccount(tb.ID, first)) || fileExists(s.blobPath(tb.ID, first)) {
+			t.Errorf("save %d: the old key or blob stays", i+1)
+		}
+		first = sealOf(t, s, tb.ID)
+		if got := values(t, s, tb.ID, "Password"); !slices.Equal(got, []string{edit, "swordfish"}) {
+			t.Errorf("save %d: %q", i+1, got)
+		}
 	}
-	edited, err := unlocked(t, s, tb.ID).SetSecret(0, 1, "new-pass")
-	if err != nil {
-		t.Fatal(err)
+	if blobs, _ := filepath.Glob(s.blobPath(tb.ID, "*")); len(blobs) != 1 {
+		t.Errorf("blobs %v", blobs)
 	}
-	if _, err := s.Save(edited); err != nil || key() != first {
-		t.Errorf("a save of opened secrets: %v, key kept %v", err, key() == first)
-	}
-	replacement := imported(t)
-	replacement.Info = tb.Info
-	replacement, _ = replacement.SetSecret(0, 1, "replaced")
-	if _, err := s.Save(replacement); err != nil || key() == first {
-		t.Errorf("an import over it: %v, key replaced %v", err, key() != first)
-	}
-	if got := values(t, s, tb.ID, "Password"); !slices.Equal(got, []string{"replaced", "swordfish"}) {
-		t.Errorf("after the import: %q", got)
-	}
-	// A key lost while the secrets were open is kept again by the next save.
 	open := unlocked(t, s, tb.ID)
-	mem.Delete(account)
-	if _, err := s.Save(open); err != nil || !mem.Has(account) {
-		t.Errorf("save with the key gone: %v, key %v", err, mem.Has(account))
+	mem.Delete(keyAccount(tb.ID, first))
+	if _, err := s.Save(open); err != nil || !mem.Has(keyOf(t, s, tb.ID)) {
+		t.Errorf("save with the key gone: %v", err)
 	}
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // A dataset whose key is gone is Locked: its text can be edited and nothing
@@ -445,11 +468,10 @@ func TestSaveKeepsOrReplacesTheKey(t *testing.T) {
 func TestLockedWhenTheKeyIsGone(t *testing.T) {
 	s, mem := keyed(t)
 	tb := savedSecrets(t, s)
-	mem.Delete(secret.DatasetKeyAccount(tb.ID))
+	mem.Delete(keyOf(t, s, tb.ID))
 	got, _ := s.Get(tb.ID)
-	list, _ := s.List()
-	if !got.Locked || !list[0].Locked {
-		t.Errorf("locked: Get %v, List %v", got.Locked, list[0].Locked)
+	if !got.Locked {
+		t.Error("not locked")
 	}
 	if _, err := s.Unlock(context.Background(), tb.ID, "test"); !errors.Is(err, ErrKeyGone) {
 		t.Errorf("unlock: %v", err)
@@ -478,13 +500,14 @@ func TestLockedWhenTheKeyIsGone(t *testing.T) {
 func TestDeleteRemovesTheBlobAndTheKey(t *testing.T) {
 	s, mem := keyed(t)
 	tb := savedSecrets(t, s)
+	account, blob := keyOf(t, s, tb.ID), s.blobPath(tb.ID, sealOf(t, s, tb.ID))
 	if err := s.Delete(tb.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(s.blobPath(tb.ID)); err == nil {
+	if fileExists(blob) {
 		t.Error("the blob stays")
 	}
-	if mem.Has(secret.DatasetKeyAccount(tb.ID)) {
+	if mem.Has(account) {
 		t.Error("the key stays")
 	}
 }

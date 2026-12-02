@@ -128,15 +128,15 @@ func TestDelete(t *testing.T) {
 	}
 }
 
-// A file that cannot be read is a problem the person sees, not a dataset
-// that is missing from the list.
+// A file whose header cannot be read is a problem the person sees, not a
+// dataset that is missing from the list.
 func TestListShowsFilesThatAreNotDatasets(t *testing.T) {
 	dir := t.TempDir()
 	s := Open(dir, nil)
 	good := saved(t, s, "Leads")
 	for name, body := range map[string]string{
 		"0000000000000001.json": "{not json",
-		"0000000000000002.json": `{"name":"Ragged","columns":[{"name":"A"},{"name":"B"}],"cells":[["x"]]}`,
+		"0000000000000002.json": `{"name":"No columns","columns":[],"cells":[]}`,
 		"notanid.json":          `{"name":"X","columns":[{"name":"A"}],"cells":[]}`,
 		".hidden.json":          "{not json",
 		"readme.txt":            "hello",

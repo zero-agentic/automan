@@ -22,8 +22,7 @@ import (
 type Secrets struct {
 	mu    sync.Mutex
 	vault *vault
-	id    string // the dataset whose key they were opened or sealed with
-	key   []byte
+	id    string   // the dataset they were opened from or sealed for
 	names []string // the secret columns, in the table's order
 	cells [][]secret.Value
 }
@@ -109,7 +108,7 @@ func (x *Secrets) clone() *Secrets {
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	c := &Secrets{vault: x.vault, id: x.id, key: x.key, names: slices.Clone(x.names), cells: make([][]secret.Value, len(x.cells))}
+	c := &Secrets{vault: x.vault, id: x.id, names: slices.Clone(x.names), cells: make([][]secret.Value, len(x.cells))}
 	for r, row := range x.cells {
 		c.cells[r] = slices.Clone(row)
 	}
@@ -210,26 +209,15 @@ func (x *Secrets) plain() ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// bind records the dataset and key the secrets are sealed with, so that the
-// next save of them reuses the key.
+// bind records the dataset the secrets are sealed for, and the key they were
+// sealed or opened with, which Close zeroes.
 func (x *Secrets) bind(id string, key []byte) {
 	x.mu.Lock()
-	x.id, x.key = id, key
+	x.id = id
 	x.mu.Unlock()
 	x.vault.mu.Lock()
 	x.vault.keys = append(x.vault.keys, key)
 	x.vault.mu.Unlock()
-}
-
-// keyFor is the key to seal under for the dataset: the one the secrets were
-// opened with, or a new one (fresh).
-func (x *Secrets) keyFor(id string) (key []byte, fresh bool) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if x.id == id && len(x.key) == keySize {
-		return x.key, false
-	}
-	return newKey(), true
 }
 
 // WithSecrets is the table with the secrets that Store.Unlock opened for it,
