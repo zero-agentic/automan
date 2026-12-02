@@ -67,6 +67,9 @@ type bgShot struct {
 	// covered already.
 	reads   []*screen.Screen
 	covered bool
+	// job: a job's session held the device, so the reads' masked elements
+	// hold its secrets (jobmask.go).
+	job bool
 }
 
 // shotUse is a step picture waiting for a screenshot.
@@ -121,7 +124,7 @@ func (g *Gateway) startShot(d *device, s *screen.Screen) *bgShot {
 		}
 		g.dropShotLocked(d, p)
 	}
-	p := &bgShot{key: key, app: s.App, inputs: d.inputs, done: make(chan struct{}), reads: []*screen.Screen{s}}
+	p := &bgShot{key: key, app: s.App, inputs: d.inputs, done: make(chan struct{}), reads: []*screen.Screen{s}, job: d.job != ""}
 	d.shot = p
 	g.shots.add()
 	dev, bg := g.screenOfLocked(d)
@@ -267,7 +270,7 @@ func (g *Gateway) keepImage(d *device, s *screen.Screen, img image.Image, covere
 	if !g.recording() || img == nil || !recordableScreen(g.policy, s) {
 		return nil
 	}
-	p := &bgShot{key: shotKey(s), app: s.App, img: img, state: shotKept, reads: []*screen.Screen{s}, covered: covered}
+	p := &bgShot{key: shotKey(s), app: s.App, img: img, state: shotKept, reads: []*screen.Screen{s}, covered: covered, job: d.job != ""}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if d.person {
@@ -333,7 +336,7 @@ func (g *Gateway) writeShotLocked(p *bgShot) string {
 			return ""
 		}
 		boxes = append(boxes, hidden...)
-		if g.policy.HideCodes() {
+		if g.policy.HideCodes() || p.job {
 			var codes []image.Rectangle
 			if codes, unplaced = codePlaces(b.Dx(), b.Dy(), p.reads...); unplaced {
 				p.img = nil

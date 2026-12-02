@@ -577,6 +577,7 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	if r.Device == "" {
 		r.Device, r.DeviceName = l.dev.id, name
 	}
+	maskResult(g.jobMasks(l.dev), r)
 	if l.session.agent.Pilot {
 		keepResult(r)
 	}
@@ -953,6 +954,7 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 	}
 	l.bgWanted = g.backgroundLocked(d) && scope.Mode != ScopeWatchOnly
 	d.lease = l
+	d.job = s.agent.Job
 	d.leaseGen++
 	if d.person {
 		// The person is still in control from before: the task starts paused.
@@ -1629,13 +1631,17 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 					res.Message = strings.TrimSpace(res.Message + " Notifications and cards of blocked apps are covered in the screenshot.")
 				}
 				if cov.codes > 0 {
-					res.Message = strings.TrimSpace(res.Message + " One-time codes on the screen are covered in the screenshot.")
+					what := "One-time codes"
+					if s.agent.Job != "" {
+						what = "One-time codes and the job's secrets"
+					}
+					res.Message = strings.TrimSpace(res.Message + " " + what + " on the screen are covered in the screenshot.")
 				}
 				// Checked against reads on both sides: steps may reuse it.
 				g.keepImage(l.dev, cur, img, true)
 			case errors.Is(err, driver.ErrUnsupported):
 				res.Message = strings.TrimSpace(res.Message + " This phone cannot take screenshots.")
-			case errors.Is(err, errLockedShot), errors.Is(err, errCodeShot), errors.Is(err, errHiddenShot), errors.Is(err, errNoAppShot):
+			case errors.Is(err, errLockedShot), errors.Is(err, errCodeShot), errors.Is(err, errSecretShot), errors.Is(err, errHiddenShot), errors.Is(err, errNoAppShot):
 				res.Message = strings.TrimSpace(res.Message + " No screenshot: " + err.Error() + ".")
 			case errors.Is(err, errScreenChanged):
 				res.Message = strings.TrimSpace(res.Message + " No screenshot: the screen changed while it was taken; observe again.")

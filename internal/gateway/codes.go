@@ -36,6 +36,10 @@ var codeFill = color.RGBA{0x8E, 0x8E, 0x93, 0xFF}
 // errCodeShot means a read found a one-time code but not where it is.
 var errCodeShot = errors.New("a one-time code is on the screen, and Automan could not tell where to cover it")
 
+// errSecretShot means a job's secret may be on the screen in a place not
+// known.
+var errSecretShot = errors.New("a secret of the job may be on the screen, and Automan could not tell where to cover it")
+
 // readPicture reads the text in a picture. Tests replace it.
 var readPicture = readPictureHere
 
@@ -50,17 +54,19 @@ func readPictureHere(img image.Image) ([]ocr.Line, error) {
 
 // coverCodes covers the one-time codes that reads of the screen found in a
 // picture of it, and with read, those that the picture itself shows where
-// this computer can read it. It returns the picture (a copy when anything
-// is covered) and how many boxes it covered; ok is false when a code could
-// not be placed, and the picture must not be used.
-func (g *Gateway) coverCodes(img image.Image, read bool, reads ...*screen.Screen) (out image.Image, covered int, ok bool) {
-	if img == nil || !g.policy.HideCodes() {
+// this computer can read it. A job's secret values (masks) are covered the
+// same way, whatever the setting of codes. It returns the picture (a copy
+// when anything is covered) and how many boxes it covered; ok is false when
+// a code or a value could not be placed, and the picture must not be used.
+func (g *Gateway) coverCodes(img image.Image, read bool, masks []Mask, reads ...*screen.Screen) (out image.Image, covered int, ok bool) {
+	codes := g.policy.HideCodes()
+	if img == nil || (!codes && len(masks) == 0) {
 		return img, 0, true
 	}
 	b := img.Bounds()
 	boxes, unplaced := codePlaces(b.Dx(), b.Dy(), reads...)
 	if read || unplaced {
-		more, err := pictureCodes(img)
+		more, err := pictureCodes(img, codes, masks)
 		switch {
 		case err == nil:
 			// What the picture shows of a code a read could not place is
@@ -110,8 +116,9 @@ func scaleBox(r screen.Rect, sw, sh, w, h int) image.Rectangle {
 }
 
 // pictureCodes reads a picture and returns where it shows one-time codes,
-// by the rules of the screen's text (policy.MaskElements).
-func pictureCodes(img image.Image) ([]image.Rectangle, error) {
+// by the rules of the screen's text (policy.MaskElements), when codes, and
+// the values of masks.
+func pictureCodes(img image.Image, codes bool, masks []Mask) ([]image.Rectangle, error) {
 	lines, err := readPicture(img)
 	if err != nil {
 		return nil, err
@@ -125,7 +132,12 @@ func pictureCodes(img image.Image) ([]image.Rectangle, error) {
 		}
 		els = append(els, screen.Element{Role: screen.RoleText, Label: l.Text, Source: screen.SourceOCR, Bounds: ocr.Rect(l, w, h)})
 	}
-	els, n := policy.MaskElements(els)
+	els, n := maskElements(masks, els)
+	if codes {
+		var m int
+		els, m = policy.MaskElements(els)
+		n += m
+	}
 	if n == 0 {
 		return nil, nil
 	}

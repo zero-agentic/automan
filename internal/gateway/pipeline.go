@@ -2544,12 +2544,15 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	g.setBusy(d, nil)
 	// One-time codes are masked before anything else sees the read: the
 	// agent, history, approvals and refs (policy.MaskScreen).
+	// So are a job's secrets (jobmask.go), before the codes.
+	masks := g.jobMasks(d)
+	s.Elements, _ = maskElements(masks, s.Elements)
 	g.policy.MaskScreen(s)
 	// So are blocked apps' notifications and cards on other screens
 	// (hidden.go); their notification events are matched by name too.
 	names := g.hideBlocked(ctx, d, dev, s)
 	d.refs.Assign(s)
-	evs := g.policy.FilterEventsNamed(s.Events, names)
+	evs := maskEvents(masks, g.policy.FilterEventsNamed(s.Events, names))
 	_, blocked := g.policy.Blocked(s.App)
 	s.Events = nil
 	g.mu.Lock()
@@ -2704,8 +2707,12 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen) (
 	if err != nil {
 		return nil, shotCover{}, err
 	}
-	img, codes, ok := g.coverCodes(img, true, s, after)
+	masks := g.jobMasks(d)
+	img, codes, ok := g.coverCodes(img, true, masks, s, after)
 	if !ok {
+		if len(masks) > 0 {
+			return nil, shotCover{}, errSecretShot
+		}
 		return nil, shotCover{}, errCodeShot
 	}
 	cov.codes = codes
