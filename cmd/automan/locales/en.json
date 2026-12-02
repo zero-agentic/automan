@@ -9926,7 +9926,11 @@
   },
   "settingsDefsKindOperator": "Operator",
   "@settingsDefsKindOperator": {
-    "description": "Settings › Agents › Definitions: the kind of a definition that does one task on one phone; the only kind there is."
+    "description": "Settings › Agents › Definitions: the kind of a definition that does one task on one phone."
+  },
+  "settingsDefsKindOrchestrator": "Orchestrator",
+  "@settingsDefsKindOrchestrator": {
+    "description": "Settings › Agents › Definitions: the kind of Automan's own definition that splits a goal over the phones and hands the parts to operators."
   },
   "settingsDefsLimits": "Limits",
   "@settingsDefsLimits": {

@@ -856,10 +856,13 @@ func (a *app) askAgentRow(c *mg.Context) {
 	})
 }
 
-// agentNames are the definitions to choose from, the built-in one's name,
-// and whether the person has one of their own.
+// agentNames are the operators to choose from, the built-in one's name, and
+// whether the person has one of their own.
 func (a *app) agentNames() (names []string, builtin string, own bool) {
 	for _, d := range a.defs.list {
+		if d.Kind != harness.KindOperator {
+			continue
+		}
 		names = append(names, d.Name)
 		own = own || !d.Builtin
 		if d.Builtin && builtin == "" {

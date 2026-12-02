@@ -30,8 +30,10 @@ func writeDef(t *testing.T, fp *fakePilot, name, desc string) {
 	}
 }
 
-// The list has the built-in operator, read-only with Duplicate, the person's
-// definitions with Edit and Delete, and a file that was refused with why.
+// The list has the built-in operator, read-only with Duplicate, the built-in
+// orchestrator, read-only and without it (a person's copy would be refused),
+// the person's definitions with Edit and Delete, and a file that was refused
+// with why.
 func TestDefinitionsList(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
 	writeDef(t, fp, "careful", "Careful")
@@ -41,7 +43,7 @@ func TestDefinitionsList(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
-	for _, want := range []string{"operator", "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
+	for _, want := range []string{"operator", "orchestrator", locales.SettingsDefsKindOrchestrator() + " · " + locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -49,6 +51,13 @@ func TestDefinitionsList(t *testing.T) {
 	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
 		if _, ok := tt.Access(no); ok {
 			t.Errorf("the built-in offers %q", no)
+		}
+	}
+
+	press(t, tt, "orchestrator")
+	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete(), locales.SettingsDefsDuplicate()} {
+		if _, ok := tt.Access(no); ok {
+			t.Errorf("the orchestrator offers %q", no)
 		}
 	}
 

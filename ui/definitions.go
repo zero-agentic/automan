@@ -81,6 +81,14 @@ func (st *defsState) rows() []defRow {
 	return rows
 }
 
+// defKind is what a definition does, in words.
+func defKind(d harness.Definition) string {
+	if d.Kind == harness.KindOrchestrator {
+		return locales.SettingsDefsKindOrchestrator()
+	}
+	return locales.SettingsDefsKindOperator()
+}
+
 // defModel is the model a definition sets, or Inherit.
 func defModel(d harness.Definition) string {
 	if d.Model == "" {
@@ -153,7 +161,7 @@ func (a *app) defRow(c *mg.Context, r defRow, on, last bool) {
 	p := pal(c)
 	var words, trailing func()
 	if r.def != nil {
-		words = paneWords(c, r.name, locales.SettingsDefsKindOperator()+" · "+defModel(*r.def), "", r.def.Builtin, false, false)
+		words = paneWords(c, r.name, defKind(*r.def)+" · "+defModel(*r.def), "", r.def.Builtin, false, false)
 		trailing = func() {
 			who := locales.SettingsSkillsYours()
 			if r.def.Builtin {
@@ -184,7 +192,8 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 	d := *r.def
 	paneHead(c, d.Name, d.Builtin, func() {
 		if d.Builtin {
-			if button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
+			// A person's orchestrator is refused, so its copy would be too.
+			if d.Kind == harness.KindOperator && button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
 				a.duplicateDefinition(d)
 			}
 			return
@@ -196,7 +205,7 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 			st.del.ask(d.Name)
 		}
 	})
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() { chip(c, locales.SettingsDefsKindOperator(), nil, false) })
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() { chip(c, defKind(d), nil, false) })
 	paneLabel(c, locales.SettingsDefsFields(), "")
 	kv := [][2]string{{"name", d.Name}, {"kind", string(d.Kind)}, {"description", d.Description},
 		{"tools", strings.Join(d.Tools, ", ")}, {"model", defModel(d)}, {"limits", defLimits(d)}, {"skills", defSkills(d)}}

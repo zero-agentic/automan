@@ -108,7 +108,7 @@ skills: []
 	}
 }
 
-// The folder's list: the built-in first, the person's by name, and each
+// The folder's list: the built-ins first, the person's by name, and each
 // file that was refused with why; what is not a definition file is left
 // alone.
 func TestDefinitionsList(t *testing.T) {
@@ -129,7 +129,7 @@ func TestDefinitionsList(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name)
 	}
-	if strings.Join(names, " ") != "operator apple zebra" || !defs[0].Builtin || defs[1].Builtin || defs[1].Path != filepath.Join(dir, "apple.md") {
+	if strings.Join(names, " ") != "operator orchestrator apple zebra" || !defs[0].Builtin || !defs[1].Builtin || defs[2].Builtin || defs[2].Path != filepath.Join(dir, "apple.md") {
 		t.Errorf("definitions %v: %+v", names, defs)
 	}
 	got := map[string]string{}
@@ -143,7 +143,7 @@ func TestDefinitionsList(t *testing.T) {
 	// No folder, or none yet: the built-ins, and nothing to report.
 	for _, d := range []string{"", filepath.Join(dir, "none")} {
 		defs, problems := OpenDefinitions(d).List()
-		if len(defs) != 1 || defs[0].Name != operatorName || len(problems) != 0 {
+		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != orchestratorName || len(problems) != 0 {
 			t.Errorf("%q: %v, %v", d, defs, problems)
 		}
 	}
@@ -691,7 +691,7 @@ func TestOrchestratorToolNames(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "mine.md", defText("name: mine\nkind: orchestrator\ndescription: d\n", "Be brief."))
 	defs, problems := OpenDefinitions(dir).List()
-	if len(problems) != 1 || len(defs) != 1 {
+	if len(problems) != 1 || len(defs) != 2 {
 		t.Errorf("%d definitions, problems %v", len(defs), problems)
 	}
 }

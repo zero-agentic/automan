@@ -1613,6 +1613,7 @@
   "settingsDefsInherit": "继承",
   "settingsDefsKind": "类型",
   "settingsDefsKindOperator": "操作员",
+  "settingsDefsKindOrchestrator": "主控",
   "settingsDefsLimits": "限制",
   "settingsDefsMinutes": "分钟",
   "settingsDefsNew": "新建定义",

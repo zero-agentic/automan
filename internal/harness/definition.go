@@ -135,11 +135,10 @@ func isBuiltin(name string) bool {
 	return err == nil
 }
 
-// List returns the definitions a task on a phone can run, the built-ins first,
-// then the person's by name, and the person's files that were refused. The
-// orchestrator, which Get finds, is not among them.
+// List returns the definitions, the built-ins first (the orchestrator among
+// them), then the person's by name, and the person's files that were refused.
 func (d *Definitions) List() (defs []Definition, problems []DefProblem) {
-	defs = slices.DeleteFunc(slices.Clone(builtins()), func(b Definition) bool { return b.Kind != KindOperator })
+	defs = slices.Clone(builtins())
 	if d.dir == "" {
 		return defs, nil
 	}

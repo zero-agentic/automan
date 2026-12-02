@@ -26755,16 +26755,32 @@ func (msgs Messages) SettingsDefsKind() string {
 // in the language the app shows.
 //
 // Settings › Agents › Definitions: the kind of a definition that does
-// one task on one phone; the only kind there is.
+// one task on one phone.
 func SettingsDefsKindOperator() string { return In(i18n.Locale()).SettingsDefsKindOperator() }
 
 // SettingsDefsKindOperator says "Operator"
 // in the language of msgs.
 //
 // Settings › Agents › Definitions: the kind of a definition that does
-// one task on one phone; the only kind there is.
+// one task on one phone.
 func (msgs Messages) SettingsDefsKindOperator() string {
 	return Catalog.Format(msgs.locale, "settingsDefsKindOperator", nil)
+}
+
+// SettingsDefsKindOrchestrator says "Orchestrator"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the kind of Automan's own definition
+// that splits a goal over the phones and hands the parts to operators.
+func SettingsDefsKindOrchestrator() string { return In(i18n.Locale()).SettingsDefsKindOrchestrator() }
+
+// SettingsDefsKindOrchestrator says "Orchestrator"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the kind of Automan's own definition
+// that splits a goal over the phones and hands the parts to operators.
+func (msgs Messages) SettingsDefsKindOrchestrator() string {
+	return Catalog.Format(msgs.locale, "settingsDefsKindOrchestrator", nil)
 }
 
 // SettingsDefsLimits says "Limits"

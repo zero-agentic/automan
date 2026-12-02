@@ -3,12 +3,14 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // press clicks a button or a row by its name and lets the frame settle.
@@ -37,7 +39,10 @@ func typeIn(t *testing.T, tt *mg.Tester, label, text string) {
 // Escape leaves it, and Delete in the question removes it.
 func TestDeleteAsks(t *testing.T) {
 	skillCount := func(fp *fakePilot) int { l, p := fp.skills.List(); return len(l) + len(p) }
-	defCount := func(fp *fakePilot) int { l, p := fp.defs.List(); return len(l) - 1 + len(p) } // not the built-in
+	defCount := func(fp *fakePilot) int { // the person's, the built-ins not counted
+		l, p := fp.defs.List()
+		return len(p) + len(slices.DeleteFunc(l, func(d harness.Definition) bool { return d.Builtin }))
+	}
 	for _, c := range []struct {
 		name       string
 		tab        int

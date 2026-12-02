@@ -1613,6 +1613,7 @@
   "settingsDefsInherit": "継承",
   "settingsDefsKind": "種類",
   "settingsDefsKindOperator": "オペレーター",
+  "settingsDefsKindOrchestrator": "オーケストレーター",
   "settingsDefsLimits": "上限",
   "settingsDefsMinutes": "分",
   "settingsDefsNew": "新規定義",

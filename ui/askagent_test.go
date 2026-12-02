@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,6 +76,9 @@ func TestAskAgentSelect(t *testing.T) {
 	}
 	if ta.settings.PilotAgent != "" || ta.settings.PilotConfig().Agent != "" {
 		t.Fatalf("the built-in is not the default: %q", ta.settings.PilotAgent)
+	}
+	if names, _, _ := ta.agentNames(); !slices.Equal(names, []string{"operator", "careful"}) {
+		t.Fatalf("the select offers %q, operators only", names)
 	}
 	chooseAgent(t, tt, "careful")
 	if ta.settings.PilotAgent != "careful" || ta.settings.PilotConfig().Agent != "careful" {
