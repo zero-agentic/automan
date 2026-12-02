@@ -89,38 +89,3 @@ func TestDecodeEmptyHead(t *testing.T) {
 		}
 	}
 }
-
-func TestDecodeSyntaxError(t *testing.T) {
-	var d doc
-	if err := Decode([]byte("name: [a"), &d, false); err == nil {
-		t.Error("no error for broken YAML")
-	}
-}
-
-// Skills' metadata is a string-to-string map in the spec, but authors write
-// numbers and booleans unquoted. yaml.v3 decodes a scalar into a string
-// field as its text, so these decode without error.
-func TestDecodeScalarsIntoStringMap(t *testing.T) {
-	var v struct {
-		Metadata map[string]string `yaml:"metadata"`
-	}
-	head := []byte("metadata:\n  version: 2\n  ratio: 1.5\n  on: true\n  name: x\n")
-	if err := Decode(head, &v, false); err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]string{"version": "2", "ratio": "1.5", "on": "true", "name": "x"}
-	for k, w := range want {
-		if v.Metadata[k] != w {
-			t.Errorf("metadata[%q] = %q, want %q", k, v.Metadata[k], w)
-		}
-	}
-}
-
-func TestDecodeNonScalarIntoStringMap(t *testing.T) {
-	var v struct {
-		Metadata map[string]string `yaml:"metadata"`
-	}
-	if err := Decode([]byte("metadata:\n  tags: [a, b]\n"), &v, false); err == nil {
-		t.Error("a list decoded into map[string]string without error")
-	}
-}

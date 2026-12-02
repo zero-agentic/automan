@@ -21,7 +21,7 @@ import (
 //
 // A file holds the system prompt as the model reads it, the tools' names
 // in request order, and the name, description and schema of each tool the
-// harness writes itself (remember, finish, later skill), in that order. A
+// harness writes itself (remember, finish, skill), in request order. A
 // tool or a section of the prompt that is added later is a pure insertion
 // in the diff. The MCP server's tools are named only: their descriptions
 // change with internal/mcp, not with the harness.
@@ -72,8 +72,7 @@ func recordOperator(t *testing.T, variant string, start func(*harness) error) {
 
 // guideIDs matches the line of the skills section that lists the app
 // guides, which grow with guides/ and so must not break the golden. It is
-// replaced by <guide ids>; no such line exists until the skills section
-// does.
+// replaced by <guide ids>.
 var guideIDs = regexp.MustCompile(`(?m)^App guides, read the same way.*$`)
 
 // describeOperator is a request's system prompt and tools as a golden file
@@ -108,7 +107,7 @@ func describeOperator(t *testing.T, raw string) string {
 	for _, tl := range body.Tools {
 		name := jsonString(t, tl["name"])
 		out.WriteString(name + "\n")
-		if name == finishName || name == rememberName || name == "skill" {
+		if name == finishName || name == rememberName || name == skillName {
 			owned = append(owned, name)
 		}
 	}
