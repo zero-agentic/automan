@@ -703,3 +703,51 @@ func TestDismissAfterAFailedContinueAddsNoEnd(t *testing.T) {
 		t.Fatalf("%d ends", ends)
 	}
 }
+
+// A task that ended stays on its phone, Continuable, until another starts
+// there; the new one takes its place and Continue carries on the new one.
+func TestStartReplacesTheEndedTask(t *testing.T) {
+	h := newHarness(t)
+	h.api.turns = []func(string, *http.Request) any{finishes("Looked.")}
+	first := h.run(t, Config{}, "First errand")
+	if !first.Continuable {
+		t.Fatalf("an ended task is not Continuable: %+v", first)
+	}
+	second := h.run(t, Config{}, "Second errand")
+	if second.ID == first.ID || second.Task != "Second errand" {
+		t.Fatalf("the ended task stays: %+v", second)
+	}
+	h.api.turns = []func(string, *http.Request) any{finishes("Again.")}
+	before := len(h.api.requests())
+	if err := h.r.Continue("pixel", "More"); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t)
+	reqs := h.api.requests()
+	if len(reqs) != before+1 {
+		t.Fatalf("%d requests after Continue, had %d", len(reqs), before)
+	}
+	if raw := reqs[before].raw; !strings.Contains(raw, "Second errand") || strings.Contains(raw, "First errand") {
+		t.Errorf("Continue carried on another conversation:\n%s", raw)
+	}
+}
+
+// A transcript whose header names no phone is not a phone's task: restore
+// holds nothing for it.
+func TestRestoreSkipsATranscriptWithNoDevice(t *testing.T) {
+	dir := t.TempDir()
+	tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Task: "t_x", Words: "no phone", Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Close()
+	tasks := &fakeTasks{}
+	r := New(Options{TranscriptDir: dir, Tasks: tasks})
+	t.Cleanup(r.Close)
+	if st, ok := r.Status(""); ok {
+		t.Errorf("restored %+v", st)
+	}
+	if marked := tasks.marked(); len(marked) != 0 {
+		t.Errorf("marked %v", marked)
+	}
+}
