@@ -9,6 +9,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // newTaskApp is the New task dialog on the Tasks page.
@@ -51,11 +53,28 @@ func TestNewTaskStartsGoal(t *testing.T) {
 	}
 }
 
-// The total follows the phones, a task's cost limit each, until it is typed.
+// The total follows the phones ticked, a task's cost limit each, until it is
+// typed.
 func TestNewTaskTotalFollowsPhones(t *testing.T) {
-	ta, fp, tt := newTaskApp(t)
+	ta := newTestApp(t, fakeapi.ThreePhones)
+	fp := newFakePilot(t)
+	ta.app.opt.Pilot = fp
+	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) >= 2 })
+	saveTestKey(t, ta, llm.Anthropic)
+	tt := mg.NewTester(ta.view, 1280, 1400)
+	ta.page = pageTasks
+	tt.Frame()
+	press(t, tt, locales.JobsNewTask())
 	typeIn(t, tt, locales.JobsGoal(), "Compare lunch prices")
 	tick(t, tt, ta.devices[0].Info.Name)
+	tick(t, tt, ta.devices[1].Info.Name)
+	if want := "4.00"; ta.goal.total != want {
+		t.Errorf("two phones: total %q, want %s", ta.goal.total, want)
+	}
+	tick(t, tt, ta.devices[1].Info.Name)
+	if want := "2.00"; ta.goal.total != want {
+		t.Errorf("one phone: total %q, want %s", ta.goal.total, want)
+	}
 	press(t, tt, locales.AskStart())
 	if want := harness.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].spec.Total != want {
 		t.Errorf("goals %+v, want a total of %v for one phone", fp.goals, want)
