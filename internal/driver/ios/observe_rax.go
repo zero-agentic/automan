@@ -272,7 +272,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	<-lockKnown
 	<-asked
 	<-shown
-	si := d.screen()
+	raw := d.display() // the display info, in the display's own frame
 	if len(els) == 0 {
 		pictured.Wait() // a picture begun after the app is not left running
 		if walkErr == nil {
@@ -288,6 +288,21 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 
 	els = d.markWebContent(ctx, els)
 	app := els[0]
+	// The screen the right way up: as the display info says, unless the app
+	// in front fills it a quarter turn from that (turndoubt.go).
+	si := raw.upright()
+	var doubt *turnDoubt
+	var began bool
+	if locked {
+		// The lock screen is in front, whatever app is under it.
+		d.endTurnDoubt("the phone is locked")
+	} else {
+		si, doubt, began = d.checkTurn(ctx, app, raw)
+	}
+	if doubt != nil {
+		st.Trace = append(st.Trace, fmt.Sprintf("the app in front, %gx%g points, fills the screen a quarter turn from the display info (currentOrientation %s): read as %dx%d, and gestures are refused",
+			app.Frame.W, app.Frame.H, orNone(doubt.orient), si.Width, si.Height))
+	}
 	s := &screen.Screen{
 		Width: si.Width, Height: si.Height,
 		Orientation: orientationOf(si.Width, si.Height),
@@ -313,6 +328,16 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 			lines, shot, ocrErr = nil, nil, nil
 		}
 		st.OCRError = ocrErr
+	}
+	if began {
+		// Once a doubt: what the phone said, for a report to tell why.
+		d.logTurnDoubt(pictureNote(shot, st.ShotFrom))
+	}
+	if doubt != nil && st.ShotFrom == "video" {
+		// The video's frame was turned upright as the display info says: a
+		// quarter off. The next reads take screenshots (videoFrame).
+		lines, shot = nil, nil
+		st.Trace = append(st.Trace, "the picture, a frame of the video, was turned as the display info says: left out")
 	}
 	scale := raxScale(app, si)
 	els = turnRaxFrames(els, si, scale)

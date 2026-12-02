@@ -72,6 +72,8 @@ const (
 	avErrorEOF            = -541478725          // AVERROR_EOF
 	swsFastBilinear       = 1                   // SWS_FAST_BILINEAR
 	swsBilinear           = 2                   // SWS_BILINEAR
+	swsFullChrHInt        = 1 << 13             // SWS_FULL_CHR_H_INT
+	swsAccurateRnd        = 1 << 18             // SWS_ACCURATE_RND
 	avOptSearchChildren   = 1                   // AV_OPT_SEARCH_CHILDREN
 	avColorRangeMPEG      = 1                   // AVCOL_RANGE_MPEG, video's 16 to 235
 	avColorRangeJPEG      = 2                   // AVCOL_RANGE_JPEG, all of 0 to 255

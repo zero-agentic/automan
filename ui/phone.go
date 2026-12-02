@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/pngsrgb"
 )
 
 // phonesPage shows the selected phone, or all of them, with the Needs you
@@ -545,7 +545,7 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 }
 
 // saveScreenshot writes the mirror's last picture to the Desktop (or the
-// home folder) as a PNG.
+// home folder) as a PNG marked as sRGB, as the phones mark their own.
 func (a *app) saveScreenshot(m *mirror, name string) {
 	pic, turn := m.lastPicture()
 	if pic == nil {
@@ -562,7 +562,7 @@ func (a *app) saveScreenshot(m *mirror, name string) {
 		img := turnRGBA(pic.RGBA(), turn)
 		f, err := os.Create(path)
 		if err == nil {
-			err = png.Encode(f, img)
+			err = pngsrgb.Encode(f, img)
 			if cerr := f.Close(); err == nil {
 				err = cerr
 			}

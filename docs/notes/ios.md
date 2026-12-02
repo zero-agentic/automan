@@ -406,6 +406,36 @@ The video's RTP packets carry a one-word header extension (profile `0x9301`, `0x
 
 Also seen on the iPad that night: remoteAXService timed out on its first request (`deviceAPIVersion`) in every session, over USB, though the tunnel, display info, screenshots, video and HID worked; reads fell back to the inspector and OCR. Its first video frame came 1 to 1.5 s after the stream started, against 0.6 s on the iPhone.
 
+### Landscape read as portrait (GitHub issue #258)
+
+Reported on 2026-11-30: an iPhone 11 Pro on iOS 27.2.1, over USB from Windows 11, Automan 2026.1130.2 without Automan on the iPhone (CoreDevice only), Messages in landscape. `phone_connect` and `phone_observe` said portrait, 1125x2436, while the screenshot was an upright 2436x1125; four of eight elements carried `not_in_screenshot`; the Compose button's ref was at 1042,456 and the screenshot showed it at about 2254,984, which is 1125/812 = 1.385 pixels per point instead of 3. Taps by ref returned `settled` and changed nothing, in three sessions, the last after the person turned the phone. automan.log had only lines about the video stream opening and closing.
+
+What is known: on an iPhone with one screen the orientation comes from the `currentOrientation` of the display Automan chose from getdisplayinfo and from nothing else (`screenOf`), and `rotQuarter` reads a value it does not know, or none, as `rot0` without a word. Every number in the report follows from reading `rot0` of a 1125x2436 display while remoteAXService gave the app's frame as 812x375 points: the screen stayed portrait, `raxScale` took 1125/812, the capture marks compared elements placed for portrait with a landscape screenshot, and taps went to the panel unturned. The iPhone 13 mini on 27.0.1 said `rot90` and `rot270` in landscape (above), and an iPhone Air on 27.3 read landscape right over CoreDevice on 2026-11-10.
+
+What is not known is why. Three causes fit, and the code cannot tell them apart:
+
+- The phone says `rot0` (or no `currentOrientation`, or a new name or format for it) while the app is in landscape.
+- Every display info read after `Open` failed (on Windows, where little was tested), and Automan kept the reading from when the phone was upright: `readDisplayNow`'s callers (`observeRAX`, `freshDisplay`, `orientLoop`) went on with the last reading, and nothing was logged.
+- Automan went by a display entry whose orientation never changes. On a one-screen iPhone the stream's display (`streamShows`) is never substituted and the wireless display a stream makes is external and 0x0, so this takes a reply that lists a second display of the phone's own.
+
+What Automan does now (`turndoubt.go`):
+
+- On an iPhone (by `driver.Info.Model`) and its one screen (display id below 2, not a model with two screens), when a remoteAX read finds the frontmost app filling the screen a quarter turn from the one the display info describes (landscape against portrait or the other way round, from 0,0, proportions within 3%), Automan reads the display info and the app's frame once more, and when they still disagree it doubts the display info and goes by the app: the screen is reported the app's way round (2436x1125, landscape) and elements are placed at the app's scale (2436/812 = 3).
+- Which way the interface turned, `rot90` or `rot270`, nothing tells, and every gesture needs it. So taps, long presses, swipes, drags and back are refused before anything is sent (`turnUnknownError`, a `driver.ErrUnsupported`: the gateway says nothing was done, not `uncertain`), with a message that asks the person to hold the iPhone upright or report it with Help › Send Feedback…. Before each gesture Automan looks once more: a locked phone, or the app in front the way the display info says, ends the doubt and the gesture goes. Typing, the other keys and opening apps work, and so do the person's touches on the mirror, which go from the video's own frame to the panel by `nativeOrientation` alone (`Device.Touch`).
+- The doubt is kept with the display info (`Device.doubt`, which `screen()` reads), keyed to its `currentOrientation` and the display's key, so the same reply read every second by `orientLoop` and `freshDisplay` keeps it. It ends when a reply says another orientation or display, when a read finds the app the way the display info says, or when the phone is found locked.
+- The video keeps the turn the phone gives (`setTurn`). Over Wi-Fi, OCR reads the phone's screenshot, which is upright, instead of a frame of the video turned by the display info; the read that begins a doubt drops a video frame's picture and OCR lines.
+- Nothing changes when the app agrees with the display info, on iPads (an app in split view can come within 3% of the screen turned), on a second display (`turnRaxFrames`), below iOS 27, or on a read without remoteAX's app frame (the inspector and OCR); a doubt already begun applies to those reads too.
+
+New log lines, which the redaction of Help › Send Feedback… keeps but for the phone's id (`TestTurnDoubtLog`):
+
+- `iphone: the app in front is a quarter turn from the display info; going by the app, gestures refused`, once per doubt: `display` (the chosen display's id, key, size, scale, `currentOrientation` and `nativeOrientation`), `app_frame`, `displays` (every entry of the reply), `read_ago`, `picture` (the read's picture, and whether it was the screenshot or a video frame), `failed_reads` and `read_err` after failed reads, and `reply`, the getdisplayinfo reply as the phone sent it, as compact JSON cut at 4 KB.
+- `iphone: the display info is believed again`, with why and after how long.
+- `iphone: display info read failed; going on with the last one read`: the first failure, each one that says something new (digits aside), and one every 5 minutes while they go on, with the reply when the phone sent one Automan could not read; then `iphone: display info read again`. A display info service that does not connect is one of them now (`infoService`).
+
+So the next report tells the cause: a `reply` whose chosen display says `rot0` or nothing while `app_frame` is landscape is the first; failure lines before the doubt's line, the second; `displays` listing a second display of the phone's own, the third.
+
+Left for later: telling `rot90` from `rot270` (a frame of the video against the screenshot) so that gestures can work in a doubt; the screenshot as the witness when a read has no remoteAX app frame; and `isClosedErr`, which does not know Windows' words for a dropped connection (`wsarecv: An established connection was aborted…`), so such a read is not tried again at once. `iosctl orient` now prints the app's attributes 21 (frame) and 129 (application orientation): `toInt` read the keys `normKey` makes as 0, which is why the runs of 2026-11-08 printed `<nil>` for both. What 129 holds is still unmeasured.
+
 <a id="through-the-webdriveragent-helper"></a>
 
 ### Through Automan on the iPhone (WebDriverAgent)

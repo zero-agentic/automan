@@ -280,9 +280,11 @@ var (
 // videoFrame returns a picture of the screen from frame, a frame of the live
 // video (driver.ObserveOptions.Frame), cropped to the screen, over Wi-Fi
 // only; ok is false when there is none to take, or it did not come in
-// time.
+// time. While the display info is in doubt (turndoubt.go) there is none:
+// a frame is turned upright as the display info says, a quarter off, and
+// the phone's screenshots are upright.
 func (d *Device) videoFrame(ctx context.Context, frame func(context.Context) (image.Image, error)) (image.Image, bool) {
-	if frame == nil || d.info.Connection != "wifi" {
+	if frame == nil || d.info.Connection != "wifi" || d.turnInDoubt() {
 		return nil, false
 	}
 	d.mu.Lock()

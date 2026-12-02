@@ -195,6 +195,7 @@ func (d *Device) observeWithStats(ctx context.Context, opt driver.ObserveOptions
 	locked, lerr := d.Locked(ctx)
 	if lerr == nil && locked {
 		d.forgetFront(start)
+		d.endTurnDoubt("the phone is locked") // the doubt was about the app in front (turndoubt.go)
 		st.Source = "lockdown"
 		return d.lockedScreen(), st, nil
 	}
@@ -350,6 +351,9 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 	// The daemon answered: with elements, with a first element that had
 	// no handle, or to the ping.
 	st.heard = walkErr == nil || len(nodes) > 0 || errors.Is(walkErr, errAXNoHandle)
+	if locked {
+		d.endTurnDoubt("the phone is locked") // the doubt was about the app in front (turndoubt.go)
+	}
 	si := d.screen()
 	app, fromWalk := d.walkApp(ctx, nodes, locked)
 	switch {

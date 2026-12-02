@@ -38,7 +38,7 @@ A second round on the same branches merged cleanly too:
 
 ## Fixes made here
 
-- **The Mi 10 Pro's mirror stayed black.** Its encoder tags H.264 with the YCgCo matrix, which swscale refuses to convert, so every `Convert` failed with "Operation not supported" while VideoToolbox decoded fine. `Decoder.Convert` now retries the picture as BT.709 and keeps doing so for that stream. `TestDecodeYCgCoStream` tags a test stream with `h264_metadata=matrix_coefficients=8` to reproduce it.
+- **The Mi 10 Pro's mirror stayed black.** Its encoder tags H.264 with the YCgCo matrix, which swscale refuses to convert, so every `Convert` failed with "Operation not supported" while VideoToolbox decoded fine. `Decoder.Convert` now retags the picture with a matrix swscale converts and keeps doing so for that stream. It read such pictures as BT.709 at first, which left their saturated colors off (#261). A color known on the Mi 10 Pro's screen measured BT.601 on 2026-12-02, and its stream tags the transfer as SMPTE 170M too, so they are read as BT.601 now. `TestDecodeYCgCoStream` tags a test stream with `h264_metadata=matrix_coefficients=8` to reproduce it: the tag changes, and the samples stay ffmpeg's BT.601 ones, as the phone's are (`TestConvertColors`, `TestScaleNV12Colors`).
 - **A provider wrapper must be a pointer**: the gateway compares providers, and a struct with a map field panics in `==`.
 - **Read-only from the client never reached the gateway**: the gateway's `SetReadOnly` began returning an error in the second round, and the client's optional interface still had the old signature, so its type assertion failed without a word. The interface now matches (and `cmd/automan` applies the setting as well).
 - **Status bar OCR**: on the iPhone, OCR read the clock and the signal and battery icons as text ("5:05イ", "三の") that changed between reads and showed up in every diff. The gateway now leaves OCR lines centered in the top 6% of the screen out of what agents see.
@@ -51,7 +51,7 @@ All through `scripts/devlock.sh`, with Calculator, Settings (read only) and the 
 | --- | --- |
 | `automan devices` with the real providers | Mi 10 Pro and the iPhone listed, both online, in 1.4 s |
 | App window, iPhone | Live HEVC mirror of the home screen |
-| App window, Mi 10 Pro | Live H.264 mirror, correct colors after the YCgCo fix |
+| App window, Mi 10 Pro | Live H.264 mirror after the YCgCo fix; its saturated colors were off until #261 read the stream as BT.601 |
 | Agent → `automan mcp` → app → Mi 10 Pro | First connection asked "New agent" in the app; Allow answered it. Calculator AC, 6, ×, 7, = gave 42 with correct diffs; home; release |
 | Agent → `automan mcp` → app → iPhone | Connected, launched Calculator, read the screen |
 | Claude Code (`claude -p`) on the Mi 10 Pro, through the app, companion in the driver | Asked to work out 6 × 7 in the Calculator only: connected, launched it, saw the old result and used `phone_batch` to clear and tap 6 × 7 =, read 42, pressed home and released, in 37 s and 7 turns |

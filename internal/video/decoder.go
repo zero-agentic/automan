@@ -19,12 +19,14 @@ type DecoderOptions struct {
 	// Threads is the number of software decoding threads; 0 picks one per
 	// core, up to 8. Slice threads only, which add no latency.
 	Threads int
-	// Smooth scales with bilinear filtering instead of the faster, slightly
-	// blockier fast-bilinear when the picture is shown smaller.
+	// Smooth makes ScaleNV12 scale with bilinear filtering instead of the
+	// faster, slightly blockier fast-bilinear. Convert always filters
+	// bilinearly, and exactly (see NewDecoder).
 	Smooth bool
-	// ConvertThreads is the number of threads that convert pictures to
-	// RGBA; 0 is 2, which halves the time a picture takes for no more CPU
-	// in all (measured on an M4 Pro). Many threads cost more CPU in all.
+	// ConvertThreads is the number of threads that convert pictures
+	// (Convert, ScaleNV12); 0 is 2, which halves the time a picture takes
+	// for no more CPU in all (measured on an M4 Pro). Many threads cost
+	// more CPU in all.
 	ConvertThreads int
 }
 
@@ -39,13 +41,14 @@ type Decoder struct {
 	pkt      unsafe.Pointer // AVPacket*
 	frame    unsafe.Pointer // AVFrame*: the decoded picture, maybe in GPU memory
 	sw       unsafe.Pointer // AVFrame*: the picture mapped or copied to the CPU
-	dst      unsafe.Pointer // AVFrame*: describes the caller's RGBA image
-	sws      unsafe.Pointer // SwsContext*
+	dst      unsafe.Pointer // AVFrame*: describes the caller's RGBA image or planes
+	sws      unsafe.Pointer // SwsContext*: scales planes (ScaleNV12, ConvertYUV)
+	rgb      unsafe.Pointer // SwsContext*: converts to RGBA (Convert)
 	hwDevice unsafe.Pointer // AVBufferRef*: the hardware device, or nil
 	hwPixFmt int32          // the hardware pixel format, -1 without one
 	hwName   string         // "videotoolbox", "d3d11va", "vaapi"
 
-	asBT709  bool   // the stream's own color description cannot be converted
+	retagged bool   // the stream's own color description cannot be converted: see retag
 	config   []byte // a configuration packet waiting for the next frame
 	have     bool   // frame holds a picture
 	hwFrames int    // pictures that came from the hardware decoder
@@ -117,7 +120,8 @@ func NewDecoder(codec driver.Codec, opt DecoderOptions) (*Decoder, error) {
 	d.sw = l.av_frame_alloc()
 	d.dst = l.av_frame_alloc()
 	d.sws = l.sws_alloc_context()
-	if d.pkt == nil || d.frame == nil || d.sw == nil || d.dst == nil || d.sws == nil {
+	d.rgb = l.sws_alloc_context()
+	if d.pkt == nil || d.frame == nil || d.sw == nil || d.dst == nil || d.sws == nil || d.rgb == nil {
 		d.Close()
 		return nil, errors.New("video: out of memory")
 	}
@@ -126,11 +130,18 @@ func NewDecoder(codec driver.Codec, opt DecoderOptions) (*Decoder, error) {
 		flags = swsBilinear
 	}
 	l.av_opt_set_int(d.sws, "sws_flags", flags, 0)
+	// Convert's pictures are screenshots, which people compare with the
+	// phone's own: it works out the chroma of every pixel and rounds
+	// exactly. Fast-bilinear's shortcuts left them up to 6 levels off,
+	// most of them darker (#261); this takes 1.4 ms for a 1080×2340
+	// picture on two threads of an M4 Pro.
+	l.av_opt_set_int(d.rgb, "sws_flags", swsBilinear|swsFullChrHInt|swsAccurateRnd, 0)
 	convThreads := opt.ConvertThreads
 	if convThreads <= 0 {
 		convThreads = 2
 	}
 	l.av_opt_set_int(d.sws, "threads", int64(convThreads), 0)
+	l.av_opt_set_int(d.rgb, "threads", int64(convThreads), 0)
 	return d, nil
 }
 
@@ -303,18 +314,18 @@ func (d *Decoder) Convert(dst *image.RGBA) error {
 	putInt32(d.dst, frameWidth, int32(b.Dx()))
 	putInt32(d.dst, frameHeight, int32(b.Dy()))
 	putInt32(d.dst, frameFormat, l.pixRGBA)
-	if d.asBT709 {
-		tagBT709(src)
+	if d.retagged {
+		retag(src)
 	}
-	r := l.sws_scale_frame(d.sws, d.dst, src)
-	if r < 0 && !d.asBT709 {
+	r := l.sws_scale_frame(d.rgb, d.dst, src)
+	if r < 0 && !d.retagged {
 		// Some encoders tag their stream with a color description swscale
 		// cannot convert, such as the YCgCo matrix of the Mi 10 Pro's
-		// encoder. Read the pictures as BT.709 from now on, as players
-		// do, rather than show nothing.
-		d.asBT709 = true
-		tagBT709(src)
-		r = l.sws_scale_frame(d.sws, d.dst, src)
+		// encoder. Read the pictures as matrixOf says from now on rather
+		// than show nothing.
+		d.retagged = true
+		retag(src)
+		r = l.sws_scale_frame(d.rgb, d.dst, src)
 	}
 	putPtr(d.dst, frameData, nil)
 	putInt32(d.dst, frameLinesize, 0)
@@ -350,11 +361,15 @@ func (d *Decoder) onCPU() (unsafe.Pointer, error) {
 	return d.sw, nil
 }
 
-// tagBT709 relabels a picture's matrix, primaries and transfer as BT.709,
-// keeping its range and pixels.
-func tagBT709(frame unsafe.Pointer) {
-	const bt709 = 1 // AVCOL_SPC_BT709, AVCOL_PRI_BT709 and AVCOL_TRC_BT709
-	putInt32(frame, frameColorspace, bt709)
+// retag describes a picture whose color description swscale cannot
+// convert as swscale can, keeping its range and pixels: its matrix as the
+// one matrixOf reads it with, and its primaries and transfer as BT.709's.
+// Those two change nothing: Convert's RGBA leaves its own unspecified and
+// scaleInto copies them, so swscale converts neither. A description
+// swscale converts keeps its matrix.
+func retag(frame unsafe.Pointer) {
+	const bt709 = 1 // AVCOL_PRI_BT709 and AVCOL_TRC_BT709
+	putInt32(frame, frameColorspace, colorspaceOf(matrixOf(getInt32(frame, frameColorspace))))
 	putInt32(frame, frameColorPrim, bt709)
 	putInt32(frame, frameColorTRC, bt709)
 }
@@ -407,6 +422,9 @@ func (d *Decoder) Close() {
 	}
 	if d.sws != nil {
 		l.sws_free_context(&d.sws)
+	}
+	if d.rgb != nil {
+		l.sws_free_context(&d.rgb)
 	}
 	if d.ctx != nil {
 		l.avcodec_free_context(&d.ctx) // unrefs hw_device_ctx

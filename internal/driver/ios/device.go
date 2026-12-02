@@ -54,6 +54,11 @@ type Device struct {
 	scr     screenInfo // as the phone last described it (screen gives it upright)
 	scrAt   time.Time  // when scr was read
 	inputAt time.Time  // when input starts to work
+	// doubt is set while scr is believed a quarter turn off, from the app in
+	// front (turndoubt.go); readFail follows the reads of the display info
+	// that failed in a row.
+	doubt    *turnDoubt
+	readFail readFails
 
 	// A phone with several displays (a foldable) shows one at a time; see
 	// display_info.go. two says the model has two screens, whatever its
@@ -118,6 +123,10 @@ type Device struct {
 	lockedFn  func(context.Context) (bool, error)
 	shotFn    func(context.Context) ([]byte, error)
 	recognize func([]byte) ([]ocrLine, error)
+	// For tests: reads of the display info (nil: the phone's, readInfoNow)
+	// and of the frontmost app's frame (nil: remoteAXService's, frontFrame).
+	readInfo   func(ctx context.Context, keep string) (displayInfo, error)
+	appFrameFn func(context.Context) (raxElement, error)
 	// probeStrikes counts the streams in a row that a probe found broken
 	// young (probeYoung): the next waits longer before a probe may fail
 	// it (probeHold). Guarded by mu.
@@ -698,9 +707,12 @@ type MediaStats struct {
 }
 
 // screen returns the screen the right way up, as the phone last described
-// it: Automan's coordinates (see screenInfo).
+// it: Automan's coordinates (see screenInfo). While that description is in
+// doubt, it is the screen the app in front fills (turndoubt.go).
 func (d *Device) screen() screenInfo {
-	return d.display().upright()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return uprightIn(d.scr, d.doubt)
 }
 
 // display returns the main display as the phone last described it, in the
@@ -721,23 +733,35 @@ func (d *Device) hasDisplayInfo() bool {
 }
 
 // infoSvc returns the display info service, connecting it again after the
-// phone rested; nil below iOS 27, where there is none.
+// phone rested; nil below iOS 27, where there is none, and when it does not
+// connect.
 func (d *Device) infoSvc() *cdService {
+	svc, _ := d.infoService()
+	return svc
+}
+
+// infoService is infoSvc with the reason when there is no service.
+func (d *Device) infoService() (*cdService, error) {
 	d.svcMu.Lock()
 	svc, has := d.info2, d.hasInfo
 	d.svcMu.Unlock()
-	if svc != nil || !has {
-		return svc
+	if svc != nil {
+		return svc, nil
+	}
+	if !has {
+		return nil, fmt.Errorf("display info: %w", driver.ErrOffline)
 	}
 	l := d.link()
 	d.svcMu.Lock()
 	defer d.svcMu.Unlock()
 	if d.info2 == nil {
-		if s, err := dialCoreDevice(l.entry, deviceInfoService); err == nil {
-			d.info2 = s
+		s, err := dialCoreDevice(l.entry, deviceInfoService)
+		if err != nil {
+			return nil, fmt.Errorf("display info: %w", err)
 		}
+		d.info2 = s
 	}
-	return d.info2
+	return d.info2, nil
 }
 
 // orientFresh is how long a read of the display's orientation is trusted:
@@ -747,25 +771,41 @@ const orientFresh = time.Second
 
 // readDisplayNow reads the main display again and keeps what it says: its
 // orientation above all, which the video's packets carry from then on, and
-// on a foldable which display is in use.
+// on a foldable which display is in use. A read that fails returns the
+// last one, and goes to the log (noteReadFailed): its callers go on with
+// that one.
 func (d *Device) readDisplayNow(ctx context.Context) (screenInfo, error) {
-	svc := d.infoSvc()
-	if svc == nil {
-		return d.display(), fmt.Errorf("display info: %w", driver.ErrOffline)
-	}
 	d.mu.Lock()
 	keep := d.want
 	d.mu.Unlock()
+	read := d.readInfo
+	if read == nil {
+		read = d.readInfoNow
+	}
+	di, err := read(ctx, keep)
+	if err != nil {
+		d.noteReadFailed(err, di.out)
+		return d.display(), err
+	}
+	d.noteReadWorked()
+	return d.noteDisplays(di), nil
+}
+
+// readInfoNow reads the phone's displays from its display info service;
+// keep is as parseDisplayInfo takes it. A reply it cannot read comes back
+// with the error, in displayInfo.out.
+func (d *Device) readInfoNow(ctx context.Context, keep string) (displayInfo, error) {
+	svc, err := d.infoService()
+	if err != nil {
+		return displayInfo{}, err
+	}
 	di, err := readDisplayInfo(ctx, svc, keep)
 	if err != nil && isClosedErr(err) && ctx.Err() == nil {
 		// The phone closed the connection (it locked, or a long session
 		// went quiet); the failed request dropped it, so this dials again.
 		di, err = readDisplayInfo(ctx, svc, keep)
 	}
-	if err != nil {
-		return d.display(), err
-	}
-	return d.noteDisplays(di), nil
+	return di, err
 }
 
 // noteDisplays keeps a fresh description of the phone's displays and
@@ -792,8 +832,17 @@ func (d *Device) noteDisplays(di displayInfo) screenInfo {
 	}
 	d.dinfo = di
 	d.scr, d.scrAt = si, time.Now()
+	// A doubt is about one reading of the display info (turndoubt.go): the
+	// phone saying another orientation, or of another display, ends it.
+	var ended *turnDoubt
+	if d.doubt != nil && !d.doubt.holds(si) {
+		ended, d.doubt = d.doubt, nil
+	}
 	m := d.m
 	d.mu.Unlock()
+	if ended != nil {
+		d.loggedDoubtEnd(ended, fmt.Sprintf("the phone now says %s of display [%s]", orNone(si.Orientation), si.Key))
+	}
 	if m != nil {
 		m.setTurn(si.turn())
 	}
@@ -1025,6 +1074,10 @@ func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDo
 	// fresh: the person may have turned the device since the last one, or
 	// folded it, which waitInput then follows to the display in use.
 	d.freshDisplay(ctx)
+	// Nothing goes out while that description is in doubt (turndoubt.go).
+	if err := d.turnKnown(ctx); err != nil {
+		return err
+	}
 	h, err := d.waitInput(ctx)
 	if err != nil {
 		return err
@@ -1038,6 +1091,9 @@ func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDo
 	// one showed on the display in use (multiinput.go).
 	unseen := d.inputUnseen()
 	si := d.freshDisplay(ctx)
+	if d.turnInDoubt() {
+		return turnUnknownError{} // a read began to doubt it meanwhile
+	}
 	// Read again: a fold since waitInput moves the gesture to the other screen.
 	h.useSurface(touchSurface(si))
 	x, y := panelPoint(steps[0].P, si)
