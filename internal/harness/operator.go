@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -66,6 +67,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		var err error
 		if def, err = ru.r.opt.Definitions.load(cfg.Agent); err != nil {
 			return Error, err.Error()
+		}
+		if def.Kind != KindOperator {
+			return Error, fmt.Sprintf("agent %s does no task on a phone", def.Name)
 		}
 		if first {
 			cfg = def.apply(cfg)

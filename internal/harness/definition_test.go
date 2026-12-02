@@ -54,7 +54,7 @@ func TestParseDefinitionRefuses(t *testing.T) {
 		{"a doubled hyphen", "my--agent.md", "name: my--agent\ndescription: d\n", "", "none doubled"},
 		{"a name that is not the file's", "other.md", ok, "", "not the file's name"},
 		{"a built-in's name", "operator.md", "name: operator\ndescription: d\n", "", "built in"},
-		{"the orchestrator", "mine.md", ok + "kind: orchestrator\n", "", "not available yet"},
+		{"the orchestrator", "mine.md", ok + "kind: orchestrator\n", "", "Automan's own"},
 		{"another kind", "mine.md", ok + "kind: pirate\n", "", "only operator"},
 		{"no description", "mine.md", "name: mine\n", "", "no description"},
 		{"a long description", "mine.md", "name: mine\ndescription: " + strings.Repeat("x", 301) + "\n", "", "300 at most"},
@@ -202,7 +202,7 @@ func TestDefinitionsRefusals(t *testing.T) {
 		{"a built-in's name", func(d *Definition) { d.Name = "operator" }, "built in"},
 		{"a built-in's name marked as one", func(d *Definition) { d.Name, d.Builtin = "operator", true }, "built in"},
 		{"a tool never granted", func(d *Definition) { d.Tools = []string{"phone_release"} }, "never gives"},
-		{"the orchestrator", func(d *Definition) { d.Kind = "orchestrator" }, "not available yet"},
+		{"the orchestrator", func(d *Definition) { d.Kind = "orchestrator" }, "Automan's own"},
 		{"a name that leaves the folder", func(d *Definition) { d.Name = "../mine" }, "name"},
 	} {
 		def := ok
@@ -449,6 +449,11 @@ func TestDefinitionTools(t *testing.T) {
 		if got[len(got)-1] != finishName || slices.Index(got, finishName) != len(got)-1 {
 			t.Errorf("%s: finish is not last, once: %v", c.name, got)
 		}
+		for _, n := range orchestratorNames {
+			if slices.Contains(got, n) {
+				t.Errorf("%s: the orchestrator's %s in %v", c.name, n, got)
+			}
+		}
 		for _, n := range c.has {
 			if !slices.Contains(got, n) {
 				t.Errorf("%s: no %s in %v", c.name, n, got)
@@ -531,7 +536,8 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
 	h := newHarnessWith(t, func(o *Options) { o.Definitions = OpenDefinitions(dir) })
-	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`} {
+	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`,
+		orchestratorName: "does no task on a phone"} {
 		st := h.run(t, Config{Agent: agent}, "Look at the screen")
 		if st.End != Error || !strings.Contains(st.Summary, want) {
 			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
@@ -629,5 +635,63 @@ func TestOperatorToolNames(t *testing.T) {
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
 			t.Errorf("%s: error %v, want one with %q", c.tool, err, c.want)
 		}
+	}
+}
+
+// The built-in orchestrator has exactly its own tools, in the order a request
+// lists them, and no tool of a phone; its limits are its own.
+func TestBuiltinOrchestrator(t *testing.T) {
+	def, ok := OpenDefinitions("").Get(orchestratorName)
+	if !ok || def.Kind != KindOrchestrator || !def.Builtin {
+		t.Fatalf("%+v", def)
+	}
+	want := append(slices.Clone(orchestratorNames), skillName, finishName)
+	if got := toolNames(def.orchestratorTools()); !slices.Equal(got, want) {
+		t.Errorf("tools %v, want %v", got, want)
+	}
+	if def.Steps != 60 || def.Minutes != 30 || def.Cost != 1 {
+		t.Errorf("limits %d steps, %d minutes, US$%v", def.Steps, def.Minutes, def.Cost)
+	}
+	if cfg := def.apply(Config{MaxSteps: 100}.Normalize()); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
+		t.Errorf("config %+v", cfg)
+	}
+	// A pattern of phone tools picks none of them, and a removal drops one.
+	narrow := Definition{Tools: []string{"*", "-wait"}}.orchestratorTools()
+	if got := toolNames(narrow); slices.Contains(got, waitName) || !slices.Contains(got, subagentName) || slices.ContainsFunc(got, forbidden) {
+		t.Errorf("tools %v", got)
+	}
+}
+
+// An orchestrator's tools are its own: a phone's tool, one Automan never
+// grants and the operator's note are refused whatever the file says, and the
+// kind is Automan's: a person's file of it is refused.
+func TestOrchestratorToolNames(t *testing.T) {
+	for _, c := range []struct{ tool, want string }{
+		{"phones", ""},
+		{"subagent", ""},
+		{"-wait", ""},
+		{"skill", ""},
+		{"finish", ""},
+		{"*", ""},
+		{"phone_*", ""},
+		{"phone_tap", `no tool named "phone_tap"`},
+		{"phone_connect", `no tool named "phone_connect"`},
+		{"phone_task_run", `no tool named "phone_task_run"`},
+		{"-phone_tap", `no tool named "phone_tap"`},
+		{"remember", `no tool named "remember"`},
+	} {
+		_, err := check(Definition{Name: "orchestrator", Kind: KindOrchestrator, Builtin: true, Description: "d", Body: "b", Tools: []string{c.tool}})
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: refused: %v", c.tool, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+			t.Errorf("%s: error %v, want one with %q", c.tool, err, c.want)
+		}
+	}
+	dir := t.TempDir()
+	writeFile(t, dir, "mine.md", defText("name: mine\nkind: orchestrator\ndescription: d\n", "Be brief."))
+	defs, problems := OpenDefinitions(dir).List()
+	if len(problems) != 1 || len(defs) != 1 {
+		t.Errorf("%d definitions, problems %v", len(defs), problems)
 	}
 }

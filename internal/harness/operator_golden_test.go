@@ -44,6 +44,27 @@ func TestRecordedOperator(t *testing.T) {
 	})
 }
 
+// TestRecordedOrchestrator records what the built-in orchestrator is given:
+// its system prompt and its tools, all of which the harness writes itself.
+func TestRecordedOrchestrator(t *testing.T) {
+	def, ok := OpenDefinitions("").Get(orchestratorName)
+	if !ok {
+		t.Fatal("no built-in orchestrator")
+	}
+	system := systemPrompt(def, def.apply(Config{}.Normalize()), false, skillsSection(SkillSet{}), nil)
+	var tools []map[string]json.RawMessage
+	for _, spec := range def.orchestratorTools() {
+		schema, err := json.Marshal(spec.Schema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name, _ := json.Marshal(spec.Name)
+		desc, _ := json.Marshal(spec.Description)
+		tools = append(tools, map[string]json.RawMessage{"name": name, "description": desc, "input_schema": schema})
+	}
+	golden.Compare(t, "testdata/operator/orchestrator.txt", describeTools(t, system, tools, func(string) bool { return true }))
+}
+
 func recordOperator(t *testing.T, variant string, start func(*harness) error) {
 	h := newHarness(t)
 	mem, err := OpenMemories("")
@@ -76,7 +97,7 @@ func recordOperator(t *testing.T, variant string, start func(*harness) error) {
 var guideIDs = regexp.MustCompile(`(?m)^App guides, read the same way.*$`)
 
 // describeOperator is a request's system prompt and tools as a golden file
-// holds them.
+// holds them: the three tools the harness writes for an operator in full.
 func describeOperator(t *testing.T, raw string) string {
 	t.Helper()
 	var body struct {
@@ -99,21 +120,30 @@ func describeOperator(t *testing.T, raw string) string {
 			system += b.Text
 		}
 	}
-	system = guideIDs.ReplaceAllString(system, "<guide ids>")
+	return describeTools(t, system, body.Tools, func(name string) bool {
+		return name == finishName || name == rememberName || name == skillName
+	})
+}
 
+// describeTools writes a system prompt, the tools' names in request order and
+// the name, description and schema of each tool that owned says the harness
+// writes.
+func describeTools(t *testing.T, system string, tools []map[string]json.RawMessage, owned func(name string) bool) string {
+	t.Helper()
+	system = guideIDs.ReplaceAllString(system, "<guide ids>")
 	var out strings.Builder
 	out.WriteString("=== system prompt\n" + system + "\n\n=== tool names\n")
-	var owned []string
-	for _, tl := range body.Tools {
+	var ours []string
+	for _, tl := range tools {
 		name := jsonString(t, tl["name"])
 		out.WriteString(name + "\n")
-		if name == finishName || name == rememberName || name == skillName {
-			owned = append(owned, name)
+		if owned(name) {
+			ours = append(ours, name)
 		}
 	}
-	for _, name := range owned {
-		i := slices.IndexFunc(body.Tools, func(tl map[string]json.RawMessage) bool { return jsonString(t, tl["name"]) == name })
-		tl := body.Tools[i]
+	for _, name := range ours {
+		i := slices.IndexFunc(tools, func(tl map[string]json.RawMessage) bool { return jsonString(t, tl["name"]) == name })
+		tl := tools[i]
 		fmt.Fprintf(&out, "\n=== tool %s\ndescription:\n%s\nschema:\n%s\n", name, jsonString(t, tl["description"]), indentJSON(t, tl["input_schema"]))
 		var others []string
 		for k := range tl {
