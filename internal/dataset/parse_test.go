@@ -1,0 +1,175 @@
+package dataset
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// grid is the header and the cells of a table as one list of rows.
+func grid(t Table) [][]string {
+	header := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		header[i] = c.Name
+	}
+	return append([][]string{header}, t.Cells...)
+}
+
+func rows(r ...string) [][]string {
+	out := make([][]string, len(r))
+	for i, line := range r {
+		out[i] = strings.Split(line, "|")
+	}
+	return out
+}
+
+func TestParse(t *testing.T) {
+	const bom = "\uFEFF"
+	tests := []struct {
+		name, file, in string
+		want           [][]string
+		title          string
+	}{
+		{"quotes and newlines", "people.csv", "Name,Note\n\"Li, Na\",\"said \"\"hi\"\"\nand left\"\nBo,ok\n",
+			rows("Name|Note", "Li, Na|said \"hi\"\nand left", "Bo|ok"), "people"},
+		{"byte order mark and CRLF", "a.csv", bom + "Email,City\r\nli@x.test,Oslo\r\n", rows("Email|City", "li@x.test|Oslo"), "a"},
+		{"semicolons", "a.csv", "Email;City\nli@x.test;Oslo\n", rows("Email|City", "li@x.test|Oslo"), "a"},
+		{"tabs", "a.tsv", "Email\tCity\nli@x.test\tOslo, Norway\n", rows("Email|City", "li@x.test|Oslo, Norway"), "a"},
+		{"comma in a quoted header", "a.csv", "\"A;B\",C\n1,2\n", rows("A;B|C", "1|2"), "a"},
+		{"short row padded, blank rows dropped", "a.csv", "A,B,C\n1\n\n,,\n4,5,6\n", rows("A|B|C", "1||", "4|5|6"), "a"},
+		{"blank header named by position", "a.csv", "A,,C\n1,2,3\n", rows("A|Column 2|C", "1|2|3"), "a"},
+		{"header only", "a.csv", "A,B\n", rows("A|B"), "a"},
+		{"folders and case of the name", `C:\Users\x\Leads.CSV`, "A\n1\n", rows("A", "1"), "Leads"},
+		{"pasted text", "", "A\tB\n1\t2\n", rows("A|B", "1|2"), ""},
+		{"json objects in the order written", "a.json", `[{"Name":"Li","Age":30,"Admin":true,"Note":null},{"Name":"Bo","City":"Oslo"}]`,
+			rows("Name|Age|Admin|Note|City", "Li|30|true||", "Bo||||Oslo"), "a"},
+		{"json arrays under a header", "a.json", `[["Name","Age"],["Li",30],["Bo"]]`, rows("Name|Age", "Li|30", "Bo|"), "a"},
+		{"pasted json", "", ` [{"A":"1"}]`, rows("A", "1"), ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, left, err := Parse(tc.file, []byte(tc.in))
+			if err != nil || len(left) != 0 {
+				t.Fatalf("%v, left %v", err, left)
+			}
+			if !reflect.DeepEqual(grid(got), tc.want) || got.Rows != len(tc.want)-1 || got.Name != tc.title {
+				t.Errorf("got %q (%d rows) named %q, want %q named %q", grid(got), got.Rows, got.Name, tc.want, tc.title)
+			}
+		})
+	}
+}
+
+func TestParseRefuses(t *testing.T) {
+	long := func(n int) string { return strings.Repeat("x", n) }
+	many := func(n int) string { return "A\n" + strings.Repeat("1\n", n) }
+	header := func(n int) string {
+		cols := make([]string, n)
+		for i := range cols {
+			cols[i] = fmt.Sprint("c", i)
+		}
+		return strings.Join(cols, ",") + "\n"
+	}
+	tests := []struct {
+		name, file, in string
+		want           error
+	}{
+		{"a NUL", "a.csv", "A\n1\x002\n", ErrBinary},
+		{"invalid UTF-8", "a.csv", "A\n\xff\xfe\n", ErrBinary},
+		{"nothing", "a.csv", "", ErrEmpty},
+		{"nothing in JSON", "a.json", "[]", ErrEmpty},
+		{"rows over the limit", "a.csv", many(MaxRows + 1), ErrTooManyRows},
+		{"json rows over the limit", "a.json", "[" + strings.Repeat(`{"A":"1"},`, MaxRows) + `{"A":"1"}]`, ErrTooManyRows},
+		{"columns over the limit", "a.csv", header(MaxColumns + 1), ErrTooManyColumns},
+		{"a cell over the limit", "a.csv", "A\n" + long(MaxCell+1) + "\n", ErrCell},
+		{"a column name over the limit", "a.csv", long(MaxColumnName+1) + "\n1\n", ErrColumnName},
+		{"a column name with braces", "a.csv", "{{A}}\n1\n", ErrColumnName},
+		{"two columns of one name", "a.csv", "A,a\n1,2\n", ErrDuplicateColumn},
+		{"a row longer than the header", "a.csv", "A\n1,2\n", ErrRagged},
+		{"json arrays, a row longer than the header", "a.json", `[["A"],[1,2]]`, ErrRagged},
+		{"a nested value", "a.json", `[{"A":{"b":1}}]`, ErrFormat},
+		{"json that is no array", "a.json", `{"A":1}`, ErrFormat},
+		{"json that is cut", "a.json", `[{"A":1}`, ErrFormat},
+		{"json of mixed items", "a.json", `[{"A":1},[1]]`, ErrFormat},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, _, err := Parse(tc.file, []byte(tc.in))
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error %v, want %v", err, tc.want)
+			}
+			if err != nil && got.Cells != nil {
+				t.Errorf("a refused file gave cells")
+			}
+		})
+	}
+}
+
+func TestParseTakesTheLimits(t *testing.T) {
+	got, _, err := Parse("a.csv", []byte("A\n"+strings.Repeat("1\n", MaxRows)))
+	if err != nil || got.Rows != MaxRows {
+		t.Errorf("%d rows, %v", got.Rows, err)
+	}
+	got, _, err = Parse("a.csv", []byte("A\n"+strings.Repeat("x", MaxCell)+"\n"))
+	if err != nil || len([]rune(got.Cells[0][0])) != MaxCell {
+		t.Errorf("a cell at the limit: %v", err)
+	}
+}
+
+// A column that looks secret is not imported, so that no password is kept
+// as text.
+func TestParseLeavesOutSecretColumns(t *testing.T) {
+	tests := []struct{ name, file, in string }{
+		{"csv", "a.csv", "Email,Password,API Token\nli@x.test,hunter2,sk-123\n"},
+		{"json", "a.json", `[{"Email":"li@x.test","Password":"hunter2","API Token":"sk-123"}]`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, left, err := Parse(tc.file, []byte(tc.in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := rows("Email", "li@x.test"); !reflect.DeepEqual(grid(got), want) {
+				t.Errorf("table %q", grid(got))
+			}
+			if want := []Left{{"Password", ReasonSecret}, {"API Token", ReasonSecret}}; !reflect.DeepEqual(left, want) {
+				t.Errorf("left %v", left)
+			}
+		})
+	}
+	t.Run("all of them", func(t *testing.T) {
+		_, left, err := Parse("a.csv", []byte("Password,Token\nx,y\n"))
+		if !errors.Is(err, ErrNoColumns) || len(left) != 2 {
+			t.Errorf("%v, left %v", err, left)
+		}
+	})
+}
+
+func TestLooksSecret(t *testing.T) {
+	tests := map[string]bool{
+		"Password": true, "password": true, "PASSWORD": true, "Passwords": true, "api_key": true, "apiKey": true, "APIToken": true,
+		"API Token": true, "Verification code": true, "login-pin": true, "Cookie": true, "OTP": true, "pwd": true,
+		"密码": true, "登录密钥": true, "令牌": true, "パスワード": true,
+		"Email": false, "Name": false, "Monkey": false, "Keyword": false, "Shipping": false, "Spin": false, "Encoded": false,
+		"Region": false, "Opinion": false, "": false,
+	}
+	for header, want := range tests {
+		if got := LooksSecret(header); got != want {
+			t.Errorf("LooksSecret(%q) = %v", header, got)
+		}
+	}
+}
+
+func TestCSVParsesBack(t *testing.T) {
+	tb := Table{Info: Info{Name: "x", Columns: []Column{{Name: "A"}, {Name: "B, with comma"}, {Name: "C"}}},
+		Cells: rows("a|b\"q\"|c", "line\nbreak||日本語", "  spaced  |;|\t")}
+	tb.Rows = len(tb.Cells)
+	got, left, err := Parse("x.csv", tb.CSV())
+	if err != nil || len(left) != 0 {
+		t.Fatalf("%v, left %v", err, left)
+	}
+	if !reflect.DeepEqual(grid(got), grid(tb)) {
+		t.Errorf("got %q, want %q", grid(got), grid(tb))
+	}
+}
