@@ -188,7 +188,7 @@ func (s JobSpec) check(needPhones bool) error {
 	return nil
 }
 
-// Resolve checks the spec and returns the columns and rows the job runs
+// Resolve checks the spec and returns the text columns and rows the job runs
 // over, as the dataset is now: the job keeps its own copy. Without a dataset
 // there is one row per phone and no columns, and a step may use no variable.
 func (s JobSpec) Resolve(store *dataset.Store) (columns []string, rows [][]string, err error) {
@@ -210,10 +210,21 @@ func (s JobSpec) Resolve(store *dataset.Store) (columns []string, rows [][]strin
 		case len(t.Cells) == 0:
 			return nil, nil, ErrEmptyDataset
 		}
-		for _, c := range t.Columns {
-			columns = append(columns, c.Name)
+		// A secret column is not the job's text: its cells are sealed.
+		var keep []int
+		for i, c := range t.Columns {
+			if c.Kind != dataset.KindSecret {
+				keep = append(keep, i)
+				columns = append(columns, c.Name)
+			}
 		}
-		rows = t.Cells
+		rows = make([][]string, len(t.Cells))
+		for r, row := range t.Cells {
+			rows[r] = make([]string, len(keep))
+			for k, i := range keep {
+				rows[r][k] = row[i]
+			}
+		}
 	}
 	if s.NameColumn != "" && s.NameColumn != NameRowNumber && !slices.Contains(columns, s.NameColumn) {
 		return nil, nil, fmt.Errorf("%w: %q", ErrNameColumn, s.NameColumn)

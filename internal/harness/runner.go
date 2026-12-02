@@ -138,7 +138,7 @@ func New(o Options) *Runner {
 		o.Definitions = OpenDefinitions("")
 	}
 	if o.Datasets == nil {
-		o.Datasets = dataset.Open("")
+		o.Datasets = dataset.Open("", nil)
 	}
 	if o.Templates == nil {
 		o.Templates, _ = OpenTemplates("")

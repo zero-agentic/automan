@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func TestExpand(t *testing.T) {
@@ -88,7 +89,7 @@ func TestJobSpecCheck(t *testing.T) {
 }
 
 func TestJobSpecResolve(t *testing.T) {
-	store := dataset.Open(t.TempDir())
+	store := dataset.Open(t.TempDir(), nil)
 	table := dataset.Table{Info: dataset.Info{Name: "Queries", Columns: []dataset.Column{{Name: "Query"}, {Name: "City"}}},
 		Cells: [][]string{{"pizza", "Oslo"}, {"sushi", "Rome"}}}
 	info, err := store.Save(table)
@@ -142,6 +143,29 @@ func TestJobSpecResolve(t *testing.T) {
 			t.Errorf("a variable with no dataset: %v", err)
 		}
 	})
+}
+
+// A job's rows hold the dataset's text; a secret column's cells are sealed
+// and not copied, so no step may use it.
+func TestJobSpecResolveLeavesOutSecretColumns(t *testing.T) {
+	store := dataset.Open(t.TempDir(), &secret.Memory{})
+	table, _, err := dataset.Parse("Accounts.csv", []byte("Email,Password,City\nli@x.test,hunter2,Oslo\n"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := store.Save(table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := JobSpec{Steps: []string{"Sign in {{Email}}"}, Dataset: info.ID, Phones: []string{"a"}}
+	columns, rows, err := spec.Resolve(store)
+	if err != nil || !reflect.DeepEqual(columns, []string{"Email", "City"}) || !reflect.DeepEqual(rows, [][]string{{"li@x.test", "Oslo"}}) {
+		t.Errorf("%v, %q, %v", columns, rows, err)
+	}
+	spec.Steps = []string{"Sign in with {{Password}}"}
+	if _, _, err := spec.Resolve(store); !errors.Is(err, ErrUnknownVariable) {
+		t.Errorf("a step that uses the secret column: %v", err)
+	}
 }
 
 func TestRowName(t *testing.T) {

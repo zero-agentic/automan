@@ -156,7 +156,7 @@ func newJobRig(t *testing.T, n int, ropts ...func(*Options)) *jobRig {
 
 func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Options)) *jobRig {
 	t.Helper()
-	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets)}
+	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets, nil)}
 	for i := 1; i <= n; i++ {
 		rig.devs = append(rig.devs, demo.NewDevice("p"+strconv.Itoa(i), "Phone "+strconv.Itoa(i), driver.Android))
 	}

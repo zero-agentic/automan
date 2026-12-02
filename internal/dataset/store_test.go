@@ -23,7 +23,7 @@ func saved(t *testing.T, s *Store, name string) Table {
 }
 
 func TestSaveThenGet(t *testing.T) {
-	s := Open(filepath.Join(t.TempDir(), "datasets"))
+	s := Open(filepath.Join(t.TempDir(), "datasets"), nil)
 	tb := saved(t, s, "Leads")
 	if tb.ID == "" || tb.Updated.IsZero() || tb.Rows != 2 {
 		t.Fatalf("info %+v", tb.Info)
@@ -43,7 +43,7 @@ func TestSaveThenGet(t *testing.T) {
 }
 
 func TestSaveReplaces(t *testing.T) {
-	s := Open(t.TempDir())
+	s := Open(t.TempDir(), nil)
 	tb := saved(t, s, "Leads")
 	tb, _ = tb.SetCell(0, 1, "Paris")
 	tb, _ = tb.InsertRow(2)
@@ -61,7 +61,7 @@ func TestSaveReplaces(t *testing.T) {
 }
 
 func TestSaveRefuses(t *testing.T) {
-	s := Open(t.TempDir())
+	s := Open(t.TempDir(), nil)
 	first := saved(t, s, "Leads")
 	bad := sample()
 	bad.Cells[0] = []string{"only one"}
@@ -96,7 +96,7 @@ func TestSaveRefuses(t *testing.T) {
 }
 
 func TestSaveKeepsAtMostFiftyDatasets(t *testing.T) {
-	s := Open(t.TempDir())
+	s := Open(t.TempDir(), nil)
 	for i := range MaxDatasets {
 		saved(t, s, strings.Repeat("d", i+1))
 	}
@@ -113,7 +113,7 @@ func TestSaveKeepsAtMostFiftyDatasets(t *testing.T) {
 }
 
 func TestDelete(t *testing.T) {
-	s := Open(t.TempDir())
+	s := Open(t.TempDir(), nil)
 	tb := saved(t, s, "Leads")
 	if err := s.Delete(tb.ID); err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestDelete(t *testing.T) {
 // that is missing from the list.
 func TestListShowsFilesThatAreNotDatasets(t *testing.T) {
 	dir := t.TempDir()
-	s := Open(dir)
+	s := Open(dir, nil)
 	good := saved(t, s, "Leads")
 	for name, body := range map[string]string{
 		"0000000000000001.json": "{not json",
@@ -166,7 +166,7 @@ func TestFilesAreForThePersonAlone(t *testing.T) {
 		t.Skip("no Unix permissions")
 	}
 	dir := filepath.Join(t.TempDir(), "datasets")
-	s := Open(dir)
+	s := Open(dir, nil)
 	tb := saved(t, s, "Leads")
 	for path, want := range map[string]os.FileMode{dir: 0o700, s.path(tb.ID): 0o600} {
 		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != want {
@@ -179,7 +179,7 @@ func TestFilesAreForThePersonAlone(t *testing.T) {
 }
 
 func TestStoreWithNoFolderKeepsNothing(t *testing.T) {
-	s := Open("")
+	s := Open("", nil)
 	if list, problems := s.List(); len(list) != 0 || len(problems) != 0 {
 		t.Errorf("list %v, %v", list, problems)
 	}

@@ -172,7 +172,7 @@ func runApp(args []string) error {
 		Skills:      harness.OpenSkills(filepath.Join(dirs.Data, "skills")),
 		// Batch tasks: the person's tables and templates, each job's file, and the
 		// phones they run on.
-		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets")),
+		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets"), secret.System()),
 		Templates: templates,
 		JobsDir:   filepath.Join(dirs.Data, "jobs"),
 		Phones:    rg.G,

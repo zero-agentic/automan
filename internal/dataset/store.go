@@ -1,6 +1,7 @@
 package dataset
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -14,17 +15,68 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Store keeps the datasets in a folder, one file each: <id>.json, readable by
-// the person alone. A file is written whole and renamed into place.
+// Store keeps the datasets in a folder, <id>.json each, readable by the person
+// alone. A file is written whole and renamed into place. The secret cells of
+// a dataset are in <id>.secret, sealed with AES-256-GCM under a key of that
+// dataset's own, which is an item of the keychain (secret.DatasetKeyAccount)
+// that only Reveal reads: opening the cells asks the person.
 type Store struct {
-	dir string
-	mu  sync.Mutex // Save and Delete
+	dir  string
+	keys secret.Store
+	mu   sync.Mutex // Save, Delete and the files they write
+
+	smu  sync.Mutex
+	subs map[int]func(id string)
+	next int
 }
 
-// Open returns the store in dir. An empty dir keeps nothing.
-func Open(dir string) *Store { return &Store{dir: dir} }
+// Open returns the store in dir, with the keychain the secret cells' keys go
+// in. An empty dir keeps nothing; a nil keys, or one that is not supported,
+// keeps no secret columns.
+func Open(dir string, keys secret.Store) *Store {
+	if keys != nil && !secret.Supported(keys) {
+		keys = nil
+	}
+	return &Store{dir: dir, keys: keys}
+}
+
+// Keychain reports whether the store can keep secret columns.
+func (s *Store) Keychain() bool { return s.keys != nil }
+
+// OnChange calls f with the id of a dataset when it is saved or deleted, and
+// returns the function that stops the calls. It is for what is built on a
+// dataset's cells and must end with them.
+func (s *Store) OnChange(f func(id string)) (cancel func()) {
+	s.smu.Lock()
+	defer s.smu.Unlock()
+	if s.subs == nil {
+		s.subs = map[int]func(string){}
+	}
+	n := s.next
+	s.next++
+	s.subs[n] = f
+	return func() {
+		s.smu.Lock()
+		delete(s.subs, n)
+		s.smu.Unlock()
+	}
+}
+
+func (s *Store) changed(id string) {
+	s.smu.Lock()
+	fs := make([]func(string), 0, len(s.subs))
+	for _, f := range s.subs {
+		fs = append(fs, f)
+	}
+	s.smu.Unlock()
+	for _, f := range fs {
+		f(id)
+	}
+}
 
 // Problem is a file of the folder that is not a dataset, and why.
 type Problem struct {
@@ -49,6 +101,8 @@ func newID() string {
 }
 
 func (s *Store) path(id string) string { return filepath.Join(s.dir, id+".json") }
+
+func (s *Store) blobPath(id string) string { return filepath.Join(s.dir, id+".secret") }
 
 // List returns the datasets by name, read from the folder each time, and what
 // is wrong with the files that are not datasets.
@@ -106,12 +160,17 @@ func (s *Store) read(id string) (Table, error) {
 	if err := t.Validate(); err != nil {
 		return Table{}, fmt.Errorf("dataset: %s.json: %w", id, err)
 	}
+	t.Locked = t.hasSecret() && (s.keys == nil || !s.keys.Has(secret.DatasetKeyAccount(id)))
 	return t, nil
 }
 
 // Save keeps a dataset: a new one when its ID is empty, else the one of that
 // ID, which it replaces. It refuses a table that breaks a limit and a name
-// another dataset has, in any case.
+// another dataset has, in any case. The secret cells are sealed from the
+// table's secrets; a table with none (a Get, not unlocked) keeps the cells as
+// they were, and is refused with ErrLocked when it changed their rows or
+// columns. A key is made for a dataset the first time its secrets are sealed
+// and kept after; secrets that were not opened with it get a new one.
 func (s *Store) Save(t Table) (Info, error) {
 	if s.dir == "" {
 		return Info{}, ErrNoFolder
@@ -119,10 +178,22 @@ func (s *Store) Save(t Table) (Info, error) {
 	if err := t.Validate(); err != nil {
 		return Info{}, err
 	}
+	if t.hasSecret() && s.keys == nil {
+		return Info{}, ErrNoKeychain
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	info, err := s.save(t)
+	s.mu.Unlock()
+	if err == nil {
+		s.changed(info.ID)
+	}
+	return info, err
+}
+
+func (s *Store) save(t Table) (Info, error) {
 	others, _ := s.List()
-	if t.ID == "" {
+	created := t.ID == ""
+	if created {
 		if len(others) >= MaxDatasets {
 			return Info{}, ErrFull
 		}
@@ -141,14 +212,151 @@ func (s *Store) Save(t Table) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	if err := writeFile(s.path(t.ID), data); err != nil {
+	account := secret.DatasetKeyAccount(t.ID)
+	var blob, key []byte
+	fresh := false
+	switch {
+	case !t.hasSecret():
+	case t.secrets.usable():
+		key, fresh = t.secrets.keyFor(t.ID)
+		plain, err := t.secrets.plain()
+		if err != nil {
+			return Info{}, err
+		}
+		blob, err = seal(t.ID, key, plain)
+		clear(plain)
+		if err != nil {
+			return Info{}, err
+		}
+	default:
+		// The secret cells stay as they are, so the table may not have moved them.
+		stored, err := s.read(t.ID)
+		if err != nil || !slices.EqualFunc(secretCells(stored), secretCells(t), slices.Equal) {
+			return Info{}, ErrLocked
+		}
+	}
+	if blob != nil {
+		hadKey := s.keys.Has(account)
+		fresh = fresh || !hadKey
+		if fresh {
+			if err := s.keys.Save(account, encodeKey(key)); err != nil {
+				return Info{}, err
+			}
+		}
+		undo := func() {
+			if fresh && !hadKey {
+				s.keys.Delete(account)
+			}
+		}
+		if err := writeFile(s.blobPath(t.ID), blob); err != nil {
+			undo()
+			return Info{}, err
+		}
+		if err := writeFile(s.path(t.ID), data); err != nil {
+			if created {
+				os.Remove(s.blobPath(t.ID))
+				undo()
+			}
+			return Info{}, err
+		}
+		t.secrets.bind(t.ID, key)
+	} else if err := writeFile(s.path(t.ID), data); err != nil {
 		return Info{}, err
+	}
+	if !t.hasSecret() && s.keys != nil && os.Remove(s.blobPath(t.ID)) == nil {
+		s.keys.Delete(account)
 	}
 	t.Columns = slices.Clone(t.Columns)
 	return t.Info, nil
 }
 
-// Delete removes a dataset.
+// secretCells are the cells of the secret columns as the file shows them, by
+// row and then by place among the secret columns.
+func secretCells(t Table) [][]string {
+	out := make([][]string, len(t.Cells))
+	for r, row := range t.Cells {
+		out[r] = []string{}
+		for c, col := range t.Columns {
+			if col.Kind == KindSecret {
+				out[r] = append(out[r], row[c])
+			}
+		}
+	}
+	return out
+}
+
+// Unlock asks the person (the system's prompt, with reason in it) and returns
+// the secret cells of the dataset in memory, for Table.WithSecrets or for a
+// job to type; the caller closes them. ErrCancelled when the person does not
+// confirm, ErrKeyGone when the key is no longer in the keychain.
+func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error) {
+	t, err := s.read(id)
+	if err != nil {
+		return nil, err
+	}
+	if !t.hasSecret() {
+		return nil, ErrNoSecrets
+	}
+	if s.keys == nil {
+		return nil, ErrNoKeychain
+	}
+	encoded, err := s.keys.Reveal(ctx, secret.DatasetKeyAccount(id), reason)
+	if errors.Is(err, secret.ErrNotFound) {
+		return nil, ErrKeyGone
+	}
+	if err != nil {
+		return nil, err
+	}
+	key, err := decodeKey(encoded)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	t, err = s.read(id)
+	var blob []byte
+	if err == nil {
+		blob, err = os.ReadFile(s.blobPath(id))
+	}
+	s.mu.Unlock()
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("%w: no %s.secret", ErrBlob, id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	plain, err := unseal(id, key, blob)
+	if err != nil {
+		return nil, err
+	}
+	defer clear(plain)
+	var m [][]string
+	if err := json.Unmarshal(plain, &m); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBlob, err)
+	}
+	var names []string
+	for _, c := range t.Columns {
+		if c.Kind == KindSecret {
+			names = append(names, c.Name)
+		}
+	}
+	if len(m) != len(t.Cells) {
+		return nil, fmt.Errorf("%w: rows", ErrBlob)
+	}
+	x := newSecrets(names, len(m))
+	x.bind(id, key)
+	for r, row := range m {
+		if len(row) != len(names) {
+			x.Close()
+			return nil, fmt.Errorf("%w: columns", ErrBlob)
+		}
+		for k, text := range row {
+			x.cells[r][k] = x.value(names[k], text)
+		}
+	}
+	return x, nil
+}
+
+// Delete removes a dataset, its secret cells and their key.
 func (s *Store) Delete(id string) error {
 	if s.dir == "" {
 		return ErrNoFolder
@@ -157,11 +365,20 @@ func (s *Store) Delete(id string) error {
 		return ErrNotFound
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	err := os.Remove(s.path(id))
 	if errors.Is(err, fs.ErrNotExist) {
+		s.mu.Unlock()
 		return ErrNotFound
 	}
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if os.Remove(s.blobPath(id)) == nil && s.keys != nil {
+		err = s.keys.Delete(secret.DatasetKeyAccount(id))
+	}
+	s.mu.Unlock()
+	s.changed(id)
 	return err
 }
 

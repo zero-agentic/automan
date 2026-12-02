@@ -30,18 +30,26 @@ type Left struct {
 // Reason says why a column was left out.
 type Reason string
 
-// ReasonSecret: the header looks like a password, token or key, which a text
-// column would keep in the clear.
-const ReasonSecret Reason = "secret"
+const (
+	// ReasonSecret: the header looks like a password, token or key and the
+	// dataset cannot keep it sealed.
+	ReasonSecret Reason = "secret"
+	// ReasonShort: the header looks secret but a value has fewer than
+	// MinSecret characters.
+	ReasonShort Reason = "short"
+)
 
 // Parse reads a table from a CSV, TSV or JSON file, or from pasted text with
 // no name. The file's name picks the format: .json is JSON (an array of
 // objects, or an array of arrays under a header row); any other name is
 // delimited text, its delimiter the one that the first line uses most. A
 // text with no name that starts with [ is JSON. The table is named after the
-// file. It writes nothing. A column whose header looks secret is left out and
-// named in left.
-func Parse(name string, data []byte) (t Table, left []Left, err error) {
+// file. It writes nothing. A column whose header looks secret (LooksSecret)
+// becomes a secret column, its cells in the table's secrets, when secrets is
+// true; otherwise, or when one of its values is too short to be a secret
+// cell, it is left out and named in left, so that no password is kept as
+// text.
+func Parse(name string, data []byte, secrets bool) (t Table, left []Left, err error) {
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 		return Table{}, nil, ErrBinary
@@ -57,7 +65,7 @@ func Parse(name string, data []byte) (t Table, left []Left, err error) {
 	if err != nil {
 		return Table{}, nil, err
 	}
-	return assemble(title, header, rows)
+	return assemble(title, header, rows, secrets)
 }
 
 // splitName returns a file's name without its folders and extension, cut to
@@ -74,8 +82,8 @@ func splitName(name string) (title, ext string) {
 }
 
 // assemble makes the table of a header and rows, which may be ragged.
-func assemble(name string, header []string, rows [][]string) (Table, []Left, error) {
-	var keep []int
+func assemble(name string, header []string, rows [][]string, secrets bool) (Table, []Left, error) {
+	var keep, hidden []int
 	var left []Left
 	cols := make([]Column, 0, len(header))
 	for i, h := range header {
@@ -84,8 +92,15 @@ func assemble(name string, header []string, rows [][]string) (Table, []Left, err
 			h = fmt.Sprintf("Column %d", i+1)
 		}
 		if LooksSecret(h) {
-			left = append(left, Left{h, ReasonSecret})
-			continue
+			switch {
+			case !secrets:
+				left = append(left, Left{h, ReasonSecret})
+				continue
+			case tooShort(rows, i):
+				left = append(left, Left{h, ReasonShort})
+				continue
+			}
+			hidden = append(hidden, len(cols))
 		}
 		keep = append(keep, i)
 		cols = append(cols, Column{Name: h})
@@ -106,7 +121,21 @@ func assemble(name string, header []string, rows [][]string) (Table, []Left, err
 	if err := t.validateContent(); err != nil {
 		return Table{}, left, err
 	}
+	for _, c := range hidden {
+		var err error
+		if t, err = t.SetKind(c, KindSecret); err != nil {
+			return Table{}, left, err
+		}
+	}
 	return t, left, nil
+}
+
+// tooShort reports whether a cell of the column is not empty and has fewer
+// than MinSecret characters.
+func tooShort(rows [][]string, col int) bool {
+	return slices.ContainsFunc(rows, func(row []string) bool {
+		return col < len(row) && row[col] != "" && utf8.RuneCountInString(row[col]) < MinSecret
+	})
 }
 
 // readDelimited reads comma, tab or semicolon separated text.
@@ -314,17 +343,29 @@ func scalar(v any) (string, error) {
 }
 
 // CSV is the table as comma separated text with a byte order mark, which
-// spreadsheets need to read other scripts as UTF-8; Parse reads it back.
+// spreadsheets need to read other scripts as UTF-8; Parse reads it back. A
+// secret column is left out.
 func (t Table) CSV() []byte {
 	var b bytes.Buffer
 	b.WriteString("\uFEFF")
 	w := csv.NewWriter(&b)
-	header := make([]string, len(t.Columns))
+	var keep []int
+	var header []string
 	for i, c := range t.Columns {
-		header[i] = c.Name
+		if c.Kind != KindSecret {
+			keep = append(keep, i)
+			header = append(header, c.Name)
+		}
 	}
 	w.Write(header)
-	w.WriteAll(t.Cells)
+	for _, row := range t.Cells {
+		line := make([]string, len(keep))
+		for k, i := range keep {
+			line[k] = row[i]
+		}
+		w.Write(line)
+	}
+	w.Flush()
 	return b.Bytes()
 }
 

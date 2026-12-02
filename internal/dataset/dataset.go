@@ -1,7 +1,9 @@
-// Package dataset keeps the tables a batch task runs over, one file each,
-// and reads them from CSV, TSV and JSON. A table is edited as a grid: every
-// edit is a method of Table that returns the changed copy. The package
-// imports nothing of Automan's.
+// Package dataset keeps the tables a batch task runs over and reads them from
+// CSV, TSV and JSON. A table is edited as a grid: every edit is a method of
+// Table that returns the changed copy. A column may be secret: its cells are
+// sealed in a file of their own under a key that only the keychain holds, and
+// Table.Cells shows a filled one as Filled, never as its text. The package
+// imports internal/secret and nothing else of Automan's.
 package dataset
 
 import (
@@ -12,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Limits of a dataset.
@@ -40,16 +44,35 @@ var (
 	ErrKind            = errors.New("dataset: no such column kind")
 	ErrIndex           = errors.New("dataset: no such row or column")
 	ErrRagged          = errors.New("dataset: a row has more cells than the table has columns")
+	ErrCellKind        = errors.New("dataset: a secret cell is set with SetSecret, any other with SetCell")
+	ErrSecretShort     = fmt.Errorf("dataset: a secret cell has at least %d characters, or none", MinSecret)
+	ErrLocked          = errors.New("dataset: the secret cells are not unlocked")
+	ErrSecrets         = errors.New("dataset: those secret cells are not this table's")
+	ErrNoSecrets       = errors.New("dataset: no secret columns")
+	ErrNoKeychain      = errors.New("dataset: no keychain to keep secrets in")
+	ErrKeyGone         = errors.New("dataset: the key of the secret cells is gone")
+	ErrBlob            = errors.New("dataset: the secret cells are damaged")
 )
 
 // Kind is what a column holds. The zero value is text.
 type Kind string
 
-// KindText is a column of plain text.
-const KindText Kind = ""
+// Kinds of column.
+const (
+	KindText   Kind = ""       // plain text, kept in the dataset's file
+	KindSecret Kind = "secret" // sealed: a password, a token, a key
+)
 
 // kinds are the kinds a column may have.
-var kinds = []Kind{KindText}
+var kinds = []Kind{KindText, KindSecret}
+
+// MinSecret is the fewest characters a secret cell has when it has any: a
+// shorter value cannot be covered on a screen without covering ordinary text.
+const MinSecret = 4
+
+// Filled is what Table.Cells holds for a secret cell that has a value; an
+// empty one is "".
+const Filled = "••••••"
 
 // Column is a column of a table.
 type Column struct {
@@ -64,14 +87,20 @@ type Info struct {
 	Columns []Column
 	Rows    int
 	Updated time.Time
+	// Locked: the dataset has secret columns and the key of their cells is
+	// gone (set by the store).
+	Locked bool
 }
 
 // Table is a dataset: its columns and its rows of cells, Cells[row][column]
-// with a cell for every column. Edits do not change the table they are
-// called on.
+// with a cell for every column. The cells of a secret column are "" or Filled;
+// their values live in secrets, which a table has when it was parsed or
+// unlocked (WithSecrets), and the edits that touch them need it (ErrLocked).
+// Edits do not change the table they are called on.
 type Table struct {
 	Info
-	Cells [][]string
+	Cells   [][]string
+	secrets *Secrets
 }
 
 // Index returns the position of the column of that name, or -1.
@@ -113,10 +142,13 @@ func (t Table) validateContent() error {
 			return fmt.Errorf("%w: row %d", ErrRagged, r+1)
 		}
 		for c, cell := range row {
-			if !validCell(cell) {
+			if !validCell(cell) || t.Columns[c].Kind == KindSecret && cell != "" && cell != Filled {
 				return fmt.Errorf("%w: row %d, column %q", ErrCell, r+1, t.Columns[c].Name)
 			}
 		}
+	}
+	if t.secrets.usable() {
+		return t.secrets.check(t)
 	}
 	return nil
 }
@@ -150,7 +182,35 @@ func validCell(s string) bool {
 	return utf8.RuneCountInString(s) <= MaxCell && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 }
 
+// hasSecret reports whether a column is secret.
+func (t Table) hasSecret() bool {
+	return slices.ContainsFunc(t.Columns, func(c Column) bool { return c.Kind == KindSecret })
+}
+
+// locked reports whether the table has secret columns and not their cells.
+func (t Table) locked() bool { return t.hasSecret() && !t.secrets.usable() }
+
+// ordinal is the place of the column among the secret ones, the place of its
+// cells in the secrets.
+func (t Table) ordinal(col int) int {
+	n := 0
+	for _, c := range t.Columns[:col] {
+		if c.Kind == KindSecret {
+			n++
+		}
+	}
+	return n
+}
+
+func filled(text string) string {
+	if text == "" {
+		return ""
+	}
+	return Filled
+}
+
 func (t Table) clone() Table {
+	t.secrets = t.secrets.clone()
 	t.Columns = slices.Clone(t.Columns)
 	cells := make([][]string, len(t.Cells))
 	for i, row := range t.Cells {
@@ -174,14 +234,38 @@ func (t Table) Rename(name string) (Table, error) {
 
 // SetCell changes the cell at row and column, counted from 0.
 func (t Table) SetCell(row, col int, value string) (Table, error) {
-	if row < 0 || row >= len(t.Cells) || col < 0 || col >= len(t.Columns) {
+	switch {
+	case row < 0 || row >= len(t.Cells) || col < 0 || col >= len(t.Columns):
 		return t, ErrIndex
-	}
-	if !validCell(value) {
+	case t.Columns[col].Kind == KindSecret:
+		return t, ErrCellKind
+	case !validCell(value):
 		return t, ErrCell
 	}
 	t = t.clone()
 	t.Cells[row][col] = value
+	return t, nil
+}
+
+// SetSecret sets the cell at row and column, counted from 0, of a secret
+// column; "" empties it. The text goes to the table's secrets and Cells shows
+// Filled.
+func (t Table) SetSecret(row, col int, text string) (Table, error) {
+	switch {
+	case row < 0 || row >= len(t.Cells) || col < 0 || col >= len(t.Columns):
+		return t, ErrIndex
+	case t.Columns[col].Kind != KindSecret:
+		return t, ErrCellKind
+	case !t.secrets.usable():
+		return t, ErrLocked
+	case !validCell(text):
+		return t, ErrCell
+	case text != "" && utf8.RuneCountInString(text) < MinSecret:
+		return t, ErrSecretShort
+	}
+	t = t.clone()
+	t.secrets.set(row, t.ordinal(col), t.Columns[col].Name, text)
+	t.Cells[row][col] = filled(text)
 	return t, nil
 }
 
@@ -193,8 +277,12 @@ func (t Table) InsertRow(at int) (Table, error) {
 	if len(t.Cells) >= MaxRows {
 		return t, ErrTooManyRows
 	}
+	if t.locked() {
+		return t, ErrLocked
+	}
 	t = t.clone()
 	t.Cells = slices.Insert(t.Cells, at, make([]string, len(t.Columns)))
+	t.secrets.insertRow(at)
 	t.Rows = len(t.Cells)
 	return t, nil
 }
@@ -204,8 +292,12 @@ func (t Table) DeleteRow(row int) (Table, error) {
 	if row < 0 || row >= len(t.Cells) {
 		return t, ErrIndex
 	}
+	if t.locked() {
+		return t, ErrLocked
+	}
 	t = t.clone()
 	t.Cells = slices.Delete(t.Cells, row, row+1)
+	t.secrets.deleteRow(row)
 	t.Rows = len(t.Cells)
 	return t, nil
 }
@@ -240,8 +332,13 @@ func (t Table) DeleteColumn(col int) (Table, error) {
 		return t, ErrIndex
 	case len(t.Columns) == 1:
 		return t, ErrNoColumns
+	case t.Columns[col].Kind == KindSecret && !t.secrets.usable():
+		return t, ErrLocked
 	}
 	t = t.clone()
+	if t.Columns[col].Kind == KindSecret {
+		t.secrets.deleteColumn(t.ordinal(col))
+	}
 	t.Columns = slices.Delete(t.Columns, col, col+1)
 	for i, row := range t.Cells {
 		t.Cells[i] = slices.Delete(row, col, col+1)
@@ -262,18 +359,63 @@ func (t Table) RenameColumn(col int, name string) (Table, error) {
 	}
 	t = t.clone()
 	t.Columns[col].Name = name
+	if t.Columns[col].Kind == KindSecret && t.secrets.usable() {
+		t.secrets.rename(t.ordinal(col), name)
+	}
 	return t, nil
 }
 
-// SetKind changes what the column at position col holds.
+// SetKind changes what the column at position col holds. A text column made
+// secret moves its cells into the table's secrets; a secret column made text
+// writes its values into Cells in the clear, which needs them unlocked.
 func (t Table) SetKind(col int, kind Kind) (Table, error) {
 	switch {
 	case col < 0 || col >= len(t.Columns):
 		return t, ErrIndex
 	case !slices.Contains(kinds, kind):
 		return t, fmt.Errorf("%w: %q", ErrKind, kind)
+	case t.Columns[col].Kind == kind:
+		return t, nil
+	case kind == KindSecret:
+		return t.makeSecret(col)
+	}
+	if !t.secrets.usable() {
+		return t, ErrLocked
 	}
 	t = t.clone()
+	o := t.ordinal(col)
+	for r := range t.Cells {
+		t.secrets.cells[r][o].Open(func(plain string) error { t.Cells[r][col] = plain; return nil })
+	}
+	t.secrets.deleteColumn(o)
 	t.Columns[col].Kind = kind
+	if !t.hasSecret() {
+		t.secrets = nil
+	}
+	return t, nil
+}
+
+func (t Table) makeSecret(col int) (Table, error) {
+	if t.locked() {
+		return t, ErrLocked
+	}
+	for r, row := range t.Cells {
+		if row[col] != "" && utf8.RuneCountInString(row[col]) < MinSecret {
+			return t, fmt.Errorf("%w: row %d", ErrSecretShort, r+1)
+		}
+	}
+	t = t.clone()
+	if !t.secrets.usable() {
+		t.secrets = newSecrets(nil, len(t.Cells))
+	}
+	o := t.ordinal(col)
+	name := t.Columns[col].Name
+	cells := make([]secret.Value, len(t.Cells))
+	for r, row := range t.Cells {
+		cells[r] = t.secrets.value(name, row[col])
+		t.Cells[r][col] = filled(row[col])
+	}
+	t.secrets.insertColumn(o, name, cells)
+	t.Columns[col].Kind = KindSecret
 	return t, nil
 }
