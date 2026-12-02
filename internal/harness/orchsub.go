@@ -77,8 +77,9 @@ func (o *orchRun) subagent(_ context.Context, c llm.Call) (agent.Result, error) 
 		return fail("limit", "The job's total is reached: no more tasks."), nil
 	}
 	views := jr.r.phoneViews(devices)
+	held := jr.r.childPhones(jr.job.ID)
 	jr.mu.Lock()
-	if why := jr.phonesUsableLocked(devices, views); why != "" {
+	if why := jr.phonesUsableLocked(devices, views, held); why != "" {
 		jr.mu.Unlock()
 		return fail("phone_busy", why), nil
 	}
@@ -165,15 +166,17 @@ func (jr *jobRun) totalReached() bool {
 }
 
 // phonesUsableLocked says why a phone cannot take a task now: it left the
-// job, is away, is busy with something of its own, or has a task of the
-// orchestrator's that has not ended, one that waits for its turn included.
-// The caller holds jr.mu.
-func (jr *jobRun) phonesUsableLocked(devices []string, views map[string]phoneView) string {
+// job, is in a batch that runs, is away, is busy with something of its own,
+// or has a task of the orchestrator's that has not ended, one that waits for
+// its turn included. The caller holds jr.mu.
+func (jr *jobRun) phonesUsableLocked(devices []string, views map[string]phoneView, held map[string]string) string {
 	for _, d := range devices {
 		v := views[d]
 		switch {
 		case jr.out[d]:
 			return fmt.Sprintf("Phone %s left the job: the person stopped a task on it, or you cancelled one.", d)
+		case held[d] != "":
+			return fmt.Sprintf("Phone %s is in the batch %s.", d, held[d])
 		case v.away:
 			return fmt.Sprintf("Phone %s is offline, paused or needs setup.", d)
 		case slices.ContainsFunc(jr.job.Subs, func(s SubTask) bool { return s.Device == d && (s.State == SubQueued || s.State == SubRunning) }):
@@ -307,7 +310,7 @@ func (jr *jobRun) subIndexLocked(id string) int {
 	return slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.ID == id })
 }
 
-// cancelTask stops a task, or one that waits for its turn.
+// cancelTask stops a task, or one that waits for its turn, or a batch.
 func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error) {
 	jr := o.jr
 	id := argString(c.Args, "id")
@@ -315,7 +318,16 @@ func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error
 	i := jr.subIndexLocked(id)
 	if i < 0 {
 		jr.mu.Unlock()
-		return fail("not_found", fmt.Sprintf("No task with id %q.", id)), nil
+		c := jr.childOf(id)
+		if c == nil {
+			return fail("not_found", fmt.Sprintf("No task or batch with id %q.", id)), nil
+		}
+		if st := c.snapshot().State; !st.Live() && st != JobProposed {
+			return fail("not_running", fmt.Sprintf("Batch %s ended already (%s).", id, st)), nil
+		}
+		c.stop()
+		o.note(cancelName, id)
+		return agent.Result{Text: "Stopped batch " + id + "."}, nil
 	}
 	sub, ru := jr.job.Subs[i], jr.runs[i]
 	switch sub.State {

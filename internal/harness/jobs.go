@@ -143,6 +143,13 @@ func (jr *jobRun) bumpLocked() {
 // limits over them. It returns at once with the job's id; Job follows it. The
 // rows are the dataset's as it is now.
 func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
+	return r.startJob(cfg, spec, "")
+}
+
+// startJob is StartJob. A parent, the job with a goal whose orchestrator
+// proposes the batch, makes the job wait for the person (JobProposed) rather
+// than start; the phones of the parent are not another job's.
+func (r *Runner) startJob(cfg Config, spec JobSpec, parent string) (string, error) {
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return "", ErrNoModel
@@ -167,17 +174,22 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	}
 	spec = spec.clone()
 	r.jmu.Lock()
-	err = r.phonesFreeLocked(spec.Phones, "")
+	err = r.phonesFreeLocked(spec.Phones, parent)
 	r.jmu.Unlock()
 	if err != nil {
 		return "", err
 	}
 	now := time.Now()
 	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: columns, Rows: rows, Secrets: res.Secrets, DatasetAt: res.Updated,
-		State: JobRunning, Created: now, Started: now}
+		State: JobRunning, Created: now, Started: now, Parent: parent}
+	proposed := parent != ""
+	if proposed {
+		job.State, job.Started = JobProposed, time.Time{}
+	}
 	// The person authorizes first, when the job needs it: this waits for them.
+	// A proposed job asks when they confirm it.
 	var gr *grantRun
-	if plan.Needed() {
+	if plan.Needed() && !proposed {
 		if gr, err = r.authorize(job.ID, spec, plan, res); err != nil {
 			return "", err
 		}
@@ -199,7 +211,7 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	jr := newJobRun(r, job)
 	jr.grant = gr
 	r.jmu.Lock()
-	if err := r.phonesFreeLocked(spec.Phones, ""); err != nil {
+	if err := r.phonesFreeLocked(spec.Phones, parent); err != nil {
 		r.jmu.Unlock()
 		gr.end()
 		return "", err
@@ -210,7 +222,9 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()
-	jr.startLoop()
+	if !proposed {
+		jr.startLoop()
+	}
 	r.notify()
 	return job.ID, nil
 }
@@ -292,7 +306,7 @@ func (jr *jobRun) snapshot() Job {
 	gr := jr.grant
 	j := cloneJob(jr.job)
 	jr.mu.Unlock()
-	j.NeedsGrant = j.needsGrant() && (j.State == JobPaused || j.State == JobInterrupted) && (gr == nil || !gr.live())
+	j.NeedsGrant = j.needsGrant() && (j.State == JobPaused || j.State == JobInterrupted || j.State == JobProposed) && (gr == nil || !gr.live())
 	return j
 }
 
@@ -420,7 +434,8 @@ func (jr *jobRun) requeueLocked(pick func(SubTask) bool, reset bool) {
 }
 
 // StopJob stops the job: the rows that run end Stopped, without a retry, and
-// the rows that wait are skipped.
+// the rows that wait are skipped. A job an orchestrator proposed that waits
+// for the person is taken back.
 func (r *Runner) StopJob(id string) {
 	if jr := r.findJob(id); jr != nil {
 		jr.stop()
@@ -429,6 +444,13 @@ func (r *Runner) StopJob(id string) {
 
 func (jr *jobRun) stop() {
 	jr.mu.Lock()
+	if jr.job.State == JobProposed {
+		// A proposal the person does not want is taken back.
+		jr.job.State, jr.job.Ended, jr.dirty = JobStopped, time.Now(), true
+		jr.mu.Unlock()
+		jr.save()
+		return
+	}
 	if !jr.job.State.Live() {
 		jr.mu.Unlock()
 		return

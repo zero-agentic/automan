@@ -27,6 +27,9 @@ const (
 	JobDone        JobState = "done"        // every row is done
 	JobFailed      JobState = "failed"      // it ended with a row not done
 	JobStopped     JobState = "stopped"
+	// JobProposed: an orchestrator proposed it; it starts when the person
+	// confirms (ConfirmJob), and Stop takes it back.
+	JobProposed JobState = "proposed"
 )
 
 // Live reports whether the job is at work or waits to go on: running or paused.

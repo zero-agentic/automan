@@ -290,15 +290,17 @@ func (o *orchRun) note(tool, text string) {
 	jr.r.notify()
 }
 
-// spent is what the job cost so far: its tasks and its orchestrator.
+// spent is what the job cost so far: its tasks, its orchestrator and the
+// batches it proposed.
 func (jr *jobRun) spent() float64 {
 	jr.mu.Lock()
+	id := jr.job.ID
 	sum := jr.job.Orch.Cost
 	for _, s := range jr.job.Subs {
 		sum += s.Cost
 	}
 	jr.mu.Unlock()
-	return sum
+	return sum + jr.r.childrenCost(id)
 }
 
 // SteerJob gives the orchestrator of a running job a message from the person:
@@ -424,6 +426,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 		}
 		tr.Close()
 	}
+	jr.r.stopChildren(jr.job.ID, e == Stopped)
 	jr.save()
 }
 

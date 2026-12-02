@@ -33,6 +33,8 @@ type goalRig struct {
 	orch   []request // the orchestrator's requests
 	ops    []request // the operators'
 	stop   chan struct{}
+	// opsModel answers the operators; nil is the rig's jobModel.
+	opsModel http.Handler
 }
 
 func newGoalRig(t *testing.T, n int, ropts ...func(*Options)) *goalRig {
@@ -56,7 +58,11 @@ func (g *goalRig) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.ops = append(g.ops, req)
 		g.mu.Unlock()
 		r.Body = io.NopCloser(bytes.NewReader(data))
-		g.model.ServeHTTP(w, r)
+		if g.opsModel != nil {
+			g.opsModel.ServeHTTP(w, r)
+		} else {
+			g.model.ServeHTTP(w, r)
+		}
 		return
 	}
 	g.mu.Lock()
@@ -412,12 +418,12 @@ func TestWaitReturns(t *testing.T) {
 	if !strings.Contains(res.Text, "done") || !strings.Contains(res.Text, "<summary task=\"") {
 		t.Errorf("a wait for tasks that end: %q", res.Text)
 	}
-	if res, _ = waitFor(map[string]any{"ids": []any{"tnotatask"}}); !res.IsError || !strings.Contains(res.Text, "No task with id") {
+	if res, _ = waitFor(map[string]any{"ids": []any{"tnotatask"}}); !res.IsError || !strings.Contains(res.Text, "No task or batch with id") {
 		t.Errorf("a wait for a stranger: %q", res.Text)
 	}
 	eventually(t, "nothing runs", func() bool {
 		res, _ := o.wait(context.Background(), toolCall(waitName, nil))
-		return strings.Contains(res.Text, "No task of yours runs")
+		return strings.Contains(res.Text, "Nothing of yours runs")
 	})
 }
 
@@ -505,7 +511,7 @@ func TestCancelTasks(t *testing.T) {
 	if s := g.sub(id, ids[1]); s.State != SubStopped {
 		t.Errorf("it is %s", s.State)
 	}
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": "tnone"})); !res.IsError || !strings.Contains(res.Text, "No task with id") {
+	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": "tnone"})); !res.IsError || !strings.Contains(res.Text, "No task or batch with id") {
 		t.Errorf("cancelling a stranger: %q", res.Text)
 	}
 	close(hold)

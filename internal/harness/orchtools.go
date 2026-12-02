@@ -108,6 +108,7 @@ func (o *orchRun) phones(_ context.Context, c llm.Call) (agent.Result, error) {
 	devices := slices.Clone(jr.job.Spec.Phones)
 	jr.mu.Unlock()
 	views := jr.r.phoneViews(devices)
+	held := jr.r.childPhones(jr.job.ID)
 	systems := map[string]string{}
 	if jr.r.opt.Phones != nil {
 		for _, d := range jr.r.opt.Phones.Devices() {
@@ -125,6 +126,8 @@ func (o *orchRun) phones(_ context.Context, c llm.Call) (agent.Result, error) {
 			state = "left"
 		case i >= 0:
 			state = "working on task " + jr.job.Subs[i].ID
+		case held[d] != "":
+			state = "in batch " + held[d]
 		case v.away:
 			state = "away: offline, paused or needs setup"
 		case v.ready:
@@ -159,20 +162,11 @@ func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
 		}
 		return agent.Result{Text: "Tables:\n" + strings.Join(lines, "\n")}, nil
 	}
-	var found []dataset.Info
-	for _, in := range list {
-		if in.ID == name || in.Name == name {
-			found = append(found, in)
-		}
-	}
-	switch len(found) {
-	case 0:
+	found, ok := o.jr.r.tableNamed(name)
+	if !ok {
 		return fail("not_found", fmt.Sprintf("No table %q. Call rows without dataset to list them.", name)), nil
-	case 1:
-	default:
-		return fail("ambiguous", fmt.Sprintf("More than one table is named %q: use its id.", name)), nil
 	}
-	t, err := store.Get(found[0].ID)
+	t, err := store.Get(found.ID)
 	if err != nil {
 		return fail("internal", err.Error()), nil
 	}
@@ -205,6 +199,16 @@ func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
 	return agent.Result{Text: b.String()}, nil
 }
 
+// tableNamed is the table with that id, or that name, which tables do not share.
+func (r *Runner) tableNamed(name string) (dataset.Info, bool) {
+	list, _ := r.opt.Datasets.List()
+	i := slices.IndexFunc(list, func(in dataset.Info) bool { return in.ID == name || in.Name == name })
+	if i < 0 {
+		return dataset.Info{}, false
+	}
+	return list[i], true
+}
+
 // columnList is a table's columns, a secret one with a lock.
 func columnList(cols []dataset.Column) string {
 	names := make([]string, len(cols))
@@ -217,39 +221,40 @@ func columnList(cols []dataset.Column) string {
 	return strings.Join(names, ", ")
 }
 
-// waitItem is a task a wait follows, as one look at it shows.
+// waitItem is a task or a batch a wait follows, as one look at it shows.
 type waitItem struct {
 	id      string
 	ended   bool
 	waiting bool
 	head    string
-	summary string
+	// summary is a task's, cut when the answer is written; body is a batch's
+	// rows, written whole.
+	summary, body string
 }
 
-// wait follows tasks until one ended or waits for the person, or the time
-// passed. Its time is not the orchestrator's: it does not count against it.
+// waitShare is how many bytes of a wait answer one of n items may take.
+func waitShare(n int) int {
+	return min(maxSummaryBytes, max(maxWaitBytes/max(n, 1)-512, 256))
+}
+
+// wait follows tasks and batches until one ended or waits for the person, or
+// the time passed. Its time is not the orchestrator's: it does not count
+// against it.
 func (o *orchRun) wait(ctx context.Context, c llm.Call) (agent.Result, error) {
 	start := time.Now()
 	jr := o.jr
 	ids := uniqueStrings(argStrings(c.Args, "ids"))
 	timeout := time.Duration(min(max(argInt(c.Args, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
-	jr.mu.Lock()
 	for _, id := range ids {
-		if jr.subIndexLocked(id) < 0 {
-			jr.mu.Unlock()
-			return fail("not_found", fmt.Sprintf("No task with id %q.", id)), nil
+		if !o.known(id) {
+			return fail("not_found", fmt.Sprintf("No task or batch with id %q.", id)), nil
 		}
 	}
 	if len(ids) == 0 {
-		for _, s := range jr.job.Subs {
-			if s.State == SubQueued || s.State == SubRunning {
-				ids = append(ids, s.ID)
-			}
-		}
+		ids = o.running()
 	}
-	jr.mu.Unlock()
 	if len(ids) == 0 {
-		return agent.Result{Text: "No task of yours runs or waits for its turn."}, nil
+		return agent.Result{Text: "Nothing of yours runs or waits for its turn."}, nil
 	}
 	baseline := map[string]bool{}
 	for _, it := range o.look(ids) {
@@ -279,62 +284,109 @@ func (o *orchRun) wait(ctx context.Context, c llm.Call) (agent.Result, error) {
 		}
 	}
 	res := agent.Result{Text: o.waitText(items, timedOut), Waited: time.Since(start)}
-	o.note(waitName, fmt.Sprintf("%d tasks, %s", len(ids), time.Since(start).Round(time.Second)))
+	o.note(waitName, fmt.Sprintf("%d of yours, %s", len(ids), time.Since(start).Round(time.Second)))
 	return res, nil
 }
 
-// look is one look at the tasks with those ids.
-func (o *orchRun) look(ids []string) []waitItem {
+// known reports whether id is a task of the job, or a batch it proposed.
+func (o *orchRun) known(id string) bool {
 	jr := o.jr
 	jr.mu.Lock()
-	defer jr.mu.Unlock()
+	task := jr.subIndexLocked(id) >= 0
+	jr.mu.Unlock()
+	return task || jr.childOf(id) != nil
+}
+
+// running are the ids of the tasks that run or wait for their turn, and of
+// the batches that run.
+func (o *orchRun) running() []string {
+	jr := o.jr
+	var ids []string
+	jr.mu.Lock()
+	for _, s := range jr.job.Subs {
+		if s.State == SubQueued || s.State == SubRunning {
+			ids = append(ids, s.ID)
+		}
+	}
+	id := jr.job.ID
+	jr.mu.Unlock()
+	for _, c := range jr.r.children(id) {
+		if c.snapshot().State.Live() {
+			ids = append(ids, c.job.ID)
+		}
+	}
+	return ids
+}
+
+// look is one look at the tasks and batches with those ids.
+func (o *orchRun) look(ids []string) []waitItem {
+	jr := o.jr
+	share := waitShare(len(ids))
 	var out []waitItem
 	for _, id := range ids {
+		jr.mu.Lock()
 		i := jr.subIndexLocked(id)
+		var it waitItem
+		if i >= 0 {
+			it = jr.subItemLocked(i)
+		}
+		jr.mu.Unlock()
 		if i < 0 {
-			continue
-		}
-		s := jr.job.Subs[i]
-		it := waitItem{id: id}
-		state := string(s.State)
-		if s.End != "" && string(s.End) != state && s.State != SubDone {
-			state += " (" + string(s.End) + ")"
-		}
-		parts := []string{fmt.Sprintf("task %s on %s: %s", id, s.Device, state)}
-		if s.Steps > 0 {
-			parts = append(parts, fmt.Sprintf("%d steps", s.Steps))
-		}
-		if s.Cost > 0 {
-			parts = append(parts, fmt.Sprintf("US$%.4f", s.Cost))
-		}
-		if ru := jr.runs[i]; ru != nil {
-			if w := ru.status().Waiting; w != "" {
-				it.waiting = true
-				parts = append(parts, "waiting for the person: "+w)
+			c := jr.childOf(id)
+			if c == nil {
+				continue
 			}
+			it = o.lookBatch(c, share)
 		}
-		it.ended = s.State != SubQueued && s.State != SubRunning
-		if it.ended {
-			it.summary = s.Summary
-		}
-		it.head = strings.Join(parts, " · ")
 		out = append(out, it)
 	}
 	return out
 }
 
-// waitText is the answer of a wait: a line for each task, and the summary of
-// those that ended, each cut to its share of maxWaitBytes.
+// subItemLocked is one look at task i. The caller holds jr.mu.
+func (jr *jobRun) subItemLocked(i int) waitItem {
+	s := jr.job.Subs[i]
+	it := waitItem{id: s.ID}
+	state := string(s.State)
+	if s.End != "" && string(s.End) != state && s.State != SubDone {
+		state += " (" + string(s.End) + ")"
+	}
+	parts := []string{fmt.Sprintf("task %s on %s: %s", s.ID, s.Device, state)}
+	if s.Steps > 0 {
+		parts = append(parts, fmt.Sprintf("%d steps", s.Steps))
+	}
+	if s.Cost > 0 {
+		parts = append(parts, fmt.Sprintf("US$%.4f", s.Cost))
+	}
+	if ru := jr.runs[i]; ru != nil {
+		if w := ru.status().Waiting; w != "" {
+			it.waiting = true
+			parts = append(parts, "waiting for the person: "+w)
+		}
+	}
+	it.ended = s.State != SubQueued && s.State != SubRunning
+	if it.ended {
+		it.summary = s.Summary
+	}
+	it.head = strings.Join(parts, " · ")
+	return it
+}
+
+// waitText is the answer of a wait: a line for each task or batch, and the
+// summary of those that ended, each cut to its share of maxWaitBytes.
 func (o *orchRun) waitText(items []waitItem, timedOut bool) string {
 	var b strings.Builder
 	if timedOut {
 		b.WriteString("Timed out: nothing ended and nothing waits for the person.\n")
 	}
-	share := min(maxSummaryBytes, max(maxWaitBytes/max(len(items), 1)-512, 256))
+	share := waitShare(len(items))
 	for _, it := range items {
 		b.WriteString(it.head + "\n")
 		if it.summary != "" {
 			b.WriteString(summaryBlock(it.id, cutBytes(it.summary, share)) + "\n")
+		}
+		if it.body != "" {
+			b.WriteString(it.body + "\n")
 		}
 	}
 	if o.jr.totalReached() {

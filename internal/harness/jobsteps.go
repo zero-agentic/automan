@@ -155,7 +155,12 @@ func (ru *run) scrub(text string) string {
 	if j == nil || text == "" {
 		return text
 	}
-	for _, m := range (jobGrants{ru.r}).Masks(j.id) {
+	return ru.r.scrubFor(j.id, text)
+}
+
+// scrubFor takes the secret values of a job's table out of text.
+func (r *Runner) scrubFor(job, text string) string {
+	for _, m := range (jobGrants{r}).Masks(job) {
 		m.Value.Open(func(plain string) error {
 			if plain != "" {
 				text = strings.ReplaceAll(text, plain, m.Value.Mask())
