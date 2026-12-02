@@ -48,6 +48,13 @@ func (st *defsState) reload(store *harness.Definitions) {
 	st.read = time.Now()
 }
 
+// readDefs reads the agents folder when it was not read lately.
+func (a *app) readDefs() {
+	if st := &a.defs; st.read.IsZero() || time.Since(st.read) > skillsRefresh {
+		st.reload(a.opt.Pilot.Definitions())
+	}
+}
+
 // defRow is a row of the list: a definition, or a file that was refused.
 type defRow struct {
 	key     string
@@ -104,9 +111,7 @@ func defLimits(d harness.Definition) string {
 func (a *app) definitionsPane(c *mg.Context) {
 	store := a.opt.Pilot.Definitions()
 	st := &a.defs
-	if st.read.IsZero() || time.Since(st.read) > skillsRefresh {
-		st.reload(store)
-	}
+	a.readDefs()
 	c.After(skillsRefresh)
 	rows := st.rows()
 	cur := defRow{}
@@ -129,6 +134,9 @@ func (a *app) definitionsPane(c *mg.Context) {
 	if st.del.answered(c) {
 		if err := store.Delete(st.del.name); err != nil {
 			a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
+		} else if a.settings.PilotAgent == st.del.name {
+			a.settings.PilotAgent = ""
+			a.changed()
 		}
 		st.reload(store)
 	}
@@ -394,7 +402,10 @@ func (a *app) saveDefinition(store *harness.Definitions) {
 		err = store.Write(d)
 	}
 	if err == nil && f.old != "" && f.old != d.Name {
-		err = store.Delete(f.old)
+		if err = store.Delete(f.old); err == nil && a.settings.PilotAgent == f.old {
+			a.settings.PilotAgent = d.Name
+			a.changed()
+		}
 	}
 	if err != nil {
 		f.err = locales.SettingsErrSave(err.Error())

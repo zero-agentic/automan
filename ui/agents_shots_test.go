@@ -155,6 +155,18 @@ func TestAgentsScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("defs-edit"))
+			ta.defs.form.open = false
+
+			// Ask Automan's settings, with the select of the agent.
+			ta.agents.tab, ta.settings.PilotAgent = tabConnected, "careful-operator"
+			tall := mg.NewTester(ta.view, 1280, 1500)
+			tall.SetScale(2)
+			tall.SetDark(dark)
+			inLanguage(t, lang, tall)
+			ta.openAskSettings()
+			tall.Frame()
+			tall.Frame()
+			shot(tall, name("ask-agent"))
 		}
 	}
 }

@@ -798,9 +798,46 @@ func (a *app) askSettings(c *mg.Context) {
 			a.askModelRow(c, cfg, svc)
 			a.askURLRow(c, cfg, svc)
 			a.askCheckRow(c, cfg)
+			a.askAgentRow(c)
 			a.askLimitRows(c, cfg)
 		})
 		a.askUsage(c)
+	})
+}
+
+// askAgentRow chooses the definition Ask Automan's tasks run. It shows once
+// the person has one of their own; one a task names that is gone shows too,
+// so that it can be changed.
+func (a *app) askAgentRow(c *mg.Context) {
+	if a.opt.Pilot == nil || a.opt.Pilot.Definitions() == nil {
+		return
+	}
+	a.readDefs()
+	s := &a.settings
+	var names []string
+	own, builtin := false, ""
+	for _, d := range a.defs.list {
+		names = append(names, d.Name)
+		own = own || !d.Builtin
+		if d.Builtin && builtin == "" {
+			builtin = d.Name
+		}
+	}
+	if !own && s.PilotAgent == "" {
+		return
+	}
+	cur := nonEmpty(s.PilotAgent, builtin)
+	if !slices.Contains(names, cur) {
+		names = append(names, cur)
+	}
+	settingRow(c, locales.SettingsAskAgent(), "", false, func() {
+		if mg.Select(c.Key("ask-agent"), &cur, names).Label(locales.SettingsAskAgent()).Changed() {
+			s.PilotAgent = cur
+			if cur == builtin {
+				s.PilotAgent = ""
+			}
+			a.changed()
+		}
 	})
 }
 

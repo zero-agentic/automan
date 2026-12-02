@@ -257,6 +257,10 @@ type Settings struct {
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
 	// notes (Settings › Agents › Ask Automan › Memory); the notes stay.
 	PilotNoMemory bool
+	// PilotAgent is the definition Ask Automan's tasks and schedules run
+	// (Settings › Agents › Ask Automan › Agent); empty is the built-in
+	// operator.
+	PilotAgent string
 }
 
 // PilotConfig is the harness.Config of the settings.
@@ -270,7 +274,7 @@ func (s Settings) PilotConfig() harness.Config {
 	cfg := harness.Config{
 		Service: svc, Model: s.PilotModels[svc], BaseURL: s.PilotURLs[svc],
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
-		NoMemory: s.PilotNoMemory,
+		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
 	}
 	return cfg.Normalize()
 }

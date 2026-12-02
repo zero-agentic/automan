@@ -1534,6 +1534,7 @@
   "settingsAgentsViaMCP": "MCP 経由で接続",
   "settingsAgentsWaiting": "対応待ち",
   "settingsAgentsWorking": "作業中",
+  "settingsAskAgent": "エージェント",
   "settingsAskCheck": "確認",
   "settingsAskCheckAgain": "もう一度確認",
   "settingsAskCheckDesc": "モデルに小さなリクエストを 1 つ送り、応答してツールを使えるか確かめます。キー、モデル、アドレスを保存すると Automan が自動で確認します。",

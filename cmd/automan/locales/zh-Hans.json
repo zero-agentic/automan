@@ -1534,6 +1534,7 @@
   "settingsAgentsViaMCP": "通过 MCP 连接",
   "settingsAgentsWaiting": "等你处理",
   "settingsAgentsWorking": "工作中",
+  "settingsAskAgent": "智能体",
   "settingsAskCheck": "检查",
   "settingsAskCheckAgain": "再次检查",
   "settingsAskCheckDesc": "向模型发送一个很小的请求，看它能否回应并调用工具。保存密钥、模型或地址后，Automan 会自动检查。",

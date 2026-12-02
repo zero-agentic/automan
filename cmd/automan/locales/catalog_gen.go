@@ -25519,6 +25519,24 @@ func (msgs Messages) SettingsAgentsWorking() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsWorking", nil)
 }
 
+// SettingsAskAgent says "Agent"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Automan: the label of the select that chooses
+// which of the person's agent definitions Ask Automan's tasks and schedules
+// run; shown only when the person has a definition of their own.
+func SettingsAskAgent() string { return In(i18n.Locale()).SettingsAskAgent() }
+
+// SettingsAskAgent says "Agent"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Automan: the label of the select that chooses
+// which of the person's agent definitions Ask Automan's tasks and schedules
+// run; shown only when the person has a definition of their own.
+func (msgs Messages) SettingsAskAgent() string {
+	return Catalog.Format(msgs.locale, "settingsAskAgent", nil)
+}
+
 // SettingsAskCheck says "Check"
 // in the language the app shows.
 //

@@ -9540,6 +9540,10 @@
   "@settingsAgentsWorking": {
     "description": "Settings › Agents: the state at the end of an agent's row, next to a green dot: one of its tasks is running."
   },
+  "settingsAskAgent": "Agent",
+  "@settingsAskAgent": {
+    "description": "Settings › Agents › Ask Automan: the label of the select that chooses which of the person's agent definitions Ask Automan's tasks and schedules run; shown only when the person has a definition of their own."
+  },
   "settingsAskCheck": "Check",
   "@settingsAskCheck": {
     "description": "Settings › Agents › Ask Automan: the title of the row that checks the model."
