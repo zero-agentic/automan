@@ -554,7 +554,6 @@ func (a *app) recordingView(c *mg.Context, t gateway.TaskView, pl *recPlayer) {
 				switch {
 				case i == cur:
 					row.Background(p.bg3)
-					selectionMark(c, row)
 				case row.Hovered():
 					row.Background(p.bg3.Mix(p.bg2, 0.5))
 				}

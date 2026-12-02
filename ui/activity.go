@@ -298,7 +298,6 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 	switch {
 	case on:
 		row.Background(p.bg3)
-		selectionMark(c, row)
 	case row.Hovered():
 		row.Background(p.bg2)
 	}

@@ -85,7 +85,6 @@ func (a *app) settingsPage(c *mg.Context) {
 				switch {
 				case on:
 					b.Background(p.sel)
-					selectionMark(c, b)
 				case b.Pressed():
 					b.Background(p.sel)
 				case b.Hovered():

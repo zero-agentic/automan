@@ -234,7 +234,6 @@ func phoneRow(c *mg.Context, on bool) mg.Element {
 	switch {
 	case on:
 		row.Background(p.ink.Alpha(wingSelAlpha))
-		selectionMark(c, row)
 	case row.Pressed():
 		row.Background(p.ink.Alpha(wingSelAlpha))
 	case row.Hovered():

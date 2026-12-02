@@ -68,9 +68,6 @@ The owner's bar for the code (phase 3): no low-quality tests, no explanatory tex
 
 - `go test -race ./ui` can time out: `TestBezelFollowsOrientation` runs ffmpeg and is slow under the race detector. Unrelated to the harness work.
 - After the rename one `make check` failed once and passed in the two full runs after; not reproduced. The runner test also hung once for 15 s in phase 1 and never in 40 runs after.
-- A renamed skill drops out of the definitions that list it: a definition's `skills:` keeps the old name (the form shows it as Missing).
-- A built-in guide's row in Settings › Agents › Skills with many app ids truncates its "Built in" label.
-- The client's sidebar selection still uses a short accent bar, which the owner's UI rule forbids (a full-row fill); it was so before phase 3.
 - `GOOS=android` and `GOOS=ios` vet cannot run on the computer (no cgo); the phone cores build with `scripts/androidcore.sh` and `ios/build.sh`.
 
 ## Mockups
@@ -164,7 +161,7 @@ Also summed up in its row of the phase table in agent-harness.md. Verified again
 - `/skill:` names are not narrowed by the definition; a fourth and later `/skill:` stays literal.
 - The skill's instructions are not cut (SKILL.md is capped at 32 KB); `file: SKILL.md` returns the raw file.
 - Skill text has its skill, available_skills, message, quote and task tags defanged. `agentNotes` covers the notes and skills in tasks agents hand Automan.
-- `Skills.Write(old, SkillEdit)` creates, edits and renames (files and On/Off stay); `Definitions.Write(old, def)` does the same; `Delete` takes any existing folder or file stem, so refused ones can go; one `CheckName`.
+- `Skills.Write(old, SkillEdit)` creates, edits and renames (files and On/Off stay); `Definitions.Write(old, def)` does the same; `Delete` takes any existing folder or file stem, so refused ones can go; one `CheckName`. `Runner.WriteSkill` is what the UI calls: a rename also renames the skill in the person's definitions that list it (`Definitions.RenameSkill`); refused files are left alone, and a definition that cannot be written leaves the others done and returns the joined errors.
 - The Off state is `skills/off.json`; one that cannot be read turns every skill off.
 - The file caps count the files besides SKILL.md; `scanFiles` stops at its caps. Import reads the source again and refuses it if it changed since the preview; Replace keeps On/Off. A source of over 1,000 entries is refused and a file with a NUL is not kept. Skills past the 30th show as problems.
 - `Skills.Write` rewrites the front matter through `yaml.Node`, which may re-quote it.

@@ -8,8 +8,7 @@ import (
 
 // palette holds the prototype's colors (its CSS variables), with the
 // changes docs/notes/client.md explains: amber and red moved away from the
-// brand's watermelon, which is added for the selection mark and the focus
-// ring.
+// brand's watermelon, which is added for the focus ring.
 type palette struct {
 	dark bool
 
@@ -26,7 +25,7 @@ type palette struct {
 	ovl   mg.Color // the agent's overlay on the mirror
 	phone mg.Color // the phone's bezel
 
-	brand    mg.Color // watermelon: the selection mark and the focus ring
+	brand    mg.Color // watermelon: the focus ring
 	shadowLo mg.Color // the two layers of the prototype's --shadow
 	shadowHi mg.Color
 	white    mg.Color
@@ -365,19 +364,8 @@ func toggle(c *mg.Context, on *bool, label string) mg.Element {
 	return s
 }
 
-// selectionMark draws the brand's watermelon bar inside the start of a
-// selected row, clear of its rounded corners. Rows that carry it start
-// their content rowInset in.
-func selectionMark(c *mg.Context, row mg.Element) {
-	p := pal(c)
-	row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-		h := min(r.H-16, float32(16))
-		pt.Fill(mg.Rect{X: r.X + 4, Y: r.Y + (r.H-h)/2, W: 3, H: h}, p.brand, 1.5)
-	})
-}
-
-// rowInset is the padding at the start of a row that can be selected,
-// which leaves the selection mark its room.
+// rowInset is the padding at the start of a row that can be selected, which
+// section labels above rows share.
 const rowInset = 12
 
 // appIcon is the letter icon of an app in Activity and Settings.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"os"
 	"path/filepath"
 	"slices"
@@ -354,6 +355,31 @@ func TestSkillGuideRowKeepsItsLabel(t *testing.T) {
 	row, label := labelAt("Calculator")
 	if label.W < whole.W-0.5 || label.X+label.W > row.X+row.W+0.5 {
 		t.Errorf("the label is %v in the row %v, whole it is %v", label, row, whole)
+	}
+}
+
+// A selected row of the sidebar and of Settings' sections is one fill from
+// its start to its end, with no mark inside it.
+func TestSelectionIsAFullRowFill(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		_, _, tt := newAgentsApp(t, tabConnected)
+		tt.SetDark(dark)
+		tt.Frame()
+		tt.Frame()
+		for _, name := range []string{locales.SettingsSectionAgents(), locales.SidebarSettings()} {
+			row, ok := tt.AccessByRole(mg.RoleTab, name)
+			if !ok {
+				row, ok = tt.AccessByRole(mg.RoleButton, name)
+			}
+			if !ok {
+				t.Fatalf("no row %q", name)
+			}
+			img, y := tt.Image(), int(row.Bounds.Y+row.Bounds.H/2)
+			at := func(dx float32) color.RGBA { return img.RGBAAt(int(row.Bounds.X+dx), y) }
+			if start, end := at(5), at(row.Bounds.W-5); start != end {
+				t.Errorf("dark %v, %q: the row is %v at its start and %v at its end", dark, name, start, end)
+			}
+		}
 	}
 }
 
