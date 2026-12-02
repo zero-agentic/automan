@@ -534,7 +534,7 @@ func (a *app) phonesCard(c *mg.Context) {
 		jobField(c, locales.SidebarPhones(), func() {
 			mg.Row(c).Gap(6).Wrap().Grow(1).MinWidth(0).Children(func() {
 				for i := range a.devices {
-					a.phoneChip(c, a.devices[i])
+					a.phoneChip(c, a.devices[i], &f.phones)
 				}
 			})
 		})
@@ -557,12 +557,11 @@ func (a *app) phonesCard(c *mg.Context) {
 	})
 }
 
-// phoneChip is a phone to tick, with its dot.
-func (a *app) phoneChip(c *mg.Context, d gateway.DeviceView) {
+// phoneChip is a phone to tick among phones, with its dot.
+func (a *app) phoneChip(c *mg.Context, d gateway.DeviceView, phones *[]string) {
 	p := pal(c)
-	f := &a.nj
 	id := d.Info.ID
-	on := slices.Contains(f.phones, id)
+	on := slices.Contains(*phones, id)
 	opt := mg.CheckboxBase(c.Key("job-phone-"+id), &on).Label(d.Info.Name).Padding(5, 11).Radius(14).Gap(6).AlignItems(mg.Center)
 	border, bg, ink := p.line2, p.panel, p.ink
 	switch {
@@ -573,9 +572,9 @@ func (a *app) phoneChip(c *mg.Context, d gateway.DeviceView) {
 	}
 	if opt.Changed() {
 		if on {
-			f.phones = append(f.phones, id)
+			*phones = append(*phones, id)
 		} else {
-			f.phones = slices.DeleteFunc(f.phones, func(x string) bool { return x == id })
+			*phones = slices.DeleteFunc(*phones, func(x string) bool { return x == id })
 		}
 	}
 	opt.Border(1, border).Background(bg).Children(func() {

@@ -187,6 +187,9 @@ type Pilot interface {
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
 	JobOfTask(task string) (job string, row int, ok bool)
+	// StartGoal starts a job with a goal, run by an orchestrator: a job's id
+	// at once, or why not.
+	StartGoal(cfg harness.Config, goal string, phones, apps []string, perRow harness.Limits, total float64) (string, error)
 	// PlanJob is what the person would authorize for a spec, nothing done:
 	// the card's content. StartJob blocks while it asks the person to
 	// authorize the job (Plan.Needed), so the client calls it off the main
@@ -484,6 +487,7 @@ type app struct {
 	ds         datasetsState     // Datasets
 	jobs       jobsState         // Tasks: the batch tasks
 	nj         jobForm           // New batch task
+	goal       goalForm          // New task, with a goal
 	tpl        jobTemplates      // the templates' sheets
 	always     alwaysState       // Settings › Safety › Always allowed
 	apps       appsState         // Settings › Safety › Add app's apps on the phones

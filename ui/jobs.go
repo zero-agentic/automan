@@ -489,6 +489,7 @@ func (a *app) tasksPage(c *mg.Context) {
 	a.jobs.open = ""
 	a.jobList(c)
 	a.templateSheets(c)
+	a.goalSheet(c)
 }
 
 // jobList is the list of batch tasks with the counters over it.
@@ -505,8 +506,11 @@ func (a *app) jobList(c *mg.Context) {
 		if button(c, locales.JobsFromTemplate(), btnOpt{small: true}).Disabled(len(a.opt.Pilot.Templates().List()) == 0).Clicked() {
 			a.tpl.pick = true
 		}
-		if button(c, locales.JobsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+		if button(c, locales.JobsNew(), btnOpt{small: true}).Clicked() {
 			a.openJobForm()
+		}
+		if button(c, locales.JobsNewTask(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+			a.openGoalForm()
 		}
 	})
 	if len(st.list) == 0 {

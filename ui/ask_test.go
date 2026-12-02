@@ -47,6 +47,7 @@ type fakePilot struct {
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
 	resumeErr   error          // what ResumeJob answers, when set
 	confirmErr  error          // what ConfirmJob answers, when set
+	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
 	// authorize is what the person answers to StartJob of a spec that needs
 	// the grant; nil is yes. grants are those that answer now, and revoked
 	// the jobs RevokeGrant was called for.
@@ -59,6 +60,16 @@ type fakePilot struct {
 type fakeJob struct {
 	cfg  harness.Config
 	spec harness.JobSpec
+}
+
+// fakeGoal is a job with a goal StartGoal accepted.
+type fakeGoal struct {
+	cfg    harness.Config
+	goal   string
+	phones []string
+	apps   []string
+	perRow harness.Limits
+	total  float64
 }
 
 type fakeStart struct {
@@ -207,6 +218,26 @@ func (f *fakePilot) StopJob(id string) {
 	f.jobCalls = append(f.jobCalls, "stop "+id)
 	f.mu.Unlock()
 	f.setJob(id, func(j *harness.Job) { j.State = harness.JobStopped })
+}
+
+// StartGoal accepts a goal and phones, as the runner does.
+func (f *fakePilot) StartGoal(cfg harness.Config, goal string, phones, apps []string, perRow harness.Limits, total float64) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.startErr != nil {
+		return "", f.startErr
+	}
+	switch {
+	case strings.TrimSpace(goal) == "":
+		return "", harness.ErrNoTask
+	case len(phones) == 0:
+		return "", harness.ErrNoPhones
+	}
+	f.goals = append(f.goals, fakeGoal{cfg, goal, phones, apps, perRow, total})
+	j := harness.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: harness.JobSpec{Title: goal, Phones: phones, Apps: apps, PerRow: perRow, Total: total},
+		Config: cfg, Goal: goal, Orch: &harness.Orchestrator{}, State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	f.jobList = slices.Insert(f.jobList, 0, j)
+	return j.ID, nil
 }
 
 // SteerJob is the runner's: a running job with a goal reads the words, and its

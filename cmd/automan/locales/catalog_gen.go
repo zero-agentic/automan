@@ -37891,6 +37891,22 @@ func (msgs Messages) JobsNew() string {
 	return Catalog.Format(msgs.locale, "jobsNew", nil)
 }
 
+// JobsNewTask says "New task"
+// in the language the app shows.
+//
+// Tasks: the button that opens the dialog of a task with a goal, which
+// Automan splits over the phones.
+func JobsNewTask() string { return In(i18n.Locale()).JobsNewTask() }
+
+// JobsNewTask says "New task"
+// in the language of msgs.
+//
+// Tasks: the button that opens the dialog of a task with a goal, which
+// Automan splits over the phones.
+func (msgs Messages) JobsNewTask() string {
+	return Catalog.Format(msgs.locale, "jobsNewTask", nil)
+}
+
 // JobsFromTemplate says "From template…"
 // in the language the app shows.
 //
@@ -38345,6 +38361,48 @@ func (msgs Messages) JobsLimitCost() string {
 	return Catalog.Format(msgs.locale, "jobsLimitCost", nil)
 }
 
+// JobsTaskSteps says "Steps per task"
+// in the language the app shows.
+//
+// New task: the label of the select for the most steps each task may take.
+func JobsTaskSteps() string { return In(i18n.Locale()).JobsTaskSteps() }
+
+// JobsTaskSteps says "Steps per task"
+// in the language of msgs.
+//
+// New task: the label of the select for the most steps each task may take.
+func (msgs Messages) JobsTaskSteps() string {
+	return Catalog.Format(msgs.locale, "jobsTaskSteps", nil)
+}
+
+// JobsTaskTime says "Time per task"
+// in the language the app shows.
+//
+// New task: the label of the select for the longest each task may take.
+func JobsTaskTime() string { return In(i18n.Locale()).JobsTaskTime() }
+
+// JobsTaskTime says "Time per task"
+// in the language of msgs.
+//
+// New task: the label of the select for the longest each task may take.
+func (msgs Messages) JobsTaskTime() string {
+	return Catalog.Format(msgs.locale, "jobsTaskTime", nil)
+}
+
+// JobsTaskCost says "Cost per task"
+// in the language the app shows.
+//
+// New task: the label of the select for the most each task may cost.
+func JobsTaskCost() string { return In(i18n.Locale()).JobsTaskCost() }
+
+// JobsTaskCost says "Cost per task"
+// in the language of msgs.
+//
+// New task: the label of the select for the most each task may cost.
+func (msgs Messages) JobsTaskCost() string {
+	return Catalog.Format(msgs.locale, "jobsTaskCost", nil)
+}
+
 // JobsTotal says "Total (US$)"
 // in the language the app shows.
 //
@@ -38359,6 +38417,38 @@ func JobsTotal() string { return In(i18n.Locale()).JobsTotal() }
 // cost, in US dollars.
 func (msgs Messages) JobsTotal() string {
 	return Catalog.Format(msgs.locale, "jobsTotal", nil)
+}
+
+// JobsSplit says "Split"
+// in the language the app shows.
+//
+// New task: the label of the choice of how the goal is split over the
+// phones.
+func JobsSplit() string { return In(i18n.Locale()).JobsSplit() }
+
+// JobsSplit says "Split"
+// in the language of msgs.
+//
+// New task: the label of the choice of how the goal is split over the
+// phones.
+func (msgs Messages) JobsSplit() string {
+	return Catalog.Format(msgs.locale, "jobsSplit", nil)
+}
+
+// JobsSplitSame says "Same on every phone"
+// in the language the app shows.
+//
+// New task: the choice that gives every phone the goal as one and the same
+// task, with no orchestrator.
+func JobsSplitSame() string { return In(i18n.Locale()).JobsSplitSame() }
+
+// JobsSplitSame says "Same on every phone"
+// in the language of msgs.
+//
+// New task: the choice that gives every phone the goal as one and the same
+// task, with no orchestrator.
+func (msgs Messages) JobsSplitSame() string {
+	return Catalog.Format(msgs.locale, "jobsSplitSame", nil)
 }
 
 // JobsSumRows says "Rows"
@@ -38431,6 +38521,20 @@ func JobsErrNoSteps() string { return In(i18n.Locale()).JobsErrNoSteps() }
 // New batch task: in red under the steps when there is none.
 func (msgs Messages) JobsErrNoSteps() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoSteps", nil)
+}
+
+// JobsErrNoGoal says "Write a goal"
+// in the language the app shows.
+//
+// New task: why Start did nothing, when the goal is empty.
+func JobsErrNoGoal() string { return In(i18n.Locale()).JobsErrNoGoal() }
+
+// JobsErrNoGoal says "Write a goal"
+// in the language of msgs.
+//
+// New task: why Start did nothing, when the goal is empty.
+func (msgs Messages) JobsErrNoGoal() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoGoal", nil)
 }
 
 // JobsErrTooManySteps says "At most {count} steps"
