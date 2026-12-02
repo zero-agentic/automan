@@ -1,0 +1,197 @@
+=== launch
+--- result: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[13] input "Token" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+--- kept: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[13] input "Token" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+=== observe
+--- result: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+notification: Chatter · "Your code is ••••••, token tok_live_9f2c1d77ab"
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[13] input "Token" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+--- kept: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[13] input "Token" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+=== type Token
+--- result: status "settled" error "" secret false
+
++ [16] input "Token, tok_live_9f2c1d77ab" @500,1060
+- [13] input "Token" @500,1060
+--- kept: status "settled" error "" secret false
+
++ [16] input "Token, tok_live_9f2c1d77ab" @500,1060
+- [13] input "Token" @500,1060
+=== type Verification code
+--- result: status "settled" error "" secret true
+
++ [17] input "Verification code, ••••••" @500,1210
+- [14] input "Verification code" @500,1210
+--- kept: status "settled" error "" secret true
+
++ [17] input "Verification code, ••••••" @500,1210
+- [14] input "Verification code" @500,1210
+=== type Password
+--- result: status "settled" error "" secret true
+
+--- kept: status "settled" error "" secret true
+
+=== observe after typing
+--- result: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[16] input "Token, tok_live_9f2c1d77ab" @500,1060
+[17] input "Verification code, ••••••" @500,1210
+[15] input "Password" @500,1360 password
+--- kept: status "settled" error "" secret false
+
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[16] input "Token, tok_live_9f2c1d77ab" @500,1060
+[17] input "Verification code, ••••••" @500,1210
+[15] input "Password" @500,1360 password
+=== wait_for the token
+--- result: status "settled" error "" secret false
+“tok_live_9f2c1d77ab” appeared after 0 ms.
+matched true
+--- kept: status "settled" error "" secret false
+“tok_live_9f2c1d77ab” appeared after 0 ms.
+matched true
+=== read_list
+--- result: status "settled" error "" secret false
+Read part of the list: 1 screen, 3 new lines, 0 overlapping lines; stopped at max screens. Pass continuation to read on from here.
+screen 1
+Token, tok_live_9f2c1d77ab
+Verification code, ••••••
+Password
+--- kept: status "settled" error "" secret false
+Read part of the list: 1 screen, 3 new lines, 0 overlapping lines; stopped at max screens. Pass continuation to read on from here.
+screen 1
+Token, tok_live_9f2c1d77ab
+Verification code, ••••••
+Password
+=== history step 0 phone_connect
+text Connected to Pixel 9 for “Sign in to the test account”
+args {"task":"Sign in to the test account"}
+intent 
+status settled
+
+=== history step 1 phone_launch
+text Opened Dinely
+args {"app":"Dinely"}
+intent 
+status settled
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[13] input "Token" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+=== history step 2 phone_type
+text Typed “tok_live_9f2c1d77ab” into “Token”
+args {"intent":"Type tok_live_9f2c1d77ab into Token","ref":13,"text":"tok_live_9f2c1d77ab"}
+intent Type tok_live_9f2c1d77ab into Token
+status settled
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[16] input "Token, tok_live_9f2c1d77ab" @500,1060
+[14] input "Verification code" @500,1210
+[15] input "Password" @500,1360 password
+=== history step 3 phone_type
+text Typed “••••••” into “Verification code”
+args {"intent":"Type •••••• into Verification code","ref":14,"text":"••••••"}
+intent Type •••••• into Verification code
+status settled
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[16] input "Token, tok_live_9f2c1d77ab" @500,1060
+[17] input "Verification code, ••••••" @500,1210
+[15] input "Password" @500,1360 password
+=== history step 4 phone_type
+text Typed “••••••” into “Password”
+args {"intent":"Type •••••• into Password","ref":15,"text":"••••••"}
+intent Type •••••• into Password
+status settled
+screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
+[1] text "9:41" @100,52
+[8] text "Dinely" @540,240
+[9] input "Search dishes" @540,364 editable
+[10] button "Account" @540,508
+[11] tab "Home" @280,2240 selected
+[12] tab "Orders" @800,2240
+[16] input "Token, tok_live_9f2c1d77ab" @500,1060
+[17] input "Verification code, ••••••" @500,1210
+[15] input "Password" @500,1360 password
+=== history step 5 phone_wait_for
+text Waited for “tok_live_9f2c1d77ab”
+args {"gone":false,"text":"tok_live_9f2c1d77ab","timeout_ms":200}
+intent 
+status settled
+
+=== history step 6 phone_release
+text Finished: done
+args {"outcome":"done","summary":""}
+intent 
+status settled
+
