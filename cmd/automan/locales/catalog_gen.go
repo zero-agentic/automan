@@ -36846,3 +36846,63 @@ func PhoneWindowShowInAutoman() string { return In(i18n.Locale()).PhoneWindowSho
 func (msgs Messages) PhoneWindowShowInAutoman() string {
 	return Catalog.Format(msgs.locale, "phoneWindowShowInAutoman", nil)
 }
+
+// SidebarTasks says "Tasks"
+// in the language the app shows.
+//
+// The sidebar row that opens Tasks, the batch tasks Automan runs over a
+// table of rows, and the title of that page.
+func SidebarTasks() string { return In(i18n.Locale()).SidebarTasks() }
+
+// SidebarTasks says "Tasks"
+// in the language of msgs.
+//
+// The sidebar row that opens Tasks, the batch tasks Automan runs over a
+// table of rows, and the title of that page.
+func (msgs Messages) SidebarTasks() string {
+	return Catalog.Format(msgs.locale, "sidebarTasks", nil)
+}
+
+// SidebarDatasets says "Datasets"
+// in the language the app shows.
+//
+// The sidebar row that opens Datasets, the tables batch tasks run over, and
+// the title of that page.
+func SidebarDatasets() string { return In(i18n.Locale()).SidebarDatasets() }
+
+// SidebarDatasets says "Datasets"
+// in the language of msgs.
+//
+// The sidebar row that opens Datasets, the tables batch tasks run over, and
+// the title of that page.
+func (msgs Messages) SidebarDatasets() string {
+	return Catalog.Format(msgs.locale, "sidebarDatasets", nil)
+}
+
+// JobsEmpty says "No batch tasks"
+// in the language the app shows.
+//
+// Tasks: the empty state when no batch task has run.
+func JobsEmpty() string { return In(i18n.Locale()).JobsEmpty() }
+
+// JobsEmpty says "No batch tasks"
+// in the language of msgs.
+//
+// Tasks: the empty state when no batch task has run.
+func (msgs Messages) JobsEmpty() string {
+	return Catalog.Format(msgs.locale, "jobsEmpty", nil)
+}
+
+// DatasetsEmpty says "No datasets"
+// in the language the app shows.
+//
+// Datasets: the empty state when the person has no dataset.
+func DatasetsEmpty() string { return In(i18n.Locale()).DatasetsEmpty() }
+
+// DatasetsEmpty says "No datasets"
+// in the language of msgs.
+//
+// Datasets: the empty state when the person has no dataset.
+func (msgs Messages) DatasetsEmpty() string {
+	return Catalog.Format(msgs.locale, "datasetsEmpty", nil)
+}

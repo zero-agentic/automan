@@ -13425,5 +13425,21 @@
   "phoneWindowShowInAutoman": "Show in Automan",
   "@phoneWindowShowInAutoman": {
     "description": "Button in a phone's own window while the phone shows no live screen (offline, paused, connecting, waiting for a step): opens the phone's page in Automan's main window."
+  },
+  "sidebarTasks": "Tasks",
+  "@sidebarTasks": {
+    "description": "The sidebar row that opens Tasks, the batch tasks Automan runs over a table of rows, and the title of that page."
+  },
+  "sidebarDatasets": "Datasets",
+  "@sidebarDatasets": {
+    "description": "The sidebar row that opens Datasets, the tables batch tasks run over, and the title of that page."
+  },
+  "jobsEmpty": "No batch tasks",
+  "@jobsEmpty": {
+    "description": "Tasks: the empty state when no batch task has run."
+  },
+  "datasetsEmpty": "No datasets",
+  "@datasetsEmpty": {
+    "description": "Datasets: the empty state when the person has no dataset."
   }
 }

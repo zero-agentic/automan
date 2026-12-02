@@ -17,6 +17,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
@@ -163,6 +164,12 @@ type Pilot interface {
 	// WriteSkill is Skills().Write, which also renames a skill in the
 	// agents that list it.
 	WriteSkill(old string, e harness.SkillEdit) error
+	// Datasets and Templates are the person's tables and batch task
+	// templates; StartJob starts a batch task, as harness.Runner does: a
+	// job's id, or why it did not start.
+	Datasets() *dataset.Store
+	Templates() *harness.Templates
+	StartJob(cfg harness.Config, spec harness.JobSpec) (string, error)
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
@@ -348,6 +355,8 @@ const (
 	pageActivity
 	pageSettings
 	pageAddPhone
+	pageTasks
+	pageDatasets
 )
 
 // allPhones is the sidebar row that shows every phone.

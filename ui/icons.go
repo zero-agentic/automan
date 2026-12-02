@@ -89,6 +89,8 @@ var (
 	icInbox    = mingcute("inbox_line")
 	icPlug     = mingcute("plugin_line")
 	icImport   = mingcute("download_2_line")
+	icTasks    = mingcute("task_line")
+	icDatasets = mingcute("table_2_line")
 
 	icVideo     = mingcute("video_line")
 	icPrivacy   = icEyeOff
@@ -108,6 +110,8 @@ var (
 	icPlugOn     = mingcute("plugin_fill")
 	icShieldOn   = mingcute("shield_fill")
 	icSlidersOn  = mingcute("settings_6_fill")
+	icTasksOn    = mingcute("task_fill")
+	icDatasetsOn = mingcute("table_2_fill")
 
 	logo = mg.MustParseSVG(assets.Logo)
 )

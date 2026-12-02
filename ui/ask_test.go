@@ -13,6 +13,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
@@ -35,7 +36,18 @@ type fakePilot struct {
 	defs    *harness.Definitions
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
-	startErr           error // what StartWith answers, when set
+	startErr           error // what StartWith and StartJob answer, when set
+
+	datasets  *dataset.Store
+	templates *harness.Templates
+	keys      *secret.Memory // the keychain of the datasets' secret cells
+	jobs      []fakeJob      // the batch tasks StartJob accepted
+}
+
+// fakeJob is a batch task StartJob accepted.
+type fakeJob struct {
+	cfg  harness.Config
+	spec harness.JobSpec
 }
 
 type fakeStart struct {
@@ -47,9 +59,15 @@ type fakeStart struct {
 func newFakePilot(t testing.TB) *fakePilot {
 	mem, _ := harness.OpenMemories("")
 	dir := t.TempDir()
+	templates, err := harness.OpenTemplates(filepath.Join(dir, "templates.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := &secret.Memory{}
 	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
 		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
-		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents")}
+		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),
+		datasets: dataset.Open(filepath.Join(dir, "datasets"), keys), templates: templates, keys: keys}
 }
 
 func (f *fakePilot) Memories() *harness.Memories { return f.mem }
@@ -57,6 +75,24 @@ func (f *fakePilot) Memories() *harness.Memories { return f.mem }
 func (f *fakePilot) Skills() *harness.Skills { return f.skills }
 
 func (f *fakePilot) Definitions() *harness.Definitions { return f.defs }
+
+func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
+
+func (f *fakePilot) Templates() *harness.Templates { return f.templates }
+
+// StartJob accepts a spec that resolves over the datasets, as the runner does.
+func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.startErr != nil {
+		return "", f.startErr
+	}
+	if _, _, err := spec.Resolve(f.datasets); err != nil {
+		return "", err
+	}
+	f.jobs = append(f.jobs, fakeJob{cfg, spec})
+	return fmt.Sprintf("job%d", len(f.jobs)), nil
+}
 
 func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {
 	r := harness.New(harness.Options{Skills: f.skills, Definitions: f.defs})

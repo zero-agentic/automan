@@ -42,6 +42,10 @@ func (a *app) view(c *mg.Context) {
 					a.settingsPage(c)
 				case pageAddPhone:
 					a.addPhonePage(c)
+				case pageTasks:
+					a.tasksPage(c)
+				case pageDatasets:
+					a.datasetsPage(c)
 				default:
 					a.phonesPage(c)
 				}
@@ -83,7 +87,7 @@ const (
 )
 
 // sidebar is the prototype's nav: the logo, the phones, Add phone, and
-// Activity, Settings and Stop all at the bottom.
+// Tasks, Datasets, Activity, Settings and Stop all at the bottom.
 func (a *app) sidebar(c *mg.Context) {
 	p := pal(c)
 	bar := c.TitleBar()
@@ -119,6 +123,10 @@ func (a *app) sidebar(c *mg.Context) {
 		a.agentCard(c)
 		a.updateCards(c)
 		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+			if a.batch() {
+				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), a.page == pageTasks, func() { a.page = pageTasks })
+				footRow(c, icDatasets, icDatasetsOn, locales.SidebarDatasets(), a.page == pageDatasets, func() { a.page = pageDatasets })
+			}
 			footRow(c, icHistory, icHistoryOn, locales.SidebarActivity(), a.page == pageActivity, func() {
 				a.page = pageActivity
 				a.act.load(a)
