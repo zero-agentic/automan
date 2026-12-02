@@ -109,7 +109,7 @@ open build/automan/darwin-arm64/Automan.app --args --fake    # quit the real Aut
 
 ## Not done, and why
 
-- ~~Notarization~~ done on the 7th: `make release` signed Automan.app with the NATURAL SELECTION LABS Developer ID (hardened runtime, timestamp; FFmpeg loads from the app) and Apple notarized the `.dmg` (accepted, stapled; Gatekeeper: "Notarized Developer ID"). Run it again for each release; the `automan-notary` profile is in your keychain.
+- ~~Notarization~~ done on the 7th: `make release` signed Automan.app with the Zero Agentic LLC Developer ID (hardened runtime, timestamp; FFmpeg loads from the app) and Apple notarized the `.dmg` (accepted, stapled; Gatekeeper: "Notarized Developer ID"). Run it again for each release; the `automan-notary` profile is in your keychain.
 - **An Intel or universal build**: only Apple silicon is built.
 - **Background displays on Android 10**: apps run there, but nothing on them can be read before Android 11, so Automan does not offer background work on the Pixel. Android 11 and 12 are not verified and default to the main screen.
 - **Things that need a person**: Touch ID and Windows Hello prompts, a real Wi-Fi pairing, unlocking the iPhone, a finger on the Mi during a task.

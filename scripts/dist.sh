@@ -37,7 +37,7 @@
 #
 # Environment:
 #   SIGN             the identity that signs Automan.app (default: the Developer ID
-#                    of NATURAL SELECTION LABS); "-" signs ad hoc
+#                    of Zero Agentic LLC); "-" signs ad hoc
 #   NOTARIZE         0 skips notarization, for a dry run (default 1)
 #   NOTARY_PROFILE   the notarytool keychain profile (default automan-notary)
 #   NOTARY_KEYCHAIN  the keychain that holds it (default: the login keychain)
@@ -77,7 +77,7 @@ cd "$(dirname "$0")/.."
 root=$(pwd)
 [ -z "$out" ] || mkdir -p "$out"
 
-DEVELOPER_ID="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)"
+DEVELOPER_ID="Developer ID Application: Zero Agentic LLC (KK746V9873)"
 strict=${STRICT:-0}
 stage=$root/build/dist
 resources=$root/cmd/automan/resources

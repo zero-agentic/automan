@@ -135,7 +135,7 @@ func writeFile(t *testing.T, content string) string {
 // Automan's team's but not notarized, and must not pass as an update.
 //
 //	AUTOMAN_SIGNED_APP=<unzipped release>/Automan.app \
-//	AUTOMAN_E2E_SIGN="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)" \
+//	AUTOMAN_E2E_SIGN="Developer ID Application: Zero Agentic LLC (KK746V9873)" \
 //	  go test -run TestSignatureOfARelease -v ./internal/update/
 func TestSignatureOfARelease(t *testing.T) {
 	ctx := context.Background()

@@ -21,7 +21,7 @@ import (
 
 // TestUpdateEndToEnd updates a real Automan.app against a local feed: it
 // builds two versions of the e2e app (MyGo's automation socket), signs
-// them with the Developer ID in AUTOMAN_E2E_SIGN (Automan's team, 492J8Q67PF,
+// them with the Developer ID in AUTOMAN_E2E_SIGN (Automan's team, KK746V9873,
 // not notarized), installs the older one in a temporary Applications
 // folder and serves the newer one's zip. The older one, started in the
 // menu bar, finds the update, installs it by itself as nothing happens,
@@ -29,7 +29,7 @@ import (
 // What's new. Everything stays in a temporary folder; nothing touches
 // /Applications or a running Automan.
 //
-//	AUTOMAN_E2E_SIGN="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)" \
+//	AUTOMAN_E2E_SIGN="Developer ID Application: Zero Agentic LLC (KK746V9873)" \
 //	  go test -tags e2e -run TestUpdateEndToEnd -v -timeout 10m ./cmd/automan/
 func TestUpdateEndToEnd(t *testing.T) {
 	sign := os.Getenv("AUTOMAN_E2E_SIGN")

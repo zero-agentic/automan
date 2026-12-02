@@ -39,7 +39,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 app=$here/app
 out=$app/build
-team=${AUTOMAN_TEAM:-492J8Q67PF}
+team=${AUTOMAN_TEAM:-KK746V9873}
 what=${1:-full}
 [ $# -gt 0 ] && shift
 

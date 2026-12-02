@@ -46,17 +46,16 @@ The lead used Opus; the subagents Sonnet 5.5 at high effort.
 
 ### Signing and the first release
 
-1. **Apple team.** The Pinky team `492J8Q67PF` (NATURAL SELECTION LABS) is still written in: `Makefile` (`RELEASE_SIGN`), `scripts/dist.sh`, `ios/build.sh`, `ios/app/project.yml`, `internal/update/install_darwin.go` (`TeamID`: the updater accepts only this team), `internal/update/install_darwin_test.go`, `cmd/automan/update_e2e_test.go`, `docs/RELEASING.md`, `docs/notes/{updates,ios,integration}.md`. The owner will give their team; replace every one in one commit. The Mac used so far has "Developer ID Application: suan liu (N2H7JT8GXD)", valid until 2031-05-09; whether that is the team to use is the owner's call.
-2. **Apple App IDs** `app.automan.iphone.standalone`, `.tunnel`, `.activity` in that team.
-3. **Secrets** in `zero-agentic/automan` (none set yet; `gh` is logged in with admin): `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`; `NOTARY_API_KEY`, `NOTARY_API_KEY_ID`, `NOTARY_API_ISSUER` (or `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`); `COMPANION_KEYSTORE`, `COMPANION_KEYSTORE_PASSWORD`. The owner runs `scripts/companion-key.sh <folder outside the repo>` for the last two and keeps the files it writes (they are the only copy of the Android signing key). [RELEASING.md](../RELEASING.md) has the steps.
-4. **Release 0.0.1** with `scripts/release.sh tag -push` once the secrets are set. No CI run has been seen on the repo yet; watch the first.
+1. **Apple App IDs** `app.automan.iphone.standalone`, `.tunnel`, `.activity` in team `KK746V9873` (Zero Agentic LLC).
+2. **Secrets** in `zero-agentic/automan` (none set yet; `gh` is logged in with admin): `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`; `NOTARY_API_KEY`, `NOTARY_API_KEY_ID`, `NOTARY_API_ISSUER` (or `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`); `COMPANION_KEYSTORE`, `COMPANION_KEYSTORE_PASSWORD`. The owner runs `scripts/companion-key.sh <folder outside the repo>` for the last two and keeps the files it writes (they are the only copy of the Android signing key). [RELEASING.md](../RELEASING.md) has the steps.
+3. **Release 0.0.1** with `scripts/release.sh tag -push` once the secrets are set. No CI run has been seen on the repo yet; watch the first.
 
 ### Left from the rename
 
-5. `assets/readme/*` screenshots and GIFs, and `social-preview.png`, still show Pinky's window.
-6. The client's watermelon accent (selection, focus ring) is unchanged; the new orange logo sits near the amber "Needs you" hue ([client.md](client.md)).
-7. The iOS app was not built after the rename (no XcodeGen on the machine used); its Swift files were only read.
-8. `automanctl` is not on the Mac's PATH after install; the docs give its full path.
+4. `assets/readme/*` screenshots and GIFs, and `social-preview.png`, still show Pinky's window.
+5. The client's watermelon accent (selection, focus ring) is unchanged; the new orange logo sits near the amber "Needs you" hue ([client.md](client.md)).
+6. The iOS app was not built after the rename (no XcodeGen on the machine used); its Swift files were only read.
+7. `automanctl` is not on the Mac's PATH after install; the docs give its full path.
 
 ## Known issues
 

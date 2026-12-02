@@ -120,7 +120,7 @@ The command that the Linux packages (`/usr/bin/automanctl` from the `.deb`, `~/.
 Done once.
 
 1. **What is missing.** `scripts/release.sh setup` lists the secrets the release workflow lacks; the steps below set them.
-2. **The Developer ID certificate, `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD`.** In Keychain Access, under My Certificates in the login keychain, right-click "Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)", choose Export, and save it as a `.p12` with a new password. Then (gh asks for the password, so it never lands in a file):
+2. **The Developer ID certificate, `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD`.** In Keychain Access, under My Certificates in the login keychain, right-click "Developer ID Application: Zero Agentic LLC (KK746V9873)", choose Export, and save it as a `.p12` with a new password. Then (gh asks for the password, so it never lands in a file):
 
    ```sh
    base64 -i ~/Desktop/developer-id.p12 | gh secret set MACOS_CERTIFICATE --repo zero-agentic/automan
@@ -136,7 +136,7 @@ Done once.
    gh secret set NOTARY_API_ISSUER --repo zero-agentic/automan --body <issuer id>
    ```
 
-   The Apple ID instead also works: `APPLE_ID`, `APPLE_TEAM_ID` (492J8Q67PF) and `APPLE_APP_PASSWORD`, an app-specific password from <https://account.apple.com>.
+   The Apple ID instead also works: `APPLE_ID`, `APPLE_TEAM_ID` (KK746V9873) and `APPLE_APP_PASSWORD`, an app-specific password from <https://account.apple.com>.
 
 4. **The companion's release key, `COMPANION_KEYSTORE` and `COMPANION_KEYSTORE_PASSWORD`.** `scripts/companion-key.sh <folder>` makes it: a PKCS12 keystore with one RSA 4096 key under the alias `automan-companion`, a certificate for `CN=Automan Companion, O=Automan` valid for 30 years, and a random password (the key's too). It writes the owner's copy to the folder, which must be outside the repository: `automan-companion.p12`, `automan-companion.password` (both readable by the user alone) and `automan-companion.txt` (the certificate, the signer's name and how to set the secrets again). Once it has read that copy back, it sets the secrets. It prints the certificate and the name Android shows for its signer.
 
@@ -146,7 +146,7 @@ Done once.
 
 Not done yet for Automan: the Apple secrets. GitHub never shows a secret again, so the owner keeps the `.p12`, its password and the `.p8` themselves.
 
-**Renewing.** The Developer ID certificate expires on 1 February 2027, together with Apple's first Developer ID certification authority, which issued it. Before then, the team's Account Holder creates a new Developer ID Application certificate (at <https://developer.apple.com/account/resources/certificates>, or in Xcode), and step 2 is done again with it. On this Mac, codesign finds the identity by its name and stops when two certificates share it: remove the old one from the keychains, or set `SIGN` (`RELEASE_SIGN` for `make release`) to the new one's SHA-1. Releases signed and notarized with the old certificate keep opening after it expires, as their signatures carry a timestamp. App Store Connect API keys do not expire: if the key leaks, revoke it in App Store Connect and do step 3 again with a new one.
+**Renewing.** The Developer ID certificate expires on 1 January 2028. Before then, a new Developer ID Application certificate is made and step 2 is done again with it. Only the team's Account Holder can create one: another member makes a certificate signing request on the Mac that will keep the key (Keychain Access › Certificate Assistant › Request a Certificate From a Certificate Authority, saved to disk), the Account Holder uploads it at <https://developer.apple.com/account/resources/certificates> (Developer ID Application, G2 Sub-CA) and sends back the `.cer`, which goes into the login keychain. `security find-identity -v -p codesigning` lists the identity only when the keychain also holds the certification authority that issued it: [Developer ID - G2](https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer) (and, for Apple Development certificates, [WWDR G3](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer)). On this Mac, codesign finds the identity by its name and stops when two certificates share it: remove the old one from the keychains, or set `SIGN` (`RELEASE_SIGN` for `make release`) to the new one's SHA-1. Releases signed and notarized with the old certificate keep opening after it expires, as their signatures carry a timestamp. App Store Connect API keys do not expire: if the key leaks, revoke it in App Store Connect and do step 3 again with a new one.
 
 The secrets reach only workflows that people with write access start (a tag push, or "Run workflow"), never pull requests from forks. The repository variable `MACOS_SIGN_IDENTITY` names another signing identity.
 

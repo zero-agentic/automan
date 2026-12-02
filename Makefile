@@ -19,7 +19,7 @@ MACOS_SIGN ?= $(or $(shell sed -n 's/.*"signingIdentity": *"\([^"]*\)".*/\1/p' c
 # A release: Automan.app signed with this Developer ID and notarized with the
 # notarytool profile NOTARY_PROFILE, which `xcrun notarytool
 # store-credentials` keeps in the login keychain.
-RELEASE_SIGN ?= Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)
+RELEASE_SIGN ?= Developer ID Application: Zero Agentic LLC (KK746V9873)
 NOTARY_PROFILE ?= automan-notary
 DMG := build/automan/darwin-$(GOARCH)/automan-$(VERSION)-$(GOARCH).dmg
 

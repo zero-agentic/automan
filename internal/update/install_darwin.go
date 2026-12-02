@@ -17,7 +17,7 @@ import (
 )
 
 // TeamID is the Apple team whose Developer ID signs Automan.app.
-const TeamID = "492J8Q67PF"
+const TeamID = "KK746V9873"
 
 // requirement is what an Automan.app must satisfy to be installed: signed with
 // a Developer ID Application certificate of Automan's team, as Automan.app.

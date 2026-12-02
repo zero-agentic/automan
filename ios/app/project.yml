@@ -10,7 +10,7 @@ options:
   developmentLanguage: en
 settings:
   base:
-    DEVELOPMENT_TEAM: 492J8Q67PF
+    DEVELOPMENT_TEAM: KK746V9873
     # The app's bundle id; the tunnel and the Live Activity add .tunnel
     # and .activity. Whoever builds chooses it (build.sh: AUTOMAN_BUNDLE_ID),
     # since an App ID belongs to one team. The app reads every other name
