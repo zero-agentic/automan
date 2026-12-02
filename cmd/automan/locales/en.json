@@ -14069,5 +14069,43 @@
   "jobsErrNoTemplate": "That template is gone",
   "@jobsErrNoTemplate": {
     "description": "The sheet that names a template: in red when the template to replace was deleted."
+  },
+  "ruleClearApps": "Clearing app data",
+  "@ruleClearApps": {
+    "description": "The name of the built-in rule that always asks before an agent clears an app's data."
+  },
+  "gwDoClearApp": "clear the data of “{app}”",
+  "@gwDoClearApp": {
+    "description": "What a step tried, or an approval asks: clear this app's data, so that it starts as new. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Dinely"
+      }
+    }
+  },
+  "gwStepClearedApp": "Cleared the data of “{app}”",
+  "@gwStepClearedApp": {
+    "description": "A step: the agent cleared this app's data. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Dinely"
+      }
+    }
+  },
+  "gwAppDataCleared": "its data on the phone is deleted",
+  "@gwAppDataCleared": {
+    "description": "Part of a clear approval's second line: clearing deletes the app's data on the phone. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwAppDataClearedAgain": "its data on the phone is deleted by uninstalling it and installing {files} again",
+  "@gwAppDataClearedAgain": {
+    "description": "Part of a clear approval's second line on a phone that cannot clear one app's data: the app is uninstalled and installed again from these files. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "files": {
+        "type": "String",
+        "example": "“Dinely.ipa”"
+      }
+    }
   }
 }

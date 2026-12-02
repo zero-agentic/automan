@@ -39,6 +39,7 @@ var ruleNames = map[string]func() string{
 
 	"Installing from the computer": locales.RuleInstallFromComputer,
 	"Uninstalling apps":            locales.RuleUninstallApps,
+	"Clearing app data":            locales.RuleClearApps,
 	"Automan's own apps":           locales.RuleAutomanApps,
 	"System apps":                  locales.RuleSystemApps,
 }

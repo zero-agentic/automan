@@ -29,10 +29,11 @@ func re(s string) *regexp.Regexp { return regexp.MustCompile(s) }
 
 // An action as describe words it, in the past tense.
 var (
-	reTapLabel   = re(`^(Tapped|Long-pressed) “(.*)”$`)
-	reTapAt      = re(`^(Tapped|Long-pressed) at (-?\d+),(-?\d+)$`)
-	reTapBare    = re(`^(Tapped|Long-pressed)$`)
-	reTyped      = re(`^Typed “(.*?)”(?: into “(.*)”)?( and submitted)?$`)
+	reTapLabel = re(`^(Tapped|Long-pressed) “(.*)”$`)
+	reTapAt    = re(`^(Tapped|Long-pressed) at (-?\d+),(-?\d+)$`)
+	reTapBare  = re(`^(Tapped|Long-pressed)$`)
+	// A column typed in a batch task is 🔒Column, where a text has its quotes.
+	reTyped      = re(`^Typed (?:“(.*?)”|🔒(.*?))(?: into “(.*)”)?( and submitted)?$`)
 	reSwipeIn    = re(`^Swiped (\S+) in “(.*)”$`)
 	reSwipeFrom  = re(`^Swiped from (-?\d+),(-?\d+) to (-?\d+),(-?\d+)$`)
 	reSwipe      = re(`^Swiped (\S+)$`)
@@ -61,6 +62,8 @@ var (
 	reUpdateOn    = re(`^Update “(.*?)”(?: to (.+?))? on (.+)$`)
 	reUpdate      = re(`^update “(.*?)”(?: to (.+))?$`)
 	reUninstall   = re(`^[Uu]ninstall “(.*?)”(?: from (.+))?$`)
+	reClearOn     = re(`^Clear the data of “(.*?)” on (.+)$`)
+	reClear       = re(`^[Cc]lear (?:the data of )?“(.*?)”(?: on (.+))?$`)
 	reStopApp     = re(`^[Ss]top “(.*?)”(?: on (.+))?$`)
 	reInstallFrom = re(`^install from (“.*)$`)
 
@@ -73,7 +76,7 @@ var (
 
 // action is a parsed action, which says itself as done or as asked.
 type action struct {
-	verb                 string // tap, longpress, type, swipe, swipefrom, zoomin, zoomout, turn, drag, dragfrom, press, open, openlink, openin, openregion, set, stoplocation, copy, copymany, list, copyfrom, copyto, receive, install, update, uninstall, stop, installfrom, readlogs, readtraffic, readtrafficwith, readbodies
+	verb                 string // tap, longpress, type, swipe, swipefrom, zoomin, zoomout, turn, drag, dragfrom, press, open, openlink, openin, openregion, set, stoplocation, copy, copymany, list, copyfrom, copyto, receive, install, update, uninstall, clear, stop, installfrom, readlogs, readtraffic, readtrafficwith, readbodies
 	label, text, x, y    string
 	x2, y2, dir, key     string
 	app, files, phone    string
@@ -94,7 +97,11 @@ func parseAction(s string) (action, bool) {
 		return action{verb: tapVerb(m[1])}, true
 	}
 	if m := reTyped.FindStringSubmatch(s); m != nil {
-		return action{verb: "type", text: m[1], label: m[2], into: m[2] != "", submit: m[3] != ""}, true
+		text := m[1]
+		if m[2] != "" {
+			text = "🔒" + m[2]
+		}
+		return action{verb: "type", text: text, label: m[3], into: m[3] != "", submit: m[4] != ""}, true
 	}
 	if m := reSwipeIn.FindStringSubmatch(s); m != nil {
 		return action{verb: "swipe", dir: m[1], label: m[2], into: true}, true
@@ -244,6 +251,12 @@ func parseAppAsked(s string) (action, bool) {
 	}
 	if m := reUninstall.FindStringSubmatch(s); m != nil {
 		return action{verb: "uninstall", app: m[1], phone: m[2]}, true
+	}
+	if m := reClearOn.FindStringSubmatch(s); m != nil {
+		return action{verb: "clear", app: m[1], phone: m[2]}, true
+	}
+	if m := reClear.FindStringSubmatch(s); m != nil {
+		return action{verb: "clear", app: m[1], phone: m[2]}, true
 	}
 	if m := reStopApp.FindStringSubmatch(s); m != nil {
 		return action{verb: "stop", app: m[1], phone: m[2]}, true
@@ -418,7 +431,7 @@ func (a action) ask() string {
 		return locales.GwDoCopyToPhone()
 	case "receive":
 		return locales.GwDoReceiveFile(a.label)
-	case "install", "update", "uninstall", "stop":
+	case "install", "update", "uninstall", "clear", "stop":
 		return a.appAsk()
 	case "installfrom":
 		return locales.GwDoInstallFrom(appFiles(a.files))
@@ -455,6 +468,8 @@ func (a action) appAsk() string {
 			return locales.GwDoFromPhone(s, a.phone)
 		}
 		return s
+	case "clear":
+		s = locales.GwDoClearApp(a.app)
 	default:
 		s = locales.GwDoStopApp(a.app)
 	}
@@ -542,6 +557,7 @@ var (
 	reInstalled   = re(`^Installed “(.*?)”(?: (.+?))? from (“.*)$`)
 	reUpdated     = re(`^Updated “(.*?)”(?: to (.+?))? from (“.*)$`)
 	reRemoved     = re(`^Uninstalled “(.*)”$`)
+	reCleared     = re(`^Cleared the data of “(.*)”$`)
 	reStopped     = re(`^Stopped “(.*)”$`)
 	reCopied      = re(`^Copied (\d+) files? (from|to) the phone(: .*)?$`)
 	reReceived    = re(`^Received “(.*)” \(([^()]+)\) from the agent$`)
@@ -678,6 +694,9 @@ func stepText(s string) string {
 	if m := reRemoved.FindStringSubmatch(s); m != nil {
 		return locales.GwStepUninstalledApp(m[1])
 	}
+	if m := reCleared.FindStringSubmatch(s); m != nil {
+		return locales.GwStepClearedApp(m[1])
+	}
 	if m := reStopped.FindStringSubmatch(s); m != nil {
 		return locales.GwStepStoppedApp(m[1])
 	}
@@ -811,7 +830,7 @@ var (
 	reTapTitle    = re(`^(Tap|Long-press|Type into|Swipe|Drag) “(.*)”\?$`)
 	rePressTitle  = re(`^Press (\S+) in “(.*)”\?$`)
 	reAgentTitle  = re(`^Let (.+) use your phones\?$`)
-	reAskedTitle  = re(`^((?:Copy|Install|Update|Uninstall|Stop) .+|Read the logs of .+|Read the network traffic of .+|Read the request and response bodies in the network traffic of .+)\?$`)
+	reAskedTitle  = re(`^((?:Copy|Install|Update|Uninstall|Clear|Stop) .+|Read the logs of .+|Read the network traffic of .+|Read the request and response bodies in the network traffic of .+)\?$`)
 	reQuestion    = re(`^(.+)\?$`)
 )
 
@@ -902,6 +921,8 @@ func parseQuestion(s string) (action, bool) {
 	if past, ok := askedVerbs[verb]; ok {
 		if typed, ok := strings.CutSuffix(rest, "” and submit"); ok && verb == "Type" {
 			rest = typed + "” and submitted"
+		} else if typed, ok := strings.CutSuffix(rest, " and submit"); ok && verb == "Type" && strings.HasPrefix(rest, "🔒") {
+			rest = typed + " and submitted"
 		}
 		s = strings.TrimSuffix(past+" "+rest, " ")
 	}
@@ -993,7 +1014,7 @@ func needDetail(n gateway.NeedView) string {
 	if n.Detail == "Unlike screenshots, recordings do not cover one-time codes or blocked apps' notifications." {
 		return locales.GwRecordingsDetail()
 	}
-	if n.Rule == "Installing from the computer" || n.Rule == "Uninstalling apps" {
+	if n.Rule == "Installing from the computer" || n.Rule == "Uninstalling apps" || n.Rule == "Clearing app data" {
 		return appDetail(n.Detail)
 	}
 	if m := reSettingsBack.FindStringSubmatch(n.Detail); m != nil {
@@ -1006,6 +1027,8 @@ var (
 	reSignedBy = re(`^signed by (.+)$`)
 	reFromApp  = re(`^from (“.*)$`)
 	reReplaces = re(`^replaces (.+)$`)
+	// A clear on a phone that cannot clear in place.
+	reDataAgain = re(`^its data on the phone is deleted by uninstalling it and installing (“.*) again$`)
 )
 
 // appDetail says an install or uninstall approval's second line: the
@@ -1015,9 +1038,19 @@ var (
 func appDetail(s string) string {
 	parts := strings.Split(s, " · ")
 	i := 2
-	if i < len(parts) && parts[i] == "its data on the phone is deleted too" {
-		parts[i] = locales.GwAppDataDeleted()
-		return strings.Join(parts, " · ")
+	if i < len(parts) {
+		switch {
+		case parts[i] == "its data on the phone is deleted too":
+			parts[i] = locales.GwAppDataDeleted()
+			return strings.Join(parts, " · ")
+		case parts[i] == "its data on the phone is deleted":
+			parts[i] = locales.GwAppDataCleared()
+			return strings.Join(parts, " · ")
+		}
+		if m := reDataAgain.FindStringSubmatch(parts[i]); m != nil {
+			parts[i] = locales.GwAppDataClearedAgain(appFiles(m[1]))
+			return strings.Join(parts, " · ")
+		}
 	}
 	if i < len(parts) {
 		if m := reSignedBy.FindStringSubmatch(parts[i]); m != nil {

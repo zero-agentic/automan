@@ -2351,5 +2351,10 @@
   "jobsErrTemplateName": "名前は 1 行で 1〜{count} 文字です",
   "jobsErrTemplateTaken": "同じ名前のテンプレートがあります",
   "jobsErrTemplatesFull": "テンプレートは最大 {count} 個です",
-  "jobsErrNoTemplate": "そのテンプレートはもうありません"
+  "jobsErrNoTemplate": "そのテンプレートはもうありません",
+  "ruleClearApps": "アプリデータの消去",
+  "gwDoClearApp": "“{app}” のデータを消去",
+  "gwStepClearedApp": "“{app}” のデータを消去しました",
+  "gwAppDataCleared": "スマホ上のデータが削除されます",
+  "gwAppDataClearedAgain": "アンインストールして {files} をインストールし直すことで、スマホ上のデータが削除されます"
 }

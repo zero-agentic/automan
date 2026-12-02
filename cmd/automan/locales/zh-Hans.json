@@ -2351,5 +2351,10 @@
   "jobsErrTemplateName": "名称为 1 到 {count} 个字符，且只能一行",
   "jobsErrTemplateTaken": "已有同名的模板",
   "jobsErrTemplatesFull": "最多 {count} 个模板",
-  "jobsErrNoTemplate": "该模板已不存在"
+  "jobsErrNoTemplate": "该模板已不存在",
+  "ruleClearApps": "清除应用数据",
+  "gwDoClearApp": "清除“{app}”的数据",
+  "gwStepClearedApp": "清除了“{app}”的数据",
+  "gwAppDataCleared": "它在手机上的数据会被删除",
+  "gwAppDataClearedAgain": "它在手机上的数据会通过卸载并重新安装 {files} 来删除"
 }

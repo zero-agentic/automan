@@ -38526,3 +38526,91 @@ func JobsErrNoTemplate() string { return In(i18n.Locale()).JobsErrNoTemplate() }
 func (msgs Messages) JobsErrNoTemplate() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoTemplate", nil)
 }
+
+// RuleClearApps says "Clearing app data"
+// in the language the app shows.
+//
+// The name of the built-in rule that always asks before an agent clears an
+// app's data.
+func RuleClearApps() string { return In(i18n.Locale()).RuleClearApps() }
+
+// RuleClearApps says "Clearing app data"
+// in the language of msgs.
+//
+// The name of the built-in rule that always asks before an agent clears an
+// app's data.
+func (msgs Messages) RuleClearApps() string {
+	return Catalog.Format(msgs.locale, "ruleClearApps", nil)
+}
+
+// GwDoClearApp says "clear the data of “{app}”"
+// in the language the app shows.
+//
+// What a step tried, or an approval asks: clear this app's data, so that it
+// starts as new. Shown only in other languages; in English the gateway's
+// own words show.
+func GwDoClearApp(app string) string { return In(i18n.Locale()).GwDoClearApp(app) }
+
+// GwDoClearApp says "clear the data of “{app}”"
+// in the language of msgs.
+//
+// What a step tried, or an approval asks: clear this app's data, so that it
+// starts as new. Shown only in other languages; in English the gateway's
+// own words show.
+func (msgs Messages) GwDoClearApp(app string) string {
+	return Catalog.Format(msgs.locale, "gwDoClearApp", map[string]any{"app": app})
+}
+
+// GwStepClearedApp says "Cleared the data of “{app}”"
+// in the language the app shows.
+//
+// A step: the agent cleared this app's data. Shown only in other languages;
+// in English the gateway's own words show.
+func GwStepClearedApp(app string) string { return In(i18n.Locale()).GwStepClearedApp(app) }
+
+// GwStepClearedApp says "Cleared the data of “{app}”"
+// in the language of msgs.
+//
+// A step: the agent cleared this app's data. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwStepClearedApp(app string) string {
+	return Catalog.Format(msgs.locale, "gwStepClearedApp", map[string]any{"app": app})
+}
+
+// GwAppDataCleared says "its data on the phone is deleted"
+// in the language the app shows.
+//
+// Part of a clear approval's second line: clearing deletes the app's data
+// on the phone. Shown only in other languages; in English the gateway's own
+// words show.
+func GwAppDataCleared() string { return In(i18n.Locale()).GwAppDataCleared() }
+
+// GwAppDataCleared says "its data on the phone is deleted"
+// in the language of msgs.
+//
+// Part of a clear approval's second line: clearing deletes the app's data
+// on the phone. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwAppDataCleared() string {
+	return Catalog.Format(msgs.locale, "gwAppDataCleared", nil)
+}
+
+// GwAppDataClearedAgain says "its data on the phone is deleted by uninstalling it and installing {files} again"
+// in the language the app shows.
+//
+// Part of a clear approval's second line on a phone that cannot clear one
+// app's data: the app is uninstalled and installed again from these files.
+// Shown only in other languages; in English the gateway's own words show.
+func GwAppDataClearedAgain(files string) string {
+	return In(i18n.Locale()).GwAppDataClearedAgain(files)
+}
+
+// GwAppDataClearedAgain says "its data on the phone is deleted by uninstalling it and installing {files} again"
+// in the language of msgs.
+//
+// Part of a clear approval's second line on a phone that cannot clear one
+// app's data: the app is uninstalled and installed again from these files.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwAppDataClearedAgain(files string) string {
+	return Catalog.Format(msgs.locale, "gwAppDataClearedAgain", map[string]any{"files": files})
+}
