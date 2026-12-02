@@ -817,15 +817,7 @@ func (a *app) askAgentRow(c *mg.Context) {
 	}
 	a.readDefs()
 	s := &a.settings
-	var names []string
-	own, builtin := false, ""
-	for _, d := range a.defs.list {
-		names = append(names, d.Name)
-		own = own || !d.Builtin
-		if d.Builtin && builtin == "" {
-			builtin = d.Name
-		}
-	}
+	names, builtin, own := a.agentNames()
 	if !own && s.PilotAgent == "" {
 		return
 	}
@@ -842,6 +834,19 @@ func (a *app) askAgentRow(c *mg.Context) {
 			a.changed()
 		}
 	})
+}
+
+// agentNames are the definitions to choose from, the built-in one's name,
+// and whether the person has one of their own.
+func (a *app) agentNames() (names []string, builtin string, own bool) {
+	for _, d := range a.defs.list {
+		names = append(names, d.Name)
+		own = own || !d.Builtin
+		if d.Builtin && builtin == "" {
+			builtin = d.Name
+		}
+	}
+	return names, builtin, own
 }
 
 func (a *app) askKeyRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
@@ -1378,24 +1383,27 @@ func (a *app) askLimitRows(c *mg.Context, cfg harness.Config) {
 // limitRow is a limit chosen from choices.
 func limitRow[T comparable](c *mg.Context, key, title, desc string, last bool, choices []T, cur T, label func(T) string, set func(T)) {
 	settingRow(c, title, desc, last, func() {
-		found := false
-		for _, v := range choices {
-			found = found || v == cur
-		}
-		if !found {
-			choices = append([]T{cur}, choices...)
-		}
-		labels := make([]string, len(choices))
-		for i, v := range choices {
-			labels[i] = label(v)
-		}
-		sel := label(cur)
-		if mg.Select(c.Key(key), &sel, labels).Label(title).Changed() {
-			for i, l := range labels {
-				if l == sel {
-					set(choices[i])
-				}
-			}
+		if v, ok := limitSelect(c, key, title, choices, cur, label); ok {
+			set(v)
 		}
 	})
+}
+
+// limitSelect is a select of choices, with cur among them, and the choice
+// when the person changed it.
+func limitSelect[T comparable](c *mg.Context, key, title string, choices []T, cur T, label func(T) string) (T, bool) {
+	if !slices.Contains(choices, cur) {
+		choices = append([]T{cur}, choices...)
+	}
+	labels := make([]string, len(choices))
+	for i, v := range choices {
+		labels[i] = label(v)
+	}
+	sel := label(cur)
+	if mg.Select(c.Key(key), &sel, labels).Label(title).Changed() {
+		if i := slices.Index(labels, sel); i >= 0 {
+			return choices[i], true
+		}
+	}
+	return cur, false
 }

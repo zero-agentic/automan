@@ -13789,5 +13789,285 @@
         "example": "16"
       }
     }
+  },
+  "jobsNew": "New batch task",
+  "@jobsNew": {
+    "description": "Tasks: the header button that opens the form for a batch task, and the form's title."
+  },
+  "jobsFromTemplate": "From template…",
+  "@jobsFromTemplate": {
+    "description": "Tasks: the header button that opens the list of saved templates to start a form from."
+  },
+  "jobsSaveTemplate": "Save as template…",
+  "@jobsSaveTemplate": {
+    "description": "New batch task: the header button that keeps the form as a template."
+  },
+  "jobsTemplatesTitle": "Templates",
+  "@jobsTemplatesTitle": {
+    "description": "The title of the sheet that lists the saved batch task templates."
+  },
+  "jobsSaveTemplateTitle": "Save as template",
+  "@jobsSaveTemplateTitle": {
+    "description": "The title of the sheet that names a template before it is kept."
+  },
+  "jobsDeleteTemplate": "Delete {name}",
+  "@jobsDeleteTemplate": {
+    "description": "The accessible name of the button that deletes a template in the list of templates.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Demo App sign-in"
+      }
+    }
+  },
+  "jobsStepsTitle": "Steps",
+  "@jobsStepsTitle": {
+    "description": "New batch task: the title of the card with the steps the agent does on each row."
+  },
+  "jobsAddStep": "Add step",
+  "@jobsAddStep": {
+    "description": "New batch task: the button under the steps that adds one."
+  },
+  "jobsInsertVariable": "Insert variable",
+  "@jobsInsertVariable": {
+    "description": "New batch task: the button that lists the dataset's text columns and puts one, as {{column}}, in the step being written."
+  },
+  "jobsStepField": "Step {number}",
+  "@jobsStepField": {
+    "description": "New batch task: the accessible name of the field of a step.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "jobsStepMenu": "Step {number} menu",
+  "@jobsStepMenu": {
+    "description": "New batch task: the accessible name of the button that opens the menu of a step.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "jobsMoveUp": "Move up",
+  "@jobsMoveUp": {
+    "description": "New batch task: the step menu's item that puts the step above the one before it."
+  },
+  "jobsMoveDown": "Move down",
+  "@jobsMoveDown": {
+    "description": "New batch task: the step menu's item that puts the step below the one after it."
+  },
+  "jobsRemoveStep": "Remove step",
+  "@jobsRemoveStep": {
+    "description": "New batch task: the step menu's item that deletes the step."
+  },
+  "jobsDataTitle": "Data",
+  "@jobsDataTitle": {
+    "description": "New batch task: the title of the card where the dataset is chosen."
+  },
+  "jobsDataset": "Dataset",
+  "@jobsDataset": {
+    "description": "New batch task: the label of the select of the dataset whose rows the task runs over."
+  },
+  "jobsNoDataset": "None",
+  "@jobsNoDataset": {
+    "description": "New batch task: the dataset select's choice for no dataset, which means one row for each phone."
+  },
+  "jobsRowName": "Name",
+  "@jobsRowName": {
+    "description": "New batch task: the label of the select of the column whose value names each row in Activity, cards and notifications."
+  },
+  "jobsRowNumber": "Row N",
+  "@jobsRowNumber": {
+    "description": "New batch task: the choice of the row-name select that names a row by its number, such as Row 3."
+  },
+  "jobsMoreRows": "{count, plural, one {# more row} other {# more rows}}",
+  "@jobsMoreRows": {
+    "description": "New batch task: under the preview of the dataset, how many rows are not shown.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "17"
+      }
+    }
+  },
+  "jobsAssign": "Assign",
+  "@jobsAssign": {
+    "description": "New batch task: the label of the choice between Queue and Round robin."
+  },
+  "jobsQueue": "Queue",
+  "@jobsQueue": {
+    "description": "New batch task: assign rows as a free phone takes the next row."
+  },
+  "jobsRoundRobin": "Round robin",
+  "@jobsRoundRobin": {
+    "description": "New batch task: assign row 1 to the first phone, row 2 to the second, and so on around, for data that belongs to a phone."
+  },
+  "jobsRowsEach": "{count, plural, one {# row each} other {# rows each}}",
+  "@jobsRowsEach": {
+    "description": "New batch task: beside Round robin, how many rows each phone gets (the most, when they do not divide evenly).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "jobsRunTitle": "Run",
+  "@jobsRunTitle": {
+    "description": "New batch task: the title of the card with how the task runs: at once, retry and limits."
+  },
+  "jobsAtOnce": "At once",
+  "@jobsAtOnce": {
+    "description": "New batch task: the label of the choice between all the phones working at once and one at a time."
+  },
+  "jobsOneAtATime": "One at a time",
+  "@jobsOneAtATime": {
+    "description": "New batch task: only one phone works at a time."
+  },
+  "jobsRetry": "Retry",
+  "@jobsRetry": {
+    "description": "New batch task: the label of the choice of how many times a row that fails runs again."
+  },
+  "jobsLimitSteps": "Steps per row",
+  "@jobsLimitSteps": {
+    "description": "New batch task: the label of the select of how many steps a row may take."
+  },
+  "jobsLimitTime": "Time per row",
+  "@jobsLimitTime": {
+    "description": "New batch task: the label of the select of how long a row may take."
+  },
+  "jobsLimitCost": "Cost per row",
+  "@jobsLimitCost": {
+    "description": "New batch task: the label of the select of how much a row may cost."
+  },
+  "jobsTotal": "Total (US$)",
+  "@jobsTotal": {
+    "description": "New batch task: the label of the field of the most the whole task may cost, in US dollars."
+  },
+  "jobsSumRows": "Rows",
+  "@jobsSumRows": {
+    "description": "New batch task: the summary's label of how many rows the task has."
+  },
+  "jobsSumPerRow": "Per row",
+  "@jobsSumPerRow": {
+    "description": "New batch task: the summary's label of the limits of a row."
+  },
+  "jobsSumTotal": "Total",
+  "@jobsSumTotal": {
+    "description": "New batch task: the summary's label of the most the whole task may cost."
+  },
+  "jobsTitleField": "Title",
+  "@jobsTitleField": {
+    "description": "New batch task: the label of the field with the task's title; empty, the first step is the title."
+  },
+  "jobsErrNoSteps": "Add a step",
+  "@jobsErrNoSteps": {
+    "description": "New batch task: in red under the steps when there is none."
+  },
+  "jobsErrTooManySteps": "At most {count} steps",
+  "@jobsErrTooManySteps": {
+    "description": "New batch task: in red under the steps when there are too many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "jobsErrStepText": "A step has 1 to {count} characters",
+  "@jobsErrStepText": {
+    "description": "New batch task: in red under the steps when one is empty or too long.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2000"
+      }
+    }
+  },
+  "jobsErrTitle": "A title has at most {count} characters, on one line",
+  "@jobsErrTitle": {
+    "description": "New batch task: in red under the title when it is too long or has a line break.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "120"
+      }
+    }
+  },
+  "jobsErrNoPhones": "Choose a phone",
+  "@jobsErrNoPhones": {
+    "description": "New batch task: in red under the phones when none is chosen."
+  },
+  "jobsErrPhoneGone": "A phone is not connected",
+  "@jobsErrPhoneGone": {
+    "description": "New batch task: in red under the phones when a phone chosen is gone."
+  },
+  "jobsErrPhoneInJob": "{name} is in another batch task",
+  "@jobsErrPhoneInJob": {
+    "description": "New batch task: in red under the phones when a phone chosen already works in a running batch task.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "jobsErrLimit": "A limit is a number, 0 or more",
+  "@jobsErrLimit": {
+    "description": "New batch task: in red under the limits when the total is not a number of at least 0."
+  },
+  "jobsErrEmptyDataset": "The dataset has no rows",
+  "@jobsErrEmptyDataset": {
+    "description": "New batch task: in red under the dataset when it has no rows."
+  },
+  "jobsErrUnknownVariable": "No column “{name}”",
+  "@jobsErrUnknownVariable": {
+    "description": "New batch task: in red under the steps when a step uses a {{variable}} that is no text column of the dataset.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Email"
+      }
+    }
+  },
+  "jobsErrNameColumn": "That column is gone",
+  "@jobsErrNameColumn": {
+    "description": "New batch task: in red under the dataset when the column chosen to name rows is not in it."
+  },
+  "jobsErrNoAgent": "That agent can't do a task on a phone",
+  "@jobsErrNoAgent": {
+    "description": "New batch task: in red under the agent when its definition is not one that works on a phone."
+  },
+  "jobsErrTemplateName": "A name has 1 to {count} characters, on one line",
+  "@jobsErrTemplateName": {
+    "description": "The sheet that names a template: in red when the name is empty, too long or has a line break.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "80"
+      }
+    }
+  },
+  "jobsErrTemplateTaken": "Another template has that name",
+  "@jobsErrTemplateTaken": {
+    "description": "The sheet that names a template: in red when another template has the name."
+  },
+  "jobsErrTemplatesFull": "At most {count} templates",
+  "@jobsErrTemplatesFull": {
+    "description": "The sheet that names a template: in red when the person has the most templates already.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "50"
+      }
+    }
+  },
+  "jobsErrNoTemplate": "That template is gone",
+  "@jobsErrNoTemplate": {
+    "description": "The sheet that names a template: in red when the template to replace was deleted."
   }
 }

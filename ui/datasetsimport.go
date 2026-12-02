@@ -249,6 +249,10 @@ func (a *app) keepDataset() {
 			}
 			im.open = false
 			st.reload(store)
+			if a.nj.open {
+				a.chooseJobDataset(info.ID)
+				return
+			}
 			a.chooseDataset(info.ID)
 		})
 	}()

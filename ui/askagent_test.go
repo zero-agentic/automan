@@ -28,9 +28,15 @@ func askAgentApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 // chooseAgent opens the select Agent and picks an option.
 func chooseAgent(t *testing.T, tt *mg.Tester, option string) {
 	t.Helper()
-	sel, ok := tt.AccessByRole(mg.RolePopUpButton, locales.SettingsAskAgent())
+	chooseOption(t, tt, locales.SettingsAskAgent(), option)
+}
+
+// chooseOption opens the select labelled label and picks an option.
+func chooseOption(t *testing.T, tt *mg.Tester, label, option string) {
+	t.Helper()
+	sel, ok := tt.AccessByRole(mg.RolePopUpButton, label)
 	if !ok {
-		t.Fatalf("no select in %q", tt.Texts())
+		t.Fatalf("no select %q in %q", label, tt.Texts())
 	}
 	tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
 	tt.Frame()

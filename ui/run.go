@@ -457,6 +457,8 @@ type app struct {
 	previews   map[string]bool        // steps whose screenshot shows in a task card
 	agents     agentsState
 	ds         datasetsState     // Datasets
+	nj         jobForm           // New batch task
+	tpl        jobTemplates      // the templates' sheets
 	always     alwaysState       // Settings › Safety › Always allowed
 	apps       appsState         // Settings › Safety › Add app's apps on the phones
 	rules      rulesState        // Settings › Safety › Rules

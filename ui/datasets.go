@@ -61,6 +61,7 @@ type nameForm struct {
 	err   string
 	gen   int
 	apply func(name string) error
+	say   func(error) string // why apply failed, in words; nil is datasetError
 }
 
 // secretForm is the sheet that replaces a secret cell: a masked field that
@@ -585,24 +586,7 @@ func freeFile(dir, stem, ext string) string {
 // field and the import.
 func (a *app) datasetSheets(c *mg.Context) {
 	st := &a.ds
-	if f := &st.name; f.open {
-		key := fmt.Sprintf("ds-name-%d", f.gen)
-		sheet(c.Key("ds-name"), &f.open, func() {
-			mg.Text(c, f.title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Column(c).Width(420).Children(func() {
-				field(c, f.label, func() {
-					in := mg.TextInput(c.Key(key), &f.value).Label(f.label).AutoFocus()
-					if in.Submitted() {
-						a.saveName()
-					}
-				})
-			})
-			redText(c, f.err)
-			if sheetActions(c, &f.open, locales.SettingsSave(), false) {
-				a.saveName()
-			}
-		})
-	}
+	a.nameSheet(c, "ds-name", &st.name)
 	if f := &st.secret; !f.open {
 		f.value = "" // a value typed and not kept does not stay
 	} else if f.col >= len(st.table.Columns) {
@@ -629,14 +613,37 @@ func (a *app) datasetSheets(c *mg.Context) {
 	a.datasetImportSheet(c)
 }
 
-// saveName gives the name the form holds to what it names.
-func (a *app) saveName() {
-	f := &a.ds.name
-	if err := f.apply(f.value); err != nil {
-		f.err = datasetError(err)
+// nameSheet is the sheet of a nameForm: its field, why the name was
+// refused, and Save.
+func (a *app) nameSheet(c *mg.Context, key string, f *nameForm) {
+	if !f.open {
 		return
 	}
-	f.open = false
+	save := func() {
+		if err := f.apply(f.value); err != nil {
+			say := f.say
+			if say == nil {
+				say = datasetError
+			}
+			f.err = say(err)
+			return
+		}
+		f.open = false
+	}
+	sheet(c.Key(key), &f.open, func() {
+		mg.Text(c, f.title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
+		mg.Column(c).Width(420).Children(func() {
+			field(c, f.label, func() {
+				if mg.TextInput(c.Key(fmt.Sprintf("%s-%d", key, f.gen)), &f.value).Label(f.label).AutoFocus().Submitted() {
+					save()
+				}
+			})
+		})
+		redText(c, f.err)
+		if sheetActions(c, &f.open, locales.SettingsSave(), false) {
+			save()
+		}
+	})
 }
 
 // saveSecret replaces the secret cell the form names; the sheet closes when

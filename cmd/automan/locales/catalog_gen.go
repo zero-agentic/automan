@@ -37736,3 +37736,793 @@ func DatasetsErrTooBig(size int) string { return In(i18n.Locale()).DatasetsErrTo
 func (msgs Messages) DatasetsErrTooBig(size int) string {
 	return Catalog.Format(msgs.locale, "datasetsErrTooBig", map[string]any{"size": size})
 }
+
+// JobsNew says "New batch task"
+// in the language the app shows.
+//
+// Tasks: the header button that opens the form for a batch task, and the
+// form's title.
+func JobsNew() string { return In(i18n.Locale()).JobsNew() }
+
+// JobsNew says "New batch task"
+// in the language of msgs.
+//
+// Tasks: the header button that opens the form for a batch task, and the
+// form's title.
+func (msgs Messages) JobsNew() string {
+	return Catalog.Format(msgs.locale, "jobsNew", nil)
+}
+
+// JobsFromTemplate says "From template…"
+// in the language the app shows.
+//
+// Tasks: the header button that opens the list of saved templates to start
+// a form from.
+func JobsFromTemplate() string { return In(i18n.Locale()).JobsFromTemplate() }
+
+// JobsFromTemplate says "From template…"
+// in the language of msgs.
+//
+// Tasks: the header button that opens the list of saved templates to start
+// a form from.
+func (msgs Messages) JobsFromTemplate() string {
+	return Catalog.Format(msgs.locale, "jobsFromTemplate", nil)
+}
+
+// JobsSaveTemplate says "Save as template…"
+// in the language the app shows.
+//
+// New batch task: the header button that keeps the form as a template.
+func JobsSaveTemplate() string { return In(i18n.Locale()).JobsSaveTemplate() }
+
+// JobsSaveTemplate says "Save as template…"
+// in the language of msgs.
+//
+// New batch task: the header button that keeps the form as a template.
+func (msgs Messages) JobsSaveTemplate() string {
+	return Catalog.Format(msgs.locale, "jobsSaveTemplate", nil)
+}
+
+// JobsTemplatesTitle says "Templates"
+// in the language the app shows.
+//
+// The title of the sheet that lists the saved batch task templates.
+func JobsTemplatesTitle() string { return In(i18n.Locale()).JobsTemplatesTitle() }
+
+// JobsTemplatesTitle says "Templates"
+// in the language of msgs.
+//
+// The title of the sheet that lists the saved batch task templates.
+func (msgs Messages) JobsTemplatesTitle() string {
+	return Catalog.Format(msgs.locale, "jobsTemplatesTitle", nil)
+}
+
+// JobsSaveTemplateTitle says "Save as template"
+// in the language the app shows.
+//
+// The title of the sheet that names a template before it is kept.
+func JobsSaveTemplateTitle() string { return In(i18n.Locale()).JobsSaveTemplateTitle() }
+
+// JobsSaveTemplateTitle says "Save as template"
+// in the language of msgs.
+//
+// The title of the sheet that names a template before it is kept.
+func (msgs Messages) JobsSaveTemplateTitle() string {
+	return Catalog.Format(msgs.locale, "jobsSaveTemplateTitle", nil)
+}
+
+// JobsDeleteTemplate says "Delete {name}"
+// in the language the app shows.
+//
+// The accessible name of the button that deletes a template in the list of
+// templates.
+func JobsDeleteTemplate(name string) string { return In(i18n.Locale()).JobsDeleteTemplate(name) }
+
+// JobsDeleteTemplate says "Delete {name}"
+// in the language of msgs.
+//
+// The accessible name of the button that deletes a template in the list of
+// templates.
+func (msgs Messages) JobsDeleteTemplate(name string) string {
+	return Catalog.Format(msgs.locale, "jobsDeleteTemplate", map[string]any{"name": name})
+}
+
+// JobsStepsTitle says "Steps"
+// in the language the app shows.
+//
+// New batch task: the title of the card with the steps the agent does on
+// each row.
+func JobsStepsTitle() string { return In(i18n.Locale()).JobsStepsTitle() }
+
+// JobsStepsTitle says "Steps"
+// in the language of msgs.
+//
+// New batch task: the title of the card with the steps the agent does on
+// each row.
+func (msgs Messages) JobsStepsTitle() string {
+	return Catalog.Format(msgs.locale, "jobsStepsTitle", nil)
+}
+
+// JobsAddStep says "Add step"
+// in the language the app shows.
+//
+// New batch task: the button under the steps that adds one.
+func JobsAddStep() string { return In(i18n.Locale()).JobsAddStep() }
+
+// JobsAddStep says "Add step"
+// in the language of msgs.
+//
+// New batch task: the button under the steps that adds one.
+func (msgs Messages) JobsAddStep() string {
+	return Catalog.Format(msgs.locale, "jobsAddStep", nil)
+}
+
+// JobsInsertVariable says "Insert variable"
+// in the language the app shows.
+//
+// New batch task: the button that lists the dataset's text columns and puts
+// one, as {{column}}, in the step being written.
+func JobsInsertVariable() string { return In(i18n.Locale()).JobsInsertVariable() }
+
+// JobsInsertVariable says "Insert variable"
+// in the language of msgs.
+//
+// New batch task: the button that lists the dataset's text columns and puts
+// one, as {{column}}, in the step being written.
+func (msgs Messages) JobsInsertVariable() string {
+	return Catalog.Format(msgs.locale, "jobsInsertVariable", nil)
+}
+
+// JobsStepField says "Step {number}"
+// in the language the app shows.
+//
+// New batch task: the accessible name of the field of a step.
+func JobsStepField(number int) string { return In(i18n.Locale()).JobsStepField(number) }
+
+// JobsStepField says "Step {number}"
+// in the language of msgs.
+//
+// New batch task: the accessible name of the field of a step.
+func (msgs Messages) JobsStepField(number int) string {
+	return Catalog.Format(msgs.locale, "jobsStepField", map[string]any{"number": number})
+}
+
+// JobsStepMenu says "Step {number} menu"
+// in the language the app shows.
+//
+// New batch task: the accessible name of the button that opens the menu of
+// a step.
+func JobsStepMenu(number int) string { return In(i18n.Locale()).JobsStepMenu(number) }
+
+// JobsStepMenu says "Step {number} menu"
+// in the language of msgs.
+//
+// New batch task: the accessible name of the button that opens the menu of
+// a step.
+func (msgs Messages) JobsStepMenu(number int) string {
+	return Catalog.Format(msgs.locale, "jobsStepMenu", map[string]any{"number": number})
+}
+
+// JobsMoveUp says "Move up"
+// in the language the app shows.
+//
+// New batch task: the step menu's item that puts the step above the one
+// before it.
+func JobsMoveUp() string { return In(i18n.Locale()).JobsMoveUp() }
+
+// JobsMoveUp says "Move up"
+// in the language of msgs.
+//
+// New batch task: the step menu's item that puts the step above the one
+// before it.
+func (msgs Messages) JobsMoveUp() string {
+	return Catalog.Format(msgs.locale, "jobsMoveUp", nil)
+}
+
+// JobsMoveDown says "Move down"
+// in the language the app shows.
+//
+// New batch task: the step menu's item that puts the step below the one
+// after it.
+func JobsMoveDown() string { return In(i18n.Locale()).JobsMoveDown() }
+
+// JobsMoveDown says "Move down"
+// in the language of msgs.
+//
+// New batch task: the step menu's item that puts the step below the one
+// after it.
+func (msgs Messages) JobsMoveDown() string {
+	return Catalog.Format(msgs.locale, "jobsMoveDown", nil)
+}
+
+// JobsRemoveStep says "Remove step"
+// in the language the app shows.
+//
+// New batch task: the step menu's item that deletes the step.
+func JobsRemoveStep() string { return In(i18n.Locale()).JobsRemoveStep() }
+
+// JobsRemoveStep says "Remove step"
+// in the language of msgs.
+//
+// New batch task: the step menu's item that deletes the step.
+func (msgs Messages) JobsRemoveStep() string {
+	return Catalog.Format(msgs.locale, "jobsRemoveStep", nil)
+}
+
+// JobsDataTitle says "Data"
+// in the language the app shows.
+//
+// New batch task: the title of the card where the dataset is chosen.
+func JobsDataTitle() string { return In(i18n.Locale()).JobsDataTitle() }
+
+// JobsDataTitle says "Data"
+// in the language of msgs.
+//
+// New batch task: the title of the card where the dataset is chosen.
+func (msgs Messages) JobsDataTitle() string {
+	return Catalog.Format(msgs.locale, "jobsDataTitle", nil)
+}
+
+// JobsDataset says "Dataset"
+// in the language the app shows.
+//
+// New batch task: the label of the select of the dataset whose rows the
+// task runs over.
+func JobsDataset() string { return In(i18n.Locale()).JobsDataset() }
+
+// JobsDataset says "Dataset"
+// in the language of msgs.
+//
+// New batch task: the label of the select of the dataset whose rows the
+// task runs over.
+func (msgs Messages) JobsDataset() string {
+	return Catalog.Format(msgs.locale, "jobsDataset", nil)
+}
+
+// JobsNoDataset says "None"
+// in the language the app shows.
+//
+// New batch task: the dataset select's choice for no dataset, which means
+// one row for each phone.
+func JobsNoDataset() string { return In(i18n.Locale()).JobsNoDataset() }
+
+// JobsNoDataset says "None"
+// in the language of msgs.
+//
+// New batch task: the dataset select's choice for no dataset, which means
+// one row for each phone.
+func (msgs Messages) JobsNoDataset() string {
+	return Catalog.Format(msgs.locale, "jobsNoDataset", nil)
+}
+
+// JobsRowName says "Name"
+// in the language the app shows.
+//
+// New batch task: the label of the select of the column whose value names
+// each row in Activity, cards and notifications.
+func JobsRowName() string { return In(i18n.Locale()).JobsRowName() }
+
+// JobsRowName says "Name"
+// in the language of msgs.
+//
+// New batch task: the label of the select of the column whose value names
+// each row in Activity, cards and notifications.
+func (msgs Messages) JobsRowName() string {
+	return Catalog.Format(msgs.locale, "jobsRowName", nil)
+}
+
+// JobsRowNumber says "Row N"
+// in the language the app shows.
+//
+// New batch task: the choice of the row-name select that names a row by its
+// number, such as Row 3.
+func JobsRowNumber() string { return In(i18n.Locale()).JobsRowNumber() }
+
+// JobsRowNumber says "Row N"
+// in the language of msgs.
+//
+// New batch task: the choice of the row-name select that names a row by its
+// number, such as Row 3.
+func (msgs Messages) JobsRowNumber() string {
+	return Catalog.Format(msgs.locale, "jobsRowNumber", nil)
+}
+
+// JobsMoreRows says "{count, plural, one {# more row} other {# more rows}}"
+// in the language the app shows.
+//
+// New batch task: under the preview of the dataset, how many rows are not
+// shown.
+func JobsMoreRows(count int) string { return In(i18n.Locale()).JobsMoreRows(count) }
+
+// JobsMoreRows says "{count, plural, one {# more row} other {# more rows}}"
+// in the language of msgs.
+//
+// New batch task: under the preview of the dataset, how many rows are not
+// shown.
+func (msgs Messages) JobsMoreRows(count int) string {
+	return Catalog.Format(msgs.locale, "jobsMoreRows", map[string]any{"count": count})
+}
+
+// JobsAssign says "Assign"
+// in the language the app shows.
+//
+// New batch task: the label of the choice between Queue and Round robin.
+func JobsAssign() string { return In(i18n.Locale()).JobsAssign() }
+
+// JobsAssign says "Assign"
+// in the language of msgs.
+//
+// New batch task: the label of the choice between Queue and Round robin.
+func (msgs Messages) JobsAssign() string {
+	return Catalog.Format(msgs.locale, "jobsAssign", nil)
+}
+
+// JobsQueue says "Queue"
+// in the language the app shows.
+//
+// New batch task: assign rows as a free phone takes the next row.
+func JobsQueue() string { return In(i18n.Locale()).JobsQueue() }
+
+// JobsQueue says "Queue"
+// in the language of msgs.
+//
+// New batch task: assign rows as a free phone takes the next row.
+func (msgs Messages) JobsQueue() string {
+	return Catalog.Format(msgs.locale, "jobsQueue", nil)
+}
+
+// JobsRoundRobin says "Round robin"
+// in the language the app shows.
+//
+// New batch task: assign row 1 to the first phone, row 2 to the second, and
+// so on around, for data that belongs to a phone.
+func JobsRoundRobin() string { return In(i18n.Locale()).JobsRoundRobin() }
+
+// JobsRoundRobin says "Round robin"
+// in the language of msgs.
+//
+// New batch task: assign row 1 to the first phone, row 2 to the second, and
+// so on around, for data that belongs to a phone.
+func (msgs Messages) JobsRoundRobin() string {
+	return Catalog.Format(msgs.locale, "jobsRoundRobin", nil)
+}
+
+// JobsRowsEach says "{count, plural, one {# row each} other {# rows each}}"
+// in the language the app shows.
+//
+// New batch task: beside Round robin, how many rows each phone gets (the
+// most, when they do not divide evenly).
+func JobsRowsEach(count int) string { return In(i18n.Locale()).JobsRowsEach(count) }
+
+// JobsRowsEach says "{count, plural, one {# row each} other {# rows each}}"
+// in the language of msgs.
+//
+// New batch task: beside Round robin, how many rows each phone gets (the
+// most, when they do not divide evenly).
+func (msgs Messages) JobsRowsEach(count int) string {
+	return Catalog.Format(msgs.locale, "jobsRowsEach", map[string]any{"count": count})
+}
+
+// JobsRunTitle says "Run"
+// in the language the app shows.
+//
+// New batch task: the title of the card with how the task runs: at once,
+// retry and limits.
+func JobsRunTitle() string { return In(i18n.Locale()).JobsRunTitle() }
+
+// JobsRunTitle says "Run"
+// in the language of msgs.
+//
+// New batch task: the title of the card with how the task runs: at once,
+// retry and limits.
+func (msgs Messages) JobsRunTitle() string {
+	return Catalog.Format(msgs.locale, "jobsRunTitle", nil)
+}
+
+// JobsAtOnce says "At once"
+// in the language the app shows.
+//
+// New batch task: the label of the choice between all the phones working at
+// once and one at a time.
+func JobsAtOnce() string { return In(i18n.Locale()).JobsAtOnce() }
+
+// JobsAtOnce says "At once"
+// in the language of msgs.
+//
+// New batch task: the label of the choice between all the phones working at
+// once and one at a time.
+func (msgs Messages) JobsAtOnce() string {
+	return Catalog.Format(msgs.locale, "jobsAtOnce", nil)
+}
+
+// JobsOneAtATime says "One at a time"
+// in the language the app shows.
+//
+// New batch task: only one phone works at a time.
+func JobsOneAtATime() string { return In(i18n.Locale()).JobsOneAtATime() }
+
+// JobsOneAtATime says "One at a time"
+// in the language of msgs.
+//
+// New batch task: only one phone works at a time.
+func (msgs Messages) JobsOneAtATime() string {
+	return Catalog.Format(msgs.locale, "jobsOneAtATime", nil)
+}
+
+// JobsRetry says "Retry"
+// in the language the app shows.
+//
+// New batch task: the label of the choice of how many times a row that
+// fails runs again.
+func JobsRetry() string { return In(i18n.Locale()).JobsRetry() }
+
+// JobsRetry says "Retry"
+// in the language of msgs.
+//
+// New batch task: the label of the choice of how many times a row that
+// fails runs again.
+func (msgs Messages) JobsRetry() string {
+	return Catalog.Format(msgs.locale, "jobsRetry", nil)
+}
+
+// JobsLimitSteps says "Steps per row"
+// in the language the app shows.
+//
+// New batch task: the label of the select of how many steps a row may take.
+func JobsLimitSteps() string { return In(i18n.Locale()).JobsLimitSteps() }
+
+// JobsLimitSteps says "Steps per row"
+// in the language of msgs.
+//
+// New batch task: the label of the select of how many steps a row may take.
+func (msgs Messages) JobsLimitSteps() string {
+	return Catalog.Format(msgs.locale, "jobsLimitSteps", nil)
+}
+
+// JobsLimitTime says "Time per row"
+// in the language the app shows.
+//
+// New batch task: the label of the select of how long a row may take.
+func JobsLimitTime() string { return In(i18n.Locale()).JobsLimitTime() }
+
+// JobsLimitTime says "Time per row"
+// in the language of msgs.
+//
+// New batch task: the label of the select of how long a row may take.
+func (msgs Messages) JobsLimitTime() string {
+	return Catalog.Format(msgs.locale, "jobsLimitTime", nil)
+}
+
+// JobsLimitCost says "Cost per row"
+// in the language the app shows.
+//
+// New batch task: the label of the select of how much a row may cost.
+func JobsLimitCost() string { return In(i18n.Locale()).JobsLimitCost() }
+
+// JobsLimitCost says "Cost per row"
+// in the language of msgs.
+//
+// New batch task: the label of the select of how much a row may cost.
+func (msgs Messages) JobsLimitCost() string {
+	return Catalog.Format(msgs.locale, "jobsLimitCost", nil)
+}
+
+// JobsTotal says "Total (US$)"
+// in the language the app shows.
+//
+// New batch task: the label of the field of the most the whole task may
+// cost, in US dollars.
+func JobsTotal() string { return In(i18n.Locale()).JobsTotal() }
+
+// JobsTotal says "Total (US$)"
+// in the language of msgs.
+//
+// New batch task: the label of the field of the most the whole task may
+// cost, in US dollars.
+func (msgs Messages) JobsTotal() string {
+	return Catalog.Format(msgs.locale, "jobsTotal", nil)
+}
+
+// JobsSumRows says "Rows"
+// in the language the app shows.
+//
+// New batch task: the summary's label of how many rows the task has.
+func JobsSumRows() string { return In(i18n.Locale()).JobsSumRows() }
+
+// JobsSumRows says "Rows"
+// in the language of msgs.
+//
+// New batch task: the summary's label of how many rows the task has.
+func (msgs Messages) JobsSumRows() string {
+	return Catalog.Format(msgs.locale, "jobsSumRows", nil)
+}
+
+// JobsSumPerRow says "Per row"
+// in the language the app shows.
+//
+// New batch task: the summary's label of the limits of a row.
+func JobsSumPerRow() string { return In(i18n.Locale()).JobsSumPerRow() }
+
+// JobsSumPerRow says "Per row"
+// in the language of msgs.
+//
+// New batch task: the summary's label of the limits of a row.
+func (msgs Messages) JobsSumPerRow() string {
+	return Catalog.Format(msgs.locale, "jobsSumPerRow", nil)
+}
+
+// JobsSumTotal says "Total"
+// in the language the app shows.
+//
+// New batch task: the summary's label of the most the whole task may cost.
+func JobsSumTotal() string { return In(i18n.Locale()).JobsSumTotal() }
+
+// JobsSumTotal says "Total"
+// in the language of msgs.
+//
+// New batch task: the summary's label of the most the whole task may cost.
+func (msgs Messages) JobsSumTotal() string {
+	return Catalog.Format(msgs.locale, "jobsSumTotal", nil)
+}
+
+// JobsTitleField says "Title"
+// in the language the app shows.
+//
+// New batch task: the label of the field with the task's title; empty, the
+// first step is the title.
+func JobsTitleField() string { return In(i18n.Locale()).JobsTitleField() }
+
+// JobsTitleField says "Title"
+// in the language of msgs.
+//
+// New batch task: the label of the field with the task's title; empty, the
+// first step is the title.
+func (msgs Messages) JobsTitleField() string {
+	return Catalog.Format(msgs.locale, "jobsTitleField", nil)
+}
+
+// JobsErrNoSteps says "Add a step"
+// in the language the app shows.
+//
+// New batch task: in red under the steps when there is none.
+func JobsErrNoSteps() string { return In(i18n.Locale()).JobsErrNoSteps() }
+
+// JobsErrNoSteps says "Add a step"
+// in the language of msgs.
+//
+// New batch task: in red under the steps when there is none.
+func (msgs Messages) JobsErrNoSteps() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoSteps", nil)
+}
+
+// JobsErrTooManySteps says "At most {count} steps"
+// in the language the app shows.
+//
+// New batch task: in red under the steps when there are too many.
+func JobsErrTooManySteps(count int) string { return In(i18n.Locale()).JobsErrTooManySteps(count) }
+
+// JobsErrTooManySteps says "At most {count} steps"
+// in the language of msgs.
+//
+// New batch task: in red under the steps when there are too many.
+func (msgs Messages) JobsErrTooManySteps(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrTooManySteps", map[string]any{"count": count})
+}
+
+// JobsErrStepText says "A step has 1 to {count} characters"
+// in the language the app shows.
+//
+// New batch task: in red under the steps when one is empty or too long.
+func JobsErrStepText(count int) string { return In(i18n.Locale()).JobsErrStepText(count) }
+
+// JobsErrStepText says "A step has 1 to {count} characters"
+// in the language of msgs.
+//
+// New batch task: in red under the steps when one is empty or too long.
+func (msgs Messages) JobsErrStepText(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrStepText", map[string]any{"count": count})
+}
+
+// JobsErrTitle says "A title has at most {count} characters, on one line"
+// in the language the app shows.
+//
+// New batch task: in red under the title when it is too long or has a line
+// break.
+func JobsErrTitle(count int) string { return In(i18n.Locale()).JobsErrTitle(count) }
+
+// JobsErrTitle says "A title has at most {count} characters, on one line"
+// in the language of msgs.
+//
+// New batch task: in red under the title when it is too long or has a line
+// break.
+func (msgs Messages) JobsErrTitle(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrTitle", map[string]any{"count": count})
+}
+
+// JobsErrNoPhones says "Choose a phone"
+// in the language the app shows.
+//
+// New batch task: in red under the phones when none is chosen.
+func JobsErrNoPhones() string { return In(i18n.Locale()).JobsErrNoPhones() }
+
+// JobsErrNoPhones says "Choose a phone"
+// in the language of msgs.
+//
+// New batch task: in red under the phones when none is chosen.
+func (msgs Messages) JobsErrNoPhones() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoPhones", nil)
+}
+
+// JobsErrPhoneGone says "A phone is not connected"
+// in the language the app shows.
+//
+// New batch task: in red under the phones when a phone chosen is gone.
+func JobsErrPhoneGone() string { return In(i18n.Locale()).JobsErrPhoneGone() }
+
+// JobsErrPhoneGone says "A phone is not connected"
+// in the language of msgs.
+//
+// New batch task: in red under the phones when a phone chosen is gone.
+func (msgs Messages) JobsErrPhoneGone() string {
+	return Catalog.Format(msgs.locale, "jobsErrPhoneGone", nil)
+}
+
+// JobsErrPhoneInJob says "{name} is in another batch task"
+// in the language the app shows.
+//
+// New batch task: in red under the phones when a phone chosen already works
+// in a running batch task.
+func JobsErrPhoneInJob(name string) string { return In(i18n.Locale()).JobsErrPhoneInJob(name) }
+
+// JobsErrPhoneInJob says "{name} is in another batch task"
+// in the language of msgs.
+//
+// New batch task: in red under the phones when a phone chosen already works
+// in a running batch task.
+func (msgs Messages) JobsErrPhoneInJob(name string) string {
+	return Catalog.Format(msgs.locale, "jobsErrPhoneInJob", map[string]any{"name": name})
+}
+
+// JobsErrLimit says "A limit is a number, 0 or more"
+// in the language the app shows.
+//
+// New batch task: in red under the limits when the total is not a number of
+// at least 0.
+func JobsErrLimit() string { return In(i18n.Locale()).JobsErrLimit() }
+
+// JobsErrLimit says "A limit is a number, 0 or more"
+// in the language of msgs.
+//
+// New batch task: in red under the limits when the total is not a number of
+// at least 0.
+func (msgs Messages) JobsErrLimit() string {
+	return Catalog.Format(msgs.locale, "jobsErrLimit", nil)
+}
+
+// JobsErrEmptyDataset says "The dataset has no rows"
+// in the language the app shows.
+//
+// New batch task: in red under the dataset when it has no rows.
+func JobsErrEmptyDataset() string { return In(i18n.Locale()).JobsErrEmptyDataset() }
+
+// JobsErrEmptyDataset says "The dataset has no rows"
+// in the language of msgs.
+//
+// New batch task: in red under the dataset when it has no rows.
+func (msgs Messages) JobsErrEmptyDataset() string {
+	return Catalog.Format(msgs.locale, "jobsErrEmptyDataset", nil)
+}
+
+// JobsErrUnknownVariable says "No column “{name}”"
+// in the language the app shows.
+//
+// New batch task: in red under the steps when a step uses a {{variable}}
+// that is no text column of the dataset.
+func JobsErrUnknownVariable(name string) string {
+	return In(i18n.Locale()).JobsErrUnknownVariable(name)
+}
+
+// JobsErrUnknownVariable says "No column “{name}”"
+// in the language of msgs.
+//
+// New batch task: in red under the steps when a step uses a {{variable}}
+// that is no text column of the dataset.
+func (msgs Messages) JobsErrUnknownVariable(name string) string {
+	return Catalog.Format(msgs.locale, "jobsErrUnknownVariable", map[string]any{"name": name})
+}
+
+// JobsErrNameColumn says "That column is gone"
+// in the language the app shows.
+//
+// New batch task: in red under the dataset when the column chosen to name
+// rows is not in it.
+func JobsErrNameColumn() string { return In(i18n.Locale()).JobsErrNameColumn() }
+
+// JobsErrNameColumn says "That column is gone"
+// in the language of msgs.
+//
+// New batch task: in red under the dataset when the column chosen to name
+// rows is not in it.
+func (msgs Messages) JobsErrNameColumn() string {
+	return Catalog.Format(msgs.locale, "jobsErrNameColumn", nil)
+}
+
+// JobsErrNoAgent says "That agent can't do a task on a phone"
+// in the language the app shows.
+//
+// New batch task: in red under the agent when its definition is not one
+// that works on a phone.
+func JobsErrNoAgent() string { return In(i18n.Locale()).JobsErrNoAgent() }
+
+// JobsErrNoAgent says "That agent can't do a task on a phone"
+// in the language of msgs.
+//
+// New batch task: in red under the agent when its definition is not one
+// that works on a phone.
+func (msgs Messages) JobsErrNoAgent() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoAgent", nil)
+}
+
+// JobsErrTemplateName says "A name has 1 to {count} characters, on one line"
+// in the language the app shows.
+//
+// The sheet that names a template: in red when the name is empty, too long
+// or has a line break.
+func JobsErrTemplateName(count int) string { return In(i18n.Locale()).JobsErrTemplateName(count) }
+
+// JobsErrTemplateName says "A name has 1 to {count} characters, on one line"
+// in the language of msgs.
+//
+// The sheet that names a template: in red when the name is empty, too long
+// or has a line break.
+func (msgs Messages) JobsErrTemplateName(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrTemplateName", map[string]any{"count": count})
+}
+
+// JobsErrTemplateTaken says "Another template has that name"
+// in the language the app shows.
+//
+// The sheet that names a template: in red when another template has the
+// name.
+func JobsErrTemplateTaken() string { return In(i18n.Locale()).JobsErrTemplateTaken() }
+
+// JobsErrTemplateTaken says "Another template has that name"
+// in the language of msgs.
+//
+// The sheet that names a template: in red when another template has the
+// name.
+func (msgs Messages) JobsErrTemplateTaken() string {
+	return Catalog.Format(msgs.locale, "jobsErrTemplateTaken", nil)
+}
+
+// JobsErrTemplatesFull says "At most {count} templates"
+// in the language the app shows.
+//
+// The sheet that names a template: in red when the person has the most
+// templates already.
+func JobsErrTemplatesFull(count int) string { return In(i18n.Locale()).JobsErrTemplatesFull(count) }
+
+// JobsErrTemplatesFull says "At most {count} templates"
+// in the language of msgs.
+//
+// The sheet that names a template: in red when the person has the most
+// templates already.
+func (msgs Messages) JobsErrTemplatesFull(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrTemplatesFull", map[string]any{"count": count})
+}
+
+// JobsErrNoTemplate says "That template is gone"
+// in the language the app shows.
+//
+// The sheet that names a template: in red when the template to replace was
+// deleted.
+func JobsErrNoTemplate() string { return In(i18n.Locale()).JobsErrNoTemplate() }
+
+// JobsErrNoTemplate says "That template is gone"
+// in the language of msgs.
+//
+// The sheet that names a template: in red when the template to replace was
+// deleted.
+func (msgs Messages) JobsErrNoTemplate() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoTemplate", nil)
+}
