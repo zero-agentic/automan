@@ -348,8 +348,12 @@ func (sr *secretRig) sources(t *testing.T, transcripts string, jobs ...Job) leak
 // the table, and returns what it looked at.
 func (sr *secretRig) noLeaks(t *testing.T, src leakSources) []artifact {
 	t.Helper()
-	arts, err := src.artifacts()
-	if err != nil {
+	// The runner may still be writing a file once the job has ended, and
+	// Windows opens none while it is written or replaced: read again until
+	// every file reads.
+	var arts []artifact
+	var err error
+	if !poll(t, "every file reads", func() bool { arts, err = src.artifacts(); return err == nil }) {
 		t.Fatal(err)
 	}
 	if got := leaks(arts, sr.accounts.values(), sr.accounts.label); len(got) != 0 {

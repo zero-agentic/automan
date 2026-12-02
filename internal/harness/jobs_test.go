@@ -552,9 +552,12 @@ func TestSweepKeepsAJobThatRuns(t *testing.T) {
 		touch(t, (jobStore{rig.jobs}).path(e.ID), old)
 	}
 	rig.r.sweep(context.Background())
-	if _, ok := rig.r.Job(id); !ok || len((jobStore{rig.jobs}).list()) != 1 {
-		t.Error("the sweep deleted a job that runs")
+	if _, ok := rig.r.Job(id); !ok {
+		t.Fatal("the sweep deleted a job that runs")
 	}
+	// The running job writes its file meanwhile; on Windows a read that
+	// meets the write fails.
+	eventually(t, "the job's file stays", func() bool { return len((jobStore{rig.jobs}).list()) == 1 })
 }
 
 func mustJob(t *testing.T, rig *jobRig, id string) Job {
