@@ -95,7 +95,7 @@ func TestSkillImportShowsBeforeKeeping(t *testing.T) {
 	if err := tt.Click(locales.SettingsSkillsKeep()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	ta.frameUntil(t, tt, "the sheet to close", func() bool { return !ta.skills.imp.open })
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Name != "demo-app-sign-in" || list[0].Body != strings.TrimSpace(body) || len(list[0].Files) != 1 {
 		t.Fatalf("kept %+v", list)
@@ -121,6 +121,7 @@ func TestSkillImportReplacesOnClash(t *testing.T) {
 	if err := tt.Click(locales.SettingsSkillsReplace()); err != nil {
 		t.Fatal(err)
 	}
+	ta.frameUntil(t, tt, "the sheet to close", func() bool { return !ta.skills.imp.open })
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Description != "New" || list[0].Body != "new body" || len(list[0].Files) != 1 {
 		t.Fatalf("after Replace: %+v", list)
@@ -146,34 +147,26 @@ func TestSkillImportRefused(t *testing.T) {
 // good one is kept, with an app on the platforms it was on.
 func TestSkillForm(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabSkills)
-	if err := tt.Click(locales.SettingsSkillsNew()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f := &ta.skills.form
-	f.name, f.desc, f.body = "Bad Name", "Order lunch", "# Lunch\n"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Couldn't save it: ") || !f.open {
+	press(t, tt, locales.SettingsSkillsNew())
+	typeIn(t, tt, locales.SettingsName(), "Bad Name")
+	typeIn(t, tt, locales.SettingsDescription(), "Order lunch")
+	typeIn(t, tt, locales.SettingsSkillsText(), "# Lunch\n")
+	press(t, tt, locales.SettingsSave())
+	if !hasText(tt, "Couldn't save it: name \"Bad Name\"") || !ta.skills.form.open {
 		t.Fatalf("no refusal in %q", tt.Texts())
 	}
 	if list, problems := fp.skills.List(); len(list)+len(problems) != 0 {
 		t.Fatalf("written: %v %v", list, problems)
 	}
 
-	f.name, f.apps = "order-lunch", "com.dinely.app"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	typeIn(t, tt, locales.SettingsName(), "order-lunch")
+	typeIn(t, tt, locales.SettingsAgentsApps(), "com.dinely.app")
+	press(t, tt, locales.SettingsSave())
 	list, _ := fp.skills.List()
-	if f.open || len(list) != 1 || list[0].Name != "order-lunch" || list[0].Description != "Order lunch" ||
+	if ta.skills.form.open || len(list) != 1 || list[0].Name != "order-lunch" || list[0].Description != "Order lunch" ||
+		list[0].Body != "# Lunch" ||
 		!slices.Equal(list[0].Android, []string{"com.dinely.app"}) || !slices.Equal(list[0].IOS, []string{"com.dinely.app"}) {
-		t.Fatalf("open %v, skills %+v", f.open, list)
+		t.Fatalf("open %v, skills %+v", ta.skills.form.open, list)
 	}
 }
 
@@ -186,19 +179,13 @@ func TestSkillEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	reread(ta, tt)
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f := &ta.skills.form
-	if f.old != "demo" || f.apps != "com.a, com.i" || f.body != "body" {
+	press(t, tt, locales.SettingsEdit())
+	if f := ta.skills.form; f.old != "demo" || f.apps != "com.a, com.i" || f.body != "body" {
 		t.Fatalf("the form opened with %+v", f)
 	}
-	f.name, f.apps = "demo-two", "com.a com.i, com.n"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
+	typeIn(t, tt, locales.SettingsName(), "demo-two")
+	typeIn(t, tt, locales.SettingsAgentsApps(), "com.a com.i, com.n")
+	press(t, tt, locales.SettingsSave())
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Name != "demo-two" ||
 		!slices.Equal(list[0].Android, []string{"com.a", "com.n"}) || !slices.Equal(list[0].IOS, []string{"com.i", "com.n"}) {
@@ -206,65 +193,29 @@ func TestSkillEdit(t *testing.T) {
 	}
 }
 
-// Delete asks first; Escape leaves the skill; Delete in the dialog removes it.
-func TestSkillDeleteAsks(t *testing.T) {
+// A refused folder shows its reason; a switch file that cannot be read fails
+// closed, shows as a problem with nothing to delete, and a switch mends it.
+func TestSkillProblems(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabSkills)
-	writeSkill(t, fp, "demo", "Demo", "body\n")
+	writeSkill(t, fp, "alpha", "A", "a\n")
+	writeSkill(t, fp, "beta", "B", "b\n")
+	writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
+	writeFile(t, filepath.Join(fp.skillsDir, harness.OffFile), "{")
 	reread(ta, tt)
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
+	if !hasText(tt, "Not loaded: name \"Bad Name\"") || !hasText(tt, "Not loaded: not a JSON list of names") {
+		t.Fatalf("no reasons in %q", tt.Texts())
 	}
-	tt.Frame()
-	if !hasText(tt, locales.SettingsDeleteTitle("demo")) {
-		t.Fatalf("no question in %q", tt.Texts())
+	if got := fp.skills.Snapshot().List(); len(got) != 0 {
+		t.Fatalf("a skill is on while the file cannot be read: %v", got)
 	}
-	if list, _ := fp.skills.List(); len(list) != 1 {
-		t.Fatal("deleted before the answer")
+	press(t, tt, harness.OffFile)
+	if _, ok := tt.Access(locales.SettingsDelete()); ok {
+		t.Error("the unreadable file offers Delete")
 	}
-	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
-	if list, _ := fp.skills.List(); len(list) != 1 || ta.skills.del.open {
-		t.Fatal("Escape did not cancel")
-	}
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
-	if list, _ := fp.skills.List(); len(list) != 0 {
-		t.Fatalf("not deleted: %+v", list)
-	}
-}
-
-// A refused folder shows its reason and can be deleted.
-func TestSkillRefusedFolder(t *testing.T) {
-	ta, fp, tt := newAgentsApp(t, tabSkills)
-	writeSkill(t, fp, "demo", "Demo", "body\n")
-	list, _ := fp.skills.List()
-	bad := filepath.Join(filepath.Dir(list[0].Dir), "Bad Name")
-	if err := os.MkdirAll(bad, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(bad, "SKILL.md"), []byte("---\nname: Bad Name\ndescription: x\n---\nx\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	reread(ta, tt)
-	if !hasText(tt, "Not loaded: ") {
-		t.Fatalf("no reason in %q", tt.Texts())
-	}
-	if err := tt.Click("Bad Name"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
-	if _, problems := fp.skills.List(); len(problems) != 0 {
-		t.Fatalf("still there: %v", problems)
+	press(t, tt, locales.SettingsSkillsSwitch("alpha"))
+	list, problems := fp.skills.List()
+	if !list[0].On || list[1].On || len(problems) != 1 || problems[0].Name != "Bad Name" {
+		t.Errorf("after switching alpha on: %+v, %v", list, problems)
 	}
 }
 
@@ -327,7 +278,7 @@ func TestSkillSearchAndFilter(t *testing.T) {
 }
 
 // A guide is read-only: its text shows, with nothing to edit, delete or
-// switch off.
+// switch, no state, and a second line that does not repeat its name.
 func TestSkillGuideIsReadOnly(t *testing.T) {
 	ta, _, tt := newAgentsApp(t, tabSkills)
 	ta.skills.filter = filterBuiltIn
@@ -343,6 +294,11 @@ func TestSkillGuideIsReadOnly(t *testing.T) {
 	}
 	if !hasText(tt, "alipay.md") {
 		t.Errorf("no guide text in %q", tt.Texts())
+	}
+	for _, no := range []string{locales.SettingsSkillsOn(), locales.SettingsSkillsOff(), "Alipay · "} {
+		if hasText(tt, no) {
+			t.Errorf("a guide shows %q in %q", no, tt.Texts())
+		}
 	}
 }
 

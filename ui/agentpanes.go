@@ -2,7 +2,9 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -70,6 +72,36 @@ func (a *app) settingsAgentPanes(c *mg.Context) {
 	case tabSkills:
 		a.skillsPane(c)
 	}
+}
+
+// chosenRow is the index of the row with the key, the first when none has
+// it, or -1 when there are no rows.
+func chosenRow[T any](rows []T, key string, keyOf func(T) string) int {
+	if i := slices.IndexFunc(rows, func(r T) bool { return keyOf(r) == key }); i >= 0 {
+		return i
+	}
+	if len(rows) > 0 {
+		return 0
+	}
+	return -1
+}
+
+// idList reads a field of ids, tools or names: commas or spaces between them.
+func idList(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '，' || r == '、' || unicode.IsSpace(r) })
+}
+
+// sheetActions is the foot of a sheet: Cancel, which closes it, and the main
+// button, whose click it reports.
+func sheetActions(c *mg.Context, open *bool, label string, disabled bool) bool {
+	done := false
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Justify(mg.End).Children(func() {
+		if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
+			*open = false
+		}
+		done = button(c, label, btnOpt{small: true, kind: btnPrimary}).Disabled(disabled).Clicked()
+	})
+	return done
 }
 
 // panes is a list beside a detail, side by side from the tabs to the bottom
@@ -224,7 +256,7 @@ func fileList(c *mg.Context, names []string, sizes []int64) {
 	})
 }
 
-// fileSize is a size as a file manager says it: "0.9 KB".
+// fileSize is "0.9 KB".
 func fileSize(n int64) string {
 	switch {
 	case n < 1<<10:
@@ -235,7 +267,7 @@ func fileSize(n int64) string {
 	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 }
 
-// textNote is the lines and the size of a text: "16 lines · 0.9 KB".
+// textNote is "16 lines · 0.9 KB".
 func textNote(text string) string {
 	lines := strings.Count(text, "\n")
 	if text != "" && !strings.HasSuffix(text, "\n") {

@@ -1426,6 +1426,16 @@
   "@askEndStopped": {
     "description": "Ask Automan after a task: the person stopped it, or it reached a limit (then why follows)."
   },
+  "askErrNoSkill": "No skill named “{name}”.",
+  "@askErrNoSkill": {
+    "description": "Ask Automan, a toast: the task's words ask for a skill with /skill:name that does not exist.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "dinely-tips"
+      }
+    }
+  },
   "askErrSend": "Couldn't send: {detail}",
   "@askErrSend": {
     "description": "Ask Automan, in red: a message to Automan or Continue failed.",
@@ -9902,9 +9912,27 @@
   "@settingsDefsNew": {
     "description": "Settings › Agents › Definitions: the button that writes a definition, and the title of the form."
   },
+  "settingsDefsNotNumber": "{field}: not a number",
+  "@settingsDefsNotNumber": {
+    "description": "Settings › Agents › Definitions, under the form, in red: a limit is not a number; the field is the limit's label.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Steps"
+      }
+    }
+  },
   "settingsDefsPrompt": "System prompt",
   "@settingsDefsPrompt": {
     "description": "Settings › Agents › Definitions: the heading of a definition's system prompt, and the label of its field in the form."
+  },
+  "settingsDefsSkillGone": "Missing",
+  "@settingsDefsSkillGone": {
+    "description": "Settings › Agents › Definitions, in the form: follows the name of a skill the definition lists that the person no longer has."
+  },
+  "settingsDefsSkillsNone": "None",
+  "@settingsDefsSkillsNone": {
+    "description": "Settings › Agents › Definitions: what a definition shows for its skills when it has none of the person's."
   },
   "settingsDefsSteps": "Steps",
   "@settingsDefsSteps": {
@@ -10896,7 +10924,7 @@
   },
   "settingsSkillsAll": "All",
   "@settingsSkillsAll": {
-    "description": "Settings › Agents › Skills: the filter that lists every skill and guide."
+    "description": "Settings › Agents › Skills: the filter that lists every skill and guide; in a definition's form, the choice of having every skill."
   },
   "settingsSkillsAnyApp": "Any app",
   "@settingsSkillsAnyApp": {

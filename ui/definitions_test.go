@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -38,8 +39,9 @@ func TestDefinitionsList(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fp.defsDir, "risky.md"), bad, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
-	for _, want := range []string{"operator", "careful", "risky", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
+	for _, want := range []string{"operator", "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -97,52 +99,43 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 	writeDef(t, fp, "taken", "Mine")
 	before, _ := fp.defs.Get("taken")
 	rereadDefs(ta, tt)
-	if err := tt.Click(locales.SettingsDefsNew()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f := &ta.defs.form
-	f.name, f.desc, f.tools, f.body = "mine", "Mine", "phone_connect", "Do the task."
-	tt.Frame()
-	save := func() {
-		t.Helper()
-		if err := tt.Click(locales.SettingsSave()); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-	}
-	save()
-	if !hasText(tt, "Couldn't save it: tools: Automan never gives phone_connect to a task") || !f.open {
+	press(t, tt, locales.SettingsDefsNew())
+	typeIn(t, tt, locales.SettingsName(), "mine")
+	typeIn(t, tt, locales.SettingsDescription(), "Mine")
+	typeIn(t, tt, locales.SettingsDefsTools(), "phone_connect")
+	typeIn(t, tt, locales.SettingsDefsPrompt(), "Do the task.")
+	press(t, tt, locales.SettingsSave())
+	if !hasText(tt, "Couldn't save it: tools: Automan never gives phone_connect to a task") || !ta.defs.form.open {
 		t.Fatalf("no refusal in %q", tt.Texts())
 	}
 	if _, ok := fp.defs.Get("mine"); ok {
 		t.Fatal("saved a refused definition")
 	}
 
-	f.tools, f.name = "phone_*, finish", "operator"
-	tt.Frame()
-	save()
+	typeIn(t, tt, locales.SettingsDefsTools(), "phone_*, finish")
+	typeIn(t, tt, locales.SettingsName(), "operator")
+	press(t, tt, locales.SettingsSave())
 	if !hasText(tt, `"operator" is built in`) {
 		t.Errorf("a built-in's name: %q", tt.Texts())
 	}
 
-	f.name, f.desc = "taken", "Overwritten"
-	tt.Frame()
-	save()
+	typeIn(t, tt, locales.SettingsName(), "taken")
+	typeIn(t, tt, locales.SettingsDescription(), "Overwritten")
+	press(t, tt, locales.SettingsSave())
 	if after, _ := fp.defs.Get("taken"); after.Description != before.Description || !hasText(tt, "Couldn't save it: an agent of that name exists") {
 		t.Errorf("a name in use: %+v, %q", after, tt.Texts())
 	}
 
-	f.name = "mine"
-	tt.Frame()
-	save()
-	if got, ok := fp.defs.Get("mine"); !ok || got.Description != "Overwritten" || f.open {
-		t.Errorf("after the fix: %+v, %v, open %v", got, ok, f.open)
+	typeIn(t, tt, locales.SettingsName(), "mine")
+	press(t, tt, locales.SettingsSave())
+	if got, ok := fp.defs.Get("mine"); !ok || got.Description != "Overwritten" || ta.defs.form.open {
+		t.Errorf("after the fix: %+v, %v, open %v", got, ok, ta.defs.form.open)
 	}
 }
 
-// Rename writes the new file and deletes the old one; the limits and the
-// model come back as written.
+// Rename leaves one file, under the new name, with the limits and the model
+// as written; a limit that is not a number is refused before the harness
+// sees it.
 func TestDefinitionEditRenames(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
 	d := harness.Definition{Name: "careful", Description: "Careful", Kind: harness.KindOperator, Tools: []string{"phone_*", "finish"},
@@ -151,123 +144,117 @@ func TestDefinitionEditRenames(t *testing.T) {
 		t.Fatal(err)
 	}
 	rereadDefs(ta, tt)
-	if err := tt.Click("careful"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f := &ta.defs.form
-	if f.old != "careful" || f.model != "claude-sonnet-5-5" || f.steps != "30" || f.minutes != "10" || f.cost != "1.5" {
-		t.Fatalf("the form opened with %+v", f)
-	}
-	f.name, f.steps = "careful-two", "40"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, "careful")
+	press(t, tt, locales.SettingsEdit())
+	typeIn(t, tt, locales.SettingsName(), "careful-two")
+	typeIn(t, tt, locales.SettingsDefsSteps(), "40")
+	press(t, tt, locales.SettingsSave())
 	if _, ok := fp.defs.Get("careful"); ok {
 		t.Error("the old file is still there")
 	}
 	got, ok := fp.defs.Get("careful-two")
-	d.Name, d.Steps = "careful-two", 40
 	if !ok || got.Steps != 40 || got.Minutes != 10 || got.Cost != 1.5 || got.Model != d.Model || got.Body != d.Body {
 		t.Fatalf("renamed: %+v, %v", got, ok)
 	}
 
-	// A limit that is not a number is refused before the harness sees it.
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f.steps = "many"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Couldn't save it: steps: not a number") {
-		t.Errorf("no refusal in %q", tt.Texts())
+	press(t, tt, locales.SettingsEdit())
+	typeIn(t, tt, locales.SettingsDefsSteps(), "many")
+	press(t, tt, locales.SettingsSave())
+	if want := locales.SettingsErrSave(locales.SettingsDefsNotNumber(locales.SettingsDefsSteps())); !hasText(tt, want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
 	}
 }
 
-// A definition has every skill until one is unticked, and then only those
-// ticked.
+// tick clicks the checkbox labelled label.
+func tick(t *testing.T, tt *mg.Tester, label string) {
+	t.Helper()
+	b, ok := tt.AccessByRole(mg.RoleCheckBox, label)
+	if !ok {
+		t.Fatalf("no checkbox %q in %q", label, tt.Texts())
+	}
+	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.Frame()
+}
+
+// editSaved opens the definition's form, runs fn on it, saves, and returns
+// the definition as kept.
+func editSaved(t *testing.T, ta *testApp, fp *fakePilot, tt *mg.Tester, name string, fn func()) harness.Definition {
+	t.Helper()
+	rereadDefs(ta, tt)
+	press(t, tt, name)
+	press(t, tt, locales.SettingsEdit())
+	if fn != nil {
+		fn()
+	}
+	press(t, tt, locales.SettingsSave())
+	got, ok := fp.defs.Get(name)
+	if !ok || ta.defs.form.open {
+		t.Fatalf("not saved: %v, %q", ok, tt.Texts())
+	}
+	return got
+}
+
+// A definition's form keeps what the definition says: saving it unchanged
+// writes the same fields, whether its skills are all, a list that happens to
+// name every skill, a list with a skill that is gone, or none.
+func TestDefinitionSaveUnchanged(t *testing.T) {
+	ta, fp, tt := newAgentsApp(t, tabDefs)
+	writeSkill(t, fp, "alpha", "A", "a\n")
+	writeSkill(t, fp, "beta", "B", "b\n")
+	for name, skills := range map[string][]string{
+		"all": nil, "every": {"alpha", "beta"}, "gone": {"ghost", "alpha"}, "none": {},
+	} {
+		d := harness.Definition{Name: "d-" + name, Description: "Careful", Kind: harness.KindOperator,
+			Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5,
+			Skills: skills, Body: "Do the task.\n\n{{rules}}"}
+		if err := fp.defs.Write("", d); err != nil {
+			t.Fatal(err)
+		}
+		want, _ := fp.defs.Get(d.Name)
+		if got := editSaved(t, ta, fp, tt, d.Name, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: saved unchanged, %+v, was %+v", name, got, want)
+		}
+	}
+}
+
+// The skills of the form: All, or each ticked; a skill that is gone shows as
+// missing and stays until it is unticked.
 func TestDefinitionSkills(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
 	writeSkill(t, fp, "alpha", "A", "a\n")
 	writeSkill(t, fp, "beta", "B", "b\n")
 	writeDef(t, fp, "careful", "Careful")
-	rereadDefs(ta, tt)
-	if err := tt.Click("careful"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("beta"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if got, _ := fp.defs.Get("careful"); !slices.Equal(got.Skills, []string{"alpha"}) {
-		t.Fatalf("skills after unticking beta: %#v", got.Skills)
+
+	got := editSaved(t, ta, fp, tt, "careful", func() {
+		if _, ok := tt.AccessByRole(mg.RoleCheckBox, "beta"); ok {
+			t.Error("the skills are listed while the agent has all of them")
+		}
+		tick(t, tt, locales.SettingsSkillsAll())
+		tick(t, tt, "beta")
+	})
+	if !slices.Equal(got.Skills, []string{"alpha"}) {
+		t.Fatalf("after unticking beta: %#v", got.Skills)
 	}
 
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
+	got = editSaved(t, ta, fp, tt, "careful", func() { tick(t, tt, locales.SettingsSkillsAll()) })
+	if got.Skills != nil {
+		t.Fatalf("after All: %#v", got.Skills)
 	}
-	tt.Frame()
-	if err := tt.Click("beta"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if got, _ := fp.defs.Get("careful"); got.Skills != nil {
-		t.Fatalf("skills after ticking all: %#v", got.Skills)
-	}
-}
 
-// Delete asks first, and Escape leaves the definition.
-func TestDefinitionDeleteAsks(t *testing.T) {
-	ta, fp, tt := newAgentsApp(t, tabDefs)
-	writeDef(t, fp, "careful", "Careful")
-	rereadDefs(ta, tt)
-	if err := tt.Click("careful"); err != nil {
+	writeDef(t, fp, "ghostly", "Ghostly")
+	d, _ := fp.defs.Get("ghostly")
+	d.Skills = []string{"alpha", "ghost"}
+	if err := fp.defs.Write("ghostly", d); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, locales.SettingsDeleteTitle("careful")) {
-		t.Fatalf("no question in %q", tt.Texts())
-	}
-	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
-	if _, ok := fp.defs.Get("careful"); !ok {
-		t.Fatal("Escape deleted it")
-	}
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
-	if _, ok := fp.defs.Get("careful"); ok {
-		t.Fatal("not deleted")
+	got = editSaved(t, ta, fp, tt, "ghostly", func() {
+		if !hasText(tt, "ghost · "+locales.SettingsDefsSkillGone()) {
+			t.Errorf("a skill that is gone does not say so: %q", tt.Texts())
+		}
+		tick(t, tt, "ghost · "+locales.SettingsDefsSkillGone())
+	})
+	if !slices.Equal(got.Skills, []string{"alpha"}) {
+		t.Fatalf("after unticking the one that is gone: %#v", got.Skills)
 	}
 }
 

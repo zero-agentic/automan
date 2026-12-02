@@ -86,27 +86,14 @@ func TestAskAgentFollowsDefinition(t *testing.T) {
 	writeDef(t, fp, "careful", "Careful")
 	rereadDefs(ta, tt)
 	ta.settings.PilotAgent = "careful"
-	if err := tt.Click("careful"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.SettingsEdit()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	ta.defs.form.name = "careful-two"
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, "careful")
+	press(t, tt, locales.SettingsEdit())
+	typeIn(t, tt, locales.SettingsName(), "careful-two")
+	press(t, tt, locales.SettingsSave())
 	if ta.settings.PilotAgent != "careful-two" {
 		t.Fatalf("after the rename: %q", ta.settings.PilotAgent)
 	}
-	if err := tt.Click(locales.SettingsDelete()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, locales.SettingsDelete())
 	tt.Key(0, mg.KeyEnter)
 	tt.Frame()
 	if ta.settings.PilotAgent != "" {
@@ -130,6 +117,25 @@ func TestAskAgentStartsTask(t *testing.T) {
 	tt.Frame()
 	if len(fp.started) != 1 || fp.started[0].cfg.Agent != "careful" {
 		t.Fatalf("started %+v", fp.started)
+	}
+}
+
+// A /skill:name that names no skill starts nothing and says so in a toast;
+// the words stay in the field.
+func TestAskUnknownSkill(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	fp.startErr = &harness.NoSkillError{Name: "nope"}
+	frameUntil(t, ta, tt, "Start")
+	if err := tt.Click("Task for Automan"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Add 2 and 2 /skill:nope")
+	tt.Frame()
+	if err := tt.Click("Start"); err != nil {
+		t.Fatal(err)
+	}
+	if !hasText(tt, locales.AskErrNoSkill("nope")) || ta.ask.draft != "Add 2 and 2 /skill:nope" || ta.ask.err != "" {
+		t.Errorf("%q, draft %q, error %q", tt.Texts(), ta.ask.draft, ta.ask.err)
 	}
 }
 

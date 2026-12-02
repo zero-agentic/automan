@@ -33,7 +33,9 @@ type fakePilot struct {
 	mem     *harness.Memories
 	skills  *harness.Skills
 	defs    *harness.Definitions
-	defsDir string
+	// skillsDir and defsDir are the folders of skills and defs.
+	skillsDir, defsDir string
+	startErr           error // what StartWith answers, when set
 }
 
 type fakeStart struct {
@@ -47,7 +49,7 @@ func newFakePilot(t testing.TB) *fakePilot {
 	dir := t.TempDir()
 	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
 		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
-		defsDir: filepath.Join(dir, "agents")}
+		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents")}
 }
 
 func (f *fakePilot) Memories() *harness.Memories { return f.mem }
@@ -96,6 +98,9 @@ func (f *fakePilot) StartWith(cfg harness.Config, device, task string, x harness
 	defer f.mu.Unlock()
 	if strings.TrimSpace(task) == "" {
 		return harness.ErrNoTask
+	}
+	if f.startErr != nil {
+		return f.startErr
 	}
 	f.started = append(f.started, fakeStart{cfg, device, task, x})
 	f.status[device] = harness.Status{Device: device, Task: task, Config: cfg, Started: time.Now(), Steps: 3,

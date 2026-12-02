@@ -76,21 +76,11 @@ func TestAgentsScreenshots(t *testing.T) {
 			if err := fp.skills.SetOn("write-like-me", false); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.MkdirAll(filepath.Join(fp.skills.Snapshot().List()[0].Dir, "steps"), 0o755); err != nil {
-				t.Fatal(err)
-			}
 			for _, f := range []string{"steps/otp.md", "steps/home.md"} {
-				if err := os.WriteFile(filepath.Join(fp.skills.Snapshot().List()[0].Dir, filepath.FromSlash(f)), []byte("# "+f+"\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
+				writeFile(t, filepath.Join(fp.skillsDir, "demo-app-sign-in", filepath.FromSlash(f)), "# "+f+"\n")
 			}
-			bad := filepath.Join(filepath.Dir(fp.skills.Snapshot().List()[0].Dir), "Bad Name")
-			if err := os.MkdirAll(bad, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(bad, "SKILL.md"), []byte("---\nname: Bad Name\ndescription: x\n---\nx\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
+			ta.skills.read = time.Time{}
 
 			ta.agents.tab = tabConnected
 			tt.Frame()
@@ -133,13 +123,11 @@ func TestAgentsScreenshots(t *testing.T) {
 			pr := shotPrompt[langShort(lang)]
 			if err := fp.defs.Write("", harness.Definition{Name: "careful-operator", Description: pr[0], Kind: harness.KindOperator,
 				Tools: []string{"phone_*", "-phone_app", "-phone_device", "-phone_files", "-phone_logs", "remember", "finish"},
-				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me"}, Body: pr[1]}); err != nil {
+				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me", "old-tips"}, Body: pr[1]}); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(fp.defsDir, "risky.md"),
-				[]byte("---\nname: risky\ndescription: x\ntools: [phone_connect]\n---\nx\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			writeFile(t, filepath.Join(fp.defsDir, "risky.md"), "---\nname: risky\ndescription: x\ntools: [phone_connect]\n---\nx\n")
+			writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 			ta.agents.tab, ta.defs.read = tabDefs, time.Time{}
 			tt.Frame()
 			tt.Frame()

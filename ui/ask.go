@@ -323,6 +323,7 @@ func (a *app) askStart(id string, screen bool) {
 		task = locales.AskScreenDefault()
 	}
 	err := a.opt.Pilot.StartWith(a.settings.PilotConfig(), id, task, harness.Extra{Screen: screen})
+	var noSkill *harness.NoSkillError
 	switch {
 	case err == nil:
 		st.draft, st.err, st.errFor = "", "", ""
@@ -331,6 +332,8 @@ func (a *app) askStart(id string, screen bool) {
 	case errors.Is(err, harness.ErrNoTask):
 	case errors.Is(err, harness.ErrNoModel):
 		a.openAskSettings()
+	case errors.As(err, &noSkill):
+		a.toasts = append(a.toasts, locales.AskErrNoSkill(noSkill.Name))
 	default:
 		st.err, st.errFor = locales.AskErrStart(err.Error()), id
 	}

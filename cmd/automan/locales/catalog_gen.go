@@ -4295,6 +4295,22 @@ func (msgs Messages) AskEndStopped() string {
 	return Catalog.Format(msgs.locale, "askEndStopped", nil)
 }
 
+// AskErrNoSkill says "No skill named “{name}”."
+// in the language the app shows.
+//
+// Ask Automan, a toast: the task's words ask for a skill with /skill:name
+// that does not exist.
+func AskErrNoSkill(name string) string { return In(i18n.Locale()).AskErrNoSkill(name) }
+
+// AskErrNoSkill says "No skill named “{name}”."
+// in the language of msgs.
+//
+// Ask Automan, a toast: the task's words ask for a skill with /skill:name
+// that does not exist.
+func (msgs Messages) AskErrNoSkill(name string) string {
+	return Catalog.Format(msgs.locale, "askErrNoSkill", map[string]any{"name": name})
+}
+
 // AskErrSend says "Couldn't send: {detail}"
 // in the language the app shows.
 //
@@ -26761,6 +26777,24 @@ func (msgs Messages) SettingsDefsNew() string {
 	return Catalog.Format(msgs.locale, "settingsDefsNew", nil)
 }
 
+// SettingsDefsNotNumber says "{field}: not a number"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, under the form, in red: a limit is
+// not a number; the field is the limit's label.
+func SettingsDefsNotNumber(field string) string {
+	return In(i18n.Locale()).SettingsDefsNotNumber(field)
+}
+
+// SettingsDefsNotNumber says "{field}: not a number"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, under the form, in red: a limit is
+// not a number; the field is the limit's label.
+func (msgs Messages) SettingsDefsNotNumber(field string) string {
+	return Catalog.Format(msgs.locale, "settingsDefsNotNumber", map[string]any{"field": field})
+}
+
 // SettingsDefsPrompt says "System prompt"
 // in the language the app shows.
 //
@@ -26775,6 +26809,38 @@ func SettingsDefsPrompt() string { return In(i18n.Locale()).SettingsDefsPrompt()
 // prompt, and the label of its field in the form.
 func (msgs Messages) SettingsDefsPrompt() string {
 	return Catalog.Format(msgs.locale, "settingsDefsPrompt", nil)
+}
+
+// SettingsDefsSkillGone says "Missing"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, in the form: follows the name of a
+// skill the definition lists that the person no longer has.
+func SettingsDefsSkillGone() string { return In(i18n.Locale()).SettingsDefsSkillGone() }
+
+// SettingsDefsSkillGone says "Missing"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, in the form: follows the name of a
+// skill the definition lists that the person no longer has.
+func (msgs Messages) SettingsDefsSkillGone() string {
+	return Catalog.Format(msgs.locale, "settingsDefsSkillGone", nil)
+}
+
+// SettingsDefsSkillsNone says "None"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: what a definition shows for its
+// skills when it has none of the person's.
+func SettingsDefsSkillsNone() string { return In(i18n.Locale()).SettingsDefsSkillsNone() }
+
+// SettingsDefsSkillsNone says "None"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: what a definition shows for its
+// skills when it has none of the person's.
+func (msgs Messages) SettingsDefsSkillsNone() string {
+	return Catalog.Format(msgs.locale, "settingsDefsSkillsNone", nil)
 }
 
 // SettingsDefsSteps says "Steps"
@@ -29933,14 +29999,14 @@ func (msgs Messages) SettingsSectionsLabel() string {
 // in the language the app shows.
 //
 // Settings › Agents › Skills: the filter that lists every skill and
-// guide.
+// guide; in a definition's form, the choice of having every skill.
 func SettingsSkillsAll() string { return In(i18n.Locale()).SettingsSkillsAll() }
 
 // SettingsSkillsAll says "All"
 // in the language of msgs.
 //
 // Settings › Agents › Skills: the filter that lists every skill and
-// guide.
+// guide; in a definition's form, the choice of having every skill.
 func (msgs Messages) SettingsSkillsAll() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsAll", nil)
 }
