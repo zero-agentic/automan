@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/zero-agentic/automan/internal/apppkg"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -173,7 +174,7 @@ func (d *Device) hasLocked(id string) bool {
 func (d *Device) closeLocked(id string) {
 	scr := screenOf(id)
 	for _, s := range d.stack {
-		if s == scr || (scr == "dinely" && (s == "orders" || s == "cart" || s == "done" || s == "account")) || (scr == "chats" && s == "chat") {
+		if s == scr || strings.HasPrefix(s, scr+"/") || (scr == "dinely" && (s == "orders" || s == "cart" || s == "done" || s == "account")) || (scr == "chats" && s == "chat") {
 			d.stack = []string{"home"}
 			d.focus = ""
 			return
