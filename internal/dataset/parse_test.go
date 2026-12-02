@@ -224,3 +224,41 @@ func TestCSVParsesBack(t *testing.T) {
 		t.Errorf("got %q, want %q", grid(got), grid(tb))
 	}
 }
+
+// A cell a spreadsheet would run as a formula is written with an apostrophe
+// before it, and Parse takes off that one apostrophe and no other.
+func TestCSVGuardsFormulas(t *testing.T) {
+	cells := []string{"=SUM(A1)", "+1", "-5", "@user", "\tx", "\rx", "'=x", "''-1", "'quoted", "it's", "a=b", "x-y", "-", ""}
+	tb := Table{Info: Info{Name: "x", Columns: []Column{{Name: "=Total"}, {Name: "B"}}}}
+	for i := 0; i < len(cells); i += 2 {
+		tb.Cells = append(tb.Cells, []string{cells[i], cells[i+1]})
+	}
+	tb.Rows = len(tb.Cells)
+	out := strings.TrimPrefix(string(tb.CSV()), "\uFEFF")
+	for _, formula := range []string{"=Total", "=SUM", "+1", "-5", "@user"} {
+		if strings.Contains(out, "\n"+formula) || strings.Contains(out, ","+formula) || strings.HasPrefix(out, formula) {
+			t.Errorf("%s is written bare:\n%s", formula, out)
+		}
+	}
+	for _, guarded := range []string{"'=Total", "'=SUM(A1)", "'+1", "'-5", "'@user", "''=x", "'''-1"} {
+		if !strings.Contains(out, guarded) {
+			t.Errorf("no %s in:\n%s", guarded, out)
+		}
+	}
+	for _, plain := range []string{"'quoted", "it's", "a=b", "x-y"} {
+		if !strings.Contains(out, plain) {
+			t.Errorf("%s is changed in:\n%s", plain, out)
+		}
+	}
+	got, _, err := Parse("x.csv", tb.CSV(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(grid(got), grid(tb)) {
+		t.Errorf("got %q, want %q", grid(got), grid(tb))
+	}
+	// A file from elsewhere with an apostrophe before a formula loses it.
+	if got, _, _ := Parse("x.tsv", []byte("A\n'=1\n'2\n"), true); !reflect.DeepEqual(got.Cells, rows("=1", "'2")) {
+		t.Errorf("tsv: %q", got.Cells)
+	}
+}

@@ -152,6 +152,9 @@ func readDelimited(text string) (header []string, rows [][]string, err error) {
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
 		}
+		for i, cell := range rec {
+			rec[i] = unguardCell(cell)
+		}
 		if header == nil {
 			header = rec
 			continue
@@ -344,7 +347,8 @@ func scalar(v any) (string, error) {
 
 // CSV is the table as comma separated text with a byte order mark, which
 // spreadsheets need to read other scripts as UTF-8; Parse reads it back. A
-// secret column is left out.
+// secret column is left out. A cell a spreadsheet would run as a formula is
+// guarded (guardCell).
 func (t Table) CSV() []byte {
 	var b bytes.Buffer
 	b.WriteString("\uFEFF")
@@ -354,19 +358,47 @@ func (t Table) CSV() []byte {
 	for i, c := range t.Columns {
 		if c.Kind != KindSecret {
 			keep = append(keep, i)
-			header = append(header, c.Name)
+			header = append(header, guardCell(c.Name))
 		}
 	}
 	w.Write(header)
 	for _, row := range t.Cells {
 		line := make([]string, len(keep))
 		for k, i := range keep {
-			line[k] = row[i]
+			line[k] = guardCell(row[i])
 		}
 		w.Write(line)
 	}
 	w.Flush()
 	return b.Bytes()
+}
+
+// needsGuard reports whether a spreadsheet would run s as a formula: it
+// starts with =, +, -, @, a tab or a carriage return, after any apostrophes.
+func needsGuard(s string) bool {
+	s = strings.TrimLeft(s, "'")
+	return s != "" && strings.IndexByte("=+-@\t\r", s[0]) >= 0
+}
+
+// guardCell is a cell of a CSV as it is written: with an apostrophe before
+// it when needsGuard, which a spreadsheet shows as text and does not run.
+// The apostrophes in front of a cell that has them already are counted, so
+// that unguardCell takes off the one this adds and no other.
+func guardCell(s string) string {
+	if needsGuard(s) {
+		return "'" + s
+	}
+	return s
+}
+
+// unguardCell is a cell of a CSV as it is read: the apostrophe guardCell put
+// before it, if it did. A CSV from elsewhere that has one before a cell that
+// starts like a formula loses it.
+func unguardCell(s string) string {
+	if strings.HasPrefix(s, "'") && needsGuard(s) {
+		return s[1:]
+	}
+	return s
 }
 
 // secretWords are the words of a header that mark a secret, in lower case.
