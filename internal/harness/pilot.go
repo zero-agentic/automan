@@ -627,6 +627,12 @@ func (r *Runner) StopAll() {
 // Memories returns the person's notes, nil when Automan keeps none.
 func (r *Runner) Memories() *Memories { return r.opt.Memories }
 
+// Skills returns the person's skills, nil when Automan keeps none.
+func (r *Runner) Skills() *Skills { return r.opt.Skills }
+
+// Definitions returns the agents a task can run.
+func (r *Runner) Definitions() *Definitions { return r.opt.Definitions }
+
 // Keep keeps the i-th note the task on a phone suggested.
 func (r *Runner) Keep(device string, i int) error {
 	return r.decide(device, i, func(s *Suggestion) error {
