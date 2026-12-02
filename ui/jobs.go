@@ -549,7 +549,7 @@ func pickInk(tint bool, on, off mg.Color) mg.Color {
 
 // The columns of the list, from the right: what has a width of its own.
 const (
-	listBarW     = 240
+	listBarW     = 360
 	listStateW   = 104
 	listTimeW    = 64
 	listCostW    = 72
@@ -775,7 +775,7 @@ func (a *app) phoneCards(c *mg.Context, j harness.Job, rows []jobRow) {
 		}
 	}
 	mg.Scroll(c.Key("phones")).Shrink(0).MaxHeight(180).Label(locales.SidebarPhones()).Children(func() {
-		mg.Row(c).Gap(sp3).Wrap().Children(func() {
+		mg.Row(c).Gap(sp3).Wrap().AlignItems(mg.Stretch).Children(func() {
 			for i, id := range phones {
 				at, has := jobRow{}, false
 				for _, r := range rows {
