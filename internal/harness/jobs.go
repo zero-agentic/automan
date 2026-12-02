@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Errors of the jobs.
@@ -39,13 +41,24 @@ type jobRef struct {
 	limits Limits
 	// intro is the line the row's first message adds.
 	intro string
+	// secrets: the row types secret columns, so its model gets no
+	// phone_traffic: a sign-in's request holds what was typed.
+	secrets bool
 }
 
 // jobIntro is the line the first message of a row adds: which row of which
 // job it is, and, after a failed attempt, that the phone may have been left
 // half way.
-func jobIntro(title string, row, rows, attempt int) string {
+func jobIntro(title string, row, rows, attempt int, secrets []string) string {
 	s := fmt.Sprintf("This task is row %d of %d of the batch task %q.", row, rows, title)
+	if len(secrets) > 0 {
+		var names []string
+		for _, c := range secrets {
+			names = append(names, secret.NewValue(c, "").Mask())
+		}
+		s += fmt.Sprintf(" Where a step names %s it means this row's secret, which you are never given: call phone_type (or a phone_batch type step) with column set to the name, for example column %q, instead of text, in the field it belongs to. "+
+			"Never ask for a secret, guess it or write it down.", strings.Join(names, ", "), secrets[0])
+	}
 	if attempt > 1 {
 		s += fmt.Sprintf(" This is attempt %d: an earlier attempt may have done some of the steps already, so look at the phone before you repeat any.", attempt)
 	}
@@ -68,6 +81,8 @@ type jobRun struct {
 	// rows it stopped run again when the job goes on.
 	grant   *grantRun
 	revoked bool
+	// setup is what each phone has had of the job's install and clear.
+	setup map[string]*phoneSetup
 	// stopping: the person stopped the job. halt: every row would end the
 	// same way (a key the API does not accept).
 	stopping, halt bool
@@ -80,7 +95,7 @@ type jobRun struct {
 }
 
 func newJobRun(r *Runner, j Job) *jobRun {
-	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, wake: make(chan struct{}, 1)}
+	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
 }
 
 func cloneJob(j Job) Job {
@@ -684,11 +699,16 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	}
 	j := jr.job
 	sub := j.Subs[i]
+	var typed []string
+	if jr.grant != nil {
+		typed = jr.grant.Columns
+	}
 	jr.mu.Unlock()
 	words, err := expand(j.Spec.Steps, j.Columns, j.Rows[a.Row-1], j.Secrets)
 	var ru *run
 	if err == nil {
-		ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, intro: jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt)}
+		ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, secrets: len(typed) > 0,
+			intro: jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt, typed)}
 		ru, err = r.start(j.Config, Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, ReadOnly: j.Spec.ReadOnly, job: ref})
 	}
 	jr.mu.Lock()

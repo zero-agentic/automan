@@ -409,8 +409,9 @@ func toolNames(ts []llm.Tool) []string {
 
 // What a definition's patterns give a task: the forbidden set never,
 // whatever they say, finish always and last, remember when the task uses
-// notes and the file asks for it, skill always, just before finish, and
-// phone_handoff not when nobody watches.
+// notes and the file asks for it, skill always, just before finish,
+// phone_handoff not when nobody watches, and for a row of a job no phone_app,
+// no notes and, when it types secrets, no phone_traffic.
 func TestDefinitionTools(t *testing.T) {
 	unattended := &Scheduled{Unattended: true}
 	for _, c := range []struct {
@@ -418,6 +419,7 @@ func TestDefinitionTools(t *testing.T) {
 		tools   []string
 		memory  bool
 		sch     *Scheduled
+		job     *jobRef
 		has     []string
 		lacks   []string
 		exactly []string
@@ -432,11 +434,13 @@ func TestDefinitionTools(t *testing.T) {
 		{name: "unattended by name", tools: []string{"phone_handoff", "phone_tap"}, sch: unattended, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "skill taken out is still there", tools: []string{"phone_tap", "-skill"}, exactly: []string{"phone_tap", skillName, finishName}},
+		{name: "a row of a job", tools: []string{"*"}, memory: true, job: &jobRef{}, has: []string{"phone_tap", "phone_traffic"}, lacks: []string{"phone_app", rememberName}},
+		{name: "a row that types secrets", tools: []string{"*"}, job: &jobRef{secrets: true}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_traffic"}},
 		{name: "none", exactly: []string{skillName, finishName}},
 	} {
 		// A phone_task_ tool added to the server later is never given either.
 		offered := append(server(t), llm.Tool{Name: "phone_task_later"})
-		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, false, c.memory))
+		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, c.job, c.memory))
 		for _, n := range got {
 			if forbidden(n) {
 				t.Errorf("%s: %s offered", c.name, n)
@@ -460,7 +464,7 @@ func TestDefinitionTools(t *testing.T) {
 		}
 	}
 	// remember and skill go just before finish, after the phone's tools.
-	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, false, true))
+	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, nil, true))
 	if n := len(got); got[n-3] != rememberName || got[n-2] != skillName || got[n-1] != finishName {
 		t.Errorf("order %v", got)
 	}

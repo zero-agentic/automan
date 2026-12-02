@@ -488,7 +488,7 @@ func checkTool(p string) error {
 // (forbiddenFor); then remember when the task uses notes and d picked it, which
 // a row of a batch job never does: nobody goes through 20 rows of suggestions;
 // skill and finish, which every task has, last.
-func (d Definition) tools(server []llm.Tool, sch *Scheduled, job, memory bool) []llm.Tool {
+func (d Definition) tools(server []llm.Tool, sch *Scheduled, job *jobRef, memory bool) []llm.Tool {
 	names := make([]string, 0, len(server)+1)
 	for _, t := range server {
 		names = append(names, t.Name)
@@ -509,7 +509,7 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, job, memory bool) [
 			out = append(out, t)
 		}
 	}
-	if memory && !job && picked[rememberName] {
+	if memory && job == nil && picked[rememberName] {
 		out = append(out, rememberTool)
 	}
 	return append(out, skillTool, finishFor(sch))

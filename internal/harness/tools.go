@@ -85,7 +85,7 @@ func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) 
 	ru := s.ru
 	outcome, _ := c.Args["outcome"].(string)
 	summary, _ := c.Args["summary"].(string)
-	summary = strings.TrimSpace(summary)
+	summary = ru.scrub(strings.TrimSpace(summary))
 	end := Failed
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
 		end = Done
@@ -93,6 +93,9 @@ func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) 
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
 		met, _ := c.Args[conditionMet].(bool)
 		ru.update(func(s *Status) { s.Met = &met })
+	}
+	if ctx.Err() == nil {
+		ru.clearAfter(s.cs)
 	}
 	res := ru.call(ctx, s.cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
 	if ctx.Err() == nil && res.status != "stopped" {

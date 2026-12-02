@@ -164,7 +164,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
-		specs := def.tools(offered, specSch, ru.req.job != nil, memory)
+		specs := def.tools(offered, specSch, ru.req.job, memory)
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == name })
 		}
@@ -232,6 +232,20 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		ru.session = llm.NewSession()
 		ru.mu.Unlock()
 		ru.createRecord(taskID, ru.session, memory, sch)
+		ru.seedMasks()
+		// A row of a job installs its file and clears the app's data first,
+		// as steps of its own.
+		if ru.req.job != nil {
+			if ctx.Err() != nil {
+				return ru.stoppedEnd()
+			}
+			if why := ru.jobSetup(ctx, cs); why != "" {
+				if ctx.Err() != nil {
+					return ru.stoppedEnd()
+				}
+				return ru.end(cs, Error, why)
+			}
+		}
 	} else {
 		ru.reopenRecord(taskID)
 	}
@@ -416,8 +430,9 @@ func (s *stretch) on(e agent.Event) {
 	case agent.TurnEnd:
 		ru.count(e.Turn.Tokens, s.cfg)
 		if e.Err == nil {
+			note := ru.scrub(noteOf(e.Turn.Message.Text))
 			ru.mu.Lock()
-			ru.note = noteOf(e.Turn.Message.Text)
+			ru.note = note
 			ru.mu.Unlock()
 		}
 	}

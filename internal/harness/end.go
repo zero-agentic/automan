@@ -84,7 +84,9 @@ func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string)
 	if stopped {
 		return ru.stoppedEnd()
 	}
+	summary = ru.scrub(summary)
 	st.End, st.Summary = end, summary
+	ru.clearAfter(cs)
 	// A context of its own: the task's may be cancelled by now.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
