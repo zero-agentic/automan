@@ -14,18 +14,20 @@ import (
 )
 
 // Split cuts a file into its YAML header and its body. The file starts with a
-// line of three hyphens and the header ends at the next such line; CRLF line
-// ends are read as LF.
+// line of three hyphens and the header ends at the next such line, which may
+// be the last of the file, without a line end; CRLF line ends are read as LF.
 func Split(data []byte) (head, body []byte, err error) {
 	rest, ok := bytes.CutPrefix(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")), []byte("---\n"))
 	if !ok {
 		return nil, nil, errors.New("no front matter")
 	}
-	head, body, ok = bytes.Cut(rest, []byte("\n---\n"))
-	if !ok {
-		return nil, nil, errors.New("the front matter does not end")
+	if head, body, ok = bytes.Cut(rest, []byte("\n---\n")); ok {
+		return head, body, nil
 	}
-	return head, body, nil
+	if head, ok = bytes.CutSuffix(rest, []byte("\n---")); ok {
+		return head, nil, nil
+	}
+	return nil, nil, errors.New("the front matter does not end")
 }
 
 // Decode reads the header into v, a pointer to a struct or a map. A strict

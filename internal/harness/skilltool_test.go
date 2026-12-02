@@ -155,7 +155,7 @@ func TestATaskReadsASkill(t *testing.T) {
 // A definition's skills: narrows what the task has to those it names.
 func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	if err := defs.Write(Definition{Name: "tipper", Description: "Tips.", Tools: []string{"phone_observe", "skill"},
+	if err := defs.Write("", Definition{Name: "tipper", Description: "Tips.", Tools: []string{"phone_observe"},
 		Skills: []string{"tips", "gone"}, Body: "You tip."}); err != nil {
 		t.Fatal(err)
 	}
@@ -178,6 +178,52 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	}
 	if got := onlyTranscript(t, dir).Header.Skills; strings.Join(got, ",") != "tips" {
 		t.Errorf("header skills: %v", got)
+	}
+}
+
+// Every definition has the skill tool and the guides; skills: [] takes only
+// the person's skills away.
+func TestADefinitionWithNoSkillsKeepsTheGuides(t *testing.T) {
+	defs := OpenDefinitions(t.TempDir())
+	if err := defs.Write("", Definition{Name: "bare", Description: "Bare.", Tools: []string{"phone_observe"},
+		Skills: []string{}, Body: "You look."}); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessWith(t, func(o *Options) { o.Skills, o.Definitions = writeSkills(t), defs })
+	guide := guides.All()[0].ID
+	h.api.turns = []turn{calls(tool("s1", skillName, map[string]any{"name": guide}), tool("s2", skillName, map[string]any{"name": "tips"})), finishes("Done.")}
+	if st := h.run(t, Config{Agent: "bare"}, "Look"); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	reqs := h.api.requests()
+	if prompt := describeOperator(t, reqs[0].raw); strings.Contains(prompt, "<available_skills>") || !strings.Contains(prompt, "<guide ids>") {
+		t.Errorf("the prompt:\n%s", prompt)
+	}
+	last := reqs[1].raw
+	if !strings.Contains(last, "Automan's guide to") || !strings.Contains(last, "error: not_found") {
+		t.Errorf("results:\n%s", last)
+	}
+}
+
+// A task an agent hands Automan is told its skills are the person's too, as
+// its notes are; with none of the person's skills there is nothing to tell.
+func TestAgentTaskSkillsNote(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		skills *Skills
+		want   bool
+	}{{"with skills", writeSkills(t), true}, {"without", OpenSkills(""), false}} {
+		h := newHarnessWith(t, func(o *Options) { o.Skills = c.skills }, func(o *gateway.Options) { o.TrustNewAgents = true })
+		h.api.turns = []turn{finishes("Done.")}
+		if _, err := h.r.StartFor(Config{}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+			t.Fatal(err)
+		}
+		if st := h.wait(t); st.End != Done {
+			t.Fatalf("%s: status: %+v", c.name, st)
+		}
+		if got := strings.Contains(automanText(t, h.api.requests()[0]), agentNotes); got != c.want {
+			t.Errorf("%s: the first message has the note: %v", c.name, got)
+		}
 	}
 }
 
@@ -219,8 +265,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 // the words or follows a space, the first three, each once; a name that is a
 // skill that is on or a guide's id, else the start is refused with it.
 func TestAskedSkills(t *testing.T) {
-	r := New(Options{Skills: appSkills(t)})
-	t.Cleanup(r.Close)
+	set := appSkills(t).Snapshot()
 	for _, c := range []struct {
 		words string
 		keys  []string
@@ -237,7 +282,7 @@ func TestAskedSkills(t *testing.T) {
 		{"/skill:calc-off", nil, "calc-off"},
 		{"/skill:calc-a /skill:nope", nil, "nope"},
 	} {
-		text, keys, err := r.askedSkills(c.words)
+		text, keys, err := askedSkills(set, c.words)
 		var no *NoSkillError
 		switch {
 		case c.bad != "":

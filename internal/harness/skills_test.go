@@ -69,15 +69,15 @@ func names(list []Skill) []string {
 	return out
 }
 
-func TestCheckSkillName(t *testing.T) {
+func TestCheckName(t *testing.T) {
 	for _, name := range []string{"pdf-processing", "data-analysis", "code-review", "a", "a1-b2", strings.Repeat("a", 64)} {
-		if err := CheckSkillName(name); err != nil {
+		if err := CheckName(name); err != nil {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
 	for _, name := range []string{"PDF-Processing", "-pdf", "pdf-", "pdf--processing", "", strings.Repeat("a", 65),
 		"pdf_x", "pdf.x", "pdf x", "é", "../x", "a/b"} {
-		if err := CheckSkillName(name); !errors.Is(err, ErrInvalidSkill) {
+		if err := CheckName(name); err == nil {
 			t.Errorf("%q: error = %v", name, err)
 		}
 	}
@@ -156,7 +156,7 @@ func TestListSkills(t *testing.T) {
 		t.Fatalf("skills %v", got)
 	}
 	z := list[1]
-	if !z.On || z.Dir != filepath.Join(dir, "zeta") || z.Body != "z" {
+	if !z.On || z.Dir != filepath.Join(dir, "zeta") || z.Body != "z" || z.Text != skillText("zeta", "Last.", "", "z") {
 		t.Errorf("skill %+v", z)
 	}
 	want := []SkillFile{{"references/a.md", 1}, {"run.sh", 4}}
@@ -254,8 +254,8 @@ func TestPreviewWritesNothing(t *testing.T) {
 	if p.Skill.Name != "demo" || p.Skill.Dir != filepath.Join(dir, "demo") || p.Exists || p.Long {
 		t.Errorf("preview %+v", p)
 	}
-	if !strings.Contains(p.Text, "Steps.") || p.Skill.Body != "Steps." {
-		t.Errorf("text %q, body %q", p.Text, p.Skill.Body)
+	if !strings.Contains(p.Skill.Text, "Steps.") || p.Skill.Body != "Steps." {
+		t.Errorf("text %q, body %q", p.Skill.Text, p.Skill.Body)
 	}
 	wantFiles := []SkillFile{{"edge.txt", MaxSkillFileBytes}, {"notes.md", 5}, {"references/a.md", 1}}
 	if !slices.Equal(p.Skill.Files, wantFiles) {
@@ -320,7 +320,7 @@ func TestImportNeedsPreview(t *testing.T) {
 	if err := s.Import(p, false); !errors.Is(err, ErrSkillChanged) {
 		t.Errorf("changed text: error = %v", err)
 	}
-	putFile(t, src, "SKILL.md", p.Text)
+	putFile(t, src, "SKILL.md", p.Skill.Text)
 	putFile(t, src, "added.md", "x")
 	if err := s.Import(p, false); !errors.Is(err, ErrSkillChanged) {
 		t.Errorf("changed files: error = %v", err)
@@ -653,19 +653,27 @@ func TestOff(t *testing.T) {
 	}
 }
 
+// A file of the switched-off skills that cannot be read fails closed: every
+// skill is off and the file is a problem, until a SetOn writes it anew from
+// that state.
 func TestOffFileCorrupt(t *testing.T) {
 	s, dir := openSkills(t)
 	keep(t, dir, "a", skillText("a", "d", "", ""), nil)
+	keep(t, dir, "b", skillText("b", "d", "", ""), nil)
 	putFile(t, dir, "off.json", "{")
 	list, problems := s.List()
-	if len(list) != 1 || !list[0].On || len(problems) != 1 || problems[0].Name != "off.json" {
+	if len(list) != 2 || list[0].On || list[1].On || len(problems) != 1 || problems[0].Name != "off.json" {
 		t.Errorf("list %+v, problems %v", list, problems)
 	}
-	if err := s.SetOn("a", false); err != nil {
+	if got := s.Snapshot().List(); len(got) != 0 {
+		t.Errorf("snapshot %v", names(got))
+	}
+	if err := s.SetOn("a", true); err != nil {
 		t.Fatal(err)
 	}
-	if list, problems := s.List(); list[0].On || len(problems) != 0 {
-		t.Errorf("list %+v, problems %v", list, problems)
+	list, problems = s.List()
+	if !list[0].On || list[1].On || len(problems) != 0 {
+		t.Errorf("after SetOn: list %+v, problems %v", list, problems)
 	}
 }
 

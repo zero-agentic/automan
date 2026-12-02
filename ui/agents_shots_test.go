@@ -131,7 +131,7 @@ func TestAgentsScreenshots(t *testing.T) {
 
 			// Definitions: the built-in one, the person's, and a file refused.
 			pr := shotPrompt[langShort(lang)]
-			if err := fp.defs.Write(harness.Definition{Name: "careful-operator", Description: pr[0], Kind: harness.KindOperator,
+			if err := fp.defs.Write("", harness.Definition{Name: "careful-operator", Description: pr[0], Kind: harness.KindOperator,
 				Tools: []string{"phone_*", "-phone_app", "-phone_device", "-phone_files", "-phone_logs", "remember", "finish"},
 				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me"}, Body: pr[1]}); err != nil {
 				t.Fatal(err)

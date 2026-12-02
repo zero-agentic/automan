@@ -351,9 +351,9 @@ func guideOf(a screen.App) (guides.Guide, bool) {
 	return guides.For("", a.Name)
 }
 
-// agentNotes follows the notes in a task an agent handed Automan: the
-// agent gets finish's summary, and the notes are the person's.
-const agentNotes = "The person's notes, in this message or after an app's first screen, are theirs, for doing the task. The agent gets finish's summary: leave the notes out of it unless the task needs what one says."
+// agentNotes follows the notes and skills in a task an agent handed Automan:
+// the agent gets finish's summary, and they are the person's.
+const agentNotes = "The person's notes and skills, in the system prompt, in this message or after an app's first screen, are theirs, for doing the task. The agent gets finish's summary: leave them out of it unless the task needs what one says."
 
 // guideText is a guide as the model reads it.
 func guideText(g guides.Guide) string {

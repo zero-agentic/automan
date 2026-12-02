@@ -80,13 +80,21 @@ type Definition struct {
 
 // DefProblem is a person's file that was refused, and why.
 type DefProblem struct {
-	File string
+	File string // the file's name
+	Name string // File without .md: what Delete takes; empty for the folder
 	Err  error
 }
+
+// Errors of the definitions.
+var (
+	ErrDefinitionExists   = errors.New("an agent of that name exists")
+	ErrDefinitionNotFound = errors.New("no such agent file")
+)
 
 // Definitions are the agents a task can run: Automan's own and the person's.
 type Definitions struct {
 	dir string
+	mu  sync.Mutex // serves the writers
 }
 
 // OpenDefinitions returns the definitions of a folder; "" has the built-ins
@@ -146,7 +154,7 @@ func (d *Definitions) List() (defs []Definition, problems []DefProblem) {
 		file := filepath.Join(d.dir, name)
 		def, err := readDefinition(file)
 		if err != nil {
-			problems = append(problems, DefProblem{File: name, Err: err})
+			problems = append(problems, DefProblem{File: name, Name: strings.TrimSuffix(name, ".md"), Err: err})
 			continue
 		}
 		defs = append(defs, def)
@@ -178,7 +186,7 @@ func (d *Definitions) load(name string) (Definition, error) {
 	if i := slices.IndexFunc(builtins(), func(b Definition) bool { return b.Name == name }); i >= 0 {
 		return builtins()[i], nil
 	}
-	if d.dir == "" || !validName(name) {
+	if d.dir == "" || CheckName(name) != nil {
 		return Definition{}, fmt.Errorf("no agent named %q", name)
 	}
 	def, err := readDefinition(filepath.Join(d.dir, name+".md"))
@@ -189,9 +197,11 @@ func (d *Definitions) load(name string) (Definition, error) {
 }
 
 // Write checks def as ParseDefinition checks a file, and saves it as the
-// person's <name>.md. A built-in's name is refused. A rename is Write of the
-// new name, then Delete of the old.
-func (d *Definitions) Write(def Definition) error {
+// person's <name>.md. old is the file's name before the edit: "" creates it,
+// the same name edits it in place, and another name renames it, keeping the
+// old file when that fails. A name that is taken, by a refused file too, is
+// refused, and so is a built-in's.
+func (d *Definitions) Write(old string, def Definition) error {
 	def.Builtin = false
 	def, err := check(def)
 	if err != nil {
@@ -200,26 +210,61 @@ func (d *Definitions) Write(def Definition) error {
 	if d.dir == "" {
 		return errors.New("no folder to keep agents in")
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	dest := filepath.Join(d.dir, def.Name+".md")
+	_, err = os.Lstat(dest)
+	if taken := err == nil; taken && old != def.Name {
+		return ErrDefinitionExists
+	}
+	var from string
+	if old != "" {
+		if from, err = d.file(old); err != nil {
+			return err
+		}
+	}
 	head, err := yaml.Marshal(fileOf(def))
 	if err != nil {
 		return err
 	}
-	return replaceFile(filepath.Join(d.dir, def.Name+".md"), []byte("---\n"+string(head)+"---\n"+def.Body+"\n"))
+	if err := replaceFile(dest, []byte("---\n"+string(head)+"---\n"+def.Body+"\n")); err != nil {
+		return err
+	}
+	if from != "" && from != dest {
+		if err := os.Remove(from); err != nil {
+			os.Remove(dest)
+			return err
+		}
+	}
+	return nil
 }
 
-// Delete removes the person's definition with the name.
+// Delete removes a file of the person's agents: a definition, or a refused
+// file, by the name List gives (DefProblem.Name).
 func (d *Definitions) Delete(name string) error {
-	switch {
-	case isBuiltin(name):
-		return fmt.Errorf("%q is built in", name)
-	case d.dir == "" || !validName(name):
-		return fmt.Errorf("no agent named %q", name)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	file, err := d.file(name)
+	if err != nil {
+		if isBuiltin(name) {
+			return fmt.Errorf("%q is built in", name)
+		}
+		return err
 	}
-	err := os.Remove(filepath.Join(d.dir, name+".md"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("no agent named %q", name)
+	return os.Remove(file)
+}
+
+// file returns the path of the file <name>.md of the folder, whatever is in
+// it, for a name that is one file's: a refused file has no valid name.
+func (d *Definitions) file(name string) (string, error) {
+	if d.dir == "" || name == "" || strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\\\x00") {
+		return "", ErrDefinitionNotFound
 	}
-	return err
+	file := filepath.Join(d.dir, name+".md")
+	if info, err := os.Lstat(file); err != nil || !info.Mode().IsRegular() {
+		return "", ErrDefinitionNotFound
+	}
+	return file, nil
 }
 
 // defFile is the header of a definition's file.
@@ -304,10 +349,14 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 
 var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// validName reports whether name is one of an agent definition or a skill:
-// 64 characters at most, lowercase letters, digits and single hyphens.
-func validName(name string) bool {
-	return len(name) <= 64 && namePattern.MatchString(name)
+// CheckName reports why name is not the name of a definition or a skill: 1
+// to 64 lowercase letters, digits and hyphens, none at its start or end and
+// none doubled.
+func CheckName(name string) error {
+	if len(name) > 64 || !namePattern.MatchString(name) {
+		return fmt.Errorf("name %q: 1 to 64 lowercase letters, digits and hyphens, none at the start or end, none doubled", name)
+	}
+	return nil
 }
 
 // check is where a definition is judged, whether it was read from a file or
@@ -317,10 +366,10 @@ func validName(name string) bool {
 func check(d Definition) (Definition, error) {
 	d.Name, d.Description = strings.TrimSpace(d.Name), strings.TrimSpace(d.Description)
 	d.Model, d.Body = strings.TrimSpace(d.Model), strings.TrimSpace(d.Body)
-	switch {
-	case !validName(d.Name):
-		return d, fmt.Errorf("name %q: lowercase letters, digits and hyphens, 64 at most, no leading, trailing or doubled hyphen", d.Name)
-	case !d.Builtin && isBuiltin(d.Name):
+	if err := CheckName(d.Name); err != nil {
+		return d, err
+	}
+	if !d.Builtin && isBuiltin(d.Name) {
 		return d, fmt.Errorf("name %q is built in", d.Name)
 	}
 	switch d.Kind {
@@ -391,14 +440,14 @@ func checkTool(p string) error {
 
 // tools are the tools a task of d has, from those the MCP server offers (in
 // its order): what the patterns pick, less what Automan never grants
-// (forbiddenFor); then remember when the task uses notes and d picked it,
-// and skill when d picked it; finish, which every task needs, last.
+// (forbiddenFor); then remember when the task uses notes and d picked it;
+// skill and finish, which every task has, last.
 func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.Tool {
-	names := make([]string, 0, len(server)+2)
+	names := make([]string, 0, len(server)+1)
 	for _, t := range server {
 		names = append(names, t.Name)
 	}
-	names = append(names, rememberName, skillName, finishName)
+	names = append(names, rememberName)
 	picked := map[string]bool{}
 	for _, p := range d.Tools {
 		name, drop := strings.CutPrefix(p, "-")
@@ -417,10 +466,7 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.
 	if memory && picked[rememberName] {
 		out = append(out, rememberTool)
 	}
-	if picked[skillName] {
-		out = append(out, skillTool)
-	}
-	return append(out, finishFor(sch))
+	return append(out, skillTool, finishFor(sch))
 }
 
 // apply is cfg with the model and limits d sets, for a task that starts.

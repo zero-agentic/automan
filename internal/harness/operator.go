@@ -160,20 +160,17 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			return slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == name })
 		}
 		// The skills the definition has, and those of a task made from its
-		// transcript that still exist.
-		skills := ru.r.opt.Skills.Snapshot()
+		// transcript that still exist. A new task has the set it started
+		// with (start).
+		skills := ru.skills
+		if rs != nil {
+			skills = ru.r.opt.Skills.Snapshot().Only(rs.skills)
+		}
 		if def.Skills != nil {
 			skills = skills.Only(def.Skills)
 		}
-		if rs != nil {
-			skills = skills.Only(rs.skills)
-		}
-		var section string
-		if has(skillName) {
-			section = skillsSection(skills)
-		}
 		ru.mu.Lock()
-		ru.specs, ru.skills, ru.system = specs, skills, systemPrompt(def, cfg, has(rememberName), section, specSch)
+		ru.specs, ru.skills, ru.system = specs, skills, systemPrompt(def, cfg, has(rememberName), skillsSection(skills), specSch)
 		ru.mu.Unlock()
 	}
 
@@ -246,7 +243,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		text += ru.req.Extra.prompt()
 		if ru.req.Agent.Name != "" {
 			text += "\n\n" + fromAgent(ru.req.Agent.Name)
-			if kept != "" || waiting {
+			if kept != "" || waiting || len(ru.skills.List()) > 0 {
 				text += "\n\n" + agentNotes
 			}
 		}

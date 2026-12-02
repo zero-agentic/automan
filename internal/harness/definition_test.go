@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func TestParseDefinitionRefuses(t *testing.T) {
 		{"a broken pattern", "mine.md", ok + "tools: ['phone_[']\n", "", "not a pattern"},
 		{"a field Automan does not know", "mine.md", ok + "rules: off\n", "", `unknown field "rules"`},
 		{"a name with capitals", "Mine.md", "name: Mine\ndescription: d\n", "", `name "Mine"`},
-		{"a doubled hyphen", "my--agent.md", "name: my--agent\ndescription: d\n", "", "doubled hyphen"},
+		{"a doubled hyphen", "my--agent.md", "name: my--agent\ndescription: d\n", "", "none doubled"},
 		{"a name that is not the file's", "other.md", ok, "", "not the file's name"},
 		{"a built-in's name", "operator.md", "name: operator\ndescription: d\n", "", "built in"},
 		{"the orchestrator", "mine.md", ok + "kind: orchestrator\n", "", "not available yet"},
@@ -153,7 +154,7 @@ func TestDefinitionsWriteAndDelete(t *testing.T) {
 	d := OpenDefinitions(filepath.Join(dir, "agents"))
 	def := Definition{Name: "quick-look", Description: "Looks: and reports.", Tools: []string{"phone_*", "-phone_app", "remember"},
 		Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5, Skills: []string{}, Body: "Look.\n\n---\nThen stop."}
-	if err := d.Write(def); err != nil {
+	if err := d.Write("", def); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(dir, "agents", "quick-look.md")
@@ -168,9 +169,9 @@ func TestDefinitionsWriteAndDelete(t *testing.T) {
 	if !ok || !reflect.DeepEqual(got, def) {
 		t.Errorf("read back %+v, wrote %+v", got, def)
 	}
-	// Writing it again replaces it.
+	// Writing it with its own name as old edits it.
 	def.Description = "Looks."
-	if err := d.Write(def); err != nil {
+	if err := d.Write("quick-look", def); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := d.Get("quick-look"); got.Description != "Looks." {
@@ -206,20 +207,85 @@ func TestDefinitionsRefusals(t *testing.T) {
 	} {
 		def := ok
 		c.edit(&def)
-		if err := d.Write(def); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := d.Write("", def); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("Write, %s: %v, want one with %q", c.name, err, c.want)
 		}
 	}
 	if es, _ := os.ReadDir(dir); len(es) != 0 {
 		t.Errorf("a refused Write left %d files", len(es))
 	}
-	if err := OpenDefinitions("").Write(ok); err == nil {
+	if err := OpenDefinitions("").Write("", ok); err == nil {
 		t.Error("Write without a folder")
 	}
-	for _, name := range []string{"operator", "missing", "../operator"} {
+	for _, name := range []string{"operator", "missing", "../operator", ".hidden", ""} {
 		if err := d.Delete(name); err == nil {
 			t.Errorf("Delete(%q) succeeded", name)
 		}
+	}
+}
+
+// Write creates only what is not there, edits what old names, and renames
+// without losing the old file when the new name is taken.
+func TestDefinitionsWriteOld(t *testing.T) {
+	dir := t.TempDir()
+	d := OpenDefinitions(dir)
+	def := func(name string) Definition {
+		return Definition{Name: name, Description: "d " + name, Body: "Be brief."}
+	}
+	for _, name := range []string{"a", "b"} {
+		if err := d.Write("", def(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A refused file holds its name too.
+	if err := os.WriteFile(filepath.Join(dir, "broken.md"), []byte("no header"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ old, name string }{{"", "a"}, {"", "broken"}, {"a", "b"}, {"a", "broken"}} {
+		if err := d.Write(c.old, def(c.name)); !errors.Is(err, ErrDefinitionExists) {
+			t.Errorf("Write(%q, %q) = %v, want ErrDefinitionExists", c.old, c.name, err)
+		}
+	}
+	for _, old := range []string{"missing", "../a", ".a"} {
+		if err := d.Write(old, def("c")); !errors.Is(err, ErrDefinitionNotFound) {
+			t.Errorf("Write(%q, c) = %v, want ErrDefinitionNotFound", old, err)
+		}
+	}
+	if err := d.Write("a", def("c")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.Get("a"); ok {
+		t.Error("the old file is still there after the rename")
+	}
+	if got, ok := d.Get("c"); !ok || got.Description != "d c" {
+		t.Errorf("renamed: %+v, %v", got, ok)
+	}
+	if got, _ := d.Get("b"); got.Description != "d b" {
+		t.Errorf("a refused rename changed b: %+v", got)
+	}
+}
+
+// Delete takes a file List refused, by the name List gives: one with no
+// valid name, and one named as a built-in.
+func TestDefinitionsDeleteRefused(t *testing.T) {
+	dir := t.TempDir()
+	d := OpenDefinitions(dir)
+	for _, name := range []string{"Bad Name.md", "operator.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("no header"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, problems := d.List()
+	if len(problems) != 2 {
+		t.Fatalf("problems: %v", problems)
+	}
+	for _, p := range problems {
+		if err := d.Delete(p.Name); err != nil {
+			t.Errorf("Delete(%q): %v", p.Name, err)
+		}
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 0 {
+		t.Errorf("%d files left", len(es))
 	}
 }
 
@@ -243,7 +309,7 @@ func toolNames(ts []llm.Tool) []string {
 
 // What a definition's patterns give a task: the forbidden set never,
 // whatever they say, finish always and last, remember when the task uses
-// notes and the file asks for it, skill when the file asks for it, and
+// notes and the file asks for it, skill always, just before finish, and
 // phone_handoff not when nobody watches.
 func TestDefinitionTools(t *testing.T) {
 	unattended := &Scheduled{Unattended: true}
@@ -256,16 +322,17 @@ func TestDefinitionTools(t *testing.T) {
 		lacks   []string
 		exactly []string
 	}{
-		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff"}, lacks: []string{rememberName, skillName}},
+		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff", skillName}, lacks: []string{rememberName}},
 		{name: "* with notes", tools: []string{"*"}, memory: true, has: []string{"phone_tap", rememberName, skillName}},
 		{name: "* without notes", tools: []string{"*"}, has: []string{"phone_tap"}, lacks: []string{rememberName}},
 		{name: "notes the file does not ask for", tools: []string{"phone_*"}, memory: true, lacks: []string{rememberName}},
 		{name: "a removal", tools: []string{"phone_*", "-phone_app", "-phone_logs"}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_logs"}},
 		{name: "a removal first does nothing", tools: []string{"-phone_app", "phone_*"}, has: []string{"phone_app"}},
 		{name: "unattended", tools: []string{"phone_*"}, sch: unattended, has: []string{"phone_request_approval"}, lacks: []string{"phone_handoff"}},
-		{name: "unattended by name", tools: []string{"phone_handoff", "phone_tap"}, sch: unattended, exactly: []string{"phone_tap", finishName}},
-		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", finishName}},
-		{name: "none", exactly: []string{finishName}},
+		{name: "unattended by name", tools: []string{"phone_handoff", "phone_tap"}, sch: unattended, exactly: []string{"phone_tap", skillName, finishName}},
+		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", skillName, finishName}},
+		{name: "skill taken out is still there", tools: []string{"phone_tap", "-skill"}, exactly: []string{"phone_tap", skillName, finishName}},
+		{name: "none", exactly: []string{skillName, finishName}},
 	} {
 		// A phone_task_ tool added to the server later is never given either.
 		offered := append(server(t), llm.Tool{Name: "phone_task_later"})
@@ -323,7 +390,7 @@ func TestSystemPromptRules(t *testing.T) {
 
 func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	err := defs.Write(Definition{Name: "quick-look", Description: "Looks.", Tools: []string{"phone_observe"},
+	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Tools: []string{"phone_observe"},
 		Model: "claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
 	if err != nil {
 		t.Fatal(err)
@@ -340,7 +407,7 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 		t.Fatalf("requests: %v", reqs)
 	}
 	got := describeOperator(t, reqs[0].raw)
-	for _, want := range []string{"You only look. Stay within 7 steps.", "Automan's rules:\n" + rules, "=== tool names\nphone_observe\nfinish\n\n=== tool finish"} {
+	for _, want := range []string{"You only look. Stay within 7 steps.", "Automan's rules:\n" + rules, "=== tool names\nphone_observe\nskill\nfinish\n\n=== tool skill"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
@@ -375,7 +442,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 // agent Ask Automan's settings name.
 func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	if err := defs.Write(Definition{Name: "quick-look", Description: "Looks.", Body: "You only look."}); err != nil {
+	if err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Body: "You only look."}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()

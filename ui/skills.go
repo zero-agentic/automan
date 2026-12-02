@@ -2,8 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"io"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -39,8 +37,6 @@ type skillsState struct {
 	problems []harness.SkillProblem
 	read     time.Time
 	sel      string // the key of the row chosen
-	text     string // SKILL.md of the skill chosen
-	textOf   string
 	query    string
 	filter   int
 	del      deleteAsk
@@ -84,7 +80,6 @@ type skillRow struct {
 func (st *skillsState) reload(store *harness.Skills) {
 	st.list, st.problems = store.List()
 	st.read = time.Now()
-	st.textOf = ""
 }
 
 // rows are the rows the filter and the search leave: the person's skills,
@@ -245,9 +240,6 @@ func (a *app) skillDetail(c *mg.Context, store *harness.Skills, r skillRow) {
 		codeBox(c, "text", g.Body).Grow(1)
 	case r.skill != nil:
 		sk := r.skill
-		if st.textOf != sk.Name {
-			st.text, st.textOf = readSkillText(sk.Dir), sk.Name
-		}
 		paneHead(c, sk.Name, false, func() {
 			if button(c, locales.SettingsEdit(), btnOpt{small: true}).Clicked() {
 				a.editSkill(*sk)
@@ -266,31 +258,15 @@ func (a *app) skillDetail(c *mg.Context, store *harness.Skills, r skillRow) {
 			}
 			stateChip(c, sk.On)
 		})
-		paneLabel(c, "SKILL.md", textNote(st.text))
-		codeBox(c, "text", st.text).Grow(1)
-		names, sizes := []string{"SKILL.md"}, []int64{int64(len(st.text))}
+		paneLabel(c, "SKILL.md", textNote(sk.Text))
+		codeBox(c, "text", sk.Text).Grow(1)
+		names, sizes := []string{"SKILL.md"}, []int64{int64(len(sk.Text))}
 		for _, f := range sk.Files {
 			names, sizes = append(names, f.Path), append(sizes, f.Size)
 		}
 		paneLabel(c, locales.SettingsSkillsFiles(), fmt.Sprint(len(names)))
 		mg.Scroll(c.Key("files")).MaxHeight(132).Shrink(0).Children(func() { fileList(c, names, sizes) })
 	}
-}
-
-// readSkillText reads SKILL.md of the skill in dir, inside it.
-func readSkillText(dir string) string {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return ""
-	}
-	defer root.Close()
-	f, err := root.Open("SKILL.md")
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	data, _ := io.ReadAll(io.LimitReader(f, harness.MaxSkillText))
-	return string(data)
 }
 
 // newSkill opens the form to write a skill.
@@ -454,7 +430,7 @@ func (a *app) skillImportSheet(c *mg.Context, store *harness.Skills) {
 							})
 						})
 					}
-					names, sizes := []string{"SKILL.md"}, []int64{int64(len(im.prev.Text))}
+					names, sizes := []string{"SKILL.md"}, []int64{int64(len(im.prev.Skill.Text))}
 					for _, f := range sk.Files {
 						names, sizes = append(names, f.Path), append(sizes, f.Size)
 					}
@@ -473,8 +449,8 @@ func (a *app) skillImportSheet(c *mg.Context, store *harness.Skills) {
 					}
 				})
 				mg.Column(c).Grow(1).MinWidth(0).Gap(sp2).Children(func() {
-					paneLabel(c, "SKILL.md", textNote(im.prev.Text))
-					codeBox(c, "text", im.prev.Text).MaxHeight(420)
+					paneLabel(c, "SKILL.md", textNote(im.prev.Skill.Text))
+					codeBox(c, "text", im.prev.Skill.Text).MaxHeight(420)
 				})
 			})
 		}

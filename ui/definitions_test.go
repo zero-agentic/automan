@@ -22,7 +22,7 @@ func rereadDefs(ta *testApp, tt *mg.Tester) {
 // writeDef keeps a definition of the person's.
 func writeDef(t *testing.T, fp *fakePilot, name, desc string) {
 	t.Helper()
-	err := fp.defs.Write(harness.Definition{Name: name, Description: desc, Kind: harness.KindOperator,
+	err := fp.defs.Write("", harness.Definition{Name: name, Description: desc, Kind: harness.KindOperator,
 		Tools: []string{"phone_*", "finish"}, Body: "Do the task.\n"})
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 	f.name, f.desc = "taken", "Overwritten"
 	tt.Frame()
 	save()
-	if after, _ := fp.defs.Get("taken"); after.Description != before.Description || !hasText(tt, `an agent named "taken" exists`) {
+	if after, _ := fp.defs.Get("taken"); after.Description != before.Description || !hasText(tt, "Couldn't save it: an agent of that name exists") {
 		t.Errorf("a name in use: %+v, %q", after, tt.Texts())
 	}
 
@@ -147,7 +147,7 @@ func TestDefinitionEditRenames(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
 	d := harness.Definition{Name: "careful", Description: "Careful", Kind: harness.KindOperator, Tools: []string{"phone_*", "finish"},
 		Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5, Body: "Do the task."}
-	if err := fp.defs.Write(d); err != nil {
+	if err := fp.defs.Write("", d); err != nil {
 		t.Fatal(err)
 	}
 	rereadDefs(ta, tt)

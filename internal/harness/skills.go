@@ -47,23 +47,25 @@ const (
 	longSkillLines      = 500  // the spec asks for SKILL.md under this
 
 	skillFileName = "SKILL.md"
-	offFileName   = "off.json"
 )
+
+// OffFile is the file of skills/ that keeps the names switched off.
+const OffFile = "off.json"
 
 // Errors of the skills. The skill tool answers not_found for
 // ErrSkillNotFound and ErrSkillFileNotFound, invalid_argument for
 // ErrSkillPath and not_text for ErrSkillNotText.
 var (
-	ErrInvalidSkill = errors.New("harness: not a valid skill")
-	ErrSkillFull    = fmt.Errorf("harness: Automan keeps at most %d skills", MaxSkills)
-	ErrSkillExists  = errors.New("harness: a skill of that name exists")
-	ErrSkillChanged = errors.New("harness: the skill changed since the preview")
-	ErrNoSkillsDir  = errors.New("harness: Automan keeps no skills here")
+	ErrInvalidSkill = errors.New("not a valid skill")
+	ErrSkillFull    = fmt.Errorf("Automan keeps at most %d skills", MaxSkills)
+	ErrSkillExists  = errors.New("a skill of that name exists")
+	ErrSkillChanged = errors.New("the skill changed since the preview")
+	ErrNoSkillsDir  = errors.New("Automan keeps no skills here")
 
-	ErrSkillNotFound     = errors.New("harness: no such skill")
-	ErrSkillFileNotFound = errors.New("harness: no such file in the skill")
-	ErrSkillPath         = errors.New("harness: a skill's file is named by a relative path inside its folder")
-	ErrSkillNotText      = errors.New("harness: the file is not text")
+	ErrSkillNotFound     = errors.New("no such skill")
+	ErrSkillFileNotFound = errors.New("no such file in the skill")
+	ErrSkillPath         = errors.New("a skill's file is named by a relative path inside its folder")
+	ErrSkillNotText      = errors.New("the file is not text")
 )
 
 // SkillFile is a file of a skill besides SKILL.md.
@@ -79,6 +81,7 @@ type Skill struct {
 	Android     []string // package names, from metadata "android"
 	IOS         []string // bundle ids, from metadata "ios"
 	Body        string   // SKILL.md without its front matter
+	Text        string   // SKILL.md as it is in the folder
 	Dir         string
 	Files       []SkillFile // text files only, by path
 	// On is false for a skill the person switched off: Snapshot leaves it out.
@@ -112,8 +115,7 @@ type NotKept struct {
 // anything.
 type Preview struct {
 	Src     string
-	Skill   Skill  // as kept: Dir is where it would go
-	Text    string // the whole SKILL.md
+	Skill   Skill // as kept: Dir is where it would go
 	NotKept []NotKept
 	Exists  bool // a skill of that name is kept already
 	Long    bool // SKILL.md has more lines than the spec asks for
@@ -135,16 +137,16 @@ func (s *Skills) folder() string {
 	return s.dir
 }
 
-// CheckSkillName reports why name is not a skill's name.
-func CheckSkillName(name string) error {
-	if !validName(name) {
-		return invalidSkill("the name %q must have 1 to 64 lowercase letters, digits and hyphens, and no hyphen at its start, end or doubled", name)
-	}
-	return nil
-}
+// skillError is the reason a skill is refused, as a person reads it; it is
+// an ErrInvalidSkill.
+type skillError string
+
+func (e skillError) Error() string { return string(e) }
+
+func (e skillError) Is(target error) bool { return target == ErrInvalidSkill }
 
 func invalidSkill(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalidSkill, fmt.Sprintf(format, args...))
+	return skillError(fmt.Sprintf(format, args...))
 }
 
 type skillFront struct {
@@ -171,8 +173,8 @@ func parseSkill(folder string, data []byte) (Skill, error) {
 	if err := frontmatter.Decode(head, &f, false); err != nil {
 		return Skill{}, invalidSkill("%v", err)
 	}
-	if err := CheckSkillName(f.Name); err != nil {
-		return Skill{}, err
+	if err := CheckName(f.Name); err != nil {
+		return Skill{}, invalidSkill("%v", err)
 	}
 	if folder != "" && f.Name != folder {
 		return Skill{}, invalidSkill("the name %q is not its folder's, %q", f.Name, folder)
@@ -182,7 +184,7 @@ func parseSkill(folder string, data []byte) (Skill, error) {
 			return Skill{}, invalidSkill("%q is the name of a built-in guide", f.Name)
 		}
 	}
-	sk := Skill{Name: f.Name, Description: strings.TrimSpace(f.Description), Body: strings.TrimSpace(string(body))}
+	sk := Skill{Name: f.Name, Description: strings.TrimSpace(f.Description), Body: strings.TrimSpace(string(body)), Text: string(data)}
 	if n := utf8.RuneCountInString(sk.Description); n < 1 || n > maxSkillDescription {
 		return Skill{}, invalidSkill("the description has %d characters, not 1 to %d", n, maxSkillDescription)
 	}
@@ -375,9 +377,9 @@ func (s *Skills) List() ([]Skill, []SkillProblem) {
 		list = list[:MaxSkills]
 	}
 	if s.folder() != "" {
-		off, err := s.readOff()
+		off, err := s.readOff(list)
 		if err != nil {
-			problems = append(problems, SkillProblem{offFileName, err})
+			problems = append(problems, SkillProblem{OffFile, err})
 		}
 		for i := range list {
 			list[i].On = !off[list[i].Name]
@@ -517,7 +519,7 @@ func (s *Skills) preview(src string) (Preview, []keptFile, error) {
 		return Preview{}, nil, err
 	}
 	sk.Dir, sk.Files = filepath.Join(s.folder(), sk.Name), skillFiles(kept)
-	p := Preview{Src: src, Skill: sk, Text: string(data), NotKept: left, Long: bytes.Count(data, []byte("\n")) > longSkillLines}
+	p := Preview{Src: src, Skill: sk, NotKept: left, Long: bytes.Count(data, []byte("\n")) > longSkillLines}
 	if s.folder() != "" {
 		if _, err := os.Lstat(sk.Dir); err == nil {
 			p.Exists = true
@@ -541,7 +543,7 @@ func (s *Skills) Import(p Preview, replace bool) error {
 	if err != nil {
 		return err
 	}
-	if now.Text != p.Text || !slices.Equal(now.Skill.Files, p.Skill.Files) {
+	if now.Skill.Text != p.Skill.Text || !slices.Equal(now.Skill.Files, p.Skill.Files) {
 		return ErrSkillChanged
 	}
 	if now.Exists && !replace {
@@ -555,7 +557,7 @@ func (s *Skills) Import(p Preview, replace bool) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	files := append([]keptFile{{SkillFile{Path: skillFileName}, []byte(now.Text)}}, kept...)
+	files := append([]keptFile{{SkillFile{Path: skillFileName}, []byte(now.Skill.Text)}}, kept...)
 	for _, f := range files {
 		to := filepath.Join(tmp, filepath.FromSlash(f.Path))
 		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
@@ -597,8 +599,8 @@ func (s *Skills) Write(old string, e SkillEdit) error {
 	if s.folder() == "" {
 		return ErrNoSkillsDir
 	}
-	if err := CheckSkillName(e.Name); err != nil {
-		return err
+	if err := CheckName(e.Name); err != nil {
+		return invalidSkill("%v", err)
 	}
 	for _, id := range append(slices.Clone(e.Android), e.IOS...) {
 		if id == "" || strings.ContainsFunc(id, unicode.IsSpace) {
@@ -659,7 +661,8 @@ func (s *Skills) rename(old, name string, text []byte) error {
 		return err
 	}
 	defer os.Remove(staged)
-	off, _ := s.readOff()
+	all, _ := s.loadAll()
+	off, _ := s.readOff(all)
 	if off[old] || off[name] {
 		next := maps.Clone(off)
 		delete(next, old)
@@ -801,7 +804,7 @@ func (s *Skills) SetOn(name string, on bool) error {
 // that List shows as problems.
 func (s *Skills) skillFolder(name string, valid bool) (string, error) {
 	plain := name != "" && !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, "/\\\x00")
-	if !plain || valid && CheckSkillName(name) != nil {
+	if !plain || valid && CheckName(name) != nil {
 		return "", ErrSkillNotFound
 	}
 	dir := filepath.Join(s.dir, name)
@@ -811,9 +814,22 @@ func (s *Skills) skillFolder(name string, valid bool) (string, error) {
 	return dir, nil
 }
 
-// readOff returns the names the person switched off.
-func (s *Skills) readOff() (map[string]bool, error) {
-	data, err := os.ReadFile(filepath.Join(s.dir, offFileName))
+// readOff returns the names the person switched off. A file that cannot be
+// read leaves every skill of list off, with the error: nothing is run that
+// the person may have switched off.
+func (s *Skills) readOff(list []Skill) (map[string]bool, error) {
+	off, err := s.readOffFile()
+	if err != nil {
+		off = make(map[string]bool, len(list))
+		for _, sk := range list {
+			off[sk.Name] = true
+		}
+	}
+	return off, err
+}
+
+func (s *Skills) readOffFile() (map[string]bool, error) {
+	data, err := os.ReadFile(filepath.Join(s.dir, OffFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -822,7 +838,7 @@ func (s *Skills) readOff() (map[string]bool, error) {
 	}
 	var names []string
 	if err := json.Unmarshal(data, &names); err != nil {
-		return nil, fmt.Errorf("harness: %s: %w", offFileName, err)
+		return nil, fmt.Errorf("not a JSON list of names: %w", err)
 	}
 	off := make(map[string]bool, len(names))
 	for _, n := range names {
@@ -832,9 +848,11 @@ func (s *Skills) readOff() (map[string]bool, error) {
 }
 
 // setOff adds name to the file of the switched-off skills or drops it. A
-// file that cannot be read is written anew.
+// file that cannot be read is written anew from the state it stood for, every
+// skill off.
 func (s *Skills) setOff(name string, off bool) error {
-	set, _ := s.readOff()
+	all, _ := s.loadAll()
+	set, _ := s.readOff(all)
 	if set == nil {
 		set = map[string]bool{}
 	}
@@ -862,5 +880,5 @@ func (s *Skills) writeOff(set map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	return replaceFile(filepath.Join(s.dir, offFileName), data)
+	return replaceFile(filepath.Join(s.dir, OffFile), data)
 }

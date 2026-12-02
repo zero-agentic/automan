@@ -395,11 +395,14 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, err
 	}
 	req.Extra = x
+	// The task's skills are those as it starts, for its words and for its
+	// system prompt.
+	skills := r.opt.Skills.Snapshot()
 	var asked string
 	var read []string
 	if req.Agent.Name == "" {
 		// An agent's words stay as they are; only the person's ask for skills.
-		if asked, read, err = r.askedSkills(task); err != nil {
+		if asked, read, err = askedSkills(skills, task); err != nil {
 			return nil, err
 		}
 	}
@@ -421,7 +424,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
-	ru.asked = asked
+	ru.asked, ru.skills = asked, skills
 	for _, key := range read {
 		ru.firstTime(key)
 	}

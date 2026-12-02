@@ -158,9 +158,9 @@ var skillCall = regexp.MustCompile(`(?:^|\s)/skill:([a-z0-9-]+)`)
 
 // askedSkills is what the person's words ask for with /skill:name, the
 // first maxAsked of them: the text the first message carries, and the keys
-// of run.guided that mark them read. A name that is neither a skill that is
-// on nor a guide's id is a NoSkillError.
-func (r *Runner) askedSkills(words string) (text string, keys []string, err error) {
+// of run.guided that mark them read. A name that is neither a skill of set
+// nor a guide's id is a NoSkillError.
+func askedSkills(set SkillSet, words string) (text string, keys []string, err error) {
 	var names []string
 	for _, m := range skillCall.FindAllStringSubmatch(words, -1) {
 		if !slices.Contains(names, m[1]) && len(names) < maxAsked {
@@ -170,7 +170,6 @@ func (r *Runner) askedSkills(words string) (text string, keys []string, err erro
 	if len(names) == 0 {
 		return "", nil, nil
 	}
-	set := r.opt.Skills.Snapshot()
 	var texts []string
 	for _, name := range names {
 		if sk, ok := set.Get(name); ok {

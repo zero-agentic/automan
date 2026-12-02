@@ -35,7 +35,7 @@ func TestSplitNoFence(t *testing.T) {
 }
 
 func TestSplitUnterminated(t *testing.T) {
-	for _, in := range []string{"---\nname: a\n", "---\n", "---\nname: a\n---", "---\nname: a\n--- x\nbody\n"} {
+	for _, in := range []string{"---\nname: a\n", "---\n", "---\nname: a\n--- x\nbody\n", "---\nname: a\n----"} {
 		if _, _, err := Split([]byte(in)); err == nil || err.Error() != "the front matter does not end" {
 			t.Errorf("Split(%q) error = %v", in, err)
 		}
@@ -44,6 +44,16 @@ func TestSplitUnterminated(t *testing.T) {
 
 func TestSplitEmptyBody(t *testing.T) {
 	head, body, err := Split([]byte("---\nname: a\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(head) != "name: a" || len(body) != 0 {
+		t.Errorf("head %q, body %q", head, body)
+	}
+}
+
+func TestSplitFenceAtEndOfFile(t *testing.T) {
+	head, body, err := Split([]byte("---\nname: a\n---"))
 	if err != nil {
 		t.Fatal(err)
 	}

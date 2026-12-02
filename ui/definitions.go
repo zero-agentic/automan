@@ -71,7 +71,7 @@ func (st *defsState) rows() []defRow {
 	}
 	for i := range st.problems {
 		p := &st.problems[i]
-		rows = append(rows, defRow{key: "problem:" + p.File, name: strings.TrimSuffix(p.File, ".md"), problem: p})
+		rows = append(rows, defRow{key: "problem:" + p.File, name: p.File, problem: p})
 	}
 	return rows
 }
@@ -171,8 +171,8 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 	st := &a.defs
 	if r.problem != nil {
 		paneHead(c, r.name, false, func() {
-			if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
-				st.del.ask(r.name)
+			if r.problem.Name != "" && button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
+				st.del.ask(r.problem.Name)
 			}
 		})
 		redText(c, locales.SettingsRefused(r.problem.Err.Error()))
@@ -384,32 +384,22 @@ func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
 	})
 }
 
-// saveDefinition writes the form's definition; a rename writes the new one
-// and deletes the old.
+// saveDefinition writes the form's definition; a rename keeps the agent the
+// person chose for Ask Automan.
 func (a *app) saveDefinition(store *harness.Definitions) {
 	st := &a.defs
 	f := &st.form
 	d, err := f.definition()
-	if err == nil && d.Name != f.old {
-		list, problems := store.List()
-		taken := slices.ContainsFunc(list, func(x harness.Definition) bool { return !x.Builtin && x.Name == d.Name }) ||
-			slices.ContainsFunc(problems, func(x harness.DefProblem) bool { return x.File == d.Name+".md" })
-		if taken {
-			err = fmt.Errorf("an agent named %q exists", d.Name)
-		}
-	}
 	if err == nil {
-		err = store.Write(d)
-	}
-	if err == nil && f.old != "" && f.old != d.Name {
-		if err = store.Delete(f.old); err == nil && a.settings.PilotAgent == f.old {
-			a.settings.PilotAgent = d.Name
-			a.changed()
-		}
+		err = store.Write(f.old, d)
 	}
 	if err != nil {
 		f.err = locales.SettingsErrSave(err.Error())
 		return
+	}
+	if f.old != "" && f.old != d.Name && a.settings.PilotAgent == f.old {
+		a.settings.PilotAgent = d.Name
+		a.changed()
 	}
 	f.open = false
 	st.reload(store)
