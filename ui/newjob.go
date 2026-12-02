@@ -113,7 +113,7 @@ func (a *app) chooseJobDataset(id string) {
 	}
 	t, err := a.opt.Pilot.Datasets().Get(id)
 	if err != nil {
-		f.errs.data = datasetError(err)
+		f.errs.data = a.errorText(err)
 		return
 	}
 	f.dataset, f.table = id, t
@@ -221,57 +221,12 @@ func (a *app) jobFailed(err error) {
 // that holds them.
 func (a *app) jobReason(err error) (field *string, text string) {
 	e := &a.nj.errs
-	after := func(sentinel error) string { return strings.TrimPrefix(err.Error(), sentinel.Error()+": ") }
-	var unknown *harness.UnknownVariableError
-	switch {
-	case errors.Is(err, harness.ErrNoSteps):
-		return &e.steps, locales.JobsErrNoSteps()
-	case errors.Is(err, harness.ErrTooManySteps):
-		return &e.steps, locales.JobsErrTooManySteps(harness.MaxSpecSteps)
-	case errors.Is(err, harness.ErrStepText):
-		return &e.steps, locales.JobsErrStepText(harness.MaxStepText)
-	case errors.As(err, &unknown):
-		return &e.steps, locales.JobsErrUnknownVariable(unknown.Name)
-	case errors.Is(err, harness.ErrTitle):
-		return &e.title, locales.JobsErrTitle(harness.MaxTitle)
-	case errors.Is(err, harness.ErrNoPhones):
-		return &e.phones, locales.JobsErrNoPhones()
-	case errors.Is(err, harness.ErrPhoneGone), errors.Is(err, harness.ErrPhone):
-		return &e.phones, locales.JobsErrPhoneGone()
-	case errors.Is(err, harness.ErrPhoneInJob):
-		name := after(harness.ErrPhoneInJob)
-		if d := a.device(name); d != nil {
-			name = d.Info.Name
-		}
-		return &e.phones, locales.JobsErrPhoneInJob(name)
-	case errors.Is(err, harness.ErrLimits):
-		return &e.run, locales.JobsErrLimit()
-	case errors.Is(err, harness.ErrNoDataset):
-		return &e.data, locales.DatasetsErrNotFound()
-	case errors.Is(err, harness.ErrEmptyDataset):
-		return &e.data, locales.JobsErrEmptyDataset()
-	case errors.Is(err, harness.ErrNameColumn):
-		return &e.data, locales.JobsErrNameColumn()
-	case errors.Is(err, errNoApps):
-		return &e.agent, locales.NeedsApproveNoApps()
-	case errors.Is(err, harness.ErrNoGrantApps):
-		return &e.agent, locales.JobsErrNoGrantApps()
-	case errors.Is(err, harness.ErrDatasetChanged):
-		return &e.data, locales.JobsErrDatasetChanged()
-	case errors.Is(err, dataset.ErrKeyGone):
-		return &e.data, locales.DatasetsErrKeyGone()
-	case errors.Is(err, harness.ErrNoAgent):
-		return &e.agent, locales.JobsErrNoAgent()
-	case errors.Is(err, harness.ErrTemplateName):
-		return &e.start, locales.JobsErrTemplateName(harness.MaxTemplateName)
-	case errors.Is(err, harness.ErrTemplateTaken):
-		return &e.start, locales.JobsErrTemplateTaken()
-	case errors.Is(err, harness.ErrTemplatesFull):
-		return &e.start, locales.JobsErrTemplatesFull(harness.MaxTemplates)
-	case errors.Is(err, harness.ErrNoTemplate):
-		return &e.start, locales.JobsErrNoTemplate()
+	entry, ok := entryOf(err)
+	if !ok {
+		return &e.start, locales.AskErrStart(err.Error())
 	}
-	return &e.start, locales.AskErrStart(err.Error())
+	places := map[errPlace]*string{placeStart: &e.start, placeSteps: &e.steps, placeTitle: &e.title, placePhones: &e.phones, placeRun: &e.run, placeData: &e.data, placeAgent: &e.agent}
+	return places[entry.place], entry.text(a, err)
 }
 
 // jobFormPage is the form, with its summary, in place of the list of jobs.

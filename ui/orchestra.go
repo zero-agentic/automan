@@ -182,7 +182,7 @@ func (a *app) steerField(c *mg.Context, j harness.Job) {
 func (a *app) steerJob(id string) {
 	st := &a.jobs
 	if _, err := a.opt.Pilot.SteerJob(id, st.steer); err != nil {
-		st.steerErr = jobError(err)
+		st.steerErr = a.errorText(err)
 		return
 	}
 	st.steer, st.steerErr = "", ""
@@ -233,7 +233,7 @@ func (a *app) proposedCard(c *mg.Context, j harness.Job) {
 			a.grantCard(c, plan, j.Spec.Phones)
 		}
 		if err != nil {
-			redText(c, jobError(err))
+			redText(c, a.errorText(err))
 		}
 	})
 }

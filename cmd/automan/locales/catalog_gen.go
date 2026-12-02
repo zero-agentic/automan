@@ -37775,6 +37775,22 @@ func (msgs Messages) DatasetsErrNoKeychain() string {
 	return Catalog.Format(msgs.locale, "datasetsErrNoKeychain", nil)
 }
 
+// DatasetsErrNoFolder says "This computer has no folder to keep datasets in"
+// in the language the app shows.
+//
+// Datasets: why a change was refused, in red or in a toast: the computer
+// has no folder for the datasets.
+func DatasetsErrNoFolder() string { return In(i18n.Locale()).DatasetsErrNoFolder() }
+
+// DatasetsErrNoFolder says "This computer has no folder to keep datasets in"
+// in the language of msgs.
+//
+// Datasets: why a change was refused, in red or in a toast: the computer
+// has no folder for the datasets.
+func (msgs Messages) DatasetsErrNoFolder() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoFolder", nil)
+}
+
 // DatasetsErrKeyGone says "The key of the secrets is gone from the keychain"
 // in the language the app shows.
 //
@@ -37787,6 +37803,116 @@ func DatasetsErrKeyGone() string { return In(i18n.Locale()).DatasetsErrKeyGone()
 // Datasets: why the secret cells cannot be opened, in red.
 func (msgs Messages) DatasetsErrKeyGone() string {
 	return Catalog.Format(msgs.locale, "datasetsErrKeyGone", nil)
+}
+
+// DatasetsErrLocked says "The secret cells are locked"
+// in the language the app shows.
+//
+// Datasets: why a change was refused: it needs the secret cells, which are
+// not opened.
+func DatasetsErrLocked() string { return In(i18n.Locale()).DatasetsErrLocked() }
+
+// DatasetsErrLocked says "The secret cells are locked"
+// in the language of msgs.
+//
+// Datasets: why a change was refused: it needs the secret cells, which are
+// not opened.
+func (msgs Messages) DatasetsErrLocked() string {
+	return Catalog.Format(msgs.locale, "datasetsErrLocked", nil)
+}
+
+// DatasetsErrSecrets says "Those secrets are not this dataset's"
+// in the language the app shows.
+//
+// Datasets: why a change was refused: the secret cells that were opened do
+// not match the dataset.
+func DatasetsErrSecrets() string { return In(i18n.Locale()).DatasetsErrSecrets() }
+
+// DatasetsErrSecrets says "Those secrets are not this dataset's"
+// in the language of msgs.
+//
+// Datasets: why a change was refused: the secret cells that were opened do
+// not match the dataset.
+func (msgs Messages) DatasetsErrSecrets() string {
+	return Catalog.Format(msgs.locale, "datasetsErrSecrets", nil)
+}
+
+// DatasetsErrNoSecrets says "The dataset has no secret column"
+// in the language the app shows.
+//
+// Datasets: why opening the secret cells was refused: the dataset has no
+// secret column.
+func DatasetsErrNoSecrets() string { return In(i18n.Locale()).DatasetsErrNoSecrets() }
+
+// DatasetsErrNoSecrets says "The dataset has no secret column"
+// in the language of msgs.
+//
+// Datasets: why opening the secret cells was refused: the dataset has no
+// secret column.
+func (msgs Messages) DatasetsErrNoSecrets() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoSecrets", nil)
+}
+
+// DatasetsErrChanged says "The dataset changed while its secrets were being opened"
+// in the language the app shows.
+//
+// Datasets: why opening the secret cells was refused: the dataset was saved
+// while the person was asked.
+func DatasetsErrChanged() string { return In(i18n.Locale()).DatasetsErrChanged() }
+
+// DatasetsErrChanged says "The dataset changed while its secrets were being opened"
+// in the language of msgs.
+//
+// Datasets: why opening the secret cells was refused: the dataset was saved
+// while the person was asked.
+func (msgs Messages) DatasetsErrChanged() string {
+	return Catalog.Format(msgs.locale, "datasetsErrChanged", nil)
+}
+
+// DatasetsErrIndex says "That row or column is gone"
+// in the language the app shows.
+//
+// Datasets: why a change was refused: the row or column it names is not
+// there.
+func DatasetsErrIndex() string { return In(i18n.Locale()).DatasetsErrIndex() }
+
+// DatasetsErrIndex says "That row or column is gone"
+// in the language of msgs.
+//
+// Datasets: why a change was refused: the row or column it names is not
+// there.
+func (msgs Messages) DatasetsErrIndex() string {
+	return Catalog.Format(msgs.locale, "datasetsErrIndex", nil)
+}
+
+// DatasetsErrRagged says "A row has more cells than there are columns"
+// in the language the app shows.
+//
+// Datasets: why a table was refused: a row is longer than the header.
+func DatasetsErrRagged() string { return In(i18n.Locale()).DatasetsErrRagged() }
+
+// DatasetsErrRagged says "A row has more cells than there are columns"
+// in the language of msgs.
+//
+// Datasets: why a table was refused: a row is longer than the header.
+func (msgs Messages) DatasetsErrRagged() string {
+	return Catalog.Format(msgs.locale, "datasetsErrRagged", nil)
+}
+
+// DatasetsErrCellKind says "That column's kind changed"
+// in the language the app shows.
+//
+// Datasets: why a cell edit was refused: the column is secret now, or text,
+// and the cell was edited as the other.
+func DatasetsErrCellKind() string { return In(i18n.Locale()).DatasetsErrCellKind() }
+
+// DatasetsErrCellKind says "That column's kind changed"
+// in the language of msgs.
+//
+// Datasets: why a cell edit was refused: the column is secret now, or text,
+// and the cell was edited as the other.
+func (msgs Messages) DatasetsErrCellKind() string {
+	return Catalog.Format(msgs.locale, "datasetsErrCellKind", nil)
 }
 
 // DatasetsErrBlob says "The secret cells are damaged"
@@ -38549,6 +38675,20 @@ func (msgs Messages) JobsErrStepText(count int) string {
 	return Catalog.Format(msgs.locale, "jobsErrStepText", map[string]any{"count": count})
 }
 
+// JobsErrGoalText says "A goal has 1 to {count} characters"
+// in the language the app shows.
+//
+// New task: in red when the goal of Same on every phone is too long.
+func JobsErrGoalText(count int) string { return In(i18n.Locale()).JobsErrGoalText(count) }
+
+// JobsErrGoalText says "A goal has 1 to {count} characters"
+// in the language of msgs.
+//
+// New task: in red when the goal of Same on every phone is too long.
+func (msgs Messages) JobsErrGoalText(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrGoalText", map[string]any{"count": count})
+}
+
 // JobsErrTitle says "A title has at most {count} characters, on one line"
 // in the language the app shows.
 //
@@ -38593,6 +38733,56 @@ func (msgs Messages) JobsErrPhoneGone() string {
 	return Catalog.Format(msgs.locale, "jobsErrPhoneGone", nil)
 }
 
+// JobsErrBusy says "A phone is busy with another task"
+// in the language the app shows.
+//
+// New batch task: in red under the phones when one of them is doing another
+// task of Automan's.
+func JobsErrBusy() string { return In(i18n.Locale()).JobsErrBusy() }
+
+// JobsErrBusy says "A phone is busy with another task"
+// in the language of msgs.
+//
+// New batch task: in red under the phones when one of them is doing another
+// task of Automan's.
+func (msgs Messages) JobsErrBusy() string {
+	return Catalog.Format(msgs.locale, "jobsErrBusy", nil)
+}
+
+// JobsErrApp says "An app is named by its id"
+// in the language the app shows.
+//
+// New batch task: in red under the apps when one is not an app id, like
+// com.example.app.
+func JobsErrApp() string { return In(i18n.Locale()).JobsErrApp() }
+
+// JobsErrApp says "An app is named by its id"
+// in the language of msgs.
+//
+// New batch task: in red under the apps when one is not an app id, like
+// com.example.app.
+func (msgs Messages) JobsErrApp() string {
+	return Catalog.Format(msgs.locale, "jobsErrApp", nil)
+}
+
+// JobsErrNotAndroid says "{name} is not an Android phone"
+// in the language the app shows.
+//
+// New batch task: in red under the phones when the batch task installs a
+// file or clears an app's data and one phone is not an Android; name is the
+// phone.
+func JobsErrNotAndroid(name string) string { return In(i18n.Locale()).JobsErrNotAndroid(name) }
+
+// JobsErrNotAndroid says "{name} is not an Android phone"
+// in the language of msgs.
+//
+// New batch task: in red under the phones when the batch task installs a
+// file or clears an app's data and one phone is not an Android; name is the
+// phone.
+func (msgs Messages) JobsErrNotAndroid(name string) string {
+	return Catalog.Format(msgs.locale, "jobsErrNotAndroid", map[string]any{"name": name})
+}
+
 // JobsErrPhoneInJob says "{name} is in another batch task"
 // in the language the app shows.
 //
@@ -38623,6 +38813,38 @@ func JobsErrLimit() string { return In(i18n.Locale()).JobsErrLimit() }
 // at least 0.
 func (msgs Messages) JobsErrLimit() string {
 	return Catalog.Format(msgs.locale, "jobsErrLimit", nil)
+}
+
+// JobsErrRetry says "Retry is 0 to {count}"
+// in the language the app shows.
+//
+// New batch task: in red under the run settings when a template holds a
+// retry count out of range.
+func JobsErrRetry(count int) string { return In(i18n.Locale()).JobsErrRetry(count) }
+
+// JobsErrRetry says "Retry is 0 to {count}"
+// in the language of msgs.
+//
+// New batch task: in red under the run settings when a template holds a
+// retry count out of range.
+func (msgs Messages) JobsErrRetry(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrRetry", map[string]any{"count": count})
+}
+
+// JobsErrConcurrency says "More phones at once than the batch task has"
+// in the language the app shows.
+//
+// New batch task: in red under the run settings when a template holds more
+// phones at once than phones.
+func JobsErrConcurrency() string { return In(i18n.Locale()).JobsErrConcurrency() }
+
+// JobsErrConcurrency says "More phones at once than the batch task has"
+// in the language of msgs.
+//
+// New batch task: in red under the run settings when a template holds more
+// phones at once than phones.
+func (msgs Messages) JobsErrConcurrency() string {
+	return Catalog.Format(msgs.locale, "jobsErrConcurrency", nil)
 }
 
 // JobsErrEmptyDataset says "The dataset has no rows"
@@ -38687,6 +38909,36 @@ func JobsErrNoAgent() string { return In(i18n.Locale()).JobsErrNoAgent() }
 // that works on a phone.
 func (msgs Messages) JobsErrNoAgent() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoAgent", nil)
+}
+
+// JobsErrNoTranscript says "The orchestrator's conversation was not kept"
+// in the language the app shows.
+//
+// Tasks: why a job with a goal cannot go on after a restart: the
+// orchestrator's conversation is not on disk.
+func JobsErrNoTranscript() string { return In(i18n.Locale()).JobsErrNoTranscript() }
+
+// JobsErrNoTranscript says "The orchestrator's conversation was not kept"
+// in the language of msgs.
+//
+// Tasks: why a job with a goal cannot go on after a restart: the
+// orchestrator's conversation is not on disk.
+func (msgs Messages) JobsErrNoTranscript() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoTranscript", nil)
+}
+
+// JobsErrAgentGone says "That agent is gone"
+// in the language the app shows.
+//
+// New batch task: in red under the agent when the one chosen was deleted.
+func JobsErrAgentGone() string { return In(i18n.Locale()).JobsErrAgentGone() }
+
+// JobsErrAgentGone says "That agent is gone"
+// in the language of msgs.
+//
+// New batch task: in red under the agent when the one chosen was deleted.
+func (msgs Messages) JobsErrAgentGone() string {
+	return Catalog.Format(msgs.locale, "jobsErrAgentGone", nil)
 }
 
 // JobsErrTemplateName says "A name has 1 to {count} characters, on one line"

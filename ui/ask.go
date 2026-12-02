@@ -335,7 +335,7 @@ func (a *app) askStart(id string, screen bool) {
 	case errors.As(err, &noSkill):
 		a.toasts = append(a.toasts, locales.AskErrNoSkill(noSkill.Name))
 	default:
-		st.err, st.errFor = locales.AskErrStart(err.Error()), id
+		st.err, st.errFor = locales.AskErrStart(a.errorText(err)), id
 	}
 }
 

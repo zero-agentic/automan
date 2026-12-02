@@ -100,7 +100,9 @@ func (a *app) startGoal() {
 	case errors.Is(err, harness.ErrNoModel):
 		f.open = false
 		a.openAskSettings()
-	case errors.Is(err, harness.ErrNoTask), errors.Is(err, harness.ErrNoSteps), errors.Is(err, harness.ErrStepText):
+	case errors.Is(err, harness.ErrStepText) && strings.TrimSpace(f.text) != "":
+		f.err = locales.JobsErrGoalText(harness.MaxStepText)
+	case errors.Is(err, harness.ErrStepText), errors.Is(err, harness.ErrNoSteps):
 		f.err = locales.JobsErrNoGoal()
 	default:
 		_, f.err = a.jobReason(err)

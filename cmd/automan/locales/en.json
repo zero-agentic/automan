@@ -13826,9 +13826,41 @@
   "@datasetsErrNoKeychain": {
     "description": "Datasets: why a column cannot be secret, in red."
   },
+  "datasetsErrNoFolder": "This computer has no folder to keep datasets in",
+  "@datasetsErrNoFolder": {
+    "description": "Datasets: why a change was refused, in red or in a toast: the computer has no folder for the datasets."
+  },
   "datasetsErrKeyGone": "The key of the secrets is gone from the keychain",
   "@datasetsErrKeyGone": {
     "description": "Datasets: why the secret cells cannot be opened, in red."
+  },
+  "datasetsErrLocked": "The secret cells are locked",
+  "@datasetsErrLocked": {
+    "description": "Datasets: why a change was refused: it needs the secret cells, which are not opened."
+  },
+  "datasetsErrSecrets": "Those secrets are not this dataset's",
+  "@datasetsErrSecrets": {
+    "description": "Datasets: why a change was refused: the secret cells that were opened do not match the dataset."
+  },
+  "datasetsErrNoSecrets": "The dataset has no secret column",
+  "@datasetsErrNoSecrets": {
+    "description": "Datasets: why opening the secret cells was refused: the dataset has no secret column."
+  },
+  "datasetsErrChanged": "The dataset changed while its secrets were being opened",
+  "@datasetsErrChanged": {
+    "description": "Datasets: why opening the secret cells was refused: the dataset was saved while the person was asked."
+  },
+  "datasetsErrIndex": "That row or column is gone",
+  "@datasetsErrIndex": {
+    "description": "Datasets: why a change was refused: the row or column it names is not there."
+  },
+  "datasetsErrRagged": "A row has more cells than there are columns",
+  "@datasetsErrRagged": {
+    "description": "Datasets: why a table was refused: a row is longer than the header."
+  },
+  "datasetsErrCellKind": "That column's kind changed",
+  "@datasetsErrCellKind": {
+    "description": "Datasets: why a cell edit was refused: the column is secret now, or text, and the cell was edited as the other."
   },
   "datasetsErrBlob": "The secret cells are damaged",
   "@datasetsErrBlob": {
@@ -14082,6 +14114,16 @@
       }
     }
   },
+  "jobsErrGoalText": "A goal has 1 to {count} characters",
+  "@jobsErrGoalText": {
+    "description": "New task: in red when the goal of Same on every phone is too long.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2000"
+      }
+    }
+  },
   "jobsErrTitle": "A title has at most {count} characters, on one line",
   "@jobsErrTitle": {
     "description": "New batch task: in red under the title when it is too long or has a line break.",
@@ -14100,6 +14142,24 @@
   "@jobsErrPhoneGone": {
     "description": "New batch task: in red under the phones when a phone chosen is gone."
   },
+  "jobsErrBusy": "A phone is busy with another task",
+  "@jobsErrBusy": {
+    "description": "New batch task: in red under the phones when one of them is doing another task of Automan's."
+  },
+  "jobsErrApp": "An app is named by its id",
+  "@jobsErrApp": {
+    "description": "New batch task: in red under the apps when one is not an app id, like com.example.app."
+  },
+  "jobsErrNotAndroid": "{name} is not an Android phone",
+  "@jobsErrNotAndroid": {
+    "description": "New batch task: in red under the phones when the batch task installs a file or clears an app's data and one phone is not an Android; name is the phone.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "iPhone 13 mini"
+      }
+    }
+  },
   "jobsErrPhoneInJob": "{name} is in another batch task",
   "@jobsErrPhoneInJob": {
     "description": "New batch task: in red under the phones when a phone chosen already works in a running batch task.",
@@ -14113,6 +14173,20 @@
   "jobsErrLimit": "A limit is a number, 0 or more",
   "@jobsErrLimit": {
     "description": "New batch task: in red under the limits when the total is not a number of at least 0."
+  },
+  "jobsErrRetry": "Retry is 0 to {count}",
+  "@jobsErrRetry": {
+    "description": "New batch task: in red under the run settings when a template holds a retry count out of range.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "jobsErrConcurrency": "More phones at once than the batch task has",
+  "@jobsErrConcurrency": {
+    "description": "New batch task: in red under the run settings when a template holds more phones at once than phones."
   },
   "jobsErrEmptyDataset": "The dataset has no rows",
   "@jobsErrEmptyDataset": {
@@ -14135,6 +14209,14 @@
   "jobsErrNoAgent": "That agent can't do a task on a phone",
   "@jobsErrNoAgent": {
     "description": "New batch task: in red under the agent when its definition is not one that works on a phone."
+  },
+  "jobsErrNoTranscript": "The orchestrator's conversation was not kept",
+  "@jobsErrNoTranscript": {
+    "description": "Tasks: why a job with a goal cannot go on after a restart: the orchestrator's conversation is not on disk."
+  },
+  "jobsErrAgentGone": "That agent is gone",
+  "@jobsErrAgentGone": {
+    "description": "New batch task: in red under the agent when the one chosen was deleted."
   },
   "jobsErrTemplateName": "A name has 1 to {count} characters, on one line",
   "@jobsErrTemplateName": {

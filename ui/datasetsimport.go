@@ -72,7 +72,7 @@ func (a *app) importDataset() {
 				im := &st.imp
 				im.set(datasetImport{open: true, src: paths[0], table: t, left: left, name: t.Name, gen: im.gen + 1})
 				if perr != nil {
-					im.err = datasetError(perr)
+					im.err = a.errorText(perr)
 				}
 			}
 		})
@@ -107,7 +107,7 @@ func (a *app) readPasted() {
 	}
 	t, left, err := dataset.Parse("", []byte(im.text), a.opt.Pilot.Datasets().Keychain())
 	if err != nil {
-		im.err = datasetError(err)
+		im.err = a.errorText(err)
 		return
 	}
 	im.table, im.left = t, left
@@ -213,7 +213,7 @@ func (a *app) importColumns(c *mg.Context, keychain bool) {
 						to = dataset.KindSecret
 					}
 					if nt, err := im.table.SetKind(i, to); err != nil {
-						im.fail = datasetError(err)
+						im.fail = a.errorText(err)
 					} else {
 						im.table, im.fail = nt, ""
 					}
@@ -237,7 +237,7 @@ func (a *app) keepDataset() {
 	im := &st.imp
 	t, err := im.table.Rename(im.name)
 	if err != nil {
-		im.fail = datasetError(err)
+		im.fail = a.errorText(err)
 		return
 	}
 	for _, d := range st.list {
@@ -252,7 +252,7 @@ func (a *app) keepDataset() {
 		a.post(func() {
 			im.keeping = false
 			if err != nil {
-				im.fail = datasetError(err)
+				im.fail = a.errorText(err)
 				return
 			}
 			im.open = false

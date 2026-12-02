@@ -41,13 +41,13 @@ type fakePilot struct {
 	datasets    *dataset.Store
 	datasetsDir string
 	templates   *harness.Templates
-	keys        *accountKeys   // the keychain of the datasets' secret cells
-	jobs        []fakeJob      // the batch tasks StartJob accepted
-	jobList     []harness.Job  // the runner's jobs, newest first: StartJob adds, tests set
-	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
-	resumeErr   error          // what ResumeJob answers, when set
-	confirmErr  error          // what ConfirmJob answers, when set
-	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
+	keys        *accountKeys  // the keychain of the datasets' secret cells
+	jobs        []fakeJob     // the batch tasks StartJob accepted
+	jobList     []harness.Job // the runner's jobs, newest first: StartJob adds, tests set
+	jobCalls    []string      // what the person did to them: "pause j1", "retry j1 4,5"
+	resumeErr   error         // what ResumeJob answers, when set
+	confirmErr  error         // what ConfirmJob answers, when set
+	goals       []fakeGoal    // the jobs with a goal StartGoal accepted
 	// authorize is what the person answers to StartJob of a spec that needs
 	// the grant; nil is yes. grants are those that answer now, and revoked
 	// the jobs RevokeGrant was called for.

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 )
@@ -1063,34 +1061,6 @@ func (a *app) showRowFiles(s harness.SubTask) {
 	}
 }
 
-// jobError says why an operation on a job failed, in the app's words; ""
-// for the person's own Cancel of the authorization.
-func jobError(err error) string {
-	switch {
-	case cancelled(err):
-		return ""
-	case errors.Is(err, harness.ErrJobState):
-		return locales.JobsErrState()
-	case errors.Is(err, harness.ErrNoJob):
-		return locales.JobsErrGone()
-	case errors.Is(err, harness.ErrRowState):
-		return locales.JobsErrRows()
-	case errors.Is(err, harness.ErrDatasetChanged):
-		return locales.JobsErrDatasetChanged()
-	case errors.Is(err, harness.ErrPhoneGone):
-		return locales.JobsErrPhoneGone()
-	case errors.Is(err, harness.ErrPhoneInJob):
-		return locales.JobsErrPhoneInJob(strings.TrimPrefix(err.Error(), harness.ErrPhoneInJob.Error()+": "))
-	case errors.Is(err, dataset.ErrNotFound), errors.Is(err, harness.ErrNoDataset):
-		return locales.DatasetsErrNotFound()
-	case errors.Is(err, harness.ErrNoGrantApps):
-		return locales.JobsErrNoGrantApps()
-	case errors.Is(err, dataset.ErrKeyGone):
-		return locales.DatasetsErrKeyGone()
-	}
-	return err.Error()
-}
-
 // jobDo runs an operation on a job off the main thread, shows why it failed
 // and reads the jobs again.
 func (a *app) jobDo(what string, fn func() error) {
@@ -1101,7 +1071,7 @@ func (a *app) jobDo(what string, fn func() error) {
 			if err == nil {
 				return
 			}
-			if text := jobError(err); text != "" {
+			if text := a.errorText(err); text != "" {
 				a.toasts = append(a.toasts, locales.ToastCouldNot(what, text))
 			}
 		})

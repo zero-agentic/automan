@@ -1,0 +1,179 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/secret"
+)
+
+// shownElsewhere are the exported errors of internal/dataset and
+// internal/harness that errorTable has no label for, each with why: the page
+// that says it in its own way, or why the person cannot meet it.
+var shownElsewhere = map[string]string{
+	"dataset.ErrKind": "the grid offers the two kinds of column there are",
+
+	"harness.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
+	"harness.ErrClosed":             "the runner is closed when Automan quits",
+	"harness.ErrNotFound":           "a task Ask Automan does not have (ask.go)",
+	"harness.ErrEmpty":              "Send is off while a message is empty (ask.go, orchestra.go)",
+	"harness.ErrNotRunning":         "Ask Automan's box (ask.go)",
+	"harness.ErrRead":               "Ask Automan's box (ask.go)",
+	"harness.ErrNoMessage":          "Ask Automan's box (ask.go)",
+	"harness.ErrCannotContinue":     "Continue is offered only when it can (ask.go)",
+	"harness.ErrExtra":              "what the person shares with a task (ask.go)",
+	"harness.ErrNoSkill":            "a /skill: that names none (ask.go)",
+	"harness.NoSkillError":          "a /skill: that names none (ask.go)",
+	"harness.ErrDefinitionExists":   "Settings › Agents (definitions.go)",
+	"harness.DefinitionsNotUpdated": "Settings › Skills (skills.go)",
+	"harness.ErrMemoryEmpty":        "Settings › Memory (memory.go)",
+	"harness.ErrMemoryLong":         "Settings › Memory (memory.go)",
+	"harness.ErrMemoryFull":         "Settings › Memory (memory.go)",
+	"harness.ErrSensitive":          "Settings › Memory (memory.go)",
+	"harness.ErrMemoryGone":         "Settings › Memory (memory.go)",
+	"harness.ErrInvalidSkill":       "Settings › Skills (skills.go)",
+	"harness.ErrSkillFull":          "Settings › Skills (skills.go)",
+	"harness.ErrSkillExists":        "Settings › Skills (skills.go)",
+	"harness.ErrSkillChanged":       "Settings › Skills (skills.go)",
+	"harness.ErrNoSkillsDir":        "Settings › Skills (skills.go)",
+	"harness.ErrSkillNotFound":      "Settings › Skills (skills.go)",
+	"harness.ErrSkillFileNotFound":  "Settings › Skills (skills.go)",
+	"harness.ErrSkillPath":          "Settings › Skills (skills.go)",
+	"harness.ErrSkillNotText":       "Settings › Skills (skills.go)",
+	"harness.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
+	"harness.ErrAssign":             "the form offers Queue and Round robin",
+	"harness.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
+}
+
+// exportedErrors are the exported error variables and error types of the Go
+// files of a package folder, as "pkg.Name".
+func exportedErrors(t *testing.T, pkg, dir string) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no files in %s (%v)", dir, err)
+	}
+	var out []string
+	fset := token.NewFileSet()
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range file.Decls {
+			switch d := d.(type) {
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					if v, ok := spec.(*ast.ValueSpec); ok && d.Tok == token.VAR {
+						for _, n := range v.Names {
+							if strings.HasPrefix(n.Name, "Err") && n.IsExported() {
+								out = append(out, pkg+"."+n.Name)
+							}
+						}
+					}
+				}
+			case *ast.FuncDecl:
+				if d.Recv == nil || d.Name.Name != "Error" || len(d.Recv.List) != 1 {
+					continue
+				}
+				recv := d.Recv.List[0].Type
+				if star, ok := recv.(*ast.StarExpr); ok {
+					recv = star.X
+				}
+				if id, ok := recv.(*ast.Ident); ok && id.IsExported() {
+					out = append(out, pkg+"."+id.Name)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// tabled are the names of those packages that errors.go mentions.
+func tabled(t *testing.T) map[string]bool {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "errors.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if id, ok := sel.X.(*ast.Ident); ok && (id.Name == "dataset" || id.Name == "harness") {
+				names[id.Name+"."+sel.Sel.Name] = true
+			}
+		}
+		return true
+	})
+	return names
+}
+
+// Every exported error of internal/dataset and internal/harness is in
+// errorTable with a label, or is listed with the reason it has none.
+func TestEveryErrorHasALabel(t *testing.T) {
+	var all []string
+	all = append(all, exportedErrors(t, "dataset", "../internal/dataset")...)
+	all = append(all, exportedErrors(t, "harness", "../internal/harness")...)
+	in := tabled(t)
+	for _, name := range all {
+		_, elsewhere := shownElsewhere[name]
+		switch {
+		case in[name] && elsewhere:
+			t.Errorf("%s is in errorTable and in shownElsewhere", name)
+		case !in[name] && !elsewhere:
+			t.Errorf("%s has no label: add it to errorTable (errors.go), or to shownElsewhere with the reason", name)
+		}
+	}
+	for name := range shownElsewhere {
+		if !slices.Contains(all, name) {
+			t.Errorf("shownElsewhere lists %s, which is no exported error", name)
+		}
+	}
+}
+
+// A typed error is said in the app's words, whatever it wraps, and never in
+// Go's; the person's Cancel says nothing.
+func TestErrorText(t *testing.T) {
+	ta, _, _ := newAskApp(t, true, true)
+	phone := ta.devices[0].Info
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{dataset.ErrLocked, locales.DatasetsErrLocked()},
+		{fmt.Errorf("%w: row 2, column %q", dataset.ErrSecrets, "Password"), locales.DatasetsErrSecrets()},
+		{dataset.ErrChanged, locales.DatasetsErrChanged()},
+		{dataset.ErrNoFolder, locales.DatasetsErrNoFolder()},
+		{dataset.ErrIndex, locales.DatasetsErrIndex()},
+		{dataset.ErrRagged, locales.DatasetsErrRagged()},
+		{dataset.ErrCellKind, locales.DatasetsErrCellKind()},
+		{fmt.Errorf("%w: %s", harness.ErrPhoneInJob, phone.ID), locales.JobsErrPhoneInJob(phone.Name)},
+		{&harness.NotAndroidError{Device: phone.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
+		{&harness.UnknownVariableError{Name: "Nope"}, locales.JobsErrUnknownVariable("Nope")},
+		{harness.ErrNoTemplate, locales.JobsErrNoTemplate()},
+		{fmt.Errorf("saving: %w", secret.ErrCancelled), ""},
+		{context.Canceled, ""},
+	} {
+		if got := ta.errorText(c.err); got != c.want {
+			t.Errorf("%v: %q, want %q", c.err, got, c.want)
+		}
+	}
+	if got := ta.errorText(errors.New("disk full")); got != "disk full" {
+		t.Errorf("an error the table does not know: %q", got)
+	}
+}

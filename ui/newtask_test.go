@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -58,6 +59,22 @@ func TestNewTaskTotalFollowsPhones(t *testing.T) {
 	press(t, tt, locales.AskStart())
 	if want := harness.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].spec.Total != want {
 		t.Errorf("goals %+v, want a total of %v for one phone", fp.goals, want)
+	}
+}
+
+// A goal that cannot be a step says why: too long is not empty.
+func TestNewTaskSameGoalTooLong(t *testing.T) {
+	ta, _, tt := newTaskApp(t)
+	tick(t, tt, ta.devices[0].Info.Name)
+	segment(t, tt, locales.JobsSplitSame())
+	press(t, tt, locales.AskStart())
+	if !hasText(tt, locales.JobsErrNoGoal()) {
+		t.Fatalf("an empty goal: %q", tt.Texts())
+	}
+	typeIn(t, tt, locales.JobsGoal(), strings.Repeat("a", harness.MaxStepText+1))
+	press(t, tt, locales.AskStart())
+	if !hasText(tt, locales.JobsErrGoalText(harness.MaxStepText)) || hasText(tt, locales.JobsErrNoGoal()) {
+		t.Errorf("a goal over the limit: %q", tt.Texts())
 	}
 }
 

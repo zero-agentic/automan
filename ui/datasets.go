@@ -153,7 +153,7 @@ func (a *app) chooseDataset(id string) {
 	st.table = dataset.Table{}
 	st.grid = mg.ListState{}
 	if t, err := a.opt.Pilot.Datasets().Get(id); err != nil {
-		st.err = datasetError(err)
+		st.err = a.errorText(err)
 	} else {
 		st.table = t
 	}
@@ -206,7 +206,7 @@ func (a *app) datasetsPage(c *mg.Context) {
 		st.closeSecrets()
 		st.sel, st.table = "", dataset.Table{}
 		if err := store.Delete(st.delID); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 		}
 		st.reload(store)
 	}
@@ -220,7 +220,7 @@ func (a *app) datasetRow(c *mg.Context, r datasetRow, on, last bool) {
 	if r.info != nil {
 		words = paneWords(c, r.name, datasetMeta(r.info.Columns, r.info.Rows), "", false, false, false)
 	} else {
-		words = paneWords(c, r.name, datasetError(r.problem.Err), "", false, true, false)
+		words = paneWords(c, r.name, a.errorText(r.problem.Err), "", false, true, false)
 	}
 	if paneRow(c, "ds-"+r.key, on, last, r.name, words, nil) && st.sel != r.key {
 		a.chooseDataset(r.key)
@@ -233,7 +233,7 @@ func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
 	st := &a.ds
 	if r.problem != nil {
 		paneHead(c, r.name, false, nil)
-		redText(c, datasetError(r.problem.Err))
+		redText(c, a.errorText(r.problem.Err))
 		return
 	}
 	if st.err != "" {
@@ -491,7 +491,7 @@ func (a *app) editFailed(err error, done func(error)) {
 	case done != nil:
 		done(err)
 	case !cancelled(err):
-		a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+		a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 	}
 }
 
@@ -506,7 +506,7 @@ func (a *app) rereadDataset() {
 	st.reread = false
 	t, err := a.opt.Pilot.Datasets().Get(st.sel)
 	if err != nil {
-		st.err = datasetError(err)
+		st.err = a.errorText(err)
 		return
 	}
 	if st.secrets != nil {
@@ -569,7 +569,7 @@ func (a *app) revealDataset() {
 			x.Close()
 		}
 		if !cancelled(err) {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 		}
 	})
 }
@@ -693,7 +693,7 @@ func (a *app) nameSheet(c *mg.Context, key string, f *nameForm) {
 			case f.say != nil:
 				f.err = f.say(err)
 			default:
-				f.err = datasetError(err)
+				f.err = a.errorText(err)
 			}
 		})
 	}
@@ -724,50 +724,7 @@ func (a *app) saveSecret() {
 		case err == nil:
 			f.open, f.value = false, ""
 		case !cancelled(err):
-			f.err = datasetError(err)
+			f.err = a.errorText(err)
 		}
 	})
-}
-
-// datasetError says why a dataset operation failed, in the app's words.
-func datasetError(err error) string {
-	switch {
-	case errors.Is(err, dataset.ErrNotFound):
-		return locales.DatasetsErrNotFound()
-	case errors.Is(err, dataset.ErrNameTaken):
-		return locales.DatasetsErrNameTaken()
-	case errors.Is(err, dataset.ErrFull):
-		return locales.DatasetsErrFull(dataset.MaxDatasets)
-	case errors.Is(err, dataset.ErrName):
-		return locales.DatasetsErrName(dataset.MaxName)
-	case errors.Is(err, dataset.ErrColumnName):
-		return locales.DatasetsErrColumnName(dataset.MaxColumnName)
-	case errors.Is(err, dataset.ErrDuplicateColumn):
-		return locales.DatasetsErrDuplicateColumn()
-	case errors.Is(err, dataset.ErrNoColumns):
-		return locales.DatasetsErrNoColumns()
-	case errors.Is(err, dataset.ErrTooManyColumns):
-		return locales.DatasetsErrTooManyColumns(dataset.MaxColumns)
-	case errors.Is(err, dataset.ErrTooManyRows):
-		return locales.DatasetsErrTooManyRows(dataset.MaxRows)
-	case errors.Is(err, dataset.ErrCell):
-		return locales.DatasetsErrCell(dataset.MaxCell)
-	case errors.Is(err, dataset.ErrSecretShort):
-		return locales.DatasetsErrSecretShort(dataset.MinSecret)
-	case errors.Is(err, dataset.ErrNoKeychain):
-		return locales.DatasetsErrNoKeychain()
-	case errors.Is(err, dataset.ErrKeyGone):
-		return locales.DatasetsErrKeyGone()
-	case errors.Is(err, dataset.ErrBlob):
-		return locales.DatasetsErrBlob()
-	case errors.Is(err, dataset.ErrBinary):
-		return locales.DatasetsErrBinary()
-	case errors.Is(err, dataset.ErrEmpty):
-		return locales.DatasetsErrEmpty()
-	case errors.Is(err, dataset.ErrFormat):
-		return locales.DatasetsErrFormat()
-	case errors.Is(err, errTooBig):
-		return locales.DatasetsErrTooBig(maxImport >> 20)
-	}
-	return err.Error()
 }

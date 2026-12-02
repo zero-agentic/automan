@@ -122,7 +122,7 @@ func (a *app) templateSheets(c *mg.Context) {
 	})
 	if t.del.answered(c) {
 		if err := store.Delete(t.delID); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
+			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 		}
 	}
 	if use != nil {

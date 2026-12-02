@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
@@ -121,6 +122,30 @@ func TestNewJobSaysWhy(t *testing.T) {
 	}
 }
 
+// The reasons the runner gives for a spec by their type are said in the app's
+// words, under the part of the form they are about.
+func TestNewJobSaysTypedErrors(t *testing.T) {
+	ta, fp, tt, _ := newJobApp(t)
+	typeIn(t, tt, locales.JobsStepField(1), "Open Dinely")
+	tick(t, tt, ta.devices[0].Info.Name)
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{harness.ErrBusy, locales.JobsErrBusy()},
+		{harness.ErrApp, locales.JobsErrApp()},
+		{harness.ErrRetry, locales.JobsErrRetry(harness.MaxRetry)},
+		{harness.ErrConcurrency, locales.JobsErrConcurrency()},
+		{&harness.NotAndroidError{Device: ta.devices[0].Info.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
+	} {
+		fp.startErr = c.err
+		press(t, tt, locales.AskStart())
+		if !hasText(tt, c.want) || hasText(tt, c.err.Error()) {
+			t.Errorf("%v: no %q, or Go's words, in %q", c.err, c.want, tt.Texts())
+		}
+	}
+}
+
 // A template keeps the form under a name; From template fills a fresh form
 // with it, and a name taken is refused.
 func TestNewJobTemplate(t *testing.T) {
@@ -209,5 +234,30 @@ func TestNewJobTemplateDelete(t *testing.T) {
 	}
 	if b, ok := tt.AccessByRole(mg.RoleButton, locales.JobsFromTemplate()); !ok || !b.Disabled {
 		t.Errorf("From template is on with no template: %v", ok)
+	}
+}
+
+// A template deleted meanwhile says so in the app's words.
+func TestNewJobTemplateDeleteGone(t *testing.T) {
+	ta, fp, _ := newAskApp(t, true, true)
+	tt := mg.NewTester(ta.view, 1280, 820)
+	tp, err := fp.templates.Save(harness.Template{Name: "Stores open", Spec: harness.JobSpec{Steps: []string{"Open Dinely"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fp.templates.Save(harness.Template{Name: "Stores close", Spec: harness.JobSpec{Steps: []string{"Close Dinely"}}}); err != nil {
+		t.Fatal(err)
+	}
+	ta.page = pageTasks
+	tt.Frame()
+	press(t, tt, locales.JobsFromTemplate())
+	press(t, tt, locales.JobsDeleteTemplate("Stores open"))
+	if err := fp.templates.Delete(tp.ID); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, mg.KeyEnter)
+	tt.Advance(time.Second)
+	if !hasText(tt, locales.SettingsErrChange(locales.JobsErrNoTemplate())) {
+		t.Errorf("no word that it is gone: %q", tt.Texts())
 	}
 }
