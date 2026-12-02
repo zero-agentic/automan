@@ -188,7 +188,7 @@ func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
 			cell := t.Cells[n-1][k]
 			if col.Kind == dataset.KindSecret {
 				if cell != "" {
-					cell = secret.NewValue(col.Name, "").Mask()
+					cell = secret.Mask(col.Name)
 				}
 			} else {
 				cell = cut(oneLineAll(cell), 200)
@@ -217,7 +217,7 @@ func columnList(cols []dataset.Column) string {
 	for i, c := range cols {
 		names[i] = c.Name
 		if c.Kind == dataset.KindSecret {
-			names[i] = secret.NewValue(c.Name, "").Mask()
+			names[i] = secret.Mask(c.Name)
 		}
 	}
 	return strings.Join(names, ", ")

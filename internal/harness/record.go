@@ -64,29 +64,30 @@ func (rec *record) addSecret(v secret.Value) {
 
 // scrub takes the secrets out of s.
 func (rec *record) scrub(s string) string {
-	for _, v := range rec.secrets {
-		v.Open(func(plain string) error {
-			s = strings.ReplaceAll(s, plain, gateway.SecretMask)
-			return nil
-		})
-	}
-	return s
+	return secret.NewMasker(rec.secrets).Replace(s)
 }
 
 // scrubAny takes the secrets out of every string of v, a decoded JSON
 // value, which it returns (maps and slices are changed in place).
-func (rec *record) scrubAny(v any) any {
+func (rec *record) scrubAny(v any) (out any) {
+	secret.NewMasker(rec.secrets).Batch(func(replace func(string) string) {
+		out = scrubValue(v, replace)
+	})
+	return out
+}
+
+func scrubValue(v any, replace func(string) string) any {
 	switch v := v.(type) {
 	case string:
-		return rec.scrub(v)
+		return replace(v)
 	case map[string]any:
 		for k, x := range v {
-			v[k] = rec.scrubAny(x)
+			v[k] = scrubValue(x, replace)
 		}
 		return v
 	case []any:
 		for i, x := range v {
-			v[i] = rec.scrubAny(x)
+			v[i] = scrubValue(x, replace)
 		}
 		return v
 	}
@@ -104,23 +105,27 @@ func (rec *record) holds(raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &v) != nil {
 		return true
 	}
-	var walk func(any) bool
-	walk = func(v any) bool {
-		switch v := v.(type) {
-		case string:
-			return rec.scrub(v) != v
-		case map[string]any:
-			for k, x := range v {
-				if rec.scrub(k) != k || walk(x) {
-					return true
+	found := false
+	secret.NewMasker(rec.secrets).Batch(func(replace func(string) string) {
+		var walk func(any) bool
+		walk = func(v any) bool {
+			switch v := v.(type) {
+			case string:
+				return replace(v) != v
+			case map[string]any:
+				for k, x := range v {
+					if replace(k) != k || walk(x) {
+						return true
+					}
 				}
+			case []any:
+				return slices.ContainsFunc(v, walk)
 			}
-		case []any:
-			return slices.ContainsFunc(v, walk)
+			return false
 		}
-		return false
-	}
-	return walk(v)
+		found = walk(v)
+	})
+	return found
 }
 
 // clone copies a decoded JSON value.

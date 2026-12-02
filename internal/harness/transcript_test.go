@@ -458,6 +458,42 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	}
 }
 
+// A message Automan writes for the model (the first screen of a resume, a
+// guide, a note, a nudge, a summary) holds no secret in the transcript; the
+// person's own words stay as they wrote them.
+func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
+	const word = "hunter22"
+	tr, err := transcript.Create(t.TempDir(), transcript.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	rec := &record{path: tr.Path()}
+	rec.addSecret(secret.NewValue("Password", word))
+	c := newRecorder(rec, tr, "", "")
+	kinds := []agent.Kind{agent.KindResume, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary, agent.KindSaid}
+	for _, k := range kinds {
+		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: llm.Message{Role: llm.RoleUser, Text: "the password is " + word}}})
+	}
+	l, err := transcript.Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[agent.Kind]string{}
+	for _, m := range l.Snapshot.Messages {
+		got[m.Kind] = m.Text
+	}
+	for _, k := range kinds {
+		want := "the password is " + secret.Mask("Password")
+		if k == agent.KindSaid {
+			want = "the password is " + word
+		}
+		if got[k] != want {
+			t.Errorf("%s: %q, want %q", k, got[k], want)
+		}
+	}
+}
+
 // A record keeps its own copy of each secret, trimmed: it still scrubs after
 // the owner wiped the value it was given, takes no secret twice, and leaves
 // short words, which would blot out other text.
@@ -471,7 +507,7 @@ func TestRecordKeepsCopiesOfItsSecrets(t *testing.T) {
 	if len(rec.secrets) != 1 {
 		t.Fatalf("%d secrets kept", len(rec.secrets))
 	}
-	if got := rec.scrub("it is hunter22 or ab"); got != "it is "+gateway.SecretMask+" or ab" {
+	if got := rec.scrub("it is hunter22 or ab"); got != "it is "+secret.Mask("Password")+" or ab" {
 		t.Errorf("scrubbed to %q", got)
 	}
 	if got := fmt.Sprintf("%v %s %+v", rec.secrets, rec.secrets, rec); strings.Contains(got, "hunter22") {

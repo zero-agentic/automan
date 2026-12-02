@@ -8,10 +8,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // A job that installs a file or clears an app's data does it as steps of the
@@ -160,15 +161,12 @@ func (ru *run) scrub(text string) string {
 
 // scrubFor takes the secret values of a job's table out of text.
 func (r *Runner) scrubFor(job, text string) string {
-	for _, m := range (jobGrants{r}).Masks(job) {
-		m.Value.Open(func(plain string) error {
-			if plain != "" {
-				text = strings.ReplaceAll(text, plain, m.Value.Mask())
-			}
-			return nil
-		})
+	masks := (jobGrants{r}).Masks(job)
+	values := make([]secret.Value, len(masks))
+	for i, m := range masks {
+		values[i] = m.Value
 	}
-	return text
+	return secret.NewMasker(values).Replace(text)
 }
 
 // seedMasks gives the transcript the job's secret values, so that no entry

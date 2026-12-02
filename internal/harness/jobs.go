@@ -59,7 +59,7 @@ func jobIntro(title string, row, rows, attempt int, secrets []string) string {
 	if len(secrets) > 0 {
 		var names []string
 		for _, c := range secrets {
-			names = append(names, secret.NewValue(c, "").Mask())
+			names = append(names, secret.Mask(c))
 		}
 		s += fmt.Sprintf(" Where a step names %s it means this row's secret, which you are never given: call phone_type (or a phone_batch type step) with column set to the name, for example column %q, instead of text, in the field it belongs to. "+
 			"Never ask for a secret, guess it or write it down.", strings.Join(names, ", "), secrets[0])

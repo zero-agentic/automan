@@ -316,7 +316,7 @@ func expand(steps, columns, cells, secrets []string) (string, error) {
 		b.WriteString(variable.ReplaceAllStringFunc(strings.TrimSpace(step), func(m string) string {
 			name := strings.TrimSpace(m[2 : len(m)-2])
 			if slices.Contains(secrets, name) {
-				return secret.NewValue(name, "").Mask()
+				return secret.Mask(name)
 			}
 			c := slices.Index(columns, name)
 			if c < 0 || c >= len(cells) {

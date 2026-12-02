@@ -37,7 +37,7 @@ func TestExpand(t *testing.T) {
 	}
 	t.Run("a secret column is its mask, never a value", func(t *testing.T) {
 		got, err := expand([]string{"Sign in {{Query}} with {{ Password }}"}, []string{"Query"}, []string{"li"}, []string{"Password"})
-		if want := "1. Sign in li with " + secret.NewValue("Password", "").Mask(); err != nil || got != want {
+		if want := "1. Sign in li with " + secret.Mask("Password"); err != nil || got != want {
 			t.Errorf("got %q, %v\nwant %q", got, err, want)
 		}
 	})
