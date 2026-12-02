@@ -1,6 +1,6 @@
 # Phase 3 plan: definitions, skills, templates
 
-Status (2026-12-01): planned and decided, **not started**. No phase 3 code exists; the owner stopped the work before the first commit. Phase 3 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md).
+Status (2026-12-02): built and reviewed, not pushed (`adc1d528` .. `c1bca1b3`, 15 commits). The plan below is kept as written, for the record; what the code did differently is in [handoff.md](handoff.md#phase-3-definitions-skills) under Deviations and in the phase 3 row of [agent-harness.md](agent-harness.md#phases). Phase 3 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md).
 
 Checked against the code on main (25d20ca2): `internal/harness` (`prompt.go`, `operator.go`, `tools.go`, `knowledge.go`, `scheduled.go`, `record.go`, `resume.go`, `pilot.go`), `guides/`, `internal/transcript`, `ui/settings.go`, `ui/memory.go`, `ui/run.go`, `cmd/automan/app.go`, `internal/standalone/core.go`, `ios/onphone`. The Agent Skills format was read at https://agentskills.io/specification.
 

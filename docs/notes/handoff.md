@@ -1,6 +1,6 @@
 # Handoff: where the work stands
 
-For an agent taking over. Written 2026-12-02; phase 2 ends at `25d20ca2`. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design) and [agent-harness-phase3.md](agent-harness-phase3.md) (the next phase).
+For an agent taking over. Written 2026-12-02; phase 3 ends at `c1bca1b3`, with its docs commit after it. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design) and [agent-harness-phase3.md](agent-harness-phase3.md) (phase 3, built; phase 4 is next).
 
 ## What was done, in order
 
@@ -11,26 +11,28 @@ For an agent taking over. Written 2026-12-02; phase 2 ends at `25d20ca2`. Read [
 | Pinky-era compatibility and Homebrew removed; `scripts/companion-key.sh` keeps the Android key in files | Pushed | `fc6007ab` |
 | Phase 1: `internal/llm` | Built, pushed | `7396d8d9` .. `9be5a60b` (7 commits) |
 | Phase 2: `internal/agent`, `internal/transcript`, `internal/harness` (was `internal/pilot`), Interrupted tasks | Built, reviewed, pushed | `44925344`, `2678fe81` .. `25d20ca2` |
-| Phase 3: definitions, skills | Planned and decided, **not started** (the owner stopped it on 2026-12-01) | none |
-| Phase 4: jobs, datasets, orchestrator, task center | Designed in agent-harness.md; mockups only | none |
+| Phase 3: definitions, skills (templates moved to phase 4) | Built, reviewed, not pushed | `adc1d528` .. `c1bca1b3` (15 commits), then the docs commit |
+| Phase 4: jobs, templates, datasets, orchestrator, task center | **Next.** Designed in agent-harness.md; mockups only | none |
 | Phase 5: the rest of the window | Designed in agent-harness.md | none |
 
-Nothing has been released under the name Automan. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` hold phase 2's bullets under `## Unreleased`; the release waits for the signing setup below.
+Nothing has been released under the name Automan. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` hold the bullets of phases 2 and 3 under `## Unreleased`; the release waits for the signing setup below.
 
-Start phase 3 only when the owner says so. Its plan, the owner's decisions and the order of commits are in [agent-harness-phase3.md](agent-harness-phase3.md).
+Start phase 4 only when the owner says so. Phase 3's plan, the owner's decisions and the order of its commits are in [agent-harness-phase3.md](agent-harness-phase3.md), kept as written.
 
 ## How the phases were built
 
-This worked for phases 1 and 2; keep it.
+This worked for phases 1 to 3; keep it.
 
-1. **Record before moving.** Before a refactor, a commit records what the code sends today: request goldens (`internal/llm/testdata/requests`, `internal/harness/testdata/requests`), pin tests for loop behaviour (`44925344`). The refactor must leave them byte-identical; a change to them is its own, reviewable commit. Phase 3 commit 1 records the operator's system prompt and tools, which today's goldens mask.
+1. **Record before moving.** Before a refactor, a commit records what the code sends today: request goldens (`internal/llm/testdata/requests`, `internal/harness/testdata/requests`), pin tests for loop behaviour (`44925344`). The refactor must leave them byte-identical; a change to them is its own, reviewable commit. `TestRecordedOperator` (`internal/harness/testdata/operator`) records the operator's system prompt and tools, which the request goldens mask.
 2. **Plan read-only.** A planner subagent reads the code and writes a plan with facts, ordered commits, tests and the decisions it needs. The lead checks it against the code.
 3. **The owner decides** what people see. Technical choices the lead makes and writes down.
-4. **Build in parallel where files are disjoint.** At most 3 subagents at once, each in its own git worktree, one commit each; the lead cherry-picks their commits onto `main` and runs `make check`.
+4. **Build in parallel where files are disjoint.** At most 2 subagents at once, each in its own git worktree and taking one coherent stream of work (several commits); the lead cherry-picks their commits onto `main` and runs `make check`. Phases 1 and 2 used up to 3 subagents with one commit each.
 5. **Review independently.** A reviewer subagent that did not write the code reads the diff against the plan; a fix subagent fixes what it confirms (`25d20ca2` is phase 2's).
 6. **Record what was built** in agent-harness.md (the phase row says what differs from the plan, on purpose) and the CHANGELOG bullets, in the phase's docs commit.
 
 The lead used Opus; the subagents Sonnet 5.5 at high effort.
+
+The owner's bar for the code (phase 3): no low-quality tests, no explanatory text, short comments.
 
 ### Rules every subagent's brief carried
 
@@ -57,10 +59,18 @@ The lead used Opus; the subagents Sonnet 5.5 at high effort.
 6. The iOS app was not built after the rename (no XcodeGen on the machine used); its Swift files were only read.
 7. `automanctl` is not on the Mac's PATH after install; the docs give its full path.
 
+### Left from phase 3
+
+8. Phase 3's phone-core builds were not run (no Android NDK, no XcodeGen on this machine): `scripts/androidcore.sh` and `ios/build.sh`.
+9. No manual end-to-end task with `--fake` has read an imported skill yet.
+
 ## Known issues
 
 - `go test -race ./ui` can time out: `TestBezelFollowsOrientation` runs ffmpeg and is slow under the race detector. Unrelated to the harness work.
 - After the rename one `make check` failed once and passed in the two full runs after; not reproduced. The runner test also hung once for 15 s in phase 1 and never in 40 runs after.
+- A renamed skill drops out of the definitions that list it: a definition's `skills:` keeps the old name (the form shows it as Missing).
+- A built-in guide's row in Settings › Agents › Skills with many app ids truncates its "Built in" label.
+- The client's sidebar selection still uses a short accent bar, which the owner's UI rule forbids (a full-row fill); it was so before phase 3.
 - `GOOS=android` and `GOOS=ios` vet cannot run on the computer (no cgo); the phone cores build with `scripts/androidcore.sh` and `ios/build.sh`.
 
 ## Mockups
@@ -139,3 +149,25 @@ Owner's decisions (2026-12-01): the Runner keeps its device-keyed signatures; cl
 - A Continue that fails to load the transcript leaves the run restored, so Dismiss still ends it.
 - A wire that ends at a `send` the crash left gets the continuing message as a second user message; `llm` merges them.
 - Review fixes (`25d20ca2`): the fail-closed kept form is an MCP receiving middleware (`mcp.keepSafely`); an error result's kept text is `error: internal`. `transcript.Open` and `Append`'s rollback truncate with `os.Truncate`, not through the O_APPEND handle (Windows). `Transcript.Ended()` is new. `Runner.abandon` does its file work off the UI thread. `TestScheduledRunCutOffByARestart` pins that a scheduled unattended run cut off by a restart continues as the person's.
+
+### Phase 3: definitions, skills
+
+Also summed up in its row of the phase table in agent-harness.md. Verified against the code at `c1bca1b3`.
+
+- `TestRecordedOperator` (`testdata/operator`) records the prompt and the harness's own tools; the scheduled variant has memory on; on Anthropic the system blocks are joined and their `cache_control` is not recorded.
+- `internal/frontmatter` is shared by guides, definitions and skills; its errors are readable by a person (`unknown field "x"`); a closing `---` at the end of a file is accepted.
+- Known tool names come from `mcp.ToolNames()`: an in-memory session of the server, listed once.
+- A task whose definition is missing or refused ends as Error before any request; it is not refused at start.
+- The Notes section is in the prompt only when the definition has `remember`; the notes still go in the first message.
+- `phone_task_` is forbidden by prefix; `-name` removals of forbidden tools are accepted; orchestrator tools do not exist yet, so naming one is "no tool named".
+- `skill` and the skills section go to every operator definition, like `finish`; `skills:` narrows only the person's skills (`skills: []` keeps the guides).
+- `/skill:` names are not narrowed by the definition; a fourth and later `/skill:` stays literal.
+- The skill's instructions are not cut (SKILL.md is capped at 32 KB); `file: SKILL.md` returns the raw file.
+- Skill text has its skill, available_skills, message, quote and task tags defanged. `agentNotes` covers the notes and skills in tasks agents hand Automan.
+- `Skills.Write(old, SkillEdit)` creates, edits and renames (files and On/Off stay); `Definitions.Write(old, def)` does the same; `Delete` takes any existing folder or file stem, so refused ones can go; one `CheckName`.
+- The Off state is `skills/off.json`; one that cannot be read turns every skill off.
+- The file caps count the files besides SKILL.md; `scanFiles` stops at its caps. Import reads the source again and refuses it if it changed since the preview; Replace keeps On/Off. A source of over 1,000 entries is refused and a file with a NUL is not kept. Skills past the 30th show as problems.
+- `Skills.Write` rewrites the front matter through `yaml.Node`, which may re-quote it.
+- Resume: a phone's newest transcript decides even when its definition is gone (then nothing is restored for the phone).
+- UI: one Apps field (an id already on one platform stays there; a new one goes to both). The delete dialog has a title only, and refused files can be deleted. The Agent select shows when the person has a definition or `PilotAgent` names one, and follows a rename or delete. Schedules take the agent when they run. A definition's skills are All or a list (missing names show until unticked). The model is a text field. Settings reads the stores again every 2 s.
+- Review fixes: resume by the newest transcript, `scanFiles` stops at its caps, the `phone_task_` prefix, defanged message tags (`53b4a365`).

@@ -15,7 +15,7 @@ ios: [com.tencent.xin]               # iPhone bundle ids
 - …
 ```
 
-- The file name is the guide's id: lowercase letters, digits and hyphens (`google-maps.md`).
+- The file name is the guide's id: lowercase letters, digits and hyphens (`google-maps.md`). A guide's id is also a skill name, so a person's skill cannot take it.
 - `android` and `ios` are how Automan finds the guide: the app on the phone's screen has one of these ids. List every package or bundle id the app ships under (a vendor's own Clock, a global edition). `names` is used only where the phone does not say the app's id. A guide needs at least one id, and no id may be in two guides.
 - The body is a list of short lines in plain English. Write the app's own words for buttons and tabs as the app shows them, in 「」 for Chinese and Japanese apps, followed by their English meaning.
 

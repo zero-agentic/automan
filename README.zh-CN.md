@@ -231,6 +231,8 @@ Android 手机不必和电脑在同一个网络里。电脑和手机都装上 [T
 
 **记忆**：任务结束后，Automan 可能会建议记住一些内容供以后的任务使用，比如你说过的偏好，或者在某个 App 里更快的操作方法；只有你点了「记住」才会保存。在「设置 › 智能体 › 记忆」里可以查看、编辑、删除这些记忆，也可以关掉记忆。记忆从不保存密码、验证码、卡号、账号、证件号、电话号码或地址，每台设备各存各的。Automan 还熟悉微信、支付宝、美团、淘宝、小红书、高德地图、Google 地图、Apple 地图、时钟、计算器和设置：打开它们时会先读一份简短的使用指南（[详情](docs/notes/builtin-agent.md#memory-and-app-guides)）。
 
+**技能和定义**：在「设置 › 智能体」的「技能」里，可以存下关于某个 App 或某种做事方式的说明。可以导入一个技能文件夹，读完全文再决定是否保留，也可以自己写，并分别打开或关闭。任务需要时，Automan 会去读技能；任务打开某个 App 时，会读关于这个 App 的技能；在任务里写 `/skill:name` 就能指定用哪个技能。技能只是文字：里面的内容不会运行，也不会放宽 Automan 的任何规则。「定义」里可以为「交给 Automan」写一个自己的智能体，设定它的指令、工具、模型、上限和技能，再到「设置 › 智能体 › 交给 Automan」里选用它。定义去不掉 Automan 的规则（[详情](docs/notes/builtin-agent.md#agent-definitions-and-skills)）。
+
 **定时任务**：在手机页面的「定时任务」下点「新建定时任务…」，可以让任务只执行一次，或者每天、每个工作日、每周、每隔几小时执行，也可以只在某个条件满足时通知你。定时任务在电脑和 Android 上运行（iPhone 上不行）。没人看着的时候，它从不付款，需要审批时会发通知问你；手机锁着、正在用或者关机时会跳过这一次，并留下说明。
 
 你的 Agent 也可以把整个任务交给 Automan，不用自己一步步操作手机：`phone_task_run` 用你在这里设好的模型和上限开始任务，`phone_task_wait`、`phone_task_status`、`phone_task_list` 用来跟进，`phone_task_steer` 用来补充要求或让它接着做，`phone_task_cancel` 用来取消。这样的任务以那个 Agent 的身份进行，而不是以 Automan 的身份：它第一次连接时会问你，「设置 › 智能体」里给它的权限和你的规则照样有效，审批也只有你能回答。「任务」顶部的框会显示这个任务和交来它的 Agent：你也可以在那里给它发消息、点「继续」让它接着做，任务仍以那个 Agent 的身份进行；点「停止」就会结束，之后 Agent 不能再让它继续。Automan 的窗口开着时才能用，`automan daemon` 里不行（[详情](docs/mcp.md#phone_task_run)）。脚本也可以在终端里这样做：`automanctl task run "设一个 7:00 的闹钟"` 会等任务做完并显示结果，它以名为「Automan CLI」的 Agent 身份进行（也可以用 `-as "Nightly tests"` 另起名字），`automanctl task status|steer|cancel|list` 用来跟进（[详情](docs/mcp.md#from-a-shell-automanctl-task)）。
