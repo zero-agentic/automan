@@ -19,7 +19,10 @@ import (
 // New batch task: the steps with {{column}} variables, the dataset whose
 // rows the steps run over, the phones, how rows go to them, and the limits.
 // Start hands the spec to Runner.StartJob; why it refuses shows in red under
-// the part of the form it is about. Templates keep a form (jobtemplates.go).
+// the part of the form it is about. A batch task that types secrets, installs
+// a file or clears an app's data shows what it asks the person to authorize,
+// and Authorize and start waits for the person's answer (grants.go).
+// Templates keep a form (jobtemplates.go).
 
 // appsKey is the key of the apps chosen in the form, for appsPicker.
 const appsKey = "job"
@@ -36,11 +39,18 @@ type jobForm struct {
 	focus  int // the step to focus when it is drawn, -1 for none
 	todo   func()
 
-	title   string
-	dataset string        // a dataset's id, "" for none
-	table   dataset.Table // the dataset as it was when chosen: the preview
-	nameCol string        // "" is the first text column, harness.NameRowNumber
-	phones  []string      // device ids
+	title     string
+	dataset   string        // a dataset's id, "" for none
+	table     dataset.Table // the dataset as it was when chosen: the preview
+	nameCol   string        // "" is the first text column, harness.NameRowNumber
+	phones    []string      // device ids
+	install   *harness.InstallSpec
+	clearData bool // clear the installed app's data after each row
+	picking   bool // the file dialog is open
+	// starting is the wait for the person's authorization; the token tells it
+	// from the wait of a form that was replaced.
+	starting *struct{}
+	plan     jobPlan
 
 	robin    bool
 	one      bool // one phone at a time
@@ -79,10 +89,15 @@ func (f *jobForm) rows() int {
 }
 
 // textColumns are the names of the dataset's text columns.
-func (f *jobForm) textColumns() []string {
+func (f *jobForm) textColumns() []string { return f.columnsOf(false) }
+
+// secretColumns are the names of the dataset's secret columns.
+func (f *jobForm) secretColumns() []string { return f.columnsOf(true) }
+
+func (f *jobForm) columnsOf(secret bool) []string {
 	var names []string
 	for _, col := range f.table.Columns {
-		if col.Kind != dataset.KindSecret {
+		if (col.Kind == dataset.KindSecret) == secret {
 			names = append(names, col.Name)
 		}
 	}
@@ -110,7 +125,11 @@ func (a *app) jobSpec() (harness.JobSpec, error) {
 	f := &a.nj
 	s := harness.JobSpec{
 		Title: f.title, Dataset: f.dataset, NameColumn: f.nameCol, Phones: slices.Clone(f.phones),
-		Retry: f.retry, Agent: f.agent, ReadOnly: f.readOnly, PerRow: f.limits,
+		Retry: f.retry, Agent: f.agent, ReadOnly: f.readOnly, PerRow: f.limits, ClearAfterRow: f.clearData,
+	}
+	if f.install != nil {
+		in := *f.install
+		s.Install = &in
 	}
 	for _, step := range f.steps {
 		if strings.TrimSpace(step) != "" {
@@ -141,23 +160,55 @@ func (a *app) jobSpec() (harness.JobSpec, error) {
 	return s, nil
 }
 
-// startJob starts the batch task, or says why not.
+// startJob starts the batch task, or says why not. StartJob returns at once,
+// except for a batch task that needs the person's authorization: it waits for
+// them, off the main thread.
 func (a *app) startJob() {
 	f := &a.nj
-	f.errs = jobErrs{}
-	spec, err := a.jobSpec()
-	if err == nil {
-		_, err = a.opt.Pilot.StartJob(a.settings.PilotConfig(), spec)
-	}
-	if err == nil {
-		f.open = false
+	if f.starting != nil {
 		return
 	}
-	a.jobFailed(err)
+	f.errs = jobErrs{}
+	spec, err := a.jobSpec()
+	if err != nil {
+		a.jobFailed(err)
+		return
+	}
+	cfg := a.settings.PilotConfig()
+	if plan, err := a.jobPlan(spec); err != nil || !plan.Needed() {
+		_, err := a.opt.Pilot.StartJob(cfg, spec)
+		a.jobStarted(err)
+		return
+	}
+	token := new(struct{})
+	f.starting = token
+	go func() {
+		_, err := a.opt.Pilot.StartJob(cfg, spec)
+		a.post(func() {
+			if f.starting == token {
+				f.starting = nil
+				a.jobStarted(err)
+			}
+		})
+	}()
 }
 
-// jobFailed puts why a spec was refused where it belongs.
+// jobStarted closes the form of a batch task that started, and says why
+// another did not.
+func (a *app) jobStarted(err error) {
+	if err != nil {
+		a.jobFailed(err)
+		return
+	}
+	a.nj.open = false
+}
+
+// jobFailed puts why a spec was refused where it belongs. The person's Cancel
+// of the authorization is no reason to show.
 func (a *app) jobFailed(err error) {
+	if cancelled(err) {
+		return
+	}
 	if errors.Is(err, harness.ErrNoModel) {
 		a.openAskSettings()
 		return
@@ -203,6 +254,12 @@ func (a *app) jobReason(err error) (field *string, text string) {
 		return &e.data, locales.JobsErrNameColumn()
 	case errors.Is(err, errNoApps):
 		return &e.agent, locales.NeedsApproveNoApps()
+	case errors.Is(err, harness.ErrNoGrantApps):
+		return &e.agent, locales.JobsErrNoGrantApps()
+	case errors.Is(err, harness.ErrDatasetChanged):
+		return &e.data, locales.JobsErrDatasetChanged()
+	case errors.Is(err, dataset.ErrKeyGone):
+		return &e.data, locales.DatasetsErrKeyGone()
 	case errors.Is(err, harness.ErrNoAgent):
 		return &e.agent, locales.JobsErrNoAgent()
 	case errors.Is(err, harness.ErrTemplateName):
@@ -282,13 +339,18 @@ func jobField(c *mg.Context, label string, fn func()) {
 func (a *app) stepsCard(c *mg.Context) {
 	p := pal(c)
 	f := &a.nj
-	columns := f.textColumns()
+	text, secret := f.textColumns(), f.secretColumns()
 	jobCard(c, 1, locales.JobsStepsTitle(), f.errs.steps, func() {
-		more := button(c, locales.JobsInsertVariable(), btnOpt{small: true}).Disabled(len(columns) == 0)
+		more := button(c, locales.JobsInsertVariable(), btnOpt{small: true}).Disabled(len(text)+len(secret) == 0)
 		more.PopoverMenuButton(func(m *mg.Menu) {
-			for _, name := range columns {
-				if m.Item(name).Chosen() {
-					f.todo = func() { a.insertVariable(name) }
+			for i, names := range [][]string{text, secret} {
+				if i == 1 && len(text) > 0 && len(secret) > 0 {
+					m.Separator()
+				}
+				for _, name := range names {
+					if m.Item(name).Chosen() {
+						f.todo = func() { a.insertVariable(name) }
+					}
 				}
 			}
 		})
@@ -476,6 +538,7 @@ func (a *app) phonesCard(c *mg.Context) {
 				}
 			})
 		})
+		a.installFields(c)
 		if f.dataset == "" {
 			return
 		}
@@ -642,9 +705,18 @@ func (a *app) jobSummary(c *mg.Context) {
 			total = dollars(spec.Total)
 		}
 		kv(locales.JobsSumTotal(), total)
+		plan, err := a.jobPlan(spec)
+		needed := err == nil && plan.Needed()
+		if needed {
+			a.grantCard(c, plan)
+		}
 		mg.Spacer(c)
 		redText(c, f.errs.start)
-		if button(c, locales.AskStart(), btnOpt{kind: btnPrimary}).Height(38).Clicked() {
+		label, opt := locales.AskStart(), btnOpt{kind: btnPrimary}
+		if needed {
+			label, opt.icon = locales.JobsAuthorize(), icTouchID
+		}
+		if button(c, label, opt).Height(38).Disabled(f.starting != nil).Clicked() {
 			a.startJob()
 		}
 	})

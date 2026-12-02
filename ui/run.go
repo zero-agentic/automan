@@ -183,6 +183,14 @@ type Pilot interface {
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
 	JobOfTask(task string) (job string, row int, ok bool)
+	// PlanJob is what the person would authorize for a spec, nothing done:
+	// the card's content. StartJob blocks while it asks the person to
+	// authorize the job (Plan.Needed), so the client calls it off the main
+	// thread. Grants are those that answer now, and RevokeGrant ends one,
+	// which pauses its job.
+	PlanJob(spec harness.JobSpec) (harness.Plan, error)
+	Grants() []harness.Grant
+	RevokeGrant(job string)
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as

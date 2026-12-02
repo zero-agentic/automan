@@ -16257,6 +16257,28 @@ func (msgs Messages) GwStepAlwaysAllowed(rule string, app string) string {
 	return Catalog.Format(msgs.locale, "gwStepAlwaysAllowed", map[string]any{"rule": rule, "app": app})
 }
 
+// GwStepJobAllowed says "Allowed by the job's authorization: “{rule}” in {app}"
+// in the language the app shows.
+//
+// The second line of a step that ran without asking the person, because the
+// batch task's authorization covers it. rule is the rule's name
+// (rulePayments and the like); app is the app's name. Shown only in other
+// languages; in English the gateway's own words show.
+func GwStepJobAllowed(rule string, app string) string {
+	return In(i18n.Locale()).GwStepJobAllowed(rule, app)
+}
+
+// GwStepJobAllowed says "Allowed by the job's authorization: “{rule}” in {app}"
+// in the language of msgs.
+//
+// The second line of a step that ran without asking the person, because the
+// batch task's authorization covers it. rule is the rule's name
+// (rulePayments and the like); app is the app's name. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwStepJobAllowed(rule string, app string) string {
+	return Catalog.Format(msgs.locale, "gwStepJobAllowed", map[string]any{"rule": rule, "app": app})
+}
+
 // GwStepAskedTakeOver says "Asked you to take over: {reason}"
 // in the language the app shows.
 //
@@ -29107,6 +29129,74 @@ func (msgs Messages) SettingsSafetyAlwaysRemove() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysRemove", nil)
 }
 
+// SettingsSafetyGrants says "Batch task authorizations"
+// in the language the app shows.
+//
+// Settings › Safety: the heading of the list of authorizations that batch
+// tasks hold now, each with Revoke.
+func SettingsSafetyGrants() string { return In(i18n.Locale()).SettingsSafetyGrants() }
+
+// SettingsSafetyGrants says "Batch task authorizations"
+// in the language of msgs.
+//
+// Settings › Safety: the heading of the list of authorizations that batch
+// tasks hold now, each with Revoke.
+func (msgs Messages) SettingsSafetyGrants() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyGrants", nil)
+}
+
+// SettingsSafetyGrantRevoke says "Revoke"
+// in the language the app shows.
+//
+// Settings › Safety › Batch task authorizations: the button that ends
+// one. The batch task pauses.
+func SettingsSafetyGrantRevoke() string { return In(i18n.Locale()).SettingsSafetyGrantRevoke() }
+
+// SettingsSafetyGrantRevoke says "Revoke"
+// in the language of msgs.
+//
+// Settings › Safety › Batch task authorizations: the button that ends
+// one. The batch task pauses.
+func (msgs Messages) SettingsSafetyGrantRevoke() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyGrantRevoke", nil)
+}
+
+// SettingsSafetyGrantRevokeItem says "Revoke the authorization of {title}"
+// in the language the app shows.
+//
+// The accessible name of the Revoke button of a batch task's authorization.
+func SettingsSafetyGrantRevokeItem(title string) string {
+	return In(i18n.Locale()).SettingsSafetyGrantRevokeItem(title)
+}
+
+// SettingsSafetyGrantRevokeItem says "Revoke the authorization of {title}"
+// in the language of msgs.
+//
+// The accessible name of the Revoke button of a batch task's authorization.
+func (msgs Messages) SettingsSafetyGrantRevokeItem(title string) string {
+	return Catalog.Format(msgs.locale, "settingsSafetyGrantRevokeItem", map[string]any{"title": title})
+}
+
+// SettingsSafetyGrantUntil says "Until {time}"
+// in the language the app shows.
+//
+// Settings › Safety › Batch task authorizations: at the end of a row,
+// when the authorization ends at the latest. time is a time of day, or a
+// day and a time.
+func SettingsSafetyGrantUntil(time_ string) string {
+	return In(i18n.Locale()).SettingsSafetyGrantUntil(time_)
+}
+
+// SettingsSafetyGrantUntil says "Until {time}"
+// in the language of msgs.
+//
+// Settings › Safety › Batch task authorizations: at the end of a row,
+// when the authorization ends at the latest. time is a time of day, or a
+// day and a time.
+func (msgs Messages) SettingsSafetyGrantUntil(time_ string) string {
+	return Catalog.Format(msgs.locale, "settingsSafetyGrantUntil", map[string]any{"time": time_})
+}
+
 // SettingsSafetyAlwaysRemoveAgentItem says "Ask again about {kind} by {agent} on {device}"
 // in the language the app shows.
 //
@@ -39111,6 +39201,310 @@ func JobsCallDelete() string { return In(i18n.Locale()).JobsCallDelete() }
 // fails.
 func (msgs Messages) JobsCallDelete() string {
 	return Catalog.Format(msgs.locale, "jobsCallDelete", nil)
+}
+
+// JobsInstall says "Install"
+// in the language the app shows.
+//
+// New batch task, Phones card: the label of the app file that goes on each
+// phone before its first row.
+func JobsInstall() string { return In(i18n.Locale()).JobsInstall() }
+
+// JobsInstall says "Install"
+// in the language of msgs.
+//
+// New batch task, Phones card: the label of the app file that goes on each
+// phone before its first row.
+func (msgs Messages) JobsInstall() string {
+	return Catalog.Format(msgs.locale, "jobsInstall", nil)
+}
+
+// JobsInstallChoose says "Choose .apk…"
+// in the language the app shows.
+//
+// New batch task, Phones card: the button that opens the file dialog for
+// the app file to install on each phone.
+func JobsInstallChoose() string { return In(i18n.Locale()).JobsInstallChoose() }
+
+// JobsInstallChoose says "Choose .apk…"
+// in the language of msgs.
+//
+// New batch task, Phones card: the button that opens the file dialog for
+// the app file to install on each phone.
+func (msgs Messages) JobsInstallChoose() string {
+	return Catalog.Format(msgs.locale, "jobsInstallChoose", nil)
+}
+
+// JobsInstallTitle says "Choose the app file"
+// in the language the app shows.
+//
+// The title of the file dialog of New batch task › Install.
+func JobsInstallTitle() string { return In(i18n.Locale()).JobsInstallTitle() }
+
+// JobsInstallTitle says "Choose the app file"
+// in the language of msgs.
+//
+// The title of the file dialog of New batch task › Install.
+func (msgs Messages) JobsInstallTitle() string {
+	return Catalog.Format(msgs.locale, "jobsInstallTitle", nil)
+}
+
+// JobsInstallRemove says "Don't install"
+// in the language the app shows.
+//
+// New batch task, Phones card: the button that takes the chosen app file
+// away.
+func JobsInstallRemove() string { return In(i18n.Locale()).JobsInstallRemove() }
+
+// JobsInstallRemove says "Don't install"
+// in the language of msgs.
+//
+// New batch task, Phones card: the button that takes the chosen app file
+// away.
+func (msgs Messages) JobsInstallRemove() string {
+	return Catalog.Format(msgs.locale, "jobsInstallRemove", nil)
+}
+
+// JobsClearAfter says "Clear after each row"
+// in the language the app shows.
+//
+// New batch task, Phones card: a switch. Its data is the data of the app
+// that Install puts on the phone.
+func JobsClearAfter() string { return In(i18n.Locale()).JobsClearAfter() }
+
+// JobsClearAfter says "Clear after each row"
+// in the language of msgs.
+//
+// New batch task, Phones card: a switch. Its data is the data of the app
+// that Install puts on the phone.
+func (msgs Messages) JobsClearAfter() string {
+	return Catalog.Format(msgs.locale, "jobsClearAfter", nil)
+}
+
+// JobsErrNotAPK says "That is not one .apk file"
+// in the language the app shows.
+//
+// New batch task: under the Phones card, when the file chosen under Install
+// is no single .apk.
+func JobsErrNotAPK() string { return In(i18n.Locale()).JobsErrNotAPK() }
+
+// JobsErrNotAPK says "That is not one .apk file"
+// in the language of msgs.
+//
+// New batch task: under the Phones card, when the file chosen under Install
+// is no single .apk.
+func (msgs Messages) JobsErrNotAPK() string {
+	return Catalog.Format(msgs.locale, "jobsErrNotAPK", nil)
+}
+
+// JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
+// in the language the app shows.
+//
+// New batch task: under the Ask Automan card, when the steps use a secret
+// column and the batch task names no app.
+func JobsErrNoGrantApps() string { return In(i18n.Locale()).JobsErrNoGrantApps() }
+
+// JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
+// in the language of msgs.
+//
+// New batch task: under the Ask Automan card, when the steps use a secret
+// column and the batch task names no app.
+func (msgs Messages) JobsErrNoGrantApps() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoGrantApps", nil)
+}
+
+// JobsGrantTitle says "Authorization"
+// in the language the app shows.
+//
+// New batch task, the card beside the form: the title of what the person
+// allows the batch task to do without asking again.
+func JobsGrantTitle() string { return In(i18n.Locale()).JobsGrantTitle() }
+
+// JobsGrantTitle says "Authorization"
+// in the language of msgs.
+//
+// New batch task, the card beside the form: the title of what the person
+// allows the batch task to do without asking again.
+func (msgs Messages) JobsGrantTitle() string {
+	return Catalog.Format(msgs.locale, "jobsGrantTitle", nil)
+}
+
+// JobsGrantInstall says "Install {app}"
+// in the language the app shows.
+//
+// New batch task, the authorization card: a line. app is the app and its
+// version.
+func JobsGrantInstall(app string) string { return In(i18n.Locale()).JobsGrantInstall(app) }
+
+// JobsGrantInstall says "Install {app}"
+// in the language of msgs.
+//
+// New batch task, the authorization card: a line. app is the app and its
+// version.
+func (msgs Messages) JobsGrantInstall(app string) string {
+	return Catalog.Format(msgs.locale, "jobsGrantInstall", map[string]any{"app": app})
+}
+
+// JobsGrantPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// New batch task, the authorization card: at the end of the Install line,
+// the phones it goes on.
+func JobsGrantPhones(count int) string { return In(i18n.Locale()).JobsGrantPhones(count) }
+
+// JobsGrantPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// New batch task, the authorization card: at the end of the Install line,
+// the phones it goes on.
+func (msgs Messages) JobsGrantPhones(count int) string {
+	return Catalog.Format(msgs.locale, "jobsGrantPhones", map[string]any{"count": count})
+}
+
+// JobsGrantType says "Type secrets in {apps}"
+// in the language the app shows.
+//
+// New batch task, the authorization card: a line. apps are the apps,
+// separated by commas.
+func JobsGrantType(apps string) string { return In(i18n.Locale()).JobsGrantType(apps) }
+
+// JobsGrantType says "Type secrets in {apps}"
+// in the language of msgs.
+//
+// New batch task, the authorization card: a line. apps are the apps,
+// separated by commas.
+func (msgs Messages) JobsGrantType(apps string) string {
+	return Catalog.Format(msgs.locale, "jobsGrantType", map[string]any{"apps": apps})
+}
+
+// JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+//
+// New batch task, the authorization card: at the end of the Type secrets
+// line, how many secret values.
+func JobsGrantCells(columns int, rows int) string {
+	return In(i18n.Locale()).JobsGrantCells(columns, rows)
+}
+
+// JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+//
+// New batch task, the authorization card: at the end of the Type secrets
+// line, how many secret values.
+func (msgs Messages) JobsGrantCells(columns int, rows int) string {
+	return Catalog.Format(msgs.locale, "jobsGrantCells", map[string]any{"columns": columns, "rows": rows})
+}
+
+// JobsGrantClear says "Clear {app}'s data after each row"
+// in the language the app shows.
+//
+// New batch task, the authorization card: a line.
+func JobsGrantClear(app string) string { return In(i18n.Locale()).JobsGrantClear(app) }
+
+// JobsGrantClear says "Clear {app}'s data after each row"
+// in the language of msgs.
+//
+// New batch task, the authorization card: a line.
+func (msgs Messages) JobsGrantClear(app string) string {
+	return Catalog.Format(msgs.locale, "jobsGrantClear", map[string]any{"app": app})
+}
+
+// JobsGrantAsk says "Payments, messages"
+// in the language the app shows.
+//
+// New batch task, the authorization card: the last line, what the
+// authorization never covers.
+func JobsGrantAsk() string { return In(i18n.Locale()).JobsGrantAsk() }
+
+// JobsGrantAsk says "Payments, messages"
+// in the language of msgs.
+//
+// New batch task, the authorization card: the last line, what the
+// authorization never covers.
+func (msgs Messages) JobsGrantAsk() string {
+	return Catalog.Format(msgs.locale, "jobsGrantAsk", nil)
+}
+
+// JobsGrantAskEvery says "Ask every time"
+// in the language the app shows.
+//
+// New batch task, the authorization card: at the end of the Payments,
+// messages line.
+func JobsGrantAskEvery() string { return In(i18n.Locale()).JobsGrantAskEvery() }
+
+// JobsGrantAskEvery says "Ask every time"
+// in the language of msgs.
+//
+// New batch task, the authorization card: at the end of the Payments,
+// messages line.
+func (msgs Messages) JobsGrantAskEvery() string {
+	return Catalog.Format(msgs.locale, "jobsGrantAskEvery", nil)
+}
+
+// JobsGrantExpires says "Ends with the batch task, in 24 hours at most"
+// in the language the app shows.
+//
+// New batch task, the authorization card: when the authorization ends.
+func JobsGrantExpires() string { return In(i18n.Locale()).JobsGrantExpires() }
+
+// JobsGrantExpires says "Ends with the batch task, in 24 hours at most"
+// in the language of msgs.
+//
+// New batch task, the authorization card: when the authorization ends.
+func (msgs Messages) JobsGrantExpires() string {
+	return Catalog.Format(msgs.locale, "jobsGrantExpires", nil)
+}
+
+// JobsGrantShots says "Screenshots"
+// in the language the app shows.
+//
+// The authorization card and Settings › Safety: the label of the state
+// that follows (jobsGrantShotsBest).
+func JobsGrantShots() string { return In(i18n.Locale()).JobsGrantShots() }
+
+// JobsGrantShots says "Screenshots"
+// in the language of msgs.
+//
+// The authorization card and Settings › Safety: the label of the state
+// that follows (jobsGrantShotsBest).
+func (msgs Messages) JobsGrantShots() string {
+	return Catalog.Format(msgs.locale, "jobsGrantShots", nil)
+}
+
+// JobsGrantShotsBest says "A secret drawn as a picture may show"
+// in the language the app shows.
+//
+// The state of screenshots in a batch task with secrets, on a computer that
+// cannot read text from pictures: Automan hides the secrets it reads, and
+// not one an app draws as an image.
+func JobsGrantShotsBest() string { return In(i18n.Locale()).JobsGrantShotsBest() }
+
+// JobsGrantShotsBest says "A secret drawn as a picture may show"
+// in the language of msgs.
+//
+// The state of screenshots in a batch task with secrets, on a computer that
+// cannot read text from pictures: Automan hides the secrets it reads, and
+// not one an app draws as an image.
+func (msgs Messages) JobsGrantShotsBest() string {
+	return Catalog.Format(msgs.locale, "jobsGrantShotsBest", nil)
+}
+
+// JobsAuthorize says "Authorize and start"
+// in the language the app shows.
+//
+// New batch task: the button that starts a batch task that needs the
+// person's authorization (secrets, an app file, clearing data). The system
+// asks for Touch ID or the computer's password.
+func JobsAuthorize() string { return In(i18n.Locale()).JobsAuthorize() }
+
+// JobsAuthorize says "Authorize and start"
+// in the language of msgs.
+//
+// New batch task: the button that starts a batch task that needs the
+// person's authorization (secrets, an app file, clearing data). The system
+// asks for Touch ID or the computer's password.
+func (msgs Messages) JobsAuthorize() string {
+	return Catalog.Format(msgs.locale, "jobsAuthorize", nil)
 }
 
 // RuleClearApps says "Clearing app data"

@@ -5982,6 +5982,20 @@
       }
     }
   },
+  "gwStepJobAllowed": "Allowed by the job's authorization: “{rule}” in {app}",
+  "@gwStepJobAllowed": {
+    "description": "The second line of a step that ran without asking the person, because the batch task's authorization covers it. rule is the rule's name (rulePayments and the like); app is the app's name. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "rule": {
+        "type": "String",
+        "example": "Credentials"
+      },
+      "app": {
+        "type": "String",
+        "example": "Dinely"
+      }
+    }
+  },
   "gwStepAskedTakeOver": "Asked you to take over: {reason}",
   "@gwStepAskedTakeOver": {
     "description": "A step: the agent asked the person to do something on the phone; reason is the agent's own words. Shown only in other languages; in English the gateway's own words show.",
@@ -10672,6 +10686,34 @@
   "@settingsSafetyAlwaysRemove": {
     "description": "Settings › Safety › Always allowed: the tooltip of the × button at the end of a row, which takes the Always allow back so the rule asks again."
   },
+  "settingsSafetyGrants": "Batch task authorizations",
+  "@settingsSafetyGrants": {
+    "description": "Settings › Safety: the heading of the list of authorizations that batch tasks hold now, each with Revoke."
+  },
+  "settingsSafetyGrantRevoke": "Revoke",
+  "@settingsSafetyGrantRevoke": {
+    "description": "Settings › Safety › Batch task authorizations: the button that ends one. The batch task pauses."
+  },
+  "settingsSafetyGrantRevokeItem": "Revoke the authorization of {title}",
+  "@settingsSafetyGrantRevokeItem": {
+    "description": "The accessible name of the Revoke button of a batch task's authorization.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Demo App setup"
+      }
+    }
+  },
+  "settingsSafetyGrantUntil": "Until {time}",
+  "@settingsSafetyGrantUntil": {
+    "description": "Settings › Safety › Batch task authorizations: at the end of a row, when the authorization ends at the latest. time is a time of day, or a day and a time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "18:30"
+      }
+    }
+  },
   "settingsSafetyAlwaysRemoveAgentItem": "Ask again about {kind} by {agent} on {device}",
   "@settingsSafetyAlwaysRemoveAgentItem": {
     "description": "Settings › Safety › Always allowed: the accessibility label of the × button that takes back an Always allow for one agent on one phone. kind is ruleActionPhoneSettings or ruleActionAppLogsOf; agent is the agent's name; device is the phone's name.",
@@ -14271,6 +14313,116 @@
   "jobsCallDelete": "delete the batch task",
   "@jobsCallDelete": {
     "description": "The action in \"Couldn't {action}: {error}\" when Delete of a batch task fails."
+  },
+  "jobsInstall": "Install",
+  "@jobsInstall": {
+    "description": "New batch task, Phones card: the label of the app file that goes on each phone before its first row."
+  },
+  "jobsInstallChoose": "Choose .apk…",
+  "@jobsInstallChoose": {
+    "description": "New batch task, Phones card: the button that opens the file dialog for the app file to install on each phone."
+  },
+  "jobsInstallTitle": "Choose the app file",
+  "@jobsInstallTitle": {
+    "description": "The title of the file dialog of New batch task › Install."
+  },
+  "jobsInstallRemove": "Don't install",
+  "@jobsInstallRemove": {
+    "description": "New batch task, Phones card: the button that takes the chosen app file away."
+  },
+  "jobsClearAfter": "Clear after each row",
+  "@jobsClearAfter": {
+    "description": "New batch task, Phones card: a switch. Its data is the data of the app that Install puts on the phone."
+  },
+  "jobsErrNotAPK": "That is not one .apk file",
+  "@jobsErrNotAPK": {
+    "description": "New batch task: under the Phones card, when the file chosen under Install is no single .apk."
+  },
+  "jobsErrNoGrantApps": "Choose the apps the secrets are typed in",
+  "@jobsErrNoGrantApps": {
+    "description": "New batch task: under the Ask Automan card, when the steps use a secret column and the batch task names no app."
+  },
+  "jobsGrantTitle": "Authorization",
+  "@jobsGrantTitle": {
+    "description": "New batch task, the card beside the form: the title of what the person allows the batch task to do without asking again."
+  },
+  "jobsGrantInstall": "Install {app}",
+  "@jobsGrantInstall": {
+    "description": "New batch task, the authorization card: a line. app is the app and its version.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Demo App 1.4"
+      }
+    }
+  },
+  "jobsGrantPhones": "{count, plural, one {# phone} other {# phones}}",
+  "@jobsGrantPhones": {
+    "description": "New batch task, the authorization card: at the end of the Install line, the phones it goes on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "jobsGrantType": "Type secrets in {apps}",
+  "@jobsGrantType": {
+    "description": "New batch task, the authorization card: a line. apps are the apps, separated by commas.",
+    "placeholders": {
+      "apps": {
+        "type": "String",
+        "example": "Demo App"
+      }
+    }
+  },
+  "jobsGrantCells": "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}",
+  "@jobsGrantCells": {
+    "description": "New batch task, the authorization card: at the end of the Type secrets line, how many secret values.",
+    "placeholders": {
+      "columns": {
+        "type": "int",
+        "example": "2"
+      },
+      "rows": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "jobsGrantClear": "Clear {app}'s data after each row",
+  "@jobsGrantClear": {
+    "description": "New batch task, the authorization card: a line.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Demo App 1.4"
+      }
+    }
+  },
+  "jobsGrantAsk": "Payments, messages",
+  "@jobsGrantAsk": {
+    "description": "New batch task, the authorization card: the last line, what the authorization never covers."
+  },
+  "jobsGrantAskEvery": "Ask every time",
+  "@jobsGrantAskEvery": {
+    "description": "New batch task, the authorization card: at the end of the Payments, messages line."
+  },
+  "jobsGrantExpires": "Ends with the batch task, in 24 hours at most",
+  "@jobsGrantExpires": {
+    "description": "New batch task, the authorization card: when the authorization ends."
+  },
+  "jobsGrantShots": "Screenshots",
+  "@jobsGrantShots": {
+    "description": "The authorization card and Settings › Safety: the label of the state that follows (jobsGrantShotsBest)."
+  },
+  "jobsGrantShotsBest": "A secret drawn as a picture may show",
+  "@jobsGrantShotsBest": {
+    "description": "The state of screenshots in a batch task with secrets, on a computer that cannot read text from pictures: Automan hides the secrets it reads, and not one an app draws as an image."
+  },
+  "jobsAuthorize": "Authorize and start",
+  "@jobsAuthorize": {
+    "description": "New batch task: the button that starts a batch task that needs the person's authorization (secrets, an app file, clearing data). The system asks for Touch ID or the computer's password."
   },
   "ruleClearApps": "Clearing app data",
   "@ruleClearApps": {

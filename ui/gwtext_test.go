@@ -120,6 +120,19 @@ func TestGatewayWordsInEnglish(t *testing.T) {
 	}
 }
 
+// A step that a batch task's authorization allowed says so in the app's
+// language.
+func TestGatewayJobAllowedInChinese(t *testing.T) {
+	inLanguage(t, "zh-Hans")
+	zh := locales.In("zh-Hans")
+	task := gateway.TaskView{State: gateway.TaskDone, Steps: []gateway.StepView{
+		{Text: "Typed 🔒Password\nAllowed by the job's authorization: “credentials” in Dinely", Status: "settled", Tool: "phone_type"}}}
+	want := zh.GwStepJobAllowed(zh.RuleCredentials(), "Dinely")
+	if _, sub, _ := stepDisplay(task, 0); sub != want {
+		t.Errorf("sub line = %q, want %q", sub, want)
+	}
+}
+
 func TestGatewayWordsInChinese(t *testing.T) {
 	inLanguage(t, "zh-Hans")
 	zh := locales.In("zh-Hans")

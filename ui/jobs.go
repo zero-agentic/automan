@@ -2,7 +2,6 @@ package ui
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -18,7 +17,6 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Tasks lists the batch tasks Automan's own agent runs, each with a bar of
@@ -32,10 +30,11 @@ const jobsRefresh = time.Second
 
 // jobsState is Tasks: the jobs as last read, and the page of one.
 type jobsState struct {
-	list  []harness.Job
-	read  time.Time
-	query string
-	open  string // the job whose page shows; "" is the list
+	list   []harness.Job
+	grants []harness.Grant // the authorizations that answer now
+	read   time.Time
+	query  string
+	open   string // the job whose page shows; "" is the list
 	// byTask names the job of a gateway task, for Activity and the phone's
 	// card: its title by the task's id.
 	byTask map[string]jobLabel
@@ -59,7 +58,7 @@ func (a *app) readJobs() {
 	if a.opt.Pilot == nil || !st.read.IsZero() && time.Since(st.read) < jobsRefresh {
 		return
 	}
-	st.list, st.read = a.opt.Pilot.Jobs(), time.Now()
+	st.list, st.grants, st.read = a.opt.Pilot.Jobs(), a.opt.Pilot.Grants(), time.Now()
 	st.byTask = map[string]jobLabel{}
 	for _, j := range st.list {
 		for _, s := range j.Subs {
@@ -1007,7 +1006,7 @@ func (a *app) showRowFiles(s harness.SubTask) {
 // for the person's own Cancel of the authorization.
 func jobError(err error) string {
 	switch {
-	case errors.Is(err, secret.ErrCancelled), errors.Is(err, context.Canceled):
+	case cancelled(err):
 		return ""
 	case errors.Is(err, harness.ErrJobState):
 		return locales.JobsErrState()

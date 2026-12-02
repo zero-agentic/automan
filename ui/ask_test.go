@@ -46,6 +46,12 @@ type fakePilot struct {
 	jobList     []harness.Job  // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
 	resumeErr   error          // what ResumeJob answers, when set
+	// authorize is what the person answers to StartJob of a spec that needs
+	// the grant; nil is yes. grants are those that answer now, and revoked
+	// the jobs RevokeGrant was called for.
+	authorize func() error
+	grants    []harness.Grant
+	revoked   []string
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -95,14 +101,56 @@ func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, 
 	if err != nil {
 		return "", err
 	}
+	plan, err := f.planLocked(spec)
+	if err != nil {
+		return "", err
+	}
+	if plan.Needed() && f.authorize != nil {
+		f.mu.Unlock()
+		err = f.authorize()
+		f.mu.Lock()
+		if err != nil {
+			return "", err
+		}
+	}
 	f.jobs = append(f.jobs, fakeJob{cfg, spec})
 	j := harness.Job{ID: fmt.Sprintf("job%d", len(f.jobs)), Spec: spec, Config: cfg, Columns: res.Columns, Rows: res.Rows,
 		State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	if plan.Needed() {
+		plan.Grant.Job, plan.Grant.Expires = j.ID, time.Now().Add(24*time.Hour)
+		f.grants = append(f.grants, plan.Grant)
+	}
 	for i := range res.Rows {
 		j.Subs = append(j.Subs, harness.SubTask{Name: fmt.Sprintf("Row %d", i+1), Row: i + 1, Attempt: 1, State: harness.SubQueued})
 	}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
+}
+
+// PlanJob is the runner's own.
+func (f *fakePilot) PlanJob(spec harness.JobSpec) (harness.Plan, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.planLocked(spec)
+}
+
+func (f *fakePilot) planLocked(spec harness.JobSpec) (harness.Plan, error) {
+	r := harness.New(harness.Options{Datasets: f.datasets})
+	defer r.Close()
+	return r.PlanJob(spec)
+}
+
+func (f *fakePilot) Grants() []harness.Grant {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.grants)
+}
+
+func (f *fakePilot) RevokeGrant(job string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.revoked = append(f.revoked, job)
+	f.grants = slices.DeleteFunc(f.grants, func(g harness.Grant) bool { return g.Job == job })
 }
 
 func (f *fakePilot) Jobs() []harness.Job {

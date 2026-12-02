@@ -300,6 +300,7 @@ func (a *app) settingsSafety(c *mg.Context) {
 		})
 	})
 	a.alwaysAllowed(c)
+	a.grantsGroup(c)
 	group(c).Label(locales.SettingsSafetyProtections()).Children(func() {
 		a.offWhile(c, rulesYAML).Children(func() {
 			if a.toggleRow(c, "ro", locales.SettingsSafetyReadOnly(), locales.SettingsSafetyReadOnlyDesc(), false, &st.ReadOnly) {

@@ -767,17 +767,6 @@ func putBackText(s string) (string, bool) {
 	return "", false
 }
 
-// jobAllowed says the second line of a step that a job's grant allowed in place
-// of the person, from the message gwStepJobAllowed ({rule}, {app}). A language
-// whose catalog has no such message shows the gateway's words.
-func jobAllowed(rule, app string) string {
-	const key = "gwStepJobAllowed"
-	if _, _, ok := locales.Catalog.Message(i18n.Locale(), key); !ok {
-		return "Allowed by the job's authorization: “" + rule + "” in " + app
-	}
-	return locales.Catalog.Format(i18n.Locale(), key, map[string]any{"rule": rule, "app": app})
-}
-
 // stepSub says a step's second line as the gateway (or the fake) wrote
 // it: "Your note: “…”", "Always allowed: “Payments” in Dinely" under a
 // step that ran without asking because of the person's Always allow, or
@@ -793,7 +782,7 @@ func stepSub(s string) string {
 	} else if m := reAlways.FindStringSubmatch(first); m != nil {
 		first = locales.GwStepAlwaysAllowed(ruleName(m[1]), m[2])
 	} else if m := reJobAllowed.FindStringSubmatch(first); m != nil {
-		first = jobAllowed(ruleName(m[1]), m[2])
+		first = locales.GwStepJobAllowed(ruleName(m[1]), m[2])
 	}
 	if more {
 		return first + "\n" + stepSub(rest)
