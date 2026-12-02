@@ -89,6 +89,12 @@ type jobRun struct {
 	looping        bool
 	wake           chan struct{}
 
+	// file serializes the writes of the job's file with its deletion; gone,
+	// guarded by it, says the job was deleted and is written no more. It is
+	// taken before mu.
+	file sync.Mutex
+	gone bool
+
 	lastSave time.Time
 	dirty    bool // a change of state, written at once
 	progress bool // steps, tokens and cost, written at most every jobSaveEvery
@@ -454,7 +460,7 @@ func (r *Runner) DeleteJob(id string) error {
 	}
 	delete(r.jobs, id)
 	r.jmu.Unlock()
-	r.removeJob(jobStore{r.opt.JobsDir}, jr.snapshot())
+	r.dropFiles(jr)
 	r.notify()
 	return nil
 }
@@ -470,11 +476,24 @@ func (r *Runner) jobState(id string, file JobState) JobState {
 	return file
 }
 
-// forgetJob lets go of a job the sweep deleted.
+// forgetJob lets go of a job the sweep deleted, and deletes its files.
 func (r *Runner) forgetJob(id string) {
 	r.jmu.Lock()
+	jr := r.jobs[id]
 	delete(r.jobs, id)
 	r.jmu.Unlock()
+	if jr != nil {
+		r.dropFiles(jr)
+	}
+}
+
+// dropFiles deletes the files of a job the Runner let go of. A save under way
+// finishes first and none follows, so the file does not come back.
+func (r *Runner) dropFiles(jr *jobRun) {
+	jr.file.Lock()
+	defer jr.file.Unlock()
+	jr.gone = true
+	r.removeJob(jobStore{r.opt.JobsDir}, jr.snapshot())
 }
 
 // loadJobs reads the jobs of the folder. One that was running or paused when
@@ -832,6 +851,11 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 // save writes the job's file when it changed: at once for a change of state,
 // at most every jobSaveEvery for progress.
 func (jr *jobRun) save() {
+	jr.file.Lock()
+	defer jr.file.Unlock()
+	if jr.gone {
+		return
+	}
 	jr.mu.Lock()
 	if !jr.dirty && !(jr.progress && time.Since(jr.lastSave) >= jobSaveEvery) {
 		jr.mu.Unlock()

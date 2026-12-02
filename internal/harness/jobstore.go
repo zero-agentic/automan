@@ -222,8 +222,11 @@ func (r *Runner) sweepJobs(ctx context.Context) {
 		if !gone {
 			continue
 		}
+		if jr := r.findJob(j.ID); jr != nil {
+			r.forgetJob(j.ID)
+			continue
+		}
 		r.removeJob(store, j.Job)
-		r.forgetJob(j.ID)
 	}
 }
 
