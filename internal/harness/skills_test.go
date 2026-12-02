@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -292,7 +293,7 @@ func TestImport(t *testing.T) {
 	}
 	for _, rel := range []string{"SKILL.md", "notes.md", "references/a.md"} {
 		info, err := os.Stat(filepath.Join(dir, "demo", filepath.FromSlash(rel)))
-		if err != nil || info.Mode().Perm() != 0o600 {
+		if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Errorf("%s: %v, %v", rel, info, err)
 		}
 	}
@@ -384,7 +385,7 @@ func TestWriteCreates(t *testing.T) {
 		t.Errorf("skill %+v", sk)
 	}
 	info, err := os.Stat(filepath.Join(dir, "demo", "SKILL.md"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("SKILL.md: %v, %v", info, err)
 	}
 }
@@ -636,7 +637,7 @@ func TestOff(t *testing.T) {
 		t.Errorf("snapshot %v", got)
 	}
 	info, err := os.Stat(filepath.Join(dir, "off.json"))
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("off.json: %v, %v", info, err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(dir, "b", "SKILL.md")); strings.Contains(string(data), "off") {

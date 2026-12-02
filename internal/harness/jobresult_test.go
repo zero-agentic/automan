@@ -82,9 +82,12 @@ func TestJobListsTheFilesOfEachRow(t *testing.T) {
 		!reflect.DeepEqual(l[2].Files, []string{"jobs/" + id + "/row-2/other.png"}) {
 		t.Errorf("files: %v, %v", l[1].Files, l[2].Files)
 	}
-	if stored, err := (jobStore{rig.jobs}).read(id); err != nil || len(stored.Subs[0].Files) != 2 {
-		t.Errorf("the file: %+v, %v", stored.Subs, err)
-	}
+	// The runner writes the file after the job settles; on Windows a read
+	// that meets the write fails.
+	eventually(t, "the file lists the row's files", func() bool {
+		stored, err := (jobStore{rig.jobs}).read(id)
+		return err == nil && len(stored.Subs) > 0 && len(stored.Subs[0].Files) == 2
+	})
 }
 
 // Retry on a row that failed runs it again, and the job that ended goes on.

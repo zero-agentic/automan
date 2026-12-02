@@ -35,7 +35,8 @@ func sampleJob(id string, state JobState, created time.Time, taskIDs ...string) 
 func TestJobFileHoldsTheJob(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "jobs")
 	s := jobStore{dir}
-	now := time.Now().Truncate(time.Second)
+	// In UTC, as the file gives it back where the computer's zone is UTC.
+	now := time.Now().UTC().Truncate(time.Second)
 	older, newer := sampleJob("j0000000000000001", JobDone, now.Add(-time.Hour), "t1"), sampleJob("j0000000000000002", JobPaused, now, "t2")
 	for _, j := range []Job{older, newer} {
 		if err := s.save(j); err != nil {
@@ -264,9 +265,12 @@ func TestSweepSparesAJobThatResumedMeanwhile(t *testing.T) {
 	}
 	// The sweep at start finishes first.
 	rig.r.sweep(context.Background())
-	if j, ok := rig.r.Job(id); !ok || !j.State.Live() || len((jobStore{rig.jobs}).list()) != 1 {
-		t.Errorf("the sweep deleted a job that went on: %v, %+v", ok, j.State)
+	if j, ok := rig.r.Job(id); !ok || !j.State.Live() {
+		t.Fatalf("the sweep deleted a job that went on: %v, %+v", ok, j.State)
 	}
+	// The running job writes its file meanwhile; on Windows a read that
+	// meets the write fails.
+	eventually(t, "the job's file stays", func() bool { return len((jobStore{rig.jobs}).list()) == 1 })
 }
 
 func TestSweepJobsNeedsTheGateway(t *testing.T) {

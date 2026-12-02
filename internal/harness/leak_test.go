@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -133,7 +134,12 @@ func TestLeakCheckSeesEveryPlace(t *testing.T) {
 			os.WriteFile(filepath.Join(s.trees[0].dir, "s_1.jsonl"), []byte("x "+text), 0o600)
 		}},
 		{"transcript name", func(t *testing.T, s *leakSources, text string) {
-			os.WriteFile(filepath.Join(s.trees[0].dir, "saved-"+strings.ReplaceAll(text, "/", "_")), nil, 0o600)
+			if err := os.WriteFile(filepath.Join(s.trees[0].dir, "saved-"+strings.ReplaceAll(text, "/", "_")), nil, 0o600); err != nil {
+				if runtime.GOOS == "windows" {
+					t.Skip("a Windows file name cannot hold this form") // < > " and the like
+				}
+				t.Fatal(err)
+			}
 		}},
 		{"history", func(t *testing.T, s *leakSources, text string) {
 			os.WriteFile(filepath.Join(s.trees[1].dir, "history.db"), []byte(text), 0o600)

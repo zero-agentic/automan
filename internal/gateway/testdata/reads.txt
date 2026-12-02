@@ -99,10 +99,10 @@ screen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden
 [15] input "Password" @500,1360 password
 === wait_for the token
 --- result: status "settled" error "" secret false
-“tok_live_9f2c1d77ab” appeared after 0 ms.
+“tok_live_9f2c1d77ab” appeared after … ms.
 matched true
 --- kept: status "settled" error "" secret false
-“tok_live_9f2c1d77ab” appeared after 0 ms.
+“tok_live_9f2c1d77ab” appeared after … ms.
 matched true
 === read_list
 --- result: status "settled" error "" secret false

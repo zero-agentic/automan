@@ -130,6 +130,8 @@ func TestNewJobInstallComesAndGoes(t *testing.T) {
 // uses, with the way to Settings, and where screenshots cannot hide a secret
 // drawn as a picture.
 func TestNewJobCardStates(t *testing.T) {
+	defer func(f func() bool) { ocrSupported = f }(ocrSupported)
+	ocrSupported = func() bool { return true }
 	ta, _, tt := newAccountsForm(t)
 	chooseInstall(t, ta, tt)
 	label := locales.SettingsSafetyPhoneCredentials()
@@ -144,7 +146,6 @@ func TestNewJobCardStates(t *testing.T) {
 	if hasText(tt, locales.JobsGrantShotsBest()) {
 		t.Error("screenshots are said to show secrets where text is read from pictures")
 	}
-	defer func(f func() bool) { ocrSupported = f }(ocrSupported)
 	ocrSupported = func() bool { return false }
 	tt.Frame()
 	if !hasText(tt, locales.JobsGrantShotsBest()) {
@@ -163,6 +164,8 @@ func TestNewJobCardStates(t *testing.T) {
 // that means for screenshots; otherwise, with no authorization, the group is
 // not there.
 func TestSettingsSafetyGrants(t *testing.T) {
+	defer func(f func() bool) { ocrSupported = f }(ocrSupported)
+	ocrSupported = func() bool { return true }
 	ta, fp, tt := newAskApp(t, true, true)
 	j := demoJob(ta.devices[0].Info.ID)
 	fp.jobList = []harness.Job{j}
@@ -186,7 +189,6 @@ func TestSettingsSafetyGrants(t *testing.T) {
 		t.Errorf("revoked %v, heading still there %v", fp.revoked, hasText(tt, locales.SettingsSafetyGrants()))
 	}
 
-	defer func(f func() bool) { ocrSupported = f }(ocrSupported)
 	ocrSupported = func() bool { return false }
 	tt.Frame()
 	if !hasText(tt, locales.SettingsSafetyGrants()) || !hasText(tt, locales.JobsGrantShotsBest()) {

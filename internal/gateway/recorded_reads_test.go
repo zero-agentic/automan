@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,10 +18,15 @@ const recordToken = "tok_live_9f2c1d77ab"
 
 // recordedResult is what an agent's call returned, and the form of it a
 // transcript keeps, as text.
+// elapsed is the time a wait took in a result's message, which the clock
+// decides: 0 ms on one computer, 1 ms on another.
+var elapsed = regexp.MustCompile(` after [0-9]+ ms`)
+
 func recordedResult(b *bytes.Buffer, name string, r *Result) {
 	fmt.Fprintf(b, "=== %s\n", name)
 	write := func(head string, r *Result) {
-		fmt.Fprintf(b, "--- %s: status %q error %q secret %v\n%s\n", head, r.Status, r.Error, r.Secret, r.Message)
+		msg := elapsed.ReplaceAllString(r.Message, " after … ms")
+		fmt.Fprintf(b, "--- %s: status %q error %q secret %v\n%s\n", head, r.Status, r.Error, r.Secret, msg)
 		if r.Screen != nil && r.Full {
 			fmt.Fprintf(b, "%s\n", r.Screen.Render())
 		}
