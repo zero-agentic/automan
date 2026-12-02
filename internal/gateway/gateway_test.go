@@ -44,7 +44,7 @@ func newTestGateway(t *testing.T, opts ...func(*Options)) (*Gateway, *demo.Devic
 	for _, f := range opts {
 		f(&o)
 	}
-	g, err := New(o)
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -872,7 +872,7 @@ func (p settlingProvider) Open(ctx context.Context, id string) (driver.Device, e
 
 func TestSettlerIsUsed(t *testing.T) {
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
-	g, err := New(Options{Providers: []driver.Provider{settlingProvider{demo.NewProvider(driver.Android, dev)}},
+	g, err := newGateway(Options{Providers: []driver.Provider{settlingProvider{demo.NewProvider(driver.Android, dev)}},
 		TrustNewAgents: true, NoScreenshots: true, PollInterval: time.Second})
 	if err != nil {
 		t.Fatal(err)

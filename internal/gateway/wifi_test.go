@@ -596,7 +596,7 @@ func (c *openCounter) count(id string) int {
 func TestWiFiListedConnection(t *testing.T) {
 	p, _, _ := newTwoPhones()
 	c := &openCounter{netProvider: p, opens: map[string]int{}}
-	g, err := New(Options{Providers: []driver.Provider{c}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{c}, Policy: testPolicy(t), TrustNewAgents: true,
 		DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)

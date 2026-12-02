@@ -47,7 +47,7 @@ func TestRefSurvivesAncestryFlicker(t *testing.T) {
 	for cat, e := range demo.PolicyApps() {
 		pol.AddApps(cat, e)
 	}
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers: []driver.Provider{videoProvider{demo.NewProvider(driver.Android, dev.Device), dev}}, Policy: pol,
 		TrustNewAgents: true, DataDir: t.TempDir(), SettleMax: 50e6, PollInterval: 5e6, DiscoverEvery: 3600e9,
 		NoScreenshots: true,
@@ -99,7 +99,7 @@ func TestBatchRefSurvivesAncestryChange(t *testing.T) {
 	for cat, e := range demo.PolicyApps() {
 		pol.AddApps(cat, e)
 	}
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers: []driver.Provider{videoProvider{demo.NewProvider(driver.Android, dev.Device), dev}}, Policy: pol,
 		TrustNewAgents: true, DataDir: t.TempDir(), SettleMax: 50e6, PollInterval: 5e6, DiscoverEvery: 3600e9,
 		NoScreenshots: true,

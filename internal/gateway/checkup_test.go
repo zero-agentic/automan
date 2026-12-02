@@ -64,7 +64,7 @@ func (p listedProvider) Open(context.Context, string) (driver.Device, error) {
 
 func checkupGateway(t *testing.T, p driver.Provider) *Gateway {
 	t.Helper()
-	g, err := New(Options{Providers: []driver.Provider{p}, TrustNewAgents: true, Policy: testPolicy(t),
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, TrustNewAgents: true, Policy: testPolicy(t),
 		DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)

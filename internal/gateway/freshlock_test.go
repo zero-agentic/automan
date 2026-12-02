@@ -56,7 +56,7 @@ func (p lockDevProvider) Open(context.Context, string) (driver.Device, error) { 
 func newLockGateway(t *testing.T) (*Gateway, *lockDev) {
 	t.Helper()
 	x := &lockDev{Device: demo.NewDevice("pixel", "Pixel 9", driver.Android)}
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers: []driver.Provider{lockDevProvider{demo.NewProvider(driver.Android, x.Device), x}},
 		Policy:    testPolicy(t), TrustNewAgents: true, DataDir: t.TempDir(), NoScreenshots: true,
 		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second, SettleMax: 200 * time.Millisecond,

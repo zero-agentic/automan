@@ -306,7 +306,7 @@ func TestJobScreenshotsCoverTheValues(t *testing.T) {
 			}
 			phoneShows(hd, c.els)
 			if len(c.picture) > 0 {
-				pictureText(t, c.picture...)
+				pictureText(g, c.picture...)
 			}
 			var s *Session
 			if c.job {

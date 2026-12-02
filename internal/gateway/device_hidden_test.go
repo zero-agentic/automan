@@ -68,7 +68,7 @@ func TestDeviceBlockedHidden(t *testing.T) {
 	}
 	// Only the gateway's warnings: its log may name apps.
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	g, err := New(Options{Providers: []driver.Provider{&oneDevice{Provider: inner, id: id}}, TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: inner, id: id}}, TrustNewAgents: true,
 		Policy: pol, Logger: log, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)

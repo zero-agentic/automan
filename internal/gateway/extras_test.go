@@ -234,7 +234,7 @@ func newExtraGateway(t *testing.T, x *extraDev, opts ...func(*Options)) *Gateway
 	for _, f := range opts {
 		f(&o)
 	}
-	g, err := New(o)
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func taskSteps(g *Gateway, s *Session) []StepView {
 func newIPhoneGateway(t *testing.T) *Gateway {
 	t.Helper()
 	dev := demo.NewDevice("iphone", "iPhone 17", driver.IOS)
-	g, err := New(Options{Providers: []driver.Provider{demo.NewProvider(driver.IOS, dev)}, TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{demo.NewProvider(driver.IOS, dev)}, TrustNewAgents: true,
 		DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)

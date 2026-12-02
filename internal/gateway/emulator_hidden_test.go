@@ -35,7 +35,7 @@ func TestEmulatorHidesBlockedNotificationsAndCards(t *testing.T) {
 	}
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	prov := &oneDevice{Provider: android.NewProvider(android.Config{}), id: id}
-	g, err := New(Options{Providers: []driver.Provider{prov}, TrustNewAgents: true, Policy: pol, Logger: log,
+	g, err := newGateway(Options{Providers: []driver.Provider{prov}, TrustNewAgents: true, Policy: pol, Logger: log,
 		NoScreenshots: true, PIN: testPIN})
 	if err != nil {
 		t.Fatal(err)

@@ -283,7 +283,7 @@ func TestLaunchReadsOnlyWhenNeeded(t *testing.T) {
 	ctx := context.Background()
 	newGateway := func(t *testing.T, dev driver.Device, prov driver.Provider, pol *policy.Engine) *Gateway {
 		t.Helper()
-		g, err := New(Options{Providers: []driver.Provider{prov}, Policy: pol, TrustNewAgents: true,
+		g, err := newGateway(Options{Providers: []driver.Provider{prov}, Policy: pol, TrustNewAgents: true,
 			DataDir: t.TempDir(), DiscoverEvery: time.Hour, ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second})
 		if err != nil {
 			t.Fatal(err)

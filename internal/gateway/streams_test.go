@@ -156,7 +156,7 @@ func newVideoGateway(t *testing.T, v *videoDev, opts ...func(*Options)) *Gateway
 	for _, f := range opts {
 		f(&o)
 	}
-	g, err := New(o)
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}

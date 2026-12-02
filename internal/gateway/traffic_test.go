@@ -123,7 +123,7 @@ func trafficOptions(t *testing.T, p driver.Provider, dir string) Options {
 func newTrafficGateway(t *testing.T) (*Gateway, *addrProvider) {
 	t.Helper()
 	np := &addrProvider{Provider: fake.NewProvider(fake.NewDevice("pixel", "Pixel 9"))}
-	g, err := New(trafficOptions(t, np, t.TempDir()))
+	g, err := newGateway(trafficOptions(t, np, t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestTrafficBlocklist(t *testing.T) {
 	defer upstream.Close()
 	dir := t.TempDir()
 	np := &addrProvider{Provider: fake.NewProvider(fake.NewDevice("pixel", "Pixel 9"))}
-	g, err := New(trafficOptions(t, np, dir))
+	g, err := newGateway(trafficOptions(t, np, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func TestTrafficBlocklist(t *testing.T) {
 	}
 	g.Close()
 
-	g2, err := New(trafficOptions(t, np, dir))
+	g2, err := newGateway(trafficOptions(t, np, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -580,7 +580,7 @@ func TestTrafficDroppedAtTaskEnd(t *testing.T) {
 func newRouteGateway(t *testing.T, dir string) (*Gateway, *routeProvider) {
 	t.Helper()
 	rp := &routeProvider{addrProvider: &addrProvider{Provider: fake.NewProvider(fake.NewDevice("pixel", "Pixel 9"))}, setting: "10.0.0.8:3128"}
-	g, err := New(trafficOptions(t, rp, dir))
+	g, err := newGateway(trafficOptions(t, rp, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -651,7 +651,7 @@ func TestTrafficRouteRestoredAfterCrash(t *testing.T) {
 	st.Close()
 	rp := &routeProvider{addrProvider: &addrProvider{Provider: fake.NewProvider(fake.NewDevice("pixel", "Pixel 9"))},
 		setting: "127.0.0.1:9277", away: true}
-	g, err := New(trafficOptions(t, rp, dir))
+	g, err := newGateway(trafficOptions(t, rp, dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +671,7 @@ func TestTrafficRouteRestoredAfterCrash(t *testing.T) {
 // The switch is saved per phone.
 func TestTrafficSaved(t *testing.T) {
 	dir := t.TempDir()
-	g, err := New(Options{Policy: testPolicy(t), DataDir: dir, NoScreenshots: true})
+	g, err := newGateway(Options{Policy: testPolicy(t), DataDir: dir, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -682,7 +682,7 @@ func TestTrafficSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Close()
-	g, err = New(Options{Policy: testPolicy(t), DataDir: dir, NoScreenshots: true})
+	g, err = newGateway(Options{Policy: testPolicy(t), DataDir: dir, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -756,7 +756,7 @@ func TestTrafficRouteNeverRestoresAutoman(t *testing.T) {
 			st.Close()
 			rp.away = true
 		}
-		g, err := New(opt)
+		g, err := newGateway(opt)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -211,7 +211,7 @@ func (p noDragProvider) Open(context.Context, string) (driver.Device, error) { r
 // before anyone is asked, and nothing runs.
 func TestDragUnsupported(t *testing.T) {
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers:      []driver.Provider{noDragProvider{demo.NewProvider(driver.Android, dev), noDragDevice{dev}}},
 		Policy:         testPolicy(t),
 		TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: time.Hour, SettleMax: 200 * time.Millisecond,

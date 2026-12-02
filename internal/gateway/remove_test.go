@@ -155,7 +155,7 @@ func (q *pairedNow) Close() error                              { return nil }
 // twoPhones is a gateway with a Pixel on a cable and a Mi over Wi-Fi.
 func twoPhones(t *testing.T, dir string, p driver.Provider) *Gateway {
 	t.Helper()
-	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), DataDir: dir, TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), DataDir: dir, TrustNewAgents: true,
 		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {

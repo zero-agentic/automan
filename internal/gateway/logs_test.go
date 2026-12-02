@@ -25,7 +25,7 @@ func newLogsGateway(t *testing.T) (*Gateway, *fake.Device) {
 	dev.AddApp(driver.App{ID: "com.example.notes", Name: "Notes Two"})
 	pol := testPolicy(t)
 	pol.AddApps(policy.CatFinance, policy.CategoryEntries{IDs: []string{"com.example.mybank"}})
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers: []driver.Provider{fake.NewProvider(dev)}, Policy: pol, TrustNewAgents: true, DataDir: t.TempDir(),
 		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true,

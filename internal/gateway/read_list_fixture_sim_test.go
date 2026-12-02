@@ -52,7 +52,7 @@ p{margin:0;color:#444}
 		t.Fatal(err)
 	}
 	defer dev.Close()
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers:      []driver.Provider{&simulatorProvider{dev: dev}},
 		Policy:         policy.Default(),
 		TrustNewAgents: true,

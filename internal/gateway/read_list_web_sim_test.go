@@ -74,7 +74,7 @@ func TestReadListWebSimulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer dev.Close()
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers:      []driver.Provider{&simulatorProvider{dev: dev}},
 		Policy:         policy.Default(),
 		TrustNewAgents: true,

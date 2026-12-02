@@ -40,16 +40,13 @@ var errCodeShot = errors.New("a one-time code is on the screen, and Automan coul
 // known.
 var errSecretShot = errors.New("a secret of the job may be on the screen, and Automan could not tell where to cover it")
 
-// readPicture is what a gateway without Options.ReadPicture reads pictures
-// with. The package's tests replace it.
-var readPicture = readPictureHere
-
-// pictureText reads the text in a picture with Options.ReadPicture.
+// pictureText reads the text in a picture with Options.ReadPicture, or with
+// this computer's recognizer.
 func (g *Gateway) pictureText(img image.Image) ([]ocr.Line, error) {
 	if read := g.opt.ReadPicture; read != nil {
 		return read(img)
 	}
-	return readPicture(img)
+	return readPictureHere(img)
 }
 
 // readPictureHere reads the text in a picture with this computer's

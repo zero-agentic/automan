@@ -206,7 +206,7 @@ func stepGateway(t *testing.T, p driver.Provider) *Gateway {
 // for grace.
 func stepGatewayGrace(t *testing.T, p driver.Provider, grace time.Duration) *Gateway {
 	t.Helper()
-	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
 		MaxBlock: 5 * time.Second, ReconnectGrace: grace, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {

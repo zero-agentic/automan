@@ -266,7 +266,7 @@ func TestDemoAndroidFeatures(t *testing.T) {
 	ctx := context.Background()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	dev.PutFile("Notes/groceries.txt", []byte("rice"))
-	g, err := New(Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, TrustNewAgents: true,
 		DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)

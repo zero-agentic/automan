@@ -81,7 +81,7 @@ func newHookGateway(t *testing.T, opts ...func(*Options)) (*Gateway, *hookDev) {
 	for _, f := range opts {
 		f(&o)
 	}
-	g, err := New(o)
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestAgentScopeChosenBeforeAllow(t *testing.T) {
 		t.Fatalf("Other: %+v", a)
 	}
 	g.Close()
-	g2, err := New(Options{Providers: nil, DataDir: dir, DiscoverEvery: time.Hour})
+	g2, err := newGateway(Options{Providers: nil, DataDir: dir, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +497,7 @@ func (p countingProvider) Open(context.Context, string) (driver.Device, error) {
 
 func TestBatchReusesTheLastRead(t *testing.T) {
 	cd := &countingDevice{Device: demo.NewDevice("pixel", "Pixel 9", driver.Android)}
-	g, err := New(Options{Providers: []driver.Provider{countingProvider{demo.NewProvider(driver.Android, cd.Device), cd}},
+	g, err := newGateway(Options{Providers: []driver.Provider{countingProvider{demo.NewProvider(driver.Android, cd.Device), cd}},
 		TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)

@@ -32,7 +32,7 @@ func TestEmulatorAppLogs(t *testing.T) {
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	prov := &oneDevice{Provider: android.NewProvider(android.Config{}), id: id}
-	g, err := New(Options{Providers: []driver.Provider{prov}, DataDir: t.TempDir(),
+	g, err := newGateway(Options{Providers: []driver.Provider{prov}, DataDir: t.TempDir(),
 		TrustNewAgents: true, Policy: policy.Default(), Logger: log, NoScreenshots: true, PIN: testPIN})
 	if err != nil {
 		t.Fatal(err)

@@ -85,7 +85,7 @@ func TestEmulatorRecording(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	// Only this emulator: the gateway opens every phone a provider lists.
 	prov := &oneDevice{Provider: android.NewProvider(android.Config{}), id: id}
-	g, err := New(Options{Providers: []driver.Provider{prov}, DataDir: data,
+	g, err := newGateway(Options{Providers: []driver.Provider{prov}, DataDir: data,
 		TrustNewAgents: true, Policy: pol, Logger: log, NoScreenshots: true, PIN: testPIN})
 	if err != nil {
 		t.Fatal(err)
@@ -264,7 +264,7 @@ func TestEmulatorBackground(t *testing.T) {
 	}
 	defer os.RemoveAll(data)
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	g, err := New(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
+	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
 		DataDir: data, TrustNewAgents: true, Logger: log, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
@@ -466,7 +466,7 @@ func TestEmulatorOwnScreen(t *testing.T) {
 	}
 	defer os.RemoveAll(data)
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	g, err := New(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
+	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
 		DataDir: data, TrustNewAgents: true, Logger: log, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)

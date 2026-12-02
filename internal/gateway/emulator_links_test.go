@@ -29,7 +29,7 @@ func TestEmulatorLinks(t *testing.T) {
 	if err := e.SetPreset(policy.PresetCommits); err != nil {
 		t.Fatal(err)
 	}
-	g, err := New(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
+	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
 		TrustNewAgents: true, Logger: log, NoScreenshots: true, PIN: testPIN, Policy: e})
 	if err != nil {
 		t.Fatal(err)

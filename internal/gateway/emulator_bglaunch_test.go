@@ -22,7 +22,7 @@ func TestEmulatorBackgroundColdLaunch(t *testing.T) {
 	id := emulatorID(t)
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	g, err := New(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
+	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
 		TrustNewAgents: true, Logger: log, NoScreenshots: true, PIN: testPIN})
 	if err != nil {
 		t.Fatal(err)

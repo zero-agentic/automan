@@ -65,7 +65,7 @@ func (reportingPairing) Progress() driver.PairingProgress {
 // at once.
 func TestPairingExtras(t *testing.T) {
 	p := &wifiProvider{Provider: demo.NewProvider(driver.Android)}
-	g, err := New(Options{Providers: []driver.Provider{p}, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour})
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestPairingFailureLogged(t *testing.T) {
 	var logs bytes.Buffer
 	why := fmt.Errorf("android: pairing with 192.168.1.42:37123 failed: %w (adb: pairing failed: Wrong password or connection was dropped.)", driver.ErrPairRejected)
 	p := &failingPairer{Provider: demo.NewProvider(driver.Android), err: why}
-	g, err := New(Options{Providers: []driver.Provider{p}, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour,
 		Logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelInfo}))})
 	if err != nil {
 		t.Fatal(err)

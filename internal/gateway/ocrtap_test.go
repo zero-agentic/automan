@@ -62,7 +62,7 @@ func newDevGateway(t *testing.T, base *demo.Device, dev driver.Device, opts ...f
 	for _, f := range opts {
 		f(&o)
 	}
-	g, err := New(o)
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}

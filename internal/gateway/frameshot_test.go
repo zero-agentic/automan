@@ -41,7 +41,7 @@ func TestScreenshotFromVideo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := New(Options{Providers: []driver.Provider{noShotProvider{demo.NewProvider(driver.Android, dev), noShot{dev}}},
+	g, err := newGateway(Options{Providers: []driver.Provider{noShotProvider{demo.NewProvider(driver.Android, dev), noShot{dev}}},
 		TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: 20 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)

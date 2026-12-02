@@ -81,6 +81,7 @@ p{margin:0;color:#444}
 		SettleMax:      3 * time.Second,
 		PollInterval:   100 * time.Millisecond,
 		IdleTimeout:    5 * time.Minute,
+		ReadPicture:    noPictureText,
 	})
 	if err != nil {
 		t.Fatal(err)

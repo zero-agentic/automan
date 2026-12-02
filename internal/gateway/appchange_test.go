@@ -496,7 +496,7 @@ func TestPhoneAppPaths(t *testing.T) {
 func TestPhoneAppIPhone(t *testing.T) {
 	ctx := context.Background()
 	dev := demo.NewDevice("iphone", "iPhone 17", driver.IOS)
-	g, err := New(Options{Providers: []driver.Provider{demo.NewProvider(driver.IOS, dev)}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{demo.NewProvider(driver.IOS, dev)}, Policy: testPolicy(t), TrustNewAgents: true,
 		DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour, ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second})
 	if err != nil {
 		t.Fatal(err)
@@ -695,7 +695,7 @@ func TestPhoneAppClearByReinstall(t *testing.T) {
 	ctx := context.Background()
 	base := demo.NewDevice("iphone", "iPhone 17", driver.IOS)
 	dev := &reinstallOnly{Device: base, am: base}
-	g, err := New(Options{Providers: []driver.Provider{deviceProvider{demo.NewProvider(driver.IOS, base), dev}}, Policy: testPolicy(t),
+	g, err := newGateway(Options{Providers: []driver.Provider{deviceProvider{demo.NewProvider(driver.IOS, base), dev}}, Policy: testPolicy(t),
 		TrustNewAgents: true, DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: time.Hour,
 		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second})
 	if err != nil {

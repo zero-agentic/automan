@@ -19,20 +19,21 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-func TestMain(m *testing.M) {
-	// Reading pictures on this computer (Vision, Windows.Media.Ocr) is slow
-	// and differs between machines: tests that need it say what it reads.
-	readPicture = noPictureText
-	os.Exit(m.Run())
+// newGateway is New for tests: reading pictures on this computer (Vision,
+// Windows.Media.Ocr) is slow and differs between machines, so a gateway reads
+// no text from them unless a test says what it reads (pictureText).
+func newGateway(o Options) (*Gateway, error) {
+	if o.ReadPicture == nil {
+		o.ReadPicture = noPictureText
+	}
+	return New(o)
 }
 
 func noPictureText(image.Image) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }
 
-// pictureText makes reading a picture return lines, for one test.
-func pictureText(t *testing.T, lines ...ocr.Line) {
-	t.Helper()
-	readPicture = func(image.Image) ([]ocr.Line, error) { return lines, nil }
-	t.Cleanup(func() { readPicture = noPictureText })
+// pictureText makes g read lines from every picture.
+func pictureText(g *Gateway, lines ...ocr.Line) {
+	g.opt.ReadPicture = func(image.Image) ([]ocr.Line, error) { return lines, nil }
 }
 
 // covered reports whether a pixel has the color of the boxes over codes,
@@ -127,7 +128,7 @@ func TestScreenshotCoversCodesOnlyThePictureShows(t *testing.T) {
 	ctx := context.Background()
 	s, _ := connect(t, g, "Check settings")
 	dev.Show("settings")
-	pictureText(t,
+	pictureText(g,
 		ocr.Line{Text: "Settings", Confidence: 1, X: 0.05, Y: 0.09, W: 0.3, H: 0.03},
 		ocr.Line{Text: "验证码 482913", Confidence: 1, X: 0.1, Y: 0.8, W: 0.5, H: 0.03},
 	)
@@ -163,7 +164,7 @@ func TestScreenshotWithheldWhenACodeHasNoPlace(t *testing.T) {
 		t.Fatalf("code not masked:\n%s", text)
 	}
 
-	pictureText(t, ocr.Line{Text: "Your code is 482913", Confidence: 1, X: 0.1, Y: 0.6, W: 0.5, H: 0.03})
+	pictureText(g, ocr.Line{Text: "Your code is 482913", Confidence: 1, X: 0.1, Y: 0.6, W: 0.5, H: 0.03})
 	res = s.Observe(ctx, ObserveRequest{Screenshot: true})
 	if res.Screenshot == nil || !covered(res.Screenshot.At(380, 1476)) {
 		t.Fatalf("screenshot not given, or the code OCR placed not covered: %q", res.Message)

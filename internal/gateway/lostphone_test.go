@@ -25,7 +25,7 @@ func TestLostPhoneNeedsSomeoneAtTheComputer(t *testing.T) {
 		State: driver.StateNeedsSetup, Setup: driver.SetupDeviceService,
 		Detail: "This Mac's device service (usbmuxd) lost the iPhone on Wi-Fi."}
 	p.list(&lost)
-	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
 		MaxBlock: 100 * time.Millisecond, ReconnectGrace: 50 * time.Millisecond, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {
@@ -101,7 +101,7 @@ func TestPendingHandoffWithoutLostPhone(t *testing.T) {
 	allow := driver.Info{ID: "px", Platform: driver.Android, Name: "Pixel 8a", Model: "Pixel 8a", Connection: "usb", Backend: "scrcpy",
 		State: driver.StateUnauthorized, Detail: "Unlock the phone and allow USB debugging for this computer."}
 	p.list(&allow)
-	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
 		MaxBlock: 100 * time.Millisecond, ReconnectGrace: 50 * time.Millisecond, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {
@@ -141,7 +141,7 @@ func TestOwnHotspotPhone(t *testing.T) {
 			"and the iPhone does not answer Automan over the hotspot either. " +
 			"A cable brings it back, or the Mac and the iPhone on the same other Wi-Fi network. Restarting the service does not help."}
 	p.list(&away)
-	g, err := New(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
+	g, err := newGateway(Options{Providers: []driver.Provider{p}, Policy: testPolicy(t), TrustNewAgents: true,
 		MaxBlock: 100 * time.Millisecond, ReconnectGrace: 50 * time.Millisecond, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true})
 	if err != nil {

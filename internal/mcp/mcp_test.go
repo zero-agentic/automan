@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"image"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -34,7 +36,7 @@ func newHarness(t *testing.T, opts ...func(*gateway.Options)) *harness {
 	}
 	o := gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, Policy: pol,
 		TrustNewAgents: true, NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
-		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond}
+		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond, ReadPicture: noPictureText}
 	for _, f := range opts {
 		f(&o)
 	}
@@ -45,6 +47,10 @@ func newHarness(t *testing.T, opts ...func(*gateway.Options)) *harness {
 	t.Cleanup(func() { g.Close() })
 	return &harness{g: g, dev: dev, srv: New(g, "test")}
 }
+
+// noPictureText stands for the system's OCR, which is slow and differs between
+// machines: the gateways of these tests read no text from pictures.
+func noPictureText(image.Image) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }
 
 type client struct {
 	cs       *sdk.ClientSession

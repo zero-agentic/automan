@@ -54,7 +54,7 @@ func TestReadListSimulatorBaseline(t *testing.T) {
 	defer dev.Close()
 
 	pol := policy.Default()
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers:      []driver.Provider{&simulatorProvider{dev: dev}},
 		Policy:         pol,
 		TrustNewAgents: true,
@@ -156,7 +156,7 @@ func TestReadListSimulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer dev.Close()
-	g, err := New(Options{
+	g, err := newGateway(Options{
 		Providers:      []driver.Provider{&simulatorProvider{dev: dev}},
 		Policy:         policy.Default(),
 		TrustNewAgents: true,

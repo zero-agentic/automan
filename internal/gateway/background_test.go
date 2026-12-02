@@ -335,7 +335,7 @@ func (s *slowStreamDev) Stream(ctx context.Context, _ driver.StreamOptions) (dri
 // A viewer that gives up before the stream opens leaves nothing running.
 func TestStreamGivenUpLeavesNothing(t *testing.T) {
 	dev := &slowStreamDev{Device: demo.NewDevice("pixel", "Pixel 9", driver.Android), release: make(chan struct{})}
-	g, err := New(Options{Providers: []driver.Provider{extraProvider2{demo.NewProvider(driver.Android, dev.Device), dev}},
+	g, err := newGateway(Options{Providers: []driver.Provider{extraProvider2{demo.NewProvider(driver.Android, dev.Device), dev}},
 		TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: time.Hour})
 	if err != nil {
 		t.Fatal(err)
