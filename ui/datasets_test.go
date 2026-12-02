@@ -52,6 +52,15 @@ func settle(ta *testApp, tt *mg.Tester) {
 	}
 }
 
+// waitPrompt runs what the prompt's goroutine posted, without drawing: a
+// frame shows the toasts and lets go of them.
+func waitPrompt(ta *testApp) {
+	for i := 0; i < 5; i++ {
+		ta.sync()
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // secretOf is the text of a secret cell as the store keeps it.
 func secretOf(t *testing.T, fp *fakePilot, id string, row int, column string) string {
 	t.Helper()
@@ -90,7 +99,7 @@ func TestDatasetEditsACell(t *testing.T) {
 	tt.Command("selectAll")
 	tt.Type("Central")
 	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
+	settle(ta, tt)
 	got, err := fp.datasets.Get(info.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -204,17 +213,29 @@ func TestDatasetPasteRefused(t *testing.T) {
 }
 
 // A secret cell is replaced in a masked field, the value is never drawn, and
-// the store holds it sealed; Reveal shows it only after the prompt, and Hide
-// covers it again.
+// the store holds it sealed. The edit opens the secrets once and closes them
+// when it is saved: Reveal asks the person again, and Hide covers the cells.
 func TestDatasetSecretCell(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	info := saveDataset(t, fp, "Accounts", accountsCSV)
 	ta.ds.read = time.Time{}
 	settle(ta, tt)
+	prompts := 0
+	fp.keys.Confirm = func(string) error { prompts++; return nil }
+
 	press(t, tt, locales.DatasetsSecretCell("Password", 1))
 	typeIn(t, tt, "Password", "new-pass-9")
 	press(t, tt, locales.SettingsSave())
 	settle(ta, tt)
+	if prompts != 1 {
+		t.Errorf("the edit asked the person %d times", prompts)
+	}
+	if ta.ds.held != nil || ta.ds.secrets != nil {
+		t.Errorf("the edit left the secrets open")
+	}
+	if _, err := ta.ds.table.SetSecret(0, 1, "another-secret"); !errors.Is(err, dataset.ErrLocked) {
+		t.Errorf("the table can still edit secrets: %v", err)
+	}
 	if hasText(tt, "new-pass-9") {
 		t.Errorf("the secret is drawn: %q", tt.Texts())
 	}
@@ -225,32 +246,98 @@ func TestDatasetSecretCell(t *testing.T) {
 		t.Errorf("the other row changed: %q", got)
 	}
 
-	prompts := 0
-	fp.keys.Confirm = func(string) error { prompts++; return nil }
-	ta.ds.closeSecrets()
+	prompts = 0
 	press(t, tt, locales.DatasetsReveal())
 	settle(ta, tt)
-	if !hasText(tt, "new-pass-9") || !hasText(tt, "Hunter2-Rocks") || prompts == 0 {
-		t.Fatalf("Reveal after %d prompts: %q", prompts, tt.Texts())
+	if prompts != 1 || !hasText(tt, "new-pass-9") || !hasText(tt, "Hunter2-Rocks") {
+		t.Fatalf("Reveal after an edit asked %d times: %q", prompts, tt.Texts())
 	}
 	press(t, tt, locales.DatasetsHide())
 	settle(ta, tt)
-	if hasText(tt, "new-pass-9") {
+	if hasText(tt, "new-pass-9") || ta.ds.revealed() {
 		t.Errorf("Hide left the secret: %q", tt.Texts())
 	}
 }
 
-// A person who cancels the prompt reveals nothing.
-func TestDatasetRevealCancelled(t *testing.T) {
+// Revealed cells close with the dataset: when another is chosen, when the
+// page is left and when it is deleted, the last one too.
+func TestDatasetRevealedClosesWithTheDataset(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
-	saveDataset(t, fp, "Accounts", accountsCSV)
+	accounts := saveDataset(t, fp, "Accounts", accountsCSV)
+	stores := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\n")
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	reveal := func() {
+		t.Helper()
+		ta.chooseDataset(accounts.ID)
+		tt.Frame()
+		press(t, tt, locales.DatasetsReveal())
+		settle(ta, tt)
+		if !ta.ds.revealed() {
+			t.Fatalf("not revealed: %q", tt.Texts())
+		}
+	}
+
+	reveal()
+	ta.chooseDataset(stores.ID)
+	if ta.ds.revealed() {
+		t.Error("another dataset was chosen, and the secrets stay open")
+	}
+
+	reveal()
+	ta.page = pageActivity
+	tt.Frame()
+	if ta.ds.revealed() {
+		t.Error("the page was left, and the secrets stay open")
+	}
+
+	ta.page = pageDatasets
+	if err := fp.datasets.Delete(stores.ID); err != nil {
+		t.Fatal(err)
+	}
+	ta.ds.read = time.Time{}
+	reveal()
+	press(t, tt, locales.SettingsDelete())
+	tt.Key(0, mg.KeyEnter)
+	settle(ta, tt)
+	if list, _ := fp.datasets.List(); len(list) != 0 {
+		t.Fatalf("not deleted: %v", list)
+	}
+	if ta.ds.revealed() || ta.ds.table.ID != "" {
+		t.Error("the last dataset was deleted, and its secrets stay open")
+	}
+}
+
+// A person who cancels the prompt reveals nothing, and is told nothing: no
+// toast, no red label, in Reveal, in a new row and in a secret cell.
+func TestDatasetCancelledPromptIsSilent(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Accounts", accountsCSV)
 	ta.ds.read = time.Time{}
 	settle(ta, tt)
 	fp.keys.Confirm = func(string) error { return secret.ErrCancelled }
+
 	press(t, tt, locales.DatasetsReveal())
-	settle(ta, tt)
-	if hasText(tt, "Hunter2-Rocks") || ta.ds.revealed || ta.ds.secrets != nil {
-		t.Errorf("cancelled, yet revealed: %q", tt.Texts())
+	waitPrompt(ta)
+	if hasText(tt, "Hunter2-Rocks") || ta.ds.revealed() || len(ta.toasts) != 0 {
+		t.Errorf("cancelled, yet revealed (%v) or toasted (%q): %q", ta.ds.revealed(), ta.toasts, tt.Texts())
+	}
+
+	press(t, tt, locales.DatasetsAddRow())
+	waitPrompt(ta)
+	if len(ta.toasts) != 0 {
+		t.Errorf("a cancelled prompt of a row toasted: %q", ta.toasts)
+	}
+	press(t, tt, locales.DatasetsSecretCell("Password", 1))
+	typeIn(t, tt, "Password", "new-pass-9")
+	press(t, tt, locales.SettingsSave())
+	waitPrompt(ta)
+	if len(ta.toasts) != 0 || ta.ds.secret.err != "" || ta.ds.held != nil {
+		t.Errorf("a cancelled prompt said something: toasts %q, sheet %q", ta.toasts, ta.ds.secret.err)
+	}
+	fp.keys.Confirm = nil
+	if got := secretOf(t, fp, info.ID, 1, "Password"); got != "Tr0ub4dor&3" {
+		t.Errorf("a cancelled edit changed the cell: %q", got)
 	}
 }
 
@@ -281,6 +368,7 @@ func TestDatasetStructureEdits(t *testing.T) {
 	settle(ta, tt)
 	get := func() dataset.Table {
 		t.Helper()
+		settle(ta, tt)
 		tb, err := fp.datasets.Get(info.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -352,6 +440,26 @@ func TestDatasetStructureEdits(t *testing.T) {
 	}
 }
 
+// Edits made in a row are kept off the main thread, one after the other: all
+// of them reach the store, in order.
+func TestDatasetEditsAreKeptInOrder(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\n")
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	for range 3 {
+		press(t, tt, locales.DatasetsAddRow())
+	}
+	press(t, tt, locales.DatasetsAddColumn())
+	typeIn(t, tt, locales.DatasetsColumnName(), "Phone")
+	press(t, tt, locales.SettingsSave())
+	settle(ta, tt)
+	got, err := fp.datasets.Get(info.ID)
+	if err != nil || got.Rows != 4 || len(got.Columns) != 3 || got.Cells[0][0] != "North Gate" {
+		t.Errorf("after four edits (%v): %d rows, columns %+v", err, got.Rows, got.Columns)
+	}
+}
+
 // Delete asks first; export writes a CSV without the secret columns.
 func TestDatasetExportAndDelete(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
@@ -367,6 +475,9 @@ func TestDatasetExportAndDelete(t *testing.T) {
 		t.Fatalf("export (%v): %q", err, data)
 	}
 
+	if len(fp.keys.withPrefix(secret.DatasetKeyAccount(info.ID))) == 0 {
+		t.Fatal("no key was kept for the secret cells")
+	}
 	press(t, tt, locales.SettingsDelete())
 	if _, err := fp.datasets.Get(info.ID); err != nil {
 		t.Fatal("deleted before the answer")
@@ -376,7 +487,7 @@ func TestDatasetExportAndDelete(t *testing.T) {
 	if _, err := fp.datasets.Get(info.ID); err == nil {
 		t.Fatal("not deleted")
 	}
-	if fp.keys.Has(secret.DatasetKeyAccount(info.ID)) {
-		t.Error("the key of the secrets stayed in the keychain")
+	if left := fp.keys.withPrefix(secret.DatasetKeyAccount(info.ID)); len(left) != 0 {
+		t.Errorf("keys of the secrets stayed in the keychain: %q", left)
 	}
 }

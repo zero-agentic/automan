@@ -41,7 +41,7 @@ type fakePilot struct {
 	datasets    *dataset.Store
 	datasetsDir string
 	templates   *harness.Templates
-	keys        *secret.Memory // the keychain of the datasets' secret cells
+	keys        *accountKeys   // the keychain of the datasets' secret cells
 	jobs        []fakeJob      // the batch tasks StartJob accepted
 	jobList     []harness.Job  // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
@@ -54,6 +54,43 @@ type fakePilot struct {
 	authorize func() error
 	grants    []harness.Grant
 	revoked   []string
+}
+
+// accountKeys is the test keychain, which lists the accounts it keeps.
+type accountKeys struct {
+	secret.Memory
+	mu       sync.Mutex
+	accounts map[string]bool
+}
+
+func (k *accountKeys) Save(account, value string) error {
+	k.mu.Lock()
+	if k.accounts == nil {
+		k.accounts = map[string]bool{}
+	}
+	k.accounts[account] = true
+	k.mu.Unlock()
+	return k.Memory.Save(account, value)
+}
+
+func (k *accountKeys) Delete(account string) error {
+	k.mu.Lock()
+	delete(k.accounts, account)
+	k.mu.Unlock()
+	return k.Memory.Delete(account)
+}
+
+// withPrefix are the accounts kept whose name starts with prefix.
+func (k *accountKeys) withPrefix(prefix string) []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var out []string
+	for a := range k.accounts {
+		if strings.HasPrefix(a, prefix) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -81,7 +118,7 @@ func newFakePilot(t testing.TB) *fakePilot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := &secret.Memory{}
+	keys := &accountKeys{}
 	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
 		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
 		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),

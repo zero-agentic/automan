@@ -67,7 +67,6 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("grid"))
 
-			ta.ds.revealed = false
 			ta.ds.imp = datasetImport{}
 			ta.pasteDataset()
 			ta.ds.imp.text = text

@@ -373,7 +373,7 @@ func TestKindChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tb.Cells[0][1] != "hunter2" || tb.Columns[1].Kind != KindText || tb.hasSecret() {
+	if tb.Cells[0][1] != "hunter2" || tb.Columns[1].Kind != KindText || tb.HasSecret() {
 		t.Fatalf("the column in the clear: %q %v", grid(tb), tb.Columns)
 	}
 	if _, err := s.Save(tb); err != nil {

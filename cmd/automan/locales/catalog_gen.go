@@ -37803,22 +37803,6 @@ func (msgs Messages) DatasetsErrBlob() string {
 	return Catalog.Format(msgs.locale, "datasetsErrBlob", nil)
 }
 
-// DatasetsErrCancelled says "Not confirmed"
-// in the language the app shows.
-//
-// Datasets: why the secret cells were not opened: the person cancelled the
-// system's prompt.
-func DatasetsErrCancelled() string { return In(i18n.Locale()).DatasetsErrCancelled() }
-
-// DatasetsErrCancelled says "Not confirmed"
-// in the language of msgs.
-//
-// Datasets: why the secret cells were not opened: the person cancelled the
-// system's prompt.
-func (msgs Messages) DatasetsErrCancelled() string {
-	return Catalog.Format(msgs.locale, "datasetsErrCancelled", nil)
-}
-
 // DatasetsErrBinary says "Not a text file"
 // in the language the app shows.
 //

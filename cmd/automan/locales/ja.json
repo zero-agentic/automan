@@ -2303,7 +2303,6 @@
   "datasetsErrNoKeychain": "このパソコンにはシークレットを保管するキーチェーンがありません",
   "datasetsErrKeyGone": "シークレットの鍵がキーチェーンから失われています",
   "datasetsErrBlob": "シークレットが破損しています",
-  "datasetsErrCancelled": "確認されませんでした",
   "datasetsErrBinary": "テキストファイルではありません",
   "datasetsErrEmpty": "読み取れる内容がありません",
   "datasetsErrFormat": "表ではありません",

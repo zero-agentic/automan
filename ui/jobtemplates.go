@@ -40,9 +40,9 @@ func (a *app) saveTemplate() {
 	}
 	st := &a.tpl.save
 	*st = nameForm{open: true, title: locales.JobsSaveTemplateTitle(), label: locales.SettingsName(), value: name, gen: st.gen + 1,
-		apply: func(name string) error {
+		apply: func(name string, done func(error)) {
 			_, err := a.opt.Pilot.Templates().Save(harness.Template{Name: name, Spec: spec})
-			return err
+			done(err)
 		},
 		say: func(err error) string {
 			_, text := a.jobReason(err)

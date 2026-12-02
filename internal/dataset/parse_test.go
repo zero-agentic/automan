@@ -184,7 +184,7 @@ func TestParseMakesSecretColumns(t *testing.T) {
 	}
 	t.Run("a value too short to be one", func(t *testing.T) {
 		got, left, err := Parse("a.csv", []byte("Email,PIN\nli@x.test,123\n"), true)
-		if err != nil || !reflect.DeepEqual(left, []Left{{"PIN", ReasonShort}}) || got.hasSecret() {
+		if err != nil || !reflect.DeepEqual(left, []Left{{"PIN", ReasonShort}}) || got.HasSecret() {
 			t.Errorf("%v, left %v, %+v", err, left, got.Columns)
 		}
 	})

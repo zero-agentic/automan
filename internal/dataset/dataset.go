@@ -194,13 +194,13 @@ func validCell(s string) bool {
 	return utf8.RuneCountInString(s) <= MaxCell && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 }
 
-// hasSecret reports whether a column is secret.
-func (t Table) hasSecret() bool {
+// HasSecret reports whether a column is secret.
+func (t Table) HasSecret() bool {
 	return slices.ContainsFunc(t.Columns, func(c Column) bool { return c.Kind == KindSecret })
 }
 
 // locked reports whether the table has secret columns and not their cells.
-func (t Table) locked() bool { return t.hasSecret() && !t.secrets.usable() }
+func (t Table) locked() bool { return t.HasSecret() && !t.secrets.usable() }
 
 // ordinal is the place of the column among the secret ones, the place of its
 // cells in the secrets.
@@ -405,7 +405,7 @@ func (t Table) SetKind(col int, kind Kind) (Table, error) {
 	}
 	t.secrets.deleteColumn(o)
 	t.Columns[col].Kind = kind
-	if !t.hasSecret() {
+	if !t.HasSecret() {
 		t.secrets = nil
 	}
 	return t, nil

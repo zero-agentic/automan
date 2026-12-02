@@ -2303,7 +2303,6 @@
   "datasetsErrNoKeychain": "这台电脑没有可存放机密的钥匙串",
   "datasetsErrKeyGone": "机密的密钥已从钥匙串中消失",
   "datasetsErrBlob": "机密单元格已损坏",
-  "datasetsErrCancelled": "未确认",
   "datasetsErrBinary": "不是文本文件",
   "datasetsErrEmpty": "没有可读取的内容",
   "datasetsErrFormat": "不是表格",

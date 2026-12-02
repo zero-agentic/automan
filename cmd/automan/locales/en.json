@@ -13834,10 +13834,6 @@
   "@datasetsErrBlob": {
     "description": "Datasets: why the secret cells cannot be opened, in red."
   },
-  "datasetsErrCancelled": "Not confirmed",
-  "@datasetsErrCancelled": {
-    "description": "Datasets: why the secret cells were not opened: the person cancelled the system's prompt."
-  },
   "datasetsErrBinary": "Not a text file",
   "@datasetsErrBinary": {
     "description": "Datasets: why a file could not be imported, in red."

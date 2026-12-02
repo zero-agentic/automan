@@ -255,7 +255,7 @@ func (s *Store) table(id string, f file) (Table, error) {
 	if err := t.Validate(); err != nil {
 		return Table{}, fmt.Errorf("dataset: %s.json: %w", id, err)
 	}
-	t.Locked = t.hasSecret() && (s.keys == nil || f.Seal == "" || !s.keys.Has(keyAccount(id, f.Seal)))
+	t.Locked = t.HasSecret() && (s.keys == nil || f.Seal == "" || !s.keys.Has(keyAccount(id, f.Seal)))
 	return t, nil
 }
 
@@ -273,7 +273,7 @@ func (s *Store) Save(t Table) (Info, error) {
 	if err := t.Validate(); err != nil {
 		return Info{}, err
 	}
-	if t.hasSecret() && s.keys == nil {
+	if t.HasSecret() && s.keys == nil {
 		return Info{}, ErrNoKeychain
 	}
 	s.mu.Lock()
@@ -310,7 +310,7 @@ func (s *Store) save(t Table) (Info, error) {
 		stored, _ = s.readFile(t.ID)
 	}
 	switch {
-	case !t.hasSecret():
+	case !t.HasSecret():
 	case t.secrets.usable():
 		gen, key = newID(), newKey()
 		plain, err := t.secrets.plain()
