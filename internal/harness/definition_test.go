@@ -411,7 +411,7 @@ func toolNames(ts []llm.Tool) []string {
 // whatever they say, finish always and last, remember when the task uses
 // notes and the file asks for it, skill always, just before finish,
 // phone_handoff not when nobody watches, and for a row of a job no phone_app,
-// no notes and, when it types secrets, no phone_traffic.
+// no notes and, when it types secrets, none of the tools that read beyond the screen.
 func TestDefinitionTools(t *testing.T) {
 	unattended := &Scheduled{Unattended: true}
 	for _, c := range []struct {
@@ -435,7 +435,7 @@ func TestDefinitionTools(t *testing.T) {
 		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "skill taken out is still there", tools: []string{"phone_tap", "-skill"}, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "a row of a job", tools: []string{"*"}, memory: true, job: &jobRef{}, has: []string{"phone_tap", "phone_traffic"}, lacks: []string{"phone_app", rememberName}},
-		{name: "a row that types secrets", tools: []string{"*"}, job: &jobRef{secrets: true}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_traffic"}},
+		{name: "a row that types secrets", tools: []string{"*"}, job: &jobRef{secrets: true}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_traffic", "phone_logs", "phone_files", "phone_device"}},
 		{name: "none", exactly: []string{skillName, finishName}},
 	} {
 		// A phone_task_ tool added to the server later is never given either.

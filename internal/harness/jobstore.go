@@ -72,7 +72,7 @@ type Job struct {
 	Started    time.Time `json:"started,omitzero"`
 	Ended      time.Time `json:"ended,omitzero"`
 	// Subs is one per attempt; for a job with a goal, one per task the
-	// orchestrator handed out, with Row 0.
+	// orchestrator handed out, Row its ordinal from 1.
 	Subs []SubTask `json:"subs,omitempty"`
 	// Goal is the person's words for a job an orchestrator runs: it has no
 	// rows and no steps, and Orch is its model's part (orch.go).

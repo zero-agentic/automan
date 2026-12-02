@@ -117,14 +117,16 @@ func zone(s *Scheduled) *time.Location {
 	return time.Local
 }
 
+// secretJobLeftOut are the tools a row that types secrets goes without:
+// they read what the phone holds beyond its screen, typed text included.
+var secretJobLeftOut = map[string]bool{"phone_traffic": true, "phone_logs": true, "phone_files": true, "phone_device": true}
+
 // forbiddenFor reports whether a task's model never gets a tool: what
-// Automan never grants, and for an unattended task, which has nobody to
-// hand the phone to, phone_handoff; and for a row of a batch job, phone_app,
-// and, when the row types secrets, phone_traffic, whose requests hold what was
-// typed.
+// Automan never grants; phone_handoff for an unattended task; phone_app for
+// a row of a batch job, and secretJobLeftOut for a row that types secrets.
 func forbiddenFor(s *Scheduled, job *jobRef, name string) bool {
 	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff" ||
-		job != nil && (name == "phone_app" || job.secrets && name == "phone_traffic")
+		job != nil && (name == "phone_app" || job.secrets && secretJobLeftOut[name])
 }
 
 // attendLocked makes a scheduled task the person continued (Continue) one
