@@ -22,10 +22,10 @@ import (
 // the phone's folder on the computer, uninstall an app, clear an app's
 // data, or stop one. An install, uninstall or clear asks the person; Allow
 // for this task covers the same app (and, for an install, the same signer)
-// for the rest of the task. An install also offers Always allow, kept for
-// the agent on the phone and for the app id and signer (standingAsk), so
-// that a developer's next builds go in without asking; an uninstall or a
-// clear deletes data and asks every time. A phone whose driver cannot clear
+// for the rest of the task, except for a clear, which asks every time. An
+// install also offers Always allow, kept for the agent on the phone and for
+// the app id and signer (standingAsk), so that a developer's next builds go
+// in without asking; an uninstall or a clear has none. A phone whose driver cannot clear
 // one app's data (driver.AppClearer: an iPhone) is cleared by uninstalling
 // the app and installing its files again, in one step with one question.
 // Automan's own apps, system apps, finance apps, password managers and
@@ -41,8 +41,10 @@ type AppRequest struct {
 }
 
 // appAsk is the Data of a phone_app approval: Allow for this task lasts
-// (canAllowTask), and Always allow is offered when standing is set.
+// (canAllowTask) except for a clear, and Always allow is offered when
+// standing is set.
 type appAsk struct {
+	op       policy.Op
 	key      string       // the lease's appGrants key the approval grants
 	standing *standingAsk // an install's Always allow; nil when none may be kept
 }
@@ -312,9 +314,9 @@ func fromText(rels []string) string {
 	return fmt.Sprintf("“%s” and %s", rels[0], count(len(rels)-1, "more file"))
 }
 
-// appGrantKey identifies what Allow for this task covers: the same op on
-// the same app, and for an install, or a clear that installs the app again,
-// the same signer.
+// appGrantKey identifies what Allow for this task covers (never a clear)
+// and what an approval is for: the same op on the same app, and for an
+// install, or a clear that installs the app again, the same signer.
 func appGrantKey(t appTarget) string {
 	key := string(t.op) + "\x00" + t.app.ID
 	if t.op == policy.OpInstall || len(t.files) > 0 {
@@ -424,7 +426,7 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 		title := appTitle(t, l.dev.name())
 		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
 			Detail: appDetail(s.agent.Name, req.Intent, t), App: t.name, Agent: s.agent.Name, TaskID: l.task.id,
-			DeviceName: l.dev.name(), Data: &appAsk{key: key, standing: st}})
+			DeviceName: l.dev.name(), Data: &appAsk{op: t.op, key: key, standing: st}})
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}

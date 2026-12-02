@@ -560,8 +560,8 @@ func clearScreen(t *testing.T, s *Session) *Result {
 }
 
 // clear deletes an app's data and leaves it installed, asking the person
-// every time as an uninstall does: Allow for this task covers clearing the
-// same app again and nothing else.
+// every time: Allow for this task is not offered and, taken anyway, covers
+// nothing, not clearing the same app again.
 func TestPhoneAppClear(t *testing.T) {
 	ctx := context.Background()
 	x := newExtraDev("pixel", "Pixel 9")
@@ -580,7 +580,7 @@ func TestPhoneAppClear(t *testing.T) {
 		go func() { done <- s.App(ctx, AppRequest{Action: "clear", App: "Automan Test"}) }()
 		n := waitNeedKind(t, g, NeedApproval)
 		if n.Rule != policy.RuleClear || n.Title != "Clear the data of “Automan Test” on Pixel 9?" ||
-			n.Detail != "Claude Code · app.automan.testapp · its data on the phone is deleted" || n.AlwaysAllow || !n.AllowTask {
+			n.Detail != "Claude Code · app.automan.testapp · its data on the phone is deleted" || n.AlwaysAllow || n.AllowTask {
 			t.Errorf("approval %+v", n)
 		}
 		if err := g.Decide(n.ID, decide(n), ""); err != nil {
@@ -593,7 +593,7 @@ func TestPhoneAppClear(t *testing.T) {
 	if res := clear(func(NeedView) Decision { return Deny }); res.Status != StatusDenied || !signedIn() {
 		t.Fatalf("denied: %+v", res)
 	}
-	// Allowed for this task: cleared, and the app is still installed.
+	// Allowed, whatever the client asks for: cleared, and the app is still installed.
 	res := clear(func(NeedView) Decision { return AllowTask })
 	mustStatus(t, res, StatusSettled)
 	if !installed(t, x, demo.DemoApp) {
@@ -602,8 +602,10 @@ func TestPhoneAppClear(t *testing.T) {
 	if got := clearScreen(t, s).Screen.Render(); strings.Contains(got, "li.na@example.com") || !strings.Contains(got, `input "Email"`) {
 		t.Fatalf("the data is still there:\n%s", got)
 	}
-	// The same app again does not ask; an uninstall of it still does.
-	mustStatus(t, s.App(ctx, AppRequest{Action: "clear", App: "Automan Test"}), StatusSettled)
+	// The same app again asks; so does an uninstall of it.
+	if res := clear(func(NeedView) Decision { return Deny }); res.Status != StatusDenied {
+		t.Fatalf("a second clear: %+v", res)
+	}
 	done := make(chan *Result, 1)
 	go func() { done <- s.App(ctx, AppRequest{Action: "uninstall", App: "Automan Test"}) }()
 	n := waitNeedKind(t, g, NeedApproval)
@@ -630,7 +632,7 @@ func TestPhoneAppClear(t *testing.T) {
 		"Waiting for you: Clear the data of “Automan Test” on Pixel 9 [approval_denied]",
 		"Waiting for you: Clear the data of “Automan Test” on Pixel 9 [allowed]",
 		"Cleared the data of “Automan Test” [settled]",
-		"Cleared the data of “Automan Test” [settled]",
+		"Waiting for you: Clear the data of “Automan Test” on Pixel 9 [approval_denied]",
 		"Waiting for you: Uninstall “Automan Test” from Pixel 9 [approval_denied]",
 	}
 	var got []string
