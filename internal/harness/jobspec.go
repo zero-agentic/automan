@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Limits of a job's spec.
@@ -39,6 +40,7 @@ var (
 	ErrEmptyDataset    = errors.New("harness: the job's dataset has no rows")
 	ErrNameColumn      = errors.New("harness: the column that names a row is not in the dataset")
 	ErrUnknownVariable = errors.New("harness: a step uses a variable that is no column")
+	ErrClearNeedsFile  = errors.New("harness: clearing an app's data after each row needs the file that installs the app")
 )
 
 // Assign is how a job hands its rows to its phones.
@@ -89,6 +91,11 @@ type JobSpec struct {
 	// Total is the most the whole job may cost, in US dollars; 0 is none. The
 	// form pre-fills SuggestedTotal.
 	Total float64 `json:"total,omitempty"`
+	// Install is the file that goes on each phone before its first row, and
+	// ClearAfterRow clears that app's data after every row. Both need the
+	// person's authorization (PlanJob).
+	Install       *InstallSpec `json:"install,omitempty"`
+	ClearAfterRow bool         `json:"clear_after_row,omitempty"`
 }
 
 // Heading is the job's title: the one the person gave, else the first line
@@ -180,6 +187,9 @@ func (s JobSpec) check(needPhones bool) error {
 	if s.PerRow.Steps < 0 || s.PerRow.Minutes < 0 {
 		return ErrLimits
 	}
+	if s.ClearAfterRow && s.Install == nil {
+		return ErrClearNeedsFile
+	}
 	for _, app := range s.Apps {
 		if strings.TrimSpace(app) == "" {
 			return ErrApp
@@ -188,66 +198,100 @@ func (s JobSpec) check(needPhones bool) error {
 	return nil
 }
 
-// Resolve checks the spec and returns the text columns and rows the job runs
-// over, as the dataset is now: the job keeps its own copy. Without a dataset
-// there is one row per phone and no columns, and a step may use no variable.
-func (s JobSpec) Resolve(store *dataset.Store) (columns []string, rows [][]string, err error) {
+// Resolved is what a spec runs over, as its dataset is now.
+type Resolved struct {
+	// Columns and Rows are the dataset's text columns and their cells.
+	Columns []string
+	Rows    [][]string
+	// Secrets are the dataset's secret columns, by name; their cells are
+	// sealed and no row holds them.
+	Secrets []string
+	// Updated is when the dataset was last saved, and Locked says its secret
+	// columns' key is gone.
+	Updated time.Time
+	Locked  bool
+}
+
+// Resolve checks the spec and returns the rows the job runs over, as the
+// dataset is now: the job keeps its own copy. Without a dataset there is one
+// row per phone and no columns, and a step may use no variable. A step may use
+// a secret column: it stands for the column the row types.
+func (s JobSpec) Resolve(store *dataset.Store) (Resolved, error) {
 	if err := s.Check(); err != nil {
-		return nil, nil, err
+		return Resolved{}, err
 	}
+	var out Resolved
 	if s.Dataset == "" {
-		rows = make([][]string, len(s.Phones))
-		for i := range rows {
-			rows[i] = []string{}
+		out.Rows = make([][]string, len(s.Phones))
+		for i := range out.Rows {
+			out.Rows[i] = []string{}
 		}
 	} else {
 		t, err := store.Get(s.Dataset)
 		switch {
 		case errors.Is(err, dataset.ErrNotFound):
-			return nil, nil, ErrNoDataset
+			return Resolved{}, ErrNoDataset
 		case err != nil:
-			return nil, nil, err
+			return Resolved{}, err
 		case len(t.Cells) == 0:
-			return nil, nil, ErrEmptyDataset
+			return Resolved{}, ErrEmptyDataset
 		}
+		out.Updated, out.Locked = t.Updated, t.Locked
 		// A secret column is not the job's text: its cells are sealed.
 		var keep []int
 		for i, c := range t.Columns {
-			if c.Kind != dataset.KindSecret {
-				keep = append(keep, i)
-				columns = append(columns, c.Name)
+			if c.Kind == dataset.KindSecret {
+				out.Secrets = append(out.Secrets, c.Name)
+				continue
 			}
+			keep = append(keep, i)
+			out.Columns = append(out.Columns, c.Name)
 		}
-		rows = make([][]string, len(t.Cells))
+		out.Rows = make([][]string, len(t.Cells))
 		for r, row := range t.Cells {
-			rows[r] = make([]string, len(keep))
+			out.Rows[r] = make([]string, len(keep))
 			for k, i := range keep {
-				rows[r][k] = row[i]
+				out.Rows[r][k] = row[i]
 			}
 		}
 	}
-	if s.NameColumn != "" && s.NameColumn != NameRowNumber && !slices.Contains(columns, s.NameColumn) {
-		return nil, nil, fmt.Errorf("%w: %q", ErrNameColumn, s.NameColumn)
+	if s.NameColumn != "" && s.NameColumn != NameRowNumber && !slices.Contains(out.Columns, s.NameColumn) {
+		return Resolved{}, fmt.Errorf("%w: %q", ErrNameColumn, s.NameColumn)
 	}
 	for _, step := range s.Steps {
 		for _, m := range variable.FindAllStringSubmatch(step, -1) {
-			if !slices.Contains(columns, strings.TrimSpace(m[1])) {
-				return nil, nil, fmt.Errorf("%w: %s", ErrUnknownVariable, strings.TrimSpace(m[1]))
+			name := strings.TrimSpace(m[1])
+			if !slices.Contains(out.Columns, name) && !slices.Contains(out.Secrets, name) {
+				return Resolved{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
 			}
 		}
 	}
-	return columns, rows, nil
+	return out, nil
+}
+
+// secretsUsed are the secret columns the steps use, in the dataset's order.
+func (s JobSpec) secretsUsed(secrets []string) []string {
+	var out []string
+	for _, c := range secrets {
+		if slices.ContainsFunc(s.Steps, func(step string) bool {
+			return slices.ContainsFunc(variable.FindAllStringSubmatch(step, -1), func(m []string) bool { return strings.TrimSpace(m[1]) == c })
+		}) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // variable matches {{column}} in a step.
 var variable = regexp.MustCompile(`\{\{([^{}\n]*)\}\}`)
 
 // expand is a row's words: the steps, numbered, with each {{column}} replaced
-// by the row's value. A value goes in once and is not read again, so one
-// that holds {{x}} stays as it is. It is the person's data, not their
-// words: tags in it that could end the task's wrapper are made harmless
+// by the row's value, and each secret column by its mask, the lock and the
+// column's name, which the row types. A value goes in once and is not read
+// again, so one that holds {{x}} stays as it is. It is the person's data, not
+// their words: tags in it that could end the task's wrapper are made harmless
 // (defang) and a long one is cut at dataset.MaxCell characters.
-func expand(steps, columns, cells []string) (string, error) {
+func expand(steps, columns, cells, secrets []string) (string, error) {
 	var b strings.Builder
 	unknown, missing := "", false
 	for i, step := range steps {
@@ -257,6 +301,9 @@ func expand(steps, columns, cells []string) (string, error) {
 		fmt.Fprintf(&b, "%d. ", i+1)
 		b.WriteString(variable.ReplaceAllStringFunc(strings.TrimSpace(step), func(m string) string {
 			name := strings.TrimSpace(m[2 : len(m)-2])
+			if slices.Contains(secrets, name) {
+				return secret.NewValue(name, "").Mask()
+			}
 			c := slices.Index(columns, name)
 			if c < 0 || c >= len(cells) {
 				if !missing {
@@ -286,7 +333,7 @@ func cut(s string, n int) string {
 // none is set; "Row N" when the person chose that, or the value is empty; the
 // phone's name when the job has no dataset.
 func (s JobSpec) rowName(columns, cells []string, n int, phone string) string {
-	if len(columns) == 0 {
+	if s.Dataset == "" {
 		return phone
 	}
 	col := 0

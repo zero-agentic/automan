@@ -146,6 +146,9 @@ type jobRig struct {
 	datasets   *dataset.Store
 	client     *http.Client
 	sets       int
+	// serve, when set before the first job, answers the model's requests in
+	// place of model.
+	serve http.Handler
 }
 
 // newJobRig starts n phones, "p1" to "pn". Its Runner closes with the test.
@@ -171,7 +174,13 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 		t.Fatal(err)
 	}
 	rig.g = g
-	srv := httptest.NewServer(rig.model)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rig.serve != nil {
+			rig.serve.ServeHTTP(w, r)
+			return
+		}
+		rig.model.ServeHTTP(w, r)
+	}))
 	rig.client = srv.Client()
 	old := llm.AnthropicURL
 	llm.AnthropicURL = srv.URL
@@ -180,6 +189,7 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 	for _, f := range ropts {
 		f(&ro)
 	}
+	rig.datasets = ro.Datasets
 	rig.r = New(ro)
 	t.Cleanup(func() {
 		rig.r.Close()

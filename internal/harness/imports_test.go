@@ -7,8 +7,8 @@ import (
 )
 
 // The harness is where Automan's pieces meet: the loop (agent), the model
-// (llm), its own MCP server and the gateway's types behind it, and the
-// notes and guides. It does not reach for the schedule, which calls it, nor
+// (llm), its own MCP server and the gateway's types behind it (the policy's
+// rules, an .apk for a job to install), and the notes and guides. It does not reach for the schedule, which calls it, nor
 // for the window or the drivers. What the loop and the transcripts import is
 // tested in their own packages.
 func TestImports(t *testing.T) {
@@ -21,6 +21,8 @@ func TestImports(t *testing.T) {
 		"internal/llm":         true,
 		"internal/mcp":         true,
 		"internal/gateway":     true,
+		"internal/policy":      true,
+		"internal/apppkg":      true,
 		"internal/screen":      true,
 		"internal/secret":      true,
 		"guides":               true,

@@ -63,6 +63,11 @@ type jobRun struct {
 	out  map[string]bool      // phones that left the job
 	away map[string]time.Time // since when a phone is offline, paused or in need of setup
 	runs map[int]*run         // the running attempts, by index in job.Subs
+	// grant is what the person authorized, nil for a job that needs none or
+	// before it is authorized; revoked: it ended while the job lived, and the
+	// rows it stopped run again when the job goes on.
+	grant   *grantRun
+	revoked bool
 	// stopping: the person stopped the job. halt: every row would end the
 	// same way (a key the API does not accept).
 	stopping, halt bool
@@ -101,7 +106,12 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	if cfg.Model == "" {
 		return "", ErrNoModel
 	}
-	columns, rows, err := spec.Resolve(r.opt.Datasets)
+	res, err := spec.Resolve(r.opt.Datasets)
+	if err != nil {
+		return "", err
+	}
+	columns, rows := res.Columns, res.Rows
+	plan, err := planOf(spec, res)
 	if err != nil {
 		return "", err
 	}
@@ -115,8 +125,22 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 		return "", err
 	}
 	spec = spec.clone()
+	r.jmu.Lock()
+	err = r.phonesFreeLocked(spec.Phones, "")
+	r.jmu.Unlock()
+	if err != nil {
+		return "", err
+	}
 	now := time.Now()
-	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: columns, Rows: rows, State: JobRunning, Created: now, Started: now}
+	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: columns, Rows: rows, Secrets: res.Secrets, DatasetAt: res.Updated,
+		State: JobRunning, Created: now, Started: now}
+	// The person authorizes first, when the job needs it: this waits for them.
+	var gr *grantRun
+	if plan.Needed() {
+		if gr, err = r.authorize(job.ID, spec, plan, res); err != nil {
+			return "", err
+		}
+	}
 	for i, cells := range rows {
 		phone := ""
 		if spec.Dataset == "" {
@@ -128,12 +152,15 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	closed := r.closed
 	r.mu.Unlock()
 	if closed {
+		gr.end()
 		return "", ErrClosed
 	}
 	jr := newJobRun(r, job)
+	jr.grant = gr
 	r.jmu.Lock()
 	if err := r.phonesFreeLocked(spec.Phones, ""); err != nil {
 		r.jmu.Unlock()
+		gr.end()
 		return "", err
 	}
 	r.jobs[job.ID] = jr
@@ -220,8 +247,11 @@ func (r *Runner) Job(id string) (Job, bool) {
 
 func (jr *jobRun) snapshot() Job {
 	jr.mu.Lock()
-	defer jr.mu.Unlock()
-	return cloneJob(jr.job)
+	gr := jr.grant
+	j := cloneJob(jr.job)
+	jr.mu.Unlock()
+	j.NeedsGrant = j.needsGrant() && (j.State == JobPaused || j.State == JobInterrupted) && (gr == nil || !gr.live())
+	return j
 }
 
 // JobOfTask returns the job and the row that ran as a task of the gateway.
@@ -275,10 +305,21 @@ func (r *Runner) ResumeJob(id string) error {
 	if jr == nil {
 		return ErrNoJob
 	}
+	// A job whose grant ended asks the person again, before anything is locked.
+	if snap := jr.snapshot(); snap.NeedsGrant {
+		if err := r.reauthorize(jr); err != nil {
+			return err
+		}
+	}
 	r.jmu.Lock()
 	jr.mu.Lock()
 	switch jr.job.State {
 	case JobPaused:
+		if jr.revoked {
+			// The rows the revoked grant stopped run again.
+			jr.requeueLocked(func(s SubTask) bool { return s.State == SubInterrupted }, false)
+			jr.revoked = false
+		}
 		jr.job.State, jr.dirty = JobRunning, true
 		jr.mu.Unlock()
 		r.jmu.Unlock()
@@ -303,6 +344,7 @@ func (r *Runner) ResumeJob(id string) error {
 	}
 	jr.mu.Lock()
 	jr.requeueLocked(func(s SubTask) bool { return s.State == SubInterrupted }, true)
+	jr.revoked = false
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
 	jr.mu.Unlock()
 	r.jmu.Unlock()
@@ -484,6 +526,11 @@ func (jr *jobRun) loop() {
 		done := jr.step()
 		jr.save()
 		if done {
+			jr.mu.Lock()
+			gr := jr.grant
+			jr.mu.Unlock()
+			// The job ended: what it held is zeroed.
+			gr.end()
 			jr.r.notify()
 			return
 		}
@@ -566,7 +613,9 @@ func (jr *jobRun) step() (done bool) {
 	for _, s := range jr.job.Subs {
 		spent += s.Cost
 	}
-	in := schedIn{Assign: jr.job.Spec.Assign, Concurrency: jr.job.Spec.Concurrency, Paused: jr.job.State == JobPaused,
+	// A job that needs a grant starts no row without a live one.
+	waiting := jr.job.needsGrant() && (jr.grant == nil || !jr.grant.live())
+	in := schedIn{Assign: jr.job.Spec.Assign, Concurrency: jr.job.Spec.Concurrency, Paused: jr.job.State == JobPaused || waiting,
 		Total: jr.job.Spec.Total, Spent: spent, Phones: phones, Subs: jr.job.Subs, Now: now}
 	if jr.job.Spec.Dataset == "" {
 		// A row for each phone, on that phone.
@@ -636,7 +685,7 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	j := jr.job
 	sub := j.Subs[i]
 	jr.mu.Unlock()
-	words, err := expand(j.Spec.Steps, j.Columns, j.Rows[a.Row-1])
+	words, err := expand(j.Spec.Steps, j.Columns, j.Rows[a.Row-1], j.Secrets)
 	var ru *run
 	if err == nil {
 		ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, intro: jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt)}
@@ -746,6 +795,9 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	jr.dirty = true
 	switch {
 	case jr.stopping:
+	case jr.revoked && st.End == Stopped:
+		// The grant the row ran under ended: it runs again when the job goes on.
+		s.State, s.End = SubInterrupted, Interrupted
 	case st.End == Stopped:
 		// The person stopped the row on its phone: no retry, and the phone
 		// is out of the job.

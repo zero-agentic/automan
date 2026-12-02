@@ -29,15 +29,21 @@ func TestExpand(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := expand(tc.steps, []string{"Query", "City"}, tc.cells)
+			got, err := expand(tc.steps, []string{"Query", "City"}, tc.cells, nil)
 			if err != nil || got != tc.want {
 				t.Errorf("got %q, %v\nwant %q", got, err, tc.want)
 			}
 		})
 	}
+	t.Run("a secret column is its mask, never a value", func(t *testing.T) {
+		got, err := expand([]string{"Sign in {{Query}} with {{ Password }}"}, []string{"Query"}, []string{"li"}, []string{"Password"})
+		if want := "1. Sign in li with " + secret.NewValue("Password", "").Mask(); err != nil || got != want {
+			t.Errorf("got %q, %v\nwant %q", got, err, want)
+		}
+	})
 	for name, step := range map[string]string{"a name that is no column": "Go to {{Zip}}", "no name": "Go to {{}}"} {
 		t.Run(name, func(t *testing.T) {
-			_, err := expand([]string{step}, []string{"Query"}, []string{"x"})
+			_, err := expand([]string{step}, []string{"Query"}, []string{"x"}, nil)
 			if !errors.Is(err, ErrUnknownVariable) || (name != "no name" && !strings.Contains(err.Error(), "Zip")) {
 				t.Errorf("error %v", err)
 			}
@@ -121,32 +127,32 @@ func TestJobSpecResolve(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := tc.spec.Resolve(store); !errors.Is(err, tc.want) {
+			if _, err := tc.spec.Resolve(store); !errors.Is(err, tc.want) {
 				t.Errorf("error %v, want %v", err, tc.want)
 			}
 		})
 	}
 	t.Run("the rows are the dataset's", func(t *testing.T) {
-		columns, rows, err := spec(func(*JobSpec) {}).Resolve(store)
-		if err != nil || !reflect.DeepEqual(columns, []string{"Query", "City"}) || !reflect.DeepEqual(rows, table.Cells) {
-			t.Errorf("%v, %q, %v", columns, rows, err)
+		res, err := spec(func(*JobSpec) {}).Resolve(store)
+		if err != nil || !reflect.DeepEqual(res.Columns, []string{"Query", "City"}) || !reflect.DeepEqual(res.Rows, table.Cells) || res.Locked {
+			t.Errorf("%+v, %v", res, err)
 		}
 	})
 	t.Run("no dataset is a row for each phone and no variable", func(t *testing.T) {
 		s := JobSpec{Steps: []string{"Take a screenshot"}, Phones: []string{"a", "b", "c"}}
-		columns, rows, err := s.Resolve(store)
-		if err != nil || len(columns) != 0 || len(rows) != 3 {
-			t.Errorf("%v, %q, %v", columns, rows, err)
+		res, err := s.Resolve(store)
+		if err != nil || len(res.Columns) != 0 || len(res.Rows) != 3 {
+			t.Errorf("%+v, %v", res, err)
 		}
 		s.Steps = []string{"Search {{Query}}"}
-		if _, _, err := s.Resolve(store); !errors.Is(err, ErrUnknownVariable) {
+		if _, err := s.Resolve(store); !errors.Is(err, ErrUnknownVariable) {
 			t.Errorf("a variable with no dataset: %v", err)
 		}
 	})
 }
 
-// A job's rows hold the dataset's text; a secret column's cells are sealed
-// and not copied, so no step may use it.
+// A job's rows hold the dataset's text; a secret column's cells are sealed and
+// not copied, and a step names one as a variable the row types.
 func TestJobSpecResolveLeavesOutSecretColumns(t *testing.T) {
 	store := dataset.Open(t.TempDir(), &secret.Memory{})
 	table, _, err := dataset.Parse("Accounts.csv", []byte("Email,Password,City\nli@x.test,hunter2,Oslo\n"), true)
@@ -158,13 +164,18 @@ func TestJobSpecResolveLeavesOutSecretColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := JobSpec{Steps: []string{"Sign in {{Email}}"}, Dataset: info.ID, Phones: []string{"a"}}
-	columns, rows, err := spec.Resolve(store)
-	if err != nil || !reflect.DeepEqual(columns, []string{"Email", "City"}) || !reflect.DeepEqual(rows, [][]string{{"li@x.test", "Oslo"}}) {
-		t.Errorf("%v, %q, %v", columns, rows, err)
+	res, err := spec.Resolve(store)
+	if err != nil || !reflect.DeepEqual(res.Columns, []string{"Email", "City"}) || !reflect.DeepEqual(res.Rows, [][]string{{"li@x.test", "Oslo"}}) ||
+		!reflect.DeepEqual(res.Secrets, []string{"Password"}) {
+		t.Errorf("%+v, %v", res, err)
 	}
-	spec.Steps = []string{"Sign in with {{Password}}"}
-	if _, _, err := spec.Resolve(store); !errors.Is(err, ErrUnknownVariable) {
+	spec.Steps = []string{"Sign in {{Email}} with {{Password}}"}
+	if _, err := spec.Resolve(store); err != nil {
 		t.Errorf("a step that uses the secret column: %v", err)
+	}
+	spec.NameColumn = "Password"
+	if _, err := spec.Resolve(store); !errors.Is(err, ErrNameColumn) {
+		t.Errorf("a secret column as the rows' names: %v", err)
 	}
 }
 
@@ -177,12 +188,13 @@ func TestRowName(t *testing.T) {
 		cells   []string
 		want    string
 	}{
-		{"the first column by default", JobSpec{}, columns, []string{"li@x.test", "Oslo"}, "li@x.test"},
-		{"a chosen column", JobSpec{NameColumn: "City"}, columns, []string{"li@x.test", "Oslo"}, "Oslo"},
-		{"the row's number", JobSpec{NameColumn: NameRowNumber}, columns, []string{"li@x.test", "Oslo"}, "Row 7"},
-		{"an empty value", JobSpec{}, columns, []string{"", "Oslo"}, "Row 7"},
-		{"a name on several lines is one line", JobSpec{}, columns, []string{"Li\n  Na", "Oslo"}, "Li Na"},
+		{"the first column by default", JobSpec{Dataset: "d"}, columns, []string{"li@x.test", "Oslo"}, "li@x.test"},
+		{"a chosen column", JobSpec{Dataset: "d", NameColumn: "City"}, columns, []string{"li@x.test", "Oslo"}, "Oslo"},
+		{"the row's number", JobSpec{Dataset: "d", NameColumn: NameRowNumber}, columns, []string{"li@x.test", "Oslo"}, "Row 7"},
+		{"an empty value", JobSpec{Dataset: "d"}, columns, []string{"", "Oslo"}, "Row 7"},
+		{"a name on several lines is one line", JobSpec{Dataset: "d"}, columns, []string{"Li\n  Na", "Oslo"}, "Li Na"},
 		{"no dataset is the phone's name", JobSpec{}, nil, nil, "Pixel 9"},
+		{"a dataset of secret columns only is the row's number", JobSpec{Dataset: "d"}, nil, nil, "Row 7"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

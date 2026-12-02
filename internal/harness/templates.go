@@ -176,5 +176,9 @@ func (tp Template) clone() Template {
 // clone is s with lists of its own.
 func (s JobSpec) clone() JobSpec {
 	s.Steps, s.Phones, s.Apps = slices.Clone(s.Steps), slices.Clone(s.Phones), slices.Clone(s.Apps)
+	if s.Install != nil {
+		i := *s.Install
+		s.Install = &i
+	}
 	return s
 }

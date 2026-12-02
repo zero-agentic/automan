@@ -101,6 +101,9 @@ type Phones interface {
 	// FilesDir is the folder on the computer a phone's Automan folder is
 	// copied to, or "" without a data folder.
 	FilesDir(device string) string
+	// SetJobs sets who answers for the rows of jobs: their grants and the
+	// values to cover. Nil sets none.
+	SetJobs(gateway.Jobs)
 }
 
 var _ Phones = (*gateway.Gateway)(nil)
@@ -121,6 +124,8 @@ type Runner struct {
 	// own lock and never while holding mu.
 	jmu  sync.Mutex
 	jobs map[string]*jobRun
+
+	unwatch func() // stops the calls of Datasets.OnChange
 }
 
 // New returns a Runner.
@@ -147,6 +152,10 @@ func New(o Options) *Runner {
 	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}, jobs: map[string]*jobRun{}}
 	r.restore()
 	r.loadJobs()
+	if o.Phones != nil {
+		o.Phones.SetJobs(jobGrants{r})
+	}
+	r.unwatch = o.Datasets.OnChange(r.datasetChanged)
 	if (o.TranscriptDir != "" || o.JobsDir != "") && o.Tasks != nil {
 		r.wg.Add(1)
 		go r.sweeping()
@@ -536,6 +545,11 @@ func (r *Runner) Close() {
 	r.mu.Unlock()
 	r.cancel()
 	r.wg.Wait()
+	r.unwatch()
+	r.endGrants()
+	if r.opt.Phones != nil {
+		r.opt.Phones.SetJobs(nil)
+	}
 }
 
 func (r *Runner) notify() {

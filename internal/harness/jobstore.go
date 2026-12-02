@@ -53,10 +53,18 @@ type Job struct {
 	// that editing or deleting the dataset changes nothing about the job.
 	Columns []string   `json:"columns,omitempty"`
 	Rows    [][]string `json:"rows"`
-	State   JobState   `json:"state"`
-	Created time.Time  `json:"created"`
-	Started time.Time  `json:"started,omitzero"`
-	Ended   time.Time  `json:"ended,omitzero"`
+	// Secrets are the dataset's secret columns by name, and DatasetAt is when
+	// the dataset was last saved: a job goes on only over a dataset that is as
+	// it was, for the secret cells are its rows'.
+	Secrets   []string  `json:"secrets,omitempty"`
+	DatasetAt time.Time `json:"dataset_at,omitzero"`
+	// NeedsGrant: the job cannot go on until the person authorizes it again.
+	// Set on a snapshot; the file does not keep it.
+	NeedsGrant bool      `json:"-"`
+	State      JobState  `json:"state"`
+	Created    time.Time `json:"created"`
+	Started    time.Time `json:"started,omitzero"`
+	Ended      time.Time `json:"ended,omitzero"`
 	// Subs is one per attempt.
 	Subs []SubTask `json:"subs,omitempty"`
 }
