@@ -1132,7 +1132,7 @@ func (g *Gateway) deviceByRef(ref string) (*device, error) {
 	return nil, fmt.Errorf("%d phones match %q; use the device id", len(match), ref)
 }
 
-// sortedDevices returns devices in a stable order: online first, then by name.
+// sortedDevicesLocked returns devices in a stable order: online first, then by name.
 func (g *Gateway) sortedDevicesLocked() []*device {
 	out := make([]*device, 0, len(g.devices))
 	for _, d := range g.devices {

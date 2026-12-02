@@ -116,21 +116,21 @@ type Result struct {
 	Status     Status
 	Error      ErrorCode
 	Message    string // one or two plain sentences for the agent
-	Device     string
+	Device     string `mask:"-"`
 	DeviceName string
 	// Screen is the screen after the call as the agent may see it: blocked
 	// apps are hidden and events are filtered.
-	Screen *screen.Screen
+	Screen *screen.Screen `mask:"-"` // masked where it is read (observe), not again
 	// Diff holds the lines that changed since the agent's last screen; when
 	// Full is set, send Screen whole instead.
 	Diff       []string
 	Full       bool
-	Settle     string // "timeout" when settling hit its limit
+	Settle     string `mask:"-"` // "timeout" when settling hit its limit
 	Early      bool   // settle_ms ended the wait while the screen changed: it may not show the action's effect yet
-	ApprovalID string
-	Rule       string
+	ApprovalID string `mask:"-"`
+	Rule       string `mask:"-"`
 	Note       string
-	Decision   string // phone_request_approval: "allow" or "deny"
+	Decision   string `mask:"-"` // phone_request_approval: "allow" or "deny"
 	Holder     string // lease_held: who holds the device
 	Setup      string // device_needs_setup: the step the phone waits for (driver.Info.Setup), "" when its driver does not say
 	Matched    *bool  // phone_wait_for
@@ -138,7 +138,7 @@ type Result struct {
 	Screenshot image.Image
 	Steps      []*Result // phone_batch, one per step that ran
 	Scan       *ScanView // phone_read_list
-	Task       string    // phone_connect: the task id
+	Task       string    `mask:"-"` // phone_connect: the task id
 	Folder     string    // phone_files: the folder on the computer
 	Files      []FileView
 	Saved      []SavedFile  // files written for the agent on Automan's computer (save.go)
@@ -199,9 +199,9 @@ type Progress func(done, total float64, message string)
 
 // Call holds the arguments every action tool takes.
 type Call struct {
-	Device     string
+	Device     string `mask:"-"`
 	Intent     string
-	ApprovalID string
+	ApprovalID string `mask:"-"`
 	Progress   Progress
 
 	// reuse lets a batch step start from the previous step's read.

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -175,7 +174,7 @@ func (g *Gateway) columnSource(l *lease, a Action, fg screen.App) func() (secret
 // columnRefusal is the result when the grant does not cover a column here.
 func columnRefusal(column string) *Result {
 	return &Result{Status: StatusBlocked, Message: fmt.Sprintf(
-		"🔒%s cannot be typed here: the job's authorization does not cover this column in this app on this phone. Nothing was done.", column)}
+		"%s cannot be typed here: the job's authorization does not cover this column in this app on this phone. Nothing was done.", secret.Mask(column))}
 }
 
 // typeColumn types the column's cell, which exists as plain text only
@@ -193,7 +192,7 @@ func typeColumn(p *prep, a Action, typ func(plain string) error) error {
 		if err == nil || plain == "" {
 			return err
 		}
-		return maskedError{err: err, text: strings.ReplaceAll(err.Error(), plain, v.Mask())}
+		return maskedError{err: err, text: secret.NewMasker([]secret.Value{v}).Replace(err.Error())}
 	})
 }
 

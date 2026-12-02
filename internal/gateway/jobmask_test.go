@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -379,5 +381,104 @@ func TestJobHistoryShotsCoverTheValues(t *testing.T) {
 	steps = toolSteps(t, g, "Row 1", "phone_launch")
 	if len(steps) != 2 || steps[1].After != "" {
 		t.Errorf("a picture with a value of no place was kept: %+v", steps)
+	}
+}
+
+// growResult gives every pointer, slice and map of v an element, so that a
+// walk reaches every field; a type is entered twice at most (Steps, Kept).
+func growResult(v reflect.Value, depth map[reflect.Type]int) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		t := v.Type().Elem()
+		if depth[t] >= 2 || t.Kind() != reflect.Struct {
+			return
+		}
+		depth[t]++
+		defer func() { depth[t]-- }()
+		v.Set(reflect.New(t))
+		growResult(v.Elem(), depth)
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		growResult(v.Index(0), depth)
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Type().Field(i).IsExported() {
+				growResult(v.Field(i), depth)
+			}
+		}
+	}
+}
+
+// resultStrings calls fn with every plain string field of v, reached through
+// exported fields, pointers and slices, and the name of the outermost field
+// tagged mask:"-" it is in, "" when none.
+func resultStrings(v reflect.Value, path, exempt string, fn func(path string, s reflect.Value, exempt string)) {
+	switch v.Kind() {
+	case reflect.String:
+		if v.Type() == stringType {
+			fn(path, v, exempt)
+		}
+	case reflect.Pointer:
+		if !v.IsNil() {
+			resultStrings(v.Elem(), path, exempt, fn)
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			resultStrings(v.Index(i), fmt.Sprintf("%s[%d]", path, i), exempt, fn)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if f := v.Type().Field(i); f.IsExported() {
+				ex := exempt
+				if ex == "" && f.Tag.Get("mask") == "-" {
+					ex = f.Name
+				}
+				resultStrings(v.Field(i), path+"."+f.Name, ex, fn)
+			}
+		}
+	}
+}
+
+// Every text a Result carries is masked, and only the ids and codes tagged
+// mask:"-" are not: a string field added to Result, or to a type inside it,
+// is found here without a line in the test.
+func TestMaskResultMasksEveryText(t *testing.T) {
+	r := &Result{}
+	growResult(reflect.ValueOf(r).Elem(), map[reflect.Type]int{})
+	resultStrings(reflect.ValueOf(r).Elem(), "Result", "", func(_ string, s reflect.Value, _ string) { s.SetString("a " + jobToken + " b") })
+	maskResult(masksOf(map[string]string{"API Token": jobToken}), r)
+	var leaked, kept []string
+	resultStrings(reflect.ValueOf(r).Elem(), "Result", "", func(path string, s reflect.Value, exempt string) {
+		switch {
+		case exempt != "" && s.String() == "a "+jobToken+" b":
+			kept = append(kept, exempt)
+		case s.String() != "a 🔒API Token b":
+			leaked = append(leaked, path+" = "+s.String())
+		}
+	})
+	if len(leaked) > 0 {
+		t.Errorf("not masked:\n%s", strings.Join(leaked, "\n"))
+	}
+	// The ids and codes the agent hands back as they are, and the screen,
+	// which is masked where it is read.
+	want := []string{"ApprovalID", "Decision", "Device", "Rule", "Screen", "Settle", "Task"}
+	slices.Sort(kept)
+	if got := slices.Compact(kept); !slices.Equal(got, want) {
+		t.Errorf("fields left unmasked: %v, want %v; tag mask:\"-\" only for those", got, want)
+	}
+}
+
+// Masking a result changes no memory it was given: the apps and the scan of
+// a result can be the gateway's own.
+func TestMaskResultCopiesWhatItChanges(t *testing.T) {
+	shared := []driver.App{{ID: "app", Name: "Name " + jobToken}}
+	scan := &ScanView{Continuation: jobToken}
+	r := &Result{Log: "log " + jobToken, Apps: shared, Scan: scan}
+	maskResult(masksOf(map[string]string{"API Token": jobToken}), r)
+	if r.Log != "log 🔒API Token" || r.Apps[0].Name != "Name 🔒API Token" || r.Scan.Continuation != "🔒API Token" {
+		t.Errorf("result %+v", r)
+	}
+	if shared[0].Name != "Name "+jobToken || scan.Continuation != jobToken {
+		t.Errorf("the given memory changed: %+v, %+v", shared, scan)
 	}
 }

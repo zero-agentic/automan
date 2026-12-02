@@ -3138,7 +3138,7 @@ func sayAction(a Action, p *prep, ask bool) string {
 	case "type":
 		s := fmt.Sprintf("%s “%s”", tense("Typed", "Type"), clip(a.Text, 60))
 		if a.Column != "" {
-			s = fmt.Sprintf("%s 🔒%s", tense("Typed", "Type"), clip(a.Column, 60))
+			s = fmt.Sprintf("%s %s", tense("Typed", "Type"), secret.Mask(clip(a.Column, 60)))
 		}
 		if label != "" {
 			s += " into " + label
