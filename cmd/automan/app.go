@@ -22,6 +22,7 @@ import (
 
 	"github.com/zero-agentic/automan"
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
@@ -145,6 +146,11 @@ func runApp(args []string) error {
 		c.Log.Error("memory", "err", err)
 		memories, _ = harness.OpenMemories("")
 	}
+	templates, err := harness.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
+	if err != nil {
+		c.Log.Error("templates", "err", err)
+		templates, _ = harness.OpenTemplates("")
+	}
 	ask := harness.New(harness.Options{
 		Server:  rg.MCP,
 		Version: version,
@@ -164,6 +170,12 @@ func runApp(args []string) error {
 		// The agents the person defined, for Ask Automan to run.
 		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
 		Skills:      harness.OpenSkills(filepath.Join(dirs.Data, "skills")),
+		// Batch tasks: the person's tables and templates, each job's file, and the
+		// phones they run on.
+		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets")),
+		Templates: templates,
+		JobsDir:   filepath.Join(dirs.Data, "jobs"),
+		Phones:    rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
 		APIs: llm.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),

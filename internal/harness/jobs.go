@@ -302,7 +302,7 @@ func (r *Runner) ResumeJob(id string) error {
 		return err
 	}
 	jr.mu.Lock()
-	jr.requeueLocked(func(s SubTask) bool { return s.State == SubInterrupted })
+	jr.requeueLocked(func(s SubTask) bool { return s.State == SubInterrupted }, true)
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
 	jr.mu.Unlock()
 	r.jmu.Unlock()
@@ -312,8 +312,8 @@ func (r *Runner) ResumeJob(id string) error {
 }
 
 // requeueLocked queues a new attempt of each row whose latest attempt is one
-// that pick takes, and gives the job its phones back. The caller holds jr.mu.
-func (jr *jobRun) requeueLocked(pick func(SubTask) bool) {
+// that pick takes, and, with reset, gives the job its phones back. The caller holds jr.mu.
+func (jr *jobRun) requeueLocked(pick func(SubTask) bool, reset bool) {
 	latest := map[int]SubTask{}
 	var rows []int
 	for _, s := range jr.job.Subs {
@@ -327,7 +327,9 @@ func (jr *jobRun) requeueLocked(pick func(SubTask) bool) {
 			jr.job.Subs = append(jr.job.Subs, SubTask{Name: s.Name, Row: row, Attempt: s.Attempt + 1, State: SubQueued})
 		}
 	}
-	jr.out, jr.away, jr.stopping, jr.halt = map[string]bool{}, map[string]time.Time{}, false, false
+	if reset {
+		jr.out, jr.away, jr.stopping, jr.halt = map[string]bool{}, map[string]time.Time{}, false, false
+	}
 }
 
 // StopJob stops the job: the rows that run end Stopped, without a retry, and
@@ -482,9 +484,6 @@ func (jr *jobRun) loop() {
 		done := jr.step()
 		jr.save()
 		if done {
-			jr.mu.Lock()
-			jr.looping = false
-			jr.mu.Unlock()
 			jr.r.notify()
 			return
 		}
@@ -547,6 +546,7 @@ func (jr *jobRun) step() (done bool) {
 
 	jr.mu.Lock()
 	if !jr.job.State.Live() {
+		jr.looping = false
 		jr.mu.Unlock()
 		return true
 	}
@@ -594,6 +594,9 @@ func (jr *jobRun) step() (done bool) {
 	if len(jr.runs) == 0 && !slices.ContainsFunc(jr.job.Subs, func(s SubTask) bool { return s.State == SubQueued || s.State == SubRunning }) {
 		jr.job.State, jr.job.Ended = finalState(len(jr.job.Rows), jr.job.Subs, jr.stopping), now
 		jr.dirty = true
+		// The goroutine ends with the state: a call that goes on with the job
+		// after this starts another.
+		jr.looping = false
 		jr.mu.Unlock()
 		return true
 	}
@@ -626,7 +629,7 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	r := jr.r
 	jr.mu.Lock()
 	i := jr.indexLocked(a.Row, a.Attempt)
-	if i < 0 || jr.job.Subs[i].State != SubQueued {
+	if i < 0 || jr.job.Subs[i].State != SubQueued || jr.stopping {
 		jr.mu.Unlock()
 		return true
 	}
@@ -640,6 +643,16 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 		ru, err = r.start(j.Config, Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, ReadOnly: j.Spec.ReadOnly, job: ref})
 	}
 	jr.mu.Lock()
+	cut := false
+	// A stop that came while the row started has not seen the row: it ends the row.
+	defer func() {
+		if cut {
+			if r.opt.Phones != nil {
+				r.opt.Phones.Stop(a.Device)
+			}
+			ru.stop()
+		}
+	}()
 	defer jr.mu.Unlock()
 	now := time.Now()
 	switch {
@@ -657,7 +670,7 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	s := &jr.job.Subs[i]
 	s.ID, s.State, s.Device, s.DeviceName, s.Started = ru.status().ID, SubRunning, a.Device, device, now
 	jr.runs[i] = ru
-	jr.dirty = true
+	jr.dirty, cut = true, jr.stopping
 	if !r.goTracked(func() { jr.watch(i, ru) }) {
 		return false
 	}
@@ -681,10 +694,18 @@ func (jr *jobRun) watch(i int, ru *run) {
 			// Automan is closing: the row is cut off, not ended.
 			return
 		}
+		var files []string
+		if !st.Running() {
+			// What the row saved, read before the job may end.
+			jr.mu.Lock()
+			id, row, device := jr.job.ID, jr.job.Subs[i].Row, jr.job.Subs[i].Device
+			jr.mu.Unlock()
+			files = jr.r.rowFiles(id, row, device)
+		}
 		jr.mu.Lock()
 		jr.note(i, st)
 		if !st.Running() {
-			jr.finishLocked(i, st)
+			jr.finishLocked(i, st, files)
 		}
 		jr.mu.Unlock()
 		if !st.Running() {
@@ -714,10 +735,10 @@ func (jr *jobRun) note(i int, st Status) {
 
 // finishLocked records the end of a row's attempt, and queues the next
 // attempt when the job retries it.
-func (jr *jobRun) finishLocked(i int, st Status) {
+func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	s := &jr.job.Subs[i]
 	delete(jr.runs, i)
-	s.State, s.End, s.Ended = stateOf(st.End), st.End, st.Ended
+	s.State, s.End, s.Ended, s.Files = stateOf(st.End), st.End, st.Ended, files
 	s.Summary = st.Summary
 	if s.Summary == "" {
 		s.Summary = jr.r.opt.Describe(st)

@@ -108,6 +108,14 @@ func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(out)
 }
 
+// setHold makes the second request of every row wait for ch to close; nil
+// lets them go on.
+func (m *jobModel) setHold(ch chan struct{}) {
+	m.mu.Lock()
+	m.hold = ch
+	m.mu.Unlock()
+}
+
 // textOf is the text of a message's content.
 func textOf(content any) string {
 	switch c := content.(type) {
