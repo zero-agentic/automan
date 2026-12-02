@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -337,7 +338,10 @@ func (a *app) saveSkill(store *harness.Skills) {
 	name := strings.TrimSpace(f.name)
 	err := a.opt.Pilot.WriteSkill(f.old, harness.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
 		Android: android, IOS: ios, Body: f.body})
-	if err != nil {
+	var notUpdated *harness.DefinitionsNotUpdated
+	if errors.As(err, &notUpdated) {
+		a.toasts = append(a.toasts, locales.SettingsSkillsAgentsNotUpdated(notUpdated.Error()))
+	} else if err != nil {
 		f.err = locales.SettingsErrSave(err.Error())
 		return
 	}

@@ -10922,6 +10922,16 @@
   "@settingsSectionsLabel": {
     "description": "Settings: the accessibility label of the list of sections on the left (Phones, Agents, Safety, Privacy, Advanced)."
   },
+  "settingsSkillsAgentsNotUpdated": "Renamed, but agents still list the old name: {error}",
+  "@settingsSkillsAgentsNotUpdated": {
+    "description": "Settings › Agents › Skills: a toast when a skill was renamed but an agent that lists it could not be updated; the reason is English.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
   "settingsSkillsAll": "All",
   "@settingsSkillsAll": {
     "description": "Settings › Agents › Skills: the filter that lists every skill and guide; in a definition's form, the choice of having every skill."

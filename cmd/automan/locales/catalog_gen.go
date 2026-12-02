@@ -29995,6 +29995,24 @@ func (msgs Messages) SettingsSectionsLabel() string {
 	return Catalog.Format(msgs.locale, "settingsSectionsLabel", nil)
 }
 
+// SettingsSkillsAgentsNotUpdated says "Renamed, but agents still list the old name: {error}"
+// in the language the app shows.
+//
+// Settings › Agents › Skills: a toast when a skill was renamed but an
+// agent that lists it could not be updated; the reason is English.
+func SettingsSkillsAgentsNotUpdated(error string) string {
+	return In(i18n.Locale()).SettingsSkillsAgentsNotUpdated(error)
+}
+
+// SettingsSkillsAgentsNotUpdated says "Renamed, but agents still list the old name: {error}"
+// in the language of msgs.
+//
+// Settings › Agents › Skills: a toast when a skill was renamed but an
+// agent that lists it could not be updated; the reason is English.
+func (msgs Messages) SettingsSkillsAgentsNotUpdated(error string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsAgentsNotUpdated", map[string]any{"error": error})
+}
+
 // SettingsSkillsAll says "All"
 // in the language the app shows.
 //

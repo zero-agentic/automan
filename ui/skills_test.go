@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -200,6 +201,41 @@ func TestSkillEdit(t *testing.T) {
 	}
 	if d, _ := fp.defs.Get("careful"); !slices.Equal(d.Skills, []string{"demo-two"}) {
 		t.Errorf("the agent lists %v after the rename", d.Skills)
+	}
+}
+
+// A skill renamed while an agent that lists it cannot be written is still
+// renamed: the form closes on the new name and a toast says the agent is
+// not updated.
+func TestSkillRenameWithAgentNotUpdated(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("a read-only folder still takes files")
+	}
+	ta, fp, tt := newAgentsApp(t, tabSkills)
+	writeSkill(t, fp, "demo", "Demo", "body\n")
+	writeDef(t, fp, "careful", "Careful")
+	d, _ := fp.defs.Get("careful")
+	d.Skills = []string{"demo"}
+	if err := fp.defs.Write("careful", d); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(fp.defsDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(fp.defsDir, 0o700) })
+	reread(ta, tt)
+	press(t, tt, locales.SettingsEdit())
+	typeIn(t, tt, locales.SettingsName(), "demo-two")
+	// Saved without a frame, which shows the toasts and lets go of them.
+	ta.saveSkill(fp.skills)
+	if ta.skills.form.open || ta.skills.sel != "skill:demo-two" {
+		t.Errorf("the form is open %v, the row chosen is %q", ta.skills.form.open, ta.skills.sel)
+	}
+	if list, _ := fp.skills.List(); len(list) != 1 || list[0].Name != "demo-two" {
+		t.Errorf("skills after the rename: %+v", list)
+	}
+	if len(ta.toasts) != 1 || !strings.Contains(ta.toasts[0], "careful") {
+		t.Errorf("toasts: %q", ta.toasts)
 	}
 }
 

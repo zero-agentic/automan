@@ -1810,6 +1810,7 @@
   "settingsSectionPrivacy": "隐私",
   "settingsSectionSafety": "安全",
   "settingsSectionsLabel": "设置分区",
+  "settingsSkillsAgentsNotUpdated": "已重命名，但智能体仍在使用旧名称：{error}",
   "settingsSkillsAll": "全部",
   "settingsSkillsAnyApp": "任意应用",
   "settingsSkillsBuiltIn": "内置",

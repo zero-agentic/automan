@@ -1810,6 +1810,7 @@
   "settingsSectionPrivacy": "プライバシー",
   "settingsSectionSafety": "安全",
   "settingsSectionsLabel": "設定のセクション",
+  "settingsSkillsAgentsNotUpdated": "名前を変更しましたが、エージェントは古い名前のままです：{error}",
   "settingsSkillsAll": "すべて",
   "settingsSkillsAnyApp": "すべてのアプリ",
   "settingsSkillsBuiltIn": "内蔵",

@@ -648,14 +648,26 @@ func (r *Runner) Memories() *Memories { return r.opt.Memories }
 // Skills returns the person's skills, nil when Automan keeps none.
 func (r *Runner) Skills() *Skills { return r.opt.Skills }
 
+// DefinitionsNotUpdated is what WriteSkill returns when the skill was
+// written and renamed, and only some agents that list it could not be
+// updated.
+type DefinitionsNotUpdated struct{ Err error }
+
+func (e *DefinitionsNotUpdated) Error() string { return e.Err.Error() }
+func (e *DefinitionsNotUpdated) Unwrap() error { return e.Err }
+
 // WriteSkill is Skills.Write, and a rename of a skill also renames it in the
-// agents that list it; the Runner holds both stores.
+// agents that list it; the Runner holds both stores. The skill is the
+// operation: its error is returned as it is, and a failure to update agents
+// after it is a *DefinitionsNotUpdated.
 func (r *Runner) WriteSkill(old string, e SkillEdit) error {
 	if err := r.opt.Skills.Write(old, e); err != nil {
 		return err
 	}
 	if old != "" && old != e.Name {
-		return r.opt.Definitions.RenameSkill(old, e.Name)
+		if err := r.opt.Definitions.RenameSkill(old, e.Name); err != nil {
+			return &DefinitionsNotUpdated{err}
+		}
 	}
 	return nil
 }
