@@ -1,0 +1,242 @@
+package harness
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
+)
+
+// jobModel is a model that answers from what a request holds, so that rows
+// on several phones can be served at once: it reads the query out of the
+// row's words, opens Dinely, types the query into its search field, and
+// finishes. A query listed in fails fails that many attempts first.
+type jobModel struct {
+	mu       sync.Mutex
+	fails    map[string]int
+	firsts   []string // the first message of each row, as it came
+	tools    []string // the tools of the first request
+	requests int
+	// hold, when set, makes a row's second request wait for it to close.
+	hold chan struct{}
+}
+
+var (
+	queryRe   = regexp.MustCompile(`Search for ([^\n]+)`)
+	attemptRe = regexp.MustCompile(`This is attempt (\d+)`)
+	searchRe  = regexp.MustCompile(`\[(\d+)\] \w+ "Search dishes`)
+)
+
+func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	data, _ := io.ReadAll(r.Body)
+	var body map[string]any
+	json.Unmarshal(data, &body)
+	msgs, _ := body["messages"].([]any)
+	first, assistant := "", 0
+	for i, x := range msgs {
+		x, _ := x.(map[string]any)
+		if x["role"] == "assistant" {
+			assistant++
+		}
+		if i == 0 {
+			first = textOf(x["content"])
+		}
+	}
+	query := ""
+	if q := queryRe.FindStringSubmatch(first); q != nil {
+		query = strings.TrimSpace(q[1])
+	}
+	attempt := 1
+	if a := attemptRe.FindStringSubmatch(first); a != nil {
+		attempt, _ = strconv.Atoi(a[1])
+	}
+	m.mu.Lock()
+	m.requests++
+	if assistant == 0 {
+		m.firsts = append(m.firsts, first)
+		if m.tools == nil {
+			tools, _ := body["tools"].([]any)
+			for _, x := range tools {
+				x, _ := x.(map[string]any)
+				name, _ := x["name"].(string)
+				m.tools = append(m.tools, name)
+			}
+		}
+	}
+	fail := attempt <= m.fails[query]
+	hold := m.hold
+	m.mu.Unlock()
+	var out map[string]any
+	switch {
+	case assistant == 0 && fail:
+		out = message("tool_use", 100, use("c0", finishName, map[string]any{"outcome": "failed", "summary": "Could not search " + query}))
+	case assistant == 0:
+		out = message("tool_use", 100, use("c0", "phone_launch", map[string]any{"app": "Dinely"}))
+	case assistant == 1:
+		if hold != nil {
+			select {
+			case <-hold:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		ref := 0
+		if s := searchRe.FindStringSubmatch(lastText(body)); s != nil {
+			ref, _ = strconv.Atoi(s[1])
+		}
+		out = message("tool_use", 100, use("c1", "phone_type", map[string]any{"ref": ref, "text": query}))
+	default:
+		out = message("tool_use", 100, use("c2", finishName, map[string]any{"outcome": "done", "summary": "Searched " + query}))
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
+}
+
+// textOf is the text of a message's content.
+func textOf(content any) string {
+	switch c := content.(type) {
+	case string:
+		return c
+	case []any:
+		var parts []string
+		for _, b := range c {
+			if b, _ := b.(map[string]any); b["type"] == "text" {
+				s, _ := b["text"].(string)
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, "\n")
+	}
+	return ""
+}
+
+// jobRig is n demo phones, a gateway and a Runner with the job folders.
+type jobRig struct {
+	t     *testing.T
+	g     *gateway.Gateway
+	devs  []*demo.Device
+	model *jobModel
+	r     *Runner
+	// data and jobs are the folders a later Runner reuses (restart).
+	data, jobs string
+	datasets   *dataset.Store
+	client     *http.Client
+	sets       int
+}
+
+// newJobRig starts n phones, "p1" to "pn". Its Runner closes with the test.
+func newJobRig(t *testing.T, n int, ropts ...func(*Options)) *jobRig {
+	t.Helper()
+	return newJobRigIn(t, n, t.TempDir(), t.TempDir(), t.TempDir(), ropts...)
+}
+
+func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Options)) *jobRig {
+	t.Helper()
+	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets)}
+	for i := 1; i <= n; i++ {
+		rig.devs = append(rig.devs, demo.NewDevice("p"+strconv.Itoa(i), "Phone "+strconv.Itoa(i), driver.Android))
+	}
+	pol := policy.Default()
+	for cat, e := range demo.PolicyApps() {
+		pol.AddApps(cat, e)
+	}
+	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, rig.devs...)}, Policy: pol, DataDir: data,
+		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
+		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig.g = g
+	srv := httptest.NewServer(rig.model)
+	rig.client = srv.Client()
+	old := llm.AnthropicURL
+	llm.AnthropicURL = srv.URL
+	ro := Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(), Tasks: g, Phones: g, JobsDir: jobs, Datasets: rig.datasets,
+		Key: func(context.Context, string) (string, error) { return testKey, nil }}
+	for _, f := range ropts {
+		f(&ro)
+	}
+	rig.r = New(ro)
+	t.Cleanup(func() {
+		rig.r.Close()
+		srv.Close()
+		llm.AnthropicURL = old
+		g.Close()
+	})
+	eventually(t, "the phones", func() bool { return len(g.Devices()) == n })
+	return rig
+}
+
+// restart closes the Runner and starts another over the same folders.
+func (rig *jobRig) restart(ropts ...func(*Options)) {
+	rig.t.Helper()
+	rig.r.Close()
+	ro := Options{Server: mcp.New(rig.g, "test"), Version: "test", HTTPClient: rig.client, Tasks: rig.g, Phones: rig.g, JobsDir: rig.jobs, Datasets: rig.datasets,
+		Key: func(context.Context, string) (string, error) { return testKey, nil }}
+	for _, f := range ropts {
+		f(&ro)
+	}
+	rig.r = New(ro)
+}
+
+// dataset keeps a table of one text column, Query, and returns its id.
+func (rig *jobRig) dataset(queries ...string) string {
+	rig.t.Helper()
+	rig.sets++
+	t := dataset.Table{Info: dataset.Info{Name: fmt.Sprint("Queries ", rig.sets), Columns: []dataset.Column{{Name: "Query"}}}}
+	for _, q := range queries {
+		t.Cells = append(t.Cells, []string{q})
+	}
+	info, err := rig.datasets.Save(t)
+	if err != nil {
+		rig.t.Fatal(err)
+	}
+	return info.ID
+}
+
+func (rig *jobRig) spec(datasetID string, phones ...string) JobSpec {
+	return JobSpec{Steps: []string{"Open Dinely", "Search for {{Query}}"}, Dataset: datasetID, Phones: phones}
+}
+
+// settled waits for the job to leave running and paused.
+func (rig *jobRig) settled(id string) Job {
+	rig.t.Helper()
+	var j Job
+	eventually(rig.t, "the job ends", func() bool {
+		j, _ = rig.r.Job(id)
+		return j.ID != "" && !j.State.Live()
+	})
+	return j
+}
+
+// typed are the texts typed on a phone.
+func typed(d *demo.Device) []string {
+	var out []string
+	for _, in := range d.Inputs() {
+		if in.Kind == "type" {
+			out = append(out, in.Text)
+		}
+	}
+	return out
+}
+
+func init() {
+	// A row looks at its phones fast enough for the tests.
+	jobTick = 20 * time.Millisecond
+}

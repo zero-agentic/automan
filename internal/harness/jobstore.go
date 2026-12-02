@@ -192,7 +192,7 @@ func (r *Runner) sweepJobs(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if j.State.Live() || time.Since(j.last) < sweepAfter {
+		if r.jobState(j.ID, j.State).Live() || time.Since(j.last) < sweepAfter {
 			continue
 		}
 		var tasks []string
@@ -215,6 +215,7 @@ func (r *Runner) sweepJobs(ctx context.Context) {
 			continue
 		}
 		r.removeJob(store, j.Job)
+		r.forgetJob(j.ID)
 	}
 }
 

@@ -142,6 +142,9 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
 	}
+	if j := ru.req.job; j != nil {
+		h.Job, h.Row = j.id, j.row
+	}
 	for _, sk := range ru.skills.List() {
 		h.Skills = append(h.Skills, sk.Name)
 	}

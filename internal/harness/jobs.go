@@ -1,0 +1,754 @@
+package harness
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/zero-agentic/automan/internal/gateway"
+)
+
+// Errors of the jobs.
+var (
+	// ErrPhoneGone: a phone of the job is not among the gateway's phones.
+	ErrPhoneGone = errors.New("harness: a phone of the job is not connected")
+	// ErrPhoneInJob: a phone of the job is in a job that runs or is paused.
+	ErrPhoneInJob = errors.New("harness: a phone of the job is in another job")
+	ErrNoJob      = errors.New("harness: no such job")
+	// ErrJobState: the job is not in a state the call is for.
+	ErrJobState = errors.New("harness: the job is not in a state for that")
+	// ErrNoAgent: the job's agent is not one that does a task on a phone.
+	ErrNoAgent = errors.New("harness: the job's agent cannot do a task on a phone")
+)
+
+// jobTick is how often a job looks at its phones, and jobSaveEvery how often
+// it writes progress that is no change of state. Variables for the tests.
+var (
+	jobTick      = 250 * time.Millisecond
+	jobSaveEvery = time.Second
+)
+
+// jobRef is what a row's task knows of its job.
+type jobRef struct {
+	id     string
+	row    int
+	name   string
+	limits Limits
+	// intro is the line the row's first message adds.
+	intro string
+}
+
+// jobIntro is the line the first message of a row adds: which row of which
+// job it is, and, after a failed attempt, that the phone may have been left
+// half way.
+func jobIntro(title string, row, rows, attempt int) string {
+	s := fmt.Sprintf("This task is row %d of %d of the batch task %q.", row, rows, title)
+	if attempt > 1 {
+		s += fmt.Sprintf(" This is attempt %d: an earlier attempt may have done some of the steps already, so look at the phone before you repeat any.", attempt)
+	}
+	return s
+}
+
+// jobRun is a job the Runner holds: the job, and, while it runs or is
+// paused, the goroutine that hands its rows to its phones. All its changes
+// are made under mu; the Runner's lock is never taken while holding it.
+type jobRun struct {
+	r  *Runner
+	mu sync.Mutex
+
+	job  Job
+	out  map[string]bool      // phones that left the job
+	away map[string]time.Time // since when a phone is offline, paused or in need of setup
+	runs map[int]*run         // the running attempts, by index in job.Subs
+	// stopping: the person stopped the job. halt: every row would end the
+	// same way (a key the API does not accept).
+	stopping, halt bool
+	looping        bool
+	wake           chan struct{}
+
+	lastSave time.Time
+	dirty    bool // a change of state, written at once
+	progress bool // steps, tokens and cost, written at most every jobSaveEvery
+}
+
+func newJobRun(r *Runner, j Job) *jobRun {
+	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, wake: make(chan struct{}, 1)}
+}
+
+func cloneJob(j Job) Job {
+	j.Spec = j.Spec.clone()
+	j.Subs = slices.Clone(j.Subs)
+	return j
+}
+
+// poke wakes the job's goroutine.
+func (jr *jobRun) poke() {
+	select {
+	case jr.wake <- struct{}{}:
+	default:
+	}
+}
+
+// StartJob starts a batch task: the spec's steps on its phones, one row
+// each, with the model and limits of cfg (Ask Automan's) and the job's own
+// limits over them. It returns at once with the job's id; Job follows it. The
+// rows are the dataset's as it is now.
+func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
+	cfg = cfg.Normalize()
+	if cfg.Model == "" {
+		return "", ErrNoModel
+	}
+	columns, rows, err := spec.Resolve(r.opt.Datasets)
+	if err != nil {
+		return "", err
+	}
+	if def, err := r.opt.Definitions.load(spec.Agent); err != nil {
+		return "", err
+	} else if def.Kind != KindOperator {
+		return "", ErrNoAgent
+	}
+	names, err := r.phoneNames(spec.Phones)
+	if err != nil {
+		return "", err
+	}
+	spec = spec.clone()
+	now := time.Now()
+	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: columns, Rows: rows, State: JobRunning, Created: now, Started: now}
+	for i, cells := range rows {
+		phone := ""
+		if spec.Dataset == "" {
+			phone = names[spec.Phones[i]]
+		}
+		job.Subs = append(job.Subs, SubTask{Name: spec.rowName(columns, cells, i+1, phone), Row: i + 1, Attempt: 1, State: SubQueued})
+	}
+	r.mu.Lock()
+	closed := r.closed
+	r.mu.Unlock()
+	if closed {
+		return "", ErrClosed
+	}
+	jr := newJobRun(r, job)
+	r.jmu.Lock()
+	if err := r.phonesFreeLocked(spec.Phones, ""); err != nil {
+		r.jmu.Unlock()
+		return "", err
+	}
+	r.jobs[job.ID] = jr
+	r.jmu.Unlock()
+	jr.mu.Lock()
+	jr.dirty = true
+	jr.mu.Unlock()
+	jr.save()
+	jr.startLoop()
+	r.notify()
+	return job.ID, nil
+}
+
+// phoneNames returns the names of the phones among the gateway's, by device
+// id: ErrPhoneGone for one that is not.
+func (r *Runner) phoneNames(devices []string) (map[string]string, error) {
+	names := map[string]string{}
+	if r.opt.Phones != nil {
+		for _, d := range r.opt.Phones.Devices() {
+			names[d.Info.ID] = d.Info.Name
+		}
+	}
+	for _, d := range devices {
+		if _, ok := names[d]; !ok {
+			return nil, fmt.Errorf("%w: %s", ErrPhoneGone, d)
+		}
+	}
+	return names, nil
+}
+
+// phonesFreeLocked reports ErrPhoneInJob when a job other than except, that
+// runs or is paused, has one of the phones. The caller holds r.jmu.
+func (r *Runner) phonesFreeLocked(devices []string, except string) error {
+	for id, jr := range r.jobs {
+		if id == except {
+			continue
+		}
+		jr.mu.Lock()
+		live := jr.job.State.Live()
+		jr.mu.Unlock()
+		if !live {
+			continue
+		}
+		for _, d := range jr.job.Spec.Phones {
+			if slices.Contains(devices, d) {
+				return fmt.Errorf("%w: %s", ErrPhoneInJob, d)
+			}
+		}
+	}
+	return nil
+}
+
+// find returns the job with that id.
+func (r *Runner) findJob(id string) *jobRun {
+	r.jmu.Lock()
+	defer r.jmu.Unlock()
+	return r.jobs[id]
+}
+
+// Jobs returns the jobs, newest first.
+func (r *Runner) Jobs() []Job {
+	r.jmu.Lock()
+	all := make([]*jobRun, 0, len(r.jobs))
+	for _, jr := range r.jobs {
+		all = append(all, jr)
+	}
+	r.jmu.Unlock()
+	out := make([]Job, len(all))
+	for i, jr := range all {
+		out[i] = jr.snapshot()
+	}
+	slices.SortFunc(out, func(a, b Job) int { return b.Created.Compare(a.Created) })
+	return out
+}
+
+// Job returns the job with that id.
+func (r *Runner) Job(id string) (Job, bool) {
+	jr := r.findJob(id)
+	if jr == nil {
+		return Job{}, false
+	}
+	return jr.snapshot(), true
+}
+
+func (jr *jobRun) snapshot() Job {
+	jr.mu.Lock()
+	defer jr.mu.Unlock()
+	return cloneJob(jr.job)
+}
+
+// JobOfTask returns the job and the row that ran as a task of the gateway.
+func (r *Runner) JobOfTask(task string) (job string, row int, ok bool) {
+	if task == "" {
+		return "", 0, false
+	}
+	r.jmu.Lock()
+	all := make([]*jobRun, 0, len(r.jobs))
+	for _, jr := range r.jobs {
+		all = append(all, jr)
+	}
+	r.jmu.Unlock()
+	for _, jr := range all {
+		jr.mu.Lock()
+		for _, s := range jr.job.Subs {
+			if s.TaskID == task {
+				job, row := jr.job.ID, s.Row
+				jr.mu.Unlock()
+				return job, row, true
+			}
+		}
+		jr.mu.Unlock()
+	}
+	return "", 0, false
+}
+
+// PauseJob starts no new row of the job; the rows that run finish.
+func (r *Runner) PauseJob(id string) error {
+	jr := r.findJob(id)
+	if jr == nil {
+		return ErrNoJob
+	}
+	jr.mu.Lock()
+	if jr.job.State != JobRunning {
+		jr.mu.Unlock()
+		return ErrJobState
+	}
+	jr.job.State, jr.dirty = JobPaused, true
+	jr.mu.Unlock()
+	jr.poke()
+	r.notify()
+	return nil
+}
+
+// ResumeJob goes on with a paused job, or with one that a restart
+// interrupted: an attempt it cut off counts as a failed one and runs again,
+// with the rows that were queued.
+func (r *Runner) ResumeJob(id string) error {
+	jr := r.findJob(id)
+	if jr == nil {
+		return ErrNoJob
+	}
+	r.jmu.Lock()
+	jr.mu.Lock()
+	switch jr.job.State {
+	case JobPaused:
+		jr.job.State, jr.dirty = JobRunning, true
+		jr.mu.Unlock()
+		r.jmu.Unlock()
+		jr.poke()
+		r.notify()
+		return nil
+	case JobInterrupted:
+	default:
+		jr.mu.Unlock()
+		r.jmu.Unlock()
+		return ErrJobState
+	}
+	phones := jr.job.Spec.Phones
+	jr.mu.Unlock()
+	if _, err := r.phoneNames(phones); err != nil {
+		r.jmu.Unlock()
+		return err
+	}
+	if err := r.phonesFreeLocked(phones, id); err != nil {
+		r.jmu.Unlock()
+		return err
+	}
+	jr.mu.Lock()
+	jr.requeueLocked(func(s SubTask) bool { return s.State == SubInterrupted })
+	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
+	jr.mu.Unlock()
+	r.jmu.Unlock()
+	jr.startLoop()
+	r.notify()
+	return nil
+}
+
+// requeueLocked queues a new attempt of each row whose latest attempt is one
+// that pick takes, and gives the job its phones back. The caller holds jr.mu.
+func (jr *jobRun) requeueLocked(pick func(SubTask) bool) {
+	latest := map[int]SubTask{}
+	var rows []int
+	for _, s := range jr.job.Subs {
+		if _, ok := latest[s.Row]; !ok {
+			rows = append(rows, s.Row)
+		}
+		latest[s.Row] = s
+	}
+	for _, row := range rows {
+		if s := latest[row]; pick(s) {
+			jr.job.Subs = append(jr.job.Subs, SubTask{Name: s.Name, Row: row, Attempt: s.Attempt + 1, State: SubQueued})
+		}
+	}
+	jr.out, jr.away, jr.stopping, jr.halt = map[string]bool{}, map[string]time.Time{}, false, false
+}
+
+// StopJob stops the job: the rows that run end Stopped, without a retry, and
+// the rows that wait are skipped.
+func (r *Runner) StopJob(id string) {
+	if jr := r.findJob(id); jr != nil {
+		jr.stop()
+	}
+}
+
+func (jr *jobRun) stop() {
+	jr.mu.Lock()
+	if !jr.job.State.Live() {
+		jr.mu.Unlock()
+		return
+	}
+	jr.stopping, jr.dirty = true, true
+	type row struct {
+		device string
+		ru     *run
+	}
+	var rows []row
+	for i, ru := range jr.runs {
+		rows = append(rows, row{jr.job.Subs[i].Device, ru})
+	}
+	jr.mu.Unlock()
+	// The gateway's task first: a task whose MCP session just goes away
+	// counts as done in Activity.
+	for _, x := range rows {
+		if jr.r.opt.Phones != nil {
+			jr.r.opt.Phones.Stop(x.device)
+		}
+		x.ru.stop()
+	}
+	jr.poke()
+}
+
+// stopJobs stops every job that is live (Stop all).
+func (r *Runner) stopJobs() {
+	r.jmu.Lock()
+	all := make([]*jobRun, 0, len(r.jobs))
+	for _, jr := range r.jobs {
+		all = append(all, jr)
+	}
+	r.jmu.Unlock()
+	for _, jr := range all {
+		jr.stop()
+	}
+}
+
+// DeleteJob deletes a job that is not live, with the files its rows saved.
+func (r *Runner) DeleteJob(id string) error {
+	r.jmu.Lock()
+	jr := r.jobs[id]
+	if jr == nil {
+		r.jmu.Unlock()
+		return ErrNoJob
+	}
+	jr.mu.Lock()
+	live := jr.job.State.Live()
+	jr.mu.Unlock()
+	if live {
+		r.jmu.Unlock()
+		return ErrJobState
+	}
+	delete(r.jobs, id)
+	r.jmu.Unlock()
+	r.removeJob(jobStore{r.opt.JobsDir}, jr.snapshot())
+	r.notify()
+	return nil
+}
+
+// jobState is the state of a job: the Runner's own while it holds the job,
+// else the file's.
+func (r *Runner) jobState(id string, file JobState) JobState {
+	if jr := r.findJob(id); jr != nil {
+		jr.mu.Lock()
+		defer jr.mu.Unlock()
+		return jr.job.State
+	}
+	return file
+}
+
+// forgetJob lets go of a job the sweep deleted.
+func (r *Runner) forgetJob(id string) {
+	r.jmu.Lock()
+	delete(r.jobs, id)
+	r.jmu.Unlock()
+}
+
+// loadJobs reads the jobs of the folder. One that was running or paused when
+// Automan closed is Interrupted now, its running attempts too; nothing starts
+// by itself.
+func (r *Runner) loadJobs() {
+	store := jobStore{r.opt.JobsDir}
+	for _, j := range store.list() {
+		jr := newJobRun(r, j.Job)
+		if j.State.Live() {
+			jr.job.State = JobInterrupted
+			for i, s := range jr.job.Subs {
+				if s.State == SubRunning {
+					jr.job.Subs[i].State, jr.job.Subs[i].End = SubInterrupted, Interrupted
+				}
+			}
+			jr.dirty = true
+			jr.save()
+		}
+		r.jobs[j.ID] = jr
+	}
+}
+
+// goTracked runs f on a goroutine that Close waits for; false when the
+// Runner is closed.
+func (r *Runner) goTracked(f func()) bool {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return false
+	}
+	r.wg.Add(1)
+	r.mu.Unlock()
+	go func() {
+		defer r.wg.Done()
+		f()
+	}()
+	return true
+}
+
+// startLoop starts the goroutine that hands out the job's rows, unless it
+// runs.
+func (jr *jobRun) startLoop() {
+	jr.mu.Lock()
+	if jr.looping {
+		jr.mu.Unlock()
+		return
+	}
+	jr.looping = true
+	jr.mu.Unlock()
+	if !jr.r.goTracked(jr.loop) {
+		jr.mu.Lock()
+		jr.looping = false
+		jr.mu.Unlock()
+	}
+}
+
+// loop hands out the job's rows until it ends, or the Runner closes: then it
+// leaves the file as it was, which the next start reads as interrupted.
+func (jr *jobRun) loop() {
+	t := time.NewTicker(jobTick)
+	defer t.Stop()
+	for {
+		done := jr.step()
+		jr.save()
+		if done {
+			jr.mu.Lock()
+			jr.looping = false
+			jr.mu.Unlock()
+			jr.r.notify()
+			return
+		}
+		select {
+		case <-jr.r.ctx.Done():
+			jr.mu.Lock()
+			jr.dirty = true
+			jr.looping = false
+			jr.mu.Unlock()
+			jr.save()
+			return
+		case <-t.C:
+		case <-jr.wake:
+		}
+	}
+}
+
+// phoneView is a phone as one look at the gateway and the Runner shows it.
+type phoneView struct {
+	name  string
+	ready bool
+	away  bool
+}
+
+// phoneViews looks at the job's phones.
+func (r *Runner) phoneViews(devices []string) map[string]phoneView {
+	seen := map[string]gateway.DeviceView{}
+	if r.opt.Phones != nil {
+		for _, d := range r.opt.Phones.Devices() {
+			seen[d.Info.ID] = d
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[string]phoneView{}
+	for _, id := range devices {
+		d, ok := seen[id]
+		v := phoneView{name: d.Info.Name}
+		switch {
+		case !ok || d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceNeedsSetup:
+			v.away = true
+		case d.Status == gateway.DeviceIdle:
+			// No task of Automan's runs on it, and the last is not one the
+			// person's restart cut off, which the job never ends.
+			last := r.runs[id]
+			v.ready = last == nil || !last.status().Running() && !(last.req.job == nil && last.status().End == Interrupted)
+		}
+		out[id] = v
+	}
+	return out
+}
+
+// step is one look at the job: it notes which phones are away, hands out
+// rows, skips those that will not run, and ends the job when nothing is left.
+func (jr *jobRun) step() (done bool) {
+	r := jr.r
+	devices := jr.job.Spec.Phones
+	views := r.phoneViews(devices)
+	now := time.Now()
+
+	jr.mu.Lock()
+	if !jr.job.State.Live() {
+		jr.mu.Unlock()
+		return true
+	}
+	phones := make([]schedPhone, len(devices))
+	for i, d := range devices {
+		v := views[d]
+		if v.away {
+			if jr.away[d].IsZero() {
+				jr.away[d] = now
+			}
+		} else {
+			delete(jr.away, d)
+		}
+		phones[i] = schedPhone{Device: d, Ready: v.ready, Away: jr.away[d], Out: jr.out[d]}
+	}
+	var spent float64
+	for _, s := range jr.job.Subs {
+		spent += s.Cost
+	}
+	in := schedIn{Assign: jr.job.Spec.Assign, Concurrency: jr.job.Spec.Concurrency, Paused: jr.job.State == JobPaused,
+		Total: jr.job.Spec.Total, Spent: spent, Phones: phones, Subs: jr.job.Subs, Now: now}
+	if jr.job.Spec.Dataset == "" {
+		// A row for each phone, on that phone.
+		in.Assign = AssignRoundRobin
+	}
+	var out schedOut
+	switch {
+	case jr.stopping:
+		out = skipEvery(in.Subs, skipStopped)
+	case jr.halt:
+		out = skipEvery(in.Subs, skipKey)
+	default:
+		out = nextRows(in)
+	}
+	for _, d := range out.Leave {
+		jr.out[d] = true
+	}
+	for _, s := range out.Skip {
+		if i := jr.indexLocked(s.Row, s.Attempt); i >= 0 && jr.job.Subs[i].State == SubQueued {
+			sub := &jr.job.Subs[i]
+			sub.State, sub.Summary, sub.Ended = SubSkipped, s.Why, now
+			jr.dirty = true
+		}
+	}
+	if len(jr.runs) == 0 && !slices.ContainsFunc(jr.job.Subs, func(s SubTask) bool { return s.State == SubQueued || s.State == SubRunning }) {
+		jr.job.State, jr.job.Ended = finalState(len(jr.job.Rows), jr.job.Subs, jr.stopping), now
+		jr.dirty = true
+		jr.mu.Unlock()
+		return true
+	}
+	jr.mu.Unlock()
+	for _, a := range out.Start {
+		if !jr.begin(a, views[a.Device].name) {
+			break
+		}
+	}
+	return false
+}
+
+// skipEvery skips every queued attempt.
+func skipEvery(subs []SubTask, why string) schedOut {
+	var out schedOut
+	for _, s := range subs {
+		if s.State == SubQueued {
+			out.Skip = append(out.Skip, skipped{s.Row, s.Attempt, why})
+		}
+	}
+	return out
+}
+
+func (jr *jobRun) indexLocked(row, attempt int) int {
+	return slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.Row == row && s.Attempt == attempt })
+}
+
+// begin starts the attempt a phone takes; false when the Runner is closed.
+func (jr *jobRun) begin(a assignment, device string) bool {
+	r := jr.r
+	jr.mu.Lock()
+	i := jr.indexLocked(a.Row, a.Attempt)
+	if i < 0 || jr.job.Subs[i].State != SubQueued {
+		jr.mu.Unlock()
+		return true
+	}
+	j := jr.job
+	sub := j.Subs[i]
+	jr.mu.Unlock()
+	words, err := expand(j.Spec.Steps, j.Columns, j.Rows[a.Row-1])
+	var ru *run
+	if err == nil {
+		ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, intro: jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt)}
+		ru, err = r.start(j.Config, Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, ReadOnly: j.Spec.ReadOnly, job: ref})
+	}
+	jr.mu.Lock()
+	defer jr.mu.Unlock()
+	now := time.Now()
+	switch {
+	case errors.Is(err, ErrBusy):
+		// The phone took a task of its own since the look; the row waits.
+		return true
+	case errors.Is(err, ErrClosed):
+		return false
+	case err != nil:
+		s := &jr.job.Subs[i]
+		s.State, s.End, s.Summary, s.Device, s.DeviceName, s.Started, s.Ended = SubFailed, Error, err.Error(), a.Device, device, now, now
+		jr.dirty = true
+		return true
+	}
+	s := &jr.job.Subs[i]
+	s.ID, s.State, s.Device, s.DeviceName, s.Started = ru.status().ID, SubRunning, a.Device, device, now
+	jr.runs[i] = ru
+	jr.dirty = true
+	if !r.goTracked(func() { jr.watch(i, ru) }) {
+		return false
+	}
+	return true
+}
+
+// snapshot is the status of a run, and the channel that closes when it next
+// changes.
+func (ru *run) snapshot() (Status, <-chan struct{}) {
+	ru.mu.Lock()
+	ch := ru.changed
+	ru.mu.Unlock()
+	return ru.status(), ch
+}
+
+// watch follows a row's task: its steps and cost as they come, and its end.
+func (jr *jobRun) watch(i int, ru *run) {
+	for {
+		st, ch := ru.snapshot()
+		if jr.r.ctx.Err() != nil {
+			// Automan is closing: the row is cut off, not ended.
+			return
+		}
+		jr.mu.Lock()
+		jr.note(i, st)
+		if !st.Running() {
+			jr.finishLocked(i, st)
+		}
+		jr.mu.Unlock()
+		if !st.Running() {
+			jr.poke()
+			jr.r.notify()
+			return
+		}
+		select {
+		case <-ch:
+		case <-jr.r.ctx.Done():
+			return
+		}
+	}
+}
+
+// note copies a running row's progress.
+func (jr *jobRun) note(i int, st Status) {
+	s := &jr.job.Subs[i]
+	if s.TaskID != st.TaskID {
+		s.TaskID, jr.dirty = st.TaskID, true
+	}
+	if s.Steps != int64(st.Steps) || s.Tokens != st.Tokens || s.Cost != st.Cost {
+		s.Steps, s.Tokens, s.Cost = int64(st.Steps), st.Tokens, st.Cost
+		jr.progress = true
+	}
+}
+
+// finishLocked records the end of a row's attempt, and queues the next
+// attempt when the job retries it.
+func (jr *jobRun) finishLocked(i int, st Status) {
+	s := &jr.job.Subs[i]
+	delete(jr.runs, i)
+	s.State, s.End, s.Ended = stateOf(st.End), st.End, st.Ended
+	s.Summary = st.Summary
+	if s.Summary == "" {
+		s.Summary = jr.r.opt.Describe(st)
+	}
+	jr.dirty = true
+	switch {
+	case jr.stopping:
+	case st.End == Stopped:
+		// The person stopped the row on its phone: no retry, and the phone
+		// is out of the job.
+		jr.out[s.Device] = true
+	case haltsJob(st.End):
+		jr.halt = true
+	case retryable(st.End, s.Attempt, jr.job.Spec.Retry) && !jr.halt:
+		jr.job.Subs = append(jr.job.Subs, SubTask{Name: s.Name, Row: s.Row, Attempt: s.Attempt + 1, State: SubQueued})
+	}
+}
+
+// save writes the job's file when it changed: at once for a change of state,
+// at most every jobSaveEvery for progress.
+func (jr *jobRun) save() {
+	jr.mu.Lock()
+	if !jr.dirty && !(jr.progress && time.Since(jr.lastSave) >= jobSaveEvery) {
+		jr.mu.Unlock()
+		return
+	}
+	j := cloneJob(jr.job)
+	jr.dirty, jr.progress, jr.lastSave = false, false, time.Now()
+	jr.mu.Unlock()
+	if err := (jobStore{jr.r.opt.JobsDir}).save(j); err != nil {
+		log.Printf("harness: saving job %s: %v", j.ID, err)
+	}
+	jr.r.notify()
+}

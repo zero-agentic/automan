@@ -100,6 +100,10 @@ type Header struct {
 	By        string    `json:"by"`
 	// Skills are the names of the person's skills the task had.
 	Skills []string `json:"skills,omitempty"`
+	// Job and Row are, for a row of a batch job, the job's id and the row's
+	// number from 1: a restart does not offer it as the person's task.
+	Job string `json:"job,omitempty"`
+	Row int    `json:"row,omitempty"`
 }
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)

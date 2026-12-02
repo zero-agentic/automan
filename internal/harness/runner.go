@@ -116,6 +116,11 @@ type Runner struct {
 	runs   map[string]*run // by device id, the running and the last ended
 	byID   map[string]*run // the tasks agents handed Automan, by Status.ID (agents.go)
 	closed bool
+
+	// jmu guards jobs, the batch tasks (jobs.go). It is taken before a job's
+	// own lock and never while holding mu.
+	jmu  sync.Mutex
+	jobs map[string]*jobRun
 }
 
 // New returns a Runner.
@@ -139,8 +144,9 @@ func New(o Options) *Runner {
 		o.Templates, _ = OpenTemplates("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}}
+	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, byID: map[string]*run{}, jobs: map[string]*jobRun{}}
 	r.restore()
+	r.loadJobs()
 	if (o.TranscriptDir != "" || o.JobsDir != "") && o.Tasks != nil {
 		r.wg.Add(1)
 		go r.sweeping()
@@ -176,8 +182,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	skills := r.opt.Skills.Snapshot()
 	var asked string
 	var read []string
-	if req.Agent.Name == "" {
-		// An agent's words stay as they are; only the person's ask for skills.
+	if req.Agent.Name == "" && req.job == nil {
+		// An agent's words stay as they are, and so do a row's, which hold the
+		// data of a table; only the person's own ask for skills.
 		if asked, read, err = askedSkills(skills, task); err != nil {
 			return nil, err
 		}
@@ -201,6 +208,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
 	ru.asked, ru.skills = asked, skills
+	if j := req.job; j != nil {
+		ru.st.Job, ru.st.Row, ru.st.Name = j.id, j.row, j.name
+	}
 	for _, key := range read {
 		ru.firstTime(key)
 	}
@@ -230,7 +240,7 @@ func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run)
 		ru.mu.Lock()
 		now := time.Now()
 		ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
-		ru.st.Continuable = (ru.agent != nil || ru.restored != nil) && ru.st.TaskID != ""
+		ru.st.Continuable = (ru.agent != nil || ru.restored != nil) && ru.st.TaskID != "" && ru.req.job == nil
 		ru.changedLocked()
 		ru.mu.Unlock()
 		r.notify()
@@ -391,8 +401,9 @@ func (r *Runner) Stop(device string) {
 	}
 }
 
-// StopAll stops every task, as Stop does.
+// StopAll stops every task, as Stop does, and every job.
 func (r *Runner) StopAll() {
+	r.stopJobs()
 	r.mu.Lock()
 	var rs []*run
 	for _, ru := range r.runs {

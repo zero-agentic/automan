@@ -42,6 +42,9 @@ type Request struct {
 	// Scheduled is set for a task a schedule starts (StartScheduled).
 	// Agents cannot schedule tasks: phone_task_* leave it nil.
 	Scheduled *Scheduled
+	// job is set for a row of a batch job (jobs.go), which only the job runner
+	// starts.
+	job *jobRef
 }
 
 // keepFor is how long the tasks agents handed Automan stay to be asked

@@ -485,9 +485,10 @@ func checkTool(p string) error {
 
 // tools are the tools a task of d has, from those the MCP server offers (in
 // its order): what the patterns pick, less what Automan never grants
-// (forbiddenFor); then remember when the task uses notes and d picked it;
+// (forbiddenFor); then remember when the task uses notes and d picked it, which
+// a row of a batch job never does: nobody goes through 20 rows of suggestions;
 // skill and finish, which every task has, last.
-func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.Tool {
+func (d Definition) tools(server []llm.Tool, sch *Scheduled, job, memory bool) []llm.Tool {
 	names := make([]string, 0, len(server)+1)
 	for _, t := range server {
 		names = append(names, t.Name)
@@ -504,11 +505,11 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.
 	}
 	var out []llm.Tool
 	for _, t := range server {
-		if picked[t.Name] && !forbiddenFor(sch, t.Name) {
+		if picked[t.Name] && !forbiddenFor(sch, job, t.Name) {
 			out = append(out, t)
 		}
 	}
-	if memory && picked[rememberName] {
+	if memory && !job && picked[rememberName] {
 		out = append(out, rememberTool)
 	}
 	return append(out, skillTool, finishFor(sch))

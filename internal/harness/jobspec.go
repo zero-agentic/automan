@@ -108,16 +108,21 @@ func (s JobSpec) Heading() string {
 // Automan, with the job's definition and the limits the job sets over them.
 func (s JobSpec) RowConfig(base Config) Config {
 	base.Agent = s.Agent
-	if s.PerRow.Steps > 0 {
-		base.MaxSteps = s.PerRow.Steps
+	return applyLimits(base, s.PerRow)
+}
+
+// applyLimits is cfg with the limits l sets.
+func applyLimits(cfg Config, l Limits) Config {
+	if l.Steps > 0 {
+		cfg.MaxSteps = l.Steps
 	}
-	if s.PerRow.Minutes > 0 {
-		base.MaxTime = time.Duration(s.PerRow.Minutes) * time.Minute
+	if l.Minutes > 0 {
+		cfg.MaxTime = time.Duration(l.Minutes) * time.Minute
 	}
-	if s.PerRow.Cost > 0 {
-		base.MaxCost = s.PerRow.Cost
+	if l.Cost > 0 {
+		cfg.MaxCost = l.Cost
 	}
-	return base
+	return cfg
 }
 
 // SuggestedTotal is what the form pre-fills as the job's total: the cost

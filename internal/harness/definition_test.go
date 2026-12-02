@@ -436,7 +436,7 @@ func TestDefinitionTools(t *testing.T) {
 	} {
 		// A phone_task_ tool added to the server later is never given either.
 		offered := append(server(t), llm.Tool{Name: "phone_task_later"})
-		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, c.memory))
+		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, false, c.memory))
 		for _, n := range got {
 			if forbidden(n) {
 				t.Errorf("%s: %s offered", c.name, n)
@@ -460,7 +460,7 @@ func TestDefinitionTools(t *testing.T) {
 		}
 	}
 	// remember and skill go just before finish, after the phone's tools.
-	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, true))
+	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, false, true))
 	if n := len(got); got[n-3] != rememberName || got[n-2] != skillName || got[n-1] != finishName {
 		t.Errorf("order %v", got)
 	}

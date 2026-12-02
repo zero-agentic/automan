@@ -69,6 +69,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		if first {
 			cfg = def.apply(cfg)
+			if j := ru.req.job; j != nil {
+				cfg = applyLimits(cfg, j.limits)
+			}
 			ru.mu.Lock()
 			ru.st.Config, ru.st.Priced = cfg, cfg.Priced()
 			ru.mu.Unlock()
@@ -102,6 +105,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			return ru.r.opt.Server.ConnectUnattended(ctx, t, taskID)
 		}
 		return ru.r.opt.Server.ConnectBuiltinTask(ctx, t, taskID)
+	}
+	if j := ru.req.job; j != nil {
+		// A row is the person's own, in a session that carries its job.
+		connect = func(ctx context.Context, t sdk.Transport) error {
+			return ru.r.opt.Server.ConnectJob(ctx, t, j.id, j.row)
+		}
 	}
 	if ru.req.Agent.Name != "" {
 		// An agent's task works as that agent, also when the person
@@ -155,7 +164,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
-		specs := def.tools(offered, specSch, memory)
+		specs := def.tools(offered, specSch, ru.req.job != nil, memory)
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == name })
 		}
@@ -174,7 +183,11 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		ru.mu.Unlock()
 	}
 
-	connectArgs := map[string]any{"device": device, "task": oneLine(task)}
+	title := oneLine(task)
+	if j := ru.req.job; j != nil {
+		title = j.name
+	}
+	connectArgs := map[string]any{"device": device, "task": title}
 	if len(ru.req.Apps) > 0 {
 		connectArgs["apps"] = ru.req.Apps
 	}
@@ -237,7 +250,11 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		waiting := len(ru.later) > 0
 		text := firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
-		if extra := scheduledMessage(sch) + ru.asked; extra != "" {
+		extra := scheduledMessage(sch) + ru.asked
+		if j := ru.req.job; j != nil {
+			extra += j.intro + "\n\n"
+		}
+		if extra != "" {
 			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
 		}
 		text += ru.req.Extra.prompt()

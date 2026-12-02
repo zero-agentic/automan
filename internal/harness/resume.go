@@ -65,7 +65,7 @@ type restored struct {
 // restore holds, for each phone, the task that was cut off on it last: the
 // newest transcript of the phone's that has no end and that the person's own
 // window started (an agent's task is not restored, its agent session is
-// gone). It tells the gateway these tasks were interrupted.
+// gone); nor is a row of a batch job (Header.Job). It tells the gateway these tasks were interrupted.
 func (r *Runner) restore() {
 	if r.opt.TranscriptDir == "" {
 		return
@@ -89,7 +89,7 @@ func (r *Runner) restore() {
 		if def, err := r.opt.Definitions.load(h.Agent); err != nil || def.Kind != KindOperator {
 			continue
 		}
-		if in.Ended || h.By != "" {
+		if in.Ended || h.By != "" || h.Job != "" {
 			continue
 		}
 		r.runs[h.Device] = r.restoredRun(in)

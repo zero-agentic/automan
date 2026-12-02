@@ -163,6 +163,12 @@ type Status struct {
 	// Continue makes it a task the person watches (run.attendLocked).
 	Scheduled *Scheduled
 	Met       *bool
+	// Job and Row are, for a row of a batch job, the job's id and the row's
+	// number from 1, and Name the row's name (JobSpec.NameColumn), which is
+	// what the phone is told the task is. A row cannot be continued.
+	Job  string
+	Row  int
+	Name string
 	// Suggested are the notes the model suggested keeping, which the
 	// person keeps (Runner.Keep) or not (Runner.Drop). They are the whole
 	// task's: a continued task keeps those of its earlier stretches, and

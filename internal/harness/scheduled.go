@@ -119,9 +119,9 @@ func zone(s *Scheduled) *time.Location {
 
 // forbiddenFor reports whether a task's model never gets a tool: what
 // Automan never grants, and for an unattended task, which has nobody to
-// hand the phone to, phone_handoff.
-func forbiddenFor(s *Scheduled, name string) bool {
-	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff"
+// hand the phone to, phone_handoff; and for a row of a batch job, phone_app.
+func forbiddenFor(s *Scheduled, job bool, name string) bool {
+	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff" || job && name == "phone_app"
 }
 
 // attendLocked makes a scheduled task the person continued (Continue) one

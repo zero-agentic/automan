@@ -94,8 +94,7 @@ func TestJobListLeavesWhatIsNotAJob(t *testing.T) {
 
 // The sweep deletes a job, with the files its rows saved on the phones, when
 // every task it ran as is gone from the gateway and it is quiet; it keeps
-// the others: a task that lives, one it cannot ask about, a job that runs or
-// is paused, one just written, and a job with no task for a day.
+// the others: a task that lives, one it cannot ask about, one just written, and a job with no task for a day.
 func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	dir, phones := t.TempDir(), fakePhones{t.TempDir()}
 	s := jobStore{dir}
@@ -123,8 +122,6 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	failedGone := write("j0000000000000002", JobFailed, time.Hour, "t_gone3")
 	alive := write("j0000000000000003", JobDone, time.Hour, "t_gone4", "t_alive")
 	unknown := write("j0000000000000004", JobDone, time.Hour, "t_fail")
-	running := write("j0000000000000005", JobRunning, time.Hour, "t_gone5")
-	paused := write("j0000000000000006", JobPaused, time.Hour, "t_gone6")
 	recent := write("j0000000000000007", JobDone, time.Second, "t_gone7")
 	noTaskYoung := write("j0000000000000008", JobInterrupted, time.Hour)
 	noTaskOld := write("j0000000000000009", JobFailed, 25*time.Hour)
@@ -147,7 +144,7 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 			t.Errorf("%s was kept (file %v, row files %v)", name, has(id), files(id))
 		}
 	}
-	for name, id := range map[string]string{"alive": alive, "unknown": unknown, "running": running, "paused": paused, "recent": recent, "noTaskYoung": noTaskYoung} {
+	for name, id := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "noTaskYoung": noTaskYoung} {
 		if !has(id) {
 			t.Errorf("%s was deleted", name)
 		}
