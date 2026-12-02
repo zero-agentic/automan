@@ -217,8 +217,9 @@ func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, session string,
 
 // startOrch runs the orchestrator, from first, on a goroutine Close waits for.
 func (r *Runner) startOrch(jr *jobRun, o *orchRun, first agent.Message) {
+	ag := o.agent // the job lets go of o.agent when it ends
 	if !r.goTracked(func() {
-		end := o.agent.Run(o.ctx, first)
+		end := ag.Run(o.ctx, first)
 		o.cancel()
 		jr.endOrch(o, end)
 	}) {
