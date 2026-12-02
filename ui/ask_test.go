@@ -38,10 +38,11 @@ type fakePilot struct {
 	skillsDir, defsDir string
 	startErr           error // what StartWith and StartJob answer, when set
 
-	datasets  *dataset.Store
-	templates *harness.Templates
-	keys      *secret.Memory // the keychain of the datasets' secret cells
-	jobs      []fakeJob      // the batch tasks StartJob accepted
+	datasets    *dataset.Store
+	datasetsDir string
+	templates   *harness.Templates
+	keys        *secret.Memory // the keychain of the datasets' secret cells
+	jobs        []fakeJob      // the batch tasks StartJob accepted
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -67,7 +68,7 @@ func newFakePilot(t testing.TB) *fakePilot {
 	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
 		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
 		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),
-		datasets: dataset.Open(filepath.Join(dir, "datasets"), keys), templates: templates, keys: keys}
+		datasets: dataset.Open(filepath.Join(dir, "datasets"), keys), datasetsDir: filepath.Join(dir, "datasets"), templates: templates, keys: keys}
 }
 
 func (f *fakePilot) Memories() *harness.Memories { return f.mem }

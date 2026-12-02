@@ -13441,5 +13441,353 @@
   "datasetsEmpty": "No datasets",
   "@datasetsEmpty": {
     "description": "Datasets: the empty state when the person has no dataset."
+  },
+  "datasetsMeta": "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0 {} one { · # secret} other { · # secret}}",
+  "@datasetsMeta": {
+    "description": "Datasets: the line under a dataset's name in the list, as 20 rows · 4 columns · 2 secret; secrets is how many of its columns are secret, none shows nothing.",
+    "placeholders": {
+      "rows": {
+        "type": "int",
+        "example": "20"
+      },
+      "columns": {
+        "type": "int",
+        "example": "4"
+      },
+      "secrets": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "datasetsPaste": "Paste…",
+  "@datasetsPaste": {
+    "description": "Datasets: the header button that opens the sheet to paste a table in."
+  },
+  "datasetsImport": "Import…",
+  "@datasetsImport": {
+    "description": "Datasets: the header button that chooses a CSV, TSV or JSON file to import."
+  },
+  "datasetsImportTitle": "Import dataset",
+  "@datasetsImportTitle": {
+    "description": "Datasets: the title of the sheet that shows an imported file before it is kept, and of the file chooser."
+  },
+  "datasetsPasteTitle": "Paste dataset",
+  "@datasetsPasteTitle": {
+    "description": "Datasets: the title of the sheet that shows a pasted table before it is kept."
+  },
+  "datasetsPasteLabel": "Pasted table",
+  "@datasetsPasteLabel": {
+    "description": "Datasets: the accessibility label of the field the table is pasted into."
+  },
+  "datasetsPastedName": "Pasted data",
+  "@datasetsPastedName": {
+    "description": "Datasets: the name a pasted table starts with in the import sheet's Name field."
+  },
+  "datasetsChoose": "Choose…",
+  "@datasetsChoose": {
+    "description": "Datasets: the button in the import sheet that chooses another file."
+  },
+  "datasetsLocked": "Locked",
+  "@datasetsLocked": {
+    "description": "Datasets: the chip on a dataset whose secret cells cannot be opened, as the key that sealed them is gone from the keychain."
+  },
+  "datasetsRename": "Rename",
+  "@datasetsRename": {
+    "description": "Datasets: the button that renames the dataset, and the title of its sheet."
+  },
+  "datasetsExport": "Export CSV",
+  "@datasetsExport": {
+    "description": "Datasets: the button that writes the dataset to a CSV file, without its secret columns."
+  },
+  "datasetsExported": "Exported “{file}” to {folder}",
+  "@datasetsExported": {
+    "description": "Datasets: a toast after Export CSV; file is the file's name, folder the name of the folder it went to.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "Accounts.csv"
+      },
+      "folder": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "datasetsAddRow": "Add row",
+  "@datasetsAddRow": {
+    "description": "Datasets: the button that adds an empty row at the end of the grid."
+  },
+  "datasetsAddColumn": "Add column",
+  "@datasetsAddColumn": {
+    "description": "Datasets: the button that adds a column at the end of the grid, and the title of its sheet."
+  },
+  "datasetsReveal": "Reveal",
+  "@datasetsReveal": {
+    "description": "Datasets: the button that shows the secret cells as text after the system's prompt."
+  },
+  "datasetsHide": "Hide",
+  "@datasetsHide": {
+    "description": "Datasets: the button that covers the revealed secret cells again."
+  },
+  "datasetsRowLabel": "Row {number}",
+  "@datasetsRowLabel": {
+    "description": "Datasets: the accessibility name of a row of the grid.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsRowMenu": "Row {number} menu",
+  "@datasetsRowMenu": {
+    "description": "Datasets: the accessibility name of the ⋯ button at the end of a row.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsColumnMenu": "{column} menu",
+  "@datasetsColumnMenu": {
+    "description": "Datasets: the accessibility name of the ⋯ button in a column's header.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Email"
+      }
+    }
+  },
+  "datasetsSecretCell": "{column}, row {row}, secret",
+  "@datasetsSecretCell": {
+    "description": "Datasets: the accessibility name of a secret cell, which opens the field that replaces it.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Password"
+      },
+      "row": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsRenameColumn": "Rename column",
+  "@datasetsRenameColumn": {
+    "description": "Datasets: the item of a column's menu that renames it, and the title of its sheet."
+  },
+  "datasetsColumnName": "Column name",
+  "@datasetsColumnName": {
+    "description": "Datasets: the label of the field that names a column, in the sheets that rename and add one."
+  },
+  "datasetsColumnSecret": "Secret",
+  "@datasetsColumnSecret": {
+    "description": "Datasets: the checked item of a column's menu that makes the column secret or text again."
+  },
+  "datasetsDeleteColumn": "Delete column",
+  "@datasetsDeleteColumn": {
+    "description": "Datasets: the item of a column's menu that deletes it."
+  },
+  "datasetsInsertAbove": "Insert row above",
+  "@datasetsInsertAbove": {
+    "description": "Datasets: the item of a row's menu that puts an empty row above it."
+  },
+  "datasetsInsertBelow": "Insert row below",
+  "@datasetsInsertBelow": {
+    "description": "Datasets: the item of a row's menu that puts an empty row below it."
+  },
+  "datasetsDeleteRow": "Delete row",
+  "@datasetsDeleteRow": {
+    "description": "Datasets: the item of a row's menu that deletes it."
+  },
+  "datasetsSecretTitle": "{column}, row {row}",
+  "@datasetsSecretTitle": {
+    "description": "Datasets: the title of the sheet that replaces a secret cell, with a masked field.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Password"
+      },
+      "row": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsUnlockReason": "open the secret cells of “{name}”",
+  "@datasetsUnlockReason": {
+    "description": "Datasets: what the system's prompt (Touch ID or the password) says Automan is asking for, in 'Automan is trying to …'.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Accounts"
+      }
+    }
+  },
+  "datasetsColumns": "Columns",
+  "@datasetsColumns": {
+    "description": "Datasets: the heading of the import sheet's list of columns."
+  },
+  "datasetsRowsCount": "{count, plural, one {# row} other {# rows}}",
+  "@datasetsRowsCount": {
+    "description": "Datasets: how many rows the import sheet's table has, at the end of the Columns heading.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "datasetsNotImported": "Not imported",
+  "@datasetsNotImported": {
+    "description": "Datasets: the label of a column the import left out, in front of why."
+  },
+  "datasetsLeftSecret": "Looks like a secret",
+  "@datasetsLeftSecret": {
+    "description": "Datasets: why a column was left out of the import: its name says password, token or key and this computer cannot keep secrets."
+  },
+  "datasetsLeftShort": "A value has fewer than {count} characters",
+  "@datasetsLeftShort": {
+    "description": "Datasets: why a column that looks secret was left out of the import: a secret value has at least count characters.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "datasetsKindText": "Text",
+  "@datasetsKindText": {
+    "description": "Datasets: the kind of a column that holds plain text, in the import sheet's choice."
+  },
+  "datasetsKindSecret": "Secret",
+  "@datasetsKindSecret": {
+    "description": "Datasets: the kind of a column that holds secrets, in the import sheet's choice."
+  },
+  "datasetsErrNotFound": "That dataset is gone",
+  "@datasetsErrNotFound": {
+    "description": "Datasets: why an operation failed, in red."
+  },
+  "datasetsErrNameTaken": "Another dataset has that name",
+  "@datasetsErrNameTaken": {
+    "description": "Datasets: why a name was refused, in red."
+  },
+  "datasetsErrFull": "At most {count} datasets",
+  "@datasetsErrFull": {
+    "description": "Datasets: why a new dataset was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "50"
+      }
+    }
+  },
+  "datasetsErrName": "A name has 1 to {count} characters on one line",
+  "@datasetsErrName": {
+    "description": "Datasets: why a dataset's name was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "80"
+      }
+    }
+  },
+  "datasetsErrColumnName": "A column name has 1 to {count} characters on one line, with no braces",
+  "@datasetsErrColumnName": {
+    "description": "Datasets: why a column's name was refused, in red; a name may not hold two braces in a row.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "datasetsErrDuplicateColumn": "Two columns have the same name",
+  "@datasetsErrDuplicateColumn": {
+    "description": "Datasets: why a column's name was refused, in red."
+  },
+  "datasetsErrNoColumns": "A dataset needs a column",
+  "@datasetsErrNoColumns": {
+    "description": "Datasets: why the last column cannot be deleted, in red."
+  },
+  "datasetsErrTooManyColumns": "At most {count} columns",
+  "@datasetsErrTooManyColumns": {
+    "description": "Datasets: why a column was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "datasetsErrTooManyRows": "At most {count} rows",
+  "@datasetsErrTooManyRows": {
+    "description": "Datasets: why a row was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1000"
+      }
+    }
+  },
+  "datasetsErrCell": "A cell has at most {count} characters",
+  "@datasetsErrCell": {
+    "description": "Datasets: why a cell's text was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2000"
+      }
+    }
+  },
+  "datasetsErrSecretShort": "A secret has at least {count} characters",
+  "@datasetsErrSecretShort": {
+    "description": "Datasets: why a secret cell's value was refused, in red.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "datasetsErrNoKeychain": "This computer has no keychain to keep secrets in",
+  "@datasetsErrNoKeychain": {
+    "description": "Datasets: why a column cannot be secret, in red."
+  },
+  "datasetsErrKeyGone": "The key of the secrets is gone from the keychain",
+  "@datasetsErrKeyGone": {
+    "description": "Datasets: why the secret cells cannot be opened, in red."
+  },
+  "datasetsErrBlob": "The secret cells are damaged",
+  "@datasetsErrBlob": {
+    "description": "Datasets: why the secret cells cannot be opened, in red."
+  },
+  "datasetsErrCancelled": "Not confirmed",
+  "@datasetsErrCancelled": {
+    "description": "Datasets: why the secret cells were not opened: the person cancelled the system's prompt."
+  },
+  "datasetsErrBinary": "Not a text file",
+  "@datasetsErrBinary": {
+    "description": "Datasets: why a file could not be imported, in red."
+  },
+  "datasetsErrEmpty": "Nothing to read",
+  "@datasetsErrEmpty": {
+    "description": "Datasets: why a file or text could not be imported, in red."
+  },
+  "datasetsErrFormat": "Not a table",
+  "@datasetsErrFormat": {
+    "description": "Datasets: why a file or text could not be imported, in red."
+  },
+  "datasetsErrTooBig": "The file is over {size} MB",
+  "@datasetsErrTooBig": {
+    "description": "Datasets: why a file could not be imported, in red.",
+    "placeholders": {
+      "size": {
+        "type": "int",
+        "example": "16"
+      }
+    }
   }
 }

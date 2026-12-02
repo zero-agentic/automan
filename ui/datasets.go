@@ -1,15 +1,700 @@
 package ui
 
 import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// datasetsPage is Datasets.
+// Datasets: the tables batch tasks run over, a list beside the grid of the
+// one chosen. A table is imported from a file or pasted, shown before it is
+// kept (datasetsimport.go), and edited in place: a cell, a row, a column, a
+// column's kind, the dataset's name. Every edit is one of dataset.Table's and
+// goes through Store.Save. A secret cell is never drawn as text: it shows
+// dots, is replaced in a masked field, and Reveal shows it after the
+// system's prompt (Store.Unlock).
+
+// datasetsState is the Datasets page.
+type datasetsState struct {
+	list     []dataset.Info
+	problems []dataset.Problem
+	read     time.Time
+	sel      string // the id of the row chosen, or the file of a problem
+
+	// table is the dataset chosen, as it was last read or saved; its cells
+	// are what the grid shows and edits.
+	table  dataset.Table
+	err    string // why it could not be read
+	grid   mg.ListState
+	chosen int // the row chosen in grid, -1 for none
+
+	// secrets are the secret cells of table, open while the person edits or
+	// reveals them: closed when another dataset is chosen, on Hide and
+	// when the page is left.
+	secrets  *dataset.Secrets
+	revealed bool
+	busy     bool // an unlock waits for the person
+
+	del     deleteAsk
+	delID   string // the dataset the question is about
+	name    nameForm
+	secret  secretForm
+	imp     datasetImport
+	picking bool
+}
+
+// nameForm is the sheet that names something: a dataset, a column, a new
+// column. apply gives the name to the table and reports why it cannot.
+type nameForm struct {
+	open  bool
+	title string
+	label string
+	value string
+	err   string
+	gen   int
+	apply func(name string) error
+}
+
+// secretForm is the sheet that replaces a secret cell: a masked field that
+// starts empty, as the old value is never shown in it.
+type secretForm struct {
+	open     bool
+	row, col int
+	value    string
+	err      string
+	gen      int
+}
+
+// datasetRow is a row of the list: a dataset or a file that is not one.
+type datasetRow struct {
+	key     string
+	name    string
+	info    *dataset.Info
+	problem *dataset.Problem
+}
+
+// maxImport is the largest file import reads, in bytes.
+const maxImport = 16 << 20
+
+var errTooBig = errors.New("datasets: file too big")
+
+func (st *datasetsState) reload(store *dataset.Store) {
+	st.list, st.problems = store.List()
+	st.read = time.Now()
+}
+
+func (a *app) readDatasets() {
+	if st := &a.ds; st.read.IsZero() || time.Since(st.read) > skillsRefresh {
+		st.reload(a.opt.Pilot.Datasets())
+	}
+}
+
+func (st *datasetsState) rows() []datasetRow {
+	var rows []datasetRow
+	for i := range st.list {
+		d := &st.list[i]
+		rows = append(rows, datasetRow{key: d.ID, name: d.Name, info: d})
+	}
+	for i := range st.problems {
+		p := &st.problems[i]
+		rows = append(rows, datasetRow{key: "problem:" + p.File, name: p.File, problem: p})
+	}
+	return rows
+}
+
+// meta is "20 rows · 4 columns · 2 secret" under a dataset's name.
+func datasetMeta(columns []dataset.Column, rows int) string {
+	secrets := 0
+	for _, c := range columns {
+		if c.Kind == dataset.KindSecret {
+			secrets++
+		}
+	}
+	return locales.DatasetsMeta(rows, len(columns), secrets)
+}
+
+// closeSecrets zeroes the secret cells that are open, and stops showing them.
+func (st *datasetsState) closeSecrets() {
+	if st.secrets != nil {
+		st.secrets.Close()
+	}
+	st.secrets, st.revealed = nil, false
+}
+
+// choose makes the dataset with that id the one the grid shows.
+func (a *app) chooseDataset(id string) {
+	st := &a.ds
+	st.closeSecrets()
+	st.sel, st.chosen, st.err = id, -1, ""
+	st.table = dataset.Table{}
+	st.grid = mg.ListState{}
+	if t, err := a.opt.Pilot.Datasets().Get(id); err != nil {
+		st.err = datasetError(err)
+	} else {
+		st.table = t
+	}
+}
+
+// datasetsPage is Datasets: the list on the left, the dataset chosen on the
+// right.
 func (a *app) datasetsPage(c *mg.Context) {
-	pageHeader(c, func() { pageTitle(c, locales.SidebarDatasets()) })
-	mg.Column(c).Grow(1).MinHeight(0).Padding(sp6).Children(func() {
-		emptyWell(c, icDatasets, locales.DatasetsEmpty(), nil)
+	p := pal(c)
+	st := &a.ds
+	store := a.opt.Pilot.Datasets()
+	a.readDatasets()
+	c.After(skillsRefresh)
+	rows := st.rows()
+	cur := chosenRow(rows, st.sel, func(r datasetRow) string { return r.key })
+	if cur >= 0 && rows[cur].key != st.sel {
+		a.chooseDataset(rows[cur].key)
+	}
+	if cur < 0 && st.sel != "" {
+		st.closeSecrets()
+		st.sel, st.table = "", dataset.Table{}
+	}
+	pageHeader(c, func() {
+		pageTitle(c, locales.SidebarDatasets())
+		mg.Spacer(c)
+		if button(c, locales.DatasetsPaste(), btnOpt{small: true}).Clicked() {
+			a.pasteDataset()
+		}
+		if button(c, locales.DatasetsImport(), btnOpt{small: true, icon: icImport}).Disabled(st.picking).Clicked() {
+			a.importDataset()
+		}
 	})
+	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
+		mg.Scroll(c.Key("rows")).Width(260).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Padding(sp2, 0).
+			Label(locales.SidebarDatasets()).Children(func() {
+			if len(rows) == 0 {
+				mg.Column(c).Padding(sp4).Children(func() { emptyWell(c, icDatasets, locales.DatasetsEmpty(), nil) })
+			}
+			for i, r := range rows {
+				a.datasetRow(c, r, i == cur, i == len(rows)-1)
+			}
+		})
+		mg.Column(c.Key("detail")).Grow(1).MinWidth(0).Padding(sp5, sp6).Gap(sp3).Children(func() {
+			if cur >= 0 {
+				a.datasetDetail(c, rows[cur])
+			}
+		})
+	})
+	if st.del.answered(c) {
+		if err := store.Delete(st.delID); err != nil {
+			a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+		}
+		st.reload(store)
+		st.sel = ""
+	}
+	a.datasetSheets(c)
+}
+
+// datasetRow is one row of the list.
+func (a *app) datasetRow(c *mg.Context, r datasetRow, on, last bool) {
+	st := &a.ds
+	var words func()
+	if r.info != nil {
+		words = paneWords(c, r.name, datasetMeta(r.info.Columns, r.info.Rows), "", false, false, false)
+	} else {
+		words = paneWords(c, r.name, datasetError(r.problem.Err), "", false, true, false)
+	}
+	if paneRow(c, "ds-"+r.key, on, last, r.name, words, nil) && st.sel != r.key {
+		a.chooseDataset(r.key)
+	}
+}
+
+// datasetDetail is the dataset chosen: its name and what can be done with it,
+// and its grid.
+func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
+	st := &a.ds
+	if r.problem != nil {
+		paneHead(c, r.name, false, nil)
+		redText(c, datasetError(r.problem.Err))
+		return
+	}
+	if st.err != "" {
+		paneHead(c, r.name, false, nil)
+		redText(c, st.err)
+		return
+	}
+	t := st.table
+	keychain := a.opt.Pilot.Datasets().Keychain()
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+		mg.Text(c, t.Name).FontSize(fsTitle2).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
+		if t.Locked {
+			chip(c, locales.DatasetsLocked(), icLock, false)
+		}
+		mg.Spacer(c)
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
+			if button(c, locales.DatasetsRename(), btnOpt{small: true}).Clicked() {
+				a.renameDataset()
+			}
+			if button(c, locales.DatasetsExport(), btnOpt{small: true, icon: icExport}).Clicked() {
+				a.exportDataset()
+			}
+			if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
+				st.del.ask(t.Name)
+				st.delID = t.ID
+			}
+		})
+	})
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+		if button(c, locales.DatasetsAddRow(), btnOpt{small: true, icon: icPlus}).Clicked() {
+			a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.InsertRow(len(t.Cells)) }, nil)
+		}
+		if button(c, locales.DatasetsAddColumn(), btnOpt{small: true, icon: icPlus}).Clicked() {
+			a.addColumn()
+		}
+		mg.Spacer(c)
+		if hasSecretColumn(t) {
+			label, ic := locales.DatasetsReveal(), icEye
+			if st.revealed {
+				label, ic = locales.DatasetsHide(), icEyeOff
+			}
+			if button(c, label, btnOpt{small: true, icon: ic}).Disabled(st.busy || t.Locked || !keychain).Clicked() {
+				a.revealDataset()
+			}
+		}
+	})
+	a.datasetGrid(c, t)
+}
+
+func hasSecretColumn(t dataset.Table) bool {
+	for _, col := range t.Columns {
+		if col.Kind == dataset.KindSecret {
+			return true
+		}
+	}
+	return false
+}
+
+// datasetGrid is the table: a row number, a column for each of the
+// dataset's, and the row's menu.
+func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
+	p := pal(c)
+	st := &a.ds
+	cols := make([]mg.TableColumn, 0, len(t.Columns)+2)
+	cols = append(cols, mg.TableColumn{Title: "#", ID: "#", Width: 52, Fixed: true, RowHeader: true, Align: mg.End})
+	for i, col := range t.Columns {
+		cols = append(cols, mg.TableColumn{Title: col.Name, ID: fmt.Sprintf("%d:%s", i, col.Name), MinWidth: 120})
+	}
+	cols = append(cols, mg.TableColumn{Title: "", ID: "menu", Width: 44, Fixed: true})
+	st.grid.Selected = &st.chosen
+	st.grid.CellSelect = true
+	st.grid.CellsStyle = mg.CellsStyle{Cell: p.sel, CellText: p.ink, Row: p.bg3}
+	st.grid.Label = func(row int) string { return locales.DatasetsRowLabel(row + 1) }
+	st.grid.HeaderCell = func(cell mg.Element, col int) { a.columnHeader(c, t, col-1) }
+	st.grid.CellMenu = func(m *mg.Menu, row, col int) { a.rowMenu(m, t, row) }
+	card := mg.Column(c.Key("grid")).Grow(1).MinHeight(0).Radius(rCard).Border(1, p.line).Background(p.bg).Clip()
+	card.Children(func() {
+		mg.Table(c, &st.grid, cols, len(t.Cells), func(row, col int) {
+			switch {
+			case col == 0:
+				mg.Text(c, fmt.Sprint(row+1)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+			case col > len(t.Columns):
+				more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsRowMenu(row + 1)}).Width(28).Padding(0)
+				more.PopoverMenuButton(func(m *mg.Menu) { a.rowMenu(m, t, row) })
+			case t.Columns[col-1].Kind == dataset.KindSecret:
+				a.secretCell(c, t, row, col-1)
+			default:
+				if mg.EditableText(c, &t.Cells[row][col-1]).FontSize(fsBody).Grow(1).MinHeight(22).Changed() {
+					text := t.Cells[row][col-1]
+					a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetCell(row, col-1, text) }, nil)
+				}
+			}
+		}).Grow(1).Label(t.Name)
+	})
+}
+
+// columnHeader is what a column's header holds after its name: a lock on a
+// secret column, and its menu.
+func (a *app) columnHeader(c *mg.Context, t dataset.Table, col int) {
+	p := pal(c)
+	if col < 0 || col >= len(t.Columns) {
+		return
+	}
+	name := t.Columns[col].Name
+	mg.Spacer(c)
+	if t.Columns[col].Kind == dataset.KindSecret {
+		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
+	}
+	more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsColumnMenu(name)}).Width(24).Height(22).Padding(0)
+	more.PopoverMenuButton(func(m *mg.Menu) { a.columnMenu(m, t, col) })
+}
+
+// columnMenu is a column's menu: rename it, make it secret or text, put a
+// column beside it, delete it.
+func (a *app) columnMenu(m *mg.Menu, t dataset.Table, col int) {
+	secretNow := t.Columns[col].Kind == dataset.KindSecret
+	if m.Item(locales.DatasetsRenameColumn()).Chosen() {
+		a.renameColumn(col)
+	}
+	kind := m.Item(locales.DatasetsColumnSecret()).Checked(secretNow).Disabled(!a.opt.Pilot.Datasets().Keychain() && !secretNow)
+	if kind.Chosen() {
+		to := dataset.KindSecret
+		if secretNow {
+			to = dataset.KindText
+		}
+		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetKind(col, to) }, nil)
+	}
+	m.Separator()
+	if m.Item(locales.DatasetsDeleteColumn()).Danger().Disabled(len(t.Columns) == 1).Chosen() {
+		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.DeleteColumn(col) }, nil)
+	}
+}
+
+// rowMenu is a row's menu: put a row above or below it, delete it.
+func (a *app) rowMenu(m *mg.Menu, t dataset.Table, row int) {
+	if m.Item(locales.DatasetsInsertAbove()).Chosen() {
+		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.InsertRow(row) }, nil)
+	}
+	if m.Item(locales.DatasetsInsertBelow()).Chosen() {
+		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.InsertRow(row + 1) }, nil)
+	}
+	m.Separator()
+	if m.Item(locales.DatasetsDeleteRow()).Danger().Chosen() {
+		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.DeleteRow(row) }, nil)
+	}
+}
+
+// secretCell is a secret cell: dots when it has a value, a click to replace
+// it, and its text while the dataset is revealed.
+func (a *app) secretCell(c *mg.Context, t dataset.Table, row, col int) {
+	p := pal(c)
+	st := &a.ds
+	text := t.Cells[row][col]
+	if st.revealed && st.secrets != nil {
+		if v, ok := st.secrets.Value(row+1, t.Columns[col].Name); ok {
+			v.Open(func(plain string) error { text = plain; return nil })
+		}
+	}
+	b := mg.ButtonBase(c.Key(fmt.Sprintf("secret-%d-%d", row, col))).Grow(1).MinHeight(22).Justify(mg.Start).AlignItems(mg.Center).
+		Label(locales.DatasetsSecretCell(t.Columns[col].Name, row+1))
+	if b.Clicked() {
+		a.setSecret(row, col)
+	}
+	b.Children(func() {
+		line := mg.Text(c, text).FontSize(fsBody).SingleLine().TextColor(p.ink3)
+		if st.revealed {
+			line.Font("monospace").TextColor(p.ink)
+		}
+	})
+}
+
+// --- editing ---
+
+// editDataset applies op to the dataset chosen and keeps the result: Save,
+// then the grid shows it. A table whose secret cells are sealed is opened
+// first when op needs them, which asks the person. done, when given, hears
+// how it went, on the main thread; without it a failure shows in a toast.
+func (a *app) editDataset(op func(dataset.Table) (dataset.Table, error), done func(error)) {
+	st := &a.ds
+	t, err := op(st.table)
+	if errors.Is(err, dataset.ErrLocked) && !st.busy {
+		a.openSecrets(func(err error) {
+			if err != nil {
+				a.editFailed(err, done)
+				return
+			}
+			a.editDataset(op, done)
+		})
+		return
+	}
+	if err == nil {
+		var info dataset.Info
+		if info, err = a.opt.Pilot.Datasets().Save(t); err == nil {
+			t.Info = info
+			st.table = t
+			st.reload(a.opt.Pilot.Datasets())
+		}
+	}
+	if err != nil {
+		a.editFailed(err, done)
+		return
+	}
+	if done != nil {
+		done(nil)
+	}
+}
+
+// editFailed shows why an edit failed and puts the grid back as it is kept.
+func (a *app) editFailed(err error, done func(error)) {
+	a.rereadDataset()
+	if done != nil {
+		done(err)
+		return
+	}
+	a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+}
+
+// rereadDataset reads the dataset chosen again, after an edit the grid
+// showed and the store refused.
+func (a *app) rereadDataset() {
+	st := &a.ds
+	t, err := a.opt.Pilot.Datasets().Get(st.sel)
+	if err != nil {
+		st.err = datasetError(err)
+		return
+	}
+	if st.secrets != nil {
+		if withSecrets, err := t.WithSecrets(st.secrets); err == nil {
+			t = withSecrets
+		}
+	}
+	st.table = t
+}
+
+// openSecrets asks the person to open the secret cells of the dataset chosen
+// (the system's prompt, off the main thread) and calls then with how it went.
+func (a *app) openSecrets(then func(error)) {
+	st := &a.ds
+	if st.secrets != nil {
+		then(nil)
+		return
+	}
+	st.busy = true
+	store, id, name := a.opt.Pilot.Datasets(), st.table.ID, st.table.Name
+	go func() {
+		x, err := store.Unlock(a.ctx, id, locales.DatasetsUnlockReason(name))
+		a.post(func() {
+			st.busy = false
+			if err == nil && st.table.ID != id {
+				x.Close() // another dataset was chosen meanwhile
+				return
+			}
+			if err == nil {
+				var t dataset.Table
+				if t, err = st.table.WithSecrets(x); err == nil {
+					st.secrets, st.table = x, t
+				} else {
+					x.Close()
+				}
+			}
+			then(err)
+		})
+	}()
+}
+
+// revealDataset shows the secret cells as text, after the prompt, or hides
+// them again.
+func (a *app) revealDataset() {
+	st := &a.ds
+	if st.revealed {
+		st.closeSecrets()
+		a.rereadDataset()
+		return
+	}
+	a.openSecrets(func(err error) {
+		if err != nil {
+			a.toasts = append(a.toasts, locales.SettingsErrChange(datasetError(err)))
+			return
+		}
+		st.revealed = true
+	})
+}
+
+// renameDataset opens the sheet that renames the dataset.
+func (a *app) renameDataset() {
+	st := &a.ds
+	st.name = nameForm{open: true, title: locales.DatasetsRename(), label: locales.SettingsName(), value: st.table.Name, gen: st.name.gen + 1,
+		apply: func(name string) error {
+			return a.applyEdit(func(t dataset.Table) (dataset.Table, error) { return t.Rename(name) })
+		}}
+}
+
+// renameColumn opens the sheet that renames column col.
+func (a *app) renameColumn(col int) {
+	st := &a.ds
+	st.name = nameForm{open: true, title: locales.DatasetsRenameColumn(), label: locales.DatasetsColumnName(), value: st.table.Columns[col].Name, gen: st.name.gen + 1,
+		apply: func(name string) error {
+			return a.applyEdit(func(t dataset.Table) (dataset.Table, error) { return t.RenameColumn(col, name) })
+		}}
+}
+
+// addColumn opens the sheet that names a new column, put at the end.
+func (a *app) addColumn() {
+	st := &a.ds
+	st.name = nameForm{open: true, title: locales.DatasetsAddColumn(), label: locales.DatasetsColumnName(), gen: st.name.gen + 1,
+		apply: func(name string) error {
+			return a.applyEdit(func(t dataset.Table) (dataset.Table, error) { return t.InsertColumn(len(t.Columns), name) })
+		}}
+}
+
+// applyEdit is an edit a sheet makes: it reports why it failed at once, for
+// the sheet to show, which an edit that waits for the prompt cannot.
+func (a *app) applyEdit(op func(dataset.Table) (dataset.Table, error)) error {
+	var result error
+	a.editDataset(op, func(err error) { result = err })
+	return result
+}
+
+// setSecret opens the sheet that replaces the secret cell at row and col.
+func (a *app) setSecret(row, col int) {
+	f := &a.ds.secret
+	*f = secretForm{open: true, row: row, col: col, gen: f.gen + 1}
+}
+
+// exportDataset writes the dataset as CSV, without its secret columns, into
+// the folder exports go to.
+func (a *app) exportDataset() {
+	t := a.ds.table
+	data := t.CSV()
+	go func() {
+		base, err := a.exportTo()
+		var path string
+		if err == nil {
+			path = filepath.Join(base, freeFile(base, fileName(t.Name), ".csv"))
+			err = os.WriteFile(path, data, 0o600)
+		}
+		a.post(func() {
+			if err != nil {
+				a.toasts = append(a.toasts, locales.ExportFailed(err.Error()))
+				return
+			}
+			a.toasts = append(a.toasts, locales.DatasetsExported(filepath.Base(path), filepath.Base(base)))
+			if a.reveal != nil {
+				a.reveal(path)
+			}
+		})
+	}()
+}
+
+// freeFile is a name for a file in dir that does not exist yet: stem and
+// ext, or stem with a number.
+func freeFile(dir, stem, ext string) string {
+	name := stem + ext
+	for i := 2; i < 100; i++ {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			return name
+		}
+		name = fmt.Sprintf("%s %d%s", stem, i, ext)
+	}
+	return name
+}
+
+// --- sheets ---
+
+// datasetSheets shows the page's sheets: the name form, the secret cell's
+// field and the import.
+func (a *app) datasetSheets(c *mg.Context) {
+	st := &a.ds
+	if f := &st.name; f.open {
+		key := fmt.Sprintf("ds-name-%d", f.gen)
+		sheet(c.Key("ds-name"), &f.open, func() {
+			mg.Text(c, f.title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
+			mg.Column(c).Width(420).Children(func() {
+				field(c, f.label, func() {
+					in := mg.TextInput(c.Key(key), &f.value).Label(f.label).AutoFocus()
+					if in.Submitted() {
+						a.saveName()
+					}
+				})
+			})
+			redText(c, f.err)
+			if sheetActions(c, &f.open, locales.SettingsSave(), false) {
+				a.saveName()
+			}
+		})
+	}
+	if f := &st.secret; !f.open {
+		f.value = "" // a value typed and not kept does not stay
+	} else if f.col >= len(st.table.Columns) {
+		f.open = false
+	} else {
+		name := st.table.Columns[f.col].Name
+		key := fmt.Sprintf("ds-secret-%d", f.gen)
+		sheet(c.Key("ds-secret"), &f.open, func() {
+			mg.Text(c, locales.DatasetsSecretTitle(name, f.row+1)).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
+			mg.Column(c).Width(420).Children(func() {
+				field(c, name, func() {
+					in := mg.TextInput(c.Key(key), &f.value).Label(name).Password().AutoFocus()
+					if in.Submitted() {
+						a.saveSecret()
+					}
+				})
+			})
+			redText(c, f.err)
+			if sheetActions(c, &f.open, locales.SettingsSave(), st.busy) {
+				a.saveSecret()
+			}
+		})
+	}
+	a.datasetImportSheet(c)
+}
+
+// saveName gives the name the form holds to what it names.
+func (a *app) saveName() {
+	f := &a.ds.name
+	if err := f.apply(f.value); err != nil {
+		f.err = datasetError(err)
+		return
+	}
+	f.open = false
+}
+
+// saveSecret replaces the secret cell the form names; the sheet closes when
+// the edit is kept, which may wait for the prompt.
+func (a *app) saveSecret() {
+	st := &a.ds
+	f := &st.secret
+	row, col, value := f.row, f.col, f.value
+	a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetSecret(row, col, value) }, func(err error) {
+		if err != nil {
+			f.err = datasetError(err)
+			return
+		}
+		f.open, f.value = false, ""
+	})
+}
+
+// datasetError says why a dataset operation failed, in the app's words.
+func datasetError(err error) string {
+	switch {
+	case errors.Is(err, dataset.ErrNotFound):
+		return locales.DatasetsErrNotFound()
+	case errors.Is(err, dataset.ErrNameTaken):
+		return locales.DatasetsErrNameTaken()
+	case errors.Is(err, dataset.ErrFull):
+		return locales.DatasetsErrFull(dataset.MaxDatasets)
+	case errors.Is(err, dataset.ErrName):
+		return locales.DatasetsErrName(dataset.MaxName)
+	case errors.Is(err, dataset.ErrColumnName):
+		return locales.DatasetsErrColumnName(dataset.MaxColumnName)
+	case errors.Is(err, dataset.ErrDuplicateColumn):
+		return locales.DatasetsErrDuplicateColumn()
+	case errors.Is(err, dataset.ErrNoColumns):
+		return locales.DatasetsErrNoColumns()
+	case errors.Is(err, dataset.ErrTooManyColumns):
+		return locales.DatasetsErrTooManyColumns(dataset.MaxColumns)
+	case errors.Is(err, dataset.ErrTooManyRows):
+		return locales.DatasetsErrTooManyRows(dataset.MaxRows)
+	case errors.Is(err, dataset.ErrCell):
+		return locales.DatasetsErrCell(dataset.MaxCell)
+	case errors.Is(err, dataset.ErrSecretShort):
+		return locales.DatasetsErrSecretShort(dataset.MinSecret)
+	case errors.Is(err, dataset.ErrNoKeychain):
+		return locales.DatasetsErrNoKeychain()
+	case errors.Is(err, dataset.ErrKeyGone):
+		return locales.DatasetsErrKeyGone()
+	case errors.Is(err, dataset.ErrBlob):
+		return locales.DatasetsErrBlob()
+	case errors.Is(err, secret.ErrCancelled):
+		return locales.DatasetsErrCancelled()
+	case errors.Is(err, dataset.ErrBinary):
+		return locales.DatasetsErrBinary()
+	case errors.Is(err, dataset.ErrEmpty):
+		return locales.DatasetsErrEmpty()
+	case errors.Is(err, dataset.ErrFormat):
+		return locales.DatasetsErrFormat()
+	case errors.Is(err, errTooBig):
+		return locales.DatasetsErrTooBig(maxImport >> 20)
+	}
+	return err.Error()
 }

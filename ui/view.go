@@ -67,6 +67,9 @@ func (a *app) view(c *mg.Context) {
 	if (a.page != pageAddPhone || a.add.step != "qr" || a.add.pair.form) && a.add.pair.cancel != nil {
 		a.stopPairing()
 	}
+	if a.page != pageDatasets {
+		a.ds.closeSecrets()
+	}
 	if a.page != pageActivity && a.rec.pl != nil {
 		a.closeRecording()
 	}

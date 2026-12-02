@@ -456,6 +456,7 @@ type app struct {
 	mediaSweep bool                   // a sweepMedia is due (mediaKeep)
 	previews   map[string]bool        // steps whose screenshot shows in a task card
 	agents     agentsState
+	ds         datasetsState     // Datasets
 	always     alwaysState       // Settings › Safety › Always allowed
 	apps       appsState         // Settings › Safety › Add app's apps on the phones
 	rules      rulesState        // Settings › Safety › Rules

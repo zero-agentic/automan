@@ -36906,3 +36906,833 @@ func DatasetsEmpty() string { return In(i18n.Locale()).DatasetsEmpty() }
 func (msgs Messages) DatasetsEmpty() string {
 	return Catalog.Format(msgs.locale, "datasetsEmpty", nil)
 }
+
+// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0…"
+// in the language the app shows.
+//
+// Datasets: the line under a dataset's name in the list, as 20 rows · 4
+// columns · 2 secret; secrets is how many of its columns are secret, none
+// shows nothing.
+func DatasetsMeta(rows int, columns int, secrets int) string {
+	return In(i18n.Locale()).DatasetsMeta(rows, columns, secrets)
+}
+
+// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0…"
+// in the language of msgs.
+//
+// Datasets: the line under a dataset's name in the list, as 20 rows · 4
+// columns · 2 secret; secrets is how many of its columns are secret, none
+// shows nothing.
+func (msgs Messages) DatasetsMeta(rows int, columns int, secrets int) string {
+	return Catalog.Format(msgs.locale, "datasetsMeta", map[string]any{"rows": rows, "columns": columns, "secrets": secrets})
+}
+
+// DatasetsPaste says "Paste…"
+// in the language the app shows.
+//
+// Datasets: the header button that opens the sheet to paste a table in.
+func DatasetsPaste() string { return In(i18n.Locale()).DatasetsPaste() }
+
+// DatasetsPaste says "Paste…"
+// in the language of msgs.
+//
+// Datasets: the header button that opens the sheet to paste a table in.
+func (msgs Messages) DatasetsPaste() string {
+	return Catalog.Format(msgs.locale, "datasetsPaste", nil)
+}
+
+// DatasetsImport says "Import…"
+// in the language the app shows.
+//
+// Datasets: the header button that chooses a CSV, TSV or JSON file to
+// import.
+func DatasetsImport() string { return In(i18n.Locale()).DatasetsImport() }
+
+// DatasetsImport says "Import…"
+// in the language of msgs.
+//
+// Datasets: the header button that chooses a CSV, TSV or JSON file to
+// import.
+func (msgs Messages) DatasetsImport() string {
+	return Catalog.Format(msgs.locale, "datasetsImport", nil)
+}
+
+// DatasetsImportTitle says "Import dataset"
+// in the language the app shows.
+//
+// Datasets: the title of the sheet that shows an imported file before it is
+// kept, and of the file chooser.
+func DatasetsImportTitle() string { return In(i18n.Locale()).DatasetsImportTitle() }
+
+// DatasetsImportTitle says "Import dataset"
+// in the language of msgs.
+//
+// Datasets: the title of the sheet that shows an imported file before it is
+// kept, and of the file chooser.
+func (msgs Messages) DatasetsImportTitle() string {
+	return Catalog.Format(msgs.locale, "datasetsImportTitle", nil)
+}
+
+// DatasetsPasteTitle says "Paste dataset"
+// in the language the app shows.
+//
+// Datasets: the title of the sheet that shows a pasted table before it is
+// kept.
+func DatasetsPasteTitle() string { return In(i18n.Locale()).DatasetsPasteTitle() }
+
+// DatasetsPasteTitle says "Paste dataset"
+// in the language of msgs.
+//
+// Datasets: the title of the sheet that shows a pasted table before it is
+// kept.
+func (msgs Messages) DatasetsPasteTitle() string {
+	return Catalog.Format(msgs.locale, "datasetsPasteTitle", nil)
+}
+
+// DatasetsPasteLabel says "Pasted table"
+// in the language the app shows.
+//
+// Datasets: the accessibility label of the field the table is pasted into.
+func DatasetsPasteLabel() string { return In(i18n.Locale()).DatasetsPasteLabel() }
+
+// DatasetsPasteLabel says "Pasted table"
+// in the language of msgs.
+//
+// Datasets: the accessibility label of the field the table is pasted into.
+func (msgs Messages) DatasetsPasteLabel() string {
+	return Catalog.Format(msgs.locale, "datasetsPasteLabel", nil)
+}
+
+// DatasetsPastedName says "Pasted data"
+// in the language the app shows.
+//
+// Datasets: the name a pasted table starts with in the import sheet's Name
+// field.
+func DatasetsPastedName() string { return In(i18n.Locale()).DatasetsPastedName() }
+
+// DatasetsPastedName says "Pasted data"
+// in the language of msgs.
+//
+// Datasets: the name a pasted table starts with in the import sheet's Name
+// field.
+func (msgs Messages) DatasetsPastedName() string {
+	return Catalog.Format(msgs.locale, "datasetsPastedName", nil)
+}
+
+// DatasetsChoose says "Choose…"
+// in the language the app shows.
+//
+// Datasets: the button in the import sheet that chooses another file.
+func DatasetsChoose() string { return In(i18n.Locale()).DatasetsChoose() }
+
+// DatasetsChoose says "Choose…"
+// in the language of msgs.
+//
+// Datasets: the button in the import sheet that chooses another file.
+func (msgs Messages) DatasetsChoose() string {
+	return Catalog.Format(msgs.locale, "datasetsChoose", nil)
+}
+
+// DatasetsLocked says "Locked"
+// in the language the app shows.
+//
+// Datasets: the chip on a dataset whose secret cells cannot be opened, as
+// the key that sealed them is gone from the keychain.
+func DatasetsLocked() string { return In(i18n.Locale()).DatasetsLocked() }
+
+// DatasetsLocked says "Locked"
+// in the language of msgs.
+//
+// Datasets: the chip on a dataset whose secret cells cannot be opened, as
+// the key that sealed them is gone from the keychain.
+func (msgs Messages) DatasetsLocked() string {
+	return Catalog.Format(msgs.locale, "datasetsLocked", nil)
+}
+
+// DatasetsRename says "Rename"
+// in the language the app shows.
+//
+// Datasets: the button that renames the dataset, and the title of its
+// sheet.
+func DatasetsRename() string { return In(i18n.Locale()).DatasetsRename() }
+
+// DatasetsRename says "Rename"
+// in the language of msgs.
+//
+// Datasets: the button that renames the dataset, and the title of its
+// sheet.
+func (msgs Messages) DatasetsRename() string {
+	return Catalog.Format(msgs.locale, "datasetsRename", nil)
+}
+
+// DatasetsExport says "Export CSV"
+// in the language the app shows.
+//
+// Datasets: the button that writes the dataset to a CSV file, without its
+// secret columns.
+func DatasetsExport() string { return In(i18n.Locale()).DatasetsExport() }
+
+// DatasetsExport says "Export CSV"
+// in the language of msgs.
+//
+// Datasets: the button that writes the dataset to a CSV file, without its
+// secret columns.
+func (msgs Messages) DatasetsExport() string {
+	return Catalog.Format(msgs.locale, "datasetsExport", nil)
+}
+
+// DatasetsExported says "Exported “{file}” to {folder}"
+// in the language the app shows.
+//
+// Datasets: a toast after Export CSV; file is the file's name, folder the
+// name of the folder it went to.
+func DatasetsExported(file string, folder string) string {
+	return In(i18n.Locale()).DatasetsExported(file, folder)
+}
+
+// DatasetsExported says "Exported “{file}” to {folder}"
+// in the language of msgs.
+//
+// Datasets: a toast after Export CSV; file is the file's name, folder the
+// name of the folder it went to.
+func (msgs Messages) DatasetsExported(file string, folder string) string {
+	return Catalog.Format(msgs.locale, "datasetsExported", map[string]any{"file": file, "folder": folder})
+}
+
+// DatasetsAddRow says "Add row"
+// in the language the app shows.
+//
+// Datasets: the button that adds an empty row at the end of the grid.
+func DatasetsAddRow() string { return In(i18n.Locale()).DatasetsAddRow() }
+
+// DatasetsAddRow says "Add row"
+// in the language of msgs.
+//
+// Datasets: the button that adds an empty row at the end of the grid.
+func (msgs Messages) DatasetsAddRow() string {
+	return Catalog.Format(msgs.locale, "datasetsAddRow", nil)
+}
+
+// DatasetsAddColumn says "Add column"
+// in the language the app shows.
+//
+// Datasets: the button that adds a column at the end of the grid, and the
+// title of its sheet.
+func DatasetsAddColumn() string { return In(i18n.Locale()).DatasetsAddColumn() }
+
+// DatasetsAddColumn says "Add column"
+// in the language of msgs.
+//
+// Datasets: the button that adds a column at the end of the grid, and the
+// title of its sheet.
+func (msgs Messages) DatasetsAddColumn() string {
+	return Catalog.Format(msgs.locale, "datasetsAddColumn", nil)
+}
+
+// DatasetsReveal says "Reveal"
+// in the language the app shows.
+//
+// Datasets: the button that shows the secret cells as text after the
+// system's prompt.
+func DatasetsReveal() string { return In(i18n.Locale()).DatasetsReveal() }
+
+// DatasetsReveal says "Reveal"
+// in the language of msgs.
+//
+// Datasets: the button that shows the secret cells as text after the
+// system's prompt.
+func (msgs Messages) DatasetsReveal() string {
+	return Catalog.Format(msgs.locale, "datasetsReveal", nil)
+}
+
+// DatasetsHide says "Hide"
+// in the language the app shows.
+//
+// Datasets: the button that covers the revealed secret cells again.
+func DatasetsHide() string { return In(i18n.Locale()).DatasetsHide() }
+
+// DatasetsHide says "Hide"
+// in the language of msgs.
+//
+// Datasets: the button that covers the revealed secret cells again.
+func (msgs Messages) DatasetsHide() string {
+	return Catalog.Format(msgs.locale, "datasetsHide", nil)
+}
+
+// DatasetsRowLabel says "Row {number}"
+// in the language the app shows.
+//
+// Datasets: the accessibility name of a row of the grid.
+func DatasetsRowLabel(number int) string { return In(i18n.Locale()).DatasetsRowLabel(number) }
+
+// DatasetsRowLabel says "Row {number}"
+// in the language of msgs.
+//
+// Datasets: the accessibility name of a row of the grid.
+func (msgs Messages) DatasetsRowLabel(number int) string {
+	return Catalog.Format(msgs.locale, "datasetsRowLabel", map[string]any{"number": number})
+}
+
+// DatasetsRowMenu says "Row {number} menu"
+// in the language the app shows.
+//
+// Datasets: the accessibility name of the ⋯ button at the end of a row.
+func DatasetsRowMenu(number int) string { return In(i18n.Locale()).DatasetsRowMenu(number) }
+
+// DatasetsRowMenu says "Row {number} menu"
+// in the language of msgs.
+//
+// Datasets: the accessibility name of the ⋯ button at the end of a row.
+func (msgs Messages) DatasetsRowMenu(number int) string {
+	return Catalog.Format(msgs.locale, "datasetsRowMenu", map[string]any{"number": number})
+}
+
+// DatasetsColumnMenu says "{column} menu"
+// in the language the app shows.
+//
+// Datasets: the accessibility name of the ⋯ button in a column's header.
+func DatasetsColumnMenu(column string) string { return In(i18n.Locale()).DatasetsColumnMenu(column) }
+
+// DatasetsColumnMenu says "{column} menu"
+// in the language of msgs.
+//
+// Datasets: the accessibility name of the ⋯ button in a column's header.
+func (msgs Messages) DatasetsColumnMenu(column string) string {
+	return Catalog.Format(msgs.locale, "datasetsColumnMenu", map[string]any{"column": column})
+}
+
+// DatasetsSecretCell says "{column}, row {row}, secret"
+// in the language the app shows.
+//
+// Datasets: the accessibility name of a secret cell, which opens the field
+// that replaces it.
+func DatasetsSecretCell(column string, row int) string {
+	return In(i18n.Locale()).DatasetsSecretCell(column, row)
+}
+
+// DatasetsSecretCell says "{column}, row {row}, secret"
+// in the language of msgs.
+//
+// Datasets: the accessibility name of a secret cell, which opens the field
+// that replaces it.
+func (msgs Messages) DatasetsSecretCell(column string, row int) string {
+	return Catalog.Format(msgs.locale, "datasetsSecretCell", map[string]any{"column": column, "row": row})
+}
+
+// DatasetsRenameColumn says "Rename column"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that renames it, and the title of
+// its sheet.
+func DatasetsRenameColumn() string { return In(i18n.Locale()).DatasetsRenameColumn() }
+
+// DatasetsRenameColumn says "Rename column"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that renames it, and the title of
+// its sheet.
+func (msgs Messages) DatasetsRenameColumn() string {
+	return Catalog.Format(msgs.locale, "datasetsRenameColumn", nil)
+}
+
+// DatasetsColumnName says "Column name"
+// in the language the app shows.
+//
+// Datasets: the label of the field that names a column, in the sheets that
+// rename and add one.
+func DatasetsColumnName() string { return In(i18n.Locale()).DatasetsColumnName() }
+
+// DatasetsColumnName says "Column name"
+// in the language of msgs.
+//
+// Datasets: the label of the field that names a column, in the sheets that
+// rename and add one.
+func (msgs Messages) DatasetsColumnName() string {
+	return Catalog.Format(msgs.locale, "datasetsColumnName", nil)
+}
+
+// DatasetsColumnSecret says "Secret"
+// in the language the app shows.
+//
+// Datasets: the checked item of a column's menu that makes the column
+// secret or text again.
+func DatasetsColumnSecret() string { return In(i18n.Locale()).DatasetsColumnSecret() }
+
+// DatasetsColumnSecret says "Secret"
+// in the language of msgs.
+//
+// Datasets: the checked item of a column's menu that makes the column
+// secret or text again.
+func (msgs Messages) DatasetsColumnSecret() string {
+	return Catalog.Format(msgs.locale, "datasetsColumnSecret", nil)
+}
+
+// DatasetsDeleteColumn says "Delete column"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that deletes it.
+func DatasetsDeleteColumn() string { return In(i18n.Locale()).DatasetsDeleteColumn() }
+
+// DatasetsDeleteColumn says "Delete column"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that deletes it.
+func (msgs Messages) DatasetsDeleteColumn() string {
+	return Catalog.Format(msgs.locale, "datasetsDeleteColumn", nil)
+}
+
+// DatasetsInsertAbove says "Insert row above"
+// in the language the app shows.
+//
+// Datasets: the item of a row's menu that puts an empty row above it.
+func DatasetsInsertAbove() string { return In(i18n.Locale()).DatasetsInsertAbove() }
+
+// DatasetsInsertAbove says "Insert row above"
+// in the language of msgs.
+//
+// Datasets: the item of a row's menu that puts an empty row above it.
+func (msgs Messages) DatasetsInsertAbove() string {
+	return Catalog.Format(msgs.locale, "datasetsInsertAbove", nil)
+}
+
+// DatasetsInsertBelow says "Insert row below"
+// in the language the app shows.
+//
+// Datasets: the item of a row's menu that puts an empty row below it.
+func DatasetsInsertBelow() string { return In(i18n.Locale()).DatasetsInsertBelow() }
+
+// DatasetsInsertBelow says "Insert row below"
+// in the language of msgs.
+//
+// Datasets: the item of a row's menu that puts an empty row below it.
+func (msgs Messages) DatasetsInsertBelow() string {
+	return Catalog.Format(msgs.locale, "datasetsInsertBelow", nil)
+}
+
+// DatasetsDeleteRow says "Delete row"
+// in the language the app shows.
+//
+// Datasets: the item of a row's menu that deletes it.
+func DatasetsDeleteRow() string { return In(i18n.Locale()).DatasetsDeleteRow() }
+
+// DatasetsDeleteRow says "Delete row"
+// in the language of msgs.
+//
+// Datasets: the item of a row's menu that deletes it.
+func (msgs Messages) DatasetsDeleteRow() string {
+	return Catalog.Format(msgs.locale, "datasetsDeleteRow", nil)
+}
+
+// DatasetsSecretTitle says "{column}, row {row}"
+// in the language the app shows.
+//
+// Datasets: the title of the sheet that replaces a secret cell, with a
+// masked field.
+func DatasetsSecretTitle(column string, row int) string {
+	return In(i18n.Locale()).DatasetsSecretTitle(column, row)
+}
+
+// DatasetsSecretTitle says "{column}, row {row}"
+// in the language of msgs.
+//
+// Datasets: the title of the sheet that replaces a secret cell, with a
+// masked field.
+func (msgs Messages) DatasetsSecretTitle(column string, row int) string {
+	return Catalog.Format(msgs.locale, "datasetsSecretTitle", map[string]any{"column": column, "row": row})
+}
+
+// DatasetsUnlockReason says "open the secret cells of “{name}”"
+// in the language the app shows.
+//
+// Datasets: what the system's prompt (Touch ID or the password) says
+// Automan is asking for, in 'Automan is trying to …'.
+func DatasetsUnlockReason(name string) string { return In(i18n.Locale()).DatasetsUnlockReason(name) }
+
+// DatasetsUnlockReason says "open the secret cells of “{name}”"
+// in the language of msgs.
+//
+// Datasets: what the system's prompt (Touch ID or the password) says
+// Automan is asking for, in 'Automan is trying to …'.
+func (msgs Messages) DatasetsUnlockReason(name string) string {
+	return Catalog.Format(msgs.locale, "datasetsUnlockReason", map[string]any{"name": name})
+}
+
+// DatasetsColumns says "Columns"
+// in the language the app shows.
+//
+// Datasets: the heading of the import sheet's list of columns.
+func DatasetsColumns() string { return In(i18n.Locale()).DatasetsColumns() }
+
+// DatasetsColumns says "Columns"
+// in the language of msgs.
+//
+// Datasets: the heading of the import sheet's list of columns.
+func (msgs Messages) DatasetsColumns() string {
+	return Catalog.Format(msgs.locale, "datasetsColumns", nil)
+}
+
+// DatasetsRowsCount says "{count, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+//
+// Datasets: how many rows the import sheet's table has, at the end of the
+// Columns heading.
+func DatasetsRowsCount(count int) string { return In(i18n.Locale()).DatasetsRowsCount(count) }
+
+// DatasetsRowsCount says "{count, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+//
+// Datasets: how many rows the import sheet's table has, at the end of the
+// Columns heading.
+func (msgs Messages) DatasetsRowsCount(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsRowsCount", map[string]any{"count": count})
+}
+
+// DatasetsNotImported says "Not imported"
+// in the language the app shows.
+//
+// Datasets: the label of a column the import left out, in front of why.
+func DatasetsNotImported() string { return In(i18n.Locale()).DatasetsNotImported() }
+
+// DatasetsNotImported says "Not imported"
+// in the language of msgs.
+//
+// Datasets: the label of a column the import left out, in front of why.
+func (msgs Messages) DatasetsNotImported() string {
+	return Catalog.Format(msgs.locale, "datasetsNotImported", nil)
+}
+
+// DatasetsLeftSecret says "Looks like a secret"
+// in the language the app shows.
+//
+// Datasets: why a column was left out of the import: its name says
+// password, token or key and this computer cannot keep secrets.
+func DatasetsLeftSecret() string { return In(i18n.Locale()).DatasetsLeftSecret() }
+
+// DatasetsLeftSecret says "Looks like a secret"
+// in the language of msgs.
+//
+// Datasets: why a column was left out of the import: its name says
+// password, token or key and this computer cannot keep secrets.
+func (msgs Messages) DatasetsLeftSecret() string {
+	return Catalog.Format(msgs.locale, "datasetsLeftSecret", nil)
+}
+
+// DatasetsLeftShort says "A value has fewer than {count} characters"
+// in the language the app shows.
+//
+// Datasets: why a column that looks secret was left out of the import: a
+// secret value has at least count characters.
+func DatasetsLeftShort(count int) string { return In(i18n.Locale()).DatasetsLeftShort(count) }
+
+// DatasetsLeftShort says "A value has fewer than {count} characters"
+// in the language of msgs.
+//
+// Datasets: why a column that looks secret was left out of the import: a
+// secret value has at least count characters.
+func (msgs Messages) DatasetsLeftShort(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsLeftShort", map[string]any{"count": count})
+}
+
+// DatasetsKindText says "Text"
+// in the language the app shows.
+//
+// Datasets: the kind of a column that holds plain text, in the import
+// sheet's choice.
+func DatasetsKindText() string { return In(i18n.Locale()).DatasetsKindText() }
+
+// DatasetsKindText says "Text"
+// in the language of msgs.
+//
+// Datasets: the kind of a column that holds plain text, in the import
+// sheet's choice.
+func (msgs Messages) DatasetsKindText() string {
+	return Catalog.Format(msgs.locale, "datasetsKindText", nil)
+}
+
+// DatasetsKindSecret says "Secret"
+// in the language the app shows.
+//
+// Datasets: the kind of a column that holds secrets, in the import sheet's
+// choice.
+func DatasetsKindSecret() string { return In(i18n.Locale()).DatasetsKindSecret() }
+
+// DatasetsKindSecret says "Secret"
+// in the language of msgs.
+//
+// Datasets: the kind of a column that holds secrets, in the import sheet's
+// choice.
+func (msgs Messages) DatasetsKindSecret() string {
+	return Catalog.Format(msgs.locale, "datasetsKindSecret", nil)
+}
+
+// DatasetsErrNotFound says "That dataset is gone"
+// in the language the app shows.
+//
+// Datasets: why an operation failed, in red.
+func DatasetsErrNotFound() string { return In(i18n.Locale()).DatasetsErrNotFound() }
+
+// DatasetsErrNotFound says "That dataset is gone"
+// in the language of msgs.
+//
+// Datasets: why an operation failed, in red.
+func (msgs Messages) DatasetsErrNotFound() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNotFound", nil)
+}
+
+// DatasetsErrNameTaken says "Another dataset has that name"
+// in the language the app shows.
+//
+// Datasets: why a name was refused, in red.
+func DatasetsErrNameTaken() string { return In(i18n.Locale()).DatasetsErrNameTaken() }
+
+// DatasetsErrNameTaken says "Another dataset has that name"
+// in the language of msgs.
+//
+// Datasets: why a name was refused, in red.
+func (msgs Messages) DatasetsErrNameTaken() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNameTaken", nil)
+}
+
+// DatasetsErrFull says "At most {count} datasets"
+// in the language the app shows.
+//
+// Datasets: why a new dataset was refused, in red.
+func DatasetsErrFull(count int) string { return In(i18n.Locale()).DatasetsErrFull(count) }
+
+// DatasetsErrFull says "At most {count} datasets"
+// in the language of msgs.
+//
+// Datasets: why a new dataset was refused, in red.
+func (msgs Messages) DatasetsErrFull(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrFull", map[string]any{"count": count})
+}
+
+// DatasetsErrName says "A name has 1 to {count} characters on one line"
+// in the language the app shows.
+//
+// Datasets: why a dataset's name was refused, in red.
+func DatasetsErrName(count int) string { return In(i18n.Locale()).DatasetsErrName(count) }
+
+// DatasetsErrName says "A name has 1 to {count} characters on one line"
+// in the language of msgs.
+//
+// Datasets: why a dataset's name was refused, in red.
+func (msgs Messages) DatasetsErrName(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrName", map[string]any{"count": count})
+}
+
+// DatasetsErrColumnName says "A column name has 1 to {count} characters on one line, with no braces"
+// in the language the app shows.
+//
+// Datasets: why a column's name was refused, in red; a name may not hold
+// two braces in a row.
+func DatasetsErrColumnName(count int) string { return In(i18n.Locale()).DatasetsErrColumnName(count) }
+
+// DatasetsErrColumnName says "A column name has 1 to {count} characters on one line, with no braces"
+// in the language of msgs.
+//
+// Datasets: why a column's name was refused, in red; a name may not hold
+// two braces in a row.
+func (msgs Messages) DatasetsErrColumnName(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrColumnName", map[string]any{"count": count})
+}
+
+// DatasetsErrDuplicateColumn says "Two columns have the same name"
+// in the language the app shows.
+//
+// Datasets: why a column's name was refused, in red.
+func DatasetsErrDuplicateColumn() string { return In(i18n.Locale()).DatasetsErrDuplicateColumn() }
+
+// DatasetsErrDuplicateColumn says "Two columns have the same name"
+// in the language of msgs.
+//
+// Datasets: why a column's name was refused, in red.
+func (msgs Messages) DatasetsErrDuplicateColumn() string {
+	return Catalog.Format(msgs.locale, "datasetsErrDuplicateColumn", nil)
+}
+
+// DatasetsErrNoColumns says "A dataset needs a column"
+// in the language the app shows.
+//
+// Datasets: why the last column cannot be deleted, in red.
+func DatasetsErrNoColumns() string { return In(i18n.Locale()).DatasetsErrNoColumns() }
+
+// DatasetsErrNoColumns says "A dataset needs a column"
+// in the language of msgs.
+//
+// Datasets: why the last column cannot be deleted, in red.
+func (msgs Messages) DatasetsErrNoColumns() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoColumns", nil)
+}
+
+// DatasetsErrTooManyColumns says "At most {count} columns"
+// in the language the app shows.
+//
+// Datasets: why a column was refused, in red.
+func DatasetsErrTooManyColumns(count int) string {
+	return In(i18n.Locale()).DatasetsErrTooManyColumns(count)
+}
+
+// DatasetsErrTooManyColumns says "At most {count} columns"
+// in the language of msgs.
+//
+// Datasets: why a column was refused, in red.
+func (msgs Messages) DatasetsErrTooManyColumns(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrTooManyColumns", map[string]any{"count": count})
+}
+
+// DatasetsErrTooManyRows says "At most {count} rows"
+// in the language the app shows.
+//
+// Datasets: why a row was refused, in red.
+func DatasetsErrTooManyRows(count int) string { return In(i18n.Locale()).DatasetsErrTooManyRows(count) }
+
+// DatasetsErrTooManyRows says "At most {count} rows"
+// in the language of msgs.
+//
+// Datasets: why a row was refused, in red.
+func (msgs Messages) DatasetsErrTooManyRows(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrTooManyRows", map[string]any{"count": count})
+}
+
+// DatasetsErrCell says "A cell has at most {count} characters"
+// in the language the app shows.
+//
+// Datasets: why a cell's text was refused, in red.
+func DatasetsErrCell(count int) string { return In(i18n.Locale()).DatasetsErrCell(count) }
+
+// DatasetsErrCell says "A cell has at most {count} characters"
+// in the language of msgs.
+//
+// Datasets: why a cell's text was refused, in red.
+func (msgs Messages) DatasetsErrCell(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrCell", map[string]any{"count": count})
+}
+
+// DatasetsErrSecretShort says "A secret has at least {count} characters"
+// in the language the app shows.
+//
+// Datasets: why a secret cell's value was refused, in red.
+func DatasetsErrSecretShort(count int) string { return In(i18n.Locale()).DatasetsErrSecretShort(count) }
+
+// DatasetsErrSecretShort says "A secret has at least {count} characters"
+// in the language of msgs.
+//
+// Datasets: why a secret cell's value was refused, in red.
+func (msgs Messages) DatasetsErrSecretShort(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrSecretShort", map[string]any{"count": count})
+}
+
+// DatasetsErrNoKeychain says "This computer has no keychain to keep secrets in"
+// in the language the app shows.
+//
+// Datasets: why a column cannot be secret, in red.
+func DatasetsErrNoKeychain() string { return In(i18n.Locale()).DatasetsErrNoKeychain() }
+
+// DatasetsErrNoKeychain says "This computer has no keychain to keep secrets in"
+// in the language of msgs.
+//
+// Datasets: why a column cannot be secret, in red.
+func (msgs Messages) DatasetsErrNoKeychain() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoKeychain", nil)
+}
+
+// DatasetsErrKeyGone says "The key of the secrets is gone from the keychain"
+// in the language the app shows.
+//
+// Datasets: why the secret cells cannot be opened, in red.
+func DatasetsErrKeyGone() string { return In(i18n.Locale()).DatasetsErrKeyGone() }
+
+// DatasetsErrKeyGone says "The key of the secrets is gone from the keychain"
+// in the language of msgs.
+//
+// Datasets: why the secret cells cannot be opened, in red.
+func (msgs Messages) DatasetsErrKeyGone() string {
+	return Catalog.Format(msgs.locale, "datasetsErrKeyGone", nil)
+}
+
+// DatasetsErrBlob says "The secret cells are damaged"
+// in the language the app shows.
+//
+// Datasets: why the secret cells cannot be opened, in red.
+func DatasetsErrBlob() string { return In(i18n.Locale()).DatasetsErrBlob() }
+
+// DatasetsErrBlob says "The secret cells are damaged"
+// in the language of msgs.
+//
+// Datasets: why the secret cells cannot be opened, in red.
+func (msgs Messages) DatasetsErrBlob() string {
+	return Catalog.Format(msgs.locale, "datasetsErrBlob", nil)
+}
+
+// DatasetsErrCancelled says "Not confirmed"
+// in the language the app shows.
+//
+// Datasets: why the secret cells were not opened: the person cancelled the
+// system's prompt.
+func DatasetsErrCancelled() string { return In(i18n.Locale()).DatasetsErrCancelled() }
+
+// DatasetsErrCancelled says "Not confirmed"
+// in the language of msgs.
+//
+// Datasets: why the secret cells were not opened: the person cancelled the
+// system's prompt.
+func (msgs Messages) DatasetsErrCancelled() string {
+	return Catalog.Format(msgs.locale, "datasetsErrCancelled", nil)
+}
+
+// DatasetsErrBinary says "Not a text file"
+// in the language the app shows.
+//
+// Datasets: why a file could not be imported, in red.
+func DatasetsErrBinary() string { return In(i18n.Locale()).DatasetsErrBinary() }
+
+// DatasetsErrBinary says "Not a text file"
+// in the language of msgs.
+//
+// Datasets: why a file could not be imported, in red.
+func (msgs Messages) DatasetsErrBinary() string {
+	return Catalog.Format(msgs.locale, "datasetsErrBinary", nil)
+}
+
+// DatasetsErrEmpty says "Nothing to read"
+// in the language the app shows.
+//
+// Datasets: why a file or text could not be imported, in red.
+func DatasetsErrEmpty() string { return In(i18n.Locale()).DatasetsErrEmpty() }
+
+// DatasetsErrEmpty says "Nothing to read"
+// in the language of msgs.
+//
+// Datasets: why a file or text could not be imported, in red.
+func (msgs Messages) DatasetsErrEmpty() string {
+	return Catalog.Format(msgs.locale, "datasetsErrEmpty", nil)
+}
+
+// DatasetsErrFormat says "Not a table"
+// in the language the app shows.
+//
+// Datasets: why a file or text could not be imported, in red.
+func DatasetsErrFormat() string { return In(i18n.Locale()).DatasetsErrFormat() }
+
+// DatasetsErrFormat says "Not a table"
+// in the language of msgs.
+//
+// Datasets: why a file or text could not be imported, in red.
+func (msgs Messages) DatasetsErrFormat() string {
+	return Catalog.Format(msgs.locale, "datasetsErrFormat", nil)
+}
+
+// DatasetsErrTooBig says "The file is over {size} MB"
+// in the language the app shows.
+//
+// Datasets: why a file could not be imported, in red.
+func DatasetsErrTooBig(size int) string { return In(i18n.Locale()).DatasetsErrTooBig(size) }
+
+// DatasetsErrTooBig says "The file is over {size} MB"
+// in the language of msgs.
+//
+// Datasets: why a file could not be imported, in red.
+func (msgs Messages) DatasetsErrTooBig(size int) string {
+	return Catalog.Format(msgs.locale, "datasetsErrTooBig", map[string]any{"size": size})
+}
