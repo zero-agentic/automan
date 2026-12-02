@@ -171,6 +171,7 @@ func (a *app) jobFailed(err error) {
 func (a *app) jobReason(err error) (field *string, text string) {
 	e := &a.nj.errs
 	after := func(sentinel error) string { return strings.TrimPrefix(err.Error(), sentinel.Error()+": ") }
+	var unknown *harness.UnknownVariableError
 	switch {
 	case errors.Is(err, harness.ErrNoSteps):
 		return &e.steps, locales.JobsErrNoSteps()
@@ -178,8 +179,8 @@ func (a *app) jobReason(err error) (field *string, text string) {
 		return &e.steps, locales.JobsErrTooManySteps(harness.MaxSpecSteps)
 	case errors.Is(err, harness.ErrStepText):
 		return &e.steps, locales.JobsErrStepText(harness.MaxStepText)
-	case errors.Is(err, harness.ErrUnknownVariable):
-		return &e.steps, locales.JobsErrUnknownVariable(after(harness.ErrUnknownVariable))
+	case errors.As(err, &unknown):
+		return &e.steps, locales.JobsErrUnknownVariable(unknown.Name)
 	case errors.Is(err, harness.ErrTitle):
 		return &e.title, locales.JobsErrTitle(harness.MaxTitle)
 	case errors.Is(err, harness.ErrNoPhones):

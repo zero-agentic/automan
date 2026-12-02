@@ -33,6 +33,12 @@ type datasetImport struct {
 	gen     int
 }
 
+// set replaces what the sheet holds, zeroing the secret cells it read.
+func (im *datasetImport) set(next datasetImport) {
+	im.table.Close()
+	*im = next
+}
+
 // importDataset asks for a file and shows what keeping it would do. The
 // picker, the reading and the parsing are off the main thread.
 func (a *app) importDataset() {
@@ -64,7 +70,7 @@ func (a *app) importDataset() {
 				a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
 			case len(paths) > 0:
 				im := &st.imp
-				*im = datasetImport{open: true, src: paths[0], table: t, left: left, name: t.Name, gen: im.gen + 1}
+				im.set(datasetImport{open: true, src: paths[0], table: t, left: left, name: t.Name, gen: im.gen + 1})
 				if perr != nil {
 					im.err = datasetError(perr)
 				}
@@ -84,7 +90,7 @@ func readImport(path string) ([]byte, error) {
 // pasteDataset opens the sheet with a field to paste a table into.
 func (a *app) pasteDataset() {
 	im := &a.ds.imp
-	*im = datasetImport{open: true, paste: true, name: locales.DatasetsPastedName(), gen: im.gen + 1}
+	im.set(datasetImport{open: true, paste: true, name: locales.DatasetsPastedName(), gen: im.gen + 1})
 }
 
 // readPasted reads the text again when it changed.
@@ -94,6 +100,7 @@ func (a *app) readPasted() {
 		return
 	}
 	im.parsed = im.text
+	im.table.Close()
 	im.table, im.left, im.err, im.fail = dataset.Table{}, nil, "", ""
 	if strings.TrimSpace(im.text) == "" {
 		return
@@ -119,9 +126,10 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 	st := &a.ds
 	im := &st.imp
 	if !im.open {
-		// What was pasted or read does not stay once the sheet is closed.
-		if im.text != "" || len(im.table.Columns) > 0 {
-			*im = datasetImport{gen: im.gen}
+		// What was pasted or read does not stay once the sheet is closed
+		// and its table is kept.
+		if (im.text != "" || len(im.table.Columns) > 0) && !im.keeping {
+			im.set(datasetImport{gen: im.gen})
 		}
 		return
 	}

@@ -221,6 +221,10 @@ func (t Table) clone() Table {
 	return t
 }
 
+// Close zeroes the secret cells the table holds, in it and in the tables made
+// from it by edits; a table that holds none is left as it is.
+func (t Table) Close() { t.secrets.Close() }
+
 // Rename gives the dataset another name.
 func (t Table) Rename(name string) (Table, error) {
 	name = strings.TrimSpace(name)

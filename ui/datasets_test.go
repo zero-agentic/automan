@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,6 +132,25 @@ func TestDatasetImportKeepsSecretsSealed(t *testing.T) {
 	}
 	if got := secretOf(t, fp, list[0].ID, 1, "Password"); got != "Tr0ub4dor&3" {
 		t.Errorf("sealed password = %q", got)
+	}
+}
+
+// A file that is not kept leaves no secret cell in memory.
+func TestDatasetImportCancelZeroesSecrets(t *testing.T) {
+	ta, _, tt := newDatasetsApp(t)
+	file := filepath.Join(t.TempDir(), "accounts.csv")
+	writeFile(t, file, accountsCSV)
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
+	press(t, tt, locales.DatasetsImport())
+	settle(ta, tt)
+	held := ta.ds.imp.table
+	if _, err := held.SetSecret(0, 1, "another-secret"); err != nil {
+		t.Fatalf("a table of the open sheet cannot be edited: %v", err)
+	}
+	press(t, tt, locales.SettingsCancel())
+	settle(ta, tt)
+	if _, err := held.SetSecret(0, 1, "another-secret"); !errors.Is(err, dataset.ErrLocked) {
+		t.Errorf("after Cancel the secret cells are still open: %v", err)
 	}
 }
 

@@ -41,11 +41,12 @@ func TestExpand(t *testing.T) {
 			t.Errorf("got %q, %v\nwant %q", got, err, want)
 		}
 	})
-	for name, step := range map[string]string{"a name that is no column": "Go to {{Zip}}", "no name": "Go to {{}}"} {
-		t.Run(name, func(t *testing.T) {
+	for step, want := range map[string]string{"Go to {{Zip}}": "Zip", "Go to {{}}": ""} {
+		t.Run(step, func(t *testing.T) {
 			_, err := expand([]string{step}, []string{"Query"}, []string{"x"}, nil)
-			if !errors.Is(err, ErrUnknownVariable) || (name != "no name" && !strings.Contains(err.Error(), "Zip")) {
-				t.Errorf("error %v", err)
+			var unknown *UnknownVariableError
+			if !errors.Is(err, ErrUnknownVariable) || !errors.As(err, &unknown) || unknown.Name != want {
+				t.Errorf("error %v, want the variable %q", err, want)
 			}
 		})
 	}

@@ -197,6 +197,25 @@ func TestUnlockAsksThePerson(t *testing.T) {
 	}
 }
 
+func TestTableCloseZeroesItsSecrets(t *testing.T) {
+	tb := imported(t)
+	edited, err := tb.SetSecret(0, 1, "another-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := edited.secrets.Value(1, tb.Columns[1].Name)
+	tb.Close()
+	got := ""
+	v.Open(func(p string) error { got = p; return nil })
+	if got != strings.Repeat("\x00", len("another-secret")) {
+		t.Errorf("the value after Close: %q", got)
+	}
+	if _, err := edited.SetSecret(0, 1, "third-secret"); !errors.Is(err, ErrLocked) {
+		t.Errorf("an edit after Close: %v", err)
+	}
+	Table{}.Close() // a table with no secrets
+}
+
 func TestSecretsCloseZeroesEveryCopy(t *testing.T) {
 	s, _ := keyed(t)
 	tb := savedSecrets(t, s)

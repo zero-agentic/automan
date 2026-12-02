@@ -43,6 +43,14 @@ var (
 	ErrClearNeedsFile  = errors.New("harness: clearing an app's data after each row needs the file that installs the app")
 )
 
+// UnknownVariableError is a {{variable}} that is no column of the dataset; it
+// matches ErrUnknownVariable.
+type UnknownVariableError struct{ Name string }
+
+func (e *UnknownVariableError) Error() string { return ErrUnknownVariable.Error() + ": " + e.Name }
+
+func (e *UnknownVariableError) Is(target error) bool { return target == ErrUnknownVariable }
+
 // Assign is how a job hands its rows to its phones.
 type Assign string
 
@@ -262,7 +270,7 @@ func (s JobSpec) Resolve(store *dataset.Store) (Resolved, error) {
 		for _, m := range variable.FindAllStringSubmatch(step, -1) {
 			name := strings.TrimSpace(m[1])
 			if !slices.Contains(out.Columns, name) && !slices.Contains(out.Secrets, name) {
-				return Resolved{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+				return Resolved{}, &UnknownVariableError{Name: name}
 			}
 		}
 	}
@@ -315,7 +323,7 @@ func expand(steps, columns, cells, secrets []string) (string, error) {
 		}))
 	}
 	if missing {
-		return "", fmt.Errorf("%w: %s", ErrUnknownVariable, unknown)
+		return "", &UnknownVariableError{Name: unknown}
 	}
 	return b.String(), nil
 }
