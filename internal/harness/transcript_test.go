@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -453,5 +455,26 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	}
 	if got := rec.secrets; len(got) != 2 {
 		t.Errorf("secrets %v", got)
+	}
+}
+
+// A record keeps its own copy of each secret, trimmed: it still scrubs after
+// the owner wiped the value it was given, takes no secret twice, and leaves
+// short words, which would blot out other text.
+func TestRecordKeepsCopiesOfItsSecrets(t *testing.T) {
+	rec := &record{}
+	owned := secret.NewValue("Password", "  hunter22  ")
+	rec.addSecret(owned)
+	rec.addSecret(secret.NewValue("Password", "hunter22"))
+	rec.addSecret(secret.NewValue("Code", "ab"))
+	owned.Wipe()
+	if len(rec.secrets) != 1 {
+		t.Fatalf("%d secrets kept", len(rec.secrets))
+	}
+	if got := rec.scrub("it is hunter22 or ab"); got != "it is "+gateway.SecretMask+" or ab" {
+		t.Errorf("scrubbed to %q", got)
+	}
+	if got := fmt.Sprintf("%v %s %+v", rec.secrets, rec.secrets, rec); strings.Contains(got, "hunter22") {
+		t.Errorf("formatting a record shows a secret: %q", got)
 	}
 }

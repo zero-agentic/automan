@@ -182,6 +182,6 @@ func (ru *run) seedMasks() {
 		return
 	}
 	for _, m := range (jobGrants{ru.r}).Masks(j.id) {
-		m.Value.Open(func(plain string) error { rec.addSecret(plain); return nil })
+		rec.addSecret(m.Value)
 	}
 }

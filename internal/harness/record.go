@@ -10,6 +10,7 @@ import (
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -36,22 +37,38 @@ type record struct {
 	// fields, which no later entry may hold. They are not kept: a task
 	// that Automan restarted begins with none, and what was written
 	// before holds only the mask.
-	secrets []string
+	secrets []secret.Value
 	// tasks are the gateway tasks the transcript ran as.
 	tasks []string
 }
 
-func (rec *record) addSecret(text string) {
-	text = strings.TrimSpace(text)
-	if len([]rune(text)) >= 3 && !slices.Contains(rec.secrets, text) {
-		rec.secrets = append(rec.secrets, text)
-	}
+// addSecret keeps a copy of v, trimmed, unless it is too short to tell from
+// other words or is kept already. The copy outlives v, which its owner wipes.
+func (rec *record) addSecret(v secret.Value) {
+	v.Open(func(plain string) error {
+		text := strings.TrimSpace(plain)
+		if len([]rune(text)) < 3 {
+			return nil
+		}
+		kept := false
+		for _, have := range rec.secrets {
+			have.Open(func(p string) error { kept = kept || p == text; return nil })
+		}
+		if kept {
+			return nil
+		}
+		rec.secrets = append(rec.secrets, secret.NewValue(v.Label(), text))
+		return nil
+	})
 }
 
 // scrub takes the secrets out of s.
 func (rec *record) scrub(s string) string {
-	for _, secret := range rec.secrets {
-		s = strings.ReplaceAll(s, secret, gateway.SecretMask)
+	for _, v := range rec.secrets {
+		v.Open(func(plain string) error {
+			s = strings.ReplaceAll(s, plain, gateway.SecretMask)
+			return nil
+		})
 	}
 	return s
 }
@@ -373,7 +390,7 @@ func (c *recorder) calls(m agent.Message) ([]transcript.Call, json.RawMessage) {
 func (c *recorder) hide(args map[string]any, tool string) bool {
 	changed := false
 	if text, _ := args["text"].(string); text != "" {
-		c.rec.addSecret(text)
+		c.rec.addSecret(secret.NewValue("", text))
 		args["text"] = gateway.SecretMask
 		changed = true
 	}
