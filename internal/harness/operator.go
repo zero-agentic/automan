@@ -240,7 +240,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		waiting := len(ru.later) > 0
 		text := firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
-		if extra := scheduledMessage(sch); extra != "" {
+		if extra := scheduledMessage(sch) + ru.asked; extra != "" {
 			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
 		}
 		text += ru.req.Extra.prompt()

@@ -1,7 +1,9 @@
 package harness
 
 import (
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -210,5 +212,103 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 	prompt := describeOperator(t, h2.api.requests()[0].raw)
 	if !strings.Contains(prompt, "- tips: How the person tips.\n</available_skills>") || strings.Contains(prompt, "sign-in-demo") || strings.Contains(prompt, "added-later") {
 		t.Errorf("skills after the restart:\n%s", prompt)
+	}
+}
+
+// /skill:name in the person's words asks for a skill: a name that starts
+// the words or follows a space, the first three, each once; a name that is a
+// skill that is on or a guide's id, else the start is refused with it.
+func TestAskedSkills(t *testing.T) {
+	r := New(Options{Skills: appSkills(t)})
+	t.Cleanup(r.Close)
+	for _, c := range []struct {
+		words string
+		keys  []string
+		bad   string // the name of the NoSkillError
+	}{
+		{"/skill:calc-a", []string{"skill:calc-a"}, ""},
+		{"Use /skill:dinely-tips, then go", []string{"skill:dinely-tips"}, ""},
+		{"/skill:calc-a /skill:calc-a", []string{"skill:calc-a"}, ""},
+		{"/skill:calculator", []string{"calculator"}, ""},
+		{"mail/skill:calc-a", nil, ""},
+		{"/skill:Calc-A", nil, ""},
+		{"/skill:calc-a /skill:calc-b /skill:calc-c /skill:nope", []string{"skill:calc-a", "skill:calc-b", "skill:calc-c"}, ""},
+		{"/skill:nope", nil, "nope"},
+		{"/skill:calc-off", nil, "calc-off"},
+		{"/skill:calc-a /skill:nope", nil, "nope"},
+	} {
+		text, keys, err := r.askedSkills(c.words)
+		var no *NoSkillError
+		switch {
+		case c.bad != "":
+			if !errors.Is(err, ErrNoSkill) || !errors.As(err, &no) || no.Name != c.bad || err.Error() != `harness: no skill "`+c.bad+`"` {
+				t.Errorf("%q: error %v, want no skill %q", c.words, err, c.bad)
+			}
+		case err != nil || !slices.Equal(keys, c.keys) || (text == "") != (c.keys == nil):
+			t.Errorf("%q: keys %v, error %v, want keys %v", c.words, keys, err, c.keys)
+		}
+	}
+}
+
+// The text of a skill asked for goes in the first message after the task,
+// the words stay as typed, and the skill is not sent again after its app's
+// first screen; a name that is no skill starts nothing.
+func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
+	dir := t.TempDir()
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Skills = dir, appSkills(t) })
+	h.dev.Show("calc")
+	h.api.turns = []turn{calls(tool("l1", "phone_launch", map[string]any{"app": "Dinely"})), calls(tool("l2", "phone_launch", map[string]any{"app": "Calculator"})), finishes("Done.")}
+	words := "Add 2 and 2 /skill:calc-a /skill:dinely-tips"
+	st := h.run(t, Config{}, words)
+	if st.End != Done || st.Task != words {
+		t.Fatalf("status: %+v", st)
+	}
+	reqs := h.api.requests()
+	first := automanText(t, reqs[0])
+	task, asked := strings.Index(first, "</task>\n\n"), strings.Index(first, "The person asked for these skills with /skill:name in the task:\n<skill name=\"calc-a\">\nBody of calc-a.\n</skill>\n\n<skill name=\"dinely-tips\">\nBody of dinely-tips.\n</skill>")
+	if task < 0 || asked != task+len("</task>\n\n") {
+		t.Errorf("the first message:\n%s", first)
+	}
+	// calc-a was asked for, so its app's first screen leaves it out; the rest
+	// of that app's skills still follow.
+	last := reqs[len(reqs)-1].raw
+	for name, want := range map[string]int{"calc-a": 1, "calc-b": 1, "calc-c": 1, "dinely-tips": 1} {
+		if n := strings.Count(last, "Body of "+name+"."); n != want {
+			t.Errorf("%s is in the conversation %d times, want %d", name, n, want)
+		}
+	}
+	if got := onlyTranscript(t, dir).Header.Words; got != words {
+		t.Errorf("transcript words %q", got)
+	}
+}
+
+func TestAnUnknownSkillStartsNothing(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
+	err := h.r.Start(Config{}, "pixel", "Add 2 and 2 /skill:nope")
+	var no *NoSkillError
+	if !errors.As(err, &no) || no.Name != "nope" {
+		t.Fatalf("error %v", err)
+	}
+	if _, ok := h.r.Status("pixel"); ok || len(h.api.requests()) != 0 {
+		t.Error("a task started")
+	}
+}
+
+// An agent's words are not the person's: /skill:name stays as written, also
+// when no such skill exists.
+func TestAnAgentsSkillNameStaysLiteral(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) },
+		func(o *gateway.Options) { o.TrustNewAgents = true })
+	h.api.turns = []turn{finishes("Done.")}
+	task := "Add 2 and 2 /skill:calc-a /skill:nope"
+	if _, err := h.r.StartFor(Config{}, Request{Device: "pixel", Task: task, Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	first := automanText(t, h.api.requests()[0])
+	if !strings.Contains(first, task) || strings.Contains(first, "<skill") || strings.Contains(first, "Body of calc-a.") {
+		t.Errorf("the first message:\n%s", first)
 	}
 }

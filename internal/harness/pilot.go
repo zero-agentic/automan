@@ -267,6 +267,9 @@ var (
 	ErrNoModel = errors.New("harness: no model")
 	ErrBusy    = errors.New("harness: Automan is already doing a task on this phone")
 	ErrClosed  = errors.New("harness: closed")
+	// ErrNoSkill: the task's words ask for a skill with /skill:name that
+	// Automan does not have; the error is a *NoSkillError with its name.
+	ErrNoSkill = errors.New("harness: no skill")
 	// ErrNotFound: no task has that ID.
 	ErrNotFound = errors.New("harness: no such task")
 )
@@ -392,6 +395,14 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, err
 	}
 	req.Extra = x
+	var asked string
+	var read []string
+	if req.Agent.Name == "" {
+		// An agent's words stay as they are; only the person's ask for skills.
+		if asked, read, err = r.askedSkills(task); err != nil {
+			return nil, err
+		}
+	}
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return nil, ErrNoModel
@@ -410,6 +421,10 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}),
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled}}
+	ru.asked = asked
+	for _, key := range read {
+		ru.firstTime(key)
+	}
 	ru.st.Priced = cfg.Priced()
 	r.runs[req.Device] = ru
 	if ru.st.By != "" {
@@ -772,6 +787,9 @@ type run struct {
 	seen   []screen.App
 	guided map[string]bool
 	later  []Memory
+	// asked is the text of the skills the person's words asked for
+	// (askedSkills), which the first message carries; they are in guided.
+	asked string
 
 	// cancelled is set when the agent that handed Automan the task
 	// cancelled it: it ends as Cancelled, released as cancelled.

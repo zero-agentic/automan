@@ -3,6 +3,7 @@ package harness
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -140,4 +141,45 @@ func (ru *run) skill(c llm.Call) string {
 		return "error: internal\n" + err.Error()
 	}
 	return "settled\n" + wrapSkill(sk.Name, file, text)
+}
+
+// NoSkillError is a /skill:name in the person's words that names no skill
+// of theirs and no guide. It is an ErrNoSkill.
+type NoSkillError struct{ Name string }
+
+func (e *NoSkillError) Error() string { return fmt.Sprintf("%s %q", ErrNoSkill.Error(), e.Name) }
+
+func (e *NoSkillError) Is(target error) bool { return target == ErrNoSkill }
+
+// maxAsked is how many skills the words of a task may ask for.
+const maxAsked = 3
+
+var skillCall = regexp.MustCompile(`(?:^|\s)/skill:([a-z0-9-]+)`)
+
+// askedSkills is what the person's words ask for with /skill:name, the
+// first maxAsked of them: the text the first message carries, and the keys
+// of run.guided that mark them read. A name that is neither a skill that is
+// on nor a guide's id is a NoSkillError.
+func (r *Runner) askedSkills(words string) (text string, keys []string, err error) {
+	var names []string
+	for _, m := range skillCall.FindAllStringSubmatch(words, -1) {
+		if !slices.Contains(names, m[1]) && len(names) < maxAsked {
+			names = append(names, m[1])
+		}
+	}
+	if len(names) == 0 {
+		return "", nil, nil
+	}
+	set := r.opt.Skills.Snapshot()
+	var texts []string
+	for _, name := range names {
+		if sk, ok := set.Get(name); ok {
+			texts, keys = append(texts, wrapSkill(sk.Name, "", sk.Body)), append(keys, skillKey(sk.Name))
+		} else if g, ok := guideByID(name); ok {
+			texts, keys = append(texts, guideText(g)), append(keys, g.ID)
+		} else {
+			return "", nil, &NoSkillError{name}
+		}
+	}
+	return "The person asked for these skills with /skill:name in the task:\n" + strings.Join(texts, "\n\n") + "\n\n", keys, nil
 }
