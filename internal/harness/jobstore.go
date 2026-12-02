@@ -223,46 +223,55 @@ func (s jobStore) remove(id string) error {
 
 // sweepJobs deletes the jobs, with the files their rows saved, whose
 // gateway tasks are all gone (Tasks.HasTask), as sweep does the transcripts.
-// It keeps a job that runs or is paused, one written in the last minute, and
-// one whose tasks it could not ask about. A job with no task goes a day after
-// it was last written.
+// It keeps a job that runs or is paused, one written in the last minute, one
+// whose tasks it could not ask about, and one that waits for the person: a
+// job proposed or interrupted that never started a task, or one with a
+// proposed batch. Any other job with no task goes a day after it was last
+// written.
 func (r *Runner) sweepJobs(ctx context.Context) {
 	if r.opt.JobsDir == "" || r.opt.Tasks == nil {
 		return
 	}
-	store := jobStore{r.opt.JobsDir}
-	for _, j := range store.list() {
+	for _, f := range (jobStore{r.opt.JobsDir}).list() {
 		if ctx.Err() != nil {
 			return
 		}
-		if r.jobState(j.ID, j.State).Live() || time.Since(j.last) < sweepAfter {
+		jr := r.findJob(f.ID)
+		if jr == nil || time.Since(f.last) < sweepAfter {
 			continue
 		}
+		j := jr.snapshot()
 		var tasks []string
 		for _, sub := range j.Subs {
 			if sub.TaskID != "" {
 				tasks = append(tasks, sub.TaskID)
 			}
 		}
-		if len(tasks) == 0 && time.Since(j.last) < noTaskAfter {
+		waits := len(tasks) == 0 && (j.State == JobProposed || j.State == JobInterrupted)
+		if j.State.Live() || waits || r.proposes(j.ID) || len(tasks) == 0 && time.Since(f.last) < noTaskAfter {
 			continue
 		}
-		gone := true
-		for _, id := range tasks {
-			if has, err := r.opt.Tasks.HasTask(ctx, id); err != nil || has {
-				gone = false
-				break
-			}
-		}
-		if !gone {
+		if !r.tasksGone(ctx, tasks) {
 			continue
 		}
-		if jr := r.findJob(j.ID); jr != nil {
-			r.forgetJob(j.ID)
-			continue
-		}
-		r.removeJob(store, j.Job)
+		r.removeIfIdle(j.ID)
 	}
+}
+
+// proposes reports whether the job has a batch that waits for the person.
+func (r *Runner) proposes(id string) bool {
+	return slices.ContainsFunc(r.children(id), func(c *jobRun) bool { return c.snapshot().State == JobProposed })
+}
+
+// tasksGone reports whether the gateway has none of the tasks; false when it
+// cannot say.
+func (r *Runner) tasksGone(ctx context.Context, tasks []string) bool {
+	for _, id := range tasks {
+		if has, err := r.opt.Tasks.HasTask(ctx, id); err != nil || has {
+			return false
+		}
+	}
+	return true
 }
 
 // removeJob deletes a job's file, its orchestrator's transcript and the files

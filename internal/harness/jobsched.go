@@ -71,9 +71,12 @@ type schedOut struct {
 // waited for, one that has been away longer than awayAfter leaves: in Queue
 // its rows go to the other phones, in Round robin they are skipped. Rows are
 // skipped too when the total is reached and when no phone is left. A paused
-// job starts nothing. It reads no clock and no phone.
+// job starts, skips and lets go of nothing. It reads no clock and no phone.
 func nextRows(in schedIn) schedOut {
 	var out schedOut
+	if in.Paused {
+		return out
+	}
 	phones := slices.Clone(in.Phones)
 	for i, p := range phones {
 		if !p.Out && !p.Away.IsZero() && in.Now.Sub(p.Away) > awayAfter {
@@ -124,14 +127,14 @@ func nextRows(in schedIn) schedOut {
 			switch {
 			case owner.Out:
 				out.Skip = append(out.Skip, skipped{s.Row, s.Attempt, skipPhone})
-			case !in.Paused && slots > 0 && free(owner):
+			case slots > 0 && free(owner):
 				out.Start = append(out.Start, assignment{s.Row, s.Attempt, owner.Device})
 				busy[owner.Device] = true
 				slots--
 			}
 			continue
 		}
-		if in.Paused || slots <= 0 {
+		if slots <= 0 {
 			continue
 		}
 		failed := failedOn(in.Subs, s.Row)

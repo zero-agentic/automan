@@ -708,6 +708,44 @@ func TestGoalSurvivesARestart(t *testing.T) {
 	}
 }
 
+// The job with a goal ends when its tasks have, not when the orchestrator does:
+// it is not Done while a task it handed out still runs.
+func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
+	g := newGoalRig(t, 1)
+	id, o := g.held("p1")
+	jr := g.r.findJob(id)
+	jr.mu.Lock()
+	jr.job.Subs = append(jr.job.Subs, SubTask{ID: "t1", Row: 1, Attempt: 1, Device: "p1", State: SubRunning})
+	jr.runs[0] = &run{cancel: func() {}}
+	jr.mu.Unlock()
+	ended := make(chan struct{})
+	go func() {
+		jr.finishGoal(o, Done, "done")
+		close(ended)
+	}()
+	select {
+	case <-ended:
+		t.Fatal("the job ended with a task at work")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if j, _ := g.r.Job(id); j.State != JobRunning {
+		t.Fatalf("the job is %s", j.State)
+	}
+	jr.mu.Lock()
+	delete(jr.runs, 0)
+	jr.job.Subs[0].State = SubStopped
+	jr.bumpLocked()
+	jr.mu.Unlock()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the job did not end after its task did")
+	}
+	if j, _ := g.r.Job(id); j.State != JobDone {
+		t.Errorf("the job is %s", j.State)
+	}
+}
+
 // Without a transcript a restart has no conversation to go on with.
 func TestResumeGoalNeedsItsTranscript(t *testing.T) {
 	g := newGoalRig(t, 1)

@@ -81,21 +81,17 @@ func (r *Runner) ConfirmJob(id string) error {
 	if jr == nil {
 		return ErrNoJob
 	}
+	jr.goOn.Lock()
+	defer jr.goOn.Unlock()
 	snap := jr.snapshot()
 	if snap.State != JobProposed {
 		return ErrJobState
 	}
-	if snap.needsGrant() {
-		if err := r.reauthorize(jr); err != nil {
-			return err
-		}
-	}
-	err := r.startProposed(jr, snap)
+	gr, err := r.regrant(jr)
 	if err != nil {
-		jr.mu.Lock()
-		gr := jr.grant
-		jr.grant = nil
-		jr.mu.Unlock()
+		return err
+	}
+	if err := r.startProposed(jr, snap, gr); err != nil {
 		gr.end()
 		return err
 	}
@@ -104,8 +100,9 @@ func (r *Runner) ConfirmJob(id string) error {
 	return nil
 }
 
-// startProposed makes the proposed job run when its phones are free.
-func (r *Runner) startProposed(jr *jobRun, snap Job) error {
+// startProposed makes the proposed job run under gr, its grant if it has one,
+// when its phones are free.
+func (r *Runner) startProposed(jr *jobRun, snap Job, gr *grantRun) error {
 	if _, err := r.phoneNames(snap.Spec.Phones); err != nil {
 		return err
 	}
@@ -125,11 +122,14 @@ func (r *Runner) startProposed(jr *jobRun, snap Job) error {
 		}
 	}
 	jr.mu.Lock()
-	defer jr.mu.Unlock()
-	if jr.job.State != JobProposed {
+	if jr.removed || jr.job.State != JobProposed {
+		jr.mu.Unlock()
 		return ErrJobState
 	}
 	jr.job.State, jr.job.Started, jr.dirty = JobRunning, time.Now(), true
+	old := jr.installGrantLocked(gr)
+	jr.mu.Unlock()
+	old.end()
 	return nil
 }
 
@@ -230,7 +230,7 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 		parts = append(parts, fmt.Sprintf("US$%.4f", cost))
 	}
 	it.ended = !snap.State.Live() && snap.State != JobProposed
-	it.waiting = snap.State == JobProposed || snap.NeedsGrant || c.waitingRows()
+	it.waiting = !it.ended && (snap.State == JobProposed || snap.NeedsGrant || c.waitingRows())
 	if it.waiting && snap.State != JobProposed {
 		parts = append(parts, "a row waits for the person")
 	}

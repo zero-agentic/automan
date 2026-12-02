@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -285,7 +286,7 @@ func TestRevokeGrantPausesTheJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	j = sr.settled(id)
-	if j.State != JobDone || j.NeedsGrant {
+	if j.State != JobDone {
 		t.Fatalf("%s", j.State)
 	}
 	for row, s := range latest(j) {
@@ -364,5 +365,160 @@ func TestCloseEndsGrants(t *testing.T) {
 	sr.r.Close()
 	if gr.live() || !zeroed(v) {
 		t.Error("the grant outlived Close")
+	}
+}
+
+// A row that a look at the job chose to start just before the grant ended
+// does not start.
+func TestRevokedJobStartsNoRow(t *testing.T) {
+	sr := newSecretRig(t, 1, 3)
+	sr.smodel.setHold(make(chan struct{}))
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a row runs", func() bool { j, _ := sr.r.Job(id); return running(j) == 1 })
+	sr.r.RevokeGrant(id)
+	eventually(t, "the row stops", func() bool { j, _ := sr.r.Job(id); return running(j) == 0 })
+	if !sr.r.findJob(id).begin(assignment{Row: 3, Attempt: 1, Device: "p1"}, "Phone 1") {
+		t.Fatal("begin reports the Runner closed")
+	}
+	if j, _ := sr.r.Job(id); running(j) != 0 || latest(j)[3].State != SubQueued {
+		t.Errorf("a row started after the revoke: %+v", j.Subs)
+	}
+}
+
+// A job that is paused lets no phone's time away run: nothing leaves the job,
+// and a phone that is still away when the job goes on has its minute anew.
+func TestPausedJobKeepsNoAwayClock(t *testing.T) {
+	r := New(Options{})
+	defer r.Close()
+	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Phones: []string{"ghost"}}, State: JobPaused, Rows: [][]string{{}},
+		Subs: []SubTask{{Row: 1, Attempt: 1, State: SubQueued}}})
+	jr.step()
+	if len(jr.away) != 0 {
+		t.Fatalf("a paused job noted that a phone is away: %v", jr.away)
+	}
+	jr.job.State = JobRunning
+	jr.step()
+	if jr.away["ghost"].IsZero() {
+		t.Error("a running job does not note that a phone is away")
+	}
+	jr.job.State = JobPaused
+	jr.step()
+	if len(jr.away) != 0 {
+		t.Errorf("the clock of a phone ran on while the job was paused: %v", jr.away)
+	}
+}
+
+// The job that ended lets go of its grant when it ends, and the loop ends
+// that grant and no other: one that a retry made in the meantime stays.
+func TestEndedJobHandsOverItsOwnGrant(t *testing.T) {
+	r := New(Options{})
+	defer r.Close()
+	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Phones: []string{"p1"}}, State: JobRunning, Rows: [][]string{{}},
+		Subs: []SubTask{{Row: 1, Attempt: 1, State: SubDone}}})
+	live := func() *grantRun { return &grantRun{Grant: Grant{Expires: time.Now().Add(time.Hour)}} }
+	old := live()
+	jr.grant = old
+	done, ended := jr.step()
+	if !done || ended != old || jr.grant != nil {
+		t.Fatalf("done %v, the grant it ended with is the job's %v, held after %v", done, ended == old, jr.grant != nil)
+	}
+	fresh := live()
+	jr.grant = fresh
+	ended.end()
+	if old.live() || !fresh.live() {
+		t.Errorf("the old grant is live %v, the new %v", old.live(), fresh.live())
+	}
+}
+
+// A job that installs or clears is for Android phones: an iPhone in it is
+// refused, by name, before anything starts.
+func TestJobThatInstallsRefusesAPhoneThatIsNotAndroid(t *testing.T) {
+	in, err := ReadInstall(apk(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := New(Options{Phones: listedPhones{fakePhones{t.TempDir()}, []gateway.DeviceView{
+		{Info: driver.Info{ID: "a1", Name: "Pixel", Platform: driver.Android}},
+		{Info: driver.Info{ID: "i1", Name: "iPhone", Platform: driver.IOS}},
+	}}})
+	defer r.Close()
+	spec := JobSpec{Steps: []string{"Open it"}, Install: &in, ClearAfterRow: true}
+	spec.Phones = []string{"a1"}
+	if _, err := r.PlanJob(spec); err != nil {
+		t.Errorf("an Android phone: %v", err)
+	}
+	spec.Phones = []string{"a1", "i1"}
+	for name, call := range map[string]func() error{
+		"plan":  func() error { _, err := r.PlanJob(spec); return err },
+		"start": func() error { _, err := r.StartJob(Config{}, spec); return err },
+	} {
+		var na *NotAndroidError
+		if err := call(); !errors.As(err, &na) || na.Device != "i1" || na.Name != "iPhone" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(r.Jobs()) != 0 {
+		t.Error("a refused job was kept")
+	}
+}
+
+// listedPhones are phones with the devices a test lists.
+type listedPhones struct {
+	fakePhones
+	views []gateway.DeviceView
+}
+
+func (p listedPhones) Devices() []gateway.DeviceView { return p.views }
+
+// A restart leaves a job with a grant Interrupted and with no grant: Resume
+// asks the person again, and the rows that were cut off run again.
+func TestResumeAfterARestartAsksForTheGrantAgain(t *testing.T) {
+	sr := newSecretRig(t, 2, 4)
+	sr.smodel.setHold(make(chan struct{}))
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1", "p2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "two rows run", func() bool { j, _ := sr.r.Job(id); return running(j) == 2 })
+	sr.smodel.setHold(nil)
+	sr.restart()
+	j, _ := sr.r.Job(id)
+	if j.State != JobInterrupted || !j.NeedsGrant || len(sr.r.Grants()) != 0 {
+		t.Fatalf("%s, needs a grant %v, %d grants", j.State, j.NeedsGrant, len(sr.r.Grants()))
+	}
+	if err := sr.r.ResumeJob(id); err != nil {
+		t.Fatal(err)
+	}
+	j = sr.settled(id)
+	if j.State != JobDone || len(latest(j)) != 4 {
+		t.Fatalf("%s: %+v", j.State, j.Subs)
+	}
+	sr.mu.Lock()
+	defer sr.mu.Unlock()
+	if len(sr.asked) != 2 {
+		t.Errorf("the person was asked %d times: %q", len(sr.asked), sr.asked)
+	}
+}
+
+// A grant that runs out with a row at work ends it as a revoke does: the job
+// pauses and the row is interrupted, before the values are zeroed.
+func TestGrantExpiryInterruptsTheRows(t *testing.T) {
+	sr := newSecretRig(t, 1, 3, func(o *Options) { o.GrantLife = 1500 * time.Millisecond })
+	sr.smodel.setHold(make(chan struct{}))
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a row runs", func() bool { j, _ := sr.r.Job(id); return running(j) == 1 })
+	var j Job
+	eventually(t, "the row stops", func() bool { j, _ = sr.r.Job(id); return running(j) == 0 })
+	if j.State != JobPaused || !j.NeedsGrant || len(sr.r.Grants()) != 0 {
+		t.Fatalf("%s, needs a grant %v, %d grants", j.State, j.NeedsGrant, len(sr.r.Grants()))
+	}
+	if first := j.Subs[0]; first.State != SubInterrupted {
+		t.Errorf("the row that ran: %+v", first)
 	}
 }

@@ -39,8 +39,31 @@ var (
 	ErrNotAPK = errors.New("harness: a job installs one .apk")
 )
 
-// grantLife is the longest a grant lasts.
-const grantLife = 24 * time.Hour
+// NotAndroidError: a job installs a file or clears an app's data, which only
+// an Android phone takes from a job (an .apk goes on it, and its data is
+// cleared), and this phone is not one.
+type NotAndroidError struct{ Device, Name string }
+
+func (e *NotAndroidError) Error() string {
+	return "harness: a job that installs or clears needs Android phones, and " + e.Name + " (" + e.Device + ") is not one"
+}
+
+// androidOnly refuses a job that installs or clears on a phone that is not
+// an Android. It looks only at the phones the gateway lists.
+func (r *Runner) androidOnly(spec JobSpec) error {
+	if spec.Install == nil || r.opt.Phones == nil {
+		return nil
+	}
+	for _, d := range r.opt.Phones.Devices() {
+		if d.Info.Platform != "android" && slices.Contains(spec.Phones, d.Info.ID) {
+			return &NotAndroidError{Device: d.Info.ID, Name: d.Info.Name}
+		}
+	}
+	return nil
+}
+
+// defaultGrantLife is the longest a grant lasts (Options.GrantLife).
+const defaultGrantLife = 24 * time.Hour
 
 // InstallSpec is the file a job installs on each phone, read when the person
 // picks it: the grant answers an install of that very file.
@@ -111,6 +134,9 @@ func (p Plan) Needed() bool { return p.Secrets || p.Grant.Install != nil || p.Gr
 // PlanJob is what the grant for the spec would be, and nothing done: no
 // dataset is opened, no phone touched. It is the card's content.
 func (r *Runner) PlanJob(spec JobSpec) (Plan, error) {
+	if err := r.androidOnly(spec); err != nil {
+		return Plan{}, err
+	}
 	res, err := spec.Resolve(r.opt.Datasets)
 	if err != nil {
 		return Plan{}, err
@@ -183,7 +209,7 @@ func (g *grantRun) end() bool {
 func (r *Runner) authorize(job string, spec JobSpec, plan Plan, res Resolved) (*grantRun, error) {
 	gr := &grantRun{Grant: plan.Grant}
 	gr.Job = job
-	gr.Expires = time.Now().Add(grantLife)
+	gr.Expires = time.Now().Add(r.opt.GrantLife)
 	if plan.Secrets {
 		x, err := r.opt.Datasets.Unlock(r.ctx, spec.Dataset, "authorize the batch task “"+spec.Heading()+"”")
 		if err != nil {
@@ -195,7 +221,7 @@ func (r *Runner) authorize(job string, spec JobSpec, plan Plan, res Resolved) (*
 		}
 		gr.x, gr.masks = x, masksOf(x, res.Secrets, len(res.Rows))
 	}
-	gr.timer = time.AfterFunc(grantLife, func() { r.RevokeGrant(job) })
+	gr.timer = time.AfterFunc(r.opt.GrantLife, func() { r.endGrant(gr) })
 	return gr, nil
 }
 
@@ -230,18 +256,9 @@ func (r *Runner) liveGrant(job string) *grantRun {
 
 // Grants returns the grants that answer now, for Settings › Safety.
 func (r *Runner) Grants() []Grant {
-	r.jmu.Lock()
-	all := make([]*jobRun, 0, len(r.jobs))
-	for _, jr := range r.jobs {
-		all = append(all, jr)
-	}
-	r.jmu.Unlock()
 	var out []Grant
-	for _, jr := range all {
-		jr.mu.Lock()
-		gr := jr.grant
-		jr.mu.Unlock()
-		if gr != nil && gr.live() {
+	for _, jr := range r.allJobs() {
+		if gr := jr.currentGrant(); gr != nil && gr.live() {
 			g := gr.Grant
 			g.Devices, g.Apps, g.Columns = slices.Clone(g.Devices), slices.Clone(g.Apps), slices.Clone(g.Columns)
 			if g.Install != nil {
@@ -259,59 +276,58 @@ func (r *Runner) Grants() []Grant {
 // stop and the job pauses. Resume asks the person again.
 func (r *Runner) RevokeGrant(job string) {
 	if jr := r.findJob(job); jr != nil {
-		jr.revoke()
+		jr.endGrant(jr.currentGrant())
 	}
+}
+
+// endGrant ends gr, whose job is gr.Job: its own timer, the person, a changed
+// dataset.
+func (r *Runner) endGrant(gr *grantRun) {
+	if jr := r.findJob(gr.Job); jr != nil {
+		jr.endGrant(gr)
+		return
+	}
+	gr.end()
 }
 
 // datasetChanged ends the grants of the jobs that run over a dataset that was
 // saved or deleted.
 func (r *Runner) datasetChanged(id string) {
-	r.jmu.Lock()
-	var hit []*jobRun
-	for _, jr := range r.jobs {
+	for _, jr := range r.allJobs() {
 		jr.mu.Lock()
-		if jr.job.Spec.Dataset == id && jr.grant != nil {
-			hit = append(hit, jr)
-		}
+		hit := jr.job.Spec.Dataset == id
 		jr.mu.Unlock()
-	}
-	r.jmu.Unlock()
-	for _, jr := range hit {
-		jr.revoke()
+		if hit {
+			jr.endGrant(jr.currentGrant())
+		}
 	}
 }
 
 // endGrants ends every grant (Close).
 func (r *Runner) endGrants() {
-	r.jmu.Lock()
-	all := make([]*jobRun, 0, len(r.jobs))
-	for _, jr := range r.jobs {
-		all = append(all, jr)
-	}
-	r.jmu.Unlock()
-	for _, jr := range all {
-		jr.mu.Lock()
-		gr := jr.grant
-		jr.mu.Unlock()
-		if gr != nil {
-			gr.end()
-		}
+	for _, jr := range r.allJobs() {
+		jr.currentGrant().end()
 	}
 }
 
-// revoke ends the job's grant. A job that lives pauses, and the rows that
-// run stop, their phones and values no longer covered: such a row is
-// Interrupted, and runs again when the job goes on.
-func (jr *jobRun) revoke() {
+func (jr *jobRun) currentGrant() *grantRun {
 	jr.mu.Lock()
-	gr := jr.grant
+	defer jr.mu.Unlock()
+	return jr.grant
+}
+
+// endGrant ends gr, the job's grant. While the job lives it pauses first and
+// the rows that run stop, their phones and values no longer covered, and only
+// then are the values zeroed: such a row is Interrupted, and runs again when
+// the job goes on. It does nothing for a grant the job no longer holds.
+func (jr *jobRun) endGrant(gr *grantRun) {
 	if gr == nil {
-		jr.mu.Unlock()
 		return
 	}
+	jr.mu.Lock()
 	var rows []*run
 	var devices []string
-	if jr.job.State.Live() && gr.live() {
+	if jr.grant == gr && jr.job.State.Live() {
 		jr.revoked, jr.dirty = true, true
 		if jr.job.State == JobRunning {
 			jr.job.State = JobPaused
@@ -333,36 +349,41 @@ func (jr *jobRun) revoke() {
 	jr.r.notify()
 }
 
-// reauthorize makes a new grant for a job that goes on after its grant ended
-// or Automan restarted: it waits for the person, and refuses when the dataset
-// is not as the job saw it.
-func (r *Runner) reauthorize(jr *jobRun) error {
+// regrant makes the new grant for a job that goes on after its grant ended or
+// Automan restarted, or for one the person confirms: nil when the job needs
+// none. It waits for the person and refuses when the dataset is not as the job
+// saw it. The job does not hold the grant until its caller installs it
+// (installGrantLocked); a caller that does not ends it.
+func (r *Runner) regrant(jr *jobRun) (*grantRun, error) {
+	if !jr.snapshot().NeedsGrant {
+		return nil, nil
+	}
 	jr.mu.Lock()
 	spec, at, id := jr.job.Spec.clone(), jr.job.DatasetAt, jr.job.ID
 	jr.mu.Unlock()
 	res, err := spec.Resolve(r.opt.Datasets)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if spec.Dataset != "" && !res.Updated.Equal(at) {
-		return ErrDatasetChanged
+		return nil, ErrDatasetChanged
 	}
 	plan, err := planOf(spec, res)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	gr, err := r.authorize(id, spec, plan, res)
-	if err != nil {
-		return err
+	return r.authorize(id, spec, plan, res)
+}
+
+// installGrantLocked makes gr the job's grant, when there is one, and returns
+// the grant it replaced, for the caller to end once the lock is free. The
+// caller holds jr.mu.
+func (jr *jobRun) installGrantLocked(gr *grantRun) (old *grantRun) {
+	if gr == nil {
+		return nil
 	}
-	jr.mu.Lock()
-	old := jr.grant
-	jr.grant = gr
-	jr.mu.Unlock()
-	if old != nil {
-		old.end()
-	}
-	return nil
+	old, jr.grant = jr.grant, gr
+	return old
 }
 
 // jobGrants answers the gateway's questions for the jobs' rows

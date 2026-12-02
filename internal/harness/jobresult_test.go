@@ -8,8 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func exportedJob() Job {
@@ -101,6 +104,81 @@ func TestRetryRows(t *testing.T) {
 	l := latest(j)
 	if j.State != JobDone || l[2].Attempt != 2 || l[3].Attempt != 2 || l[2].State != SubDone || l[3].State != SubDone || l[1].Attempt != 1 || len(j.Subs) != 6 {
 		t.Errorf("%s: %+v", j.State, j.Subs)
+	}
+}
+
+// A job the person stopped retries its stopped and skipped rows, as it does
+// after a restart.
+func TestRetryRowsOfAStoppedJob(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		t.Run(fmt.Sprint("restart ", restart), func(t *testing.T) {
+			rig := newJobRig(t, 2)
+			hold := make(chan struct{})
+			rig.model.setHold(hold)
+			id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
+			eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
+			rig.r.StopJob(id)
+			if j := rig.settled(id); j.State != JobStopped {
+				t.Fatalf("%s", j.State)
+			}
+			rig.model.setHold(nil)
+			close(hold)
+			if restart {
+				rig.restart()
+			}
+			if err := rig.r.RetryRows(id, []int{1, 2, 3, 4}); err != nil {
+				t.Fatal(err)
+			}
+			j := rig.settled(id)
+			if j.State != JobDone || len(j.Subs) != 8 {
+				t.Errorf("%s: %+v", j.State, j.Subs)
+			}
+		})
+	}
+}
+
+// A retry of a job that needs a grant asks the person again, as Resume does.
+func TestRetryRowsOfAJobThatNeedsAGrant(t *testing.T) {
+	sr := newSecretRig(t, 1, 3)
+	sr.smodel.fails[sr.accounts.emails[1]] = 1
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := sr.settled(id)
+	if j.State != JobFailed || !j.NeedsGrant {
+		t.Fatalf("%s, needs a grant %v", j.State, j.NeedsGrant)
+	}
+	if err := sr.r.RetryRows(id, []int{2}); err != nil {
+		t.Fatal(err)
+	}
+	if j = sr.settled(id); j.State != JobDone || latest(j)[2].Attempt != 2 {
+		t.Fatalf("%s: %+v", j.State, j.Subs)
+	}
+	sr.mu.Lock()
+	defer sr.mu.Unlock()
+	if len(sr.asked) != 2 {
+		t.Errorf("the person was asked %d times: %q", len(sr.asked), sr.asked)
+	}
+	if got := typed(sr.devs[0]); !slices.Contains(got, sr.accounts.passwords[1]) {
+		t.Errorf("the retried row typed %q", got)
+	}
+}
+
+// A retry the person denies leaves the job as it was, with no grant held.
+func TestRetryRowsDeniedLeavesTheJob(t *testing.T) {
+	sr := newSecretRig(t, 1, 2)
+	sr.smodel.fails[sr.accounts.emails[0]] = 1
+	id, _ := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if j := sr.settled(id); j.State != JobFailed {
+		t.Fatalf("%s", j.State)
+	}
+	sr.keys.Confirm = func(string) error { return secret.ErrCancelled }
+	if err := sr.r.RetryRows(id, []int{1}); !errors.Is(err, secret.ErrCancelled) {
+		t.Fatalf("error %v", err)
+	}
+	if j, _ := sr.r.Job(id); j.State != JobFailed || len(j.Subs) != 2 || len(sr.r.Grants()) != 0 {
+		t.Errorf("%s, %d attempts, %d grants", j.State, len(j.Subs), len(sr.r.Grants()))
 	}
 }
 

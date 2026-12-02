@@ -192,7 +192,6 @@ func (jr *jobRun) phonesUsableLocked(devices []string, views map[string]phoneVie
 // task before it in a chain. A task that does not start ends failed, and the
 // error is returned.
 func (jr *jobRun) launchSub(i int, s subSpec, previous string) error {
-	r := jr.r
 	jr.mu.Lock()
 	sub := jr.job.Subs[i]
 	if sub.State != SubQueued || jr.stopping || !jr.job.State.Live() {
@@ -207,41 +206,15 @@ func (jr *jobRun) launchSub(i int, s subSpec, previous string) error {
 	}
 	words := strings.ReplaceAll(s.task, previousMark, previous)
 	ref := &jobRef{id: job, row: sub.Row, name: sub.Name, limits: limits, intro: fromAgent(orchestratorName), task: sub.ID}
-	ru, err := r.start(cfg, Request{Device: sub.Device, Task: words, Apps: s.apps, ReadOnly: s.readOnly, job: ref})
-	jr.mu.Lock()
-	cut := false
-	// A stop that came while the task started has not seen it: it ends it.
-	defer func() {
-		if cut {
-			if r.opt.Phones != nil {
-				r.opt.Phones.Stop(sub.Device)
-			}
-			ru.stop()
-		}
-	}()
-	defer jr.mu.Unlock()
-	now := time.Now()
-	sp := &jr.job.Subs[i]
-	switch {
-	case errors.Is(err, ErrClosed):
-		return err
-	case err != nil:
-		if errors.Is(err, ErrBusy) {
-			err = errors.New("the phone took a task of its own")
-		}
-		sp.State, sp.End, sp.Summary, sp.Started, sp.Ended = SubFailed, Error, "Could not start: "+err.Error(), now, now
-		jr.dirty = true
-		jr.bumpLocked()
-		return err
+	req := Request{Device: sub.Device, Task: words, Apps: s.apps, ReadOnly: s.readOnly, job: ref}
+	err := jr.startAttempt(i, cfg, req, sub.DeviceName, func() bool { return jr.stopping || !jr.job.State.Live() })
+	if errors.Is(err, ErrBusy) {
+		err = errors.New("the phone took a task of its own")
+		jr.mu.Lock()
+		jr.failLocked(i, sub.Device, sub.DeviceName, "Could not start: "+err.Error())
+		jr.mu.Unlock()
 	}
-	sp.State, sp.Started = SubRunning, now
-	jr.runs[i] = ru
-	jr.dirty, cut = true, jr.stopping || !jr.job.State.Live()
-	jr.bumpLocked()
-	if !r.goTracked(func() { jr.watch(i, ru) }) {
-		return ErrClosed
-	}
-	return nil
+	return err
 }
 
 // runChain hands out the tasks idx one after the other, each when the one

@@ -266,20 +266,75 @@ func TestFinishStopsRunningBatches(t *testing.T) {
 	}
 }
 
-// A proposed batch that types a secret goes through the grant of a job the
-// person starts: the proposal asks for nothing, the confirmation asks once and
-// authorizes what the batch types, and the orchestrator never reads a value.
-func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
-	sr := newSecretRig(t, 2, 2)
+// Deleting a job with a goal deletes the batches it proposed, those that wait
+// and those that ran, and refuses while one of them lives.
+func TestDeleteJobWithAGoalDeletesItsBatches(t *testing.T) {
+	g := newGoalRig(t, 2)
+	ds := g.dataset("pizza")
+	id, o := g.held("p1", "p2")
+	hold := make(chan struct{})
+	g.model.setHold(hold)
+	ran, waits := g.propose(o, dishes(ds, "p1")), g.propose(o, dishes(ds, "p2"))
+	if err := g.r.ConfirmJob(ran); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the batch runs", func() bool { j, _ := g.r.Job(ran); return running(j) == 1 })
+	g.r.StopJob(id)
+	g.settled(id)
+	close(hold)
+	g.settled(ran)
+	child := g.r.findJob(ran)
+	child.mu.Lock()
+	child.job.State = JobPaused
+	child.mu.Unlock()
+	if err := g.r.DeleteJob(id); !errors.Is(err, ErrJobState) {
+		t.Fatalf("deleting it while a batch lives: %v", err)
+	}
+	if _, ok := g.r.Job(id); !ok {
+		t.Fatal("a job went with a batch that lives")
+	}
+	child.mu.Lock()
+	child.job.State = JobStopped
+	child.mu.Unlock()
+	if err := g.r.DeleteJob(id); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{id, ran, waits} {
+		if _, ok := g.r.Job(gone); ok {
+			t.Errorf("job %s is still held", gone)
+		}
+	}
+	if left := (jobStore{g.jobs}).list(); len(left) != 0 {
+		t.Errorf("%d job files stay", len(left))
+	}
+}
+
+// secretGoal is a secretRig of n phones with 2 accounts, whose model also
+// serves an orchestrator that waits, and the orchestrator of a job with a goal
+// over the phones, which may work in apps.
+func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orchRun) {
+	t.Helper()
+	sr := newSecretRig(t, n, 2)
 	g := &goalRig{jobRig: sr.jobRig, stop: make(chan struct{}), opsModel: sr.smodel}
 	t.Cleanup(func() { close(g.stop) })
 	sr.serve = g
 	g.play(g.block())
-	id, err := sr.r.StartGoal(Config{}, "Sign in", []string{"p1", "p2"}, []string{demo.DemoApp}, Limits{}, 0)
+	var phones []string
+	for _, d := range sr.devs {
+		phones = append(phones, d.Info().ID)
+	}
+	id, err := sr.r.StartGoal(Config{}, "Sign in", phones, apps, Limits{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := sr.r.findJob(id).orch
+	return sr, g, sr.r.findJob(id).orch
+}
+
+// A proposed batch that types a secret goes through the grant of a job the
+// person starts: the proposal asks for nothing, the confirmation asks once and
+// authorizes what the batch types, and the orchestrator never reads a value.
+func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
+	sr, g, o := secretGoal(t, 2, []string{demo.DemoApp})
 	spec := sr.signIn("p1", "p2")
 	args := map[string]any{"title": "Sign in", "steps": []any{spec.Steps[0], spec.Steps[1], spec.Steps[2]}, "dataset": sr.table(), "phones": []any{"p1", "p2"}}
 	batch := g.propose(o, args)
@@ -320,19 +375,34 @@ func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
 	}
 }
 
+// Two confirmations of one proposal ask the person once and start the batch
+// once; the one that loses leaves the grant of the one that won alone.
+func TestConfirmingTwiceStartsOnce(t *testing.T) {
+	sr, g, o := secretGoal(t, 1, []string{demo.DemoApp})
+	spec := sr.signIn("p1")
+	batch := g.propose(o, map[string]any{"title": "Sign in", "steps": []any{spec.Steps[0], spec.Steps[1], spec.Steps[2]}, "dataset": sr.table(), "phones": []any{"p1"}})
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() { errs <- sr.r.ConfirmJob(batch) }()
+	}
+	first, second := <-errs, <-errs
+	if (first == nil) == (second == nil) || !errors.Is(errors.Join(first, second), ErrJobState) {
+		t.Fatalf("confirmations: %v and %v", first, second)
+	}
+	if j := sr.settled(batch); j.State != JobDone || len(latest(j)) != 2 {
+		t.Fatalf("the batch %s: %+v", j.State, j.Subs)
+	}
+	sr.mu.Lock()
+	defer sr.mu.Unlock()
+	if len(sr.asked) != 1 {
+		t.Errorf("the person was asked %d times", len(sr.asked))
+	}
+}
+
 // The grant a proposal needs is the person's: a table that changed since it
 // was proposed, or secrets with no app to type them in, are refused.
 func TestProposedBatchWithSecretsRefusals(t *testing.T) {
-	sr := newSecretRig(t, 1, 2)
-	g := &goalRig{jobRig: sr.jobRig, stop: make(chan struct{}), opsModel: sr.smodel}
-	t.Cleanup(func() { close(g.stop) })
-	sr.serve = g
-	g.play(g.block())
-	id, err := sr.r.StartGoal(Config{}, "Sign in", []string{"p1"}, nil, Limits{}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := sr.r.findJob(id).orch
+	sr, g, o := secretGoal(t, 1, nil)
 	spec := sr.signIn("p1")
 	args := map[string]any{"steps": []any{spec.Steps[1]}, "dataset": sr.table(), "phones": []any{"p1"}}
 	if res, _ := o.batch(context.Background(), toolCall(batchName, args)); !res.IsError || !strings.Contains(res.Text, "names the apps it types them in") {

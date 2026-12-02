@@ -1131,9 +1131,10 @@ func (a *app) confirmJob(id string) {
 	a.askingJob(locales.JobsCallStart(), func() error { return a.opt.Pilot.ConfirmJob(id) })
 }
 
-// retryRows runs rows of a job again.
+// retryRows runs rows of a job again, which may ask the person to authorize it
+// first (askingJob).
 func (a *app) retryRows(id string, rows []int) {
-	a.jobDo(locales.JobsCallRetry(), func() error { return a.opt.Pilot.RetryRows(id, rows) })
+	a.askingJob(locales.JobsCallRetry(), func() error { return a.opt.Pilot.RetryRows(id, rows) })
 }
 
 // exportJob saves a job's results as CSV or JSON where the person says, in

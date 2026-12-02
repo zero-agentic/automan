@@ -171,10 +171,11 @@ type Pilot interface {
 	Templates() *harness.Templates
 	StartJob(cfg harness.Config, spec harness.JobSpec) (string, error)
 	// Jobs are the batch tasks, newest first; Job is one of them. Pause,
-	// Resume, Stop, RetryRows and Delete act on one; ResumeJob blocks while
-	// it asks the person to authorize the job again (Job.NeedsGrant), so
-	// the client calls it off the main thread. JobOfTask names the job and
-	// the row that ran as a task of the gateway. SteerJob tells the
+	// Resume, Stop, RetryRows and Delete act on one; ResumeJob and RetryRows
+	// block while they ask the person to authorize the job again
+	// (Job.NeedsGrant), so the client calls them off the main thread.
+	// JobOfTask names the job and the row that ran as a task of the gateway.
+	// SteerJob tells the
 	// orchestrator of a job with a goal something; ConfirmJob starts a batch
 	// it proposed (StopJob takes it back) and blocks as ResumeJob does.
 	Jobs() []harness.Job

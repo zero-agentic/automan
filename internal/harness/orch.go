@@ -395,9 +395,14 @@ func (jr *jobRun) closeOrch(o *orchRun) {
 }
 
 // finishGoal ends the job with how its orchestrator ended: the tasks that
-// still run are stopped and those that wait are skipped.
+// still run are stopped, and the job ends when they have, and those that wait
+// are skipped.
 func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
+	jr.mu.Lock()
+	jr.stopping = true
+	jr.mu.Unlock()
 	jr.stopRuns()
+	jr.awaitRuns(o)
 	now := time.Now()
 	jr.mu.Lock()
 	for i := range jr.job.Subs {
@@ -428,6 +433,23 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	}
 	jr.r.stopChildren(jr.job.ID, e == Stopped)
 	jr.save()
+}
+
+// awaitRuns waits until none of the job's tasks runs, or the Runner closes.
+func (jr *jobRun) awaitRuns(o *orchRun) {
+	for {
+		jr.mu.Lock()
+		n, changed := len(jr.runs), o.changed
+		jr.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		select {
+		case <-changed:
+		case <-jr.r.ctx.Done():
+			return
+		}
+	}
 }
 
 // resumeGoal goes on with a job with a goal that a restart interrupted: the
@@ -475,7 +497,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	o := r.newOrch(jr, def, def.apply(jr.job.Config), snap.Session, &snap, tr)
 	text := resumeMessage(jr.job.Subs, time.Now())
 	jr.orch = o
-	jr.out, jr.away, jr.stopping, jr.halt = map[string]bool{}, map[string]time.Time{}, false, false
+	jr.resetLocked()
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
 	jr.job.Orch.End, jr.job.Orch.Summary = Running, ""
 	jr.mu.Unlock()

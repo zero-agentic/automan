@@ -195,8 +195,11 @@ func (r *Runner) sweeping() {
 	}
 }
 
-// sweep lets go of what the gateway let go of: transcripts and jobs.
+// sweep lets go of what the gateway let go of: transcripts and jobs. One
+// sweep runs at a time.
 func (r *Runner) sweep(ctx context.Context) {
+	r.sweepMu.Lock()
+	defer r.sweepMu.Unlock()
 	r.sweepTranscripts(ctx)
 	r.sweepJobs(ctx)
 }
@@ -230,14 +233,7 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 		if len(in.Tasks) == 0 && !in.Ended && time.Since(in.Last) < noTaskAfter {
 			continue
 		}
-		gone := true
-		for _, id := range in.Tasks {
-			if has, err := r.opt.Tasks.HasTask(ctx, id); err != nil || has {
-				gone = false
-				break
-			}
-		}
-		if !gone {
+		if !r.tasksGone(ctx, in.Tasks) {
 			continue
 		}
 		if err := transcript.Remove(in.Path); err != nil {

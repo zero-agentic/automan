@@ -91,6 +91,8 @@ type Options struct {
 	// Phones is the gateway, asked for the folders where a job's rows saved
 	// their files; nil has none.
 	Phones Phones
+	// GrantLife is the longest a job's grant lasts; 0 is 24 hours.
+	GrantLife time.Duration
 }
 
 // Phones is what the Runner asks of the gateway about the phones.
@@ -125,7 +127,8 @@ type Runner struct {
 	jmu  sync.Mutex
 	jobs map[string]*jobRun
 
-	unwatch func() // stops the calls of Datasets.OnChange
+	sweepMu sync.Mutex // one sweep at a time (resume.go)
+	unwatch func()     // stops the calls of Datasets.OnChange
 }
 
 // New returns a Runner.
@@ -141,6 +144,9 @@ func New(o Options) *Runner {
 	}
 	if o.Definitions == nil {
 		o.Definitions = OpenDefinitions("")
+	}
+	if o.GrantLife <= 0 {
+		o.GrantLife = defaultGrantLife
 	}
 	if o.Datasets == nil {
 		o.Datasets = dataset.Open("", nil)

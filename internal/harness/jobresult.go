@@ -107,35 +107,72 @@ func (r *Runner) rowFiles(job string, row int, device string) []string {
 
 // RetryRows queues a new attempt of each of the rows, which must have failed,
 // been skipped or been stopped, and goes on with the job: a job that ended
-// runs again. The retry budget of the spec does not apply; the person asked.
+// runs again, after the person authorizes it again if it needs a grant. The
+// retry budget of the spec does not apply; the person asked.
 func (r *Runner) RetryRows(id string, rows []int) error {
 	jr := r.findJob(id)
 	if jr == nil {
 		return ErrNoJob
 	}
-	r.jmu.Lock()
-	defer r.jmu.Unlock()
-	jr.mu.Lock()
-	state := jr.job.State
-	if state == JobInterrupted || jr.stopping || jr.job.Goal != "" {
-		jr.mu.Unlock()
+	if jr.job.Goal != "" {
 		return ErrJobState
+	}
+	jr.goOn.Lock()
+	defer jr.goOn.Unlock()
+	jr.mu.Lock()
+	_, err := jr.retryStateLocked(rows)
+	jr.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	gr, err := r.regrant(jr)
+	if err != nil {
+		return err
+	}
+	if err := r.retry(jr, rows, gr); err != nil {
+		gr.end()
+		return err
+	}
+	jr.startLoop()
+	jr.poke()
+	r.notify()
+	return nil
+}
+
+// retryStateLocked returns the state of the job when rows may be retried, and
+// why not otherwise. A job that is being stopped, or was cut off, is not
+// retried. The caller holds jr.mu.
+func (jr *jobRun) retryStateLocked(rows []int) (JobState, error) {
+	state := jr.job.State
+	if state == JobInterrupted || state.Live() && jr.stopping {
+		return "", ErrJobState
 	}
 	latest := jr.job.latestSubs()
 	for i, row := range rows {
 		if row < 1 || row > len(latest) || slices.Index(rows, row) != i {
-			jr.mu.Unlock()
-			return ErrRowState
+			return "", ErrRowState
 		}
 		switch latest[row-1].State {
 		case SubFailed, SubSkipped, SubStopped:
 		default:
-			jr.mu.Unlock()
-			return ErrRowState
+			return "", ErrRowState
 		}
 	}
-	phones := jr.job.Spec.Phones
+	return state, nil
+}
+
+// retry queues the new attempts, and sets a job that ended running again
+// under gr, the grant it goes on with, if any.
+func (r *Runner) retry(jr *jobRun, rows []int, gr *grantRun) error {
+	r.jmu.Lock()
+	defer r.jmu.Unlock()
+	jr.mu.Lock()
+	state, err := jr.retryStateLocked(rows)
+	phones, id := jr.job.Spec.Phones, jr.job.ID
 	jr.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	if !state.Live() {
 		if _, err := r.phoneNames(phones); err != nil {
 			return err
@@ -145,14 +182,18 @@ func (r *Runner) RetryRows(id string, rows []int) error {
 		}
 	}
 	jr.mu.Lock()
-	jr.requeueLocked(func(s SubTask) bool { return slices.Contains(rows, s.Row) }, !state.Live())
+	if jr.removed || jr.job.State != state {
+		jr.mu.Unlock()
+		return ErrJobState
+	}
+	jr.requeueLocked(func(s SubTask) bool { return slices.Contains(rows, s.Row) })
 	if !state.Live() {
+		jr.resetLocked()
 		jr.job.State, jr.job.Ended = JobRunning, time.Time{}
 	}
 	jr.dirty = true
+	old := jr.installGrantLocked(gr)
 	jr.mu.Unlock()
-	jr.startLoop()
-	jr.poke()
-	r.notify()
+	old.end()
 	return nil
 }

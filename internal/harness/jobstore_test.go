@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -95,7 +96,8 @@ func TestJobListLeavesWhatIsNotAJob(t *testing.T) {
 
 // The sweep deletes a job, with the files its rows saved on the phones, when
 // every task it ran as is gone from the gateway and it is quiet; it keeps
-// the others: a task that lives, one it cannot ask about, one just written, and a job with no task for a day.
+// the others: a task that lives, one it cannot ask about, one just written, a
+// job with no task for less than a day, and a job that waits for the person.
 func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	dir, phones := t.TempDir(), fakePhones{t.TempDir()}
 	s := jobStore{dir}
@@ -126,6 +128,8 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	recent := write("j0000000000000007", JobDone, time.Second, "t_gone7")
 	noTaskYoung := write("j0000000000000008", JobInterrupted, time.Hour)
 	noTaskOld := write("j0000000000000009", JobFailed, 25*time.Hour)
+	proposed := write("j000000000000000a", JobProposed, 48*time.Hour)
+	interrupted := write("j000000000000000b", JobInterrupted, 48*time.Hour)
 
 	tasks := &fakeTasks{live: map[string]bool{"t_alive": true}, fail: map[string]bool{"t_fail": true}}
 	r := New(Options{JobsDir: dir, Tasks: tasks, Phones: phones})
@@ -145,13 +149,80 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 			t.Errorf("%s was kept (file %v, row files %v)", name, has(id), files(id))
 		}
 	}
-	for name, id := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "noTaskYoung": noTaskYoung} {
+	for name, id := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "noTaskYoung": noTaskYoung, "proposed": proposed, "interrupted": interrupted} {
 		if !has(id) {
 			t.Errorf("%s was deleted", name)
 		}
 	}
 	if !files(alive) {
 		t.Error("the files of a job that was kept went")
+	}
+}
+
+// A job with a batch that waits for the person is kept with it.
+func TestSweepKeepsAJobWithAProposal(t *testing.T) {
+	dir := t.TempDir()
+	s := jobStore{dir}
+	old := time.Now().Add(-48 * time.Hour)
+	parent := sampleJob("j0000000000000001", JobDone, old, "t_gone")
+	child := sampleJob("j0000000000000002", JobProposed, old)
+	child.Parent = parent.ID
+	for _, j := range []Job{parent, child} {
+		if err := s.save(j); err != nil {
+			t.Fatal(err)
+		}
+		touch(t, s.path(j.ID), old)
+	}
+	r := New(Options{JobsDir: dir, Tasks: &fakeTasks{}, Phones: fakePhones{t.TempDir()}})
+	t.Cleanup(r.Close)
+	r.sweep(context.Background())
+	if len(s.list()) != 2 {
+		t.Errorf("the sweep took the proposal's job: %d jobs left", len(s.list()))
+	}
+}
+
+// hasTaskHook runs before the gateway answers that a task is gone.
+type hasTaskHook struct {
+	Tasks
+	before func()
+}
+
+func (h hasTaskHook) HasTask(ctx context.Context, id string) (bool, error) {
+	h.before()
+	return h.Tasks.HasTask(ctx, id)
+}
+
+// A job that goes on while the sweep asks the gateway about its tasks is not
+// deleted.
+func TestSweepSparesAJobThatResumedMeanwhile(t *testing.T) {
+	rig := newJobRig(t, 1)
+	rig.model.setHold(make(chan struct{}))
+	id, err := rig.r.StartJob(Config{}, rig.spec(rig.dataset("q1", "q2"), "p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a row runs", func() bool { j, _ := rig.r.Job(id); return running(j) == 1 && j.Subs[0].TaskID != "" })
+	rig.model.setHold(nil)
+	rig.restart()
+	touch(t, (jobStore{rig.jobs}).path(id), time.Now().Add(-48*time.Hour))
+	ready, resumed := make(chan struct{}), make(chan error, 1)
+	var once sync.Once
+	rig.restart(func(o *Options) {
+		o.Tasks = hasTaskHook{&fakeTasks{}, func() {
+			once.Do(func() {
+				<-ready
+				resumed <- rig.r.ResumeJob(id)
+			})
+		}}
+	})
+	close(ready)
+	if err := <-resumed; err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	// The sweep at start finishes first.
+	rig.r.sweep(context.Background())
+	if j, ok := rig.r.Job(id); !ok || !j.State.Live() || len((jobStore{rig.jobs}).list()) != 1 {
+		t.Errorf("the sweep deleted a job that went on: %v, %+v", ok, j.State)
 	}
 }
 
