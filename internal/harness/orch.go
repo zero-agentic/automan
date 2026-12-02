@@ -60,13 +60,24 @@ type orchRun struct {
 	idle     string
 }
 
-// StartGoal starts a job with a goal: an orchestrator works towards it with
-// the phones, and the apps, if any, the person allows, and with cfg's model.
-// perRow limits each task it hands out and total (US dollars, 0 for none) the
-// whole job, orchestrator included. It returns at once with the job's id;
+// GoalSpec is what the person fills in to start a job with a goal.
+type GoalSpec struct {
+	Goal string
+	// Phones are the phones the orchestrator may use, and Apps, if any, the
+	// apps it may open.
+	Phones []string
+	Apps   []string
+	// PerRow limits each task the orchestrator hands out; Total (US dollars, 0
+	// for none) the whole job, orchestrator included.
+	PerRow Limits
+	Total  float64
+}
+
+// StartGoal starts a job with a goal: an orchestrator works towards it on
+// g's phones with cfg's model. It returns at once with the job's id;
 // SteerJob talks to the orchestrator and Job follows it.
-func (r *Runner) StartGoal(cfg Config, goal string, phones, apps []string, perRow Limits, total float64) (string, error) {
-	goal = strings.TrimSpace(goal)
+func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
+	goal := strings.TrimSpace(g.Goal)
 	if goal == "" {
 		return "", ErrNoTask
 	}
@@ -75,7 +86,7 @@ func (r *Runner) StartGoal(cfg Config, goal string, phones, apps []string, perRo
 		return "", ErrNoModel
 	}
 	cfg.Agent = ""
-	spec := JobSpec{Title: oneLine(goal), Phones: phones, Apps: apps, PerRow: perRow, Total: total}
+	spec := JobSpec{Title: oneLine(goal), Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total}
 	if err := spec.checkRun(true); err != nil {
 		return "", err
 	}

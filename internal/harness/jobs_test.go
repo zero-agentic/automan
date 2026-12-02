@@ -86,13 +86,6 @@ func TestJobRunsEveryRow(t *testing.T) {
 	if len(perDevice) != 4 {
 		t.Errorf("rows ran on %d phones", len(perDevice))
 	}
-	job, row, ok := rig.r.JobOfTask(j.Subs[6].TaskID)
-	if !ok || job != id || row != j.Subs[6].Row {
-		t.Errorf("JobOfTask: %q %d %v", job, row, ok)
-	}
-	if _, _, ok := rig.r.JobOfTask("nope"); ok {
-		t.Error("JobOfTask found a task that is no row's")
-	}
 	// The row's name is the task's name in the gateway.
 	tasks, err := rig.g.History(context.Background(), gateway.HistoryQuery{})
 	if err != nil || len(tasks) != 20 {

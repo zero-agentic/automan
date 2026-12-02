@@ -319,25 +319,6 @@ func (jr *jobRun) snapshot() Job {
 	return j
 }
 
-// JobOfTask returns the job and the row that ran as a task of the gateway.
-func (r *Runner) JobOfTask(task string) (job string, row int, ok bool) {
-	if task == "" {
-		return "", 0, false
-	}
-	for _, jr := range r.allJobs() {
-		jr.mu.Lock()
-		for _, s := range jr.job.Subs {
-			if s.TaskID == task {
-				job, row := jr.job.ID, s.Row
-				jr.mu.Unlock()
-				return job, row, true
-			}
-		}
-		jr.mu.Unlock()
-	}
-	return "", 0, false
-}
-
 // PauseJob starts no new row of the job; the rows that run finish.
 func (r *Runner) PauseJob(id string) error {
 	jr := r.findJob(id)

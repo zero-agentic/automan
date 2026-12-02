@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -55,6 +56,48 @@ func TestJobFileHoldsTheJob(t *testing.T) {
 	}
 	if err := s.save(Job{ID: "../x"}); err == nil {
 		t.Error("saved a job under a path")
+	}
+}
+
+// The rows never change, so the job file holds none and the rows file is
+// written once; both go with the job, and a job file without its rows is no
+// job.
+func TestJobRowsAreKeptInAFileOfTheirOwn(t *testing.T) {
+	dir := t.TempDir()
+	s := jobStore{dir}
+	j := sampleJob("j0000000000000001", JobRunning, time.Now(), "t1")
+	if err := s.save(j); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(s.path(j.ID)); err != nil || strings.Contains(string(data), "sushi") {
+		t.Errorf("the job file holds the rows: %q, %v", data, err)
+	}
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	touch(t, s.rowsPath(j.ID), old)
+	j.State = JobDone
+	if err := s.save(j); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(s.rowsPath(j.ID)); err != nil || !fi.ModTime().Equal(old) {
+		t.Errorf("the rows were written again: %v, %v", fi, err)
+	}
+	if got := s.list(); len(got) != 1 || !reflect.DeepEqual(got[0].Rows, j.Rows) || got[0].State != JobDone {
+		t.Errorf("jobs %+v", got)
+	}
+	if err := os.Remove(s.rowsPath(j.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.list(); len(got) != 0 {
+		t.Errorf("a job without its rows is listed: %+v", got)
+	}
+	if err := s.save(j); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.remove(j.ID); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("files left: %v", left)
 	}
 }
 

@@ -64,12 +64,8 @@ type fakeJob struct {
 
 // fakeGoal is a job with a goal StartGoal accepted.
 type fakeGoal struct {
-	cfg    harness.Config
-	goal   string
-	phones []string
-	apps   []string
-	perRow harness.Limits
-	total  float64
+	cfg  harness.Config
+	spec harness.GoalSpec
 }
 
 type fakeStart struct {
@@ -221,21 +217,21 @@ func (f *fakePilot) StopJob(id string) {
 }
 
 // StartGoal accepts a goal and phones, as the runner does.
-func (f *fakePilot) StartGoal(cfg harness.Config, goal string, phones, apps []string, perRow harness.Limits, total float64) (string, error) {
+func (f *fakePilot) StartGoal(cfg harness.Config, g harness.GoalSpec) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
 		return "", f.startErr
 	}
 	switch {
-	case strings.TrimSpace(goal) == "":
+	case strings.TrimSpace(g.Goal) == "":
 		return "", harness.ErrNoTask
-	case len(phones) == 0:
+	case len(g.Phones) == 0:
 		return "", harness.ErrNoPhones
 	}
-	f.goals = append(f.goals, fakeGoal{cfg, goal, phones, apps, perRow, total})
-	j := harness.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: harness.JobSpec{Title: goal, Phones: phones, Apps: apps, PerRow: perRow, Total: total},
-		Config: cfg, Goal: goal, Orch: &harness.Orchestrator{}, State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	f.goals = append(f.goals, fakeGoal{cfg, g})
+	j := harness.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: harness.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total},
+		Config: cfg, Goal: g.Goal, Orch: &harness.Orchestrator{}, State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
 }
@@ -282,19 +278,6 @@ func (f *fakePilot) DeleteJob(id string) error {
 	f.jobCalls = append(f.jobCalls, "delete "+id)
 	f.jobList = slices.DeleteFunc(f.jobList, func(j harness.Job) bool { return j.ID == id })
 	return nil
-}
-
-func (f *fakePilot) JobOfTask(task string) (string, int, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, j := range f.jobList {
-		for _, s := range j.Subs {
-			if task != "" && s.TaskID == task {
-				return j.ID, s.Row, true
-			}
-		}
-	}
-	return "", 0, false
 }
 
 func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {

@@ -55,9 +55,10 @@ type Job struct {
 	// Config is the model and limits every row runs with, as the job started.
 	Config Config `json:"config"`
 	// Columns and Rows are the dataset's text cells as the job started, so
-	// that editing or deleting the dataset changes nothing about the job.
+	// that editing or deleting the dataset changes nothing about the job. The
+	// store keeps Rows in a file of their own, written once.
 	Columns []string   `json:"columns,omitempty"`
-	Rows    [][]string `json:"rows"`
+	Rows    [][]string `json:"-"`
 	// Secrets are the dataset's secret columns by name, and DatasetAt is when
 	// the dataset was last saved: a job goes on only over a dataset that is as
 	// it was, for the secret cells are its rows'.
@@ -170,8 +171,9 @@ func newJobID() string { return "j" + randomID() }
 func jobDir(id string) string { return filepath.Join("jobs", id) }
 
 // jobStore keeps each job in a file of its own, <id>.json in a folder,
-// readable by the person alone: a job of a thousand rows is written on each
-// change, and the folder is read when the jobs are listed.
+// readable by the person alone, and its rows, which never change, in
+// <id>.rows.json beside it: the job is written on each change, and the folder
+// is read when the jobs are listed.
 type jobStore struct{ dir string }
 
 // storedJob is a job read from its file, with the time the file was written.
@@ -181,6 +183,9 @@ type storedJob struct {
 }
 
 func (s jobStore) path(id string) string { return filepath.Join(s.dir, id+".json") }
+
+// rowsPath is the file of a job's rows; the id pattern leaves it out of list.
+func (s jobStore) rowsPath(id string) string { return filepath.Join(s.dir, id+".rows.json") }
 
 // list returns the jobs of the folder, newest first. A file that cannot be
 // read is left and logged.
@@ -228,16 +233,35 @@ func (s jobStore) read(id string) (storedJob, error) {
 	if j.ID != id {
 		return storedJob{}, fmt.Errorf("the file holds job %q", j.ID)
 	}
+	rows, err := os.ReadFile(s.rowsPath(id))
+	if err != nil {
+		return storedJob{}, err
+	}
+	if err := json.Unmarshal(rows, &j.Rows); err != nil {
+		return storedJob{}, err
+	}
 	return storedJob{j, fi.ModTime()}, nil
 }
 
-// save writes the job whole.
+// save writes the job, and its rows the first time, before the job: a job
+// file always has its rows.
 func (s jobStore) save(j Job) error {
 	if s.dir == "" {
 		return nil
 	}
 	if !jobIDPattern.MatchString(j.ID) {
 		return fmt.Errorf("harness: job id %q", j.ID)
+	}
+	if _, err := os.Stat(s.rowsPath(j.ID)); errors.Is(err, fs.ErrNotExist) {
+		rows, err := json.Marshal(j.Rows)
+		if err != nil {
+			return err
+		}
+		if err := replaceFile(s.rowsPath(j.ID), rows); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
 	}
 	data, err := json.Marshal(j)
 	if err != nil {
@@ -246,13 +270,15 @@ func (s jobStore) save(j Job) error {
 	return replaceFile(s.path(j.ID), data)
 }
 
-// remove deletes a job's file.
+// remove deletes a job's files.
 func (s jobStore) remove(id string) error {
 	if s.dir == "" || !jobIDPattern.MatchString(id) {
 		return nil
 	}
-	if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	for _, path := range []string{s.path(id), s.rowsPath(id)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

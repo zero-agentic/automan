@@ -91,7 +91,7 @@ func TestBatchRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{}, "Look up dinner", []string{"p1", "p2"}, []string{"com.a"}, Limits{}, 0)
+	id, err := g.r.StartGoal(Config{}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestBatchHasTheJobsLimits(t *testing.T) {
 	g := newGoalRig(t, 1)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{}, "Look", []string{"p1"}, nil, Limits{Steps: 7, Cost: 0.5}, 2)
+	id, err := g.r.StartGoal(Config{}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, PerRow: Limits{Steps: 7, Cost: 0.5}, Total: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestFinishStopsRunningBatches(t *testing.T) {
 	hold := make(chan struct{})
 	g.model.setHold(hold)
 	defer close(hold)
-	id, err := g.r.StartGoal(Config{}, "Look", []string{"p1", "p2"}, nil, Limits{}, 0)
+	id, err := g.r.StartGoal(Config{}, GoalSpec{Goal: "Look", Phones: []string{"p1", "p2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orch
 	for _, d := range sr.devs {
 		phones = append(phones, d.Info().ID)
 	}
-	id, err := sr.r.StartGoal(Config{}, "Sign in", phones, apps, Limits{}, 0)
+	id, err := sr.r.StartGoal(Config{}, GoalSpec{Goal: "Sign in", Phones: phones, Apps: apps})
 	if err != nil {
 		t.Fatal(err)
 	}

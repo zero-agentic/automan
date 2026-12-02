@@ -81,8 +81,7 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 		}),
 		finishes("Searched three dishes and signed the three accounts in."),
 	)
-	id, err := sr.r.StartGoal(Config{}, "Look up a dish on each phone, then sign the team's three accounts in", []string{"p1", "p2", "p3"},
-		[]string{demo.Dinely, demo.DemoApp}, Limits{}, 0)
+	id, err := sr.r.StartGoal(Config{}, GoalSpec{Goal: "Look up a dish on each phone, then sign the team's three accounts in", Phones: []string{"p1", "p2", "p3"}, Apps: []string{demo.Dinely, demo.DemoApp}})
 	if err != nil {
 		t.Fatal(err)
 	}

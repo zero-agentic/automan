@@ -174,10 +174,9 @@ type Pilot interface {
 	// Resume, Stop, RetryRows and Delete act on one; ResumeJob and RetryRows
 	// block while they ask the person to authorize the job again
 	// (Job.NeedsGrant), so the client calls them off the main thread.
-	// JobOfTask names the job and the row that ran as a task of the gateway.
-	// SteerJob tells the
-	// orchestrator of a job with a goal something; ConfirmJob starts a batch
-	// it proposed (StopJob takes it back) and blocks as ResumeJob does.
+	// SteerJob tells the orchestrator of a job with a goal something;
+	// ConfirmJob starts a batch it proposed (StopJob takes it back) and blocks
+	// as ResumeJob does.
 	Jobs() []harness.Job
 	Job(id string) (harness.Job, bool)
 	PauseJob(id string) error
@@ -187,10 +186,9 @@ type Pilot interface {
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
-	JobOfTask(task string) (job string, row int, ok bool)
 	// StartGoal starts a job with a goal, run by an orchestrator: a job's id
 	// at once, or why not.
-	StartGoal(cfg harness.Config, goal string, phones, apps []string, perRow harness.Limits, total float64) (string, error)
+	StartGoal(cfg harness.Config, spec harness.GoalSpec) (string, error)
 	// PlanJob is what the person would authorize for a spec, nothing done:
 	// the card's content. StartJob blocks while it asks the person to
 	// authorize the job (Plan.Needed), so the client calls it off the main

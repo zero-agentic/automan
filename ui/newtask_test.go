@@ -37,8 +37,8 @@ func TestNewTaskStartsGoal(t *testing.T) {
 		t.Fatalf("started %d goals: %q", len(fp.goals), tt.Texts())
 	}
 	g := fp.goals[0]
-	if g.goal != "Compare lunch prices" || !slices.Equal(g.phones, []string{ta.devices[0].Info.ID}) || !slices.Equal(g.apps, []string{"Dinely", "Chatter"}) ||
-		g.perRow.Steps != 50 || g.total != 3.5 {
+	if g := g.spec; g.Goal != "Compare lunch prices" || !slices.Equal(g.Phones, []string{ta.devices[0].Info.ID}) || !slices.Equal(g.Apps, []string{"Dinely", "Chatter"}) ||
+		g.PerRow.Steps != 50 || g.Total != 3.5 {
 		t.Errorf("goal: %+v", g)
 	}
 	if ta.goal.open || ta.jobs.open != "goal1" {
@@ -56,7 +56,7 @@ func TestNewTaskTotalFollowsPhones(t *testing.T) {
 	typeIn(t, tt, locales.JobsGoal(), "Compare lunch prices")
 	tick(t, tt, ta.devices[0].Info.Name)
 	press(t, tt, locales.AskStart())
-	if want := harness.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].total != want {
+	if want := harness.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].spec.Total != want {
 		t.Errorf("goals %+v, want a total of %v for one phone", fp.goals, want)
 	}
 }

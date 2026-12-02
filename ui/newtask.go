@@ -90,7 +90,7 @@ func (a *app) startGoal() {
 		}
 		id, err = a.opt.Pilot.StartJob(cfg, spec)
 	} else {
-		id, err = a.opt.Pilot.StartGoal(cfg, f.text, slices.Clone(f.phones), apps, f.limits, total)
+		id, err = a.opt.Pilot.StartGoal(cfg, harness.GoalSpec{Goal: f.text, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total})
 	}
 	switch {
 	case err == nil:
