@@ -35,29 +35,31 @@ func (a *app) paneTab() int {
 }
 
 // agentTabs is the row of tabs under the title, with the buttons of the
-// tab at its end.
+// tab at its end, or on a line of their own where the page is too narrow
+// for both.
 func (a *app) agentTabs(c *mg.Context) {
 	if !a.agentPanes() {
 		return
 	}
-	mg.Row(c.Key("agent-tabs")).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
+	mg.Row(c.Key("agent-tabs")).Gap(sp2).AlignItems(mg.Center).Shrink(0).Wrap().Children(func() {
 		mg.Segmented(c.Key("agent-tab"), &a.agents.tab,
 			locales.SettingsAgentsTabConnected(), locales.SettingsAgentsTabDefs(), locales.SettingsAgentsTabSkills()).
 			Label(locales.SettingsSectionAgents())
-		mg.Spacer(c)
-		switch a.agents.tab {
-		case tabDefs:
-			if button(c, locales.SettingsDefsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
-				a.newDefinition()
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Justify(mg.End).Grow(1).Children(func() {
+			switch a.agents.tab {
+			case tabDefs:
+				if button(c, locales.SettingsDefsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+					a.newDefinition()
+				}
+			case tabSkills:
+				if button(c, locales.SettingsSkillsImport(), btnOpt{small: true, icon: icImport}).Clicked() {
+					a.importSkill()
+				}
+				if button(c, locales.SettingsSkillsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
+					a.newSkill()
+				}
 			}
-		case tabSkills:
-			if button(c, locales.SettingsSkillsImport(), btnOpt{small: true, icon: icImport}).Clicked() {
-				a.importSkill()
-			}
-			if button(c, locales.SettingsSkillsNew(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
-				a.newSkill()
-			}
-		}
+		})
 	})
 }
 
