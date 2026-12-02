@@ -65,13 +65,12 @@ type schedOut struct {
 	Leave []string
 }
 
-// nextRows hands out the queued attempts. In Queue a free phone takes the
-// next row, one that did not fail on another phone first when the job has
-// one; in Round robin row i belongs to phone (i-1) mod N. A busy phone is
-// waited for, one that has been away longer than awayAfter leaves: in Queue
-// its rows go to the other phones, in Round robin they are skipped. Rows are
-// skipped too when the total is reached and when no phone is left. A paused
-// job starts, skips and lets go of nothing. It reads no clock and no phone.
+// nextRows hands out the queued attempts. In Queue a free phone takes the next
+// row, preferring one that did not fail on another phone; in Round robin row i
+// belongs to phone (i-1) mod N. A phone away longer than awayAfter leaves: its
+// rows go to the other phones (Queue) or are skipped (Round robin). Rows are
+// skipped too when the total is reached or no phone is left. A paused job
+// does nothing. It reads no clock and no phone.
 func nextRows(in schedIn) schedOut {
 	var out schedOut
 	if in.Paused {

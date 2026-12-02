@@ -28,7 +28,7 @@ func (j Job) latestSubs() []SubTask {
 	return out
 }
 
-// exportRows are the job's rows with what came of each: its latest attempt.
+// exportRow is one of the job's rows with what came of it: its latest attempt.
 type exportRow struct {
 	Row     int               `json:"row"`
 	Values  map[string]string `json:"values"`

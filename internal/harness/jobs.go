@@ -276,7 +276,7 @@ func (r *Runner) phonesFreeLocked(devices []string, except ...string) error {
 	return nil
 }
 
-// find returns the job with that id.
+// findJob returns the job with that id.
 func (r *Runner) findJob(id string) *jobRun {
 	r.jmu.Lock()
 	defer r.jmu.Unlock()

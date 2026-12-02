@@ -205,11 +205,10 @@ func (r *Runner) sweep(ctx context.Context) {
 }
 
 // sweepTranscripts deletes the transcripts, with their pictures, whose tasks the
-// gateway has all let go (Tasks.HasTask), but not one of a task Status still
-// holds, one written in the last minute, or one whose tasks it could not ask
-// about. A transcript with no task, which the gateway cannot be asked
-// about, goes when it has ended or has lain open for a day, but an
-// orchestrator's, which goes with its job (removeJob).
+// gateway has all let go (Tasks.HasTask). It keeps one of a task Status still
+// holds, one written in the last minute and one whose tasks it cannot ask
+// about. A transcript with no task goes when it has ended or lain open for a
+// day; an orchestrator's goes with its job (removeJob).
 func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return

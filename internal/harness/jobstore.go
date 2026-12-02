@@ -283,13 +283,11 @@ func (s jobStore) remove(id string) error {
 	return nil
 }
 
-// sweepJobs deletes the jobs, with the files their rows saved, whose
-// gateway tasks are all gone (Tasks.HasTask), as sweep does the transcripts.
-// It keeps a job that runs or is paused, one written in the last minute, one
-// whose tasks it could not ask about, and one that waits for the person: a
-// job proposed or interrupted that never started a task, or one with a
-// proposed batch. Any other job with no task goes a day after it was last
-// written.
+// sweepJobs deletes the jobs, with the files their rows saved, whose gateway
+// tasks are all gone (Tasks.HasTask). It keeps a job that is live or was
+// written in the last minute, one whose tasks it cannot ask about, and one that
+// waits for the person: proposed, or interrupted before any task, or with a
+// proposed batch. Any other job with no task goes a day after it was written.
 func (r *Runner) sweepJobs(ctx context.Context) {
 	if r.opt.JobsDir == "" || r.opt.Tasks == nil {
 		return
