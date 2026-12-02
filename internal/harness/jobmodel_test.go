@@ -44,20 +44,8 @@ var (
 )
 
 func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	data, _ := io.ReadAll(r.Body)
-	var body map[string]any
-	json.Unmarshal(data, &body)
-	msgs, _ := body["messages"].([]any)
-	first, assistant := "", 0
-	for i, x := range msgs {
-		x, _ := x.(map[string]any)
-		if x["role"] == "assistant" {
-			assistant++
-		}
-		if i == 0 {
-			first = textOf(x["content"])
-		}
-	}
+	q := readJobRequest(r)
+	body, first, assistant := q.body, q.first, q.assistant
 	query := ""
 	if q := queryRe.FindStringSubmatch(first); q != nil {
 		query = strings.TrimSpace(q[1])
@@ -71,12 +59,7 @@ func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if assistant == 0 {
 		m.firsts = append(m.firsts, first)
 		if m.tools == nil {
-			tools, _ := body["tools"].([]any)
-			for _, x := range tools {
-				x, _ := x.(map[string]any)
-				name, _ := x["name"].(string)
-				m.tools = append(m.tools, name)
-			}
+			m.tools = q.toolNames()
 		}
 	}
 	fail := attempt <= m.fails[query]
@@ -265,4 +248,42 @@ func typed(d *demo.Device) []string {
 func init() {
 	// A row looks at its phones fast enough for the tests.
 	jobTick = 20 * time.Millisecond
+}
+
+// jobRequest is a request to a model of the job rigs, read: the bytes, the
+// decoded body, the first message's text and the assistant messages so far.
+type jobRequest struct {
+	raw       []byte
+	body      map[string]any
+	first     string
+	assistant int
+}
+
+func readJobRequest(r *http.Request) jobRequest {
+	q := jobRequest{}
+	q.raw, _ = io.ReadAll(r.Body)
+	json.Unmarshal(q.raw, &q.body)
+	msgs, _ := q.body["messages"].([]any)
+	for i, x := range msgs {
+		x, _ := x.(map[string]any)
+		if x["role"] == "assistant" {
+			q.assistant++
+		}
+		if i == 0 {
+			q.first = textOf(x["content"])
+		}
+	}
+	return q
+}
+
+// toolNames are the names of the tools the request offers.
+func (q jobRequest) toolNames() []string {
+	var names []string
+	tools, _ := q.body["tools"].([]any)
+	for _, x := range tools {
+		x, _ := x.(map[string]any)
+		name, _ := x["name"].(string)
+		names = append(names, name)
+	}
+	return names
 }

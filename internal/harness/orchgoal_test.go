@@ -166,57 +166,18 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 	for _, r := range append(reqs, g.opRequests()...) {
 		requests = append(requests, []byte(r.raw))
 	}
-	src := leakSources{
-		requests: requests,
-		trees:    []tree{{"transcript", transcripts}, {"gateway data", sr.data}, {"job file", sr.jobs}, {"dataset file", sr.setsDir}},
-		texts:    map[string]string{"log": logs.String()},
-	}
-	for _, job := range sr.r.Jobs() {
-		whole, err := json.Marshal(job)
-		if err != nil {
-			t.Fatal(err)
-		}
-		src.texts["job "+job.ID] = string(whole)
-		if job.Goal == "" {
-			src.texts["export "+job.ID] = string(job.CSV())
-		}
-	}
+	src := sr.sources(t, transcripts, sr.r.Jobs()...)
+	src.requests = requests
+	src.texts["log"] = logs.String()
+	// The orchestrator's ten requests, the operators', the orchestrator's
+	// transcript and those of the three tasks and the three rows.
 	history, err := sr.g.History(context.Background(), gateway.HistoryQuery{Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
-	hjson, err := json.Marshal(history)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src.texts["history rows"] = string(hjson)
-	for _, d := range sr.devs {
-		st, _ := sr.r.Status(d.Info().ID)
-		log, _ := json.Marshal(st.Log)
-		src.texts["status "+d.Info().ID] = st.Task + st.Summary + Describe(st) + string(log)
-	}
-	arts, err := src.artifacts()
-	if err != nil {
-		t.Fatal(err)
-	}
-	kinds := map[string]int{}
-	for _, a := range arts {
-		kinds[a.kind]++
-	}
-	// A check that looked at little would pass for nothing: the orchestrator's
-	// ten requests, the operators', the orchestrator's transcript and those
-	// of the three tasks and the three rows.
+	kinds := looked(sr.noLeaks(t, src))
 	if kinds["model request"] < len(reqs)+3*3+3*8 || kinds["transcript"] != 7 || kinds["job file"] < 2 || kinds["dataset file"] < 2 ||
 		kinds["gateway data"] == 0 || len(logs.String()) == 0 || len(history) != 6 {
 		t.Fatalf("what was looked at: %v, %d history rows, %d bytes of log", kinds, len(history), len(logs.String()))
-	}
-	label := func(i int) string {
-		if i < 3 {
-			return fmt.Sprintf("the password of row %d", i+1)
-		}
-		return fmt.Sprintf("the token of row %d", i-2)
-	}
-	if got := leaks(arts, sr.accounts.values(), label); len(got) != 0 {
-		t.Errorf("%d leaks, the first:\n%s", len(got), strings.Join(got[:min(len(got), 12)], "\n"))
 	}
 }

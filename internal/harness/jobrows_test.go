@@ -3,7 +3,6 @@ package harness
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -182,13 +181,6 @@ func TestSecretsAreScrubbedFromWhatARowSays(t *testing.T) {
 		t.Fatalf("%s: %q", j.State, j.Subs[0].Summary)
 	}
 	csv, jsn := j.CSV(), mustExport(t, j)
-	for _, v := range sr.accounts.values() {
-		for name, text := range map[string]string{"csv": string(csv), "json": string(jsn), "task": j.Subs[0].Summary + j.Subs[1].Summary} {
-			if strings.Contains(text, v) {
-				t.Errorf("%s holds %s", name, v)
-			}
-		}
-	}
 	header, _, _ := strings.Cut(string(csv), "\n")
 	if strings.TrimPrefix(header, "\ufeff") != "Row,Email,Region,Phone,Outcome,Reason,Files" {
 		t.Errorf("the export's columns: %s", header)
@@ -197,44 +189,53 @@ func TestSecretsAreScrubbedFromWhatARowSays(t *testing.T) {
 	if err := json.Unmarshal(jsn, &rows); err != nil || len(rows) != 2 || len(rows[0].Values) != 2 || rows[0].Values["Email"] == "" {
 		t.Errorf("the export's values: %+v, %v", rows, err)
 	}
-	var seen int
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		seen++
-		for _, v := range sr.accounts.values() {
-			if strings.Contains(string(data), v) {
-				t.Errorf("%s holds %s", d.Name(), v)
-			}
-		}
-		return nil
-	})
-	if err != nil || seen != 2 {
-		t.Fatalf("%d transcripts: %v", seen, err)
+	kinds := looked(sr.noLeaks(t, sr.sources(t, dir, j)))
+	if kinds["transcript"] != 2 {
+		t.Errorf("looked at %v", kinds)
 	}
-	tasks, err := sr.g.History(context.Background(), gateway.HistoryQuery{Limit: 100})
+	if st, _ := sr.r.Status("p1"); !strings.Contains(st.Summary, "🔒Password") {
+		t.Errorf("status summary %q", st.Summary)
+	}
+}
+
+// The words the model writes before a call are the log's notes; they lose the
+// secret values as they come in.
+func TestSecretsAreScrubbedFromTheNotesOfTheLog(t *testing.T) {
+	dir := t.TempDir()
+	sr := newSecretRig(t, 1, 1, func(o *Options) { o.TranscriptDir = dir })
+	sr.smodel.thinks = "The password is " + sr.accounts.passwords[0] + ", the token " + sr.accounts.tokens[0] + "."
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tk := range tasks {
-		text := tk.Title
-		for _, s := range tk.Steps {
-			text += s.Text + s.Args
-		}
-		for _, v := range sr.accounts.values() {
-			if strings.Contains(text, v) {
-				t.Errorf("history task %s holds %s", tk.ID, v)
-			}
-		}
+	j := sr.settled(id)
+	st, _ := sr.r.Status("p1")
+	var notes []string
+	for _, step := range st.Log {
+		notes = append(notes, step.Note)
 	}
-	if st, _ := sr.r.Status("p1"); strings.Contains(st.Summary+st.Task, sr.accounts.passwords[1]) {
-		t.Errorf("status %+v", st)
+	if j.State != JobDone || !slices.Contains(notes, "The password is 🔒Password, the token 🔒API Token.") {
+		t.Errorf("%s: notes %q", j.State, notes)
 	}
+	sr.noLeaks(t, sr.sources(t, dir, j))
+}
+
+// A row whose model writes twice and calls nothing fails with its words, which
+// lose the secret values: in the status, in the line the history keeps for
+// the task and in the transcript.
+func TestSecretsAreScrubbedFromAnIdleEnd(t *testing.T) {
+	dir := t.TempDir()
+	sr := newSecretRig(t, 1, 1, func(o *Options) { o.TranscriptDir = dir })
+	sr.smodel.idle = "Stuck: the password " + sr.accounts.passwords[0] + " is refused."
+	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := sr.settled(id)
+	if j.State != JobFailed || !strings.Contains(j.Subs[0].Summary, "Stuck: the password 🔒Password is refused.") {
+		t.Fatalf("%s: %q", j.State, j.Subs[0].Summary)
+	}
+	sr.noLeaks(t, sr.sources(t, dir, j))
 }
 
 func mustExport(t *testing.T, j Job) []byte {

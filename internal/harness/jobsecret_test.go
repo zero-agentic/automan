@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -36,6 +36,9 @@ type secretModel struct {
 	hold chan struct{}
 	// says is added to every summary: what a model that knew a value would say.
 	says string
+	// thinks is what it writes before each call, and idle, when set, is all it
+	// writes: no call, so that the row goes idle.
+	thinks, idle string
 }
 
 var (
@@ -82,20 +85,8 @@ func refFor(body map[string]any, label string) int {
 }
 
 func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	data, _ := io.ReadAll(r.Body)
-	var body map[string]any
-	json.Unmarshal(data, &body)
-	msgs, _ := body["messages"].([]any)
-	first, assistant := "", 0
-	for i, x := range msgs {
-		x, _ := x.(map[string]any)
-		if x["role"] == "assistant" {
-			assistant++
-		}
-		if i == 0 {
-			first = textOf(x["content"])
-		}
-	}
+	q := readJobRequest(r)
+	data, body, first, assistant := q.raw, q.body, q.first, q.assistant
 	email := ""
 	if e := emailRe.FindStringSubmatch(first); e != nil {
 		email = e[1]
@@ -109,16 +100,11 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if assistant == 0 {
 		m.firsts = append(m.firsts, first)
 		if m.tools == nil {
-			tools, _ := body["tools"].([]any)
-			for _, x := range tools {
-				x, _ := x.(map[string]any)
-				name, _ := x["name"].(string)
-				m.tools = append(m.tools, name)
-			}
+			m.tools = q.toolNames()
 		}
 	}
 	fail := attempt <= m.fails[email]
-	hold, says := m.hold, m.says
+	hold, says, thinks, idle := m.hold, m.says, m.thinks, m.idle
 	m.mu.Unlock()
 	if assistant == 1 && hold != nil {
 		select {
@@ -135,6 +121,8 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var out map[string]any
 	switch {
+	case idle != "":
+		out = message("end_turn", 100, say(idle))
 	case assistant == 0 && fail:
 		out = message("tool_use", 100, use("c0", finishName, map[string]any{"outcome": "failed", "summary": "Could not sign in " + email}))
 	case assistant == 0:
@@ -163,6 +151,9 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.finishes = append(m.finishes, summary)
 		m.mu.Unlock()
 		out = message("tool_use", 100, use("c8", finishName, map[string]any{"outcome": "done", "summary": summary}))
+	}
+	if thinks != "" && out["stop_reason"] == "tool_use" {
+		out["content"] = append([]map[string]any{say(thinks)}, out["content"].([]map[string]any)...)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
@@ -202,6 +193,14 @@ func newAccounts(n int) accounts {
 
 // values are all the secret values, each of the passwords then the tokens.
 func (a accounts) values() []string { return append(slices.Clone(a.passwords), a.tokens...) }
+
+// label names the value at i of values, for a report that never prints one.
+func (a accounts) label(i int) string {
+	if i < len(a.passwords) {
+		return fmt.Sprintf("the password of row %d", i+1)
+	}
+	return fmt.Sprintf("the token of row %d", i-len(a.passwords)+1)
+}
 
 // csv is the table as a file whose Password and API Token columns the dataset
 // seals.
@@ -305,4 +304,66 @@ func apk(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// sources are what Automan wrote and showed of the jobs: its folders, and the
+// texts of the jobs, their exports, the history and the phones' statuses.
+// The caller adds the rest. The model's requests are not here: they carry what
+// the model said itself.
+func (sr *secretRig) sources(t *testing.T, transcripts string, jobs ...Job) leakSources {
+	t.Helper()
+	src := leakSources{
+		trees: []tree{{"transcript", transcripts}, {"gateway data", sr.data}, {"job file", sr.jobs}, {"dataset file", sr.setsDir}},
+		texts: map[string]string{},
+	}
+	for _, j := range jobs {
+		whole, err := json.Marshal(j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src.texts["job "+j.ID] = string(whole)
+		if j.Goal == "" {
+			src.texts["export csv "+j.ID] = string(j.CSV())
+			src.texts["export json "+j.ID] = string(mustExport(t, j))
+		}
+	}
+	history, err := sr.g.History(context.Background(), gateway.HistoryQuery{Limit: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hjson, err := json.Marshal(history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.texts["history rows"] = string(hjson)
+	for _, d := range sr.devs {
+		st, _ := sr.r.Status(d.Info().ID)
+		log, _ := json.Marshal(st.Log)
+		src.texts["status "+d.Info().ID] = st.Task + st.Summary + Describe(st) + string(log)
+	}
+	return src
+}
+
+// noLeaks reports, by label, each place in src that holds a secret value of
+// the table, and returns what it looked at.
+func (sr *secretRig) noLeaks(t *testing.T, src leakSources) []artifact {
+	t.Helper()
+	arts, err := src.artifacts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := leaks(arts, sr.accounts.values(), sr.accounts.label); len(got) != 0 {
+		t.Errorf("%d leaks, the first:\n%s", len(got), strings.Join(got[:min(len(got), 12)], "\n"))
+	}
+	return arts
+}
+
+// looked counts what a leak check looked at, by kind: a check that looked at
+// little would pass for nothing.
+func looked(arts []artifact) map[string]int {
+	kinds := map[string]int{}
+	for _, a := range arts {
+		kinds[a.kind]++
+	}
+	return kinds
 }

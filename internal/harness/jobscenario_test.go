@@ -3,8 +3,6 @@ package harness
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
 	"log"
 	"log/slog"
 	"os"
@@ -124,66 +122,22 @@ func TestScenarioTwentyRowsOnFourPhones(t *testing.T) {
 	}
 
 	// What Automan wrote, sent and showed.
-	src := leakSources{
-		requests: sr.smodel.requests(),
-		trees:    []tree{{"transcript", transcripts}, {"gateway data", sr.data}, {"job file", sr.jobs}, {"dataset file", sr.setsDir}},
-		texts:    map[string]string{"log": logs.String()},
-	}
-	src.texts["job export csv"] = string(j.CSV())
-	jsn, err := j.JSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	src.texts["job export json"] = string(jsn)
+	src := sr.sources(t, transcripts, j)
+	src.requests = sr.smodel.requests()
+	src.texts["log"] = logs.String()
 	table, err := sr.datasets.Get(spec.Dataset)
 	if err != nil {
 		t.Fatal(err)
 	}
 	src.texts["dataset export"] = string(table.CSV())
-	whole, err := json.Marshal(j)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src.texts["job"] = string(whole)
 	tasks, err := sr.g.History(context.Background(), gateway.HistoryQuery{Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, err := json.Marshal(tasks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	src.texts["history rows"] = string(history)
-	// Notifications and cards are built from a status and a job's rows.
-	for _, d := range sr.devs {
-		st, ok := sr.r.Status(d.Info().ID)
-		if !ok {
-			t.Fatalf("no status for %s", d.Info().ID)
-		}
-		log, _ := json.Marshal(st.Log)
-		src.texts["status "+d.Info().ID] = st.Task + st.Summary + Describe(st) + string(log)
-	}
-	arts, err := src.artifacts()
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A check that looked at little would pass for nothing.
-	kinds := map[string]int{}
-	for _, a := range arts {
-		kinds[a.kind]++
-	}
+	kinds := looked(sr.noLeaks(t, src))
 	if kinds["model request"] < 21*8 || kinds["transcript"] != 21 || kinds["job file"] == 0 || kinds["dataset file"] < 2 ||
 		kinds["gateway data"] == 0 || len(logs.String()) == 0 || len(tasks) != 21 {
 		t.Fatalf("what was looked at: %v, %d history rows, %d bytes of log", kinds, len(tasks), len(logs.String()))
-	}
-	label := func(i int) string {
-		if i < 20 {
-			return fmt.Sprintf("the password of row %d", i+1)
-		}
-		return fmt.Sprintf("the token of row %d", i-19)
-	}
-	if got := leaks(arts, sr.accounts.values(), label); len(got) != 0 {
-		t.Errorf("%d leaks, the first:\n%s", len(got), strings.Join(got[:min(len(got), 12)], "\n"))
 	}
 }
 
