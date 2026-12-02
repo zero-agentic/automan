@@ -399,6 +399,11 @@ func (s *Skills) Snapshot() SkillSet {
 	return SkillSet{skills: slices.DeleteFunc(list, func(sk Skill) bool { return !sk.On })}
 }
 
+// Only returns the skills of the set that are among names.
+func (set SkillSet) Only(names []string) SkillSet {
+	return SkillSet{skills: slices.DeleteFunc(slices.Clone(set.skills), func(sk Skill) bool { return !slices.Contains(names, sk.Name) })}
+}
+
 // List returns the skills by name.
 func (set SkillSet) List() []Skill { return slices.Clone(set.skills) }
 

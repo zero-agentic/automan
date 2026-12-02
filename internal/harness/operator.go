@@ -156,9 +156,24 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
 		specs := def.tools(offered, specSch, memory)
-		notes := slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == rememberName })
+		has := func(name string) bool {
+			return slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == name })
+		}
+		// The skills the definition has, and those of a task made from its
+		// transcript that still exist.
+		skills := ru.r.opt.Skills.Snapshot()
+		if def.Skills != nil {
+			skills = skills.Only(def.Skills)
+		}
+		if rs != nil {
+			skills = skills.Only(rs.skills)
+		}
+		var section string
+		if has(skillName) {
+			section = skillsSection(skills)
+		}
 		ru.mu.Lock()
-		ru.specs, ru.system = specs, systemPrompt(def, cfg, notes, specSch)
+		ru.specs, ru.skills, ru.system = specs, skills, systemPrompt(def, cfg, has(rememberName), section, specSch)
 		ru.mu.Unlock()
 	}
 

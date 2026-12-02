@@ -57,6 +57,9 @@ type restored struct {
 	// system prompt are made from (a Continue then makes it the person's:
 	// attendLocked).
 	sched *Scheduled
+	// skills are the skills the task had, which those it has now are
+	// narrowed to: one deleted since is gone, one edited reads as edited.
+	skills []string
 }
 
 // restore holds, for each phone, the task that was cut off on it last: the
@@ -122,7 +125,7 @@ func (r *Runner) restoredRun(in transcript.Info) *run {
 		st.TaskID = in.Tasks[n-1]
 	}
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},
-		rec: &record{path: in.Path, tasks: in.Tasks}, restored: &restored{path: in.Path, sched: sch},
+		rec: &record{path: in.Path, tasks: in.Tasks}, restored: &restored{path: in.Path, sched: sch, skills: h.Skills},
 		// The messages sent before the agent exists are numbered above the
 		// transcript's own.
 		seq: in.Seq}

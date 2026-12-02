@@ -382,7 +382,7 @@ func checkTool(p string) error {
 		return nil
 	case forbidden[name] && !strings.HasPrefix(p, "-"):
 		return fmt.Errorf("tools: Automan never gives %s to a task", name)
-	case name != rememberName && name != finishName && !slices.Contains(mcp.ToolNames(), name):
+	case name != rememberName && name != skillName && name != finishName && !slices.Contains(mcp.ToolNames(), name):
 		return fmt.Errorf("tools: no tool named %q", name)
 	}
 	return nil
@@ -390,14 +390,14 @@ func checkTool(p string) error {
 
 // tools are the tools a task of d has, from those the MCP server offers (in
 // its order): what the patterns pick, less what Automan never grants
-// (forbiddenFor); then remember when the task uses notes and d picked it;
-// finish, which every task needs, last.
+// (forbiddenFor); then remember when the task uses notes and d picked it,
+// and skill when d picked it; finish, which every task needs, last.
 func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.Tool {
 	names := make([]string, 0, len(server)+2)
 	for _, t := range server {
 		names = append(names, t.Name)
 	}
-	names = append(names, rememberName, finishName)
+	names = append(names, rememberName, skillName, finishName)
 	picked := map[string]bool{}
 	for _, p := range d.Tools {
 		name, drop := strings.CutPrefix(p, "-")
@@ -415,6 +415,9 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, memory bool) []llm.
 	}
 	if memory && picked[rememberName] {
 		out = append(out, rememberTool)
+	}
+	if picked[skillName] {
+		out = append(out, skillTool)
 	}
 	return append(out, finishFor(sch))
 }

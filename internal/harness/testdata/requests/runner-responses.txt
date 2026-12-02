@@ -20,7 +20,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 2
@@ -62,7 +62,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 3
@@ -136,7 +136,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 4
@@ -244,7 +244,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 5
@@ -362,7 +362,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 6
@@ -484,7 +484,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 
 === request 7
@@ -652,6 +652,6 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "store": false,
   "tool_choice": "auto",
-  "tools": "<16 tools>"
+  "tools": "<17 tools>"
 }
 

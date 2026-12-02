@@ -242,7 +242,8 @@ func toolNames(ts []llm.Tool) []string {
 
 // What a definition's patterns give a task: the forbidden set never,
 // whatever they say, finish always and last, remember when the task uses
-// notes and the file asks for it, and phone_handoff not when nobody watches.
+// notes and the file asks for it, skill when the file asks for it, and
+// phone_handoff not when nobody watches.
 func TestDefinitionTools(t *testing.T) {
 	unattended := &Scheduled{Unattended: true}
 	for _, c := range []struct {
@@ -254,8 +255,8 @@ func TestDefinitionTools(t *testing.T) {
 		lacks   []string
 		exactly []string
 	}{
-		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff"}, lacks: []string{rememberName}},
-		{name: "* with notes", tools: []string{"*"}, memory: true, has: []string{"phone_tap", rememberName}},
+		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff"}, lacks: []string{rememberName, skillName}},
+		{name: "* with notes", tools: []string{"*"}, memory: true, has: []string{"phone_tap", rememberName, skillName}},
 		{name: "* without notes", tools: []string{"*"}, has: []string{"phone_tap"}, lacks: []string{rememberName}},
 		{name: "notes the file does not ask for", tools: []string{"phone_*"}, memory: true, lacks: []string{rememberName}},
 		{name: "a removal", tools: []string{"phone_*", "-phone_app", "-phone_logs"}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_logs"}},
@@ -288,9 +289,9 @@ func TestDefinitionTools(t *testing.T) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.exactly)
 		}
 	}
-	// remember goes just before finish, after the phone's tools.
+	// remember and skill go just before finish, after the phone's tools.
 	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, true))
-	if n := len(got); got[n-2] != rememberName || got[n-1] != finishName {
+	if n := len(got); got[n-3] != rememberName || got[n-2] != skillName || got[n-1] != finishName {
 		t.Errorf("order %v", got)
 	}
 }
@@ -301,16 +302,16 @@ func TestSystemPromptRules(t *testing.T) {
 	cfg := Config{MaxSteps: 7}
 	inside := Definition{Body: "Intro.\n\nRules:\n{{rules}}\n- Mine.\n\nStay within {{steps}} steps."}
 	want := "Intro.\n\nRules:\n" + rules + "\n- Mine.\n\nStay within 7 steps."
-	if got := systemPrompt(inside, cfg, false, nil); got != want {
+	if got := systemPrompt(inside, cfg, false, "", nil); got != want {
 		t.Errorf("rules inside the body:\n%s\nwant:\n%s", got, want)
 	}
 	before := Definition{Body: "Be brief."}
 	want = "Automan's rules:\n" + rules + "\n\nBe brief."
-	if got := systemPrompt(before, cfg, false, nil); got != want {
+	if got := systemPrompt(before, cfg, false, "", nil); got != want {
 		t.Errorf("rules before the body:\n%s\nwant:\n%s", got, want)
 	}
 	// What follows, in order: the notes, then the schedule's rules.
-	got := systemPrompt(before, cfg, true, &Scheduled{Unattended: true})
+	got := systemPrompt(before, cfg, true, "", &Scheduled{Unattended: true})
 	i, j, k := strings.Index(got, "Be brief."), strings.Index(got, "\n\nNotes:\n"), strings.Index(got, "This task was scheduled")
 	if i < 0 || j < i || k < j {
 		t.Errorf("order of body, notes and schedule: %d %d %d", i, j, k)

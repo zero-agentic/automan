@@ -98,6 +98,8 @@ type Header struct {
 	Screen    bool      `json:"screen,omitempty"`
 	Scheduled Scheduled `json:"scheduled"`
 	By        string    `json:"by"`
+	// Skills are the names of the person's skills the task had.
+	Skills []string `json:"skills,omitempty"`
 }
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)

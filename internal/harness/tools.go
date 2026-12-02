@@ -38,7 +38,7 @@ type finished struct {
 }
 
 // tools makes the agent's tools of specs: the phone's over the stretch's
-// MCP session, remember and finish. Every one is Sequential: the calls of
+// MCP session, remember, skill and finish. Every one is Sequential: the calls of
 // a turn run in the model's order, so that a suggestion or a finish after a
 // tap sees what the tap did, and finish ends the task before the calls
 // after it.
@@ -52,6 +52,9 @@ func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
 		case rememberName:
 			// Not a step: it changes nothing on the phone.
 			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, Run: s.remember}
+		case skillName:
+			// Not a step either: it only reads.
+			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, Run: s.skill}
 		default:
 			out[i] = agent.Tool{Spec: spec, Sequential: true, Run: s.phone}
 		}
@@ -70,6 +73,12 @@ func (s *stretch) phone(ctx context.Context, c llm.Call) (agent.Result, error) {
 // remember suggests a note.
 func (s *stretch) remember(_ context.Context, c llm.Call) (agent.Result, error) {
 	r := s.ru.remember(c)
+	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+}
+
+// skill reads a skill.
+func (s *stretch) skill(_ context.Context, c llm.Call) (agent.Result, error) {
+	r := s.ru.skill(c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
@@ -99,7 +108,8 @@ func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) 
 // after the results, not a tool's result, so they stay when old results
 // are cleared.
 func (s *stretch) after(_ context.Context, c llm.Call, r *agent.Result) []agent.Message {
-	if c.Name == rememberName {
+	// What a skill says is not the screen.
+	if c.Name == rememberName || c.Name == skillName {
 		return nil
 	}
 	if g := s.ru.guideFor(r.Text); g != "" {

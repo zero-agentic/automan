@@ -750,6 +750,9 @@ type run struct {
 	seq    int
 	specs  []llm.Tool
 	system string
+	// skills are the person's skills the task has, as they were when it
+	// began (skilltool.go).
+	skills SkillSet
 	// session is the model API's session id of the task (llm.NewSession).
 	session string
 	// rec is the task's transcript, nil when it keeps none, and tr that

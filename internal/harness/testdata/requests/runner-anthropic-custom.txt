@@ -9,7 +9,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -46,7 +46,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -109,7 +109,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -206,7 +206,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -343,7 +343,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -490,7 +490,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",
@@ -641,7 +641,7 @@ Content-Type: application/json
   "model": "glm-5",
   "max_tokens": 16000,
   "system": "<system prompt>",
-  "tools": "<16 tools>",
+  "tools": "<17 tools>",
   "messages": [
     {
       "role": "user",

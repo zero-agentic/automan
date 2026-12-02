@@ -52,8 +52,9 @@ Notes:
 
 // systemPrompt is the system prompt of a task that runs def: its body with
 // Automan's rules and the step limit filled in, then the notes when the
-// task suggests them (notes), then the schedule's rules.
-func systemPrompt(def Definition, cfg Config, notes bool, sch *Scheduled) string {
+// task suggests them (notes), then the skills section (skillsSection), then
+// the schedule's rules.
+func systemPrompt(def Definition, cfg Config, notes bool, skills string, sch *Scheduled) string {
 	body := def.Body
 	if strings.Contains(body, rulesMark) {
 		body = strings.ReplaceAll(body, rulesMark, rules)
@@ -64,7 +65,7 @@ func systemPrompt(def Definition, cfg Config, notes bool, sch *Scheduled) string
 	if notes {
 		p += notesPrompt
 	}
-	return p + scheduledPrompt(sch)
+	return p + skills + scheduledPrompt(sch)
 }
 
 // firstMessage is the person's task, their notes, the time, the phone's
@@ -134,7 +135,7 @@ func personMessages(msgs []Message) string {
 			b.WriteString("\n<message from=\"person\">\n")
 		}
 		for _, q := range m.Quotes {
-			fmt.Fprintf(&b, "<quote>\n%s\n</quote>\n", defang(strings.TrimSpace(q)))
+			fmt.Fprintf(&b, "<quote>\n%s\n</quote>\n", defang(strings.TrimSpace(q), quoteTags))
 			quoted = true
 		}
 		if text := strings.TrimSpace(m.Text); text != "" {
@@ -153,17 +154,25 @@ func personMessages(msgs []Message) string {
 	return b.String()
 }
 
-// tagStart is the < of what could open or close a <quote> or a <message>
-// tag: < and then, past any spaces, slashes or other marks that are not
-// letters or digits, quote or message in any case ("</ Message", "< quote").
-var tagStart = regexp.MustCompile(`(?i)<([^\p{L}\p{N}<>]*(?:quote|message))`)
+// tagsOf matches the < of what could open or close one of the tags: < and
+// then, past any spaces, slashes or other marks that are not letters or
+// digits, the tag's name in any case ("</ Message", "< quote").
+func tagsOf(names ...string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)<([^\p{L}\p{N}<>]*(?:` + strings.Join(names, "|") + `))`)
+}
 
-// defang keeps a passage the person quoted inside its <quote>: it may hold
-// text from the phone's screen, and a tag in it would end the quote or the
-// message early and pass what follows off as the person's words. The < of
-// each such tag becomes ‹ (U+2039), which opens and closes nothing.
-func defang(quote string) string {
-	return tagStart.ReplaceAllString(quote, "‹$1")
+var (
+	quoteTags = tagsOf("quote", "message")
+	skillTags = tagsOf("skill", "available_skills")
+)
+
+// defang keeps a text inside the tag it is wrapped in: a passage the person
+// quoted may hold text from the phone's screen, and a skill is text from a
+// folder, and a tag in either would end the wrapper early and pass what
+// follows off as the person's words or Automan's. The < of each such tag
+// becomes ‹ (U+2039), which opens and closes nothing.
+func defang(text string, tags *regexp.Regexp) string {
+	return tags.ReplaceAllString(text, "‹$1")
 }
 
 // joinText puts two texts of a request one after the other.
