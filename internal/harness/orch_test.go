@@ -756,9 +756,13 @@ func TestSteerJob(t *testing.T) {
 	}
 	close(steered)
 	j := g.settled(id)
+	// The first request may have gone out before the message came, which
+	// then rides with the next.
 	reqs := g.orchRequests()
-	if text := lastText(reqs[0].body); !strings.Contains(text, "The person sent you a message in Automan") || !strings.Contains(text, "use p1 first") {
-		t.Errorf("the orchestrator read %q", text)
+	if !slices.ContainsFunc(reqs, func(r request) bool {
+		return strings.Contains(r.raw, "The person sent you a message in Automan") && strings.Contains(r.raw, "use p1 first")
+	}) {
+		t.Error("no request carries the message")
 	}
 	if !slices.ContainsFunc(j.Orch.Log, func(l OrchLine) bool { return l.Kind == OrchMessage && l.Text == "use p1 first" }) {
 		t.Errorf("log %+v", j.Orch.Log)

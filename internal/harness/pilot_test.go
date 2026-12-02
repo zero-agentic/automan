@@ -624,10 +624,11 @@ func TestLimits(t *testing.T) {
 			return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "Done late."}))
 		}}
 		// Let the budget expire while reporting usage, after a successful
-		// answer but before acting on it.
+		// answer but before acting on it. The agent's clock starts a little
+		// after the task's, so sleep past the limit by a margin.
 		h.r.opt.Notify = func() {
 			if st, ok := h.r.Status("pixel"); ok && st.Running() && st.Tokens > 0 {
-				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime)))
+				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime + 50*time.Millisecond)))
 			}
 		}
 		if st := h.run(t, Config{MaxTime: 300 * time.Millisecond}, "Look around"); st.End != TimeLimit || st.Tokens == 0 {
