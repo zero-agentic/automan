@@ -295,13 +295,13 @@ func (a action) done() string {
 	case "type":
 		switch {
 		case a.into && a.submit:
-			return locales.GwDidTypeIntoSubmit(a.text, a.label)
+			return bareColumn(a, locales.GwDidTypeIntoSubmit(a.text, a.label))
 		case a.into:
-			return locales.GwDidTypeInto(a.text, a.label)
+			return bareColumn(a, locales.GwDidTypeInto(a.text, a.label))
 		case a.submit:
-			return locales.GwDidTypeSubmit(a.text)
+			return bareColumn(a, locales.GwDidTypeSubmit(a.text))
 		}
-		return locales.GwDidType(a.text)
+		return bareColumn(a, locales.GwDidType(a.text))
 	case "swipe":
 		if a.into {
 			return locales.GwDidSwipeIn(dirName(a.dir), a.label)
@@ -369,13 +369,13 @@ func (a action) ask() string {
 	case "type":
 		switch {
 		case a.into && a.submit:
-			return locales.GwDoTypeIntoSubmit(a.text, a.label)
+			return bareColumn(a, locales.GwDoTypeIntoSubmit(a.text, a.label))
 		case a.into:
-			return locales.GwDoTypeInto(a.text, a.label)
+			return bareColumn(a, locales.GwDoTypeInto(a.text, a.label))
 		case a.submit:
-			return locales.GwDoTypeSubmit(a.text)
+			return bareColumn(a, locales.GwDoTypeSubmit(a.text))
 		}
-		return locales.GwDoType(a.text)
+		return bareColumn(a, locales.GwDoType(a.text))
 	case "swipe":
 		if a.into {
 			return locales.GwDoSwipeIn(dirName(a.dir), a.label)
@@ -899,6 +899,16 @@ func approvalText(s string) string {
 var askedVerbs = map[string]string{
 	"Tap": "Tapped", "Long-press": "Long-pressed", "Type": "Typed", "Swipe": "Swiped",
 	"Zoom": "Zoomed", "Turn": "Turned", "Drag": "Dragged", "Press": "Pressed",
+}
+
+// bareColumn takes the quotes off a column a batch task types: "🔒Password"
+// names a column and is not text typed, so the language's quotes around it
+// say what it is not.
+func bareColumn(a action, said string) string {
+	if !strings.HasPrefix(a.text, "🔒") {
+		return said
+	}
+	return strings.Replace(said, "“"+a.text+"”", a.text, 1)
 }
 
 // parseQuestion reads an action as an approval's title asks for it,

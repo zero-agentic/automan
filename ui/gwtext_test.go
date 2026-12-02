@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -133,6 +134,37 @@ func TestGatewayJobAllowedInChinese(t *testing.T) {
 	}
 }
 
+// bare is a message with the typed column's quotes off.
+func bare(s string) string { return strings.ReplaceAll(s, "“🔒Password”", "🔒Password") }
+
+// A column a batch task types is named, not typed: no quotes around it in any
+// language, while the field keeps its own.
+func TestTypedColumnHasNoQuotes(t *testing.T) {
+	for _, lang := range testLanguages() {
+		inLanguage(t, lang)
+		l := locales.In(lang)
+		for in, said := range map[string]string{
+			"Typed 🔒Password":                           l.GwDidType("🔒Password"),
+			"Typed 🔒Password into “Note”":               l.GwDidTypeInto("🔒Password", "Note"),
+			"Typed 🔒Password and submitted":             l.GwDidTypeSubmit("🔒Password"),
+			"Typed 🔒Password into “Note” and submitted": l.GwDidTypeIntoSubmit("🔒Password", "Note"),
+		} {
+			want := bare(said)
+			if lang == locales.Catalog.Source() {
+				want = in
+			}
+			got := stepText(in)
+			if got != want || strings.Contains(got, "“🔒") || strings.Contains(got, "🔒Password”") {
+				t.Errorf("%s: stepText(%q) = %q, want %q", lang, in, got, want)
+			}
+		}
+		title := needTitle(gateway.NeedView{Kind: gateway.NeedApproval, Title: "Type 🔒Password into “Note” and submit?"})
+		if strings.Contains(title, "“🔒") || strings.Contains(title, "🔒Password”") || !strings.Contains(title, "🔒Password") {
+			t.Errorf("%s: approval title %q quotes the column", lang, title)
+		}
+	}
+}
+
 func TestGatewayWordsInChinese(t *testing.T) {
 	inLanguage(t, "zh-Hans")
 	zh := locales.In("zh-Hans")
@@ -145,8 +177,8 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Typed “no cilantro” into “Note”":                  zh.GwDidTypeInto("no cilantro", "Note"),
 		"Typed “chicken rice” and submitted":               zh.GwDidTypeSubmit("chicken rice"),
 		"Typed “chicken rice” into “Search” and submitted": zh.GwDidTypeIntoSubmit("chicken rice", "Search"),
-		"Typed 🔒Password":                                  zh.GwDidType("🔒Password"),
-		"Typed 🔒Password into “Password” and submitted":    zh.GwDidTypeIntoSubmit("🔒Password", "Password"),
+		"Typed 🔒Password":                                  bare(zh.GwDidType("🔒Password")),
+		"Typed 🔒Password into “Password” and submitted":    bare(zh.GwDidTypeIntoSubmit("🔒Password", "Password")),
 		"Swiped up":                                   zh.GwDidSwipe(zh.GwDirUp()),
 		"Swiped down in “Messages”":                   zh.GwDidSwipeIn(zh.GwDirDown(), "Messages"),
 		"Swiped from 540,1800 to 540,600":             zh.GwDidSwipeFromTo("540", "1800", "540", "600"),
@@ -266,8 +298,8 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Uninstall “Dinely” from Pixel 9?":                                        zh.GwAskQuestion(zh.GwDoFromPhone(zh.GwDoUninstallApp("Dinely"), "Pixel 9")),
 		"Stop “Dinely” on Pixel 9?":                                               zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoStopApp("Dinely"), "Pixel 9")),
 		"Clear the data of “Dinely” on Pixel 9?":                                  zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoClearApp("Dinely"), "Pixel 9")),
-		"Type 🔒Password into “Password” and submit?":                              zh.GwAskQuestion(zh.GwDoTypeIntoSubmit("🔒Password", "Password")),
-		"Type 🔒Password and submit?":                                              zh.GwAskQuestion(zh.GwDoTypeSubmit("🔒Password")),
+		"Type 🔒Password into “Password” and submit?":                              bare(zh.GwAskQuestion(zh.GwDoTypeIntoSubmit("🔒Password", "Password"))),
+		"Type 🔒Password and submit?":                                              bare(zh.GwAskQuestion(zh.GwDoTypeSubmit("🔒Password"))),
 		"Read the logs of Example?":                                               zh.GwAskQuestion(zh.GwDoReadLogs("Example")),
 		"Read the network traffic of Pixel 9?":                                    zh.GwAskQuestion(zh.GwDoReadTraffic("Pixel 9")),
 		"Read the network traffic of Pixel 9 with request and response bodies?":   zh.GwAskQuestion(zh.GwDoReadTrafficWithBodies("Pixel 9")),
