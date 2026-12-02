@@ -88,7 +88,7 @@ func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, 
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	if _, _, err := spec.Resolve(f.datasets); err != nil {
+	if _, err := spec.Resolve(f.datasets); err != nil {
 		return "", err
 	}
 	f.jobs = append(f.jobs, fakeJob{cfg, spec})
