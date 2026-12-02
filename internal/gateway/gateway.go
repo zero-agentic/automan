@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"log/slog"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/tailnet"
@@ -58,6 +60,11 @@ type Options struct {
 	// RulesEvery is how often the policy's files are checked for hand
 	// edits (policy.Engine.Refresh); default 2 s.
 	RulesEvery time.Duration
+
+	// ReadPicture reads the text in a picture of a screen, to cover codes
+	// and secrets in it (codes.go); nil uses this computer's recognizer.
+	// Tests that must not depend on the system's OCR give one.
+	ReadPicture func(image.Image) ([]ocr.Line, error)
 
 	// NoScreenshots skips the before and after screenshots of each step.
 	NoScreenshots bool

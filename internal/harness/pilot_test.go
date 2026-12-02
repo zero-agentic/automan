@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,12 +22,27 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
 const testKey = "sk-ant-test-0123456789"
+
+// rigGatewayOptions are the options of every rig's gateway: the demo phones,
+// quick settling, and no OCR, because the system's recognizer stalls on a
+// cold start and tests must not depend on it.
+func rigGatewayOptions(devs ...*demo.Device) gateway.Options {
+	pol := policy.Default()
+	for cat, e := range demo.PolicyApps() {
+		pol.AddApps(cat, e)
+	}
+	return gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, devs...)}, Policy: pol,
+		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
+		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond,
+		ReadPicture: func(image.Image) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }}
+}
 
 // fakeAPI is a model API whose turns a test scripts. Each turn gets the
 // text of the last tool result (or of the first message) and returns
@@ -170,13 +186,7 @@ func newHarness(t *testing.T, gopts ...func(*gateway.Options)) *harness {
 func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.Options)) *harness {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
-	pol := policy.Default()
-	for cat, e := range demo.PolicyApps() {
-		pol.AddApps(cat, e)
-	}
-	o := gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, Policy: pol,
-		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
-		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond}
+	o := rigGatewayOptions(dev)
 	for _, f := range gopts {
 		f(&o)
 	}

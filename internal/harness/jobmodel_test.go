@@ -20,7 +20,6 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // jobModel is a model that answers from what a request holds, so that rows
@@ -150,13 +149,8 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 	for i := 1; i <= n; i++ {
 		rig.devs = append(rig.devs, demo.NewDevice("p"+strconv.Itoa(i), "Phone "+strconv.Itoa(i), driver.Android))
 	}
-	pol := policy.Default()
-	for cat, e := range demo.PolicyApps() {
-		pol.AddApps(cat, e)
-	}
-	gopts := gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, rig.devs...)}, Policy: pol, DataDir: data,
-		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
-		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond}
+	gopts := rigGatewayOptions(rig.devs...)
+	gopts.DataDir = data
 	if rigGateway != nil {
 		rigGateway(&gopts)
 	}

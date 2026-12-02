@@ -40,8 +40,17 @@ var errCodeShot = errors.New("a one-time code is on the screen, and Automan coul
 // known.
 var errSecretShot = errors.New("a secret of the job may be on the screen, and Automan could not tell where to cover it")
 
-// readPicture reads the text in a picture. Tests replace it.
+// readPicture is what a gateway without Options.ReadPicture reads pictures
+// with. The package's tests replace it.
 var readPicture = readPictureHere
+
+// pictureText reads the text in a picture with Options.ReadPicture.
+func (g *Gateway) pictureText(img image.Image) ([]ocr.Line, error) {
+	if read := g.opt.ReadPicture; read != nil {
+		return read(img)
+	}
+	return readPicture(img)
+}
 
 // readPictureHere reads the text in a picture with this computer's
 // recognizer, where it has one.
@@ -66,7 +75,7 @@ func (g *Gateway) coverCodes(img image.Image, read bool, masks []Mask, reads ...
 	b := img.Bounds()
 	boxes, unplaced := codePlaces(b.Dx(), b.Dy(), reads...)
 	if read || unplaced {
-		more, err := pictureCodes(img, codes, masks)
+		more, err := pictureCodes(g.pictureText, img, codes, masks)
 		switch {
 		case err == nil:
 			// What the picture shows of a code a read could not place is
@@ -118,8 +127,8 @@ func scaleBox(r screen.Rect, sw, sh, w, h int) image.Rectangle {
 // pictureCodes reads a picture and returns where it shows one-time codes,
 // by the rules of the screen's text (policy.MaskElements), when codes, and
 // the values of masks.
-func pictureCodes(img image.Image, codes bool, masks []Mask) ([]image.Rectangle, error) {
-	lines, err := readPicture(img)
+func pictureCodes(read func(image.Image) ([]ocr.Line, error), img image.Image, codes bool, masks []Mask) ([]image.Rectangle, error) {
+	lines, err := read(img)
 	if err != nil {
 		return nil, err
 	}

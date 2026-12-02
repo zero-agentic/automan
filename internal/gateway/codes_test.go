@@ -306,9 +306,7 @@ func TestPictureCodesWithThisComputersOCR(t *testing.T) {
 		d.Dot = fixed.P(40, 160*(i+1))
 		d.DrawString(l.text)
 	}
-	readPicture = readPictureHere
-	t.Cleanup(func() { readPicture = noPictureText })
-	boxes, err := pictureCodes(img, true, nil)
+	boxes, err := pictureCodes(readPictureHere, img, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
