@@ -154,8 +154,9 @@ func grantState(c *mg.Context, label, value string, after func()) {
 	})
 }
 
-// grantCard is what the batch task asks to be authorized, as the plan says.
-func (a *app) grantCard(c *mg.Context, plan harness.Plan) {
+// grantCard is what the batch task over phones asks to be authorized, as the
+// plan says.
+func (a *app) grantCard(c *mg.Context, plan harness.Plan, phones []string) {
 	p := pal(c)
 	g := plan.Grant
 	mg.Column(c.Key("job-grant")).Gap(sp2).Padding(12).Radius(12).Background(p.panel).Border(1, p.line2).Label(locales.JobsGrantTitle()).Children(func() {
@@ -175,7 +176,7 @@ func (a *app) grantCard(c *mg.Context, plan harness.Plan) {
 		grantLine(c, false, locales.JobsGrantAsk(), locales.JobsGrantAskEvery())
 		mg.Text(c, locales.JobsGrantExpires()).FontSize(fsCaption).TextColor(p.ink3)
 		if plan.Secrets {
-			a.grantStates(c)
+			a.grantStates(c, phones)
 		}
 	})
 }
@@ -183,10 +184,10 @@ func (a *app) grantCard(c *mg.Context, plan harness.Plan) {
 // grantStates are what may keep the secrets from reaching the phones or from
 // staying hidden: passwords are not allowed on a kind of phone the batch task
 // uses, and screenshots on a computer that cannot read pictures.
-func (a *app) grantStates(c *mg.Context) {
+func (a *app) grantStates(c *mg.Context, phones []string) {
 	st := &a.settings
 	var real, virtual bool
-	for _, id := range a.nj.phones {
+	for _, id := range phones {
 		if d := a.device(id); d != nil {
 			real = real || !d.Info.Virtual
 			virtual = virtual || d.Info.Virtual

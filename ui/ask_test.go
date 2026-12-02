@@ -46,6 +46,7 @@ type fakePilot struct {
 	jobList     []harness.Job  // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
 	resumeErr   error          // what ResumeJob answers, when set
+	confirmErr  error          // what ConfirmJob answers, when set
 	// authorize is what the person answers to StartJob of a spec that needs
 	// the grant; nil is yes. grants are those that answer now, and revoked
 	// the jobs RevokeGrant was called for.
@@ -206,6 +207,35 @@ func (f *fakePilot) StopJob(id string) {
 	f.jobCalls = append(f.jobCalls, "stop "+id)
 	f.mu.Unlock()
 	f.setJob(id, func(j *harness.Job) { j.State = harness.JobStopped })
+}
+
+// SteerJob is the runner's: a running job with a goal reads the words, and its
+// log keeps them.
+func (f *fakePilot) SteerJob(id, text string) (harness.Message, error) {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, "steer "+id+" "+text)
+	f.mu.Unlock()
+	job, ok := f.Job(id)
+	if !ok || job.Goal == "" || job.State != harness.JobRunning {
+		return harness.Message{}, harness.ErrJobState
+	}
+	f.setJob(id, func(j *harness.Job) {
+		j.Orch.Log = append(j.Orch.Log, harness.OrchLine{At: time.Now(), Tool: "message", Text: text})
+	})
+	return harness.Message{Text: text}, nil
+}
+
+// ConfirmJob starts the batch an orchestrator proposed.
+func (f *fakePilot) ConfirmJob(id string) error {
+	f.mu.Lock()
+	f.jobCalls = append(f.jobCalls, "confirm "+id)
+	err := f.confirmErr
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	f.setJob(id, func(j *harness.Job) { j.State, j.NeedsGrant = harness.JobRunning, false })
+	return nil
 }
 
 func (f *fakePilot) RetryRows(id string, rows []int) error {

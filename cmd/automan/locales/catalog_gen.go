@@ -38741,6 +38741,22 @@ func (msgs Messages) JobsStateSkipped() string {
 	return Catalog.Format(msgs.locale, "jobsStateSkipped", nil)
 }
 
+// JobsStateProposed says "Proposed"
+// in the language the app shows.
+//
+// Tasks: the state of a batch task an orchestrator proposed, which waits
+// for the person to start it or discard it.
+func JobsStateProposed() string { return In(i18n.Locale()).JobsStateProposed() }
+
+// JobsStateProposed says "Proposed"
+// in the language of msgs.
+//
+// Tasks: the state of a batch task an orchestrator proposed, which waits
+// for the person to start it or discard it.
+func (msgs Messages) JobsStateProposed() string {
+	return Catalog.Format(msgs.locale, "jobsStateProposed", nil)
+}
+
 // JobsDoneToday says "Done today"
 // in the language the app shows.
 //
@@ -38895,6 +38911,22 @@ func (msgs Messages) JobsMeta(phones int, rows int) string {
 	return Catalog.Format(msgs.locale, "jobsMeta", map[string]any{"phones": phones, "rows": rows})
 }
 
+// JobsMetaGoal says "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}"
+// in the language the app shows.
+//
+// Tasks: under the title of a task with a goal, who runs it and over how
+// many phones and how many tasks the orchestrator handed out.
+func JobsMetaGoal(phones int, tasks int) string { return In(i18n.Locale()).JobsMetaGoal(phones, tasks) }
+
+// JobsMetaGoal says "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}"
+// in the language of msgs.
+//
+// Tasks: under the title of a task with a goal, who runs it and over how
+// many phones and how many tasks the orchestrator handed out.
+func (msgs Messages) JobsMetaGoal(phones int, tasks int) string {
+	return Catalog.Format(msgs.locale, "jobsMetaGoal", map[string]any{"phones": phones, "tasks": tasks})
+}
+
 // JobsPause says "Pause"
 // in the language the app shows.
 //
@@ -39047,6 +39079,98 @@ func (msgs Messages) JobsNoRows() string {
 	return Catalog.Format(msgs.locale, "jobsNoRows", nil)
 }
 
+// JobsNoTasks says "No tasks yet"
+// in the language the app shows.
+//
+// The page of a task with a goal, where the orchestrator has handed out no
+// task yet.
+func JobsNoTasks() string { return In(i18n.Locale()).JobsNoTasks() }
+
+// JobsNoTasks says "No tasks yet"
+// in the language of msgs.
+//
+// The page of a task with a goal, where the orchestrator has handed out no
+// task yet.
+func (msgs Messages) JobsNoTasks() string {
+	return Catalog.Format(msgs.locale, "jobsNoTasks", nil)
+}
+
+// JobsGoal says "Goal"
+// in the language the app shows.
+//
+// The page of a task with a goal: the label of the goal the person wrote.
+func JobsGoal() string { return In(i18n.Locale()).JobsGoal() }
+
+// JobsGoal says "Goal"
+// in the language of msgs.
+//
+// The page of a task with a goal: the label of the goal the person wrote.
+func (msgs Messages) JobsGoal() string {
+	return Catalog.Format(msgs.locale, "jobsGoal", nil)
+}
+
+// JobsPlan says "Plan"
+// in the language the app shows.
+//
+// The page of a task with a goal: the label of the list of tasks the
+// orchestrator handed out.
+func JobsPlan() string { return In(i18n.Locale()).JobsPlan() }
+
+// JobsPlan says "Plan"
+// in the language of msgs.
+//
+// The page of a task with a goal: the label of the list of tasks the
+// orchestrator handed out.
+func (msgs Messages) JobsPlan() string {
+	return Catalog.Format(msgs.locale, "jobsPlan", nil)
+}
+
+// JobsLog says "Log"
+// in the language the app shows.
+//
+// The page of a task with a goal: the label of the list of what the
+// orchestrator did.
+func JobsLog() string { return In(i18n.Locale()).JobsLog() }
+
+// JobsLog says "Log"
+// in the language of msgs.
+//
+// The page of a task with a goal: the label of the list of what the
+// orchestrator did.
+func (msgs Messages) JobsLog() string {
+	return Catalog.Format(msgs.locale, "jobsLog", nil)
+}
+
+// JobsTell says "Tell the orchestrator"
+// in the language the app shows.
+//
+// The page of a task with a goal: the accessible name and placeholder of
+// the field where the person writes to the orchestrator while it works.
+func JobsTell() string { return In(i18n.Locale()).JobsTell() }
+
+// JobsTell says "Tell the orchestrator"
+// in the language of msgs.
+//
+// The page of a task with a goal: the accessible name and placeholder of
+// the field where the person writes to the orchestrator while it works.
+func (msgs Messages) JobsTell() string {
+	return Catalog.Format(msgs.locale, "jobsTell", nil)
+}
+
+// JobsDiscard says "Discard"
+// in the language the app shows.
+//
+// Tasks: the button that takes back a batch task an orchestrator proposed.
+func JobsDiscard() string { return In(i18n.Locale()).JobsDiscard() }
+
+// JobsDiscard says "Discard"
+// in the language of msgs.
+//
+// Tasks: the button that takes back a batch task an orchestrator proposed.
+func (msgs Messages) JobsDiscard() string {
+	return Catalog.Format(msgs.locale, "jobsDiscard", nil)
+}
+
 // JobsLeft says "{count} left"
 // in the language the app shows.
 //
@@ -39171,6 +39295,22 @@ func JobsCallResume() string { return In(i18n.Locale()).JobsCallResume() }
 // fails.
 func (msgs Messages) JobsCallResume() string {
 	return Catalog.Format(msgs.locale, "jobsCallResume", nil)
+}
+
+// JobsCallStart says "start the batch task"
+// in the language the app shows.
+//
+// The action in "Couldn't {action}: {error}" when Start of a batch task an
+// orchestrator proposed fails.
+func JobsCallStart() string { return In(i18n.Locale()).JobsCallStart() }
+
+// JobsCallStart says "start the batch task"
+// in the language of msgs.
+//
+// The action in "Couldn't {action}: {error}" when Start of a batch task an
+// orchestrator proposed fails.
+func (msgs Messages) JobsCallStart() string {
+	return Catalog.Format(msgs.locale, "jobsCallStart", nil)
 }
 
 // JobsCallStop says "stop the batch task"

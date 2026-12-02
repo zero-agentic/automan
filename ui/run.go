@@ -174,12 +174,16 @@ type Pilot interface {
 	// Resume, Stop, RetryRows and Delete act on one; ResumeJob blocks while
 	// it asks the person to authorize the job again (Job.NeedsGrant), so
 	// the client calls it off the main thread. JobOfTask names the job and
-	// the row that ran as a task of the gateway.
+	// the row that ran as a task of the gateway. SteerJob tells the
+	// orchestrator of a job with a goal something; ConfirmJob starts a batch
+	// it proposed (StopJob takes it back) and blocks as ResumeJob does.
 	Jobs() []harness.Job
 	Job(id string) (harness.Job, bool)
 	PauseJob(id string) error
 	ResumeJob(id string) error
 	StopJob(id string)
+	SteerJob(id, text string) (harness.Message, error)
+	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
 	JobOfTask(task string) (job string, row int, ok bool)

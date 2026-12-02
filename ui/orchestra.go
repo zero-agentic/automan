@@ -1,0 +1,213 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/harness"
+)
+
+// The page of a job with a goal: an orchestrator, Automan's own model, splits
+// the goal over the job's phones and hands each part to an agent (harness
+// orch.go). The left pane is the orchestrator's: the goal, how much it used,
+// the plan (the tasks it handed out), its log, and the field to tell it
+// something. The right side is the tasks as the rows of any batch task are,
+// and the batches the orchestrator proposed, which wait for the person.
+
+// orchPaneW is the orchestrator's pane, and orchMessage the tool of a log line
+// that holds the person's words to it (harness.OrchLine).
+const (
+	orchPaneW   = 300
+	orchMessage = "message"
+)
+
+// goalBody is a job with a goal, under its header.
+func (a *app) goalBody(c *mg.Context, j harness.Job, rows []jobRow, counts map[rowKind]int) {
+	props := a.jobs.proposals(j.ID)
+	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
+		a.orchPane(c, j, rows)
+		mg.Column(c).Grow(1).MinWidth(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
+			if len(props) > 0 {
+				mg.Scroll(c.Key("proposed")).Shrink(0).MaxHeight(340).Label(locales.JobsStateProposed()).Children(func() {
+					mg.Column(c).Gap(sp3).Children(func() {
+						for _, k := range props {
+							a.proposedCard(c, k)
+						}
+					})
+				})
+			}
+			if len(rows) == 0 {
+				if len(props) == 0 {
+					emptyWell(c, icTasks, locales.JobsNoTasks(), nil)
+				}
+				return
+			}
+			a.jobProgress(c, j, rows, counts, c.Now())
+			a.rowsTable(c, j, rows)
+		})
+	})
+}
+
+// orchPane is the orchestrator's side of the page.
+func (a *app) orchPane(c *mg.Context, j harness.Job, rows []jobRow) {
+	p := pal(c)
+	st := &a.jobs
+	o := j.Orch
+	if o == nil {
+		o = &harness.Orchestrator{}
+	}
+	mg.Column(c.Key("orch")).Width(orchPaneW).Shrink(0).Background(p.group).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Children(func() {
+		mg.Scroll(c.Key("orch-top")).Grow(1).Basis(0).MinHeight(0).Padding(sp4, sp4, sp2, sp4).Label(locales.JobsGoal()).Children(func() {
+			mg.Column(c).Gap(sp3).Children(func() {
+				mg.Column(c).Gap(6).Children(func() {
+					paneLabel(c, locales.JobsGoal(), "")
+					mg.Text(c, j.Goal).FontSize(fsSmall).LineHeight(1.5).Selectable().Padding(10, sp3).Radius(rControl).Background(p.panel).Border(1, p.line)
+				})
+				mg.Column(c).Gap(6).Children(func() {
+					paneLabel(c, locales.SettingsDefsKindOrchestrator(), locales.AskSteps(o.Steps)+" · "+costWords(j.Config, o.Cost, o.Tokens))
+					if o.Summary != "" {
+						mg.Text(c, o.Summary).FontSize(fsSmall).LineHeight(1.5).TextColor(p.ink2).Selectable()
+					}
+				})
+				mg.Column(c).Gap(6).Children(func() {
+					paneLabel(c, locales.JobsPlan(), "")
+					for _, r := range rows {
+						planRow(c, r)
+					}
+				})
+			})
+		})
+		mg.Column(c).Grow(1).Basis(0).MinHeight(0).Gap(6).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+			mg.Row(c).Padding(sp2, sp4, 0, sp4).Children(func() { paneLabel(c, locales.JobsLog(), "") })
+			st.log.FollowEnd = true
+			mg.List(c, &st.log, len(o.Log), func(i int) { logLine(c, o.Log[i]) }).Grow(1).MinHeight(0).Label(locales.JobsLog())
+		})
+		if j.State.Live() {
+			a.steerField(c, j)
+		}
+	})
+}
+
+// planRow is a task the orchestrator handed out: how it stands, what it is
+// and the phone it is on.
+func planRow(c *mg.Context, r jobRow) {
+	p := pal(c)
+	mg.Row(c.Key(fmt.Sprintf("plan-%d", r.n))).Gap(sp2).AlignItems(mg.Center).Children(func() {
+		mark := mg.Box(c).Size(16, 16).Radius(8).Shrink(0).Justify(mg.Center).AlignItems(mg.Center)
+		switch r.kind {
+		case rowDone:
+			mark.Background(p.green).Children(func() { mg.Icon(c, icCheck).FontSize(10).TextColor(p.white) })
+		case rowFailed:
+			mark.Background(p.red).Children(func() { mg.Icon(c, icX).FontSize(10).TextColor(p.white) })
+		case rowRunning:
+			mark.Border(2, p.green)
+		default:
+			mark.Border(2, kindColor(p, r.kind))
+		}
+		mg.Text(c, r.name).FontSize(fsSmall).SingleLine().Grow(1).MinWidth(0)
+		if r.sub.DeviceName != "" {
+			chip(c, r.sub.DeviceName, nil, false)
+		}
+	})
+}
+
+// logLine is a line of the orchestrator's log: the time, and what it did, or
+// the person's words to it.
+func logLine(c *mg.Context, l harness.OrchLine) {
+	p := pal(c)
+	mg.Row(c).Gap(sp2).Padding(3, sp4).AlignItems(mg.Start).Children(func() {
+		mg.Text(c, l.At.Format("15:04")).Font("monospace").FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
+		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			if l.Tool == orchMessage {
+				mg.Row(c).Gap(sp1).AlignItems(mg.Start).Children(func() {
+					mg.Icon(c, icPerson).FontSize(iconSmall).TextColor(p.ink2).Margin(1, 0, 0, 0)
+					mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
+				})
+				return
+			}
+			mg.Text(c, l.Tool).Font("monospace").FontSize(fsCaption).TextColor(p.ink3)
+			mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Selectable()
+		})
+	})
+}
+
+// steerField is the field that tells the orchestrator something, with Send.
+func (a *app) steerField(c *mg.Context, j harness.Job) {
+	st := &a.jobs
+	mg.Column(c).Shrink(0).Gap(sp2).Padding(sp3, sp4, sp4, sp4).Children(func() {
+		redText(c, st.steerErr)
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+			in := mg.TextInput(c.Key(fmt.Sprintf("job-steer-%d", st.steerGen)), &st.steer).Label(locales.JobsTell()).Placeholder(locales.JobsTell()).Grow(1).MinWidth(0)
+			can := strings.TrimSpace(st.steer) != ""
+			send := button(c, locales.AskSend(), btnOpt{small: true, kind: btnPrimary}).Disabled(!can)
+			if can && (send.Clicked() || in.Submitted()) {
+				a.steerJob(j.ID)
+			}
+		})
+	})
+}
+
+// steerJob sends the orchestrator the words typed; why it did not read them
+// shows under the field.
+func (a *app) steerJob(id string) {
+	st := &a.jobs
+	if _, err := a.opt.Pilot.SteerJob(id, st.steer); err != nil {
+		st.steerErr = jobError(err)
+		return
+	}
+	st.steer, st.steerErr = "", ""
+	st.steerGen++
+	st.read = time.Time{}
+}
+
+// proposedPlan is what the person would authorize for a batch the
+// orchestrator proposed, read once.
+func (a *app) proposedPlan(j harness.Job) (harness.Plan, error) {
+	st := &a.jobs
+	if pl, ok := st.plans[j.ID]; ok {
+		return pl.plan, pl.err
+	}
+	plan, err := a.opt.Pilot.PlanJob(j.Spec)
+	if st.plans == nil {
+		st.plans = map[string]jobPlan{}
+	}
+	st.plans[j.ID] = jobPlan{plan: plan, err: err}
+	return plan, err
+}
+
+// proposedCard is a batch the orchestrator proposed: what it is, what it asks
+// the person to authorize, and Start or Discard.
+func (a *app) proposedCard(c *mg.Context, j harness.Job) {
+	p := pal(c)
+	st := &a.jobs
+	plan, err := a.proposedPlan(j)
+	needed := err == nil && plan.Needed()
+	card(c, mg.Column(c.Key("proposed-"+j.ID)).Shrink(0)).Padding(sp4).Gap(sp3).Children(func() {
+		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
+			mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+				mg.Text(c, j.Spec.Heading()).FontWeight(fwSemibold).SingleLine()
+				mg.Text(c, jobMeta(j, len(j.Rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			})
+			if button(c, locales.JobsDiscard(), btnOpt{small: true}).Clicked() {
+				a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(j.ID); return nil })
+			}
+			label, opt := locales.AskStart(), btnOpt{small: true, kind: btnPrimary}
+			if needed {
+				label, opt.icon = locales.JobsAuthorize(), icTouchID
+			}
+			if button(c, label, opt).Disabled(st.busy).Clicked() {
+				a.confirmJob(j.ID)
+			}
+		})
+		if needed {
+			a.grantCard(c, plan, j.Spec.Phones)
+		}
+		if err != nil {
+			redText(c, jobError(err))
+		}
+	})
+}

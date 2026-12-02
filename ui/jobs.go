@@ -44,6 +44,15 @@ type jobsState struct {
 	stopAsk bool
 	del     deleteAsk
 	busy    bool // an authorization waits for the person
+
+	// The orchestrator of a job with a goal: the person's message for it
+	// (steerGen starts its field anew when it was sent), why it was not
+	// sent, its log, and the plans of the batches it proposed, by job.
+	steer    string
+	steerGen int
+	steerErr string
+	log      mg.ListState
+	plans    map[string]jobPlan
 }
 
 // jobLabel is what a task of a job says of its job: the job and the row.
@@ -60,6 +69,11 @@ func (a *app) readJobs() {
 	}
 	st.list, st.grants, st.read = a.opt.Pilot.Jobs(), a.opt.Pilot.Grants(), time.Now()
 	st.byTask = map[string]jobLabel{}
+	for id := range st.plans {
+		if j, ok := st.job(id); !ok || j.State != harness.JobProposed {
+			delete(st.plans, id)
+		}
+	}
 	for _, j := range st.list {
 		for _, s := range j.Subs {
 			if s.TaskID != "" {
@@ -77,6 +91,18 @@ func (st *jobsState) job(id string) (harness.Job, bool) {
 		}
 	}
 	return harness.Job{}, false
+}
+
+// proposals are the batches the orchestrator of job proposed that wait for
+// the person.
+func (st *jobsState) proposals(job string) []harness.Job {
+	var out []harness.Job
+	for _, j := range st.list {
+		if j.Parent == job && j.State == harness.JobProposed {
+			out = append(out, j)
+		}
+	}
+	return out
 }
 
 // jobLabelOf is the job a gateway task ran for, when it did.
@@ -313,16 +339,29 @@ func countsLine(rows []jobRow) string {
 	return strings.Join(parts, " · ")
 }
 
-// jobCost is what the job's attempts cost, in the words the job's model is
-// priced in: dollars, or tokens.
+// jobCost is what the job's attempts cost, and its orchestrator's, in the
+// words the job's model is priced in: dollars, or tokens.
 func jobCost(j harness.Job) string {
-	var cost float64
-	var tokens int64
+	cost, tokens := jobSpent(j)
+	return costWords(j.Config, cost, tokens)
+}
+
+// jobSpent is what the job's attempts and its orchestrator used.
+func jobSpent(j harness.Job) (cost float64, tokens int64) {
 	for _, s := range j.Subs {
 		cost += s.Cost
 		tokens += s.Tokens
 	}
-	if j.Config.Priced() {
+	if j.Orch != nil {
+		cost += j.Orch.Cost
+		tokens += j.Orch.Tokens
+	}
+	return cost, tokens
+}
+
+// costWords is a cost in dollars when the model is priced, else in tokens.
+func costWords(cfg harness.Config, cost float64, tokens int64) string {
+	if cfg.Priced() {
 		return dollars(cost)
 	}
 	return locales.AskTokens(int(tokens))
@@ -396,7 +435,7 @@ func stateTone(p *palette, state harness.JobState) (ink, fill mg.Color) {
 	switch state {
 	case harness.JobRunning:
 		return p.green, p.green.Alpha(0.12)
-	case harness.JobPaused, harness.JobInterrupted:
+	case harness.JobPaused, harness.JobInterrupted, harness.JobProposed:
 		return p.amber, p.amberTint
 	case harness.JobFailed:
 		return p.red, p.redTint
@@ -412,6 +451,8 @@ func jobStateLabel(s harness.JobState) string {
 		return locales.JobsStatePaused()
 	case harness.JobInterrupted:
 		return locales.ActivityOutcomeInterrupted()
+	case harness.JobProposed:
+		return locales.JobsStateProposed()
 	case harness.JobDone:
 		return locales.ActivityOutcomeDone()
 	case harness.JobFailed:
@@ -599,7 +640,7 @@ func (a *app) jobListRow(c *mg.Context, j harness.Job, now time.Time) {
 	row.Children(func() {
 		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			mg.Text(c, title).FontWeight(fwSemibold).SingleLine()
-			mg.Text(c, locales.JobsMeta(len(j.Spec.Phones), len(rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			mg.Text(c, jobMeta(j, len(rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
 		})
 		kinds := make([]rowKind, len(rows))
 		for i, r := range rows {
@@ -619,6 +660,15 @@ func (a *app) jobListRow(c *mg.Context, j harness.Job, now time.Time) {
 	})
 }
 
+// jobMeta is who runs a job and over how many phones, and how many rows or,
+// for a job with a goal, tasks.
+func jobMeta(j harness.Job, rows int) string {
+	if j.Goal != "" {
+		return locales.JobsMetaGoal(len(j.Spec.Phones), rows)
+	}
+	return locales.JobsMeta(len(j.Spec.Phones), rows)
+}
+
 // startedLabel is when a batch task started: the time of day today, the day
 // before.
 func startedLabel(t, now time.Time) string {
@@ -635,7 +685,7 @@ func startedLabel(t, now time.Time) string {
 func (a *app) openJob(id string) {
 	st := &a.jobs
 	st.open, st.filter = id, showAll
-	st.grid = mg.ListState{}
+	st.grid, st.log, st.steer, st.steerErr = mg.ListState{}, mg.ListState{}, "", ""
 }
 
 // --- a job's page ---
@@ -662,20 +712,27 @@ func (a *app) jobPage(c *mg.Context, j harness.Job) {
 		mg.Icon(c, icChevR).FontSize(iconSmall).TextColor(p.ink3)
 		pageTitle(c, title).SingleLine().Shrink(1).MinWidth(0)
 		jobStateChip(c, j.State)
-		mg.Text(c, locales.JobsMeta(len(j.Spec.Phones), len(rows))).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Shrink(0)
+		mg.Text(c, jobMeta(j, len(rows))).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Shrink(0)
 		mg.Spacer(c)
 		a.jobButtons(c, j, retry, retryRows, now)
 	})
-	mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
-		a.jobProgress(c, j, rows, counts, now)
-		if j.State.Live() || j.State == harness.JobInterrupted {
-			a.phoneCards(c, j, rows)
-		} else {
-			a.jobTotals(c, j, counts, now)
-		}
-		a.rowFilters(c, counts, len(rows))
-		a.rowsTable(c, j, rows)
-	})
+	if j.Goal != "" {
+		a.goalBody(c, j, rows, counts)
+	} else {
+		mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
+			a.jobProgress(c, j, rows, counts, now)
+			switch {
+			case j.State == harness.JobProposed:
+				a.proposedCard(c, j)
+			case j.State.Live() || j.State == harness.JobInterrupted:
+				a.phoneCards(c, j, rows)
+			default:
+				a.jobTotals(c, j, counts, now)
+			}
+			a.rowFilters(c, counts, len(rows))
+			a.rowsTable(c, j, rows)
+		})
+	}
 	if st.stopAsk {
 		if mg.AlertDialog(c.Key("job-stop"), &st.stopAsk, locales.JobsStopTitle(title), "", locales.SettingsCancel(), locales.TasksStop()) == 1 {
 			a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(j.ID); return nil })
@@ -695,7 +752,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 		mg.Text(c, usageJob(j, now)).FontSize(fsSmall).TextColor(pal(c).ink2).FontFeatures("tnum").SingleLine().Margin(0, sp2, 0, 0)
 		switch j.State {
 		case harness.JobRunning:
-			if button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
+			if j.Goal == "" && button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
 				a.jobDo(locales.JobsCallPause(), func() error { return a.opt.Pilot.PauseJob(j.ID) })
 			}
 		case harness.JobPaused, harness.JobInterrupted:
@@ -723,7 +780,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 				}
 			})
 		}
-		if retry > 0 && j.State != harness.JobInterrupted {
+		if retry > 0 && j.State != harness.JobInterrupted && j.Goal == "" {
 			kind := btnPrimary
 			if j.State.Live() {
 				kind = btnDefault
@@ -732,7 +789,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 				a.retryRows(j.ID, retryRows)
 			}
 		}
-		if !j.State.Live() {
+		if !j.State.Live() && j.State != harness.JobProposed {
 			if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
 				st.del.ask(j.Spec.Heading())
 			}
@@ -977,7 +1034,7 @@ func (a *app) rowActions(c *mg.Context, j harness.Job, r jobRow) {
 				a.selectPhone(r.sub.Device)
 			}
 		}
-		if r.kind.retryable() && j.State != harness.JobInterrupted {
+		if r.kind.retryable() && j.State != harness.JobInterrupted && j.Goal == "" {
 			if button(c, locales.JobsRetry(), btnOpt{small: true, icon: icRetry}).Clicked() {
 				a.retryRows(j.ID, []int{r.n})
 			}
@@ -1022,6 +1079,10 @@ func jobError(err error) string {
 		return locales.JobsErrPhoneInJob(strings.TrimPrefix(err.Error(), harness.ErrPhoneInJob.Error()+": "))
 	case errors.Is(err, dataset.ErrNotFound), errors.Is(err, harness.ErrNoDataset):
 		return locales.DatasetsErrNotFound()
+	case errors.Is(err, harness.ErrNoGrantApps):
+		return locales.JobsErrNoGrantApps()
+	case errors.Is(err, dataset.ErrKeyGone):
+		return locales.DatasetsErrKeyGone()
 	}
 	return err.Error()
 }
@@ -1043,16 +1104,27 @@ func (a *app) jobDo(what string, fn func() error) {
 	}()
 }
 
-// resumeJob goes on with a job; one whose authorization ended asks the
-// person first, which waits, with the button off until it answers.
-func (a *app) resumeJob(id string) {
+// askingJob does what the person asked of a job, which may ask them to
+// authorize it first and then waits: off the main thread, with the buttons
+// off until it answers.
+func (a *app) askingJob(what string, fn func() error) {
 	st := &a.jobs
 	st.busy = true
-	a.jobDo(locales.JobsCallResume(), func() error {
-		err := a.opt.Pilot.ResumeJob(id)
+	a.jobDo(what, func() error {
+		err := fn()
 		a.post(func() { st.busy = false })
 		return err
 	})
+}
+
+// resumeJob goes on with a job.
+func (a *app) resumeJob(id string) {
+	a.askingJob(locales.JobsCallResume(), func() error { return a.opt.Pilot.ResumeJob(id) })
+}
+
+// confirmJob starts a batch an orchestrator proposed.
+func (a *app) confirmJob(id string) {
+	a.askingJob(locales.JobsCallStart(), func() error { return a.opt.Pilot.ConfirmJob(id) })
 }
 
 // retryRows runs rows of a job again.

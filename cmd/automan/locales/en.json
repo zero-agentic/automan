@@ -14160,6 +14160,10 @@
   "@jobsStateSkipped": {
     "description": "Tasks: the state of a row that did not run, for instance because the total was reached."
   },
+  "jobsStateProposed": "Proposed",
+  "@jobsStateProposed": {
+    "description": "Tasks: the state of a batch task an orchestrator proposed, which waits for the person to start it or discard it."
+  },
   "jobsDoneToday": "Done today",
   "@jobsDoneToday": {
     "description": "Tasks: the counter above the list of batch tasks: rows that finished today."
@@ -14216,6 +14220,20 @@
       }
     }
   },
+  "jobsMetaGoal": "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}",
+  "@jobsMetaGoal": {
+    "description": "Tasks: under the title of a task with a goal, who runs it and over how many phones and how many tasks the orchestrator handed out.",
+    "placeholders": {
+      "phones": {
+        "type": "int",
+        "example": "4"
+      },
+      "tasks": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
   "jobsPause": "Pause",
   "@jobsPause": {
     "description": "A batch task's page: the button that starts no new row; the rows at work finish."
@@ -14262,6 +14280,30 @@
   "@jobsNoRows": {
     "description": "A batch task's page: what the table says when no row has the state the filter names."
   },
+  "jobsNoTasks": "No tasks yet",
+  "@jobsNoTasks": {
+    "description": "The page of a task with a goal, where the orchestrator has handed out no task yet."
+  },
+  "jobsGoal": "Goal",
+  "@jobsGoal": {
+    "description": "The page of a task with a goal: the label of the goal the person wrote."
+  },
+  "jobsPlan": "Plan",
+  "@jobsPlan": {
+    "description": "The page of a task with a goal: the label of the list of tasks the orchestrator handed out."
+  },
+  "jobsLog": "Log",
+  "@jobsLog": {
+    "description": "The page of a task with a goal: the label of the list of what the orchestrator did."
+  },
+  "jobsTell": "Tell the orchestrator",
+  "@jobsTell": {
+    "description": "The page of a task with a goal: the accessible name and placeholder of the field where the person writes to the orchestrator while it works."
+  },
+  "jobsDiscard": "Discard",
+  "@jobsDiscard": {
+    "description": "Tasks: the button that takes back a batch task an orchestrator proposed."
+  },
   "jobsLeft": "{count} left",
   "@jobsLeft": {
     "description": "A batch task's page: on a phone's card, how many rows are still to run on it.",
@@ -14305,6 +14347,10 @@
   "jobsCallResume": "resume the batch task",
   "@jobsCallResume": {
     "description": "The action in \"Couldn't {action}: {error}\" when Resume of a batch task fails."
+  },
+  "jobsCallStart": "start the batch task",
+  "@jobsCallStart": {
+    "description": "The action in \"Couldn't {action}: {error}\" when Start of a batch task an orchestrator proposed fails."
   },
   "jobsCallStop": "stop the batch task",
   "@jobsCallStop": {

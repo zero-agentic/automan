@@ -708,7 +708,7 @@ func (a *app) jobSummary(c *mg.Context) {
 		plan, err := a.jobPlan(spec)
 		needed := err == nil && plan.Needed()
 		if needed {
-			a.grantCard(c, plan)
+			a.grantCard(c, plan, f.phones)
 		}
 		mg.Spacer(c)
 		redText(c, f.errs.start)
