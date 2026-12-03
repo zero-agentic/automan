@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/providers"
 )
 
 // Settings › Agents › Definitions: the agents a task can run (harness.
@@ -299,6 +300,26 @@ func (f *defForm) definition() (harness.Definition, error) {
 	return d, nil
 }
 
+// defModelSelect chooses a definition's model: Inherit, or a model of a
+// provider that is on, as provider/model; one the definition names that is
+// not among them stays offered.
+func (a *app) defModelSelect(c *mg.Context, model *string) {
+	labels, refs := []string{locales.SettingsDefsInherit()}, []string{""}
+	for _, p := range a.prov.list.Enabled() {
+		for _, m := range p.Models {
+			labels = append(labels, provName(p)+" · "+m.Label())
+			refs = append(refs, providers.Ref{Provider: p.ID, Model: m.ID}.String())
+		}
+	}
+	if !slices.Contains(refs, *model) {
+		labels, refs = append(labels, *model), append(refs, *model)
+	}
+	cur := labels[slices.Index(refs, *model)]
+	if mg.Select(c, &cur, labels).Label(locales.SettingsAskModel()).Changed() {
+		*model = refs[slices.Index(labels, cur)]
+	}
+}
+
 // defFormSheet is the form that writes a definition. The harness judges it
 // on Save, and a refusal shows under the fields.
 func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
@@ -306,7 +327,7 @@ func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
 	if !f.open {
 		return
 	}
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	title := locales.SettingsDefsNew()
 	if f.old != "" {
 		title = locales.SettingsDefsEditTitle()
@@ -329,7 +350,7 @@ func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
 				mg.TextArea(key("tools"), &f.tools).Label(locales.SettingsDefsTools()).Font("monospace").Lines(2, 3)
 			})
 			field(c, locales.SettingsAskModel(), func() {
-				mg.TextInput(key("model"), &f.model).Label(locales.SettingsAskModel()).Placeholder(cfg.Model).Font("monospace")
+				a.defModelSelect(key("model"), &f.model)
 			})
 			field(c, locales.SettingsDefsLimits(), func() {
 				mg.Row(c).Gap(sp3).Children(func() {

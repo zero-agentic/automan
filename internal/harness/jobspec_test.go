@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"errors"
 	"reflect"
 	"strings"
@@ -224,7 +226,7 @@ func TestSpecLimits(t *testing.T) {
 		if got := (JobSpec{PerRow: Limits{Cost: 0.5}}).SuggestedTotal(base, 20); got != 10 {
 			t.Errorf("with the job's: %v", got)
 		}
-		if got := (JobSpec{}).SuggestedTotal(Config{}, 3); got != 3*DefaultMaxCost {
+		if got := (JobSpec{}).SuggestedTotal(Config{Service: llm.Anthropic}, 3); got != 3*DefaultMaxCost {
 			t.Errorf("with no limit set at all: %v", got)
 		}
 	})

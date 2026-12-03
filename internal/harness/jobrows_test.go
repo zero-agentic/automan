@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"context"
 	"encoding/json"
 	"os"
@@ -60,7 +62,7 @@ func stepTexts(t *testing.T, g *gateway.Gateway, tool string) []string {
 func TestRowsInstallClearAndTypeSecrets(t *testing.T) {
 	sr := newSecretRig(t, 2, 6)
 	sr.bare()
-	id, err := sr.r.StartJob(Config{}, sr.installing(sr.signIn("p1", "p2")))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.installing(sr.signIn("p1", "p2")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +122,7 @@ func TestRowsInstallClearAndTypeSecrets(t *testing.T) {
 func TestRowsWithoutSecretsKeepTheirTools(t *testing.T) {
 	sr := newSecretRig(t, 1, 2)
 	spec := JobSpec{Steps: []string{"Open Dinely", "Search for {{Email}}"}, Dataset: sr.table(), Phones: []string{"p1"}}
-	id, err := sr.r.StartJob(Config{}, spec)
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +157,7 @@ func TestRowFailsWhenTheFileChanged(t *testing.T) {
 	if err := os.WriteFile(file, append(data, 0), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	id, err := sr.r.StartJob(Config{}, spec)
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +174,7 @@ func TestSecretsAreScrubbedFromWhatARowSays(t *testing.T) {
 	dir := t.TempDir()
 	sr := newSecretRig(t, 1, 2, func(o *Options) { o.TranscriptDir = dir })
 	sr.smodel.says = " Typed " + sr.accounts.passwords[0] + " and " + sr.accounts.tokens[0] + "."
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +206,7 @@ func TestSecretsAreScrubbedFromTheNotesOfTheLog(t *testing.T) {
 	dir := t.TempDir()
 	sr := newSecretRig(t, 1, 1, func(o *Options) { o.TranscriptDir = dir })
 	sr.smodel.thinks = "The password is " + sr.accounts.passwords[0] + ", the token " + sr.accounts.tokens[0] + "."
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +229,7 @@ func TestSecretsAreScrubbedFromAnIdleEnd(t *testing.T) {
 	dir := t.TempDir()
 	sr := newSecretRig(t, 1, 1, func(o *Options) { o.TranscriptDir = dir })
 	sr.smodel.idle = "Stuck: the password " + sr.accounts.passwords[0] + " is refused."
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}

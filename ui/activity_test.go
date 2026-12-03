@@ -137,7 +137,7 @@ func TestActivityInterrupted(t *testing.T) {
 	}
 	older, latest := task("t-old", "Check the battery", 3*time.Hour), task("t-new", "Open the clock", time.Hour)
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{Device: id, Task: latest.Title, Config: ta.settings.PilotConfig(), Started: latest.Started,
+	fp.status[id] = harness.Status{Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
 		Ended: latest.Ended, End: harness.Interrupted, Continuable: true, TaskID: latest.ID}
 	fp.mu.Unlock()
 	ta.page = pageActivity

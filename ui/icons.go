@@ -88,6 +88,7 @@ var (
 	icSliders  = mingcute("settings_6_line")
 	icInbox    = mingcute("inbox_line")
 	icPlug     = mingcute("plugin_line")
+	icServer   = mingcute("server_line")
 	icImport   = mingcute("download_2_line")
 	icTasks    = mingcute("task_line")
 	icDatasets = mingcute("table_2_line")
@@ -109,6 +110,7 @@ var (
 	icSettingsOn = mingcute("settings_3_fill")
 	icAndroidOn  = mingcute("cellphone_fill")
 	icPlugOn     = mingcute("plugin_fill")
+	icServerOn   = mingcute("server_fill")
 	icShieldOn   = mingcute("shield_fill")
 	icSlidersOn  = mingcute("settings_6_fill")
 	icTasksOn    = mingcute("task_fill")
@@ -116,3 +118,30 @@ var (
 
 	logo = mg.MustParseSVG(assets.Logo)
 )
+
+// The logos of the providers Settings › Providers lists, as LobeHub Icons
+// draw them (icons/providers/README.md), drawn in their own colors.
+//
+//go:embed icons/providers/*.svg
+var providerSVGs embed.FS
+
+// providerLogos are the logos by the providers' IDs, the services of llm.
+// A provider of the person's own has none and shows its letter.
+var providerLogos = func() map[string]*mg.SVG {
+	files := map[string]string{
+		"anthropic": "anthropic", "openai": "openai", "deepseek": "deepseek", "gemini": "gemini",
+		"kimi-cn": "kimi", "kimi-intl": "kimi", "openrouter": "openrouter",
+		"qwen-cn": "qwen", "qwen-intl": "qwen", "siliconflow-cn": "siliconflow", "siliconflow-intl": "siliconflow",
+		"volcengine-ark": "volcengine", "glm-cn": "zhipu", "glm-intl": "zhipu",
+		"ollama": "ollama", "lm-studio": "lmstudio",
+	}
+	logos := map[string]*mg.SVG{}
+	for id, name := range files {
+		b, err := providerSVGs.ReadFile("icons/providers/" + name + ".svg")
+		if err != nil {
+			panic(err)
+		}
+		logos[id] = mg.MustParseSVG(b)
+	}
+	return logos
+}()

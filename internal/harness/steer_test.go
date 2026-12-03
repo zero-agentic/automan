@@ -99,7 +99,7 @@ func TestSteer(t *testing.T) {
 	if _, err := h.r.Steer("pixel", "Hello"); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("steer with no task: %v", err)
 	}
-	st := h.run(t, Config{}, "Pick a color")
+	st := h.run(t, Config{Service: llm.Anthropic}, "Pick a color")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -144,7 +144,7 @@ func TestSteerBeforeTheModel(t *testing.T) {
 		}
 		return testKey, nil
 	}
-	if st := h.run(t, Config{}, "Look around"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Look around"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	blocks := lastUser(t, h.api.requests()[0])
@@ -170,7 +170,7 @@ func TestSteerAnswersText(t *testing.T) {
 			return message("tool_use", 100, use("t1", finishName, map[string]any{"outcome": "done", "summary": "Blue."}))
 		},
 	}
-	if st := h.run(t, Config{}, "Pick a color"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Pick a color"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -197,7 +197,7 @@ func TestContinue(t *testing.T) {
 	if err := h.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {
 		t.Fatalf("continue with no task: %v", err)
 	}
-	st := h.run(t, Config{}, "Open Dinely")
+	st := h.run(t, Config{Service: llm.Anthropic}, "Open Dinely")
 	if st.End != Done || !st.Continuable || st.TaskID == "" || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -293,7 +293,7 @@ func TestContinueQuoting(t *testing.T) {
 	if err := h.r.ContinueQuoting("pixel", "", []string{"Wi-Fi is off."}); !errors.Is(err, ErrCannotContinue) {
 		t.Fatalf("continue with no task: %v", err)
 	}
-	if st := h.run(t, Config{}, "Check the battery"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Check the battery"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.ContinueQuoting("pixel", " ", []string{"", "  "}); !errors.Is(err, ErrEmpty) {
@@ -361,7 +361,7 @@ func TestContinueLimits(t *testing.T) {
 		},
 		func(string, *http.Request) any { return message("tool_use", 100, use("t3", "phone_observe", nil)) },
 	}
-	st := h.run(t, Config{MaxSteps: 1}, "Look around")
+	st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Look around")
 	if st.End != StepLimit || st.Steps != 1 || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
@@ -403,7 +403,7 @@ func TestContinueAfterStop(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if err := h.r.Start(Config{}, "pixel", "Look around"); err != nil {
+	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
 		t.Fatal(err)
 	}
 	<-asked
@@ -480,7 +480,7 @@ func TestCannotContinue(t *testing.T) {
 	// A task that never reached the model has nothing to continue.
 	h := newHarness(t)
 	delete(h.keys, llm.Anthropic)
-	if st := h.run(t, Config{}, "Look around"); st.End != NoKey || st.Continuable {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Look around"); st.End != NoKey || st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {

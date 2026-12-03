@@ -35,7 +35,7 @@ func restartHarness(t *testing.T, data, dir string) *harness {
 func cutOff(t *testing.T, h *harness, x Extra) []request {
 	t.Helper()
 	return cutOffBy(t, h, func() error {
-		return h.r.StartWith(Config{}, "pixel", "Add my usual lunch to the cart", x)
+		return h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "Add my usual lunch to the cart", x)
 	})
 }
 
@@ -291,7 +291,7 @@ func TestNewTaskEndsTheInterruptedOne(t *testing.T) {
 	cutOff(t, restartHarness(t, data, dir), Extra{})
 	h := restartHarness(t, data, dir)
 	h.api.turns = []func(string, *http.Request) any{finishes("Looked.")}
-	if st := h.run(t, Config{}, "Look at the phone"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Look at the phone"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	h.r.Close() // the old task's end is written off the caller's goroutine; Close waits for it
@@ -553,7 +553,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h1 := restartHarness(t, data, dir)
 	cutOffBy(t, h1, func() error {
-		return h1.r.StartScheduled(Config{}, "pixel", "Check the price", Scheduled{Unattended: true, Condition: "it is under 10"})
+		return h1.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the price", Scheduled{Unattended: true, Condition: "it is under 10"})
 	})
 	if info := onlyTranscript(t, dir); info.Ended || !info.Header.Scheduled.On || !info.Header.Scheduled.Unattended || info.Header.Scheduled.Condition != "it is under 10" {
 		t.Fatalf("transcript: %+v", info)
@@ -709,11 +709,11 @@ func TestDismissAfterAFailedContinueAddsNoEnd(t *testing.T) {
 func TestStartReplacesTheEndedTask(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []func(string, *http.Request) any{finishes("Looked.")}
-	first := h.run(t, Config{}, "First errand")
+	first := h.run(t, Config{Service: llm.Anthropic}, "First errand")
 	if !first.Continuable {
 		t.Fatalf("an ended task is not Continuable: %+v", first)
 	}
-	second := h.run(t, Config{}, "Second errand")
+	second := h.run(t, Config{Service: llm.Anthropic}, "Second errand")
 	if second.ID == first.ID || second.Task != "Second errand" {
 		t.Fatalf("the ended task stays: %+v", second)
 	}

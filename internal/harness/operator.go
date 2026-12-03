@@ -72,7 +72,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			return Error, fmt.Sprintf("agent %s does no task on a phone", def.Name)
 		}
 		if first {
-			cfg = def.apply(cfg)
+			if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
+				return Error, err.Error()
+			}
 			if j := ru.req.job; j != nil {
 				cfg = applyLimits(cfg, j.limits)
 			}

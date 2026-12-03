@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"context"
 	"os"
 	"path/filepath"
@@ -241,7 +243,7 @@ func (h hasTaskHook) HasTask(ctx context.Context, id string) (bool, error) {
 func TestSweepSparesAJobThatResumedMeanwhile(t *testing.T) {
 	rig := newJobRig(t, 1)
 	rig.model.setHold(make(chan struct{}))
-	id, err := rig.r.StartJob(Config{}, rig.spec(rig.dataset("q1", "q2"), "p1"))
+	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1", "q2"), "p1"))
 	if err != nil {
 		t.Fatal(err)
 	}

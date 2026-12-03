@@ -23,6 +23,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -77,6 +78,8 @@ type Options struct {
 	// agent launches Automan through `automan mcp`. The window opens by itself
 	// when the first Needs you item arrives, and from the menu bar icon.
 	Hidden bool
+	// Providers keeps Settings › Providers; nil keeps them in memory.
+	Providers *providers.Store
 	// Secrets keeps the phones' PINs for unlocking from this computer; nil
 	// is the system keychain (secret.System). The client only saves and
 	// removes them: the gateway reads one, after Touch ID, to unlock.
@@ -292,15 +295,10 @@ type Settings struct {
 	// AskAutoman shows the box at the top of Tasks that gives Automan's own
 	// agent a task (Options.Pilot).
 	AskAutoman bool
-	// PilotService is the service Automan's own agent reaches its model
-	// through (llm.Services, by ID). Each service keeps its own model
-	// and address in PilotModels and PilotURLs, so switching back finds
-	// them; empty ones are the service's defaults (harness.Config.Normalize).
-	// The API keys are in the system's keychain (secret.ModelKeyAccount of
-	// harness.Config.KeyName), never here.
-	PilotService string
-	PilotModels  map[string]string `json:",omitempty"`
-	PilotURLs    map[string]string `json:",omitempty"`
+	// PilotModel is the model Automan's own agent uses, as provider/model
+	// (providers.Ref): one of a provider of Settings › Providers. Empty, or
+	// one that is off, is none, and tasks do not start.
+	PilotModel string `json:",omitempty"`
 	// The limits of each task: steps, minutes (time spent waiting for the
 	// person aside) and US dollars.
 	PilotMaxSteps   int
@@ -315,42 +313,22 @@ type Settings struct {
 	PilotAgent string
 }
 
-// PilotConfig is the harness.Config of the settings.
-func (s Settings) PilotConfig() harness.Config {
-	svc := s.PilotService
-	if _, ok := llm.ServiceByID(svc); !ok {
-		// A service this version does not offer (one a later version
-		// added, or one it dropped): the default one.
-		svc = llm.Anthropic
-	}
+// PilotConfig is the harness.Config of the settings, with the model they
+// pick of the providers l; one without a model (harness.Config.NoModel)
+// when the pick is none or off.
+func (s Settings) PilotConfig(l providers.List) harness.Config {
 	cfg := harness.Config{
-		Service: svc, Model: s.PilotModels[svc], BaseURL: s.PilotURLs[svc],
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
 		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
+	}
+	if m, ok := l.Resolve(providers.ParseRef(s.PilotModel)); ok {
+		cfg.Service, cfg.Provider, cfg.Model, cfg.BaseURL, cfg.Responses, cfg.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
 	}
 	return cfg.Normalize()
 }
 
-// setPilotModel saves the model chosen for a service.
-func (s *Settings) setPilotModel(svc, model string) {
-	s.PilotModels = setIn(s.PilotModels, svc, model)
-}
-
-// setPilotURL saves the address chosen for a service.
-func (s *Settings) setPilotURL(svc, url string) {
-	s.PilotURLs = setIn(s.PilotURLs, svc, url)
-}
-
-// setIn sets m[k] in a copy of m, so that the settings reported before
-// keep theirs (clone).
-func setIn(m map[string]string, k, v string) map[string]string {
-	out := make(map[string]string, len(m)+1)
-	for mk, mv := range m {
-		out[mk] = mv
-	}
-	out[k] = v
-	return out
-}
+// pilotConfig is the harness.Config of the settings shown.
+func (a *app) pilotConfig() harness.Config { return a.settings.PilotConfig(a.prov.list) }
 
 // DefaultRemoteAddr is where Automan serves MCP over HTTP: this computer
 // only, on port 7465 (PINK on a phone keypad).
@@ -386,7 +364,6 @@ func DefaultSettings() Settings {
 		StopADBOnQuit: true,
 		ProxyMode:     string(egress.System),
 		AskAutoman:    true,
-		PilotService:  llm.Anthropic,
 		PilotMaxSteps: harness.DefaultMaxSteps, PilotMaxMinutes: int(harness.DefaultMaxTime / time.Minute), PilotMaxCost: harness.DefaultMaxCost,
 	}
 }
@@ -533,6 +510,7 @@ type app struct {
 	tn        tailnetState   // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState       // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
+	prov      provState      // Settings › Providers (providers.go)
 	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
 	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
 	skills    skillsState    // Settings › Agents › Skills (skills.go)
@@ -618,6 +596,7 @@ func newApp(api gateway.API, opt Options) *app {
 		a.settings = DefaultSettings()
 	}
 	a.reported = a.settings.clone()
+	a.prov.init(opt.Providers)
 	a.gwSet.version = -1
 	a.act.init()
 	switch opt.StartPage {

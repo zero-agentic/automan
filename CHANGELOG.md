@@ -4,6 +4,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+- Settings › Providers lists the model providers, each with its logo: add a provider's API key, turn its models on or off, fetch its model list, set a model's price, and add any service that speaks the OpenAI or Anthropic API.
+- Ask Automan and your agent definitions pick their model from the models you turned on. Your earlier model settings are not carried over: choose the model again in Settings › Agents; saved API keys still work.
 - Paste dataset has Smart parse: the model of Ask Automan works out the columns of loosely formatted lines from the first 10 of them, and Automan reads every line with those columns on your computer. Restore puts back what you pasted.
 - A task Automan was doing when it closed or crashed now shows as Interrupted, in Ask Automan and in Activity, and you can continue it.
 - Continuing a task that ended at its time limit while Automan was about to act no longer fails.

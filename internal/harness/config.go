@@ -18,8 +18,10 @@ const (
 
 // Config is how a task runs: the model and the limits.
 type Config struct {
-	// Service is the service Settings chose (llm.Services, by ID); empty
-	// is Anthropic. Normalize sets Provider from it, and BaseURL and Model
+	// Service is the provider of the model Settings chose: a service of
+	// llm.Services by ID, or one the person added (providers). With Model
+	// empty too there is no model (NoModel); with a Model, empty is
+	// Anthropic. Normalize sets Provider from it, and BaseURL and Model
 	// when they are empty.
 	Service string
 	// Provider is the API the service speaks, llm.Anthropic or llm.OpenAI,
@@ -33,6 +35,10 @@ type Config struct {
 	// path ends before /v1/messages); for an OpenAI-compatible API, the
 	// address that /chat/completions or /responses is added to.
 	BaseURL string
+	// Responses and Price are llm.Model's: a provider that speaks the
+	// Responses API, and the price the person gave the model.
+	Responses bool
+	Price     *llm.Price
 	// The limits; the first one reached ends the task. Steps are the
 	// phone tools the model calls. Time leaves out what the task waits
 	// for the person (a handoff, an approval). Cost is in US dollars,
@@ -60,13 +66,16 @@ func (c Config) agentName() string {
 
 // LLM is the model of c, as it is.
 func (c Config) LLM() llm.Model {
-	return llm.Model{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL}
+	return llm.Model{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL, Responses: c.Responses, Price: c.Price}
 }
 
-// Normalize fills in the defaults.
+// Normalize fills in the defaults. A Config without a service and a
+// model has no model chosen (NoModel), and keeps none.
 func (c Config) Normalize() Config {
-	m := c.LLM().Normalize()
-	c.Service, c.Provider, c.Model, c.BaseURL = m.Service, m.Provider, m.Name, m.BaseURL
+	if !c.NoModel() {
+		m := c.LLM().Normalize()
+		c.Service, c.Provider, c.Model, c.BaseURL = m.Service, m.Provider, m.Name, m.BaseURL
+	}
 	if c.MaxSteps <= 0 {
 		c.MaxSteps = DefaultMaxSteps
 	}
@@ -78,6 +87,10 @@ func (c Config) Normalize() Config {
 	}
 	return c
 }
+
+// NoModel reports whether c has no model chosen: the person picked none
+// in Settings, or the one they picked is off.
+func (c Config) NoModel() bool { return c.Service == "" && c.Model == "" }
 
 // KeyName is the name the service's API key is saved under (llm.KeyName),
 // which Options.Key is asked for.

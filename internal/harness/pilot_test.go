@@ -303,7 +303,7 @@ func TestDoneTask(t *testing.T) {
 			return message("tool_use", 1000, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Added the chicken rice bowl to the cart."}))
 		},
 	}
-	st := h.run(t, Config{}, "Add my usual lunch to the cart")
+	st := h.run(t, Config{Service: llm.Anthropic}, "Add my usual lunch to the cart")
 	if st.End != Done || st.Summary != "Added the chicken rice bowl to the cart." || st.Steps != 3 || !st.Priced {
 		t.Fatalf("status: %+v", st)
 	}
@@ -425,7 +425,7 @@ func TestFirstReadRetried(t *testing.T) {
 			return message("tool_use", 100, use("t1", "finish", map[string]any{"outcome": "done", "summary": "Looked."}))
 		},
 	}
-	st := h.run(t, Config{}, "Look at the screen")
+	st := h.run(t, Config{Service: llm.Anthropic}, "Look at the screen")
 	if st.End != Done {
 		t.Fatalf("ended %v (%s), want done", st.End, st.Summary)
 	}
@@ -460,7 +460,7 @@ func TestApprovalWaits(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Ordered."}))
 		},
 	}
-	st := h.run(t, Config{MaxTime: time.Second}, "Order lunch")
+	st := h.run(t, Config{Service: llm.Anthropic, MaxTime: time.Second}, "Order lunch")
 	<-decided
 	if st.End != Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
@@ -492,7 +492,7 @@ func TestHandoffWaits(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Signed in."}))
 		},
 	}
-	if st := h.run(t, Config{}, "Sign in"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Sign in"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -510,10 +510,10 @@ func TestStop(t *testing.T) {
 			return nil
 		},
 	}
-	if err := h.r.Start(Config{}, "pixel", "Look around"); err != nil {
+	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Start(Config{}, "pixel", "Something else"); err != ErrBusy {
+	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Something else"); err != ErrBusy {
 		t.Fatalf("a second task: %v", err)
 	}
 	<-asked
@@ -549,7 +549,7 @@ func TestStoppedByThePerson(t *testing.T) {
 			return message("end_turn", 100, say("?"))
 		},
 	}
-	if err := h.r.Start(Config{}, "pixel", "Look around"); err != nil {
+	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
 		t.Fatal(err)
 	}
 	<-asked
@@ -565,7 +565,7 @@ func TestLimits(t *testing.T) {
 	t.Run("steps", func(t *testing.T) {
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
-		st := h.run(t, Config{MaxSteps: 2}, "Look around")
+		st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 2}, "Look around")
 		if st.End != StepLimit || st.Steps != 2 || len(h.api.requests()) != 2 {
 			t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 		}
@@ -579,7 +579,7 @@ func TestLimits(t *testing.T) {
 		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 			return message("tool_use", 300_000, use("t", "phone_observe", nil)) // US$1.20 a request
 		}}
-		st := h.run(t, Config{MaxCost: 2}, "Look around")
+		st := h.run(t, Config{Service: llm.Anthropic, MaxCost: 2}, "Look around")
 		if st.End != CostLimit || st.Steps != 1 || st.Cost < 2 {
 			t.Fatalf("status: %+v", st)
 		}
@@ -593,7 +593,7 @@ func TestLimits(t *testing.T) {
 			time.Sleep(60 * time.Millisecond)
 			return message("tool_use", 100, use("t", "phone_observe", nil))
 		}}
-		if st := h.run(t, Config{MaxTime: 100 * time.Millisecond}, "Look around"); st.End != TimeLimit {
+		if st := h.run(t, Config{Service: llm.Anthropic, MaxTime: 100 * time.Millisecond}, "Look around"); st.End != TimeLimit {
 			t.Fatalf("status: %+v", st)
 		}
 	})
@@ -610,7 +610,7 @@ func TestLimits(t *testing.T) {
 			}
 		}}
 		start := time.Now()
-		st := h.run(t, Config{MaxTime: 300 * time.Millisecond}, "Look around")
+		st := h.run(t, Config{Service: llm.Anthropic, MaxTime: 300 * time.Millisecond}, "Look around")
 		if took := time.Since(start); st.End != TimeLimit || took > 2*time.Second {
 			t.Fatalf("status %+v after %s", st, took)
 		}
@@ -631,7 +631,7 @@ func TestLimits(t *testing.T) {
 				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime + 50*time.Millisecond)))
 			}
 		}
-		if st := h.run(t, Config{MaxTime: 300 * time.Millisecond}, "Look around"); st.End != TimeLimit || st.Tokens == 0 {
+		if st := h.run(t, Config{Service: llm.Anthropic, MaxTime: 300 * time.Millisecond}, "Look around"); st.End != TimeLimit || st.Tokens == 0 {
 			t.Fatalf("status: %+v", st)
 		}
 		if tv := h.task(t); tv.State != gateway.TaskFailed {
@@ -658,7 +658,7 @@ func TestEnds(t *testing.T) {
 		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 			return message("refusal", 100)
 		}}
-		st := h.run(t, Config{}, "Something")
+		st := h.run(t, Config{Service: llm.Anthropic}, "Something")
 		if st.End != Refused {
 			t.Fatalf("status: %+v", st)
 		}
@@ -671,7 +671,7 @@ func TestEnds(t *testing.T) {
 		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 			return apiFailure{401, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key ` + testKey + `"}}`}
 		}}
-		st := h.run(t, Config{}, "Something")
+		st := h.run(t, Config{Service: llm.Anthropic}, "Something")
 		if st.End != BadKey || strings.Contains(st.Summary, testKey) || !strings.Contains(st.Summary, "invalid x-api-key") {
 			t.Fatalf("status: %+v", st)
 		}
@@ -692,7 +692,7 @@ func TestEnds(t *testing.T) {
 	t.Run("no key", func(t *testing.T) {
 		h := newHarness(t)
 		h.keys = nil
-		if st := h.run(t, Config{}, "Something"); st.End != NoKey {
+		if st := h.run(t, Config{Service: llm.Anthropic}, "Something"); st.End != NoKey {
 			t.Fatalf("status: %+v", st)
 		}
 		if len(h.api.requests()) != 0 || len(h.g.Tasks()) != 0 {
@@ -712,7 +712,7 @@ func TestEnds(t *testing.T) {
 				return message("end_turn", 100, say("I cannot tell what to do."))
 			},
 		}
-		st := h.run(t, Config{}, "Do the thing")
+		st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
 		if st.End != Failed || st.Summary != "I cannot tell what to do." {
 			t.Fatalf("status: %+v", st)
 		}
@@ -730,7 +730,7 @@ func TestEnds(t *testing.T) {
 				return message("tool_use", 100, use("t3", finishName, map[string]any{"outcome": "failed", "summary": "Gave up."}))
 			},
 		}
-		st := h.run(t, Config{}, "Do the thing")
+		st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
 		if st.End != Failed || st.Steps != 0 || st.Summary != "Gave up." {
 			t.Fatalf("status: %+v", st)
 		}
@@ -743,14 +743,14 @@ func TestEnds(t *testing.T) {
 func TestStartErrors(t *testing.T) {
 	r := New(Options{})
 	defer r.Close()
-	if err := r.Start(Config{}, "pixel", "  "); err != ErrNoTask {
+	if err := r.Start(Config{Service: llm.Anthropic}, "pixel", "  "); err != ErrNoTask {
 		t.Fatalf("no task: %v", err)
 	}
 	if err := r.Start(Config{Service: llm.CustomOpenAI}, "pixel", "Do it"); err != ErrNoModel {
 		t.Fatalf("no model: %v", err)
 	}
 	r.Close()
-	if err := r.Start(Config{}, "pixel", "Do it"); err != ErrClosed {
+	if err := r.Start(Config{Service: llm.Anthropic}, "pixel", "Do it"); err != ErrClosed {
 		t.Fatalf("closed: %v", err)
 	}
 }
@@ -841,7 +841,7 @@ func TestNormalize(t *testing.T) {
 	if c.Provider != llm.OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
 		t.Fatalf("%+v", c)
 	}
-	if c := (Config{}).Normalize(); c.Provider != llm.Anthropic || c.Model != llm.DefaultModel {
+	if c := (Config{Service: llm.Anthropic}).Normalize(); c.Provider != llm.Anthropic || c.Model != llm.DefaultModel {
 		t.Fatalf("%+v", c)
 	}
 }

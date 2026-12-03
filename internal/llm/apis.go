@@ -122,10 +122,14 @@ func (a *APIs) save() {
 // works on Chat Completions stays there.
 
 // usesResponses reports whether a conversation with the model m starts on
-// the Responses API: a GPT-6 model at OpenAI's own address (GPT-6 Astra
+// the Responses API: one whose provider says it speaks it (Model.Responses),
+// or a GPT-6 model at OpenAI's own address (GPT-6 Astra
 // and Luna, 6.1 Sol and 6.1 Terra), which OpenAI documents as calling tools
 // only through it, or on Chat Completions only without reasoning.
 func usesResponses(m Model) bool {
+	if m.Provider == OpenAI && m.Responses {
+		return true
+	}
 	if m.Provider != OpenAI || (m.BaseURL != "" && m.BaseURL != DefaultOpenAIURL) {
 		return false
 	}

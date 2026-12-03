@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -521,8 +522,24 @@ func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester
 	}
 	if keyed {
 		saveTestKey(t, ta, llm.Anthropic)
+		useModel(ta, llm.Anthropic, llm.DefaultModel)
 	}
 	return ta, fp, mg.NewTester(ta.view, 1280, 820)
+}
+
+// useModel turns a provider and its model on, the model added when it is
+// not listed, and picks it for Ask Automan.
+func useModel(ta *testApp, provider, model string) {
+	i := ta.prov.find(provider)
+	pr := &ta.prov.list[i]
+	pr.On = true
+	j := slices.IndexFunc(pr.Models, func(m providers.Model) bool { return m.ID == model })
+	if j < 0 {
+		pr.Models = append(pr.Models, providers.Model{ID: model})
+		j = len(pr.Models) - 1
+	}
+	pr.Models[j].On = true
+	ta.settings.PilotModel = providers.Ref{Provider: provider, Model: model}.String()
 }
 
 // frameUntil draws frames, running what goroutines post, until the view
@@ -549,26 +566,40 @@ func saveTestKey(t *testing.T, ta *testApp, provider string) {
 
 func TestAskAutomanSetupAndKey(t *testing.T) {
 	ta, _, tt := newAskApp(t, true, false)
-	frameUntil(t, ta, tt, "Add an API key in Settings › Agents")
+	// No model: the box sends the person to choose one.
+	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 	if hasText(tt, "Start") {
-		t.Errorf("Start shows without a key: %q", tt.Texts())
+		t.Errorf("Start shows without a model: %q", tt.Texts())
 	}
-	if err := tt.Click("Add an API key in Settings › Agents"); err != nil {
+	if err := tt.Click("Choose a model in Settings › Agents"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if ta.page != pageSettings || ta.set.sec != secAgents {
 		t.Fatalf("the setup link opened page %v, section %v", ta.page, ta.set.sec)
 	}
-	ta.waitFor(t, "Add an API key", func() bool {
-		tt.Frame()
-		_, ok := tt.Access("Add an API key")
-		return ok
-	})
-	if err := tt.Click("Add an API key"); err != nil {
+	frameUntil(t, ta, tt, "No models available")
+
+	// A model without its key: the box sends the person to the provider.
+	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	ta.page = pagePhones
+	frameUntil(t, ta, tt, "Add an API key in Settings › Providers")
+	if err := tt.Click("Add an API key in Settings › Providers"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if ta.page != pageSettings || ta.set.sec != secProviders || ta.prov.sel != llm.Anthropic {
+		t.Fatalf("the setup link opened page %v, section %v, provider %q", ta.page, ta.set.sec, ta.prov.sel)
+	}
+	ta.waitFor(t, "the key's field", func() bool {
+		ta.sync()
+		tt.Frame()
+		_, ok := tt.Access("API key")
+		return ok
+	})
+	if err := tt.Click("API key"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Type("sk-ant-secret")
 	tt.Frame()
 	if hasText(tt, "sk-ant-secret") {
@@ -580,7 +611,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	if err != nil || key != "sk-ant-secret" {
 		t.Fatalf("keychain has %q, %v", key, err)
 	}
-	if ta.ask.value != "" {
+	if ta.prov.key != "" {
 		t.Errorf("the key stayed in the client's state")
 	}
 
@@ -593,9 +624,8 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 		}
 	}
 
-	// An OpenAI-compatible service needs a model too.
-	saveTestKey(t, ta, llm.OpenAI)
-	ta.settings.PilotService = llm.CustomOpenAI
+	// Turning the provider off leaves no model.
+	ta.setProviderOn(llm.Anthropic, false, true)
 	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 }
 
@@ -678,7 +708,7 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
-	if err := fp.Start(ta.settings.PilotConfig(), id, "Open Clock"); err != nil {
+	if err := fp.Start(ta.pilotConfig(), id, "Open Clock"); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, "Automan is working on it")
@@ -759,6 +789,7 @@ func TestAskAutomanAllPhones(t *testing.T) {
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	saveTestKey(t, ta, llm.Anthropic)
+	useModel(ta, llm.Anthropic, llm.DefaultModel)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
 	if err := ta.api.StopAll(); err != nil {
 		t.Fatal(err)
@@ -873,7 +904,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	const reply = "Battery at 82%, charging. Low Power Mode is off."
 	ended := func(end harness.End, shown string) {
 		t.Helper()
-		if err := fp.Start(ta.settings.PilotConfig(), id, "Check the battery level"); err != nil {
+		if err := fp.Start(ta.pilotConfig(), id, "Check the battery level"); err != nil {
 			t.Fatal(err)
 		}
 		fp.end(id, end, reply)
@@ -1031,7 +1062,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	}
 	ended(harness.Failed, reply)
 	selectAndQuote()
-	if err := fp.Start(ta.settings.PilotConfig(), id, "Check the storage"); err != nil {
+	if err := fp.Start(ta.pilotConfig(), id, "Check the storage"); err != nil {
 		t.Fatal(err)
 	}
 	fp.end(id, harness.Done, reply)
@@ -1058,7 +1089,7 @@ func TestAskAutomanQuote(t *testing.T) {
 		end   harness.End
 		shown string
 	}{
-		{harness.StepLimit, locales.AskLimitSteps(ta.settings.PilotConfig().MaxSteps)},
+		{harness.StepLimit, locales.AskLimitSteps(ta.pilotConfig().MaxSteps)},
 		{harness.Error, reply},
 	} {
 		ended(c.end, c.shown)
@@ -1167,72 +1198,51 @@ func TestAskAutomanServices(t *testing.T) {
 		{Day: today, Service: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
 	}}
 	ta.app.opt.Pilot = cp
-	ta.settings.PilotService = "deepseek"
+	useModel(ta, "deepseek", "deepseek-flash")
 	saveTestKey(t, ta, "deepseek")
 
-	// The box names the model and its service, and what it used today.
+	// The box names the model and its provider, and what it used today.
 	frameUntil(t, ta, tt, "Start")
 	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
 	if !hasText(tt, "deepseek-flash · DeepSeek") {
 		t.Errorf("no model line: %q", tt.Texts())
 	}
 
-	// Settings: the service, its suggested model, the check and usage.
+	// Settings › Agents: the model picked, with its provider, and usage.
 	ta.openAskSettings()
 	frameUntil(t, ta, tt, "Usage")
-	for _, want := range []string{"DeepSeek", "deepseek-flash", "https://api.deepseek.com", "Last 7 days", "3 requests · 41,000 tokens · US$0.012"} {
+	for _, want := range []string{"deepseek-flash", "Last 7 days", "3 requests · 41,000 tokens · US$0.012"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q: %q", want, tt.Texts())
 		}
-	}
-	if err := tt.Click("Check the model now"); err != nil {
-		t.Fatal(err)
-	}
-	frameUntil(t, ta, tt, "The model answered and used a tool, in 1.2 s.")
-	if c := cp.checks(); len(c) != 1 || c[0].Service != "deepseek" || c[0].KeyName() != "deepseek" {
-		t.Fatalf("checked %+v", c)
-	}
-
-	// Another model, typed: saved for the service, and checked at once.
-	ta.ask.editing, ta.ask.value = askEditModel, ""
-	tt.Frame()
-	tt.Type("bad-model")
-	tt.Key(0, mg.KeyEnter)
-	frameUntil(t, ta, tt, "The service doesn't know this model or address. Check the model's name and the API address.")
-	if !hasText(tt, "The service said: HTTP 404 · no such model") {
-		t.Errorf("no detail: %q", tt.Texts())
-	}
-	if ta.settings.PilotModels["deepseek"] != "bad-model" || ta.settings.PilotConfig().Model != "bad-model" {
-		t.Errorf("settings: %+v", ta.settings.PilotModels)
 	}
 }
 
 func TestPilotConfig(t *testing.T) {
 	s := DefaultSettings()
-	if c := s.PilotConfig(); c.Service != llm.Anthropic || c.Model != llm.DefaultModel || c.KeyName() != llm.Anthropic {
+	l := providers.Defaults()
+	if c := s.PilotConfig(l); !c.NoModel() || c.MaxSteps != harness.DefaultMaxSteps {
+		t.Fatalf("no model: %+v", c)
+	}
+	// A model of a provider that is off is none.
+	s.PilotModel = "kimi-cn/kimi-k3"
+	if c := s.PilotConfig(l); !c.NoModel() {
+		t.Fatalf("off: %+v", c)
+	}
+	i := slices.IndexFunc(l, func(p providers.Provider) bool { return p.ID == "kimi-cn" })
+	l[i].On = true
+	l[i].Models[2].On = true
+	if c := s.PilotConfig(l); c.Model != "kimi-k3" || c.BaseURL != "https://api.moonshot.cn/v1" || c.KeyName() != "kimi-cn" {
 		t.Fatalf("%+v", c)
 	}
-	s.PilotService = llm.CustomOpenAI
-	s.setPilotModel(llm.CustomOpenAI, "glm-5")
-	s.setPilotURL(llm.CustomOpenAI, "https://open.example/v1")
-	if c := s.PilotConfig(); c.Provider != llm.OpenAI || c.Model != "glm-5" || c.BaseURL != "https://open.example/v1" || c.KeyName() != llm.OpenAI {
+	// One the person added: its address, API and the model's price.
+	price := &llm.Price{Input: 1, Output: 3}
+	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: providers.APIResponses, BaseURL: "https://gw.example/v1", On: true,
+		Models: []providers.Model{{ID: "gw/large", On: true, Price: price}}})
+	s.PilotModel = "custom-01/gw/large"
+	c := s.PilotConfig(l)
+	if c.Provider != llm.OpenAI || !c.Responses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
 		t.Fatalf("%+v", c)
-	}
-	// A service this version does not offer falls back to the default.
-	s.PilotService = "gone"
-	if c := s.PilotConfig(); c.Service != llm.Anthropic {
-		t.Fatalf("%+v", c)
-	}
-	s.PilotService = "kimi-cn"
-	s.setPilotModel("kimi-cn", "kimi-k3")
-	if c := s.PilotConfig(); c.Model != "kimi-k3" || c.BaseURL != "https://api.moonshot.cn/v1" || c.KeyName() != "kimi-cn" {
-		t.Fatalf("%+v", c)
-	}
-	// clone keeps the maps apart.
-	cl := s.clone()
-	s.setPilotModel("kimi-cn", "kimi-k3.1-pro")
-	if cl.PilotModels["kimi-cn"] != "kimi-k3" {
-		t.Error("clone shares PilotModels")
 	}
 }
 
@@ -1246,7 +1256,7 @@ func TestAskAutomanLimitFits(t *testing.T) {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			ta.settings.setPilotModel(llm.Anthropic, "a-model-automan-has-no-prices-for")
+			useModel(ta, llm.Anthropic, "a-model-automan-has-no-prices-for")
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
 			for _, w := range []int{960, 1280, 1920} {
@@ -1291,7 +1301,7 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	frameUntil(t, ta, tt, "Start")
 	now := time.Now()
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.settings.PilotConfig(),
+	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
 		Started: now.Add(-time.Hour), Ended: now.Add(-time.Hour), End: harness.Interrupted, Continuable: true, TaskID: "t1"}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Interrupted")

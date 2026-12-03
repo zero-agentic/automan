@@ -46,6 +46,10 @@ type Options struct {
 	// secret.ErrNotFound when there is none. The Runner asks for it as
 	// each task starts and keeps it no longer than the task.
 	Key func(ctx context.Context, name string) (string, error)
+	// Model is the model an agent definition names as provider/model
+	// (providers.Ref); nil, or false, leaves the name a model of the
+	// task's own provider.
+	Model func(ref string) (llm.Model, bool)
 	// Notify is called, from any goroutine, when a task's status changes.
 	Notify func()
 	// Describe writes the line Automan gives a task it ends itself (a

@@ -527,10 +527,24 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, job *jobRef, memory
 	return append(out, skillTool, finishFor(sch))
 }
 
+// resolveModel is the model ref names, if model knows it.
+func resolveModel(model func(string) (llm.Model, bool), ref string) (llm.Model, bool) {
+	if model == nil {
+		return llm.Model{}, false
+	}
+	return model(ref)
+}
+
 // apply is cfg with the model and limits d sets, for a task that starts.
-func (d Definition) apply(cfg Config) Config {
+// model resolves the definition's model, provider/model (Options.Model);
+// one that is not on in Settings › Providers is an error.
+func (d Definition) apply(cfg Config, model func(string) (llm.Model, bool)) (Config, error) {
 	if d.Model != "" {
-		cfg.Model = d.Model
+		m, ok := resolveModel(model, d.Model)
+		if !ok {
+			return cfg, fmt.Errorf("agent %s: model %s is not on in Settings › Providers", d.Name, d.Model)
+		}
+		cfg.Service, cfg.Provider, cfg.Model, cfg.BaseURL, cfg.Responses, cfg.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
 	}
 	if d.Steps > 0 {
 		cfg.MaxSteps = d.Steps
@@ -541,5 +555,5 @@ func (d Definition) apply(cfg Config) Config {
 	if d.Cost > 0 {
 		cfg.MaxCost = d.Cost
 	}
-	return cfg
+	return cfg, nil
 }

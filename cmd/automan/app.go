@@ -29,6 +29,7 @@ import (
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -153,11 +154,20 @@ func runApp(args []string) error {
 		c.Log.Error("templates", "err", err)
 		templates, _ = harness.OpenTemplates("")
 	}
+	// The model providers of Settings › Providers.
+	provs, err := providers.Open(filepath.Join(dirs.Config, "providers.json"))
+	if err != nil {
+		c.Log.Error("providers", "err", err)
+	}
 	ask := harness.New(harness.Options{
 		Server:  rg.MCP,
 		Version: version,
 		Key: func(ctx context.Context, name string) (string, error) {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
+		},
+		// An agent definition's model of a provider (provider/model).
+		Model: func(ref string) (llm.Model, bool) {
+			return provs.List().Resolve(providers.ParseRef(ref))
 		},
 		Describe: ui.DescribePilot,
 		// Each task keeps a transcript of its conversation here, on this
@@ -196,7 +206,7 @@ func runApp(args []string) error {
 	askCfg.Store(&first)
 	rg.MCP.SetTasks(ask.ForAgents(func() (harness.Config, bool) {
 		s := askCfg.Load()
-		return s.PilotConfig(), s.AskAutoman
+		return s.PilotConfig(provs.List()), s.AskAutoman
 	}))
 	defer rg.MCP.SetTasks(nil)
 	// Agents come in only now: an agent that comes as Automan starts would
@@ -229,11 +239,12 @@ func runApp(args []string) error {
 	defer signal.Stop(signals)
 	ready := false
 	err = ui.Run(clientAPI(rg, tel, c.Fake), ui.Options{
-		BindShow: func(f func()) { show.Store(&f) },
-		Version:  version,
-		Theme:    *theme,
-		Hidden:   *background,
-		Settings: &settings,
+		Providers: provs,
+		BindShow:  func(f func()) { show.Store(&f) },
+		Version:   version,
+		Theme:     *theme,
+		Hidden:    *background,
+		Settings:  &settings,
 		// The client's own lines, as the app's log: what the person's
 		// feedback carries.
 		Log:       c.Log,

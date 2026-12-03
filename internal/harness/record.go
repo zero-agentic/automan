@@ -159,7 +159,7 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	cfg := ru.st.Config
 	h := transcript.Header{
 		Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
-		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL},
+		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL, Responses: cfg.Responses, Price: cfg.Price},
 		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
 		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,

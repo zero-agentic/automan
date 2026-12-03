@@ -57,7 +57,7 @@ func (a *app) goalSuggestedTotal() string {
 		return ""
 	}
 	spec := harness.JobSpec{PerRow: f.limits}
-	return strconv.FormatFloat(spec.SuggestedTotal(a.settings.PilotConfig(), len(f.phones)), 'f', 2, 64)
+	return strconv.FormatFloat(spec.SuggestedTotal(a.pilotConfig(), len(f.phones)), 'f', 2, 64)
 }
 
 // startGoal starts what the dialog describes, or says why not.
@@ -80,7 +80,7 @@ func (a *app) startGoal() {
 			return
 		}
 	}
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	var id string
 	var err error
 	if f.split == splitSame {
@@ -115,7 +115,7 @@ func (a *app) goalSheet(c *mg.Context) {
 	if !f.open {
 		return
 	}
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	title := locales.JobsNewTask()
 	sheet(c.Key("goal"), &f.open, func() {
 		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)

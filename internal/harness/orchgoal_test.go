@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -81,7 +83,7 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 		}),
 		finishes("Searched three dishes and signed the three accounts in."),
 	)
-	id, err := sr.r.StartGoal(Config{}, GoalSpec{Goal: "Look up a dish on each phone, then sign the team's three accounts in", Phones: []string{"p1", "p2", "p3"}, Apps: []string{demo.Dinely, demo.DemoApp}})
+	id, err := sr.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look up a dish on each phone, then sign the team's three accounts in", Phones: []string{"p1", "p2", "p3"}, Apps: []string{demo.Dinely, demo.DemoApp}})
 	if err != nil {
 		t.Fatal(err)
 	}

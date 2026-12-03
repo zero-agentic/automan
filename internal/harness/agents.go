@@ -341,7 +341,7 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 	cancel()
 	if !cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil && strings.TrimSpace(key) == "") {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "Automan's own agent has no API key for its model yet. Ask the person to add one in Automan's Settings › Agents › Ask Automan, or drive the phone with the phone_* tools."}
+			Message: "Automan's own agent has no API key for its model yet. Ask the person to add one in Automan's Settings › Providers, or drive the phone with the phone_* tools."}
 	}
 	s, err := a.r.StartFor(cfg, Request{Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly})
 	switch {

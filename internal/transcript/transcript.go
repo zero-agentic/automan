@@ -22,6 +22,8 @@
 package transcript
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
@@ -54,6 +56,10 @@ type Model struct {
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
 	BaseURL  string `json:"base_url"`
+	// Responses and Price are llm.Model's: a provider the person added
+	// that speaks the Responses API, and the price they gave the model.
+	Responses bool       `json:"responses,omitempty"`
+	Price     *llm.Price `json:"price,omitempty"`
 }
 
 // Limits are the limits of the task's first stretch; Time is in

@@ -4533,13 +4533,13 @@ func (msgs Messages) AskMinutes(count int) string {
 	return Catalog.Format(msgs.locale, "askMinutes", map[string]any{"count": count})
 }
 
-// AskNoKey says "No API key is saved. Add one in Settings › Agents."
+// AskNoKey says "No API key is saved. Add one in Settings › Providers."
 // in the language the app shows.
 //
 // Why Ask Automan could not start a task.
 func AskNoKey() string { return In(i18n.Locale()).AskNoKey() }
 
-// AskNoKey says "No API key is saved. Add one in Settings › Agents."
+// AskNoKey says "No API key is saved. Add one in Settings › Providers."
 // in the language of msgs.
 //
 // Why Ask Automan could not start a task.
@@ -4739,13 +4739,13 @@ func (msgs Messages) AskSetup() string {
 	return Catalog.Format(msgs.locale, "askSetup", nil)
 }
 
-// AskSetupKey says "Add an API key in Settings › Agents"
+// AskSetupKey says "Add an API key in Settings › Providers"
 // in the language the app shows.
 //
 // Ask Automan with no API key saved: the link to its settings.
 func AskSetupKey() string { return In(i18n.Locale()).AskSetupKey() }
 
-// AskSetupKey says "Add an API key in Settings › Agents"
+// AskSetupKey says "Add an API key in Settings › Providers"
 // in the language of msgs.
 //
 // Ask Automan with no API key saved: the link to its settings.
@@ -25865,36 +25865,6 @@ func (msgs Messages) SettingsAskCheck() string {
 	return Catalog.Format(msgs.locale, "settingsAskCheck", nil)
 }
 
-// SettingsAskCheckAgain says "Check Again"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the button that checks the model
-// again after a check.
-func SettingsAskCheckAgain() string { return In(i18n.Locale()).SettingsAskCheckAgain() }
-
-// SettingsAskCheckAgain says "Check Again"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the button that checks the model
-// again after a check.
-func (msgs Messages) SettingsAskCheckAgain() string {
-	return Catalog.Format(msgs.locale, "settingsAskCheckAgain", nil)
-}
-
-// SettingsAskCheckDesc says "Tests that the model answers and uses tools. Runs after each change."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under Check.
-func SettingsAskCheckDesc() string { return In(i18n.Locale()).SettingsAskCheckDesc() }
-
-// SettingsAskCheckDesc says "Tests that the model answers and uses tools. Runs after each change."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under Check.
-func (msgs Messages) SettingsAskCheckDesc() string {
-	return Catalog.Format(msgs.locale, "settingsAskCheckDesc", nil)
-}
-
 // SettingsAskCheckDetail says "The service said: {detail}"
 // in the language the app shows.
 //
@@ -25911,22 +25881,6 @@ func SettingsAskCheckDetail(detail string) string {
 // own words, in its language.
 func (msgs Messages) SettingsAskCheckDetail(detail string) string {
 	return Catalog.Format(msgs.locale, "settingsAskCheckDetail", map[string]any{"detail": detail})
-}
-
-// SettingsAskCheckLabel says "Check the model now"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: what screen readers say for the
-// Check and Check Again button.
-func SettingsAskCheckLabel() string { return In(i18n.Locale()).SettingsAskCheckLabel() }
-
-// SettingsAskCheckLabel says "Check the model now"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: what screen readers say for the
-// Check and Check Again button.
-func (msgs Messages) SettingsAskCheckLabel() string {
-	return Catalog.Format(msgs.locale, "settingsAskCheckLabel", nil)
 }
 
 // SettingsAskCheckNow says "Check"
@@ -25959,20 +25913,6 @@ func SettingsAskCheckOK(seconds string) string { return In(i18n.Locale()).Settin
 // one decimal.
 func (msgs Messages) SettingsAskCheckOK(seconds string) string {
 	return Catalog.Format(msgs.locale, "settingsAskCheckOK", map[string]any{"seconds": seconds})
-}
-
-// SettingsAskChecking says "Checking…"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: while the check runs.
-func SettingsAskChecking() string { return In(i18n.Locale()).SettingsAskChecking() }
-
-// SettingsAskChecking says "Checking…"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: while the check runs.
-func (msgs Messages) SettingsAskChecking() string {
-	return Catalog.Format(msgs.locale, "settingsAskChecking", nil)
 }
 
 // SettingsAskCost says "Cost per task"
@@ -26065,38 +26005,6 @@ func (msgs Messages) SettingsAskKeyAdd() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyAdd", nil)
 }
 
-// SettingsAskKeyAddLabel says "Add an API key"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the accessible name of
-// settingsAskKeyAdd.
-func SettingsAskKeyAddLabel() string { return In(i18n.Locale()).SettingsAskKeyAddLabel() }
-
-// SettingsAskKeyAddLabel says "Add an API key"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the accessible name of
-// settingsAskKeyAdd.
-func (msgs Messages) SettingsAskKeyAddLabel() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyAddLabel", nil)
-}
-
-// SettingsAskKeyChange says "Change the API key"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the API key.
-func SettingsAskKeyChange() string { return In(i18n.Locale()).SettingsAskKeyChange() }
-
-// SettingsAskKeyChange says "Change the API key"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the API key.
-func (msgs Messages) SettingsAskKeyChange() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyChange", nil)
-}
-
 // SettingsAskKeyErrRemove says "Couldn't remove the key: {detail}"
 // in the language the app shows.
 //
@@ -26181,26 +26089,6 @@ func (msgs Messages) SettingsAskKeyKeepWindows() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyKeepWindows", nil)
 }
 
-// SettingsAskKeyOptional says "Only if the server requires one. {keep}"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under API key, for a server on the
-// person's own computer, which needs no key by default; keep says where a
-// key stays (settingsAskKeyKeepMac and the others).
-func SettingsAskKeyOptional(keep string) string {
-	return In(i18n.Locale()).SettingsAskKeyOptional(keep)
-}
-
-// SettingsAskKeyOptional says "Only if the server requires one. {keep}"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under API key, for a server on the
-// person's own computer, which needs no key by default; keep says where a
-// key stays (settingsAskKeyKeepMac and the others).
-func (msgs Messages) SettingsAskKeyOptional(keep string) string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyOptional", map[string]any{"keep": keep})
-}
-
 // SettingsAskKeyPlaceholder says "Paste the API key"
 // in the language the app shows.
 //
@@ -26229,22 +26117,6 @@ func SettingsAskKeyRemove() string { return In(i18n.Locale()).SettingsAskKeyRemo
 // saved API key.
 func (msgs Messages) SettingsAskKeyRemove() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyRemove", nil)
-}
-
-// SettingsAskKeyRemoveLabel says "Remove the API key"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the accessible name of
-// settingsAskKeyRemove.
-func SettingsAskKeyRemoveLabel() string { return In(i18n.Locale()).SettingsAskKeyRemoveLabel() }
-
-// SettingsAskKeyRemoveLabel says "Remove the API key"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the accessible name of
-// settingsAskKeyRemove.
-func (msgs Messages) SettingsAskKeyRemoveLabel() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyRemoveLabel", nil)
 }
 
 // SettingsAskKeyRemovedToast says "API key removed"
@@ -26317,130 +26189,6 @@ func SettingsAskModel() string { return In(i18n.Locale()).SettingsAskModel() }
 // Settings › Agents › Ask Automan: the title of the model setting.
 func (msgs Messages) SettingsAskModel() string {
 	return Catalog.Format(msgs.locale, "settingsAskModel", nil)
-}
-
-// SettingsAskModelChange says "Change the model"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the model.
-func SettingsAskModelChange() string { return In(i18n.Locale()).SettingsAskModelChange() }
-
-// SettingsAskModelChange says "Change the model"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the model.
-func (msgs Messages) SettingsAskModelChange() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelChange", nil)
-}
-
-// SettingsAskModelClaude says "Opus is the most capable; Sonnet and Haiku cost less."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan with Anthropic's own API: the line
-// under settingsAskModel, above a menu of Claude models.
-func SettingsAskModelClaude() string { return In(i18n.Locale()).SettingsAskModelClaude() }
-
-// SettingsAskModelClaude says "Opus is the most capable; Sonnet and Haiku cost less."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan with Anthropic's own API: the line
-// under settingsAskModel, above a menu of Claude models.
-func (msgs Messages) SettingsAskModelClaude() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelClaude", nil)
-}
-
-// SettingsAskModelDesc says "As the service names it. Must read images and use tools."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan with another service: the line under
-// settingsAskModel.
-func SettingsAskModelDesc() string { return In(i18n.Locale()).SettingsAskModelDesc() }
-
-// SettingsAskModelDesc says "As the service names it. Must read images and use tools."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan with another service: the line under
-// settingsAskModel.
-func (msgs Messages) SettingsAskModelDesc() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelDesc", nil)
-}
-
-// SettingsAskModelLocal says "A model the server runs. Must read images and use tools."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under Model, for a server on the
-// person's own computer, such as Ollama.
-func SettingsAskModelLocal() string { return In(i18n.Locale()).SettingsAskModelLocal() }
-
-// SettingsAskModelLocal says "A model the server runs. Must read images and use tools."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under Model, for a server on the
-// person's own computer, such as Ollama.
-func (msgs Messages) SettingsAskModelLocal() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelLocal", nil)
-}
-
-// SettingsAskModelNone says "None"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: no model is chosen.
-func SettingsAskModelNone() string { return In(i18n.Locale()).SettingsAskModelNone() }
-
-// SettingsAskModelNone says "None"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: no model is chosen.
-func (msgs Messages) SettingsAskModelNone() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelNone", nil)
-}
-
-// SettingsAskModelOther says "Other…"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan, the Model menu: the entry that lets
-// the person type another model's name.
-func SettingsAskModelOther() string { return In(i18n.Locale()).SettingsAskModelOther() }
-
-// SettingsAskModelOther says "Other…"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan, the Model menu: the entry that lets
-// the person type another model's name.
-func (msgs Messages) SettingsAskModelOther() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelOther", nil)
-}
-
-// SettingsAskModelPlaceholder says "Model name"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the hint in the empty model field.
-func SettingsAskModelPlaceholder() string { return In(i18n.Locale()).SettingsAskModelPlaceholder() }
-
-// SettingsAskModelPlaceholder says "Model name"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the hint in the empty model field.
-func (msgs Messages) SettingsAskModelPlaceholder() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelPlaceholder", nil)
-}
-
-// SettingsAskModelSuggested says "Models that read images and use tools. Choose Other… for another."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under Model, for a service whose
-// models Automan suggests.
-func SettingsAskModelSuggested() string { return In(i18n.Locale()).SettingsAskModelSuggested() }
-
-// SettingsAskModelSuggested says "Models that read images and use tools. Choose Other… for another."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under Model, for a service whose
-// models Automan suggests.
-func (msgs Messages) SettingsAskModelSuggested() string {
-	return Catalog.Format(msgs.locale, "settingsAskModelSuggested", nil)
 }
 
 // SettingsAskOn says "Show Ask Automan"
@@ -26533,20 +26281,6 @@ func SettingsAskServiceAnthropic() string { return In(i18n.Locale()).SettingsAsk
 // Messages API, or a service that speaks it.
 func (msgs Messages) SettingsAskServiceAnthropic() string {
 	return Catalog.Format(msgs.locale, "settingsAskServiceAnthropic", nil)
-}
-
-// SettingsAskServiceDesc says "Each service keeps its own key, model and address."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under Service, what the choice is.
-func SettingsAskServiceDesc() string { return In(i18n.Locale()).SettingsAskServiceDesc() }
-
-// SettingsAskServiceDesc says "Each service keeps its own key, model and address."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under Service, what the choice is.
-func (msgs Messages) SettingsAskServiceDesc() string {
-	return Catalog.Format(msgs.locale, "settingsAskServiceDesc", nil)
 }
 
 // SettingsAskServiceOpenAI says "OpenAI-compatible API"
@@ -26655,102 +26389,6 @@ func SettingsAskURL() string { return In(i18n.Locale()).SettingsAskURL() }
 // service's API.
 func (msgs Messages) SettingsAskURL() string {
 	return Catalog.Format(msgs.locale, "settingsAskURL", nil)
-}
-
-// SettingsAskURLChange says "Change the API address"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the API address.
-func SettingsAskURLChange() string { return In(i18n.Locale()).SettingsAskURLChange() }
-
-// SettingsAskURLChange says "Change the API address"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the accessible name of the Change
-// button (settingsChange) of the API address.
-func (msgs Messages) SettingsAskURLChange() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLChange", nil)
-}
-
-// SettingsAskURLDefault says "Default"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the API address is the service's
-// own; also the hint in the empty address field.
-func SettingsAskURLDefault() string { return In(i18n.Locale()).SettingsAskURLDefault() }
-
-// SettingsAskURLDefault says "Default"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the API address is the service's
-// own; also the hint in the empty address field.
-func (msgs Messages) SettingsAskURLDefault() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLDefault", nil)
-}
-
-// SettingsAskURLDescAnthropic says "Anthropic's API by default, or a compatible service's address."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan with the Anthropic-compatible
-// service: the line under settingsAskURL.
-func SettingsAskURLDescAnthropic() string { return In(i18n.Locale()).SettingsAskURLDescAnthropic() }
-
-// SettingsAskURLDescAnthropic says "Anthropic's API by default, or a compatible service's address."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan with the Anthropic-compatible
-// service: the line under settingsAskURL.
-func (msgs Messages) SettingsAskURLDescAnthropic() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLDescAnthropic", nil)
-}
-
-// SettingsAskURLDescLocal says "This computer by default. Change it for another computer or port."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under API address, for a server on
-// the person's own computer, such as Ollama.
-func SettingsAskURLDescLocal() string { return In(i18n.Locale()).SettingsAskURLDescLocal() }
-
-// SettingsAskURLDescLocal says "This computer by default. Change it for another computer or port."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under API address, for a server on
-// the person's own computer, such as Ollama.
-func (msgs Messages) SettingsAskURLDescLocal() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLDescLocal", nil)
-}
-
-// SettingsAskURLDescOpenAI says "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan with the OpenAI-compatible service:
-// the line under settingsAskURL.
-func SettingsAskURLDescOpenAI() string { return In(i18n.Locale()).SettingsAskURLDescOpenAI() }
-
-// SettingsAskURLDescOpenAI says "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan with the OpenAI-compatible service:
-// the line under settingsAskURL.
-func (msgs Messages) SettingsAskURLDescOpenAI() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLDescOpenAI", nil)
-}
-
-// SettingsAskURLDescService says "The service's own address by default. Change it only to go through a proxy."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: under API address, for a service
-// Automan knows.
-func SettingsAskURLDescService() string { return In(i18n.Locale()).SettingsAskURLDescService() }
-
-// SettingsAskURLDescService says "The service's own address by default. Change it only to go through a proxy."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: under API address, for a service
-// Automan knows.
-func (msgs Messages) SettingsAskURLDescService() string {
-	return Catalog.Format(msgs.locale, "settingsAskURLDescService", nil)
 }
 
 // SettingsAskURLErr says "Enter an address that starts with https:// or http://."
@@ -40695,4 +40333,1166 @@ func GwAppDataClearedAgain(files string) string {
 // Shown only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwAppDataClearedAgain(files string) string {
 	return Catalog.Format(msgs.locale, "gwAppDataClearedAgain", map[string]any{"files": files})
+}
+
+// SettingsSectionProviders says "Providers"
+// in the language the app shows.
+//
+// Settings section: the model providers Ask Automan and agent definitions
+// use.
+func SettingsSectionProviders() string { return In(i18n.Locale()).SettingsSectionProviders() }
+
+// SettingsSectionProviders says "Providers"
+// in the language of msgs.
+//
+// Settings section: the model providers Ask Automan and agent definitions
+// use.
+func (msgs Messages) SettingsSectionProviders() string {
+	return Catalog.Format(msgs.locale, "settingsSectionProviders", nil)
+}
+
+// ProvidersEnabledCount says "{on} of {total} on"
+// in the language the app shows.
+//
+// Under the providers list's title: how many providers are on.
+func ProvidersEnabledCount(on int, total int) string {
+	return In(i18n.Locale()).ProvidersEnabledCount(on, total)
+}
+
+// ProvidersEnabledCount says "{on} of {total} on"
+// in the language of msgs.
+//
+// Under the providers list's title: how many providers are on.
+func (msgs Messages) ProvidersEnabledCount(on int, total int) string {
+	return Catalog.Format(msgs.locale, "providersEnabledCount", map[string]any{"on": on, "total": total})
+}
+
+// ProvidersSearch says "Search providers or models"
+// in the language the app shows.
+//
+// Placeholder of the providers list's search field.
+func ProvidersSearch() string { return In(i18n.Locale()).ProvidersSearch() }
+
+// ProvidersSearch says "Search providers or models"
+// in the language of msgs.
+//
+// Placeholder of the providers list's search field.
+func (msgs Messages) ProvidersSearch() string {
+	return Catalog.Format(msgs.locale, "providersSearch", nil)
+}
+
+// ProvidersSectionOn says "On"
+// in the language the app shows.
+//
+// Heading of the providers that are on, in the providers list.
+func ProvidersSectionOn() string { return In(i18n.Locale()).ProvidersSectionOn() }
+
+// ProvidersSectionOn says "On"
+// in the language of msgs.
+//
+// Heading of the providers that are on, in the providers list.
+func (msgs Messages) ProvidersSectionOn() string {
+	return Catalog.Format(msgs.locale, "providersSectionOn", nil)
+}
+
+// ProvidersSectionOff says "Off"
+// in the language the app shows.
+//
+// Heading of the providers that are off, in the providers list.
+func ProvidersSectionOff() string { return In(i18n.Locale()).ProvidersSectionOff() }
+
+// ProvidersSectionOff says "Off"
+// in the language of msgs.
+//
+// Heading of the providers that are off, in the providers list.
+func (msgs Messages) ProvidersSectionOff() string {
+	return Catalog.Format(msgs.locale, "providersSectionOff", nil)
+}
+
+// ProvidersNoMatch says "No matching providers"
+// in the language the app shows.
+//
+// The providers list when the search finds nothing.
+func ProvidersNoMatch() string { return In(i18n.Locale()).ProvidersNoMatch() }
+
+// ProvidersNoMatch says "No matching providers"
+// in the language of msgs.
+//
+// The providers list when the search finds nothing.
+func (msgs Messages) ProvidersNoMatch() string {
+	return Catalog.Format(msgs.locale, "providersNoMatch", nil)
+}
+
+// ProvidersAdd says "Add Provider"
+// in the language the app shows.
+//
+// Button and dialog title: add a provider at an address the person types.
+func ProvidersAdd() string { return In(i18n.Locale()).ProvidersAdd() }
+
+// ProvidersAdd says "Add Provider"
+// in the language of msgs.
+//
+// Button and dialog title: add a provider at an address the person types.
+func (msgs Messages) ProvidersAdd() string {
+	return Catalog.Format(msgs.locale, "providersAdd", nil)
+}
+
+// ProvidersTagLocal says "Local"
+// in the language the app shows.
+//
+// Tag of a provider that runs on this computer (Ollama, LM Studio).
+func ProvidersTagLocal() string { return In(i18n.Locale()).ProvidersTagLocal() }
+
+// ProvidersTagLocal says "Local"
+// in the language of msgs.
+//
+// Tag of a provider that runs on this computer (Ollama, LM Studio).
+func (msgs Messages) ProvidersTagLocal() string {
+	return Catalog.Format(msgs.locale, "providersTagLocal", nil)
+}
+
+// ProvidersTagCustom says "Custom"
+// in the language the app shows.
+//
+// Tag of a provider the person added.
+func ProvidersTagCustom() string { return In(i18n.Locale()).ProvidersTagCustom() }
+
+// ProvidersTagCustom says "Custom"
+// in the language of msgs.
+//
+// Tag of a provider the person added.
+func (msgs Messages) ProvidersTagCustom() string {
+	return Catalog.Format(msgs.locale, "providersTagCustom", nil)
+}
+
+// ProvidersModelCount says "{on} of {total} models on"
+// in the language the app shows.
+//
+// Line under a provider in the list: how many of its models are on.
+func ProvidersModelCount(on int, total int) string {
+	return In(i18n.Locale()).ProvidersModelCount(on, total)
+}
+
+// ProvidersModelCount says "{on} of {total} models on"
+// in the language of msgs.
+//
+// Line under a provider in the list: how many of its models are on.
+func (msgs Messages) ProvidersModelCount(on int, total int) string {
+	return Catalog.Format(msgs.locale, "providersModelCount", map[string]any{"on": on, "total": total})
+}
+
+// ProvidersNoModels says "No models"
+// in the language the app shows.
+//
+// Line under a provider in the list that has no models.
+func ProvidersNoModels() string { return In(i18n.Locale()).ProvidersNoModels() }
+
+// ProvidersNoModels says "No models"
+// in the language of msgs.
+//
+// Line under a provider in the list that has no models.
+func (msgs Messages) ProvidersNoModels() string {
+	return Catalog.Format(msgs.locale, "providersNoModels", nil)
+}
+
+// ProvidersInUse says "In use"
+// in the language the app shows.
+//
+// Badge of the model Ask Automan uses.
+func ProvidersInUse() string { return In(i18n.Locale()).ProvidersInUse() }
+
+// ProvidersInUse says "In use"
+// in the language of msgs.
+//
+// Badge of the model Ask Automan uses.
+func (msgs Messages) ProvidersInUse() string {
+	return Catalog.Format(msgs.locale, "providersInUse", nil)
+}
+
+// ProvidersInUseLine says "In use · {model}"
+// in the language the app shows.
+//
+// Line under a provider in the list whose model Ask Automan uses.
+func ProvidersInUseLine(model string) string { return In(i18n.Locale()).ProvidersInUseLine(model) }
+
+// ProvidersInUseLine says "In use · {model}"
+// in the language of msgs.
+//
+// Line under a provider in the list whose model Ask Automan uses.
+func (msgs Messages) ProvidersInUseLine(model string) string {
+	return Catalog.Format(msgs.locale, "providersInUseLine", map[string]any{"model": model})
+}
+
+// ProvidersStateNotSet says "Not set up"
+// in the language the app shows.
+//
+// State of a provider without a key that is off.
+func ProvidersStateNotSet() string { return In(i18n.Locale()).ProvidersStateNotSet() }
+
+// ProvidersStateNotSet says "Not set up"
+// in the language of msgs.
+//
+// State of a provider without a key that is off.
+func (msgs Messages) ProvidersStateNotSet() string {
+	return Catalog.Format(msgs.locale, "providersStateNotSet", nil)
+}
+
+// ProvidersStateOff says "Off"
+// in the language the app shows.
+//
+// State of a provider that is off.
+func ProvidersStateOff() string { return In(i18n.Locale()).ProvidersStateOff() }
+
+// ProvidersStateOff says "Off"
+// in the language of msgs.
+//
+// State of a provider that is off.
+func (msgs Messages) ProvidersStateOff() string {
+	return Catalog.Format(msgs.locale, "providersStateOff", nil)
+}
+
+// ProvidersStateNoKey says "Needs a key"
+// in the language the app shows.
+//
+// State of a provider that is on but has no API key.
+func ProvidersStateNoKey() string { return In(i18n.Locale()).ProvidersStateNoKey() }
+
+// ProvidersStateNoKey says "Needs a key"
+// in the language of msgs.
+//
+// State of a provider that is on but has no API key.
+func (msgs Messages) ProvidersStateNoKey() string {
+	return Catalog.Format(msgs.locale, "providersStateNoKey", nil)
+}
+
+// ProvidersStateChecking says "Checking"
+// in the language the app shows.
+//
+// State of a provider being checked.
+func ProvidersStateChecking() string { return In(i18n.Locale()).ProvidersStateChecking() }
+
+// ProvidersStateChecking says "Checking"
+// in the language of msgs.
+//
+// State of a provider being checked.
+func (msgs Messages) ProvidersStateChecking() string {
+	return Catalog.Format(msgs.locale, "providersStateChecking", nil)
+}
+
+// ProvidersStateFailed says "Check failed"
+// in the language the app shows.
+//
+// State of a provider whose last check failed.
+func ProvidersStateFailed() string { return In(i18n.Locale()).ProvidersStateFailed() }
+
+// ProvidersStateFailed says "Check failed"
+// in the language of msgs.
+//
+// State of a provider whose last check failed.
+func (msgs Messages) ProvidersStateFailed() string {
+	return Catalog.Format(msgs.locale, "providersStateFailed", nil)
+}
+
+// ProvidersStateNoModel says "No model on"
+// in the language the app shows.
+//
+// State of a provider that is on with none of its models on.
+func ProvidersStateNoModel() string { return In(i18n.Locale()).ProvidersStateNoModel() }
+
+// ProvidersStateNoModel says "No model on"
+// in the language of msgs.
+//
+// State of a provider that is on with none of its models on.
+func (msgs Messages) ProvidersStateNoModel() string {
+	return Catalog.Format(msgs.locale, "providersStateNoModel", nil)
+}
+
+// ProvidersStateReady says "Ready"
+// in the language the app shows.
+//
+// State of a provider that works.
+func ProvidersStateReady() string { return In(i18n.Locale()).ProvidersStateReady() }
+
+// ProvidersStateReady says "Ready"
+// in the language of msgs.
+//
+// State of a provider that works.
+func (msgs Messages) ProvidersStateReady() string {
+	return Catalog.Format(msgs.locale, "providersStateReady", nil)
+}
+
+// ProvidersCheckModel says "Choose a model to check"
+// in the language the app shows.
+//
+// Label and search placeholder of the menu that checks one model of a
+// provider.
+func ProvidersCheckModel() string { return In(i18n.Locale()).ProvidersCheckModel() }
+
+// ProvidersCheckModel says "Choose a model to check"
+// in the language of msgs.
+//
+// Label and search placeholder of the menu that checks one model of a
+// provider.
+func (msgs Messages) ProvidersCheckModel() string {
+	return Catalog.Format(msgs.locale, "providersCheckModel", nil)
+}
+
+// ProvidersCheckOK says "{model} answered and used a tool in {seconds} s"
+// in the language the app shows.
+//
+// A provider's check passed.
+func ProvidersCheckOK(model string, seconds string) string {
+	return In(i18n.Locale()).ProvidersCheckOK(model, seconds)
+}
+
+// ProvidersCheckOK says "{model} answered and used a tool in {seconds} s"
+// in the language of msgs.
+//
+// A provider's check passed.
+func (msgs Messages) ProvidersCheckOK(model string, seconds string) string {
+	return Catalog.Format(msgs.locale, "providersCheckOK", map[string]any{"model": model, "seconds": seconds})
+}
+
+// ProvidersChecking says "Checking {model}…"
+// in the language the app shows.
+//
+// A provider's check is running.
+func ProvidersChecking(model string) string { return In(i18n.Locale()).ProvidersChecking(model) }
+
+// ProvidersChecking says "Checking {model}…"
+// in the language of msgs.
+//
+// A provider's check is running.
+func (msgs Messages) ProvidersChecking(model string) string {
+	return Catalog.Format(msgs.locale, "providersChecking", map[string]any{"model": model})
+}
+
+// ProvidersSeconds says "{seconds} s"
+// in the language the app shows.
+//
+// A model's check passed, beside its name: how long it took.
+func ProvidersSeconds(seconds string) string { return In(i18n.Locale()).ProvidersSeconds(seconds) }
+
+// ProvidersSeconds says "{seconds} s"
+// in the language of msgs.
+//
+// A model's check passed, beside its name: how long it took.
+func (msgs Messages) ProvidersSeconds(seconds string) string {
+	return Catalog.Format(msgs.locale, "providersSeconds", map[string]any{"seconds": seconds})
+}
+
+// ProvidersMore says "More Actions"
+// in the language the app shows.
+//
+// Accessible name of the ⋯ button of a provider the person added.
+func ProvidersMore() string { return In(i18n.Locale()).ProvidersMore() }
+
+// ProvidersMore says "More Actions"
+// in the language of msgs.
+//
+// Accessible name of the ⋯ button of a provider the person added.
+func (msgs Messages) ProvidersMore() string {
+	return Catalog.Format(msgs.locale, "providersMore", nil)
+}
+
+// ProvidersRename says "Rename…"
+// in the language the app shows.
+//
+// Menu item: rename a provider the person added.
+func ProvidersRename() string { return In(i18n.Locale()).ProvidersRename() }
+
+// ProvidersRename says "Rename…"
+// in the language of msgs.
+//
+// Menu item: rename a provider the person added.
+func (msgs Messages) ProvidersRename() string {
+	return Catalog.Format(msgs.locale, "providersRename", nil)
+}
+
+// ProvidersRenameTitle says "Rename {name}"
+// in the language the app shows.
+//
+// Title of the dialog that renames a provider.
+func ProvidersRenameTitle(name string) string { return In(i18n.Locale()).ProvidersRenameTitle(name) }
+
+// ProvidersRenameTitle says "Rename {name}"
+// in the language of msgs.
+//
+// Title of the dialog that renames a provider.
+func (msgs Messages) ProvidersRenameTitle(name string) string {
+	return Catalog.Format(msgs.locale, "providersRenameTitle", map[string]any{"name": name})
+}
+
+// ProvidersRemove says "Remove Provider…"
+// in the language the app shows.
+//
+// Menu item: remove a provider the person added.
+func ProvidersRemove() string { return In(i18n.Locale()).ProvidersRemove() }
+
+// ProvidersRemove says "Remove Provider…"
+// in the language of msgs.
+//
+// Menu item: remove a provider the person added.
+func (msgs Messages) ProvidersRemove() string {
+	return Catalog.Format(msgs.locale, "providersRemove", nil)
+}
+
+// ProvidersRemoveConfirm says "Remove {name}? Its key and models are deleted."
+// in the language the app shows.
+//
+// Confirmation before removing a provider the person added.
+func ProvidersRemoveConfirm(name string) string {
+	return In(i18n.Locale()).ProvidersRemoveConfirm(name)
+}
+
+// ProvidersRemoveConfirm says "Remove {name}? Its key and models are deleted."
+// in the language of msgs.
+//
+// Confirmation before removing a provider the person added.
+func (msgs Messages) ProvidersRemoveConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "providersRemoveConfirm", map[string]any{"name": name})
+}
+
+// ProvidersRemoved says "Removed {name}"
+// in the language the app shows.
+//
+// Toast after a provider was removed.
+func ProvidersRemoved(name string) string { return In(i18n.Locale()).ProvidersRemoved(name) }
+
+// ProvidersRemoved says "Removed {name}"
+// in the language of msgs.
+//
+// Toast after a provider was removed.
+func (msgs Messages) ProvidersRemoved(name string) string {
+	return Catalog.Format(msgs.locale, "providersRemoved", map[string]any{"name": name})
+}
+
+// ProvidersOffInUse says "Ask Automan uses a model of {name}. Turn it off anyway?"
+// in the language the app shows.
+//
+// Confirmation before turning off the provider of the model Ask Automan
+// uses.
+func ProvidersOffInUse(name string) string { return In(i18n.Locale()).ProvidersOffInUse(name) }
+
+// ProvidersOffInUse says "Ask Automan uses a model of {name}. Turn it off anyway?"
+// in the language of msgs.
+//
+// Confirmation before turning off the provider of the model Ask Automan
+// uses.
+func (msgs Messages) ProvidersOffInUse(name string) string {
+	return Catalog.Format(msgs.locale, "providersOffInUse", map[string]any{"name": name})
+}
+
+// ProvidersTurnOff says "Turn Off"
+// in the language the app shows.
+//
+// Button that confirms turning off a provider or a model in use.
+func ProvidersTurnOff() string { return In(i18n.Locale()).ProvidersTurnOff() }
+
+// ProvidersTurnOff says "Turn Off"
+// in the language of msgs.
+//
+// Button that confirms turning off a provider or a model in use.
+func (msgs Messages) ProvidersTurnOff() string {
+	return Catalog.Format(msgs.locale, "providersTurnOff", nil)
+}
+
+// ProvidersTurnedOff says "{name} is off"
+// in the language the app shows.
+//
+// Toast after a provider was turned off.
+func ProvidersTurnedOff(name string) string { return In(i18n.Locale()).ProvidersTurnedOff(name) }
+
+// ProvidersTurnedOff says "{name} is off"
+// in the language of msgs.
+//
+// Toast after a provider was turned off.
+func (msgs Messages) ProvidersTurnedOff(name string) string {
+	return Catalog.Format(msgs.locale, "providersTurnedOff", map[string]any{"name": name})
+}
+
+// ProvidersKeyFirst says "Add an API key first"
+// in the language the app shows.
+//
+// Toast when turning on a provider that needs a key and has none.
+func ProvidersKeyFirst() string { return In(i18n.Locale()).ProvidersKeyFirst() }
+
+// ProvidersKeyFirst says "Add an API key first"
+// in the language of msgs.
+//
+// Toast when turning on a provider that needs a key and has none.
+func (msgs Messages) ProvidersKeyFirst() string {
+	return Catalog.Format(msgs.locale, "providersKeyFirst", nil)
+}
+
+// ProvidersKeyRemoveConfirm says "Remove the key? {name} turns off."
+// in the language the app shows.
+//
+// Confirmation before removing a provider's API key.
+func ProvidersKeyRemoveConfirm(name string) string {
+	return In(i18n.Locale()).ProvidersKeyRemoveConfirm(name)
+}
+
+// ProvidersKeyRemoveConfirm says "Remove the key? {name} turns off."
+// in the language of msgs.
+//
+// Confirmation before removing a provider's API key.
+func (msgs Messages) ProvidersKeyRemoveConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "providersKeyRemoveConfirm", map[string]any{"name": name})
+}
+
+// ProvidersKeySavedOn says "Key saved. {name} is on."
+// in the language the app shows.
+//
+// Toast after the first key of a provider was saved, which turned it on.
+func ProvidersKeySavedOn(name string) string { return In(i18n.Locale()).ProvidersKeySavedOn(name) }
+
+// ProvidersKeySavedOn says "Key saved. {name} is on."
+// in the language of msgs.
+//
+// Toast after the first key of a provider was saved, which turned it on.
+func (msgs Messages) ProvidersKeySavedOn(name string) string {
+	return Catalog.Format(msgs.locale, "providersKeySavedOn", map[string]any{"name": name})
+}
+
+// ProvidersShowKey says "Show the Key"
+// in the language the app shows.
+//
+// Accessible name of the eye button that shows the API key being typed.
+func ProvidersShowKey() string { return In(i18n.Locale()).ProvidersShowKey() }
+
+// ProvidersShowKey says "Show the Key"
+// in the language of msgs.
+//
+// Accessible name of the eye button that shows the API key being typed.
+func (msgs Messages) ProvidersShowKey() string {
+	return Catalog.Format(msgs.locale, "providersShowKey", nil)
+}
+
+// ProvidersHideKey says "Hide the Key"
+// in the language the app shows.
+//
+// Accessible name of the eye button that hides the API key being typed.
+func ProvidersHideKey() string { return In(i18n.Locale()).ProvidersHideKey() }
+
+// ProvidersHideKey says "Hide the Key"
+// in the language of msgs.
+//
+// Accessible name of the eye button that hides the API key being typed.
+func (msgs Messages) ProvidersHideKey() string {
+	return Catalog.Format(msgs.locale, "providersHideKey", nil)
+}
+
+// ProvidersKeyOptionalLabel says "API key (optional)"
+// in the language the app shows.
+//
+// Label of the API key field in Add Provider.
+func ProvidersKeyOptionalLabel() string { return In(i18n.Locale()).ProvidersKeyOptionalLabel() }
+
+// ProvidersKeyOptionalLabel says "API key (optional)"
+// in the language of msgs.
+//
+// Label of the API key field in Add Provider.
+func (msgs Messages) ProvidersKeyOptionalLabel() string {
+	return Catalog.Format(msgs.locale, "providersKeyOptionalLabel", nil)
+}
+
+// ProvidersURLRestore says "Restore Default"
+// in the language the app shows.
+//
+// Button: give a provider its own address again.
+func ProvidersURLRestore() string { return In(i18n.Locale()).ProvidersURLRestore() }
+
+// ProvidersURLRestore says "Restore Default"
+// in the language of msgs.
+//
+// Button: give a provider its own address again.
+func (msgs Messages) ProvidersURLRestore() string {
+	return Catalog.Format(msgs.locale, "providersURLRestore", nil)
+}
+
+// ProvidersURLDefault says "Default: {url}"
+// in the language the app shows.
+//
+// Under a provider's address the person changed: the default one.
+func ProvidersURLDefault(url string) string { return In(i18n.Locale()).ProvidersURLDefault(url) }
+
+// ProvidersURLDefault says "Default: {url}"
+// in the language of msgs.
+//
+// Under a provider's address the person changed: the default one.
+func (msgs Messages) ProvidersURLDefault(url string) string {
+	return Catalog.Format(msgs.locale, "providersURLDefault", map[string]any{"url": url})
+}
+
+// ProvidersURLSaved says "API address saved"
+// in the language the app shows.
+//
+// Toast after a provider's address was saved.
+func ProvidersURLSaved() string { return In(i18n.Locale()).ProvidersURLSaved() }
+
+// ProvidersURLSaved says "API address saved"
+// in the language of msgs.
+//
+// Toast after a provider's address was saved.
+func (msgs Messages) ProvidersURLSaved() string {
+	return Catalog.Format(msgs.locale, "providersURLSaved", nil)
+}
+
+// ProvidersAPIType says "API type"
+// in the language the app shows.
+//
+// Label: which API a provider the person added speaks.
+func ProvidersAPIType() string { return In(i18n.Locale()).ProvidersAPIType() }
+
+// ProvidersAPIType says "API type"
+// in the language of msgs.
+//
+// Label: which API a provider the person added speaks.
+func (msgs Messages) ProvidersAPIType() string {
+	return Catalog.Format(msgs.locale, "providersAPIType", nil)
+}
+
+// ProvidersConnection says "Connection"
+// in the language the app shows.
+//
+// Title of the card with the address and API type of a provider the person
+// added.
+func ProvidersConnection() string { return In(i18n.Locale()).ProvidersConnection() }
+
+// ProvidersConnection says "Connection"
+// in the language of msgs.
+//
+// Title of the card with the address and API type of a provider the person
+// added.
+func (msgs Messages) ProvidersConnection() string {
+	return Catalog.Format(msgs.locale, "providersConnection", nil)
+}
+
+// ProvidersAPIChanged says "API type changed to {api}"
+// in the language the app shows.
+//
+// Toast after the API type of a provider was changed.
+func ProvidersAPIChanged(api string) string { return In(i18n.Locale()).ProvidersAPIChanged(api) }
+
+// ProvidersAPIChanged says "API type changed to {api}"
+// in the language of msgs.
+//
+// Toast after the API type of a provider was changed.
+func (msgs Messages) ProvidersAPIChanged(api string) string {
+	return Catalog.Format(msgs.locale, "providersAPIChanged", map[string]any{"api": api})
+}
+
+// ProvidersModels says "Models"
+// in the language the app shows.
+//
+// Title of a provider's models card.
+func ProvidersModels() string { return In(i18n.Locale()).ProvidersModels() }
+
+// ProvidersModels says "Models"
+// in the language of msgs.
+//
+// Title of a provider's models card.
+func (msgs Messages) ProvidersModels() string {
+	return Catalog.Format(msgs.locale, "providersModels", nil)
+}
+
+// ProvidersFetch says "Fetch List"
+// in the language the app shows.
+//
+// Button: ask the provider which models it offers.
+func ProvidersFetch() string { return In(i18n.Locale()).ProvidersFetch() }
+
+// ProvidersFetch says "Fetch List"
+// in the language of msgs.
+//
+// Button: ask the provider which models it offers.
+func (msgs Messages) ProvidersFetch() string {
+	return Catalog.Format(msgs.locale, "providersFetch", nil)
+}
+
+// ProvidersFetching says "Fetching…"
+// in the language the app shows.
+//
+// While the provider's models are being fetched.
+func ProvidersFetching() string { return In(i18n.Locale()).ProvidersFetching() }
+
+// ProvidersFetching says "Fetching…"
+// in the language of msgs.
+//
+// While the provider's models are being fetched.
+func (msgs Messages) ProvidersFetching() string {
+	return Catalog.Format(msgs.locale, "providersFetching", nil)
+}
+
+// ProvidersFetched says "{count, plural, =0 {The list is up to date} one {Added # model} other {Added # models}}"
+// in the language the app shows.
+//
+// Toast after fetching a provider's models: how many were new (they start
+// off).
+func ProvidersFetched(count int) string { return In(i18n.Locale()).ProvidersFetched(count) }
+
+// ProvidersFetched says "{count, plural, =0 {The list is up to date} one {Added # model} other {Added # models}}"
+// in the language of msgs.
+//
+// Toast after fetching a provider's models: how many were new (they start
+// off).
+func (msgs Messages) ProvidersFetched(count int) string {
+	return Catalog.Format(msgs.locale, "providersFetched", map[string]any{"count": count})
+}
+
+// ProvidersFetchFailed says "Couldn't fetch the list: {detail}"
+// in the language the app shows.
+//
+// Fetching a provider's models failed.
+func ProvidersFetchFailed(detail string) string {
+	return In(i18n.Locale()).ProvidersFetchFailed(detail)
+}
+
+// ProvidersFetchFailed says "Couldn't fetch the list: {detail}"
+// in the language of msgs.
+//
+// Fetching a provider's models failed.
+func (msgs Messages) ProvidersFetchFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "providersFetchFailed", map[string]any{"detail": detail})
+}
+
+// ProvidersAddModel says "Add Model"
+// in the language the app shows.
+//
+// Button: type in a model of a provider by its ID.
+func ProvidersAddModel() string { return In(i18n.Locale()).ProvidersAddModel() }
+
+// ProvidersAddModel says "Add Model"
+// in the language of msgs.
+//
+// Button: type in a model of a provider by its ID.
+func (msgs Messages) ProvidersAddModel() string {
+	return Catalog.Format(msgs.locale, "providersAddModel", nil)
+}
+
+// ProvidersModelID says "Model ID"
+// in the language the app shows.
+//
+// Placeholder of the field that adds a model by its ID.
+func ProvidersModelID() string { return In(i18n.Locale()).ProvidersModelID() }
+
+// ProvidersModelID says "Model ID"
+// in the language of msgs.
+//
+// Placeholder of the field that adds a model by its ID.
+func (msgs Messages) ProvidersModelID() string {
+	return Catalog.Format(msgs.locale, "providersModelID", nil)
+}
+
+// ProvidersModelExists says "{model} is already listed"
+// in the language the app shows.
+//
+// Toast when the model typed in is already in the list.
+func ProvidersModelExists(model string) string { return In(i18n.Locale()).ProvidersModelExists(model) }
+
+// ProvidersModelExists says "{model} is already listed"
+// in the language of msgs.
+//
+// Toast when the model typed in is already in the list.
+func (msgs Messages) ProvidersModelExists(model string) string {
+	return Catalog.Format(msgs.locale, "providersModelExists", map[string]any{"model": model})
+}
+
+// ProvidersModelAdded says "Added {model}"
+// in the language the app shows.
+//
+// Toast after a model was added by hand.
+func ProvidersModelAdded(model string) string { return In(i18n.Locale()).ProvidersModelAdded(model) }
+
+// ProvidersModelAdded says "Added {model}"
+// in the language of msgs.
+//
+// Toast after a model was added by hand.
+func (msgs Messages) ProvidersModelAdded(model string) string {
+	return Catalog.Format(msgs.locale, "providersModelAdded", map[string]any{"model": model})
+}
+
+// ProvidersModelHand says "Added by hand"
+// in the language the app shows.
+//
+// Tag of a model the person typed in.
+func ProvidersModelHand() string { return In(i18n.Locale()).ProvidersModelHand() }
+
+// ProvidersModelHand says "Added by hand"
+// in the language of msgs.
+//
+// Tag of a model the person typed in.
+func (msgs Messages) ProvidersModelHand() string {
+	return Catalog.Format(msgs.locale, "providersModelHand", nil)
+}
+
+// ProvidersModelRemove says "Remove {model}"
+// in the language the app shows.
+//
+// Accessible name of the button that removes a model added by hand.
+func ProvidersModelRemove(model string) string { return In(i18n.Locale()).ProvidersModelRemove(model) }
+
+// ProvidersModelRemove says "Remove {model}"
+// in the language of msgs.
+//
+// Accessible name of the button that removes a model added by hand.
+func (msgs Messages) ProvidersModelRemove(model string) string {
+	return Catalog.Format(msgs.locale, "providersModelRemove", map[string]any{"model": model})
+}
+
+// ProvidersModelRemoved says "Removed {model}"
+// in the language the app shows.
+//
+// Toast after a model was removed.
+func ProvidersModelRemoved(model string) string {
+	return In(i18n.Locale()).ProvidersModelRemoved(model)
+}
+
+// ProvidersModelRemoved says "Removed {model}"
+// in the language of msgs.
+//
+// Toast after a model was removed.
+func (msgs Messages) ProvidersModelRemoved(model string) string {
+	return Catalog.Format(msgs.locale, "providersModelRemoved", map[string]any{"model": model})
+}
+
+// ProvidersModelSettings says "Model Settings"
+// in the language the app shows.
+//
+// Accessible name of a model's gear button, which shows its prices.
+func ProvidersModelSettings() string { return In(i18n.Locale()).ProvidersModelSettings() }
+
+// ProvidersModelSettings says "Model Settings"
+// in the language of msgs.
+//
+// Accessible name of a model's gear button, which shows its prices.
+func (msgs Messages) ProvidersModelSettings() string {
+	return Catalog.Format(msgs.locale, "providersModelSettings", nil)
+}
+
+// ProvidersModelFilter says "Search {count} models"
+// in the language the app shows.
+//
+// Placeholder of the search field of a provider's models.
+func ProvidersModelFilter(count int) string { return In(i18n.Locale()).ProvidersModelFilter(count) }
+
+// ProvidersModelFilter says "Search {count} models"
+// in the language of msgs.
+//
+// Placeholder of the search field of a provider's models.
+func (msgs Messages) ProvidersModelFilter(count int) string {
+	return Catalog.Format(msgs.locale, "providersModelFilter", map[string]any{"count": count})
+}
+
+// ProvidersNoModelsYet says "No models yet"
+// in the language the app shows.
+//
+// A provider's models card without models.
+func ProvidersNoModelsYet() string { return In(i18n.Locale()).ProvidersNoModelsYet() }
+
+// ProvidersNoModelsYet says "No models yet"
+// in the language of msgs.
+//
+// A provider's models card without models.
+func (msgs Messages) ProvidersNoModelsYet() string {
+	return Catalog.Format(msgs.locale, "providersNoModelsYet", nil)
+}
+
+// ProvidersNoMatchModels says "No matching models"
+// in the language the app shows.
+//
+// A model search finds nothing.
+func ProvidersNoMatchModels() string { return In(i18n.Locale()).ProvidersNoMatchModels() }
+
+// ProvidersNoMatchModels says "No matching models"
+// in the language of msgs.
+//
+// A model search finds nothing.
+func (msgs Messages) ProvidersNoMatchModels() string {
+	return Catalog.Format(msgs.locale, "providersNoMatchModels", nil)
+}
+
+// ProvidersPriceIn says "Input price"
+// in the language the app shows.
+//
+// Field: what a model costs for input, in US dollars per million tokens.
+func ProvidersPriceIn() string { return In(i18n.Locale()).ProvidersPriceIn() }
+
+// ProvidersPriceIn says "Input price"
+// in the language of msgs.
+//
+// Field: what a model costs for input, in US dollars per million tokens.
+func (msgs Messages) ProvidersPriceIn() string {
+	return Catalog.Format(msgs.locale, "providersPriceIn", nil)
+}
+
+// ProvidersPriceOut says "Output price"
+// in the language the app shows.
+//
+// Field: what a model costs for output, in US dollars per million tokens.
+func ProvidersPriceOut() string { return In(i18n.Locale()).ProvidersPriceOut() }
+
+// ProvidersPriceOut says "Output price"
+// in the language of msgs.
+//
+// Field: what a model costs for output, in US dollars per million tokens.
+func (msgs Messages) ProvidersPriceOut() string {
+	return Catalog.Format(msgs.locale, "providersPriceOut", nil)
+}
+
+// ProvidersPriceUnit says "US$ / 1M tokens"
+// in the language the app shows.
+//
+// Unit beside a model's price fields.
+func ProvidersPriceUnit() string { return In(i18n.Locale()).ProvidersPriceUnit() }
+
+// ProvidersPriceUnit says "US$ / 1M tokens"
+// in the language of msgs.
+//
+// Unit beside a model's price fields.
+func (msgs Messages) ProvidersPriceUnit() string {
+	return Catalog.Format(msgs.locale, "providersPriceUnit", nil)
+}
+
+// ProvidersPriceUnknown says "Price unknown"
+// in the language the app shows.
+//
+// A model whose prices Automan does not know.
+func ProvidersPriceUnknown() string { return In(i18n.Locale()).ProvidersPriceUnknown() }
+
+// ProvidersPriceUnknown says "Price unknown"
+// in the language of msgs.
+//
+// A model whose prices Automan does not know.
+func (msgs Messages) ProvidersPriceUnknown() string {
+	return Catalog.Format(msgs.locale, "providersPriceUnknown", nil)
+}
+
+// ProvidersPriceLine says "{input} / {output} per 1M tokens"
+// in the language the app shows.
+//
+// A model's input and output prices.
+func ProvidersPriceLine(input string, output string) string {
+	return In(i18n.Locale()).ProvidersPriceLine(input, output)
+}
+
+// ProvidersPriceLine says "{input} / {output} per 1M tokens"
+// in the language of msgs.
+//
+// A model's input and output prices.
+func (msgs Messages) ProvidersPriceLine(input string, output string) string {
+	return Catalog.Format(msgs.locale, "providersPriceLine", map[string]any{"input": input, "output": output})
+}
+
+// ProvidersPriceReset says "Restore Defaults"
+// in the language the app shows.
+//
+// Button: forget the prices the person gave a model.
+func ProvidersPriceReset() string { return In(i18n.Locale()).ProvidersPriceReset() }
+
+// ProvidersPriceReset says "Restore Defaults"
+// in the language of msgs.
+//
+// Button: forget the prices the person gave a model.
+func (msgs Messages) ProvidersPriceReset() string {
+	return Catalog.Format(msgs.locale, "providersPriceReset", nil)
+}
+
+// ProvidersPriceBad says "Enter a number"
+// in the language the app shows.
+//
+// A model's price field holds something that is not a number.
+func ProvidersPriceBad() string { return In(i18n.Locale()).ProvidersPriceBad() }
+
+// ProvidersPriceBad says "Enter a number"
+// in the language of msgs.
+//
+// A model's price field holds something that is not a number.
+func (msgs Messages) ProvidersPriceBad() string {
+	return Catalog.Format(msgs.locale, "providersPriceBad", nil)
+}
+
+// ProvidersModelOffInUse says "Ask Automan uses this model. Turn it off anyway?"
+// in the language the app shows.
+//
+// Confirmation before turning off the model Ask Automan uses.
+func ProvidersModelOffInUse() string { return In(i18n.Locale()).ProvidersModelOffInUse() }
+
+// ProvidersModelOffInUse says "Ask Automan uses this model. Turn it off anyway?"
+// in the language of msgs.
+//
+// Confirmation before turning off the model Ask Automan uses.
+func (msgs Messages) ProvidersModelOffInUse() string {
+	return Catalog.Format(msgs.locale, "providersModelOffInUse", nil)
+}
+
+// ProvidersName says "Name"
+// in the language the app shows.
+//
+// Label of a provider's name field.
+func ProvidersName() string { return In(i18n.Locale()).ProvidersName() }
+
+// ProvidersName says "Name"
+// in the language of msgs.
+//
+// Label of a provider's name field.
+func (msgs Messages) ProvidersName() string {
+	return Catalog.Format(msgs.locale, "providersName", nil)
+}
+
+// ProvidersNamePlaceholder says "My Gateway"
+// in the language the app shows.
+//
+// Placeholder of a provider's name field.
+func ProvidersNamePlaceholder() string { return In(i18n.Locale()).ProvidersNamePlaceholder() }
+
+// ProvidersNamePlaceholder says "My Gateway"
+// in the language of msgs.
+//
+// Placeholder of a provider's name field.
+func (msgs Messages) ProvidersNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "providersNamePlaceholder", nil)
+}
+
+// ProvidersAdded says "Added {name}"
+// in the language the app shows.
+//
+// Toast after a provider was added.
+func ProvidersAdded(name string) string { return In(i18n.Locale()).ProvidersAdded(name) }
+
+// ProvidersAdded says "Added {name}"
+// in the language of msgs.
+//
+// Toast after a provider was added.
+func (msgs Messages) ProvidersAdded(name string) string {
+	return Catalog.Format(msgs.locale, "providersAdded", map[string]any{"name": name})
+}
+
+// ProvidersPickModel says "Choose a model"
+// in the language the app shows.
+//
+// The model picker of Ask Automan before a model is chosen.
+func ProvidersPickModel() string { return In(i18n.Locale()).ProvidersPickModel() }
+
+// ProvidersPickModel says "Choose a model"
+// in the language of msgs.
+//
+// The model picker of Ask Automan before a model is chosen.
+func (msgs Messages) ProvidersPickModel() string {
+	return Catalog.Format(msgs.locale, "providersPickModel", nil)
+}
+
+// ProvidersNoUsable says "No models available"
+// in the language the app shows.
+//
+// The model picker when no provider is on with a model on.
+func ProvidersNoUsable() string { return In(i18n.Locale()).ProvidersNoUsable() }
+
+// ProvidersNoUsable says "No models available"
+// in the language of msgs.
+//
+// The model picker when no provider is on with a model on.
+func (msgs Messages) ProvidersNoUsable() string {
+	return Catalog.Format(msgs.locale, "providersNoUsable", nil)
+}
+
+// ProvidersNoUsableDesc says "Add a key and turn on a model in Providers."
+// in the language the app shows.
+//
+// Under the model picker when no model can be picked.
+func ProvidersNoUsableDesc() string { return In(i18n.Locale()).ProvidersNoUsableDesc() }
+
+// ProvidersNoUsableDesc says "Add a key and turn on a model in Providers."
+// in the language of msgs.
+//
+// Under the model picker when no model can be picked.
+func (msgs Messages) ProvidersNoUsableDesc() string {
+	return Catalog.Format(msgs.locale, "providersNoUsableDesc", nil)
+}
+
+// ProvidersPickOff says "This model is off. Choose another."
+// in the language the app shows.
+//
+// Under the model picker when the chosen model or its provider was turned
+// off.
+func ProvidersPickOff() string { return In(i18n.Locale()).ProvidersPickOff() }
+
+// ProvidersPickOff says "This model is off. Choose another."
+// in the language of msgs.
+//
+// Under the model picker when the chosen model or its provider was turned
+// off.
+func (msgs Messages) ProvidersPickOff() string {
+	return Catalog.Format(msgs.locale, "providersPickOff", nil)
+}
+
+// ProvidersPickNeeded says "Choose a model to use Ask Automan."
+// in the language the app shows.
+//
+// Under the model picker before a model is chosen.
+func ProvidersPickNeeded() string { return In(i18n.Locale()).ProvidersPickNeeded() }
+
+// ProvidersPickNeeded says "Choose a model to use Ask Automan."
+// in the language of msgs.
+//
+// Under the model picker before a model is chosen.
+func (msgs Messages) ProvidersPickNeeded() string {
+	return Catalog.Format(msgs.locale, "providersPickNeeded", nil)
+}
+
+// ProvidersManage says "Manage Providers…"
+// in the language the app shows.
+//
+// Last item of the model picker: opens Settings › Providers.
+func ProvidersManage() string { return In(i18n.Locale()).ProvidersManage() }
+
+// ProvidersManage says "Manage Providers…"
+// in the language of msgs.
+//
+// Last item of the model picker: opens Settings › Providers.
+func (msgs Messages) ProvidersManage() string {
+	return Catalog.Format(msgs.locale, "providersManage", nil)
+}
+
+// ProvidersSearchModels says "Search models"
+// in the language the app shows.
+//
+// Placeholder of the model picker's search field.
+func ProvidersSearchModels() string { return In(i18n.Locale()).ProvidersSearchModels() }
+
+// ProvidersSearchModels says "Search models"
+// in the language of msgs.
+//
+// Placeholder of the model picker's search field.
+func (msgs Messages) ProvidersSearchModels() string {
+	return Catalog.Format(msgs.locale, "providersSearchModels", nil)
+}
+
+// ProvidersSwitched says "Switched to {model}"
+// in the language the app shows.
+//
+// Toast after another model was chosen for Ask Automan.
+func ProvidersSwitched(model string) string { return In(i18n.Locale()).ProvidersSwitched(model) }
+
+// ProvidersSwitched says "Switched to {model}"
+// in the language of msgs.
+//
+// Toast after another model was chosen for Ask Automan.
+func (msgs Messages) ProvidersSwitched(model string) string {
+	return Catalog.Format(msgs.locale, "providersSwitched", map[string]any{"model": model})
+}
+
+// ProvidersKeyOptionalDesc says "Only if the server requires one."
+// in the language the app shows.
+//
+// Beside the API key of a local provider or one the person added.
+func ProvidersKeyOptionalDesc() string { return In(i18n.Locale()).ProvidersKeyOptionalDesc() }
+
+// ProvidersKeyOptionalDesc says "Only if the server requires one."
+// in the language of msgs.
+//
+// Beside the API key of a local provider or one the person added.
+func (msgs Messages) ProvidersKeyOptionalDesc() string {
+	return Catalog.Format(msgs.locale, "providersKeyOptionalDesc", nil)
 }

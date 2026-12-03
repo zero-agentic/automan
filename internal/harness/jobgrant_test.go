@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"errors"
 	"os"
 	"path/filepath"
@@ -84,7 +86,7 @@ func TestGrantSecretsEndWithTheGrant(t *testing.T) {
 	sr := newSecretRig(t, 1, 3)
 	hold := make(chan struct{})
 	sr.smodel.setHold(hold)
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +147,7 @@ func openIs(v secret.Value, s string) bool {
 func TestAuthorizeAsksOnce(t *testing.T) {
 	t.Run("once for every row", func(t *testing.T) {
 		sr := newSecretRig(t, 2, 6)
-		id, err := sr.r.StartJob(Config{}, sr.signIn("p1", "p2"))
+		id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1", "p2"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +175,7 @@ func TestAuthorizeAsksOnce(t *testing.T) {
 		sr := newSecretRig(t, 1, 2)
 		sr.keys.Confirm = func(string) error { return secret.ErrCancelled }
 		spec := sr.signIn("p1")
-		if _, err := sr.r.StartJob(Config{}, spec); !errors.Is(err, secret.ErrCancelled) {
+		if _, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec); !errors.Is(err, secret.ErrCancelled) {
 			t.Errorf("error %v", err)
 		}
 		if len(sr.r.Jobs()) != 0 || len(sr.r.Grants()) != 0 || len(typed(sr.devs[0])) != 0 {
@@ -186,7 +188,7 @@ func TestAuthorizeAsksOnce(t *testing.T) {
 		if plan, err := sr.r.PlanJob(spec); err != nil || plan.Needed() {
 			t.Errorf("plan %+v, %v", plan, err)
 		}
-		id, err := sr.r.StartJob(Config{}, spec)
+		id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +255,7 @@ func TestRevokeGrantPausesTheJob(t *testing.T) {
 	sr := newSecretRig(t, 2, 4)
 	hold := make(chan struct{})
 	sr.smodel.setHold(hold)
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1", "p2"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1", "p2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +331,7 @@ func TestDatasetChangeEndsTheGrant(t *testing.T) {
 			hold := make(chan struct{})
 			sr.smodel.setHold(hold)
 			spec := sr.signIn("p1")
-			id, err := sr.r.StartJob(Config{}, spec)
+			id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -351,7 +353,7 @@ func TestDatasetChangeEndsTheGrant(t *testing.T) {
 func TestCloseEndsGrants(t *testing.T) {
 	sr := newSecretRig(t, 1, 3)
 	sr.smodel.setHold(make(chan struct{}))
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +373,7 @@ func TestCloseEndsGrants(t *testing.T) {
 func TestRevokedJobStartsNoRow(t *testing.T) {
 	sr := newSecretRig(t, 1, 3)
 	sr.smodel.setHold(make(chan struct{}))
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +412,7 @@ func TestResumeWhileARevokeStillStopsARow(t *testing.T) {
 	gate := &stopGate{reached: make(chan struct{}), release: make(chan struct{})}
 	sr := newSecretRig(t, 1, 2, func(o *Options) { gate.Phones, o.Phones = o.Phones, gate })
 	sr.smodel.setHold(make(chan struct{}))
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +512,7 @@ func TestJobThatInstallsRefusesAPhoneThatIsNotAndroid(t *testing.T) {
 	spec.Phones = []string{"a1", "i1"}
 	for name, call := range map[string]func() error{
 		"plan":  func() error { _, err := r.PlanJob(spec); return err },
-		"start": func() error { _, err := r.StartJob(Config{}, spec); return err },
+		"start": func() error { _, err := r.StartJob(Config{Service: llm.Anthropic}, spec); return err },
 	} {
 		var na *NotAndroidError
 		if err := call(); !errors.As(err, &na) || na.Device != "i1" || na.Name != "iPhone" {
@@ -535,7 +537,7 @@ func (p listedPhones) Devices() []gateway.DeviceView { return p.views }
 func TestResumeAfterARestartAsksForTheGrantAgain(t *testing.T) {
 	sr := newSecretRig(t, 2, 4)
 	sr.smodel.setHold(make(chan struct{}))
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1", "p2"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1", "p2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +567,7 @@ func TestResumeAfterARestartAsksForTheGrantAgain(t *testing.T) {
 func TestGrantExpiryInterruptsTheRows(t *testing.T) {
 	sr := newSecretRig(t, 1, 3, func(o *Options) { o.GrantLife = 1500 * time.Millisecond })
 	sr.smodel.setHold(make(chan struct{}))
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}

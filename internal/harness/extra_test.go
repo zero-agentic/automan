@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -65,7 +67,7 @@ func TestStartWith(t *testing.T) {
 		},
 	}
 	x := Extra{Screen: true, Shared: "https://example.com", Images: []Image{{Data: pic, MIME: "image/png"}}}
-	if err := h.r.StartWith(Config{}, "pixel", "What is this?", x); err != nil {
+	if err := h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "What is this?", x); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -103,7 +105,7 @@ func TestStartWith(t *testing.T) {
 		!strings.Contains(again[1].(map[string]any)["text"].(string), "<shared>\nhttps://example.com\n</shared>") {
 		t.Fatalf("first message after Continue: %v", again)
 	}
-	if err := h.r.StartWith(Config{}, "pixel", "Too much", Extra{Images: make([]Image, MaxImages+1)}); !errors.Is(err, ErrExtra) {
+	if err := h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "Too much", Extra{Images: make([]Image, MaxImages+1)}); !errors.Is(err, ErrExtra) {
 		t.Fatalf("too many pictures: %v", err)
 	}
 }

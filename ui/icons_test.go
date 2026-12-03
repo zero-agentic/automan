@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Every bundled MingCute icon, of the free set and of Pro, is one the app
@@ -38,6 +40,29 @@ func TestBundledIconsAreUsed(t *testing.T) {
 	for _, name := range names {
 		if !strings.Contains(code.String(), `mingcute("`+name+`")`) {
 			t.Errorf("icons/mingcute/%s.svg is bundled but not shown: remove it", name)
+		}
+	}
+}
+
+// Every provider Automan lists has its logo, and every bundled logo is a
+// provider's (icons/providers/README.md).
+func TestProviderLogos(t *testing.T) {
+	for _, s := range llm.Services() {
+		if !s.Custom && providerLogos[s.ID] == nil {
+			t.Errorf("%s has no logo", s.ID)
+		}
+	}
+	files, err := providerSVGs.ReadDir("icons/providers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile("icons.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if name := strings.TrimSuffix(f.Name(), ".svg"); !strings.Contains(string(b), `"`+name+`"`) {
+			t.Errorf("icons/providers/%s is bundled but not shown: remove it", f.Name())
 		}
 	}
 }

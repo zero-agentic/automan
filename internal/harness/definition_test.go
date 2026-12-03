@@ -478,7 +478,7 @@ func TestDefinitionTools(t *testing.T) {
 // Automan's rules are in every prompt: where the body puts them, or before
 // the body when it does not.
 func TestSystemPromptRules(t *testing.T) {
-	cfg := Config{MaxSteps: 7}
+	cfg := Config{Service: llm.Anthropic, MaxSteps: 7}
 	inside := Definition{Body: "Intro.\n\nRules:\n{{rules}}\n- Mine.\n\nStay within {{steps}} steps."}
 	want := "Intro.\n\nRules:\n" + rules + "\n- Mine.\n\nStay within 7 steps."
 	if got := systemPrompt(inside, cfg, false, "", nil); got != want {
@@ -500,14 +500,19 @@ func TestSystemPromptRules(t *testing.T) {
 func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
 	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Tools: []string{"phone_observe"},
-		Model: "claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
+		Model: "anthropic/claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Definitions = dir, defs })
+	h := newHarnessWith(t, func(o *Options) {
+		o.TranscriptDir, o.Definitions = dir, defs
+		o.Model = func(ref string) (llm.Model, bool) {
+			return llm.Model{Service: llm.Anthropic, Name: "claude-sonnet-5-5"}, ref == "anthropic/claude-sonnet-5-5"
+		}
+	})
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Agent: "quick-look"}, "Look at the screen")
+	st := h.run(t, Config{Service: llm.Anthropic, Agent: "quick-look"}, "Look at the screen")
 	if st.End != Done || st.Config.MaxSteps != 7 || st.Config.Model != "claude-sonnet-5-5" {
 		t.Fatalf("status: %+v", st)
 	}
@@ -538,7 +543,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Definitions = OpenDefinitions(dir) })
 	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`,
 		orchestratorName: "does no task on a phone"} {
-		st := h.run(t, Config{Agent: agent}, "Look at the screen")
+		st := h.run(t, Config{Service: llm.Anthropic, Agent: agent}, "Look at the screen")
 		if st.End != Error || !strings.Contains(st.Summary, want) {
 			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
 		}
@@ -559,7 +564,7 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Definitions = dir, defs },
 		func(o *gateway.Options) { o.TrustNewAgents = true })
 	h.api.turns = []turn{finishes("Looked.")}
-	if _, err := h.r.StartFor(Config{Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+	if _, err := h.r.StartFor(Config{Service: llm.Anthropic, Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Config.Agent != "" {
@@ -652,7 +657,7 @@ func TestBuiltinOrchestrator(t *testing.T) {
 	if def.Steps != 60 || def.Minutes != 30 || def.Cost != 1 {
 		t.Errorf("limits %d steps, %d minutes, US$%v", def.Steps, def.Minutes, def.Cost)
 	}
-	if cfg := def.apply(Config{MaxSteps: 100}.Normalize()); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
+	if cfg, _ := def.apply(Config{Service: llm.Anthropic, MaxSteps: 100}.Normalize(), nil); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
 		t.Errorf("config %+v", cfg)
 	}
 	// A pattern of phone tools picks none of them, and a removal drops one.
@@ -693,5 +698,25 @@ func TestOrchestratorToolNames(t *testing.T) {
 	defs, problems := OpenDefinitions(dir).List()
 	if len(problems) != 1 || len(defs) != 2 {
 		t.Errorf("%d definitions, problems %v", len(defs), problems)
+	}
+}
+
+// A definition's model is a model of Settings › Providers, provider/model,
+// with its address, API and price; one that is not on there is an error,
+// not a model of another provider.
+func TestDefinitionModel(t *testing.T) {
+	gw := llm.Model{Service: "custom-a1", Provider: llm.OpenAI, Name: "big", BaseURL: "https://gw.example/v1", Responses: true, Price: &llm.Price{Input: 1, Output: 2}}
+	resolve := func(ref string) (llm.Model, bool) { return gw, ref == "custom-a1/big" }
+	base := Config{Service: "deepseek", Model: "deepseek-flash", Price: &llm.Price{Input: 9, Output: 9}}.Normalize()
+	if cfg, err := (Definition{Model: "custom-a1/big"}).apply(base, resolve); err != nil || cfg.LLM() != gw {
+		t.Fatalf("resolved: %+v %v", cfg, err)
+	}
+	for _, m := range []string{"deepseek-pro", "custom-a1/small"} {
+		if _, err := (Definition{Name: "mine", Model: m}).apply(base, resolve); err == nil || !strings.Contains(err.Error(), "Settings › Providers") {
+			t.Errorf("%s: %v", m, err)
+		}
+	}
+	if cfg, err := (Definition{}).apply(base, resolve); err != nil || cfg.LLM() != base.LLM() {
+		t.Errorf("no model: %+v %v", cfg, err)
 	}
 }

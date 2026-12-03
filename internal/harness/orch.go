@@ -107,12 +107,15 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	now := time.Now()
 	job := Job{ID: newJobID(), Spec: spec, Config: cfg, State: JobRunning, Created: now, Started: now, Goal: goal, Orch: &Orchestrator{}}
 	jr := newJobRun(r, job)
-	ocfg := def.apply(cfg)
+	ocfg, err := def.apply(cfg, r.opt.Model)
+	if err != nil {
+		return "", err
+	}
 	session := llm.NewSession()
 	var tr *transcript.Transcript
 	if dir := r.opt.TranscriptDir; dir != "" {
 		h := transcript.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: session, NoMemory: true, Apps: spec.Apps,
-			Model:  transcript.Model{Service: ocfg.Service, Provider: ocfg.Provider, Name: ocfg.Model, BaseURL: ocfg.BaseURL},
+			Model:  transcript.Model{Service: ocfg.Service, Provider: ocfg.Provider, Name: ocfg.Model, BaseURL: ocfg.BaseURL, Responses: ocfg.Responses, Price: ocfg.Price},
 			Limits: transcript.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
 		if tr, err = transcript.Create(dir, h); err != nil {
 			return "", err
@@ -472,7 +475,7 @@ func (jr *jobRun) awaitRuns(o *orchRun) {
 // were cut off.
 func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Lock()
-	state, path, phones, id := jr.job.State, jr.job.Transcript, jr.job.Spec.Phones, jr.job.ID
+	state, path, phones, id, cfg := jr.job.State, jr.job.Transcript, jr.job.Spec.Phones, jr.job.ID, jr.job.Config
 	jr.mu.Unlock()
 	if state != JobInterrupted {
 		return ErrJobState
@@ -481,6 +484,10 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 		return ErrNoTranscript
 	}
 	def, err := r.opt.Definitions.load(orchestratorName)
+	if err != nil {
+		return err
+	}
+	ocfg, err := def.apply(cfg, r.opt.Model)
 	if err != nil {
 		return err
 	}
@@ -509,7 +516,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 		return ErrJobState
 	}
 	snap := loaded.Snapshot
-	o := r.newOrch(jr, def, def.apply(jr.job.Config), snap.Session, &snap, tr)
+	o := r.newOrch(jr, def, ocfg, snap.Session, &snap, tr)
 	text := resumeMessage(jr.job.Subs, time.Now())
 	jr.orch = o
 	jr.resetLocked()

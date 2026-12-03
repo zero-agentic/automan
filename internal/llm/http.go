@@ -34,7 +34,7 @@ const imageChars = 6000
 func post(ctx context.Context, hc *http.Client, url string, header http.Header, body []byte) ([]byte, error) {
 	wait := time.Second
 	for try := 0; ; try++ {
-		data, retry, err := postOnce(ctx, hc, url, header, body)
+		data, retry, err := requestOnce(ctx, hc, http.MethodPost, url, header, body)
 		if err == nil || !retry || try == 2 {
 			return data, err
 		}
@@ -51,15 +51,23 @@ func post(ctx context.Context, hc *http.Client, url string, header http.Header, 
 	}
 }
 
-func postOnce(ctx context.Context, hc *http.Client, url string, header http.Header, body []byte) ([]byte, bool, error) {
+// requestOnce sends one request, and reports whether a failure is worth
+// trying again.
+func requestOnce(ctx context.Context, hc *http.Client, method, url string, header http.Header, body []byte) ([]byte, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, url, rd)
 	if err != nil {
 		return nil, false, err
 	}
 	req.Header = header.Clone()
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, ctx.Err() == nil, err

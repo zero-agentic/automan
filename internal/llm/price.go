@@ -121,6 +121,9 @@ func priceTable(m Model) map[string]price {
 // Claude models on the Messages API, and for the models of the services in
 // servicePrices.
 func priceOf(m Model) (price, bool) {
+	if m.Price != nil {
+		return price{input: m.Price.Input, output: m.Price.Output}, true
+	}
 	t := priceTable(m)
 	best := ""
 	for name := range t {

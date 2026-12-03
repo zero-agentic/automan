@@ -190,7 +190,7 @@ func (a *app) tidyPasted() {
 	if !ok || im.tidying {
 		return
 	}
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	text, gen := im.text, im.gen
 	im.tidying, im.tidyErr = true, ""
 	go func() {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"runtime"
 	"sort"
@@ -29,6 +28,7 @@ const (
 	secAgents
 	secPrivacy
 	secAdvanced
+	secProviders
 )
 
 type settingsState struct {
@@ -66,8 +66,6 @@ func (a *app) changed() {
 // clone returns s with a list of blocked apps, and maps, of its own.
 func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
-	s.PilotModels = maps.Clone(s.PilotModels)
-	s.PilotURLs = maps.Clone(s.PilotURLs)
 	return s
 }
 
@@ -107,7 +105,11 @@ func (a *app) settingsPage(c *mg.Context) {
 			for _, n := range a.needs {
 				agentsWait = agentsWait || newAgentNeed(n)
 			}
-			tab(secAgents, icPlug, icPlugOn, locales.SettingsSectionAgents(), agentsWait)
+			pickWait := a.opt.Pilot != nil && a.settings.AskAutoman && !a.pickOK()
+			tab(secAgents, icPlug, icPlugOn, locales.SettingsSectionAgents(), agentsWait || pickWait)
+			if a.opt.Pilot != nil {
+				tab(secProviders, icServer, icServerOn, locales.SettingsSectionProviders(), false)
+			}
 			tab(secSafety, icShield, icShieldOn, locales.SettingsSectionSafety(), len(a.files.list) > 0)
 			tab(secPrivacy, icPrivacy, icPrivacyOn, locales.SettingsSectionPrivacy(), false)
 			tab(secAdvanced, icSliders, icSlidersOn, locales.SettingsSectionAdvanced(), false)
@@ -116,6 +118,10 @@ func (a *app) settingsPage(c *mg.Context) {
 		a.watchFileProblems(c)
 		a.watchGatewaySettings(c)
 		a.rulesTextSheet(c)
+		if s.sec == secProviders && a.opt.Pilot != nil {
+			a.settingsProviders(c)
+			return
+		}
 		if s.sec == secAgents && a.paneTab() != tabConnected {
 			mg.Column(c.Key("agent-panes")).Grow(1).MinWidth(0).MinHeight(0).Padding(28, 40).Gap(sp4).Children(func() {
 				a.settingsAgentPanes(c)

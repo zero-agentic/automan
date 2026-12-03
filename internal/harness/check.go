@@ -30,3 +30,19 @@ func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) llm.Chec
 	r.opt.Usage.Add(time.Now(), cfg.LLM(), u)
 	return res
 }
+
+// ListModels asks the provider of cfg which models it offers, as
+// llm.ListModels does, with the key Options.Key gives for it and the
+// Runner's HTTP client. It blocks: call it off the UI's thread.
+func (r *Runner) ListModels(ctx context.Context, cfg Config) ([]string, error) {
+	cfg = cfg.Normalize()
+	key := ""
+	if r.opt.Key != nil {
+		k, err := r.opt.Key(ctx, cfg.KeyName())
+		if err != nil && !cfg.KeyOptional() {
+			return nil, err
+		}
+		key = k
+	}
+	return llm.ListModels(ctx, r.opt.HTTPClient, cfg.LLM(), key)
+}

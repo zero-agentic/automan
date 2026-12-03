@@ -109,6 +109,7 @@ func (r *Runner) restore() {
 func (r *Runner) restoredRun(in transcript.Info) *run {
 	h := in.Header
 	cfg := Config{Service: h.Model.Service, Provider: h.Model.Provider, Model: h.Model.Name, BaseURL: h.Model.BaseURL,
+		Responses: h.Model.Responses, Price: h.Model.Price,
 		MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
 		NoMemory: h.NoMemory, Agent: h.Agent}.Normalize()
 	req := Request{Device: h.Device, Task: h.Words, Apps: h.Apps, ReadOnly: h.ReadOnly, Extra: Extra{Screen: h.Screen}}

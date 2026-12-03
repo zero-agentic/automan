@@ -143,7 +143,7 @@ var schedPoll = 500 * time.Millisecond
 func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run) schedule.Run {
 	a := h.a
 	var cfg harness.Config
-	if !a.onMain(ctx, func() { cfg = a.settings.PilotConfig() }) {
+	if !a.onMain(ctx, func() { cfg = a.pilotConfig() }) {
 		r.End = string(harness.Stopped)
 		return r
 	}
@@ -285,7 +285,7 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	case r.Reason == schedule.Interrupted:
 		return locales.AskEndFailed(), locales.SchedInterrupted()
 	}
-	title, detail = pilotEnd(harness.Status{End: harness.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.settings.PilotConfig()})
+	title, detail = pilotEnd(harness.Status{End: harness.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.pilotConfig()})
 	if r.Met != nil && s.Condition != "" {
 		met := locales.SchedNotMet()
 		if *r.Met {

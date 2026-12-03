@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -61,7 +63,7 @@ func TestJobListsTheFilesOfEachRow(t *testing.T) {
 	rig := newJobRig(t, 1)
 	hold := make(chan struct{})
 	rig.model.hold = hold
-	id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset("q1", "q2"), "p1"))
+	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1", "q2"), "p1"))
 	eventually(t, "the first row runs", func() bool { j, _ := rig.r.Job(id); return running(j) == 1 })
 	save := func(row int, name string) {
 		dir := filepath.Join(rig.g.FilesDir("p1"), "jobs", id, fmt.Sprint("row-", row))
@@ -95,7 +97,7 @@ func TestRetryRows(t *testing.T) {
 	rig := newJobRig(t, 2)
 	rig.model.fails["q2"] = 1
 	rig.model.fails["q3"] = 1
-	id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
 	j := rig.settled(id)
 	if j.State != JobFailed {
 		t.Fatalf("%s", j.State)
@@ -118,7 +120,7 @@ func TestRetryRowsOfAStoppedJob(t *testing.T) {
 			rig := newJobRig(t, 2)
 			hold := make(chan struct{})
 			rig.model.setHold(hold)
-			id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
+			id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
 			eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 			rig.r.StopJob(id)
 			if j := rig.settled(id); j.State != JobStopped {
@@ -144,7 +146,7 @@ func TestRetryRowsOfAStoppedJob(t *testing.T) {
 func TestRetryRowsOfAJobThatNeedsAGrant(t *testing.T) {
 	sr := newSecretRig(t, 1, 3)
 	sr.smodel.fails[sr.accounts.emails[1]] = 1
-	id, err := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +174,7 @@ func TestRetryRowsOfAJobThatNeedsAGrant(t *testing.T) {
 func TestRetryRowsDeniedLeavesTheJob(t *testing.T) {
 	sr := newSecretRig(t, 1, 2)
 	sr.smodel.fails[sr.accounts.emails[0]] = 1
-	id, _ := sr.r.StartJob(Config{}, sr.signIn("p1"))
+	id, _ := sr.r.StartJob(Config{Service: llm.Anthropic}, sr.signIn("p1"))
 	if j := sr.settled(id); j.State != JobFailed {
 		t.Fatalf("%s", j.State)
 	}
@@ -188,7 +190,7 @@ func TestRetryRowsDeniedLeavesTheJob(t *testing.T) {
 func TestRetryRowsRefuses(t *testing.T) {
 	rig := newJobRig(t, 2)
 	rig.model.fails["q2"] = 1
-	id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset(queries(2)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(2)...), "p1", "p2"))
 	rig.settled(id)
 	tests := []struct {
 		name string
@@ -211,7 +213,7 @@ func TestRetryRowsRefuses(t *testing.T) {
 	}
 	// A phone that another job holds.
 	rig.model.setHold(make(chan struct{}))
-	other, err := rig.r.StartJob(Config{}, rig.spec(rig.dataset("z"), "p2"))
+	other, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("z"), "p2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +229,7 @@ func TestRetryRowsWhileTheJobRuns(t *testing.T) {
 	rig.model.fails["q1"] = 1
 	hold := make(chan struct{})
 	rig.model.setHold(hold)
-	id, _ := rig.r.StartJob(Config{}, rig.spec(rig.dataset(queries(3)...), "p1"))
+	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(3)...), "p1"))
 	eventually(t, "row 1 failed and row 2 runs", func() bool {
 		j, _ := rig.r.Job(id)
 		return latest(j)[1].State == SubFailed && latest(j)[2].State == SubRunning

@@ -174,7 +174,7 @@ func (a *app) startJob() {
 		a.jobFailed(err)
 		return
 	}
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	if plan, err := a.jobPlan(spec); err != nil || !plan.Needed() {
 		_, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.jobStarted(err)
@@ -541,7 +541,7 @@ func (a *app) phoneChip(c *mg.Context, d gateway.DeviceView, phones *[]string) {
 // runCard is how the task runs: how many phones at once, retries, limits.
 func (a *app) runCard(c *mg.Context) {
 	f := &a.nj
-	cfg := a.settings.PilotConfig()
+	cfg := a.pilotConfig()
 	jobCard(c, 4, locales.JobsRunTitle(), f.errs.run, nil, func() {
 		at := 0
 		if f.one {
@@ -598,7 +598,7 @@ func (a *app) suggestedTotal() string {
 		return ""
 	}
 	spec := harness.JobSpec{Agent: f.agent, PerRow: f.limits}
-	return strconv.FormatFloat(spec.SuggestedTotal(a.settings.PilotConfig(), n), 'f', 2, 64)
+	return strconv.FormatFloat(spec.SuggestedTotal(a.pilotConfig(), n), 'f', 2, 64)
 }
 
 // jobAgentCard is the agent that does the rows, and what it may do.
@@ -640,7 +640,7 @@ func (a *app) jobSummary(c *mg.Context) {
 	p := pal(c)
 	f := &a.nj
 	spec, _ := a.jobSpec()
-	cfg := spec.RowConfig(a.settings.PilotConfig()).Normalize()
+	cfg := spec.RowConfig(a.pilotConfig()).Normalize()
 	mg.Column(c.Key("job-summary")).Width(310).Shrink(0).Padding(sp5).Gap(sp3).AlignItems(mg.Stretch).
 		Background(p.group).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Children(func() {
 		mg.TextInput(c.Key("job-title"), &f.title).Label(locales.JobsTitleField()).Placeholder(nonEmpty(spec.Heading(), locales.JobsTitleField()))

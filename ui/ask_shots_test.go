@@ -11,11 +11,12 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // TestAskScreenshots writes Ask Automan's box (before a key is saved, ready,
 // working, ended, and ended with passages of the reply quoted) and its part
-// of Settings › Agents, in each language and theme, to the folder
+// of Settings › Agents and Providers, in each language and theme, to the folder
 // AUTOMAN_SCREENSHOTS names. The model is the fake one of ask_test.go.
 func TestAskScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
@@ -70,7 +71,7 @@ func TestAskScreenshots(t *testing.T) {
 			words := tasks[langShort(lang)]
 			now := time.Now()
 			fp.mu.Lock()
-			fp.status[id] = harness.Status{Device: id, Task: words[0], Config: ta.settings.PilotConfig(),
+			fp.status[id] = harness.Status{Device: id, Task: words[0], Config: ta.pilotConfig(),
 				Started: now.Add(-2 * time.Minute), Steps: 12, Cost: 0.18, Priced: true}
 			fp.mu.Unlock()
 			tt.Frame()
@@ -108,10 +109,10 @@ func TestAskScreenshots(t *testing.T) {
 			tall.Frame()
 			tall.Frame()
 			shot(tall, name("settings"))
-			ta.ask.editing = askEditKey
+			ta.openProvider(llm.Anthropic)
 			tall.Frame()
 			tall.Frame()
-			shot(tall, name("settings-key"))
+			shot(tall, name("providers"))
 		}
 	}
 }

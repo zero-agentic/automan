@@ -95,7 +95,7 @@ func TestAgentHandsATask(t *testing.T) {
 			return message("tool_use", 1000, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Added the chicken rice bowl to the cart."}))
 		},
 	}
-	a := h.agent(t, "claude-code", Config{}, true)
+	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Add my usual lunch to the cart"})
 	if isErr || firstWord(text) != "running" || !strings.Contains(text, "Pixel 9") || !strings.Contains(text, "claude-opus-5-5") {
 		t.Fatalf("run:\n%s", text)
@@ -136,7 +136,7 @@ func TestAgentHandsATask(t *testing.T) {
 	}
 
 	// Another agent sees none of it.
-	other := h.agent(t, "codex", Config{}, true)
+	other := h.agent(t, "codex", Config{Service: llm.Anthropic}, true)
 	if text, isErr := other.call(t, "phone_task_status", map[string]any{"task_id": id}); !isErr || !strings.HasPrefix(text, "error: not_found") {
 		t.Fatalf("another agent's status:\n%s", text)
 	}
@@ -169,7 +169,7 @@ func TestAgentTaskWaitNotifiesEachStep(t *testing.T) {
 			return message("tool_use", 100, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Reordered."}))
 		},
 	}
-	a = h.agent(t, "claude-code", Config{}, true)
+	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	var mu sync.Mutex
 	notified := map[int]string{}
 	st, ct := sdk.NewInMemoryTransports()
@@ -244,7 +244,7 @@ func TestAgentTaskKeepsTheAgentsScope(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "failed", "summary": "Not allowed to open Dinely."}))
 		},
 	}
-	a := h.agent(t, "claude-code", Config{}, true)
+	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Order lunch", "device": "Pixel 9"})
 	text = a.waitEnd(t, taskID(t, text))
 	if !strings.HasPrefix(text, "failed") || !strings.Contains(text, "Not allowed to open Dinely.") {
@@ -265,7 +265,7 @@ func TestAgentCancelsATask(t *testing.T) {
 			return nil
 		},
 	}
-	a := h.agent(t, "claude-code", Config{}, true)
+	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
 	id := taskID(t, text)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Something else"}); !isErr || !strings.HasPrefix(text, "error: device_busy") {
@@ -306,12 +306,12 @@ func TestAgentTaskUnavailable(t *testing.T) {
 		t.Fatalf("without a runner:\n%s", text)
 	}
 	// Ask Automan turned off.
-	h.agent(t, "x", Config{}, false)
+	h.agent(t, "x", Config{Service: llm.Anthropic}, false)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "turned Ask Automan off") {
 		t.Fatalf("Ask Automan off:\n%s", text)
 	}
 	// No key.
-	h.agent(t, "x", Config{}, true)
+	h.agent(t, "x", Config{Service: llm.Anthropic}, true)
 	delete(h.keys, llm.Anthropic)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "no API key") {
 		t.Fatalf("no key:\n%s", text)
@@ -322,7 +322,7 @@ func TestAgentTaskUnavailable(t *testing.T) {
 		t.Fatalf("no model:\n%s", text)
 	}
 	// No such phone.
-	h.agent(t, "x", Config{}, true)
+	h.agent(t, "x", Config{Service: llm.Anthropic}, true)
 	h.keys[llm.Anthropic] = testKey
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {
 		t.Fatalf("no such phone:\n%s", text)
@@ -392,7 +392,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 			return message("tool_use", 100, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Checked the orders."}))
 		},
 	}
-	a = h.agent(t, "claude-code", Config{}, true)
+	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	// The first turn waits for the task's id.
 	release := make(chan struct{})
 	first := h.api.turns[0]
@@ -454,7 +454,7 @@ func TestAgentSeesQuotedMessages(t *testing.T) {
 		finish("t2", "Low Power Mode is on."),
 		finish("t3", "Wi-Fi is on now."),
 	}
-	a := h.agent(t, "claude-code", Config{}, true)
+	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Check the battery"})
 	id := taskID(t, text)
 	a.waitEnd(t, id)
@@ -496,7 +496,7 @@ func TestAgentCannotContinueAStoppedTask(t *testing.T) {
 			return nil
 		},
 	}
-	a := h.agent(t, "claude-code", Config{}, true)
+	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
 	id := taskID(t, text)
 	<-asked

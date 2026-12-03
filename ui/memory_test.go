@@ -112,7 +112,7 @@ func TestMemorySettings(t *testing.T) {
 
 	// Turned off, tasks leave the notes out.
 	clickSeen(t, tt, "Use memory")
-	if !ta.settings.PilotNoMemory || !ta.settings.PilotConfig().NoMemory {
+	if !ta.settings.PilotNoMemory || !ta.pilotConfig().NoMemory {
 		t.Error("Use memory off does not reach the tasks")
 	}
 }

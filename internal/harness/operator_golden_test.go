@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"github.com/zero-agentic/automan/internal/llm"
+
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -28,17 +30,17 @@ import (
 func TestRecordedOperator(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		recordOperator(t, "default", func(h *harness) error {
-			return h.r.Start(Config{}, "pixel", "Open Calculator")
+			return h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Open Calculator")
 		})
 	})
 	t.Run("no-memory", func(t *testing.T) {
 		recordOperator(t, "no-memory", func(h *harness) error {
-			return h.r.Start(Config{NoMemory: true}, "pixel", "Open Calculator")
+			return h.r.Start(Config{Service: llm.Anthropic, NoMemory: true}, "pixel", "Open Calculator")
 		})
 	})
 	t.Run("scheduled", func(t *testing.T) {
 		recordOperator(t, "scheduled", func(h *harness) error {
-			return h.r.StartScheduled(Config{}, "pixel", "Check the weather",
+			return h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the weather",
 				Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC})
 		})
 	})
@@ -51,7 +53,11 @@ func TestRecordedOrchestrator(t *testing.T) {
 	if !ok {
 		t.Fatal("no built-in orchestrator")
 	}
-	system := systemPrompt(def, def.apply(Config{}.Normalize()), false, skillsSection(SkillSet{}), nil)
+	cfg, err := def.apply(Config{Service: llm.Anthropic}.Normalize(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	system := systemPrompt(def, cfg, false, skillsSection(SkillSet{}), nil)
 	var tools []map[string]json.RawMessage
 	for _, spec := range def.orchestratorTools() {
 		schema, err := json.Marshal(spec.Schema)

@@ -38,6 +38,19 @@ type Model struct {
 	// path ends before /v1/messages); for an OpenAI-compatible API, the
 	// address that /chat/completions or /responses is added to.
 	BaseURL string
+	// Responses starts a conversation with an OpenAI-compatible API on
+	// the Responses API instead of Chat Completions: a provider the
+	// person added said its API is OpenAI Responses.
+	Responses bool
+	// Price is what the person said the model costs; nil is Automan's
+	// own prices, if it knows them.
+	Price *Price
+}
+
+// Price is what a model costs, in US dollars a million tokens.
+type Price struct {
+	Input  float64 `json:"input"`
+	Output float64 `json:"output"`
 }
 
 // Normalize fills in the defaults.
@@ -48,7 +61,6 @@ func (m Model) Normalize() Model {
 	if m.Service == "" {
 		m.Service = Anthropic
 	}
-	m.Provider = Anthropic
 	if s, ok := lookup(m.Service); ok {
 		m.Provider = s.API
 		if m.BaseURL == "" {
@@ -57,6 +69,9 @@ func (m Model) Normalize() Model {
 		if m.Name == "" && len(s.Models) > 0 {
 			m.Name = s.Models[0].ID
 		}
+	} else if m.Provider != OpenAI {
+		// A provider the person added speaks the API it was given.
+		m.Provider = Anthropic
 	}
 	if m.Name == "" && m.Provider == Anthropic {
 		m.Name = DefaultModel
@@ -68,10 +83,11 @@ func (m Model) Normalize() Model {
 func (m Model) KeyName() string { return KeyName(m.Service) }
 
 // KeyOptional reports whether the service may be used without a key: a
-// server on the person's own computer.
+// server on the person's own computer, or a provider the person added
+// (one Services does not list), whose address may need none.
 func (m Model) KeyOptional() bool {
 	s, ok := lookup(m.Service)
-	return ok && s.KeyOptional
+	return !ok || s.KeyOptional
 }
 
 // Priced reports whether Automan knows the model's prices.

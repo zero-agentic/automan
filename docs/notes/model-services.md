@@ -1,6 +1,6 @@
 # Model services: the presets Ask Automan offers
 
-Settings › Agents › Ask Automan on the computer, and Automan's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/llm/services.go`, the only copy. `go generate ./internal/llm` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
+Settings › Providers on the computer ([builtin-agent.md](builtin-agent.md#models)), and Automan's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/llm/services.go`, the only copy. `go generate ./internal/llm` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
 
 Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14). Automan speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
 
@@ -19,7 +19,7 @@ Everything below was checked against the service's own documentation on 2026-11-
 - `key_optional`, `local`: Ollama and LM Studio run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
 - `priced_models`: the models whose prices Automan knows on that service (`internal/llm/price.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens.
 
-No service chosen is Anthropic (`llm.Model.Normalize`, and the phone apps' `TaskSettings`); so is one the version running does not offer, a service a later version added or this one dropped. The core's `start` and `check` take the service's `id`, not its API.
+On the phones, no service chosen is Anthropic (the core's `start`, and the phone apps' `TaskSettings`). On the computer a service `llm` does not list is a provider the person added (`custom-<hex>`): it speaks the API its `Provider` says (`llm.Model.Normalize` keeps it), and its key is optional. With neither service nor model, the computer has no model (`harness.Config.NoModel`). The core's `start` and `check` take the service's `id`, not its API.
 
 ## The services
 

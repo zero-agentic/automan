@@ -296,7 +296,12 @@ func (r StartRequest) extra() harness.Extra {
 
 // Config is the task's harness.Config.
 func (r StartRequest) Config() harness.Config {
-	return harness.Config{Service: r.Service, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
+	// The phone's settings name no service for Anthropic.
+	svc := r.Service
+	if svc == "" {
+		svc = llm.Anthropic
+	}
+	return harness.Config{Service: svc, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
 		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory}
 }
 

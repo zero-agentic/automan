@@ -1554,7 +1554,7 @@
       }
     }
   },
-  "askNoKey": "No API key is saved. Add one in Settings › Agents.",
+  "askNoKey": "No API key is saved. Add one in Settings › Providers.",
   "@askNoKey": {
     "description": "Why Ask Automan could not start a task."
   },
@@ -1624,7 +1624,7 @@
   "@askSetup": {
     "description": "Ask Automan before it is set up, under askTitle and above a link to Settings › Agents (askSetupKey or askSetupModel)."
   },
-  "askSetupKey": "Add an API key in Settings › Agents",
+  "askSetupKey": "Add an API key in Settings › Providers",
   "@askSetupKey": {
     "description": "Ask Automan with no API key saved: the link to its settings."
   },
@@ -9640,14 +9640,6 @@
   "@settingsAskCheck": {
     "description": "Settings › Agents › Ask Automan: the title of the row that checks the model."
   },
-  "settingsAskCheckAgain": "Check Again",
-  "@settingsAskCheckAgain": {
-    "description": "Settings › Agents › Ask Automan: the button that checks the model again after a check."
-  },
-  "settingsAskCheckDesc": "Tests that the model answers and uses tools. Runs after each change.",
-  "@settingsAskCheckDesc": {
-    "description": "Settings › Agents › Ask Automan: under Check."
-  },
   "settingsAskCheckDetail": "The service said: {detail}",
   "@settingsAskCheckDetail": {
     "description": "Settings › Agents › Ask Automan: under a failed check, the service's own words, in its language.",
@@ -9657,10 +9649,6 @@
         "example": "HTTP 401 · invalid x-api-key"
       }
     }
-  },
-  "settingsAskCheckLabel": "Check the model now",
-  "@settingsAskCheckLabel": {
-    "description": "Settings › Agents › Ask Automan: what screen readers say for the Check and Check Again button."
   },
   "settingsAskCheckNow": "Check",
   "@settingsAskCheckNow": {
@@ -9675,10 +9663,6 @@
         "example": "1.4"
       }
     }
-  },
-  "settingsAskChecking": "Checking…",
-  "@settingsAskChecking": {
-    "description": "Settings › Agents › Ask Automan: while the check runs."
   },
   "settingsAskCost": "Cost per task",
   "@settingsAskCost": {
@@ -9703,14 +9687,6 @@
   "settingsAskKeyAdd": "Add",
   "@settingsAskKeyAdd": {
     "description": "Settings › Agents › Ask Automan: the button that opens the field for an API key."
-  },
-  "settingsAskKeyAddLabel": "Add an API key",
-  "@settingsAskKeyAddLabel": {
-    "description": "Settings › Agents › Ask Automan: the accessible name of settingsAskKeyAdd."
-  },
-  "settingsAskKeyChange": "Change the API key",
-  "@settingsAskKeyChange": {
-    "description": "Settings › Agents › Ask Automan: the accessible name of the Change button (settingsChange) of the API key."
   },
   "settingsAskKeyErrRemove": "Couldn't remove the key: {detail}",
   "@settingsAskKeyErrRemove": {
@@ -9744,16 +9720,6 @@
   "@settingsAskKeyKeepWindows": {
     "description": "Settings › Agents › Ask Automan, on Windows: the line under settingsAskKey."
   },
-  "settingsAskKeyOptional": "Only if the server requires one. {keep}",
-  "@settingsAskKeyOptional": {
-    "description": "Settings › Agents › Ask Automan: under API key, for a server on the person's own computer, which needs no key by default; keep says where a key stays (settingsAskKeyKeepMac and the others).",
-    "placeholders": {
-      "keep": {
-        "type": "String",
-        "example": "It stays in the macOS Keychain."
-      }
-    }
-  },
   "settingsAskKeyPlaceholder": "Paste the API key",
   "@settingsAskKeyPlaceholder": {
     "description": "Settings › Agents › Ask Automan: the hint in the empty API key field."
@@ -9761,10 +9727,6 @@
   "settingsAskKeyRemove": "Remove",
   "@settingsAskKeyRemove": {
     "description": "Settings › Agents › Ask Automan: the red button that removes the saved API key."
-  },
-  "settingsAskKeyRemoveLabel": "Remove the API key",
-  "@settingsAskKeyRemoveLabel": {
-    "description": "Settings › Agents › Ask Automan: the accessible name of settingsAskKeyRemove."
   },
   "settingsAskKeyRemovedToast": "API key removed",
   "@settingsAskKeyRemovedToast": {
@@ -9785,38 +9747,6 @@
   "settingsAskModel": "Model",
   "@settingsAskModel": {
     "description": "Settings › Agents › Ask Automan: the title of the model setting."
-  },
-  "settingsAskModelChange": "Change the model",
-  "@settingsAskModelChange": {
-    "description": "Settings › Agents › Ask Automan: the accessible name of the Change button (settingsChange) of the model."
-  },
-  "settingsAskModelClaude": "Opus is the most capable; Sonnet and Haiku cost less.",
-  "@settingsAskModelClaude": {
-    "description": "Settings › Agents › Ask Automan with Anthropic's own API: the line under settingsAskModel, above a menu of Claude models."
-  },
-  "settingsAskModelDesc": "As the service names it. Must read images and use tools.",
-  "@settingsAskModelDesc": {
-    "description": "Settings › Agents › Ask Automan with another service: the line under settingsAskModel."
-  },
-  "settingsAskModelLocal": "A model the server runs. Must read images and use tools.",
-  "@settingsAskModelLocal": {
-    "description": "Settings › Agents › Ask Automan: under Model, for a server on the person's own computer, such as Ollama."
-  },
-  "settingsAskModelNone": "None",
-  "@settingsAskModelNone": {
-    "description": "Settings › Agents › Ask Automan: no model is chosen."
-  },
-  "settingsAskModelOther": "Other…",
-  "@settingsAskModelOther": {
-    "description": "Settings › Agents › Ask Automan, the Model menu: the entry that lets the person type another model's name."
-  },
-  "settingsAskModelPlaceholder": "Model name",
-  "@settingsAskModelPlaceholder": {
-    "description": "Settings › Agents › Ask Automan: the hint in the empty model field."
-  },
-  "settingsAskModelSuggested": "Models that read images and use tools. Choose Other… for another.",
-  "@settingsAskModelSuggested": {
-    "description": "Settings › Agents › Ask Automan: under Model, for a service whose models Automan suggests."
   },
   "settingsAskOn": "Show Ask Automan",
   "@settingsAskOn": {
@@ -9841,10 +9771,6 @@
   "settingsAskServiceAnthropic": "Anthropic-compatible API",
   "@settingsAskServiceAnthropic": {
     "description": "Settings › Agents › Ask Automan: a choice of service: Anthropic's Messages API, or a service that speaks it."
-  },
-  "settingsAskServiceDesc": "Each service keeps its own key, model and address.",
-  "@settingsAskServiceDesc": {
-    "description": "Settings › Agents › Ask Automan: under Service, what the choice is."
   },
   "settingsAskServiceOpenAI": "OpenAI-compatible API",
   "@settingsAskServiceOpenAI": {
@@ -9883,30 +9809,6 @@
   "settingsAskURL": "API address",
   "@settingsAskURL": {
     "description": "Settings › Agents › Ask Automan: the title of the address of the service's API."
-  },
-  "settingsAskURLChange": "Change the API address",
-  "@settingsAskURLChange": {
-    "description": "Settings › Agents › Ask Automan: the accessible name of the Change button (settingsChange) of the API address."
-  },
-  "settingsAskURLDefault": "Default",
-  "@settingsAskURLDefault": {
-    "description": "Settings › Agents › Ask Automan: the API address is the service's own; also the hint in the empty address field."
-  },
-  "settingsAskURLDescAnthropic": "Anthropic's API by default, or a compatible service's address.",
-  "@settingsAskURLDescAnthropic": {
-    "description": "Settings › Agents › Ask Automan with the Anthropic-compatible service: the line under settingsAskURL."
-  },
-  "settingsAskURLDescLocal": "This computer by default. Change it for another computer or port.",
-  "@settingsAskURLDescLocal": {
-    "description": "Settings › Agents › Ask Automan: under API address, for a server on the person's own computer, such as Ollama."
-  },
-  "settingsAskURLDescOpenAI": "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default.",
-  "@settingsAskURLDescOpenAI": {
-    "description": "Settings › Agents › Ask Automan with the OpenAI-compatible service: the line under settingsAskURL."
-  },
-  "settingsAskURLDescService": "The service's own address by default. Change it only to go through a proxy.",
-  "@settingsAskURLDescService": {
-    "description": "Settings › Agents › Ask Automan: under API address, for a service Automan knows."
   },
   "settingsAskURLErr": "Enter an address that starts with https:// or http://.",
   "@settingsAskURLErr": {
@@ -14865,5 +14767,495 @@
         "example": "“Dinely.ipa”"
       }
     }
+  },
+  "settingsSectionProviders": "Providers",
+  "@settingsSectionProviders": {
+    "description": "Settings section: the model providers Ask Automan and agent definitions use."
+  },
+  "providersEnabledCount": "{on} of {total} on",
+  "@providersEnabledCount": {
+    "description": "Under the providers list's title: how many providers are on.",
+    "placeholders": {
+      "on": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "providersSearch": "Search providers or models",
+  "@providersSearch": {
+    "description": "Placeholder of the providers list's search field."
+  },
+  "providersSectionOn": "On",
+  "@providersSectionOn": {
+    "description": "Heading of the providers that are on, in the providers list."
+  },
+  "providersSectionOff": "Off",
+  "@providersSectionOff": {
+    "description": "Heading of the providers that are off, in the providers list."
+  },
+  "providersNoMatch": "No matching providers",
+  "@providersNoMatch": {
+    "description": "The providers list when the search finds nothing."
+  },
+  "providersAdd": "Add Provider",
+  "@providersAdd": {
+    "description": "Button and dialog title: add a provider at an address the person types."
+  },
+  "providersTagLocal": "Local",
+  "@providersTagLocal": {
+    "description": "Tag of a provider that runs on this computer (Ollama, LM Studio)."
+  },
+  "providersTagCustom": "Custom",
+  "@providersTagCustom": {
+    "description": "Tag of a provider the person added."
+  },
+  "providersModelCount": "{on} of {total} models on",
+  "@providersModelCount": {
+    "description": "Line under a provider in the list: how many of its models are on.",
+    "placeholders": {
+      "on": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "providersNoModels": "No models",
+  "@providersNoModels": {
+    "description": "Line under a provider in the list that has no models."
+  },
+  "providersInUse": "In use",
+  "@providersInUse": {
+    "description": "Badge of the model Ask Automan uses."
+  },
+  "providersInUseLine": "In use · {model}",
+  "@providersInUseLine": {
+    "description": "Line under a provider in the list whose model Ask Automan uses.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersStateNotSet": "Not set up",
+  "@providersStateNotSet": {
+    "description": "State of a provider without a key that is off."
+  },
+  "providersStateOff": "Off",
+  "@providersStateOff": {
+    "description": "State of a provider that is off."
+  },
+  "providersStateNoKey": "Needs a key",
+  "@providersStateNoKey": {
+    "description": "State of a provider that is on but has no API key."
+  },
+  "providersStateChecking": "Checking",
+  "@providersStateChecking": {
+    "description": "State of a provider being checked."
+  },
+  "providersStateFailed": "Check failed",
+  "@providersStateFailed": {
+    "description": "State of a provider whose last check failed."
+  },
+  "providersStateNoModel": "No model on",
+  "@providersStateNoModel": {
+    "description": "State of a provider that is on with none of its models on."
+  },
+  "providersStateReady": "Ready",
+  "@providersStateReady": {
+    "description": "State of a provider that works."
+  },
+  "providersCheckModel": "Choose a model to check",
+  "@providersCheckModel": {
+    "description": "Label and search placeholder of the menu that checks one model of a provider."
+  },
+  "providersCheckOK": "{model} answered and used a tool in {seconds} s",
+  "@providersCheckOK": {
+    "description": "A provider's check passed.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      },
+      "seconds": {
+        "type": "String",
+        "example": "1.2"
+      }
+    }
+  },
+  "providersChecking": "Checking {model}…",
+  "@providersChecking": {
+    "description": "A provider's check is running.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersSeconds": "{seconds} s",
+  "@providersSeconds": {
+    "description": "A model's check passed, beside its name: how long it took.",
+    "placeholders": {
+      "seconds": {
+        "type": "String",
+        "example": "1.2"
+      }
+    }
+  },
+  "providersMore": "More Actions",
+  "@providersMore": {
+    "description": "Accessible name of the ⋯ button of a provider the person added."
+  },
+  "providersRename": "Rename…",
+  "@providersRename": {
+    "description": "Menu item: rename a provider the person added."
+  },
+  "providersRenameTitle": "Rename {name}",
+  "@providersRenameTitle": {
+    "description": "Title of the dialog that renames a provider.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersRemove": "Remove Provider…",
+  "@providersRemove": {
+    "description": "Menu item: remove a provider the person added."
+  },
+  "providersRemoveConfirm": "Remove {name}? Its key and models are deleted.",
+  "@providersRemoveConfirm": {
+    "description": "Confirmation before removing a provider the person added.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersRemoved": "Removed {name}",
+  "@providersRemoved": {
+    "description": "Toast after a provider was removed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersOffInUse": "Ask Automan uses a model of {name}. Turn it off anyway?",
+  "@providersOffInUse": {
+    "description": "Confirmation before turning off the provider of the model Ask Automan uses.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersTurnOff": "Turn Off",
+  "@providersTurnOff": {
+    "description": "Button that confirms turning off a provider or a model in use."
+  },
+  "providersTurnedOff": "{name} is off",
+  "@providersTurnedOff": {
+    "description": "Toast after a provider was turned off.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersKeyFirst": "Add an API key first",
+  "@providersKeyFirst": {
+    "description": "Toast when turning on a provider that needs a key and has none."
+  },
+  "providersKeyRemoveConfirm": "Remove the key? {name} turns off.",
+  "@providersKeyRemoveConfirm": {
+    "description": "Confirmation before removing a provider's API key.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersKeySavedOn": "Key saved. {name} is on.",
+  "@providersKeySavedOn": {
+    "description": "Toast after the first key of a provider was saved, which turned it on.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersShowKey": "Show the Key",
+  "@providersShowKey": {
+    "description": "Accessible name of the eye button that shows the API key being typed."
+  },
+  "providersHideKey": "Hide the Key",
+  "@providersHideKey": {
+    "description": "Accessible name of the eye button that hides the API key being typed."
+  },
+  "providersKeyOptionalLabel": "API key (optional)",
+  "@providersKeyOptionalLabel": {
+    "description": "Label of the API key field in Add Provider."
+  },
+  "providersURLRestore": "Restore Default",
+  "@providersURLRestore": {
+    "description": "Button: give a provider its own address again."
+  },
+  "providersURLDefault": "Default: {url}",
+  "@providersURLDefault": {
+    "description": "Under a provider's address the person changed: the default one.",
+    "placeholders": {
+      "url": {
+        "type": "String",
+        "example": "https://api.deepseek.com"
+      }
+    }
+  },
+  "providersURLSaved": "API address saved",
+  "@providersURLSaved": {
+    "description": "Toast after a provider's address was saved."
+  },
+  "providersAPIType": "API type",
+  "@providersAPIType": {
+    "description": "Label: which API a provider the person added speaks."
+  },
+  "providersConnection": "Connection",
+  "@providersConnection": {
+    "description": "Title of the card with the address and API type of a provider the person added."
+  },
+  "providersAPIChanged": "API type changed to {api}",
+  "@providersAPIChanged": {
+    "description": "Toast after the API type of a provider was changed.",
+    "placeholders": {
+      "api": {
+        "type": "String",
+        "example": "OpenAI Responses"
+      }
+    }
+  },
+  "providersModels": "Models",
+  "@providersModels": {
+    "description": "Title of a provider's models card."
+  },
+  "providersFetch": "Fetch List",
+  "@providersFetch": {
+    "description": "Button: ask the provider which models it offers."
+  },
+  "providersFetching": "Fetching…",
+  "@providersFetching": {
+    "description": "While the provider's models are being fetched."
+  },
+  "providersFetched": "{count, plural, =0 {The list is up to date} one {Added # model} other {Added # models}}",
+  "@providersFetched": {
+    "description": "Toast after fetching a provider's models: how many were new (they start off).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "providersFetchFailed": "Couldn't fetch the list: {detail}",
+  "@providersFetchFailed": {
+    "description": "Fetching a provider's models failed.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "401 Unauthorized"
+      }
+    }
+  },
+  "providersAddModel": "Add Model",
+  "@providersAddModel": {
+    "description": "Button: type in a model of a provider by its ID."
+  },
+  "providersModelID": "Model ID",
+  "@providersModelID": {
+    "description": "Placeholder of the field that adds a model by its ID."
+  },
+  "providersModelExists": "{model} is already listed",
+  "@providersModelExists": {
+    "description": "Toast when the model typed in is already in the list.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersModelAdded": "Added {model}",
+  "@providersModelAdded": {
+    "description": "Toast after a model was added by hand.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersModelHand": "Added by hand",
+  "@providersModelHand": {
+    "description": "Tag of a model the person typed in."
+  },
+  "providersModelRemove": "Remove {model}",
+  "@providersModelRemove": {
+    "description": "Accessible name of the button that removes a model added by hand.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersModelRemoved": "Removed {model}",
+  "@providersModelRemoved": {
+    "description": "Toast after a model was removed.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersModelSettings": "Model Settings",
+  "@providersModelSettings": {
+    "description": "Accessible name of a model's gear button, which shows its prices."
+  },
+  "providersModelFilter": "Search {count} models",
+  "@providersModelFilter": {
+    "description": "Placeholder of the search field of a provider's models.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "providersNoModelsYet": "No models yet",
+  "@providersNoModelsYet": {
+    "description": "A provider's models card without models."
+  },
+  "providersNoMatchModels": "No matching models",
+  "@providersNoMatchModels": {
+    "description": "A model search finds nothing."
+  },
+  "providersPriceIn": "Input price",
+  "@providersPriceIn": {
+    "description": "Field: what a model costs for input, in US dollars per million tokens."
+  },
+  "providersPriceOut": "Output price",
+  "@providersPriceOut": {
+    "description": "Field: what a model costs for output, in US dollars per million tokens."
+  },
+  "providersPriceUnit": "US$ / 1M tokens",
+  "@providersPriceUnit": {
+    "description": "Unit beside a model's price fields."
+  },
+  "providersPriceUnknown": "Price unknown",
+  "@providersPriceUnknown": {
+    "description": "A model whose prices Automan does not know."
+  },
+  "providersPriceLine": "{input} / {output} per 1M tokens",
+  "@providersPriceLine": {
+    "description": "A model's input and output prices.",
+    "placeholders": {
+      "input": {
+        "type": "String",
+        "example": "US$2"
+      },
+      "output": {
+        "type": "String",
+        "example": "US$10"
+      }
+    }
+  },
+  "providersPriceReset": "Restore Defaults",
+  "@providersPriceReset": {
+    "description": "Button: forget the prices the person gave a model."
+  },
+  "providersPriceBad": "Enter a number",
+  "@providersPriceBad": {
+    "description": "A model's price field holds something that is not a number."
+  },
+  "providersModelOffInUse": "Ask Automan uses this model. Turn it off anyway?",
+  "@providersModelOffInUse": {
+    "description": "Confirmation before turning off the model Ask Automan uses."
+  },
+  "providersName": "Name",
+  "@providersName": {
+    "description": "Label of a provider's name field."
+  },
+  "providersNamePlaceholder": "My Gateway",
+  "@providersNamePlaceholder": {
+    "description": "Placeholder of a provider's name field."
+  },
+  "providersAdded": "Added {name}",
+  "@providersAdded": {
+    "description": "Toast after a provider was added.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "DeepSeek"
+      }
+    }
+  },
+  "providersPickModel": "Choose a model",
+  "@providersPickModel": {
+    "description": "The model picker of Ask Automan before a model is chosen."
+  },
+  "providersNoUsable": "No models available",
+  "@providersNoUsable": {
+    "description": "The model picker when no provider is on with a model on."
+  },
+  "providersNoUsableDesc": "Add a key and turn on a model in Providers.",
+  "@providersNoUsableDesc": {
+    "description": "Under the model picker when no model can be picked."
+  },
+  "providersPickOff": "This model is off. Choose another.",
+  "@providersPickOff": {
+    "description": "Under the model picker when the chosen model or its provider was turned off."
+  },
+  "providersPickNeeded": "Choose a model to use Ask Automan.",
+  "@providersPickNeeded": {
+    "description": "Under the model picker before a model is chosen."
+  },
+  "providersManage": "Manage Providers…",
+  "@providersManage": {
+    "description": "Last item of the model picker: opens Settings › Providers."
+  },
+  "providersSearchModels": "Search models",
+  "@providersSearchModels": {
+    "description": "Placeholder of the model picker's search field."
+  },
+  "providersSwitched": "Switched to {model}",
+  "@providersSwitched": {
+    "description": "Toast after another model was chosen for Ask Automan.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
+  },
+  "providersKeyOptionalDesc": "Only if the server requires one.",
+  "@providersKeyOptionalDesc": {
+    "description": "Beside the API key of a local provider or one the person added."
   }
 }

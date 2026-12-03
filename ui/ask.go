@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -55,18 +54,9 @@ type askState struct {
 	// key ended, so that its note has the keychain asked once.
 	rechecked time.Time
 
-	// Settings › Agents › Ask Automan.
-	editing string // the editor open: "key", "model" or "url"
-	value   string // what is typed in it
-	verr    string // why it was not saved
-	busy    bool   // the key is on its way to the keychain
-	scroll  bool   // bring the settings into view, from the box's setup link
-
-	// The check of the model (PilotChecker): the last result, the model
-	// it was of (checkSig), and the model being checked, "" when none.
-	check    *llm.CheckResult
-	checkFor string
-	checkRun string
+	// scroll brings Ask Automan's settings into view, from the box's setup
+	// link.
+	scroll bool
 
 	// usage is what the model used in the last 30 days (PilotUsage), read
 	// off the main thread at usageAt.
@@ -83,34 +73,26 @@ type askQuoted struct {
 	quotes       []string
 }
 
-// The editors of Ask Automan's settings.
-const (
-	askEditKey   = "key"
-	askEditModel = "model"
-	askEditURL   = "url"
-)
-
-// modelName is a model as the person reads it: the name its service
+// modelName is a model as the person reads it: the name its provider
 // gives it, or its ID.
-func modelName(cfg harness.Config) string {
-	if svc, ok := llm.ServiceByID(cfg.Service); ok {
-		for _, m := range svc.Models {
-			if m.ID == cfg.Model {
-				return m.Label()
-			}
+func (a *app) modelName(service, model string) string {
+	if i := a.prov.find(service); i >= 0 {
+		if m, ok := a.prov.list[i].Model(model); ok {
+			return m.Label()
 		}
 	}
-	return cfg.Model
+	return model
 }
 
-// modelLine is the model of the box: its name, and its service's unless
-// the service is Anthropic's or one the person typed.
-func modelLine(cfg harness.Config) string {
-	svc, ok := llm.ServiceByID(cfg.Service)
-	if !ok || svc.Custom || svc.ID == llm.Anthropic || cfg.Model == "" {
-		return modelName(cfg)
+// modelLine is the model of the box: its name, and its provider's unless
+// that is Anthropic.
+func (a *app) modelLine(cfg harness.Config) string {
+	name := a.modelName(cfg.Service, cfg.Model)
+	i := a.prov.find(cfg.Service)
+	if i < 0 || cfg.Service == llm.Anthropic {
+		return name
 	}
-	return modelName(cfg) + " · " + serviceLabel(svc)
+	return name + " · " + provName(a.prov.list[i])
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
@@ -161,16 +143,18 @@ func (a *app) forgetKey(name string) {
 	}
 }
 
-// askReady reports whether Ask Automan can start a task: a key is saved,
-// unless the service needs none, and a model chosen. known is false while
-// the keychain has not answered.
+// askReady reports whether Ask Automan can start a task: a model is
+// picked and on, and its provider has the key it needs. known is false
+// while the keychain has not answered.
 func (a *app) askReady() (ready, known bool) {
-	cfg := a.settings.PilotConfig()
-	if cfg.KeyOptional() {
-		return cfg.Model != "", true
+	cfg := a.pilotConfig()
+	if cfg.NoModel() {
+		return false, true
 	}
-	has, known := a.askKey(cfg.KeyName())
-	return has && cfg.Model != "", known
+	if cfg.KeyOptional() {
+		return true, true
+	}
+	return a.askKey(cfg.KeyName())
 }
 
 // openAskSettings shows Ask Automan's part of Settings › Agents.
@@ -233,7 +217,7 @@ func (a *app) askBox(c *mg.Context) {
 		if a.sel == allPhones || a.device(a.sel) == nil {
 			a.askPicker(c, id)
 		}
-		cfg := a.settings.PilotConfig()
+		cfg := a.pilotConfig()
 		area := mg.TextArea(c.Key(fmt.Sprintf("ask-%d", st.gen)), &st.draft).Label(locales.AskField()).
 			Placeholder(locales.AskPlaceholder(d.Info.Name)).Lines(2, 6)
 		why := ""
@@ -254,7 +238,7 @@ func (a *app) askBox(c *mg.Context) {
 		// ("Up to 10,000,000 tokens a task" down the side of the box).
 		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Justify(mg.End).Wrap().Children(func() {
 			mg.Column(c).Grow(1).Basis(askInfoWidth).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, modelLine(cfg)).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine()
+				mg.Text(c, a.modelLine(cfg)).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine()
 				mg.Text(c, locales.AskTaskLimit(limitText(cfg))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
 				if today, ok := a.usageToday(); ok {
 					mg.Text(c, locales.AskToday(today)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
@@ -322,7 +306,7 @@ func (a *app) askStart(id string, screen bool) {
 	if screen && strings.TrimSpace(task) == "" {
 		task = locales.AskScreenDefault()
 	}
-	err := a.opt.Pilot.StartWith(a.settings.PilotConfig(), id, task, harness.Extra{Screen: screen})
+	err := a.opt.Pilot.StartWith(a.pilotConfig(), id, task, harness.Extra{Screen: screen})
 	var noSkill *harness.NoSkillError
 	switch {
 	case err == nil:
@@ -691,19 +675,23 @@ func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
 	return t
 }
 
-// askSetup is the box while Ask Automan lacks a key or a model.
+// askSetup is the box while Ask Automan lacks a model or a key.
 func (a *app) askSetup(c *mg.Context) {
 	p := pal(c)
-	cfg := a.settings.PilotConfig()
-	link := locales.AskSetupKey()
-	if has, _ := a.askKey(cfg.KeyName()); (has || cfg.KeyOptional()) && cfg.Model == "" {
-		link = locales.AskSetupModel()
+	cfg := a.pilotConfig()
+	link := locales.AskSetupModel()
+	if !cfg.NoModel() {
+		link = locales.AskSetupKey()
 	}
 	mg.Column(c).Gap(sp1).Children(func() {
 		mg.Text(c, locales.AskTitle()).FontSize(fsHeadline).FontWeight(fwSemibold)
 		mg.Text(c, locales.AskSetup()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
 		if linkButton(c, link).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
-			a.openAskSettings()
+			if cfg.NoModel() {
+				a.openAskSettings()
+			} else {
+				a.openProvider(cfg.Service)
+			}
 		}
 	})
 }
@@ -778,16 +766,14 @@ func DescribePilot(s harness.Status) string {
 }
 
 // askSettings is Ask Automan's part of Settings › Agents: whether the box
-// shows, the service, its API key, model and address, the check, the
-// limits, and what the model used.
+// shows, its model, agent and limits, and what the model used.
 func (a *app) askSettings(c *mg.Context) {
 	if a.opt.Pilot == nil {
 		return
 	}
 	st := &a.ask
 	s := &a.settings
-	cfg := s.PilotConfig()
-	svc, _ := llm.ServiceByID(cfg.Service)
+	cfg := a.pilotConfig()
 	col := mg.Column(c.Key("ask-settings")).Gap(10).Label(locales.AskTitle())
 	if st.scroll {
 		st.scroll = false
@@ -797,30 +783,7 @@ func (a *app) askSettings(c *mg.Context) {
 		settingsHeading(c, locales.AskTitle(), locales.SettingsAskIntro())
 		group(c).Children(func() {
 			a.toggleRow(c, "ask-on", locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, &s.AskAutoman)
-			settingRow(c, locales.SettingsAskService(), locales.SettingsAskServiceDesc(), false, func() {
-				list := llm.Services()
-				labels := make([]string, len(list))
-				cur := ""
-				for i, l := range list {
-					labels[i] = serviceLabel(l)
-					if l.ID == svc.ID {
-						cur = labels[i]
-					}
-				}
-				if mg.Select(c.Key("ask-service"), &cur, labels).Label(locales.SettingsAskService()).Changed() {
-					for i, l := range labels {
-						if l == cur && list[i].ID != svc.ID {
-							s.PilotService = list[i].ID
-							st.editing, st.value, st.verr = "", "", ""
-							a.changed()
-						}
-					}
-				}
-			})
-			a.askKeyRow(c, cfg, svc)
-			a.askModelRow(c, cfg, svc)
-			a.askURLRow(c, cfg, svc)
-			a.askCheckRow(c, cfg)
+			a.pilotModelRow(c)
 			a.askAgentRow(c)
 			a.askLimitRows(c, cfg)
 		})
@@ -872,54 +835,6 @@ func (a *app) agentNames() (names []string, builtin string, own bool) {
 	return names, builtin, own
 }
 
-func (a *app) askKeyRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
-	p := pal(c)
-	st := &a.ask
-	store := a.secrets()
-	if !secret.Supported(store) {
-		settingRow(c, locales.SettingsAskKey(), locales.SettingsAskKeyUnsupported(), false, nil)
-		return
-	}
-	name := cfg.KeyName()
-	desc := keyKeep()
-	if svc.KeyOptional {
-		desc = locales.SettingsAskKeyOptional(desc)
-	}
-	has, known := a.askKey(name)
-	if st.editing == askEditKey {
-		a.askEditor(c, locales.SettingsAskKey(), desc, true, locales.SettingsAskKeyPlaceholder(), func(v string) {
-			a.saveKey(name, v)
-		})
-		return
-	}
-	settingRow(c, locales.SettingsAskKey(), desc, false, func() {
-		if !known {
-			return
-		}
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
-			if has {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(0, sp1, 0, 0).Children(func() {
-					mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink2)
-					mg.Text(c, locales.SettingsAskKeySaved()).FontSize(fsSmall).TextColor(p.ink2)
-				})
-				if button(c, locales.SettingsChange(), btnOpt{small: true}).Label(locales.SettingsAskKeyChange()).Clicked() {
-					st.editing, st.value, st.verr = askEditKey, "", ""
-				}
-				if button(c, locales.SettingsAskKeyRemove(), btnOpt{small: true, kind: btnRed}).Label(locales.SettingsAskKeyRemoveLabel()).Clicked() {
-					a.removeKey(name)
-				}
-				return
-			}
-			if button(c, locales.SettingsAskKeyAdd(), btnOpt{small: true, kind: btnPrimary}).Label(locales.SettingsAskKeyAddLabel()).Clicked() {
-				st.editing, st.value, st.verr = askEditKey, "", ""
-			}
-		})
-	})
-	if st.verr != "" && st.editing == "" {
-		mg.Text(c, st.verr).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp4, sp2, sp4)
-	}
-}
-
 // keyKeep says where the key stays, in the system's words.
 func keyKeep() string {
 	switch runtime.GOOS {
@@ -931,223 +846,9 @@ func keyKeep() string {
 	return locales.SettingsAskKeyKeepOther()
 }
 
-// saveKey saves an API key in the keychain under a name
-// (harness.Config.KeyName), off the main thread, then checks the model with
-// it. The key leaves the client's state at once and is never read back.
-func (a *app) saveKey(name, key string) {
-	st := &a.ask
-	key = strings.TrimSpace(key)
-	st.value, st.verr, st.busy = "", "", true
-	st.gen++
-	store := a.secrets()
-	go func() {
-		err := store.Save(secret.ModelKeyAccount(name), key)
-		a.post(func() {
-			st.busy = false
-			if err != nil {
-				st.verr = locales.SettingsAskKeyErrSave(err.Error())
-				return
-			}
-			st.keys[name], st.editing = true, ""
-			a.toasts = append(a.toasts, locales.SettingsAskKeySavedToast())
-			a.runCheck(a.settings.PilotConfig())
-		})
-	}()
-}
-
-func (a *app) removeKey(name string) {
-	st := &a.ask
-	store := a.secrets()
-	go func() {
-		err := store.Delete(secret.ModelKeyAccount(name))
-		a.post(func() {
-			if err != nil && !errors.Is(err, secret.ErrNotFound) {
-				st.verr = locales.SettingsAskKeyErrRemove(err.Error())
-				return
-			}
-			st.keys[name], st.verr = false, ""
-			st.check, st.checkFor = nil, ""
-			a.toasts = append(a.toasts, locales.SettingsAskKeyRemovedToast())
-		})
-	}()
-}
-
-func (a *app) askModelRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
-	st := &a.ask
-	s := &a.settings
-	set := func(v string) {
-		s.setPilotModel(svc.ID, strings.TrimSpace(v))
-		st.editing = ""
-		a.changed()
-		a.runCheck(s.PilotConfig())
-	}
-	desc := locales.SettingsAskModelDesc()
-	switch {
-	case svc.ID == llm.Anthropic:
-		desc = locales.SettingsAskModelClaude()
-	case len(svc.Models) > 0:
-		desc = locales.SettingsAskModelSuggested()
-	case svc.Local:
-		desc = locales.SettingsAskModelLocal()
-	}
-	if st.editing == askEditModel {
-		a.askEditor(c, locales.SettingsAskModel(), desc, false, locales.SettingsAskModelPlaceholder(), set)
-		return
-	}
-	if len(svc.Models) == 0 {
-		a.askValueRow(c, locales.SettingsAskModel(), desc, nonEmpty(cfg.Model, locales.SettingsAskModelNone()),
-			locales.SettingsAskModelChange(), askEditModel, cfg.Model)
-		return
-	}
-	// A service Automan suggests models of: those, the one typed if it is
-	// another, and Other… to type one.
-	settingRow(c, locales.SettingsAskModel(), desc, false, func() {
-		var labels, ids []string
-		cur := ""
-		for _, m := range svc.Models {
-			labels, ids = append(labels, m.Label()), append(ids, m.ID)
-			if m.ID == cfg.Model {
-				cur = m.Label()
-			}
-		}
-		if cur == "" && cfg.Model != "" {
-			cur = cfg.Model
-			labels, ids = append(labels, cfg.Model), append(ids, cfg.Model)
-		}
-		other := locales.SettingsAskModelOther()
-		labels = append(labels, other)
-		if mg.Select(c.Key("ask-model-"+svc.ID), &cur, labels).Label(locales.SettingsAskModel()).Changed() {
-			if cur == other {
-				st.editing, st.value, st.verr = askEditModel, cfg.Model, ""
-				return
-			}
-			for i, l := range labels[:len(ids)] {
-				if l == cur && ids[i] != cfg.Model {
-					set(ids[i])
-				}
-			}
-		}
-	})
-}
-
-func (a *app) askURLRow(c *mg.Context, cfg harness.Config, svc llm.Service) {
-	st := &a.ask
-	s := &a.settings
-	var desc string
-	switch {
-	case svc.ID == llm.CustomAnthropic:
-		desc = locales.SettingsAskURLDescAnthropic()
-	case svc.ID == llm.CustomOpenAI:
-		desc = locales.SettingsAskURLDescOpenAI()
-	case svc.Local:
-		desc = locales.SettingsAskURLDescLocal()
-	default:
-		desc = locales.SettingsAskURLDescService()
-	}
-	def := nonEmpty(svc.BaseURL, locales.SettingsAskURLDefault())
-	if st.editing == askEditURL {
-		a.askEditor(c, locales.SettingsAskURL(), desc, false, def, func(v string) {
-			v = strings.TrimRight(strings.TrimSpace(v), "/")
-			if v != "" && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "http://") {
-				st.verr = locales.SettingsAskURLErr()
-				return
-			}
-			if v == svc.BaseURL {
-				v = "" // the service's own: follow it
-			}
-			s.setPilotURL(svc.ID, v)
-			st.editing = ""
-			a.changed()
-			a.runCheck(s.PilotConfig())
-		})
-		return
-	}
-	a.askValueRow(c, locales.SettingsAskURL(), desc, nonEmpty(cfg.BaseURL, def),
-		locales.SettingsAskURLChange(), askEditURL, cfg.BaseURL)
-}
-
-// checkSig names the model a check is of.
-func checkSig(cfg harness.Config) string {
-	return cfg.Service + "\n" + cfg.BaseURL + "\n" + cfg.Model
-}
-
 // checkWait bounds a check from Settings: the request, and the keychain
 // before it.
 const checkWait = 90 * time.Second
-
-// runCheck checks the model of cfg off the main thread (PilotChecker),
-// as each key, model or address is saved.
-func (a *app) runCheck(cfg harness.Config) {
-	ck, ok := a.opt.Pilot.(PilotChecker)
-	if !ok {
-		return
-	}
-	st := &a.ask
-	sig := checkSig(cfg)
-	st.checkRun = sig
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
-		defer cancel()
-		r := ck.Check(ctx, cfg)
-		a.post(func() {
-			if st.checkRun != sig {
-				return // another check started since
-			}
-			st.checkRun, st.check, st.checkFor = "", &r, sig
-			if r.Problem == llm.CheckNoKey || r.Problem == llm.CheckBadKey {
-				a.forgetKey(cfg.KeyName())
-			}
-			st.usageAt = time.Time{} // the check used a few tokens
-		})
-	}()
-}
-
-// askCheckRow checks the model now, and says how the last check of it
-// went.
-func (a *app) askCheckRow(c *mg.Context, cfg harness.Config) {
-	if _, ok := a.opt.Pilot.(PilotChecker); !ok {
-		return
-	}
-	p := pal(c)
-	st := &a.ask
-	sig := checkSig(cfg)
-	var res *llm.CheckResult
-	if st.checkFor == sig {
-		res = st.check
-	}
-	settingRow(c, locales.SettingsAskCheck(), locales.SettingsAskCheckDesc(), false, func() {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
-			if st.checkRun == sig {
-				spinner(c)
-				mg.Text(c, locales.SettingsAskChecking()).FontSize(fsSmall).TextColor(p.ink2).Role(mg.RoleStatus)
-				return
-			}
-			label := locales.SettingsAskCheckNow()
-			if res != nil {
-				label = locales.SettingsAskCheckAgain()
-			}
-			if button(c, label, btnOpt{small: true}).Label(locales.SettingsAskCheckLabel()).Clicked() {
-				a.runCheck(cfg)
-			}
-		})
-	})
-	if res == nil || st.checkRun == sig {
-		return
-	}
-	mg.Column(c).Gap(2).Margin(0, sp4, sp2, sp4).Role(mg.RoleStatus).Children(func() {
-		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-			if res.OK {
-				mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.green)
-				mg.Text(c, checkText(*res)).FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
-				return
-			}
-			mg.Text(c, checkText(*res)).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Grow(1).MinWidth(0)
-		})
-		if d := checkDetail(*res); d != "" {
-			mg.Text(c, locales.SettingsAskCheckDetail(d)).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3).Selectable()
-		}
-	})
-}
 
 // checkText says how a check went, in the language shown.
 func checkText(r llm.CheckResult) string {
@@ -1311,7 +1012,7 @@ func (a *app) askUsage(c *mg.Context) {
 						continue
 					}
 					mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-						mg.Text(c, usageWho(r)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+						mg.Text(c, a.usageWho(r)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 						mg.Text(c, locales.SettingsAskUsageRequests(r.Requests)+" · "+amountText(r.Tokens(), r.Cost, r.Unpriced)).
 							FontSize(fsSmall).TextColor(p.ink2).FontFeatures("tnum").Shrink(0)
 					})
@@ -1321,61 +1022,18 @@ func (a *app) askUsage(c *mg.Context) {
 	})
 }
 
-// usageWho is the service and model of a row: "DeepSeek · deepseek-chat".
-func usageWho(r llm.UsageRow) string {
+// usageWho is the provider and model of a row: "DeepSeek · deepseek-flash".
+func (a *app) usageWho(r llm.UsageRow) string {
 	who := r.Host
-	if svc, ok := llm.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
+	if i := a.prov.find(r.Service); i >= 0 {
+		who = provName(a.prov.list[i])
+	} else if svc, ok := llm.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
 	if who == "" {
 		who = r.Service
 	}
-	return who + " · " + modelName(harness.Config{Service: r.Service, Model: r.Model})
-}
-
-// askValueRow is a setting with its value and Change.
-func (a *app) askValueRow(c *mg.Context, title, desc, value, changeLabel, editor, current string) {
-	p := pal(c)
-	st := &a.ask
-	settingRow(c, title, desc, false, func() {
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Shrink(1).MinWidth(0).Children(func() {
-			mg.Text(c, value).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Shrink(1).MinWidth(0).MaxWidth(260)
-			if button(c, locales.SettingsChange(), btnOpt{small: true}).Label(changeLabel).Clicked() {
-				st.editing, st.value, st.verr = editor, current, ""
-			}
-		})
-	})
-}
-
-// askEditor is a setting being edited: a field with Save and Cancel.
-func (a *app) askEditor(c *mg.Context, title, desc string, password bool, placeholder string, save func(string)) {
-	p := pal(c)
-	st := &a.ask
-	groupRow(c, mg.Column(c).Gap(sp3), false).Children(func() {
-		rowWords(c, mg.Column(c), title, desc)
-		in := mg.TextInput(c.Key(fmt.Sprintf("ask-edit-%s-%d", st.editing, st.gen)), &st.value).Label(title).
-			Placeholder(placeholder).AutoFocus().MaxWidth(420)
-		if password {
-			in.Password()
-		}
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			empty := password && strings.TrimSpace(st.value) == ""
-			ok := button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(st.busy || empty)
-			if (ok.Clicked() || in.Submitted()) && !st.busy && !empty {
-				save(st.value)
-			}
-			if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-				st.editing, st.value, st.verr = "", "", ""
-				st.gen++
-			}
-			if st.busy {
-				spinner(c)
-			}
-		})
-		if st.verr != "" {
-			mg.Text(c, st.verr).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-		}
-	})
+	return who + " · " + a.modelName(r.Service, r.Model)
 }
 
 // The limits Settings offers; one from the settings file that is not

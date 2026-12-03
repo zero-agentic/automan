@@ -74,14 +74,14 @@ func TestAskAgentSelect(t *testing.T) {
 	if !has() {
 		t.Fatalf("no select in %q", tt.Texts())
 	}
-	if ta.settings.PilotAgent != "" || ta.settings.PilotConfig().Agent != "" {
+	if ta.settings.PilotAgent != "" || ta.pilotConfig().Agent != "" {
 		t.Fatalf("the built-in is not the default: %q", ta.settings.PilotAgent)
 	}
 	if names, _, _ := ta.agentNames(); !slices.Equal(names, []string{"operator", "careful"}) {
 		t.Fatalf("the select offers %q, operators only", names)
 	}
 	chooseAgent(t, tt, "careful")
-	if ta.settings.PilotAgent != "careful" || ta.settings.PilotConfig().Agent != "careful" {
+	if ta.settings.PilotAgent != "careful" || ta.pilotConfig().Agent != "careful" {
 		t.Fatalf("PilotAgent %q", ta.settings.PilotAgent)
 	}
 	chooseAgent(t, tt, "operator")

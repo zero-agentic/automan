@@ -136,7 +136,7 @@ func TestATaskReadsASkill(t *testing.T) {
 		}),
 	}
 	// Two reads in a task of one step: neither is a step.
-	st := h.run(t, Config{MaxSteps: 1}, "Sign in to Demo App")
+	st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Sign in to Demo App")
 	if st.End != Done || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -165,7 +165,7 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 		calls(tool("s1", skillName, map[string]any{"name": "sign-in-demo"})),
 		finishes("Tipped."),
 	}
-	if st := h.run(t, Config{Agent: "tipper"}, "Tip"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic, Agent: "tipper"}, "Tip"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -192,7 +192,7 @@ func TestADefinitionWithNoSkillsKeepsTheGuides(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills, o.Definitions = writeSkills(t), defs })
 	guide := guides.All()[0].ID
 	h.api.turns = []turn{calls(tool("s1", skillName, map[string]any{"name": guide}), tool("s2", skillName, map[string]any{"name": "tips"})), finishes("Done.")}
-	if st := h.run(t, Config{Agent: "bare"}, "Look"); st.End != Done {
+	if st := h.run(t, Config{Service: llm.Anthropic, Agent: "bare"}, "Look"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -215,7 +215,7 @@ func TestAgentTaskSkillsNote(t *testing.T) {
 	}{{"with skills", writeSkills(t), true}, {"without", OpenSkills(""), false}} {
 		h := newHarnessWith(t, func(o *Options) { o.Skills = c.skills }, func(o *gateway.Options) { o.TrustNewAgents = true })
 		h.api.turns = []turn{finishes("Done.")}
-		if _, err := h.r.StartFor(Config{}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+		if _, err := h.r.StartFor(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 			t.Fatal(err)
 		}
 		if st := h.wait(t); st.End != Done {
@@ -304,7 +304,7 @@ func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
 	h.dev.Show("calc")
 	h.api.turns = []turn{calls(tool("l1", "phone_launch", map[string]any{"app": "Dinely"})), calls(tool("l2", "phone_launch", map[string]any{"app": "Calculator"})), finishes("Done.")}
 	words := "Add 2 and 2 /skill:calc-a /skill:dinely-tips"
-	st := h.run(t, Config{}, words)
+	st := h.run(t, Config{Service: llm.Anthropic}, words)
 	if st.End != Done || st.Task != words {
 		t.Fatalf("status: %+v", st)
 	}
@@ -329,7 +329,7 @@ func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
 
 func TestAnUnknownSkillStartsNothing(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
-	err := h.r.Start(Config{}, "pixel", "Add 2 and 2 /skill:nope")
+	err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Add 2 and 2 /skill:nope")
 	var no *NoSkillError
 	if !errors.As(err, &no) || no.Name != "nope" {
 		t.Fatalf("error %v", err)
@@ -346,7 +346,7 @@ func TestAnAgentsSkillNameStaysLiteral(t *testing.T) {
 		func(o *gateway.Options) { o.TrustNewAgents = true })
 	h.api.turns = []turn{finishes("Done.")}
 	task := "Add 2 and 2 /skill:calc-a /skill:nope"
-	if _, err := h.r.StartFor(Config{}, Request{Device: "pixel", Task: task, Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+	if _, err := h.r.StartFor(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: task, Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done {
