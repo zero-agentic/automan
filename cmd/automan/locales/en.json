@@ -9488,25 +9488,37 @@
   "@proxyCustomDesc": {
     "description": "Settings › Advanced › Network proxy: under the row while Custom proxy is chosen."
   },
-  "proxyAddress": "Proxy address",
-  "@proxyAddress": {
-    "description": "Settings › Advanced › Network proxy: the row of the custom proxy's address, and the accessibility label of its field."
+  "proxyProtocol": "Protocol",
+  "@proxyProtocol": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the label of the custom proxy's protocol (HTTP or SOCKS5), and the accessibility label of its choice."
   },
-  "proxyAddressDesc": "Starts with http://, https://, socks5:// or socks5h://. A user name and password go before the host: socks5://name:password@host:port.",
-  "@proxyAddressDesc": {
-    "description": "Settings › Advanced › Network proxy: under Proxy address. Keep the schemes and the example as is, but you may translate name, password, host and port."
+  "proxyHost": "Host",
+  "@proxyHost": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the label of the custom proxy's host name or IP address, and the accessibility label of its field."
   },
-  "proxyChangeAddress": "Change the proxy address",
-  "@proxyChangeAddress": {
-    "description": "Settings › Advanced › Network proxy: the accessibility label of the Change button beside the proxy address."
+  "proxyPort": "Port",
+  "@proxyPort": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the label of the custom proxy's port, and the accessibility label of its field."
   },
-  "proxyErrScheme": "Start with http://, https://, socks5:// or socks5h://, like socks5://127.0.0.1:1080.",
-  "@proxyErrScheme": {
-    "description": "Settings › Advanced › Network proxy: under the address field, when what was typed does not start with a proxy scheme Automan supports. Keep the schemes and the example as is."
+  "proxyUser": "User name",
+  "@proxyUser": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the label of the user name the custom proxy asks for, and the accessibility label of its field."
   },
-  "proxyErrAddress": "Enter a host and port after the scheme, like socks5://127.0.0.1:1080, with nothing after them.",
-  "@proxyErrAddress": {
-    "description": "Settings › Advanced › Network proxy: under the address field, when the host or port is missing or wrong, or a path follows them. Keep the example as is."
+  "proxyPassword": "Password",
+  "@proxyPassword": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the label of the password the custom proxy asks for, and the accessibility label of its field."
+  },
+  "proxyOptional": "Optional",
+  "@proxyOptional": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: the placeholder of the user name and password fields, which may stay empty."
+  },
+  "proxyErrHost": "Enter the proxy's host name or IP address, like 127.0.0.1.",
+  "@proxyErrHost": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: under the fields, when the host is empty or not a host name or IP address. Keep the example as is."
+  },
+  "proxyErrPort": "Enter a port from 1 to 65535, or leave it empty.",
+  "@proxyErrPort": {
+    "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: under the fields, when the port is not a number from 1 to 65535. Empty uses the protocol's own port."
   },
   "settingsAdvancedVideo": "Video",
   "@settingsAdvancedVideo": {

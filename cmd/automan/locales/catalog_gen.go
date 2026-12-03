@@ -25265,90 +25265,146 @@ func (msgs Messages) ProxyCustomDesc() string {
 	return Catalog.Format(msgs.locale, "proxyCustomDesc", nil)
 }
 
-// ProxyAddress says "Proxy address"
+// ProxyProtocol says "Protocol"
 // in the language the app shows.
 //
-// Settings › Advanced › Network proxy: the row of the custom proxy's
-// address, and the accessibility label of its field.
-func ProxyAddress() string { return In(i18n.Locale()).ProxyAddress() }
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's protocol (HTTP or SOCKS5), and the
+// accessibility label of its choice.
+func ProxyProtocol() string { return In(i18n.Locale()).ProxyProtocol() }
 
-// ProxyAddress says "Proxy address"
+// ProxyProtocol says "Protocol"
 // in the language of msgs.
 //
-// Settings › Advanced › Network proxy: the row of the custom proxy's
-// address, and the accessibility label of its field.
-func (msgs Messages) ProxyAddress() string {
-	return Catalog.Format(msgs.locale, "proxyAddress", nil)
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's protocol (HTTP or SOCKS5), and the
+// accessibility label of its choice.
+func (msgs Messages) ProxyProtocol() string {
+	return Catalog.Format(msgs.locale, "proxyProtocol", nil)
 }
 
-// ProxyAddressDesc says "Starts with http://, https://, socks5:// or socks5h://. A user name and password go before the host: socks5://name:pa…"
+// ProxyHost says "Host"
 // in the language the app shows.
 //
-// Settings › Advanced › Network proxy: under Proxy address. Keep the
-// schemes and the example as is, but you may translate name, password, host
-// and port.
-func ProxyAddressDesc() string { return In(i18n.Locale()).ProxyAddressDesc() }
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's host name or IP address, and the
+// accessibility label of its field.
+func ProxyHost() string { return In(i18n.Locale()).ProxyHost() }
 
-// ProxyAddressDesc says "Starts with http://, https://, socks5:// or socks5h://. A user name and password go before the host: socks5://name:pa…"
+// ProxyHost says "Host"
 // in the language of msgs.
 //
-// Settings › Advanced › Network proxy: under Proxy address. Keep the
-// schemes and the example as is, but you may translate name, password, host
-// and port.
-func (msgs Messages) ProxyAddressDesc() string {
-	return Catalog.Format(msgs.locale, "proxyAddressDesc", nil)
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's host name or IP address, and the
+// accessibility label of its field.
+func (msgs Messages) ProxyHost() string {
+	return Catalog.Format(msgs.locale, "proxyHost", nil)
 }
 
-// ProxyChangeAddress says "Change the proxy address"
+// ProxyPort says "Port"
 // in the language the app shows.
 //
-// Settings › Advanced › Network proxy: the accessibility label of the
-// Change button beside the proxy address.
-func ProxyChangeAddress() string { return In(i18n.Locale()).ProxyChangeAddress() }
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's port, and the accessibility label of its
+// field.
+func ProxyPort() string { return In(i18n.Locale()).ProxyPort() }
 
-// ProxyChangeAddress says "Change the proxy address"
+// ProxyPort says "Port"
 // in the language of msgs.
 //
-// Settings › Advanced › Network proxy: the accessibility label of the
-// Change button beside the proxy address.
-func (msgs Messages) ProxyChangeAddress() string {
-	return Catalog.Format(msgs.locale, "proxyChangeAddress", nil)
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the custom proxy's port, and the accessibility label of its
+// field.
+func (msgs Messages) ProxyPort() string {
+	return Catalog.Format(msgs.locale, "proxyPort", nil)
 }
 
-// ProxyErrScheme says "Start with http://, https://, socks5:// or socks5h://, like socks5://127.0.0.1:1080."
+// ProxyUser says "User name"
 // in the language the app shows.
 //
-// Settings › Advanced › Network proxy: under the address field, when
-// what was typed does not start with a proxy scheme Automan supports. Keep
-// the schemes and the example as is.
-func ProxyErrScheme() string { return In(i18n.Locale()).ProxyErrScheme() }
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the user name the custom proxy asks for, and the accessibility
+// label of its field.
+func ProxyUser() string { return In(i18n.Locale()).ProxyUser() }
 
-// ProxyErrScheme says "Start with http://, https://, socks5:// or socks5h://, like socks5://127.0.0.1:1080."
+// ProxyUser says "User name"
 // in the language of msgs.
 //
-// Settings › Advanced › Network proxy: under the address field, when
-// what was typed does not start with a proxy scheme Automan supports. Keep
-// the schemes and the example as is.
-func (msgs Messages) ProxyErrScheme() string {
-	return Catalog.Format(msgs.locale, "proxyErrScheme", nil)
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the user name the custom proxy asks for, and the accessibility
+// label of its field.
+func (msgs Messages) ProxyUser() string {
+	return Catalog.Format(msgs.locale, "proxyUser", nil)
 }
 
-// ProxyErrAddress says "Enter a host and port after the scheme, like socks5://127.0.0.1:1080, with nothing after them."
+// ProxyPassword says "Password"
 // in the language the app shows.
 //
-// Settings › Advanced › Network proxy: under the address field, when
-// the host or port is missing or wrong, or a path follows them. Keep the
-// example as is.
-func ProxyErrAddress() string { return In(i18n.Locale()).ProxyErrAddress() }
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the password the custom proxy asks for, and the accessibility
+// label of its field.
+func ProxyPassword() string { return In(i18n.Locale()).ProxyPassword() }
 
-// ProxyErrAddress says "Enter a host and port after the scheme, like socks5://127.0.0.1:1080, with nothing after them."
+// ProxyPassword says "Password"
 // in the language of msgs.
 //
-// Settings › Advanced › Network proxy: under the address field, when
-// the host or port is missing or wrong, or a path follows them. Keep the
-// example as is.
-func (msgs Messages) ProxyErrAddress() string {
-	return Catalog.Format(msgs.locale, "proxyErrAddress", nil)
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// label of the password the custom proxy asks for, and the accessibility
+// label of its field.
+func (msgs Messages) ProxyPassword() string {
+	return Catalog.Format(msgs.locale, "proxyPassword", nil)
+}
+
+// ProxyOptional says "Optional"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// placeholder of the user name and password fields, which may stay empty.
+func ProxyOptional() string { return In(i18n.Locale()).ProxyOptional() }
+
+// ProxyOptional says "Optional"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: the
+// placeholder of the user name and password fields, which may stay empty.
+func (msgs Messages) ProxyOptional() string {
+	return Catalog.Format(msgs.locale, "proxyOptional", nil)
+}
+
+// ProxyErrHost says "Enter the proxy's host name or IP address, like 127.0.0.1."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: under
+// the fields, when the host is empty or not a host name or IP address. Keep
+// the example as is.
+func ProxyErrHost() string { return In(i18n.Locale()).ProxyErrHost() }
+
+// ProxyErrHost says "Enter the proxy's host name or IP address, like 127.0.0.1."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: under
+// the fields, when the host is empty or not a host name or IP address. Keep
+// the example as is.
+func (msgs Messages) ProxyErrHost() string {
+	return Catalog.Format(msgs.locale, "proxyErrHost", nil)
+}
+
+// ProxyErrPort says "Enter a port from 1 to 65535, or leave it empty."
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: under
+// the fields, when the port is not a number from 1 to 65535. Empty uses the
+// protocol's own port.
+func ProxyErrPort() string { return In(i18n.Locale()).ProxyErrPort() }
+
+// ProxyErrPort says "Enter a port from 1 to 65535, or leave it empty."
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy, with Custom proxy chosen: under
+// the fields, when the port is not a number from 1 to 65535. Empty uses the
+// protocol's own port.
+func (msgs Messages) ProxyErrPort() string {
+	return Catalog.Format(msgs.locale, "proxyErrPort", nil)
 }
 
 // SettingsAdvancedVideo says "Video"
