@@ -34,6 +34,9 @@ type palette struct {
 	// are the wings around the page, the cards sit on them, the groups of
 	// rows sit on a page, and the rim is the phone's metal edge.
 	wing, card, group, rim mg.Color
+
+	// segTrack is a segmented control's track and segOn its chosen segment.
+	segTrack, segOn mg.Color
 }
 
 var lightPalette = palette{
@@ -48,6 +51,7 @@ var lightPalette = palette{
 	shadowLo: mg.RGBA(18, 18, 28, 0.05), shadowHi: mg.RGBA(18, 18, 28, 0.10),
 	white: hex("#ffffff"),
 	wing:  hex("#f5f5f7"), card: hex("#ffffff"), group: hex("#f7f7f9"), rim: hex("#3a3a41"),
+	segTrack: hex("#ebebef"), segOn: hex("#ffffff"),
 }
 
 var darkPalette = palette{
@@ -63,6 +67,7 @@ var darkPalette = palette{
 	shadowLo: mg.RGBA(0, 0, 0, 0.4), shadowHi: mg.RGBA(0, 0, 0, 0.45),
 	white: hex("#ffffff"),
 	wing:  hex("#212125"), card: hex("#29292e"), group: hex("#232327"), rim: hex("#3c3c44"),
+	segTrack: hex("#18181b"), segOn: hex("#3a3a41"),
 }
 
 func hex(s string) mg.Color { return mg.Hex(s) }
@@ -191,6 +196,30 @@ func buttonWidth(c *mg.Context, text string, small bool) float32 {
 	_, px, fs := buttonSize(small)
 	w, _ := c.MeasureText(0, mg.Span{Text: text, Size: fs, Weight: fwMedium})
 	return w + 2*(px+buttonBorder)
+}
+
+// segmented is mg.Segmented with the chosen segment raised from a tinted
+// track, its label darker than the others.
+func segmented(c *mg.Context, selected *int, labels ...string) mg.Element {
+	p := pal(c)
+	parts := mg.SegmentedBase(c, selected, len(labels))
+	parts.Track.AlignItems(mg.Stretch).Padding(2).Gap(2).Radius(rControl).Background(p.segTrack).Children(func() {
+		for i, label := range labels {
+			s := parts.Segment(i).Padding(4, sp3).Radius(rSmall)
+			fg := p.ink2
+			switch {
+			case i == *selected:
+				s.Background(p.segOn).Shadow(0, 1, 2, 0, p.shadowHi)
+				fg = p.ink
+			case s.Hovered():
+				fg = p.ink
+			}
+			fillFade(s).TextColor(fg).Children(func() {
+				mg.Text(c, label).FontSize(fsBody).FontWeight(fwMedium).SingleLine()
+			})
+		}
+	})
+	return parts.Track
 }
 
 // button draws the prototype's .btn: 34 high, a border, a quiet hover.

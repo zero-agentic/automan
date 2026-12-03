@@ -180,7 +180,7 @@ func (a *app) skillsHead(c *mg.Context) {
 	st := &a.skills
 	mg.Column(c).Gap(sp2).Padding(sp3).Shrink(0).Children(func() {
 		mg.SearchField(c.Key("skills-search"), &st.query).Label(locales.SettingsSkillsSearch())
-		mg.Segmented(c.Key("skills-filter"), &st.filter,
+		segmented(c.Key("skills-filter"), &st.filter,
 			locales.SettingsSkillsAll(), locales.SettingsSkillsYours(), locales.SettingsSkillsBuiltIn()).
 			FillEqually().Label(locales.SettingsAgentsTabSkills())
 	})

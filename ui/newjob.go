@@ -502,7 +502,7 @@ func (a *app) phonesCard(c *mg.Context) {
 			mode = 1
 		}
 		jobField(c, locales.JobsAssign(), func() {
-			if mg.Segmented(c.Key("job-assign"), &mode, locales.JobsQueue(), locales.JobsRoundRobin()).Label(locales.JobsAssign()).Changed() {
+			if segmented(c.Key("job-assign"), &mode, locales.JobsQueue(), locales.JobsRoundRobin()).Label(locales.JobsAssign()).Changed() {
 				f.robin = mode == 1
 			}
 			if n := len(f.phones); f.robin && n > 0 {
@@ -548,12 +548,12 @@ func (a *app) runCard(c *mg.Context) {
 			at = 1
 		}
 		jobField(c, locales.JobsAtOnce(), func() {
-			if mg.Segmented(c.Key("job-once"), &at, locales.SidebarAllPhones(), locales.JobsOneAtATime()).Label(locales.JobsAtOnce()).Changed() {
+			if segmented(c.Key("job-once"), &at, locales.SidebarAllPhones(), locales.JobsOneAtATime()).Label(locales.JobsAtOnce()).Changed() {
 				f.one = at == 1
 			}
 		})
 		jobField(c, locales.JobsRetry(), func() {
-			mg.Segmented(c.Key("job-retry"), &f.retry, locales.SettingsSkillsOff(), "1", "2", "3").Label(locales.JobsRetry())
+			segmented(c.Key("job-retry"), &f.retry, locales.SettingsSkillsOff(), "1", "2", "3").Label(locales.JobsRetry())
 		})
 		jobField(c, locales.JobsLimitSteps(), func() {
 			if v, ok := limitSelect(c, "job-steps", locales.JobsLimitSteps(), stepChoices, nonZero(f.limits.Steps, cfg.MaxSteps), locales.AskSteps); ok {

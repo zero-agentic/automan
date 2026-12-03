@@ -17,6 +17,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 - New task takes a goal in your words: Automan splits it across your phones and reports back. A batch it proposes waits for your OK.
 - Agents can clear an app's data with phone_app; Automan asks you every time.
 - Settings › Advanced › Network proxy chooses how Automan reaches the internet: the system's proxy (the default), no proxy, or your own HTTP or SOCKS5 proxy, with a user name and password if it needs them.
+- The chosen option of a segmented choice, such as the tabs of Settings › Agents or a proxy's protocol, now stands out clearly.
 - When an iPhone says its screen is upright while the app in front is in landscape, Automan now reads the screen the way the app shows it, so elements are where they appear. Taps and swipes are refused with the reason instead of landing in the wrong place, and work again once the iPhone is held upright.
 - Automan's log now records what an iPhone says about its screen when that disagrees with the app in front, and when Automan can't read it, so a report sent with Help › Send Feedback… shows why.
 - On some Android phones, the Xiaomi Mi 10 Pro among them, screenshots, the live picture and recordings now show the phone's own colors; vivid colors used to look off.

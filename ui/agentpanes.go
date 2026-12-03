@@ -42,7 +42,7 @@ func (a *app) agentTabs(c *mg.Context) {
 		return
 	}
 	mg.Row(c.Key("agent-tabs")).Gap(sp2).AlignItems(mg.Center).Shrink(0).Wrap().Children(func() {
-		mg.Segmented(c.Key("agent-tab"), &a.agents.tab,
+		segmented(c.Key("agent-tab"), &a.agents.tab,
 			locales.SettingsAgentsTabConnected(), locales.SettingsAgentsTabDefs(), locales.SettingsAgentsTabSkills()).
 			Label(locales.SettingsSectionAgents())
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Justify(mg.End).Grow(1).Children(func() {

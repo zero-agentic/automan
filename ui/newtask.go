@@ -131,7 +131,7 @@ func (a *app) goalSheet(c *mg.Context) {
 				})
 			})
 			field(c, locales.JobsSplit(), func() {
-				mg.Segmented(c.Key("goal-split"), &f.split, locales.SettingsDefsKindOrchestrator(), locales.JobsSplitSame()).Label(locales.JobsSplit()).AlignSelf(mg.Start)
+				segmented(c.Key("goal-split"), &f.split, locales.SettingsDefsKindOrchestrator(), locales.JobsSplitSame()).Label(locales.JobsSplit()).AlignSelf(mg.Start)
 			})
 			if f.split == splitSame {
 				field(c, locales.JobsAtOnce(), func() {
@@ -139,7 +139,7 @@ func (a *app) goalSheet(c *mg.Context) {
 					if f.one {
 						at = 1
 					}
-					if mg.Segmented(c.Key("goal-once"), &at, locales.SidebarAllPhones(), locales.JobsOneAtATime()).Label(locales.JobsAtOnce()).AlignSelf(mg.Start).Changed() {
+					if segmented(c.Key("goal-once"), &at, locales.SidebarAllPhones(), locales.JobsOneAtATime()).Label(locales.JobsAtOnce()).AlignSelf(mg.Start).Changed() {
 						f.one = at == 1
 					}
 				})

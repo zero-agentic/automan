@@ -335,7 +335,7 @@ func (a *app) importColumns(c *mg.Context, keychain bool) {
 				if col.Kind == dataset.KindSecret {
 					kind = 1
 				}
-				seg := mg.Segmented(c.Key(fmt.Sprintf("kind-%d", i)), &kind, locales.DatasetsKindText(), locales.DatasetsKindSecret()).Label(col.Name)
+				seg := segmented(c.Key(fmt.Sprintf("kind-%d", i)), &kind, locales.DatasetsKindText(), locales.DatasetsKindSecret()).Label(col.Name)
 				seg.Disabled(!keychain)
 				if seg.Changed() {
 					to := dataset.KindText

@@ -331,7 +331,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 			if !watching {
 				which = 1
 			}
-			seg := mg.Segmented(c.Key("screen-"+d.Info.ID), &which, locales.PhoneAgentScreen(agentOrTheAgent(t)), locales.PhonePhoneScreen()).Label(locales.PhoneShowOnMirror())
+			seg := segmented(c.Key("screen-"+d.Info.ID), &which, locales.PhoneAgentScreen(agentOrTheAgent(t)), locales.PhonePhoneScreen()).Label(locales.PhoneShowOnMirror())
 			if seg.Changed() {
 				a.bg.phone[d.Info.ID] = ""
 				if which == 1 {
