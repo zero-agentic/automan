@@ -1714,7 +1714,7 @@
   "@awayByHandButton": {
     "description": "Button by awayNoTailscaleHere: opens the dialog to enter the phone's tailnet address by hand."
   },
-  "awayByHandOffer": "If this computer reaches your tailnet another way, such as a proxy with a Tailscale outbound, you can enter {name}'s tailnet address instead.",
+  "awayByHandOffer": "Reach your tailnet another way, such as a proxy? Enter {name}'s tailnet address instead.",
   "@awayByHandOffer": {
     "description": "Under awayNoTailscaleHere for a connected phone: the alternative to Tailscale on this computer. A Tailscale outbound is a proxy's (sing-box) way to join a tailnet.",
     "placeholders": {
@@ -1748,7 +1748,7 @@
   "@awayByHandField": {
     "description": "The address dialog: the label of the field for the phone's tailnet address."
   },
-  "awayByHandPrivacy": "Automan can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The connection is only as private as your own route to the tailnet.",
+  "awayByHandPrivacy": "adb traffic isn't encrypted; it's only as private as your route to the tailnet.",
   "@awayByHandPrivacy": {
     "description": "The address dialog, and under awayOnByHandDesc while it is on: what Automan cannot vouch for. Say it plainly."
   },
@@ -1836,7 +1836,7 @@
       }
     }
   },
-  "awayOnByHandDesc": "On, at {addr}, the address you entered. When {name} is away from this computer's network, Automan reaches it through this computer's own route to your tailnet.",
+  "awayOnByHandDesc": "On, at {addr}, entered by hand. Away from this network, {name} connects through this computer's own route to your tailnet.",
   "@awayOnByHandDesc": {
     "description": "Use away from home, on at a tailnet address entered by hand (awayOnDesc for Tailscale on this computer).",
     "placeholders": {
@@ -1906,7 +1906,7 @@
   "@awayKeepAwake": {
     "description": "Settings › Phones, under the phones: the switch's title."
   },
-  "awayKeepAwakeDesc": "While a phone is connected through Tailscale, this computer doesn't sleep when idle, so agents can reach the phone. A MacBook still sleeps when you close its lid, unless it's plugged in with an external display.",
+  "awayKeepAwakeDesc": "While a phone connects through Tailscale, this computer won't sleep when idle. A closed MacBook still sleeps unless on power with an external display.",
   "@awayKeepAwakeDesc": {
     "description": "Under awayKeepAwake."
   },
@@ -1914,7 +1914,7 @@
   "@awayNoTailscaleHere": {
     "description": "Under awayTitle when Tailscale does not run on this computer."
   },
-  "awayNoTailscalePhone": "Tailscale isn't connected on {name}. Install it there, open it and sign in to the same account as on this computer.",
+  "awayNoTailscalePhone": "Tailscale isn't connected on {name}. Install it there and sign in with the same account as this computer.",
   "@awayNoTailscalePhone": {
     "description": "Under awayTitle when the phone has no Tailscale connection: Tailscale is not installed, signed out or off on it, or another VPN is on instead. awayOneVPN follows.",
     "placeholders": {
@@ -1934,7 +1934,7 @@
       }
     }
   },
-  "awayOffDesc": "Reach {name} through Tailscale when it's away from this computer's network.",
+  "awayOffDesc": "Reach {name} through Tailscale away from this network.",
   "@awayOffDesc": {
     "description": "Under awayTitle while it is off.",
     "placeholders": {
@@ -1944,7 +1944,7 @@
       }
     }
   },
-  "awayOnDesc": "On. When {name} is away from this computer's network, Automan reaches it through Tailscale at {addr}.",
+  "awayOnDesc": "On. Away from this network, {name} connects through Tailscale at {addr}.",
   "@awayOnDesc": {
     "description": "Under awayTitle while it is on: addr is the phone's Tailscale address.",
     "placeholders": {
@@ -1958,11 +1958,11 @@
       }
     }
   },
-  "awayOneVPN": "Android runs one VPN at a time: while another VPN or proxy app is on, Tailscale is off. Turn that one off, then turn Tailscale on.",
+  "awayOneVPN": "Android allows one VPN at a time. Turn off other VPN or proxy apps, then turn on Tailscale.",
   "@awayOneVPN": {
     "description": "Under awayNoTailscalePhone, and under the phone's step of the Tailscale steps (tailnetPhoneSteps): why Tailscale can be off on a phone that has it."
   },
-  "awayOtherTailnet": "{name}'s Tailscale is signed in to another tailnet than this computer's. Sign in to the same account on both.",
+  "awayOtherTailnet": "{name} is on a different tailnet. Sign in with the same account on both.",
   "@awayOtherTailnet": {
     "description": "Under awayTitle when the phone's Tailscale is connected, but to another tailnet (another account) than this computer's.",
     "placeholders": {
@@ -1972,7 +1972,7 @@
       }
     }
   },
-  "awayStoppedDesc": "{name}'s adb stopped listening on the network, as it does when the phone restarts. Turn it on again before you leave.",
+  "awayStoppedDesc": "{name}'s adb stopped listening on the network, as after a restart. Turn it on again before you leave.",
   "@awayStoppedDesc": {
     "description": "Under awayTitle while it is on but the phone's adb no longer listens.",
     "placeholders": {
@@ -2032,7 +2032,7 @@
       }
     }
   },
-  "backgroundDesc": "Agents use a hidden second screen, so the phone stays yours and can stay locked. Applies from the next task.",
+  "backgroundDesc": "Agents work on a hidden screen; you can keep using or lock the phone. From the next task.",
   "@backgroundDesc": {
     "description": "Settings › Phones: the line under Work in the background."
   },
@@ -2054,7 +2054,7 @@
   "@trafficTitle": {
     "description": "Settings › Phones: a phone's switch that lets agents read the web requests the phone makes during their tasks (phone_traffic), through Automan's own proxy. Off by default."
   },
-  "trafficDesc": "Agents may see the web requests this phone makes during their tasks, once its proxy is set to Automan. Automan asks you first in each task, hides passwords and tokens, and never decrypts banking, payment or password apps.",
+  "trafficDesc": "Agents see this phone's web requests during tasks. Asks first in each task, hides passwords and tokens, and never decrypts banking, payment or password apps.",
   "@trafficDesc": {
     "description": "Settings › Phones: the line under Read network traffic."
   },
@@ -2076,7 +2076,7 @@
   "@trafficSetupTitle": {
     "description": "Settings › Phones, under Read network traffic once it is on: the row that opens the phone's setup for Automan's proxy."
   },
-  "trafficSetupDesc": "The proxy setup link for this phone, Automan's certificate, and what to set on the phone.",
+  "trafficSetupDesc": "Proxy link, certificate and phone setup.",
   "@trafficSetupDesc": {
     "description": "The line under Send traffic through Automan."
   },
@@ -2226,7 +2226,7 @@
   "@trafficRouteTitle": {
     "description": "Settings › Phones, in an Android phone's traffic setup: a switch that has Automan set the phone's proxy to itself over USB during tasks. Off by default."
   },
-  "trafficRouteDesc": "When a task starts, Automan sets this phone's proxy to itself through the USB cable (port {port}), and puts your setting back when it ends. You don't need the Wi-Fi proxy then.",
+  "trafficRouteDesc": "During tasks, Automan sets the proxy over USB (port {port}) and restores it afterwards. No Wi-Fi proxy needed.",
   "@trafficRouteDesc": {
     "description": "The line under Route over the cable during tasks. port is the proxy's port.",
     "placeholders": {
@@ -3348,11 +3348,11 @@
   "@phoneTasksTitle": {
     "description": "Title of the card in a phone's sidebar, and its accessible name, that says Automan's app on the phone (Automan on the phone) can do tasks on the phone without the computer. Shown once, until put away."
   },
-  "phoneTasksAndroid": "Open Automan on {name}, choose an AI model and add its API key, then give it simple tasks there, without this computer. The key stays on the phone.",
+  "phoneTasksAndroid": "Run simple tasks on {name} without this computer: open Automan there, choose a model and add an API key. The key stays on the phone.",
   "@phoneTasksAndroid": {
     "description": "The card's text, and the line in Settings › Phones, for an Android phone with Automan's app installed. name is the phone's name."
   },
-  "phoneTasksIPhone": "Automan on the iPhone can do simple tasks on {name} by itself, without this computer. Install it from a Mac with Xcode, then open Automan on the iPhone, choose an AI model and add its API key. The key stays on the phone.",
+  "phoneTasksIPhone": "Run simple tasks on {name} without this computer. Install from a Mac with Xcode, then choose a model and add an API key on the iPhone. The key stays on the phone.",
   "@phoneTasksIPhone": {
     "description": "The same for an iPhone. Automan on the iPhone is Automan's iPhone app; on a Mac with Xcode the Install Automan on the iPhone button follows. name is the phone's name."
   },
@@ -3624,11 +3624,11 @@
       }
     }
   },
-  "connectIntro": "Connect adds Automan to an agent's settings on this computer, after keeping a copy of them. You allow each agent the first time it connects.",
+  "connectIntro": "Connect adds Automan to an agent's settings, backing them up first. You approve each agent the first time it connects.",
   "@connectIntro": {
     "description": "Settings › Agents › Connect an agent: the line under the heading, above the agents found on this computer."
   },
-  "connectIntroByHand": "Agents on this computer start Automan with a command, and you allow each one the first time it connects.",
+  "connectIntroByHand": "Agents start Automan with a command. You approve each one the first time it connects.",
   "@connectIntroByHand": {
     "description": "Settings › Agents › Connect an agent, in an Automan that cannot change agents' settings: the line under the heading, above the commands."
   },
@@ -3884,7 +3884,7 @@
   "@connectionAuto": {
     "description": "Settings › Phones, an iPhone's connection choice: the first choice, which goes by the iOS version."
   },
-  "connectionAutoDesc": "On iOS 27 and later, without Automan on the iPhone. If Automan on the iPhone is installed, a task moves to it for apps that refuse screen sharing (DBS digibank, China Merchants Bank) and for the Camera, and comes back afterwards. Older iPhones use it when they have it.",
+  "connectionAutoDesc": "CoreDevice on iOS 27 and later. Switches to Automan on the iPhone, if installed, for the Camera and apps that refuse screen sharing. Older iPhones use Automan on the iPhone.",
   "@connectionAutoDesc": {
     "description": "Settings › Phones, an iPhone's connection choice: what Automatic does."
   },
@@ -3930,7 +3930,7 @@
   "@connectionCoreDevice": {
     "description": "Settings › Phones, an iPhone's connection choice: the way through Xcode's CoreDevice protocol. CoreDevice is a name."
   },
-  "connectionCoreDeviceDesc": "Nothing to install, and the smoothest live picture. Needs iOS 27 or later. Some banking apps take the live picture for screen sharing and refuse to run while Automan is connected.",
+  "connectionCoreDeviceDesc": "Nothing to install, smoothest picture. iOS 27 or later. Some banking apps refuse to run while connected.",
   "@connectionCoreDeviceDesc": {
     "description": "Settings › Phones, an iPhone's connection choice: what CoreDevice gives and costs."
   },
@@ -3994,7 +3994,7 @@
   "@connectionWDA": {
     "description": "Settings › Phones, an iPhone's connection choice: the way through Automan on the iPhone. WebDriverAgent is a name. Automan on the iPhone is what the computer calls Automan's iPhone app, named just Automan on the iPhone itself (Automan on the phone names the Android app the same way), which hosts WebDriverAgent; older installs are the app Automan Helper, which works the same."
   },
-  "connectionWDADesc": "Automan on the iPhone needs to be installed once from a Mac with Xcode. On iOS 16, use Install Automan on the iPhone and keep USB connected. On iOS 17.0 to 17.3, WebDriverAgent needs USB and separate Xcode setup. It does not share the screen, so banking apps that refuse screen sharing keep working. Now and then iOS asks for its passcode on the iPhone before it starts. The live picture and reading the screen are slower.",
+  "connectionWDADesc": "Install once from a Mac with Xcode; iOS 16 to 17.3 also need USB. Works with banking apps that refuse screen sharing. Slower, and iOS may ask for the passcode when it starts.",
   "@connectionWDADesc": {
     "description": "Settings › Phones, an iPhone's connection choice: what Automan on the iPhone gives and costs."
   },
@@ -8824,11 +8824,11 @@
   "@remoteHostInvalid": {
     "description": "Settings › Agents › Remote agents: under the address field, when the host is a name other than localhost. Keep 127.0.0.1 and localhost."
   },
-  "remoteIntro": "For agents that can't start Automan on this computer, such as one in a container. They connect over HTTP with the agent token, and you allow each one, as above.",
+  "remoteIntro": "For agents that can't start Automan here, such as in a container. They connect over HTTP with the agent token, and you approve each one.",
   "@remoteIntro": {
     "description": "Settings › Agents › Remote agents: the line under the heading. Agents on this computer start Automan with a command (Add an agent, above it); the agent token is the secret agents present; as above refers to the connection requests above."
   },
-  "remoteOthersWarning": "Other computers on your network can reach Automan at this address. Anyone with the agent token can ask to use your phones.",
+  "remoteOthersWarning": "Other computers on your network can reach this address. Anyone with the agent token can ask to use your phones.",
   "@remoteOthersWarning": {
     "description": "Settings › Agents › Remote agents: a warning under the address when other computers can reach it (0.0.0.0, a LAN address)."
   },
@@ -8880,7 +8880,7 @@
   "@remoteToken": {
     "description": "Settings › Agents › Remote agents: the row of the agent token, the secret agents send to connect over HTTP."
   },
-  "remoteTokenDesc": "Agents send it as their bearer token. Keep it private.",
+  "remoteTokenDesc": "Sent as the bearer token. Keep it private.",
   "@remoteTokenDesc": {
     "description": "Settings › Agents › Remote agents: the line under Agent token. A bearer token is the token of HTTP's Authorization header."
   },
@@ -9406,49 +9406,35 @@
   "@settingsAdvancedDevMode": {
     "description": "Settings › Advanced: the switch that shows developers' details in the app."
   },
-  "settingsAdvancedDevModeDesc": "Shows tool calls, element lists, timings and backends. A Details switch appears on the task card.",
+  "settingsAdvancedDevModeDesc": "Shows tool calls, element lists, timings and backends.",
   "@settingsAdvancedDevModeDesc": {
     "description": "Settings › Advanced: the line under Developer mode. Details is the label of a switch on the task card that shows the tool calls."
   },
   "settingsAdvancedEditRules": "Edit rules file",
   "@settingsAdvancedEditRules": {
-    "description": "Settings › Advanced: the button that opens the rules file in the system's editor."
-  },
-  "settingsAdvancedIntro": "For people who build with Automan.",
-  "@settingsAdvancedIntro": {
-    "description": "Settings › Advanced: the line under the page title."
+    "description": "Settings › Advanced: the button that opens rules.yaml in Automan's rules file editor."
   },
   "settingsAdvancedNoPhones": "No phones connected.",
   "@settingsAdvancedNoPhones": {
     "description": "Settings › Advanced, in Developer mode: the line under Backends when no phone is connected."
   },
-  "settingsAdvancedNoRulesFile": "The gateway did not say where its rules file is",
+  "settingsAdvancedNoRulesFile": "This gateway can't edit its rules file",
   "@settingsAdvancedNoRulesFile": {
-    "description": "Settings › Advanced: the tooltip of the disabled Edit rules file button."
+    "description": "Settings › Advanced: the tooltip of the disabled Edit rules file button, with a gateway that cannot read and save its rules file."
   },
   "settingsAdvancedRulesFile": "Rules file",
   "@settingsAdvancedRulesFile": {
     "description": "Settings › Advanced: the row of the rules file, the text file of the rules behind Settings › Safety."
   },
-  "settingsAdvancedRulesFileDesc": "The rules behind Safety, as text",
+  "settingsAdvancedRulesFileDesc": "The Safety rules as text",
   "@settingsAdvancedRulesFileDesc": {
     "description": "Settings › Advanced: the line under Rules file. Safety is the Settings section."
-  },
-  "settingsAdvancedRulesOpenFailed": "Couldn't open the rules file: {reason}",
-  "@settingsAdvancedRulesOpenFailed": {
-    "description": "A toast when the rules file could not be opened. reason is the error, in English.",
-    "placeholders": {
-      "reason": {
-        "type": "String",
-        "example": "exit status 1"
-      }
-    }
   },
   "settingsAdvancedStopAdb": "Stop adb when Automan quits",
   "@settingsAdvancedStopAdb": {
     "description": "Settings › Advanced: the switch that stops, when Automan quits, the adb server running the copy of adb that comes with Automan. adb is Android's own tool name; keep it as is."
   },
-  "settingsAdvancedStopAdbDesc": "Quitting Automan also stops the adb it brought for Android phones, unless another app such as Android Studio is using it. An adb you installed yourself keeps running.",
+  "settingsAdvancedStopAdbDesc": "Stops the adb Automan brought, unless another app is using it. Your own adb keeps running.",
   "@settingsAdvancedStopAdbDesc": {
     "description": "Settings › Advanced: the line under Stop adb when Automan quits. adb and Android Studio are names; keep them as they are."
   },
@@ -9456,7 +9442,7 @@
   "@proxyTitle": {
     "description": "Settings › Advanced: the heading of the part that chooses how Automan reaches the internet from this computer."
   },
-  "proxyIntro": "How Automan reaches the internet from this computer: AI models, updates, usage statistics and what it downloads for iPhones. Phones use their own network settings.",
+  "proxyIntro": "For AI models, updates, usage statistics and iPhone downloads. Phones use their own network settings.",
   "@proxyIntro": {
     "description": "Settings › Advanced › Network proxy: under the heading, what the setting covers and what it does not."
   },
@@ -9476,15 +9462,15 @@
   "@proxyCustom": {
     "description": "Settings › Advanced › Network proxy: the menu choice that uses a proxy address the person types."
   },
-  "proxySystemDesc": "Uses the proxy in this computer's network settings, or the one HTTPS_PROXY or ALL_PROXY names.",
+  "proxySystemDesc": "From this computer's network settings, or HTTPS_PROXY or ALL_PROXY.",
   "@proxySystemDesc": {
     "description": "Settings › Advanced › Network proxy: under the row while System proxy is chosen. HTTPS_PROXY and ALL_PROXY are environment variable names; keep them as is."
   },
-  "proxyOffDesc": "Connects directly, whatever this computer's settings say.",
+  "proxyOffDesc": "Always connects directly.",
   "@proxyOffDesc": {
     "description": "Settings › Advanced › Network proxy: under the row while No proxy is chosen."
   },
-  "proxyCustomDesc": "Goes through the proxy below. This computer and addresses on your local network are reached directly.",
+  "proxyCustomDesc": "Uses the proxy below. Local addresses connect directly.",
   "@proxyCustomDesc": {
     "description": "Settings › Advanced › Network proxy: under the row while Custom proxy is chosen."
   },
@@ -9584,7 +9570,7 @@
       }
     }
   },
-  "settingsAgentsIntro": "Agents connect to Automan on this computer. Each one only gets what you allow.",
+  "settingsAgentsIntro": "Each agent gets only what you allow.",
   "@settingsAgentsIntro": {
     "description": "Settings › Agents: the line under the page title."
   },
@@ -9592,11 +9578,11 @@
   "@settingsAgentsList": {
     "description": "Settings › Agents: the accessibility label of the list of agents."
   },
-  "settingsAgentsNone": "No agent has connected yet. Connect one below.",
+  "settingsAgentsNone": "No agent connected yet. Connect one below.",
   "@settingsAgentsNone": {
     "description": "Settings › Agents: in place of the list while no agent has connected. Below is Connect an agent (connectTitle)."
   },
-  "settingsAgentsNoneYet": "No agent has used Automan yet. Ask one you connected below to do something on your phone.",
+  "settingsAgentsNoneYet": "No agent has used Automan yet.",
   "@settingsAgentsNoneYet": {
     "description": "Settings › Agents: in place of the list while no agent has connected to Automan, but one is connected under Connect an agent (its settings start Automan)."
   },
@@ -9630,7 +9616,7 @@
   "@settingsAgentsTabSkills": {
     "description": "Settings › Agents: the third tab, the skills and guides Ask Automan can read; also the label of the filter above its list and the label of a definition's skills."
   },
-  "settingsAgentsUnlisted": "This gateway does not list its agents; these are the ones seen in tasks.",
+  "settingsAgentsUnlisted": "This gateway doesn't list agents; showing those seen in tasks.",
   "@settingsAgentsUnlisted": {
     "description": "Settings › Agents: a note under the list when the gateway cannot list its agents, so the list shows the agents of the tasks the app saw."
   },
@@ -9658,7 +9644,7 @@
   "@settingsAskCheckAgain": {
     "description": "Settings › Agents › Ask Automan: the button that checks the model again after a check."
   },
-  "settingsAskCheckDesc": "Sends the model one tiny request to see that it answers and uses tools. Automan does it when you save a key, model or address.",
+  "settingsAskCheckDesc": "Tests that the model answers and uses tools. Runs after each change.",
   "@settingsAskCheckDesc": {
     "description": "Settings › Agents › Ask Automan: under Check."
   },
@@ -9698,15 +9684,15 @@
   "@settingsAskCost": {
     "description": "Settings › Agents › Ask Automan: the title of the cost limit."
   },
-  "settingsAskCostDesc": "Counted from what the service reports, at the prices it publishes.",
+  "settingsAskCostDesc": "From reported usage and published prices.",
   "@settingsAskCostDesc": {
     "description": "Settings › Agents › Ask Automan with a Claude model whose prices Automan knows: the line under settingsAskCost."
   },
-  "settingsAskCostDescTokens": "Automan doesn't know this model's prices, so it counts a million tokens as US$1.",
+  "settingsAskCostDescTokens": "Prices unknown for this model; counted at US$1 per million tokens.",
   "@settingsAskCostDescTokens": {
     "description": "Settings › Agents › Ask Automan with a model whose prices Automan does not know: the line under settingsAskCost."
   },
-  "settingsAskIntro": "Give Automan a task at the top of Tasks and it does it on the phone by itself, with an AI model you choose. Your rules, approvals and blocked apps apply as for any agent, and its tasks show in Activity.",
+  "settingsAskIntro": "Automan's built-in agent, on a model you choose. Rules, approvals and blocked apps apply.",
   "@settingsAskIntro": {
     "description": "Settings › Agents › Ask Automan: the line under its title."
   },
@@ -9746,19 +9732,19 @@
       }
     }
   },
-  "settingsAskKeyKeepMac": "Kept in your Mac's Keychain and sent only to the service.",
+  "settingsAskKeyKeepMac": "Stored in the Keychain, sent only to the service.",
   "@settingsAskKeyKeepMac": {
     "description": "Settings › Agents › Ask Automan, on a Mac: the line under settingsAskKey."
   },
-  "settingsAskKeyKeepOther": "Kept in your keyring and sent only to the service.",
+  "settingsAskKeyKeepOther": "Stored in your keyring, sent only to the service.",
   "@settingsAskKeyKeepOther": {
     "description": "Settings › Agents › Ask Automan, on Linux: the line under settingsAskKey."
   },
-  "settingsAskKeyKeepWindows": "Kept in Windows Credential Manager and sent only to the service.",
+  "settingsAskKeyKeepWindows": "Stored in Windows Credential Manager, sent only to the service.",
   "@settingsAskKeyKeepWindows": {
     "description": "Settings › Agents › Ask Automan, on Windows: the line under settingsAskKey."
   },
-  "settingsAskKeyOptional": "Only if you set one up on the server. {keep}",
+  "settingsAskKeyOptional": "Only if the server requires one. {keep}",
   "@settingsAskKeyOptional": {
     "description": "Settings › Agents › Ask Automan: under API key, for a server on the person's own computer, which needs no key by default; keep says where a key stays (settingsAskKeyKeepMac and the others).",
     "placeholders": {
@@ -9808,11 +9794,11 @@
   "@settingsAskModelClaude": {
     "description": "Settings › Agents › Ask Automan with Anthropic's own API: the line under settingsAskModel, above a menu of Claude models."
   },
-  "settingsAskModelDesc": "The model's name as the service gives it. It must read images and use tools.",
+  "settingsAskModelDesc": "As the service names it. Must read images and use tools.",
   "@settingsAskModelDesc": {
     "description": "Settings › Agents › Ask Automan with another service: the line under settingsAskModel."
   },
-  "settingsAskModelLocal": "The name of a model the server runs. It must read images and use tools.",
+  "settingsAskModelLocal": "A model the server runs. Must read images and use tools.",
   "@settingsAskModelLocal": {
     "description": "Settings › Agents › Ask Automan: under Model, for a server on the person's own computer, such as Ollama."
   },
@@ -9828,7 +9814,7 @@
   "@settingsAskModelPlaceholder": {
     "description": "Settings › Agents › Ask Automan: the hint in the empty model field."
   },
-  "settingsAskModelSuggested": "Models that read images and use tools, as Automan needs. Choose Other… for another model of the service.",
+  "settingsAskModelSuggested": "Models that read images and use tools. Choose Other… for another.",
   "@settingsAskModelSuggested": {
     "description": "Settings › Agents › Ask Automan: under Model, for a service whose models Automan suggests."
   },
@@ -9836,7 +9822,7 @@
   "@settingsAskOn": {
     "description": "Settings › Agents › Ask Automan: the switch's title."
   },
-  "settingsAskOnDesc": "A box at the top of Tasks to give Automan a task.",
+  "settingsAskOnDesc": "A task box at the top of Tasks.",
   "@settingsAskOnDesc": {
     "description": "Settings › Agents › Ask Automan: the line under settingsAskOn."
   },
@@ -9856,7 +9842,7 @@
   "@settingsAskServiceAnthropic": {
     "description": "Settings › Agents › Ask Automan: a choice of service: Anthropic's Messages API, or a service that speaks it."
   },
-  "settingsAskServiceDesc": "Who runs the model. Each service keeps its own API key, model and address.",
+  "settingsAskServiceDesc": "Each service keeps its own key, model and address.",
   "@settingsAskServiceDesc": {
     "description": "Settings › Agents › Ask Automan: under Service, what the choice is."
   },
@@ -9882,7 +9868,7 @@
   "@settingsAskSteps": {
     "description": "Settings › Agents › Ask Automan: the title of the step limit."
   },
-  "settingsAskStepsDesc": "Each action on the phone is a step.",
+  "settingsAskStepsDesc": "Each action on the phone is one step.",
   "@settingsAskStepsDesc": {
     "description": "Settings › Agents › Ask Automan: the line under settingsAskSteps."
   },
@@ -9890,7 +9876,7 @@
   "@settingsAskTime": {
     "description": "Settings › Agents › Ask Automan: the title of the time limit."
   },
-  "settingsAskTimeDesc": "Time spent waiting for you doesn't count.",
+  "settingsAskTimeDesc": "Time waiting for you doesn't count.",
   "@settingsAskTimeDesc": {
     "description": "Settings › Agents › Ask Automan: the line under settingsAskTime."
   },
@@ -9906,19 +9892,19 @@
   "@settingsAskURLDefault": {
     "description": "Settings › Agents › Ask Automan: the API address is the service's own; also the hint in the empty address field."
   },
-  "settingsAskURLDescAnthropic": "Leave it for Anthropic's API, or give the address of a service compatible with it.",
+  "settingsAskURLDescAnthropic": "Anthropic's API by default, or a compatible service's address.",
   "@settingsAskURLDescAnthropic": {
     "description": "Settings › Agents › Ask Automan with the Anthropic-compatible service: the line under settingsAskURL."
   },
-  "settingsAskURLDescLocal": "The server on this computer by default. Change it when the server runs on another computer or port.",
+  "settingsAskURLDescLocal": "This computer by default. Change it for another computer or port.",
   "@settingsAskURLDescLocal": {
     "description": "Settings › Agents › Ask Automan: under API address, for a server on the person's own computer, such as Ollama."
   },
-  "settingsAskURLDescOpenAI": "The address of the service's OpenAI-compatible API, such as https://…/v1. OpenAI's own by default.",
+  "settingsAskURLDescOpenAI": "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default.",
   "@settingsAskURLDescOpenAI": {
     "description": "Settings › Agents › Ask Automan with the OpenAI-compatible service: the line under settingsAskURL."
   },
-  "settingsAskURLDescService": "The service's own address by default. Change it only to go through another address, such as a proxy.",
+  "settingsAskURLDescService": "The service's own address by default. Change it only to go through a proxy.",
   "@settingsAskURLDescService": {
     "description": "Settings › Agents › Ask Automan: under API address, for a service Automan knows."
   },
@@ -9930,7 +9916,7 @@
   "@settingsAskUsage": {
     "description": "Settings › Agents › Ask Automan: the heading of the tokens Automan's own agent used."
   },
-  "settingsAskUsageDesc": "The tokens Automan's own agent used, as the services reported them, and what they cost where Automan knows the prices. Kept on this computer only.",
+  "settingsAskUsageDesc": "Tokens and known costs of Automan's own agent, kept on this computer only.",
   "@settingsAskUsageDesc": {
     "description": "Settings › Agents › Ask Automan: under Usage."
   },
@@ -10084,13 +10070,13 @@
       }
     }
   },
-  "settingsFileProblemDesc": "It was edited outside Settings and can't be read as it is. Automan keeps the rules it had, and the settings kept in the file can't be changed here until you fix it.",
+  "settingsFileProblemDesc": "It was edited outside Settings and can't be read. Automan keeps the rules it had; fix the file to change these settings here.",
   "@settingsFileProblemDesc": {
     "description": "Under settingsFileProblemTitle: what that means. The settings kept in the file are the ones Safety dims meanwhile: for rules.yaml the preset, Always allowed, Read-only mode, Hide codes and the rules; for apps.yaml the blocked apps."
   },
   "settingsFileProblemEdit": "Edit {file}",
   "@settingsFileProblemEdit": {
-    "description": "The button of the note under settingsFileProblemTitle: opens the file in the computer's text editor. file is rules.yaml or apps.yaml.",
+    "description": "The button of the note under settingsFileProblemTitle, and the title of the rules file editor it and Settings › Advanced › Edit rules file open. file is rules.yaml or apps.yaml.",
     "placeholders": {
       "file": {
         "type": "String",
@@ -10110,7 +10096,7 @@
   },
   "settingsFileProblemOpenFailed": "Couldn't open {file}: {reason}",
   "@settingsFileProblemOpenFailed": {
-    "description": "A toast when the system could not open rules.yaml or apps.yaml from the note's button. reason is the system's error in English.",
+    "description": "A toast when the rules file editor could not read rules.yaml or apps.yaml. reason is the error in English.",
     "placeholders": {
       "file": {
         "type": "String",
@@ -10135,10 +10121,6 @@
   "settingsLanguage": "Language",
   "@settingsLanguage": {
     "description": "Settings › Advanced: the row and select that choose the language of Automan's windows and menus."
-  },
-  "settingsLanguageDesc": "Automan's windows and menus. System follows your computer's preferred languages.",
-  "@settingsLanguageDesc": {
-    "description": "Settings › Advanced › Language: what the setting changes, and what its first choice does."
   },
   "settingsLanguageSystem": "System",
   "@settingsLanguageSystem": {
@@ -10172,11 +10154,11 @@
   "@settingsMemoryEdit": {
     "description": "Settings › Agents › Memory: the button that changes a note's words."
   },
-  "settingsMemoryEmpty": "Nothing yet. After a task, Automan may suggest something to remember; you decide.",
+  "settingsMemoryEmpty": "Nothing yet. Automan may suggest notes after a task; you decide.",
   "@settingsMemoryEmpty": {
     "description": "Settings › Agents › Memory: in place of the list while there are no notes."
   },
-  "settingsMemoryIntro": "What Ask Automan remembers for its tasks on this computer: what you told it, and ways of doing things you said yes to after a task. Nothing is kept without your yes, and never passwords, codes, card or ID numbers, or addresses. The Automan app on each phone keeps its own.",
+  "settingsMemoryIntro": "What Ask Automan remembers on this computer. Nothing is kept without your OK, and never passwords, codes, card or ID numbers, or addresses. Each phone keeps its own.",
   "@settingsMemoryIntro": {
     "description": "Settings › Agents: what Ask Automan's memory is, under its heading."
   },
@@ -10184,7 +10166,7 @@
   "@settingsMemoryOn": {
     "description": "Settings › Agents › Memory: the switch's title."
   },
-  "settingsMemoryOnDesc": "Tasks read these notes and may suggest new ones. Turned off, the notes stay until you delete them.",
+  "settingsMemoryOnDesc": "Tasks read these notes and may suggest new ones. Off keeps the notes.",
   "@settingsMemoryOnDesc": {
     "description": "Settings › Agents › Memory: the line under settingsMemoryOn."
   },
@@ -10230,10 +10212,6 @@
   "@settingsPhonesFound": {
     "description": "Settings › Phones: the status of a phone Automan found on Wi-Fi and has not used; Use and Ignore follow it."
   },
-  "settingsPhonesIntro": "Phones this computer can reach.",
-  "@settingsPhonesIntro": {
-    "description": "Settings › Phones: the line under the page title."
-  },
   "settingsPhonesNeedsSetup": "Needs setup",
   "@settingsPhonesNeedsSetup": {
     "description": "Settings › Phones: the state at the end of a phone's row, next to an amber dot: plugged in but not ready yet (USB debugging off, not trusted…)."
@@ -10250,7 +10228,7 @@
   "@settingsPhonesWiFi": {
     "description": "Settings › Phones: the switch that lets Automan reach iPhones and iPads over Wi-Fi when this computer finds them there, besides the cable."
   },
-  "settingsPhonesWiFiDesc": "An iPhone or iPad you use with Automan keeps working when you unplug it, while it's on the same Wi-Fi as this computer: once one trusts this computer on a cable, Automan turns on its Wi-Fi connection, as Finder's “Show this iPhone when on Wi-Fi” does. Automan asks before it uses one it finds there. Over Wi-Fi the live picture is less smooth and each step is slower.",
+  "settingsPhonesWiFiDesc": "Keep using an iPhone or iPad unplugged while it's on the same Wi-Fi. Asks before using one it finds. Slower than a cable.",
   "@settingsPhonesWiFiDesc": {
     "description": "Settings › Phones: under settingsPhonesWiFi."
   },
@@ -10258,7 +10236,7 @@
   "@settingsPhonesQuietRestart": {
     "description": "Settings › Phones, on a Mac: the switch that lets Automan restart macOS's device service (usbmuxd) by itself, without the administrator password, when it lost an iPhone on Wi-Fi that a task uses. Agents are told this name, in English."
   },
-  "settingsPhonesQuietRestartDesc": "macOS's device service (usbmuxd) sometimes loses an iPhone or iPad on Wi-Fi for up to an hour. With this on, Automan restarts it by itself when that happens to a phone a task uses, without asking for the administrator password: at most once every 5 minutes, and not while a phone is in the middle of an action. Every iPhone and iPad connected to this Mac, also on a cable, disconnects for a second or two each time. Turning this on or off asks for the password once.",
+  "settingsPhonesQuietRestartDesc": "When macOS loses an iPhone or iPad on Wi-Fi, Automan restarts usbmuxd without the password, at most every 5 minutes. All connected iPhones and iPads drop for a second or two.",
   "@settingsPhonesQuietRestartDesc": {
     "description": "Settings › Phones: under settingsPhonesQuietRestart."
   },
@@ -10340,7 +10318,7 @@
       }
     }
   },
-  "settingsPrivacyKeepDesc": "Older tasks, their screenshots and recordings are deleted automatically",
+  "settingsPrivacyKeepDesc": "Older tasks, screenshots and recordings are deleted automatically",
   "@settingsPrivacyKeepDesc": {
     "description": "Settings › Privacy: the line under Keep activity for."
   },
@@ -10356,7 +10334,7 @@
   "@settingsPrivacyRecord": {
     "description": "Settings › Privacy: the switch that records the phone's screen while agents work."
   },
-  "settingsPrivacyRecordDesc": "Used for replays in Activity. Recording pauses while a blocked app is open; its notifications and its card in recent apps are recorded as they show. Recordings stay on this computer: an agent gets one only when you allow it, as it saves a task's report.",
+  "settingsPrivacyRecordDesc": "For replays in Activity. Pauses in blocked apps, though their notifications are still recorded. Agents get recordings only with your OK.",
   "@settingsPrivacyRecordDesc": {
     "description": "Settings › Privacy: the line under Record the screen during tasks. Activity is the page of finished tasks."
   },
@@ -10368,11 +10346,11 @@
   "@settingsPrivacyRecordFolderChoose": {
     "description": "Settings › Privacy › Recordings folder: the button that opens the system's folder picker."
   },
-  "settingsPrivacyRecordFolderDefault": "New recordings go to Automan's own folder.",
+  "settingsPrivacyRecordFolderDefault": "Automan's own folder by default.",
   "@settingsPrivacyRecordFolderDefault": {
     "description": "Settings › Privacy: the line under Recordings folder while no folder is chosen."
   },
-  "settingsPrivacyRecordFolderDesc": "New recordings go to {folder}. Recordings made before stay where they are.",
+  "settingsPrivacyRecordFolderDesc": "New recordings go to {folder}.",
   "@settingsPrivacyRecordFolderDesc": {
     "description": "Settings › Privacy: the line under Recordings folder when the person chose one. folder is its path.",
     "placeholders": {
@@ -10396,7 +10374,7 @@
   "@settingsPrivacyRecordFolderInside": {
     "description": "A toast when the folder picked for Settings › Privacy › Recordings folder is Automan's own recordings folder or in it (also through a link); the setting stays as it was. Delete all activity is the button of Settings › Privacy that deletes every task."
   },
-  "settingsPrivacyRecordFolderMissing": "{folder} isn't there now, so new recordings go to Automan's own folder until it is.",
+  "settingsPrivacyRecordFolderMissing": "{folder} isn't there; using Automan's folder until it is.",
   "@settingsPrivacyRecordFolderMissing": {
     "description": "Settings › Privacy: the line under Recordings folder when the chosen folder is missing, as on a disk that is not plugged in. folder is its path.",
     "placeholders": {
@@ -10418,7 +10396,7 @@
   "@settingsPrivacyRecordSize": {
     "description": "Settings › Privacy: the row that chooses how big task recordings are, shown under Record the screen during tasks while that is on; before a select of Smaller or Original; also the select's accessibility label."
   },
-  "settingsPrivacyRecordSizeDesc": "Smaller recordings take a fraction of the space, and the text of every step stays readable. Automan makes them when a task ends. Original keeps the picture as the phone sent it.",
+  "settingsPrivacyRecordSizeDesc": "Smaller saves space and keeps text readable. Original keeps the phone's picture as is.",
   "@settingsPrivacyRecordSizeDesc": {
     "description": "Settings › Privacy: the line under Recording size. Smaller and Original are the choices of its select."
   },
@@ -10500,7 +10478,7 @@
   "@settingsRulesAllow": {
     "description": "Settings › Safety › Rules: what a rule does when it matches: lets the action through (the weakest)."
   },
-  "settingsRulesAllowHint": "An Allow rule never stops another rule from asking or blocking. To stop a rule asking in one app, choose Always allow on its approval.",
+  "settingsRulesAllowHint": "An Allow rule doesn't override Ask or Block. To stop asking in one app, choose Always allow on its approval.",
   "@settingsRulesAllowHint": {
     "description": "Settings › Safety › Rules: shown in a rule's form when Allow is chosen."
   },
@@ -10524,7 +10502,7 @@
   "@settingsRulesBuiltIn": {
     "description": "Settings › Safety › Rules: the heading of the rules Automan adds, which the person cannot change here."
   },
-  "settingsRulesBuiltInDesc": "From “When should agents ask you?” and Blocked apps above; change them there.",
+  "settingsRulesBuiltInDesc": "From the ask choice and Blocked apps above; change them there.",
   "@settingsRulesBuiltInDesc": {
     "description": "Settings › Safety › Rules: the line under Built in: where those rules come from."
   },
@@ -10590,11 +10568,11 @@
       }
     }
   },
-  "settingsRulesHowItMatches": "A rule matches when everything you fill in matches; within a field, any one of the values does.",
+  "settingsRulesHowItMatches": "Matches when every filled field matches; any value in a field counts.",
   "@settingsRulesHowItMatches": {
     "description": "Settings › Safety › Rules: a line in a rule's form on how its fields combine."
   },
-  "settingsRulesIntro": "Automan checks every action against these rules. When several match, the strictest wins: Block, then Ask, then Allow.",
+  "settingsRulesIntro": "Every action is checked against these rules. The strictest match wins: Block, then Ask, then Allow.",
   "@settingsRulesIntro": {
     "description": "Settings › Safety › Rules: the line under Rules."
   },
@@ -10702,6 +10680,30 @@
   "@settingsRulesYours": {
     "description": "Settings › Safety › Rules: the heading of the person's own rules, which they can change."
   },
+  "settingsRulesFileChanged": "{file} was changed elsewhere. Reload it, then edit again.",
+  "@settingsRulesFileChanged": {
+    "description": "The rules file editor: why Save did nothing, the file having changed on disk since it was opened. file is rules.yaml or apps.yaml.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "rules.yaml"
+      }
+    }
+  },
+  "settingsRulesFileReload": "Reload",
+  "@settingsRulesFileReload": {
+    "description": "The rules file editor: the button beside settingsRulesFileChanged that reads the file again, dropping the edits made in the editor."
+  },
+  "settingsRulesFileSaved": "Saved {file}",
+  "@settingsRulesFileSaved": {
+    "description": "A toast after the rules file editor saved a file, which applies at once. file is rules.yaml or apps.yaml.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "rules.yaml"
+      }
+    }
+  },
   "settingsSafetyAddApp": "Add app",
   "@settingsSafetyAddApp": {
     "description": "Settings › Safety: the button next to Blocked apps that opens a field to block another app."
@@ -10746,11 +10748,11 @@
   "@settingsSafetyAlwaysEvery": {
     "description": "Settings › Safety › Always allowed: a note shown while Ask before every action is chosen, which suspends the Always allow answers."
   },
-  "settingsSafetyAlwaysIntro": "You chose Always allow for these on an approval. Agents do them in that app without asking you.",
+  "settingsSafetyAlwaysIntro": "Set with Always allow on an approval. Agents do these in that app without asking.",
   "@settingsSafetyAlwaysIntro": {
     "description": "Settings › Safety: the line under Always allowed. Each row is an app and the rule that no longer asks there, such as Payments in Dinely."
   },
-  "settingsSafetyAlwaysNone": "None yet. On an approval, More options › Always allow adds one.",
+  "settingsSafetyAlwaysNone": "None yet. Add one from an approval: More options › Always allow.",
   "@settingsSafetyAlwaysNone": {
     "description": "Settings › Safety › Always allowed, when the person has not chosen Always allow on any approval. More options › Always allow is the menu item on approval cards."
   },
@@ -10822,7 +10824,7 @@
   "@settingsSafetyAppLabel": {
     "description": "Settings › Safety: the accessibility label of the field of an app to block."
   },
-  "settingsSafetyAppNoMatch": "No app on your phones is named “{name}”. Automan blocks only that exact name: check the spelling, or pick the app from your phones.",
+  "settingsSafetyAppNoMatch": "No app on your phones is named “{name}”. Only the exact name is blocked: check the spelling, or pick the app from your phones.",
   "@settingsSafetyAppNoMatch": {
     "description": "Settings › Safety › Add app: a warning under the field when what the person typed is not the name or package of any app on the connected phones. name is what they typed.",
     "placeholders": {
@@ -10850,7 +10852,7 @@
       }
     }
   },
-  "settingsSafetyAppsNoPhone": "Connect a phone to pick from its apps, or type the app's exact name or package.",
+  "settingsSafetyAppsNoPhone": "Connect a phone to pick from its apps, or type the exact name or package.",
   "@settingsSafetyAppsNoPhone": {
     "description": "Settings › Safety › Add app: under the field when no connected phone could list its apps."
   },
@@ -10884,7 +10886,7 @@
   "@settingsSafetyBlockedApps": {
     "description": "Settings › Safety: the heading of the apps agents may never open, and the accessibility label of that part."
   },
-  "settingsSafetyBlockedIntro": "Agents can't open these apps, see their screens or read their notifications.",
+  "settingsSafetyBlockedIntro": "Agents can't open these apps or see their screens and notifications.",
   "@settingsSafetyBlockedIntro": {
     "description": "Settings › Safety: the line under Blocked apps."
   },
@@ -10892,7 +10894,7 @@
   "@settingsSafetyHideCodes": {
     "description": "Settings › Safety: the switch that hides one-time codes, on the phone's screen and in its notifications, from agents."
   },
-  "settingsSafetyHideCodesDesc": "One-time codes on the screen and in notifications are masked before an agent reads them, and covered in screenshots. Recordings show them, so an agent gets one only when you allow it.",
+  "settingsSafetyHideCodesDesc": "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only with your OK.",
   "@settingsSafetyHideCodesDesc": {
     "description": "Settings › Safety: the line under Hide codes from agents. Screenshots are the ones agents get and the ones Activity keeps; recordings are the screen recordings of tasks, which are not covered."
   },
@@ -10900,7 +10902,7 @@
   "@settingsSafetyVirtualCredentials": {
     "description": "Settings › Safety: the switch that lets agents type passwords and one-time codes on virtual phones (emulators and Simulators on this computer). Off by default."
   },
-  "settingsSafetyVirtualCredentialsDesc": "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test accounts.",
+  "settingsSafetyVirtualCredentialsDesc": "Agents may type passwords and one-time codes in emulators and Simulators on this computer, for test accounts.",
   "@settingsSafetyVirtualCredentialsDesc": {
     "description": "Settings › Safety: the line under Allow passwords on virtual phones."
   },
@@ -10908,11 +10910,11 @@
   "@settingsSafetyPhoneCredentials": {
     "description": "Settings › Safety: the switch that lets agents type passwords and one-time codes on real phones, asking the person in each app. Off by default."
   },
-  "settingsSafetyPhoneCredentialsDesc": "Agents may type passwords and one-time codes their task gives them on your phones, to sign in with test accounts. Automan asks you each time, unless you always allow it in that app. Never the phone's own passcode.",
+  "settingsSafetyPhoneCredentialsDesc": "Agents may type passwords and codes from their task, for test accounts. Asks each time unless always allowed in that app. Never the phone's passcode.",
   "@settingsSafetyPhoneCredentialsDesc": {
     "description": "Settings › Safety: the line under Allow passwords on phones. Phones means real phones, as opposed to emulators and Simulators. Always allow is the approval card's choice; the phone's own passcode is the one that unlocks it."
   },
-  "settingsSafetyIntro": "Automan checks every action before it reaches the phone. Agents can't change these settings.",
+  "settingsSafetyIntro": "Every action is checked before it reaches the phone. Agents can't change these settings.",
   "@settingsSafetyIntro": {
     "description": "Settings › Safety: the line under the page title."
   },
@@ -10964,7 +10966,7 @@
   "@settingsSafetyPresetCommits": {
     "description": "Settings › Safety: the choice where agents ask for approval before paying, sending messages and deleting."
   },
-  "settingsSafetyPresetCommitsDesc": "Also asks before calls, account changes and installing apps.",
+  "settingsSafetyPresetCommitsDesc": "Also calls, account changes and app installs.",
   "@settingsSafetyPresetCommitsDesc": {
     "description": "Settings › Safety: the line under Ask before payments, messages and deletions."
   },
@@ -11010,15 +11012,15 @@
       }
     }
   },
-  "settingsSafetyUnlockDescMac": "Save your phone PIN in the Keychain; unlock with Touch ID. Save each phone's PIN in Settings › Phones.",
+  "settingsSafetyUnlockDescMac": "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones.",
   "@settingsSafetyUnlockDescMac": {
     "description": "Settings › Safety, on a Mac: the line under Unlock from this computer. The Keychain is macOS's; Settings › Phones is where each phone's PIN is entered."
   },
-  "settingsSafetyUnlockDescOther": "Save your phone PIN in your keyring",
+  "settingsSafetyUnlockDescOther": "PINs stay in your keyring",
   "@settingsSafetyUnlockDescOther": {
     "description": "Settings › Safety, on Linux: the line under Unlock from this computer. The keyring is the system's store of passwords."
   },
-  "settingsSafetyUnlockDescWindows": "Save your phone PIN in Windows Credential Manager",
+  "settingsSafetyUnlockDescWindows": "PINs stay in Windows Credential Manager",
   "@settingsSafetyUnlockDescWindows": {
     "description": "Settings › Safety, on Windows: the line under Unlock from this computer."
   },
@@ -11796,7 +11798,7 @@
   "@telSendFeedbackMenu": {
     "description": "The menu item that opens Send feedback, in the Help menu and the menu bar icon's menu."
   },
-  "telSendsNothing": "This build of Automan sends nothing: it has no address to send to.",
+  "telSendsNothing": "This build of Automan sends nothing.",
   "@telSendsNothing": {
     "description": "Settings › Privacy in a build without a telemetry address."
   },
@@ -11804,7 +11806,7 @@
   "@telShareUsage": {
     "description": "Settings › Privacy: the switch that sends usage statistics and crash reports."
   },
-  "telShareUsageDesc": "Counts such as tasks run, tools used and phones connected, about once a day, and where Automan's code stopped after a crash. Never your screens, what's typed, apps, phone names or PINs.",
+  "telShareUsageDesc": "About once a day: counts such as tasks, tools and phones, and where a crash happened. Never screens, typed text, apps, phone names or PINs.",
   "@telShareUsageDesc": {
     "description": "Under telShareUsage: what is sent and what never is."
   },
@@ -11828,7 +11830,7 @@
   "@telWhatsShared": {
     "description": "Settings › Privacy: the row that shows the usage report."
   },
-  "telWhatsSharedDesc": "The usage report as it would go out now",
+  "telWhatsSharedDesc": "The report as it would go out now",
   "@telWhatsSharedDesc": {
     "description": "Under telWhatsShared."
   },
@@ -12130,7 +12132,7 @@
   "@unlockWindowConfirming": {
     "description": "Under the switch Unlock without asking (unlockWindowTitle) while the system asks the person to confirm with Touch ID, Windows Hello or the keyring's password."
   },
-  "unlockWindowDesc": "Confirm once, and Automan unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN.",
+  "unlockWindowDesc": "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN.",
   "@unlockWindowDesc": {
     "description": "Under the switch Unlock without asking (unlockWindowTitle), in Settings › Phones and in the ⋯ menu under a phone's mirror, while it is off."
   },
@@ -12826,7 +12828,7 @@
   "@updateSettingsAuto": {
     "description": "Settings › Advanced › Updates: the switch that lets Automan update itself and Automan on the phone."
   },
-  "updateSettingsAutoDesc": "Automan, and Automan on your phones, update when no one is using them.",
+  "updateSettingsAutoDesc": "Automan and Automan on your phones update when idle.",
   "@updateSettingsAutoDesc": {
     "description": "Under updateSettingsAuto."
   },
@@ -13200,7 +13202,7 @@
   "@webApprovalsPageSlowDown": {
     "description": "The approvals page: adding a phone was refused because of too many tries in a minute."
   },
-  "webMirrorControlDesc": "Taps, swipes, Back and Home from the page, as on Automan's own mirror: they pause an agent's task.",
+  "webMirrorControlDesc": "Tap, swipe, Back and Home from the page. Pauses an agent's task.",
   "@webMirrorControlDesc": {
     "description": "Settings › Phones › Web mirror: under webMirrorControlToggle, what control from the browser does."
   },
@@ -13208,7 +13210,7 @@
   "@webMirrorControlLink": {
     "description": "Settings › Phones › Web mirror: the row of the link that can also use the phone, on this computer."
   },
-  "webMirrorControlLinkDesc": "On this computer. The page has Back and Home.",
+  "webMirrorControlLinkDesc": "For this computer.",
   "@webMirrorControlLinkDesc": {
     "description": "Settings › Phones › Web mirror: under webMirrorControlLink."
   },
@@ -13216,7 +13218,7 @@
   "@webMirrorControlTailnetLink": {
     "description": "Settings › Phones › Web mirror: the row of the link that can also use the phone, through Tailscale."
   },
-  "webMirrorControlTailnetLinkDesc": "Works only for you, signed in to Tailscale as this computer's owner.",
+  "webMirrorControlTailnetLinkDesc": "Only for you, signed in to Tailscale as this computer's owner.",
   "@webMirrorControlTailnetLinkDesc": {
     "description": "Settings › Phones › Web mirror: under webMirrorControlTailnetLink. Through Tailscale, only the tailnet login this computer is signed in as may use the phone."
   },
@@ -13224,7 +13226,7 @@
   "@webMirrorControlToggle": {
     "description": "Settings › Phones › Web mirror: the switch that lets pages opened with the control link use the phone."
   },
-  "webMirrorControlWarning": "Anyone with the control link can use the phone as you can, in any app, blocked apps included: Automan's rules don't apply to you. Open it only on your own devices.",
+  "webMirrorControlWarning": "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it only on your own devices.",
   "@webMirrorControlWarning": {
     "description": "Settings › Phones › Web mirror: the amber warning while control from the browser is on."
   },
@@ -13272,7 +13274,7 @@
   "@webMirrorFailed": {
     "description": "Settings › Phones › Web mirror: in red under the switch when the mirror could not start, as when another program uses its port. error is the system's own words, in English."
   },
-  "webMirrorIntro": "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the phone there if you allow it below.",
+  "webMirrorIntro": "Watch phones in a browser, on this computer or your devices on Tailscale.",
   "@webMirrorIntro": {
     "description": "Settings › Phones › Web mirror: under the heading webMirrorTitle, what the web mirror is. Tailscale is a product name: keep it."
   },
@@ -13292,7 +13294,7 @@
   "@webMirrorNewLinkButton": {
     "description": "Settings › Phones › Web mirror: the button on the webMirrorNewLink row."
   },
-  "webMirrorNewLinkDesc": "The old links stop working, and browsers watching with them are cut off. Automan also makes new links each time it starts.",
+  "webMirrorNewLinkDesc": "Old links stop working and their viewers are cut off. Links also change each time Automan starts.",
   "@webMirrorNewLinkDesc": {
     "description": "Settings › Phones › Web mirror: under webMirrorNewLink: what making a new link does."
   },
@@ -13360,7 +13362,7 @@
   "@webMirrorTailnetCommandLabel": {
     "description": "Settings › Phones › Web mirror: the accessibility label of the tailscale serve command. tailnet is Tailscale's word: keep it."
   },
-  "webMirrorTailnetHint": "Browsers decode video only on HTTPS pages, which Tailscale gives. Run this once on this computer; your devices on Tailscale then open the mirror at {url}.",
+  "webMirrorTailnetHint": "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on your devices.",
   "@webMirrorTailnetHint": {
     "description": "Settings › Phones › Web mirror: above the tailscale serve command, while Tailscale is connected here but does not serve the mirror yet. url is as https://macbook.tail1234.ts.net:8443/. Tailscale is a product name: keep it."
   },
@@ -13388,7 +13390,7 @@
   "@webMirrorViewers": {
     "description": "Settings › Phones › Web mirror: next to New link, how many browsers show the mirror now (1 or more)."
   },
-  "webMirrorWarning": "Anyone with the link sees every phone connected to Automan and everything on its screen, as Automan's own mirror does, blocked apps and one-time codes included. Open it only on your own devices.",
+  "webMirrorWarning": "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on your own devices.",
   "@webMirrorWarning": {
     "description": "Settings › Phones › Web mirror: the amber warning while the web mirror is on."
   },
@@ -13460,7 +13462,7 @@
       }
     }
   },
-  "wiFiNoWiFi": "{name} isn't on Wi-Fi. Connect it to the same Wi-Fi as this computer.",
+  "wiFiNoWiFi": "{name} isn't on Wi-Fi. Join the same Wi-Fi as this computer.",
   "@wiFiNoWiFi": {
     "description": "Under wiFiTitle while the phone has no Wi-Fi address.",
     "placeholders": {
@@ -13470,7 +13472,7 @@
       }
     }
   },
-  "wiFiOffDesc": "{name} has no Wireless debugging. Keep it on this computer's Wi-Fi, and Automan can reach it without the cable.",
+  "wiFiOffDesc": "{name} has no Wireless debugging. On this computer's Wi-Fi, Automan can reach it without a cable.",
   "@wiFiOffDesc": {
     "description": "Under wiFiTitle while it is off. Wireless debugging is Android's own name.",
     "placeholders": {
@@ -13490,7 +13492,7 @@
       }
     }
   },
-  "wiFiOnDesc": "On: Automan reaches {name} over Wi-Fi at {addr}, and again by itself whenever it is back on this network.",
+  "wiFiOnDesc": "On, at {addr}. Reconnects whenever {name} is back on this network.",
   "@wiFiOnDesc": {
     "description": "Under wiFiTitle while it is on: addr is the phone's Wi-Fi address.",
     "placeholders": {
@@ -13522,7 +13524,7 @@
   "@wiFiStop": {
     "description": "The ⋯ menu and Settings › Phones: has the phone's adb stop listening on the network (adb usb). Automan then reaches it by cable only."
   },
-  "wiFiStoppedDesc": "{name}'s Wi-Fi connection stopped, as it does when the phone restarts. Plug it in once, then choose Use Wi-Fi again.",
+  "wiFiStoppedDesc": "{name}'s Wi-Fi connection stopped, as after a restart. Plug it in once, then choose Use Wi-Fi again.",
   "@wiFiStoppedDesc": {
     "description": "Under wiFiTitle when the phone's adb no longer listens on the network. Use Wi-Fi again is wiFiUseAgain.",
     "placeholders": {

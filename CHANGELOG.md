@@ -26,3 +26,5 @@ What changed for people in each release of Automan, newest first. Versions are s
 - On Windows, deleting a batch task with a goal right as it ends now also deletes its conversation.
 - In a narrow window, Import… and New skill in Settings › Agents › Skills move to a line of their own instead of running past the edge.
 - `automan helper` now exits with status 2 instead of 1 when its command line is wrong, as Automan's other commands do, and reports a flag it doesn't take once instead of twice.
+- Settings are easier to read: descriptions are shorter and say only what each setting does.
+- Edit rules file opens the rules in Automan, with highlighting, and saves only rules Automan can use.

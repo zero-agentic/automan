@@ -67,8 +67,6 @@ type Options struct {
 	// thread every two seconds while Settings shows, and shows what it
 	// returns; nil keeps what Settings started with.
 	GatewaySettings func(since int) (s Settings, version int, ok bool)
-	// RulesFile is the policy rules file that Settings › Advanced opens.
-	RulesFile string
 	// Agents lists the agents for Settings › Agents; nil shows those seen
 	// in tasks.
 	Agents []AgentInfo
@@ -509,6 +507,7 @@ type app struct {
 	always     alwaysState       // Settings › Safety › Always allowed
 	apps       appsState         // Settings › Safety › Add app's apps on the phones
 	rules      rulesState        // Settings › Safety › Rules
+	rulesText  rulesTextState    // the rules file editor
 	files      fileProblemsState // rules files edited by hand that cannot be used
 	gwSet      gwSettingsState   // what the gateway keeps of the settings, read again after hand edits
 

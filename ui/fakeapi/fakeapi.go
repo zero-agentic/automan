@@ -139,7 +139,10 @@ type API struct {
 	rulesSet bool
 	// fileProblems are rules files edited by hand that cannot be used.
 	fileProblems []gateway.FileProblem
-	removals     []Removal // RemoveDevice calls (remove.go)
+	// ruleTexts are the texts of rules.yaml and apps.yaml saved in the
+	// rules file editor.
+	ruleTexts map[string]string
+	removals  []Removal // RemoveDevice calls (remove.go)
 
 	iosHost    driver.HostCheck // what the computer lacks for iPhones (iphone.go)
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)

@@ -103,7 +103,7 @@ func (a *app) languageRow(c *mg.Context) {
 			choice = labels[i]
 		}
 	}
-	settingRow(c, locales.SettingsLanguage(), locales.SettingsLanguageDesc(), false, func() {
+	settingRow(c, locales.SettingsLanguage(), "", false, func() {
 		if mg.Select(c.Key("language"), &choice, labels).Label(locales.SettingsLanguage()).Changed() {
 			for i, l := range labels {
 				if l == choice {

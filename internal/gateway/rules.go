@@ -111,6 +111,41 @@ func (g *Gateway) FileProblems() []FileProblem {
 	return out
 }
 
+// RulesFileText is a rules file's text, as Settings' editor opens it.
+type RulesFileText struct {
+	File string // "rules.yaml" or "apps.yaml"
+	Path string
+	Text string
+}
+
+// ErrRulesFileChanged means a rules file changed on disk since Settings'
+// editor opened it. Nothing was saved.
+var ErrRulesFileChanged = policy.ErrFileChanged
+
+// RulesFileText returns the text of rules.yaml or apps.yaml, for Settings'
+// editor.
+func (g *Gateway) RulesFileText(file string) (RulesFileText, error) {
+	path, data, err := g.policy.FileText(file)
+	if err != nil {
+		return RulesFileText{}, err
+	}
+	return RulesFileText{File: file, Path: path, Text: string(data)}, nil
+}
+
+// SaveRulesFile saves the text of rules.yaml or apps.yaml from Settings'
+// editor, while the file still holds base, the text RulesFileText
+// returned; otherwise it returns ErrRulesFileChanged. A text that cannot
+// be used is not saved, and the error says why, as for a hand edit. Saved,
+// it applies to the next action.
+func (g *Gateway) SaveRulesFile(file, base, text string) error {
+	if err := g.policy.SetFileText(file, []byte(base), []byte(text)); err != nil {
+		return err
+	}
+	g.log.Info("rules file saved from Settings", "file", file)
+	g.emit(Event{Kind: EventNeeds})
+	return nil
+}
+
 // rulesLoop takes in hand edits of rules.yaml and apps.yaml while Automan
 // runs, so that they apply to the next action without a restart.
 func (g *Gateway) rulesLoop() {

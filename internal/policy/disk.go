@@ -213,13 +213,16 @@ func (e *Engine) refreshRulesLocked(force bool) {
 	if !ok || (l.gone && !e.recreateLocked(d, &l, defaultRulesYAML)) {
 		return
 	}
-	e.settleLocked(d, l, force, func(data []byte) (func(), error) {
-		f, err := ParseFile(data)
-		if err != nil {
-			return nil, err
-		}
-		return func() { e.file = f }, nil
-	})
+	e.settleLocked(d, l, force, e.parseRules)
+}
+
+// parseRules parses rules.yaml, and returns what puts it in force.
+func (e *Engine) parseRules(data []byte) (func(), error) {
+	f, err := ParseFile(data)
+	if err != nil {
+		return nil, err
+	}
+	return func() { e.file = f }, nil
 }
 
 func (e *Engine) refreshAppsLocked(force bool) {
@@ -231,13 +234,16 @@ func (e *Engine) refreshAppsLocked(force bool) {
 	if !ok || (l.gone && !e.recreateLocked(d, &l, appsTemplate)) {
 		return
 	}
-	e.settleLocked(d, l, force, func(data []byte) (func(), error) {
-		var o AppOverrides
-		if err := yaml.Unmarshal(data, &o); err != nil {
-			return nil, err
-		}
-		return func() { e.setOverridesLocked(o) }, nil
-	})
+	e.settleLocked(d, l, force, e.parseApps)
+}
+
+// parseApps parses apps.yaml, and returns what puts it in force.
+func (e *Engine) parseApps(data []byte) (func(), error) {
+	var o AppOverrides
+	if err := yaml.Unmarshal(data, &o); err != nil {
+		return nil, err
+	}
+	return func() { e.setOverridesLocked(o) }, nil
 }
 
 // recreateLocked writes a file that is gone again with what Automan ships,

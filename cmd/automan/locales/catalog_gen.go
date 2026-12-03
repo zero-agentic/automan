@@ -5023,7 +5023,7 @@ func (msgs Messages) AwayByHandButton() string {
 	return Catalog.Format(msgs.locale, "awayByHandButton", nil)
 }
 
-// AwayByHandOffer says "If this computer reaches your tailnet another way, such as a proxy with a Tailscale outbound, you can enter {name}'s …"
+// AwayByHandOffer says "Reach your tailnet another way, such as a proxy? Enter {name}'s tailnet address instead."
 // in the language the app shows.
 //
 // Under awayNoTailscaleHere for a connected phone: the alternative to
@@ -5031,7 +5031,7 @@ func (msgs Messages) AwayByHandButton() string {
 // way to join a tailnet.
 func AwayByHandOffer(name string) string { return In(i18n.Locale()).AwayByHandOffer(name) }
 
-// AwayByHandOffer says "If this computer reaches your tailnet another way, such as a proxy with a Tailscale outbound, you can enter {name}'s …"
+// AwayByHandOffer says "Reach your tailnet another way, such as a proxy? Enter {name}'s tailnet address instead."
 // in the language of msgs.
 //
 // Under awayNoTailscaleHere for a connected phone: the alternative to
@@ -5089,14 +5089,14 @@ func (msgs Messages) AwayByHandField() string {
 	return Catalog.Format(msgs.locale, "awayByHandField", nil)
 }
 
-// AwayByHandPrivacy says "Automan can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The con…"
+// AwayByHandPrivacy says "adb traffic isn't encrypted; it's only as private as your route to the tailnet."
 // in the language the app shows.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what
 // Automan cannot vouch for. Say it plainly.
 func AwayByHandPrivacy() string { return In(i18n.Locale()).AwayByHandPrivacy() }
 
-// AwayByHandPrivacy says "Automan can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The con…"
+// AwayByHandPrivacy says "adb traffic isn't encrypted; it's only as private as your route to the tailnet."
 // in the language of msgs.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what
@@ -5235,7 +5235,7 @@ func (msgs Messages) AwayByHandNotListening(name string, addr string) string {
 	return Catalog.Format(msgs.locale, "awayByHandNotListening", map[string]any{"name": name, "addr": addr})
 }
 
-// AwayOnByHandDesc says "On, at {addr}, the address you entered. When {name} is away from this computer's network, Automan reaches it through …"
+// AwayOnByHandDesc says "On, at {addr}, entered by hand. Away from this network, {name} connects through this computer's own route to your tai…"
 // in the language the app shows.
 //
 // Use away from home, on at a tailnet address entered by hand (awayOnDesc
@@ -5244,7 +5244,7 @@ func AwayOnByHandDesc(name string, addr string) string {
 	return In(i18n.Locale()).AwayOnByHandDesc(name, addr)
 }
 
-// AwayOnByHandDesc says "On, at {addr}, the address you entered. When {name} is away from this computer's network, Automan reaches it through …"
+// AwayOnByHandDesc says "On, at {addr}, entered by hand. Away from this network, {name} connects through this computer's own route to your tai…"
 // in the language of msgs.
 //
 // Use away from home, on at a tailnet address entered by hand (awayOnDesc
@@ -5395,13 +5395,13 @@ func (msgs Messages) AwayKeepAwake() string {
 	return Catalog.Format(msgs.locale, "awayKeepAwake", nil)
 }
 
-// AwayKeepAwakeDesc says "While a phone is connected through Tailscale, this computer doesn't sleep when idle, so agents can reach the phone. A…"
+// AwayKeepAwakeDesc says "While a phone connects through Tailscale, this computer won't sleep when idle. A closed MacBook still sleeps unless o…"
 // in the language the app shows.
 //
 // Under awayKeepAwake.
 func AwayKeepAwakeDesc() string { return In(i18n.Locale()).AwayKeepAwakeDesc() }
 
-// AwayKeepAwakeDesc says "While a phone is connected through Tailscale, this computer doesn't sleep when idle, so agents can reach the phone. A…"
+// AwayKeepAwakeDesc says "While a phone connects through Tailscale, this computer won't sleep when idle. A closed MacBook still sleeps unless o…"
 // in the language of msgs.
 //
 // Under awayKeepAwake.
@@ -5423,7 +5423,7 @@ func (msgs Messages) AwayNoTailscaleHere() string {
 	return Catalog.Format(msgs.locale, "awayNoTailscaleHere", nil)
 }
 
-// AwayNoTailscalePhone says "Tailscale isn't connected on {name}. Install it there, open it and sign in to the same account as on this computer."
+// AwayNoTailscalePhone says "Tailscale isn't connected on {name}. Install it there and sign in with the same account as this computer."
 // in the language the app shows.
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
@@ -5431,7 +5431,7 @@ func (msgs Messages) AwayNoTailscaleHere() string {
 // awayOneVPN follows.
 func AwayNoTailscalePhone(name string) string { return In(i18n.Locale()).AwayNoTailscalePhone(name) }
 
-// AwayNoTailscalePhone says "Tailscale isn't connected on {name}. Install it there, open it and sign in to the same account as on this computer."
+// AwayNoTailscalePhone says "Tailscale isn't connected on {name}. Install it there and sign in with the same account as this computer."
 // in the language of msgs.
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
@@ -5455,13 +5455,13 @@ func (msgs Messages) AwayNotConnected(name string) string {
 	return Catalog.Format(msgs.locale, "awayNotConnected", map[string]any{"name": name})
 }
 
-// AwayOffDesc says "Reach {name} through Tailscale when it's away from this computer's network."
+// AwayOffDesc says "Reach {name} through Tailscale away from this network."
 // in the language the app shows.
 //
 // Under awayTitle while it is off.
 func AwayOffDesc(name string) string { return In(i18n.Locale()).AwayOffDesc(name) }
 
-// AwayOffDesc says "Reach {name} through Tailscale when it's away from this computer's network."
+// AwayOffDesc says "Reach {name} through Tailscale away from this network."
 // in the language of msgs.
 //
 // Under awayTitle while it is off.
@@ -5469,13 +5469,13 @@ func (msgs Messages) AwayOffDesc(name string) string {
 	return Catalog.Format(msgs.locale, "awayOffDesc", map[string]any{"name": name})
 }
 
-// AwayOnDesc says "On. When {name} is away from this computer's network, Automan reaches it through Tailscale at {addr}."
+// AwayOnDesc says "On. Away from this network, {name} connects through Tailscale at {addr}."
 // in the language the app shows.
 //
 // Under awayTitle while it is on: addr is the phone's Tailscale address.
 func AwayOnDesc(name string, addr string) string { return In(i18n.Locale()).AwayOnDesc(name, addr) }
 
-// AwayOnDesc says "On. When {name} is away from this computer's network, Automan reaches it through Tailscale at {addr}."
+// AwayOnDesc says "On. Away from this network, {name} connects through Tailscale at {addr}."
 // in the language of msgs.
 //
 // Under awayTitle while it is on: addr is the phone's Tailscale address.
@@ -5483,7 +5483,7 @@ func (msgs Messages) AwayOnDesc(name string, addr string) string {
 	return Catalog.Format(msgs.locale, "awayOnDesc", map[string]any{"name": name, "addr": addr})
 }
 
-// AwayOneVPN says "Android runs one VPN at a time: while another VPN or proxy app is on, Tailscale is off. Turn that one off, then turn …"
+// AwayOneVPN says "Android allows one VPN at a time. Turn off other VPN or proxy apps, then turn on Tailscale."
 // in the language the app shows.
 //
 // Under awayNoTailscalePhone, and under the phone's step of the Tailscale
@@ -5491,7 +5491,7 @@ func (msgs Messages) AwayOnDesc(name string, addr string) string {
 // it.
 func AwayOneVPN() string { return In(i18n.Locale()).AwayOneVPN() }
 
-// AwayOneVPN says "Android runs one VPN at a time: while another VPN or proxy app is on, Tailscale is off. Turn that one off, then turn …"
+// AwayOneVPN says "Android allows one VPN at a time. Turn off other VPN or proxy apps, then turn on Tailscale."
 // in the language of msgs.
 //
 // Under awayNoTailscalePhone, and under the phone's step of the Tailscale
@@ -5501,14 +5501,14 @@ func (msgs Messages) AwayOneVPN() string {
 	return Catalog.Format(msgs.locale, "awayOneVPN", nil)
 }
 
-// AwayOtherTailnet says "{name}'s Tailscale is signed in to another tailnet than this computer's. Sign in to the same account on both."
+// AwayOtherTailnet says "{name} is on a different tailnet. Sign in with the same account on both."
 // in the language the app shows.
 //
 // Under awayTitle when the phone's Tailscale is connected, but to another
 // tailnet (another account) than this computer's.
 func AwayOtherTailnet(name string) string { return In(i18n.Locale()).AwayOtherTailnet(name) }
 
-// AwayOtherTailnet says "{name}'s Tailscale is signed in to another tailnet than this computer's. Sign in to the same account on both."
+// AwayOtherTailnet says "{name} is on a different tailnet. Sign in with the same account on both."
 // in the language of msgs.
 //
 // Under awayTitle when the phone's Tailscale is connected, but to another
@@ -5517,13 +5517,13 @@ func (msgs Messages) AwayOtherTailnet(name string) string {
 	return Catalog.Format(msgs.locale, "awayOtherTailnet", map[string]any{"name": name})
 }
 
-// AwayStoppedDesc says "{name}'s adb stopped listening on the network, as it does when the phone restarts. Turn it on again before you leave."
+// AwayStoppedDesc says "{name}'s adb stopped listening on the network, as after a restart. Turn it on again before you leave."
 // in the language the app shows.
 //
 // Under awayTitle while it is on but the phone's adb no longer listens.
 func AwayStoppedDesc(name string) string { return In(i18n.Locale()).AwayStoppedDesc(name) }
 
-// AwayStoppedDesc says "{name}'s adb stopped listening on the network, as it does when the phone restarts. Turn it on again before you leave."
+// AwayStoppedDesc says "{name}'s adb stopped listening on the network, as after a restart. Turn it on again before you leave."
 // in the language of msgs.
 //
 // Under awayTitle while it is on but the phone's adb no longer listens.
@@ -5637,13 +5637,13 @@ func (msgs Messages) BackgroundChangeFailed(phone string, reason string) string 
 	return Catalog.Format(msgs.locale, "backgroundChangeFailed", map[string]any{"phone": phone, "reason": reason})
 }
 
-// BackgroundDesc says "Agents use a hidden second screen, so the phone stays yours and can stay locked. Applies from the next task."
+// BackgroundDesc says "Agents work on a hidden screen; you can keep using or lock the phone. From the next task."
 // in the language the app shows.
 //
 // Settings › Phones: the line under Work in the background.
 func BackgroundDesc() string { return In(i18n.Locale()).BackgroundDesc() }
 
-// BackgroundDesc says "Agents use a hidden second screen, so the phone stays yours and can stay locked. Applies from the next task."
+// BackgroundDesc says "Agents work on a hidden screen; you can keep using or lock the phone. From the next task."
 // in the language of msgs.
 //
 // Settings › Phones: the line under Work in the background.
@@ -5703,13 +5703,13 @@ func (msgs Messages) TrafficTitle() string {
 	return Catalog.Format(msgs.locale, "trafficTitle", nil)
 }
 
-// TrafficDesc says "Agents may see the web requests this phone makes during their tasks, once its proxy is set to Automan. Automan asks y…"
+// TrafficDesc says "Agents see this phone's web requests during tasks. Asks first in each task, hides passwords and tokens, and never dec…"
 // in the language the app shows.
 //
 // Settings › Phones: the line under Read network traffic.
 func TrafficDesc() string { return In(i18n.Locale()).TrafficDesc() }
 
-// TrafficDesc says "Agents may see the web requests this phone makes during their tasks, once its proxy is set to Automan. Automan asks y…"
+// TrafficDesc says "Agents see this phone's web requests during tasks. Asks first in each task, hides passwords and tokens, and never dec…"
 // in the language of msgs.
 //
 // Settings › Phones: the line under Read network traffic.
@@ -5751,13 +5751,13 @@ func (msgs Messages) TrafficSetupTitle() string {
 	return Catalog.Format(msgs.locale, "trafficSetupTitle", nil)
 }
 
-// TrafficSetupDesc says "The proxy setup link for this phone, Automan's certificate, and what to set on the phone."
+// TrafficSetupDesc says "Proxy link, certificate and phone setup."
 // in the language the app shows.
 //
 // The line under Send traffic through Automan.
 func TrafficSetupDesc() string { return In(i18n.Locale()).TrafficSetupDesc() }
 
-// TrafficSetupDesc says "The proxy setup link for this phone, Automan's certificate, and what to set on the phone."
+// TrafficSetupDesc says "Proxy link, certificate and phone setup."
 // in the language of msgs.
 //
 // The line under Send traffic through Automan.
@@ -6187,14 +6187,14 @@ func (msgs Messages) TrafficRouteTitle() string {
 	return Catalog.Format(msgs.locale, "trafficRouteTitle", nil)
 }
 
-// TrafficRouteDesc says "When a task starts, Automan sets this phone's proxy to itself through the USB cable (port {port}), and puts your sett…"
+// TrafficRouteDesc says "During tasks, Automan sets the proxy over USB (port {port}) and restores it afterwards. No Wi-Fi proxy needed."
 // in the language the app shows.
 //
 // The line under Route over the cable during tasks. port is the proxy's
 // port.
 func TrafficRouteDesc(port string) string { return In(i18n.Locale()).TrafficRouteDesc(port) }
 
-// TrafficRouteDesc says "When a task starts, Automan sets this phone's proxy to itself through the USB cable (port {port}), and puts your sett…"
+// TrafficRouteDesc says "During tasks, Automan sets the proxy over USB (port {port}) and restores it afterwards. No Wi-Fi proxy needed."
 // in the language of msgs.
 //
 // The line under Route over the cable during tasks. port is the proxy's
@@ -9793,14 +9793,14 @@ func (msgs Messages) PhoneTasksTitle() string {
 	return Catalog.Format(msgs.locale, "phoneTasksTitle", nil)
 }
 
-// PhoneTasksAndroid says "Open Automan on {name}, choose an AI model and add its API key, then give it simple tasks there, without this compute…"
+// PhoneTasksAndroid says "Run simple tasks on {name} without this computer: open Automan there, choose a model and add an API key. The key stay…"
 // in the language the app shows.
 //
 // The card's text, and the line in Settings › Phones, for an Android
 // phone with Automan's app installed. name is the phone's name.
 func PhoneTasksAndroid(name string) string { return In(i18n.Locale()).PhoneTasksAndroid(name) }
 
-// PhoneTasksAndroid says "Open Automan on {name}, choose an AI model and add its API key, then give it simple tasks there, without this compute…"
+// PhoneTasksAndroid says "Run simple tasks on {name} without this computer: open Automan there, choose a model and add an API key. The key stay…"
 // in the language of msgs.
 //
 // The card's text, and the line in Settings › Phones, for an Android
@@ -9809,7 +9809,7 @@ func (msgs Messages) PhoneTasksAndroid(name string) string {
 	return Catalog.Format(msgs.locale, "phoneTasksAndroid", map[string]any{"name": name})
 }
 
-// PhoneTasksIPhone says "Automan on the iPhone can do simple tasks on {name} by itself, without this computer. Install it from a Mac with Xcod…"
+// PhoneTasksIPhone says "Run simple tasks on {name} without this computer. Install from a Mac with Xcode, then choose a model and add an API k…"
 // in the language the app shows.
 //
 // The same for an iPhone. Automan on the iPhone is Automan's iPhone app; on
@@ -9817,7 +9817,7 @@ func (msgs Messages) PhoneTasksAndroid(name string) string {
 // is the phone's name.
 func PhoneTasksIPhone(name string) string { return In(i18n.Locale()).PhoneTasksIPhone(name) }
 
-// PhoneTasksIPhone says "Automan on the iPhone can do simple tasks on {name} by itself, without this computer. Install it from a Mac with Xcod…"
+// PhoneTasksIPhone says "Run simple tasks on {name} without this computer. Install from a Mac with Xcode, then choose a model and add an API k…"
 // in the language of msgs.
 //
 // The same for an iPhone. Automan on the iPhone is Automan's iPhone app; on
@@ -10525,14 +10525,14 @@ func (msgs Messages) ConnectGet(agent string) string {
 	return Catalog.Format(msgs.locale, "connectGet", map[string]any{"agent": agent})
 }
 
-// ConnectIntro says "Connect adds Automan to an agent's settings on this computer, after keeping a copy of them. You allow each agent the …"
+// ConnectIntro says "Connect adds Automan to an agent's settings, backing them up first. You approve each agent the first time it connects."
 // in the language the app shows.
 //
 // Settings › Agents › Connect an agent: the line under the heading,
 // above the agents found on this computer.
 func ConnectIntro() string { return In(i18n.Locale()).ConnectIntro() }
 
-// ConnectIntro says "Connect adds Automan to an agent's settings on this computer, after keeping a copy of them. You allow each agent the …"
+// ConnectIntro says "Connect adds Automan to an agent's settings, backing them up first. You approve each agent the first time it connects."
 // in the language of msgs.
 //
 // Settings › Agents › Connect an agent: the line under the heading,
@@ -10541,14 +10541,14 @@ func (msgs Messages) ConnectIntro() string {
 	return Catalog.Format(msgs.locale, "connectIntro", nil)
 }
 
-// ConnectIntroByHand says "Agents on this computer start Automan with a command, and you allow each one the first time it connects."
+// ConnectIntroByHand says "Agents start Automan with a command. You approve each one the first time it connects."
 // in the language the app shows.
 //
 // Settings › Agents › Connect an agent, in an Automan that cannot
 // change agents' settings: the line under the heading, above the commands.
 func ConnectIntroByHand() string { return In(i18n.Locale()).ConnectIntroByHand() }
 
-// ConnectIntroByHand says "Agents on this computer start Automan with a command, and you allow each one the first time it connects."
+// ConnectIntroByHand says "Agents start Automan with a command. You approve each one the first time it connects."
 // in the language of msgs.
 //
 // Settings › Agents › Connect an agent, in an Automan that cannot
@@ -11177,13 +11177,13 @@ func (msgs Messages) ConnectionAuto() string {
 	return Catalog.Format(msgs.locale, "connectionAuto", nil)
 }
 
-// ConnectionAutoDesc says "On iOS 27 and later, without Automan on the iPhone. If Automan on the iPhone is installed, a task moves to it for app…"
+// ConnectionAutoDesc says "CoreDevice on iOS 27 and later. Switches to Automan on the iPhone, if installed, for the Camera and apps that refuse …"
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: what Automatic does.
 func ConnectionAutoDesc() string { return In(i18n.Locale()).ConnectionAutoDesc() }
 
-// ConnectionAutoDesc says "On iOS 27 and later, without Automan on the iPhone. If Automan on the iPhone is installed, a task moves to it for app…"
+// ConnectionAutoDesc says "CoreDevice on iOS 27 and later. Switches to Automan on the iPhone, if installed, for the Camera and apps that refuse …"
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: what Automatic does.
@@ -11283,14 +11283,14 @@ func (msgs Messages) ConnectionCoreDevice() string {
 	return Catalog.Format(msgs.locale, "connectionCoreDevice", nil)
 }
 
-// ConnectionCoreDeviceDesc says "Nothing to install, and the smoothest live picture. Needs iOS 27 or later. Some banking apps take the live picture fo…"
+// ConnectionCoreDeviceDesc says "Nothing to install, smoothest picture. iOS 27 or later. Some banking apps refuse to run while connected."
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: what CoreDevice gives
 // and costs.
 func ConnectionCoreDeviceDesc() string { return In(i18n.Locale()).ConnectionCoreDeviceDesc() }
 
-// ConnectionCoreDeviceDesc says "Nothing to install, and the smoothest live picture. Needs iOS 27 or later. Some banking apps take the live picture fo…"
+// ConnectionCoreDeviceDesc says "Nothing to install, smoothest picture. iOS 27 or later. Some banking apps refuse to run while connected."
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: what CoreDevice gives
@@ -11467,14 +11467,14 @@ func (msgs Messages) ConnectionWDA() string {
 	return Catalog.Format(msgs.locale, "connectionWDA", nil)
 }
 
-// ConnectionWDADesc says "Automan on the iPhone needs to be installed once from a Mac with Xcode. On iOS 16, use Install Automan on the iPhone …"
+// ConnectionWDADesc says "Install once from a Mac with Xcode; iOS 16 to 17.3 also need USB. Works with banking apps that refuse screen sharing.…"
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: what Automan on the
 // iPhone gives and costs.
 func ConnectionWDADesc() string { return In(i18n.Locale()).ConnectionWDADesc() }
 
-// ConnectionWDADesc says "Automan on the iPhone needs to be installed once from a Mac with Xcode. On iOS 16, use Install Automan on the iPhone …"
+// ConnectionWDADesc says "Install once from a Mac with Xcode; iOS 16 to 17.3 also need USB. Works with banking apps that refuse screen sharing.…"
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: what Automan on the
@@ -23161,7 +23161,7 @@ func (msgs Messages) RemoteHostInvalid() string {
 	return Catalog.Format(msgs.locale, "remoteHostInvalid", nil)
 }
 
-// RemoteIntro says "For agents that can't start Automan on this computer, such as one in a container. They connect over HTTP with the age…"
+// RemoteIntro says "For agents that can't start Automan here, such as in a container. They connect over HTTP with the agent token, and yo…"
 // in the language the app shows.
 //
 // Settings › Agents › Remote agents: the line under the heading. Agents
@@ -23170,7 +23170,7 @@ func (msgs Messages) RemoteHostInvalid() string {
 // connection requests above.
 func RemoteIntro() string { return In(i18n.Locale()).RemoteIntro() }
 
-// RemoteIntro says "For agents that can't start Automan on this computer, such as one in a container. They connect over HTTP with the age…"
+// RemoteIntro says "For agents that can't start Automan here, such as in a container. They connect over HTTP with the agent token, and yo…"
 // in the language of msgs.
 //
 // Settings › Agents › Remote agents: the line under the heading. Agents
@@ -23181,14 +23181,14 @@ func (msgs Messages) RemoteIntro() string {
 	return Catalog.Format(msgs.locale, "remoteIntro", nil)
 }
 
-// RemoteOthersWarning says "Other computers on your network can reach Automan at this address. Anyone with the agent token can ask to use your ph…"
+// RemoteOthersWarning says "Other computers on your network can reach this address. Anyone with the agent token can ask to use your phones."
 // in the language the app shows.
 //
 // Settings › Agents › Remote agents: a warning under the address when
 // other computers can reach it (0.0.0.0, a LAN address).
 func RemoteOthersWarning() string { return In(i18n.Locale()).RemoteOthersWarning() }
 
-// RemoteOthersWarning says "Other computers on your network can reach Automan at this address. Anyone with the agent token can ask to use your ph…"
+// RemoteOthersWarning says "Other computers on your network can reach this address. Anyone with the agent token can ask to use your phones."
 // in the language of msgs.
 //
 // Settings › Agents › Remote agents: a warning under the address when
@@ -23411,14 +23411,14 @@ func (msgs Messages) RemoteToken() string {
 	return Catalog.Format(msgs.locale, "remoteToken", nil)
 }
 
-// RemoteTokenDesc says "Agents send it as their bearer token. Keep it private."
+// RemoteTokenDesc says "Sent as the bearer token. Keep it private."
 // in the language the app shows.
 //
 // Settings › Agents › Remote agents: the line under Agent token. A
 // bearer token is the token of HTTP's Authorization header.
 func RemoteTokenDesc() string { return In(i18n.Locale()).RemoteTokenDesc() }
 
-// RemoteTokenDesc says "Agents send it as their bearer token. Keep it private."
+// RemoteTokenDesc says "Sent as the bearer token. Keep it private."
 // in the language of msgs.
 //
 // Settings › Agents › Remote agents: the line under Agent token. A
@@ -24955,14 +24955,14 @@ func (msgs Messages) SettingsAdvancedDevMode() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedDevMode", nil)
 }
 
-// SettingsAdvancedDevModeDesc says "Shows tool calls, element lists, timings and backends. A Details switch appears on the task card."
+// SettingsAdvancedDevModeDesc says "Shows tool calls, element lists, timings and backends."
 // in the language the app shows.
 //
 // Settings › Advanced: the line under Developer mode. Details is the
 // label of a switch on the task card that shows the tool calls.
 func SettingsAdvancedDevModeDesc() string { return In(i18n.Locale()).SettingsAdvancedDevModeDesc() }
 
-// SettingsAdvancedDevModeDesc says "Shows tool calls, element lists, timings and backends. A Details switch appears on the task card."
+// SettingsAdvancedDevModeDesc says "Shows tool calls, element lists, timings and backends."
 // in the language of msgs.
 //
 // Settings › Advanced: the line under Developer mode. Details is the
@@ -24974,31 +24974,17 @@ func (msgs Messages) SettingsAdvancedDevModeDesc() string {
 // SettingsAdvancedEditRules says "Edit rules file"
 // in the language the app shows.
 //
-// Settings › Advanced: the button that opens the rules file in the
-// system's editor.
+// Settings › Advanced: the button that opens rules.yaml in Automan's
+// rules file editor.
 func SettingsAdvancedEditRules() string { return In(i18n.Locale()).SettingsAdvancedEditRules() }
 
 // SettingsAdvancedEditRules says "Edit rules file"
 // in the language of msgs.
 //
-// Settings › Advanced: the button that opens the rules file in the
-// system's editor.
+// Settings › Advanced: the button that opens rules.yaml in Automan's
+// rules file editor.
 func (msgs Messages) SettingsAdvancedEditRules() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedEditRules", nil)
-}
-
-// SettingsAdvancedIntro says "For people who build with Automan."
-// in the language the app shows.
-//
-// Settings › Advanced: the line under the page title.
-func SettingsAdvancedIntro() string { return In(i18n.Locale()).SettingsAdvancedIntro() }
-
-// SettingsAdvancedIntro says "For people who build with Automan."
-// in the language of msgs.
-//
-// Settings › Advanced: the line under the page title.
-func (msgs Messages) SettingsAdvancedIntro() string {
-	return Catalog.Format(msgs.locale, "settingsAdvancedIntro", nil)
 }
 
 // SettingsAdvancedNoPhones says "No phones connected."
@@ -25017,18 +25003,18 @@ func (msgs Messages) SettingsAdvancedNoPhones() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedNoPhones", nil)
 }
 
-// SettingsAdvancedNoRulesFile says "The gateway did not say where its rules file is"
+// SettingsAdvancedNoRulesFile says "This gateway can't edit its rules file"
 // in the language the app shows.
 //
 // Settings › Advanced: the tooltip of the disabled Edit rules file
-// button.
+// button, with a gateway that cannot read and save its rules file.
 func SettingsAdvancedNoRulesFile() string { return In(i18n.Locale()).SettingsAdvancedNoRulesFile() }
 
-// SettingsAdvancedNoRulesFile says "The gateway did not say where its rules file is"
+// SettingsAdvancedNoRulesFile says "This gateway can't edit its rules file"
 // in the language of msgs.
 //
 // Settings › Advanced: the tooltip of the disabled Edit rules file
-// button.
+// button, with a gateway that cannot read and save its rules file.
 func (msgs Messages) SettingsAdvancedNoRulesFile() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedNoRulesFile", nil)
 }
@@ -25049,38 +25035,20 @@ func (msgs Messages) SettingsAdvancedRulesFile() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedRulesFile", nil)
 }
 
-// SettingsAdvancedRulesFileDesc says "The rules behind Safety, as text"
+// SettingsAdvancedRulesFileDesc says "The Safety rules as text"
 // in the language the app shows.
 //
 // Settings › Advanced: the line under Rules file. Safety is the Settings
 // section.
 func SettingsAdvancedRulesFileDesc() string { return In(i18n.Locale()).SettingsAdvancedRulesFileDesc() }
 
-// SettingsAdvancedRulesFileDesc says "The rules behind Safety, as text"
+// SettingsAdvancedRulesFileDesc says "The Safety rules as text"
 // in the language of msgs.
 //
 // Settings › Advanced: the line under Rules file. Safety is the Settings
 // section.
 func (msgs Messages) SettingsAdvancedRulesFileDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedRulesFileDesc", nil)
-}
-
-// SettingsAdvancedRulesOpenFailed says "Couldn't open the rules file: {reason}"
-// in the language the app shows.
-//
-// A toast when the rules file could not be opened. reason is the error, in
-// English.
-func SettingsAdvancedRulesOpenFailed(reason string) string {
-	return In(i18n.Locale()).SettingsAdvancedRulesOpenFailed(reason)
-}
-
-// SettingsAdvancedRulesOpenFailed says "Couldn't open the rules file: {reason}"
-// in the language of msgs.
-//
-// A toast when the rules file could not be opened. reason is the error, in
-// English.
-func (msgs Messages) SettingsAdvancedRulesOpenFailed(reason string) string {
-	return Catalog.Format(msgs.locale, "settingsAdvancedRulesOpenFailed", map[string]any{"reason": reason})
 }
 
 // SettingsAdvancedStopAdb says "Stop adb when Automan quits"
@@ -25101,14 +25069,14 @@ func (msgs Messages) SettingsAdvancedStopAdb() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedStopAdb", nil)
 }
 
-// SettingsAdvancedStopAdbDesc says "Quitting Automan also stops the adb it brought for Android phones, unless another app such as Android Studio is using…"
+// SettingsAdvancedStopAdbDesc says "Stops the adb Automan brought, unless another app is using it. Your own adb keeps running."
 // in the language the app shows.
 //
 // Settings › Advanced: the line under Stop adb when Automan quits. adb
 // and Android Studio are names; keep them as they are.
 func SettingsAdvancedStopAdbDesc() string { return In(i18n.Locale()).SettingsAdvancedStopAdbDesc() }
 
-// SettingsAdvancedStopAdbDesc says "Quitting Automan also stops the adb it brought for Android phones, unless another app such as Android Studio is using…"
+// SettingsAdvancedStopAdbDesc says "Stops the adb Automan brought, unless another app is using it. Your own adb keeps running."
 // in the language of msgs.
 //
 // Settings › Advanced: the line under Stop adb when Automan quits. adb
@@ -25133,14 +25101,14 @@ func (msgs Messages) ProxyTitle() string {
 	return Catalog.Format(msgs.locale, "proxyTitle", nil)
 }
 
-// ProxyIntro says "How Automan reaches the internet from this computer: AI models, updates, usage statistics and what it downloads for i…"
+// ProxyIntro says "For AI models, updates, usage statistics and iPhone downloads. Phones use their own network settings."
 // in the language the app shows.
 //
 // Settings › Advanced › Network proxy: under the heading, what the
 // setting covers and what it does not.
 func ProxyIntro() string { return In(i18n.Locale()).ProxyIntro() }
 
-// ProxyIntro says "How Automan reaches the internet from this computer: AI models, updates, usage statistics and what it downloads for i…"
+// ProxyIntro says "For AI models, updates, usage statistics and iPhone downloads. Phones use their own network settings."
 // in the language of msgs.
 //
 // Settings › Advanced › Network proxy: under the heading, what the
@@ -25215,7 +25183,7 @@ func (msgs Messages) ProxyCustom() string {
 	return Catalog.Format(msgs.locale, "proxyCustom", nil)
 }
 
-// ProxySystemDesc says "Uses the proxy in this computer's network settings, or the one HTTPS_PROXY or ALL_PROXY names."
+// ProxySystemDesc says "From this computer's network settings, or HTTPS_PROXY or ALL_PROXY."
 // in the language the app shows.
 //
 // Settings › Advanced › Network proxy: under the row while System proxy
@@ -25223,7 +25191,7 @@ func (msgs Messages) ProxyCustom() string {
 // them as is.
 func ProxySystemDesc() string { return In(i18n.Locale()).ProxySystemDesc() }
 
-// ProxySystemDesc says "Uses the proxy in this computer's network settings, or the one HTTPS_PROXY or ALL_PROXY names."
+// ProxySystemDesc says "From this computer's network settings, or HTTPS_PROXY or ALL_PROXY."
 // in the language of msgs.
 //
 // Settings › Advanced › Network proxy: under the row while System proxy
@@ -25233,14 +25201,14 @@ func (msgs Messages) ProxySystemDesc() string {
 	return Catalog.Format(msgs.locale, "proxySystemDesc", nil)
 }
 
-// ProxyOffDesc says "Connects directly, whatever this computer's settings say."
+// ProxyOffDesc says "Always connects directly."
 // in the language the app shows.
 //
 // Settings › Advanced › Network proxy: under the row while No proxy is
 // chosen.
 func ProxyOffDesc() string { return In(i18n.Locale()).ProxyOffDesc() }
 
-// ProxyOffDesc says "Connects directly, whatever this computer's settings say."
+// ProxyOffDesc says "Always connects directly."
 // in the language of msgs.
 //
 // Settings › Advanced › Network proxy: under the row while No proxy is
@@ -25249,14 +25217,14 @@ func (msgs Messages) ProxyOffDesc() string {
 	return Catalog.Format(msgs.locale, "proxyOffDesc", nil)
 }
 
-// ProxyCustomDesc says "Goes through the proxy below. This computer and addresses on your local network are reached directly."
+// ProxyCustomDesc says "Uses the proxy below. Local addresses connect directly."
 // in the language the app shows.
 //
 // Settings › Advanced › Network proxy: under the row while Custom proxy
 // is chosen.
 func ProxyCustomDesc() string { return In(i18n.Locale()).ProxyCustomDesc() }
 
-// ProxyCustomDesc says "Goes through the proxy below. This computer and addresses on your local network are reached directly."
+// ProxyCustomDesc says "Uses the proxy below. Local addresses connect directly."
 // in the language of msgs.
 //
 // Settings › Advanced › Network proxy: under the row while Custom proxy
@@ -25635,13 +25603,13 @@ func (msgs Messages) SettingsAgentsChangeLabel(agent string) string {
 	return Catalog.Format(msgs.locale, "settingsAgentsChangeLabel", map[string]any{"agent": agent})
 }
 
-// SettingsAgentsIntro says "Agents connect to Automan on this computer. Each one only gets what you allow."
+// SettingsAgentsIntro says "Each agent gets only what you allow."
 // in the language the app shows.
 //
 // Settings › Agents: the line under the page title.
 func SettingsAgentsIntro() string { return In(i18n.Locale()).SettingsAgentsIntro() }
 
-// SettingsAgentsIntro says "Agents connect to Automan on this computer. Each one only gets what you allow."
+// SettingsAgentsIntro says "Each agent gets only what you allow."
 // in the language of msgs.
 //
 // Settings › Agents: the line under the page title.
@@ -25663,14 +25631,14 @@ func (msgs Messages) SettingsAgentsList() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsList", nil)
 }
 
-// SettingsAgentsNone says "No agent has connected yet. Connect one below."
+// SettingsAgentsNone says "No agent connected yet. Connect one below."
 // in the language the app shows.
 //
 // Settings › Agents: in place of the list while no agent has connected.
 // Below is Connect an agent (connectTitle).
 func SettingsAgentsNone() string { return In(i18n.Locale()).SettingsAgentsNone() }
 
-// SettingsAgentsNone says "No agent has connected yet. Connect one below."
+// SettingsAgentsNone says "No agent connected yet. Connect one below."
 // in the language of msgs.
 //
 // Settings › Agents: in place of the list while no agent has connected.
@@ -25679,7 +25647,7 @@ func (msgs Messages) SettingsAgentsNone() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsNone", nil)
 }
 
-// SettingsAgentsNoneYet says "No agent has used Automan yet. Ask one you connected below to do something on your phone."
+// SettingsAgentsNoneYet says "No agent has used Automan yet."
 // in the language the app shows.
 //
 // Settings › Agents: in place of the list while no agent has connected to
@@ -25687,7 +25655,7 @@ func (msgs Messages) SettingsAgentsNone() string {
 // Automan).
 func SettingsAgentsNoneYet() string { return In(i18n.Locale()).SettingsAgentsNoneYet() }
 
-// SettingsAgentsNoneYet says "No agent has used Automan yet. Ask one you connected below to do something on your phone."
+// SettingsAgentsNoneYet says "No agent has used Automan yet."
 // in the language of msgs.
 //
 // Settings › Agents: in place of the list while no agent has connected to
@@ -25799,14 +25767,14 @@ func (msgs Messages) SettingsAgentsTabSkills() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsTabSkills", nil)
 }
 
-// SettingsAgentsUnlisted says "This gateway does not list its agents; these are the ones seen in tasks."
+// SettingsAgentsUnlisted says "This gateway doesn't list agents; showing those seen in tasks."
 // in the language the app shows.
 //
 // Settings › Agents: a note under the list when the gateway cannot list
 // its agents, so the list shows the agents of the tasks the app saw.
 func SettingsAgentsUnlisted() string { return In(i18n.Locale()).SettingsAgentsUnlisted() }
 
-// SettingsAgentsUnlisted says "This gateway does not list its agents; these are the ones seen in tasks."
+// SettingsAgentsUnlisted says "This gateway doesn't list agents; showing those seen in tasks."
 // in the language of msgs.
 //
 // Settings › Agents: a note under the list when the gateway cannot list
@@ -25913,13 +25881,13 @@ func (msgs Messages) SettingsAskCheckAgain() string {
 	return Catalog.Format(msgs.locale, "settingsAskCheckAgain", nil)
 }
 
-// SettingsAskCheckDesc says "Sends the model one tiny request to see that it answers and uses tools. Automan does it when you save a key, model or…"
+// SettingsAskCheckDesc says "Tests that the model answers and uses tools. Runs after each change."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under Check.
 func SettingsAskCheckDesc() string { return In(i18n.Locale()).SettingsAskCheckDesc() }
 
-// SettingsAskCheckDesc says "Sends the model one tiny request to see that it answers and uses tools. Automan does it when you save a key, model or…"
+// SettingsAskCheckDesc says "Tests that the model answers and uses tools. Runs after each change."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under Check.
@@ -26021,14 +25989,14 @@ func (msgs Messages) SettingsAskCost() string {
 	return Catalog.Format(msgs.locale, "settingsAskCost", nil)
 }
 
-// SettingsAskCostDesc says "Counted from what the service reports, at the prices it publishes."
+// SettingsAskCostDesc says "From reported usage and published prices."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan with a Claude model whose prices
 // Automan knows: the line under settingsAskCost.
 func SettingsAskCostDesc() string { return In(i18n.Locale()).SettingsAskCostDesc() }
 
-// SettingsAskCostDesc says "Counted from what the service reports, at the prices it publishes."
+// SettingsAskCostDesc says "From reported usage and published prices."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan with a Claude model whose prices
@@ -26037,14 +26005,14 @@ func (msgs Messages) SettingsAskCostDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAskCostDesc", nil)
 }
 
-// SettingsAskCostDescTokens says "Automan doesn't know this model's prices, so it counts a million tokens as US$1."
+// SettingsAskCostDescTokens says "Prices unknown for this model; counted at US$1 per million tokens."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan with a model whose prices Automan
 // does not know: the line under settingsAskCost.
 func SettingsAskCostDescTokens() string { return In(i18n.Locale()).SettingsAskCostDescTokens() }
 
-// SettingsAskCostDescTokens says "Automan doesn't know this model's prices, so it counts a million tokens as US$1."
+// SettingsAskCostDescTokens says "Prices unknown for this model; counted at US$1 per million tokens."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan with a model whose prices Automan
@@ -26053,13 +26021,13 @@ func (msgs Messages) SettingsAskCostDescTokens() string {
 	return Catalog.Format(msgs.locale, "settingsAskCostDescTokens", nil)
 }
 
-// SettingsAskIntro says "Give Automan a task at the top of Tasks and it does it on the phone by itself, with an AI model you choose. Your rule…"
+// SettingsAskIntro says "Automan's built-in agent, on a model you choose. Rules, approvals and blocked apps apply."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: the line under its title.
 func SettingsAskIntro() string { return In(i18n.Locale()).SettingsAskIntro() }
 
-// SettingsAskIntro says "Give Automan a task at the top of Tasks and it does it on the phone by itself, with an AI model you choose. Your rule…"
+// SettingsAskIntro says "Automan's built-in agent, on a model you choose. Rules, approvals and blocked apps apply."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: the line under its title.
@@ -26165,14 +26133,14 @@ func (msgs Messages) SettingsAskKeyErrSave(detail string) string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyErrSave", map[string]any{"detail": detail})
 }
 
-// SettingsAskKeyKeepMac says "Kept in your Mac's Keychain and sent only to the service."
+// SettingsAskKeyKeepMac says "Stored in the Keychain, sent only to the service."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan, on a Mac: the line under
 // settingsAskKey.
 func SettingsAskKeyKeepMac() string { return In(i18n.Locale()).SettingsAskKeyKeepMac() }
 
-// SettingsAskKeyKeepMac says "Kept in your Mac's Keychain and sent only to the service."
+// SettingsAskKeyKeepMac says "Stored in the Keychain, sent only to the service."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan, on a Mac: the line under
@@ -26181,14 +26149,14 @@ func (msgs Messages) SettingsAskKeyKeepMac() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyKeepMac", nil)
 }
 
-// SettingsAskKeyKeepOther says "Kept in your keyring and sent only to the service."
+// SettingsAskKeyKeepOther says "Stored in your keyring, sent only to the service."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan, on Linux: the line under
 // settingsAskKey.
 func SettingsAskKeyKeepOther() string { return In(i18n.Locale()).SettingsAskKeyKeepOther() }
 
-// SettingsAskKeyKeepOther says "Kept in your keyring and sent only to the service."
+// SettingsAskKeyKeepOther says "Stored in your keyring, sent only to the service."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan, on Linux: the line under
@@ -26197,14 +26165,14 @@ func (msgs Messages) SettingsAskKeyKeepOther() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyKeepOther", nil)
 }
 
-// SettingsAskKeyKeepWindows says "Kept in Windows Credential Manager and sent only to the service."
+// SettingsAskKeyKeepWindows says "Stored in Windows Credential Manager, sent only to the service."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan, on Windows: the line under
 // settingsAskKey.
 func SettingsAskKeyKeepWindows() string { return In(i18n.Locale()).SettingsAskKeyKeepWindows() }
 
-// SettingsAskKeyKeepWindows says "Kept in Windows Credential Manager and sent only to the service."
+// SettingsAskKeyKeepWindows says "Stored in Windows Credential Manager, sent only to the service."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan, on Windows: the line under
@@ -26213,7 +26181,7 @@ func (msgs Messages) SettingsAskKeyKeepWindows() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyKeepWindows", nil)
 }
 
-// SettingsAskKeyOptional says "Only if you set one up on the server. {keep}"
+// SettingsAskKeyOptional says "Only if the server requires one. {keep}"
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under API key, for a server on the
@@ -26223,7 +26191,7 @@ func SettingsAskKeyOptional(keep string) string {
 	return In(i18n.Locale()).SettingsAskKeyOptional(keep)
 }
 
-// SettingsAskKeyOptional says "Only if you set one up on the server. {keep}"
+// SettingsAskKeyOptional says "Only if the server requires one. {keep}"
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under API key, for a server on the
@@ -26383,14 +26351,14 @@ func (msgs Messages) SettingsAskModelClaude() string {
 	return Catalog.Format(msgs.locale, "settingsAskModelClaude", nil)
 }
 
-// SettingsAskModelDesc says "The model's name as the service gives it. It must read images and use tools."
+// SettingsAskModelDesc says "As the service names it. Must read images and use tools."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan with another service: the line under
 // settingsAskModel.
 func SettingsAskModelDesc() string { return In(i18n.Locale()).SettingsAskModelDesc() }
 
-// SettingsAskModelDesc says "The model's name as the service gives it. It must read images and use tools."
+// SettingsAskModelDesc says "As the service names it. Must read images and use tools."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan with another service: the line under
@@ -26399,14 +26367,14 @@ func (msgs Messages) SettingsAskModelDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAskModelDesc", nil)
 }
 
-// SettingsAskModelLocal says "The name of a model the server runs. It must read images and use tools."
+// SettingsAskModelLocal says "A model the server runs. Must read images and use tools."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under Model, for a server on the
 // person's own computer, such as Ollama.
 func SettingsAskModelLocal() string { return In(i18n.Locale()).SettingsAskModelLocal() }
 
-// SettingsAskModelLocal says "The name of a model the server runs. It must read images and use tools."
+// SettingsAskModelLocal says "A model the server runs. Must read images and use tools."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under Model, for a server on the
@@ -26459,14 +26427,14 @@ func (msgs Messages) SettingsAskModelPlaceholder() string {
 	return Catalog.Format(msgs.locale, "settingsAskModelPlaceholder", nil)
 }
 
-// SettingsAskModelSuggested says "Models that read images and use tools, as Automan needs. Choose Other… for another model of the service."
+// SettingsAskModelSuggested says "Models that read images and use tools. Choose Other… for another."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under Model, for a service whose
 // models Automan suggests.
 func SettingsAskModelSuggested() string { return In(i18n.Locale()).SettingsAskModelSuggested() }
 
-// SettingsAskModelSuggested says "Models that read images and use tools, as Automan needs. Choose Other… for another model of the service."
+// SettingsAskModelSuggested says "Models that read images and use tools. Choose Other… for another."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under Model, for a service whose
@@ -26489,13 +26457,13 @@ func (msgs Messages) SettingsAskOn() string {
 	return Catalog.Format(msgs.locale, "settingsAskOn", nil)
 }
 
-// SettingsAskOnDesc says "A box at the top of Tasks to give Automan a task."
+// SettingsAskOnDesc says "A task box at the top of Tasks."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskOn.
 func SettingsAskOnDesc() string { return In(i18n.Locale()).SettingsAskOnDesc() }
 
-// SettingsAskOnDesc says "A box at the top of Tasks to give Automan a task."
+// SettingsAskOnDesc says "A task box at the top of Tasks."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskOn.
@@ -26567,13 +26535,13 @@ func (msgs Messages) SettingsAskServiceAnthropic() string {
 	return Catalog.Format(msgs.locale, "settingsAskServiceAnthropic", nil)
 }
 
-// SettingsAskServiceDesc says "Who runs the model. Each service keeps its own API key, model and address."
+// SettingsAskServiceDesc says "Each service keeps its own key, model and address."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under Service, what the choice is.
 func SettingsAskServiceDesc() string { return In(i18n.Locale()).SettingsAskServiceDesc() }
 
-// SettingsAskServiceDesc says "Who runs the model. Each service keeps its own API key, model and address."
+// SettingsAskServiceDesc says "Each service keeps its own key, model and address."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under Service, what the choice is.
@@ -26631,13 +26599,13 @@ func (msgs Messages) SettingsAskSteps() string {
 	return Catalog.Format(msgs.locale, "settingsAskSteps", nil)
 }
 
-// SettingsAskStepsDesc says "Each action on the phone is a step."
+// SettingsAskStepsDesc says "Each action on the phone is one step."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskSteps.
 func SettingsAskStepsDesc() string { return In(i18n.Locale()).SettingsAskStepsDesc() }
 
-// SettingsAskStepsDesc says "Each action on the phone is a step."
+// SettingsAskStepsDesc says "Each action on the phone is one step."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskSteps.
@@ -26659,13 +26627,13 @@ func (msgs Messages) SettingsAskTime() string {
 	return Catalog.Format(msgs.locale, "settingsAskTime", nil)
 }
 
-// SettingsAskTimeDesc says "Time spent waiting for you doesn't count."
+// SettingsAskTimeDesc says "Time waiting for you doesn't count."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskTime.
 func SettingsAskTimeDesc() string { return In(i18n.Locale()).SettingsAskTimeDesc() }
 
-// SettingsAskTimeDesc says "Time spent waiting for you doesn't count."
+// SettingsAskTimeDesc says "Time waiting for you doesn't count."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: the line under settingsAskTime.
@@ -26721,14 +26689,14 @@ func (msgs Messages) SettingsAskURLDefault() string {
 	return Catalog.Format(msgs.locale, "settingsAskURLDefault", nil)
 }
 
-// SettingsAskURLDescAnthropic says "Leave it for Anthropic's API, or give the address of a service compatible with it."
+// SettingsAskURLDescAnthropic says "Anthropic's API by default, or a compatible service's address."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan with the Anthropic-compatible
 // service: the line under settingsAskURL.
 func SettingsAskURLDescAnthropic() string { return In(i18n.Locale()).SettingsAskURLDescAnthropic() }
 
-// SettingsAskURLDescAnthropic says "Leave it for Anthropic's API, or give the address of a service compatible with it."
+// SettingsAskURLDescAnthropic says "Anthropic's API by default, or a compatible service's address."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan with the Anthropic-compatible
@@ -26737,14 +26705,14 @@ func (msgs Messages) SettingsAskURLDescAnthropic() string {
 	return Catalog.Format(msgs.locale, "settingsAskURLDescAnthropic", nil)
 }
 
-// SettingsAskURLDescLocal says "The server on this computer by default. Change it when the server runs on another computer or port."
+// SettingsAskURLDescLocal says "This computer by default. Change it for another computer or port."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under API address, for a server on
 // the person's own computer, such as Ollama.
 func SettingsAskURLDescLocal() string { return In(i18n.Locale()).SettingsAskURLDescLocal() }
 
-// SettingsAskURLDescLocal says "The server on this computer by default. Change it when the server runs on another computer or port."
+// SettingsAskURLDescLocal says "This computer by default. Change it for another computer or port."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under API address, for a server on
@@ -26753,14 +26721,14 @@ func (msgs Messages) SettingsAskURLDescLocal() string {
 	return Catalog.Format(msgs.locale, "settingsAskURLDescLocal", nil)
 }
 
-// SettingsAskURLDescOpenAI says "The address of the service's OpenAI-compatible API, such as https://…/v1. OpenAI's own by default."
+// SettingsAskURLDescOpenAI says "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan with the OpenAI-compatible service:
 // the line under settingsAskURL.
 func SettingsAskURLDescOpenAI() string { return In(i18n.Locale()).SettingsAskURLDescOpenAI() }
 
-// SettingsAskURLDescOpenAI says "The address of the service's OpenAI-compatible API, such as https://…/v1. OpenAI's own by default."
+// SettingsAskURLDescOpenAI says "An OpenAI-compatible address, such as https://…/v1. OpenAI's by default."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan with the OpenAI-compatible service:
@@ -26769,14 +26737,14 @@ func (msgs Messages) SettingsAskURLDescOpenAI() string {
 	return Catalog.Format(msgs.locale, "settingsAskURLDescOpenAI", nil)
 }
 
-// SettingsAskURLDescService says "The service's own address by default. Change it only to go through another address, such as a proxy."
+// SettingsAskURLDescService says "The service's own address by default. Change it only to go through a proxy."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under API address, for a service
 // Automan knows.
 func SettingsAskURLDescService() string { return In(i18n.Locale()).SettingsAskURLDescService() }
 
-// SettingsAskURLDescService says "The service's own address by default. Change it only to go through another address, such as a proxy."
+// SettingsAskURLDescService says "The service's own address by default. Change it only to go through a proxy."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under API address, for a service
@@ -26815,13 +26783,13 @@ func (msgs Messages) SettingsAskUsage() string {
 	return Catalog.Format(msgs.locale, "settingsAskUsage", nil)
 }
 
-// SettingsAskUsageDesc says "The tokens Automan's own agent used, as the services reported them, and what they cost where Automan knows the prices…"
+// SettingsAskUsageDesc says "Tokens and known costs of Automan's own agent, kept on this computer only."
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: under Usage.
 func SettingsAskUsageDesc() string { return In(i18n.Locale()).SettingsAskUsageDesc() }
 
-// SettingsAskUsageDesc says "The tokens Automan's own agent used, as the services reported them, and what they cost where Automan knows the prices…"
+// SettingsAskUsageDesc says "Tokens and known costs of Automan's own agent, kept on this computer only."
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: under Usage.
@@ -27317,7 +27285,7 @@ func (msgs Messages) SettingsErrSave(error string) string {
 	return Catalog.Format(msgs.locale, "settingsErrSave", map[string]any{"error": error})
 }
 
-// SettingsFileProblemDesc says "It was edited outside Settings and can't be read as it is. Automan keeps the rules it had, and the settings kept in t…"
+// SettingsFileProblemDesc says "It was edited outside Settings and can't be read. Automan keeps the rules it had; fix the file to change these settin…"
 // in the language the app shows.
 //
 // Under settingsFileProblemTitle: what that means. The settings kept in the
@@ -27326,7 +27294,7 @@ func (msgs Messages) SettingsErrSave(error string) string {
 // the blocked apps.
 func SettingsFileProblemDesc() string { return In(i18n.Locale()).SettingsFileProblemDesc() }
 
-// SettingsFileProblemDesc says "It was edited outside Settings and can't be read as it is. Automan keeps the rules it had, and the settings kept in t…"
+// SettingsFileProblemDesc says "It was edited outside Settings and can't be read. Automan keeps the rules it had; fix the file to change these settin…"
 // in the language of msgs.
 //
 // Under settingsFileProblemTitle: what that means. The settings kept in the
@@ -27340,8 +27308,9 @@ func (msgs Messages) SettingsFileProblemDesc() string {
 // SettingsFileProblemEdit says "Edit {file}"
 // in the language the app shows.
 //
-// The button of the note under settingsFileProblemTitle: opens the file in
-// the computer's text editor. file is rules.yaml or apps.yaml.
+// The button of the note under settingsFileProblemTitle, and the title of
+// the rules file editor it and Settings › Advanced › Edit rules file
+// open. file is rules.yaml or apps.yaml.
 func SettingsFileProblemEdit(file string) string {
 	return In(i18n.Locale()).SettingsFileProblemEdit(file)
 }
@@ -27349,8 +27318,9 @@ func SettingsFileProblemEdit(file string) string {
 // SettingsFileProblemEdit says "Edit {file}"
 // in the language of msgs.
 //
-// The button of the note under settingsFileProblemTitle: opens the file in
-// the computer's text editor. file is rules.yaml or apps.yaml.
+// The button of the note under settingsFileProblemTitle, and the title of
+// the rules file editor it and Settings › Advanced › Edit rules file
+// open. file is rules.yaml or apps.yaml.
 func (msgs Messages) SettingsFileProblemEdit(file string) string {
 	return Catalog.Format(msgs.locale, "settingsFileProblemEdit", map[string]any{"file": file})
 }
@@ -27378,8 +27348,8 @@ func (msgs Messages) SettingsFileProblemError(error string) string {
 // SettingsFileProblemOpenFailed says "Couldn't open {file}: {reason}"
 // in the language the app shows.
 //
-// A toast when the system could not open rules.yaml or apps.yaml from the
-// note's button. reason is the system's error in English.
+// A toast when the rules file editor could not read rules.yaml or
+// apps.yaml. reason is the error in English.
 func SettingsFileProblemOpenFailed(file string, reason string) string {
 	return In(i18n.Locale()).SettingsFileProblemOpenFailed(file, reason)
 }
@@ -27387,8 +27357,8 @@ func SettingsFileProblemOpenFailed(file string, reason string) string {
 // SettingsFileProblemOpenFailed says "Couldn't open {file}: {reason}"
 // in the language of msgs.
 //
-// A toast when the system could not open rules.yaml or apps.yaml from the
-// note's button. reason is the system's error in English.
+// A toast when the rules file editor could not read rules.yaml or
+// apps.yaml. reason is the error in English.
 func (msgs Messages) SettingsFileProblemOpenFailed(file string, reason string) string {
 	return Catalog.Format(msgs.locale, "settingsFileProblemOpenFailed", map[string]any{"file": file, "reason": reason})
 }
@@ -27429,22 +27399,6 @@ func SettingsLanguage() string { return In(i18n.Locale()).SettingsLanguage() }
 // Automan's windows and menus.
 func (msgs Messages) SettingsLanguage() string {
 	return Catalog.Format(msgs.locale, "settingsLanguage", nil)
-}
-
-// SettingsLanguageDesc says "Automan's windows and menus. System follows your computer's preferred languages."
-// in the language the app shows.
-//
-// Settings › Advanced › Language: what the setting changes, and what
-// its first choice does.
-func SettingsLanguageDesc() string { return In(i18n.Locale()).SettingsLanguageDesc() }
-
-// SettingsLanguageDesc says "Automan's windows and menus. System follows your computer's preferred languages."
-// in the language of msgs.
-//
-// Settings › Advanced › Language: what the setting changes, and what
-// its first choice does.
-func (msgs Messages) SettingsLanguageDesc() string {
-	return Catalog.Format(msgs.locale, "settingsLanguageDesc", nil)
 }
 
 // SettingsLanguageSystem says "System"
@@ -27573,14 +27527,14 @@ func (msgs Messages) SettingsMemoryEdit() string {
 	return Catalog.Format(msgs.locale, "settingsMemoryEdit", nil)
 }
 
-// SettingsMemoryEmpty says "Nothing yet. After a task, Automan may suggest something to remember; you decide."
+// SettingsMemoryEmpty says "Nothing yet. Automan may suggest notes after a task; you decide."
 // in the language the app shows.
 //
 // Settings › Agents › Memory: in place of the list while there are no
 // notes.
 func SettingsMemoryEmpty() string { return In(i18n.Locale()).SettingsMemoryEmpty() }
 
-// SettingsMemoryEmpty says "Nothing yet. After a task, Automan may suggest something to remember; you decide."
+// SettingsMemoryEmpty says "Nothing yet. Automan may suggest notes after a task; you decide."
 // in the language of msgs.
 //
 // Settings › Agents › Memory: in place of the list while there are no
@@ -27589,13 +27543,13 @@ func (msgs Messages) SettingsMemoryEmpty() string {
 	return Catalog.Format(msgs.locale, "settingsMemoryEmpty", nil)
 }
 
-// SettingsMemoryIntro says "What Ask Automan remembers for its tasks on this computer: what you told it, and ways of doing things you said yes to…"
+// SettingsMemoryIntro says "What Ask Automan remembers on this computer. Nothing is kept without your OK, and never passwords, codes, card or ID …"
 // in the language the app shows.
 //
 // Settings › Agents: what Ask Automan's memory is, under its heading.
 func SettingsMemoryIntro() string { return In(i18n.Locale()).SettingsMemoryIntro() }
 
-// SettingsMemoryIntro says "What Ask Automan remembers for its tasks on this computer: what you told it, and ways of doing things you said yes to…"
+// SettingsMemoryIntro says "What Ask Automan remembers on this computer. Nothing is kept without your OK, and never passwords, codes, card or ID …"
 // in the language of msgs.
 //
 // Settings › Agents: what Ask Automan's memory is, under its heading.
@@ -27617,13 +27571,13 @@ func (msgs Messages) SettingsMemoryOn() string {
 	return Catalog.Format(msgs.locale, "settingsMemoryOn", nil)
 }
 
-// SettingsMemoryOnDesc says "Tasks read these notes and may suggest new ones. Turned off, the notes stay until you delete them."
+// SettingsMemoryOnDesc says "Tasks read these notes and may suggest new ones. Off keeps the notes."
 // in the language the app shows.
 //
 // Settings › Agents › Memory: the line under settingsMemoryOn.
 func SettingsMemoryOnDesc() string { return In(i18n.Locale()).SettingsMemoryOnDesc() }
 
-// SettingsMemoryOnDesc says "Tasks read these notes and may suggest new ones. Turned off, the notes stay until you delete them."
+// SettingsMemoryOnDesc says "Tasks read these notes and may suggest new ones. Off keeps the notes."
 // in the language of msgs.
 //
 // Settings › Agents › Memory: the line under settingsMemoryOn.
@@ -27771,20 +27725,6 @@ func (msgs Messages) SettingsPhonesFound() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesFound", nil)
 }
 
-// SettingsPhonesIntro says "Phones this computer can reach."
-// in the language the app shows.
-//
-// Settings › Phones: the line under the page title.
-func SettingsPhonesIntro() string { return In(i18n.Locale()).SettingsPhonesIntro() }
-
-// SettingsPhonesIntro says "Phones this computer can reach."
-// in the language of msgs.
-//
-// Settings › Phones: the line under the page title.
-func (msgs Messages) SettingsPhonesIntro() string {
-	return Catalog.Format(msgs.locale, "settingsPhonesIntro", nil)
-}
-
 // SettingsPhonesNeedsSetup says "Needs setup"
 // in the language the app shows.
 //
@@ -27849,13 +27789,13 @@ func (msgs Messages) SettingsPhonesWiFi() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesWiFi", nil)
 }
 
-// SettingsPhonesWiFiDesc says "An iPhone or iPad you use with Automan keeps working when you unplug it, while it's on the same Wi-Fi as this compute…"
+// SettingsPhonesWiFiDesc says "Keep using an iPhone or iPad unplugged while it's on the same Wi-Fi. Asks before using one it finds. Slower than a ca…"
 // in the language the app shows.
 //
 // Settings › Phones: under settingsPhonesWiFi.
 func SettingsPhonesWiFiDesc() string { return In(i18n.Locale()).SettingsPhonesWiFiDesc() }
 
-// SettingsPhonesWiFiDesc says "An iPhone or iPad you use with Automan keeps working when you unplug it, while it's on the same Wi-Fi as this compute…"
+// SettingsPhonesWiFiDesc says "Keep using an iPhone or iPad unplugged while it's on the same Wi-Fi. Asks before using one it finds. Slower than a ca…"
 // in the language of msgs.
 //
 // Settings › Phones: under settingsPhonesWiFi.
@@ -27883,7 +27823,7 @@ func (msgs Messages) SettingsPhonesQuietRestart() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestart", nil)
 }
 
-// SettingsPhonesQuietRestartDesc says "macOS's device service (usbmuxd) sometimes loses an iPhone or iPad on Wi-Fi for up to an hour. With this on, Automan …"
+// SettingsPhonesQuietRestartDesc says "When macOS loses an iPhone or iPad on Wi-Fi, Automan restarts usbmuxd without the password, at most every 5 minutes. …"
 // in the language the app shows.
 //
 // Settings › Phones: under settingsPhonesQuietRestart.
@@ -27891,7 +27831,7 @@ func SettingsPhonesQuietRestartDesc() string {
 	return In(i18n.Locale()).SettingsPhonesQuietRestartDesc()
 }
 
-// SettingsPhonesQuietRestartDesc says "macOS's device service (usbmuxd) sometimes loses an iPhone or iPad on Wi-Fi for up to an hour. With this on, Automan …"
+// SettingsPhonesQuietRestartDesc says "When macOS loses an iPhone or iPad on Wi-Fi, Automan restarts usbmuxd without the password, at most every 5 minutes. …"
 // in the language of msgs.
 //
 // Settings › Phones: under settingsPhonesQuietRestart.
@@ -28141,13 +28081,13 @@ func (msgs Messages) SettingsPrivacyKeepDays(days int) string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyKeepDays", map[string]any{"days": days})
 }
 
-// SettingsPrivacyKeepDesc says "Older tasks, their screenshots and recordings are deleted automatically"
+// SettingsPrivacyKeepDesc says "Older tasks, screenshots and recordings are deleted automatically"
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Keep activity for.
 func SettingsPrivacyKeepDesc() string { return In(i18n.Locale()).SettingsPrivacyKeepDesc() }
 
-// SettingsPrivacyKeepDesc says "Older tasks, their screenshots and recordings are deleted automatically"
+// SettingsPrivacyKeepDesc says "Older tasks, screenshots and recordings are deleted automatically"
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Keep activity for.
@@ -28199,14 +28139,14 @@ func (msgs Messages) SettingsPrivacyRecord() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecord", nil)
 }
 
-// SettingsPrivacyRecordDesc says "Used for replays in Activity. Recording pauses while a blocked app is open; its notifications and its card in recent …"
+// SettingsPrivacyRecordDesc says "For replays in Activity. Pauses in blocked apps, though their notifications are still recorded. Agents get recordings…"
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Record the screen during tasks.
 // Activity is the page of finished tasks.
 func SettingsPrivacyRecordDesc() string { return In(i18n.Locale()).SettingsPrivacyRecordDesc() }
 
-// SettingsPrivacyRecordDesc says "Used for replays in Activity. Recording pauses while a blocked app is open; its notifications and its card in recent …"
+// SettingsPrivacyRecordDesc says "For replays in Activity. Pauses in blocked apps, though their notifications are still recorded. Agents get recordings…"
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Record the screen during tasks.
@@ -28249,7 +28189,7 @@ func (msgs Messages) SettingsPrivacyRecordFolderChoose() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecordFolderChoose", nil)
 }
 
-// SettingsPrivacyRecordFolderDefault says "New recordings go to Automan's own folder."
+// SettingsPrivacyRecordFolderDefault says "Automan's own folder by default."
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Recordings folder while no folder is
@@ -28258,7 +28198,7 @@ func SettingsPrivacyRecordFolderDefault() string {
 	return In(i18n.Locale()).SettingsPrivacyRecordFolderDefault()
 }
 
-// SettingsPrivacyRecordFolderDefault says "New recordings go to Automan's own folder."
+// SettingsPrivacyRecordFolderDefault says "Automan's own folder by default."
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Recordings folder while no folder is
@@ -28267,7 +28207,7 @@ func (msgs Messages) SettingsPrivacyRecordFolderDefault() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecordFolderDefault", nil)
 }
 
-// SettingsPrivacyRecordFolderDesc says "New recordings go to {folder}. Recordings made before stay where they are."
+// SettingsPrivacyRecordFolderDesc says "New recordings go to {folder}."
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Recordings folder when the person
@@ -28276,7 +28216,7 @@ func SettingsPrivacyRecordFolderDesc(folder string) string {
 	return In(i18n.Locale()).SettingsPrivacyRecordFolderDesc(folder)
 }
 
-// SettingsPrivacyRecordFolderDesc says "New recordings go to {folder}. Recordings made before stay where they are."
+// SettingsPrivacyRecordFolderDesc says "New recordings go to {folder}."
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Recordings folder when the person
@@ -28325,7 +28265,7 @@ func (msgs Messages) SettingsPrivacyRecordFolderInside() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecordFolderInside", nil)
 }
 
-// SettingsPrivacyRecordFolderMissing says "{folder} isn't there now, so new recordings go to Automan's own folder until it is."
+// SettingsPrivacyRecordFolderMissing says "{folder} isn't there; using Automan's folder until it is."
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Recordings folder when the chosen
@@ -28335,7 +28275,7 @@ func SettingsPrivacyRecordFolderMissing(folder string) string {
 	return In(i18n.Locale()).SettingsPrivacyRecordFolderMissing(folder)
 }
 
-// SettingsPrivacyRecordFolderMissing says "{folder} isn't there now, so new recordings go to Automan's own folder until it is."
+// SettingsPrivacyRecordFolderMissing says "{folder} isn't there; using Automan's folder until it is."
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Recordings folder when the chosen
@@ -28397,14 +28337,14 @@ func (msgs Messages) SettingsPrivacyRecordSize() string {
 	return Catalog.Format(msgs.locale, "settingsPrivacyRecordSize", nil)
 }
 
-// SettingsPrivacyRecordSizeDesc says "Smaller recordings take a fraction of the space, and the text of every step stays readable. Automan makes them when a…"
+// SettingsPrivacyRecordSizeDesc says "Smaller saves space and keeps text readable. Original keeps the phone's picture as is."
 // in the language the app shows.
 //
 // Settings › Privacy: the line under Recording size. Smaller and Original
 // are the choices of its select.
 func SettingsPrivacyRecordSizeDesc() string { return In(i18n.Locale()).SettingsPrivacyRecordSizeDesc() }
 
-// SettingsPrivacyRecordSizeDesc says "Smaller recordings take a fraction of the space, and the text of every step stays readable. Automan makes them when a…"
+// SettingsPrivacyRecordSizeDesc says "Smaller saves space and keeps text readable. Original keeps the phone's picture as is."
 // in the language of msgs.
 //
 // Settings › Privacy: the line under Recording size. Smaller and Original
@@ -28693,14 +28633,14 @@ func (msgs Messages) SettingsRulesAllow() string {
 	return Catalog.Format(msgs.locale, "settingsRulesAllow", nil)
 }
 
-// SettingsRulesAllowHint says "An Allow rule never stops another rule from asking or blocking. To stop a rule asking in one app, choose Always allow…"
+// SettingsRulesAllowHint says "An Allow rule doesn't override Ask or Block. To stop asking in one app, choose Always allow on its approval."
 // in the language the app shows.
 //
 // Settings › Safety › Rules: shown in a rule's form when Allow is
 // chosen.
 func SettingsRulesAllowHint() string { return In(i18n.Locale()).SettingsRulesAllowHint() }
 
-// SettingsRulesAllowHint says "An Allow rule never stops another rule from asking or blocking. To stop a rule asking in one app, choose Always allow…"
+// SettingsRulesAllowHint says "An Allow rule doesn't override Ask or Block. To stop asking in one app, choose Always allow on its approval."
 // in the language of msgs.
 //
 // Settings › Safety › Rules: shown in a rule's form when Allow is
@@ -28789,14 +28729,14 @@ func (msgs Messages) SettingsRulesBuiltIn() string {
 	return Catalog.Format(msgs.locale, "settingsRulesBuiltIn", nil)
 }
 
-// SettingsRulesBuiltInDesc says "From “When should agents ask you?” and Blocked apps above; change them there."
+// SettingsRulesBuiltInDesc says "From the ask choice and Blocked apps above; change them there."
 // in the language the app shows.
 //
 // Settings › Safety › Rules: the line under Built in: where those rules
 // come from.
 func SettingsRulesBuiltInDesc() string { return In(i18n.Locale()).SettingsRulesBuiltInDesc() }
 
-// SettingsRulesBuiltInDesc says "From “When should agents ask you?” and Blocked apps above; change them there."
+// SettingsRulesBuiltInDesc says "From the ask choice and Blocked apps above; change them there."
 // in the language of msgs.
 //
 // Settings › Safety › Rules: the line under Built in: where those rules
@@ -28987,14 +28927,14 @@ func (msgs Messages) SettingsRulesErrSave(error string) string {
 	return Catalog.Format(msgs.locale, "settingsRulesErrSave", map[string]any{"error": error})
 }
 
-// SettingsRulesHowItMatches says "A rule matches when everything you fill in matches; within a field, any one of the values does."
+// SettingsRulesHowItMatches says "Matches when every filled field matches; any value in a field counts."
 // in the language the app shows.
 //
 // Settings › Safety › Rules: a line in a rule's form on how its fields
 // combine.
 func SettingsRulesHowItMatches() string { return In(i18n.Locale()).SettingsRulesHowItMatches() }
 
-// SettingsRulesHowItMatches says "A rule matches when everything you fill in matches; within a field, any one of the values does."
+// SettingsRulesHowItMatches says "Matches when every filled field matches; any value in a field counts."
 // in the language of msgs.
 //
 // Settings › Safety › Rules: a line in a rule's form on how its fields
@@ -29003,13 +28943,13 @@ func (msgs Messages) SettingsRulesHowItMatches() string {
 	return Catalog.Format(msgs.locale, "settingsRulesHowItMatches", nil)
 }
 
-// SettingsRulesIntro says "Automan checks every action against these rules. When several match, the strictest wins: Block, then Ask, then Allow."
+// SettingsRulesIntro says "Every action is checked against these rules. The strictest match wins: Block, then Ask, then Allow."
 // in the language the app shows.
 //
 // Settings › Safety › Rules: the line under Rules.
 func SettingsRulesIntro() string { return In(i18n.Locale()).SettingsRulesIntro() }
 
-// SettingsRulesIntro says "Automan checks every action against these rules. When several match, the strictest wins: Block, then Ask, then Allow."
+// SettingsRulesIntro says "Every action is checked against these rules. The strictest match wins: Block, then Ask, then Allow."
 // in the language of msgs.
 //
 // Settings › Safety › Rules: the line under Rules.
@@ -29293,6 +29233,58 @@ func (msgs Messages) SettingsRulesYours() string {
 	return Catalog.Format(msgs.locale, "settingsRulesYours", nil)
 }
 
+// SettingsRulesFileChanged says "{file} was changed elsewhere. Reload it, then edit again."
+// in the language the app shows.
+//
+// The rules file editor: why Save did nothing, the file having changed on
+// disk since it was opened. file is rules.yaml or apps.yaml.
+func SettingsRulesFileChanged(file string) string {
+	return In(i18n.Locale()).SettingsRulesFileChanged(file)
+}
+
+// SettingsRulesFileChanged says "{file} was changed elsewhere. Reload it, then edit again."
+// in the language of msgs.
+//
+// The rules file editor: why Save did nothing, the file having changed on
+// disk since it was opened. file is rules.yaml or apps.yaml.
+func (msgs Messages) SettingsRulesFileChanged(file string) string {
+	return Catalog.Format(msgs.locale, "settingsRulesFileChanged", map[string]any{"file": file})
+}
+
+// SettingsRulesFileReload says "Reload"
+// in the language the app shows.
+//
+// The rules file editor: the button beside settingsRulesFileChanged that
+// reads the file again, dropping the edits made in the editor.
+func SettingsRulesFileReload() string { return In(i18n.Locale()).SettingsRulesFileReload() }
+
+// SettingsRulesFileReload says "Reload"
+// in the language of msgs.
+//
+// The rules file editor: the button beside settingsRulesFileChanged that
+// reads the file again, dropping the edits made in the editor.
+func (msgs Messages) SettingsRulesFileReload() string {
+	return Catalog.Format(msgs.locale, "settingsRulesFileReload", nil)
+}
+
+// SettingsRulesFileSaved says "Saved {file}"
+// in the language the app shows.
+//
+// A toast after the rules file editor saved a file, which applies at once.
+// file is rules.yaml or apps.yaml.
+func SettingsRulesFileSaved(file string) string {
+	return In(i18n.Locale()).SettingsRulesFileSaved(file)
+}
+
+// SettingsRulesFileSaved says "Saved {file}"
+// in the language of msgs.
+//
+// A toast after the rules file editor saved a file, which applies at once.
+// file is rules.yaml or apps.yaml.
+func (msgs Messages) SettingsRulesFileSaved(file string) string {
+	return Catalog.Format(msgs.locale, "settingsRulesFileSaved", map[string]any{"file": file})
+}
+
 // SettingsSafetyAddApp says "Add app"
 // in the language the app shows.
 //
@@ -29383,14 +29375,14 @@ func (msgs Messages) SettingsSafetyAlwaysEvery() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysEvery", nil)
 }
 
-// SettingsSafetyAlwaysIntro says "You chose Always allow for these on an approval. Agents do them in that app without asking you."
+// SettingsSafetyAlwaysIntro says "Set with Always allow on an approval. Agents do these in that app without asking."
 // in the language the app shows.
 //
 // Settings › Safety: the line under Always allowed. Each row is an app
 // and the rule that no longer asks there, such as Payments in Dinely.
 func SettingsSafetyAlwaysIntro() string { return In(i18n.Locale()).SettingsSafetyAlwaysIntro() }
 
-// SettingsSafetyAlwaysIntro says "You chose Always allow for these on an approval. Agents do them in that app without asking you."
+// SettingsSafetyAlwaysIntro says "Set with Always allow on an approval. Agents do these in that app without asking."
 // in the language of msgs.
 //
 // Settings › Safety: the line under Always allowed. Each row is an app
@@ -29399,7 +29391,7 @@ func (msgs Messages) SettingsSafetyAlwaysIntro() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysIntro", nil)
 }
 
-// SettingsSafetyAlwaysNone says "None yet. On an approval, More options › Always allow adds one."
+// SettingsSafetyAlwaysNone says "None yet. Add one from an approval: More options › Always allow."
 // in the language the app shows.
 //
 // Settings › Safety › Always allowed, when the person has not chosen
@@ -29407,7 +29399,7 @@ func (msgs Messages) SettingsSafetyAlwaysIntro() string {
 // item on approval cards.
 func SettingsSafetyAlwaysNone() string { return In(i18n.Locale()).SettingsSafetyAlwaysNone() }
 
-// SettingsSafetyAlwaysNone says "None yet. On an approval, More options › Always allow adds one."
+// SettingsSafetyAlwaysNone says "None yet. Add one from an approval: More options › Always allow."
 // in the language of msgs.
 //
 // Settings › Safety › Always allowed, when the person has not chosen
@@ -29561,7 +29553,7 @@ func (msgs Messages) SettingsSafetyAppLabel() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAppLabel", nil)
 }
 
-// SettingsSafetyAppNoMatch says "No app on your phones is named “{name}”. Automan blocks only that exact name: check the spelling, or pick the app…"
+// SettingsSafetyAppNoMatch says "No app on your phones is named “{name}”. Only the exact name is blocked: check the spelling, or pick the app from…"
 // in the language the app shows.
 //
 // Settings › Safety › Add app: a warning under the field when what the
@@ -29571,7 +29563,7 @@ func SettingsSafetyAppNoMatch(name string) string {
 	return In(i18n.Locale()).SettingsSafetyAppNoMatch(name)
 }
 
-// SettingsSafetyAppNoMatch says "No app on your phones is named “{name}”. Automan blocks only that exact name: check the spelling, or pick the app…"
+// SettingsSafetyAppNoMatch says "No app on your phones is named “{name}”. Only the exact name is blocked: check the spelling, or pick the app from…"
 // in the language of msgs.
 //
 // Settings › Safety › Add app: a warning under the field when what the
@@ -29629,14 +29621,14 @@ func (msgs Messages) SettingsSafetyAppsMore(count int) string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAppsMore", map[string]any{"count": count})
 }
 
-// SettingsSafetyAppsNoPhone says "Connect a phone to pick from its apps, or type the app's exact name or package."
+// SettingsSafetyAppsNoPhone says "Connect a phone to pick from its apps, or type the exact name or package."
 // in the language the app shows.
 //
 // Settings › Safety › Add app: under the field when no connected phone
 // could list its apps.
 func SettingsSafetyAppsNoPhone() string { return In(i18n.Locale()).SettingsSafetyAppsNoPhone() }
 
-// SettingsSafetyAppsNoPhone says "Connect a phone to pick from its apps, or type the app's exact name or package."
+// SettingsSafetyAppsNoPhone says "Connect a phone to pick from its apps, or type the exact name or package."
 // in the language of msgs.
 //
 // Settings › Safety › Add app: under the field when no connected phone
@@ -29743,13 +29735,13 @@ func (msgs Messages) SettingsSafetyBlockedApps() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyBlockedApps", nil)
 }
 
-// SettingsSafetyBlockedIntro says "Agents can't open these apps, see their screens or read their notifications."
+// SettingsSafetyBlockedIntro says "Agents can't open these apps or see their screens and notifications."
 // in the language the app shows.
 //
 // Settings › Safety: the line under Blocked apps.
 func SettingsSafetyBlockedIntro() string { return In(i18n.Locale()).SettingsSafetyBlockedIntro() }
 
-// SettingsSafetyBlockedIntro says "Agents can't open these apps, see their screens or read their notifications."
+// SettingsSafetyBlockedIntro says "Agents can't open these apps or see their screens and notifications."
 // in the language of msgs.
 //
 // Settings › Safety: the line under Blocked apps.
@@ -29773,7 +29765,7 @@ func (msgs Messages) SettingsSafetyHideCodes() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyHideCodes", nil)
 }
 
-// SettingsSafetyHideCodesDesc says "One-time codes on the screen and in notifications are masked before an agent reads them, and covered in screenshots. …"
+// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only …"
 // in the language the app shows.
 //
 // Settings › Safety: the line under Hide codes from agents. Screenshots
@@ -29781,7 +29773,7 @@ func (msgs Messages) SettingsSafetyHideCodes() string {
 // screen recordings of tasks, which are not covered.
 func SettingsSafetyHideCodesDesc() string { return In(i18n.Locale()).SettingsSafetyHideCodesDesc() }
 
-// SettingsSafetyHideCodesDesc says "One-time codes on the screen and in notifications are masked before an agent reads them, and covered in screenshots. …"
+// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only …"
 // in the language of msgs.
 //
 // Settings › Safety: the line under Hide codes from agents. Screenshots
@@ -29811,7 +29803,7 @@ func (msgs Messages) SettingsSafetyVirtualCredentials() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyVirtualCredentials", nil)
 }
 
-// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test…"
+// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes in emulators and Simulators on this computer, for test accounts."
 // in the language the app shows.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.
@@ -29819,7 +29811,7 @@ func SettingsSafetyVirtualCredentialsDesc() string {
 	return In(i18n.Locale()).SettingsSafetyVirtualCredentialsDesc()
 }
 
-// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test…"
+// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes in emulators and Simulators on this computer, for test accounts."
 // in the language of msgs.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.
@@ -29847,7 +29839,7 @@ func (msgs Messages) SettingsSafetyPhoneCredentials() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyPhoneCredentials", nil)
 }
 
-// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and one-time codes their task gives them on your phones, to sign in with test accounts. Aut…"
+// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and codes from their task, for test accounts. Asks each time unless always allowed in that …"
 // in the language the app shows.
 //
 // Settings › Safety: the line under Allow passwords on phones. Phones
@@ -29858,7 +29850,7 @@ func SettingsSafetyPhoneCredentialsDesc() string {
 	return In(i18n.Locale()).SettingsSafetyPhoneCredentialsDesc()
 }
 
-// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and one-time codes their task gives them on your phones, to sign in with test accounts. Aut…"
+// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and codes from their task, for test accounts. Asks each time unless always allowed in that …"
 // in the language of msgs.
 //
 // Settings › Safety: the line under Allow passwords on phones. Phones
@@ -29869,13 +29861,13 @@ func (msgs Messages) SettingsSafetyPhoneCredentialsDesc() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyPhoneCredentialsDesc", nil)
 }
 
-// SettingsSafetyIntro says "Automan checks every action before it reaches the phone. Agents can't change these settings."
+// SettingsSafetyIntro says "Every action is checked before it reaches the phone. Agents can't change these settings."
 // in the language the app shows.
 //
 // Settings › Safety: the line under the page title.
 func SettingsSafetyIntro() string { return In(i18n.Locale()).SettingsSafetyIntro() }
 
-// SettingsSafetyIntro says "Automan checks every action before it reaches the phone. Agents can't change these settings."
+// SettingsSafetyIntro says "Every action is checked before it reaches the phone. Agents can't change these settings."
 // in the language of msgs.
 //
 // Settings › Safety: the line under the page title.
@@ -30075,7 +30067,7 @@ func (msgs Messages) SettingsSafetyPresetCommits() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyPresetCommits", nil)
 }
 
-// SettingsSafetyPresetCommitsDesc says "Also asks before calls, account changes and installing apps."
+// SettingsSafetyPresetCommitsDesc says "Also calls, account changes and app installs."
 // in the language the app shows.
 //
 // Settings › Safety: the line under Ask before payments, messages and
@@ -30084,7 +30076,7 @@ func SettingsSafetyPresetCommitsDesc() string {
 	return In(i18n.Locale()).SettingsSafetyPresetCommitsDesc()
 }
 
-// SettingsSafetyPresetCommitsDesc says "Also asks before calls, account changes and installing apps."
+// SettingsSafetyPresetCommitsDesc says "Also calls, account changes and app installs."
 // in the language of msgs.
 //
 // Settings › Safety: the line under Ask before payments, messages and
@@ -30237,7 +30229,7 @@ func (msgs Messages) SettingsSafetyUnblockApp(app string) string {
 	return Catalog.Format(msgs.locale, "settingsSafetyUnblockApp", map[string]any{"app": app})
 }
 
-// SettingsSafetyUnlockDescMac says "Save your phone PIN in the Keychain; unlock with Touch ID. Save each phone's PIN in Settings › Phones."
+// SettingsSafetyUnlockDescMac says "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones."
 // in the language the app shows.
 //
 // Settings › Safety, on a Mac: the line under Unlock from this computer.
@@ -30245,7 +30237,7 @@ func (msgs Messages) SettingsSafetyUnblockApp(app string) string {
 // entered.
 func SettingsSafetyUnlockDescMac() string { return In(i18n.Locale()).SettingsSafetyUnlockDescMac() }
 
-// SettingsSafetyUnlockDescMac says "Save your phone PIN in the Keychain; unlock with Touch ID. Save each phone's PIN in Settings › Phones."
+// SettingsSafetyUnlockDescMac says "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones."
 // in the language of msgs.
 //
 // Settings › Safety, on a Mac: the line under Unlock from this computer.
@@ -30255,14 +30247,14 @@ func (msgs Messages) SettingsSafetyUnlockDescMac() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDescMac", nil)
 }
 
-// SettingsSafetyUnlockDescOther says "Save your phone PIN in your keyring"
+// SettingsSafetyUnlockDescOther says "PINs stay in your keyring"
 // in the language the app shows.
 //
 // Settings › Safety, on Linux: the line under Unlock from this computer.
 // The keyring is the system's store of passwords.
 func SettingsSafetyUnlockDescOther() string { return In(i18n.Locale()).SettingsSafetyUnlockDescOther() }
 
-// SettingsSafetyUnlockDescOther says "Save your phone PIN in your keyring"
+// SettingsSafetyUnlockDescOther says "PINs stay in your keyring"
 // in the language of msgs.
 //
 // Settings › Safety, on Linux: the line under Unlock from this computer.
@@ -30271,7 +30263,7 @@ func (msgs Messages) SettingsSafetyUnlockDescOther() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDescOther", nil)
 }
 
-// SettingsSafetyUnlockDescWindows says "Save your phone PIN in Windows Credential Manager"
+// SettingsSafetyUnlockDescWindows says "PINs stay in Windows Credential Manager"
 // in the language the app shows.
 //
 // Settings › Safety, on Windows: the line under Unlock from this
@@ -30280,7 +30272,7 @@ func SettingsSafetyUnlockDescWindows() string {
 	return In(i18n.Locale()).SettingsSafetyUnlockDescWindows()
 }
 
-// SettingsSafetyUnlockDescWindows says "Save your phone PIN in Windows Credential Manager"
+// SettingsSafetyUnlockDescWindows says "PINs stay in Windows Credential Manager"
 // in the language of msgs.
 //
 // Settings › Safety, on Windows: the line under Unlock from this
@@ -32593,13 +32585,13 @@ func (msgs Messages) TelSendFeedbackMenu() string {
 	return Catalog.Format(msgs.locale, "telSendFeedbackMenu", nil)
 }
 
-// TelSendsNothing says "This build of Automan sends nothing: it has no address to send to."
+// TelSendsNothing says "This build of Automan sends nothing."
 // in the language the app shows.
 //
 // Settings › Privacy in a build without a telemetry address.
 func TelSendsNothing() string { return In(i18n.Locale()).TelSendsNothing() }
 
-// TelSendsNothing says "This build of Automan sends nothing: it has no address to send to."
+// TelSendsNothing says "This build of Automan sends nothing."
 // in the language of msgs.
 //
 // Settings › Privacy in a build without a telemetry address.
@@ -32623,13 +32615,13 @@ func (msgs Messages) TelShareUsage() string {
 	return Catalog.Format(msgs.locale, "telShareUsage", nil)
 }
 
-// TelShareUsageDesc says "Counts such as tasks run, tools used and phones connected, about once a day, and where Automan's code stopped after a…"
+// TelShareUsageDesc says "About once a day: counts such as tasks, tools and phones, and where a crash happened. Never screens, typed text, apps…"
 // in the language the app shows.
 //
 // Under telShareUsage: what is sent and what never is.
 func TelShareUsageDesc() string { return In(i18n.Locale()).TelShareUsageDesc() }
 
-// TelShareUsageDesc says "Counts such as tasks run, tools used and phones connected, about once a day, and where Automan's code stopped after a…"
+// TelShareUsageDesc says "About once a day: counts such as tasks, tools and phones, and where a crash happened. Never screens, typed text, apps…"
 // in the language of msgs.
 //
 // Under telShareUsage: what is sent and what never is.
@@ -32709,13 +32701,13 @@ func (msgs Messages) TelWhatsShared() string {
 	return Catalog.Format(msgs.locale, "telWhatsShared", nil)
 }
 
-// TelWhatsSharedDesc says "The usage report as it would go out now"
+// TelWhatsSharedDesc says "The report as it would go out now"
 // in the language the app shows.
 //
 // Under telWhatsShared.
 func TelWhatsSharedDesc() string { return In(i18n.Locale()).TelWhatsSharedDesc() }
 
-// TelWhatsSharedDesc says "The usage report as it would go out now"
+// TelWhatsSharedDesc says "The report as it would go out now"
 // in the language of msgs.
 //
 // Under telWhatsShared.
@@ -33349,14 +33341,14 @@ func (msgs Messages) UnlockWindowConfirming() string {
 	return Catalog.Format(msgs.locale, "unlockWindowConfirming", nil)
 }
 
-// UnlockWindowDesc says "Confirm once, and Automan unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN."
 // in the language the app shows.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
 // › Phones and in the ⋯ menu under a phone's mirror, while it is off.
 func UnlockWindowDesc() string { return In(i18n.Locale()).UnlockWindowDesc() }
 
-// UnlockWindowDesc says "Confirm once, and Automan unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN."
 // in the language of msgs.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
@@ -34951,13 +34943,13 @@ func (msgs Messages) UpdateSettingsAuto() string {
 	return Catalog.Format(msgs.locale, "updateSettingsAuto", nil)
 }
 
-// UpdateSettingsAutoDesc says "Automan, and Automan on your phones, update when no one is using them."
+// UpdateSettingsAutoDesc says "Automan and Automan on your phones update when idle."
 // in the language the app shows.
 //
 // Under updateSettingsAuto.
 func UpdateSettingsAutoDesc() string { return In(i18n.Locale()).UpdateSettingsAutoDesc() }
 
-// UpdateSettingsAutoDesc says "Automan, and Automan on your phones, update when no one is using them."
+// UpdateSettingsAutoDesc says "Automan and Automan on your phones update when idle."
 // in the language of msgs.
 //
 // Under updateSettingsAuto.
@@ -36117,14 +36109,14 @@ func (msgs Messages) WebApprovalsPageSlowDown() string {
 	return Catalog.Format(msgs.locale, "webApprovalsPageSlowDown", nil)
 }
 
-// WebMirrorControlDesc says "Taps, swipes, Back and Home from the page, as on Automan's own mirror: they pause an agent's task."
+// WebMirrorControlDesc says "Tap, swipe, Back and Home from the page. Pauses an agent's task."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under webMirrorControlToggle, what
 // control from the browser does.
 func WebMirrorControlDesc() string { return In(i18n.Locale()).WebMirrorControlDesc() }
 
-// WebMirrorControlDesc says "Taps, swipes, Back and Home from the page, as on Automan's own mirror: they pause an agent's task."
+// WebMirrorControlDesc says "Tap, swipe, Back and Home from the page. Pauses an agent's task."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under webMirrorControlToggle, what
@@ -36149,13 +36141,13 @@ func (msgs Messages) WebMirrorControlLink() string {
 	return Catalog.Format(msgs.locale, "webMirrorControlLink", nil)
 }
 
-// WebMirrorControlLinkDesc says "On this computer. The page has Back and Home."
+// WebMirrorControlLinkDesc says "For this computer."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under webMirrorControlLink.
 func WebMirrorControlLinkDesc() string { return In(i18n.Locale()).WebMirrorControlLinkDesc() }
 
-// WebMirrorControlLinkDesc says "On this computer. The page has Back and Home."
+// WebMirrorControlLinkDesc says "For this computer."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under webMirrorControlLink.
@@ -36179,7 +36171,7 @@ func (msgs Messages) WebMirrorControlTailnetLink() string {
 	return Catalog.Format(msgs.locale, "webMirrorControlTailnetLink", nil)
 }
 
-// WebMirrorControlTailnetLinkDesc says "Works only for you, signed in to Tailscale as this computer's owner."
+// WebMirrorControlTailnetLinkDesc says "Only for you, signed in to Tailscale as this computer's owner."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under webMirrorControlTailnetLink.
@@ -36189,7 +36181,7 @@ func WebMirrorControlTailnetLinkDesc() string {
 	return In(i18n.Locale()).WebMirrorControlTailnetLinkDesc()
 }
 
-// WebMirrorControlTailnetLinkDesc says "Works only for you, signed in to Tailscale as this computer's owner."
+// WebMirrorControlTailnetLinkDesc says "Only for you, signed in to Tailscale as this computer's owner."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under webMirrorControlTailnetLink.
@@ -36215,14 +36207,14 @@ func (msgs Messages) WebMirrorControlToggle() string {
 	return Catalog.Format(msgs.locale, "webMirrorControlToggle", nil)
 }
 
-// WebMirrorControlWarning says "Anyone with the control link can use the phone as you can, in any app, blocked apps included: Automan's rules don't a…"
+// WebMirrorControlWarning says "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it on…"
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: the amber warning while control from
 // the browser is on.
 func WebMirrorControlWarning() string { return In(i18n.Locale()).WebMirrorControlWarning() }
 
-// WebMirrorControlWarning says "Anyone with the control link can use the phone as you can, in any app, blocked apps included: Automan's rules don't a…"
+// WebMirrorControlWarning says "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it on…"
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: the amber warning while control from
@@ -36409,14 +36401,14 @@ func (msgs Messages) WebMirrorFailed(error string) string {
 	return Catalog.Format(msgs.locale, "webMirrorFailed", map[string]any{"error": error})
 }
 
-// WebMirrorIntro says "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the pho…"
+// WebMirrorIntro says "Watch phones in a browser, on this computer or your devices on Tailscale."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under the heading webMirrorTitle,
 // what the web mirror is. Tailscale is a product name: keep it.
 func WebMirrorIntro() string { return In(i18n.Locale()).WebMirrorIntro() }
 
-// WebMirrorIntro says "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the pho…"
+// WebMirrorIntro says "Watch phones in a browser, on this computer or your devices on Tailscale."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under the heading webMirrorTitle,
@@ -36489,14 +36481,14 @@ func (msgs Messages) WebMirrorNewLinkButton() string {
 	return Catalog.Format(msgs.locale, "webMirrorNewLinkButton", nil)
 }
 
-// WebMirrorNewLinkDesc says "The old links stop working, and browsers watching with them are cut off. Automan also makes new links each time it st…"
+// WebMirrorNewLinkDesc says "Old links stop working and their viewers are cut off. Links also change each time Automan starts."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under webMirrorNewLink: what making a
 // new link does.
 func WebMirrorNewLinkDesc() string { return In(i18n.Locale()).WebMirrorNewLinkDesc() }
 
-// WebMirrorNewLinkDesc says "The old links stop working, and browsers watching with them are cut off. Automan also makes new links each time it st…"
+// WebMirrorNewLinkDesc says "Old links stop working and their viewers are cut off. Links also change each time Automan starts."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under webMirrorNewLink: what making a
@@ -36757,7 +36749,7 @@ func (msgs Messages) WebMirrorTailnetCommandLabel() string {
 	return Catalog.Format(msgs.locale, "webMirrorTailnetCommandLabel", nil)
 }
 
-// WebMirrorTailnetHint says "Browsers decode video only on HTTPS pages, which Tailscale gives. Run this once on this computer; your devices on Tai…"
+// WebMirrorTailnetHint says "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on y…"
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: above the tailscale serve command,
@@ -36766,7 +36758,7 @@ func (msgs Messages) WebMirrorTailnetCommandLabel() string {
 // keep it.
 func WebMirrorTailnetHint(url string) string { return In(i18n.Locale()).WebMirrorTailnetHint(url) }
 
-// WebMirrorTailnetHint says "Browsers decode video only on HTTPS pages, which Tailscale gives. Run this once on this computer; your devices on Tai…"
+// WebMirrorTailnetHint says "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on y…"
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: above the tailscale serve command,
@@ -36871,14 +36863,14 @@ func (msgs Messages) WebMirrorViewers(count int) string {
 	return Catalog.Format(msgs.locale, "webMirrorViewers", map[string]any{"count": count})
 }
 
-// WebMirrorWarning says "Anyone with the link sees every phone connected to Automan and everything on its screen, as Automan's own mirror does…"
+// WebMirrorWarning says "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on y…"
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: the amber warning while the web
 // mirror is on.
 func WebMirrorWarning() string { return In(i18n.Locale()).WebMirrorWarning() }
 
-// WebMirrorWarning says "Anyone with the link sees every phone connected to Automan and everything on its screen, as Automan's own mirror does…"
+// WebMirrorWarning says "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on y…"
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: the amber warning while the web
@@ -37033,13 +37025,13 @@ func (msgs Messages) WiFiNeedsCable(name string) string {
 	return Catalog.Format(msgs.locale, "wiFiNeedsCable", map[string]any{"name": name})
 }
 
-// WiFiNoWiFi says "{name} isn't on Wi-Fi. Connect it to the same Wi-Fi as this computer."
+// WiFiNoWiFi says "{name} isn't on Wi-Fi. Join the same Wi-Fi as this computer."
 // in the language the app shows.
 //
 // Under wiFiTitle while the phone has no Wi-Fi address.
 func WiFiNoWiFi(name string) string { return In(i18n.Locale()).WiFiNoWiFi(name) }
 
-// WiFiNoWiFi says "{name} isn't on Wi-Fi. Connect it to the same Wi-Fi as this computer."
+// WiFiNoWiFi says "{name} isn't on Wi-Fi. Join the same Wi-Fi as this computer."
 // in the language of msgs.
 //
 // Under wiFiTitle while the phone has no Wi-Fi address.
@@ -37047,14 +37039,14 @@ func (msgs Messages) WiFiNoWiFi(name string) string {
 	return Catalog.Format(msgs.locale, "wiFiNoWiFi", map[string]any{"name": name})
 }
 
-// WiFiOffDesc says "{name} has no Wireless debugging. Keep it on this computer's Wi-Fi, and Automan can reach it without the cable."
+// WiFiOffDesc says "{name} has no Wireless debugging. On this computer's Wi-Fi, Automan can reach it without a cable."
 // in the language the app shows.
 //
 // Under wiFiTitle while it is off. Wireless debugging is Android's own
 // name.
 func WiFiOffDesc(name string) string { return In(i18n.Locale()).WiFiOffDesc(name) }
 
-// WiFiOffDesc says "{name} has no Wireless debugging. Keep it on this computer's Wi-Fi, and Automan can reach it without the cable."
+// WiFiOffDesc says "{name} has no Wireless debugging. On this computer's Wi-Fi, Automan can reach it without a cable."
 // in the language of msgs.
 //
 // Under wiFiTitle while it is off. Wireless debugging is Android's own
@@ -37077,13 +37069,13 @@ func (msgs Messages) WiFiOffToast(name string) string {
 	return Catalog.Format(msgs.locale, "wiFiOffToast", map[string]any{"name": name})
 }
 
-// WiFiOnDesc says "On: Automan reaches {name} over Wi-Fi at {addr}, and again by itself whenever it is back on this network."
+// WiFiOnDesc says "On, at {addr}. Reconnects whenever {name} is back on this network."
 // in the language the app shows.
 //
 // Under wiFiTitle while it is on: addr is the phone's Wi-Fi address.
 func WiFiOnDesc(name string, addr string) string { return In(i18n.Locale()).WiFiOnDesc(name, addr) }
 
-// WiFiOnDesc says "On: Automan reaches {name} over Wi-Fi at {addr}, and again by itself whenever it is back on this network."
+// WiFiOnDesc says "On, at {addr}. Reconnects whenever {name} is back on this network."
 // in the language of msgs.
 //
 // Under wiFiTitle while it is on: addr is the phone's Wi-Fi address.
@@ -37121,14 +37113,14 @@ func (msgs Messages) WiFiStop() string {
 	return Catalog.Format(msgs.locale, "wiFiStop", nil)
 }
 
-// WiFiStoppedDesc says "{name}'s Wi-Fi connection stopped, as it does when the phone restarts. Plug it in once, then choose Use Wi-Fi again."
+// WiFiStoppedDesc says "{name}'s Wi-Fi connection stopped, as after a restart. Plug it in once, then choose Use Wi-Fi again."
 // in the language the app shows.
 //
 // Under wiFiTitle when the phone's adb no longer listens on the network.
 // Use Wi-Fi again is wiFiUseAgain.
 func WiFiStoppedDesc(name string) string { return In(i18n.Locale()).WiFiStoppedDesc(name) }
 
-// WiFiStoppedDesc says "{name}'s Wi-Fi connection stopped, as it does when the phone restarts. Plug it in once, then choose Use Wi-Fi again."
+// WiFiStoppedDesc says "{name}'s Wi-Fi connection stopped, as after a restart. Plug it in once, then choose Use Wi-Fi again."
 // in the language of msgs.
 //
 // Under wiFiTitle when the phone's adb no longer listens on the network.

@@ -115,6 +115,7 @@ func (a *app) settingsPage(c *mg.Context) {
 		})
 		a.watchFileProblems(c)
 		a.watchGatewaySettings(c)
+		a.rulesTextSheet(c)
 		if s.sec == secAgents && a.paneTab() != tabConnected {
 			mg.Column(c.Key("agent-panes")).Grow(1).MinWidth(0).MinHeight(0).Padding(28, 40).Gap(sp4).Children(func() {
 				a.settingsAgentPanes(c)
@@ -380,7 +381,7 @@ func blockedColor(name string) string {
 
 func (a *app) settingsPhones(c *mg.Context) {
 	p := pal(c)
-	settingsTitle(c, locales.SettingsSectionPhones(), locales.SettingsPhonesIntro())
+	settingsTitle(c, locales.SettingsSectionPhones(), "")
 	mg.Column(c).Gap(sp4).Label(locales.SettingsSectionPhones()).Children(func() {
 		if len(a.devices) == 0 {
 			group(c).Children(func() {
@@ -975,7 +976,7 @@ func (a *app) wipeHistory() {
 func (a *app) settingsAdvanced(c *mg.Context) {
 	p := pal(c)
 	st := &a.settings
-	settingsTitle(c, locales.SettingsSectionAdvanced(), locales.SettingsAdvancedIntro())
+	settingsTitle(c, locales.SettingsSectionAdvanced(), "")
 	group(c).Label(locales.SettingsSectionAdvanced()).Children(func() {
 		a.languageRow(c)
 		a.toggleRow(c, "stop-adb", locales.SettingsAdvancedStopAdb(), locales.SettingsAdvancedStopAdbDesc(), false, &st.StopADBOnQuit)
@@ -1005,15 +1006,10 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 		}
 		settingRow(c, locales.SettingsAdvancedRulesFile(), locales.SettingsAdvancedRulesFileDesc(), true, func() {
 			b := button(c, locales.SettingsAdvancedEditRules(), btnOpt{})
-			if a.opt.RulesFile == "" {
+			if _, ok := a.api.(rulesFileEditor); !ok {
 				b.Disabled(true).Tooltip(locales.SettingsAdvancedNoRulesFile())
 			} else if b.Clicked() {
-				path := a.opt.RulesFile
-				go func() {
-					if err := mygo.Shell.OpenPath(path); err != nil {
-						a.post(func() { a.toasts = append(a.toasts, locales.SettingsAdvancedRulesOpenFailed(err.Error())) })
-					}
-				}()
+				a.openRulesText(rulesYAML)
 			}
 		})
 	})

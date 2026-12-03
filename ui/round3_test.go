@@ -684,7 +684,7 @@ func TestRemoteAgents(t *testing.T) {
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
 	}
-	if ta.settings.RemoteAddr != "0.0.0.0:7465" || !hasText(tt, "Other computers on your network can reach Automan") {
+	if ta.settings.RemoteAddr != "0.0.0.0:7465" || !hasText(tt, "Other computers on your network can reach this address") {
 		t.Errorf("a public address: %q", tt.Texts())
 	}
 }

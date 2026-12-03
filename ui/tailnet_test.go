@@ -109,7 +109,7 @@ func TestUseAwayFromHome(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 1000)
 	ta.waitFor(t, "the row", func() bool { tt.Frame(); return hasText(tt, "Use away from home") })
 	tt.Frame()
-	if !hasText(tt, "Reach Pixel 9 through Tailscale when it's away from this computer's network.") {
+	if !hasText(tt, "Reach Pixel 9 through Tailscale away from this network.") {
 		t.Fatalf("row: %q", tt.Texts())
 	}
 	if !hasText(tt, "Keep this computer awake for phones away") {
@@ -125,7 +125,10 @@ func TestUseAwayFromHome(t *testing.T) {
 	if err := tt.Click("Turn on"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "on", func() bool { tt.Frame(); return hasText(tt, "On. When Pixel 9 is away from this computer's network") })
+	ta.waitFor(t, "on", func() bool {
+		tt.Frame()
+		return hasText(tt, "On. Away from this network, Pixel 9 connects through Tailscale")
+	})
 	if !hasText(tt, "Pixel 9 can now be used away from home") {
 		t.Errorf("no toast: %q", tt.Texts())
 	}
@@ -164,14 +167,14 @@ func TestAwayNotOnTailnet(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
 	id := ta.devices[0].Info.ID
-	oneVPN := "Android runs one VPN at a time: while another VPN or proxy app is on, Tailscale is off. Turn that one off, then turn Tailscale on."
+	oneVPN := "Android allows one VPN at a time. Turn off other VPN or proxy apps, then turn on Tailscale."
 	tt := mg.NewTester(ta.view, 1280, 1000)
 	for _, c := range []struct {
 		missing, text string
 		vpn           bool
 	}{
-		{driver.AwayNoTailscaleThere, "Tailscale isn't connected on Pixel 9. Install it there, open it and sign in to the same account as on this computer.", true},
-		{driver.AwayOtherTailnet, "Pixel 9's Tailscale is signed in to another tailnet than this computer's. Sign in to the same account on both.", false},
+		{driver.AwayNoTailscaleThere, "Tailscale isn't connected on Pixel 9. Install it there and sign in with the same account as this computer.", true},
+		{driver.AwayOtherTailnet, "Pixel 9 is on a different tailnet. Sign in with the same account on both.", false},
 	} {
 		ta.api.SetPhoneAway(id, driver.Away{Port: 5555, Missing: c.missing})
 		ta.tn.init()
@@ -286,7 +289,7 @@ func TestWiFiRow(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 1400)
 	ta.waitFor(t, "the row", func() bool { tt.Frame(); return hasText(tt, "Wi-Fi connection") })
 	tt.Frame()
-	if !hasText(tt, "Pixel has no Wireless debugging. Keep it on this computer's Wi-Fi, and Automan can reach it without the cable.") {
+	if !hasText(tt, "Pixel has no Wireless debugging. On this computer's Wi-Fi, Automan can reach it without a cable.") {
 		t.Fatalf("row: %q", tt.Texts())
 	}
 	if hasText(tt, "Pixel 9 has no Wireless debugging") {
@@ -299,7 +302,7 @@ func TestWiFiRow(t *testing.T) {
 	if err := tt.Click("Use Wi-Fi"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "on", func() bool { tt.Frame(); return hasText(tt, "On: Automan reaches Pixel over Wi-Fi at 192.168.1.42") })
+	ta.waitFor(t, "on", func() bool { tt.Frame(); return hasText(tt, "On, at 192.168.1.42") })
 	if err := tt.Click("Stop the Wi-Fi connection"); err != nil {
 		t.Fatal(err)
 	}
@@ -320,14 +323,14 @@ func TestAwayByHand(t *testing.T) {
 	ta.page, ta.set.sec = pageSettings, secPhones
 	tt := mg.NewTester(ta.view, 1280, 1000)
 	ta.waitFor(t, "the offer", func() bool { tt.Frame(); return hasText(tt, "Enter address…") })
-	if !hasText(tt, "Needs Tailscale on this computer, signed in.") || !hasText(tt, "you can enter Pixel 9's tailnet address instead") {
+	if !hasText(tt, "Needs Tailscale on this computer, signed in.") || !hasText(tt, "Enter Pixel 9's tailnet address instead.") {
 		t.Fatalf("row: %q", tt.Texts())
 	}
 	if err := tt.Click("Enter address…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	privacy := "Automan can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The connection is only as private as your own route to the tailnet."
+	privacy := "adb traffic isn't encrypted; it's only as private as your route to the tailnet."
 	if !ta.tn.handOpen || ta.tn.handAddr != "100.101.3.3" || !hasText(tt, "Reach Pixel 9 at its tailnet address?") || !hasText(tt, privacy) {
 		t.Fatalf("dialog (%q): %q", ta.tn.handAddr, tt.Texts())
 	}
@@ -369,7 +372,7 @@ func TestAwayByHand(t *testing.T) {
 	if err := tt.Click("Turn on"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "on", func() bool { tt.Frame(); return hasText(tt, "On, at 100.101.3.3, the address you entered.") })
+	ta.waitFor(t, "on", func() bool { tt.Frame(); return hasText(tt, "On, at 100.101.3.3, entered by hand.") })
 	if ta.tn.handOpen || !hasText(tt, privacy) {
 		t.Fatalf("on: %q", tt.Texts())
 	}

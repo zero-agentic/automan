@@ -29,7 +29,7 @@ func TestPhoneTasksCard(t *testing.T) {
 	}
 	ta.waitFor(t, "the install", func() bool { return ta.comp.state["pixel-9"] == driver.CompanionReady })
 	tt.Frame()
-	for _, want := range []string{"Automan on the phone can work by itself", "Open Automan on Pixel 9", "How to set it up", "Got it"} {
+	for _, want := range []string{"Automan on the phone can work by itself", "Run simple tasks on Pixel 9", "How to set it up", "Got it"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -43,7 +43,7 @@ func TestPhoneTasksCard(t *testing.T) {
 	}
 	ta.page, ta.set.sec = pageSettings, secPhones
 	tt.Frame()
-	if !hasText(tt, "Tasks on the phone") || !hasText(tt, "Open Automan on Pixel 9") || !hasText(tt, "How to set it up") {
+	if !hasText(tt, "Tasks on the phone") || !hasText(tt, "Run simple tasks on Pixel 9") || !hasText(tt, "How to set it up") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }

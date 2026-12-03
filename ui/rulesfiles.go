@@ -3,7 +3,6 @@ package ui
 import (
 	"time"
 
-	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
@@ -130,7 +129,7 @@ func (a *app) offWhile(c *mg.Context, file string) mg.Element {
 }
 
 // fileProblemNotes shows what is wrong with each rules file that cannot be
-// used, with a button that opens it.
+// used, with a button that opens it in the rules file editor.
 func (a *app) fileProblemNotes(c *mg.Context) {
 	p := pal(c)
 	for _, fp := range a.files.list {
@@ -144,20 +143,11 @@ func (a *app) fileProblemNotes(c *mg.Context) {
 				mg.Text(c, locales.SettingsFileProblemDesc()).FontSize(fsSmall).TextColor(p.ink2)
 				mg.Text(c, locales.SettingsFileProblemError(fp.Error)).FontSize(fsSmall).Selectable()
 				mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-					if button(c, locales.SettingsFileProblemEdit(fp.File), btnOpt{small: true}).Clicked() {
-						a.openRulesFile(fp.File, fp.Path)
+					if _, ok := a.api.(rulesFileEditor); ok && button(c, locales.SettingsFileProblemEdit(fp.File), btnOpt{small: true}).Clicked() {
+						a.openRulesText(fp.File)
 					}
 				})
 			})
 		})
 	}
-}
-
-// openRulesFile opens a rules file in the computer's editor.
-func (a *app) openRulesFile(file, path string) {
-	go func() {
-		if err := mygo.Shell.OpenPath(path); err != nil {
-			a.post(func() { a.toasts = append(a.toasts, locales.SettingsFileProblemOpenFailed(file, err.Error())) })
-		}
-	}()
 }

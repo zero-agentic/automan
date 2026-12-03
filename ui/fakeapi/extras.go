@@ -12,8 +12,11 @@ import (
 	"sort"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // The gateway's methods beyond gateway.API, which the client looks for:
@@ -324,6 +327,72 @@ func (a *API) SetFileProblems(list []gateway.FileProblem) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.fileProblems = append([]gateway.FileProblem(nil), list...)
+}
+
+// RulesFileText returns the text of rules.yaml, the bundled one until
+// SaveRulesFile saves another, or of apps.yaml.
+func (a *API) RulesFileText(file string) (gateway.RulesFileText, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	text, ok := a.ruleTextLocked(file)
+	if !ok {
+		return gateway.RulesFileText{}, policy.ErrNoFile
+	}
+	return gateway.RulesFileText{File: file, Path: filepath.Join("/fake", file), Text: text}, nil
+}
+
+// SaveRulesFile saves a rules file's text as the gateway does: refused
+// when it does not parse, or when the text is no longer base. Saved, the
+// file has no problem any more. The fake's rules list stays as it is.
+func (a *API) SaveRulesFile(file, base, text string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	cur, ok := a.ruleTextLocked(file)
+	if !ok {
+		return policy.ErrNoFile
+	}
+	var err error
+	if file == "rules.yaml" {
+		_, err = policy.ParseFile([]byte(text))
+	} else {
+		err = yaml.Unmarshal([]byte(text), &policy.AppOverrides{})
+	}
+	switch {
+	case err != nil:
+		return err
+	case cur != base:
+		return gateway.ErrRulesFileChanged
+	}
+	if a.ruleTexts == nil {
+		a.ruleTexts = map[string]string{}
+	}
+	a.ruleTexts[file] = text
+	a.fileProblems = slices.DeleteFunc(a.fileProblems, func(p gateway.FileProblem) bool { return p.File == file })
+	return nil
+}
+
+// SetRulesFileText changes a rules file's text as a hand edit does, for
+// tests.
+func (a *API) SetRulesFileText(file, text string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ruleTexts == nil {
+		a.ruleTexts = map[string]string{}
+	}
+	a.ruleTexts[file] = text
+}
+
+func (a *API) ruleTextLocked(file string) (string, bool) {
+	if t, ok := a.ruleTexts[file]; ok {
+		return t, true
+	}
+	switch file {
+	case "rules.yaml":
+		return string(policy.DefaultRulesYAML()), true
+	case "apps.yaml":
+		return "", true
+	}
+	return "", false
 }
 
 func cloneRules(rules []gateway.RuleView) []gateway.RuleView {
