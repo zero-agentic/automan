@@ -94,7 +94,7 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 	t, err := Send(ctx, hc, apis, Request{Model: m, Key: key, System: checkSystem, Tools: []Tool{checkTool},
 		Messages: []Message{{Role: RoleUser, Text: checkText}}, Session: NewSession()})
 	if err != nil {
-		return done(checkError(err)), Tokens{}
+		return done(ProblemOf(err)), Tokens{}
 	}
 	if len(t.Message.Calls) == 0 {
 		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text))}), t.Tokens
@@ -102,8 +102,9 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 	return done(CheckResult{}), t.Tokens
 }
 
-// checkError is the problem of a failed request.
-func checkError(err error) CheckResult {
+// ProblemOf is the problem of a failed request to a model, as a check
+// reports it.
+func ProblemOf(err error) CheckResult {
 	var ae *APIError
 	if !errors.As(err, &ae) {
 		var se *json.SyntaxError

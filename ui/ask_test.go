@@ -55,6 +55,11 @@ type fakePilot struct {
 	authorize func() error
 	grants    []harness.Grant
 	revoked   []string
+	// rule and ruleRes are what TableRule answers; samples, what it was
+	// sent.
+	rule    dataset.Rule
+	ruleRes llm.CheckResult
+	samples []string
 }
 
 // accountKeys is the test keychain, which lists the accounts it keeps.
@@ -135,6 +140,13 @@ func (f *fakePilot) Definitions() *harness.Definitions { return f.defs }
 func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
 
 func (f *fakePilot) Templates() *harness.Templates { return f.templates }
+
+func (f *fakePilot) TableRule(_ context.Context, _ harness.Config, sample string) (dataset.Rule, llm.CheckResult) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.samples = append(f.samples, sample)
+	return f.rule, f.ruleRes
+}
 
 // StartJob accepts a spec that resolves over the datasets, as the runner does.
 func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, error) {

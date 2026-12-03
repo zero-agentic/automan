@@ -13610,6 +13610,50 @@
   "@datasetsPastedName": {
     "description": "Datasets: the name a pasted table starts with in the import sheet's Name field."
   },
+  "datasetsTidy": "Smart parse",
+  "@datasetsTidy": {
+    "description": "Datasets: the button at the bottom left of the paste sheet that has the model of Ask Automan sort the pasted lines into columns, replacing the text with a table."
+  },
+  "datasetsTidyTooltip": "Sends the first {count} lines to the model of Ask Automan, which works out the columns; every line is then read on this computer.",
+  "@datasetsTidyTooltip": {
+    "description": "Datasets: the tooltip of Smart parse in the paste sheet, saying what leaves the computer.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "10"
+      }
+    }
+  },
+  "datasetsTidying": "Parsing…",
+  "@datasetsTidying": {
+    "description": "Datasets: beside a spinner in the paste sheet while the model works out the columns of the pasted text."
+  },
+  "datasetsTidyMissed": "{count, plural, one {Line {lines} didn't fit and was left out.} other {Lines {lines} didn't fit and were left out.}}",
+  "@datasetsTidyMissed": {
+    "description": "Datasets: under the pasted text after Smart parse, the lines of the original text, counted from 1, that did not fit the columns and are not in the table; lines are their numbers, separated by commas, ending in … when there are more.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      },
+      "lines": {
+        "type": "String",
+        "example": "3, 7"
+      }
+    }
+  },
+  "datasetsTidyRestore": "Restore",
+  "@datasetsTidyRestore": {
+    "description": "Datasets: the button after Smart parse that puts back the text as it was pasted."
+  },
+  "datasetsErrRule": "The model's rule can't be used. Try again.",
+  "@datasetsErrRule": {
+    "description": "Datasets: in red in the paste sheet, when the columns or the pattern the model gave for Smart parse cannot be used."
+  },
+  "datasetsErrNoMatch": "No line fits the model's rule. Try again, or tidy the text by hand.",
+  "@datasetsErrNoMatch": {
+    "description": "Datasets: in red in the paste sheet, when no line of the pasted text fits the columns the model gave for Smart parse."
+  },
   "datasetsChoose": "Choose…",
   "@datasetsChoose": {
     "description": "Datasets: the button in the import sheet that chooses another file."

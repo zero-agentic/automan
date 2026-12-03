@@ -97,6 +97,8 @@ var errorTable = []errEntry{
 	sentinel(dataset.ErrBinary, placeData, label(locales.DatasetsErrBinary)),
 	sentinel(dataset.ErrEmpty, placeData, label(locales.DatasetsErrEmpty)),
 	sentinel(dataset.ErrFormat, placeData, label(locales.DatasetsErrFormat)),
+	sentinel(dataset.ErrRule, placeData, label(locales.DatasetsErrRule)),
+	sentinel(dataset.ErrNoMatch, placeData, label(locales.DatasetsErrNoMatch)),
 	sentinel(errTooBig, placeData, label(func() string { return locales.DatasetsErrTooBig(maxImport >> 20) })),
 
 	// the form of a batch task

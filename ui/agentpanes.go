@@ -96,8 +96,18 @@ func idList(s string) []string {
 // sheetActions is the foot of a sheet: Cancel, which closes it, and the main
 // button, whose click it reports.
 func sheetActions(c *mg.Context, open *bool, label string, disabled bool) bool {
+	return sheetActionsAfter(c, open, label, disabled, nil)
+}
+
+// sheetActionsAfter is sheetActions with what lead draws at the start of the
+// foot, before Cancel and the main button at its end.
+func sheetActionsAfter(c *mg.Context, open *bool, label string, disabled bool, lead func()) bool {
 	done := false
 	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Justify(mg.End).Children(func() {
+		if lead != nil {
+			lead()
+			mg.Spacer(c)
+		}
 		if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
 			*open = false
 		}

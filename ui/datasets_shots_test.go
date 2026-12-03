@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/llm"
+
 	mg "github.com/egoist/mygo/ui"
 )
 
@@ -80,6 +83,15 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("paste"))
+
+			fp.rule = dataset.Rule{Columns: []string{"Apple ID", "密码"}, Pattern: `App Store账号密码：\s*(\S+?)-+密码：\s*(\S+)`}
+			fp.ruleRes = llm.CheckResult{OK: true}
+			ta.ds.imp.text = "App Store账号密码：cinnamon.1973@hotmail.com----密码：ddND5859\nApp Store账号密码：li.na@corp-test.com----密码：Tr0ub4dor&3\n备注：明天再加\n"
+			tt.Frame()
+			shot(tt, name("paste-messy"))
+			ta.tidyPasted()
+			settle(ta, tt)
+			shot(tt, name("paste-tidied"))
 			ta.ds.imp.open = false
 
 			ta.setSecret(1, 1)

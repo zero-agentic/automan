@@ -207,6 +207,16 @@ type PilotChecker interface {
 	Check(ctx context.Context, cfg harness.Config) llm.CheckResult
 }
 
+// PilotTables is a Pilot that can ask its model how to read a pasted table,
+// as harness.Runner.TableRule does: from a sample of the text, a rule the
+// client applies to every line. TableRule blocks; the client calls it off the
+// main thread.
+type PilotTables interface {
+	TableRule(ctx context.Context, cfg harness.Config, sample string) (dataset.Rule, llm.CheckResult)
+}
+
+var _ PilotTables = (*harness.Runner)(nil)
+
 // PilotUsage is a Pilot that counts the tokens its model used, as
 // harness.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {

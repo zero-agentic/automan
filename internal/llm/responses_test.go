@@ -38,7 +38,7 @@ func TestCheckErrorKinds(t *testing.T) {
 		{429, "Function tools: slow down", CheckBusy},
 		{404, "no such model", CheckNotFound},
 	} {
-		r := checkError(&APIError{Status: c.status, Message: c.message})
+		r := ProblemOf(&APIError{Status: c.status, Message: c.message})
 		if r.Problem != c.problem || r.Status != c.status || r.Detail != c.message {
 			t.Errorf("%d %q: %+v, want %s", c.status, c.message, r, c.problem)
 		}

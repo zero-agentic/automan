@@ -37391,6 +37391,126 @@ func (msgs Messages) DatasetsPastedName() string {
 	return Catalog.Format(msgs.locale, "datasetsPastedName", nil)
 }
 
+// DatasetsTidy says "Smart parse"
+// in the language the app shows.
+//
+// Datasets: the button at the bottom left of the paste sheet that has the
+// model of Ask Automan sort the pasted lines into columns, replacing the
+// text with a table.
+func DatasetsTidy() string { return In(i18n.Locale()).DatasetsTidy() }
+
+// DatasetsTidy says "Smart parse"
+// in the language of msgs.
+//
+// Datasets: the button at the bottom left of the paste sheet that has the
+// model of Ask Automan sort the pasted lines into columns, replacing the
+// text with a table.
+func (msgs Messages) DatasetsTidy() string {
+	return Catalog.Format(msgs.locale, "datasetsTidy", nil)
+}
+
+// DatasetsTidyTooltip says "Sends the first {count} lines to the model of Ask Automan, which works out the columns; every line is then read on th…"
+// in the language the app shows.
+//
+// Datasets: the tooltip of Smart parse in the paste sheet, saying what
+// leaves the computer.
+func DatasetsTidyTooltip(count int) string { return In(i18n.Locale()).DatasetsTidyTooltip(count) }
+
+// DatasetsTidyTooltip says "Sends the first {count} lines to the model of Ask Automan, which works out the columns; every line is then read on th…"
+// in the language of msgs.
+//
+// Datasets: the tooltip of Smart parse in the paste sheet, saying what
+// leaves the computer.
+func (msgs Messages) DatasetsTidyTooltip(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsTidyTooltip", map[string]any{"count": count})
+}
+
+// DatasetsTidying says "Parsing…"
+// in the language the app shows.
+//
+// Datasets: beside a spinner in the paste sheet while the model works out
+// the columns of the pasted text.
+func DatasetsTidying() string { return In(i18n.Locale()).DatasetsTidying() }
+
+// DatasetsTidying says "Parsing…"
+// in the language of msgs.
+//
+// Datasets: beside a spinner in the paste sheet while the model works out
+// the columns of the pasted text.
+func (msgs Messages) DatasetsTidying() string {
+	return Catalog.Format(msgs.locale, "datasetsTidying", nil)
+}
+
+// DatasetsTidyMissed says "{count, plural, one {Line {lines} didn't fit and was left out.} other {Lines {lines} didn't fit and were left out.}}"
+// in the language the app shows.
+//
+// Datasets: under the pasted text after Smart parse, the lines of the
+// original text, counted from 1, that did not fit the columns and are not
+// in the table; lines are their numbers, separated by commas, ending in …
+// when there are more.
+func DatasetsTidyMissed(count int, lines string) string {
+	return In(i18n.Locale()).DatasetsTidyMissed(count, lines)
+}
+
+// DatasetsTidyMissed says "{count, plural, one {Line {lines} didn't fit and was left out.} other {Lines {lines} didn't fit and were left out.}}"
+// in the language of msgs.
+//
+// Datasets: under the pasted text after Smart parse, the lines of the
+// original text, counted from 1, that did not fit the columns and are not
+// in the table; lines are their numbers, separated by commas, ending in …
+// when there are more.
+func (msgs Messages) DatasetsTidyMissed(count int, lines string) string {
+	return Catalog.Format(msgs.locale, "datasetsTidyMissed", map[string]any{"count": count, "lines": lines})
+}
+
+// DatasetsTidyRestore says "Restore"
+// in the language the app shows.
+//
+// Datasets: the button after Smart parse that puts back the text as it was
+// pasted.
+func DatasetsTidyRestore() string { return In(i18n.Locale()).DatasetsTidyRestore() }
+
+// DatasetsTidyRestore says "Restore"
+// in the language of msgs.
+//
+// Datasets: the button after Smart parse that puts back the text as it was
+// pasted.
+func (msgs Messages) DatasetsTidyRestore() string {
+	return Catalog.Format(msgs.locale, "datasetsTidyRestore", nil)
+}
+
+// DatasetsErrRule says "The model's rule can't be used. Try again."
+// in the language the app shows.
+//
+// Datasets: in red in the paste sheet, when the columns or the pattern the
+// model gave for Smart parse cannot be used.
+func DatasetsErrRule() string { return In(i18n.Locale()).DatasetsErrRule() }
+
+// DatasetsErrRule says "The model's rule can't be used. Try again."
+// in the language of msgs.
+//
+// Datasets: in red in the paste sheet, when the columns or the pattern the
+// model gave for Smart parse cannot be used.
+func (msgs Messages) DatasetsErrRule() string {
+	return Catalog.Format(msgs.locale, "datasetsErrRule", nil)
+}
+
+// DatasetsErrNoMatch says "No line fits the model's rule. Try again, or tidy the text by hand."
+// in the language the app shows.
+//
+// Datasets: in red in the paste sheet, when no line of the pasted text fits
+// the columns the model gave for Smart parse.
+func DatasetsErrNoMatch() string { return In(i18n.Locale()).DatasetsErrNoMatch() }
+
+// DatasetsErrNoMatch says "No line fits the model's rule. Try again, or tidy the text by hand."
+// in the language of msgs.
+//
+// Datasets: in red in the paste sheet, when no line of the pasted text fits
+// the columns the model gave for Smart parse.
+func (msgs Messages) DatasetsErrNoMatch() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoMatch", nil)
+}
+
 // DatasetsChoose says "Choose…"
 // in the language the app shows.
 //

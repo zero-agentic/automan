@@ -94,7 +94,7 @@ func TestCheck(t *testing.T) {
 		t.Errorf("local server got %v", h)
 	}
 	for _, s := range []int{429, 500, 503} {
-		if r := checkError(&APIError{Status: s, Message: "later"}); r.Problem != CheckBusy {
+		if r := ProblemOf(&APIError{Status: s, Message: "later"}); r.Problem != CheckBusy {
 			t.Errorf("%d: %+v", s, r)
 		}
 	}

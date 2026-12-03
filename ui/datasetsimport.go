@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The import sheet shows a table as it would be kept, from a file or from
@@ -31,6 +34,16 @@ type datasetImport struct {
 	fail    string // why it was not kept
 	keeping bool
 	gen     int
+
+	// Smart parse (tidyPasted): whether the model is at work, why it
+	// failed, the text as pasted and the text it wrote, which Restore puts
+	// back while the text is as it wrote it, and the lines it left out.
+	tidying bool
+	tidyErr string
+	before  string
+	tidied  string
+	missed  []int
+	tgen    int // bumped when the text is replaced, to start the field afresh
 }
 
 // set replaces what the sheet holds, zeroing the secret cells it read.
@@ -101,7 +114,7 @@ func (a *app) readPasted() {
 	}
 	im.parsed = im.text
 	im.table.Close()
-	im.table, im.left, im.err, im.fail = dataset.Table{}, nil, "", ""
+	im.table, im.left, im.err, im.fail, im.tidyErr = dataset.Table{}, nil, "", "", ""
 	if strings.TrimSpace(im.text) == "" {
 		return
 	}
@@ -111,6 +124,116 @@ func (a *app) readPasted() {
 		return
 	}
 	im.table, im.left = t, left
+}
+
+// tidyButton is Smart parse, or what it is doing while the model works.
+func (a *app) tidyButton(c *mg.Context) {
+	im := &a.ds.imp
+	if im.tidying {
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+			spinner(c)
+			mg.Text(c, locales.DatasetsTidying()).FontSize(fsSmall).TextColor(pal(c).ink2).Role(mg.RoleStatus)
+		})
+		return
+	}
+	b := button(c, locales.DatasetsTidy(), btnOpt{small: true, icon: icSparkle}).Tooltip(locales.DatasetsTidyTooltip(dataset.SampleLines))
+	if b.Disabled(strings.TrimSpace(im.text) == "").Clicked() {
+		a.tidyPasted()
+	}
+}
+
+// tidyNote says why Smart parse failed, or which lines it left out, with
+// Restore while the text is as it wrote it.
+func (a *app) tidyNote(c *mg.Context) {
+	im := &a.ds.imp
+	redText(c, im.tidyErr)
+	if im.tidied == "" || im.text != im.tidied {
+		return
+	}
+	p := pal(c)
+	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+		if len(im.missed) > 0 {
+			mg.Text(c, locales.DatasetsTidyMissed(len(im.missed), lineList(im.missed))).FontSize(fsSmall).TextColor(p.ink2).Grow(1).MinWidth(0)
+		} else {
+			mg.Spacer(c)
+		}
+		if button(c, locales.DatasetsTidyRestore(), btnOpt{small: true}).Clicked() {
+			im.text, im.tidied, im.missed = im.before, "", nil
+			im.tgen++
+		}
+	})
+}
+
+// shownLines is how many line numbers lineList names.
+const shownLines = 8
+
+// lineList is the numbers of lines, the first shownLines of them.
+func lineList(lines []int) string {
+	var out []string
+	for _, n := range lines[:min(len(lines), shownLines)] {
+		out = append(out, strconv.Itoa(n))
+	}
+	s := strings.Join(out, locales.ListSeparator())
+	if len(lines) > shownLines {
+		s += "…"
+	}
+	return s
+}
+
+// tidyPasted is Smart parse: the model of Ask Automan works out the columns
+// of the pasted text from its first lines (dataset.Sample), and every line is
+// read with them on this computer, the table in place of the text. Nothing
+// else of the text leaves the computer, and each value stays as typed.
+func (a *app) tidyPasted() {
+	tb, ok := a.opt.Pilot.(PilotTables)
+	im := &a.ds.imp
+	if !ok || im.tidying {
+		return
+	}
+	cfg := a.settings.PilotConfig()
+	text, gen := im.text, im.gen
+	im.tidying, im.tidyErr = true, ""
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
+		defer cancel()
+		rule, res := tb.TableRule(ctx, cfg, dataset.Sample(text))
+		var out string
+		var missed []int
+		var err error
+		if res.OK {
+			out, missed, err = rule.Apply(text)
+		}
+		a.post(func() {
+			if im.gen != gen || !im.open {
+				return // the sheet closed, or holds another text
+			}
+			im.tidying = false
+			switch {
+			case !res.OK:
+				im.tidyErr = tidyProblem(res)
+			case err != nil:
+				im.tidyErr = a.errorText(err)
+			case im.text == text:
+				im.before, im.tidied, im.missed = text, out, missed
+				im.text = out
+				im.tgen++
+			}
+		})
+	}()
+}
+
+// tidyProblem says why the model gave no rule, and where to fix it.
+func tidyProblem(r llm.CheckResult) string {
+	switch r.Problem {
+	case llm.CheckNoModel:
+		return locales.AskSetupModel()
+	case llm.CheckNoKey:
+		return locales.AskNoKey()
+	}
+	if d := checkDetail(r); d != "" {
+		return checkText(r) + "\n" + d
+	}
+	return checkText(r)
 }
 
 // leftWhy says why Parse left a column out.
@@ -150,7 +273,7 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
 		mg.Column(c.Key(fmt.Sprintf("import-%d", im.gen))).Width(560).Gap(sp3).Children(func() {
 			if im.paste {
-				mg.TextArea(c, &im.text).Label(locales.DatasetsPasteLabel()).Font("monospace").Lines(5, 10).AutoFocus()
+				mg.TextArea(c.Key(fmt.Sprintf("paste-%d", im.tgen)), &im.text).Label(locales.DatasetsPasteLabel()).Font("monospace").Lines(5, 10).AutoFocus()
 			} else {
 				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, sp3).Radius(rControl).Background(p.bg2).Border(1, p.line).Children(func() {
 					mg.Icon(c, icInbox).FontSize(iconBody).TextColor(p.ink2)
@@ -161,6 +284,9 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 				})
 			}
 			redText(c, im.err)
+			if im.paste {
+				a.tidyNote(c)
+			}
 			if len(im.table.Columns) == 0 {
 				return
 			}
@@ -172,7 +298,11 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 		if replaces {
 			keep = locales.SettingsSkillsReplace()
 		}
-		if sheetActions(c, &im.open, keep, len(im.table.Columns) == 0 || im.keeping) {
+		var lead func()
+		if _, ok := a.opt.Pilot.(PilotTables); ok && im.paste {
+			lead = func() { a.tidyButton(c) }
+		}
+		if sheetActionsAfter(c, &im.open, keep, len(im.table.Columns) == 0 || im.keeping || im.tidying, lead) {
 			a.keepDataset()
 		}
 	})

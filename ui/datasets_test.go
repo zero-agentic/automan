@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -198,6 +200,63 @@ func TestDatasetPaste(t *testing.T) {
 	list, _ := fp.datasets.List()
 	if len(list) != 1 || list[0].Name != "Gates" || list[0].Rows != 1 {
 		t.Fatalf("kept %+v", list)
+	}
+}
+
+// Smart parse sends the first lines only, puts the table the rule reads in
+// place of the text, says which lines it left out, and Restore puts the
+// pasted text back.
+func TestDatasetPasteSmartParse(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	fp.rule = dataset.Rule{Columns: []string{"账号", "密码"}, Pattern: `App Store账号密码：\s*(\S+?)-+密码：\s*(\S+)`, Skip: 1}
+	fp.ruleRes = llm.CheckResult{OK: true}
+	var b strings.Builder
+	b.WriteString("App Store 账号列表\n")
+	for i := range dataset.SampleLines + 2 {
+		fmt.Fprintf(&b, "App Store账号密码：u%d@x.test----密码：pass-%d-x\n", i, i)
+	}
+	b.WriteString("备注：明天再加\n")
+	pasted := b.String()
+	press(t, tt, locales.DatasetsPaste())
+	typeIn(t, tt, locales.DatasetsPasteLabel(), pasted)
+	press(t, tt, locales.DatasetsTidy())
+	settle(ta, tt)
+	if len(fp.samples) != 1 || fp.samples[0] != dataset.Sample(pasted) || strings.Contains(fp.samples[0], "u11@x.test") {
+		t.Fatalf("sent %q", fp.samples)
+	}
+	if !strings.HasPrefix(ta.ds.imp.text, "账号,密码\nu0@x.test,pass-0-x\n") {
+		t.Fatalf("text %q", ta.ds.imp.text)
+	}
+	if !hasText(tt, locales.DatasetsRowsCount(dataset.SampleLines+2)) || !hasText(tt, locales.DatasetsTidyMissed(1, "14")) {
+		t.Fatalf("not read: %q", tt.Texts())
+	}
+	if ta.ds.imp.table.Columns[1].Kind != dataset.KindSecret {
+		t.Errorf("the passwords are kept as text")
+	}
+	press(t, tt, locales.DatasetsTidyRestore())
+	settle(ta, tt)
+	if ta.ds.imp.text != pasted || hasText(tt, locales.DatasetsTidyRestore()) {
+		t.Errorf("not restored: %q", ta.ds.imp.text)
+	}
+}
+
+// Smart parse says why the model gave no rule.
+func TestDatasetPasteSmartParseFails(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	fp.ruleRes = llm.CheckResult{Problem: llm.CheckNoKey}
+	press(t, tt, locales.DatasetsPaste())
+	typeIn(t, tt, locales.DatasetsPasteLabel(), "a----b\n")
+	press(t, tt, locales.DatasetsTidy())
+	settle(ta, tt)
+	if !hasText(tt, locales.AskNoKey()) || ta.ds.imp.text != "a----b\n" {
+		t.Fatalf("no reason: %q", tt.Texts())
+	}
+	fp.ruleRes = llm.CheckResult{OK: true}
+	fp.rule = dataset.Rule{Columns: []string{"A", "B"}, Pattern: `(\w)`}
+	press(t, tt, locales.DatasetsTidy())
+	settle(ta, tt)
+	if !hasText(tt, locales.DatasetsErrRule()) {
+		t.Fatalf("no reason: %q", tt.Texts())
 	}
 }
 
