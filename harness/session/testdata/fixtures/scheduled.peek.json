@@ -1,0 +1,36 @@
+{
+  "type": "transcript",
+  "version": 2,
+  "id": "ta954753374a5",
+  "agent": "operator",
+  "created": "2026-12-05T00:03:15.509252+08:00",
+  "device": "pixel",
+  "task": "t_572d140e59bb",
+  "words": "Check the price",
+  "model": {
+    "provider": "anthropic",
+    "api": "anthropic-messages",
+    "id": "claude-opus-5-5"
+  },
+  "limits": {
+    "steps": 100,
+    "time_ms": 1200000,
+    "cost": 2
+  },
+  "no_memory": true,
+  "session": "automan-e742cbf4ed75e8d1f5e2092635b8e1de",
+  "apps": [],
+  "read_only": false,
+  "scheduled": {
+    "on": true,
+    "unattended": true,
+    "condition": "it is under 10"
+  },
+  "by": "",
+  "Path": "",
+  "Last": "2026-12-05T00:03:15.546854+08:00",
+  "Ended": true,
+  "End": "done",
+  "Summary": "It is 8.",
+  "Met": true
+}

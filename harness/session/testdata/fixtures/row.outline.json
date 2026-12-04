@@ -1,0 +1,77 @@
+{
+  "Path": "",
+  "Header": {
+    "type": "transcript",
+    "version": 2,
+    "id": "s_c001dc44554a",
+    "agent": "operator",
+    "created": "2026-12-05T00:03:15.627603+08:00",
+    "device": "p1",
+    "task": "t_988dbb987547",
+    "words": "1. Open Dinely\n2. Search for pizza",
+    "model": {
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "id": "claude-opus-5-5"
+    },
+    "limits": {
+      "steps": 100,
+      "time_ms": 1200000,
+      "cost": 2
+    },
+    "no_memory": true,
+    "session": "automan-97c45e2ad5979af8f99e214fbbd72f8b",
+    "apps": [],
+    "read_only": false,
+    "scheduled": {
+      "unattended": false,
+      "condition": ""
+    },
+    "by": "",
+    "job": "jd3638626cf836021",
+    "row": 1
+  },
+  "Ended": true,
+  "End": "done",
+  "Summary": "Searched pizza",
+  "Met": null,
+  "Last": "2026-12-05T00:03:15.682787+08:00",
+  "Model": {
+    "provider": "anthropic",
+    "api": "anthropic-messages",
+    "id": "claude-opus-5-5"
+  },
+  "Seq": 9,
+  "Turns": 3,
+  "Results": 3,
+  "Tokens": {
+    "Input": 300,
+    "Output": 150,
+    "CacheRead": 6000,
+    "CacheWrite": 0,
+    "TotalTokens": 6450
+  },
+  "Stretches": [
+    {
+      "Started": "2026-12-05T00:03:15.627603+08:00",
+      "By": "",
+      "Opening": "1. Open Dinely\n2. Search for pizza",
+      "Ended": "2026-12-05T00:03:15.682787+08:00",
+      "End": "done",
+      "Summary": "Searched pizza",
+      "Met": null,
+      "Results": 3,
+      "Tokens": {
+        "Input": 300,
+        "Output": 150,
+        "CacheRead": 6000,
+        "CacheWrite": 0,
+        "TotalTokens": 6450
+      },
+      "Cost": 0.0054
+    }
+  ],
+  "Said": null,
+  "Pending": null,
+  "Switches": null
+}

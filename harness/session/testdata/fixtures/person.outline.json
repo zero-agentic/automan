@@ -1,0 +1,156 @@
+{
+  "Path": "",
+  "Header": {
+    "type": "transcript",
+    "version": 2,
+    "id": "t57f65b3ecb3c",
+    "agent": "operator",
+    "created": "2026-12-05T00:03:15.361372+08:00",
+    "device": "pixel",
+    "task": "t_417d96077b31",
+    "words": "Open Dinely",
+    "model": {
+      "provider": "anthropic",
+      "api": "anthropic-messages",
+      "id": "claude-opus-5-5"
+    },
+    "limits": {
+      "steps": 100,
+      "time_ms": 1200000,
+      "cost": 2
+    },
+    "no_memory": true,
+    "session": "automan-17c1031f9193ce702e7a72b5b19d41af",
+    "apps": [],
+    "read_only": false,
+    "scheduled": {
+      "unattended": false,
+      "condition": ""
+    },
+    "by": ""
+  },
+  "Ended": true,
+  "End": "done",
+  "Summary": "Ordered.",
+  "Met": null,
+  "Last": "2026-12-05T00:03:15.4768+08:00",
+  "Model": {
+    "provider": "openai-compatible",
+    "api": "openai-completions",
+    "id": "kimi-k2",
+    "base_url": "http://127.0.0.1:64855/v1"
+  },
+  "Seq": 12,
+  "Turns": 3,
+  "Results": 3,
+  "Tokens": {
+    "Input": 500,
+    "Output": 90,
+    "CacheRead": 3600,
+    "CacheWrite": 0,
+    "TotalTokens": 4190
+  },
+  "Stretches": [
+    {
+      "Started": "2026-12-05T00:03:15.361372+08:00",
+      "By": "",
+      "Opening": "Open Dinely",
+      "Ended": "2026-12-05T00:03:15.445838+08:00",
+      "End": "done",
+      "Summary": "Opened Dinely.",
+      "Met": null,
+      "Results": 2,
+      "Tokens": {
+        "Input": 300,
+        "Output": 70,
+        "CacheRead": 2800,
+        "CacheWrite": 0,
+        "TotalTokens": 3170
+      },
+      "Cost": 0.0018
+    },
+    {
+      "Started": "2026-12-05T00:03:15.458019+08:00",
+      "By": "",
+      "Opening": "And order a drink",
+      "Ended": "2026-12-05T00:03:15.4768+08:00",
+      "End": "done",
+      "Summary": "Ordered.",
+      "Met": null,
+      "Results": 1,
+      "Tokens": {
+        "Input": 200,
+        "Output": 20,
+        "CacheRead": 800,
+        "CacheWrite": 0,
+        "TotalTokens": 1020
+      },
+      "Cost": 0
+    }
+  ],
+  "Said": [
+    {
+      "ID": "m2",
+      "Kind": "said",
+      "From": "",
+      "At": "2026-12-05T00:03:15.396406+08:00",
+      "Quotes": null,
+      "Message": {
+        "Content": [
+          {
+            "text": "Use the red one"
+          }
+        ],
+        "Cleared": false,
+        "Dropped": false
+      }
+    },
+    {
+      "ID": "m8",
+      "Kind": "said",
+      "From": "",
+      "At": "2026-12-05T00:03:15.45804+08:00",
+      "Quotes": [
+        "Opened Dinely."
+      ],
+      "Message": {
+        "Content": [
+          {
+            "text": "And order a drink"
+          }
+        ],
+        "Cleared": false,
+        "Dropped": false
+      }
+    }
+  ],
+  "Pending": [
+    {
+      "ID": "m10",
+      "Kind": "said",
+      "From": "",
+      "At": "2026-12-05T00:03:15.468475+08:00",
+      "Quotes": null,
+      "Message": {
+        "Content": [
+          {
+            "text": "Waiting for you"
+          }
+        ],
+        "Cleared": false,
+        "Dropped": false
+      }
+    }
+  ],
+  "Switches": [
+    {
+      "At": "2026-12-05T00:03:15.418775+08:00",
+      "Model": {
+        "provider": "openai-compatible",
+        "api": "openai-completions",
+        "id": "kimi-k2",
+        "base_url": "http://127.0.0.1:64855/v1"
+      }
+    }
+  ]
+}
