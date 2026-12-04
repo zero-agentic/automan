@@ -493,30 +493,31 @@ type app struct {
 	postWin *mygo.Window // the main window, once ready made it; post waits for it
 	early   []func()     // posts made before that
 
-	pin       pinState       // PINs for unlocking from this computer
-	uw        uwState        // unlock without asking, per phone (unlockwindow.go)
-	t         telState       // usage statistics, crash reports and feedback
-	comp      companionState // the Android companion app, per phone
-	bg        bgState        // background displays, per phone
-	traffic   trafficState   // Read network traffic, per phone (traffic.go)
-	conn      connState      // iPhones: how Automan connects, per phone
-	helper    helperState    // iPhones: installing the helper from the window (helper.go)
-	tasksTip  tasksTipState  // the card about tasks on the phone itself (phonetasks.go)
-	rec       recState       // task recordings in Activity
-	remote    remoteState    // Settings › Agents › Remote agents
-	proxy     proxyState     // Settings › Advanced › Network proxy
-	webMirror webMirrorState // Settings › Phones › Web mirror
-	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
-	upd       updateState    // new versions of Automan and the companion app
-	tn        tailnetState   // phones away from this computer's network, through Tailscale
-	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
-	ask       askState       // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
-	prov      provState      // Settings › Providers (providers.go)
-	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
-	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
-	skills    skillsState    // Settings › Agents › Skills (skills.go)
-	defs      defsState      // Settings › Agents › Definitions (definitions.go)
-	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
+	pin       pinState          // PINs for unlocking from this computer
+	uw        uwState           // unlock without asking, per phone (unlockwindow.go)
+	t         telState          // usage statistics, crash reports and feedback
+	comp      companionState    // the Android companion app, per phone
+	bg        bgState           // background displays, per phone
+	traffic   trafficState      // Read network traffic, per phone (traffic.go)
+	conn      connState         // iPhones: how Automan connects, per phone
+	helper    helperState       // iPhones: installing the helper from the window (helper.go)
+	tasksTip  tasksTipState     // the card about tasks on the phone itself (phonetasks.go)
+	rec       recState          // task recordings in Activity
+	remote    remoteState       // Settings › Agents › Remote agents
+	proxy     proxyState        // Settings › Advanced › Network proxy
+	webMirror webMirrorState    // Settings › Phones › Web mirror
+	setup     setupState        // Settings › Agents › Connect an agent, and the sidebar's card
+	upd       updateState       // new versions of Automan and the companion app
+	tn        tailnetState      // phones away from this computer's network, through Tailscale
+	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
+	ask       askState          // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
+	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
+	prov      provState         // Settings › Providers (providers.go)
+	sched     schedState        // Ask Automan's scheduled tasks (schedules.go)
+	mem       memState          // Ask Automan's notes, after a task and in its settings (memory.go)
+	skills    skillsState       // Settings › Agents › Skills (skills.go)
+	defs      defsState         // Settings › Agents › Definitions (definitions.go)
+	rotate    rotateState       // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)
 

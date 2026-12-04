@@ -712,8 +712,8 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
-	if ta.ask.draft != "" {
-		t.Errorf("the field kept %q", ta.ask.draft)
+	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
+		t.Errorf("the field kept %q", nd.text)
 	}
 	for _, want := range []string{"Automan is working on it", "3 steps · US$0.12"} {
 		if !hasText(tt, want) {
@@ -762,8 +762,8 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 	if len(fp.started) != 2 || !fp.started[1].extra.Screen || fp.started[1].task != "Which order is the cheapest?" {
 		t.Fatalf("started %+v", fp.started)
 	}
-	if ta.ask.draft != "" {
-		t.Errorf("the field kept %q", ta.ask.draft)
+	if nd := ta.draftOf(newDraft(ta.devices[0].Info.ID)); nd.text != "" {
+		t.Errorf("the field kept %q", nd.text)
 	}
 }
 
@@ -780,7 +780,7 @@ func TestAskAutomanStopAllStopsIt(t *testing.T) {
 
 func TestAskAutomanWaitsForAnotherAgent(t *testing.T) {
 	ta, _, tt := newAskApp(t, false, true)
-	ta.ask.draft = "Open Clock"
+	ta.draftOf(newDraft(ta.devices[0].Info.ID)).text = "Open Clock"
 	frameUntil(t, ta, tt, "is using Pixel 9 now")
 	b, ok := tt.Access("Start")
 	if !ok || !b.Disabled {
@@ -877,7 +877,7 @@ func TestAskAutomanAllPhones(t *testing.T) {
 		}
 	}
 	ta.ask.device = second
-	ta.ask.draft = "Open Clock"
+	ta.draftOf(newDraft(second)).text = "Open Clock"
 	tt.Frame()
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
@@ -916,7 +916,8 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	ta.ask.edit = "Use the blue one"
+	s, _ := fp.get(id)
+	ta.draftOf(s.ID).edit = "Use the blue one"
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
@@ -1081,8 +1082,8 @@ func TestAskAutomanQuote(t *testing.T) {
 	if texts, quotes := fp.continued(); !slices.Equal(texts, []string{""}) || len(quotes) != 1 || !slices.Equal(quotes[0], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Continue: %q", ta.ask.quoted.quotes)
+	if s, _ := fp.get(id); len(ta.draftOf(s.ID).quotes) != 0 {
+		t.Fatalf("quotes after Continue: %q", ta.draftOf(s.ID).quotes)
 	}
 
 	// With words, Continue takes both.
@@ -1119,9 +1120,6 @@ func TestAskAutomanQuote(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Dismiss: %q", ta.ask.quoted.quotes)
-	}
 	ended(harness.Failed, reply)
 	selectAndQuote()
 	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the storage"}); err != nil {
@@ -1129,7 +1127,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	}
 	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
-	if len(quoted()) != 0 || len(ta.ask.quoted.quotes) != 0 {
+	if len(quoted()) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
 	}
 	selectAndQuote()
@@ -1142,9 +1140,6 @@ func TestAskAutomanQuote(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Start: %q", ta.ask.quoted.quotes)
-	}
 
 	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {

@@ -80,7 +80,7 @@ func TestScheduleDialog(t *testing.T) {
 	ta, _, tt, id := newSchedApp(t)
 	// Tall enough that the Tasks section's rows sit below the Ask box.
 	tt.SetSize(1280, 1100)
-	ta.ask.draft = "Check the weather"
+	ta.draftOf(newDraft(id)).text = "Check the weather"
 	frameUntil(t, ta, tt, locales.SchedButton())
 	if err := tt.Click(locales.SchedButton()); err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestScheduleDialog(t *testing.T) {
 	if s.Task != "Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
 		t.Errorf("saved %+v", s)
 	}
-	if ta.ask.draft != "" {
+	if ta.draftOf(newDraft(id)).text != "" {
 		t.Error("the Ask box kept the scheduled task")
 	}
 	frameUntil(t, ta, tt, locales.SchedSection())

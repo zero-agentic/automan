@@ -20,30 +20,10 @@ import (
 )
 
 // askState is Ask Automan's: the box at the top of Tasks that gives Automan's
-// own agent a task (Options.Pilot), and its part of Settings › Agents.
+// own agent a task (Options.Pilot), and its part of Settings › Agents. What
+// the person writes is in the drafts (drafts.go).
 type askState struct {
-	draft  string // the task being typed
 	device string // the phone chosen on All phones
-	gen    int    // bumped on each start, to start the box afresh
-	err    string // why the last start failed
-	errFor string // the phone it was for
-
-	// The person's messages to the task: one being typed while it runs
-	// (steer), one being edited (editID, edit), the one that continues it
-	// once it ended (next), and why the last of these failed.
-	steer  string
-	next   string
-	editID string
-	edit   string
-	mgen   int // bumped when a field empties, to start it afresh
-	msgErr string
-	msgFor string // the phone msgErr is for
-
-	// quoted is what the person quoted of Automan's reply for Continue
-	// (askReply), and focusNext moves the focus to Continue's field once a
-	// passage is quoted, for the words that go with it.
-	quoted    askQuoted
-	focusNext bool
 
 	// keys says which services have an API key saved, by the name it is
 	// saved under (harness.Config.KeyName), once looked up off the main
@@ -104,15 +84,6 @@ func (a *app) askDismiss(s harness.Status) {
 		st.dismissed = map[string]string{}
 	}
 	st.dismissed[s.Device] = s.ID
-	st.dropQuotes(s.Device)
-}
-
-// askQuoted is what the person quoted of Automan's reply on a phone's ended
-// task: the phone, the task's quoteKey, and the passages in the order
-// they were quoted.
-type askQuoted struct {
-	device, task string
-	quotes       []string
 }
 
 // modelName is a model as the person reads it: the name its provider
@@ -232,14 +203,9 @@ func (a *app) askBox(c *mg.Context) {
 		return
 	}
 	p := pal(c)
-	st := &a.ask
 	id := d.Info.ID
+	nd := a.draftOf(newDraft(id))
 	ps, has := a.askConv(id)
-	// Quotes last as long as the reply they are of: Continue, Dismiss and
-	// another task, from wherever they come, end them.
-	if st.quoted.device == id && (!has || st.quoted.task != quoteKey(ps)) {
-		st.dropQuotes(id)
-	}
 	card(c, mg.Column(c.Key("ask")).Padding(14)).Gap(sp3).Label(locales.AskTitle()).Children(func() {
 		if has && ps.Running() {
 			a.askRunning(c, ps)
@@ -260,7 +226,7 @@ func (a *app) askBox(c *mg.Context) {
 			a.askPicker(c, id)
 		}
 		cfg := a.pilotConfig()
-		area := mg.TextArea(c.Key(fmt.Sprintf("ask-%d", st.gen)), &st.draft).Label(locales.AskField()).
+		area := mg.TextArea(c.Key(fmt.Sprintf("ask-%s-%d", id, nd.gen)), &nd.text).Label(locales.AskField()).
 			Placeholder(locales.AskPlaceholder(d.Info.Name)).Lines(2, 6)
 		why := ""
 		if t := a.taskOf(id); t != nil && running(t.State) {
@@ -271,8 +237,8 @@ func (a *app) askBox(c *mg.Context) {
 		if why != "" {
 			mg.Text(c, why).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2).Role(mg.RoleStatus)
 		}
-		if st.err != "" && st.errFor == id {
-			mg.Text(c, st.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
+		if nd.err != "" {
+			mg.Text(c, nd.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
 		}
 		// The model and the limit, on a line each, beside the buttons when
 		// they fit there and above them when not: the buttons do not
@@ -297,9 +263,9 @@ func (a *app) askBox(c *mg.Context) {
 					a.askStart(id, true)
 				}
 				if a.schedOn() && quietButton(c.Key("ask-schedule"), locales.SchedButton()).Clicked() {
-					a.newSchedule(id, st.draft)
+					a.newSchedule(id, nd.text)
 				}
-				can := why == "" && strings.TrimSpace(st.draft) != ""
+				can := why == "" && strings.TrimSpace(nd.text) != ""
 				start := button(c, locales.AskStart(), btnOpt{kind: btnPrimary, small: true}).Disabled(!can)
 				if can && (start.Clicked() || area.Shortcut(mg.Cmd, mg.KeyEnter)) {
 					a.askStart(id, false)
@@ -343,8 +309,8 @@ func (a *app) askPicker(c *mg.Context, id string) {
 // askStart starts the task typed in the field; with screen, a question
 // about what the phone shows, the screen explained when the field is empty.
 func (a *app) askStart(id string, screen bool) {
-	st := &a.ask
-	task := st.draft
+	nd := a.draftOf(newDraft(id))
+	task := nd.text
 	if screen && strings.TrimSpace(task) == "" {
 		task = locales.AskScreenDefault()
 	}
@@ -352,16 +318,14 @@ func (a *app) askStart(id string, screen bool) {
 	var noSkill *harness.NoSkillError
 	switch {
 	case err == nil:
-		st.draft, st.err, st.errFor = "", "", ""
-		st.gen++
-		st.dropQuotes(id)
+		nd.sent()
 	case errors.Is(err, harness.ErrNoTask):
 	case errors.Is(err, harness.ErrNoModel):
 		a.openAskSettings()
 	case errors.As(err, &noSkill):
 		a.toasts = append(a.toasts, locales.AskErrNoSkill(noSkill.Name))
 	default:
-		st.err, st.errFor = locales.AskErrStart(a.errorText(err)), id
+		nd.err = locales.AskErrStart(a.errorText(err))
 	}
 }
 
@@ -386,7 +350,7 @@ func (a *app) askRunning(c *mg.Context, s harness.Status) {
 		a.askJobRow(c, s, 8+sp2)
 	})
 	a.askPending(c, s)
-	a.askMessageRow(c, s.Device, false)
+	a.askMessageRow(c, s, false)
 }
 
 // askJobRow says which row of which batch task the task on the phone is, as
@@ -411,19 +375,19 @@ func (a *app) askJobRow(c *mg.Context, s harness.Status, inset float32) {
 // Edit and Withdraw.
 func (a *app) askPending(c *mg.Context, s harness.Status) {
 	p := pal(c)
-	st := &a.ask
+	cd := a.draftOf(s.ID)
 	for _, m := range s.Pending {
 		mg.Column(c.Key("ask-msg-"+m.ID)).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Gap(sp1).Children(func() {
-			if st.editID == m.ID {
-				in := mg.TextInput(c.Key(fmt.Sprintf("ask-edit-msg-%s-%d", m.ID, st.mgen)), &st.edit).Label(locales.AskSteerField()).AutoFocus()
+			if cd.editID == m.ID {
+				in := mg.TextInput(c.Key(fmt.Sprintf("ask-edit-msg-%s-%d", m.ID, cd.gen)), &cd.edit).Label(locales.AskSteerField()).AutoFocus()
 				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 					save := button(c, locales.AskSave(), btnOpt{small: true, kind: btnPrimary})
 					if save.Clicked() || in.Submitted() {
-						a.askEdit(s.Device, m.ID, st.edit)
+						a.askEdit(s, m.ID, cd.edit)
 					}
 					if button(c, locales.AskCancel(), btnOpt{small: true}).Clicked() {
-						st.editID, st.edit = "", ""
-						st.mgen++
+						cd.editID, cd.edit = "", ""
+						cd.gen++
 					}
 				})
 				return
@@ -443,11 +407,11 @@ func (a *app) askPending(c *mg.Context, s harness.Status) {
 			mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
 				mg.Text(c, locales.AskPendingNote()).FontSize(fsCaption).TextColor(p.ink3).Grow(1).MinWidth(0)
 				if quietButton(c, locales.AskEdit()).Clicked() {
-					st.editID, st.edit, st.msgErr = m.ID, m.Text, ""
-					st.mgen++
+					cd.editID, cd.edit, cd.err = m.ID, m.Text, ""
+					cd.gen++
 				}
 				if quietButton(c, locales.AskWithdraw()).Clicked() {
-					a.askEdit(s.Device, m.ID, "")
+					a.askEdit(s, m.ID, "")
 				}
 			})
 		})
@@ -455,94 +419,88 @@ func (a *app) askPending(c *mg.Context, s harness.Status) {
 }
 
 // askMessageRow is the field for a message to Automan and its button: Send
-// while the task runs, Continue once it ended.
-func (a *app) askMessageRow(c *mg.Context, device string, ended bool) {
+// while the task runs, Continue once it ended. Both write the conversation's
+// draft, so that words a task's end overtook wait for Continue.
+func (a *app) askMessageRow(c *mg.Context, s harness.Status, ended bool) {
 	p := pal(c)
-	st := &a.ask
-	text, label, placeholder, action := &st.steer, locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
-	key := fmt.Sprintf("ask-steer-%d", st.mgen)
+	cd := a.draftOf(s.ID)
+	label, placeholder, action := locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
+	key := fmt.Sprintf("ask-steer-%s-%d", s.ID, cd.gen)
 	if ended {
-		text, label, placeholder, action = &st.next, locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
-		key = fmt.Sprintf("ask-next-%d", st.mgen)
+		label, placeholder, action = locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
+		key = fmt.Sprintf("ask-next-%s-%d", s.ID, cd.gen)
 	}
-	if st.msgErr != "" && st.msgFor == device {
-		mg.Text(c, st.msgErr).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
+	if cd.err != "" {
+		mg.Text(c, cd.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
 	}
 	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-		in := mg.TextInput(c.Key(key), text).Label(label).Placeholder(placeholder).Grow(1).MinWidth(0)
-		if ended && st.focusNext {
+		in := mg.TextInput(c.Key(key), &cd.text).Label(label).Placeholder(placeholder).Grow(1).MinWidth(0)
+		if ended && cd.focus {
 			in.Focus()
 		}
 		// Continue sends the unread messages and the quotes even with
 		// nothing typed.
-		can := strings.TrimSpace(*text) != ""
+		can := strings.TrimSpace(cd.text) != ""
 		if ended && !can {
-			s, _ := a.askConv(device)
 			can = len(s.Pending) > 0 || len(a.askQuotes(s)) > 0
 		}
 		send := button(c, action, btnOpt{small: true, kind: btnPrimary}).Disabled(!can)
 		if can && (send.Clicked() || in.Submitted()) {
 			if ended {
-				a.askContinue(device)
+				a.askContinue(s)
 			} else {
-				a.askSteer(device)
+				a.askSteer(s)
 			}
 		}
 	})
 }
 
-func (a *app) askSteer(device string) {
-	st := &a.ask
-	s, _ := a.askConv(device)
-	_, err := a.opt.Pilot.Steer(s.ID, st.steer, nil)
+func (a *app) askSteer(s harness.Status) {
+	cd := a.draftOf(s.ID)
+	_, err := a.opt.Pilot.Steer(s.ID, cd.text, nil)
 	switch {
 	case err == nil:
-		st.steer, st.msgErr = "", ""
-		st.mgen++
+		cd.text, cd.err = "", ""
+		cd.gen++
 	case errors.Is(err, harness.ErrNotRunning):
-		// The task ended meanwhile: the words wait in Continue's field.
-		st.next, st.steer, st.msgErr = st.steer, "", ""
-		st.mgen++
+		// The task ended meanwhile: the words wait for Continue.
+		cd.err = ""
 	case errors.Is(err, harness.ErrEmpty):
 	default:
-		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
+		cd.err = locales.AskErrSend(err.Error())
 	}
 }
 
 // askEdit changes a message Automan has not read; empty text withdraws it.
-func (a *app) askEdit(device, id, text string) {
-	st := &a.ask
-	s, _ := a.askConv(device)
+func (a *app) askEdit(s harness.Status, id, text string) {
+	cd := a.draftOf(s.ID)
 	var err error
 	if strings.TrimSpace(text) == "" {
 		err = a.opt.Pilot.Withdraw(s.ID, id)
 	} else {
 		_, err = a.opt.Pilot.Edit(s.ID, id, text)
 	}
-	st.editID, st.edit = "", ""
-	st.mgen++
+	cd.editID, cd.edit = "", ""
+	cd.gen++
 	switch {
 	case err == nil, errors.Is(err, harness.ErrNoMessage):
-		st.msgErr = ""
+		cd.err = ""
 	case errors.Is(err, harness.ErrRead):
-		st.msgErr, st.msgFor = locales.AskRead(), device
+		cd.err = locales.AskRead()
 	default:
-		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
+		cd.err = locales.AskErrSend(err.Error())
 	}
 }
 
 // askContinue continues the ended task with the words typed for it and
 // the passages of Automan's reply quoted.
-func (a *app) askContinue(device string) {
-	st := &a.ask
-	s, _ := a.askConv(device)
-	if err := a.opt.Pilot.Continue(s.ID, st.next, a.askQuotes(s)); err != nil {
-		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
+func (a *app) askContinue(s harness.Status) {
+	cd := a.draftOf(s.ID)
+	if err := a.opt.Pilot.Continue(s.ID, cd.text, a.askQuotes(s)); err != nil {
+		cd.err = locales.AskErrSend(err.Error())
 		return
 	}
-	st.next, st.msgErr = "", ""
-	st.dropQuotes(device)
-	st.mgen++
+	cd.sent()
 }
 
 // askEnded says how Automan's last task on the phone ended, until the
@@ -592,8 +550,8 @@ func (a *app) askEnded(c *mg.Context, s harness.Status) {
 		a.askPending(c, s)
 	}
 	a.askQuoteList(c, s)
-	a.askMessageRow(c, s.Device, true)
-	a.ask.focusNext = false
+	a.askMessageRow(c, s, true)
+	a.draftOf(s.ID).focus = false
 }
 
 // quotable is whether the person may quote the reply on a task that
@@ -606,26 +564,13 @@ func (a *app) quotable(s harness.Status) bool {
 	return s.End == harness.Done || s.End == harness.Failed
 }
 
-// quoteKey tells an ended task's reply from another: the task's start
-// and its end, which Continue moves.
-func quoteKey(s harness.Status) string {
-	return fmt.Sprintf("%d/%d", s.Started.UnixNano(), s.Ended.UnixNano())
-}
-
 // askQuotes are the passages the person quoted of the reply on the ended
 // task s, nil when none.
 func (a *app) askQuotes(s harness.Status) []string {
-	if q := a.ask.quoted; q.device == s.Device && q.task == quoteKey(s) && a.quotable(s) {
-		return q.quotes
+	if !a.quotable(s) {
+		return nil
 	}
-	return nil
-}
-
-// dropQuotes forgets what the person quoted on the phone's ended task.
-func (st *askState) dropQuotes(device string) {
-	if st.quoted.device == device {
-		st.quoted = askQuoted{}
-	}
+	return a.draftOf(s.ID).quotes
 }
 
 // askReply is Automan's reply on a task that ended, which the person may
@@ -662,18 +607,8 @@ func selectedQuote(parts []mg.SelectedText) string {
 }
 
 // addQuote adds a passage of the reply on the ended task s to the quotes
-// for Continue, unless it is there already. Quotes of another reply make
-// way for it.
-func (a *app) addQuote(s harness.Status, q string) {
-	st := &a.ask
-	if k := quoteKey(s); st.quoted.device != s.Device || st.quoted.task != k {
-		st.quoted = askQuoted{device: s.Device, task: k}
-	}
-	if !slices.Contains(st.quoted.quotes, q) {
-		st.quoted.quotes = append(slices.Clone(st.quoted.quotes), q)
-	}
-	st.focusNext = true
-}
+// of its draft, unless it is there already.
+func (a *app) addQuote(s harness.Status, q string) { a.draftOf(s.ID).quote(q) }
 
 // askQuoteList is the passages of Automan's reply quoted for Continue, above
 // its field, each with a button that takes it out.
@@ -682,16 +617,14 @@ func (a *app) askQuoteList(c *mg.Context, s harness.Status) {
 	if len(qs) == 0 {
 		return
 	}
-	st := &a.ask
+	cd := a.draftOf(s.ID)
 	mg.Column(c.Key("ask-quotes")).Gap(sp1).Children(func() {
 		for _, q := range qs {
 			mg.Row(c.Key("ask-quote-" + q)).Gap(sp1).AlignItems(mg.Start).Children(func() {
 				// The first line beside the button's middle.
 				quoteText(c, q, fsSmall, 3).Grow(1).MinWidth(0).Margin(4, 0, 0, 0)
 				if iconButton(c, icX, locales.AskQuoteRemoveLabel(clipTask(q)), locales.AskQuoteRemove(), false).Shrink(0).Clicked() {
-					if i := slices.Index(st.quoted.quotes, q); i >= 0 {
-						st.quoted.quotes = slices.Delete(slices.Clone(st.quoted.quotes), i, i+1)
-					}
+					cd.unquote(q)
 				}
 			})
 		}

@@ -174,7 +174,7 @@ func TestActivityInterrupted(t *testing.T) {
 	if ta.page != pagePhones || ta.sel != id {
 		t.Errorf("Continue shows page %v, phone %q", ta.page, ta.sel)
 	}
-	if ta.ask.focusNext {
+	if s, _ := ta.askConv(id); ta.draftOf(s.ID).focus {
 		t.Error("the Continue field was not focused")
 	}
 	if got, _ := fp.continued(); len(got) != 0 {

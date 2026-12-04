@@ -259,7 +259,9 @@ func (a *app) interruptedRun(t gateway.TaskView) bool {
 // with.
 func (a *app) continueInterrupted(t gateway.TaskView) {
 	a.page, a.sel = pagePhones, t.DeviceID
-	a.ask.focusNext = true
+	if s, ok := a.askConv(t.DeviceID); ok {
+		a.draftOf(s.ID).focus = true
+	}
 }
 
 // answered reports whether a step is the person's answer to an approval,

@@ -774,8 +774,7 @@ func (a *app) schedButtons(c *mg.Context) {
 			}
 			st.open = false
 			if st.id == "" {
-				a.ask.draft = ""
-				a.ask.gen++
+				a.draftOf(newDraft(st.device)).sent()
 			}
 		}
 	})
