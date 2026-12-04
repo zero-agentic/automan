@@ -156,7 +156,8 @@ func New(c Config) *Agent {
 //     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer. When
 //     the model could not read the conversation for its length,
 //     Config.Compact may compact it (CompactOverflow), and the request
-//     goes again, once.
+//     goes again, once, unless the summary reached a limit, which ends the
+//     Run.
 //  6. The answer's message is added to the log and the wire when the
 //     request worked, unless the model declined without a word. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards

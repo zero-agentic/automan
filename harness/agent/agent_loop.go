@@ -282,6 +282,9 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 		r.spent(model, e)
 		e.counted = true
 		if compacted, _ := r.compact(CompactOverflow); compacted {
+			if reason := r.limit(); reason != "" {
+				return e.msg, false, limitReached(reason)
+			}
 			a.mu.Lock()
 			c.Messages = slices.Clone(a.wire)
 			a.mu.Unlock()
@@ -324,6 +327,12 @@ func overflowed(e outcome, m ai.Model) bool {
 	return errors.Is(e.err, ai.ErrOverflow) ||
 		ai.IsContextOverflow(e.msg, m.ContextWindow) && (e.err != nil || len(e.msg.Content) == 0)
 }
+
+// limitReached is the limit the summary of an overflow reached: the
+// request does not go again.
+type limitReached Reason
+
+func (l limitReached) Error() string { return "agent: limit reached: " + string(l) }
 
 // outcome is what the last event of an answer says; counted says spent
 // was told of it.
@@ -401,11 +410,14 @@ func (r *run) streamOnce(ctx context.Context, m ai.Model, c ai.Context, o ai.Opt
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.
 func (r *run) sendEnd(t ai.AssistantMessage, err error) *End {
+	var limited limitReached
 	switch {
 	case r.ctx.Err() == nil && r.limit() == Time:
 		return &End{Reason: Time}
 	case err != nil && r.ctx.Err() != nil:
 		return &End{Reason: Aborted, Err: r.ctx.Err()}
+	case errors.As(err, &limited):
+		return &End{Reason: Reason(limited)}
 	case err != nil:
 		return &End{Reason: Failed, Err: err}
 	case t.StopReason == ai.StopReasonRefused:

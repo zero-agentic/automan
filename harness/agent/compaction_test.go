@@ -169,6 +169,15 @@ func TestCompactCountsAgainstTheLimit(t *testing.T) {
 	if end := a.Run(context.Background(), task("go")); end.Reason != Cost || len(s.requests()) != 1 {
 		t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
 	}
+	t.Run("after an overflow", func(t *testing.T) {
+		over := &ai.APIError{Kind: ai.ErrOverflow, Message: "prompt is too long"}
+		s := newScript(fail(over), say("done"))
+		c := &compactor{reasons: map[CompactReason]bool{CompactOverflow: true}}
+		a := newAgent(s, Config{Model: openAI, Compact: c.compact, Limits: Limits{Cost: 0.000005}})
+		if end := a.Run(context.Background(), task("go")); end.Reason != Cost || len(s.requests()) != 1 {
+			t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
+		}
+	})
 }
 
 // A stretch that ended right after a summary goes on with the summary sent

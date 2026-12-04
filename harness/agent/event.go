@@ -21,10 +21,10 @@ type Event interface{ event() }
 // MessageAdded fires once for every message that joins the log, when it
 // does: the first messages of a Run (and those of FinishTurn, AfterTool
 // and FollowUp) when they are added, a message of Steer when a turn takes
-// it, the model's turn when it comes (Kind KindAssistant, also when the
-// request failed with a turn), a tool's result when the call is
-// answered (KindToolResult, in the order of the calls, also for calls
-// with bad arguments, for unknown tools and for NotRun answers). A message
+// it, the model's turn when it joins the conversation (Kind
+// KindAssistant, Run's step 6), a tool's result when the call is answered
+// (KindToolResult, in the order of the calls, also for calls with bad
+// arguments, for unknown tools and for NotRun answers). A message
 // that was in the log before (a Snapshot's, the unsent tail of an earlier
 // Run) does not fire again.
 type MessageAdded struct{ Message Message }
@@ -87,8 +87,9 @@ type Cleared struct{ IDs []string }
 
 // Compacted fires when a compaction was applied: before a request (its
 // Reason CompactThreshold), before a request goes again (CompactOverflow),
-// or at Agent.Compact (CompactManual). Message is the summary's log
-// message (KindSummary, its text the summary), which fires no MessageAdded.
+// or before the request after Agent.CompactNext (CompactManual). Message
+// is the summary's log message (KindSummary, its text the summary), which
+// fires no MessageAdded.
 type Compacted struct {
 	Message    Message
 	Compaction Compaction
