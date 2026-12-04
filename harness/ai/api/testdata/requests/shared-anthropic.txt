@@ -126,7 +126,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -216,7 +216,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -235,7 +235,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -318,7 +318,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -337,7 +337,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -349,7 +349,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -437,7 +437,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -456,7 +456,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -468,7 +468,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -485,7 +485,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",

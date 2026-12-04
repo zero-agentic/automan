@@ -119,7 +119,7 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "first", "type": "text"},
+        {"type": "text", "text": "first"},
         {"type": "fallback", "model": "claude-opus-5"},
         {"type": "thinking", "thinking": "b", "signature": "s2"},
         {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 3}}
@@ -209,7 +209,7 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "first", "type": "text"},
+        {"type": "text", "text": "first"},
         {"type": "fallback", "model": "claude-opus-5"},
         {"type": "thinking", "thinking": "b", "signature": "s2"},
         {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 3}}
@@ -233,7 +233,7 @@ Content-Type: application/json
       "role": "assistant",
       "content": [
         {"type": "fallback", "model": "claude-opus-5"},
-        {"text": "Second.", "type": "text"},
+        {"type": "text", "text": "Second."},
         {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 4}}
       ]
     },
@@ -311,7 +311,7 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "first", "type": "text"},
+        {"type": "text", "text": "first"},
         {"type": "fallback", "model": "claude-opus-5"},
         {"type": "thinking", "thinking": "b", "signature": "s2"},
         {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 3}}
@@ -335,7 +335,7 @@ Content-Type: application/json
       "role": "assistant",
       "content": [
         {"type": "fallback", "model": "claude-opus-5"},
-        {"text": "Second.", "type": "text"},
+        {"type": "text", "text": "Second."},
         {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 4}}
       ]
     },
@@ -346,9 +346,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-c", "thinking": "c", "type": "thinking"},
-        {"text": "Third.", "type": "text"},
-        {"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "c", "signature": "sig-c"},
+        {"type": "text", "text": "Third."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}
       ]
     },
     {

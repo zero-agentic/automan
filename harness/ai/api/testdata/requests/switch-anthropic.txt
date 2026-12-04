@@ -329,9 +329,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Now me.", "thinking": "Now me.", "type": "thinking"},
-        {"text": "Going on.", "type": "text"},
-        {"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Now me.", "signature": "sig-Now me."},
+        {"type": "text", "text": "Going on."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
       ]
     },
     {
@@ -449,16 +449,16 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Now me.", "thinking": "Now me.", "type": "thinking"},
-        {"text": "Going on.", "type": "text"},
-        {"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Now me.", "signature": "sig-Now me."},
+        {"type": "text", "text": "Going on."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
       ]
     },
     {
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
     },
-    {"role": "assistant", "content": [{"text": "Version 12.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Version 12."}]},
     {"role": "user", "content": [{"type": "text", "text": "And the build?"}]}
   ],
   "cache_control": {"type": "ephemeral"},

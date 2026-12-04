@@ -146,8 +146,8 @@ func New(c Config) *Agent {
 //  5. Stream is called with a context that ends when the time limit does,
 //     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer.
 //  6. The answer's Replace, if set, becomes the wire (and NoImages is
-//     cleared); then its message is added to the wire when the API kept it
-//     (it has Raw; also when the request failed); then, if its NoImages,
+//     cleared); then its message is added to the log and the wire when the
+//     request worked, unless the model declined without a word; then, if its NoImages,
 //     the agent sets NoImages, runs ai.DropImages on the wire and
 //     announces it (State). In this order. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards

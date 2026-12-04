@@ -1,7 +1,6 @@
 package session
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -71,7 +70,7 @@ type Entry struct {
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Content, Raw, API, Model, Stop and Usage; a tool
+	// assistant message Content, API, Model, Stop and Usage; a tool
 	// result Text, CallID, Tool, Error and Screens. TypeQueued has From,
 	// Text and Quotes.
 	From   string    `json:"from,omitempty"`
@@ -82,7 +81,6 @@ type Entry struct {
 	// kept.
 	Screens int             `json:"screens,omitempty"`
 	Content ai.Contents     `json:"content,omitempty"`
-	Raw     json.RawMessage `json:"raw,omitempty"`
 	API     ai.API          `json:"api,omitempty"`
 	// Model is, for an assistant message, the model that wrote it (its
 	// service and name); for TypeModel, the model the conversation goes on
@@ -127,7 +125,7 @@ func MessageEntry(m agent.Message) Entry {
 	switch m.Kind {
 	case agent.KindAssistant:
 		am, _ := m.Message.(ai.AssistantMessage)
-		e.Content, e.Raw, e.API, e.Stop, e.Usage = am.Content, am.Raw, am.API, am.StopReason, UsageOf(am.Usage)
+		e.Content, e.API, e.Stop, e.Usage = am.Content, am.API, am.StopReason, UsageOf(am.Usage)
 		if am.Provider != "" || am.Model != "" {
 			e.Model = &Model{Provider: am.Provider, ID: am.Model}
 		}

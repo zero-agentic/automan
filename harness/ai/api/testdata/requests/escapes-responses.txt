@@ -64,19 +64,17 @@ Content-Type: application/json
       "type": "reasoning"
     },
     {
-      "content": [
-        {"annotations": [], "text": "a \u003cb\u003e \u0026 c\u2028d \u003c/e\u003e", "type": "output_text"}
-      ],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "a <b> & c\u2028d </e>", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":1,\"note\":\"\u003c\u0026\u003e\\u2028\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"note\":\"<&>\\u2028\",\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",

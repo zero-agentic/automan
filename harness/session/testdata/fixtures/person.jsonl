@@ -6,11 +6,11 @@
 {"type":"unqueued","at":"2026-12-05T00:03:15.410807+08:00","ids":["m3"]}
 {"type":"queued","id":"m2","at":"2026-12-05T00:03:15.396406+08:00","text":"Use the red one"}
 {"type":"model","at":"2026-12-05T00:03:15.418775+08:00","model":{"provider":"openai-compatible","api":"openai-completions","id":"kimi-k2","base_url":"http://127.0.0.1:64855/v1"}}
-{"type":"message","kind":"assistant","id":"m4","at":"2026-12-05T00:03:15.423045+08:00","content":[{"type":"toolCall","id":"t1","name":"phone_launch","arguments":{"app":"Dinely"}}],"raw":[{"id":"t1","input":{"app":"Dinely"},"name":"phone_launch","type":"tool_use"}],"api":"anthropic-messages","model":{"provider":"anthropic","id":"claude-opus-5-5"},"stop":"toolUse","usage":{"in":100,"out":50,"cache_read":2000}}
+{"type":"message","kind":"assistant","id":"m4","at":"2026-12-05T00:03:15.423045+08:00","content":[{"type":"toolCall","id":"t1","name":"phone_launch","arguments":{"app":"Dinely"}}],"api":"anthropic-messages","model":{"provider":"anthropic","id":"claude-opus-5-5"},"stop":"toolUse","usage":{"in":100,"out":50,"cache_read":2000}}
 {"type":"message","kind":"tool_result","id":"m5","at":"2026-12-05T00:03:15.435412+08:00","text":"settled · Pixel 9\nscreen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[8] text \"Dinely\" @540,240\n[9] input \"Search dishes\" @540,364 editable\n[10] button \"Account\" @540,508\n[11] tab \"Home\" @280,2240 selected\n[12] tab \"Orders\" @800,2240","call":"t1","tool":"phone_launch"}
 {"type":"message","kind":"said","id":"m2","at":"2026-12-05T00:03:15.396406+08:00","text":"Use the red one"}
 {"type":"send","id":"m2","at":"2026-12-05T00:03:15.435525+08:00","parts":["m2"]}
-{"type":"message","kind":"assistant","id":"m6","at":"2026-12-05T00:03:15.441243+08:00","content":[{"type":"toolCall","id":"c2","name":"finish","arguments":{"outcome":"done","summary":"Opened Dinely."}}],"raw":{"role":"assistant","content":null,"tool_calls":[{"id":"c2","type":"function","function":{"name":"finish","arguments":"{\"outcome\":\"done\",\"summary\":\"Opened Dinely.\"}"}}]},"api":"openai-completions","model":{"provider":"openai-compatible","id":"kimi-k2"},"stop":"toolUse","usage":{"in":200,"out":20,"cache_read":800}}
+{"type":"message","kind":"assistant","id":"m6","at":"2026-12-05T00:03:15.441243+08:00","content":[{"type":"toolCall","id":"c2","name":"finish","arguments":{"outcome":"done","summary":"Opened Dinely."}}],"api":"openai-completions","model":{"provider":"openai-compatible","id":"kimi-k2"},"stop":"toolUse","usage":{"in":200,"out":20,"cache_read":800}}
 {"type":"message","kind":"tool_result","id":"m7","at":"2026-12-05T00:03:15.44146+08:00","text":"settled\nThe task ended here.","call":"c2","tool":"finish"}
 {"type":"end","at":"2026-12-05T00:03:15.445838+08:00","end":"done","summary":"Opened Dinely."}
 {"type":"stretch","at":"2026-12-05T00:03:15.458019+08:00"}
@@ -19,6 +19,6 @@
 {"type":"message","kind":"said","id":"m8","at":"2026-12-05T00:03:15.45804+08:00","text":"And order a drink","quotes":["Opened Dinely."]}
 {"type":"send","id":"m9","at":"2026-12-05T00:03:15.46293+08:00","parts":["m9","m8"]}
 {"type":"queued","id":"m10","at":"2026-12-05T00:03:15.468475+08:00","text":"Waiting for you"}
-{"type":"message","kind":"assistant","id":"m11","at":"2026-12-05T00:03:15.473015+08:00","content":[{"type":"toolCall","id":"c3","name":"finish","arguments":{"outcome":"done","summary":"Ordered."}}],"raw":{"role":"assistant","content":null,"tool_calls":[{"id":"c3","type":"function","function":{"name":"finish","arguments":"{\"outcome\":\"done\",\"summary\":\"Ordered.\"}"}}]},"api":"openai-completions","model":{"provider":"openai-compatible","id":"kimi-k2"},"stop":"toolUse","usage":{"in":200,"out":20,"cache_read":800}}
+{"type":"message","kind":"assistant","id":"m11","at":"2026-12-05T00:03:15.473015+08:00","content":[{"type":"toolCall","id":"c3","name":"finish","arguments":{"outcome":"done","summary":"Ordered."}}],"api":"openai-completions","model":{"provider":"openai-compatible","id":"kimi-k2"},"stop":"toolUse","usage":{"in":200,"out":20,"cache_read":800}}
 {"type":"message","kind":"tool_result","id":"m12","at":"2026-12-05T00:03:15.473234+08:00","text":"settled\nThe task ended here.","call":"c3","tool":"finish"}
 {"type":"end","at":"2026-12-05T00:03:15.4768+08:00","end":"done","summary":"Ordered."}

@@ -131,7 +131,6 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		return refused, nil
 	}
-	items := []json.RawMessage{}
 	for _, raw := range resp.Output {
 		var o rOutput
 		if json.Unmarshal(raw, &o) != nil {
@@ -165,13 +164,7 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 				summary[i] = s.Text
 			}
 			out.Content = append(out.Content, ai.ThinkingContent{Thinking: strings.Join(summary, "\n\n"), ThinkingSignature: string(raw)})
-			if o.EncryptedContent == "" {
-				continue // without it, the service could not find the item
-			}
-		default:
-			continue // an item of a tool Automan does not offer
 		}
-		items = append(items, withoutID(raw, o.Type))
 	}
 	if len(resp.Output) == 0 {
 		return failed(noImages, errors.New("the API answered with no message"))
@@ -182,13 +175,6 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 	} else if resp.Status == "incomplete" {
 		out.StopReason = ai.StopReasonLength
 	}
-	// A turn with no items is kept too, as an empty one: the conversation
-	// stays on this API.
-	raw, err := ai.Marshal(items)
-	if err != nil {
-		return failed(noImages, err)
-	}
-	out.Raw = raw
 	return ai.Answer{Message: out, NoImages: noImages}, nil
 }
 
@@ -198,32 +184,26 @@ func encodeTextSignatureV1(id, phase string) string {
 	if id == "" {
 		return ""
 	}
-	sig := struct {
-		V     int    `json:"v"`
-		ID    string `json:"id"`
-		Phase string `json:"phase,omitempty"`
-	}{1, id, phase}
+	sig := textSignatureV1{1, id, phase}
 	b, _ := ai.Marshal(sig)
 	return string(b)
 }
 
-// withoutID is an output item as it came, without the id of a message or
-// a call: with store false the service keeps no items to find by it.
-// A reasoning item keeps its id with its encrypted_content.
-func withoutID(raw json.RawMessage, typ string) json.RawMessage {
-	if typ == "reasoning" {
-		return raw
+// textSignatureV1 is the TextSignature of the text of a message item.
+type textSignatureV1 struct {
+	V     int    `json:"v"`
+	ID    string `json:"id"`
+	Phase string `json:"phase,omitempty"`
+}
+
+// parseTextSignature is the message item a TextSignature names; false for
+// none.
+func parseTextSignature(sig string) (textSignatureV1, bool) {
+	var s textSignatureV1
+	if sig == "" || json.Unmarshal([]byte(sig), &s) != nil || s.V != 1 {
+		return s, false
 	}
-	var m map[string]json.RawMessage
-	if json.Unmarshal(raw, &m) != nil {
-		return raw
-	}
-	delete(m, "id")
-	b, err := ai.Marshal(m)
-	if err != nil {
-		return raw
-	}
-	return b
+	return s, true
 }
 
 // postResponses sends the conversation of r; pictures says it carried
@@ -260,19 +240,18 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 // responsesInput is the input of a request; pictures says whether it sends
 // any of this send's.
 func responsesInput(r request) (out []any, pictures bool) {
-	last := lastAssistant(r.Messages)
-	ids := callIDs(r, ai.APIOpenAIResponses)
-	for _, u := range ai.WireUnits(r.Messages) {
+	msgs := transformMessages(r.Messages, r.Model, ai.APIOpenAIResponses)
+	last := lastAssistant(msgs)
+	for _, u := range ai.WireUnits(msgs) {
 		switch u.Role {
 		case ai.RoleAssistant:
-			if m := r.Messages[u.I].(ai.AssistantMessage); !skipped(m, r, ai.APIOpenAIResponses) {
-				out = append(out, responsesAssistant(m, replays(m, r, ai.APIOpenAIResponses), ids)...)
-			}
+			m := msgs[u.I].(ai.AssistantMessage)
+			out = append(out, responsesAssistant(m, sameModel(m, r.Model, ai.APIOpenAIResponses))...)
 		case ai.RoleTool:
-			m := r.Messages[u.I].(ai.ToolResultMessage)
-			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.ToolCallID), Output: ai.ToolOutput(m)})
+			m := msgs[u.I].(ai.ToolResultMessage)
+			out = append(out, rItem{Type: "function_call_output", CallID: m.ToolCallID, Output: ai.ToolOutput(m)})
 		default:
-			w, ok := ai.WireUserOf(r.Messages, u, r.NoImages)
+			w, ok := ai.WireUserOf(msgs, u, r.NoImages)
 			if !ok {
 				continue
 			}
@@ -296,29 +275,73 @@ func responsesInput(r request) (out []any, pictures bool) {
 	return out, pictures
 }
 
-// responsesAssistant are the items of the model's turn as the request
-// sends them back: as they came (raw), or built from its text and calls,
-// with the call ids of ids.
-func responsesAssistant(m ai.AssistantMessage, raw bool, ids map[string]string) []any {
-	var items []json.RawMessage
-	if raw && json.Unmarshal(m.Raw, &items) == nil {
-		out := make([]any, len(items))
-		for i, it := range items {
-			out[i] = it
+// The items of the model's own turns as a request sends them back. With
+// store false the service keeps no items to find by an id, so a message
+// and a call go without theirs; a reasoning item goes as it came.
+type (
+	rMessageItem struct {
+		Type    string         `json:"type"`
+		Role    string         `json:"role"`
+		Content []rOutputText  `json:"content"`
+		Status  string         `json:"status"`
+		Phase   string         `json:"phase,omitempty"`
+	}
+	rOutputText struct {
+		Type        string `json:"type"`
+		Text        string `json:"text"`
+		Annotations []any  `json:"annotations"`
+	}
+	rCallItem struct {
+		Type      string `json:"type"`
+		CallID    string `json:"call_id"`
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+		Status    string `json:"status"`
+	}
+)
+
+// responsesAssistant are the items of the model's turn, transformed for
+// the request. A turn of the request's model goes item by item: its
+// reasoning items (those with their encrypted_content, which the service
+// needs to take one back), messages and calls. Another model's goes as its
+// text and calls.
+func responsesAssistant(m ai.AssistantMessage, same bool) []any {
+	var out []any
+	if !same {
+		if text := m.Text(); text != "" {
+			out = append(out, map[string]any{"type": "message", "role": "assistant",
+				"content": []any{map[string]any{"type": "output_text", "text": text}}})
+		}
+		for _, c := range m.ToolCalls() {
+			out = append(out, map[string]any{"type": "function_call", "call_id": c.ID, "name": c.Name, "arguments": callArguments(c)})
 		}
 		return out
 	}
-	var out []any
-	if text := m.Text(); text != "" {
-		out = append(out, map[string]any{"type": "message", "role": "assistant",
-			"content": []any{map[string]any{"type": "output_text", "text": text}}})
-	}
-	for _, c := range m.ToolCalls() {
-		args, _ := ai.Marshal(c.Arguments)
-		if c.Arguments == nil {
-			args = []byte("{}")
+	for _, b := range m.Content {
+		switch b := b.(type) {
+		case ai.ThinkingContent:
+			var item struct {
+				EncryptedContent string `json:"encrypted_content"`
+			}
+			if json.Unmarshal([]byte(b.ThinkingSignature), &item) == nil && item.EncryptedContent != "" {
+				out = append(out, json.RawMessage(b.ThinkingSignature))
+			}
+		case ai.TextContent:
+			sig, _ := parseTextSignature(b.TextSignature)
+			out = append(out, rMessageItem{Type: "message", Role: "assistant", Status: "completed", Phase: sig.Phase,
+				Content: []rOutputText{{Type: "output_text", Text: b.Text, Annotations: []any{}}}})
+		case ai.ToolCall:
+			out = append(out, rCallItem{Type: "function_call", CallID: b.ID, Name: b.Name, Arguments: callArguments(b), Status: "completed"})
 		}
-		out = append(out, map[string]any{"type": "function_call", "call_id": renamed(ids, c.ID), "name": c.Name, "arguments": string(args)})
 	}
 	return out
+}
+
+// callArguments are a call's arguments in JSON.
+func callArguments(c ai.ToolCall) string {
+	if c.Arguments == nil {
+		return "{}"
+	}
+	args, _ := ai.Marshal(c.Arguments)
+	return string(args)
 }

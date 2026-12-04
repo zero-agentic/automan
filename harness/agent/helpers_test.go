@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"iter"
@@ -109,10 +108,10 @@ func call(calls ...ai.ToolCall) step {
 
 func cl(id, name string) ai.ToolCall { return ai.ToolCall{ID: id, Name: name} }
 
-// reply is a turn of the model's as an API keeps it (with Raw): its text,
+// reply is a turn of the model's: its text,
 // if any, then its calls.
 func reply(text string, calls ...ai.ToolCall) ai.AssistantMessage {
-	m := ai.AssistantMessage{Raw: json.RawMessage(`{}`)}
+	var m ai.AssistantMessage
 	if text != "" {
 		m.Content = append(m.Content, ai.TextContent{Text: text})
 	}

@@ -42,11 +42,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -84,11 +84,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -100,17 +100,17 @@ Content-Type: application/json
       "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
     },
     {
-      "content": [{"annotations": [], "text": "Now look.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -158,11 +158,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -174,17 +174,17 @@ Content-Type: application/json
       "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
     },
     {
-      "content": [{"annotations": [], "text": "Now look.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -206,18 +206,18 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":false}",
+      "type": "function_call",
       "call_id": "call_3b",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":false}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -266,11 +266,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -282,17 +282,17 @@ Content-Type: application/json
       "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
     },
     {
-      "content": [{"annotations": [], "text": "Now look.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -314,18 +314,18 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":false}",
+      "type": "function_call",
       "call_id": "call_3b",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":false}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -348,10 +348,10 @@ Content-Type: application/json
       ]
     },
     {
-      "content": [{"annotations": [], "text": "I am looking.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "I am looking.", "annotations": []}],
+      "status": "completed"
     },
     {
       "role": "user",
@@ -384,11 +384,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -400,17 +400,17 @@ Content-Type: application/json
       "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
     },
     {
-      "content": [{"annotations": [], "text": "Now look.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -432,18 +432,18 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":false}",
+      "type": "function_call",
       "call_id": "call_3b",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":false}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -466,10 +466,10 @@ Content-Type: application/json
       ]
     },
     {
-      "content": [{"annotations": [], "text": "I am looking.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "I am looking.", "annotations": []}],
+      "status": "completed"
     },
     {
       "role": "user",
@@ -506,11 +506,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"app\":\"Calculator\"}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_launch",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -522,17 +522,17 @@ Content-Type: application/json
       "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
     },
     {
-      "content": [{"annotations": [], "text": "Now look.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -554,18 +554,18 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"screenshot\":false}",
+      "type": "function_call",
       "call_id": "call_3b",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":false}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -588,10 +588,10 @@ Content-Type: application/json
       ]
     },
     {
-      "content": [{"annotations": [], "text": "I am looking.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "I am looking.", "annotations": []}],
+      "status": "completed"
     },
     {
       "role": "user",
@@ -602,25 +602,25 @@ Content-Type: application/json
       "content": "The task had ended. The person has continued it with the me…<849 bytes, sha256 72e05bc70b5c>"
     },
     {
-      "arguments": "{\"screenshot\":true}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"outcome\":\"done\",\"summary\":\"Looked.\"}",
+      "type": "function_call",
       "call_id": "call_6b",
       "name": "finish",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"outcome\":\"done\",\"summary\":\"Looked.\"}",
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_6c",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",

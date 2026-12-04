@@ -43,7 +43,7 @@ func (c *refConv) send(key string, results []ai.Message, text string) (*answered
 	if t.Replace != nil {
 		c.msgs, c.noImages = t.Replace, false
 	}
-	if t.Message.Raw != nil {
+	if err == nil && (len(t.Message.Content) > 0 || t.Message.StopReason != ai.StopReasonRefused) {
 		c.msgs = append(c.msgs, t.Message)
 	}
 	if t.NoImages {

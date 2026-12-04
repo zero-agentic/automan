@@ -141,17 +141,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Mine now.", "id": "rs_Mine now.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Done.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Done.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened.\"}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "finish",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened.\"}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled\nThe task ended here."},
     {

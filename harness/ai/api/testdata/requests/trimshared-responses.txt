@@ -80,11 +80,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -160,11 +160,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -179,11 +179,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -259,11 +259,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -278,11 +278,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -297,11 +297,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -377,11 +377,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -396,11 +396,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -415,11 +415,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -434,11 +434,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -514,11 +514,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -533,11 +533,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -552,11 +552,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -571,11 +571,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -590,11 +590,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -663,11 +663,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[Removed to save space. Call phone_observe to see the screen again.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -676,11 +676,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -695,11 +695,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -714,11 +714,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -733,11 +733,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -752,11 +752,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -825,11 +825,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[Removed to save space. Call phone_observe to see the screen again.]"
     },
     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
       "arguments": "{\"ref\":1}",
-      "call_id": "call_1",
-      "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -838,11 +838,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
     {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
       "arguments": "{\"ref\":2}",
-      "call_id": "call_2",
-      "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -851,11 +851,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -870,11 +870,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -889,11 +889,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -908,11 +908,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -927,11 +927,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",

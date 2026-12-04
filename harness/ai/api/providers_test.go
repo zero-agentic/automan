@@ -34,36 +34,38 @@ func TestFallbacksOnlyWhereSupported(t *testing.T) {
 	}
 }
 
-// The model's blocks go back as they came, less null fields; before the
-// last fallback block, only text and the fallback blocks go back.
-func TestEcho(t *testing.T) {
+// The model's blocks go back as the API takes them, fallback blocks less
+// their null fields; before the last fallback block, only text and the
+// fallback blocks stay: the declining model's calls are not the turn's.
+func TestFallbackBlocks(t *testing.T) {
 	var in []json.RawMessage
 	for _, b := range []string{
 		`{"type":"thinking","thinking":"a","signature":"s1"}`,
 		`{"type":"text","text":"first","citations":null}`,
 		`{"type":"tool_use","id":"t1","name":"phone_observe","input":{}}`,
-		`{"type":"fallback","model":"claude-opus-5"}`,
+		`{"type":"fallback","model":"claude-opus-5","note":null}`,
 		`{"type":"thinking","thinking":"b","signature":"s2"}`,
 		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
 	} {
 		in = append(in, json.RawMessage(b))
 	}
 	var got []string
-	for _, b := range echo(in) {
-		got = append(got, string(b.(json.RawMessage)))
+	for _, b := range anAssistant(ai.AssistantMessage{Content: anContent(in)}) {
+		s, _ := ai.Marshal(b)
+		got = append(got, string(s))
 	}
 	want := []string{
-		`{"text":"first","type":"text"}`,
-		`{"type":"fallback","model":"claude-opus-5"}`,
+		`{"type":"text","text":"first"}`,
+		`{"model":"claude-opus-5","type":"fallback"}`,
 		`{"type":"thinking","thinking":"b","signature":"s2"}`,
 		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("echo:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		t.Errorf("blocks:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	// Without a fallback, everything goes back.
-	if n := len(echo(in[:3])); n != 3 {
-		t.Errorf("echo without a fallback kept %d of 3 blocks", n)
+	// Without a fallback, every block stays.
+	if n := len(anContent(in[:3])); n != 3 {
+		t.Errorf("without a fallback %d of 3 blocks stay", n)
 	}
 }
 
@@ -305,7 +307,7 @@ func TestReasoningContentSentBack(t *testing.T) {
 		{ai.Model{Provider: "kimi-cn", Reasoning: true, CompletionsCompat: &ai.OpenAICompletionsCompat{RequiresReasoningContentOnAssistantMessages: &yes}}, true},
 		{ai.Model{Provider: "kimi-cn", Reasoning: true}, false},
 	} {
-		b, _ := ai.Marshal(chatAssistant(turn, false, nil, c.m))
+		b, _ := ai.Marshal(chatAssistant(turn, c.m))
 		if got := strings.Contains(string(b), `"reasoning_content":""`); got != c.want {
 			t.Errorf("%+v: %s", c.m, b)
 		}

@@ -85,17 +85,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "t1",
-            "input": {
-              "app": "Dinely"
-            },
-            "name": "phone_launch",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "t1",
@@ -137,19 +127,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "f",
-            "input": {
-              "condition_met": true,
-              "outcome": "done",
-              "summary": "It is 8."
-            },
-            "name": "finish",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "f",
@@ -216,17 +194,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "t1",
-              "input": {
-                "app": "Dinely"
-              },
-              "name": "phone_launch",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {
@@ -277,19 +245,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "f",
-              "input": {
-                "condition_met": true,
-                "outcome": "done",
-                "summary": "It is 8."
-              },
-              "name": "finish",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {

@@ -81,7 +81,7 @@ func (c *testConv) send(ctx context.Context, results []ai.Message, text string) 
 	if replace != nil {
 		c.msgs, c.noImages = replace, false
 	}
-	if msg.Raw != nil {
+	if err == nil && (len(msg.Content) > 0 || msg.StopReason != ai.StopReasonRefused) {
 		c.msgs = append(c.msgs, msg)
 	}
 	if noImages {

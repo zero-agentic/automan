@@ -118,7 +118,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -202,7 +202,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -217,7 +217,7 @@ Content-Type: application/json
         }
       ]
     },
-    {"role": "assistant", "content": [{"text": "I can't help with that.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I can't help with that."}]},
     {"role": "user", "content": [{"type": "text", "text": "<task>Continue.</task>"}]}
   ],
   "cache_control": {"type": "ephemeral"},
@@ -288,7 +288,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -303,11 +303,11 @@ Content-Type: application/json
         }
       ]
     },
-    {"role": "assistant", "content": [{"text": "I can't help with that.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I can't help with that."}]},
     {"role": "user", "content": [{"type": "text", "text": "<task>Continue.</task>"}]},
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -447,7 +447,7 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
-    {"role": "assistant", "content": [{"text": "No.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "No."}]},
     {"role": "user", "content": [{"type": "text", "text": "<task>Continue.</task>"}]}
   ],
   "cache_control": {"type": "ephemeral"},
@@ -516,11 +516,11 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
-    {"role": "assistant", "content": [{"text": "No.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "No."}]},
     {"role": "user", "content": [{"type": "text", "text": "<task>Continue.</task>"}]},
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",

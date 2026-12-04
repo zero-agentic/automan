@@ -86,17 +86,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "c0",
-            "input": {
-              "app": "Dinely"
-            },
-            "name": "phone_launch",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "c0",
@@ -137,18 +127,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "c1",
-            "input": {
-              "ref": 9,
-              "text": "pizza"
-            },
-            "name": "phone_type",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "c1",
@@ -189,18 +168,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "c2",
-            "input": {
-              "outcome": "done",
-              "summary": "Searched pizza"
-            },
-            "name": "finish",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "c2",
@@ -270,17 +238,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "c0",
-              "input": {
-                "app": "Dinely"
-              },
-              "name": "phone_launch",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {
@@ -330,18 +288,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "c1",
-              "input": {
-                "ref": 9,
-                "text": "pizza"
-              },
-              "name": "phone_type",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {
@@ -391,18 +338,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "c2",
-              "input": {
-                "outcome": "done",
-                "summary": "Searched pizza"
-              },
-              "name": "finish",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {

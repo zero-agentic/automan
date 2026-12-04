@@ -165,7 +165,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -239,7 +239,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -314,7 +314,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",

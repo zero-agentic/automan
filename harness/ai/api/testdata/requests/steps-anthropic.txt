@@ -119,9 +119,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -207,9 +207,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -228,8 +228,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -312,9 +312,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -333,8 +333,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -349,7 +349,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -440,9 +440,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -461,8 +461,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -477,7 +477,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -501,9 +501,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -592,9 +592,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -613,8 +613,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -629,7 +629,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -653,9 +653,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -676,7 +676,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -759,9 +759,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -780,8 +780,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -796,7 +796,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -820,9 +820,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -843,7 +843,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -859,8 +859,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Dark.", "thinking": "Dark.", "type": "thinking"},
-        {"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Dark.", "signature": "sig-Dark."},
+        {"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}
       ]
     },
     {
@@ -947,9 +947,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -968,8 +968,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -984,7 +984,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -1008,9 +1008,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -1031,7 +1031,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -1047,8 +1047,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Dark.", "thinking": "Dark.", "type": "thinking"},
-        {"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Dark.", "signature": "sig-Dark."},
+        {"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}
       ]
     },
     {
@@ -1067,7 +1067,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_7", "input": {"ref": 7}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_7", "name": "phone_tap", "input": {"ref": 7}}]
     },
     {
       "role": "user",
@@ -1143,9 +1143,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -1164,8 +1164,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -1180,7 +1180,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -1204,9 +1204,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -1227,7 +1227,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -1243,8 +1243,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Dark.", "thinking": "Dark.", "type": "thinking"},
-        {"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Dark.", "signature": "sig-Dark."},
+        {"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}
       ]
     },
     {
@@ -1263,13 +1263,13 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_7", "input": {"ref": 7}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_7", "name": "phone_tap", "input": {"ref": 7}}]
     },
     {
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_7", "content": [{"type": "text", "text": "settled"}]}]
     },
-    {"role": "assistant", "content": [{"text": "I am done reading.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I am done reading."}]},
     {"role": "user", "content": [{"type": "text", "text": "Go on or finish."}]}
   ],
   "cache_control": {"type": "ephemeral"},
@@ -1341,9 +1341,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "call_1", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -1362,8 +1362,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Tap it.", "thinking": "Tap it.", "type": "thinking"},
-        {"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
       ]
     },
     {
@@ -1378,7 +1378,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -1402,9 +1402,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Two.", "thinking": "Two.", "type": "thinking"},
-        {"id": "call_4", "input": {}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_4b", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Two.", "signature": "sig-Two."},
+        {"type": "tool_use", "id": "call_4", "name": "phone_observe", "input": {}},
+        {"type": "tool_use", "id": "call_4b", "name": "phone_tap", "input": {"ref": 9}}
       ]
     },
     {
@@ -1425,7 +1425,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -1441,8 +1441,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Dark.", "thinking": "Dark.", "type": "thinking"},
-        {"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Dark.", "signature": "sig-Dark."},
+        {"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}
       ]
     },
     {
@@ -1461,17 +1461,17 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_7", "input": {"ref": 7}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_7", "name": "phone_tap", "input": {"ref": 7}}]
     },
     {
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_7", "content": [{"type": "text", "text": "settled"}]}]
     },
-    {"role": "assistant", "content": [{"text": "I am done reading.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I am done reading."}]},
     {"role": "user", "content": [{"type": "text", "text": "Go on or finish."}]},
     {
       "role": "assistant",
-      "content": [{"id": "call_9", "input": {"ref": 9}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_9", "name": "phone_tap", "input": {"ref": 9}}]
     },
     {
       "role": "user",

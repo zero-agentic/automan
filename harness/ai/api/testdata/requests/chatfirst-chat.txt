@@ -131,11 +131,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "ready"},
     {

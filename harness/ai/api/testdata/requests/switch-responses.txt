@@ -255,17 +255,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Now me.", "id": "rs_Now me.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Going on.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Going on.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"}
   ],

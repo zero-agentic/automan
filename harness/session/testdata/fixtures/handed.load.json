@@ -84,15 +84,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "t1",
-            "input": {},
-            "name": "phone_observe",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "t1",
@@ -133,18 +125,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "f",
-            "input": {
-              "outcome": "done",
-              "summary": "Looked."
-            },
-            "name": "finish",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "f",
@@ -209,15 +190,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "t1",
-              "input": {},
-              "name": "phone_observe",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {
@@ -267,18 +240,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "f",
-              "input": {
-                "outcome": "done",
-                "summary": "Looked."
-              },
-              "name": "finish",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {

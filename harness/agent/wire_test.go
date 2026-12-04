@@ -213,15 +213,15 @@ func TestAFailedSendWithATurn(t *testing.T) {
 		if te.Err != apiErr || te.Message.Text() != "partial" {
 			t.Errorf("TurnEnd = %+v", te)
 		}
-		// The turn is in the conversation, and its call is answered.
-		equal(t, "wire", render(a.Snapshot().Wire), []string{"user: go", "assistant: partial <1>", "tool 1: " + notRunText + " (error)"})
+		// The turn the request cut off is not in the conversation, nor are its calls.
+		equal(t, "wire", render(a.Snapshot().Wire), []string{"user: go"})
 	})
 	t.Run("without tokens", func(t *testing.T) {
 		s := newScript(partial(ai.Usage{}))
 		a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
 		ev := watch(a)
 		a.Run(context.Background(), task("go"))
-		equal(t, "events", ev.names(), []string{"added:task", "turnstart", "added:assistant", "added:tool_result:1", "runend:failed"})
+		equal(t, "events", ev.names(), []string{"added:task", "turnstart", "runend:failed"})
 	})
 }
 

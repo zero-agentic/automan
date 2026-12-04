@@ -218,13 +218,13 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Mine now.", "thinking": "Mine now.", "type": "thinking"},
-        {"text": "Done.", "type": "text"},
+        {"type": "thinking", "thinking": "Mine now.", "signature": "sig-Mine now."},
+        {"type": "text", "text": "Done."},
         {
+          "type": "tool_use",
           "id": "call_3",
-          "input": {"outcome": "done", "summary": "Opened."},
           "name": "finish",
-          "type": "tool_use"
+          "input": {"outcome": "done", "summary": "Opened."}
         }
       ]
     },

@@ -161,46 +161,6 @@ func TestWriteAndLoad(t *testing.T) {
 	}
 }
 
-// The model's blocks come back byte for byte, whatever they hold.
-func TestRawIsByteIdentical(t *testing.T) {
-	signed := `[{"type":"thinking","thinking":"a < b && c > d","signature":"EqQBCkYIBxgC+/aZ=="},{"type":"text","text":"x<y &\u2028\u003c 😀 \u2029 <>&"},{"type":"tool_use","id":"t","name":"n","input":{"k":"<&>"}}]`
-	spaced := `{ "a" : "<", "b" : [ 1, 2 ] }`
-	for name, raw := range map[string]string{"signed": signed, "spaced": spaced} {
-		t.Run(name, func(t *testing.T) {
-			tr, _ := create(t, testHeader())
-			am := turn("t")
-			am.Raw, am.API = json.RawMessage(raw), ai.APIAnthropicMessages
-			a := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: am}
-			appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
-			appendAll(t, tr, SendEntry("m1", []string{"m1"}))
-			appendAll(t, tr, msgs(a)...)
-			want := raw
-			if name == "spaced" {
-				var b bytes.Buffer
-				if err := json.Compact(&b, []byte(raw)); err != nil {
-					t.Fatal(err)
-				}
-				want = b.String()
-			}
-			file, _ := os.ReadFile(tr.Path())
-			if !bytes.Contains(file, []byte(want)) {
-				t.Errorf("the file does not hold the raw bytes:\n%s", file)
-			}
-			l, err := Load(tr.Path(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := l.Snapshot.Wire[1].(ai.AssistantMessage)
-			if string(got.Raw) != want {
-				t.Errorf("raw %s, want %s", got.Raw, want)
-			}
-			if got.API != ai.APIAnthropicMessages {
-				t.Errorf("api %q", got.API)
-			}
-		})
-	}
-}
-
 // The request built from a loaded conversation is the one built from the
 // live one, with the model's own blocks (signed thinking included) as the
 // API gave them.

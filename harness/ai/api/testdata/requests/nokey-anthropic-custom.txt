@@ -101,7 +101,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",

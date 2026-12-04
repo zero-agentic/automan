@@ -85,17 +85,7 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": [
-          {
-            "id": "t1",
-            "input": {
-              "app": "Dinely"
-            },
-            "name": "phone_launch",
-            "type": "tool_use"
-          }
-        ]
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "t1",
@@ -140,21 +130,7 @@
           "TotalTokens": 1020
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": {
-          "role": "assistant",
-          "content": null,
-          "tool_calls": [
-            {
-              "id": "c2",
-              "type": "function",
-              "function": {
-                "name": "finish",
-                "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened Dinely.\"}"
-              }
-            }
-          ]
-        }
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "c2",
@@ -199,21 +175,7 @@
           "TotalTokens": 1020
         },
         "StopReason": "toolUse",
-        "ErrorMessage": "",
-        "Raw": {
-          "role": "assistant",
-          "content": null,
-          "tool_calls": [
-            {
-              "id": "c3",
-              "type": "function",
-              "function": {
-                "name": "finish",
-                "arguments": "{\"outcome\":\"done\",\"summary\":\"Ordered.\"}"
-              }
-            }
-          ]
-        }
+        "ErrorMessage": ""
       },
       {
         "ToolCallID": "c3",
@@ -283,17 +245,7 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": [
-            {
-              "id": "t1",
-              "input": {
-                "app": "Dinely"
-              },
-              "name": "phone_launch",
-              "type": "tool_use"
-            }
-          ]
+          "ErrorMessage": ""
         }
       },
       {
@@ -359,21 +311,7 @@
             "TotalTokens": 1020
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": {
-            "role": "assistant",
-            "content": null,
-            "tool_calls": [
-              {
-                "id": "c2",
-                "type": "function",
-                "function": {
-                  "name": "finish",
-                  "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened Dinely.\"}"
-                }
-              }
-            ]
-          }
+          "ErrorMessage": ""
         }
       },
       {
@@ -457,21 +395,7 @@
             "TotalTokens": 1020
           },
           "StopReason": "toolUse",
-          "ErrorMessage": "",
-          "Raw": {
-            "role": "assistant",
-            "content": null,
-            "tool_calls": [
-              {
-                "id": "c3",
-                "type": "function",
-                "function": {
-                  "name": "finish",
-                  "arguments": "{\"outcome\":\"done\",\"summary\":\"Ordered.\"}"
-                }
-              }
-            ]
-          }
+          "ErrorMessage": ""
         }
       },
       {

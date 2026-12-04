@@ -34,11 +34,7 @@ func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]a
 	switch m.Kind {
 	case agent.KindAssistant:
 		am, _ := m.Message.(ai.AssistantMessage)
-		var changed bool
-		e.Content, changed = rd.content(am.Content, results)
-		if changed || rd.holds(am.Raw) {
-			e.Raw = nil
-		}
+		e.Content = rd.content(am.Content, results)
 	case agent.KindToolResult:
 		// The result the MCP session says to keep, when the model read that
 		// very result.
@@ -175,12 +171,14 @@ func clone(v any) any {
 
 // content is the model's turn as the file keeps it: the text a secret call
 // typed is the mask (and the key it tapped on a passcode keypad is gone), and
-// that text is a secret from then on, which no block holds, the text and the
-// reasoning included; a fallback block that holds one is left out. changed
-// says the turn's raw blocks go: a call or a text changed, whatever the
-// length of the text.
-func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result) (out ai.Contents, changed bool) {
-	out = slices.Clone(blocks)
+// that text is a secret from then on, which no block holds: a text has the
+// mask, and a block of reasoning or a fallback block that holds one is left
+// out, as a signature cannot be masked. A turn with any block changed or
+// left out keeps no reasoning, fallback blocks or signatures at all: they
+// were the model's for the turn as it was.
+func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result) ai.Contents {
+	out := slices.Clone(blocks)
+	changed := false
 	for i, b := range out {
 		if call, ok := b.(ai.ToolCall); ok {
 			var hid bool
@@ -190,8 +188,13 @@ func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result
 		}
 	}
 	out = slices.DeleteFunc(out, func(b ai.Content) bool {
-		o, ok := b.(ai.OpaqueContent)
-		return ok && rd.holds(o.JSON)
+		switch b := b.(type) {
+		case ai.OpaqueContent:
+			return rd.holds(b.JSON)
+		case ai.ThinkingContent:
+			return rd.scrub(b.Thinking) != b.Thinking || rd.scrub(b.ThinkingSignature) != b.ThinkingSignature
+		}
+		return false
 	})
 	changed = changed || len(out) < len(blocks)
 	for i, b := range out {
@@ -201,17 +204,35 @@ func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result
 			changed = changed || text != b.Text
 			b.Text = text
 			out[i] = b
-		case ai.ThinkingContent:
-			thinking, sig := rd.scrub(b.Thinking), rd.scrub(b.ThinkingSignature)
-			changed = changed || thinking != b.Thinking || sig != b.ThinkingSignature
-			b.Thinking, b.ThinkingSignature = thinking, sig
-			out[i] = b
 		case ai.ToolCall:
+			before, _ := ai.Marshal(b.Arguments)
 			b.Arguments = rd.scrubAny(b.Arguments).(map[string]any)
+			after, _ := ai.Marshal(b.Arguments)
+			changed = changed || string(before) != string(after)
 			out[i] = b
 		}
 	}
-	return out, changed
+	if !changed {
+		return out
+	}
+	out = slices.DeleteFunc(out, func(b ai.Content) bool {
+		switch b.(type) {
+		case ai.ThinkingContent, ai.OpaqueContent:
+			return true
+		}
+		return false
+	})
+	for i, b := range out {
+		switch b := b.(type) {
+		case ai.TextContent:
+			b.TextSignature = ""
+			out[i] = b
+		case ai.ToolCall:
+			b.ThoughtSignature = ""
+			out[i] = b
+		}
+	}
+	return out
 }
 
 // hidden are the arguments of a call with what a secret call typed masked,

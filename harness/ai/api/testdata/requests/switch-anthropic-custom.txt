@@ -119,9 +119,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "toolu_01", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
       ]
     },
     {
@@ -329,9 +329,9 @@ X-Api-Key: <KEY 1>
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Now me.", "thinking": "Now me.", "type": "thinking"},
-        {"text": "Going on.", "type": "text"},
-        {"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Now me.", "signature": "sig-Now me."},
+        {"type": "text", "text": "Going on."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
       ]
     },
     {

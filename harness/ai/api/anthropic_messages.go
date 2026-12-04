@@ -170,17 +170,9 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 		return ai.Answer{}, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
-	content := echo(resp.Content)
 	out := ai.AssistantMessage{API: ai.APIAnthropicMessages, Provider: r.Model.Provider, Model: r.Model.ID,
 		Content: anContent(resp.Content), Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
 			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
-	if len(content) > 0 {
-		raw, err := ai.Marshal(content)
-		if err != nil {
-			return ai.Answer{}, err
-		}
-		out.Raw = raw
-	}
 	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
 	if out.StopReason == ai.StopReasonError {
 		return ai.Answer{Message: out}, &ai.APIError{Kind: ai.ErrOverflow, Message: out.ErrorMessage}
@@ -204,10 +196,21 @@ func mapStopReason(reason string) (ai.StopReason, string) {
 }
 
 // anContent are the blocks of the model's content as the turn keeps them:
-// text, thinking, redacted thinking, calls, and fallback blocks.
+// text, thinking, redacted thinking, calls, and fallback blocks. Before the
+// last fallback block the blocks are the declining model's, and only their
+// text stays, with the fallback blocks where they were.
 func anContent(blocks []json.RawMessage) []ai.Content {
+	last := -1
+	for i, raw := range blocks {
+		if anType(raw) == "fallback" {
+			last = i
+		}
+	}
 	var out []ai.Content
-	for _, raw := range blocks {
+	for i, raw := range blocks {
+		if t := anType(raw); i < last && t != "text" && t != "fallback" {
+			continue
+		}
 		var b struct {
 			Type      string          `json:"type"`
 			Text      string          `json:"text"`
@@ -237,7 +240,7 @@ func anContent(blocks []json.RawMessage) []ai.Content {
 			}
 			out = append(out, tc)
 		case "fallback":
-			out = append(out, ai.OpaqueContent{JSON: raw})
+			out = append(out, ai.OpaqueContent{JSON: withoutNulls(raw)})
 		}
 	}
 	return out
@@ -266,7 +269,6 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
 func anMessages(r request) []anMessage {
-	ids := callIDs(r, ai.APIAnthropicMessages)
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -276,16 +278,17 @@ func anMessages(r request) []anMessage {
 			user, inUser = nil, false
 		}
 	}
-	for _, msg := range r.Messages {
+	for _, msg := range transformMessages(r.Messages, r.Model, ai.APIAnthropicMessages) {
 		switch m := msg.(type) {
 		case ai.AssistantMessage:
-			if skipped(m, r, ai.APIAnthropicMessages) {
+			blocks := anAssistant(m)
+			if len(blocks) == 0 {
 				continue
 			}
 			flush()
-			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, ai.APIAnthropicMessages), ids)})
+			out = append(out, anMessage{Role: "assistant", Content: blocks})
 		case ai.ToolResultMessage:
-			user = append(user, toolResult(m, renamed(ids, m.ToolCallID)))
+			user = append(user, toolResult(m, m.ToolCallID))
 			inUser = true
 		case ai.UserMessage:
 			user = append(user, imageBlocks(m.Images())...)
@@ -299,65 +302,65 @@ func anMessages(r request) []anMessage {
 	return out
 }
 
-// anAssistant is the content of the model's turn: the blocks it came
-// back as (raw), or built from its text and calls, with the call ids of
-// ids.
-func anAssistant(m ai.AssistantMessage, raw bool, ids map[string]string) []any {
-	var blocks []json.RawMessage
-	if raw {
-		if json.Unmarshal(m.Raw, &blocks) == nil {
-			out := make([]any, len(blocks))
-			for i, b := range blocks {
-				out[i] = b
-			}
-			return out
-		}
+// The blocks of the model's turns as a request sends them back.
+type (
+	anThinking struct {
+		Type      string `json:"type"`
+		Thinking  string `json:"thinking"`
+		Signature string `json:"signature"`
 	}
+	anRedacted struct {
+		Type string `json:"type"`
+		Data string `json:"data"`
+	}
+	anToolUse struct {
+		Type  string         `json:"type"`
+		ID    string         `json:"id"`
+		Name  string         `json:"name"`
+		Input map[string]any `json:"input"`
+	}
+)
+
+// anAssistant are the blocks of the model's turn as the request sends
+// them: its text, thinking, calls and fallback blocks. A thinking block
+// without a signature, which the API would refuse, goes as text.
+func anAssistant(m ai.AssistantMessage) []any {
 	var out []any
-	if text := m.Text(); text != "" {
-		out = append(out, anText{Type: "text", Text: text})
-	}
-	for _, c := range m.ToolCalls() {
-		input := c.Arguments
-		if input == nil {
-			input = map[string]any{}
+	for _, b := range m.Content {
+		switch b := b.(type) {
+		case ai.TextContent:
+			if strings.TrimSpace(b.Text) != "" {
+				out = append(out, anText{Type: "text", Text: b.Text})
+			}
+		case ai.ThinkingContent:
+			switch {
+			case b.Redacted:
+				out = append(out, anRedacted{Type: "redacted_thinking", Data: b.ThinkingSignature})
+			case b.ThinkingSignature != "":
+				out = append(out, anThinking{Type: "thinking", Thinking: b.Thinking, Signature: b.ThinkingSignature})
+			case strings.TrimSpace(b.Thinking) != "":
+				out = append(out, anText{Type: "text", Text: b.Thinking})
+			}
+		case ai.ToolCall:
+			input := b.Arguments
+			if input == nil {
+				input = map[string]any{}
+			}
+			out = append(out, anToolUse{Type: "tool_use", ID: b.ID, Name: b.Name, Input: input})
+		case ai.OpaqueContent:
+			out = append(out, b.JSON)
 		}
-		out = append(out, struct {
-			Type  string         `json:"type"`
-			ID    string         `json:"id"`
-			Name  string         `json:"name"`
-			Input map[string]any `json:"input"`
-		}{"tool_use", renamed(ids, c.ID), c.Name, input})
 	}
 	return out
 }
 
-// echo is the model's content as the next request sends it back: each
-// block as it came, less its null fields. After a fallback in the middle
-// of the output, the blocks before the last fallback block are the
-// declining model's, and only their text goes back, with the fallback
-// blocks where they were.
-func echo(content []json.RawMessage) (out []any) {
-	typ := func(raw json.RawMessage) string {
-		var b struct {
-			Type string `json:"type"`
-		}
-		json.Unmarshal(raw, &b)
-		return b.Type
+// anType is the type of a block of the API's.
+func anType(raw json.RawMessage) string {
+	var b struct {
+		Type string `json:"type"`
 	}
-	last := -1
-	for i, raw := range content {
-		if typ(raw) == "fallback" {
-			last = i
-		}
-	}
-	for i, raw := range content {
-		if t := typ(raw); i < last && t != "text" && t != "fallback" {
-			continue
-		}
-		out = append(out, withoutNulls(raw))
-	}
-	return out
+	json.Unmarshal(raw, &b)
+	return b.Type
 }
 
 // withoutNulls is a block without its fields whose value is null, which

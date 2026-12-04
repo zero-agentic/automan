@@ -189,17 +189,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "On it.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "On it.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "ready"},
     {
@@ -270,17 +270,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "On it.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "On it.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "ready"},
     {
@@ -292,11 +292,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "ready"}
   ],
@@ -359,17 +359,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "On it.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "On it.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "ready"},
     {
@@ -381,19 +381,19 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "ready"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "ready"},
     {

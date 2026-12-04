@@ -68,11 +68,11 @@ X-Opencode-Session: <session 1>
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -138,11 +138,11 @@ X-Opencode-Session: <session 1>
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -153,11 +153,11 @@ X-Opencode-Session: <session 1>
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled"}
   ],

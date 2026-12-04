@@ -66,11 +66,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -135,11 +135,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -150,11 +150,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
     {
@@ -218,20 +218,20 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
     {
@@ -293,20 +293,20 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
     {
@@ -314,11 +314,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"role": "user", "content": "Hurry."}
@@ -377,20 +377,20 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
     {
@@ -398,20 +398,20 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"role": "user", "content": "Hurry."},
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "settled"}
   ],

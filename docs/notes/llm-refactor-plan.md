@@ -307,3 +307,20 @@ Models added: `gpt-6.2-astra` (OpenAI's newest flagship), `glm-5.4` (GLM's, pric
 Not filled, as the model has no field for it:
 - pi's `supportsMidConvoEffort` of the GPT-6 models on Responses: there is no Responses compat struct.
 - A reasoning field: pi's compat has none, and Chat Completions reads `reasoning_content`, `reasoning` and `reasoning_text` in turn.
+### A5: replay a turn from its blocks
+
+Built on `feat/chat-thread` after the runtime (step 3), in the new layout.
+
+Plan choices replaced by pi's:
+- `api/transform_messages.go` is pi's `transformMessages`: a turn of the request's model (provider, API and id; any Claude model on Anthropic's own address) goes with its thinking and signatures; another model's loses its thinking, signatures and opaque blocks, its calls get ids every API takes (the hash rule of `09ee3fbf`) which their results follow, and it goes when it has neither text nor calls. Turns that ended `error` or `aborted` go, and a call with no result gets pi's "No result provided" error result.
+- Each API builds a turn from its blocks, as pi's converters do. Messages: empty text is left out, thinking without a signature goes as text, redacted thinking as `redacted_thinking`. Chat Completions: the reasoning goes back in the field it came in (`reasoning_content`, `reasoning`, `reasoning_text`, pi's field case of `resolveReasoningReplay`), and `reasoning_content: ""` is added to every turn of a model whose compat asks for it.
+- A failed request's turn does not join the conversation, and its calls are not answered: pi skips error turns. So Anthropic's `model_context_window_exceeded` turn no longer goes back (`window-*`).
+
+Automan's own, kept on purpose:
+- A turn joins the conversation when the request worked, unless the model declined without a word (a refusal on Chat Completions or Responses). An empty Messages answer joins the log and is left out of the request, as pi leaves it out; Chat Completions sends an empty turn of its own model as `content: null`, as it came, where pi leaves it out.
+- Responses: a turn of the request's model goes item by item, reasoning items as they came and only with their `encrypted_content`, messages and calls with `status: "completed"` and without an id (store is false; pi sends the item ids). Another model's turn keeps its shape of before (one message of its text, calls without a status).
+- Anthropic's fallback rule moved to decoding: before the last fallback block only text and fallback blocks are the turn's, so the declining model's calls are not run. Fallback blocks keep their JSON, less null fields.
+- Arguments are written from the parsed object, so their keys come sorted and U+2028 escaped (`escapes-*`): the same JSON.
+- Session entries lose `raw`; the session fixtures lost their `raw` keys with it (v2 in place, no reader of the old key). The recorder masks per block: a block of reasoning holding a secret, in its text or its signature, is left out; a turn with any block masked or left out keeps no reasoning, fallback blocks or signatures.
+
+Goldens (structural diff, key order ignored): 47 request files and the 7 operator `runner-*` files change in key order only (replayed Messages blocks, Responses items). `respitems-responses`: the commentary message of two `output_text` parts goes back as one part. `window-anthropic` and `window-anthropic-custom`: request 3 no longer carries the overflowed turn. Session fixtures `*.load.json`: `Raw` gone.

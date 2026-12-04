@@ -118,7 +118,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -193,14 +193,15 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
-      "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "settled"}]}]
-    },
-    {"role": "assistant", "content": [{"text": "Too much.", "type": "text"}]},
-    {"role": "user", "content": [{"type": "text", "text": "<task>Continue.</task>"}]}
+      "content": [
+        {"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "settled"}]},
+        {"type": "text", "text": "<task>Continue.</task>"}
+      ]
+    }
   ],
   "cache_control": {"type": "ephemeral"},
   "output_config": {"effort": "medium"},

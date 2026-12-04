@@ -169,33 +169,3 @@ func TestDropImages(t *testing.T) {
 	}
 }
 
-// A message of the model's without the API's blocks is sent from its text
-// and calls.
-func TestAssistantWithoutRaw(t *testing.T) {
-	m := ai.AssistantMessage{Content: []ai.Content{ai.TextContent{Text: "Looking."}, ai.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3}}}}
-	for name, got := range map[string]any{"messages": anAssistant(m, false, nil), "chat": chatAssistant(m, false, nil, ai.Model{}), "responses": responsesAssistant(m, false, nil)} {
-		b, err := ai.Marshal(got)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{"Looking.", "c1", "phone_tap"} {
-			if !strings.Contains(string(b), want) {
-				t.Errorf("%s: no %q in %s", name, want, b)
-			}
-		}
-	}
-	if b, _ := ai.Marshal(chatAssistant(m, false, nil, ai.Model{})); !strings.Contains(string(b), `\"ref\":3`) {
-		t.Errorf("chat arguments: %s", b)
-	}
-}
-
-// What the model wrote reads back from its message: its text, its calls
-// and its blocks as sent.
-func TestOpenAIMessageRoundTrip(t *testing.T) {
-	raw := json.RawMessage(`{"role":"assistant","content":"a <b>","tool_calls":[{"id":"c1","type":"function","function":{"name":"x","arguments":"{}"}}]}`)
-	sent, _ := chatMessages(request{Context: ai.Context{Messages: []ai.Message{ai.UserText("hi"), ai.AssistantMessage{Raw: raw, API: ai.APIOpenAICompletions}}}})
-	b, err := ai.Marshal(sent[2])
-	if err != nil || string(b) != string(raw) {
-		t.Fatalf("%s, %v", b, err)
-	}
-}

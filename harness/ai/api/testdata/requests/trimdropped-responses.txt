@@ -78,11 +78,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -157,11 +157,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -176,11 +176,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -248,11 +248,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -261,11 +261,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -331,11 +331,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -344,11 +344,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -360,11 +360,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -426,11 +426,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -439,11 +439,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -455,11 +455,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -467,11 +467,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -533,11 +533,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -546,11 +546,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -562,11 +562,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -574,11 +574,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -586,11 +586,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -652,11 +652,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -665,11 +665,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -681,11 +681,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -693,11 +693,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -705,11 +705,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -717,11 +717,11 @@ Content-Type: application/json
       "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -783,11 +783,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -796,11 +796,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -812,11 +812,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -824,11 +824,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -836,11 +836,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -848,11 +848,11 @@ Content-Type: application/json
       "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -860,11 +860,11 @@ Content-Type: application/json
       "output": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>"
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -926,11 +926,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -939,11 +939,11 @@ Content-Type: application/json
     },
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -955,11 +955,11 @@ Content-Type: application/json
       "content": "Keep it short.\n[The pictures could not be sent: this model takes no images.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -967,11 +967,11 @@ Content-Type: application/json
       "output": "[Removed to save space. Call phone_observe to see the screen again.]"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -979,11 +979,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -991,11 +991,11 @@ Content-Type: application/json
       "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1003,11 +1003,11 @@ Content-Type: application/json
       "output": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>"
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1015,11 +1015,11 @@ Content-Type: application/json
       "output": "screen 7\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 902db4b565c3>"
     },
     {
-      "arguments": "{\"ref\":8}",
+      "type": "function_call",
       "call_id": "call_8",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":8}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1135,11 +1135,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1208,11 +1208,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1276,11 +1276,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1345,11 +1345,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1360,11 +1360,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1426,11 +1426,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1441,11 +1441,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1453,11 +1453,11 @@ Content-Type: application/json
       "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1519,11 +1519,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1534,11 +1534,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1546,11 +1546,11 @@ Content-Type: application/json
       "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1558,11 +1558,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1624,11 +1624,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1639,11 +1639,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1651,11 +1651,11 @@ Content-Type: application/json
       "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1663,11 +1663,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1675,11 +1675,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1741,11 +1741,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1760,11 +1760,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1772,11 +1772,11 @@ Content-Type: application/json
       "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1784,11 +1784,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1796,11 +1796,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1808,11 +1808,11 @@ Content-Type: application/json
       "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1874,11 +1874,11 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1893,11 +1893,11 @@ Content-Type: application/json
     {"role": "user", "content": "[The screenshot could not be sent: this model takes no images.]"},
     {"role": "user", "content": "\u003ctask\u003eContinue.\u003c/task\u003e"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1905,11 +1905,11 @@ Content-Type: application/json
       "output": "[Removed to save space. Call phone_observe to see the screen again.]"
     },
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1917,11 +1917,11 @@ Content-Type: application/json
       "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
     },
     {
-      "arguments": "{\"ref\":4}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1929,11 +1929,11 @@ Content-Type: application/json
       "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1941,11 +1941,11 @@ Content-Type: application/json
       "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
     },
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1953,11 +1953,11 @@ Content-Type: application/json
       "output": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>"
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",

@@ -15,10 +15,9 @@
 // does not pass to Append: what must not be kept (text typed into a
 // password field) is the caller's to replace before.
 //
-// Lines are written with HTML escaping off and the model's own blocks
-// (ai.Message.Raw) as they came, compacted: Load returns them byte for
-// byte. A last line cut by a crash is dropped on reading, and cut off by
-// the next Open.
+// Lines are written with HTML escaping off, so that the model's blocks and
+// their signatures read back as they were written. A last line cut by a
+// crash is dropped on reading, and cut off by the next Open.
 package session
 
 import (

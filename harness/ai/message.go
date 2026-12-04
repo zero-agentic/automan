@@ -1,9 +1,5 @@
 package ai
 
-import (
-	"encoding/json"
-)
-
 // The shapes of a conversation with a model, which the caller keeps: every
 // request carries the messages so far (Context), and the model's turn
 // comes back to be added to them (Stream).
@@ -48,11 +44,6 @@ type AssistantMessage struct {
 	Usage         Usage
 	StopReason    StopReason
 	ErrorMessage  string
-	// Raw is the turn as the API's request takes it back, in JSON:
-	// Messages' blocks, Chat Completions' message, Responses' items. A
-	// request sends Raw only where that fits (api/transform_messages.go), and Content
-	// elsewhere. A turn the API kept has one.
-	Raw json.RawMessage
 }
 
 // ToolResultMessage is a tool's result, for a call of the model's: its

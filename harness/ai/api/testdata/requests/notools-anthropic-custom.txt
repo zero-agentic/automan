@@ -49,7 +49,7 @@ X-Api-Key: <KEY 1>
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
-    {"role": "assistant", "content": [{"text": "Hello.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Hello."}]},
     {"role": "user", "content": [{"type": "text", "text": "And?"}]}
   ]
 }

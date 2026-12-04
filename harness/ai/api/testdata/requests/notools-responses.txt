@@ -33,10 +33,10 @@ Content-Type: application/json
       "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
     },
     {
-      "content": [{"annotations": [], "text": "Hello.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Hello.", "annotations": []}],
+      "status": "completed"
     },
     {"role": "user", "content": "And?"}
   ],

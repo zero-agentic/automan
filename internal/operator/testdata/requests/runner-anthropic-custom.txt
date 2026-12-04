@@ -61,8 +61,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -124,8 +124,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -150,8 +150,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "Now look.", "type": "text"},
-        {"id": "call_2", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "text", "text": "Now look."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_observe", "input": {"screenshot": true}}
       ]
     },
     {
@@ -221,8 +221,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -247,8 +247,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "Now look.", "type": "text"},
-        {"id": "call_2", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "text", "text": "Now look."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_observe", "input": {"screenshot": true}}
       ]
     },
     {
@@ -281,8 +281,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"id": "call_3", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_3b", "input": {"screenshot": false}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "tool_use", "id": "call_3", "name": "phone_observe", "input": {"screenshot": true}},
+        {"type": "tool_use", "id": "call_3b", "name": "phone_observe", "input": {"screenshot": false}}
       ]
     },
     {
@@ -358,8 +358,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -384,8 +384,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "Now look.", "type": "text"},
-        {"id": "call_2", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "text", "text": "Now look."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_observe", "input": {"screenshot": true}}
       ]
     },
     {
@@ -418,8 +418,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"id": "call_3", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_3b", "input": {"screenshot": false}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "tool_use", "id": "call_3", "name": "phone_observe", "input": {"screenshot": true}},
+        {"type": "tool_use", "id": "call_3b", "name": "phone_observe", "input": {"screenshot": false}}
       ]
     },
     {
@@ -455,7 +455,7 @@ Content-Type: application/json
         }
       ]
     },
-    {"role": "assistant", "content": [{"text": "I am looking.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
       "content": [
@@ -505,8 +505,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -531,8 +531,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "Now look.", "type": "text"},
-        {"id": "call_2", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "text", "text": "Now look."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_observe", "input": {"screenshot": true}}
       ]
     },
     {
@@ -565,8 +565,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"id": "call_3", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_3b", "input": {"screenshot": false}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "tool_use", "id": "call_3", "name": "phone_observe", "input": {"screenshot": true}},
+        {"type": "tool_use", "id": "call_3b", "name": "phone_observe", "input": {"screenshot": false}}
       ]
     },
     {
@@ -602,7 +602,7 @@ Content-Type: application/json
         }
       ]
     },
-    {"role": "assistant", "content": [{"text": "I am looking.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
       "content": [
@@ -656,8 +656,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"id": "call_1", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "tool_use", "id": "call_1", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {
@@ -682,8 +682,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"text": "Now look.", "type": "text"},
-        {"id": "call_2", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "text", "text": "Now look."},
+        {"type": "tool_use", "id": "call_2", "name": "phone_observe", "input": {"screenshot": true}}
       ]
     },
     {
@@ -716,8 +716,8 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"id": "call_3", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"},
-        {"id": "call_3b", "input": {"screenshot": false}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "tool_use", "id": "call_3", "name": "phone_observe", "input": {"screenshot": true}},
+        {"type": "tool_use", "id": "call_3b", "name": "phone_observe", "input": {"screenshot": false}}
       ]
     },
     {
@@ -753,7 +753,7 @@ Content-Type: application/json
         }
       ]
     },
-    {"role": "assistant", "content": [{"text": "I am looking.", "type": "text"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
       "content": [
@@ -770,14 +770,14 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"id": "call_6", "input": {"screenshot": true}, "name": "phone_observe", "type": "tool_use"},
+        {"type": "tool_use", "id": "call_6", "name": "phone_observe", "input": {"screenshot": true}},
         {
+          "type": "tool_use",
           "id": "call_6b",
-          "input": {"outcome": "done", "summary": "Looked."},
           "name": "finish",
-          "type": "tool_use"
+          "input": {"outcome": "done", "summary": "Looked."}
         },
-        {"id": "call_6c", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "tool_use", "id": "call_6c", "name": "phone_observe", "input": {}}
       ]
     },
     {

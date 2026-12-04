@@ -112,9 +112,9 @@ Content-Type: application/json
       "role": "assistant",
       "content": [
         {"type": "thinking", "thinking": "think <x> & y", "signature": "s<>"},
-        {"text": "a <b> & c\u2028d </e>", "type": "text"},
-        {"type": "text", "text": "esc <b> & \u2028 \u003c"},
-        {"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1, "note": "<&>\u2028"}}
+        {"type": "text", "text": "a <b> & c\u2028d </e>"},
+        {"type": "text", "text": "esc <b> & \u2028 <"},
+        {"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"note": "<&>\u2028", "ref": 1}}
       ]
     },
     {

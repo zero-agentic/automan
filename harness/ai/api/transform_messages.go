@@ -8,70 +8,112 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// A conversation may change models between requests. Every turn of the
-// model's keeps its blocks (AssistantMessage.Content), which any API takes
-// in part, and the API's own form of it (Raw), which only some requests may
-// send back. A request sends a turn as it came when the turn is the
-// request's API's and its model wrote it, or another model of Anthropic's
-// own service did: that API itself leaves out the thinking a model cannot
-// read, and a turn stripped of it would lose that reasoning for good. Any
-// other turn goes as its text and calls, without its reasoning, and with
-// call ids every API takes.
-
-// replays reports whether m, a turn of the model's, goes back as it came
-// (Raw) in a request of r over api.
-func replays(m ai.AssistantMessage, r request, api ai.API) bool {
-	if len(m.Raw) == 0 || m.API != api {
+// sameModel reports whether the model of a request over api wrote a, a turn
+// of the model's: then its thinking and signatures go back with it. On
+// Anthropic's own service any Claude model reads another's.
+func sameModel(a ai.AssistantMessage, m ai.Model, api ai.API) bool {
+	if a.API != api || a.Provider != m.Provider {
 		return false
 	}
-	return m.Provider == r.Model.Provider && (m.Model == r.Model.ID || api == ai.APIAnthropicMessages && m.Provider == "anthropic")
-}
-
-// foreign reports whether another model than r's wrote m, a turn of the
-// model's.
-func foreign(m ai.AssistantMessage, r request) bool {
-	return m.Provider != r.Model.Provider || m.Model != r.Model.ID
+	return a.Model == m.ID || api == ai.APIAnthropicMessages && a.Provider == "anthropic"
 }
 
 // callIDPattern is what a call's id may be on every API: Anthropic's
 // pattern, within Chat Completions' length.
 var callIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,40}$`)
 
-// callIDs are the ids a request of r over api gives the calls of the turns
-// it does not send as they came, where an id is not one every API takes:
-// the old id to the new, which the results of those calls take too.
-func callIDs(r request, api ai.API) map[string]string {
-	var out map[string]string
-	for _, msg := range r.Messages {
-		m, ok := msg.(ai.AssistantMessage)
-		if !ok || replays(m, r, api) || !foreign(m, r) {
-			continue
-		}
-		for _, c := range m.ToolCalls() {
-			if callIDPattern.MatchString(c.ID) {
+// normalizeToolCallID is an id every API takes: id itself, or a hash of it.
+func normalizeToolCallID(id string) string {
+	if callIDPattern.MatchString(id) {
+		return id
+	}
+	sum := sha256.Sum256([]byte(id))
+	return "call_" + hex.EncodeToString(sum[:12])
+}
+
+// transformMessages are msgs as a request to m over api sends them. A turn
+// another model wrote loses its thinking, its signatures and its opaque
+// blocks, and its calls get ids every API takes, which their results
+// follow; one left with neither text nor calls goes. Turns that failed or
+// were cut off go. A call with no result gets one that says so.
+func transformMessages(msgs []ai.Message, m ai.Model, api ai.API) []ai.Message {
+	ids := map[string]string{}
+	transformed := make([]ai.Message, 0, len(msgs))
+	for _, msg := range msgs {
+		switch msg := msg.(type) {
+		case ai.ToolResultMessage:
+			if id, ok := ids[msg.ToolCallID]; ok {
+				msg.ToolCallID = id
+			}
+			transformed = append(transformed, msg)
+		case ai.AssistantMessage:
+			if msg.StopReason == ai.StopReasonError || msg.StopReason == ai.StopReasonAborted {
 				continue
 			}
-			if out == nil {
-				out = map[string]string{}
+			same := sameModel(msg, m, api)
+			content := make([]ai.Content, 0, len(msg.Content))
+			for _, b := range msg.Content {
+				switch b := b.(type) {
+				case ai.ThinkingContent:
+					if !same || b.ThinkingSignature == "" && !b.Redacted && b.Thinking == "" {
+						continue
+					}
+					content = append(content, b)
+				case ai.TextContent:
+					if !same {
+						b.TextSignature = ""
+					}
+					content = append(content, b)
+				case ai.ToolCall:
+					if !same {
+						b.ThoughtSignature = ""
+						if id := normalizeToolCallID(b.ID); id != b.ID {
+							ids[b.ID] = id
+							b.ID = id
+						}
+					}
+					content = append(content, b)
+				case ai.OpaqueContent:
+					if same {
+						content = append(content, b)
+					}
+				}
 			}
-			sum := sha256.Sum256([]byte(c.ID))
-			out[c.ID] = "call_" + hex.EncodeToString(sum[:12])
+			msg.Content = content
+			if !same && msg.Text() == "" && len(msg.ToolCalls()) == 0 {
+				continue
+			}
+			transformed = append(transformed, msg)
+		default:
+			transformed = append(transformed, msg)
 		}
 	}
-	return out
-}
 
-// renamed is id as the request gives it.
-func renamed(ids map[string]string, id string) string {
-	if n, ok := ids[id]; ok {
-		return n
+	var out []ai.Message
+	var pending []ai.ToolCall
+	answered := map[string]bool{}
+	closePending := func() {
+		for _, c := range pending {
+			if !answered[c.ID] {
+				out = append(out, ai.ToolResult(c.ID, c.Name, "No result provided", true))
+			}
+		}
+		pending, answered = nil, map[string]bool{}
 	}
-	return id
-}
-
-// skipped reports whether a request of r over api leaves m, a turn of the
-// model's, out: another model's turn with neither text nor calls, which an
-// API may refuse as empty and which says nothing.
-func skipped(m ai.AssistantMessage, r request, api ai.API) bool {
-	return m.Text() == "" && len(m.ToolCalls()) == 0 && foreign(m, r) && !replays(m, r, api)
+	for _, msg := range transformed {
+		switch msg := msg.(type) {
+		case ai.AssistantMessage:
+			closePending()
+			if calls := msg.ToolCalls(); len(calls) > 0 {
+				pending = calls
+			}
+		case ai.ToolResultMessage:
+			answered[msg.ToolCallID] = true
+		case ai.UserMessage:
+			closePending()
+		}
+		out = append(out, msg)
+	}
+	closePending()
+	return out
 }

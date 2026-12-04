@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -211,9 +213,11 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 				typed++
 			}
 		}
-		// The turns that held it have no raw blocks, the others keep theirs.
-		if m.Kind == "assistant" && len(am.Raw) == 0 {
-			typed += 100
+		// A turn that held it keeps no reasoning: its signatures were for
+		// the turn as it was.
+		if m.Kind == "assistant" && slices.ContainsFunc(am.Content, func(c ai.Content) bool { _, ok := c.(ai.ThinkingContent); return ok }) &&
+			strings.Contains(fmt.Sprint(am.ToolCalls()), gateway.SecretMask) {
+			t.Errorf("a masked turn keeps its reasoning: %+v", am.Content)
 		}
 	}
 	if typed < 2 {
@@ -538,4 +542,44 @@ func contentOf(calls []ai.ToolCall) []ai.Content {
 		out = append(out, c)
 	}
 	return out
+}
+
+// The file keeps a turn's reasoning and signatures only as the model wrote
+// them: a block of reasoning that holds a secret is left out, signature and
+// all, and a turn with anything masked keeps no reasoning or signatures.
+func TestRedactorMasksPerBlock(t *testing.T) {
+	const word = "hunter22"
+	rd := newRedactor()
+	rd.addSecret(secret.NewValue("Password", word))
+	signed := ai.ThinkingContent{Thinking: "Type it.", ThinkingSignature: "sig"}
+	text := ai.TextContent{Text: "Typing.", TextSignature: `{"v":1,"id":"msg_1"}`}
+	tap := ai.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3.0}, ThoughtSignature: `{"g":1}`}
+	typed := ai.ToolCall{ID: "c2", Name: "phone_type", Arguments: map[string]any{"ref": 7.0, "text": "a new one"}}
+	keep := func(blocks ...ai.Content) ai.Contents {
+		return rd.Entry(session.MessageEntry(agent.Message{ID: "a", Kind: agent.KindAssistant,
+			Message: ai.AssistantMessage{Content: blocks}}), agent.Message{Kind: agent.KindAssistant,
+			Message: ai.AssistantMessage{Content: blocks}}, nil).Content
+	}
+	if got := keep(signed, text, tap); !reflect.DeepEqual(got, ai.Contents{signed, text, tap}) {
+		t.Errorf("a turn with no secret: %#v", got)
+	}
+	bare := ai.Contents{ai.TextContent{Text: "Typing."}, ai.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3.0}}}
+	for name, blocks := range map[string][]ai.Content{
+		"secret in the reasoning": {ai.ThinkingContent{Thinking: "It is " + word, ThinkingSignature: "sig"}, signed, text, tap},
+		"secret in a signature":   {ai.ThinkingContent{Thinking: "Look.", ThinkingSignature: `{"summary":"` + word + `"}`}, signed, text, tap},
+		"secret in the text":      {signed, ai.TextContent{Text: "Typing " + word, TextSignature: text.TextSignature}, tap},
+	} {
+		got := keep(blocks...)
+		want := bare
+		if name == "secret in the text" {
+			want = ai.Contents{ai.TextContent{Text: "Typing " + secret.Mask("Password")}, bare[1]}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s:\n%#v\nwant\n%#v", name, got, want)
+		}
+	}
+	got := keep(signed, text, typed)
+	if len(got) != 2 || got[0] != (ai.TextContent{Text: "Typing."}) || got[1].(ai.ToolCall).Arguments["text"] != gateway.SecretMask {
+		t.Errorf("a typed secret: %#v", got)
+	}
 }

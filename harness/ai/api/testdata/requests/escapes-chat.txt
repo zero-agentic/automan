@@ -70,7 +70,7 @@ Content-Type: application/json
         {
           "id": "call_1",
           "type": "function",
-          "function": {"name": "phone_tap", "arguments": "{\"ref\":1,\"note\":\"<&>\\u2028\"}"},
+          "function": {"name": "phone_tap", "arguments": "{\"note\":\"<&>\\u2028\",\"ref\":1}"},
           "extra_content": {"google": {"note": "\u003c\u0026\u003e"}}
         }
       ],

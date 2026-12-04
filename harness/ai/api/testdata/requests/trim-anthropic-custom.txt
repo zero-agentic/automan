@@ -105,7 +105,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -179,7 +179,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -199,7 +199,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -273,7 +273,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -293,7 +293,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -313,7 +313,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -387,7 +387,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -407,7 +407,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -427,7 +427,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -447,7 +447,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",
@@ -521,7 +521,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -541,7 +541,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -561,7 +561,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -581,7 +581,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",
@@ -601,7 +601,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -675,7 +675,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -689,7 +689,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -709,7 +709,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -729,7 +729,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",
@@ -749,7 +749,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -769,7 +769,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}]
     },
     {
       "role": "user",
@@ -843,7 +843,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -857,7 +857,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -871,7 +871,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -891,7 +891,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",
@@ -911,7 +911,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -931,7 +931,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}]
     },
     {
       "role": "user",
@@ -951,7 +951,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_7", "input": {"ref": 7}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_7", "name": "phone_tap", "input": {"ref": 7}}]
     },
     {
       "role": "user",
@@ -1025,7 +1025,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_1", "input": {"ref": 1}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -1039,7 +1039,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_2", "input": {"ref": 2}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -1053,7 +1053,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_3", "input": {"ref": 3}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
     },
     {
       "role": "user",
@@ -1067,7 +1067,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_4", "input": {"ref": 4}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
     },
     {
       "role": "user",
@@ -1087,7 +1087,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_5", "input": {"ref": 5}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_5", "name": "phone_tap", "input": {"ref": 5}}]
     },
     {
       "role": "user",
@@ -1107,7 +1107,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_6", "input": {"ref": 6}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_6", "name": "phone_tap", "input": {"ref": 6}}]
     },
     {
       "role": "user",
@@ -1127,7 +1127,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_7", "input": {"ref": 7}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_7", "name": "phone_tap", "input": {"ref": 7}}]
     },
     {
       "role": "user",
@@ -1147,7 +1147,7 @@ X-Api-Key: <KEY 1>
     },
     {
       "role": "assistant",
-      "content": [{"id": "call_8", "input": {"ref": 8}, "name": "phone_tap", "type": "tool_use"}]
+      "content": [{"type": "tool_use", "id": "call_8", "name": "phone_tap", "input": {"ref": 8}}]
     },
     {
       "role": "user",

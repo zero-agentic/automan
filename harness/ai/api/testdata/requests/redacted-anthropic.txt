@@ -121,14 +121,14 @@ Content-Type: application/json
       "content": [
         {
           "type": "thinking",
-          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & \u003c",
+          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & <",
           "signature": "EqQBCkYIBxgCKkA+/="
         },
         {
           "type": "redacted_thinking",
           "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpP"
         },
-        {"text": "Je regarde.", "type": "text"},
+        {"type": "text", "text": "Je regarde."},
         {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
       ]
     },
@@ -217,14 +217,14 @@ Content-Type: application/json
       "content": [
         {
           "type": "thinking",
-          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & \u003c",
+          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & <",
           "signature": "EqQBCkYIBxgCKkA+/="
         },
         {
           "type": "redacted_thinking",
           "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpP"
         },
-        {"text": "Je regarde.", "type": "text"},
+        {"type": "text", "text": "Je regarde."},
         {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
       ]
     },

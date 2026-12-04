@@ -37,9 +37,12 @@ type oaMessage struct {
 	Content    any          `json:"content"` // a string, []oaPart or nil
 	ToolCalls  []oaToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string       `json:"tool_call_id,omitempty"`
-	// ReasoningContent goes back as it came, as the services whose
-	// thinking models write it (DeepSeek, Kimi) ask.
+	// ReasoningContent, Reasoning and ReasoningText are the model's
+	// reasoning, in the field it came in, as the services whose thinking
+	// models write it (DeepSeek, Kimi, OpenRouter) want it back.
 	ReasoningContent *string `json:"reasoning_content,omitempty"`
+	Reasoning        *string `json:"reasoning,omitempty"`
+	ReasoningText    *string `json:"reasoning_text,omitempty"`
 }
 
 type oaPart struct {
@@ -153,13 +156,6 @@ func sendChat(ctx context.Context, r request) (ai.Answer, error) {
 	if len(ch.Message.Content) > 0 {
 		json.Unmarshal(ch.Message.Content, &content) // a string; anything else is left out
 	}
-	m := oaMessage{Role: "assistant", ToolCalls: ch.Message.ToolCalls}
-	if ch.Message.ReasoningContent != "" {
-		m.ReasoningContent = &ch.Message.ReasoningContent
-	}
-	if content != "" {
-		m.Content = content
-	}
 	// The reasoning, with the name of the field it came in.
 	for _, f := range []struct{ name, text string }{
 		{"reasoning_content", ch.Message.ReasoningContent},
@@ -174,11 +170,7 @@ func sendChat(ctx context.Context, r request) (ai.Answer, error) {
 	if content != "" {
 		out.Content = append(out.Content, ai.TextContent{Text: content})
 	}
-	for i := range m.ToolCalls {
-		if m.ToolCalls[i].Type == "" {
-			m.ToolCalls[i].Type = "function"
-		}
-		tc := m.ToolCalls[i]
+	for _, tc := range ch.Message.ToolCalls {
 		call := ai.ToolCall{ID: tc.ID, Name: tc.Function.Name, ThoughtSignature: string(tc.ExtraContent)}
 		args := strings.TrimSpace(tc.Function.Arguments)
 		if args == "" {
@@ -189,11 +181,6 @@ func sendChat(ctx context.Context, r request) (ai.Answer, error) {
 		}
 		out.Content = append(out.Content, call)
 	}
-	raw, err := ai.Marshal(m)
-	if err != nil {
-		return failed(noImages, err)
-	}
-	out.Raw = raw
 	return ai.Answer{Message: out, NoImages: noImages}, nil
 }
 
@@ -257,25 +244,23 @@ func openAIHeader(key, session, base string) http.Header {
 // pictures says whether the request sends any of this send's.
 func chatMessages(r request) (out []any, pictures bool) {
 	out = []any{oaMessage{Role: "system", Content: r.SystemPrompt}}
-	last := lastAssistant(r.Messages)
-	ids := callIDs(r, ai.APIOpenAICompletions)
-	for _, u := range ai.WireUnits(r.Messages) {
+	msgs := transformMessages(r.Messages, r.Model, ai.APIOpenAICompletions)
+	last := lastAssistant(msgs)
+	for _, u := range ai.WireUnits(msgs) {
 		switch u.Role {
 		case ai.RoleAssistant:
-			if m := r.Messages[u.I].(ai.AssistantMessage); !skipped(m, r, ai.APIOpenAICompletions) {
-				out = append(out, chatAssistant(m, replays(m, r, ai.APIOpenAICompletions), ids, r.Model))
-			}
+			out = append(out, chatAssistant(msgs[u.I].(ai.AssistantMessage), r.Model))
 		case ai.RoleTool:
-			m := r.Messages[u.I].(ai.ToolResultMessage)
+			m := msgs[u.I].(ai.ToolResultMessage)
 			content := m.Text()
 			if m.Cleared {
 				content = ai.ClearedText
 			} else if m.IsError && !strings.HasPrefix(content, "error") {
 				content = "error: " + content
 			}
-			out = append(out, oaMessage{Role: "tool", ToolCallID: renamed(ids, m.ToolCallID), Content: content})
+			out = append(out, oaMessage{Role: "tool", ToolCallID: m.ToolCallID, Content: content})
 		default:
-			w, ok := ai.WireUserOf(r.Messages, u, r.NoImages)
+			w, ok := ai.WireUserOf(msgs, u, r.NoImages)
 			if !ok {
 				continue
 			}
@@ -299,27 +284,46 @@ func chatMessages(r request) (out []any, pictures bool) {
 	return out, pictures
 }
 
-// chatAssistant is the model's turn as a request to model sends it back:
-// its message as it came (raw), or built from its text and calls, with the
-// call ids of ids.
-func chatAssistant(m ai.AssistantMessage, raw bool, ids map[string]string, model ai.Model) any {
-	if raw {
-		return m.Raw
-	}
+// chatAssistant is the model's turn, transformed for a request to model:
+// its text, its reasoning in the field it came in, and its calls.
+func chatAssistant(m ai.AssistantMessage, model ai.Model) oaMessage {
 	am := oaMessage{Role: "assistant"}
 	if text := m.Text(); text != "" {
 		am.Content = text
 	}
-	for _, c := range m.ToolCalls() {
-		args, _ := ai.Marshal(c.Arguments)
-		if c.Arguments == nil {
-			args = []byte("{}")
+	var field string
+	var thinking []string
+	for _, b := range m.Content {
+		switch b := b.(type) {
+		case ai.ThinkingContent:
+			if strings.TrimSpace(b.Thinking) == "" {
+				continue
+			}
+			if field == "" && len(thinking) == 0 {
+				field = b.ThinkingSignature
+			}
+			thinking = append(thinking, b.Thinking)
+		case ai.ToolCall:
+			tc := oaToolCall{ID: b.ID, Type: "function"}
+			tc.Function.Name, tc.Function.Arguments = b.Name, callArguments(b)
+			if b.ThoughtSignature != "" {
+				tc.ExtraContent = json.RawMessage(b.ThoughtSignature)
+			}
+			am.ToolCalls = append(am.ToolCalls, tc)
 		}
-		tc := oaToolCall{ID: renamed(ids, c.ID), Type: "function"}
-		tc.Function.Name, tc.Function.Arguments = c.Name, string(args)
-		am.ToolCalls = append(am.ToolCalls, tc)
 	}
-	if model.Reasoning && requiresReasoningContent(model) {
+	reasoning := strings.Join(thinking, "\n")
+	if len(thinking) > 0 {
+		switch field {
+		case "reasoning_content":
+			am.ReasoningContent = &reasoning
+		case "reasoning":
+			am.Reasoning = &reasoning
+		case "reasoning_text":
+			am.ReasoningText = &reasoning
+		}
+	}
+	if am.ReasoningContent == nil && model.Reasoning && requiresReasoningContent(model) {
 		am.ReasoningContent = new(string)
 	}
 	return am

@@ -119,9 +119,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
-        {"text": "Starting.", "type": "text"},
-        {"id": "toolu_01", "input": {}, "name": "phone_observe", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
       ]
     },
     {

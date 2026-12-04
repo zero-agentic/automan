@@ -67,17 +67,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -147,17 +147,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -173,11 +173,11 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"}
   ],
@@ -236,17 +236,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -262,19 +262,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -341,17 +341,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -367,19 +367,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -392,18 +392,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -470,17 +470,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -496,19 +496,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -521,18 +521,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -544,11 +544,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_5", "output": "settled\nVersion 12"},
     {"role": "user", "content": "Steer: use the dark theme."}
@@ -608,17 +608,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -634,19 +634,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -659,18 +659,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -682,21 +682,21 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_5", "output": "settled\nVersion 12"},
     {"role": "user", "content": "Steer: use the dark theme."},
     {"encrypted_content": "enc-Dark.", "id": "rs_Dark.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_6", "output": "settled"},
     {
@@ -763,17 +763,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -789,19 +789,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -814,18 +814,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -837,21 +837,21 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_5", "output": "settled\nVersion 12"},
     {"role": "user", "content": "Steer: use the dark theme."},
     {"encrypted_content": "enc-Dark.", "id": "rs_Dark.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_6", "output": "settled"},
     {
@@ -863,11 +863,11 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_7", "output": "settled"}
   ],
@@ -926,17 +926,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -952,19 +952,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -977,18 +977,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -1000,21 +1000,21 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_5", "output": "settled\nVersion 12"},
     {"role": "user", "content": "Steer: use the dark theme."},
     {"encrypted_content": "enc-Dark.", "id": "rs_Dark.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_6", "output": "settled"},
     {
@@ -1026,18 +1026,18 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_7", "output": "settled"},
     {
-      "content": [{"annotations": [], "text": "I am done reading.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "I am done reading.", "annotations": []}],
+      "status": "completed"
     },
     {"role": "user", "content": "Go on or finish."}
   ],
@@ -1096,17 +1096,17 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
     {
-      "content": [{"annotations": [], "text": "Starting.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "Starting.", "annotations": []}],
+      "status": "completed"
     },
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
       "type": "function_call_output",
@@ -1122,19 +1122,19 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":2}",
+      "type": "function_call",
       "call_id": "call_2",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_2", "output": "settled\n[1] About"},
     {
-      "arguments": "{\"ref\":3}",
+      "type": "function_call",
       "call_id": "call_3",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
     {"type": "function_call_output", "call_id": "call_3b", "output": "error: stale: look again"},
@@ -1147,18 +1147,18 @@ Content-Type: application/json
     },
     {"encrypted_content": "enc-Two.", "id": "rs_Two.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{}",
+      "type": "function_call",
       "call_id": "call_4",
       "name": "phone_observe",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{}",
+      "status": "completed"
     },
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_4b",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_4", "output": "ok"},
     {"type": "function_call_output", "call_id": "call_4b", "output": "error: not_found\nNo such ref."},
@@ -1170,21 +1170,21 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":5}",
+      "type": "function_call",
       "call_id": "call_5",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_5", "output": "settled\nVersion 12"},
     {"role": "user", "content": "Steer: use the dark theme."},
     {"encrypted_content": "enc-Dark.", "id": "rs_Dark.", "summary": [], "type": "reasoning"},
     {
-      "arguments": "{\"ref\":6}",
+      "type": "function_call",
       "call_id": "call_6",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_6", "output": "settled"},
     {
@@ -1196,26 +1196,26 @@ Content-Type: application/json
       ]
     },
     {
-      "arguments": "{\"ref\":7}",
+      "type": "function_call",
       "call_id": "call_7",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_7", "output": "settled"},
     {
-      "content": [{"annotations": [], "text": "I am done reading.", "type": "output_text"}],
+      "type": "message",
       "role": "assistant",
-      "status": "completed",
-      "type": "message"
+      "content": [{"type": "output_text", "text": "I am done reading.", "annotations": []}],
+      "status": "completed"
     },
     {"role": "user", "content": "Go on or finish."},
     {
-      "arguments": "{\"ref\":9}",
+      "type": "function_call",
       "call_id": "call_9",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":9}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_9", "output": "settled\nVersion 12"},
     {

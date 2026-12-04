@@ -61,9 +61,9 @@ Content-Type: application/json
     {
       "role": "assistant",
       "content": [
-        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
-        {"text": "Opening.", "type": "text"},
-        {"id": "toolu_01", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+        {"type": "thinking", "thinking": "Open it.", "signature": "sig-Open it."},
+        {"type": "text", "text": "Opening."},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_launch", "input": {"app": "Calculator"}}
       ]
     },
     {

@@ -72,21 +72,18 @@ Content-Type: application/json
       "encrypted_content": "gAAAA+/enc1=="
     },
     {
-      "content": [
-        {"type": "output_text", "text": "Opening ", "annotations": [], "logprobs": []},
-        {"type": "output_text", "text": "Settings.", "annotations": []}
-      ],
-      "phase": "commentary",
+      "type": "message",
       "role": "assistant",
+      "content": [{"type": "output_text", "text": "Opening Settings.", "annotations": []}],
       "status": "completed",
-      "type": "message"
+      "phase": "commentary"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -157,21 +154,18 @@ Content-Type: application/json
       "encrypted_content": "gAAAA+/enc1=="
     },
     {
-      "content": [
-        {"type": "output_text", "text": "Opening ", "annotations": [], "logprobs": []},
-        {"type": "output_text", "text": "Settings.", "annotations": []}
-      ],
-      "phase": "commentary",
+      "type": "message",
       "role": "assistant",
+      "content": [{"type": "output_text", "text": "Opening Settings.", "annotations": []}],
       "status": "completed",
-      "type": "message"
+      "phase": "commentary"
     },
     {
-      "arguments": "{\"ref\":1}",
+      "type": "function_call",
       "call_id": "call_1",
       "name": "phone_tap",
-      "status": "completed",
-      "type": "function_call"
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
     {
@@ -183,11 +177,11 @@ Content-Type: application/json
     },
     {"type": "reasoning", "id": "rs_3", "summary": [], "encrypted_content": "gAAAA+/enc2=="},
     {
-      "content": [{"type": "output_text", "text": "Version 12.", "annotations": []}],
-      "phase": "final_answer",
+      "type": "message",
       "role": "assistant",
+      "content": [{"type": "output_text", "text": "Version 12.", "annotations": []}],
       "status": "completed",
-      "type": "message"
+      "phase": "final_answer"
     },
     {"role": "user", "content": "Thanks."}
   ],

@@ -64,7 +64,7 @@ func (m *model) sent() []sent {
 // say is a turn of text, which used 10 tokens.
 func say(text string) turn {
 	return func(context.Context) (ai.AssistantMessage, error) {
-		return ai.AssistantMessage{Raw: json.RawMessage(`{}`), Content: ai.Contents{ai.TextContent{Text: text}}, StopReason: ai.StopReasonStop,
+		return ai.AssistantMessage{Content: ai.Contents{ai.TextContent{Text: text}}, StopReason: ai.StopReasonStop,
 			Usage: ai.Usage{Input: 10}}, nil
 	}
 }
@@ -72,7 +72,7 @@ func say(text string) turn {
 // call is a turn that calls a tool.
 func call(id, name string) turn {
 	return func(context.Context) (ai.AssistantMessage, error) {
-		return ai.AssistantMessage{Raw: json.RawMessage(`{}`), Content: ai.Contents{ai.ToolCall{ID: id, Name: name, Arguments: map[string]any{}}},
+		return ai.AssistantMessage{Content: ai.Contents{ai.ToolCall{ID: id, Name: name, Arguments: map[string]any{}}},
 			StopReason: ai.StopReasonToolUse, Usage: ai.Usage{Input: 10}}, nil
 	}
 }

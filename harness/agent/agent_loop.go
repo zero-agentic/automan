@@ -95,11 +95,13 @@ func (r *run) loop(first []Message) End {
 		if reason := r.limit(); reason != "" {
 			return End{Reason: reason}
 		}
-		t, err := r.send(first)
+		t, joined, err := r.send(first)
 		first = nil
 		if end := r.sendEnd(t, err); end != nil {
 			// The turn's calls, if it made any, still need an answer.
-			r.answerRest(t.ToolCalls())
+			if joined {
+				r.answerRest(t.ToolCalls())
+			}
 			return *end
 		}
 		if calls := t.ToolCalls(); len(calls) > 0 {
@@ -175,7 +177,7 @@ func (r *run) addTail(ms []Message, kind Kind) {
 
 // send composes the next request, makes it and puts the model's turn in
 // the conversation (steps 2 to 6 of Run).
-func (r *run) send(first []Message) (ai.AssistantMessage, error) {
+func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	a := r.a
 	a.mu.Lock()
 	var parts, added []Message
@@ -246,7 +248,7 @@ func (r *run) send(first []Message) (ai.AssistantMessage, error) {
 		a.replace(e.replace)
 	}
 	var turn Message
-	hasTurn := e.msg.Raw != nil
+	hasTurn := joins(e)
 	if hasTurn {
 		turn = a.record(Message{Kind: KindAssistant, Message: e.msg})
 	}
@@ -269,7 +271,7 @@ func (r *run) send(first []Message) (ai.AssistantMessage, error) {
 	if e.err == nil || used {
 		a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: model})
 	}
-	return e.msg, e.err
+	return e.msg, hasTurn, e.err
 }
 
 // outcome is what the last event of an answer says.
@@ -278,6 +280,12 @@ type outcome struct {
 	err      error
 	noImages bool
 	replace  []ai.Message
+}
+
+// joins reports whether the model's answer joins the conversation: an
+// answer that came, unless the model declined without a word.
+func joins(e outcome) bool {
+	return e.err == nil && (len(e.msg.Content) > 0 || e.msg.StopReason != ai.StopReasonRefused)
 }
 
 // stream makes the request and reads its answer from its last event.
