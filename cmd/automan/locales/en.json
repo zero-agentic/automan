@@ -15520,6 +15520,10 @@
       }
     }
   },
+  "composerErrTooLong": "the task is too long for it to read, even to summarize",
+  "@composerErrTooLong": {
+    "description": "The detail of composerErrModel: the chosen model's context window is too small for the conversation so far, even for a request that summarizes it."
+  },
   "composerSchedule": "Schedule",
   "@composerSchedule": {
     "description": "The box under the thread: the name of its send button when a schedule is set; the button saves the task as a scheduled one."

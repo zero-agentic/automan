@@ -412,6 +412,55 @@ func TestSetThinking(t *testing.T) {
 	}
 }
 
+// The context is the last answer's, as its usage tells it. A model whose window it outgrew takes over only when
+// it could read the conversation to summarize it; a window not known
+// always does.
+func TestContext(t *testing.T) {
+	big := func(context.Context) (ai.AssistantMessage, error) {
+		return ai.AssistantMessage{Content: ai.Contents{ai.ToolCall{ID: "c1", Name: "note", Arguments: map[string]any{}}},
+			StopReason: ai.StopReasonToolUse, Usage: ai.Usage{Input: 25_000, CacheRead: 5_000}}, nil
+	}
+	release := make(chan struct{})
+	m := newModel(big, after(release, say("done")))
+	o := options(t, m)
+	req := request()
+	req.Config.Model.ContextWindow = 200_000
+	s := New(t.Context(), o, req, (&fake{}).hooks(), app{})
+	if st := s.Status(); st.Context != (Context{Window: 200_000, Estimated: true}) {
+		t.Fatalf("before a request: %+v", st.Context)
+	}
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return len(m.sent()) == 2 })
+	if st := s.Status(); st.Context != (Context{Tokens: 30_000, Window: 200_000}) {
+		t.Fatalf("after an answer: %+v", st.Context)
+	}
+	small := func(window int) ai.Model { return ai.Model{Provider: "test", ID: "small", ContextWindow: window} }
+	if err := s.SetModel(small(16_500)); !errors.Is(err, ErrTooLong) {
+		t.Fatalf("a model that cannot read the summary's request: %v", err)
+	}
+	if err := s.SetModel(small(40_000)); err != nil {
+		t.Fatalf("a model that can summarize the conversation: %v", err)
+	}
+	close(release)
+	if st := ended(t, s); st.Context != (Context{Tokens: 10, Window: 40_000}) {
+		t.Fatalf("ended: %+v", st.Context)
+	}
+	r, err := Restore(t.Context(), o, s.Path(), func(session.Outline, *Status[app]) (Hooks[app], error) { return (&fake{}).hooks(), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The file names the model; its window is what Options.Resolve says,
+	// here nothing.
+	if c := r.Status().Context; c != (Context{Tokens: 10}) {
+		t.Fatalf("restored: %+v", c)
+	}
+	if err := r.SetModel(small(0)); err != nil {
+		t.Fatalf("a window not known: %v", err)
+	}
+}
+
 func TestRestore(t *testing.T) {
 	m := newModel(call("c1", "note"), call("c2", "finish"), call("c3", "finish"))
 	o := options(t, m)

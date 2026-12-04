@@ -70,6 +70,7 @@ var errorTable = []errEntry{
 	sentinel(secret.ErrCancelled, placeStart, silent),
 	sentinel(context.Canceled, placeStart, silent),
 	sentinel(operator.ErrNoModel, placeStart, silent),
+	sentinel(operator.ErrTooLong, placeStart, label(locales.ComposerErrTooLong)),
 
 	// datasets
 	sentinel(dataset.ErrNotFound, placeData, label(locales.DatasetsErrNotFound)),

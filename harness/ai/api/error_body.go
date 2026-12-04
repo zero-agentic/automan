@@ -41,6 +41,9 @@ func kindOf(status int, message string) ai.ErrorKind {
 		return ai.ErrAuth
 	case status == http.StatusPaymentRequired:
 		return ai.ErrCredit
+	case status == http.StatusRequestEntityTooLarge ||
+		status >= 400 && status < 500 && status != http.StatusTooManyRequests && ai.OverflowMessage(message):
+		return ai.ErrOverflow
 	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && pointsAtResponses(m):
 		// "Function tools with reasoning effort are not supported for …
 		// in /v1/chat/completions. To use function tools, use

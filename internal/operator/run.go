@@ -107,7 +107,7 @@ func configOf(c runtime.Config, a taskState) Config {
 // statusOf is a conversation's status as Status shows it.
 func statusOf(st runtime.Status[taskState]) Status {
 	a := st.App
-	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Started: st.Started, Ended: st.Ended,
+	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Context: st.Context, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
 		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen,

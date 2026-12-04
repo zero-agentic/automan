@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/compaction"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -174,7 +175,7 @@ type base struct {
 func New[A any](ctx context.Context, o Options, r Request, h Hooks[A], app A) *AgentSession[A] {
 	now := time.Now()
 	s := newSession(ctx, o, r, h)
-	s.st = Status[A]{ID: r.ID, Task: r.Task, By: r.By, Config: r.Config, Priced: s.resolve(r.Config.Model).Cost != nil,
+	s.st = Status[A]{ID: r.ID, Task: r.Task, By: r.By, Config: r.Config, Priced: s.resolve(r.Config.Model).Cost != nil, Context: Context{Estimated: true},
 		Started: now, Resumed: now, Stretches: []Stretch{{Started: now, By: r.By, Opening: r.Task}}, App: app}
 	return s
 }
@@ -232,9 +233,11 @@ func (s *AgentSession[A]) statusLocked() Status[A] {
 	// Appends to the session's lists never show in a copy.
 	st.Stretches = st.Stretches[:len(st.Stretches):len(st.Stretches)]
 	st.Switches = st.Switches[:len(st.Switches):len(st.Switches)]
+	m := s.resolve(st.Config.Model)
 	if st.Config.Thinking != "" {
-		st.Thinking = ai.ClampThinkingLevel(s.resolve(st.Config.Model), st.Config.Thinking)
+		st.Thinking = ai.ClampThinkingLevel(m, st.Config.Thinking)
 	}
+	st.Context.Window = int64(m.ContextWindow)
 	return st
 }
 
@@ -500,6 +503,9 @@ func (s *AgentSession[A]) on(e agent.Event) {
 		s.o.Usage.Add(now, e.Model, e.Message.Usage)
 		u := e.Message.Usage
 		s.Update(func(st *Status[A]) {
+			if cu, ok := compaction.ContextUsage(e.Message); ok {
+				st.Context.Tokens, st.Context.Estimated = compaction.ContextTokens(cu), false
+			}
 			st.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
 			if cost, ok := ai.CalculateCost(e.Model, now, u); ok {
 				st.Cost += cost

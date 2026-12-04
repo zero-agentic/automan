@@ -2589,6 +2589,7 @@
   "composerScreen": "当前屏幕",
   "composerRemove": "移除 {name}",
   "composerErrModel": "无法切换为 {model}：{detail}",
+  "composerErrTooLong": "任务太长，它读不下，也无法总结",
   "composerSchedule": "定时",
   "composerScheduleDone": "完成",
   "composerScheduled": "已定时",

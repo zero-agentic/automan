@@ -45,6 +45,22 @@ func TestCheckErrorKinds(t *testing.T) {
 			t.Errorf("%d %q: %+v, want %s", c.status, c.message, r, c.problem)
 		}
 	}
+	// A conversation too long for the model is no refusal of its tools,
+	// and a rate limit of tokens is none of a conversation too long.
+	for _, c := range []struct {
+		status  int
+		message string
+		kind    ai.ErrorKind
+	}{
+		{400, "This model's maximum context length is 131072 tokens; reduce the tools or the messages.", ai.ErrOverflow},
+		{413, "", ai.ErrOverflow},
+		{400, "Rate limit: too many tokens", ai.ErrRejected},
+		{429, "too many tokens per minute", ai.ErrRate},
+	} {
+		if k := kindOf(c.status, c.message); k != c.kind {
+			t.Errorf("%d %q: %s, want %s", c.status, c.message, k, c.kind)
+		}
+	}
 }
 
 // fakeOpenAI is an OpenAI-compatible API with Chat Completions and the

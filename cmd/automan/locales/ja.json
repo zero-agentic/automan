@@ -2589,6 +2589,7 @@
   "composerScreen": "現在の画面",
   "composerRemove": "{name} を削除",
   "composerErrModel": "{model} に切り替えられませんでした：{detail}",
+  "composerErrTooLong": "タスクが長すぎて、要約のためにも読み切れません",
   "composerSchedule": "スケジュール",
   "composerScheduleDone": "完了",
   "composerScheduled": "スケジュールしました",

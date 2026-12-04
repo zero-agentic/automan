@@ -16,7 +16,7 @@
 | `harness/session` | a conversation's file | `ai`, `agent` |
 | `harness/compaction` | summaries of what a conversation outgrew | `ai`, `agent` |
 | `harness/skills` | skills in the Agent Skills format, and the tool that reads them | `frontmatter`, `ai`, `go.yaml.in/yaml/v3` |
-| `harness/runtime` | one conversation, and the usage log | `ai`, `agent`, `session` |
+| `harness/runtime` | one conversation, and the usage log | `ai`, `agent`, `session`, `compaction` |
 
 Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness/imports_test.go` holds the table: each package's imports, its tests' imports (`golden`, and `ai/providers` for `agent` and `session`), and the third-party modules.
 

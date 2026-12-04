@@ -26,6 +26,9 @@ type Outline struct {
 	Pending []agent.Message
 	// Switches are the changes of the model (TypeModel), in order.
 	Switches []Switch
+	// Context is the context of the last answer's request, as its usage
+	// tells it; 0 when no answer told it.
+	Context int64
 }
 
 // Switch is a change of the conversation's model.
@@ -117,6 +120,9 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 				cur.Results++
 			case agent.KindAssistant:
 				if e.Usage != nil {
+					if e.Stop != ai.StopReasonError && e.Stop != ai.StopReasonAborted {
+						o.Context = e.Usage.Input + e.Usage.Output + e.Usage.CacheRead + e.Usage.CacheWrite
+					}
 					cur.Tokens = addTokens(cur.Tokens, e.Usage.LLM())
 					m := is.info.Model
 					if e.Model != nil {

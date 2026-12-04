@@ -27,7 +27,7 @@ func Restore[A any](ctx context.Context, o Options, path string, open func(ol se
 	cfg := Config{Model: ol.Model.LLM(), Thinking: ol.Thinking,
 		Limits: agent.Limits{Steps: h.Limits.Steps, Time: time.Duration(h.Limits.TimeMS) * time.Millisecond, Cost: h.Limits.Cost}}
 	st := Status[A]{ID: h.ID, Task: h.Words, By: h.By, Ref: h.Ref, Config: cfg, Priced: resolve(cfg.Model).Cost != nil,
-		Started: h.Created, Continues: len(ol.Stretches) - 1}
+		Started: h.Created, Continues: len(ol.Stretches) - 1, Context: Context{Tokens: ol.Context, Estimated: ol.Context == 0}}
 	for _, w := range ol.Switches {
 		st.Switches = append(st.Switches, Switch{At: w.At, Provider: w.Model.Provider, Model: w.Model.ID})
 	}

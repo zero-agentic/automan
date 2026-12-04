@@ -128,11 +128,13 @@ type Status struct {
 	// Thinking is the level the requests go at: Config.Thinking clamped to
 	// the model.
 	Thinking ai.ThinkingLevel
-	Started  time.Time
-	Ended    time.Time // zero while it runs
-	End      runtime.End
-	Summary  string
-	Steps    int
+	// Context is how much of the model's window the task fills.
+	Context runtime.Context
+	Started time.Time
+	Ended   time.Time // zero while it runs
+	End     runtime.End
+	Summary string
+	Steps   int
 	// Cost is in US dollars, each request priced with the model it went
 	// to; one whose prices are unknown adds nothing. Tokens counts every
 	// token sent and received.
@@ -287,10 +289,13 @@ var (
 	// ErrNoKey: SetModel's model needs an API key and its provider has
 	// none.
 	ErrNoKey = wrapped("harness: the model's provider has no API key", runtime.ErrNoKey)
+	// ErrTooLong: SetModel's model cannot read the conversation, not even
+	// to summarize it.
+	ErrTooLong = wrapped("harness: the task is too long for this model", runtime.ErrTooLong)
 )
 
 // ownErrors are the errors above that are the runtime's in Automan's words.
-var ownErrors = []error{ErrNoModel, ErrBusy, ErrClosed, ErrEmpty, ErrNotRunning, ErrRead, ErrNoMessage, ErrCannotContinue, ErrNoKey}
+var ownErrors = []error{ErrNoModel, ErrBusy, ErrClosed, ErrEmpty, ErrNotRunning, ErrRead, ErrNoMessage, ErrCannotContinue, ErrNoKey, ErrTooLong}
 
 // ownError is an error of the runtime's in Automan's words.
 type ownError struct {

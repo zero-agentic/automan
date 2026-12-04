@@ -174,6 +174,16 @@ func ShouldCompact(tokens, window int64, s Settings) bool {
 	return s.Enabled && window > 0 && tokens > window-s.ReserveTokens
 }
 
+// SummaryInputTokens is an estimate of the input of a request that
+// summarizes msgs whole: the system prompt, msgs as Compact serializes
+// them, and the longer of the instructions.
+func SummaryInputTokens(msgs []ai.Message, h Hooks) int64 {
+	pr := h.Prompts.or(DefaultPrompts)
+	chars := len(pr.System) + len(Serialize(msgs, h.Result)) + max(len(pr.Summary), len(pr.Update)+len("<previous-summary>\n\n</previous-summary>\n\n")) +
+		len("<conversation>\n\n</conversation>\n\n")
+	return int64(chars+3) / 4
+}
+
 // Cut is where a compaction cuts the wire.
 type Cut struct {
 	// FirstKept is the index of the first message kept.

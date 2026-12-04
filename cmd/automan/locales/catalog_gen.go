@@ -42221,6 +42221,22 @@ func (msgs Messages) ComposerErrModel(model string, detail string) string {
 	return Catalog.Format(msgs.locale, "composerErrModel", map[string]any{"model": model, "detail": detail})
 }
 
+// ComposerErrTooLong says "the task is too long for it to read, even to summarize"
+// in the language the app shows.
+//
+// The detail of composerErrModel: the chosen model's context window is too
+// small for the conversation so far, even for a request that summarizes it.
+func ComposerErrTooLong() string { return In(i18n.Locale()).ComposerErrTooLong() }
+
+// ComposerErrTooLong says "the task is too long for it to read, even to summarize"
+// in the language of msgs.
+//
+// The detail of composerErrModel: the chosen model's context window is too
+// small for the conversation so far, even for a request that summarizes it.
+func (msgs Messages) ComposerErrTooLong() string {
+	return Catalog.Format(msgs.locale, "composerErrTooLong", nil)
+}
+
 // ComposerSchedule says "Schedule"
 // in the language the app shows.
 //

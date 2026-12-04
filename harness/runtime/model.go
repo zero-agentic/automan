@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/compaction"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -14,7 +15,8 @@ import (
 // request to it, and an ended conversation goes on with it. The change is in
 // the file before the status shows it; while a stretch opens or closes the
 // file it waits. The limits stay. Choosing the model the conversation has
-// changes nothing.
+// changes nothing. ErrTooLong when the conversation outgrew the model's
+// window so far that the model could not even read it to summarize it.
 func (s *AgentSession[A]) SetModel(m ai.Model) error {
 	s.mu.Lock()
 	same := sameModel(s.st.Config.Model, m)
@@ -22,11 +24,43 @@ func (s *AgentSession[A]) SetModel(m ai.Model) error {
 	if same {
 		return nil
 	}
+	if err := s.fits(m); err != nil {
+		return err
+	}
 	key, err := s.keyFor(s.ctx, m)
 	if err != nil {
 		return err
 	}
 	return s.whenFree(func() error { return s.setModelLocked(m, key) })
+}
+
+// fits says whether the conversation can go on with m: its context leaves
+// m's reserve free, or a request that summarizes it whole does
+// (ErrTooLong when not). A window that is not known fits.
+func (s *AgentSession[A]) fits(m ai.Model) error {
+	window := int64(s.resolve(m).ContextWindow)
+	cs := compaction.DefaultSettings
+	s.mu.Lock()
+	tokens, a, path := s.st.Context.Tokens, s.agent, s.path
+	s.mu.Unlock()
+	if !compaction.ShouldCompact(tokens, window, cs) {
+		return nil
+	}
+	var wire []ai.Message
+	switch {
+	case a != nil:
+		wire = a.Snapshot().Wire
+	case path != "":
+		l, err := session.Load(path, s.o.Compose)
+		if err != nil {
+			return err
+		}
+		wire = l.Snapshot.Wire
+	}
+	if compaction.SummaryInputTokens(wire, compaction.Hooks{}) > window-cs.ReserveTokens {
+		return ErrTooLong
+	}
+	return nil
 }
 
 // SetThinking makes l the conversation's thinking level: the stretch that

@@ -39,6 +39,17 @@ const (
 	Interrupted End = "interrupted"
 )
 
+// Context is how much of its model's window a conversation fills.
+type Context struct {
+	// Tokens is the context of the last answer's request, as its usage
+	// tells it.
+	Tokens int64
+	// Window is the model's; 0 is unknown.
+	Window int64
+	// Estimated: no answer told the context yet, and Tokens is not known.
+	Estimated bool
+}
+
 // Status is a conversation: its first stretch and each continue, running
 // or ended. App is the app's own part, changed under the conversation's
 // lock (AgentSession.Update).
@@ -56,6 +67,8 @@ type Status[A any] struct {
 	// Thinking is the level the requests go at: Config.Thinking clamped to
 	// the model (ai.ClampThinkingLevel); empty when Config has none.
 	Thinking ai.ThinkingLevel
+	// Context is how much of the model's window the conversation fills.
+	Context Context
 	// Priced says the model's prices are known.
 	Priced  bool
 	Started time.Time
@@ -165,6 +178,9 @@ var (
 	ErrNoMessage      = errors.New("runtime: no such message")
 	ErrCannotContinue = errors.New("runtime: the conversation cannot be continued")
 	ErrBadLevel       = errors.New("runtime: no such thinking level")
+	// ErrTooLong: the conversation is too long for the model, which could
+	// not even read it to summarize it (SetModel).
+	ErrTooLong = errors.New("runtime: the conversation is too long for the model")
 	// ErrNoKey: the model's provider needs an API key and has none
 	// (Options.Key).
 	ErrNoKey = errors.New("runtime: the model's provider has no API key")
