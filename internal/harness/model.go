@@ -20,8 +20,8 @@ import (
 // SetModel makes m the model of a conversation the Runner holds, with the
 // API key of its provider, which it asks for now: ErrNoKey when the
 // provider needs one and has none. ErrNotLoaded for a conversation on disk
-// that the Runner does not hold (Open it first), ErrBusy for a moment while
-// a stretch starts or ends. m is normalized; choosing the model the
+// that the Runner does not hold (Open it first). While a stretch opens or
+// closes its transcript it waits. m is normalized; choosing the model the
 // conversation has changes nothing.
 func (r *Runner) SetModel(id string, m llm.Model) error {
 	m = m.Normalize()
@@ -48,9 +48,20 @@ func (r *Runner) SetModel(id string, m llm.Model) error {
 	if err != nil {
 		return err
 	}
-	ru.mu.Lock()
-	err = ru.setModelLocked(cfg, key)
-	ru.mu.Unlock()
+	for {
+		ru.mu.Lock()
+		err = ru.setModelLocked(cfg, key)
+		changed := ru.changed
+		ru.mu.Unlock()
+		if !errors.Is(err, ErrBusy) {
+			break
+		}
+		select {
+		case <-changed:
+		case <-r.ctx.Done():
+			return ErrClosed
+		}
+	}
 	if err == nil {
 		r.notify()
 	}
@@ -58,7 +69,8 @@ func (r *Runner) SetModel(id string, m llm.Model) error {
 }
 
 // setModelLocked writes the change of the model to the transcript, then
-// makes it the conversation's and its agent's. The caller holds ru.mu.
+// makes it the conversation's and its agent's: ErrBusy while another holds
+// the file, until the status changes. The caller holds ru.mu.
 func (ru *run) setModelLocked(cfg Config, key string) error {
 	if ru.claimed || ru.st.Running() && ru.rec != nil && ru.tr == nil {
 		// The transcript is being opened for a stretch, or closed after one.

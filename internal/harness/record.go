@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -155,7 +156,7 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		return
 	}
 	ru.mu.Lock()
-	cfg := ru.st.Config
+	cfg, switches := ru.st.Config, ru.switches
 	h := transcript.Header{
 		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task, Created: ru.st.Started,
 		Model:    modelOf(cfg),
@@ -183,6 +184,12 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 	ru.mu.Lock()
 	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
+	if ru.switches != switches {
+		// The person chose another model while the file was created.
+		e := transcript.ModelEntry(modelOf(ru.st.Config))
+		e.At = time.Now()
+		ru.writeLocked(e)
+	}
 	for _, m := range ru.early {
 		ru.writeLocked(transcript.QueuedEntry(m))
 	}
