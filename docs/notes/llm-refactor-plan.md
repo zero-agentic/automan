@@ -1,0 +1,185 @@
+# Plan: the model layer after pi-ai
+
+Status: plan, approved; the owner took every recommendation in section 7 (2026-12-04). Built on `feat/chat-thread` after the model-switch work (`09ee3fbf`, `0d9407ca`, and `Runner.SetModel` with the transcript `model` entry). Checked against the code at `0d9407ca` and against pi's current source (`badlogic/pi-mono`, `packages/ai/src/api/*.ts`).
+
+## 0. Where the model switch stands, and two notes on pi
+
+- `09ee3fbf`: llm replays a turn's `Raw` only to the API and model that wrote it; foreign turns go as text and calls with tool-call ids normalized (`replay.go`); goldens `switch-*.txt`, `switchresponses-chat.txt`.
+- `0d9407ca`: `agent.SetModel(m, key)`, `Agent.Model()`, `TurnEnd.Model`; each turn priced with its own model.
+- Then: the transcript `model` entry, `Runner.SetModel`, the composer's chip unlocked.
+- This plan replaces `replay.go` with `transform.go` and keeps two of its rules: Anthropic's own address replays Claude turns across Claude models; call ids not matching `^[a-zA-Z0-9_-]{1,40}$` are hashed to `call_<24 hex>`.
+- Current pi drops another model's thinking (`if (!isSameModel) return [];` in transform-messages); it no longer turns it into text. `09ee3fbf` does the same.
+
+## 1. Facts
+
+### 1.1 llm today
+- `Message` (`internal/llm/message.go:56–86`): one struct for every role: Role, Text, Images, Calls, CallID, IsError, Cleared, Dropped, Raw, API (`messages|chat|responses`), Service, Model. `Request` (`:90–102`) has NoImages, Session. `Turn` (`:105–121`): Message, Refused, Tokens, NoImages, Replace.
+- `Model` (`model.go:25–48`): Service, Provider (really the API family), Name, BaseURL, Responses, `Price{Input,Output}`. `Tokens` (`:110–115`), cost computed afterwards by `priceOf` (`price.go:123`).
+- Bug: a custom price makes cache tokens free (`price.go:124–126`).
+- Prices are hand-kept: Claude `prices` (`:32–40`), `servicePrices` (`:47–87`), long tier, peak/off-peak, dated `next` (`:13–26`, `:148–165`).
+- No context window, max tokens, picture or reasoning capability anywhere.
+
+### 1.2 Where reasoning lives
+- Anthropic (`messages.go:186–198`): the content array is kept as Raw via `echo()` (`:329–351`), thinking with signatures, `redacted_thinking`, `fallback` inside it; `withoutNulls` re-marshals blocks as maps, so keys come out sorted (`:355–374`). `max_tokens` 16000 (`:143`). `output_config.effort:"medium"` only on the official address for priced models (`:157–159`); no `thinking` parameter. Refusal → `Turn.Refused`; `model_context_window_exceeded` → plain-string error (`:200–204`).
+- Chat Completions (`chat.go:164–188`): Raw is the whole assistant message incl. `reasoning_content` (DeepSeek, Kimi, `:40–42`) and per-call `extra_content` (Gemini thought signature, `:62–65`). No reasoning parameter sent.
+- Responses (`responses.go:130–182`): Raw is the kept output items; reasoning items only with `encrypted_content` (`:158–161`), keep their id (`withoutID`, `:188–202`); an answer with no items is kept as an empty turn (`:174–181`); `rItem` keeps HTML escaping (`:46–51`, phase 1 deviation 4).
+- Replay rule: `replay.go:21–26`, `:37–44`, `:52–73`, `:85`.
+
+### 1.3 Pictures and errors
+- `postWithoutPictures` (`send.go:120–132`) resends without pictures after a non-tools 400, Chat and Responses only; Anthropic posts directly (`messages.go:177`). `Turn.NoImages` → agent `DropImages` (`send.go:312–321`). `wireUserOf` writes "[The screenshot could not be sent…]" for dropped messages (`:206–212`) and silently leaves out later pictures (`:213–214`). Per conversation: `Snapshot.NoImages` (`agent/message.go:92`), transcript `state` entry (`load.go:122–126`), agent `State` event (`event.go:66–72`).
+- `APIError{Status, Message, RetryAfter}` (`errors.go:10–22`); classification spread over string heuristics `needsResponses`, `toolsRefused`, `toolsUnsupported`, `noEndpoint` (`apis.go:145–202`) and `ProblemOf` (`check.go:107–139`). `redact` (`send.go:324`).
+- Routing: `send()` (`send.go:32–47`), `sendChatFirst` (`:54–93`, builds `Turn.Replace`), `APIs` (`apis.go:18–109`).
+
+### 1.4 Services catalog
+- `services.go:86–176`: 18 hand-kept entries. `ServicesJSON` (`:259–272`) written by `genservices` into `android/.../model_services.json` and `ios/app/App/ModelServices.json`. Android `ModelServices.kt:67–80` and iOS `Services.swift:15–32` ignore unknown keys: new fields are safe.
+- models.dev `api.json` per model: `attachment`, `reasoning`, `tool_call`, `interleaved.field`, `cost.{input,output,cache_read,cache_write}`, `limit.{context,input,output}`, `modalities.input`.
+
+### 1.5 Callers of llm outside llm
+- agent: `config.go:16,33,55`; `message.go:72,81`; `event.go:42–72`; `loop.go` limit `:34–46`, count `:58–63`, send/Replace/DropImages `:170–285`; `state.go`.
+- transcript: `entry.go:46–63,91–96,136–138`; `load.go:201–218,228`; `outline.go:43–45,99–101`; `transcript.go:54–64`.
+- harness: `config.go:20–55,68–70,105–109,127–131`; `operator.go:319–381,345–347,393–411,472–480`; `orch.go:206,267–275`; `tablerule.go:59–64`; `check.go:30`; `record.go:98–125,336–353,361–405`; `resume.go:139` (bug: a stretch's cost is recomputed from summed tokens with the header's model — wrong after a switch and for time-dependent prices); `end.go`; `runner.go:51`; `definition.go:531–545`; `agents.go:401`.
+- providers: `providers.go:23–32,53–63,124–133`.
+- ui: `composermenus.go:409–504`; `providers.go:151,298–308,1415–1417,1705–1712`; `asksettings.go`; `composer.go:551–579`; `threadview.go:355–376`; `run.go:228–244`; `datasetsimport.go:226`.
+- standalone: `core.go:170–173,265–311,562–570`; `control.go:116–118,307`. ios/onphone: `core.go:240–241,324`. cmd/automan: `app.go:176–200`.
+
+### 1.6 Goldens
+- `internal/llm/testdata/requests` (61 files incl. `switch-*`), `internal/harness/testdata/requests/runner-*.txt` (4), `testdata/operator/*.txt` (4). Kinds (`requests_golden_test.go:205–222`): anthropic (official, claude-opus-5-5), anthropic-custom (glm-5), chat (custom, kimi-k2), responses (custom, gpt-6.1-terra).
+- `golden.Pretty` keeps key order as sent; replayed Anthropic blocks show sorted keys (`steps-anthropic.txt:122`). Any rebuild of the model's blocks changes key order in every replayed assistant turn.
+
+## 2. Target design (llm)
+
+### 2.1 Content blocks (`content.go`)
+```go
+type Content interface{ isContent() }
+type Text     struct{ Text, Sig string }                  // Sig: Responses message item's {"phase"}
+type Thinking struct{ Text, Sig string; Redacted bool }   // Messages: signature/redacted data; Chat: reasoning field name; Responses: the reasoning item JSON
+type Image    struct{ Data []byte; MIME string }
+type ToolCall struct{ ID, Name string; Args map[string]any; Bad, Sig string } // Sig: Chat extra_content (Gemini)
+type Opaque   struct{ JSON json.RawMessage }               // a block only its own API reads back (Anthropic "fallback")
+type Contents []Content // JSON on "type": text|thinking|image|tool_call|opaque; unknown is an error
+```
+Sealed interface, values not pointers (Snapshot copies stay independent). After pi's `types.ts` (`textSignature`, `thinkingSignature`, `redacted`, `thoughtSignature`). Blocks carry signatures; `Raw` goes. `echo()`'s fallback rule moves to decode time.
+
+### 2.2 Messages (`message.go`)
+```go
+type Message interface{ isMessage() }
+type User       struct{ Content []Content; Cleared bool }
+type ToolResult struct{ CallID, Name string; Content []Content; IsError, Cleared bool }
+type Assistant  struct {
+    Content  []Content   // Text, Thinking, ToolCall, Opaque
+    Provider string      // providers id
+    API      APIID
+    Model    string      // model requested
+    Answered string      // model that answered after a server-side fallback
+    Usage    Usage
+    Stop     StopReason  // stop | length | tool_use | refused | error | aborted
+    Err      string
+}
+type Usage struct{ Input, Output, CacheRead, CacheWrite int64; Cost Cost; Priced bool } // priced at request time
+```
+`Dropped`, `Request.NoImages`, `Turn`, `Replace` go; `Cleared` stays. `refused` is its own stop reason (harness needs End Refused).
+
+### 2.3 Model metadata (`model.go`, `cost.go`, `thinking.go`)
+```go
+type APIID string // "anthropic-messages" | "openai-completions" | "openai-responses"
+type Model struct {
+    Provider, ID, Name, BaseURL string
+    API                         APIID
+    Known                       bool
+    Images, Reasoning           bool
+    ContextWindow, MaxTokens    int // 0 unknown
+    Cost                        *Cost
+    Compat                      Compat
+}
+type Cost struct{ Input, Output, CacheRead, CacheWrite float64; Tiers []Tier; OffPeak *OffPeak; From time.Time; Next *Cost }
+type Compat struct{ Thinking ThinkingFormat; ReasoningField string; Levels map[ThinkingLevel]string }
+type ThinkingLevel string
+```
+`llm.Model.Provider` = `providers.Provider.ID`; the old Provider meaning becomes `API`; `Responses bool` becomes `API == openai-responses`. `UsageRow` keeps JSON `service`; the usage store becomes `UsageLog` (`usagelog.go`).
+
+### 2.4 Reasoning levels per API (`thinking.go`; wire values checked against each service's docs into `docs/notes/model-services.md`)
+| Format | off | low / medium / high |
+|---|---|---|
+| Anthropic official, Reasoning | `thinking:{"type":"disabled"}` | `output_config.effort` (medium = today's request) |
+| Anthropic-compatible address | only if the catalog says so | same |
+| openai (Chat `reasoning_effort`) | `"none"` only when Levels has it | value from Levels |
+| deepseek | `thinking:{type:"disabled"}` | `thinking:{type:"enabled"}` (menu shows Off/On) |
+| qwen | `enable_thinking:false` | `true` |
+| zai (GLM) | `thinking:{type:"disabled"}` | `"enabled"` |
+| openrouter | `reasoning:{effort:"none"}` | `reasoning:{effort}` |
+| Responses | `reasoning.effort` from Levels | plus `summary:"auto"`; `include:["reasoning.encrypted_content"]` once confirmed needed |
+| unknown model | nothing | nothing |
+
+`max_tokens` = `min(16000, MaxTokens)` (16000 unknown): goldens unchanged.
+
+### 2.5 One API registry shaped as an event stream (`api.go`, `event.go`, `stream.go`, `route.go`)
+```go
+type API interface{ Stream(ctx context.Context, m Model, c Context, o Options) iter.Seq[Event] }
+type Context struct{ System string; Tools []Tool; Messages []Message }
+type Options struct{ Key, Session string; Thinking ThinkingLevel; HTTP *http.Client; Learned *Learned }
+type Event interface{ isEvent() } // Start, BlockEnd{Index; Block}, Done{Message}, Error{Message}; deltas with streaming
+func Stream(ctx, m, c, o) iter.Seq[Event]
+func Complete(ctx, m, c, o) (Assistant, error)
+```
+`iter.Seq` over golder's channel stream (no goroutine/leak; `break` cancels). Golder's dual failure model: every failure is the terminal `Error` event with a partial Assistant. Not streaming yet (Start, one BlockEnd per block, Done); streaming later per API. `route.go`: anthropic-messages as itself; OpenAI family: the API of the model's last turn, else learned Responses or GPT-6 on OpenAI's address, else Completions with retry-and-learn. No SDK (Anthropic SDK ~19 MB, `messages.go:20–21`).
+
+### 2.6 Transform (`transform.go`)
+1. Same Provider+API+Model (and Claude→Claude on Anthropic's own address): replay whole. Otherwise drop thinking (skip an empty foreign turn), `Sig`, `Opaque`; hash call ids, results follow.
+2. Skip turns that ended `error`/`aborted`.
+3. Orphan tool call → error result "No result provided".
+4. Pictures for a model that doesn't read them (`Known && !Images`, or `Learned.NoImages(m)`) → today's placeholder wording. The 400 retry stays only for unknown capabilities and is learned per model (`learned.go`, file `model-learned.json`); a catalog picture model is never marked.
+
+### 2.7 Context window
+Overflow detection (`overflow.go`): Anthropic's stop reason, pi's message patterns for our services, silent overflow (Input > window). No pre-send estimate. Switching to a smaller model: `Runner.SetModel` returns `ErrTooLong` when the last total is above 90% of a known window; menu row disabled with the reason; unknown window allowed. An overflow at request time ends the stretch Error.
+
+### 2.8 Typed errors (`errors.go`)
+`APIError{Kind, Status, Message, RetryAfter}` with `Is` for `ErrAuth`, `ErrCredit`, `ErrNotFound`, `ErrRate`, `ErrServer`, `ErrOverflow`, `ErrNoTools`, `ErrToolsAPI`, `ErrImages`, `ErrRejected`, `ErrUnreachable`, `ErrBadAnswer`; one classification table. `CheckResult.Problem = string(kind)` keeps the UI's and phone `check` values.
+
+### 2.9 Catalog (`catalog.go`, embedded `catalog.json`, `gencatalog/`)
+Generated from models.dev by hand (`go run ./internal/llm/gencatalog`, needs the network): tool-calling models of our services, names, capabilities, window, max output, four prices, `interleaved.field`. Hand overrides (`overrides.go`): tiers, peak/off-peak, dated prices, thinking format and levels per service, suggested order, checked addresses. `ServicesJSON` gains optional `context`, `images`, `reasoning`, `levels`.
+
+### 2.10 Files
+`content.go`, `message.go`, `model.go`, `cost.go`, `thinking.go`, `catalog.go`, `overrides.go`, `services.go`, `api.go`, `event.go`, `stream.go`, `route.go`, `transform.go`, `anthropic.go` (was messages.go), `completions.go` (was chat.go), `responses.go`, `clear.go`, `http.go`, `errors.go`, `overflow.go`, `learned.go`, `usagelog.go`, `check.go`, `list.go`.
+
+## 3. Layers above
+- agent: `Message` embeds `llm.Message` (interface), constructors `llm.UserText(...)`; `Config{Model, Thinking, Send func(ctx, llm.Model, llm.Context, llm.Options) (llm.Assistant, error), FinishTurn(*llm.Assistant)}`; `TurnEnd{Message llm.Assistant; Err}`; `State`, `Snapshot.NoImages`, `replace` go; `SetThinking(level)`; cost limit = dollars of priced turns + tokens of unpriced turns at `TokensPerDollar`.
+- transcript (v2 in place): assistant entries as `content` blocks with provider/api/model/usage(cost, priced)/stop; `raw`, `calls`, `state` go; entries `model {provider, api, id, base_url}` and `thinking {level}`, last wins; `Header.Model` becomes that reference; Outline `Stretch` gains Cost, Unpriced, Context from stored usage; `check()` refuses an assistant entry without content.
+- harness: `Config{Model llm.Model; Thinking; MaxSteps, MaxTime, MaxCost; NoMemory; Agent}`; `count` takes the turn's Usage; Status Cost, Unpriced, Context, window; `resume.go:139` sums stored costs; `Runner.SetThinking` (commit before apply); `SetModel` → `ErrTooLong`; recorder masks per block (changed thinking or a signature holding a secret dropped; any masked call drops the turn's Thinking/Opaque/Sig); orch/tablerule/check use `llm.Complete`.
+- ui (composer mockup): model rows with picture/reasoning icons, window, prices (cache in tooltip), too-small rows disabled; reasoning button and menu (`ui/composerreason.go`); context meter (`ui/contextmeter.go`); Settings › Providers capabilities; locales en/zh-Hans/ja.
+- phone cores: `StartRequest.thinking` optional; check/usage JSON unchanged; Kotlin/Swift apps unchanged.
+
+## 4. Commits
+Stream A (core):
+1. A1 `test: pin the model layer before the refactor` (byte-identical; new scenarios `redacted`, `respitems`, harness `runner-switch-*`, cost pin across a priced↔unpriced switch and DeepSeek off-peak, live and after restart).
+2. A2 `refactor(llm)!: messages as content blocks` (Raw kept one more stage; callers mechanical; goldens identical).
+3. A3 `refactor(llm)!: one registry of APIs, shaped as an event stream` (typed errors, learned.go; goldens identical).
+4. A4 `refactor(llm)!: model metadata and the catalog` (hand-filled catalog.json, providers on APIID, ui mechanical; goldens identical). Stream B starts here.
+5. A5 (G) `refactor(llm)!: replay a turn from its blocks` (Raw goes; per-block masking; diff = key order of replayed turns only).
+6. A6 (G) `feat(llm): pictures follow what the model reads` (diffs: noimages-*, trimdropped-*).
+7. A7 (G) `refactor(llm): Chat Completions moves to Responses without replacing the conversation` (diff: chatfirst-chat).
+8. A8 `feat: the conversation's reasoning level` (new reasoning-* goldens; existing unchanged).
+9. A9 `feat(harness): the conversation's context and its cost per turn` (ErrTooLong, overflow.go).
+10. A10 `chore(llm): the catalog from models.dev` (reviewed data diff).
+11. A11 `docs: the model layer after pi-ai`.
+
+Stream B (`ui/`, locales; from A4, rebased onto A8, A9): B1 model capabilities and context in the model menu; B2 Settings › Providers capabilities (+ decision 6 fields); B3 reasoning menu; B4 context meter; B5 screenshots of the new states in each language.
+
+(G) = changes goldens on purpose, alone in its commit, reviewed with a structural JSON diff.
+
+## 5. Tests
+transform (same model keeps thinking/signatures; foreign loses them, call+result same new id; Claude→Claude whole; Opaque dropped; error/aborted skipped; orphan result; non-vision placeholder); Contents JSON round trip, unknown type refused; signed non-ASCII thinking byte for byte; cost at request time (DeepSeek off-peak, dated rise, long tier, custom price with cache); Learned (catalog picture model never marked; unknown marked once, kept); reasoning-* goldens and menu offers only Levels; overflow table + silent overflow; agent SetThinking next request, mixed cost limit; transcript LoadedRequestEqualsLive over a switch, last model/thinking wins, no-content assistant refused; harness thinking secret drops block, typed secret drops signatures, leak grep covers `sig`, restarted Status cost equals live after a switch, ErrTooLong known/unknown; catalog covers suggested models, ServicesJSON current; ui menu states, meter threshold.
+
+## 6. Risks
+A2 size (mechanical, as chat-thread A4); A5 key-order churn hiding a real change (structural diff); reasoning parameters on third-party services may 400 (only where the catalog says; check by hand with real keys); models.dev ids/prices vs hand-checked docs (overrides win); phone core size of the embedded catalog (filter, measure; cores not built here); Responses HTML escaping must survive; wrong per-model no-images marks (unknown models only); A1 waits for the switch work to land.
+
+## 7. Decisions (owner, 2026-12-04: all as recommended)
+1. Reasoning levels: Off/Low/Medium/High, default Medium (recommended), or pi's minimal…xhigh.
+2. Model data: models.dev generated + hand overrides (recommended), or hand-kept only.
+3. Switching to a model too small for the conversation: refuse with the reason (recommended), warn and let it fail, or clear old results first.
+4. Streaming: not now, shape ready (recommended), or now with every golden changing.
+5. The model's reasoning in the thread: not now, kept in the transcript (recommended), or a folded "Thought" row.
+6. Hand-typed models in Settings › Providers: fields for pictures, reasoning, context window, cache prices (recommended; also fixes free cache tokens under a custom price), or unknown.
+7. Changing model or reasoning while a task runs: allow both, from the next request (recommended), or lock while running.
+8. Cost of a conversation mixing priced and unpriced models: "US$0.12 + 34K tokens" (recommended), or tokens only.
+
+Lead's decisions: Raw removed in favour of blocks with signatures and Opaque; `iter.Seq` events; Replace removed; cost stored per turn; no SDK; overflow stays End Error (no new End value for the phone apps).
