@@ -155,8 +155,10 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 // SteerFor gives the task with the ID that agent handed Automan a message
 // from the agent: as Steer while it runs, and as Continue once it ended,
 // also after other tasks ran on the phone, unless the person stopped it
-// (ErrStoppedByPerson) or another task runs there now (ErrBusy). Like the
-// person's, the message approves nothing.
+// (ErrStoppedByPerson) or another task runs there now (ErrBusy). A stretch
+// the person continued takes the agent's messages only while the person
+// approves the agent (ErrAgentNotApproved): that stretch never asked. Like
+// the person's, the message approves nothing.
 func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -165,6 +167,10 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	ru := r.find(agent, id)
 	if ru == nil {
 		return Status{}, ErrNotFound
+	}
+	if s := ru.status(); s.Running() && s.Stretches[len(s.Stretches)-1].By == "" &&
+		!r.opt.Server.AgentApproved(r.ctx, agent) {
+		return s, ErrAgentNotApproved
 	}
 	_, err := ru.steer(text, agent, nil)
 	if errors.Is(err, ErrNotRunning) {
@@ -183,6 +189,10 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 // ErrStoppedByPerson: the person stopped the task, which its agent may
 // not carry on.
 var ErrStoppedByPerson = errors.New("harness: the person stopped this task")
+
+// ErrAgentNotApproved: the person continued the task themselves, and does
+// not approve the agent that handed it now.
+var ErrAgentNotApproved = errors.New("harness: the person does not approve this agent")
 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.
@@ -364,6 +374,9 @@ func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrNotFound, Message: "You handed Automan no such task. phone_task_list lists yours."}
 	case errors.Is(err, ErrEmpty):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: "message is required: what Automan's agent should do, in words."}
+	case errors.Is(err, ErrAgentNotApproved):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrScopeDenied,
+			Message: "The person carries this task on themselves now, and has not allowed you to use their phones, so Automan's agent takes no message from you in it."}
 	case errors.Is(err, ErrStoppedByPerson):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "The person stopped this task in Automan, so it cannot be carried on. Do not start it again unless they ask you to."}

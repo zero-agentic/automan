@@ -1116,6 +1116,11 @@ func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 	return out, nil
 }
 
+// AgentApproved reports whether the person approves the agent now.
+func (g *Gateway) AgentApproved(ctx context.Context, name string) bool {
+	return g.agentApproved(ctx, AgentInfo{Name: name})
+}
+
 // SetAgentScope changes what an agent may do and approves it.
 func (g *Gateway) SetAgentScope(name string, scope Scope) {
 	g.setAgentApproved(AgentInfo{Name: name}, scope)

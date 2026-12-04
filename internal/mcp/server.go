@@ -160,6 +160,11 @@ func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.
 	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
 
+// AgentApproved reports whether the person approves the agent now.
+func (s *Server) AgentApproved(ctx context.Context, name string) bool {
+	return s.g.AgentApproved(ctx, name)
+}
+
 // ConnectUnattended is ConnectBuiltinTask for a run of a scheduled task
 // that nobody started: an unlock window never unlocks the phone for it
 // (gateway.AgentInfo.Unattended).

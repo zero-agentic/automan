@@ -25,6 +25,7 @@ var shownElsewhere = map[string]string{
 	"dataset.ErrKind": "the grid offers the two kinds of column there are",
 
 	"harness.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
+	"harness.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
 	"harness.ErrClosed":             "the runner is closed when Automan quits",
 	"harness.ErrNotFound":           "a task Ask Automan does not have (ask.go)",
 	"harness.ErrEmpty":              "Send is off while a message is empty (ask.go, orchestra.go)",
