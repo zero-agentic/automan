@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
+	"regexp"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/agent"
@@ -180,14 +180,13 @@ func EndEntry(end, summary string, met *bool) Entry {
 // ModelEntry says the conversation goes on with m.
 func ModelEntry(m Model) Entry { return Entry{Type: TypeModel, Model: &m} }
 
-// kinds are the kinds a message may have.
-var kinds = []agent.Kind{agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote,
-	agent.KindNudge, agent.KindAssistant, agent.KindToolResult, agent.KindSummary}
+// kindPattern is what a message's kind may be.
+var kindPattern = regexp.MustCompile(`^[a-z_]+$`)
 
 func (e Entry) check() error {
 	switch e.Type {
 	case TypeMessage:
-		if !slices.Contains(kinds, e.Kind) {
+		if !kindPattern.MatchString(string(e.Kind)) {
 			return fmt.Errorf("transcript: unknown kind %q", e.Kind)
 		}
 		if e.ID == "" {

@@ -200,6 +200,12 @@ type conv struct {
 
 func (c *conv) id() string { c.n++; return fmt.Sprintf("m%d", c.n) }
 
+// The app's kinds of message the tests use.
+const (
+	kindTask  agent.Kind = "task"
+	kindGuide agent.Kind = "guide"
+)
+
 // send adds a user message composed of parts of these kinds, each n tokens.
 func (c *conv) send(n int, kinds ...agent.Kind) {
 	var ids, texts []string
@@ -231,13 +237,13 @@ func (c *conv) step(n int, cleared bool) {
 
 func TestPrepareTurnStarts(t *testing.T) {
 	var c conv
-	c.send(100, agent.KindTask)
+	c.send(100, kindTask)
 	c.step(100, true)
-	c.send(10, agent.KindGuide, agent.KindSaid) // the person's words start a turn
+	c.send(10, kindGuide, agent.KindSaid) // the person's words start a turn
 	c.step(100, true)
-	c.send(10, agent.KindGuide)
+	c.send(10, kindGuide)
 	c.step(10, false)
-	c.send(10, agent.KindGuide)
+	c.send(10, kindGuide)
 	s := Settings{KeepRecentTokens: 150}
 
 	p, ok := Prepare(c.r, s, Hooks{})
@@ -251,11 +257,11 @@ func TestPrepareTurnStarts(t *testing.T) {
 	for _, m := range p.Summarized {
 		kinds = append(kinds, m.Kind)
 	}
-	if want := []agent.Kind{agent.KindTask, agent.KindAssistant, agent.KindToolResult, agent.KindGuide, agent.KindSaid}; !reflect.DeepEqual(kinds, want) {
+	if want := []agent.Kind{kindTask, agent.KindAssistant, agent.KindToolResult, kindGuide, agent.KindSaid}; !reflect.DeepEqual(kinds, want) {
 		t.Errorf("summarized %v, want %v", kinds, want)
 	}
 
-	task := Hooks{TurnStart: func(m agent.Message) bool { return m.Kind == agent.KindTask }}
+	task := Hooks{TurnStart: func(m agent.Message) bool { return m.Kind == kindTask }}
 	p, _ = Prepare(c.r, s, task)
 	if p.FirstKept != 4 || !p.Split || len(p.History) != 0 || len(p.TurnPrefix) != 4 {
 		t.Fatalf("with the task's turn: kept from %d, split %v, history %d, prefix %d", p.FirstKept, p.Split, len(p.History), len(p.TurnPrefix))
@@ -297,7 +303,7 @@ func twoSteps() Request {
 	c.step(100, true)
 	c.send(10, agent.KindSaid)
 	c.step(10, false)
-	c.send(10, agent.KindGuide)
+	c.send(10, kindGuide)
 	return c.r
 }
 
@@ -372,7 +378,7 @@ func TestCompactSplitTurn(t *testing.T) {
 	c.send(10, agent.KindSaid)
 	c.step(100, true)
 	c.step(10, false)
-	c.send(10, agent.KindGuide)
+	c.send(10, kindGuide)
 	p, _ := Prepare(c.r, Settings{KeepRecentTokens: 30}, Hooks{})
 	if !p.Split || len(p.History) != 3 || len(p.TurnPrefix) != 3 {
 		t.Fatalf("split %v, history %d, prefix %d", p.Split, len(p.History), len(p.TurnPrefix))

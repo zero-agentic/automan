@@ -477,11 +477,11 @@ func (c *recorder) resultEntry(m agent.Message) session.Entry {
 func (c *recorder) personEntry(m agent.Message) session.Entry {
 	e := session.MessageEntry(m)
 	switch m.Kind {
-	case agent.KindTask, agent.KindResume:
+	case kindTask, kindResume:
 		if c.shown != "" && c.kept != c.shown {
 			e.Text = strings.ReplaceAll(e.Text, c.shown, c.kept)
 		}
-		if m.Kind == agent.KindResume {
+		if m.Kind == kindResume {
 			e.Text = c.rec.scrub(e.Text)
 		}
 	case agent.KindSaid:

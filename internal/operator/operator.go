@@ -21,6 +21,15 @@ import (
 // screen again, when phone_connect could not.
 var firstReadRetry = time.Second
 
+// The kinds of Automan's own messages to the model.
+const (
+	kindTask   agent.Kind = "task"   // what was asked, with the first screen
+	kindResume agent.Kind = "resume" // what goes on a task after its end
+	kindGuide  agent.Kind = "guide"  // what is known of the app on the screen
+	kindNote   agent.Kind = "note"   // the person's saved notes
+	kindNudge  agent.Kind = "nudge"  // go on or finish, after writing to nobody
+)
+
 // stretch is one run of a task's agent: the task's first, or each Continue.
 // It holds what the agent's tools and hooks of the stretch share: the MCP
 // session, which lives as long as the stretch. The hooks run on the
@@ -290,7 +299,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			}
 		}
 		// The pictures the person shared go with the first message.
-		msg = agent.Message{Kind: agent.KindTask, Message: ai.UserText(text, ru.req.Extra.images()...)}
+		msg = agent.Message{Kind: kindTask, Message: ai.UserText(text, ru.req.Extra.images()...)}
 	} else {
 		// The guides and notes of the screen now, if the task has not had
 		// them; those the last stretch had no request left to send go
@@ -300,7 +309,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			text += "\n\n" + attended
 		}
 		text = joinText(text, ru.guideFor(res.text))
-		msg = agent.Message{Kind: agent.KindResume, Message: ai.UserText(text)}
+		msg = agent.Message{Kind: kindResume, Message: ai.UserText(text)}
 	}
 	keptScreen := res.text
 	if res.kept != nil {
@@ -422,7 +431,7 @@ func (s *stretch) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.De
 		return agent.Decision{Stop: true}
 	}
 	s.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: ai.UserText(nudge)}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(nudge)}}}
 }
 
 // on keeps the status in step with the agent: the steps, the model's usage,

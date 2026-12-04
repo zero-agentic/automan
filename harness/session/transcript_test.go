@@ -107,12 +107,12 @@ func readLines(t *testing.T, path string) [][]byte {
 func TestWriteAndLoad(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	tap := ai.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"x": float64(1), "intent": "Open <Clock> & go"}}
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "Open Clock", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "Open Clock", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(
 		assistant("m2", "ok", tap),
 		result("m3", "c1", "settled\nClock", ai.ImageContent{Data: []byte("a screenshot")}),
-		user("m4", agent.KindGuide, "About Clock"),
+		user("m4", kindGuide, "About Clock"),
 	)...)
 	appendAll(t, tr, SendEntry("m4", []string{"m4"}))
 	appendAll(t, tr, msgs(
@@ -120,7 +120,7 @@ func TestWriteAndLoad(t *testing.T) {
 		agent.Message{ID: "m6", Kind: agent.KindSaid, From: "person", Quotes: []string{"done"}, Message: ai.UserText("and the alarm?")},
 	)...)
 	appendAll(t, tr, SendEntry("m6", []string{"m6"}))
-	appendAll(t, tr, msgs(user("m7", agent.KindNote, "a note nobody sent"))...)
+	appendAll(t, tr, msgs(user("m7", kindNote, "a note nobody sent"))...)
 
 	l, err := Load(tr.Path(), nil)
 	if err != nil {
@@ -171,7 +171,7 @@ func TestRawIsByteIdentical(t *testing.T) {
 			am := turn("t")
 			am.Raw, am.API = json.RawMessage(raw), ai.APIAnthropicMessages
 			a := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: am}
-			appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+			appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 			appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 			appendAll(t, tr, msgs(a)...)
 			want := raw
@@ -234,7 +234,7 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	send(live)
 
 	tr, _ := create(t, testHeader())
-	taskMsg := user("m1", agent.KindTask, first.Text(), first.Images()...)
+	taskMsg := user("m1", kindTask, first.Text(), first.Images()...)
 	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: answer}
 	appendAll(t, tr, msgs(taskMsg)...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
@@ -260,7 +260,7 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 // message of the person's has no picture bytes.
 func TestClearAndStateMarks(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(assistant("m2", "", ai.ToolCall{ID: "c1", Name: "t"}), result("m3", "c1", "r1"))...)
 	appendAll(t, tr, SendEntry("m4", nil))
@@ -308,7 +308,7 @@ func TestQueuedMessages(t *testing.T) {
 	q := func(id, text string) Entry {
 		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: ai.UserText(text)})
 	}
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	// m3 is read before its queued line is written.
 	appendAll(t, tr, msgs(assistant("m2", "ok"), user("m3", agent.KindSaid, "read first"))...)
@@ -373,7 +373,7 @@ func TestPeek(t *testing.T) {
 	}
 	long := strings.Repeat("a long summary ", 3*peekChunk/15)
 	met := true
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, strings.Repeat("x", 2*peekChunk)))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, strings.Repeat("x", 2*peekChunk)))...)
 	appendAll(t, tr, EndEntry("done", long, &met))
 	b, err := Peek(tr.Path())
 	if err != nil || !b.Ended || b.End != "done" || b.Summary != long || b.Met == nil || !*b.Met || b.Path != tr.Path() {
@@ -406,7 +406,7 @@ func TestPeek(t *testing.T) {
 func TestOutlineStretches(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	met := false
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "<task>open Clock</task> and the screen"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "<task>open Clock</task> and the screen"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	e := MessageEntry(assistant("m2", "done"))
 	e.Usage = &Usage{Input: 10, Output: 2}
@@ -414,7 +414,7 @@ func TestOutlineStretches(t *testing.T) {
 	appendAll(t, tr, msgs(result("m3", "c1", "settled"))...)
 	appendAll(t, tr, EndEntry("done", "Opened Clock.", nil))
 	appendAll(t, tr, StretchEntry("claude-code"))
-	appendAll(t, tr, msgs(user("m4", agent.KindResume, "the screen now"),
+	appendAll(t, tr, msgs(user("m4", kindResume, "the screen now"),
 		agent.Message{ID: "m5", Kind: agent.KindSaid, From: "claude-code", Message: ai.UserText("and the alarm")})...)
 	appendAll(t, tr, SendEntry("m6", []string{"m4", "m5"}))
 	appendAll(t, tr, EndEntry("failed", "No alarm.", &met))
@@ -464,7 +464,7 @@ func TestEndDetection(t *testing.T) {
 		}
 	}
 	check("header only", false, "")
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	check("running", false, "")
 	appendAll(t, tr, EndEntry("done", "all <done>", nil))
 	check("done", true, "done")
@@ -472,7 +472,7 @@ func TestEndDetection(t *testing.T) {
 	if info.Summary != "all <done>" || info.Last.IsZero() {
 		t.Errorf("info %+v", info)
 	}
-	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
+	appendAll(t, tr, msgs(user("m2", kindResume, "again"))...)
 	check("continued", false, "")
 	appendAll(t, tr, EndEntry("interrupted", "", nil))
 	check("dismissed", true, "interrupted")
@@ -512,7 +512,7 @@ func TestSummaryKind(t *testing.T) {
 // A turn the crash cut between its calls and their results is left out.
 func TestIncompleteTurnIsLeftOut(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(assistant("m2", "", ai.ToolCall{ID: "a", Name: "t"}), result("m3", "a", "ra"))...)
 	appendAll(t, tr, SendEntry("m4", nil))
@@ -542,7 +542,7 @@ func TestIncompleteTurnIsLeftOut(t *testing.T) {
 // person's after it waits again, and is not among those the model read.
 func TestCutTurnAgrees(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("also this")}))
 	appendAll(t, tr, msgs(assistant("m2", "", ai.ToolCall{ID: "a", Name: "t"}), user("m3", agent.KindSaid, "also this"))...)
 	l, err := Load(tr.Path(), nil)
@@ -558,7 +558,7 @@ func TestCutTurnAgrees(t *testing.T) {
 // A last line cut anywhere is dropped, by Load and by the next Open.
 func TestCutLastLine(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(assistant("m2", "I will <tap> & go"))...)
 	good, _ := os.ReadFile(tr.Path())
@@ -595,7 +595,7 @@ func TestCutLastLine(t *testing.T) {
 		if err != nil {
 			t.Fatalf("cut at %d: open: %v", cut, err)
 		}
-		appendAll(t, tr2, msgs(user("m9", agent.KindNote, "after"))...)
+		appendAll(t, tr2, msgs(user("m9", kindNote, "after"))...)
 		tr2.Close()
 		l, err = Load(path, nil)
 		if err != nil {
@@ -634,7 +634,7 @@ func TestPermissions(t *testing.T) {
 		t.Skip("no unix permissions")
 	}
 	tr, dir := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
 	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
 	for path, want := range map[string]os.FileMode{
 		dir: 0o700, filepath.Dir(tr.Path()): 0o700, tr.Path(): 0o600, files: 0o700, filepath.Join(files, "1.png"): 0o600,
@@ -654,7 +654,7 @@ func TestPermissions(t *testing.T) {
 func TestPicturesAndRemove(t *testing.T) {
 	tr, dir := create(t, testHeader())
 	jpg := ai.ImageContent{Data: []byte("jpeg bytes")}
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}, jpg))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}, jpg))...)
 	tr.Close()
 	tr, err := Open(tr.Path())
 	if err != nil {
@@ -749,7 +749,7 @@ func TestListSince(t *testing.T) {
 
 func TestAppendErrors(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	for _, e := range []Entry{{Type: "bogus"}, {Type: TypeMessage, ID: "m1", Kind: "weird"}, {Type: TypeMessage, Kind: agent.KindTask},
+	for _, e := range []Entry{{Type: "bogus"}, {Type: TypeMessage, ID: "m1", Kind: "Weird kind"}, {Type: TypeMessage, Kind: kindTask},
 		{Type: TypeSend}, {Type: TypeClear}, {Type: TypeEnd}, {Type: TypeQueued}, {Type: TypeUnqueued}, {Type: "task"}} {
 		if err := tr.Append(e); err == nil {
 			t.Errorf("accepted %+v", e)
@@ -778,7 +778,7 @@ func TestConcurrentAppend(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := range 50 {
-				if err := tr.Append(MessageEntry(user(fmt.Sprintf("m%d-%d", g, i), agent.KindNote, strings.Repeat("<&>", 100)))); err != nil {
+				if err := tr.Append(MessageEntry(user(fmt.Sprintf("m%d-%d", g, i), kindNote, strings.Repeat("<&>", 100)))); err != nil {
 					t.Error(err)
 				}
 				if i%10 == 0 {
@@ -797,7 +797,7 @@ func TestConcurrentAppend(t *testing.T) {
 // Open then Append continues the same file and the same pictures counter.
 func TestOpenContinues(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, EndEntry("done", "ok", nil))
 	tr.Close()
 	tr, err := Open(tr.Path())
@@ -811,7 +811,7 @@ func TestOpenContinues(t *testing.T) {
 	if !tr.Ended() {
 		t.Error("an ended transcript opened as not ended")
 	}
-	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
+	appendAll(t, tr, msgs(user("m2", kindResume, "again"))...)
 	if tr.Ended() {
 		t.Error("still ended after a message")
 	}
@@ -833,7 +833,7 @@ func TestOpenContinues(t *testing.T) {
 // highest message number for the next id.
 func TestOpenCutsTheStub(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"), assistant("m7", "ok"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"), assistant("m7", "ok"))...)
 	appendAll(t, tr, SendEntry("m9", []string{"m1"}))
 	appendAll(t, tr, msgs(user("e12", agent.KindSaid, "words"))...)
 	tr.Close()
@@ -859,8 +859,31 @@ func TestOpenCutsTheStub(t *testing.T) {
 	if cut, _ := os.ReadFile(tr.Path()); !bytes.Equal(cut, good) {
 		t.Fatalf("the stub stays: %q", cut[len(good):])
 	}
-	appendAll(t, tr2, msgs(user("m10", agent.KindNote, "after"))...)
+	appendAll(t, tr2, msgs(user("m10", kindNote, "after"))...)
 	if info, err := Stat(tr.Path()); err != nil || info.Seq != 10 {
 		t.Fatalf("stat after: %+v, %v", info, err)
+	}
+}
+
+// The kinds of the app's own messages in these tests.
+const (
+	kindTask   agent.Kind = "task"
+	kindResume agent.Kind = "resume"
+	kindGuide  agent.Kind = "guide"
+	kindNote   agent.Kind = "note"
+	kindNudge  agent.Kind = "nudge"
+)
+
+// A kind of the app's own reads back as the app wrote it, as text the model
+// reads.
+func TestAppKind(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, Entry{Type: TypeMessage, Kind: "app_note", ID: "m1", Text: "a note"}, Entry{Type: TypeSend, ID: "m1", Parts: []string{"m1"}})
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := l.Snapshot.Messages; len(m) != 1 || m[0].Kind != "app_note" || m[0].Text() != "a note" {
+		t.Fatalf("messages: %+v", m)
 	}
 }

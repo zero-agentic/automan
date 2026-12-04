@@ -109,7 +109,7 @@ func forbid(t *testing.T, where string, haystack, payload []byte) {
 	}
 }
 
-var allKinds = []agent.Kind{agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote, agent.KindNudge,
+var allKinds = []agent.Kind{kindTask, kindResume, agent.KindSaid, kindGuide, kindNote, kindNudge,
 	agent.KindAssistant, agent.KindToolResult, agent.KindSummary}
 
 func FuzzNoImagePayload(f *testing.F) {
@@ -150,7 +150,7 @@ func TestNoImagePayloadProperty(t *testing.T) {
 // made.
 func TestEntryNeverEncodesPictures(t *testing.T) {
 	data := []byte("\x00PIC\xff\xfe#entry")
-	e := Entry{Type: TypeMessage, Kind: agent.KindTask, ID: "m1", Text: "x", Pictures: []ai.ImageContent{{Data: data}}}
+	e := Entry{Type: TypeMessage, Kind: kindTask, ID: "m1", Text: "x", Pictures: []ai.ImageContent{{Data: data}}}
 	line, err := encode(e)
 	if err != nil {
 		t.Fatal(err)

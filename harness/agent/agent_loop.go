@@ -120,7 +120,7 @@ func (r *run) loop(first []Message) End {
 			return End{Reason: Idle}
 		}
 		if len(d.FollowUp) > 0 {
-			r.addTail(d.FollowUp, KindNudge)
+			r.addTail(d.FollowUp, KindCustom)
 			continue
 		}
 		if m, ok := r.takeFollow(); ok {
@@ -359,7 +359,7 @@ func (r *run) answerCalls(calls []ai.ToolCall) (End, bool) {
 	for _, p := range ps[n:] {
 		r.notRun(p.call, p.tool)
 	}
-	r.addTail(guides, KindGuide)
+	r.addTail(guides, KindCustom)
 	return end, stopped
 }
 

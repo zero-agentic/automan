@@ -10,25 +10,11 @@ import (
 type Kind string
 
 const (
-	// KindTask is the first message of a task: what the person asked.
-	KindTask Kind = "task"
-	// KindResume is the message that goes on a task after its end (a
-	// Continue), in place of KindTask.
-	KindResume Kind = "resume"
 	// KindSaid is a message the person (or an agent that handed the task
 	// over) wrote while the task ran, or to continue it. Text is their
 	// words, Quotes the passages they quoted; Config.Compose makes the
 	// model's text of it. These are the messages of Steer.
 	KindSaid Kind = "said"
-	// KindGuide is Automan's own text for the model after a result (what is
-	// known of the app on the screen). KindNote is the same for the
-	// person's saved notes. Neither is a result, so they stay when old
-	// results are cleared.
-	KindGuide Kind = "guide"
-	KindNote  Kind = "note"
-	// KindNudge asks the model to go on or finish after it wrote to a
-	// person who cannot answer.
-	KindNudge Kind = "nudge"
 	// KindAssistant is a turn of the model: an ai.AssistantMessage.
 	KindAssistant Kind = "assistant"
 	// KindToolResult is the answer to one call: an ai.ToolResultMessage.
@@ -37,6 +23,10 @@ const (
 	// never makes one (nothing compacts a conversation yet); a transcript
 	// may hold one that a later phase wrote.
 	KindSummary Kind = "summary"
+	// KindCustom is the app's own text for the model, the kind of a
+	// FollowUp or of what AfterTool returns when they name none. An app may
+	// name kinds of its own, of lowercase letters and underscores.
+	KindCustom Kind = "custom"
 )
 
 // Message is one message of the log.
@@ -44,8 +34,7 @@ const (
 // The embedded ai.Message is the message as the model reads it, but
 // only for the kinds the loop makes whole: KindAssistant is the answer
 // as it came, KindToolResult is the Result as sent. For the
-// kinds Compose turns into the user message of a send (KindTask,
-// KindResume, KindSaid, KindGuide, KindNote, KindNudge, KindSummary) it
+// other kinds, which Compose turns into the user message of a send, it
 // is an ai.UserMessage of the text of this message alone and the
 // pictures that go with it; the user message the model is given is
 // Compose of all of a send's parts, and is not in the log.

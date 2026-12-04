@@ -96,7 +96,7 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model ai.Model, r
 			o.HTTPClient = srv.Client()
 			return providers.NewModels().Stream(ctx, m, c, o)
 		}})
-	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: ai.UserText("Look into the three shops.")}); end.Reason != Terminated {
+	if end := a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("Look into the three shops.")}); end.Reason != Terminated {
 		t.Fatalf("the run ended %v: %v", end.Reason, end.Err)
 	}
 	run.mu.Lock()

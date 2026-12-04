@@ -168,7 +168,7 @@ func tool(name string, f func(ctx context.Context, c ai.ToolCall) (Result, error
 func (t Tool) sequential() Tool { t.Sequential = true; return t }
 func (t Tool) free() Tool       { t.Free = true; return t }
 
-func task(text string) Message { return Message{Kind: KindTask, Message: ai.UserText(text)} }
+func task(text string) Message { return Message{Kind: kindTask, Message: ai.UserText(text)} }
 
 // newAgent makes an agent over s.
 func newAgent(s *script, cfg Config) *Agent {
@@ -316,3 +316,12 @@ func within(t *testing.T, what string, f func()) {
 // wm is a message of the wire as a Message, for its Text, Images and
 // marks.
 func wm(m ai.Message) Message { return Message{Message: m} }
+
+// The kinds of the app's own messages in these tests.
+const (
+	kindTask   Kind = "task"
+	kindResume Kind = "resume"
+	kindGuide  Kind = "guide"
+	kindNote   Kind = "note"
+	kindNudge  Kind = "nudge"
+)

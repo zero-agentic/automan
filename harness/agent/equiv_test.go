@@ -133,7 +133,7 @@ func (sc *scen) tool() Tool {
 
 func (sc *scen) afterTool(_ context.Context, c ai.ToolCall, _ *Result) []Message {
 	if _, g := sc.lookup(c.ID); g != "" {
-		return []Message{{Kind: KindGuide, Message: ai.UserText(g)}}
+		return []Message{{Kind: kindGuide, Message: ai.UserText(g)}}
 	}
 	return nil
 }
@@ -268,9 +268,9 @@ func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
 	}
 	s := newScript(answers()...)
 	a := newAgent(s, Config{Model: openAI, System: "sys", Session: "sess", Tools: []Tool{tool("t", nil)}})
-	a.Run(context.Background(), Message{Kind: KindTask, Message: ai.UserText("task")})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("more")})
+	a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("task")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("more")})
 
 	r := newScript(answers()...)
 	conv := &refConv{model: openAI, system: "sys", tools: []ai.Tool{{Name: "t"}}, session: "sess",

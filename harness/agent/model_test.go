@@ -40,7 +40,7 @@ func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
 		}
 	})
 	a.Run(context.Background(), task("t"))
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")})
 	reqs := s.requests()
 	got := func(i int) string { return reqs[i].Model.ID + " " + reqs[i].APIKey }
 	equal(t, "requests", []string{got(0), got(1), got(2)},

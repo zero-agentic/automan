@@ -214,10 +214,8 @@ func messageOf(e Entry) (agent.Message, error) {
 		m.Message = am
 	case agent.KindToolResult:
 		m.Message = ai.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
-	case agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary:
-		m.Message = ai.UserText(e.Text)
 	default:
-		return m, fmt.Errorf("unknown kind %q", e.Kind)
+		m.Message = ai.UserText(e.Text)
 	}
 	return m, nil
 }

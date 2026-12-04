@@ -31,7 +31,7 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	steps = append(steps, say("done"))
 	s := newScript(steps...)
 	a := newAgent(s, Config{Model: openAI, Tools: []Tool{shot}, AfterTool: func(_ context.Context, c ai.ToolCall, _ *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: ai.UserText("guide of " + c.ID)}}
+		return []Message{{Kind: kindGuide, Message: ai.UserText("guide of " + c.ID)}}
 	}})
 	ev := watch(a)
 	if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
@@ -102,7 +102,7 @@ func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
 		return turn, nil
 	}, say("done"))
 	a := newAgent(s, Config{Tools: []Tool{shot}, AfterTool: func(_ context.Context, c ai.ToolCall, _ *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: ai.UserText("guide of " + c.ID)}}
+		return []Message{{Kind: kindGuide, Message: ai.UserText("guide of " + c.ID)}}
 	}})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
@@ -149,7 +149,7 @@ func TestReplaceThenTheMessageThenDropImages(t *testing.T) {
 	t.Run("pictures refused", func(t *testing.T) {
 		s := newScript(replaced(true))
 		a := newAgent(s, Config{Model: openAI})
-		a.Run(context.Background(), Message{Kind: KindTask, Message: ai.UserText("one", png("p"))})
+		a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("one", png("p"))})
 		snap := a.Snapshot()
 		equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images] (dropped)", "assistant: hi"})
 		if !snap.NoImages || snap.IDs[0] != "m1" || snap.IDs[1] != "m2" {
@@ -181,7 +181,7 @@ func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 	if end.Reason != Failed || end.Err != error(apiErr) || !errors.As(end.Err, &got) {
 		t.Fatalf("end = %+v", end)
 	}
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	equal(t, "wire", render(s.requests()[2].Messages), []string{"user: go", "assistant:  <1>", "tool 1: ok a", "user: ", "user: again"})
@@ -319,7 +319,7 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 			// Both go on the same way; the other knows only the snapshot.
 			cont := func(a *Agent, s *script) []request {
 				a.Steer(Message{Message: ai.UserText("and this", png("q"))})
-				a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("continue")})
+				a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("continue")})
 				return s.requests()
 			}
 			a.cfg.Limits = Limits{}

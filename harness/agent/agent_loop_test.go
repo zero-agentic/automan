@@ -37,7 +37,7 @@ func TestKeyIsReadOncePerRun(t *testing.T) {
 		return "key" + string(rune('0'+keys.Add(1))), nil
 	}})
 	a.Run(context.Background(), task("t"))
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")})
 	if keys.Load() != 2 {
 		t.Errorf("Key called %d times", keys.Load())
 	}
@@ -195,7 +195,7 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 		}
 		// The limit starts anew with each Run.
 		s.steps = []step{say("fine")}
-		if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
+		if end := a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
 			t.Errorf("next Run: %+v", end)
 		}
 	})
@@ -291,7 +291,7 @@ func TestALimitAfterTheAnswerAnswersTheCalls(t *testing.T) {
 
 	// The next Run's request is valid: the results come before its message.
 	a.cfg.Limits = Limits{}
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	w := s.requests()[1].Messages
@@ -368,7 +368,7 @@ func TestAbortMidTool(t *testing.T) {
 	equal(t, "events", ev.names()[4:], []string{"toolstart:1", "toolend:1", "added:tool_result:1", "added:tool_result:2", "added:tool_result:3", "runend:aborted"})
 
 	// A later Run goes on from a valid conversation.
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	w := render(s.requests()[1].Messages)
@@ -433,7 +433,7 @@ func TestAfterToolChangesTheResultAndLeavesGuides(t *testing.T) {
 		Tools: []Tool{tool("a", nil)},
 		AfterTool: func(_ context.Context, c ai.ToolCall, r *Result) []Message {
 			r.Text += " + " + c.ID
-			return []Message{{Kind: KindGuide, Message: ai.UserText("guide " + c.ID)}}
+			return []Message{{Kind: kindGuide, Message: ai.UserText("guide " + c.ID)}}
 		},
 	})
 	ev := watch(a)
@@ -457,19 +457,19 @@ func TestGuidesAfterAnEndedRunGoWithTheNextRun(t *testing.T) {
 		Tools:  []Tool{tool("a", nil)},
 		Limits: Limits{Steps: 1},
 		AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
-			return []Message{{Kind: KindGuide, Message: ai.UserText("about the app")}}
+			return []Message{{Kind: kindGuide, Message: ai.UserText("about the app")}}
 		},
 	})
 	if end := a.Run(context.Background(), task("go")); end.Reason != Steps {
 		t.Fatalf("end = %+v", end)
 	}
 	a.cfg.Limits = Limits{}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("continue")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("continue")})
 	w := render(s.requests()[1].Messages)
 	equal(t, "wire", w[2:], []string{"tool 1: ok a", "user: continue\n\nabout the app"})
 	// Once: a third Run does not carry it again.
 	s.steps = []step{say("again")}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("more")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("more")})
 	equal(t, "third", render(s.requests()[2].Messages)[len(w)+1:], []string{"user: more"})
 }
 
@@ -481,7 +481,7 @@ func TestComposeOrder(t *testing.T) {
 		Tools:  []Tool{tool("a", nil)},
 		Limits: Limits{Steps: 1},
 		AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
-			return []Message{{Kind: KindGuide, Message: ai.UserText("guide")}, {Kind: KindNote, Message: ai.UserText("note")}}
+			return []Message{{Kind: kindGuide, Message: ai.UserText("guide")}, {Kind: kindNote, Message: ai.UserText("note")}}
 		},
 		Compose: func(ps []Message) ai.UserMessage {
 			var ks []string
@@ -503,7 +503,7 @@ func TestComposeOrder(t *testing.T) {
 		t.Errorf("Steer = %+v", said)
 	}
 	a.cfg.Limits = Limits{}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("resume")})
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("resume")})
 	equal(t, "first send", parts[0], []string{"task:go"})
 	equal(t, "second send", parts[1], []string{"resume:resume", "guide:guide", "note:note", "said:hello"})
 	for _, e := range ev.events() {
@@ -536,7 +536,7 @@ func TestSteeringWhileAToolRunsGoesWithTheNextRequest(t *testing.T) {
 	})
 	s := newScript(call(cl("1", "a")), say("ok"))
 	a = newAgent(s, Config{Tools: []Tool{ta}, AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: ai.UserText("guide")}}
+		return []Message{{Kind: kindGuide, Message: ai.UserText("guide")}}
 	}})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
@@ -585,9 +585,9 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 		a := newAgent(s, Config{FinishTurn: func(_ context.Context, tn *ai.AssistantMessage) Decision {
 			asked++
 			if asked == 1 {
-				return Decision{FollowUp: []Message{{Kind: KindNudge, Message: ai.UserText("go on or finish")}}}
+				return Decision{FollowUp: []Message{{Kind: kindNudge, Message: ai.UserText("go on or finish")}}}
 			}
-			return Decision{Stop: true, FollowUp: []Message{{Kind: KindNudge, Message: ai.UserText("ignored")}}}
+			return Decision{Stop: true, FollowUp: []Message{{Kind: kindNudge, Message: ai.UserText("ignored")}}}
 		}})
 		ev := watch(a)
 		end := a.Run(context.Background(), task("go"))

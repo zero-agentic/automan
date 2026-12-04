@@ -40,9 +40,9 @@ type Config struct {
 	// failed request; a later Run may.
 	Stream func(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent]
 	// Compose makes the user message of a send from its parts, which are
-	// never empty except for a send with no parts at all (then nil):
-	// KindTask, KindResume, KindSaid, KindGuide, KindNote, KindNudge and
-	// KindSummary messages, in the order Run describes. It returns what
+	// never empty except for a send with no parts at all (then nil): the
+	// messages of every kind but KindAssistant and KindToolResult, in the
+	// order Run describes. It returns what
 	// the model reads: the joined text and the pictures that go with it.
 	// Whether pictures attach when the text is empty is Compose's rule. It
 	// must not keep or change parts. Nil joins the Text of the parts with a
@@ -52,7 +52,7 @@ type Config struct {
 	// loop keeps: not for a call with bad arguments or an unknown tool, nor
 	// for one whose result is discarded (Terminate, or the context done).
 	// It may change *r, which is what is then added and sent, and returns
-	// messages (KindGuide, KindNote) for the model's next send: they are
+	// messages (KindCustom when they name no kind) for the model's next send: they are
 	// added to the log after the turn's last result, and are not sent until
 	// the next send; if the Run ends first they wait for the next Run. Nil
 	// is none.

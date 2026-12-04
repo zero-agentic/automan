@@ -114,7 +114,7 @@ func (s *stretch) after(_ context.Context, c ai.ToolCall, r *agent.Result) []age
 		return nil
 	}
 	if g := s.ru.guideFor(r.Text); g != "" {
-		return []agent.Message{{Kind: agent.KindGuide, Message: ai.UserText(g)}}
+		return []agent.Message{{Kind: kindGuide, Message: ai.UserText(g)}}
 	}
 	return nil
 }

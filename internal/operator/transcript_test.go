@@ -269,7 +269,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			first := l.Snapshot.Messages[0]
-			if first.Kind != agent.KindTask || len(first.Images()) != 1 || !bytes.Equal(first.Images()[0].Data, shared) {
+			if first.Kind != kindTask || len(first.Images()) != 1 || !bytes.Equal(first.Images()[0].Data, shared) {
 				t.Errorf("first message: %+v", first)
 			}
 			var results, said, resumes int
@@ -282,7 +282,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 					}
 				case agent.KindSaid:
 					said++
-				case agent.KindResume:
+				case kindResume:
 					resumes++
 				}
 			}
@@ -478,7 +478,7 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	rec := &record{path: tr.Path()}
 	rec.addSecret(secret.NewValue("Password", word))
 	c := newRecorder(rec, tr, "", "")
-	kinds := []agent.Kind{agent.KindResume, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary, agent.KindSaid}
+	kinds := []agent.Kind{kindResume, kindGuide, kindNote, kindNudge, agent.KindSummary, agent.KindSaid}
 	for _, k := range kinds {
 		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)}})
 	}

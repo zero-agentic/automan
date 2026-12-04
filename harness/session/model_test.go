@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 )
@@ -28,7 +27,7 @@ func TestModelEntries(t *testing.T) {
 	}
 	switched := ModelEntry(deepseek)
 	switched.At = at
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "<task>open Clock</task>"))...)
+	appendAll(t, tr, msgs(user("m1", kindTask, "<task>open Clock</task>"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}), switched, turn("m2", "opus", h.Model))
 	appendAll(t, tr, msgs(result("m3", "cm2", "settled"))...)
 	appendAll(t, tr, SendEntry("m4", nil), turn("m5", "deepseek", deepseek))

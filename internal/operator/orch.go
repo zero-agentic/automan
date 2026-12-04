@@ -150,7 +150,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindTask, Message: ai.UserText(goalMessage(goal, job.Spec, now))})
+	r.startOrch(jr, o, agent.Message{Kind: kindTask, Message: ai.UserText(goalMessage(goal, job.Spec, now))})
 	r.notify()
 	return job.ID, nil
 }
@@ -237,7 +237,7 @@ func (o *orchRun) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.De
 		return agent.Decision{Stop: true}
 	}
 	o.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: ai.UserText(orchNudge)}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(orchNudge)}}}
 }
 
 // on keeps the job in step with the orchestrator's agent: the person's words
@@ -523,7 +523,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Unlock()
 	r.jmu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindResume, Message: ai.UserText(text)})
+	r.startOrch(jr, o, agent.Message{Kind: kindResume, Message: ai.UserText(text)})
 	r.notify()
 	return nil
 }
