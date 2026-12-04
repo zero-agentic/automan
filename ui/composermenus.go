@@ -120,16 +120,22 @@ func thumbnail(c *mg.Context, i int, pic picture) bool {
 	return removed
 }
 
-// overBox places a menu of the box's toolbar over the box, as wide as it,
-// its bottom a little over the box's top edge. It hangs from its button's
-// right end, which the panel at the window's right edge leaves room on the
-// left of: hung from the left, it would overflow the window and go the
-// other way along the button before it moved to the box.
-func overBox(c *mg.Context, panel, anchor, box mg.Element) mg.Element {
+// overButton places a menu of the box's toolbar over its button, w wide,
+// left-aligned with it, moved left only as far as the box's right edge
+// needs.
+func overButton(c *mg.Context, panel, anchor, box mg.Element, w float32) mg.Element {
 	bb, ab := box.LayoutBounds(), anchor.LayoutBounds()
-	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopRight, mg.AnchorBottomRight).
-		Left((bb.X + bb.W) - (ab.X + ab.W)).Top(bb.Y - ab.Y + sp1).Width(bb.W)
+	w = min(w, bb.W)
+	left := min(0, bb.X+bb.W-(ab.X+w))
+	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Left(left).Top(-6).Width(w)
 }
+
+// The widths of the box's menus.
+const (
+	attachMenuW = 240
+	skillsMenuW = 280
+	modelMenuW  = 300
+)
 
 // menuFoot is the foot of a menu of the box: a line over its rows.
 func menuFoot(c *mg.Context, fn func()) {
@@ -143,7 +149,7 @@ func menuFootRow(c *mg.Context, text, link string) bool {
 	p := pal(c)
 	clicked := false
 	mg.Row(c).Gap(sp3).AlignItems(mg.Center).MinHeight(22).Children(func() {
-		mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().Grow(1).MinWidth(0)
+		mg.Text(c, text).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Grow(1).MinWidth(0)
 		clicked = linkButton(c.Key("foot-"+link), link).Shrink(0).Clicked()
 	})
 	return clicked
@@ -151,7 +157,7 @@ func menuFootRow(c *mg.Context, text, link string) bool {
 
 // menuSearch is the search field at the top of a menu of the box.
 func menuSearch(c *mg.Context, key string, q *string, label string) {
-	mg.TextInput(c.Key(key), q).Placeholder(label).Label(label).Search().AutoFocus().Margin(0, 0, sp1, 0)
+	mg.TextInput(c.Key(key), q).Placeholder(label).PlaceholderColor(pal(c).hint).Label(label).Search().AutoFocus().FontSize(fsSmall).Margin(0, 0, sp1, 0)
 }
 
 // attachButton is the box's paper clip and its menu: pictures from the
@@ -166,7 +172,7 @@ func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, 
 		return
 	}
 	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
-		overBox(c, panel, b, box)
+		overButton(c, panel, b, box, attachMenuW)
 		full := len(dr.pics) >= harness.MaxImages
 		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(harness.MaxImages), false, full).Clicked() && !full {
 			a.ask.attach = false
@@ -192,7 +198,11 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 		b.Background(p.bg3)
 	}
 	fillFade(b).Children(func() {
-		menuText(c, ic, name, desc, p.ink)
+		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2).Shrink(0)
+		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
+			mg.Text(c, desc).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+		})
 		if on {
 			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
 		}
@@ -314,7 +324,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 	}
 	mg.PopoverBase(c, b, &a.ask.skills, func(panel mg.Element) {
 		p := pal(c)
-		overBox(c, panel, b, box)
+		overButton(c, panel, b, box, skillsMenuW)
 		a.readSkills()
 		var list []harness.Skill
 		for _, sk := range a.skills.list {
@@ -339,7 +349,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 				}
 			}
 			if n == 0 && q != "" {
-				mg.Text(c, locales.ComposerNoMatchSkills()).FontSize(fsSmall).TextColor(p.ink3).Padding(sp2, 10)
+				mg.Text(c, locales.ComposerNoMatchSkills()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
 			}
 		})
 		menuFoot(c, func() {
@@ -366,9 +376,9 @@ func skillItem(c *mg.Context, sk harness.Skill, chosen, disabled bool) mg.Elemen
 	}
 	fillFade(b).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, sk.Name).Font("monospace").FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+			mg.Text(c, sk.Name).Font("monospace").FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
 			if sk.Description != "" {
-				mg.Text(c, sk.Description).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
+				mg.Text(c, sk.Description).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
 			}
 		})
 		if chosen {
@@ -425,7 +435,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
 		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
 	})
 	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
-		overBox(c, panel, b, box)
+		overButton(c, panel, b, box, modelMenuW)
 		menuSearch(c, "models-q", &a.ask.mq, locales.ProvidersSearchModels())
 		r := a.pilotRef()
 		mg.Scroll(c).MaxHeight(330).Children(func() {
@@ -433,7 +443,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
 			for _, g := range modelsMatching(a.pickable(), a.ask.mq) {
 				mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(sp2, 10, sp1, 10).Children(func() {
 					provIcon(c, g, iconSmall, 4, 8)
-					mg.Text(c, provName(g)).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3)
+					mg.Text(c, provName(g)).FontSize(fsMicro).FontWeight(fwSemibold).TextColor(p.ink3)
 				})
 				for _, m := range g.Models {
 					n++
@@ -444,7 +454,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
 				}
 			}
 			if n == 0 {
-				mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsSmall).TextColor(p.ink3).Padding(sp2, 10)
+				mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
 			}
 		})
 		menuFoot(c, func() {
@@ -480,13 +490,13 @@ func modelRow(c *mg.Context, g providers.Provider, m providers.Model, chosen boo
 			}
 		})
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+			mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
 			if in, out, ok := modelPrice(g, m); ok {
-				mg.Text(c, usd(in)+" / "+usd(out)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine()
+				mg.Text(c, usd(in)+" / "+usd(out)).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine()
 			}
 		})
 		if m.Name != "" {
-			mg.Text(c, m.ID).Font("monospace").FontSize(fsCaption).TextColor(p.ink3).SingleLine().TruncateMiddle().MaxWidth(150).Shrink(1).MinWidth(0).
+			mg.Text(c, m.ID).Font("monospace").FontSize(fsMicro).TextColor(p.ink3).SingleLine().TruncateMiddle().MaxWidth(150).Shrink(1).MinWidth(0).
 				Margin(1, 0, 0, 0)
 		}
 	})

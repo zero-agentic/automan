@@ -206,7 +206,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	}
 	box.Children(func() {
 		a.composerChips(c, dr, first)
-		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).Lines(2, 6).MinHeight(0).
+		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
 			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
 		if attach {
 			area.OnPaste(func(text string) bool { return text == "" && a.pastePicture(dr) })
