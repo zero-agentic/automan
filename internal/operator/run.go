@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -133,7 +134,7 @@ type stretchBase struct {
 }
 
 // endStretchLocked ends the stretch that ran. The caller holds ru.mu.
-func (ru *run) endStretchLocked(end End, summary string) {
+func (ru *run) endStretchLocked(end runtime.End, summary string) {
 	now := time.Now()
 	ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
 	ru.st.Continuable = (ru.agent != nil || ru.restored != nil) && ru.st.TaskID != "" && ru.req.job == nil && ru.st.Job == ""
@@ -158,7 +159,7 @@ func (ru *run) stop() {
 
 // addLocked adds a message from the person to those the model has not
 // read, in the transcript first. The caller holds ru.mu.
-func (ru *run) addLocked(text, from string, quotes []string) Message {
+func (ru *run) addLocked(text, from string, quotes []string) runtime.Message {
 	m := agent.Message{From: from, Quotes: quotes, Message: ai.UserText(text)}
 	if ru.agent != nil {
 		m = ru.agent.Steer(m)
@@ -189,8 +190,8 @@ func (ru *run) writeLocked(e session.Entry) {
 
 // pendingLocked returns the messages the model has not read, oldest first:
 // nil when there are none. The caller holds ru.mu.
-func (ru *run) pendingLocked() []Message {
-	var out []Message
+func (ru *run) pendingLocked() []runtime.Message {
+	var out []runtime.Message
 	if ru.agent != nil {
 		for _, m := range ru.agent.Pending() {
 			out = append(out, messageOf(m))
@@ -254,8 +255,8 @@ func (ru *run) changePendingLocked(id, text string) error {
 }
 
 // messageOf is a message of the agent as the person's window shows it.
-func messageOf(m agent.Message) Message {
-	return Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes}
+func messageOf(m agent.Message) runtime.Message {
+	return runtime.Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes}
 }
 
 func (ru *run) update(f func(s *Status)) {
@@ -285,11 +286,11 @@ func oneLine(s string) string {
 
 // steer gives ru, running, a message (Steer) from the person, or from
 // the agent that handed Automan the task (Message.From).
-func (ru *run) steer(text, from string, quotes []string) (Message, error) {
+func (ru *run) steer(text, from string, quotes []string) (runtime.Message, error) {
 	ru.mu.Lock()
 	if !ru.takesMessagesLocked() {
 		ru.mu.Unlock()
-		return Message{}, ErrNotRunning
+		return runtime.Message{}, ErrNotRunning
 	}
 	m := ru.addLocked(text, from, quotes)
 	ru.mu.Unlock()

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
@@ -28,7 +29,7 @@ func sampleJob(id string, state JobState, created time.Time, taskIDs ...string) 
 		State: state, Created: created, Started: created.Add(time.Second)}
 	for i, task := range taskIDs {
 		j.Subs = append(j.Subs, SubTask{ID: "t" + task, Name: "pizza", Row: i + 1, Attempt: 1, Device: "pixel", DeviceName: "Pixel 9",
-			State: SubDone, End: Done, TaskID: task, Steps: 3, Tokens: 100, Cost: 0.01, Files: []string{"jobs/" + id + "/row-1/a.png"}, Started: created})
+			State: SubDone, End: hrt.Done, TaskID: task, Steps: 3, Tokens: 100, Cost: 0.01, Files: []string{"jobs/" + id + "/row-1/a.png"}, Started: created})
 	}
 	return j
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -20,8 +21,8 @@ func TestBuildThread(t *testing.T) {
 		return gateway.StepView{Index: i, At: at(s), Tool: gateway.PersonStep, Args: `{"text":"` + text + `"}`, Text: "You said: “" + text + "”"}
 	}
 	connect := gateway.StepView{Index: 4, At: at(100), Tool: "phone_connect", Text: "Connected to Pixel for “x”"}
-	two := []operator.Stretch{
-		{Started: at(0), Ended: at(50), Opening: "Add English", End: operator.Done, Summary: "Added."},
+	two := []runtime.Stretch{
+		{Started: at(0), Ended: at(50), Opening: "Add English", End: runtime.Done, Summary: "Added."},
 		{Started: at(100), Opening: "Now French"},
 	}
 	type want struct {
@@ -50,7 +51,7 @@ func TestBuildThread(t *testing.T) {
 			name: "a model switched to shows where it was chosen: during a run, before the next stretch's words, after the run that goes on",
 			in: threadInput{
 				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two,
-					Switches: []operator.Switch{{At: at(20), Model: "a"}, {At: at(70), Model: "b"}, {At: at(150), Model: "c"}}},
+					Switches: []runtime.Switch{{At: at(20), Model: "a"}, {At: at(70), Model: "b"}, {At: at(150), Model: "c"}}},
 				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), said(2, 30, "and German"), connect, said(5, 101, "Now French")}},
 				Now:  at(200),
 			},
@@ -68,8 +69,8 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "pending messages come last, after the reply and the notes",
 			in: threadInput{
-				Conv: &operator.Status{Task: "Add English", Started: at(0), Ended: at(50), End: operator.Done, Summary: "Added.",
-					Pending:   []operator.Message{{ID: "m1", Text: "and the region", At: at(40)}},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Ended: at(50), End: runtime.Done, Summary: "Added.",
+					Pending:   []runtime.Message{{ID: "m1", Text: "and the region", At: at(40)}},
 					Suggested: []operator.Suggestion{{Text: "Settings first"}}},
 				Now: at(60),
 			},
@@ -91,8 +92,8 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "a conversation of an earlier day starts with its day, and a new day gets one",
 			in: threadInput{
-				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: []operator.Stretch{
-					{Started: at(0), Ended: at(50), Opening: "Add English", End: operator.Stopped},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: []runtime.Stretch{
+					{Started: at(0), Ended: at(50), Opening: "Add English", End: runtime.Stopped},
 					{Started: at(86400), Opening: "Go on"},
 				}},
 				Now: at(90000),

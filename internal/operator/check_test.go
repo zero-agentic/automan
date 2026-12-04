@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // checkToolCall is an OpenAI-compatible API's answer that calls the tool
@@ -20,7 +21,7 @@ func TestCheckCountsUsage(t *testing.T) {
 		w.Write([]byte(checkToolCall))
 	}))
 	t.Cleanup(srv.Close)
-	u := ai.OpenUsageLog("", nil)
+	u := runtime.OpenUsageLog("", nil)
 	r := New(Options{HTTPClient: srv.Client(), Usage: u,
 		Key: func(_ context.Context, name string) (string, error) {
 			if name != providers.OpenAI {

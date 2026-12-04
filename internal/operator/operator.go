@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
@@ -50,7 +51,7 @@ type stretch struct {
 }
 
 // work runs the task, or its next stretch after Continue, to its end.
-func (ru *run) work(ctx context.Context) (End, string) {
+func (ru *run) work(ctx context.Context) (runtime.End, string) {
 	ru.mu.Lock()
 	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
 	switches := ru.switches
@@ -73,14 +74,14 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	if fresh {
 		var err error
 		if def, err = ru.r.opt.Definitions.load(cfg.Agent); err != nil {
-			return Error, err.Error()
+			return runtime.Error, err.Error()
 		}
 		if def.Kind != KindOperator {
-			return Error, fmt.Sprintf("agent %s does no task on a phone", def.Name)
+			return runtime.Error, fmt.Sprintf("agent %s does no task on a phone", def.Name)
 		}
 		if first {
 			if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
-				return Error, err.Error()
+				return runtime.Error, err.Error()
 			}
 			if j := ru.req.job; j != nil {
 				cfg = applyLimits(cfg, j.limits)
@@ -99,9 +100,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	case ctx.Err() != nil:
 		return ru.stoppedEnd()
 	case errors.Is(err, ErrNoKey):
-		return NoKey, ""
+		return runtime.NoKey, ""
 	case err != nil:
-		return Error, err.Error()
+		return runtime.Error, err.Error()
 	}
 	ru.mu.Lock()
 	if sameModel(ru.st.Config, cfg) {
@@ -143,12 +144,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 	}
 	if err := connect(sctx, st); err != nil {
-		return Error, err.Error()
+		return runtime.Error, err.Error()
 	}
 	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
 	cs, err := cl.Connect(sctx, ct, nil)
 	if err != nil {
-		return Error, err.Error()
+		return runtime.Error, err.Error()
 	}
 	defer cs.Close()
 	defer func() {
@@ -238,10 +239,10 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	case ctx.Err() != nil || res.status == "stopped":
 		return ru.stoppedEnd()
 	case res.isError:
-		return Error, res.message()
+		return runtime.Error, res.message()
 	case res.status == "approval_denied":
 		// An agent's first connection the person did not allow.
-		return Error, res.message()
+		return runtime.Error, res.message()
 	}
 	// The gateway's task: a new one for the first stretch, the same one for
 	// each continue (the gateway refuses a continue it cannot take back).
@@ -265,7 +266,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				if ctx.Err() != nil {
 					return ru.stoppedEnd()
 				}
-				return ru.end(cs, Error, why)
+				return ru.end(cs, runtime.Error, why)
 			}
 		}
 	}
@@ -403,7 +404,7 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 // but results has none.
 func compose(parts []agent.Message) ai.UserMessage {
 	var text string
-	var said []Message
+	var said []runtime.Message
 	var images []ai.ImageContent
 	for _, p := range parts {
 		images = append(images, p.Images()...)
@@ -477,7 +478,7 @@ func (ru *run) hear(m agent.Message) {
 	} else {
 		_ = ru.r.opt.Server.PersonSaidQuoting(device, m.Text(), m.Quotes)
 	}
-	ru.logMessages([]Message{messageOf(m)})
+	ru.logMessages([]runtime.Message{messageOf(m)})
 }
 
 // count adds what a request to m used.

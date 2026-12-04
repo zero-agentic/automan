@@ -8,6 +8,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -102,7 +103,7 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 
 // modelSwitched is the line where the person chose another model for the
 // conversation: its provider's logo and its name.
-func (a *app) modelSwitched(c *mg.Context, sw operator.Switch) {
+func (a *app) modelSwitched(c *mg.Context, sw runtime.Switch) {
 	p := pal(c)
 	text := locales.ThreadModelSwitched(a.modelName(sw.Provider, sw.Model))
 	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
@@ -356,9 +357,9 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 	}
 	r := runState{word: title, reason: reason, col: p.amberDot}
 	switch s.End {
-	case operator.Done:
+	case runtime.Done:
 		r.check, r.col = true, p.green
-	case operator.Stopped:
+	case runtime.Stopped:
 		r.col = p.ink3
 	}
 	return r

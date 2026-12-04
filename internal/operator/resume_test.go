@@ -17,6 +17,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -105,11 +106,11 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	first := info.Header.Ref
 
 	h2 := restartHarness(t, data, dir)
-	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Interrupted) {
+	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(runtime.Interrupted) {
 		t.Fatalf("the restart did not end the stretch: %+v", info)
 	}
 	st, ok := h2.conv(t, "pixel")
-	if !ok || st.End != Interrupted || !st.Continuable || st.Running() {
+	if !ok || st.End != runtime.Interrupted || !st.Continuable || st.Running() {
 		t.Fatalf("status after the restart: %+v, %v", st, ok)
 	}
 	if st.TaskID != first || st.ID != info.Header.ID || st.Task != "Add my usual lunch to the cart" || st.Device != "pixel" ||
@@ -127,8 +128,8 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = h2.wait(t)
-	if st.End != Done || st.Summary != "Added it." || st.Continues != 1 || st.TaskID != first || len(st.Stretches) != 2 ||
-		st.Stretches[1].Opening != "Go on, please" || st.Stretches[1].End != Done {
+	if st.End != runtime.Done || st.Summary != "Added it." || st.Continues != 1 || st.TaskID != first || len(st.Stretches) != 2 ||
+		st.Stretches[1].Opening != "Go on, please" || st.Stretches[1].End != runtime.Done {
 		t.Fatalf("status after Continue: %+v", st)
 	}
 	// The gateway took the task back from its history: one row, done.
@@ -169,7 +170,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 
 	// One transcript, of one task, with a stretch for the continue, ended.
 	info = onlyTranscript(t, dir)
-	if !info.Ended || info.End != string(Done) || info.Header.Ref != first {
+	if !info.Ended || info.End != string(runtime.Done) || info.Header.Ref != first {
 		t.Fatalf("transcript after Continue: %+v", info)
 	}
 	stretches := 0
@@ -183,7 +184,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	}
 	// Another start finds nothing running, and the conversation as it ended.
 	h3 := restartHarness(t, data, dir)
-	if st, ok := h3.conv(t, "pixel"); !ok || st.Running() || st.End != Done || len(st.Stretches) != 2 {
+	if st, ok := h3.conv(t, "pixel"); !ok || st.Running() || st.End != runtime.Done || len(st.Stretches) != 2 {
 		t.Errorf("after another restart: %+v, %v", st, ok)
 	}
 }
@@ -246,14 +247,14 @@ func TestInterruptedTaskWithACutFile(t *testing.T) {
 
 			h := restartHarness(t, data, dir)
 			st, ok := h.conv(t, "pixel")
-			if !ok || st.End != Interrupted || !st.Continuable {
+			if !ok || st.End != runtime.Interrupted || !st.Continuable {
 				t.Fatalf("status: %+v, %v", st, ok)
 			}
 			h.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
 			if err := h.r.Continue(st.ID, "Go on", nil); err != nil {
 				t.Fatal(err)
 			}
-			if st := h.wait(t); st.End != Done {
+			if st := h.wait(t); st.End != runtime.Done {
 				t.Fatalf("status: %+v", st)
 			}
 			got := messagesOf(t, h.api.requests()[0])
@@ -263,7 +264,7 @@ func TestInterruptedTaskWithACutFile(t *testing.T) {
 			}
 			// The file reads whole again: every line parses, and it ends.
 			transcriptLines(t, dir)
-			if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Done) {
+			if info := onlyTranscript(t, dir); !info.Ended || info.End != string(runtime.Done) {
 				t.Fatalf("transcript: %+v", info)
 			}
 		})
@@ -309,12 +310,12 @@ func TestRestoreEndsEveryCutStretch(t *testing.T) {
 		r.Open(id)
 		var st Status
 		eventually(t, words+" opens", func() bool { var ok bool; st, ok = r.Conversation(id); return ok })
-		want := Interrupted
+		want := runtime.Interrupted
 		switch words {
 		case "ended":
-			want = Done
+			want = runtime.Done
 		case "no phone":
-			want = Interrupted // no end of its own: it is not a phone's
+			want = runtime.Interrupted // no end of its own: it is not a phone's
 		}
 		if st.End != want || st.Running() || st.Continuable != (words != "a row's" && words != "no phone") {
 			t.Errorf("%s: %+v", words, st)
@@ -505,7 +506,7 @@ func TestRestartTwiceKeepsMessageIDsApart(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Third words", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	req := h.api.requests()
@@ -548,7 +549,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 	}
 	h2.dev.SetLocked(true)
 	st, ok := h2.conv(t, "pixel")
-	if !ok || st.End != Interrupted || !st.Continuable || st.Scheduled == nil || !st.Scheduled.Unattended || st.Scheduled.Condition != "it is under 10" {
+	if !ok || st.End != runtime.Interrupted || !st.Continuable || st.Scheduled == nil || !st.Scheduled.Unattended || st.Scheduled.Condition != "it is under 10" {
 		t.Fatalf("status after the restart: %+v, %v", st, ok)
 	}
 	if on, err := h2.dev.Locked(context.Background()); !on || err != nil {
@@ -565,7 +566,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = h2.wait(t)
-	if st.End != Done || st.Met != nil || st.Scheduled == nil || st.Scheduled.Unattended || st.Scheduled.Condition != "" {
+	if st.End != runtime.Done || st.Met != nil || st.Scheduled == nil || st.Scheduled.Unattended || st.Scheduled.Condition != "" {
 		t.Fatalf("status after Continue: %+v, scheduled %+v", st, st.Scheduled)
 	}
 	req := h2.api.requests()

@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 var t0 = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
@@ -146,24 +148,24 @@ func seq(n int) []int {
 
 func TestRetryRules(t *testing.T) {
 	tests := []struct {
-		end            End
+		end            runtime.End
 		attempt, retry int
 		retries, halts bool
 		state          SubState
 	}{
-		{Failed, 1, 1, true, false, SubFailed},
-		{StepLimit, 1, 2, true, false, SubFailed},
-		{TimeLimit, 2, 2, true, false, SubFailed},
-		{CostLimit, 1, 1, true, false, SubFailed},
-		{Error, 1, 3, true, false, SubFailed},
-		{Failed, 2, 1, false, false, SubFailed}, // the retries are used up
-		{Failed, 1, 0, false, false, SubFailed},
-		{Done, 1, 3, false, false, SubDone},
-		{Stopped, 1, 3, false, false, SubStopped},
-		{Refused, 1, 3, false, false, SubFailed},
-		{NoKey, 1, 3, false, true, SubFailed},
-		{BadKey, 1, 3, false, true, SubFailed},
-		{Interrupted, 1, 3, false, false, SubInterrupted},
+		{runtime.Failed, 1, 1, true, false, SubFailed},
+		{runtime.StepLimit, 1, 2, true, false, SubFailed},
+		{runtime.TimeLimit, 2, 2, true, false, SubFailed},
+		{runtime.CostLimit, 1, 1, true, false, SubFailed},
+		{runtime.Error, 1, 3, true, false, SubFailed},
+		{runtime.Failed, 2, 1, false, false, SubFailed}, // the retries are used up
+		{runtime.Failed, 1, 0, false, false, SubFailed},
+		{runtime.Done, 1, 3, false, false, SubDone},
+		{runtime.Stopped, 1, 3, false, false, SubStopped},
+		{runtime.Refused, 1, 3, false, false, SubFailed},
+		{runtime.NoKey, 1, 3, false, true, SubFailed},
+		{runtime.BadKey, 1, 3, false, true, SubFailed},
+		{runtime.Interrupted, 1, 3, false, false, SubInterrupted},
 	}
 	for _, tc := range tests {
 		if got := retryable(tc.end, tc.attempt, tc.retry); got != tc.retries {

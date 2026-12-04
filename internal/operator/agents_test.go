@@ -14,6 +14,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
@@ -440,7 +441,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 
 	// The person gives Automan another task on the phone; the agent still
 	// carries its own on after it, as the same task.
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Something else"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Something else"); st.End != runtime.Done {
 		t.Fatalf("the person's task: %+v", st)
 	}
 	if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "One more look"}); isErr ||

@@ -11,6 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
@@ -172,6 +173,6 @@ func TestScheduleRunsChosenAgent(t *testing.T) {
 	if len(started) != 1 || started[0].cfg.Agent != "careful" {
 		t.Fatalf("started %+v", started)
 	}
-	sp.end(id, operator.Done, "Sunny.", nil)
+	sp.end(id, runtime.Done, "Sunny.", nil)
 	ta.waitFor(t, "the run to end", func() bool { return len(out) == 1 })
 }

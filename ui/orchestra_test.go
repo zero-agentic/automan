@@ -9,6 +9,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -90,8 +91,8 @@ func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
 		{operator.OrchLine{Kind: operator.OrchBatch, IDs: []string{"j1"}, Name: "Sign in"}, []string{"Sign in"}},
 		{operator.OrchLine{Kind: operator.OrchCancel, IDs: []string{"t1"}}, []string{"t1"}},
 		{operator.OrchLine{Kind: operator.OrchSteer, IDs: []string{"t1"}, Text: "skip it"}, []string{"t1", "skip it"}},
-		{operator.OrchLine{Kind: operator.OrchFinish, End: operator.Done, Text: "all good"}, []string{"all good"}},
-		{operator.OrchLine{Kind: operator.OrchFinish, End: operator.Failed, Text: "no code"}, []string{"no code"}},
+		{operator.OrchLine{Kind: operator.OrchFinish, End: runtime.Done, Text: "all good"}, []string{"all good"}},
+		{operator.OrchLine{Kind: operator.OrchFinish, End: runtime.Failed, Text: "no code"}, []string{"no code"}},
 	}
 	inLanguage(t, "en")
 	english := make([]string, len(lines))

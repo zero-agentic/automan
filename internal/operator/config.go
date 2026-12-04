@@ -8,6 +8,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // Defaults of a Config.
@@ -118,7 +119,7 @@ type Status struct {
 	Config  Config
 	Started time.Time
 	Ended   time.Time // zero while it runs
-	End     End
+	End     runtime.End
 	Summary string
 	Steps   int
 	// Cost is in US dollars, each request priced with the model it went
@@ -130,7 +131,7 @@ type Status struct {
 	// limit is in tokens.
 	Priced bool
 	// Switches are the person's changes of the model, oldest first.
-	Switches []Switch
+	Switches []runtime.Switch
 
 	// TaskID is the task's id in the gateway, its Activity and history,
 	// once Automan has connected to the phone for it.
@@ -141,7 +142,7 @@ type Status struct {
 	// them to the model with its next request, and they become steps of
 	// the task (gateway.PersonStep). A task that ends keeps the ones it
 	// did not read, for Continue to send.
-	Pending []Message
+	Pending []runtime.Message
 	// Continues counts the times the task was continued.
 	Continues int
 	// Continuable says that the task ended and Continue can carry it on:
@@ -150,7 +151,7 @@ type Status struct {
 	Continuable bool
 	// Stretches are the runs of the model in the conversation: the start,
 	// then each continue, oldest first.
-	Stretches []Stretch
+	Stretches []runtime.Stretch
 	// Resumed is when the task started or was last continued; the limits
 	// count from there. Worked is the time of the stretches before it.
 	Resumed time.Time
@@ -199,33 +200,6 @@ type Status struct {
 	Suggested []Suggestion
 }
 
-// Stretch is one run of the model in a conversation: the start, or a
-// continue.
-type Stretch struct {
-	Started time.Time
-	Ended   time.Time // zero while it runs
-	// By is the agent that started or continued it, empty for the person.
-	By string
-	// Opening is what it began with: the task's words, or the words of the
-	// message that continued it.
-	Opening string
-	End     End
-	Summary string
-	Met     *bool
-	// Steps, Cost and Tokens are the stretch's own.
-	Steps  int
-	Cost   float64
-	Tokens int64
-}
-
-// Switch is a change of a conversation's model (Runner.SetModel): from At
-// on, its requests go to Model of Service.
-type Switch struct {
-	At       time.Time
-	Provider string
-	Model    string
-}
-
 // What a task waits for the person to do (Status.Waiting).
 const (
 	WaitApproval = "approval" // decide on an approval in Automan
@@ -270,29 +244,12 @@ func (s Status) Elapsed(now time.Time) time.Duration {
 	return s.Worked + max(0, end.Sub(from))
 }
 
-// Message is what the person told Automan about a task: typed while it ran
-// (Steer), or to continue it (Continue).
-type Message struct {
-	ID   string
-	Text string
-	At   time.Time
-	// From is the agent that handed Automan the task when it sent the
-	// message (Runner.SteerFor); empty for the person.
-	From string
-	// Quotes are the passages of Automan's reply the person quoted to
-	// continue the task (Continue), in the order they quoted them:
-	// what Text is about. Text may be empty when they wrote nothing else.
-	// The passages are Automan's own words, which may hold text from the
-	// phone's screen, never the person's: a said note cannot quote them.
-	Quotes []string
-}
-
 // Errors of Start.
 var (
 	ErrNoTask  = errors.New("harness: no task")
-	ErrNoModel = errors.New("harness: no model")
-	ErrBusy    = errors.New("harness: Automan is already doing a task on this phone")
-	ErrClosed  = errors.New("harness: closed")
+	ErrNoModel = wrapped("harness: no model", runtime.ErrNoModel)
+	ErrBusy    = wrapped("harness: Automan is already doing a task on this phone", runtime.ErrBusy)
+	ErrClosed  = wrapped("harness: closed", runtime.ErrClosed)
 	// ErrNoSkill: the task's words ask for a skill with /skill:name that
 	// Automan does not have; the error is a *NoSkillError with its name.
 	ErrNoSkill = errors.New("harness: no skill")
@@ -305,44 +262,68 @@ var (
 // Errors of Steer, Edit, Withdraw, Continue and SetModel.
 var (
 	// ErrEmpty: the message has no words.
-	ErrEmpty = errors.New("harness: empty message")
+	ErrEmpty = wrapped("harness: empty message", runtime.ErrEmpty)
 	// ErrNotRunning: the conversation does not run; an ended one takes
 	// Continue.
-	ErrNotRunning = errors.New("harness: the task is not running")
+	ErrNotRunning = wrapped("harness: the task is not running", runtime.ErrNotRunning)
 	// ErrRead: the model has read the message, which can no longer change.
-	ErrRead = errors.New("harness: Automan has already read the message")
+	ErrRead = wrapped("harness: Automan has already read the message", runtime.ErrRead)
 	// ErrNoMessage: the task has no such message, or it was withdrawn.
-	ErrNoMessage = errors.New("harness: no such message")
+	ErrNoMessage = wrapped("harness: no such message", runtime.ErrNoMessage)
 	// ErrCannotContinue: the conversation cannot be carried on
 	// (Status.Continuable).
-	ErrCannotContinue = errors.New("harness: this task cannot be continued")
+	ErrCannotContinue = wrapped("harness: this task cannot be continued", runtime.ErrCannotContinue)
 	// ErrNoKey: SetModel's model needs an API key and its provider has
 	// none.
-	ErrNoKey = errors.New("harness: the model's provider has no API key")
+	ErrNoKey = wrapped("harness: the model's provider has no API key", runtime.ErrNoKey)
 )
+
+// ownErrors are the errors above that are the runtime's in Automan's words.
+var ownErrors = []error{ErrNoModel, ErrBusy, ErrClosed, ErrEmpty, ErrNotRunning, ErrRead, ErrNoMessage, ErrCannotContinue, ErrNoKey}
+
+// ownError is an error of the runtime's in Automan's words.
+type ownError struct {
+	text string
+	err  error
+}
+
+func wrapped(text string, err error) error { return &ownError{text, err} }
+
+func (e *ownError) Error() string { return e.text }
+func (e *ownError) Unwrap() error { return e.err }
+
+// own is err in Automan's words when it is one of the runtime's.
+func own(err error) error {
+	for _, o := range ownErrors {
+		if errors.Is(err, errors.Unwrap(o)) {
+			return o
+		}
+	}
+	return err
+}
 
 // Describe is the line, in English, Automan gives a task it ends itself.
 func Describe(s Status) string {
 	switch s.End {
-	case StepLimit:
+	case runtime.StepLimit:
 		return fmt.Sprintf("Stopped: reached the limit of %d steps.", s.Config.MaxSteps)
-	case TimeLimit:
+	case runtime.TimeLimit:
 		return fmt.Sprintf("Stopped: reached the limit of %d minutes.", int(s.Config.MaxTime.Minutes()))
-	case CostLimit:
+	case runtime.CostLimit:
 		if s.Priced {
 			return fmt.Sprintf("Stopped: reached the limit of US$%.2f.", s.Config.MaxCost)
 		}
 		return fmt.Sprintf("Stopped: reached the limit of %d tokens.", s.Config.TokenLimit())
-	case Refused:
+	case runtime.Refused:
 		return "Couldn't finish: the model declined this task."
-	case BadKey:
+	case runtime.BadKey:
 		return "Couldn't start: the API did not accept the key."
-	case Failed:
+	case runtime.Failed:
 		if s.Summary != "" {
 			return "Couldn't finish: " + s.Summary
 		}
 		return "Couldn't finish."
-	case Error:
+	case runtime.Error:
 		return "Couldn't finish: " + s.Summary
 	case Cancelled:
 		return "Cancelled by " + s.By + "."

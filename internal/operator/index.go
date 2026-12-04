@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -23,8 +24,8 @@ func briefOf(b session.Brief) brief { return brief{b, metaOf(b.Header)} }
 // one.
 type index struct {
 	mu     sync.Mutex
-	byID   map[string]brief // by transcript id
-	byTask map[string]string        // a gateway task's transcript id
+	byID   map[string]brief  // by transcript id
+	byTask map[string]string // a gateway task's transcript id
 }
 
 func newIndex() *index {
@@ -52,7 +53,7 @@ func (x *index) change(id string, f func(*brief)) {
 }
 
 // ended says the conversation id ended a stretch.
-func (x *index) ended(id string, end End, summary string, met *bool) {
+func (x *index) ended(id string, end runtime.End, summary string, met *bool) {
 	x.change(id, func(b *brief) {
 		b.Last, b.Ended, b.End, b.Summary, b.Met = time.Now(), true, string(end), summary, met
 	})

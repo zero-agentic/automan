@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -91,7 +92,7 @@ func TestHistory(t *testing.T) {
 		turns(func(string, *http.Request) map[string]any { return call("t1", "phone_observe", nil) })
 		start("Count to one", map[string]any{"max_steps": 1})
 		st = sub.until("the second task's end", ended)
-		if st.Agent.End != string(operator.StepLimit) {
+		if st.Agent.End != string(runtime.StepLimit) {
 			t.Fatalf("second task: %+v", st.Agent)
 		}
 		second := st.Task.ID
@@ -213,11 +214,11 @@ func TestHistoryUnended(t *testing.T) {
 }
 
 func TestOutcomeOf(t *testing.T) {
-	for end, want := range map[operator.End]string{
-		operator.Done: OutcomeDone, operator.Stopped: OutcomeStopped, operator.StepLimit: OutcomeStopped,
-		operator.TimeLimit: OutcomeStopped, operator.CostLimit: OutcomeStopped, operator.NoKey: OutcomeNotStarted,
-		operator.BadKey: OutcomeNotStarted, operator.Failed: OutcomeFailed, operator.Refused: OutcomeFailed,
-		operator.Error: OutcomeFailed,
+	for end, want := range map[runtime.End]string{
+		runtime.Done: OutcomeDone, runtime.Stopped: OutcomeStopped, runtime.StepLimit: OutcomeStopped,
+		runtime.TimeLimit: OutcomeStopped, runtime.CostLimit: OutcomeStopped, runtime.NoKey: OutcomeNotStarted,
+		runtime.BadKey: OutcomeNotStarted, runtime.Failed: OutcomeFailed, runtime.Refused: OutcomeFailed,
+		runtime.Error: OutcomeFailed,
 	} {
 		if got := outcomeOf(end); got != want {
 			t.Errorf("%q: %q, want %q", end, got, want)

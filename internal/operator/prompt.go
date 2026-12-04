@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // finishName is the tool that ends a task: the model's own phone_release.
@@ -108,7 +109,7 @@ func continueMessage(device, connected string, now time.Time, by string) string 
 // it, as the model reads it: their own words, marked as theirs and apart
 // from any screen, after the passages of Automan's reply they quoted, each
 // in a <quote> of its own that no tag in the passage can end (defang).
-func personMessages(msgs []Message) string {
+func personMessages(msgs []runtime.Message) string {
 	var b strings.Builder
 	agent := ""
 	for _, m := range msgs {

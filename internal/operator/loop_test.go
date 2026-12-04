@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -29,8 +30,8 @@ import (
 func TestLoopSteerWhileAToolRuns(t *testing.T) {
 	h := newHarness(t)
 	var steered sync.Once
-	var m1, m2, m3 Message
-	var during []Message
+	var m1, m2, m3 runtime.Message
+	var during []runtime.Message
 	h.dev.OnInput(func(in demo.Input) {
 		steered.Do(func() {
 			var err error
@@ -64,7 +65,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 		finishes("Done."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Reorder lunch")
-	if st.End != Done || st.Steps != 2 {
+	if st.End != runtime.Done || st.Steps != 2 {
 		t.Fatalf("status: %+v", st)
 	}
 	if len(during) != 2 || during[0].ID != m1.ID || during[0].Text != "Look at the cart first" ||
@@ -135,7 +136,7 @@ func TestLoopSteerAnswersTextThenNudges(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color")
-	if st.End != Failed || st.Summary != "I do not know what else to do." || len(h.api.requests()) != 3 {
+	if st.End != runtime.Failed || st.Summary != "I do not know what else to do." || len(h.api.requests()) != 3 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
 }
@@ -181,7 +182,7 @@ func TestLoopApprovalWait(t *testing.T) {
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 500 * time.Millisecond}, "Order lunch")
 	<-done
-	if st.End != Done || st.Steps != 1 {
+	if st.End != runtime.Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	if asked != 1 || waiting != WaitApproval || requestsWhileWaiting != 1 || tapsWhileWaiting != 0 {
@@ -219,7 +220,7 @@ func TestLoopApprovalDenied(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Order lunch")
-	if st.End != Done || st.Steps != 1 || taps(h.dev) != 0 {
+	if st.End != runtime.Done || st.Steps != 1 || taps(h.dev) != 0 {
 		t.Fatalf("status: %+v, %d taps", st, taps(h.dev))
 	}
 	if got := st.Log[0]; got.Tool != "phone_tap" || got.Status != "approval_denied" {
@@ -264,7 +265,7 @@ func TestLoopApprovalInABatch(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Order lunch")
-	if st.End != Done || st.Steps != 2 || taps(h.dev) != 1 {
+	if st.End != runtime.Done || st.Steps != 2 || taps(h.dev) != 1 {
 		t.Fatalf("status: %+v, %d taps", st, taps(h.dev))
 	}
 }
@@ -303,7 +304,7 @@ func TestLoopHandoffWait(t *testing.T) {
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 400 * time.Millisecond}, "Sign in")
 	<-done
-	if st.End != Done || waiting != WaitHandoff || requests != 1 || st.Waited < wait || st.Waiting != "" {
+	if st.End != runtime.Done || waiting != WaitHandoff || requests != 1 || st.Waited < wait || st.Waiting != "" {
 		t.Fatalf("status: %+v; waiting %q, %d requests", st, waiting, requests)
 	}
 }
@@ -332,7 +333,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Stopped || st.Steps != 1 || !st.Continuable || len(h.api.requests()) != 1 {
+	if st.End != runtime.Stopped || st.Steps != 1 || !st.Continuable || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
 	if got := st.Log[len(st.Log)-1]; got.Tool != "phone_observe" || got.Status != "stopped" {
@@ -344,7 +345,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != Done || st.Continues != 1 {
+	if st = h.wait(t); st.End != runtime.Done || st.Continues != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -372,13 +373,13 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	st := h.wait(t)
-	if st.End != Stopped || st.Steps != 2 || !st.Continuable || st.Waiting != "" || len(h.api.requests()) != 1 {
+	if st.End != runtime.Stopped || st.Steps != 2 || !st.Continuable || st.Waiting != "" || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != Done {
+	if st = h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	r := h.api.requests()[1]
@@ -410,14 +411,14 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		cfg   Config
-		end   End
+		end   runtime.End
 		turns []turn
 		setup func(h *harness)
 	}{
-		{"cost", Config{Provider: providers.Anthropic, MaxCost: 2}, CostLimit, []turn{
+		{"cost", Config{Provider: providers.Anthropic, MaxCost: 2}, runtime.CostLimit, []turn{
 			func(string, *http.Request) any { return message("tool_use", 300_000, use("x", "phone_observe", nil)) },
 			twoCalls(300_000)}, nil},
-		{"time after an answer", Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
+		{"time after an answer", Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, runtime.TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
 			// The budget ends right after the answer, before its calls.
 			h.r.opt.Notify = func() {
 				if st, ok := h.conv(t, "pixel"); ok && st.Running() && st.Tokens > 0 && st.Continues == 0 {
@@ -440,7 +441,7 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 				t.Fatal(err)
 			}
 			st := h.wait(t)
-			if st.End != Done || len(h.api.requests()) != n+1 {
+			if st.End != runtime.Done || len(h.api.requests()) != n+1 {
 				t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 			}
 			r := h.api.requests()[n]
@@ -474,7 +475,7 @@ func TestLoopNudgeOnce(t *testing.T) {
 		writes("I am stuck."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
-	if st.End != Failed || st.Summary != "I am stuck." || st.Steps != 1 || !st.Continuable || len(h.api.requests()) != 3 {
+	if st.End != runtime.Failed || st.Summary != "I am stuck." || st.Steps != 1 || !st.Continuable || len(h.api.requests()) != 3 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
 	tv := h.task(t)
@@ -507,7 +508,7 @@ func TestLoopStepsCountPhoneTools(t *testing.T) {
 		h.api.turns = []turn{calls(remember("r1"), launch("l1"), tool("u", "phone_nothing", nil), remember("r2"),
 			finishCall("f", "done", "Opened it."))}
 		st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Dinely")
-		if st.End != Done || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 {
+		if st.End != runtime.Done || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 {
 			t.Fatalf("status: %+v, %d launches", st, launches(h))
 		}
 	})
@@ -517,7 +518,7 @@ func TestLoopStepsCountPhoneTools(t *testing.T) {
 		h.r.opt.Memories = mem
 		h.api.turns = []turn{calls(launch("l1"), remember("r1"), launch("l2"), finishCall("f", "done", "Opened it."))}
 		st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Dinely")
-		if st.End != StepLimit || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 || len(h.api.requests()) != 1 {
+		if st.End != runtime.StepLimit || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 || len(h.api.requests()) != 1 {
 			t.Fatalf("status: %+v, %d launches, %d requests", st, launches(h), len(h.api.requests()))
 		}
 	})
@@ -533,18 +534,18 @@ func TestLoopLimitEndsAsAgentsRead(t *testing.T) {
 		name     string
 		cfg      Config
 		turn     turn
-		end      End
+		end      runtime.End
 		limit    string
 		released string
 	}{
-		{"steps", Config{Provider: providers.Anthropic, MaxSteps: 2}, observe, StepLimit, "steps", "Stopped: reached the limit of 2 steps."},
+		{"steps", Config{Provider: providers.Anthropic, MaxSteps: 2}, observe, runtime.StepLimit, "steps", "Stopped: reached the limit of 2 steps."},
 		{"cost", Config{Provider: providers.Anthropic, MaxCost: 2}, func(string, *http.Request) any {
 			return message("tool_use", 300_000, use("t", "phone_observe", nil))
-		}, CostLimit, "cost", "Stopped: reached the limit of US$2.00."},
+		}, runtime.CostLimit, "cost", "Stopped: reached the limit of US$2.00."},
 		{"time", Config{Provider: providers.Anthropic, MaxTime: 100 * time.Millisecond}, func(string, *http.Request) any {
 			time.Sleep(60 * time.Millisecond)
 			return message("tool_use", 100, use("t", "phone_observe", nil))
-		}, TimeLimit, "time", "Stopped: reached the limit of 0 minutes."},
+		}, runtime.TimeLimit, "time", "Stopped: reached the limit of 0 minutes."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
@@ -592,13 +593,13 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 		finishes("Looked."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
-	if st.End != BadKey || !st.Continuable || st.Steps != 0 {
+	if st.End != runtime.BadKey || !st.Continuable || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "I fixed the key", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != Done || st.Continues != 1 {
+	if st = h.wait(t); st.End != runtime.Done || st.Continues != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -626,13 +627,13 @@ func TestLoopContinueAndAnother(t *testing.T) {
 	h.api.turns = []turn{writes("Which phone?"), writes("I cannot tell."), finishes("Looked.")}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
 	first := st.ID
-	if st.End != Failed || !st.Continuable {
+	if st.End != runtime.Failed || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(first, "Look around", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != Done {
+	if st = h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue("t000000000000", "Again", nil); !errors.Is(err, ErrNotFound) {
@@ -659,10 +660,10 @@ func TestLoopContinueAndAnother(t *testing.T) {
 	if err := h.r.Continue(first, "Again", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.ID != first || st.End != Done || st.Continues != 2 {
+	if st = h.wait(t); st.ID != first || st.End != runtime.Done || st.Continues != 2 {
 		t.Fatalf("status: %+v", st)
 	}
-	if s, ok := h.r.Conversation(second); !ok || s.End != Stopped {
+	if s, ok := h.r.Conversation(second); !ok || s.End != runtime.Stopped {
 		t.Fatalf("the other: %+v, %v", s, ok)
 	}
 }
@@ -676,7 +677,7 @@ func TestLoopNotify(t *testing.T) {
 		running bool
 		steps   int
 		pending int
-		end     End
+		end     runtime.End
 		version int
 	}
 	var mu sync.Mutex
@@ -715,7 +716,7 @@ func TestLoopNotify(t *testing.T) {
 		finishes("Looked."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
-	if st.End != Done {
+	if st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	mu.Lock()
@@ -723,7 +724,7 @@ func TestLoopNotify(t *testing.T) {
 	if len(log) < 6 {
 		t.Fatalf("%d notifications: %+v", len(log), log)
 	}
-	if first := log[0]; !first.running || first.steps != 0 || first.end != Running {
+	if first := log[0]; !first.running || first.steps != 0 || first.end != runtime.Running {
 		t.Errorf("first: %+v", first)
 	}
 	var sawStep, sawPending bool
@@ -739,12 +740,12 @@ func TestLoopNotify(t *testing.T) {
 		t.Errorf("a step seen %v, a message seen %v: %+v", sawStep, sawPending, log)
 	}
 	// The last notification is the end.
-	if end := log[len(log)-1]; end.running || end.end != Done || end.steps != 1 {
+	if end := log[len(log)-1]; end.running || end.end != runtime.Done || end.steps != 1 {
 		t.Errorf("the end: %+v", end)
 	}
 	// No notification shows an ended task whose End is not set yet.
 	for _, s := range log {
-		if !s.running && s.end == Running && s != (seen{}) {
+		if !s.running && s.end == runtime.Running && s != (seen{}) {
 			t.Errorf("ended without an End: %+v", s)
 		}
 	}
@@ -879,7 +880,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Failed || st.Steps != 1 || taps(h.dev) != 0 || st.Scheduled == nil || !st.Scheduled.Unattended {
+	if st.End != runtime.Failed || st.Steps != 1 || taps(h.dev) != 0 || st.Scheduled == nil || !st.Scheduled.Unattended {
 		t.Fatalf("status: %+v, %d taps", st, taps(h.dev))
 	}
 	reqs := h.api.requests()
@@ -915,7 +916,7 @@ func TestLoopGuideAndMessageShareARequest(t *testing.T) {
 		calls(tool("t1", "phone_launch", map[string]any{"app": "Calculator"})),
 		finishes("Done."),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	r := h.api.requests()[1]

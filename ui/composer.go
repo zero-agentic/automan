@@ -11,6 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -450,7 +451,7 @@ func (a *app) editPending(s operator.Status, id, text string) {
 // since.
 func (a *app) recheckKey(th thread) {
 	s := th.conv
-	if s == nil || s.End != operator.NoKey && s.End != operator.BadKey || s.Ended.Equal(a.ask.rechecked) {
+	if s == nil || s.End != hrt.NoKey && s.End != hrt.BadKey || s.Ended.Equal(a.ask.rechecked) {
 		return
 	}
 	a.ask.rechecked = s.Ended
@@ -569,28 +570,28 @@ func pilotEnd(s operator.Status) (title, reason string) {
 
 func pilotEndIn(m locales.Messages, s operator.Status) (title, reason string) {
 	switch s.End {
-	case operator.Done:
+	case hrt.Done:
 		return m.AskEndDone(), s.Summary
-	case operator.Stopped:
+	case hrt.Stopped:
 		return m.AskEndStopped(), ""
-	case operator.StepLimit:
+	case hrt.StepLimit:
 		return m.AskEndStopped(), m.AskLimitSteps(s.Config.MaxSteps)
-	case operator.TimeLimit:
+	case hrt.TimeLimit:
 		return m.AskEndStopped(), m.AskLimitTime(int(s.Config.MaxTime / time.Minute))
-	case operator.CostLimit:
+	case hrt.CostLimit:
 		if s.Priced {
 			return m.AskEndStopped(), m.AskLimitCost(m.AskDollars(strconv.FormatFloat(s.Config.MaxCost, 'f', 2, 64)))
 		}
 		return m.AskEndStopped(), m.AskLimitTokens(int(s.Config.TokenLimit()))
-	case operator.Refused:
+	case hrt.Refused:
 		return m.AskEndFailed(), m.AskRefused()
-	case operator.NoKey:
+	case hrt.NoKey:
 		return m.AskEndNotStarted(), m.AskNoKey()
-	case operator.BadKey:
+	case hrt.BadKey:
 		return m.AskEndNotStarted(), m.AskBadKey()
 	case operator.Cancelled:
 		return m.AskEndStopped(), m.AskCancelled(s.By)
-	case operator.Interrupted:
+	case hrt.Interrupted:
 		return m.AskEndInterrupted(), ""
 	}
 	return m.AskEndFailed(), s.Summary

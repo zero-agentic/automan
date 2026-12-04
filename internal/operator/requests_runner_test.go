@@ -13,6 +13,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // TestRecordedRunner records what the fake service receives from a whole
@@ -80,14 +81,14 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	if _, err := h.r.Start(cfg, Request{Device: "pixel", Task: "Open Calculator & look at it", Extra: Extra{Images: []Image{{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}}}}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Error || !st.Continuable {
+	if st := h.wait(t); st.End != runtime.Error || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	for i, text := range []string{"Go on <please>.", "One more thing."} {
 		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil); err != nil {
 			t.Fatalf("continue %d: %v", i+1, err)
 		}
-		if st := h.wait(t); st.End != Done {
+		if st := h.wait(t); st.End != runtime.Done {
 			t.Fatalf("status after continue %d: %+v", i+1, st)
 		}
 	}
@@ -167,13 +168,13 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 			if _, err := h.r.Start(src.cfg(ai.AnthropicURL), Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 				t.Fatal(err)
 			}
-			if st := h.wait(t); st.End != Done {
+			if st := h.wait(t); st.End != runtime.Done {
 				t.Fatalf("status: %+v", st)
 			}
 			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil); err != nil {
 				t.Fatal(err)
 			}
-			if st := h.wait(t); st.End != Done {
+			if st := h.wait(t); st.End != runtime.Done {
 				t.Fatalf("status after continue: %+v", st)
 			}
 			reqs := h.api.requests()

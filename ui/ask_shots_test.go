@@ -17,6 +17,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -272,7 +273,7 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.right.phone(id).tech[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
 		ps.take(ta, "devmode", false, false)
 		ta.settings.DeveloperMode = false
-		run.Version, run.Pending = 2, []operator.Message{{ID: "m1", Text: w.more, At: now}}
+		run.Version, run.Pending = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
 		ps.take(ta, "steer", false, false)
 		ta.draftOf("c-run").text = w.more
@@ -290,7 +291,7 @@ func TestThreadScreenshots(t *testing.T) {
 		// the reply quoted, a message it did not read, and every other
 		// end.
 		done := operator.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
-			End: operator.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
+			End: runtime.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
 			Suggested: []operator.Suggestion{{Kind: operator.Learned, Text: w.memory},
 				{Kind: operator.Learned, Text: w.kept, Kept: &operator.Memory{Kind: operator.Learned, Text: w.kept}}}}
 		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
@@ -308,21 +309,21 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "switched", false, false)
 		unread := done
 		unread.ID, unread.TaskID, unread.Suggested = "c-unread", "t-unread", nil
-		unread.Pending = []operator.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
+		unread.Pending = []runtime.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
 		showConv(ta, fp, unread, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "unread", false, false)
 		for _, e := range []struct {
 			name    string
-			end     operator.End
+			end     runtime.End
 			summary string
-		}{{"stopped", operator.Stopped, ""}, {"limit", operator.StepLimit, ""}, {"refused", operator.Refused, w.failed},
-			{"failed", operator.Failed, w.failed}, {"badkey", operator.BadKey, "invalid x-api-key"},
-			{"interrupted", operator.Interrupted, ""}, {"cancelled", operator.Cancelled, ""}} {
+		}{{"stopped", runtime.Stopped, ""}, {"limit", runtime.StepLimit, ""}, {"refused", runtime.Refused, w.failed},
+			{"failed", runtime.Failed, w.failed}, {"badkey", runtime.BadKey, "invalid x-api-key"},
+			{"interrupted", runtime.Interrupted, ""}, {"cancelled", operator.Cancelled, ""}} {
 			s := done
 			s.ID, s.TaskID, s.End, s.Summary, s.Suggested = "c-"+e.name, "t-"+e.name, e.end, e.summary, nil
 			steps := convSteps(w, done.Started, "", "")[:3]
 			switch e.end {
-			case operator.BadKey:
+			case runtime.BadKey:
 				s.Continuable, s.Steps, s.Cost, s.Priced, steps = false, 0, 0, false, nil
 			case operator.Cancelled:
 				s.By = "Claude Code"
@@ -335,7 +336,7 @@ func TestThreadScreenshots(t *testing.T) {
 		fp.jobList = []operator.Job{{ID: "job1", Spec: operator.JobSpec{Title: "Check stores"}, State: operator.JobRunning}}
 		ta.jobs.read = time.Time{}
 		showConv(ta, fp, operator.Status{ID: "c-job", Device: id, Task: w.task, Job: "job1", Row: 3, Name: "East Dock",
-			Started: now.Add(-time.Minute), Ended: now, End: operator.Failed, Summary: w.failed}, nil)
+			Started: now.Add(-time.Minute), Ended: now, End: runtime.Failed, Summary: w.failed}, nil)
 		ps.take(ta, "job", false, false)
 
 		// What a conversation asks of the person, in front of the box:
@@ -491,7 +492,7 @@ func TestThreadScreenshots(t *testing.T) {
 		}
 		ta.waitFor(t, "the scheduled task", func() bool { return sp.running(id) })
 		met := true
-		sp.end(id, operator.Done, w.schedReply, &met)
+		sp.end(id, runtime.Done, w.schedReply, &met)
 		sp.mu.Lock()
 		st := sp.status[id]
 		st.Continuable = true

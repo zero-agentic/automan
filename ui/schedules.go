@@ -14,6 +14,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -149,7 +150,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	a := h.a
 	var cfg operator.Config
 	if !a.onMain(ctx, func() { cfg = a.pilotConfig() }) {
-		r.End = string(operator.Stopped)
+		r.End = string(runtime.Stopped)
 		return r
 	}
 	loc, _ := s.Location(time.Local)
@@ -166,9 +167,9 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		case errors.Is(err, operator.ErrBusy):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
 		case errors.Is(err, operator.ErrNoModel):
-			r.End = string(operator.NoKey)
+			r.End = string(runtime.NoKey)
 		default:
-			r.End, r.Summary = string(operator.Error), err.Error()
+			r.End, r.Summary = string(runtime.Error), err.Error()
 		}
 		return r
 	}
@@ -179,7 +180,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	for {
 		st, ok := a.opt.Pilot.Conversation(id)
 		if !ok {
-			r.End = string(operator.Error)
+			r.End = string(runtime.Error)
 			return r
 		}
 		if !st.Running() {
@@ -194,7 +195,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		select {
 		case <-ctx.Done():
 			a.opt.Pilot.Stop(s.Device)
-			r.End, r.Reason = string(operator.Error), schedule.Interrupted
+			r.End, r.Reason = string(runtime.Error), schedule.Interrupted
 			return r
 		case <-t.C:
 		}
@@ -297,7 +298,7 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	case r.Reason == schedule.Interrupted:
 		return locales.AskEndFailed(), locales.SchedInterrupted()
 	}
-	title, detail = pilotEnd(operator.Status{End: operator.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.pilotConfig()})
+	title, detail = pilotEnd(operator.Status{End: runtime.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.pilotConfig()})
 	if r.Met != nil && s.Condition != "" {
 		met := locales.SchedNotMet()
 		if *r.Met {

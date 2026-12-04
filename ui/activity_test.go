@@ -8,6 +8,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -23,7 +24,7 @@ func TestDeleteTask(t *testing.T) {
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	fp.status["pixel-9"] = operator.Status{ID: "c-lunch", Device: "pixel-9", Task: "Reorder last week's lunch", TaskID: "h-lunch",
-		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: operator.Done}
+		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: runtime.Done}
 	ta.page = pageActivity
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
@@ -150,7 +151,7 @@ func TestActivityOpensConversation(t *testing.T) {
 	older.Agent = "Claude Code"
 	fp.mu.Lock()
 	fp.status[id] = operator.Status{ID: "c-new", Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
-		Ended: latest.Ended, End: operator.Interrupted, Continuable: true, TaskID: latest.ID}
+		Ended: latest.Ended, End: runtime.Interrupted, Continuable: true, TaskID: latest.ID}
 	fp.mu.Unlock()
 	ta.page = pageActivity
 	frameUntil(t, ta, tt, "Activity")

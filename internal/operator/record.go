@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -275,7 +276,7 @@ func (ru *run) reopenRecord(by string) {
 // interrupted. A conversation that ended before it reached the phone gets
 // its transcript now, with no task, so that the phone's conversations still
 // list it (Runner.Unreached).
-func (ru *run) finishRecord(end End, summary string) {
+func (ru *run) finishRecord(end runtime.End, summary string) {
 	ru.mu.Lock()
 	unreached := ru.rec == nil && ru.st.TaskID == "" && ru.req.job == nil && len(ru.st.Stretches) == 1
 	memory, sch := !ru.st.Config.NoMemory && ru.r.opt.Memories != nil, ru.st.Scheduled
@@ -291,7 +292,7 @@ func (ru *run) finishRecord(end End, summary string) {
 		return
 	}
 	defer tr.Close()
-	if end == Stopped && !stopped && ru.r.ctx.Err() != nil {
+	if end == runtime.Stopped && !stopped && ru.r.ctx.Err() != nil {
 		return
 	}
 	summary = rec.scrub(summary)

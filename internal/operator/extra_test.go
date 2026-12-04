@@ -2,6 +2,7 @@ package operator
 
 import (
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 
 	"encoding/base64"
 	"errors"
@@ -71,7 +72,7 @@ func TestStartWith(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Task != "What is this?" || !st.Screen {
+	if st.End != runtime.Done || st.Task != "What is this?" || !st.Screen {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -94,7 +95,7 @@ func TestStartWith(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "And now?", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Summary != "The same list." {
+	if st := h.wait(t); st.End != runtime.Done || st.Summary != "The same list." {
 		t.Fatalf("continued: %+v", st)
 	}
 	reqs = h.api.requests()

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -40,19 +41,19 @@ type item struct {
 	Kind itemKind
 	At   time.Time
 	// Msg is the words of a person, agent or pending item.
-	Msg *operator.Message
+	Msg *runtime.Message
 	// N is the stretch a run, reply or opening is of, and Stretch the
 	// stretch itself: one the task alone makes up when it has no
 	// conversation.
 	N       int
-	Stretch *operator.Stretch
+	Stretch *runtime.Stretch
 	// Steps are a run's, and Live says the run goes on.
 	Steps []gateway.StepView
 	Live  bool
 	// Opening marks the words the conversation started with.
 	Opening bool
 	Receipt *receipt
-	Switch  *operator.Switch
+	Switch  *runtime.Switch
 }
 
 // receipt is the person's answer to a need, which the thread of its task
@@ -123,7 +124,7 @@ func buildThread(in threadInput) []item {
 		st := &stretches[k]
 		if k == 0 {
 			add(item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
-				Msg: &operator.Message{Text: st.Opening, At: st.Started, From: st.By}}, 0, secOpening)
+				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}, 0, secOpening)
 		}
 		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k],
 			Live: live && k == last}, k, secRun)
@@ -157,7 +158,7 @@ func buildThread(in threadInput) []item {
 			if s.Tool != gateway.PersonStep {
 				continue
 			}
-			m := operator.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At}
+			m := runtime.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At}
 			k, sec := placeAt(stretches, s.At, live)
 			add(messageItem(m), k, sec)
 		}
@@ -207,16 +208,16 @@ func buildThread(in threadInput) []item {
 // replyOf reports whether a stretch that ended has a reply: the model's
 // words on how it went. Automan's own words on a limit or an error go
 // under the run's line instead.
-func replyOf(s operator.Stretch) bool {
-	return !s.Ended.IsZero() && strings.TrimSpace(s.Summary) != "" && (s.End == operator.Done || s.End == operator.Failed)
+func replyOf(s runtime.Stretch) bool {
+	return !s.Ended.IsZero() && strings.TrimSpace(s.Summary) != "" && (s.End == runtime.Done || s.End == runtime.Failed)
 }
 
 // threadStretches are the stretches of the thread: the conversation's, or
 // one the task alone makes up.
-func threadStretches(in threadInput) []operator.Stretch {
+func threadStretches(in threadInput) []runtime.Stretch {
 	if in.Conv == nil {
 		t := in.Task
-		return []operator.Stretch{{Started: t.Started, Ended: t.Ended, By: t.Agent, Opening: t.Title}}
+		return []runtime.Stretch{{Started: t.Started, Ended: t.Ended, By: t.Agent, Opening: t.Title}}
 	}
 	s := in.Conv
 	if len(s.Stretches) > 0 {
@@ -229,12 +230,12 @@ func threadStretches(in threadInput) []operator.Stretch {
 		}
 		return out
 	}
-	return []operator.Stretch{{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Task, End: s.End, Summary: s.Summary,
+	return []runtime.Stretch{{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Task, End: s.End, Summary: s.Summary,
 		Met: s.Met, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens}}
 }
 
 // stretchAt is the stretch that ran at t: the last that started by then.
-func stretchAt(stretches []operator.Stretch, t time.Time) int {
+func stretchAt(stretches []runtime.Stretch, t time.Time) int {
 	k := 0
 	for i, s := range stretches {
 		if !t.Before(s.Started) {
@@ -247,7 +248,7 @@ func stretchAt(stretches []operator.Stretch, t time.Time) int {
 // placeAt places what happened at t: during the stretch that ran then,
 // after its reply once it had ended, which before the next stretch is the
 // next one's opening.
-func placeAt(stretches []operator.Stretch, t time.Time, live bool) (int, int) {
+func placeAt(stretches []runtime.Stretch, t time.Time, live bool) (int, int) {
 	k := stretchAt(stretches, t)
 	s := stretches[k]
 	if s.Ended.IsZero() || !t.After(s.Ended) || live && k == len(stretches)-1 {
@@ -259,7 +260,7 @@ func placeAt(stretches []operator.Stretch, t time.Time, live bool) (int, int) {
 	return k, secAfter
 }
 
-func messageItem(m operator.Message) item {
+func messageItem(m runtime.Message) item {
 	kind := itemPerson
 	if m.From != "" {
 		kind = itemAgent
@@ -269,11 +270,11 @@ func messageItem(m operator.Message) item {
 
 // stepMessage is the message a step of the gateway's says was read: the
 // person's or an agent's (gateway.PersonStep), with its words in full.
-func stepMessage(s gateway.StepView) (operator.Message, bool) {
+func stepMessage(s gateway.StepView) (runtime.Message, bool) {
 	if s.Tool != gateway.PersonStep {
-		return operator.Message{}, false
+		return runtime.Message{}, false
 	}
-	m := operator.Message{ID: fmt.Sprintf("s%d", s.Index), At: s.At, Quotes: s.Quotes}
+	m := runtime.Message{ID: fmt.Sprintf("s%d", s.Index), At: s.At, Quotes: s.Quotes}
 	var args struct {
 		Text string `json:"text"`
 		From string `json:"from"`

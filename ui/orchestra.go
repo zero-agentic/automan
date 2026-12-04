@@ -8,6 +8,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -153,7 +154,7 @@ func orchLineText(l operator.OrchLine) string {
 	case operator.OrchSteer:
 		return locales.JobsLogSteer(ids, l.Text)
 	case operator.OrchFinish:
-		if l.End == operator.Done {
+		if l.End == runtime.Done {
 			return locales.JobsLogDone(l.Text)
 		}
 		return locales.JobsLogFailed(l.Text)

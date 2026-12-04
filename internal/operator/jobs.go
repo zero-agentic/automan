@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -564,7 +565,7 @@ func (r *Runner) loadJobs() {
 			for i, s := range jr.job.Subs {
 				switch {
 				case s.State == SubRunning:
-					jr.job.Subs[i].State, jr.job.Subs[i].End = SubInterrupted, Interrupted
+					jr.job.Subs[i].State, jr.job.Subs[i].End = SubInterrupted, runtime.Interrupted
 				case s.State == SubQueued && jr.job.Goal != "":
 					// A chain's later steps wait for their orchestrator's goroutine, which is gone.
 					jr.job.Subs[i].State, jr.job.Subs[i].Summary = SubSkipped, skipClosed
@@ -839,7 +840,7 @@ func (jr *jobRun) startAttempt(i int, cfg Config, req Request, deviceName string
 func (jr *jobRun) failLocked(i int, device, deviceName, why string) {
 	now := time.Now()
 	s := &jr.job.Subs[i]
-	s.State, s.End, s.Summary, s.Device, s.DeviceName, s.Started, s.Ended = SubFailed, Error, why, device, deviceName, now, now
+	s.State, s.End, s.Summary, s.Device, s.DeviceName, s.Started, s.Ended = SubFailed, runtime.Error, why, device, deviceName, now, now
 	jr.dirty = true
 	jr.bumpLocked()
 }
@@ -922,7 +923,7 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	if jr.job.Orch != nil {
 		// A task of an orchestrator is not run again: it reads how it ended.
 		// The person's Stop keeps Automan off the phone, as in a batch.
-		if st.End == Stopped {
+		if st.End == runtime.Stopped {
 			jr.out[s.Device] = true
 		}
 		jr.bumpLocked()
@@ -930,14 +931,14 @@ func (jr *jobRun) finishLocked(i int, st Status, files []string) {
 	}
 	switch {
 	case jr.stopping:
-	case cut && st.End == Stopped:
+	case cut && st.End == runtime.Stopped:
 		// The grant the row ran under ended: it runs again when the job goes
 		// on, or at once when it went on already.
-		s.State, s.End = SubInterrupted, Interrupted
+		s.State, s.End = SubInterrupted, runtime.Interrupted
 		if !jr.revoked {
 			jr.job.Subs = append(jr.job.Subs, SubTask{Name: s.Name, Row: s.Row, Attempt: s.Attempt + 1, State: SubQueued})
 		}
-	case st.End == Stopped:
+	case st.End == runtime.Stopped:
 		// The person stopped the row on its phone: no retry, and the phone
 		// is out of the job.
 		jr.out[s.Device] = true

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -43,7 +44,7 @@ type Notice struct {
 	Schedule  string `json:"schedule"`
 	Task      string `json:"task"`
 	Condition string `json:"condition,omitempty"`
-	// End is a operator.End, or "skipped" with Reason one of schedule's Skip
+	// End is a runtime.End, or "skipped" with Reason one of schedule's Skip
 	// constants (Missed earlier times passed over with it).
 	End     string `json:"end"`
 	Reason  string `json:"reason,omitempty"`
@@ -209,7 +210,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		case errors.Is(err, ErrNoKey), errors.Is(err, operator.ErrNoModel):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipNoKey
 		default:
-			r.End, r.Summary = string(operator.Error), err.Error()
+			r.End, r.Summary = string(runtime.Error), err.Error()
 		}
 		return r
 	}
@@ -220,7 +221,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	for {
 		st, ok := c.pilot.Conversation(id)
 		if !ok {
-			r.End = string(operator.Error)
+			r.End = string(runtime.Error)
 			return r
 		}
 		if !st.Running() {
@@ -235,7 +236,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		select {
 		case <-ctx.Done():
 			c.Stop()
-			r.End, r.Reason = string(operator.Error), schedule.Interrupted
+			r.End, r.Reason = string(runtime.Error), schedule.Interrupted
 			return r
 		case <-ch:
 		case <-time.After(time.Second):

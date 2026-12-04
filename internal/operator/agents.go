@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -174,7 +175,7 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	}
 	_, err := ru.steer(text, agent, nil)
 	if errors.Is(err, ErrNotRunning) {
-		if ru.status().End == Stopped {
+		if ru.status().End == runtime.Stopped {
 			err = ErrStoppedByPerson
 		} else {
 			err = r.continueRun(ru, text, agent, nil)
@@ -196,7 +197,7 @@ var ErrAgentNotApproved = errors.New("harness: the person does not approve this 
 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.
-func (ru *run) logMessages(msgs []Message) {
+func (ru *run) logMessages(msgs []runtime.Message) {
 	ru.update(func(s *Status) {
 		for _, m := range msgs {
 			s.Log = append(s.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
@@ -208,13 +209,13 @@ func (ru *run) logMessages(msgs []Message) {
 
 // stoppedEnd is how a task ends that was stopped: by the person, or by
 // the agent that handed it to Automan.
-func (ru *run) stoppedEnd() (End, string) {
+func (ru *run) stoppedEnd() (runtime.End, string) {
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
 	if ru.cancelled {
 		return Cancelled, ""
 	}
-	return Stopped, ""
+	return runtime.Stopped, ""
 }
 
 // waiting sets what the task waits for the person to do; "" when it no
@@ -403,7 +404,7 @@ func taskOf(s Status) mcp.Task {
 	if !s.Running() && s.Summary == "" {
 		// Automan's own line for an end it made itself.
 		switch s.End {
-		case StepLimit, TimeLimit, CostLimit, Refused:
+		case runtime.StepLimit, runtime.TimeLimit, runtime.CostLimit, runtime.Refused:
 			t.Summary = Describe(s)
 		}
 	}

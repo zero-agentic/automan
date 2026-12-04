@@ -1,28 +1,32 @@
-package ai
+package runtime
 
 import (
+	"context"
 	"encoding/json"
+	"iter"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 func TestUsage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "usage.json")
-	models := CreateModels(
-		CreateProvider(CreateProviderOptions{ID: "anthropic", BaseURL: AnthropicURL, API: streamsFunc(nil)}),
-		CreateProvider(CreateProviderOptions{ID: "custom-1", API: streamsFunc(nil)}),
+	models := ai.CreateModels(
+		ai.CreateProvider(ai.CreateProviderOptions{ID: "anthropic", BaseURL: ai.AnthropicURL, API: noStreams{}}),
+		ai.CreateProvider(ai.CreateProviderOptions{ID: "custom-1", API: noStreams{}}),
 	)
 	u := OpenUsageLog(path, models)
 	day := time.Date(2026, 11, 13, 12, 0, 0, 0, time.Local)
-	opus := Model{Provider: "anthropic", ID: "claude-opus-5-5", BaseURL: "https://proxy.example", Cost: &ModelCost{ModelCostRates: ModelCostRates{Input: 4, Output: 20}}}
-	u.Add(day, opus, Usage{Input: 1_000_000, Output: 100_000})
-	u.Add(day, opus, Usage{Input: 1_000_000})
-	u.Add(day, Model{Provider: "custom-1", ID: "kimi-k3", BaseURL: "https://GW.example/v1"}, Usage{Input: 5_000_000})
-	u.Add(day.AddDate(0, 0, -1), opus, Usage{Input: 10})
-	u.Add(day, opus, Usage{}) // nothing used: no request counted
+	opus := ai.Model{Provider: "anthropic", ID: "claude-opus-5-5", BaseURL: "https://proxy.example", Cost: &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 4, Output: 20}}}
+	u.Add(day, opus, ai.Usage{Input: 1_000_000, Output: 100_000})
+	u.Add(day, opus, ai.Usage{Input: 1_000_000})
+	u.Add(day, ai.Model{Provider: "custom-1", ID: "kimi-k3", BaseURL: "https://GW.example/v1"}, ai.Usage{Input: 5_000_000})
+	u.Add(day.AddDate(0, 0, -1), opus, ai.Usage{Input: 10})
+	u.Add(day, opus, ai.Usage{}) // nothing used: no request counted
 	rows := u.Rows("")
 	if len(rows) != 3 {
 		t.Fatalf("%+v", rows)
@@ -59,7 +63,7 @@ func TestUsage(t *testing.T) {
 	}
 
 	// Old days go.
-	u.Add(day.AddDate(0, 0, UsageKeepDays), opus, Usage{Input: 1})
+	u.Add(day.AddDate(0, 0, UsageKeepDays), opus, ai.Usage{Input: 1})
 	if got := u.Rows(""); len(got) != 1 {
 		t.Errorf("after %d days: %+v", UsageKeepDays, got)
 	}
@@ -70,8 +74,15 @@ func TestUsage(t *testing.T) {
 		t.Errorf("file after Clear: %v", err)
 	}
 	var none *UsageLog
-	none.Add(day, opus, Usage{Input: 1})
+	none.Add(day, opus, ai.Usage{Input: 1})
 	if none.Rows("") != nil {
 		t.Error("a nil UsageLog counted")
 	}
+}
+
+// noStreams is a provider's API that is never asked.
+type noStreams struct{}
+
+func (noStreams) Stream(context.Context, ai.Model, ai.Context, ai.Options) iter.Seq[ai.AssistantMessageEvent] {
+	return nil
 }

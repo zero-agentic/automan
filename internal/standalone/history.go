@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -137,7 +138,7 @@ func pastTask(v gateway.TaskView, runs map[string]runRecord, steps bool) PastTas
 	if r, ok := runs[v.ID]; ok {
 		a := r.Agent
 		p.Agent = &a
-		p.Outcome = outcomeOf(operator.End(a.End))
+		p.Outcome = outcomeOf(runtime.End(a.End))
 	}
 	if steps {
 		p.Steps = stepsOf(v)
@@ -146,13 +147,13 @@ func pastTask(v gateway.TaskView, runs map[string]runRecord, steps bool) PastTas
 }
 
 // outcomeOf is the outcome of the agent's end.
-func outcomeOf(e operator.End) string {
+func outcomeOf(e runtime.End) string {
 	switch e {
-	case operator.Done:
+	case runtime.Done:
 		return OutcomeDone
-	case operator.Stopped, operator.StepLimit, operator.TimeLimit, operator.CostLimit:
+	case runtime.Stopped, runtime.StepLimit, runtime.TimeLimit, runtime.CostLimit:
 		return OutcomeStopped
-	case operator.NoKey, operator.BadKey:
+	case runtime.NoKey, runtime.BadKey:
 		return OutcomeNotStarted
 	}
 	return OutcomeFailed

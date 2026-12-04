@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -31,7 +32,7 @@ const finishNotRun = "settled\nThe task ended here."
 
 // finished is what the model's finish call said: how the task ended.
 type finished struct {
-	end     End
+	end     runtime.End
 	summary string
 }
 
@@ -86,9 +87,9 @@ func (s *stretch) finish(ctx context.Context, c ai.ToolCall) (agent.Result, erro
 	outcome, _ := c.Arguments["outcome"].(string)
 	summary, _ := c.Arguments["summary"].(string)
 	summary = ru.scrub(strings.TrimSpace(summary))
-	end := Failed
+	end := runtime.Failed
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
-		end = Done
+		end = runtime.Done
 	}
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
 		met, _ := c.Arguments[conditionMet].(bool)

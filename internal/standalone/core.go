@@ -27,6 +27,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -171,7 +172,7 @@ func New(o Options) (*Core, error) {
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "model-usage.json")
 		}
-		popt.Usage = ai.OpenUsageLog(path, popt.Models)
+		popt.Usage = runtime.OpenUsageLog(path, popt.Models)
 	}
 	if popt.Learned == nil && o.DataDir != "" {
 		popt.Learned = ai.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
@@ -385,14 +386,14 @@ func (c *Core) start(r StartRequest, sched *operator.Scheduled) (string, error) 
 
 // Steer sends the person's message to the running task; the model reads
 // it at its next step (operator.Runner.Steer).
-func (c *Core) Steer(text string) (operator.Message, error) {
+func (c *Core) Steer(text string) (runtime.Message, error) {
 	d, ok := c.device()
 	if !ok {
-		return operator.Message{}, ErrNoDevice
+		return runtime.Message{}, ErrNoDevice
 	}
 	s, ok := c.pilot.Active(d.Info.ID)
 	if !ok {
-		return operator.Message{}, operator.ErrNotRunning
+		return runtime.Message{}, operator.ErrNotRunning
 	}
 	return c.pilot.Steer(s.ID, text, nil)
 }
@@ -570,8 +571,8 @@ func (c *Core) Check(r StartRequest) ai.CheckResult {
 }
 
 // Usage is what Automan's agent used on this phone, by day, service and
-// model, from since on (ai.UsageLog.Rows).
-func (c *Core) Usage(since string) []ai.UsageRow { return c.pilot.Usage(since) }
+// model, from since on (runtime.UsageLog.Rows).
+func (c *Core) Usage(since string) []runtime.UsageRow { return c.pilot.Usage(since) }
 
 // Dismiss puts the ended task away: the core shows none until the next.
 func (c *Core) Dismiss() {

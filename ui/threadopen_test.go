@@ -7,6 +7,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -23,7 +24,7 @@ func TestThreadOpens(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(id, operator.Done, "Opened.")
+		fp.end(id, runtime.Done, "Opened.")
 		return c
 	}
 	older := start("What is on the screen?", true)
@@ -69,7 +70,7 @@ func TestContinueWaitsForTheOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fp.end(id, operator.Done, "Opened.")
+	fp.end(id, runtime.Done, "Opened.")
 	ta.pickThread(id, threadRef{Conv: c})
 	frameUntil(t, ta, tt, "Continue")
 	th := ta.threadOf(id)
@@ -100,7 +101,7 @@ func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fp.end(d.Info.ID, operator.Done, "Opened.")
+	fp.end(d.Info.ID, runtime.Done, "Opened.")
 	s, _ := fp.Conversation(c)
 	th := thread{ref: threadRef{Conv: c}, conv: &s}
 	ta.waitFor(t, "the keychain", func() bool {
@@ -120,7 +121,7 @@ func TestUnreachedConversationListed(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	now := time.Now()
-	fp.unreached = []operator.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: operator.NoKey}}
+	fp.unreached = []operator.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: runtime.NoKey}}
 	fp.away = map[string]operator.Status{"c-nokey": fp.unreached[0]}
 	ta.right.phone(id).sheet = sheetHistory
 	frameUntil(t, ta, tt, "Order lunch")
@@ -148,7 +149,7 @@ func TestAllPhonesOpensNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(d.Info.ID, operator.Done, "Opened.")
+		fp.end(d.Info.ID, runtime.Done, "Opened.")
 		fp.letGo(c, nil)
 	}
 	if fp.seq == 0 {

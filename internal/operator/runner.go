@@ -31,6 +31,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -62,7 +63,7 @@ type Options struct {
 	HTTPClient *http.Client
 	// Usage counts the tokens each request used (and checks, Check), by
 	// day, service and model; nil counts nothing.
-	Usage *ai.UsageLog
+	Usage *runtime.UsageLog
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories
@@ -198,7 +199,7 @@ func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the
 // Runner counts none.
-func (r *Runner) Usage(since string) []ai.UsageRow { return r.opt.Usage.Rows(since) }
+func (r *Runner) Usage(since string) []runtime.UsageRow { return r.opt.Usage.Rows(since) }
 
 // Stop ends the task that runs on a phone at once, cancelling a model
 // request in flight. Stop the gateway's task first (gateway.API.Stop): a

@@ -20,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -212,7 +213,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := g.settled(id)
-	if j.State != JobDone || j.Orch.End != Done || j.Orch.Summary != "Searched pizza and noodles" {
+	if j.State != JobDone || j.Orch.End != runtime.Done || j.Orch.Summary != "Searched pizza and noodles" {
 		t.Fatalf("job %s, orchestrator %+v", j.State, j.Orch)
 	}
 	if len(j.Subs) != 2 || j.Subs[0].State != SubDone || j.Subs[1].State != SubDone {
@@ -242,7 +243,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 			t.Errorf("an operator was told %q", first)
 		}
 	}
-	if len(j.Orch.Log) != 5 || j.Orch.Log[0].Kind != OrchPhones || j.Orch.Log[0].Count != 2 || j.Orch.Log[4].Kind != OrchFinish || j.Orch.Log[4].End != Done {
+	if len(j.Orch.Log) != 5 || j.Orch.Log[0].Kind != OrchPhones || j.Orch.Log[0].Count != 2 || j.Orch.Log[4].Kind != OrchFinish || j.Orch.Log[4].End != runtime.Done {
 		t.Errorf("log %+v", j.Orch.Log)
 	}
 	if sub := j.Orch.Log[1]; sub.Kind != OrchSubagent || sub.Mode != "parallel" || sub.Count != 2 || len(sub.IDs) != 2 {
@@ -326,7 +327,7 @@ func TestSubagentBusyAndLeftPhones(t *testing.T) {
 	if !res.IsError || !strings.Contains(res.Text, "left the job") {
 		t.Errorf("a phone that left: %q", res.Text)
 	}
-	if j, _ := g.r.Job(id); len(j.Subs) != 1 || j.Subs[0].End != Stopped {
+	if j, _ := g.r.Job(id); len(j.Subs) != 1 || j.Subs[0].End != runtime.Stopped {
 		t.Errorf("a cancelled task is not run again: %+v", j.Subs)
 	}
 	if res, _ = o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": first[0]})); !res.IsError || !strings.Contains(res.Text, "ended already") {
@@ -675,7 +676,7 @@ func TestStopCascades(t *testing.T) {
 				g.r.StopAll()
 			}
 			j := g.settled(id)
-			if j.State != JobStopped || j.Orch.End != Stopped {
+			if j.State != JobStopped || j.Orch.End != runtime.Stopped {
 				t.Errorf("job %s, orchestrator %q", j.State, j.Orch.End)
 			}
 			eventually(t, "the tasks end", func() bool {
@@ -741,7 +742,7 @@ func TestGoalTotal(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := g.settled(id)
-	if j.State != JobFailed || j.Orch.End != CostLimit || j.Orch.Cost <= 0 {
+	if j.State != JobFailed || j.Orch.End != runtime.CostLimit || j.Orch.Cost <= 0 {
 		t.Errorf("job %s, orchestrator %+v", j.State, j.Orch)
 	}
 
@@ -875,7 +876,7 @@ func TestGoalSurvivesARestart(t *testing.T) {
 			t.Errorf("the resumed conversation lacks %q", want)
 		}
 	}
-	if info, err := session.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(Done) {
+	if info, err := session.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(runtime.Done) {
 		t.Errorf("the transcript after the end: %+v, %v", info, err)
 	}
 	if err := g.r.DeleteJob(id); err != nil {
@@ -898,7 +899,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 	jr.mu.Unlock()
 	ended := make(chan struct{})
 	go func() {
-		jr.finishGoal(o, Done, "done")
+		jr.finishGoal(o, runtime.Done, "done")
 		close(ended)
 	}()
 	select {

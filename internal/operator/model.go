@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -89,7 +90,7 @@ func (ru *run) setModelLocked(cfg Config, key string) error {
 		}
 	}
 	ru.st.Config, ru.st.Priced, ru.key = cfg, cfg.Priced(), key
-	ru.st.Switches = append(ru.st.Switches[:len(ru.st.Switches):len(ru.st.Switches)], Switch{At: e.At, Provider: cfg.Provider, Model: cfg.Model})
+	ru.st.Switches = append(ru.st.Switches[:len(ru.st.Switches):len(ru.st.Switches)], runtime.Switch{At: e.At, Provider: cfg.Provider, Model: cfg.Model})
 	ru.switches++
 	if ru.agent != nil {
 		ru.agent.SetModel(cfg.LLM(), key)

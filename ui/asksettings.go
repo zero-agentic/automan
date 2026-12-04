@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -36,7 +37,7 @@ type askState struct {
 
 	// usage is what the model used in the last 30 days (PilotUsage), read
 	// off the main thread at usageAt.
-	usage     []ai.UsageRow
+	usage     []hrt.UsageRow
 	usageAt   time.Time
 	usageBusy bool
 
@@ -210,7 +211,7 @@ const usageRefresh = 10 * time.Second
 
 // usageRows are the rows of the last 30 days (PilotUsage), as last read;
 // it reads them again off the main thread when they are old.
-func (a *app) usageRows() ([]ai.UsageRow, bool) {
+func (a *app) usageRows() ([]hrt.UsageRow, bool) {
 	pu, ok := a.opt.Pilot.(PilotUsage)
 	if !ok {
 		return nil, false
@@ -230,14 +231,14 @@ func (a *app) usageRows() ([]ai.UsageRow, bool) {
 }
 
 // usageSince sums the rows of the days from since on.
-func usageSince(rows []ai.UsageRow, since string) ai.UsageTotal {
-	var in []ai.UsageRow
+func usageSince(rows []hrt.UsageRow, since string) hrt.UsageTotal {
+	var in []hrt.UsageRow
 	for _, r := range rows {
 		if r.Day >= since {
 			in = append(in, r)
 		}
 	}
-	return ai.Total(in)
+	return hrt.Total(in)
 }
 
 // usageToday is what the model used today, for the box; false when
@@ -333,7 +334,7 @@ func (a *app) askUsage(c *mg.Context) {
 }
 
 // usageWho is the provider and model of a row: "DeepSeek · deepseek-flash".
-func (a *app) usageWho(r ai.UsageRow) string {
+func (a *app) usageWho(r hrt.UsageRow) string {
 	who := r.Host
 	if i := a.prov.find(r.Provider); i >= 0 {
 		who = provName(a.prov.list[i])

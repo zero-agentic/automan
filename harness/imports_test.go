@@ -23,6 +23,7 @@ var layers = map[string][]string{
 	"session":      {"ai", "agent"},
 	"compaction":   {"ai", "agent"},
 	"skills":       {"frontmatter", "ai"},
+	"runtime":      {"ai", "agent", "session"},
 }
 
 // testLayers are what a package's tests import besides its layers and golden.

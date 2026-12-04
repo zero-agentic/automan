@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -51,7 +52,7 @@ func TestContinuedConversationShows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(id, operator.Done, "Opened.")
+		fp.end(id, runtime.Done, "Opened.")
 		return c
 	}
 	older, newer := start("Open Clock"), start("Open Maps")
@@ -63,7 +64,7 @@ func TestContinuedConversationShows(t *testing.T) {
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
 		t.Errorf("while it runs: %+v", got)
 	}
-	fp.end(id, operator.Done, "Opened again.")
+	fp.end(id, runtime.Done, "Opened again.")
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
 		t.Errorf("once it ended: %+v", got)
 	}

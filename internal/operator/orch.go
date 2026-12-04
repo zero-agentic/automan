@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -53,8 +54,8 @@ type orchRun struct {
 	changed chan struct{} // guarded
 	// stopped: the person stopped the job. limit: Automan ended it, for the
 	// job's total.
-	stopped bool // guarded
-	limit   End  // guarded
+	stopped bool        // guarded
+	limit   runtime.End // guarded
 
 	finished *finished
 	nudged   bool
@@ -279,7 +280,7 @@ func (o *orchRun) count(m ai.Model, u ai.Usage) {
 	jr.mu.Unlock()
 	if total > 0 && jr.spent() >= total {
 		jr.mu.Lock()
-		o.limit = CostLimit
+		o.limit = runtime.CostLimit
 		jr.mu.Unlock()
 		o.cancel()
 	}
@@ -318,20 +319,20 @@ func (jr *jobRun) spent() float64 {
 // SteerJob gives the orchestrator of a running job a message from the person:
 // more to do, or a change of the goal. It reads it with its next request, as
 // the person's words. It approves nothing.
-func (r *Runner) SteerJob(id, text string) (Message, error) {
+func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return Message{}, ErrEmpty
+		return runtime.Message{}, ErrEmpty
 	}
 	jr := r.findJob(id)
 	if jr == nil {
-		return Message{}, ErrNoJob
+		return runtime.Message{}, ErrNoJob
 	}
 	jr.mu.Lock()
 	o := jr.orch
 	if jr.job.Goal == "" || !jr.job.State.Live() || o == nil || o.agent == nil {
 		jr.mu.Unlock()
-		return Message{}, ErrJobState
+		return runtime.Message{}, ErrJobState
 	}
 	a := o.agent
 	jr.mu.Unlock()
@@ -346,7 +347,7 @@ func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
 	stopped, limit := o.stopped, o.limit
 	total := jr.job.Spec.Total
 	jr.mu.Unlock()
-	e, summary := Failed, ""
+	e, summary := runtime.Failed, ""
 	switch end.Reason {
 	case agent.Terminated:
 		if f := o.finished; f != nil {
@@ -355,35 +356,35 @@ func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
 	case agent.Aborted:
 		switch {
 		case stopped:
-			e = Stopped
-		case limit == CostLimit:
+			e = runtime.Stopped
+		case limit == runtime.CostLimit:
 			// The job's total, in US dollars, is the limit that ended it.
-			e, summary = CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: CostLimit})
+			e, summary = runtime.CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: runtime.CostLimit})
 		case jr.r.ctx.Err() != nil:
 			jr.closeOrch(o)
 			return
 		default:
-			e = Stopped
+			e = runtime.Stopped
 		}
 	case agent.Steps:
-		e = StepLimit
+		e = runtime.StepLimit
 	case agent.Time:
-		e = TimeLimit
+		e = runtime.TimeLimit
 	case agent.Cost:
-		e = CostLimit
+		e = runtime.CostLimit
 	case agent.Refused:
-		e = Refused
+		e = runtime.Refused
 	case agent.Idle:
 		summary = o.idle
 	default:
 		var ae *ai.APIError
 		switch {
 		case errors.Is(end.Err, errNoKey):
-			e = NoKey
+			e = runtime.NoKey
 		case errors.As(end.Err, &ae) && ae.Status == http.StatusUnauthorized:
-			e = BadKey
+			e = runtime.BadKey
 		case end.Err != nil:
-			e, summary = Error, jr.r.opt.Describe(Status{Config: o.cfg, End: Error, Summary: end.Err.Error()})
+			e, summary = runtime.Error, jr.r.opt.Describe(Status{Config: o.cfg, End: runtime.Error, Summary: end.Err.Error()})
 		}
 	}
 	if summary == "" {
@@ -412,7 +413,7 @@ func (jr *jobRun) closeOrch(o *orchRun) {
 // are skipped. The transcript is closed before the job shows its end, as a
 // task's is (Runner.launch): a job deleted then takes its transcript with it,
 // which Windows does not remove while it is open.
-func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
+func (jr *jobRun) finishGoal(o *orchRun, e runtime.End, summary string) {
 	jr.mu.Lock()
 	jr.stopping = true
 	jr.mu.Unlock()
@@ -437,9 +438,9 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	}
 	jr.job.Orch.End, jr.job.Orch.Summary = e, summary
 	switch {
-	case e == Done:
+	case e == runtime.Done:
 		jr.job.State = JobDone
-	case e == Stopped:
+	case e == runtime.Stopped:
 		jr.job.State = JobStopped
 	default:
 		jr.job.State = JobFailed
@@ -448,7 +449,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	jr.dirty = true
 	jr.bumpLocked()
 	jr.mu.Unlock()
-	jr.r.stopChildren(jr.job.ID, e == Stopped)
+	jr.r.stopChildren(jr.job.ID, e == runtime.Stopped)
 	jr.save()
 }
 
@@ -520,7 +521,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.orch = o
 	jr.resetLocked()
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
-	jr.job.Orch.End, jr.job.Orch.Summary = Running, ""
+	jr.job.Orch.End, jr.job.Orch.Summary = runtime.Running, ""
 	jr.mu.Unlock()
 	r.jmu.Unlock()
 	jr.save()

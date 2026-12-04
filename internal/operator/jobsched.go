@@ -3,6 +3,8 @@ package operator
 import (
 	"slices"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // awayAfter is how long a phone may be offline, paused or in need of setup
@@ -165,13 +167,13 @@ func failedOn(subs []SubTask, row int) []string {
 }
 
 // stateOf is how an attempt's end counts.
-func stateOf(end End) SubState {
+func stateOf(end runtime.End) SubState {
 	switch end {
-	case Done:
+	case runtime.Done:
 		return SubDone
-	case Stopped, Cancelled:
+	case runtime.Stopped, Cancelled:
 		return SubStopped
-	case Interrupted:
+	case runtime.Interrupted:
 		return SubInterrupted
 	}
 	return SubFailed
@@ -181,9 +183,9 @@ func stateOf(end End) SubState {
 // runs again, given that the job retries a row up to retry times: failed, at
 // a limit or with an error does; one the person stopped and one the model
 // refused do not.
-func retryable(end End, attempt, retry int) bool {
+func retryable(end runtime.End, attempt, retry int) bool {
 	switch end {
-	case Failed, StepLimit, TimeLimit, CostLimit, Error:
+	case runtime.Failed, runtime.StepLimit, runtime.TimeLimit, runtime.CostLimit, runtime.Error:
 		return attempt <= retry
 	}
 	return false
@@ -191,7 +193,7 @@ func retryable(end End, attempt, retry int) bool {
 
 // haltsJob reports whether an end stops the whole job: every row would end
 // the same way.
-func haltsJob(end End) bool { return end == NoKey || end == BadKey }
+func haltsJob(end runtime.End) bool { return end == runtime.NoKey || end == runtime.BadKey }
 
 // finalState is how a job ends, from the latest attempt of each of its rows:
 // done when every row is, stopped when the person stopped it, else failed.

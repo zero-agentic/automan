@@ -15,6 +15,7 @@ import (
 
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -216,7 +217,7 @@ func TestTaskNotes(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator. I always use calculator for tips")
-	if st.End != Done || st.Steps != 1 {
+	if st.End != hrt.Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	results := toolResults(h)
@@ -340,14 +341,14 @@ func TestContinueWithNotes(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator. I use calculator for tips")
-	if st.End != Done || len(st.Suggested) != 2 {
+	if st.End != hrt.Done || len(st.Suggested) != 2 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Open it again and round to 2 places", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
-	if st.End != Done || st.Continues != 1 || len(st.Suggested) != 3 || st.Suggested[0].Text != "Uses Calculator for tips" ||
+	if st.End != hrt.Done || st.Continues != 1 || len(st.Suggested) != 3 || st.Suggested[0].Text != "Uses Calculator for tips" ||
 		st.Suggested[1].Text != "Likes short answers" || st.Suggested[2].Text != "Rounds to 2 places" {
 		t.Fatalf("status: %+v", st)
 	}
@@ -401,14 +402,14 @@ func TestQuotesAreNotSaid(t *testing.T) {
 			return message("tool_use", 1000, use("f2", finishName, map[string]any{"outcome": "done", "summary": "Noted."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Check the battery"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Check the battery"); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	quotes := []string{"charging slowly with the travel adapter", "Battery at 12%"}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Always use the fast charger", quotes); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || len(st.Suggested) != 1 || st.Suggested[0].Text != "Wants the fast charger" {
+	if st := h.wait(t); st.End != hrt.Done || len(st.Suggested) != 1 || st.Suggested[0].Text != "Wants the fast charger" {
 		t.Fatalf("status: %+v", st)
 	}
 	results := toolResults(h)
@@ -536,7 +537,7 @@ func TestScheduledNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Scheduled == nil || len(st.Suggested) != 2 || st.Suggested[0].Text != "Tracks the tip in Calculator" {
+	if st.End != hrt.Done || st.Scheduled == nil || len(st.Suggested) != 2 || st.Suggested[0].Text != "Tracks the tip in Calculator" {
 		t.Fatalf("status: %+v", st)
 	}
 	results := toolResults(h)
@@ -601,7 +602,7 @@ func TestExtraNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || len(st.Suggested) != 1 || st.Suggested[0].Text != "Splits the bill" {
+	if st.End != hrt.Done || len(st.Suggested) != 1 || st.Suggested[0].Text != "Splits the bill" {
 		t.Fatalf("status: %+v", st)
 	}
 	results := toolResults(h)
@@ -706,13 +707,13 @@ func TestSkillsFollowTheirApp(t *testing.T) {
 	launch := func(app string) turn { return calls(tool("l"+app, "phone_launch", map[string]any{"app": app})) }
 	h.api.turns = []turn{launch("Calculator"), launch("Dinely"), launch("Calculator"), finishes("Done."),
 		launch("Calculator"), finishes("Again.")}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator, then Dinely"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator, then Dinely"); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Open Calculator again", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Continues != 1 {
+	if st := h.wait(t); st.End != hrt.Done || st.Continues != 1 {
 		t.Fatalf("status after Continue: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -745,7 +746,7 @@ func TestSkillOnTheFirstScreen(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
 	h.dev.Show("calc")
 	h.api.turns = []turn{finishes("Done.")}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Add 2 and 2"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Add 2 and 2"); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	first := automanText(t, h.api.requests()[0])
@@ -955,7 +956,7 @@ func TestAppNotesOnce(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Work out the tip"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Work out the tip"); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -1046,14 +1047,14 @@ func TestContinueAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f2", finishName, map[string]any{"outcome": "done", "summary": "Opened it."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the phone"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the phone"); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	h.dev.Show("calc")
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Now work out the tip", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -1087,13 +1088,13 @@ func TestCarriedAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Calculator"); st.End != StepLimit || len(h.api.requests()) != 1 {
+	if st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Calculator"); st.End != hrt.StepLimit || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != hrt.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -1270,8 +1271,8 @@ func TestMemoryFileAppID(t *testing.T) {
 func TestGuideAfterFailedRequest(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		end  End
-	}{{"failed", Error}, {"stopped", Stopped}} {
+		end  hrt.End
+	}{{"failed", hrt.Error}, {"stopped", hrt.Stopped}} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
 			mem, _ := OpenMemories("")
@@ -1283,7 +1284,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 					return message("tool_use", 1000, use("l1", "phone_launch", map[string]any{"app": "Calculator"}))
 				},
 				func(_ string, r *http.Request) any {
-					if tc.end == Error {
+					if tc.end == hrt.Error {
 						// post does not try a 400 again.
 						return apiFailure{400, `{"type":"error","error":{"type":"invalid_request_error","message":"Try again later"}}`}
 					}
@@ -1298,7 +1299,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 			if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 				t.Fatal(err)
 			}
-			if tc.end == Stopped {
+			if tc.end == hrt.Stopped {
 				<-asked
 				h.g.Stop("pixel")
 				h.r.Stop("pixel")
@@ -1309,7 +1310,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 			if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 				t.Fatal(err)
 			}
-			if st := h.wait(t); st.End != Done {
+			if st := h.wait(t); st.End != hrt.Done {
 				t.Fatalf("status: %+v", st)
 			}
 			reqs := h.api.requests()

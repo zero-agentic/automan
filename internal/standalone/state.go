@@ -47,7 +47,7 @@ type DeviceState struct {
 }
 
 // AgentState is Ask Automan's task: running, or the last one that ended.
-// End is a operator.End; the screens say it in the person's language, and
+// End is a runtime.End; the screens say it in the person's language, and
 // Summary only says more for done, failed and error (it is the model's or
 // the API's own words, and English for the other ends).
 type AgentState struct {

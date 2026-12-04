@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -92,9 +93,9 @@ func (o *orchRun) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 
 // finish ends the job with the orchestrator's own outcome and summary.
 func (o *orchRun) finish(_ context.Context, c ai.ToolCall) (agent.Result, error) {
-	end := Failed
+	end := runtime.Failed
 	if strings.EqualFold(argString(c.Arguments, "outcome"), "done") {
-		end = Done
+		end = runtime.Done
 	}
 	summary := argString(c.Arguments, "summary")
 	o.finished = &finished{end: end, summary: summary}

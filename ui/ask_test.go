@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -304,18 +305,18 @@ func (f *fakePilot) StartGoal(cfg operator.Config, g operator.GoalSpec) (string,
 
 // SteerJob is the runner's: a running job with a goal reads the words, and its
 // log keeps them.
-func (f *fakePilot) SteerJob(id, text string) (operator.Message, error) {
+func (f *fakePilot) SteerJob(id, text string) (runtime.Message, error) {
 	f.mu.Lock()
 	f.jobCalls = append(f.jobCalls, "steer "+id+" "+text)
 	f.mu.Unlock()
 	job, ok := f.Job(id)
 	if !ok || job.Goal == "" || job.State != operator.JobRunning {
-		return operator.Message{}, operator.ErrJobState
+		return runtime.Message{}, operator.ErrJobState
 	}
 	f.setJob(id, func(j *operator.Job) {
 		j.Orch.Log = append(j.Orch.Log, operator.OrchLine{At: time.Now(), Kind: operator.OrchMessage, Text: text})
 	})
-	return operator.Message{Text: text}, nil
+	return runtime.Message{Text: text}, nil
 }
 
 // ConfirmJob starts the batch an orchestrator proposed.
@@ -430,7 +431,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	}
 	now := time.Now()
 	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
-		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []operator.Stretch{{Started: now, Opening: req.Task}}}
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}}}
 	return id, nil
 }
 
@@ -439,7 +440,7 @@ func (f *fakePilot) Stop(device string) {
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
-		s.Ended, s.End, s.Continuable = time.Now(), operator.Stopped, true
+		s.Ended, s.End, s.Continuable = time.Now(), runtime.Stopped, true
 		f.status[device] = closed(s)
 	}
 }
@@ -587,21 +588,21 @@ func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	return "", false
 }
 
-func (f *fakePilot) Steer(id, text string, _ []string) (operator.Message, error) {
+func (f *fakePilot) Steer(id, text string, _ []string) (runtime.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
 	if !ok || !s.Running() {
-		return operator.Message{}, operator.ErrNotRunning
+		return runtime.Message{}, operator.ErrNotRunning
 	}
 	f.seq++
-	m := operator.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
+	m := runtime.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
 	s.Pending = append(slices.Clone(s.Pending), m)
 	f.status[d] = s
 	return m, nil
 }
 
-func (f *fakePilot) Edit(id, msgID, text string) (operator.Message, error) {
+func (f *fakePilot) Edit(id, msgID, text string) (runtime.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, _ := f.byID(id)
@@ -618,7 +619,7 @@ func (f *fakePilot) Edit(id, msgID, text string) (operator.Message, error) {
 			return m, nil
 		}
 	}
-	return operator.Message{}, operator.ErrRead
+	return runtime.Message{}, operator.ErrRead
 }
 
 func (f *fakePilot) Withdraw(id, msgID string) error {
@@ -653,7 +654,7 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	f.quotes = append(f.quotes, slices.Clone(quotes))
 	now := time.Now()
 	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now
-	s.Stretches = append(slices.Clone(s.Stretches), operator.Stretch{Started: now, Opening: text})
+	s.Stretches = append(slices.Clone(s.Stretches), runtime.Stretch{Started: now, Opening: text})
 	s.Continues++
 	f.status[d] = s
 	return nil
@@ -671,7 +672,7 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 	}
 	c := &s.Config
 	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
-	s.Switches = append(slices.Clone(s.Switches), operator.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
+	s.Switches = append(slices.Clone(s.Switches), runtime.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
 	f.status[d] = s
 	return nil
 }
@@ -695,7 +696,7 @@ func (f *fakePilot) Delete(id string) error {
 }
 
 // end ends the phone's task as the model does, with summary as its reply.
-func (f *fakePilot) end(device string, end operator.End, summary string) {
+func (f *fakePilot) end(device string, end runtime.End, summary string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -982,14 +983,14 @@ func TestDescribePilot(t *testing.T) {
 		s    operator.Status
 		want string
 	}{
-		{operator.Status{End: operator.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
-		{operator.Status{End: operator.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
-		{operator.Status{End: operator.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
-		{operator.Status{End: operator.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
-		{operator.Status{End: operator.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
-		{operator.Status{End: operator.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
-		{operator.Status{End: operator.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
-		{operator.Status{End: operator.Stopped, Config: cfg}, "Stopped"},
+		{operator.Status{End: runtime.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
+		{operator.Status{End: runtime.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
+		{operator.Status{End: runtime.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
+		{operator.Status{End: runtime.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
+		{operator.Status{End: runtime.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
+		{operator.Status{End: runtime.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
+		{operator.Status{End: runtime.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
+		{operator.Status{End: runtime.Stopped, Config: cfg}, "Stopped"},
 	} {
 		if got := DescribePilot(c.s); got != c.want {
 			t.Errorf("%s: %q, want %q", c.s.End, got, c.want)
@@ -1143,7 +1144,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
 	const reply = "Battery at 82%, charging. Low Power Mode is off."
-	ended := func(end operator.End, shown string) {
+	ended := func(end runtime.End, shown string) {
 		t.Helper()
 		if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Check the battery level"}); err != nil {
 			t.Fatal(err)
@@ -1187,7 +1188,7 @@ func TestAskAutomanQuote(t *testing.T) {
 		}
 		return out
 	}
-	ended(operator.Done, reply)
+	ended(runtime.Done, reply)
 
 	// Without a selection, Quote is there but cannot be chosen.
 	if m := menuOn(reply); !slices.Equal(m, []string{"Quote", "-", "Copy", "-", "Select All"}) {
@@ -1265,7 +1266,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	}
 
 	// With words, Continue takes both.
-	fp.end(id, operator.Done, reply)
+	fp.end(id, runtime.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	if len(quoted()) != 0 {
 		t.Fatalf("a new reply shows the last one's quotes: %q", quoted())
@@ -1292,7 +1293,7 @@ func TestAskAutomanQuote(t *testing.T) {
 			t.Fatalf("quoted %q", quoted())
 		}
 	}
-	fp.end(id, operator.Done, reply)
+	fp.end(id, runtime.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	selectAndQuote()
 	if err := tt.Click("New conversation"); err != nil {
@@ -1302,12 +1303,12 @@ func TestAskAutomanQuote(t *testing.T) {
 	if len(quoted()) != 0 {
 		t.Fatalf("a new conversation shows the last one's quotes: %q", quoted())
 	}
-	ended(operator.Failed, reply)
+	ended(runtime.Failed, reply)
 	selectAndQuote()
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Check the storage"}); err != nil {
 		t.Fatal(err)
 	}
-	fp.end(id, operator.Done, reply)
+	fp.end(id, runtime.Done, reply)
 	frameUntil(t, ta, tt, "Check the storage")
 	if len(quoted()) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
@@ -1315,11 +1316,11 @@ func TestAskAutomanQuote(t *testing.T) {
 
 	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {
-		end   operator.End
+		end   runtime.End
 		shown string
 	}{
-		{operator.StepLimit, locales.AskLimitSteps(ta.pilotConfig().MaxSteps)},
-		{operator.Error, reply},
+		{runtime.StepLimit, locales.AskLimitSteps(ta.pilotConfig().MaxSteps)},
+		{runtime.Error, reply},
 	} {
 		ended(c.end, c.shown)
 		if m := menuOn(c.shown); slices.Contains(m, "Quote") {
@@ -1381,7 +1382,7 @@ type checkingPilot struct {
 	*fakePilot
 	mu      sync.Mutex
 	checked []operator.Config
-	rows    []ai.UsageRow
+	rows    []runtime.UsageRow
 }
 
 func (f *checkingPilot) Check(_ context.Context, cfg operator.Config) ai.CheckResult {
@@ -1394,10 +1395,10 @@ func (f *checkingPilot) Check(_ context.Context, cfg operator.Config) ai.CheckRe
 	return ai.CheckResult{OK: true, Millis: 1200}
 }
 
-func (f *checkingPilot) Usage(since string) []ai.UsageRow {
+func (f *checkingPilot) Usage(since string) []runtime.UsageRow {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []ai.UsageRow
+	var out []runtime.UsageRow
 	for _, r := range f.rows {
 		if r.Day >= since {
 			out = append(out, r)
@@ -1415,7 +1416,7 @@ func (f *checkingPilot) checks() []operator.Config {
 func TestAskAutomanServices(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, false)
 	today := time.Now().Format(time.DateOnly)
-	cp := &checkingPilot{fakePilot: fp, rows: []ai.UsageRow{
+	cp := &checkingPilot{fakePilot: fp, rows: []runtime.UsageRow{
 		{Day: today, Provider: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
 	}}
 	ta.app.opt.Pilot = cp
@@ -1518,11 +1519,11 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	now := time.Now()
 	fp.mu.Lock()
 	fp.status[id] = operator.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
-		Started: now, Ended: now, End: operator.Interrupted, Continuable: true, TaskID: "t1"}
+		Started: now, Ended: now, End: runtime.Interrupted, Continuable: true, TaskID: "t1"}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Interrupted")
 	mustHave(t, tt, "Next message for Automan", "Continue")
-	if title, reason := pilotEnd(operator.Status{End: operator.Interrupted}); title != "Interrupted" || reason != "" {
+	if title, reason := pilotEnd(operator.Status{End: runtime.Interrupted}); title != "Interrupted" || reason != "" {
 		t.Errorf("title %q, reason %q", title, reason)
 	}
 	if err := tt.Click("New conversation"); err != nil {

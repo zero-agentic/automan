@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
@@ -101,7 +102,7 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := sr.settled(id)
-	if j.State != JobDone || j.Orch.End != Done {
+	if j.State != JobDone || j.Orch.End != runtime.Done {
 		t.Fatalf("job %s, orchestrator %+v", j.State, j.Orch)
 	}
 	if len(j.Subs) != 3 {

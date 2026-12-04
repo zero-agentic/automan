@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -87,11 +88,11 @@ type Job struct {
 // Orchestrator is what the model of a job with a goal did: how it ended, what
 // it used, and what it did, a line each.
 type Orchestrator struct {
-	End     End     `json:"end,omitempty"`
-	Summary string  `json:"summary,omitempty"`
-	Steps   int     `json:"steps,omitempty"`
-	Tokens  int64   `json:"tokens,omitempty"`
-	Cost    float64 `json:"cost,omitempty"`
+	End     runtime.End `json:"end,omitempty"`
+	Summary string      `json:"summary,omitempty"`
+	Steps   int         `json:"steps,omitempty"`
+	Tokens  int64       `json:"tokens,omitempty"`
+	Cost    float64     `json:"cost,omitempty"`
 	// Log is what it did and what the person told it, the newest last, at
 	// most maxOrchLog lines.
 	Log []OrchLine `json:"log,omitempty"`
@@ -135,7 +136,7 @@ type OrchLine struct {
 	// batch, cancel or steer call is about.
 	IDs []string `json:"ids,omitempty"`
 	// End is how a finish call ended the job.
-	End End `json:"end,omitempty"`
+	End runtime.End `json:"end,omitempty"`
 	// Text is what was written: the person's words, what it told a task, or
 	// its summary.
 	Text string `json:"text,omitempty"`
@@ -143,19 +144,19 @@ type OrchLine struct {
 
 // SubTask is one attempt at a row.
 type SubTask struct {
-	ID         string   `json:"id"` // Status.ID
-	Name       string   `json:"name"`
-	Row        int      `json:"row"`     // from 1
-	Attempt    int      `json:"attempt"` // from 1
-	Device     string   `json:"device"`
-	DeviceName string   `json:"device_name"`
-	State      SubState `json:"state"`
-	End        End      `json:"end,omitempty"`
-	Summary    string   `json:"summary,omitempty"`
-	TaskID     string   `json:"task_id,omitempty"` // the gateway's, for Activity
-	Steps      int64    `json:"steps,omitempty"`
-	Tokens     int64    `json:"tokens,omitempty"`
-	Cost       float64  `json:"cost,omitempty"`
+	ID         string      `json:"id"` // Status.ID
+	Name       string      `json:"name"`
+	Row        int         `json:"row"`     // from 1
+	Attempt    int         `json:"attempt"` // from 1
+	Device     string      `json:"device"`
+	DeviceName string      `json:"device_name"`
+	State      SubState    `json:"state"`
+	End        runtime.End `json:"end,omitempty"`
+	Summary    string      `json:"summary,omitempty"`
+	TaskID     string      `json:"task_id,omitempty"` // the gateway's, for Activity
+	Steps      int64       `json:"steps,omitempty"`
+	Tokens     int64       `json:"tokens,omitempty"`
+	Cost       float64     `json:"cost,omitempty"`
 	// Files are what the attempt saved, under jobs/<job>/row-<n>/ in the
 	// phone's folder.
 	Files   []string  `json:"files,omitempty"`

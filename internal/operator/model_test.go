@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -80,7 +81,7 @@ func TestSetModelWhileItRuns(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
-	if st.End != Done || st.Config.Model != "kimi-k2" || st.Config.MaxSteps != DefaultMaxSteps {
+	if st.End != runtime.Done || st.Config.Model != "kimi-k2" || st.Config.MaxSteps != DefaultMaxSteps {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -134,7 +135,7 @@ func TestCostAcrossSwitches(t *testing.T) {
 		finishes("Opened Dinely."),
 	}
 	st := h.run(t, Config{Provider: "deepseek", Model: "deepseek-flash", BaseURL: base}, "Open Dinely")
-	if st.End != Done || len(st.Switches) != 2 || !st.Priced {
+	if st.End != runtime.Done || len(st.Switches) != 2 || !st.Priced {
 		t.Fatalf("status: %+v", st)
 	}
 	var at time.Time
@@ -182,7 +183,7 @@ func TestSetModelOfAnEndedConversation(t *testing.T) {
 	if err := h2.r.SetModel(st.ID, kimi); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("a conversation not held: %v", err)
 	}
-	if st, _ = h2.conv(t, "pixel"); st.Config.Model != "claude-sonnet-5-5" || st.End != Done || len(st.Switches) != 1 {
+	if st, _ = h2.conv(t, "pixel"); st.Config.Model != "claude-sonnet-5-5" || st.End != runtime.Done || len(st.Switches) != 1 {
 		t.Fatalf("read back: %+v", st)
 	}
 	if err := h2.r.SetModel(st.ID, kimi); err != nil {
@@ -194,7 +195,7 @@ func TestSetModelOfAnEndedConversation(t *testing.T) {
 	if err := h2.r.Continue(st.ID, "Once more", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h2.wait(t); st.End != Done || st.Summary != "Done again." || len(st.Switches) != 2 {
+	if st = h2.wait(t); st.End != runtime.Done || st.Summary != "Done again." || len(st.Switches) != 2 {
 		t.Fatalf("after Continue: %+v", st)
 	}
 	r := h2.api.requests()[0]

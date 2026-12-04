@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
@@ -60,7 +61,7 @@ func personSteps(tv gateway.TaskView) []string {
 
 func TestSteer(t *testing.T) {
 	h := newHarness(t)
-	var first Message
+	var first runtime.Message
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
 			// The person writes while the model thinks: one message they
@@ -101,7 +102,7 @@ func TestSteer(t *testing.T) {
 		t.Fatalf("steer with no task: %v", err)
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color")
-	if st.End != Done {
+	if st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "More", nil); !errors.Is(err, ErrNotRunning) {
@@ -136,7 +137,7 @@ func TestSteer(t *testing.T) {
 // reads them in that order.
 func TestPendingKeepsIDsAndOrder(t *testing.T) {
 	h := newHarness(t)
-	var early Message
+	var early runtime.Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
 		var err error
 		if early, err = h.r.Steer(convID(t, h.r, "pixel"), "First", nil); err != nil {
@@ -168,7 +169,7 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 				t.Errorf("pending %q, want %q", got, want)
 			}
 			seen := map[string]bool{early.ID: true}
-			for _, m := range []Message{a, b, c} {
+			for _, m := range []runtime.Message{a, b, c} {
 				if m.ID == "" || seen[m.ID] {
 					t.Errorf("id %q again", m.ID)
 				}
@@ -177,7 +178,7 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 		}, calls(tool("t1", "phone_observe", nil))),
 		finishes("Done."),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -206,7 +207,7 @@ func TestSteerBeforeTheModel(t *testing.T) {
 		}
 		return testKey, nil
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	blocks := lastUser(t, h.api.requests()[0])
@@ -232,7 +233,7 @@ func TestSteerAnswersText(t *testing.T) {
 			return message("tool_use", 100, use("t1", finishName, map[string]any{"outcome": "done", "summary": "Blue."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -260,7 +261,7 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("continue with no task: %v", err)
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
-	if st.End != Done || !st.Continuable || st.TaskID == "" || st.Steps != 1 {
+	if st.End != runtime.Done || !st.Continuable || st.TaskID == "" || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	first := h.task(t)
@@ -274,7 +275,7 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("continue while running: %v", err)
 	}
 	st = h.wait(t)
-	if st.End != Done || st.Summary != "Opened your orders." || st.Continues != 1 || st.Steps != 2 || st.TaskID != first.ID {
+	if st.End != runtime.Done || st.Summary != "Opened your orders." || st.Continues != 1 || st.Steps != 2 || st.TaskID != first.ID {
 		t.Fatalf("status: %+v", st)
 	}
 
@@ -348,7 +349,7 @@ func TestContinueQuoting(t *testing.T) {
 	// What waits for the model as each stretch starts, which the person
 	// could still edit or withdraw.
 	var mu sync.Mutex
-	var pending []Message
+	var pending []runtime.Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
 		st, _ := h.conv(t, "pixel")
 		mu.Lock()
@@ -359,7 +360,7 @@ func TestContinueQuoting(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "", []string{"Wi-Fi is off."}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("continue with no task: %v", err)
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Check the battery"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Check the battery"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), " ", []string{"", "  "}); !errors.Is(err, ErrEmpty) {
@@ -368,13 +369,13 @@ func TestContinueQuoting(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "", []string{" Wi-Fi is off. "}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Continues != 1 || st.Summary != "Wi-Fi is off to save power." {
+	if st := h.wait(t); st.End != runtime.Done || st.Continues != 1 || st.Summary != "Wi-Fi is off to save power." {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Turn it on", []string{"Wi-Fi is off to save power.", "Battery at 12%."}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Continues != 2 {
+	if st := h.wait(t); st.End != runtime.Done || st.Continues != 2 {
 		t.Fatalf("status: %+v", st)
 	}
 
@@ -428,14 +429,14 @@ func TestContinueLimits(t *testing.T) {
 		func(string, *http.Request) any { return message("tool_use", 100, use("t3", "phone_observe", nil)) },
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Look around")
-	if st.End != StepLimit || st.Steps != 1 || !st.Continuable {
+	if st.End != runtime.StepLimit || st.Steps != 1 || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look once more", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
-	if st.End != StepLimit || st.Steps != 2 || st.Continues != 1 {
+	if st.End != runtime.StepLimit || st.Steps != 2 || st.Continues != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	// Both calls are answered before the message: the first with its
@@ -480,13 +481,13 @@ func TestContinueAfterStop(t *testing.T) {
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	st := h.wait(t)
-	if st.End != Stopped || !st.Continuable || len(st.Pending) != 1 {
+	if st.End != runtime.Stopped || !st.Continuable || len(st.Pending) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != Done {
+	if st = h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -520,13 +521,13 @@ func TestContinueOpenAI(t *testing.T) {
 		},
 	}
 	cfg := Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: ai.AnthropicURL + "/v1"}
-	if st := h.run(t, cfg, "Look around"); st.End != Done {
+	if st := h.run(t, cfg, "Look around"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look again", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Summary != "Looked again." {
+	if st := h.wait(t); st.End != runtime.Done || st.Summary != "Looked again." {
 		t.Fatalf("status: %+v", st)
 	}
 	msgs, _ := h.api.requests()[1].body["messages"].([]any)
@@ -546,7 +547,7 @@ func TestCannotContinue(t *testing.T) {
 	// A task that never reached the model has nothing to continue.
 	h := newHarness(t)
 	delete(h.keys, providers.Anthropic)
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != NoKey || st.Continuable {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look around"); st.End != runtime.NoKey || st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); !errors.Is(err, ErrCannotContinue) {

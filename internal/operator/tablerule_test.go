@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
 )
 
@@ -23,7 +24,7 @@ func TestTableRuleReadsTheToolCall(t *testing.T) {
 		w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
-	r := New(Options{HTTPClient: srv.Client(), Usage: ai.OpenUsageLog("", nil),
+	r := New(Options{HTTPClient: srv.Client(), Usage: runtime.OpenUsageLog("", nil),
 		Key: func(context.Context, string) (string, error) { return "k", nil }})
 	defer r.Close()
 	rule, res := r.TableRule(context.Background(), Config{Provider: providers.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "标题\n账号：a@x.test----密码：pw123456")

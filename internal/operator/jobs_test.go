@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -70,7 +71,7 @@ func TestJobRunsEveryRow(t *testing.T) {
 	}
 	perDevice := map[string][]SubTask{}
 	for _, s := range j.Subs {
-		if s.State != SubDone || s.End != Done || s.Attempt != 1 || s.Name != fmt.Sprintf("q%d", s.Row) || s.TaskID == "" || s.Steps == 0 || s.Cost <= 0 || s.ID == "" {
+		if s.State != SubDone || s.End != runtime.Done || s.Attempt != 1 || s.Name != fmt.Sprintf("q%d", s.Row) || s.TaskID == "" || s.Steps == 0 || s.Cost <= 0 || s.ID == "" {
 			t.Errorf("sub %+v", s)
 		}
 		perDevice[s.Device] = append(perDevice[s.Device], s)
@@ -272,7 +273,7 @@ func TestPersonStopsARow(t *testing.T) {
 	if n != 1 || j.State != JobFailed || len(typed(rig.devs[0])) != 0 || len(typed(rig.devs[1])) != 3 {
 		t.Errorf("%s: %d rows on p1, typed %v and %v\n%+v", j.State, n, typed(rig.devs[0]), typed(rig.devs[1]), j.Subs)
 	}
-	if got := latest(j)[1]; got.State != SubStopped || got.End != Stopped || got.Attempt != 1 {
+	if got := latest(j)[1]; got.State != SubStopped || got.End != runtime.Stopped || got.Attempt != 1 {
 		t.Errorf("row 1: %+v", got)
 	}
 }

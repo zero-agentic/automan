@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -19,7 +20,7 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h1 := restartHarness(t, data, dir)
 	closed := make(chan struct{})
-	var kept Message
+	var kept runtime.Message
 	h1.api.turns = []turn{func(_ string, r *http.Request) any {
 		id := convID(t, h1.r, "pixel")
 		m, _ := h1.r.Steer(id, "Use the blue one", nil)
@@ -56,7 +57,7 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 	if err := h2.r.Continue(st.ID, "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h2.wait(t); st.End != Done || len(st.Pending) != 0 {
+	if st = h2.wait(t); st.End != runtime.Done || len(st.Pending) != 0 {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h2.api.requests()
@@ -81,13 +82,13 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 	if err := h.r.Continue(st.ID, "Again", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st = h.wait(t); st.End != NoKey {
+	if st = h.wait(t); st.End != runtime.NoKey {
 		t.Fatalf("status: %+v", st)
 	}
-	if info := onlyTranscript(t, dir); info.End != string(NoKey) {
+	if info := onlyTranscript(t, dir); info.End != string(runtime.NoKey) {
 		t.Errorf("transcript: %+v", info)
 	}
-	if b, _ := h.r.index.get(st.ID); !b.Ended || b.End != string(NoKey) {
+	if b, _ := h.r.index.get(st.ID); !b.Ended || b.End != string(runtime.NoKey) {
 		t.Errorf("index: %+v", b)
 	}
 	var types []string
@@ -137,7 +138,7 @@ func TestALetGoConversationContinuesAsAHeldOne(t *testing.T) {
 		if err := h.r.Continue(st.ID, "Look again", nil); err != nil {
 			t.Fatal(err)
 		}
-		if st = h.wait(t); st.End != Done {
+		if st = h.wait(t); st.End != runtime.Done {
 			t.Fatalf("status: %+v", st)
 		}
 		reqs := h.api.requests()

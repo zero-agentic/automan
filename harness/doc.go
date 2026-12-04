@@ -10,6 +10,7 @@
 //   - session: a conversation's file
 //   - compaction: summaries of what a conversation outgrew
 //   - skills: skills in the Agent Skills format, and the tool that reads them
+//   - runtime: one conversation, and the usage log
 //
 // Each package imports the standard library and the packages
 // imports_test.go allows it.

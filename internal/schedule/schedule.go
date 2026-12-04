@@ -92,7 +92,7 @@ type Run struct {
 	Manual  bool      `json:"manual,omitempty"` // Run now
 	Started time.Time `json:"started,omitempty"`
 	Ended   time.Time `json:"ended,omitempty"`
-	// End is how it ended: a operator.End ("done", "failed", "stopped",
+	// End is how it ended: a runtime.End ("done", "failed", "stopped",
 	// "steps", …), Running while it runs, or Skipped.
 	End string `json:"end"`
 	// Reason is why a run was skipped (the Skip constants).

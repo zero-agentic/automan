@@ -1,4 +1,4 @@
-package ai
+package runtime
 
 import (
 	"cmp"
@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // UsageRow is what one model of one provider used on one day, as the
@@ -28,7 +30,7 @@ type UsageRow struct {
 	Output     int64  `json:"output"`
 	CacheRead  int64  `json:"cache_read,omitempty"`
 	CacheWrite int64  `json:"cache_write,omitempty"`
-	// Cost is in US dollars, for the requests whose prices Automan knew;
+	// Cost is in US dollars, for the requests whose prices were known;
 	// Unpriced counts the tokens of the others.
 	Cost     float64 `json:"cost,omitempty"`
 	Unpriced int64   `json:"unpriced,omitempty"`
@@ -43,12 +45,12 @@ func (r UsageRow) Priced() bool { return r.Unpriced == 0 }
 // UsageKeepDays is how many days UsageLog keeps.
 const UsageKeepDays = 180
 
-// UsageLog counts the tokens Automan's own agent uses, by day, provider
+// UsageLog counts the tokens the conversations use, by day, provider
 // and model, in a small JSON file on this device only. Nothing of it
 // leaves the device. A nil *UsageLog counts nothing.
 type UsageLog struct {
 	path   string
-	models *Models
+	models *ai.Models
 
 	mu     sync.Mutex
 	rows   []UsageRow
@@ -58,7 +60,7 @@ type UsageLog struct {
 // OpenUsageLog counts usage in the file at path; empty keeps it in memory.
 // The file is read when first needed. The usage of a provider without an
 // address of its own in models is kept by the host of its model's.
-func OpenUsageLog(path string, models *Models) *UsageLog {
+func OpenUsageLog(path string, models *ai.Models) *UsageLog {
 	return &UsageLog{path: path, models: models}
 }
 
@@ -69,8 +71,8 @@ type usageFile struct {
 
 // Add counts the usage of a request to the model m at t, which is the
 // time of its price too. A request that used nothing is not counted.
-func (u *UsageLog) Add(t time.Time, m Model, us Usage) {
-	if u == nil || us == (Usage{}) {
+func (u *UsageLog) Add(t time.Time, m ai.Model, us ai.Usage) {
+	if u == nil || us == (ai.Usage{}) {
 		return
 	}
 	row := UsageRow{Day: t.Local().Format(time.DateOnly), Provider: m.Provider, Model: m.ID}
@@ -93,7 +95,7 @@ func (u *UsageLog) Add(t time.Time, m Model, us Usage) {
 	r.Output += us.Output
 	r.CacheRead += us.CacheRead
 	r.CacheWrite += us.CacheWrite
-	if cost, ok := CalculateCost(m, t, us); ok {
+	if cost, ok := ai.CalculateCost(m, t, us); ok {
 		r.Cost += cost
 	} else {
 		r.Unpriced += us.Input + us.Output + us.CacheRead + us.CacheWrite
@@ -187,7 +189,7 @@ func (u *UsageLog) save() {
 type UsageTotal struct {
 	Tokens   int64
 	Cost     float64 // US dollars, of the priced tokens
-	Unpriced int64   // tokens whose prices Automan did not know
+	Unpriced int64   // tokens whose prices were not known
 	Requests int
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -515,7 +516,7 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	})
 	h.api.turns = []turn{finishes("Looked.")}
 	st := h.run(t, Config{Provider: providers.Anthropic, Agent: "quick-look"}, "Look at the screen")
-	if st.End != Done || st.Config.MaxSteps != 7 || st.Config.Model != "claude-sonnet-5-5" {
+	if st.End != hrt.Done || st.Config.MaxSteps != 7 || st.Config.Model != "claude-sonnet-5-5" {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -546,7 +547,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`,
 		orchestratorName: "does no task on a phone"} {
 		st := h.run(t, Config{Provider: providers.Anthropic, Agent: agent}, "Look at the screen")
-		if st.End != Error || !strings.Contains(st.Summary, want) {
+		if st.End != hrt.Error || !strings.Contains(st.Summary, want) {
 			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
 		}
 	}
@@ -569,7 +570,7 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	if _, err := h.r.StartFor(Config{Provider: providers.Anthropic, Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done || st.Config.Agent != "" {
+	if st := h.wait(t); st.End != hrt.Done || st.Config.Agent != "" {
 		t.Fatalf("status: %+v", st)
 	}
 	if got := describeOperator(t, h.api.requests()[0].raw); !strings.Contains(got, "You are Automan, operating") || strings.Contains(got, "You only look.") {

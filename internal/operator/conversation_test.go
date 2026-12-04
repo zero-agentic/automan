@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // Delete takes an ended conversation away with its transcript, refuses one
@@ -105,7 +106,7 @@ func TestHeldLimit(t *testing.T) {
 			t.Errorf("%s is not held", id)
 		}
 	}
-	if p, ok := h.r.Peek(ids[0]); !ok || p.Task != "Look around" || p.End != Done || p.Ended.IsZero() {
+	if p, ok := h.r.Peek(ids[0]); !ok || p.Task != "Look around" || p.End != runtime.Done || p.Ended.IsZero() {
 		t.Errorf("peek: %+v", p)
 	}
 	if err := h.r.Continue(ids[0], "Again", nil); !errors.Is(err, ErrNotLoaded) {
@@ -117,7 +118,7 @@ func TestHeldLimit(t *testing.T) {
 	if err := h.r.Continue(ids[0], "Again", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.ID != ids[0] || st.End != Done || len(st.Stretches) != 2 {
+	if st := h.wait(t); st.ID != ids[0] || st.End != runtime.Done || len(st.Stretches) != 2 {
 		t.Errorf("status: %+v", st)
 	}
 }
@@ -148,19 +149,19 @@ func TestUnreachedConversation(t *testing.T) {
 	h := restartHarness(t, data, dir)
 	h.keys[providers.Anthropic] = ""
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
-	if st.End != NoKey || st.TaskID != "" {
+	if st.End != runtime.NoKey || st.TaskID != "" {
 		t.Fatalf("status: %+v", st)
 	}
 	h.r.Close()
 
 	h2 := restartHarness(t, data, dir)
 	got := h2.r.Unreached("pixel")
-	if len(got) != 1 || got[0].ID != st.ID || got[0].Task != "Look around" || got[0].End != NoKey {
+	if len(got) != 1 || got[0].ID != st.ID || got[0].Task != "Look around" || got[0].End != runtime.NoKey {
 		t.Fatalf("unreached: %+v", got)
 	}
 	h2.r.Open(st.ID)
 	eventually(t, "the conversation opens", func() bool { _, ok := h2.r.Conversation(st.ID); return ok })
-	if again, _ := h2.r.Conversation(st.ID); again.Continuable || again.End != NoKey {
+	if again, _ := h2.r.Conversation(st.ID); again.Continuable || again.End != runtime.NoKey {
 		t.Errorf("opened: %+v", again)
 	}
 }

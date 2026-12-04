@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 )
 
@@ -86,7 +87,7 @@ func recordOperator(t *testing.T, variant string, start func(*harness) error) {
 	if err := start(h); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()

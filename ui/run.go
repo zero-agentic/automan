@@ -19,6 +19,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -169,8 +170,8 @@ type Pilot interface {
 	// while it runs; Continue goes on with one that ended, with passages of
 	// Automan's reply the person quoted (text may be empty when quotes are
 	// not). Delete deletes one that does not run.
-	Steer(id, text string, quotes []string) (operator.Message, error)
-	Edit(id, msgID, text string) (operator.Message, error)
+	Steer(id, text string, quotes []string) (hrt.Message, error)
+	Edit(id, msgID, text string) (hrt.Message, error)
 	Withdraw(id, msgID string) error
 	Continue(id, text string, quotes []string) error
 	Delete(id string) error
@@ -208,7 +209,7 @@ type Pilot interface {
 	PauseJob(id string) error
 	ResumeJob(id string) error
 	StopJob(id string)
-	SteerJob(id, text string) (operator.Message, error)
+	SteerJob(id, text string) (hrt.Message, error)
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
@@ -245,7 +246,7 @@ var _ PilotTables = (*operator.Runner)(nil)
 // PilotUsage is a Pilot that counts the tokens its model used, as
 // operator.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {
-	Usage(since string) []ai.UsageRow
+	Usage(since string) []hrt.UsageRow
 }
 
 // Settings are what the Settings screen changes.

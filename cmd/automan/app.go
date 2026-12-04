@@ -24,6 +24,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -187,7 +188,7 @@ func runApp(args []string) error {
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    ai.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
+		Usage:    runtime.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
 		Definitions: operator.OpenDefinitions(filepath.Join(dirs.Data, "agents")),

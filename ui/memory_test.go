@@ -7,6 +7,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -36,7 +37,7 @@ func TestAskAutomanSuggestions(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	fp.mu.Lock()
-	fp.status[id] = operator.Status{Device: id, Task: "Open Calculator", End: operator.Done, Ended: time.Now(), Steps: 2,
+	fp.status[id] = operator.Status{Device: id, Task: "Open Calculator", End: runtime.Done, Ended: time.Now(), Steps: 2,
 		Suggested: []operator.Suggestion{
 			{Kind: operator.Said, Text: "Uses Calculator for tips"},
 			{Kind: operator.Learned, Text: "Clear with AC before a new sum", App: "Calculator"},

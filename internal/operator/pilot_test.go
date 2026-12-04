@@ -19,6 +19,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -305,7 +306,7 @@ func TestDoneTask(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Add my usual lunch to the cart")
-	if st.End != Done || st.Summary != "Added the chicken rice bowl to the cart." || st.Steps != 3 || !st.Priced {
+	if st.End != runtime.Done || st.Summary != "Added the chicken rice bowl to the cart." || st.Steps != 3 || !st.Priced {
 		t.Fatalf("status: %+v", st)
 	}
 	// 4 requests of 1000 input, 50 output and 2000 cache reads on Opus 5.5.
@@ -427,7 +428,7 @@ func TestFirstReadRetried(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the screen")
-	if st.End != Done {
+	if st.End != runtime.Done {
 		t.Fatalf("ended %v (%s), want done", st.End, st.Summary)
 	}
 	if n := fp.reads.Load(); n < 2 {
@@ -463,7 +464,7 @@ func TestApprovalWaits(t *testing.T) {
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: time.Second}, "Order lunch")
 	<-decided
-	if st.End != Done || st.Steps != 1 {
+	if st.End != runtime.Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -493,7 +494,7 @@ func TestHandoffWaits(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Signed in."}))
 		},
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Sign in"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Sign in"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -521,7 +522,7 @@ func TestStop(t *testing.T) {
 	// As the app does: the gateway's task first, then the run.
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
-	if st := h.wait(t); st.End != Stopped {
+	if st := h.wait(t); st.End != runtime.Stopped {
 		t.Fatalf("status: %+v", st)
 	}
 	if tv := h.task(t); tv.State != gateway.TaskStopped {
@@ -552,7 +553,7 @@ func TestStoppedByThePerson(t *testing.T) {
 	<-asked
 	h.g.Stop("pixel")
 	close(stopped)
-	if st := h.wait(t); st.End != Stopped || st.Steps != 1 {
+	if st := h.wait(t); st.End != runtime.Stopped || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -563,7 +564,7 @@ func TestLimits(t *testing.T) {
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
 		st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 2}, "Look around")
-		if st.End != StepLimit || st.Steps != 2 || len(h.api.requests()) != 2 {
+		if st.End != runtime.StepLimit || st.Steps != 2 || len(h.api.requests()) != 2 {
 			t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 		}
 		tv := h.task(t)
@@ -577,7 +578,7 @@ func TestLimits(t *testing.T) {
 			return message("tool_use", 300_000, use("t", "phone_observe", nil)) // US$1.20 a request
 		}}
 		st := h.run(t, Config{Provider: providers.Anthropic, MaxCost: 2}, "Look around")
-		if st.End != CostLimit || st.Steps != 1 || st.Cost < 2 {
+		if st.End != runtime.CostLimit || st.Steps != 1 || st.Cost < 2 {
 			t.Fatalf("status: %+v", st)
 		}
 		if _, s := released(t, h.task(t)); s != "Stopped: reached the limit of US$2.00." {
@@ -590,7 +591,7 @@ func TestLimits(t *testing.T) {
 			time.Sleep(60 * time.Millisecond)
 			return message("tool_use", 100, use("t", "phone_observe", nil))
 		}}
-		if st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 100 * time.Millisecond}, "Look around"); st.End != TimeLimit {
+		if st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 100 * time.Millisecond}, "Look around"); st.End != runtime.TimeLimit {
 			t.Fatalf("status: %+v", st)
 		}
 	})
@@ -608,7 +609,7 @@ func TestLimits(t *testing.T) {
 		}}
 		start := time.Now()
 		st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, "Look around")
-		if took := time.Since(start); st.End != TimeLimit || took > 2*time.Second {
+		if took := time.Since(start); st.End != runtime.TimeLimit || took > 2*time.Second {
 			t.Fatalf("status %+v after %s", st, took)
 		}
 		if tv := h.task(t); tv.State != gateway.TaskFailed {
@@ -628,7 +629,7 @@ func TestLimits(t *testing.T) {
 				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime + 50*time.Millisecond)))
 			}
 		}
-		if st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, "Look around"); st.End != TimeLimit || st.Tokens == 0 {
+		if st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, "Look around"); st.End != runtime.TimeLimit || st.Tokens == 0 {
 			t.Fatalf("status: %+v", st)
 		}
 		if tv := h.task(t); tv.State != gateway.TaskFailed {
@@ -640,7 +641,7 @@ func TestLimits(t *testing.T) {
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
 		st := h.run(t, Config{Model: "glm-5", BaseURL: ai.AnthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
-		if st.End != CostLimit || st.Priced || st.Cost != 0 || st.Tokens < 3000 {
+		if st.End != runtime.CostLimit || st.Priced || st.Cost != 0 || st.Tokens < 3000 {
 			t.Fatalf("status: %+v", st)
 		}
 		if _, s := released(t, h.task(t)); s != "Stopped: reached the limit of 3000 tokens." {
@@ -656,7 +657,7 @@ func TestEnds(t *testing.T) {
 			return message("refusal", 100)
 		}}
 		st := h.run(t, Config{Provider: providers.Anthropic}, "Something")
-		if st.End != Refused {
+		if st.End != runtime.Refused {
 			t.Fatalf("status: %+v", st)
 		}
 		if o, s := released(t, h.task(t)); o != "failed" || s != "Couldn't finish: the model declined this task." {
@@ -669,7 +670,7 @@ func TestEnds(t *testing.T) {
 			return apiFailure{401, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key ` + testKey + `"}}`}
 		}}
 		st := h.run(t, Config{Provider: providers.Anthropic}, "Something")
-		if st.End != BadKey || strings.Contains(st.Summary, testKey) || !strings.Contains(st.Summary, "invalid x-api-key") {
+		if st.End != runtime.BadKey || strings.Contains(st.Summary, testKey) || !strings.Contains(st.Summary, "invalid x-api-key") {
 			t.Fatalf("status: %+v", st)
 		}
 		if tv := h.task(t); tv.State != gateway.TaskFailed {
@@ -682,14 +683,14 @@ func TestEnds(t *testing.T) {
 			return apiFailure{400, `{"type":"error","error":{"type":"invalid_request_error","message":"model: not found"}}`}
 		}}
 		st := h.run(t, Config{Model: "claude-nonexistent"}, "Something")
-		if st.End != Error || !strings.Contains(st.Summary, "400") || !strings.Contains(st.Summary, "model: not found") {
+		if st.End != runtime.Error || !strings.Contains(st.Summary, "400") || !strings.Contains(st.Summary, "model: not found") {
 			t.Fatalf("status: %+v", st)
 		}
 	})
 	t.Run("no key", func(t *testing.T) {
 		h := newHarness(t)
 		h.keys = nil
-		if st := h.run(t, Config{Provider: providers.Anthropic}, "Something"); st.End != NoKey {
+		if st := h.run(t, Config{Provider: providers.Anthropic}, "Something"); st.End != runtime.NoKey {
 			t.Fatalf("status: %+v", st)
 		}
 		if len(h.api.requests()) != 0 || len(h.g.Tasks()) != 0 {
@@ -710,7 +711,7 @@ func TestEnds(t *testing.T) {
 			},
 		}
 		st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
-		if st.End != Failed || st.Summary != "I cannot tell what to do." {
+		if st.End != runtime.Failed || st.Summary != "I cannot tell what to do." {
 			t.Fatalf("status: %+v", st)
 		}
 	})
@@ -728,7 +729,7 @@ func TestEnds(t *testing.T) {
 			},
 		}
 		st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
-		if st.End != Failed || st.Steps != 0 || st.Summary != "Gave up." {
+		if st.End != runtime.Failed || st.Steps != 0 || st.Summary != "Gave up." {
 			t.Fatalf("status: %+v", st)
 		}
 		if o, _ := released(t, h.task(t)); o != "failed" {
@@ -760,7 +761,7 @@ func TestCustomAnthropicAddress(t *testing.T) {
 		return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "ok"}))
 	}}
 	st := h.run(t, Config{Model: "kimi-k3", BaseURL: ai.AnthropicURL + "/anthropic/"}, "Something")
-	if st.End != Done {
+	if st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	r := h.api.requests()[0]
@@ -805,7 +806,7 @@ func TestOpenAI(t *testing.T) {
 	}
 	h.keys[providers.OpenAI] = "sk-openai-test"
 	st := h.run(t, Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: ai.AnthropicURL + "/v1"}, "Open Dinely")
-	if st.End != Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
+	if st.End != runtime.Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()

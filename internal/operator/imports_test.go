@@ -16,6 +16,7 @@ func TestImports(t *testing.T) {
 	allowed := map[string]bool{
 		"harness/agent":        true,
 		"harness/session":      true,
+		"harness/runtime":      true,
 		"internal/dataset":     true,
 		"harness/frontmatter":  true,
 		"harness/skills":       true,

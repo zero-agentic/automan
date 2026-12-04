@@ -11,6 +11,7 @@ import (
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
@@ -127,7 +128,7 @@ func TestATaskReadsASkill(t *testing.T) {
 	}
 	// Two reads in a task of one step: neither is a step.
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Sign in to Demo App")
-	if st.End != Done || st.Steps != 0 {
+	if st.End != runtime.Done || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
 	if len(read) != 2 || !strings.Contains(read[0], "Tap Sign in.") || !strings.Contains(read[1], "Use the test account.") {
@@ -155,7 +156,7 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 		calls(tool("s1", skillName, map[string]any{"name": "sign-in-demo"})),
 		finishes("Tipped."),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic, Agent: "tipper"}, "Tip"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic, Agent: "tipper"}, "Tip"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -182,7 +183,7 @@ func TestADefinitionWithNoSkillsKeepsTheGuides(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills, o.Definitions = writeSkills(t), defs })
 	guide := guides.All()[0].ID
 	h.api.turns = []turn{calls(tool("s1", skillName, map[string]any{"name": guide}), tool("s2", skillName, map[string]any{"name": "tips"})), finishes("Done.")}
-	if st := h.run(t, Config{Provider: providers.Anthropic, Agent: "bare"}, "Look"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic, Agent: "bare"}, "Look"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -208,7 +209,7 @@ func TestAgentTaskSkillsNote(t *testing.T) {
 		if _, err := h.r.StartFor(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 			t.Fatal(err)
 		}
-		if st := h.wait(t); st.End != Done {
+		if st := h.wait(t); st.End != runtime.Done {
 			t.Fatalf("%s: status: %+v", c.name, st)
 		}
 		if got := strings.Contains(automanText(t, h.api.requests()[0]), agentNotes); got != c.want {
@@ -242,7 +243,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h2.wait(t); st.End != Done {
+	if st := h2.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	prompt := describeOperator(t, h2.api.requests()[0].raw)
@@ -297,7 +298,7 @@ func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
 	h.api.turns = []turn{calls(tool("l1", "phone_launch", map[string]any{"app": "Dinely"})), calls(tool("l2", "phone_launch", map[string]any{"app": "Calculator"})), finishes("Done.")}
 	words := "Add 2 and 2 /skill:calc-a /skill:dinely-tips"
 	st := h.run(t, Config{Provider: providers.Anthropic}, words)
-	if st.End != Done || st.Task != words {
+	if st.End != runtime.Done || st.Task != words {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -341,7 +342,7 @@ func TestAnAgentsSkillNameStaysLiteral(t *testing.T) {
 	if _, err := h.r.StartFor(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: task, Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	first := automanText(t, h.api.requests()[0])

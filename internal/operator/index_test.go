@@ -8,6 +8,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -33,7 +34,7 @@ func BenchmarkIndex(b *testing.B) {
 				b.Fatal(err)
 			}
 		}
-		if err := tr.Append(session.EndEntry(string(Done), "Ordered.", nil)); err != nil {
+		if err := tr.Append(session.EndEntry(string(runtime.Done), "Ordered.", nil)); err != nil {
 			b.Fatal(err)
 		}
 		tr.Close()

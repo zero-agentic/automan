@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
@@ -42,7 +43,7 @@ func TestScheduled(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Met == nil || !*st.Met || st.Scheduled == nil {
+	if st.End != runtime.Done || st.Met == nil || !*st.Met || st.Scheduled == nil {
 		t.Fatalf("status: %+v", st)
 	}
 
@@ -87,7 +88,7 @@ func TestScheduledAttended(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Met != nil {
+	if st.End != runtime.Done || st.Met != nil {
 		t.Fatalf("status: %+v", st)
 	}
 	b := h.api.requests()[0].body
@@ -129,14 +130,14 @@ func TestScheduledContinue(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Failed || st.Met == nil || *st.Met || !st.Continuable || !st.Scheduled.Unattended {
+	if st.End != runtime.Failed || st.Met == nil || *st.Met || !st.Continuable || !st.Scheduled.Unattended {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "I signed in, go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
-	if st.End != Done || st.Met != nil || st.Scheduled == nil || st.Scheduled.Unattended || st.Scheduled.Condition != "" {
+	if st.End != runtime.Done || st.Met != nil || st.Scheduled == nil || st.Scheduled.Unattended || st.Scheduled.Condition != "" {
 		t.Fatalf("status: %+v, scheduled %+v", st, st.Scheduled)
 	}
 }
@@ -181,7 +182,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Failed {
+	if st := h.wait(t); st.End != runtime.Failed {
 		t.Fatalf("status: %+v", st)
 	}
 	if !locked() {
@@ -194,7 +195,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
-	if st := h.wait(t); st.End != Done {
+	if st := h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if locked() {

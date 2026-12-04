@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -78,7 +79,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}), handed: req.Agent.Name != "",
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Screen: req.Extra.Screen, Scheduled: req.Scheduled,
-			Stretches: []Stretch{{Started: now, By: req.Agent.Name, Opening: task}}}}
+			Stretches: []runtime.Stretch{{Started: now, By: req.Agent.Name, Opening: task}}}}
 	ru.asked, ru.skills = asked, set
 	if j := req.job; j != nil {
 		ru.st.Job, ru.st.Row, ru.st.Name = j.id, j.row, j.name
@@ -210,7 +211,7 @@ func briefStatus(b brief) Status {
 	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
-		s.Ended, s.End, s.Summary, s.Met = b.Last, End(b.End), b.Summary, b.Met
+		s.Ended, s.End, s.Summary, s.Met = b.Last, runtime.End(b.End), b.Summary, b.Met
 	}
 	return s
 }
@@ -296,26 +297,26 @@ func (r *Runner) ConversationOf(taskID string) (string, bool) {
 // never as the screen's; until then Edit and Withdraw change it
 // (Status.Pending). It approves nothing: Automan still asks the person before
 // risky steps.
-func (r *Runner) Steer(id, text string, quotes []string) (Message, error) {
+func (r *Runner) Steer(id, text string, quotes []string) (runtime.Message, error) {
 	text, quotes = strings.TrimSpace(text), cleanQuotes(quotes)
 	if text == "" && len(quotes) == 0 {
-		return Message{}, ErrEmpty
+		return runtime.Message{}, ErrEmpty
 	}
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
 	if ru == nil {
-		return Message{}, ErrNotRunning
+		return runtime.Message{}, ErrNotRunning
 	}
 	return ru.steer(text, "", quotes)
 }
 
 // Edit changes a message the model has not read yet: ErrRead once it has.
 // Empty text withdraws it.
-func (r *Runner) Edit(id, msgID, text string) (Message, error) {
+func (r *Runner) Edit(id, msgID, text string) (runtime.Message, error) {
 	text = strings.TrimSpace(text)
 	if err := r.pending(id, msgID, text); err != nil || text == "" {
-		return Message{}, err
+		return runtime.Message{}, err
 	}
 	st, _ := r.Conversation(id)
 	for _, m := range st.Pending {
@@ -323,7 +324,7 @@ func (r *Runner) Edit(id, msgID, text string) (Message, error) {
 			return m, nil
 		}
 	}
-	return Message{}, ErrRead
+	return runtime.Message{}, ErrRead
 }
 
 // Withdraw takes back a message the model has not read yet: ErrRead once
@@ -419,10 +420,10 @@ func (r *Runner) continueRun(ru *run, text, from string, quotes []string) error 
 	ru.st.Waited += ru.waited
 	ru.cancel, ru.waited = cancel, 0
 	ru.st.Worked += max(0, ru.st.Ended.Sub(ru.st.Resumed))
-	ru.st.Ended, ru.st.End, ru.st.Summary, ru.st.Continuable = time.Time{}, Running, "", false
+	ru.st.Ended, ru.st.End, ru.st.Summary, ru.st.Continuable = time.Time{}, runtime.Running, "", false
 	ru.st.Continues++
 	ru.st.Resumed = now
-	ru.st.Stretches = append(ru.st.Stretches[:len(ru.st.Stretches):len(ru.st.Stretches)], Stretch{Started: now, By: from, Opening: text})
+	ru.st.Stretches = append(ru.st.Stretches[:len(ru.st.Stretches):len(ru.st.Stretches)], runtime.Stretch{Started: now, By: from, Opening: text})
 	ru.base = stretchBase{steps: ru.st.Steps, cost: ru.st.Cost, tokens: ru.st.Tokens}
 	ru.attendLocked()
 	ru.changedLocked()

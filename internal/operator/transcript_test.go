@@ -18,6 +18,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -160,7 +161,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 		},
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Sign in to Dinely")
-	if st.End != Done {
+	if st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -176,7 +177,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 	}
 
 	info := onlyTranscript(t, dir)
-	if !info.Ended || info.End != string(Done) || info.Turns != 7 {
+	if !info.Ended || info.End != string(runtime.Done) || info.Turns != 7 {
 		t.Fatalf("transcript: %+v", info)
 	}
 	mustNotHold(t, dir, "the password", pw)
@@ -235,7 +236,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 			recordRunnerOn(t, k, h)
 
 			info := onlyTranscript(t, dir)
-			if !info.Ended || info.End != string(Done) || info.Header.Ref == "" {
+			if !info.Ended || info.End != string(runtime.Done) || info.Header.Ref == "" {
 				t.Fatalf("transcript: %+v", info)
 			}
 			shared := []byte{0x89, 'P', 'N', 'G', 4, 5}
@@ -348,7 +349,7 @@ func TestTranscriptIsOnDiskBeforeTheNextRequest(t *testing.T) {
 		turn(1, calls(tool("t2", "phone_observe", map[string]any{}))),
 		turn(2, finishes("Done.")),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at Dinely"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at Dinely"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -370,7 +371,7 @@ func TestTranscriptKeepsTheFirstScreenWithoutAField(t *testing.T) {
 		},
 		finishes("Done."),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the screen"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the screen"); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
 	mustNotHold(t, dir, "the password", pw)
@@ -390,11 +391,11 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{
 		then(func() { h.r.Stop("pixel") }, calls(tool("t1", "phone_launch", map[string]any{"app": "Dinely"}))),
 	}
-	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely"); st.End != Stopped {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely"); st.End != runtime.Stopped {
 		t.Fatalf("status: %+v", st)
 	}
 	info := onlyTranscript(t, dir)
-	if !info.Ended || info.End != string(Stopped) {
+	if !info.Ended || info.End != string(runtime.Stopped) {
 		t.Fatalf("transcript: %+v", info)
 	}
 }

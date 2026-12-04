@@ -11,6 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -42,7 +43,7 @@ func (f *schedFakePilot) StartScheduled(cfg operator.Config, req operator.Reques
 }
 
 // end ends the device's task as the agent would.
-func (f *schedFakePilot) end(device string, end operator.End, summary string, met *bool) {
+func (f *schedFakePilot) end(device string, end runtime.End, summary string, met *bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -222,7 +223,7 @@ func TestScheduleRun(t *testing.T) {
 		t.Errorf("scheduled: %+v", got)
 	}
 	met := true
-	sp.end(id, operator.Done, "Rain from 3 pm.", &met)
+	sp.end(id, runtime.Done, "Rain from 3 pm.", &met)
 	var r schedule.Run
 	ta.waitFor(t, "the run to end", func() bool {
 		select {
@@ -235,7 +236,7 @@ func TestScheduleRun(t *testing.T) {
 	sp.mu.Lock()
 	conv := sp.status[id].ID
 	sp.mu.Unlock()
-	if r.End != string(operator.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
+	if r.End != string(runtime.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
 		t.Errorf("run = %+v", r)
 	}
 	title, detail := ta.runText(s, r)

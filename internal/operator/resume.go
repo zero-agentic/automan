@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
@@ -77,7 +78,7 @@ func (r *Runner) restore() {
 		b := briefOf(sb)
 		if !b.Ended && b.Device != "" {
 			if endInterrupted(b.Path, b.Last) {
-				b.Ended, b.End, b.Summary, b.Met = true, string(Interrupted), "", nil
+				b.Ended, b.End, b.Summary, b.Met = true, string(runtime.Interrupted), "", nil
 			}
 			if b.Ref != "" {
 				ids = append(ids, b.Ref)
@@ -95,7 +96,7 @@ func (r *Runner) restore() {
 // endInterrupted appends the end of a stretch that was cut off to its
 // transcript, at the time of its last entry, and reports whether it did.
 func endInterrupted(path string, at time.Time) bool {
-	e := session.EndEntry(string(Interrupted), "", nil)
+	e := session.EndEntry(string(runtime.Interrupted), "", nil)
 	e.At = at
 	if err := appendEntry(path, e); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
@@ -127,13 +128,13 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 	st := Status{Device: m.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Ref,
 		ID: h.ID, By: h.By, Screen: m.Screen, Scheduled: req.Scheduled, Job: m.Job, Row: m.Row, Continues: len(o.Stretches) - 1}
 	for _, w := range o.Switches {
-		st.Switches = append(st.Switches, Switch{At: w.At, Provider: w.Model.Provider, Model: w.Model.ID})
+		st.Switches = append(st.Switches, runtime.Switch{At: w.At, Provider: w.Model.Provider, Model: w.Model.ID})
 	}
 	for i, s := range o.Stretches {
-		x := Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: End(s.End), Summary: s.Summary, Met: s.Met,
+		x := runtime.Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: runtime.End(s.End), Summary: s.Summary, Met: s.Met,
 			Steps: s.Results, Cost: s.Cost, Tokens: s.Tokens.Input + s.Tokens.Output + s.Tokens.CacheRead + s.Tokens.CacheWrite}
 		if x.Ended.IsZero() {
-			x.Ended, x.End = o.Last, Interrupted
+			x.Ended, x.End = o.Last, runtime.Interrupted
 		}
 		st.Steps, st.Cost, st.Tokens = st.Steps+x.Steps, st.Cost+x.Cost, st.Tokens+x.Tokens
 		if i < len(o.Stretches)-1 {

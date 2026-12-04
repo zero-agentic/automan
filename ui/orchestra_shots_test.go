@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -119,7 +120,7 @@ func TestGoalScreenshots(t *testing.T) {
 				j.State, j.Ended = operator.JobDone, time.Now()
 				j.Subs[2].State, j.Subs[2].Summary, j.Subs[2].Ended = operator.SubDone, w.reports[0], time.Now()
 				j.Subs[3].State, j.Subs[3].Summary, j.Subs[3].Ended = operator.SubStopped, "", time.Now()
-				j.Orch.End, j.Orch.Summary = operator.Done, w.reports[0]
+				j.Orch.End, j.Orch.Summary = runtime.Done, w.reports[0]
 			})
 			fp.setJob(batch.ID, func(b *operator.Job) { b.State = operator.JobStopped })
 			refreshJobs(ta, tt)

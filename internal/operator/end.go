@@ -10,34 +10,16 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
-// End is how a task ended.
-type End string
-
-const (
-	Running   End = ""        // it has not ended
-	Done      End = "done"    // the model did the task; Summary says what it did
-	Failed    End = "failed"  // the model could not do it; Summary says why
-	Stopped   End = "stopped" // the person stopped it
-	StepLimit End = "steps"   // it reached Config.MaxSteps
-	TimeLimit End = "time"    // it reached Config.MaxTime
-	CostLimit End = "cost"    // it reached Config.MaxCost
-	Refused   End = "refused" // the model declined the task
-	NoKey     End = "no_key"  // no API key is saved for the provider
-	BadKey    End = "bad_key" // the API did not accept the key; Summary has its words
-	Error     End = "error"   // the API or the phone failed; Summary says how
-	// Cancelled: the agent that handed Automan the task (Status.By)
-	// cancelled it (Runner.Cancel).
-	Cancelled End = "cancelled"
-	// Interrupted: Automan closed or crashed while the task ran; its
-	// transcript has no end, and the person may continue it.
-	Interrupted End = "interrupted"
-)
+// Cancelled: the agent that handed Automan the task (Status.By) cancelled
+// it (Runner.Cancel).
+const Cancelled runtime.End = "cancelled"
 
 // endOf is how the task ends after the agent's run did, with the summary
 // Activity shows.
-func (ru *run) endOf(ctx context.Context, cs *sdk.ClientSession, s *stretch, end agent.End) (End, string) {
+func (ru *run) endOf(ctx context.Context, cs *sdk.ClientSession, s *stretch, end agent.End) (runtime.End, string) {
 	switch end.Reason {
 	case agent.Terminated:
 		// finish ended it with its outcome; a stopped phone tool, which
@@ -49,34 +31,34 @@ func (ru *run) endOf(ctx context.Context, cs *sdk.ClientSession, s *stretch, end
 	case agent.Aborted:
 		return ru.stoppedEnd()
 	case agent.Steps:
-		return ru.end(cs, StepLimit, "")
+		return ru.end(cs, runtime.StepLimit, "")
 	case agent.Time:
-		return ru.end(cs, TimeLimit, "")
+		return ru.end(cs, runtime.TimeLimit, "")
 	case agent.Cost:
-		return ru.end(cs, CostLimit, "")
+		return ru.end(cs, runtime.CostLimit, "")
 	case agent.Refused:
-		return ru.end(cs, Refused, "")
+		return ru.end(cs, runtime.Refused, "")
 	case agent.Idle:
 		// It wrote to the person twice and did not go on.
-		return ru.end(cs, Failed, s.idle)
+		return ru.end(cs, runtime.Failed, s.idle)
 	}
 	return ru.ended(ctx, cs, end.Err)
 }
 
 // ended ends the task after err, or as stopped when the person stopped it.
-func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End, string) {
+func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (runtime.End, string) {
 	if ctx.Err() != nil {
 		return ru.stoppedEnd()
 	}
 	var ae *ai.APIError
 	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
-		return ru.end(cs, BadKey, ae.Message)
+		return ru.end(cs, runtime.BadKey, ae.Message)
 	}
-	return ru.end(cs, Error, err.Error())
+	return ru.end(cs, runtime.Error, err.Error())
 }
 
 // end ends a task Automan stops itself, with its line in Activity.
-func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string) {
+func (ru *run) end(cs *sdk.ClientSession, end runtime.End, summary string) (runtime.End, string) {
 	ru.mu.Lock()
 	stopped := ru.stopped
 	st := ru.st

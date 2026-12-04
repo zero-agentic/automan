@@ -8,6 +8,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -49,7 +50,7 @@ func TestJobRowCardOnThePhone(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
 	device := j.Spec.Phones[0]
 	fp.status[device] = operator.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now(),
-		Ended: time.Now(), End: operator.Failed, Summary: "Token rejected"}
+		Ended: time.Now(), End: runtime.Failed, Summary: "Token rejected"}
 	ta.page, ta.sel = pagePhones, device
 	tt.Frame()
 	if !hasText(tt, "Token rejected") {
