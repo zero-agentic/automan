@@ -15657,5 +15657,13 @@
         "example": "US$3.75"
       }
     }
+  },
+  "providersPriceCacheRead": "Cache read price",
+  "@providersPriceCacheRead": {
+    "description": "Settings › Providers, a model's settings: the field of what a million tokens read from the cache cost."
+  },
+  "providersPriceCacheWrite": "Cache write price",
+  "@providersPriceCacheWrite": {
+    "description": "Settings › Providers, a model's settings: the field of what a million tokens written to the cache cost."
   }
 }

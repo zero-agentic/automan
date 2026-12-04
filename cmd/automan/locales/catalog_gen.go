@@ -42580,3 +42580,35 @@ func ProvidersCacheWrite(price string) string { return In(i18n.Locale()).Provide
 func (msgs Messages) ProvidersCacheWrite(price string) string {
 	return Catalog.Format(msgs.locale, "providersCacheWrite", map[string]any{"price": price})
 }
+
+// ProvidersPriceCacheRead says "Cache read price"
+// in the language the app shows.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens read from the cache cost.
+func ProvidersPriceCacheRead() string { return In(i18n.Locale()).ProvidersPriceCacheRead() }
+
+// ProvidersPriceCacheRead says "Cache read price"
+// in the language of msgs.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens read from the cache cost.
+func (msgs Messages) ProvidersPriceCacheRead() string {
+	return Catalog.Format(msgs.locale, "providersPriceCacheRead", nil)
+}
+
+// ProvidersPriceCacheWrite says "Cache write price"
+// in the language the app shows.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens written to the cache cost.
+func ProvidersPriceCacheWrite() string { return In(i18n.Locale()).ProvidersPriceCacheWrite() }
+
+// ProvidersPriceCacheWrite says "Cache write price"
+// in the language of msgs.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens written to the cache cost.
+func (msgs Messages) ProvidersPriceCacheWrite() string {
+	return Catalog.Format(msgs.locale, "providersPriceCacheWrite", nil)
+}

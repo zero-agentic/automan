@@ -2611,5 +2611,7 @@
   "providersModelReasoning": "推論",
   "providersModelWindow": "コンテキスト {size}",
   "providersCacheRead": "キャッシュ読み取り {price}",
-  "providersCacheWrite": "キャッシュ書き込み {price}"
+  "providersCacheWrite": "キャッシュ書き込み {price}",
+  "providersPriceCacheRead": "キャッシュ読み取りの価格",
+  "providersPriceCacheWrite": "キャッシュ書き込みの価格"
 }

@@ -3,6 +3,8 @@ package ui
 import (
 	"os"
 	"testing"
+
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // TestModelScreenshots writes the box's model menu, in each language and
@@ -21,5 +23,14 @@ func TestModelScreenshots(t *testing.T) {
 		ta.ask.model = true
 		ps.take(ta, "models", false, false)
 		ta.ask.model = false
+
+		// Settings › Providers: a model's capabilities, and its prices
+		// with the cache's.
+		ta.openProvider(providers.Anthropic)
+		pr := ta.prov.list[ta.prov.find(providers.Anthropic)]
+		m, _ := pr.Model("claude-sonnet-5-5")
+		ta.toggleGear(pr, m)
+		ps.take(ta, "providers-prices", false, true)
+		ta.page = pagePhones
 	}
 }

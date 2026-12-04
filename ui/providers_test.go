@@ -14,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -142,12 +143,12 @@ func TestModelPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	ta.prov.priceIn, ta.prov.priceOut = "x", "15"
+	ta.prov.prices = [4]string{"x", "15"}
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	if ta.prov.priceErr == "" || ta.pilotConfig().Priced() {
 		t.Fatal("a price that is not a number was kept")
 	}
-	ta.prov.priceIn = "3"
+	ta.prov.prices[0] = "3"
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	cfg := ta.pilotConfig()
 	if c, ok := ai.CalculateCost(cfg.LLM(), timeNow(), ai.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
@@ -159,6 +160,32 @@ func TestModelPrice(t *testing.T) {
 	}
 	if ta.pilotConfig().Priced() {
 		t.Fatal("Restore Defaults kept the price")
+	}
+}
+
+// A price the person gives a model Automan knows keeps Automan's cache
+// rates for the fields left empty, so the cache is not free; one typed
+// replaces them.
+func TestModelCachePrice(t *testing.T) {
+	ta, _, _ := newProvidersApp(t)
+	useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
+	cost := func(u ai.Usage) float64 {
+		t.Helper()
+		c, ok := ai.CalculateCost(ta.pilotConfig().LLM(), timeNow(), u)
+		if !ok {
+			t.Fatal("unpriced")
+		}
+		return c
+	}
+	ta.prov.prices = [4]string{"1", "5"}
+	ta.setModelPrice(providers.Anthropic, "claude-sonnet-5-5")
+	if in, read, write := cost(ai.Usage{Input: 1_000_000}), cost(ai.Usage{CacheRead: 1_000_000}), cost(ai.Usage{CacheWrite: 1_000_000}); in != 1 || read != 0.10 || write != 2.50 {
+		t.Errorf("input %v, cache read %v, cache write %v", in, read, write)
+	}
+	ta.prov.prices[2] = "0.05"
+	ta.setModelPrice(providers.Anthropic, "claude-sonnet-5-5")
+	if read := cost(ai.Usage{CacheRead: 1_000_000}); read != 0.05 {
+		t.Errorf("cache read %v", read)
 	}
 }
 

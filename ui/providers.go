@@ -53,9 +53,8 @@ type provState struct {
 	newModel string // what is typed in it
 	fetching map[string]bool
 
-	gear     string // the model whose prices show
-	priceIn  string // and what is typed in them
-	priceOut string
+	gear     string    // the model whose prices show
+	prices   [4]string // and what is typed in them (rateList)
 	priceErr string
 
 	// confirm is the question shown: confirmKey, confirmOff, confirmRemove,
@@ -1352,59 +1351,66 @@ func (a *app) toggleGear(pr models.Provider, m models.Model) {
 		st.gear = ""
 		return
 	}
-	st.gear, st.priceIn, st.priceOut, st.priceErr = m.ID, "", "", ""
+	st.gear, st.prices, st.priceErr = m.ID, [4]string{}, ""
 	if m.Price != nil {
-		st.priceIn = strconv.FormatFloat(m.Price.Input, 'f', -1, 64)
-		st.priceOut = strconv.FormatFloat(m.Price.Output, 'f', -1, 64)
+		for i, v := range rateList(m.Price.ModelCostRates) {
+			st.prices[i] = strconv.FormatFloat(v, 'f', -1, 64)
+		}
 	}
 }
 
-// modelGear is a model's prices, Automan's own as the fields'
-// placeholders, saved as they lose the focus.
+// rateList are the rates in the order of the gear's fields: input, output,
+// cache read and cache write.
+func rateList(r ai.ModelCostRates) [4]float64 {
+	return [4]float64{r.Input, r.Output, r.CacheRead, r.CacheWrite}
+}
+
+// modelGear is a model's prices, in and out, then the cache's, Automan's
+// own as the fields' placeholders, saved as they lose the focus.
 func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
 	def, known := defaultRates(pr.LLM(m))
-	in, out := def.Input, def.Output
-	ph := func(v float64) string {
-		if !known {
-			return locales.ProvidersPriceUnknown()
+	defs := rateList(def)
+	labels := [4]string{locales.ProvidersPriceIn(), locales.ProvidersPriceOut(), locales.ProvidersPriceCacheRead(), locales.ProvidersPriceCacheWrite()}
+	field := func(i int) {
+		ph := locales.ProvidersPriceUnknown()
+		if known {
+			ph = strconv.FormatFloat(defs[i], 'f', -1, 64)
 		}
-		return strconv.FormatFloat(v, 'f', -1, 64)
+		mg.Column(c).Gap(4).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			mg.Text(c, labels[i]).FontSize(fsCaption).TextColor(p.ink2)
+			mg.Row(c).AlignItems(mg.Center).Children(func() {
+				e := mg.TextInput(c.Key("price-"+strconv.Itoa(i)+"-"+m.ID), &st.prices[i]).Label(labels[i]).Placeholder(ph).PlaceholderColor(p.hint).Grow(1).MinWidth(0).PaddingEnd(150)
+				if e.Submitted() || e.FocusLeft() {
+					a.setModelPrice(pr.ID, m.ID)
+				}
+				mg.Text(c, locales.ProvidersPriceUnit()).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Margin(0, 0, 0, -144).Width(136).TextAlign(mg.End)
+			})
+		})
 	}
 	mg.Column(c).Gap(10).Padding(sp3).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-		mg.Row(c).Gap(14).Children(func() {
-			for _, f := range []struct {
-				key, label, ph string
-				v              *string
-			}{{"in", locales.ProvidersPriceIn(), ph(in), &st.priceIn}, {"out", locales.ProvidersPriceOut(), ph(out), &st.priceOut}} {
-				mg.Column(c).Gap(4).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					mg.Text(c, f.label).FontSize(fsCaption).TextColor(p.ink2)
-					mg.Row(c).AlignItems(mg.Center).Children(func() {
-						e := mg.TextInput(c.Key("price-"+f.key+"-"+m.ID), f.v).Label(f.label).Placeholder(f.ph).Grow(1).MinWidth(0).PaddingEnd(118)
-						if e.Submitted() || e.FocusLeft() {
-							a.setModelPrice(pr.ID, m.ID)
-						}
-						mg.Text(c, locales.ProvidersPriceUnit()).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, 0, -112).Width(104).TextAlign(mg.End)
-					})
-				})
-			}
-		})
+		for _, pair := range [][2]int{{0, 1}, {2, 3}} {
+			mg.Row(c).Gap(14).Children(func() {
+				field(pair[0])
+				field(pair[1])
+			})
+		}
 		mg.Row(c).AlignItems(mg.Center).Children(func() {
 			if st.priceErr != "" {
 				redText(c, st.priceErr)
 			}
 			mg.Spacer(c)
 			if m.Price != nil && linkButton(c, locales.ProvidersPriceReset()).Clicked() {
-				st.priceIn, st.priceOut = "", ""
+				st.prices = [4]string{}
 				a.setModelPrice(pr.ID, m.ID)
 			}
 		})
 	})
 }
 
-// setModelPrice saves the prices typed for a model: none when both are
-// empty, and an empty one as nothing.
+// setModelPrice saves the prices typed for a model: none when every field
+// is empty; an empty one is Automan's rate, or nothing when it has none.
 func (a *app) setModelPrice(id, model string) {
 	st := &a.prov
 	i := st.find(id)
@@ -1416,24 +1422,24 @@ func (a *app) setModelPrice(id, model string) {
 	if j < 0 {
 		return
 	}
-	parse := func(s string) (float64, bool) {
+	def, _ := defaultRates(pr.LLM(pr.Models[j]))
+	vals, typed := rateList(def), false
+	for k, s := range st.prices {
 		s = strings.TrimSpace(s)
 		if s == "" {
-			return 0, true
+			continue
 		}
 		v, err := strconv.ParseFloat(s, 64)
-		return v, err == nil && v >= 0
-	}
-	in, ok1 := parse(st.priceIn)
-	out, ok2 := parse(st.priceOut)
-	if !ok1 || !ok2 {
-		st.priceErr = locales.ProvidersPriceBad()
-		return
+		if err != nil || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+			st.priceErr = locales.ProvidersPriceBad()
+			return
+		}
+		vals[k], typed = v, true
 	}
 	st.priceErr = ""
 	var price *ai.ModelCost
-	if strings.TrimSpace(st.priceIn) != "" || strings.TrimSpace(st.priceOut) != "" {
-		price = &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: in, Output: out}}
+	if typed {
+		price = &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: vals[0], Output: vals[1], CacheRead: vals[2], CacheWrite: vals[3]}}
 	}
 	if reflect.DeepEqual(pr.Models[j].Price, price) {
 		return
