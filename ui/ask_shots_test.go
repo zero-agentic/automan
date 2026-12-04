@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -29,6 +31,7 @@ type panelWords struct {
 	question, waiting                                         string
 	sched, schedReply, photos                                 string
 	steps                                                     []string
+	skills                                                    [][2]string // a name and what the skill is for
 }
 
 var shotPanelWords = map[string]panelWords{
@@ -47,6 +50,7 @@ var shotPanelWords = map[string]panelWords{
 		sched:      "Check whether it will rain tomorrow, and remind me to take an umbrella if it will",
 		schedReply: "Cloudy turning to light rain tomorrow, 70% chance after 3 pm. The condition held, so you are told.",
 		steps:      []string{"Opened Settings", "Tapped General", "Tapped Language & Region", "Tapped Add Language…", "Searched for “English”", "Chose English (US)"},
+		skills:     [][2]string{{"dinely-signin", "Sign in to Dinely and pick the usual address"}, {"weekly-report", "Put this week's calendar into one message"}, {"clear-notifications", "Clear notifications and note the important ones"}},
 	},
 	"zh": {
 		task:       "添加英文语言",
@@ -63,6 +67,7 @@ var shotPanelWords = map[string]panelWords{
 		sched:      "看看明天会不会下雨，会下雨就提醒我带伞",
 		schedReply: "明天多云转小雨，下午 3 点后降雨概率 70%。条件成立，已经通知你。",
 		steps:      []string{"打开了 设置", "点了 通用", "点了 语言与地区", "点了 添加语言…", "搜索了“English”", "选了 English (US)"},
+		skills:     [][2]string{{"dinely-signin", "登录 Dinely 并选择常用地址"}, {"weekly-report", "把这周的日程整理成一条消息"}, {"clear-notifications", "清空通知并记下重要的几条"}},
 	},
 	"ja": {
 		task:       "英語を言語に追加して",
@@ -79,6 +84,7 @@ var shotPanelWords = map[string]panelWords{
 		sched:      "明日雨が降るか確認して、降るなら傘を持つよう知らせて",
 		schedReply: "明日はくもりのち小雨、午後 3 時以降の降水確率は 70% です。条件を満たしたのでお知らせします。",
 		steps:      []string{"設定を開きました", "一般をタップしました", "言語と地域をタップしました", "言語を追加…をタップしました", "「English」を検索しました", "English (US) を選びました"},
+		skills:     [][2]string{{"dinely-signin", "Dinely にサインインしていつもの住所を選ぶ"}, {"weekly-report", "今週の予定を 1 つのメッセージにまとめる"}, {"clear-notifications", "通知を消して大事なものをメモする"}},
 	},
 }
 
@@ -216,14 +222,11 @@ func TestThreadScreenshots(t *testing.T) {
 		// start that failed, and a question about the screen asked.
 		ta, fp, id := panelApp(t)
 		ta.newThread(id)
-		ps.take(ta, "idle", false, false)
 		ta.tasksTip.seen = false
 		ps.take(ta, "phonetasks", false, false)
 		ta.tasksTip.seen = true
-		ta.ask.model = true
-		ps.take(ta, "model-menu", false, false)
-		ta.ask.model = false
 		dr := ta.draftOf(newDraft(id))
+		composerShots(t, ps, ta, fp, dr, w)
 		dr.screen = true
 		ps.take(ta, "askscreen", false, false)
 		dr.screen = false
@@ -270,6 +273,9 @@ func TestThreadScreenshots(t *testing.T) {
 		run.Version, run.Pending = 2, []harness.Message{{ID: "m1", Text: w.more, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
 		ps.take(ta, "steer", false, false)
+		ta.draftOf("c-run").text = w.more
+		ps.take(ta, "steer-typing", false, false)
+		ta.draftOf("c-run").text = ""
 		run.Version, run.Pending, run.By = 3, nil, "Claude Code"
 		showConv(ta, fp, run, convSteps(w, run.Started, w.agentSays, "Claude Code"))
 		ps.take(ta, "byagent", false, false)
@@ -491,9 +497,12 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "sched-edit", false, true)
 		ta.sched.open = false
 		ta.newThread(id)
-		ta.draftOf(newDraft(id)).text = w.sched
-		ta.newSchedule(id, w.sched)
+		dr = ta.draftOf(newDraft(id))
+		dr.text = w.sched
+		ta.scheduleDraft(id, dr)
 		ps.take(ta, "sched-new", false, true)
+		ta.setDraftSchedule()
+		ps.take(ta, "scheduled", false, false)
 	}
 }
 
@@ -522,6 +531,68 @@ func TestAskScreenshots(t *testing.T) {
 			shot(tall, name("providers"))
 		}
 	}
+}
+
+// composerShots draws the box of a new conversation on Pixel 9: empty, its
+// model's menu with three providers' models and searched, its skills' and
+// Attach's menus, and with pictures, the current screen and a skill.
+func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr *draft, w panelWords) {
+	t.Helper()
+	cur := ta.settings.PilotModel
+	for _, id := range []string{llm.Anthropic, "deepseek", "openai"} {
+		saveTestKey(t, ta, id)
+		pr := &ta.prov.list[ta.prov.find(id)]
+		pr.On = true
+		for i := range pr.Models {
+			pr.Models[i].On = true
+		}
+	}
+	ta.settings.PilotModel = cur
+	for _, sk := range w.skills {
+		writeSkill(t, fp, sk[0], sk[1], "Body.\n")
+	}
+	ta.skills.read = time.Time{}
+	ps.take(ta, "idle", false, false)
+	ta.ask.model = true
+	ps.take(ta, "model-menu", false, false)
+	ta.ask.mq = "gpt"
+	ps.take(ta, "model-search", false, false)
+	ta.ask.model, ta.ask.mq = false, ""
+	ta.ask.skills = true
+	ps.take(ta, "skills-menu", false, false)
+	ta.ask.skills = false
+	ta.ask.attach = true
+	ps.take(ta, "attach-menu", false, false)
+	ta.ask.attach = false
+	dr.text, dr.screen, dr.skills = w.task, true, []string{w.skills[0][0]}
+	for i, from := range [][2]color.RGBA{{{255, 210, 122, 255}, {255, 122, 154, 255}}, {{122, 215, 255, 255}, {122, 140, 255, 255}}} {
+		pic, why := loadPicture("pic"+itoa(int64(i)), gradientPNG(t, from[0], from[1]))
+		if why != "" {
+			t.Fatal(why)
+		}
+		dr.pics = append(dr.pics, pic)
+	}
+	ps.take(ta, "typing", false, false)
+	dr.sent()
+}
+
+// gradientPNG is a picture of a gradient from one color to another, as a
+// person's photo stands in for in the screenshots.
+func gradientPNG(t *testing.T, from, to color.RGBA) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 120; x++ {
+			f := float64(x+y) / 238
+			mix := func(a, b uint8) uint8 { return uint8(float64(a)*(1-f) + float64(b)*f) }
+			img.SetRGBA(x, y, color.RGBA{mix(from.R, to.R), mix(from.G, to.G), mix(from.B, to.B), 255})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // quoteJSON is s as a JSON string.

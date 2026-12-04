@@ -54,6 +54,10 @@ type schedState struct {
 	paused   bool
 	err      string
 	gen      int
+	// draft is the key of the box's draft whose time the dialog sets, for
+	// the box to schedule its task as it sends it; "" for a schedule the
+	// dialog saves itself.
+	draft string
 }
 
 // schedOn reports whether scheduled tasks show: Automan keeps them, Ask Automan
@@ -396,6 +400,68 @@ func (a *app) newSchedule(device, task string) {
 		date: time.Now().AddDate(0, 0, 1).Format(time.DateOnly)}
 }
 
+// scheduleDraft opens the dialog on when the box's task runs: the time it
+// has, or a new one.
+func (a *app) scheduleDraft(device string, dr *draft) {
+	a.newSchedule(device, dr.text)
+	st := &a.sched
+	st.draft = dr.key
+	if s := dr.sched; s != nil {
+		st.repeat, st.date, st.times, st.days, st.every = s.Repeat, s.Date, strings.Join(s.Times, ", "), slices.Clone(s.Days), s.Every
+		st.cond, st.cooldown, st.zone = s.Condition, s.Cooldown, s.Zone
+		if st.every == 0 {
+			st.every = 4
+		}
+		if st.date == "" {
+			st.date = time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
+		}
+	}
+}
+
+// setDraftSchedule gives the box's draft the time the dialog has, or says
+// why it cannot run then.
+func (a *app) setDraftSchedule() {
+	st := &a.sched
+	s := a.schedDraft()
+	s.Task = "-" // the box has the words
+	if err := s.Validate(time.Now(), a.opt.Schedules.Local()); err != nil {
+		st.err = schedErr(err)
+		return
+	}
+	s.Task, s.Device = "", ""
+	a.draftOf(st.draft).sched = &s
+	st.open = false
+}
+
+// saveDraftSchedule saves the box's task as a scheduled one on a phone, at
+// the time its draft has.
+func (a *app) saveDraftSchedule(device string, dr *draft) {
+	s := *dr.sched
+	s.Task, s.Device = harness.AskSkills(dr.skills, strings.TrimSpace(dr.text)), device
+	if _, err := a.opt.Schedules.Save(s, time.Now()); err != nil {
+		dr.err = schedErr(err)
+		return
+	}
+	dr.sent()
+	a.toasts = append(a.toasts, locales.ComposerScheduled())
+}
+
+// draftWhen is when a draft's schedule runs, for its chip: the time it
+// runs next, after how it repeats.
+func (a *app) draftWhen(s schedule.Schedule) string {
+	local := a.opt.Schedules.Local()
+	next, ok := s.Next(time.Now(), local)
+	when := locales.SchedNoNext()
+	if ok {
+		loc, _ := s.Location(local)
+		when = locales.SchedWhen(next.In(loc))
+	}
+	if s.Repeat == schedule.Once {
+		return when
+	}
+	return repeatLabel(s.Repeat) + " · " + when
+}
+
 // openSchedule opens the dialog on a schedule.
 func (a *app) openSchedule(id string) {
 	s, ok := a.opt.Schedules.Get(id)
@@ -520,11 +586,14 @@ func (a *app) schedDialog(c *mg.Context) {
 	sheet(c.Key("schedule"), &st.open, func() {
 		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
 		mg.Scroll(c).Width(520).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
-			field(c, locales.SchedTask(), func() {
-				mg.TextArea(key("task"), &st.task).Label(locales.SchedTask()).
-					Placeholder(locales.AskPlaceholder(a.phoneName(st.device))).Lines(2, 5).AutoFocus()
-			})
-			a.schedPhoneField(c)
+			// For the box's task, the box has the words and the phone.
+			if st.draft == "" {
+				field(c, locales.SchedTask(), func() {
+					mg.TextArea(key("task"), &st.task).Label(locales.SchedTask()).
+						Placeholder(locales.AskPlaceholder(a.phoneName(st.device))).Lines(2, 5).AutoFocus()
+				})
+				a.schedPhoneField(c)
+			}
 			field(c, locales.SchedRepeat(), func() {
 				labels := make([]string, len(schedRepeats))
 				for i, r := range schedRepeats {
@@ -805,6 +874,12 @@ func (a *app) schedButtons(c *mg.Context) {
 		if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
 			st.open = false
 		}
+		if st.draft != "" {
+			if button(c, locales.ComposerScheduleDone(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+				a.setDraftSchedule()
+			}
+			return
+		}
 		if button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 			if st.device == "" {
 				st.err = schedErr(schedule.ErrNoPhone)
@@ -815,9 +890,6 @@ func (a *app) schedButtons(c *mg.Context) {
 				return
 			}
 			st.open = false
-			if st.id == "" {
-				a.draftOf(newDraft(st.device)).sent()
-			}
 		}
 	})
 }

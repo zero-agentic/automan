@@ -67,12 +67,19 @@ func headButton(c *mg.Context, ic *mg.SVG, label string, on bool, count int) mg.
 	b.Children(func() {
 		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2)
 		if count > 0 {
-			mg.Box(c).Absolute().Top(-3).Right(-3).Padding(0, 4).Radius(7).Background(p.accent).Children(func() {
-				mg.Text(c, strconv.Itoa(count)).FontSize(9).LineHeight(1.45).TextColor(p.white).FontFeatures("tnum")
-			})
+			countBadge(c, count, p.wing)
 		}
 	})
 	return b
+}
+
+// countBadge is a count on the top right corner of an icon button, ringed
+// in the color of what the button sits on.
+func countBadge(c *mg.Context, count int, ring mg.Color) {
+	p := pal(c)
+	mg.Box(c).Absolute().Top(-4).Right(-4).Padding(0, 4).Radius(8).Background(p.accentBtn).Border(1.5, ring).Children(func() {
+		mg.Text(c, strconv.Itoa(count)).FontSize(9).LineHeight(1.45).TextColor(p.white).FontFeatures("tnum")
+	})
 }
 
 // threadTitle is what a thread is about: the person's first words, or the

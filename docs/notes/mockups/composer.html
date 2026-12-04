@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>Automan · 输入框 demo</title>
+<style>
+:root{--acc:#5450d8;--accSoft:#ecebfd;--accInk:#3d38b8;--bg:#f3f3f5;--card:#fff;--ink:#1c1c1f;--ink2:#5d5d66;--ink3:#9a9aa3;--line:#e6e6ea;--line2:#d5d5db;--hov:#efeff3;--pop:#fff;--popSel:#f2f2f7;--ok:#2f9e4f;--amber:#b25e09;--chip:#f1f1f5;--shadow:0 12px 32px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.07)}
+.dark{--acc:#7c78ff;--accSoft:#2e2c55;--accInk:#c9c7ff;--bg:#1d1d22;--card:#26262c;--ink:#ececf1;--ink2:#a9a9b3;--ink3:#76767f;--line:#34343c;--line2:#45454e;--hov:#30303a;--pop:#25252b;--popSel:#2f2f37;--chip:#30303a;--shadow:0 12px 32px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.07)}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 -apple-system,"PingFang SC",system-ui,sans-serif;background:#e4e4e1;color:#222}
+.page{display:flex;gap:18px;padding:16px 18px;align-items:flex-start}
+nav{width:190px;flex:none;font-size:12.5px;position:sticky;top:16px}
+nav h1{font-size:14px;margin:0 0 8px}
+nav .g{font-size:11px;color:#777;font-weight:600;margin:10px 0 3px}
+nav a{display:block;padding:3px 8px;border-radius:6px;color:#333;cursor:pointer}
+nav a:hover{background:#d8d8d4}nav a.on{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+nav label{display:flex;gap:6px;align-items:center;margin-top:12px;cursor:pointer}
+aside{width:330px;flex:none;font-size:12.5px;color:#333;line-height:1.65;position:sticky;top:16px}
+aside .box{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+aside h3{margin:0 0 4px;font-size:14px}aside .k{font-size:11px;color:#888;font-weight:600;margin-top:6px}
+aside ul{margin:4px 0;padding-left:16px}
+aside code{font-size:11px;background:#f0f0f3;border-radius:4px;padding:0 3px}
+.new{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:4px;background:#ecebfd;color:#3d38b8;margin-left:3px}
+
+/* the panel */
+.panel{width:400px;height:720px;flex:none;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.1);display:flex;flex-direction:column;position:relative;overflow:visible}
+.ph{height:52px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:600}
+.ph small{font-weight:400;color:var(--ink3)}
+.thread{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.u{align-self:flex-end;max-width:84%;background:var(--accSoft);color:var(--accInk);padding:8px 12px;border-radius:14px 14px 4px 14px}
+.run{color:var(--ink2);font-size:12.5px}.run b{color:var(--ink)}
+.rep{line-height:1.6}
+.empty{margin:auto;color:var(--ink3);text-align:center}
+
+/* composer */
+.dockwrap{padding:0 10px 10px;flex:none;position:relative}
+.cmp{background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:10px 10px 8px;transition:border-color .12s,box-shadow .12s}
+.cmp.focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 8px}
+.chp{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 6px 0 8px;border-radius:7px;background:var(--chip);font-size:12px;color:var(--ink2);max-width:100%}
+.chp .x{cursor:pointer;opacity:.6;font-size:13px;padding:0 2px}.chp .x:hover{opacity:1}
+.thumb{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#ffd27a,#ff7a9a);position:relative;flex:none}
+.thumb.b{background:linear-gradient(135deg,#7ad7ff,#7a8cff)}
+.thumb .x{position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:8px;background:var(--ink);color:var(--card);font-size:11px;line-height:16px;text-align:center;cursor:pointer}
+.chp.q{border-left:2px solid var(--acc);border-radius:4px 7px 7px 4px}
+textarea{all:unset;display:block;width:100%;min-height:52px;max-height:140px;padding:2px 4px;font-size:13.5px;line-height:1.5;color:var(--ink);white-space:pre-wrap}
+textarea::placeholder{color:var(--ink3)}
+.bar{display:flex;align-items:center;gap:2px;margin-top:6px}
+.ib{all:unset;cursor:pointer;width:28px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2);position:relative;flex:none}
+.ib:hover,.ib.open{background:var(--hov);color:var(--ink)}
+.ib.on{color:var(--acc)}
+.ib[disabled]{opacity:.35;cursor:default;background:none}
+.bd{position:absolute;top:-3px;right:-3px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--acc);color:#fff;font-size:9.5px;font-weight:600;line-height:15px;text-align:center;box-shadow:0 0 0 2px var(--card)}
+.bd.soft{background:var(--chip);color:var(--ink2)}
+.sep{width:1px;height:16px;background:var(--line);margin:0 4px;flex:none}
+.model{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:8px;color:var(--ink2);font-size:12.5px;flex:0 1 auto;min-width:0}
+.model:hover,.model.open{background:var(--hov);color:var(--ink)}
+.model .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;min-width:0}
+.model.locked{cursor:default}.model.locked:hover{background:none;color:var(--ink2)}
+.lg{width:15px;height:15px;flex:none;display:inline-flex}.lg svg{width:15px;height:15px}
+.meter{all:unset;cursor:default;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 6px;border-radius:8px;color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums;position:relative}
+.meter:hover{background:var(--hov)}
+.meter.warn{color:var(--amber)}
+.send{all:unset;cursor:pointer;margin-left:auto;width:32px;height:32px;border-radius:10px;background:var(--acc);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.send[disabled]{background:var(--chip);color:var(--ink3);cursor:default}
+.ico{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.s{width:13px;height:13px}
+.foot{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);padding:5px 6px 0}
+
+/* popovers */
+.pop{position:absolute;left:10px;right:10px;bottom:calc(100% - 4px);background:var(--pop);color:var(--ink);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:5;display:none}
+.pop.show{display:block}
+.pop .hd{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.pop .hd b{display:flex;align-items:center;gap:7px;font-size:13.5px}
+.pop .hd p{margin:3px 0 0;color:var(--ink3);font-size:12px}
+.opt{display:flex;align-items:center;gap:11px;padding:9px 14px;cursor:pointer}
+.opt:hover{background:var(--popSel)}
+.opt.sel{background:var(--popSel)}
+.opt .t{font-weight:600;font-size:13px}
+.opt .d{color:var(--ink3);font-size:11.5px}
+.opt .ck{margin-left:auto;color:var(--acc);visibility:hidden}.opt.sel .ck{visibility:visible}
+.opt.dis{opacity:.4;cursor:default}.opt.dis:hover{background:none}
+.srch{display:flex;align-items:center;gap:8px;margin:10px 10px 4px;padding:0 10px;height:34px;border-radius:9px;background:var(--chip);color:var(--ink3)}
+.srch input{all:unset;flex:1;color:var(--ink);font-size:13px}
+.list{max-height:330px;overflow:auto;padding-bottom:4px}
+.grp{display:flex;align-items:center;gap:7px;padding:10px 14px 4px;color:var(--ink3);font-size:12px;font-weight:600}
+.mrow{display:flex;align-items:flex-start;gap:8px;padding:7px 14px 7px 34px;cursor:pointer;position:relative}
+.mrow:hover,.mrow.sel{background:var(--popSel)}
+.mrow .ck{position:absolute;left:12px;top:9px;color:var(--acc);visibility:hidden}.mrow.sel .ck{visibility:visible}
+.mrow .t{font-weight:600}
+.mrow .m{display:flex;gap:8px;align-items:center;color:var(--ink3);font-size:11.5px;margin-top:1px}
+.mrow .m span{display:inline-flex;gap:3px;align-items:center}
+.mrow .id{margin-left:auto;color:var(--ink3);font-size:11.5px;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;padding-top:1px}
+.pf{border-top:1px solid var(--line);padding:8px 14px 10px;font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:4px}
+.pf .r{display:flex;justify-content:space-between;gap:10px}
+.pf a{color:var(--acc);cursor:pointer;white-space:nowrap}
+.tip{position:absolute;bottom:calc(100% + 8px);right:0;width:250px;background:var(--pop);color:var(--ink);border-radius:10px;box-shadow:var(--shadow);padding:10px 12px;font-size:12px;display:none;z-index:6;cursor:default}
+.meter:hover .tip,.tip.show{display:block}
+.tip b{font-size:13px}.tip .n{margin:2px 0 6px}
+.tip .barx{height:5px;border-radius:3px;background:var(--chip);overflow:hidden;margin:6px 0}.tip .barx i{display:block;height:100%;background:var(--acc)}
+.tip .l{display:flex;justify-content:space-between;color:var(--ink2)}
+.sk{display:flex;flex-direction:column;padding:8px 14px;cursor:pointer}.sk:hover,.sk.sel{background:var(--popSel)}
+.sk .t{font-weight:600;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}.sk .d{color:var(--ink3);font-size:11.5px}
+.mini{display:flex;gap:8px;align-items:center;padding:9px 14px;font-size:12.5px}
+.mini input{all:unset;background:var(--chip);border-radius:7px;padding:5px 8px;width:90px;color:var(--ink)}
+.seg{display:flex;background:var(--chip);border-radius:8px;padding:2px;gap:2px}
+.seg span{padding:3px 9px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--ink2)}
+.seg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btnp{all:unset;cursor:pointer;background:var(--acc);color:#fff;border-radius:8px;padding:5px 12px;font-size:12.5px;margin-left:auto}
+.setup{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink2);padding:4px 4px 2px}
+.setup .btnp{margin-left:auto}
+.lockhint{font-size:11.5px;color:var(--ink3);padding:2px 14px 10px}
+</style></head><body>
+<div class="page">
+<nav>
+<h1>输入框 demo</h1>
+<div class="g">新对话</div>
+<a data-s="empty">空</a><a data-s="typing">输入中 · 附件和技能</a><a data-s="model">模型菜单</a><a data-s="search">模型菜单 · 搜索</a><a data-s="skills">技能</a><a data-s="attach">附件菜单</a><a data-s="reason">推理</a><a data-s="perm">权限</a><a data-s="sched">定时</a><a data-s="nomodel">没有模型</a>
+<div class="g">已有对话</div>
+<a data-s="cont">继续 · 上下文</a><a data-s="contfull">继续 · 上下文快满</a><a data-s="steer">运行中插话</a>
+<label><input type="checkbox" id="dk"> 深色</label>
+</nav>
+
+<div class="panel" id="panel">
+  <div class="ph">Pixel 9 <small id="ttl">· 新对话</small></div>
+  <div class="thread" id="thread"></div>
+  <div class="dockwrap">
+    <div class="pop" id="pop"></div>
+    <div class="cmp" id="cmp">
+      <div class="chips" id="chips"></div>
+      <textarea id="ta" rows="2"></textarea>
+      <div class="bar" id="bar"></div>
+    </div>
+  </div>
+</div>
+
+<aside id="notes"></aside>
+</div>
+<script>
+const LOGO={anthropic:`<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg>`,deepseek:`<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" fill="#4D6BFE"></path></svg>`,openai:`<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></svg>`,qwen:`<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z" fill="#082dff"></path></svg>`,kimi:`<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21.846 0a1.923 1.923 0 110 3.846H20.15a.226.226 0 01-.227-.226V1.923C19.923.861 20.784 0 21.846 0z" fill="#1783FF"></path><path d="M11.065 11.199l7.257-7.2c.137-.136.06-.41-.116-.41H14.3a.164.164 0 00-.117.051l-7.82 7.756c-.122.12-.302.013-.302-.179V3.82c0-.127-.083-.23-.185-.23H3.186c-.103 0-.186.103-.186.23V19.77c0 .128.083.23.186.23h2.69c.103 0 .186-.102.186-.23v-3.25c0-.069.025-.135.069-.178l2.424-2.406a.158.158 0 01.205-.023l6.484 4.772a7.677 7.677 0 003.453 1.283c.108.012.2-.095.2-.23v-3.06c0-.117-.07-.212-.164-.227a5.028 5.028 0 01-2.027-.807l-5.613-4.064c-.117-.078-.132-.279-.028-.381z" fill="currentColor"></path></svg>`};
+const I=(p,c='ico')=>`<svg class="${c}" viewBox="0 0 24 24">${p}</svg>`;
+const IC={
+ clip:I('<path d="M21 11.5l-8.6 8.6a5 5 0 01-7-7l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9"/>'),
+ skill:I('<path d="M13 3L4 14h7l-1 7 9-11h-7l1-7z"/>'),
+ bulb:I('<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>'),
+ shield:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>'),
+ clock:I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+ up:I('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+ chev:I('<path d="M6 9l6 6 6-6"/>','ico s'),
+ lock:I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>','ico s'),
+ check:I('<path d="M5 12l5 5 9-10"/>'),
+ search:I('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+ eye:I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>','ico s'),
+ eyeL:I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+ brain:I('<path d="M9 4a3 3 0 00-3 3 3 3 0 00-2 5 3 3 0 002 5 3 3 0 006 0V7a3 3 0 00-3-3zM15 4a3 3 0 013 3 3 3 0 012 5 3 3 0 01-2 5 3 3 0 01-6 0"/>','ico s'),
+ img:I('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
+ phone:I('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
+ text:I('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+ off:I('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'),
+ hand:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/>'),
+ alert:I('<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="M12 8v5M12 16h.01"/>'),
+};
+const ring=p=>{const r=6.5,c=2*Math.PI*r;return `<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="8" cy="8" r="${r}" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 8 8)" stroke-linecap="round"/></svg>`};
+
+const MODELS=[
+ {p:'Anthropic',lg:'anthropic',ms:[{n:'Claude Opus 5.5',id:'claude-opus-5-5',ctx:'1M',v:1,r:1,price:'15 / 75'},{n:'Claude Sonnet 5.5',id:'claude-sonnet-5-5',ctx:'1M',v:1,r:1,price:'3 / 15'}]},
+ {p:'DeepSeek',lg:'deepseek',ms:[{n:'DeepSeek V4.1 Flash',id:'deepseek-flash',ctx:'1M',v:1,r:1,price:'0.1 / 0.4'}]},
+ {p:'OpenAI',lg:'openai',ms:[{n:'GPT-6.1 Sol',id:'gpt-6.1-sol',ctx:'272K',v:1,r:1,price:'2.5 / 10'},{n:'GPT-6.1 Terra',id:'gpt-6.1-terra',ctx:'272K',v:1,r:1,price:'0.6 / 2.4'}]},
+ {p:'Qwen',lg:'qwen',ms:[{n:'Qwen 4 Max',id:'qwen4-max',ctx:'256K',v:1,r:1,price:'1.2 / 6'},{n:'Qwen 4 Coder',id:'qwen4-coder',ctx:'256K',v:0,r:0,price:'0.4 / 1.6'}]},
+];
+const SKILLS=[{n:'dinely-signin',d:'登录 Dinely 并选择常用地址'},{n:'weekly-report',d:'把这周的日程整理成一条消息'},{n:'clear-notifications',d:'清空通知并记下重要的几条'}];
+const REASON=[['off','关闭','不思考，最快'],['low','低','简单的点按和查看'],['medium','中','大多数任务（默认）'],['high','高','步骤多、要判断的任务']];
+const PERM=[
+ ['set','跟随设置','仅在付款前询问 · 「设置 › 安全」',IC.hand],
+ ['commits','付款、发送消息和删除前询问','以及打电话、更改账户和安装应用',IC.shield],
+ ['every','每个操作前都询问','每次点按都先经你确认',IC.alert],
+ ['look','只看','不点按、不输入，只读屏幕回答',IC.eyeL]];
+
+let S={}, st={};
+const base=()=>({model:'deepseek-flash',reason:'medium',perm:'set',skills:[],imgs:0,screen:false,quote:false,sched:null,text:'',pop:null,mode:'new',ctx:0,q:''});
+const cur=()=>{for(const g of MODELS)for(const m of g.ms)if(m.id===st.model)return {...m,g};};
+
+const SC={
+ empty:{n:'新对话的空输入框。工具栏一行：附件、技能、推理、权限、定时；然后是模型和发送。底部那行「每个任务最多 2.00 美元 / 今天用量」去掉，挪进模型菜单。',set:{}},
+ typing:{n:'附件、技能、引用以 chip 显示在文字上方；图片显示缩略图。「询问屏幕」变成附件里的「当前屏幕」chip。',set:{text:'帮我在 Dinely 订明天中午的午饭，跟上周一样',imgs:2,screen:true,skills:['dinely-signin']}},
+ model:{n:'模型菜单：搜索，按服务分组（带标志），每个模型显示名称、id、看图、推理、上下文长度、价格（每百万 token 输入 / 输出美元）。底部是每个任务的上限和今天的用量。',set:{pop:'model'}},
+ search:{n:'搜索按名称、id 和服务过滤。',set:{pop:'model',q:'qwen'}},
+ skills:{n:'技能菜单：列出你的技能，选中后作为 chip 加到这条消息（现在要手打 /skill:名字）。',set:{pop:'skills',text:'登录后订午饭'}},
+ attach:{n:'附件菜单：图片（最多 4 张）、当前屏幕（原「询问屏幕」）、文字或链接。',set:{pop:'attach'}},
+ reason:{n:'推理强度，只在模型支持时可用；不支持时按钮置灰。现在代码里写死为「中」。徽标显示当前档位的首字。',set:{pop:'reason'}},
+ perm:{n:'这条对话的询问方式。只能比「设置 › 安全」更严，不能更松：比设置松的档位不出现。「只看」就是现在任务的 read-only。',set:{pop:'perm'}},
+ sched:{n:'定时：在输入框里设好时间，发送按钮变成「定时」。设好后以 chip 显示。',set:{pop:'sched',text:'看看明天会不会下雨',sched:'明天 08:00'}},
+ nomodel:{n:'还没有可用的模型：输入框换成一行设置入口。',set:{mode:'nomodel'}},
+ cont:{n:'继续已有对话：模型锁定（对话沿用开始时的模型），推理和权限可以按这一段改；定时只在新对话出现。上下文圆环显示上一次请求用了多少，悬停看明细。',set:{mode:'cont',ctx:6}},
+ contfull:{n:'上下文超过 80% 时圆环变成琥珀色，提示开新对话。',set:{mode:'cont',ctx:86}},
+ steer:{n:'任务运行中：输入的是插话，模型、推理、权限、定时都锁定，发送按钮发插话。',set:{mode:'steer',ctx:12,text:'只要工作日'}},
+};
+
+function render(){
+ const p=document.getElementById('panel');
+ const th=document.getElementById('thread');
+ const has=st.mode!=='new'&&st.mode!=='nomodel';
+ document.getElementById('ttl').textContent=has?'· 订午饭':'· 新对话';
+ th.innerHTML=has?`<div class="u">帮我在 Dinely 订明天中午的午饭</div><div class="run">✓ <b>Automan</b> 已完成 · 14 步 · 0.03 美元</div><div class="rep">已下单：鸡肉饭一份，不要香菜，明天 12:00 送到公司。</div>`+(st.mode==='steer'?`<div class="u">改成两份</div><div class="run">◌ <b>Automan</b> 工作中 · 3 步</div>`:''):`<div class="empty">要 Automan 在 Pixel 9 上做什么？</div>`;
+ // chips
+ let ch='';
+ for(let i=0;i<st.imgs;i++)ch+=`<span class="thumb${i%2?' b':''}"><span class="x" data-a="rmimg">×</span></span>`;
+ if(st.screen)ch+=`<span class="chp">${IC.phone.replace('ico','ico s')}当前屏幕<span class="x" data-a="rmscreen">×</span></span>`;
+ for(const s of st.skills)ch+=`<span class="chp">${IC.skill.replace('ico','ico s')}${s}<span class="x" data-a="rmskill" data-v="${s}">×</span></span>`;
+ if(st.sched)ch+=`<span class="chp">${IC.clock.replace('ico','ico s')}${st.sched}<span class="x" data-a="rmsched">×</span></span>`;
+ const chips=document.getElementById('chips');chips.innerHTML=ch;chips.style.display=ch?'flex':'none';
+ const ta=document.getElementById('ta');
+ const cmp=document.getElementById('cmp');
+ if(st.mode==='nomodel'){ta.style.display='none';document.getElementById('bar').innerHTML=`<div class="setup">还没有可用的模型<button class="btnp">设置 › 服务</button></div>`;cmp.classList.remove('focus');popRender();return}
+ ta.style.display='';ta.value=st.text;
+ ta.placeholder={new:'要 Automan 在 Pixel 9 上做什么？',cont:'告诉 Automan 接下来做什么…',steer:'补充或修改要求…'}[st.mode];
+ cmp.classList.toggle('focus',!!st.text||!!st.pop);
+ const m=cur(),lockM=st.mode!=='new',lockAll=st.mode==='steer';
+ const rz=REASON.find(r=>r[0]===st.reason),pm=PERM.find(x=>x[0]===st.perm);
+ const send=!!(st.text.trim()||st.imgs||st.screen);
+ const lbl=st.sched?'定时':{new:'开始',cont:'继续',steer:'发送'}[st.mode];
+ document.getElementById('bar').innerHTML=`
+  <button class="ib ${st.pop==='attach'?'open':''}" data-p="attach" title="附件" ${lockAll?'disabled':''}>${IC.clip}</button>
+  <button class="ib ${st.pop==='skills'?'open':''}" data-p="skills" title="技能" ${lockAll?'disabled':''}>${IC.skill}${st.skills.length?`<span class="bd">${st.skills.length}</span>`:''}</button>
+  <button class="ib ${st.pop==='reason'?'open':''}" data-p="reason" title="推理：${rz[1]}" ${lockAll||!m.r?'disabled':''}>${IC.bulb}<span class="bd soft">${m.r?rz[1][0]:'–'}</span></button>
+  <button class="ib ${st.pop==='perm'?'open':''} ${st.perm!=='set'?'on':''}" data-p="perm" title="询问：${pm[1]}" ${lockAll?'disabled':''}>${pm[3]}</button>
+  ${st.mode==='new'?`<button class="ib ${st.pop==='sched'?'open':''} ${st.sched?'on':''}" data-p="sched" title="定时">${IC.clock}</button>`:''}
+  <span class="sep"></span>
+  <button class="model ${st.pop==='model'?'open':''} ${lockM?'locked':''}" ${lockM?'':'data-p="model"'} title="${lockM?'对话沿用开始时的模型':m.n}"><span class="lg">${LOGO[m.g.lg]}</span><span class="nm">${m.n}</span>${lockM?IC.lock:IC.chev}</button>
+  ${st.mode!=='new'?`<span class="meter ${st.ctx>=80?'warn':''}">${ring(st.ctx)}${st.ctx}%<div class="tip ${st.pop==='tip'?'show':''}"><b>上下文</b><div class="barx"><i style="width:${st.ctx}%"></i></div><div class="l"><span>${(st.ctx*10000).toLocaleString()} / 1,000,000 token</span><span>${st.ctx}%</span></div><div class="l" style="margin-top:4px"><span>本对话</span><span>${st.mode==='steer'?'0.04':'0.03'} 美元</span></div>${st.ctx>=80?`<div style="margin-top:6px;color:var(--amber)">快满了，开新对话更省</div>`:''}</div></span>`:''}
+  <button class="send" title="${lbl} ⌘↩" ${send?'':'disabled'}>${st.sched?IC.clock.replace('ico','ico'):IC.up}</button>`;
+ popRender();
+}
+function popRender(){
+ const pop=document.getElementById('pop');
+ const k=st.pop;if(!k||k==='tip'){pop.className='pop';return}
+ pop.className='pop show';
+ if(k==='model'){
+  const q=st.q.toLowerCase();let h=`<div class="srch">${IC.search}<input id="q" placeholder="搜索模型…" value="${st.q}"></div><div class="list">`;
+  for(const g of MODELS){const ms=g.ms.filter(m=>!q||(m.n+m.id+g.p).toLowerCase().includes(q));if(!ms.length)continue;
+   h+=`<div class="grp"><span class="lg">${LOGO[g.lg]}</span>${g.p}</div>`;
+   for(const m of ms)h+=`<div class="mrow ${m.id===st.model?'sel':''}" data-m="${m.id}"><span class="ck">${IC.check.replace('ico','ico s')}</span><div><div class="t">${m.n}</div><div class="m">${m.v?`<span title="看图">${IC.eye}</span>`:''}${m.r?`<span title="推理">${IC.brain}</span>`:''}<span>${m.ctx}</span><span>$${m.price}</span></div></div><span class="id">${m.id}</span></div>`;}
+  h+=`</div><div class="pf"><div class="r"><span>每个任务最多 100 步 · 20 分钟 · 2.00 美元</span><a>更改</a></div><div class="r"><span>今天 628,712 token · 0.012 美元</span><a>用量</a></div></div>`;
+  pop.innerHTML=h;const qi=document.getElementById('q');qi.focus();qi.setSelectionRange(99,99);qi.oninput=e=>{st.q=e.target.value;popRender()};return}
+ if(k==='skills'){pop.innerHTML=`<div class="srch">${IC.search}<input placeholder="搜索技能…"></div>`+SKILLS.map(s=>`<div class="sk ${st.skills.includes(s.n)?'sel':''}" data-sk="${s.n}"><span class="t">${s.n}</span><span class="d">${s.d}</span></div>`).join('')+`<div class="pf"><div class="r"><span>3 个技能</span><a>管理</a></div></div>`;return}
+ if(k==='attach'){pop.innerHTML=[[IC.img,'图片','最多 4 张','img'],[IC.phone,'当前屏幕','问手机上显示的内容','screen'],[IC.text,'文字或链接','粘贴也可以','text']].map(o=>`<div class="opt" data-at="${o[3]}">${o[0]}<div><div class="t">${o[1]}</div><div class="d">${o[2]}</div></div></div>`).join('');return}
+ if(k==='reason'){pop.innerHTML=`<div class="hd"><b>${IC.bulb}推理</b></div>`+REASON.map(r=>`<div class="opt ${r[0]===st.reason?'sel':''}" data-r="${r[0]}">${r[0]==='off'?IC.off:IC.bulb}<div><div class="t">${r[1]}</div><div class="d">${r[2]}</div></div><span class="ck">${IC.check}</span></div>`).join('');return}
+ if(k==='perm'){pop.innerHTML=`<div class="hd"><b>${IC.shield}这条对话何时询问你</b></div>`+PERM.map(r=>`<div class="opt ${r[0]===st.perm?'sel':''}" data-pm="${r[0]}">${r[3]}<div><div class="t">${r[1]}</div><div class="d">${r[2]}</div></div><span class="ck">${IC.check}</span></div>`).join('');return}
+ if(k==='sched'){pop.innerHTML=`<div class="hd"><b>${IC.clock}定时</b></div><div class="mini">时间<input value="明天 08:00"><div class="seg"><span class="on">一次</span><span>每天</span><span>工作日</span></div></div><div class="mini"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto;background:none" checked> 手机锁着也运行</label><button class="btnp" data-a="setsched">好</button></div>`;return}
+}
+function go(k){st={...base(),...SC[k].set};document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===k));
+ document.getElementById('notes').innerHTML=`<div class="box"><h3>${document.querySelector(`nav a[data-s="${k}"]`).textContent}</h3>${SC[k].n}</div>`+NOTE;render()}
+const NOTE=`<div class="box"><h3>和现在的区别</h3><ul>
+<li>工具栏改成一行图标：附件、技能、推理、权限、定时 | 模型 | 上下文 | 发送</li>
+<li>发送改成图标按钮，⌘↩；「开始 / 继续 / 发送 / 定时」写在提示里</li>
+<li>底部那行上限和用量去掉，挪进模型菜单底部</li>
+<li>「询问屏幕」并进附件，成为「当前屏幕」</li></ul>
+<div class="k">需要新增的</div><ul>
+<li>模型菜单里换模型 <span class="new">新增</span>：现在模型只能在「设置 › 智能体」里改；这里改的是这条新对话的模型</li>
+<li>看图、推理、上下文长度 <span class="new">新增数据</span>：模型目录里现在只有名称和价格</li>
+<li>上下文圆环 <span class="new">新增</span>：用上一次请求的输入 token ÷ 模型上下文长度</li>
+<li>推理 <span class="new">新增</span>：现在固定为「中」</li>
+<li>权限 <span class="new">新增</span>：现在只有全局的「设置 › 安全」和任务的只读</li>
+<li>技能菜单、图片附件 <span class="new">新增</span>：harness 已支持（/skill:名字、Extra.Images），界面没有入口</li></ul></div>`;
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>go(a.dataset.s));
+document.getElementById('dk').onchange=e=>document.getElementById('panel').classList.toggle('dark',e.target.checked);
+document.getElementById('ta').oninput=e=>{st.text=e.target.value;const b=document.querySelector('.send');const ok=!!(st.text.trim()||st.imgs||st.screen);ok?b.removeAttribute('disabled'):b.setAttribute('disabled','');document.getElementById('cmp').classList.add('focus')};
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-p],[data-m],[data-r],[data-pm],[data-sk],[data-at],[data-a]');
+ if(!t){if(!e.target.closest('.pop')&&st.pop){st.pop=null;render()}return}
+ if(t.dataset.p){st.pop=st.pop===t.dataset.p?null:t.dataset.p;st.q='';render();return}
+ if(t.dataset.m){st.model=t.dataset.m;const m=cur();if(!m.r)st.reason='medium';st.pop=null;render();return}
+ if(t.dataset.r){st.reason=t.dataset.r;st.pop=null;render();return}
+ if(t.dataset.pm){st.perm=t.dataset.pm;st.pop=null;render();return}
+ if(t.dataset.sk){const n=t.dataset.sk;st.skills=st.skills.includes(n)?st.skills.filter(x=>x!==n):[...st.skills,n];st.pop=null;render();return}
+ if(t.dataset.at){if(t.dataset.at==='img')st.imgs=Math.min(4,st.imgs+1);if(t.dataset.at==='screen')st.screen=true;st.pop=null;render();return}
+ const a=t.dataset.a;
+ if(a==='rmimg')st.imgs--; if(a==='rmscreen')st.screen=false; if(a==='rmsched')st.sched=null;
+ if(a==='rmskill')st.skills=st.skills.filter(x=>x!==t.dataset.v);
+ if(a==='setsched'){st.sched='明天 08:00';st.pop=null}
+ render();
+});
+go('empty');
+</script></body></html>

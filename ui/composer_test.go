@@ -1,11 +1,17 @@
 package ui
 
 import (
+	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 func TestChooseMode(t *testing.T) {
@@ -99,5 +105,119 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 	frameUntil(t, ta, tt, "Task for Automan")
 	if v := field("Task for Automan"); v != "a new task" {
 		t.Errorf("the new conversation's box holds %q, not what was typed for it", v)
+	}
+}
+
+// A new conversation's first message takes pictures from the picker and
+// dropped on the box, a skill from the Skills menu and the words typed: Start sends the
+// pictures as the task's and the skill as the /skill:name the harness
+// reads; a file that is no picture says so and is left out.
+func TestComposerSendsPicturesAndSkills(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	writeSkill(t, fp, "dinely-signin", "Sign in to Dinely", "Body.\n")
+	dir := t.TempDir()
+	var paths []string
+	for i, name := range []string{"a.png", "b.png", "notes.txt"} {
+		data := gradientPNG(t, color.RGBA{R: uint8(40 * i), A: 255}, color.RGBA{B: 200, A: 255})
+		if name == "notes.txt" {
+			data = []byte("not a picture")
+		}
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, path)
+	}
+	ta.openDialog = func(o mygo.OpenDialogOptions) ([]string, error) {
+		if !o.Multiple || len(o.Filters) != 1 {
+			t.Errorf("picker %+v", o)
+		}
+		return []string{paths[0], paths[2]}, nil
+	}
+
+	frameUntil(t, ta, tt, "Attach")
+	press(t, tt, "Attach")
+	press(t, tt, "Pictures")
+	frameUntil(t, ta, tt, "Picture 1")
+	mustHave(t, tt, `“notes.txt” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less`)
+	box, _ := tt.AccessByRole(mg.RoleGroup, "Ask Automan")
+	if !tt.DropFiles(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2, paths[1]) {
+		t.Fatal("the box took no files")
+	}
+	frameUntil(t, ta, tt, "Picture 2")
+
+	press(t, tt, "Skills")
+	frameUntil(t, ta, tt, "Sign in to Dinely")
+	press(t, tt, "dinely-signin")
+	frameUntil(t, ta, tt, "Remove dinely-signin")
+	if hasText(tt, "Sign in to Dinely") {
+		t.Errorf("the menu stayed open: %q", tt.Texts())
+	}
+
+	if err := tt.Click("Task for Automan"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("Order lunch")
+	tt.Frame()
+	press(t, tt, "Start")
+	if len(fp.started) != 1 {
+		t.Fatalf("started %+v", fp.started)
+	}
+	st := fp.started[0]
+	if st.task != "/skill:dinely-signin Order lunch" || len(st.extra.Images) != 2 || st.extra.Images[0].MIME != "image/png" || st.extra.Screen {
+		t.Errorf("started %q with %d pictures, screen %v", st.task, len(st.extra.Images), st.extra.Screen)
+	}
+	if nd := ta.draftOf(newDraft(ta.devices[0].Info.ID)); len(nd.pics) != 0 || nd.skills != nil {
+		t.Errorf("the box kept %d pictures and %v", len(nd.pics), nd.skills)
+	}
+}
+
+// The model menu lists the enabled providers' models, its search keeps
+// those whose name, ID or provider matches, and a choice is Ask Automan's
+// model, as Settings › Agents sets it.
+func TestComposerModelMenu(t *testing.T) {
+	ta, _, tt := newAskApp(t, true, true)
+	saveTestKey(t, ta, "openai")
+	useModel(ta, "openai", "gpt-6.1-sol")
+	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	frameUntil(t, ta, tt, "Claude Opus 5.5")
+	press(t, tt, "Claude Opus 5.5")
+	frameUntil(t, ta, tt, "GPT-6.1 Sol")
+	typeIn(t, tt, "Search models", "openai")
+	frameUntil(t, ta, tt, "gpt-6.1-sol")
+	if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.5"); !ok {
+		t.Errorf("the chip went: %q", tt.Texts())
+	}
+	if hasText(tt, "claude-opus-5-5") {
+		t.Errorf("the search kept Anthropic's models: %q", tt.Texts())
+	}
+	press(t, tt, "GPT-6.1 Sol")
+	if ta.settings.PilotModel != "openai/gpt-6.1-sol" || ta.ask.model {
+		t.Errorf("model %q, menu open %v", ta.settings.PilotModel, ta.ask.model)
+	}
+	frameUntil(t, ta, tt, "Switched to GPT-6.1 Sol")
+}
+
+// A conversation that goes on takes words and quotes only: Attach and
+// Skills are off, there is no Schedule, and the model is locked.
+func TestComposerInAConversation(t *testing.T) {
+	ta, fp, tt, id := newSchedApp(t)
+	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"Message for Automan", "Next message for Automan"} {
+		frameUntil(t, ta, tt, field)
+		for _, name := range []string{"Attach", "Skills"} {
+			if b, ok := tt.AccessByRole(mg.RoleButton, name); !ok || !b.Disabled {
+				t.Errorf("%s: %q %+v", field, name, b)
+			}
+		}
+		if hasText(tt, locales.SchedButton()) {
+			t.Errorf("%s: Schedule… shows", field)
+		}
+		if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.5"); ok || !hasText(tt, "Claude Opus 5.5") {
+			t.Errorf("%s: the model is not locked: %q", field, tt.Texts())
+		}
+		fp.Stop(id)
 	}
 }

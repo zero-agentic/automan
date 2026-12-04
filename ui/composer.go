@@ -152,7 +152,6 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 		})
 		return
 	}
-	id := d.Info.ID
 	blocked := mode == modeBlocked
 	// cont: the box is for the next message of the thread's conversation.
 	cont := mode == modeContinue || blocked && th.conv != nil && th.conv.Continuable
@@ -173,83 +172,73 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	if mode == modeNewOnly {
 		note(nil, locales.ComposerNewOnly(), p.ink2)
 	}
+	// first: what the box sends starts a conversation, which takes the
+	// screen, pictures, skills and a schedule; a conversation that goes on
+	// takes words and quotes only, and keeps its model.
+	first := mode != modeSteer && !cont
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
 	case mode == modeSteer:
 		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
 	case cont:
 		label, placeholder, action = locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
+	case dr.sched != nil:
+		action = locales.ComposerSchedule()
 	case dr.screen:
 		placeholder, action = locales.ComposerScreenPlaceholder(), locales.ComposerAsk()
 	}
+	attach := first && !blocked && dr.sched == nil
 	var area mg.Element
-	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp1, sp3).Padding(sp2, sp2, 6, sp3).Radius(14).Border(1, p.line2).Background(p.card)
-	focused := box.FocusWithin()
-	if focused {
+	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
+	if box.FocusWithin() || a.ask.model || a.ask.skills || a.ask.attach {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
+	}
+	if attach {
+		if files := box.DroppedFiles(); files != nil {
+			a.addPictureFiles(dr, files)
+		}
+		if box.FileDragOver() {
+			box.Border(2, p.accent)
+		}
 	}
 	if blocked {
 		box.Background(p.bg2)
 	}
 	box.Children(func() {
-		if len(dr.quotes) > 0 {
-			mg.Column(c).Gap(sp1).Margin(0, 0, 6, 0).Children(func() {
-				for _, q := range dr.quotes {
-					mg.Row(c.Key("quote-"+q)).Gap(6).AlignItems(mg.Start).Padding(5, 6, 5, sp2).Radius(rControl).Background(p.bg2).Children(func() {
-						quoteText(c, q, fsCaption, 3).Grow(1).MinWidth(0)
-						if iconButton(c, icX, locales.AskQuoteRemoveLabel(clipTask(q)), locales.AskQuoteRemove(), false).Size(20, 20).Shrink(0).Clicked() {
-							dr.unquote(q)
-						}
-					})
-				}
-			})
+		a.composerChips(c, dr, first)
+		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).Lines(2, 6).MinHeight(0).
+			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
+		if attach {
+			area.OnPaste(func(text string) bool { return text == "" && a.pastePicture(dr) })
 		}
-		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).Lines(2, 6).
-			Background(mg.Transparent).Border(0, mg.Transparent).Padding(0).FocusRing(false).FontSize(fsBody).Disabled(blocked)
 		if dr.focus {
 			area.Focus()
 			dr.focus = false
 		}
-		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(sp1, 0, 0, 0).Children(func() {
-			if mode == modeSteer {
-				mg.Text(c, locales.AskPendingNote()).FontSize(fsCaption).TextColor(p.ink3).Padding(0, 0, 0, 2).SingleLine().MinWidth(0)
-			} else {
-				if picker {
-					a.phonePill(c, *d)
+		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+			a.attachButton(c, box, *d, dr, attach)
+			a.skillsButton(c, box, dr, first && !blocked)
+			if first && a.schedOn() {
+				on := dr.sched != nil
+				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
+				if on {
+					b.TextColor(p.accent)
 				}
-				a.modelPill(c)
-				if !cont {
-					eye := pill(c, icEye, locales.AskScreen(), !picker, dr.screen).Tooltip(locales.AskScreenTooltip()).Disabled(blocked)
-					if eye.Clicked() && !blocked {
-						dr.screen = !dr.screen
-						dr.focus = true
-					}
-				}
-				if a.schedOn() && pill(c, icClock, locales.SchedButton(), false, false).Tooltip(locales.SchedButton()).Clicked() {
-					a.newSchedule(id, dr.text)
+				if b.Clicked() {
+					a.scheduleDraft(d.Info.ID, dr)
 				}
 			}
+			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, sp1).Shrink(0)
+			if picker {
+				a.phonePill(c, *d)
+			}
+			a.modelChip(c, box, !first)
 			mg.Spacer(c)
-			if mode != modeSteer && !picker {
-				mg.Text(c, sendKeys()).FontSize(fsCaption).TextColor(p.ink3).Margin(0, sp1, 0, 0)
-			}
 			can := !blocked && a.canSend(mode, dr, th)
-			send := button(c, action, btnOpt{small: true, kind: btnPrimary}).Disabled(!can)
-			if can && (send.Clicked() || area.Shortcut(mg.Cmd, mg.KeyEnter)) {
+			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, *d, th, dr)
 			}
 		})
-	})
-	if mode == modeSteer {
-		mg.Box(c).Height(sp2).Shrink(0)
-		return
-	}
-	cfg := a.pilotConfig()
-	mg.Row(c).Gap(sp2).Justify(mg.SpaceBetween).Margin(0, sp4, 10, sp4).Children(func() {
-		mg.Text(c, locales.AskTaskLimit(limitText(cfg))).FontSize(fsCaption - 1).TextColor(p.ink3).FontFeatures("tnum").SingleLine()
-		if today, ok := a.usageToday(); ok {
-			mg.Text(c, locales.AskToday(today)).FontSize(fsCaption - 1).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
-		}
 	})
 }
 
@@ -261,123 +250,109 @@ func sendKeys() string {
 	return "Ctrl+Enter"
 }
 
-// pill is a small button of the box's toolbar: an icon and, with label, its
-// words; on, it is filled.
-func pill(c *mg.Context, ic *mg.SVG, text string, label, on bool) mg.Element {
+// boxFill is the fill of what sits on the box and of its buttons' hover:
+// a gray a step off the card, which dark mode's card is too close to bg3
+// for.
+func boxFill(p *palette) mg.Color {
+	if p.dark {
+		return p.sel
+	}
+	return p.bg3
+}
+
+// toolButton is an icon button of the box's toolbar, filled while its menu
+// shows, named in its tooltip, with a count on it when there is one.
+func toolButton(c *mg.Context, key string, ic *mg.SVG, label string, open, disabled bool, count int) mg.Element {
 	p := pal(c)
-	b := mg.ButtonBase(c.Key("pill-"+text)).Height(24).Padding(0, 7).Radius(7).Gap(sp1).AlignItems(mg.Center).Label(text)
+	b := mg.ButtonBase(c.Key(key)).Size(28, 30).Radius(rControl).Center().Label(label).Tooltip(label).Disabled(disabled).Shrink(0)
 	ink := p.ink2
-	switch {
-	case on:
-		b.Background(p.accentTint)
-		ink = p.accentInk
-	case b.Hovered():
-		b.Background(p.bg3)
+	if !disabled && (open || b.Hovered()) {
+		b.Background(boxFill(p))
+		ink = p.ink
 	}
-	if on {
-		b.Checked(true)
-	}
-	b.Children(func() {
-		if ic != nil {
-			mg.Icon(c, ic).FontSize(iconMicro + 1).TextColor(ink)
-		}
-		if label {
-			mg.Text(c, text).FontSize(fsCaption).TextColor(ink).NoWrap()
+	fillFade(b).TextColor(ink).Children(func() {
+		mg.Icon(c, ic).FontSize(iconBody)
+		if count > 0 {
+			countBadge(c, count, p.card)
 		}
 	})
 	return b
 }
 
-// modelPill is the model Automan works with, which opens on its limits and
-// today's use, and the way to Settings.
-func (a *app) modelPill(c *mg.Context) {
+// sendButton sends what the box holds: an arrow, or a clock when it
+// schedules; its name and tooltip say what it does.
+func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
 	p := pal(c)
-	cfg := a.pilotConfig()
-	name := a.modelName(cfg.Service, cfg.Model)
-	b := mg.ButtonBase(c.Key("model")).Height(24).Padding(0, 7).Radius(7).Gap(sp1).AlignItems(mg.Center).Label(name).MinWidth(0).Shrink(1)
-	if b.Hovered() || a.ask.model {
-		b.Background(p.bg3)
+	b := mg.ButtonBase(c.Key("send")).Size(32, 32).Radius(rControl).Center().Label(action).Tooltip(action + "  " + sendKeys()).Disabled(!can).DimDisabled(false).Shrink(0)
+	bg, ink := p.accentBtn, p.white
+	switch {
+	case !can:
+		bg, ink = boxFill(p), p.ink3
+	case b.Pressed():
+		bg = bg.Mix(mg.RGB(0, 0, 0), 0.12)
+	case b.Hovered():
+		bg = bg.Mix(mg.RGB(255, 255, 255), 0.08)
 	}
-	if b.Clicked() {
-		a.ask.model = !a.ask.model
+	ic := icSendUp
+	if sched {
+		ic = icClock
 	}
-	b.Children(func() {
-		mg.Text(c, name).FontSize(fsCaption).TextColor(p.ink2).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro - 1).TextColor(p.ink3).Shrink(0)
-	})
-	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
-		menuPanel(c, panel).Width(300).Margin(sp2, 0, 0, 0)
-		mg.Column(c).Padding(6, 9).Gap(2).Children(func() {
-			mg.Text(c, a.modelLine(cfg)).FontSize(fsSmall).FontWeight(fwSemibold)
-			limits := []string{locales.AskSteps(cfg.MaxSteps), locales.AskMinutes(int(cfg.MaxTime / time.Minute)), limitText(cfg)}
-			mg.Text(c, locales.AskTaskLimit(strings.Join(limits, " · "))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
-			if today, ok := a.usageToday(); ok {
-				mg.Text(c, locales.AskToday(today)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
-			}
-		})
-		mg.Box(c).Height(1).Background(p.line).Margin(4, 4)
-		if menuItem(c, icSliders, locales.ComposerChangeModel(), mg.Color{}).Clicked() {
-			a.ask.model = false
-			a.openAskSettings()
-		}
-		if menuItem(c, icHistory, locales.ComposerSeeUsage(), mg.Color{}).Clicked() {
-			a.ask.model = false
-			a.openAskSettings()
-		}
-	})
+	fillFade(b.Background(bg)).TextColor(ink).Children(func() { mg.Icon(c, ic).FontSize(iconBody) })
+	return b
 }
 
 // phonePill chooses the phone on All phones.
 func (a *app) phonePill(c *mg.Context, d gateway.DeviceView) {
 	p := pal(c)
-	ic := icAndroid
-	if d.Info.Platform == "ios" {
-		ic = icIphone
-	}
-	b := mg.ButtonBase(c.Key("phone")).Height(24).Padding(0, 7).Radius(7).Gap(sp1).AlignItems(mg.Center).Label(locales.AskPhone()).MinWidth(0).Shrink(1)
-	if b.Hovered() || a.ask.phones {
-		b.Background(p.bg3)
-	}
+	b := chipButton(c, "phone", locales.AskPhone(), a.ask.phones).Shrink(0).MaxWidth(120) // the model gives way first
 	if b.Clicked() {
 		a.ask.phones = !a.ask.phones
 	}
 	b.Children(func() {
-		mg.Icon(c, ic).FontSize(iconMicro + 1).TextColor(p.ink2).Shrink(0)
-		mg.Text(c, d.Info.Name).FontSize(fsCaption).TextColor(p.ink2).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro - 1).TextColor(p.ink3).Shrink(0)
+		mg.Icon(c, phoneIcon(d)).FontSize(iconSmall).Shrink(0)
+		mg.Text(c, d.Info.Name).FontSize(fsSmall).SingleLine().MinWidth(0)
+		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
 	})
 	mg.PopoverBase(c, b, &a.ask.phones, func(panel mg.Element) {
 		menuPanel(c, panel).Width(260).Margin(sp2, 0, 0, 0)
 		for _, o := range a.devices {
-			ic := icAndroid
-			if o.Info.Platform == "ios" {
-				ic = icIphone
-			}
-			if menuItem(c.Key("phone-"+o.Info.ID), ic, o.Info.Name, mg.Color{}).Clicked() {
+			if menuItem(c.Key("phone-"+o.Info.ID), phoneIcon(o), o.Info.Name, mg.Color{}).Clicked() {
 				a.ask.device, a.ask.phones = o.Info.ID, false
 			}
 		}
 	})
 }
 
+// phoneIcon is a phone's icon by its platform.
+func phoneIcon(d gateway.DeviceView) *mg.SVG {
+	if d.Info.Platform == "ios" {
+		return icIphone
+	}
+	return icAndroid
+}
+
 // canSend says whether the box holds something to send: words, or for a
-// question about the screen nothing at all, or for Continue the unread
-// messages and the quotes alone.
+// new conversation the screen or pictures alone, or for Continue the
+// unread messages and the quotes alone. A schedule needs words.
 func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
-	if strings.TrimSpace(dr.text) != "" || len(dr.quotes) > 0 {
+	words := strings.TrimSpace(dr.text) != ""
+	if dr.sched != nil {
+		return words
+	}
+	if words || len(dr.quotes) > 0 {
 		return true
 	}
 	switch mode {
 	case modeNew, modeNewOnly:
-		return dr.screen
+		return dr.screen || len(dr.pics) > 0
 	case modeContinue:
 		return len(th.conv.Pending) > 0
 	}
 	return false
 }
 
-// send does what the box is for: starts a conversation, steers the one that
-// runs, or continues the one that ended.
+// send does what the box is for: starts a conversation or schedules it,
+// steers the one that runs, or continues the one that ended.
 func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
 	switch mode {
 	case modeSteer:
@@ -404,19 +379,31 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 			dr.err = locales.AskErrSend(err.Error())
 		}
 	default:
+		if dr.sched != nil {
+			a.saveDraftSchedule(d.Info.ID, dr)
+			return
+		}
 		a.askStart(d.Info.ID)
 	}
 }
 
-// askStart starts the task typed in the phone's new conversation; for a
-// question about the screen, the screen explained when the box is empty.
+// askStart starts the task typed in the phone's new conversation, with
+// what goes with it: the skills it asks for, and the screen or pictures it
+// asks about, explained when the box is empty.
 func (a *app) askStart(device string) {
 	nd := a.draftOf(newDraft(device))
-	task, screen := nd.text, nd.screen
-	if screen && strings.TrimSpace(task) == "" {
+	task := strings.TrimSpace(nd.text)
+	switch {
+	case task != "":
+	case nd.screen:
 		task = locales.AskScreenDefault()
+	case len(nd.pics) > 0:
+		task = locales.ComposerPicturesDefault()
 	}
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), harness.Request{Device: device, Task: task, Extra: harness.Extra{Screen: screen}})
+	if task != "" {
+		task = harness.AskSkills(nd.skills, task)
+	}
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), harness.Request{Device: device, Task: task, Extra: harness.Extra{Screen: nd.screen, Images: nd.images()}})
 	var noSkill *harness.NoSkillError
 	switch {
 	case err == nil:

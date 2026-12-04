@@ -2,7 +2,7 @@
   "@@locale": "en",
   "schedButton": "Schedule…",
   "@schedButton": {
-    "description": "Ask Automan: the button beside Start that opens the dialog to run the typed task at set times instead of now."
+    "description": "Ask Automan: the tooltip of the box's clock button, which opens the dialog that sets when the typed task runs instead of now."
   },
   "schedCondition": "Tell me only if",
   "@schedCondition": {
@@ -1340,7 +1340,7 @@
   },
   "askContinue": "Continue",
   "@askContinue": {
-    "description": "Ask Automan once its task ended: the button that continues the same task, with the message typed. The limits count anew."
+    "description": "Ask Automan once its task ended: the name and tooltip of the box's send button, which continues the same task with the message typed. The limits count anew."
   },
   "askContinueField": "Next message for Automan",
   "@askContinueField": {
@@ -1528,7 +1528,7 @@
   },
   "askTaskLimit": "Up to {limit} a task",
   "@askTaskLimit": {
-    "description": "Ask Automan, under the model's name next to Start: the cost limit of a task (askDollars or askTokens).",
+    "description": "Ask Automan, at the foot of the box's model menu: the limits of a task (askSteps · askMinutes · askDollars or askTokens).",
     "placeholders": {
       "limit": {
         "type": "String",
@@ -1572,10 +1572,6 @@
   "@askQuote": {
     "description": "Ask Automan's ended task: the item of the menu on Automan's reply (right-click), with Copy and Select All, that adds the selected part of the reply to the next message, to show which part the message is about."
   },
-  "askQuoteRemove": "Remove quote",
-  "@askQuoteRemove": {
-    "description": "Ask Automan's ended task: the tooltip of the button that takes a quoted part of Automan's reply out of the next message."
-  },
   "askQuoteRemoveLabel": "Remove quote “{quote}”",
   "@askQuoteRemoveLabel": {
     "description": "Ask Automan's ended task: the accessible name of the button that takes a quoted part of Automan's reply out of the next message. The quote may be cut short.",
@@ -1610,7 +1606,7 @@
   },
   "askSend": "Send",
   "@askSend": {
-    "description": "Ask Automan while its task runs: the button that sends the message in askSteerField."
+    "description": "Ask Automan while its task runs: the name and tooltip of the box's send button, which sends the message in askSteerField."
   },
   "askSetup": "Automan can do simple tasks on your phone by itself, with an AI model you choose.",
   "@askSetup": {
@@ -1626,7 +1622,7 @@
   },
   "askStart": "Start",
   "@askStart": {
-    "description": "Ask Automan: the button that starts the task typed in the field."
+    "description": "Ask Automan: the name and tooltip of the box's send button, which starts the task typed in the field."
   },
   "askSteerField": "Message for Automan",
   "@askSteerField": {
@@ -1638,11 +1634,7 @@
   },
   "askScreen": "About the screen",
   "@askScreen": {
-    "description": "Ask Automan: the button that starts a question about what the phone shows now; the field may be empty."
-  },
-  "askScreenTooltip": "Ask Automan about what the phone shows now, or have it explained when the field is empty. Blocked apps and hidden codes stay hidden.",
-  "@askScreenTooltip": {
-    "description": "Ask Automan: the tooltip of the button that asks about the phone's screen."
+    "description": "Ask Automan: the chip on the person's message that asked about what the phone showed."
   },
   "askScreenDefault": "Explain what the phone shows.",
   "@askScreenDefault": {
@@ -1664,7 +1656,7 @@
   },
   "askToday": "Today: {amount}",
   "@askToday": {
-    "description": "Ask Automan, under the model's name next to Start: what Automan's own agent used today (askTokens, then askDollars when known).",
+    "description": "Ask Automan, at the foot of the box's model menu: what Automan's own agent used today (askTokens, then askDollars when known).",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -9900,7 +9892,7 @@
   },
   "settingsAskUsage": "Usage",
   "@settingsAskUsage": {
-    "description": "Settings › Agents › Ask Automan: the heading of the tokens Automan's own agent used."
+    "description": "Settings › Agents › Ask Automan: the heading of the tokens Automan's own agent used; also the link beside today's use in the box's model menu."
   },
   "settingsAskUsageDesc": "Tokens and known costs of Automan's own agent, kept on this computer only.",
   "@settingsAskUsageDesc": {
@@ -9934,7 +9926,7 @@
   },
   "settingsChange": "Change",
   "@settingsChange": {
-    "description": "Settings: a button that opens an editor: of what an agent may do (Settings › Agents), of the remote agents' address, or of Ask Automan's API key, model and address."
+    "description": "Settings: a button that opens an editor: of what an agent may do (Settings › Agents), of the remote agents' address, or of Ask Automan's API key, model and address; also the link beside the limits in the box's model menu, to Settings › Agents."
   },
   "settingsClose": "Close",
   "@settingsClose": {
@@ -11126,7 +11118,7 @@
   },
   "settingsSkillsSearch": "Search skills",
   "@settingsSkillsSearch": {
-    "description": "Settings › Agents › Skills: the accessible name of the search field above the list."
+    "description": "Settings › Agents › Skills and the box's Skills menu: the placeholder and accessible name of the search field above the list."
   },
   "settingsSkillsSwitch": "Use {name}",
   "@settingsSkillsSwitch": {
@@ -15230,7 +15222,7 @@
   },
   "providersNoMatchModels": "No matching models",
   "@providersNoMatchModels": {
-    "description": "A model search finds nothing."
+    "description": "A model search finds nothing, in Settings › Agents' model picker and the box's model menu."
   },
   "providersPriceIn": "Input price",
   "@providersPriceIn": {
@@ -15318,7 +15310,7 @@
   },
   "providersSearchModels": "Search models",
   "@providersSearchModels": {
-    "description": "Placeholder of the model picker's search field."
+    "description": "Placeholder of the search field of the model picker in Settings › Agents and of the box's model menu."
   },
   "providersSwitched": "Switched to {model}",
   "@providersSwitched": {
@@ -15434,7 +15426,7 @@
   },
   "composerAsk": "Ask",
   "@composerAsk": {
-    "description": "The box under the thread: its button while it asks about the screen."
+    "description": "The box under the thread: the name and tooltip of its send button while it asks about the screen."
   },
   "composerScreenPlaceholder": "Ask about the screen, or leave empty to have Automan explain it",
   "@composerScreenPlaceholder": {
@@ -15444,13 +15436,109 @@
   "@composerNewOnly": {
     "description": "The box under a thread that cannot go on: an outside agent's task, or a conversation that cannot be continued."
   },
-  "composerChangeModel": "Change the model and limits in Settings › Agents",
-  "@composerChangeModel": {
-    "description": "The box's model menu: opens Ask Automan's part of Settings › Agents."
+  "composerAttach": "Attach",
+  "@composerAttach": {
+    "description": "The box under the thread: the name and tooltip of its button that opens the menu of what can go with the message (pictures, the current screen)."
   },
-  "composerSeeUsage": "See usage",
-  "@composerSeeUsage": {
-    "description": "The box's model menu: opens Usage in Settings › Agents."
+  "composerSkills": "Skills",
+  "@composerSkills": {
+    "description": "The box under the thread: the name and tooltip of its button that opens the menu of the person's skills, to add one to the message."
+  },
+  "composerPictures": "Pictures",
+  "@composerPictures": {
+    "description": "The box's Attach menu: the row that picks pictures from the computer; also the title of the file picker."
+  },
+  "composerPicturesUpTo": "Up to {count}",
+  "@composerPicturesUpTo": {
+    "description": "The box's Attach menu: under Pictures, how many pictures a task takes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "composerPicture": "Picture {number}",
+  "@composerPicture": {
+    "description": "The box under the thread: the accessible name of a picture added to the message, by its place.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "composerPicturesDefault": "Explain what the pictures show.",
+  "@composerPicturesDefault": {
+    "description": "The box under the thread: the task sent when the person sends pictures with an empty field."
+  },
+  "composerPicturesMax": "{count, plural, one {Up to # picture} other {Up to # pictures}}",
+  "@composerPicturesMax": {
+    "description": "The box under the thread, in red: more pictures were added than a task takes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "composerPictureBad": "“{name}” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less",
+  "@composerPictureBad": {
+    "description": "The box under the thread, in red: a file added to the message is not a picture a task takes. name is the file's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "notes.pdf"
+      }
+    }
+  },
+  "composerScreen": "Current screen",
+  "@composerScreen": {
+    "description": "The box under the thread: the Attach menu's row, and the chip on the message, that makes the task a question about what the phone shows now."
+  },
+  "composerRemove": "Remove {name}",
+  "@composerRemove": {
+    "description": "The box under the thread: the accessible name of the × on something added to the message (a picture, the current screen, a skill, a schedule).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "dinely-signin"
+      }
+    }
+  },
+  "composerModelLocked": "This conversation keeps its model",
+  "@composerModelLocked": {
+    "description": "The box under a conversation that goes on: the tooltip of the model, which cannot be changed there."
+  },
+  "composerSchedule": "Schedule",
+  "@composerSchedule": {
+    "description": "The box under the thread: the name of its send button when a schedule is set; the button saves the task as a scheduled one."
+  },
+  "composerScheduleDone": "Done",
+  "@composerScheduleDone": {
+    "description": "The schedule dialog opened from the box: its main button, which sets when the typed task runs (the box's send button then schedules it)."
+  },
+  "composerScheduled": "Scheduled",
+  "@composerScheduled": {
+    "description": "A toast after the box's task was saved as a scheduled task."
+  },
+  "composerSkillsCount": "{count, plural, one {# skill} other {# skills}}",
+  "@composerSkillsCount": {
+    "description": "The foot of the box's Skills menu: how many skills the person has.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "composerManage": "Manage",
+  "@composerManage": {
+    "description": "The foot of the box's Skills menu: the link to Settings › Agents › Skills."
+  },
+  "composerNoMatchSkills": "No matching skills",
+  "@composerNoMatchSkills": {
+    "description": "The box's Skills menu: its search finds nothing."
   },
   "needsFold": "Fold",
   "@needsFold": {

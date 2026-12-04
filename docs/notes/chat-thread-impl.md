@@ -327,6 +327,20 @@ What the build did differently from this plan, and why.
 - The schedules sheet's rows look like the history sheet's, and a schedule that runs says "Automan is working".
 - `TestThreadScreenshots` (`ask_shots_test.go`) draws the panel's states in each language and theme as `thread-<state>-<theme>-<lang>.png`, the dialogs as the whole window; the approval, handoff, unlock and setup cards the mockup marks unchanged are drawn once each in the dock (approval, deny-note, question, unblock, newagent, handoff, unlock), not in each of their variants. `TestChineseScreenshots` draws the whole window with the panel as before. `TestPanelScreenshots` keeps the floating panel's.
 
+### Composer
+
+The box after [mockups/composer.html](mockups/composer.html), the part that needs no new data: no reasoning or permission menus, no context meter, and nothing of a model's pictures, reasoning or context length in its menu.
+
+- Attach has Pictures and Current screen, not Text or link: on the computer the field takes pasted text and links as words; `Extra.Shared` stays for what phones share into Automan.
+- Continue has Attach and Skills off, where the mockup has them on: the harness reads pictures, the screen and `/skill:name` only as a conversation starts (`Runner.start`); Continue and Steer take words and quotes.
+- The clock opens the schedule dialog, without its task and phone fields and with Done for Save, rather than the mockup's small popover: repeats, a condition and a time zone need its fields. Done gives the draft the schedule; its chip says how it repeats and when it runs next, and the send button, Schedule, saves the task with its skills. A schedule keeps words only, so a schedule turns Attach off and pictures or the screen turn the clock off, and Schedule needs words. The Schedules sheet's New schedule still saves from the dialog itself, which no longer empties the box.
+- Pictures with an empty field go with "Explain what the pictures show.", as the screen does with its question.
+- Skills: at most `harness.MaxAsked` (3), the others then off; a skill is `/skill:a /skill:b ` before the words (`harness.AskSkills`), which the person's message in the thread shows as typed. The built-in guides, which `/skill:` also takes, are not listed.
+- The menus keep the app's popover (`menuPanel`, rows with an inset rounded fill) and search field (`TextInput.Search`), not the mockup's filled field with a magnifier. They hang over the box, as wide as it, from their button's right end: MyGo flips a panel that would overflow before it moves it, and hung from the left one would.
+- Disabled buttons are MyGo's half opacity, but the send button, which is gray as in the mockup. The count on Skills, and on the head's Schedules, is in the button indigo with a ring of what it sits on, which the lighter accent of dark mode was too faint for.
+- Quotes are one-line chips with the quote's bar, their whole text in their accessible name.
+- A picture pasted is read with `mygo.Clipboard.ReadImage`, which needs the app: no test pastes one. Files dropped are tested (`Tester.DropFiles`).
+
 ### Review fixes
 
 After the independent review of the branch. Findings 1 (an earlier build's `recordings` table) and 5 (v1 transcripts left on disk) stay as decided: no migration, no cleanup.

@@ -822,14 +822,15 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 		t.Errorf("the key stayed in the client's state")
 	}
 
-	// Back on the phone, the box offers to start.
+	// Back on the phone, the box offers to start, with the model whose menu
+	// says a task's limits.
 	ta.page = pagePhones
 	frameUntil(t, ta, tt, "Start")
-	for _, want := range []string{"Claude Opus 5.5", "Up to US$2.00 a task"} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q: %q", want, tt.Texts())
-		}
+	if err := tt.Click("Claude Opus 5.5"); err != nil {
+		t.Fatal(err)
 	}
+	frameUntil(t, ta, tt, "Up to 100 steps · 20 minutes · US$2.00 a task")
+	tt.Key(0, mg.KeyEscape)
 
 	// Turning the provider off leaves no model.
 	ta.setProviderOn(llm.Anthropic, false, true)
@@ -880,20 +881,28 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 }
 
-// About the screen makes the box ask about what the phone shows: the
-// screen explained when the box is empty, else what was typed.
+// Current screen, in Attach, makes the box ask about what the phone shows:
+// the screen explained when the box is empty, else what was typed.
 func TestAskAutomanAboutTheScreen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
-	frameUntil(t, ta, tt, "About the screen")
-	if err := tt.Click("About the screen"); err != nil {
-		t.Fatal(err)
+	screen := func() {
+		t.Helper()
+		frameUntil(t, ta, tt, "Attach")
+		if err := tt.Click("Attach"); err != nil {
+			t.Fatal(err)
+		}
+		frameUntil(t, ta, tt, "Current screen")
+		if err := tt.Click("Current screen"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Ask"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
 	}
-	tt.Frame()
-	if err := tt.Click("Ask"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	screen()
 	if len(fp.started) != 1 || !fp.started[0].extra.Screen || fp.started[0].task != "Explain what the phone shows." {
 		t.Fatalf("started %+v", fp.started)
 	}
@@ -908,14 +917,7 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 	}
 	tt.Type("Which order is the cheapest?")
 	tt.Frame()
-	if err := tt.Click("About the screen"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Ask"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	screen()
 	if len(fp.started) != 2 || !fp.started[1].extra.Screen || fp.started[1].task != "Which order is the cheapest?" {
 		t.Fatalf("started %+v", fp.started)
 	}
@@ -1401,15 +1403,15 @@ func TestAskAutomanServices(t *testing.T) {
 	useModel(ta, "deepseek", "deepseek-flash")
 	saveTestKey(t, ta, "deepseek")
 
-	// The box names the model and its provider, and what it used today.
+	// The box names the model, and its menu the provider and what it used
+	// today.
 	frameUntil(t, ta, tt, "Start")
-	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
 	if err := tt.Click("deepseek-flash"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if !hasText(tt, "deepseek-flash · DeepSeek") {
-		t.Errorf("no model line: %q", tt.Texts())
+	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
+	if !hasText(tt, "DeepSeek") {
+		t.Errorf("no provider: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEscape)
 
@@ -1451,37 +1453,36 @@ func TestPilotConfig(t *testing.T) {
 	}
 }
 
-// TestAskAutomanLimitFits: the limit under the box keeps its line whatever
-// the room, apart from the box's buttons, which stay inside the box: in a
-// narrow panel "Up to 10,000,000 tokens a task" was once drawn a letter a
-// line, and 開始 (Start) went past the box's right edge in Japanese.
-func TestAskAutomanLimitFits(t *testing.T) {
+// TestComposerToolbarFits: the box's toolbar keeps its buttons in one row
+// inside the box in every language and at every width, the model's long
+// name cut short rather than pushing Start out: 開始 (Start) once went past
+// the box's right edge in Japanese.
+func TestComposerToolbarFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			useModel(ta, llm.Anthropic, "a-model-automan-has-no-prices-for")
-			ta.settings.PilotMaxCost = 10
-			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
+			model := "a-model-automan-has-no-prices-for-with-a-long-name"
+			useModel(ta, llm.Anthropic, model)
 			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
-				frameUntil(t, ta, tt, limit)
-				r, _ := tt.Find(limit)
-				if r.H > 2*float32(fsCaption) || r.W < 100 {
-					t.Errorf("width %d: the limit is %v, not one line", w, r)
-				}
+				frameUntil(t, ta, tt, locales.AskStart())
 				box, ok := tt.AccessByRole(mg.RoleGroup, locales.AskTitle())
 				if !ok {
 					t.Fatalf("width %d: no box", w)
 				}
-				for _, name := range []string{locales.AskScreen(), locales.SchedButton(), locales.AskStart()} {
+				var prev mg.Rect
+				for _, name := range []string{locales.ComposerAttach(), locales.ComposerSkills(), locales.SchedButton(), model, locales.AskStart()} {
 					b, ok := tt.AccessByRole(mg.RoleButton, name)
-					if !ok || b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W {
-						t.Errorf("width %d: %q %v is not inside the box %v", w, name, b.Bounds, box.Bounds)
+					switch {
+					case !ok:
+						t.Errorf("width %d: no %q", w, name)
+					case b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W || b.Bounds.X < prev.X+prev.W:
+						t.Errorf("width %d: %q %v is not after %v inside the box %v", w, name, b.Bounds, prev, box.Bounds)
+					case prev.W > 0 && b.Bounds.Y != prev.Y && b.Bounds.Y+b.Bounds.H/2 != prev.Y+prev.H/2:
+						t.Errorf("width %d: %q %v is not in the row of %v", w, name, b.Bounds, prev)
 					}
-					if x := b.Bounds; x.X < r.X+r.W && r.X < x.X+x.W && x.Y < r.Y+r.H && r.Y < x.Y+x.H {
-						t.Errorf("width %d: %q %v overlaps the limit %v", w, name, b.Bounds, r)
-					}
+					prev = b.Bounds
 				}
 			}
 		})

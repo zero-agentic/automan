@@ -39,9 +39,13 @@ type askState struct {
 	usageAt   time.Time
 	usageBusy bool
 
-	// model and phones are the popovers of the box's model and, on All
-	// phones, its phone.
-	model, phones bool
+	// The box's menus: its model, its skills, what can go with the
+	// message, and on All phones its phone; mq and sq are the searches of
+	// the models and the skills.
+	model, skills, attach, phones bool
+	mq, sq                        string
+	// picking says the system's picker of pictures shows.
+	picking bool
 }
 
 // modelName is a model as the person reads it: the name its provider
@@ -53,17 +57,6 @@ func (a *app) modelName(service, model string) string {
 		}
 	}
 	return model
-}
-
-// modelLine is the model of the box: its name, and its provider's unless
-// that is Anthropic.
-func (a *app) modelLine(cfg harness.Config) string {
-	name := a.modelName(cfg.Service, cfg.Model)
-	i := a.prov.find(cfg.Service)
-	if i < 0 || cfg.Service == llm.Anthropic {
-		return name
-	}
-	return name + " · " + provName(a.prov.list[i])
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
