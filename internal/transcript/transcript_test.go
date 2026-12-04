@@ -520,6 +520,23 @@ func TestIncompleteTurnIsLeftOut(t *testing.T) {
 	}
 }
 
+// Load and ReadOutline agree on a turn the crash cut: a message of the
+// person's after it waits again, and is not among those the model read.
+func TestCutTurnAgrees(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: llm.Message{Text: "also this"}}))
+	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "a", Name: "t"}), user("m3", agent.KindSaid, "also this"))...)
+	l, err := Load(tr.Path(), nil)
+	if err != nil || !slices.Equal(idsOf(l.Pending), []string{"m3"}) {
+		t.Fatalf("load pending %v, %v", idsOf(l.Pending), err)
+	}
+	o, err := ReadOutline(tr.Path())
+	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m3"}) || len(o.Said) != 0 {
+		t.Fatalf("outline pending %v said %v, %v", idsOf(o.Pending), idsOf(o.Said), err)
+	}
+}
+
 // A last line cut anywhere is dropped, by Load and by the next Open.
 func TestCutLastLine(t *testing.T) {
 	tr, _ := create(t, testHeader())

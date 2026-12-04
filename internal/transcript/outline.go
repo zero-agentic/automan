@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,6 +56,8 @@ func ReadOutline(path string) (Outline, error) {
 		o      Outline
 		is     infoScan
 		queue  = newQueue()
+		cut    = newCutTurn()
+		ids    []string // of the messages, in order
 		said   = map[string]string{}
 		opened bool // the current stretch's first send was seen
 		n      int
@@ -80,7 +83,8 @@ func ReadOutline(path string) (Outline, error) {
 			o.Stretches = append(o.Stretches, Stretch{Started: e.At, By: e.By})
 			opened = false
 		case TypeMessage:
-			queue.done(e.ID)
+			cut.message(e)
+			ids = append(ids, e.ID)
 			switch e.Kind {
 			case agent.KindSaid:
 				m, err := messageOf(e)
@@ -122,6 +126,10 @@ func ReadOutline(path string) (Outline, error) {
 	if err != nil {
 		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
+	// As Load: the model read the messages the conversation keeps.
+	k := cut.kept()
+	queue.done(ids[:k]...)
+	o.Said = slices.DeleteFunc(o.Said, func(m agent.Message) bool { return slices.Contains(ids[k:], m.ID) })
 	o.Path, o.Pending = path, queue.pending()
 	return o, nil
 }
