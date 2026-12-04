@@ -2590,5 +2590,6 @@
   "threadEarlier": "それ以前のタスクは「アクティビティ」にあります",
   "activityOpenConversation": "会話を開く",
   "threadOpenFailed": "この会話を開けませんでした",
-  "threadTryAgain": "再試行"
+  "threadTryAgain": "再試行",
+  "recordingStretch": "録画 {number} · {when}"
 }

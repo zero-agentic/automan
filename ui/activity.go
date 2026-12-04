@@ -370,13 +370,26 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 			if a.device(t.DeviceID) != nil && button(c, locales.ActivityOpenConversation(), btnOpt{}).Clicked() {
 				a.openConversation(t)
 			}
-			rec := a.recordingOf(t.ID)
+			recs := a.recordingsOf(t.ID)
+			watch := func(r gateway.RecordingView) {
+				a.act.replay, a.act.playing = true, false
+				a.openRecording(t.ID, r)
+			}
 			switch {
-			case rec != nil:
+			case len(recs) == 1:
 				if button(c, locales.RecordingWatch(), btnOpt{icon: icPlay}).Clicked() {
-					a.act.replay, a.act.playing = true, false
-					a.openRecording(t.ID, *rec)
+					watch(recs[0])
 				}
+			case len(recs) > 1:
+				// A continued task: a recording for each stretch.
+				button(c, locales.RecordingWatch(), btnOpt{icon: icPlay}).PopoverMenuButton(func(m *mg.Menu) {
+					for i, r := range recs {
+						when := dayLabel(r.Stretch, c.Now()) + " " + r.Stretch.Format("15:04")
+						if m.Item(locales.RecordingStretch(i+1, when)).Chosen() {
+							watch(r)
+						}
+					}
+				})
 			default:
 				if button(c, locales.ReplayWatch(), btnOpt{icon: icPlay}).Tooltip(locales.ReplayWatchTooltip()).Clicked() {
 					a.act.replay, a.act.at, a.act.playing = true, 0, false
@@ -388,7 +401,7 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 				if m.Item(locales.ExportTask()).Chosen() {
 					a.exportHistory([]string{t.ID}, t.Title)
 				}
-				if rec != nil && m.Item(locales.ReplayMenuItem()).Chosen() {
+				if len(recs) > 0 && m.Item(locales.ReplayMenuItem()).Chosen() {
 					a.act.replay, a.act.at, a.act.playing = true, 0, false
 					a.closeRecording()
 				}

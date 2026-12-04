@@ -34,40 +34,33 @@ type recState struct {
 }
 
 type recEntry struct {
-	rec     gateway.RecordingView
+	recs    []gateway.RecordingView
 	err     error
 	loading bool
 	at      time.Time // when the gateway answered
 }
 
-// recordingOf returns a task's recording, its last stretch's, looking it up
-// in the background the first time; nil while it loads or when the task has
-// none. A task
-// without one is asked again after a while: the gateway may still be
-// writing the file of a task that just ended.
-func (a *app) recordingOf(taskID string) *gateway.RecordingView {
+// recordingsOf returns a task's recordings, one for each stretch, in their
+// order, looking them up in the background the first time; nil while they
+// load or when the task has none. A task without one is asked again after
+// a while: the gateway may still be writing the file of a task that just
+// ended.
+func (a *app) recordingsOf(taskID string) []gateway.RecordingView {
 	rf, ok := a.api.(recordingFinder)
 	if !ok || taskID == "" {
 		return nil
 	}
 	if e, ok := a.rec.views[taskID]; ok && (e.loading || e.err == nil || time.Since(e.at) < 20*time.Second) {
-		if e.loading || e.err != nil {
-			return nil
-		}
-		return &e.rec
+		return e.recs
 	}
 	e := &recEntry{loading: true}
 	a.rec.views[taskID] = e
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 		defer cancel()
-		var rec gateway.RecordingView
 		recs, err := rf.Recordings(ctx, taskID)
-		if err == nil {
-			rec = recs[len(recs)-1]
-		}
 		a.post(func() {
-			e.loading, e.rec, e.err, e.at = false, rec, err, time.Now()
+			e.loading, e.recs, e.err, e.at = false, recs, err, time.Now()
 		})
 	}()
 	return nil

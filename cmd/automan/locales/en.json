@@ -15493,5 +15493,19 @@
   "threadTryAgain": "Try again",
   "@threadTryAgain": {
     "description": "A phone's thread that could not be read back: reads it again."
+  },
+  "recordingStretch": "Recording {number} · {when}",
+  "@recordingStretch": {
+    "description": "Activity: a choice under Watch recording for a task that was continued, one for each time it ran, which has its own recording: the run's number and when it began.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      },
+      "when": {
+        "type": "String",
+        "example": "Today 14:05"
+      }
+    }
   }
 }

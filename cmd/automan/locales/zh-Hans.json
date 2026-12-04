@@ -2590,5 +2590,6 @@
   "threadEarlier": "更早的任务在“活动”中查看",
   "activityOpenConversation": "打开对话",
   "threadOpenFailed": "无法打开这段对话",
-  "threadTryAgain": "重试"
+  "threadTryAgain": "重试",
+  "recordingStretch": "录屏 {number} · {when}"
 }

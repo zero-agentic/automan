@@ -224,8 +224,8 @@ func TestChineseScreenshots(t *testing.T) {
 	main(ta, "activity", nil)
 	ta.act.sel = "h-lunch"
 	main(ta, "activity-task", nil)
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return ta.recordingOf("h-lunch") != nil })
-	rec := *ta.recordingOf("h-lunch")
+	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return len(ta.recordingsOf("h-lunch")) > 0 })
+	rec := ta.recordingsOf("h-lunch")[0]
 	ta.act.replay = true
 	pl := &recPlayer{a: ta.app, task: "h-lunch", rec: rec, state: "paused", pos: rec.Marks[4].At + time.Second}
 	b := drawn.Bounds()

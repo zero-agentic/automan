@@ -42228,3 +42228,23 @@ func ThreadTryAgain() string { return In(i18n.Locale()).ThreadTryAgain() }
 func (msgs Messages) ThreadTryAgain() string {
 	return Catalog.Format(msgs.locale, "threadTryAgain", nil)
 }
+
+// RecordingStretch says "Recording {number} · {when}"
+// in the language the app shows.
+//
+// Activity: a choice under Watch recording for a task that was continued,
+// one for each time it ran, which has its own recording: the run's number
+// and when it began.
+func RecordingStretch(number int, when string) string {
+	return In(i18n.Locale()).RecordingStretch(number, when)
+}
+
+// RecordingStretch says "Recording {number} · {when}"
+// in the language of msgs.
+//
+// Activity: a choice under Watch recording for a task that was continued,
+// one for each time it ran, which has its own recording: the run's number
+// and when it began.
+func (msgs Messages) RecordingStretch(number int, when string) string {
+	return Catalog.Format(msgs.locale, "recordingStretch", map[string]any{"number": number, "when": when})
+}
