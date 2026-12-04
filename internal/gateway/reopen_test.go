@@ -107,6 +107,35 @@ func TestReopenRefused(t *testing.T) {
 	}
 }
 
+// A continue that read its task from the history just before the person
+// deleted it does not take the task back.
+func TestReopenAfterADelete(t *testing.T) {
+	ctx := context.Background()
+	g, dev := newTestGateway(t, func(o *Options) { o.DataDir = t.TempDir() })
+	s := g.OpenSession(pilotAgent)
+	t.Cleanup(s.Close)
+	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Open Dinely"}), StatusSettled)
+	id := taskID(t, g, s)
+	mustStatus(t, s.Release(ctx, ReleaseRequest{Outcome: "done"}), StatusSettled)
+	g.Flush()
+
+	x := g.OpenSession(continuing(id))
+	t.Cleanup(x.Close)
+	stored, err := g.storedTask(ctx, x)
+	if err != nil || stored == nil {
+		t.Fatalf("stored %+v, %v", stored, err)
+	}
+	if err := g.DeleteTasks(ctx, []string{id}); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	back, err := g.reopenLocked(x, g.devices[dev.Info().ID], stored)
+	g.mu.Unlock()
+	if back != nil || err == nil {
+		t.Errorf("a deleted task came back: %+v", back)
+	}
+}
+
 // Each stretch of a continued task has a recording of its own: the next one
 // leaves the earlier file as it was.
 func TestRecordingsOfAContinuedTask(t *testing.T) {

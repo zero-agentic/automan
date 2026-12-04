@@ -991,31 +991,38 @@ func (g *Gateway) DeleteTasks(ctx context.Context, ids []string) error {
 	if g.store != nil {
 		g.Flush() // what is being written about them first
 	}
+	// Checked and taken out in one step: a continue that read a task from
+	// the history before (storedTask) cannot take it back now.
 	g.mu.Lock()
 	keep := g.liveTasksLocked()
-	g.mu.Unlock()
 	for _, id := range ids {
 		if slices.Contains(keep, id) {
+			g.mu.Unlock()
 			return ErrTaskRunning
 		}
 	}
+	if g.deleted == nil {
+		g.deleted = map[string]bool{}
+	}
+	for _, id := range ids {
+		g.deleted[id] = true
+	}
+	g.ended = slices.DeleteFunc(g.ended, func(t *task) bool { return slices.Contains(ids, t.id) })
+	g.mu.Unlock()
 	if g.store != nil {
 		n, err := g.store.DeleteTasks(ctx, ids, keep)
 		if err != nil {
+			g.mu.Lock()
+			for _, id := range ids {
+				delete(g.deleted, id)
+			}
+			g.mu.Unlock()
 			return err
 		}
 		g.log.Info("delete tasks", "tasks", n.Tasks, "steps", n.Steps, "screenshots", n.Media,
 			"recordings", n.Recordings, "sessions", n.Sessions)
 	}
 	g.mu.Lock()
-	kept := g.ended[:0]
-	for _, t := range g.ended {
-		if !slices.Contains(ids, t.id) {
-			kept = append(kept, t)
-		}
-	}
-	clear(g.ended[len(kept):])
-	g.ended = kept
 	// A kept screenshot may be one the deleted tasks alone showed, whose
 	// media is gone now; the next step takes a new one.
 	for _, d := range g.devices {

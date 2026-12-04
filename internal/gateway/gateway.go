@@ -152,9 +152,10 @@ type Gateway struct {
 	mu          sync.Mutex
 	devices     map[string]*device
 	sessions    map[string]*Session
-	sessionSeq  uint64       // the last Session.seq
-	resumeStops []resumeStop // recent Stops of resuming agents (resume.go)
-	ended       []*task      // recently ended tasks, newest last
+	sessionSeq  uint64          // the last Session.seq
+	resumeStops []resumeStop    // recent Stops of resuming agents (resume.go)
+	ended       []*task         // recently ended tasks, newest last
+	deleted     map[string]bool // tasks DeleteTasks deleted, which reopenLocked refuses
 	agents      map[string]*agentState
 	apSteps     map[string]stepRef // approval id -> the step it holds
 

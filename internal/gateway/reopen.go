@@ -62,6 +62,9 @@ func (g *Gateway) reopenLocked(s *Session, d *device, stored *task) (*task, erro
 		return nil, nil
 	}
 	s.agent.Continue = ""
+	if g.deleted[id] {
+		return nil, fmt.Errorf("task %s cannot be continued: the history no longer has it", id)
+	}
 	for _, x := range g.devices {
 		if x.lease != nil && x.lease.task.id == id {
 			return nil, fmt.Errorf("task %s cannot be continued: it runs", id)
