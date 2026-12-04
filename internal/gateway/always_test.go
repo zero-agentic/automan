@@ -226,7 +226,7 @@ func TestAlwaysAllowedStep(t *testing.T) {
 	}
 	start := time.Now()
 	marks := marksFor(RecordingView{Start: start, Length: time.Minute},
-		[]StepView{{Index: 6, Text: place + "\n" + mark, At: start.Add(time.Second)}})
+		[]StepView{{Index: 6, Text: place + "\n" + mark, At: start.Add(time.Second)}}, time.Time{})
 	if len(marks) != 1 || marks[0].Text != place {
 		t.Errorf("marks %+v", marks)
 	}

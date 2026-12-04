@@ -252,10 +252,14 @@ func (g *Gateway) exportTasks(ctx context.Context, ids []string) ([]exportTask, 
 		if err != nil {
 			return nil, err
 		}
-		for _, rec := range recs {
-			view := storedRecording(rec)
-			er := exportRecording{File: rec.Path, Codec: rec.Codec, Length: view.Length.Milliseconds()}
-			for _, m := range marksFor(view, views) {
+		recViews := make([]RecordingView, len(recs))
+		for i, rec := range recs {
+			recViews[i] = storedRecording(rec)
+		}
+		markRecordings(recViews, views)
+		for i, rec := range recs {
+			er := exportRecording{File: rec.Path, Codec: rec.Codec, Length: recViews[i].Length.Milliseconds()}
+			for _, m := range recViews[i].Marks {
 				er.Marks = append(er.Marks, exportMark{At: m.At.Milliseconds(), Step: m.Step, Text: m.Text})
 			}
 			t.Recordings = append(t.Recordings, er)

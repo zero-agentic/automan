@@ -651,7 +651,9 @@ func (v *taskVideo) view() (RecordingView, bool) {
 	if !v.started {
 		return RecordingView{}, false
 	}
-	return RecordingView{TaskID: v.t.id, Path: v.file, Start: v.origin, Length: v.length}, true
+	// The stretch's start as the history keeps it, in milliseconds, as it
+	// keeps the steps it is compared with.
+	return RecordingView{TaskID: v.t.id, Path: v.file, Stretch: v.stretch.Truncate(time.Millisecond), Start: v.origin, Length: v.length}, true
 }
 
 // recordableScreen reports whether a read shows a screen whose pictures
@@ -734,12 +736,13 @@ func (g *Gateway) Recordings(ctx context.Context, taskID string) ([]RecordingVie
 			running = v
 		}
 	}
-	var steps []StepView
+	var live []StepView
 	if running != nil {
-		steps = append(steps, running.t.steps...)
+		live = append(live, running.t.steps...)
 	}
 	g.mu.Unlock()
 	var out []RecordingView
+	var steps []StepView
 	if g.store != nil {
 		g.Flush()
 		recs, err := g.store.Recordings(ctx, taskID)
@@ -749,14 +752,18 @@ func (g *Gateway) Recordings(ctx context.Context, taskID string) ([]RecordingVie
 		for _, r := range recs {
 			out = append(out, storedRecording(r))
 		}
-		if running == nil && len(out) > 0 {
-			stored, err := g.store.Steps(ctx, taskID)
-			if err != nil {
-				return nil, err
-			}
-			for _, st := range stored {
-				steps = append(steps, StepView{Index: st.Index, Text: st.Text, At: st.Started})
-			}
+		stored, err := g.store.Steps(ctx, taskID)
+		if err != nil {
+			return nil, err
+		}
+		for _, st := range stored {
+			steps = append(steps, StepView{Index: st.Index, Text: st.Text, At: st.Started})
+		}
+	}
+	// The running task's steps the store has not caught up with.
+	for _, st := range live {
+		if !slices.ContainsFunc(steps, func(x StepView) bool { return x.Index == st.Index }) {
+			steps = append(steps, st)
 		}
 	}
 	if running != nil {
@@ -771,35 +778,45 @@ func (g *Gateway) Recordings(ctx context.Context, taskID string) ([]RecordingVie
 	if len(out) == 0 {
 		return nil, fmt.Errorf("task %s has no recording: %w", taskID, driver.ErrNotFound)
 	}
-	for i := range out {
-		out[i].Marks = marksFor(out[i], steps)
-	}
+	markRecordings(out, steps)
 	return out, nil
 }
 
 // storedRecording is a recording of the history as the client plays it. The
 // file is the truth about its length: a crash leaves the row's behind.
 func storedRecording(r history.Recording) RecordingView {
-	v := RecordingView{TaskID: r.TaskID, Path: r.Path, Start: r.Origin, Length: r.Length}
+	v := RecordingView{TaskID: r.TaskID, Path: r.Path, Stretch: r.Started, Start: r.Origin, Length: r.Length}
 	if info, err := recording.Probe(r.Path); err == nil {
 		v.Length = info.Length
 	}
 	return v
 }
 
-// marksFor places steps on a recording: where each started, from the
-// recording's start, named by their first line. Steps from before it start
-// at 0; steps after its end are left out.
-func marksFor(view RecordingView, steps []StepView) []RecordingMark {
+// markRecordings places each stretch's steps on its recording (marksFor);
+// a stretch lasts until the next recording's begins. views are in the order
+// the stretches ran.
+func markRecordings(views []RecordingView, steps []StepView) {
+	for i := range views {
+		var until time.Time
+		if i+1 < len(views) {
+			until = views[i+1].Stretch
+		}
+		views[i].Marks = marksFor(views[i], steps, until)
+	}
+}
+
+// marksFor places a stretch's steps on its recording: where each started,
+// from the recording's start, named by their first line. Steps of the
+// stretch from before the file's start are at 0; steps of other stretches
+// (before view.Stretch, from until on when it is set) and steps after the
+// file's end are left out.
+func marksFor(view RecordingView, steps []StepView, until time.Time) []RecordingMark {
 	var out []RecordingMark
 	for _, st := range steps {
-		if st.At.IsZero() {
+		if st.At.IsZero() || st.At.Before(view.Stretch) || !until.IsZero() && !st.At.Before(until) {
 			continue
 		}
-		at := st.At.Sub(view.Start)
-		if at < 0 {
-			at = 0
-		}
+		at := max(st.At.Sub(view.Start), 0)
 		if at > view.Length+time.Second {
 			continue
 		}

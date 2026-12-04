@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/zero-agentic/automan/internal/history"
 	"github.com/zero-agentic/automan/internal/recording"
@@ -126,6 +127,9 @@ func TestRecordingsOfAContinuedTask(t *testing.T) {
 		return id
 	}
 	id := stretch(pilotAgent, 10)
+	// The history keeps times in milliseconds: the next stretch starts in
+	// another one.
+	time.Sleep(2 * time.Millisecond)
 	if again := stretch(continuing(id), 4); again != id {
 		t.Fatalf("the continue ran as %s, not %s", again, id)
 	}
@@ -144,5 +148,15 @@ func TestRecordingsOfAContinuedTask(t *testing.T) {
 	}
 	if !slices.Equal(frames, []int{10, 4}) {
 		t.Errorf("frames %v", frames)
+	}
+	// Each recording marks its own stretch's steps only.
+	first := len(recs[0].Marks)
+	if first == 0 || len(recs[1].Marks) != first {
+		t.Errorf("marks %+v and %+v", recs[0].Marks, recs[1].Marks)
+	}
+	for _, m := range recs[1].Marks {
+		if m.Step < first {
+			t.Errorf("the second recording marks step %d of the first stretch: %+v", m.Step, recs[1].Marks)
+		}
 	}
 }

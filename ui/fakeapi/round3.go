@@ -417,7 +417,7 @@ func (a *API) Recordings(ctx context.Context, taskID string) ([]gateway.Recordin
 		if length < 5*time.Second {
 			length = 5 * time.Second
 		}
-		rec := gateway.RecordingView{TaskID: t.ID, Start: t.Started, Length: length}
+		rec := gateway.RecordingView{TaskID: t.ID, Stretch: t.Started, Start: t.Started, Length: length}
 		for i, s := range t.Steps {
 			at := s.At.Sub(t.Started)
 			if s.At.IsZero() || at < 0 {
