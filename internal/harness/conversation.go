@@ -97,7 +97,8 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	return ru, nil
 }
 
-// launch runs ru's next stretch until it ends. The caller holds r.mu.
+// launch runs ru's next stretch until it ends. The caller holds r.mu, or a
+// count of r.wg (claimLocked).
 func (r *Runner) launch(ctx context.Context, cancel context.CancelFunc, ru *run) {
 	r.wg.Add(1)
 	go func() {
@@ -301,20 +302,15 @@ func (r *Runner) pending(id, msgID, text string) error {
 func (r *Runner) Continue(id, text string, quotes []string) error {
 	text, quotes = strings.TrimSpace(text), cleanQuotes(quotes)
 	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return ErrClosed
-	}
 	ru := r.runs[id]
+	r.mu.Unlock()
 	if ru == nil {
-		r.mu.Unlock()
 		if _, ok := r.index.get(id); ok {
 			return ErrNotLoaded
 		}
 		return ErrNotFound
 	}
-	err := r.continueRunLocked(ru, text, "", quotes)
-	r.mu.Unlock()
+	err := r.continueRun(ru, text, "", quotes)
 	if err == nil {
 		r.notify()
 	}
@@ -333,31 +329,33 @@ func cleanQuotes(quotes []string) []string {
 	return out
 }
 
-// continueRunLocked continues ru with a message from the person, with the
+// continueRun continues ru with a message from the person, with the
 // passages of Automan's reply they quoted, or from the agent that handed
-// Automan the task (from). The caller holds r.mu.
-func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) error {
-	ru.mu.Lock()
-	other, busy := r.active[ru.st.Device]
-	switch {
-	case ru.st.Running() || busy && other != ru.st.ID:
-		ru.mu.Unlock()
-		return ErrBusy
-	case !ru.st.Continuable:
-		ru.mu.Unlock()
-		return ErrCannotContinue
-	case text == "" && len(quotes) == 0 && len(ru.pendingLocked()) == 0:
-		ru.mu.Unlock()
-		return ErrEmpty
+// Automan the task (from). It takes the phone and the conversation under
+// r.mu, writes the stretch and the message to the transcript without it,
+// and only then shows the stretch and launches it.
+func (r *Runner) continueRun(ru *run, text, from string, quotes []string) error {
+	r.mu.Lock()
+	err := r.claimLocked(ru, text, quotes)
+	r.mu.Unlock()
+	if err != nil {
+		return err
 	}
-	ru.reopenLocked(from)
+	defer r.wg.Done()
+	ru.reopenRecord(from)
+	ru.mu.Lock()
+	ru.claimed = false
 	if text != "" || len(quotes) > 0 {
 		ru.addLocked(text, from, quotes)
 	}
 	ctx, cancel := context.WithCancel(r.ctx)
+	if ru.stopped {
+		// Stopped while it was being taken.
+		cancel()
+	}
 	now := time.Now()
 	ru.st.Waited += ru.waited
-	ru.cancel, ru.stopped, ru.cancelled, ru.waited = cancel, false, false, 0
+	ru.cancel, ru.waited = cancel, 0
 	ru.st.Worked += max(0, ru.st.Ended.Sub(ru.st.Resumed))
 	ru.st.Ended, ru.st.End, ru.st.Summary, ru.st.Continuable = time.Time{}, Running, "", false
 	ru.st.Continues++
@@ -366,11 +364,36 @@ func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) 
 	ru.base = stretchBase{steps: ru.st.Steps, cost: ru.st.Cost, tokens: ru.st.Tokens}
 	ru.attendLocked()
 	ru.changedLocked()
-	device, id := ru.st.Device, ru.st.ID
 	ru.mu.Unlock()
-	r.active[device] = id
-	ru.used = now
 	r.launch(ctx, cancel, ru)
+	return nil
+}
+
+// claimLocked takes the phone for ru's next stretch, and ru for it, so that
+// nothing else starts on the phone, continues ru, lets go of it or deletes
+// it meanwhile; the Runner waits for the stretch to launch before it
+// closes. The caller holds r.mu.
+func (r *Runner) claimLocked(ru *run, text string, quotes []string) error {
+	if r.closed {
+		return ErrClosed
+	}
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
+	other, busy := r.active[ru.st.Device]
+	switch {
+	case r.runs[ru.st.ID] != ru:
+		return ErrNotFound
+	case ru.st.Running() || ru.claimed || busy && other != ru.st.ID:
+		return ErrBusy
+	case !ru.st.Continuable:
+		return ErrCannotContinue
+	case text == "" && len(quotes) == 0 && len(ru.pendingLocked()) == 0:
+		return ErrEmpty
+	}
+	ru.claimed, ru.stopped, ru.cancelled = true, false, false
+	r.active[ru.st.Device] = ru.st.ID
+	ru.used = time.Now()
+	r.wg.Add(1)
 	return nil
 }
 
@@ -380,8 +403,7 @@ func (r *Runner) Delete(id string) error {
 	r.mu.Lock()
 	path := ""
 	if ru := r.runs[id]; ru != nil {
-		s := ru.status()
-		if s.Running() {
+		if ru.busy() {
 			r.mu.Unlock()
 			return ErrBusy
 		}

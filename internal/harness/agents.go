@@ -168,13 +168,11 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	}
 	_, err := ru.steer(text, agent, nil)
 	if errors.Is(err, ErrNotRunning) {
-		r.mu.Lock()
 		if ru.status().End == Stopped {
 			err = ErrStoppedByPerson
 		} else {
-			err = r.continueRunLocked(ru, text, agent, nil)
+			err = r.continueRun(ru, text, agent, nil)
 		}
-		r.mu.Unlock()
 		if err == nil {
 			r.notify()
 		}

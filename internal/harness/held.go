@@ -30,7 +30,7 @@ func (r *Runner) trimLocked() {
 	for id, ru := range r.runs {
 		s := ru.status()
 		switch {
-		case s.Running():
+		case ru.busy():
 		case ru.req.job != nil:
 			rows[s.Device] = append(rows[s.Device], ru)
 		case ru.handed && time.Since(s.Ended) > keepFor:

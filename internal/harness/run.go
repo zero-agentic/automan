@@ -64,6 +64,9 @@ type run struct {
 	// restored is set for a conversation read back from its transcript
 	// (Open), until Continue loads it (resume.go).
 	restored *restored
+	// claimed is set while Continue takes the conversation for its next
+	// stretch (Runner.claimLocked).
+	claimed bool
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
 	// all of the task's stretches: the app of the last screen, the latest
@@ -88,6 +91,13 @@ type run struct {
 	// attended is what the model is told when the person continues a
 	// scheduled task that nobody watched (attendLocked).
 	attended string
+}
+
+// busy reports whether ru runs or is being continued.
+func (ru *run) busy() bool {
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
+	return ru.st.Running() || ru.claimed
 }
 
 // takesMessagesLocked reports whether the person's messages can go to ru

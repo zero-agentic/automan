@@ -188,11 +188,14 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	ru.mu.Unlock()
 }
 
-// reopenLocked opens the transcript of a conversation that goes on
-// (Continue) to append to it, and writes who continued it. A transcript that
-// cannot be opened is kept no more. The caller holds ru.mu.
-func (ru *run) reopenLocked(by string) {
+// reopenRecord opens the transcript of a conversation that goes on
+// (Continue) to append to it, and writes who continued it: by itself, the
+// file read whole, while Continue holds the conversation (claimed). A
+// transcript that cannot be opened is kept no more.
+func (ru *run) reopenRecord(by string) {
+	ru.mu.Lock()
 	rec := ru.rec
+	ru.mu.Unlock()
 	if rec == nil {
 		return
 	}
@@ -202,6 +205,8 @@ func (ru *run) reopenLocked(by string) {
 			tr.Close()
 		}
 	}
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
 	if err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		ru.rec = nil
