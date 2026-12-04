@@ -104,6 +104,82 @@ func TestAutomaticCompaction(t *testing.T) {
 	}
 }
 
+// A summary that failed is not applied, and the stretch goes on; what it
+// used counts the same live and after a restore.
+func TestFailedCompactionCounts(t *testing.T) {
+	cut := func(ctx context.Context) (ai.AssistantMessage, error) {
+		return ai.AssistantMessage{Content: ai.Contents{ai.TextContent{Text: "## Goal"}}, StopReason: ai.StopReasonLength,
+			Usage: ai.Usage{Input: 1_234, Output: 66}}, nil
+	}
+	m := compactingModel(cut)
+	o := options(t, m)
+	s := New(t.Context(), o, compactingRequest(), screenHooks(), app{})
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	st := ended(t, s)
+	if st.End != Done || len(st.Compactions) != 0 || st.CompactFailed == "" {
+		t.Fatalf("status %+v", st)
+	}
+	if want := int64(1_300 + 70_000 + 7*10); st.Tokens != want {
+		t.Errorf("tokens %d, want %d", st.Tokens, want)
+	}
+	r, err := Restore(t.Context(), o, s.Path(), func(session.Outline, *Status[app]) (Hooks[app], error) { return screenHooks(), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rs := r.Status(); rs.Tokens != st.Tokens || rs.Cost != st.Cost {
+		t.Errorf("restored tokens %d, cost %v; live %d, %v", rs.Tokens, rs.Cost, st.Tokens, st.Cost)
+	}
+}
+
+// A window so small that what a summary keeps fills it is not summarized:
+// the stretch goes on until the model cannot read the conversation.
+func TestCompactionThatCannotFit(t *testing.T) {
+	var turns []turn
+	for i := range 7 {
+		turns = append(turns, call("s"+string(rune('1'+i)), "screen"))
+	}
+	turns[6] = withUsage(turns[6], ai.Usage{Input: 30_000})
+	m := newModel(append(turns, call("f", "finish"))...)
+	r := compactingRequest()
+	r.Config.Model.ContextWindow = 40_000
+	s := New(t.Context(), options(t, m), r, screenHooks(), app{})
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	st := ended(t, s)
+	if st.End != Done || len(st.Compactions) != 0 || st.CompactFailed != "" || len(m.sent()) != 8 {
+		t.Fatalf("status %+v after %d requests", st, len(m.sent()))
+	}
+}
+
+// A request the model could not read for its length is summarized, then
+// goes again.
+func TestCompactionOnOverflow(t *testing.T) {
+	var turns []turn
+	for i := range 7 {
+		turns = append(turns, call("s"+string(rune('1'+i)), "screen"))
+	}
+	over := func(context.Context) (ai.AssistantMessage, error) {
+		return ai.AssistantMessage{}, &ai.APIError{Kind: ai.ErrOverflow, Message: "prompt is too long"}
+	}
+	m := newModel(append(turns, over, say("## Goal\nLook at screens."), call("f", "finish"))...)
+	s := New(t.Context(), options(t, m), compactingRequest(), screenHooks(), app{})
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	st := ended(t, s)
+	if st.End != Done || len(st.Compactions) != 1 || st.Compactions[0].Reason != agent.CompactOverflow {
+		t.Fatalf("status %+v", st)
+	}
+	sent := m.sent()
+	if len(sent) != 10 || !strings.Contains(texts(sent[9].Messages)[0], "## Goal\nLook at screens.") ||
+		len(sent[9].Messages) >= len(sent[7].Messages) {
+		t.Fatalf("%d requests; the last begins %q", len(sent), texts(sent[len(sent)-1].Messages))
+	}
+}
+
 // Stopped while it writes a summary, the stretch keeps none.
 func TestStopDuringCompaction(t *testing.T) {
 	never := make(chan struct{})

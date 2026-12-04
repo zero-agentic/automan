@@ -8,6 +8,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/compaction"
+	"github.com/zero-agentic/automan/harness/session"
 )
 
 // errTooLong ends a stretch whose conversation a summary could not bring
@@ -51,12 +52,17 @@ func (s *AgentSession[A]) Compact() {
 func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (*agent.Compaction, error) {
 	settings, hooks := compaction.DefaultSettings, s.o.Compaction
 	window := int64(r.Model.ContextWindow)
-	if r.Reason == agent.CompactThreshold &&
-		!compaction.ShouldCompact(compaction.EstimateContextTokens(r.Wire, compaction.LastUsage(r.Wire)), window, settings) {
+	if r.Reason == agent.CompactThreshold && !compaction.ShouldCompact(compaction.EstimateContextTokens(r.Wire), window, settings) {
 		return nil, nil
 	}
 	p, ok := compaction.Prepare(r, settings, hooks)
 	if !ok {
+		return nil, nil
+	}
+	// What the summary keeps would leave the context above the threshold
+	// whatever the summary says.
+	if kept, _, ok := agent.ApplyCompaction(r.Wire, r.IDs, "", agent.Compaction{FirstKept: p.FirstKeptID}); !ok ||
+		compaction.ShouldCompact(compaction.EstimateContextTokens(kept), window, settings) {
 		return nil, nil
 	}
 	s.Update(func(st *Status[A]) {
@@ -65,12 +71,18 @@ func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (
 	c, err := compaction.Compact(ctx, p, r.Model, s.o.Stream, r.Options, hooks)
 	if err == nil {
 		if after, _, ok := agent.ApplyCompaction(r.Wire, r.IDs, "", c); ok &&
-			compaction.ShouldCompact(compaction.EstimateContextTokens(after, nil), window, settings) {
+			compaction.ShouldCompact(compaction.EstimateContextTokens(after), window, settings) {
 			err = errTooLong
 		}
 	}
 	now := time.Now()
 	s.o.Usage.Add(now, r.Model, c.Usage)
+	if err != nil && c.Usage != (ai.Usage{}) {
+		// Not applied, so no compaction entry keeps its usage.
+		s.mu.Lock()
+		s.writeLocked(session.UsageEntry(r.Model, c.Usage))
+		s.mu.Unlock()
+	}
 	s.Update(func(st *Status[A]) {
 		st.Compacting = nil
 		st.Tokens += tokensOf(c.Usage)
@@ -99,7 +111,7 @@ func (s *AgentSession[A]) compacted(e agent.Compacted) {
 	s.Update(func(st *Status[A]) {
 		st.Compactions = append(st.Compactions[:len(st.Compactions):len(st.Compactions)], Compaction{At: e.Message.At, Reason: e.Reason,
 			TokensBefore: c.TokensBefore, Cost: cost, Tokens: tokensOf(c.Usage)})
-		st.Context.Tokens, st.Context.Estimated = compaction.EstimateContextTokens(wire, nil), true
+		st.Context.Tokens, st.Context.Estimated = compaction.EstimateContextTokens(wire), true
 	})
 }
 

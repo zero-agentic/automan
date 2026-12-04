@@ -41,7 +41,8 @@ type Info struct {
 	// sends: a new message of the conversation must be numbered above it.
 	Seq int
 	// Turns and Results count the model's turns and the tool results, and
-	// Tokens sums their usage and the summaries'.
+	// Tokens sums their usage, the summaries' and that of the usage
+	// entries.
 	Turns, Results int
 	Tokens         ai.Usage
 }
@@ -160,7 +161,7 @@ func (s *infoScan) line(b []byte) error {
 	switch typ {
 	case TypeSend, TypeQueued:
 		s.info.Seq = max(s.info.Seq, seqOf(b))
-	case TypeCompaction:
+	case TypeCompaction, TypeUsage:
 		s.info.Seq = max(s.info.Seq, seqOf(b))
 		var e struct {
 			Usage Usage `json:"usage"`

@@ -28,6 +28,9 @@ const (
 	// TypeCompaction is a summary of the start of the conversation: the
 	// model reads it, then the messages from FirstKept on.
 	TypeCompaction = "compaction"
+	// TypeUsage is what requests used that no other entry keeps: a summary
+	// that was not applied.
+	TypeUsage = "usage"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -87,9 +90,9 @@ type Entry struct {
 	Screens int         `json:"screens,omitempty"`
 	Content ai.Contents `json:"content,omitempty"`
 	API     ai.API      `json:"api,omitempty"`
-	// Model is, for an assistant message or TypeCompaction, the model that
-	// wrote it (its service and name); for TypeModel, the model the
-	// conversation goes on with from then on.
+	// Model is, for an assistant message, TypeCompaction or TypeUsage, the
+	// model that wrote it (its service and name); for TypeModel, the model
+	// the conversation goes on with from then on.
 	Model  *Model        `json:"model,omitempty"`
 	CallID string        `json:"call,omitempty"`
 	Tool   string        `json:"tool,omitempty"`
@@ -202,6 +205,11 @@ func CompactionEntry(e agent.Compacted) Entry {
 		FirstKept: c.FirstKept, TokensBefore: c.TokensBefore, Reason: string(e.Reason), Details: c.Details}
 }
 
+// UsageEntry is what requests to m used that no other entry keeps.
+func UsageEntry(m ai.Model, u ai.Usage) Entry {
+	return Entry{Type: TypeUsage, Model: &Model{Provider: m.Provider, ID: m.ID}, Usage: UsageOf(u)}
+}
+
 // compactionOf is the compaction of a TypeCompaction entry.
 func compactionOf(e Entry) agent.Compaction {
 	c := agent.Compaction{Summary: e.Summary, FirstKept: e.FirstKept, TokensBefore: e.TokensBefore, Details: e.Details}
@@ -258,6 +266,10 @@ func (e Entry) check() error {
 	case TypeCompaction:
 		if e.ID == "" || e.FirstKept == "" {
 			return errors.New("transcript: a compaction needs its id and the first message it keeps")
+		}
+	case TypeUsage:
+		if e.Usage == nil {
+			return errors.New("transcript: a usage entry needs its usage")
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

@@ -131,12 +131,21 @@ func TestEstimateTokens(t *testing.T) {
 
 func TestEstimateContextTokens(t *testing.T) {
 	wire := []ai.Message{user(100), call(50, "a"), result("a", 30, false), user(20)}
-	if got, want := EstimateContextTokens(wire, nil), int64(100+51+30+20); got != want {
+	if got, want := EstimateContextTokens(wire), int64(100+51+30+20); got != want {
 		t.Errorf("without usage %d, want %d", got, want)
 	}
 	u := ai.Usage{Input: 900, Output: 100, CacheRead: 1000}
-	if got, want := EstimateContextTokens(wire, &u), int64(2000+30+20); got != want {
+	answered := call(50, "a").(ai.AssistantMessage)
+	answered.Usage, answered.StopReason = u, ai.StopReasonToolUse
+	wire[1] = answered
+	if got, want := EstimateContextTokens(wire), int64(2000+30+20); got != want {
 		t.Errorf("with usage %d, want %d", got, want)
+	}
+	// An answer without usage after it: its own size counts, from the
+	// answer whose usage is taken.
+	wire = append(wire, call(50, "b"), result("b", 30, false), user(20))
+	if got, want := EstimateContextTokens(wire), int64(2000+30+20+51+30+20); got != want {
+		t.Errorf("after an answer without usage %d, want %d", got, want)
 	}
 	if _, ok := ContextUsage(ai.AssistantMessage{StopReason: ai.StopReasonError, Usage: u}); ok {
 		t.Error("a failed answer's usage counts")

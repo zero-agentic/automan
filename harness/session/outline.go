@@ -198,6 +198,13 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 				}
 			}
 			o.Compactions = append(o.Compactions, c)
+		case TypeUsage:
+			if e.Usage != nil {
+				cur.Tokens = addTokens(cur.Tokens, e.Usage.LLM())
+				if cost, ok := ai.CalculateCost(resolve(fullModel(models, is.info.Model, e.Model).LLM()), e.At, e.Usage.LLM()); ok {
+					cur.Cost += cost
+				}
+			}
 		case TypeSend:
 			if !opened {
 				opened = true

@@ -115,32 +115,19 @@ func ContextUsage(m ai.AssistantMessage) (ai.Usage, bool) {
 	return m.Usage, ok
 }
 
-// LastUsage is the usage of the last answer of wire that tells the
-// context's size, nil when none does. The turns a compaction kept have no
-// usage (agent.ApplyCompaction), so it is never one from before the
+// EstimateContextTokens is the size of msgs in tokens: the usage of the
+// last answer that tells the context's size, and an estimate of the
+// messages after that answer; with no such answer, an estimate of every
+// message. The turns a compaction kept have no usage
+// (agent.ApplyCompaction), so the usage is never one from before the
 // latest summary.
-func LastUsage(wire []ai.Message) *ai.Usage {
-	for _, m := range slices.Backward(wire) {
-		if a, ok := m.(ai.AssistantMessage); ok {
-			if u, ok := ContextUsage(a); ok {
-				return &u
-			}
-		}
-	}
-	return nil
-}
-
-// EstimateContextTokens is the size of msgs in tokens: usage, the last
-// answer's, and an estimate of the messages after the last assistant
-// message; with no usage, an estimate of every message.
-func EstimateContextTokens(msgs []ai.Message, usage *ai.Usage) int64 {
+func EstimateContextTokens(msgs []ai.Message) int64 {
 	var tokens int64
 	from := 0
-	if usage != nil && ContextTokens(*usage) > 0 {
-		tokens = ContextTokens(*usage)
-		for i, m := range slices.Backward(msgs) {
-			if _, ok := m.(ai.AssistantMessage); ok {
-				from = i + 1
+	for i, m := range slices.Backward(msgs) {
+		if a, ok := m.(ai.AssistantMessage); ok {
+			if u, ok := ContextUsage(a); ok {
+				tokens, from = ContextTokens(u), i+1
 				break
 			}
 		}
@@ -292,7 +279,7 @@ func Prepare(r agent.CompactRequest, s Settings, h Hooks) (*Preparation, bool) {
 		History:      r.Wire[start:historyEnd],
 		Split:        cut.Split,
 		Summarized:   slices.Concat(parts[start:cut.FirstKept]...),
-		TokensBefore: EstimateContextTokens(r.Wire, LastUsage(r.Wire)),
+		TokensBefore: EstimateContextTokens(r.Wire),
 		Previous:     r.Previous,
 	}
 	if cut.Split {
