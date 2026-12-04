@@ -14,7 +14,7 @@ import (
 // The right panel shows a conversation as a thread of items: what the
 // person and agents said, a line for each run of the model with its steps,
 // Automan's replies, the notes it suggests, the person's answers to what
-// it asked, and the days between. buildThread makes the items from the
+// it asked, the models the person switched to, and the days between. buildThread makes the items from the
 // conversation and its gateway task; the view draws items, never the raw
 // state.
 
@@ -30,6 +30,7 @@ const (
 	itemMemory                  // the notes the conversation suggests keeping
 	itemReceipt                 // the person's answer to a need of the task
 	itemPending                 // a message the model has not read
+	itemModel                   // the model the person switched to
 )
 
 // item is one thing in the thread. ID stays the same while the item does,
@@ -51,6 +52,7 @@ type item struct {
 	// Opening marks the words the conversation started with.
 	Opening bool
 	Receipt *receipt
+	Switch  *harness.Switch
 }
 
 // receipt is the person's answer to a need, which the thread of its task
@@ -163,6 +165,12 @@ func buildThread(in threadInput) []item {
 	for _, r := range in.Receipts {
 		k, sec := placeAt(stretches, r.At, live)
 		add(item{ID: "rcpt:" + r.Need.ID, Kind: itemReceipt, At: r.At, Receipt: &r}, k, sec)
+	}
+	if in.Conv != nil {
+		for i, sw := range in.Conv.Switches {
+			k, sec := placeAt(stretches, sw.At, live)
+			add(item{ID: fmt.Sprintf("model:%d", i), Kind: itemModel, At: sw.At, Switch: &sw}, k, sec)
+		}
 	}
 	if in.Conv != nil && len(in.Conv.Suggested) > 0 {
 		add(item{ID: "memory", Kind: itemMemory, At: stretches[last].Ended}, last, secMemory)

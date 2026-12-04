@@ -15506,9 +15506,19 @@
       }
     }
   },
-  "composerModelLocked": "This conversation keeps its model",
-  "@composerModelLocked": {
-    "description": "The box under a conversation that goes on: the tooltip of the model, which cannot be changed there."
+  "composerErrModel": "Couldn't switch to {model}: {detail}",
+  "@composerErrModel": {
+    "description": "The box under a conversation, in red: the model chosen in its model menu could not become the conversation's.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      },
+      "detail": {
+        "type": "String",
+        "example": "the model's provider has no API key"
+      }
+    }
   },
   "composerSchedule": "Schedule",
   "@composerSchedule": {
@@ -15581,6 +15591,16 @@
   "threadTryAgain": "Try again",
   "@threadTryAgain": {
     "description": "A phone's thread that could not be read back: reads it again."
+  },
+  "threadModelSwitched": "Switched to {model}",
+  "@threadModelSwitched": {
+    "description": "A line in a conversation's thread, where the person chose another model for it: the model it works with from then on.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "example": "GPT-6.1 Sol"
+      }
+    }
   },
   "recordingStretch": "Recording {number} · {when}",
   "@recordingStretch": {

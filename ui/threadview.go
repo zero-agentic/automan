@@ -95,7 +95,22 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 		a.memoryCard(c, *th.conv)
 	case itemReceipt:
 		a.receiptItem(c, d, *it.Receipt)
+	case itemModel:
+		a.modelSwitched(c, *it.Switch)
 	}
+}
+
+// modelSwitched is the line where the person chose another model for the
+// conversation: its provider's logo and its name.
+func (a *app) modelSwitched(c *mg.Context, sw harness.Switch) {
+	p := pal(c)
+	text := locales.ThreadModelSwitched(a.modelName(sw.Service, sw.Model))
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
+		if i := a.prov.find(sw.Service); i >= 0 {
+			provIcon(c, a.prov.list[i], iconSmall, 4, 8)
+		}
+		mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink3).SingleLine().MinWidth(0)
+	})
 }
 
 // threadEmpty is the phone's new conversation before it starts: what to do

@@ -2588,7 +2588,7 @@
   "composerPictureBad": "“{name}” 不是 5 MB 以内的 PNG、JPEG、GIF 或 WebP 图片",
   "composerScreen": "当前屏幕",
   "composerRemove": "移除 {name}",
-  "composerModelLocked": "这个对话沿用开始时的模型",
+  "composerErrModel": "无法切换为 {model}：{detail}",
   "composerSchedule": "定时",
   "composerScheduleDone": "完成",
   "composerScheduled": "已定时",
@@ -2604,5 +2604,6 @@
   "activityOpenConversation": "打开对话",
   "threadOpenFailed": "无法打开这段对话",
   "threadTryAgain": "重试",
+  "threadModelSwitched": "已切换为 {model}",
   "recordingStretch": "录屏 {number} · {when}"
 }

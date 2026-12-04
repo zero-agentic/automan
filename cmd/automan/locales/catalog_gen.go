@@ -42203,20 +42203,22 @@ func (msgs Messages) ComposerRemove(name string) string {
 	return Catalog.Format(msgs.locale, "composerRemove", map[string]any{"name": name})
 }
 
-// ComposerModelLocked says "This conversation keeps its model"
+// ComposerErrModel says "Couldn't switch to {model}: {detail}"
 // in the language the app shows.
 //
-// The box under a conversation that goes on: the tooltip of the model,
-// which cannot be changed there.
-func ComposerModelLocked() string { return In(i18n.Locale()).ComposerModelLocked() }
+// The box under a conversation, in red: the model chosen in its model menu
+// could not become the conversation's.
+func ComposerErrModel(model string, detail string) string {
+	return In(i18n.Locale()).ComposerErrModel(model, detail)
+}
 
-// ComposerModelLocked says "This conversation keeps its model"
+// ComposerErrModel says "Couldn't switch to {model}: {detail}"
 // in the language of msgs.
 //
-// The box under a conversation that goes on: the tooltip of the model,
-// which cannot be changed there.
-func (msgs Messages) ComposerModelLocked() string {
-	return Catalog.Format(msgs.locale, "composerModelLocked", nil)
+// The box under a conversation, in red: the model chosen in its model menu
+// could not become the conversation's.
+func (msgs Messages) ComposerErrModel(model string, detail string) string {
+	return Catalog.Format(msgs.locale, "composerErrModel", map[string]any{"model": model, "detail": detail})
 }
 
 // ComposerSchedule says "Schedule"
@@ -42445,6 +42447,22 @@ func ThreadTryAgain() string { return In(i18n.Locale()).ThreadTryAgain() }
 // A phone's thread that could not be read back: reads it again.
 func (msgs Messages) ThreadTryAgain() string {
 	return Catalog.Format(msgs.locale, "threadTryAgain", nil)
+}
+
+// ThreadModelSwitched says "Switched to {model}"
+// in the language the app shows.
+//
+// A line in a conversation's thread, where the person chose another model
+// for it: the model it works with from then on.
+func ThreadModelSwitched(model string) string { return In(i18n.Locale()).ThreadModelSwitched(model) }
+
+// ThreadModelSwitched says "Switched to {model}"
+// in the language of msgs.
+//
+// A line in a conversation's thread, where the person chose another model
+// for it: the model it works with from then on.
+func (msgs Messages) ThreadModelSwitched(model string) string {
+	return Catalog.Format(msgs.locale, "threadModelSwitched", map[string]any{"model": model})
 }
 
 // RecordingStretch says "Recording {number} · {when}"

@@ -47,6 +47,16 @@ func TestBuildThread(t *testing.T) {
 			},
 		},
 		{
+			name: "a model switched to shows where it was chosen: during a run, before the next stretch's words, after the run that goes on",
+			in: threadInput{
+				Conv: &harness.Status{Task: "Add English", Started: at(0), Stretches: two,
+					Switches: []harness.Switch{{At: at(20), Model: "a"}, {At: at(70), Model: "b"}, {At: at(150), Model: "c"}}},
+				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), said(2, 30, "and German"), connect, said(5, 101, "Now French")}},
+				Now:  at(200),
+			},
+			want: want{ids: []string{"open:0", "run:0", "model:0", "m:s2", "reply:0", "model:1", "m:s5", "run:1", "model:2"}},
+		},
+		{
 			name: "a task with no conversation is one run",
 			in: threadInput{
 				Task: &gateway.TaskView{Title: "Reorder lunch", Agent: "Claude Code", State: gateway.TaskWaiting, Started: at(0),

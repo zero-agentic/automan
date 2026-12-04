@@ -174,7 +174,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	}
 	// first: what the box sends starts a conversation, which takes the
 	// screen, pictures, skills and a schedule; a conversation that goes on
-	// takes words and quotes only, and keeps its model.
+	// takes words and quotes only.
 	first := mode != modeSteer && !cont
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
@@ -232,7 +232,11 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			if picker {
 				a.phonePill(c, *d)
 			}
-			a.modelChip(c, box, !first)
+			if first {
+				a.modelChip(c, box, nil)
+			} else {
+				a.modelChip(c, box, th.conv)
+			}
 			mg.Spacer(c)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {

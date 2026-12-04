@@ -199,13 +199,18 @@ func TestComposerModelMenu(t *testing.T) {
 }
 
 // A conversation that goes on takes words and quotes only: Attach and
-// Skills are off, there is no Schedule, and the model is locked.
+// Skills are off, and there is no Schedule. Its model is its own: a model
+// chosen there is the conversation's, shown in its thread, and Ask
+// Automan's stays.
 func TestComposerInAConversation(t *testing.T) {
 	ta, fp, tt, id := newSchedApp(t)
+	saveTestKey(t, ta, "openai")
+	useModel(ta, "openai", "gpt-6.1-sol")
+	useModel(ta, llm.Anthropic, llm.DefaultModel)
 	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"Message for Automan", "Next message for Automan"} {
+	for i, field := range []string{"Message for Automan", "Next message for Automan"} {
 		frameUntil(t, ta, tt, field)
 		for _, name := range []string{"Attach", "Skills"} {
 			if b, ok := tt.AccessByRole(mg.RoleButton, name); !ok || !b.Disabled {
@@ -215,8 +220,19 @@ func TestComposerInAConversation(t *testing.T) {
 		if hasText(tt, locales.SchedButton()) {
 			t.Errorf("%s: Schedule… shows", field)
 		}
-		if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.5"); ok || !hasText(tt, "Claude Opus 5.5") {
-			t.Errorf("%s: the model is not locked: %q", field, tt.Texts())
+		from, to := "Claude Opus 5.5", "GPT-6.1 Sol"
+		if i == 1 {
+			from, to = to, from
+		}
+		press(t, tt, from)
+		frameUntil(t, ta, tt, to)
+		press(t, tt, to)
+		frameUntil(t, ta, tt, locales.ThreadModelSwitched(to))
+		if s, _ := fp.get(id); s.Config.Model != []string{"gpt-6.1-sol", llm.DefaultModel}[i] {
+			t.Errorf("%s: the conversation's model is %q", field, s.Config.Model)
+		}
+		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.PilotModel != llm.Anthropic+"/"+llm.DefaultModel {
+			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
 		}
 		fp.Stop(id)
 	}

@@ -161,7 +161,9 @@ func readyApp(t *testing.T, s fakeapi.Scenario) (*testApp, *fakePilot) {
 // those given: the gateway's task of the run, which it lists while it runs.
 func showConv(ta *testApp, fp *fakePilot, s harness.Status, steps []gateway.StepView) {
 	fp.mu.Lock()
-	s.Config = ta.pilotConfig()
+	if s.Config.Model == "" {
+		s.Config = ta.pilotConfig()
+	}
 	fp.status[s.Device] = s
 	fp.mu.Unlock()
 	ta.tasks = slices.DeleteFunc(ta.tasks, func(t gateway.TaskView) bool { return t.DeviceID == s.Device })
@@ -276,6 +278,10 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.draftOf("c-run").text = w.more
 		ps.take(ta, "steer-typing", false, false)
 		ta.draftOf("c-run").text = ""
+		threeProviders(t, ta)
+		ta.ask.model = true
+		ps.take(ta, "steer-model", false, false)
+		ta.ask.model = false
 		run.Version, run.Pending, run.By = 3, nil, "Claude Code"
 		showConv(ta, fp, run, convSteps(w, run.Started, w.agentSays, "Claude Code"))
 		ps.take(ta, "byagent", false, false)
@@ -293,6 +299,13 @@ func TestThreadScreenshots(t *testing.T) {
 		dr.quote(w.reply)
 		ps.take(ta, "quote", false, false)
 		dr.quotes = nil
+		ta.ask.model = true
+		ps.take(ta, "continue-model", false, false)
+		ta.ask.model = false
+		if err := fp.SetModel(idOf(done), ta.prov.list[ta.prov.find("deepseek")].LLM(ta.prov.list[ta.prov.find("deepseek")].Models[0])); err != nil {
+			t.Fatal(err)
+		}
+		ps.take(ta, "switched", false, false)
 		unread := done
 		unread.ID, unread.TaskID, unread.Suggested = "c-unread", "t-unread", nil
 		unread.Pending = []harness.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
@@ -533,10 +546,9 @@ func TestAskScreenshots(t *testing.T) {
 	}
 }
 
-// composerShots draws the box of a new conversation on Pixel 9: empty, its
-// model's menu with three providers' models and searched, its skills' and
-// Attach's menus, and with pictures, the current screen and a skill.
-func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr *draft, w panelWords) {
+// threeProviders turns on Anthropic's, DeepSeek's and OpenAI's models, with
+// keys, for the model's menu; Ask Automan's model stays.
+func threeProviders(t *testing.T, ta *testApp) {
 	t.Helper()
 	cur := ta.settings.PilotModel
 	for _, id := range []string{llm.Anthropic, "deepseek", "openai"} {
@@ -548,6 +560,14 @@ func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr
 		}
 	}
 	ta.settings.PilotModel = cur
+}
+
+// composerShots draws the box of a new conversation on Pixel 9: empty, its
+// model's menu with three providers' models and searched, its skills' and
+// Attach's menus, and with pictures, the current screen and a skill.
+func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr *draft, w panelWords) {
+	t.Helper()
+	threeProviders(t, ta)
 	for _, sk := range w.skills {
 		writeSkill(t, fp, sk[0], sk[1], "Body.\n")
 	}

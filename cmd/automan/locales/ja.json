@@ -2588,7 +2588,7 @@
   "composerPictureBad": "“{name}” は 5 MB 以下の PNG、JPEG、GIF、WebP 画像ではありません",
   "composerScreen": "現在の画面",
   "composerRemove": "{name} を削除",
-  "composerModelLocked": "この会話は開始時のモデルを使い続けます",
+  "composerErrModel": "{model} に切り替えられませんでした：{detail}",
   "composerSchedule": "スケジュール",
   "composerScheduleDone": "完了",
   "composerScheduled": "スケジュールしました",
@@ -2604,5 +2604,6 @@
   "activityOpenConversation": "会話を開く",
   "threadOpenFailed": "この会話を開けませんでした",
   "threadTryAgain": "再試行",
+  "threadModelSwitched": "{model} に切り替えました",
   "recordingStretch": "録画 {number} · {when}"
 }

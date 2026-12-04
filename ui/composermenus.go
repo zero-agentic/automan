@@ -403,41 +403,31 @@ func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 }
 
 // modelChip is the model Automan works with: its provider's logo and its
-// name, which opens the menu of the models to choose from, with a task's
-// limits and today's use. A conversation that goes on keeps its model:
-// locked, it opens nothing.
-func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
+// name, which opens the menu of the models to choose from, with a new
+// task's limits and today's use. In a conversation (conv) it is the
+// conversation's model, and a choice is that conversation's from its next
+// request; else it is Ask Automan's, which a choice sets.
+func (a *app) modelChip(c *mg.Context, box mg.Element, conv *harness.Status) {
 	p := pal(c)
 	cfg := a.pilotConfig()
+	if conv != nil {
+		cfg = conv.Config
+	}
 	name := a.modelName(cfg.Service, cfg.Model)
-	logo := func() {
-		if i := a.prov.find(cfg.Service); i >= 0 {
-			provIcon(c, a.prov.list[i], iconBody, 4, 9)
-		}
-	}
-	if locked {
-		a.ask.model = false
-		mg.Row(c.Key("model")).Height(30).Padding(0, sp2).Gap(6).AlignItems(mg.Center).MinWidth(0).Shrink(1).
-			Label(name).Tooltip(locales.ComposerModelLocked()).TextColor(p.ink2).Children(func() {
-			logo()
-			mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
-			mg.Icon(c, icLock).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-		})
-		return
-	}
 	b := chipButton(c, "model", name, a.ask.model)
 	if b.Clicked() {
 		a.ask.model, a.ask.mq = a.ask.closeMenus(a.ask.model), ""
 	}
 	b.Children(func() {
-		logo()
+		if i := a.prov.find(cfg.Service); i >= 0 {
+			provIcon(c, a.prov.list[i], iconBody, 4, 9)
+		}
 		mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
 		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
 	})
 	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
 		overButton(c, panel, b, box, modelMenuW)
 		menuSearch(c, "models-q", &a.ask.mq, locales.ProvidersSearchModels())
-		r := a.pilotRef()
 		mg.Scroll(c).MaxHeight(330).Children(func() {
 			n := 0
 			for _, g := range modelsMatching(a.pickable(), a.ask.mq) {
@@ -447,9 +437,13 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
 				})
 				for _, m := range g.Models {
 					n++
-					if modelRow(c, g, m, g.ID == r.Provider && m.ID == r.Model).Clicked() {
+					if modelRow(c, g, m, g.ID == cfg.Service && m.ID == cfg.Model).Clicked() {
 						a.ask.model = false
-						a.pickModel(g, m)
+						if conv != nil {
+							a.switchModel(conv.ID, g, m)
+						} else {
+							a.pickModel(g, m)
+						}
 					}
 				}
 			}
@@ -457,18 +451,39 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, locked bool) {
 				mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
 			}
 		})
+		today, used := a.usageToday()
+		if conv != nil && !used {
+			return
+		}
 		menuFoot(c, func() {
-			limits := []string{locales.AskSteps(cfg.MaxSteps), locales.AskMinutes(int(cfg.MaxTime / time.Minute)), limitText(cfg)}
-			if menuFootRow(c, locales.AskTaskLimit(strings.Join(limits, " · ")), locales.SettingsChange()) {
-				a.ask.model = false
-				a.openAskSettings()
+			if conv == nil {
+				limits := []string{locales.AskSteps(cfg.MaxSteps), locales.AskMinutes(int(cfg.MaxTime / time.Minute)), limitText(cfg)}
+				if menuFootRow(c, locales.AskTaskLimit(strings.Join(limits, " · ")), locales.SettingsChange()) {
+					a.ask.model = false
+					a.openAskSettings()
+				}
 			}
-			if today, ok := a.usageToday(); ok && menuFootRow(c, locales.AskToday(today), locales.SettingsAskUsage()) {
+			if used && menuFootRow(c, locales.AskToday(today), locales.SettingsAskUsage()) {
 				a.ask.model = false
 				a.openAskSettings()
 			}
 		})
 	})
+}
+
+// switchModel makes a provider's model the conversation's from its next
+// request, off the main thread: the runner asks the keychain for its key.
+// Ask Automan's model stays.
+func (a *app) switchModel(id string, g providers.Provider, m providers.Model) {
+	dr := a.draftOf(id)
+	dr.err = ""
+	model := g.LLM(m)
+	go func() {
+		err := a.opt.Pilot.SetModel(id, model)
+		if err != nil {
+			a.post(func() { dr.err = locales.ComposerErrModel(m.Label(), a.errorText(err)) })
+		}
+	}()
 }
 
 // modelRow is a model of the box's menu: its name and price a million

@@ -657,6 +657,23 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	return nil
 }
 
+func (f *fakePilot) SetModel(id string, m llm.Model) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.away[id]; ok {
+		return harness.ErrNotLoaded
+	}
+	d, s, ok := f.byID(id)
+	if !ok {
+		return harness.ErrNotFound
+	}
+	c := &s.Config
+	c.Service, c.Provider, c.Model, c.BaseURL, c.Responses, c.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
+	s.Switches = append(slices.Clone(s.Switches), harness.Switch{At: time.Now(), Service: m.Service, Model: m.Name})
+	f.status[d] = s
+	return nil
+}
+
 func (f *fakePilot) Delete(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

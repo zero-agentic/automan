@@ -173,6 +173,9 @@ type Pilot interface {
 	Withdraw(id, msgID string) error
 	Continue(id, text string, quotes []string) error
 	Delete(id string) error
+	// SetModel makes m the model of a conversation the runner holds, from
+	// its next request.
+	SetModel(id string, m llm.Model) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).
