@@ -72,31 +72,37 @@ func TestThreadCompaction(t *testing.T) {
 }
 
 // Each log step's thinking goes under the first of the task's steps that
-// began after the log step before it: a batch's first, past the person's
-// messages; none when the log lost the step before it.
+// began after its answer came: a batch's first, past the person's messages,
+// the connection and the release, also after a Continue and when the log
+// lost its oldest steps.
 func TestStepThoughts(t *testing.T) {
 	t0 := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	at := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
 	steps := []gateway.StepView{
-		{Index: 0, Tool: "phone_launch", At: at(10)},
-		{Index: 1, Tool: gateway.PersonStep, At: at(150)},
-		{Index: 2, Tool: "tap", At: at(200)},
-		{Index: 3, Tool: "type", At: at(250)},
-		{Index: 4, Tool: "phone_observe", At: at(400)},
+		{Index: 0, Tool: "phone_connect", At: at(0)},
+		{Index: 1, Tool: "phone_launch", At: at(110)},
+		{Index: 2, Tool: gateway.PersonStep, At: at(150)},
+		{Index: 3, Tool: "phone_tap", At: at(200)},
+		{Index: 4, Tool: "phone_type", At: at(250)},
+		{Index: 5, Tool: "phone_observe", At: at(400)},
+		{Index: 6, Tool: "phone_release", At: at(500)},
+		{Index: 7, Tool: "phone_connect", At: at(600)},
+		{Index: 8, Tool: "phone_tap", At: at(700)},
 	}
 	log := []operator.Step{
-		{Tool: "phone_launch", At: at(100), Thinking: "Open it."},
+		{Tool: "phone_launch", Answered: at(100), At: at(120), Thinking: "Open it."},
 		{Tool: gateway.PersonStep, At: at(160), Note: "hurry"},
-		{Tool: "phone_batch", At: at(300), Thinking: "Sign in."},
-		{Tool: "phone_observe", At: at(450)},
+		{Tool: "phone_batch", Answered: at(180), At: at(300), Thinking: "Sign in."},
+		{Tool: "phone_observe", Answered: at(350), At: at(450)},
+		{Tool: "phone_tap", Answered: at(650), At: at(720), Thinking: "Again."},
 	}
 	conv := &operator.Status{Log: log, LogFirst: 1}
-	want := map[int]string{0: "Open it.", 2: "Sign in."}
+	want := map[int]string{1: "Open it.", 3: "Sign in.", 8: "Again."}
 	if got := stepThoughts(conv, steps); !maps.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}
-	conv.LogFirst = 5
-	if got := stepThoughts(conv, steps); !maps.Equal(got, map[int]string{2: "Sign in."}) {
+	conv.Log, conv.LogFirst = log[2:], 3
+	if got := stepThoughts(conv, steps); !maps.Equal(got, map[int]string{3: "Sign in.", 8: "Again."}) {
 		t.Errorf("a trimmed log: %v", got)
 	}
 }

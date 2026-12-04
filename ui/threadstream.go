@@ -2,7 +2,6 @@ package ui
 
 import (
 	"strings"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -158,27 +157,23 @@ func thinkingFold(c *mg.Context, kc *mg.Context, thinking string, open map[strin
 
 // stepThoughts are the thinking of a conversation's log by the gateway
 // step it goes under: each log step's under the first of the task's steps
-// that began after the log step before it ended and by the time it ended.
-// When the log lost its oldest steps, its first step's thinking has no
-// step it can be told to go under.
+// that began after its answer came and by the time it ended.
 func stepThoughts(conv *operator.Status, steps []gateway.StepView) map[int]string {
 	if conv == nil {
 		return nil
 	}
 	out := map[int]string{}
-	var prev time.Time
 	j := 0
 	for _, x := range conv.Log {
 		if x.Tool == gateway.PersonStep {
 			continue
 		}
-		for j < len(steps) && (steps[j].Tool == gateway.PersonStep || !prev.IsZero() && !steps[j].At.After(prev)) {
+		for j < len(steps) && (steps[j].Tool == gateway.PersonStep || steps[j].At.Before(x.Answered)) {
 			j++
 		}
-		if x.Thinking != "" && j < len(steps) && !steps[j].At.After(x.At) && (!prev.IsZero() || conv.LogFirst <= 1) {
+		if x.Thinking != "" && j < len(steps) && !steps[j].At.After(x.At) {
 			out[steps[j].Index] = x.Thinking
 		}
-		prev = x.At
 	}
 	return out
 }
