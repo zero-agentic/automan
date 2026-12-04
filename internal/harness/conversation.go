@@ -159,7 +159,8 @@ func (r *Runner) Open(id string) {
 		}
 		r.mu.Lock()
 		delete(r.opening, id)
-		if err == nil && r.runs[id] == nil && !r.closed {
+		// Not one Delete took away meanwhile.
+		if _, there := r.index.get(id); err == nil && there && r.runs[id] == nil && !r.closed {
 			r.holdLocked(ru)
 		}
 		r.mu.Unlock()
