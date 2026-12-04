@@ -186,4 +186,6 @@ A2 size (mechanical, as chat-thread A4); A5 key-order churn hiding a real change
 7. Changing model or reasoning while a task runs: allow both, from the next request (recommended), or lock while running.
 8. Cost of a conversation mixing priced and unpriced models: "US$0.12 + 34K tokens" (recommended), or tokens only.
 
+Superseded by `compaction-streaming-thinking-plan.md` §7 (owner, 2026-12-04): decision 1 (the menu adds xhigh and max where the model has them; Anthropic's off is per-model data), decision 3 (refuse only when the summary input cannot fit; otherwise compact), decision 4 (streaming is in scope) and decision 5 (thinking streamed and kept folded per step). Overflow is compacted and retried once before it ends the stretch.
+
 Lead's decisions: Raw removed in favour of blocks with signatures and Opaque; `iter.Seq` events; Replace removed; cost stored per turn; no SDK; overflow stays End Error (no new End value for the phone apps).
