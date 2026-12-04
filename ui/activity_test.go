@@ -16,7 +16,8 @@ import (
 // TestDeleteTask deletes one task from its ⋯ menu in Activity: an alert
 // asks first, Cancel deletes nothing, Delete deletes it through the
 // gateway, and Activity shows the task after it. Delete is disabled while
-// the task runs and for a gateway that cannot delete one.
+// the task or its conversation runs and for a gateway that cannot delete
+// one.
 func TestDeleteTask(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	fp := newFakePilot(t)
@@ -100,6 +101,10 @@ func TestDeleteTask(t *testing.T) {
 	}
 	tryDelete("a running task")
 	ta.tasks = tasks
+	// Continued: its conversation runs before the gateway runs it again.
+	fp.status["pixel-9"] = harness.Status{ID: "c-next", Device: "pixel-9", TaskID: next, Started: time.Now()}
+	tryDelete("a task whose conversation runs")
+	delete(fp.status, "pixel-9")
 	ta.app.api = struct{ gateway.API }{ta.api}
 	tryDelete("a gateway that cannot delete")
 }

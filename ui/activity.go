@@ -153,12 +153,17 @@ func (a *app) activityPage(c *mg.Context) {
 	}
 }
 
-// taskRunning reports whether a task still runs, which Delete waits for.
+// taskRunning reports whether a task still runs, or its conversation
+// does, which Delete waits for.
 func (a *app) taskRunning(id string) bool {
 	for _, x := range a.tasks {
 		if x.ID == id && x.Ended.IsZero() {
 			return true
 		}
+	}
+	if conv := a.convOf(id); conv != "" {
+		s, ok := a.opt.Pilot.Conversation(conv)
+		return ok && s.Running()
 	}
 	return false
 }
