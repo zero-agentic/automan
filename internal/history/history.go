@@ -537,6 +537,7 @@ type Query struct {
 	Search string    // in titles, agents, device names and step text
 	Before time.Time // tasks that started before; zero = now
 	Limit  int       // default 50
+	Device string    // one phone's tasks; empty = every phone's
 }
 
 // Tasks returns tasks, newest first.
@@ -552,6 +553,10 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 	}
 	where := "started_at < ?"
 	args := []any{before}
+	if q.Device != "" {
+		where += " AND device_id = ?"
+		args = append(args, q.Device)
+	}
 	if q.Search != "" {
 		like := "%" + escapeLike(q.Search) + "%"
 		where += ` AND (title LIKE ? ESCAPE '\' OR agent LIKE ? ESCAPE '\' OR device_name LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\'

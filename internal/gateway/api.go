@@ -300,4 +300,5 @@ type HistoryQuery struct {
 	Search string
 	Before time.Time // zero = now
 	Limit  int
+	Device string // one phone's tasks; empty = every phone's
 }

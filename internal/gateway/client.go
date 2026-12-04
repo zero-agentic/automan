@@ -310,26 +310,63 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 		return g.memoryHistory(q), nil
 	}
 	g.rec.flush()
-	tasks, err := g.store.Tasks(ctx, history.Query{Search: q.Search, Before: q.Before, Limit: q.Limit})
+	tasks, err := g.store.Tasks(ctx, history.Query{Search: q.Search, Before: q.Before, Limit: q.Limit, Device: q.Device})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]TaskView, 0, len(tasks))
 	for _, t := range tasks {
-		steps, err := g.store.Steps(ctx, t.ID)
+		v, err := g.storedView(ctx, t)
 		if err != nil {
 			return nil, err
-		}
-		v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
-			State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
-		for _, st := range steps {
-			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
-				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
-				Quotes: quotesOf(st.Tool, st.Args)})
 		}
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// Task returns one task with its steps: a running one with those it holds
+// (the last maxTaskSteps), one that ended with all of them from the history.
+// false when the gateway has no such task.
+func (g *Gateway) Task(ctx context.Context, id string) (TaskView, bool, error) {
+	g.mu.Lock()
+	for _, d := range g.devices {
+		if d.lease != nil && d.lease.task.id == id {
+			defer g.mu.Unlock()
+			return g.taskViewLocked(d.lease.task), true, nil
+		}
+	}
+	if g.store == nil {
+		defer g.mu.Unlock()
+		if i := slices.IndexFunc(g.ended, func(t *task) bool { return t.id == id }); i >= 0 {
+			return g.taskViewLocked(g.ended[i]), true, nil
+		}
+		return TaskView{}, false, nil
+	}
+	g.mu.Unlock()
+	g.rec.flush()
+	t, ok, err := g.store.Task(ctx, id)
+	if err != nil || !ok {
+		return TaskView{}, false, err
+	}
+	v, err := g.storedView(ctx, t)
+	return v, err == nil, err
+}
+
+// storedView is a task of the history with all of its steps.
+func (g *Gateway) storedView(ctx context.Context, t history.Task) (TaskView, error) {
+	steps, err := g.store.Steps(ctx, t.ID)
+	if err != nil {
+		return TaskView{}, err
+	}
+	v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
+		State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
+	for _, st := range steps {
+		v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
+			At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
+			Quotes: quotesOf(st.Tool, st.Args)})
+	}
+	return v, nil
 }
 
 func (g *Gateway) memoryHistory(q HistoryQuery) []TaskView {
@@ -351,6 +388,9 @@ func (g *Gateway) memoryHistory(q HistoryQuery) []TaskView {
 	for i := len(all) - 1; i >= 0 && len(out) < limit; i-- {
 		t := all[i]
 		if !q.Before.IsZero() && !t.started.Before(q.Before) {
+			continue
+		}
+		if q.Device != "" && t.deviceID != q.Device {
 			continue
 		}
 		if search != "" && !strings.Contains(strings.ToLower(t.title+" "+t.agent+" "+t.deviceName), search) {
