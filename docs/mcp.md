@@ -638,7 +638,7 @@ The model gets your message marked as the agent's, apart from the person's, and 
 
 The person can write to the task and continue it in Automan too, as their own. Either way it stays your task: it carries on as your session, with your scope and their rules, never as Automan's. Your task's steps show their messages as `the person's message in Automan: “…”`; when they quoted part of Automan's reply, as `the person's message in Automan, quoting Automan's reply: “…”`, or `the person's message in Automan: a quote of Automan's reply, with no words of their own` when they sent the quote alone. The steps never hold what they quoted.
 
-Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Automan can no longer carry on (it ended before it reached the phone or the model), and while Ask Automan is off; `not_found` for one Automan no longer keeps (a day after it ended, or after Automan restarted); `device_busy` while Automan's agent works on another task on that phone, yours or not; `invalid_argument` for an empty message.
+Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Automan can no longer carry on (it ended before it reached the phone or the model), and while Ask Automan is off; `not_found` for one Automan no longer keeps (a day after it ended, or after Automan restarted); `device_busy` while Automan's agent works on another task on that phone, yours or not; `scope_denied` while a stretch the person continued runs and they have not allowed your agent to use their phones, or no longer do; `invalid_argument` for an empty message.
 
 ### phone_task_cancel
 

@@ -326,3 +326,23 @@ What the build did differently from this plan, and why.
 - With no box (no model chosen for Automan, Automan off), the dock keeps a gap above the window's edge.
 - The schedules sheet's rows look like the history sheet's, and a schedule that runs says "Automan is working".
 - `TestThreadScreenshots` (`ask_shots_test.go`) draws the panel's states in each language and theme as `thread-<state>-<theme>-<lang>.png`, the dialogs as the whole window; the approval, handoff, unlock and setup cards the mockup marks unchanged are drawn once each in the dock (approval, deny-note, question, unblock, newagent, handoff, unlock), not in each of their variants. `TestChineseScreenshots` draws the whole window with the panel as before. `TestPanelScreenshots` keeps the floating panel's.
+
+### Review fixes
+
+After the independent review of the branch. Findings 1 (an earlier build's `recordings` table) and 5 (v1 transcripts left on disk) stay as decided: no migration, no cleanup.
+
+- Recordings: `RecordingView.Stretch` is when the stretch began (the file may start later); a recording marks only the steps from its stretch's start to the next one's, read from the history, with the live steps not stored yet. The test sleeps 2 ms between stretches: the history keeps times in milliseconds.
+- A message is refused (`ErrNotRunning`) once the stretch's transcript closes, rather than written atomically with the end; Edit and Withdraw are refused then too. The end does not wait for a message sent in between.
+- `Continue` claims the conversation under the Runner's lock (`run.claimed`, `busy()`) and opens the transcript and writes the `stretch` entry outside it; a Stop while it claims cancels the new stretch, and `Close` waits for it. No test: the change is in where the lock is held.
+- `SteerFor` into the person's stretch asks the gateway whether the agent is approved now (`AgentApproved`) and refuses with `ErrAgentNotApproved`, which `phone_task_steer` answers as `scope_denied`. No test: the gateway has no way yet to take an approval back.
+- Message ids: `agent.Snapshot.Seq` carries the counter, so a withdrawn id is never given again; requests stay as they were.
+- The phone cores (no transcripts folder) hold only each phone's latest ended conversation, which is all `Latest` shows.
+- A conversation that ended before it reached the phone (no key) gets a transcript at its end, with no task and `Created` its start; `Created` is the conversation's start in every transcript. The sweep keeps a transcript with no task until `noTaskAfter`, ended or not. `Runner.Unreached` lists them, and the phone's conversations sheet merges them with History's tasks, newest first. This replaces Stream B's "not listed once another started".
+- `Status.Screen` says the conversation asks about the screen; `panelState.screen` is gone, and the chip shows after a restart too.
+- `Runner.Open` records why it failed (`OpenFailed`); an id the index lacks is `ErrNotFound` at once, and a delete during the open is one too. `Runner.Peek` is the held status, else the index's (`briefStatus`), without reading the transcript.
+- The window wires `Pilot.Notify` (`Options.BindRedraw`) and no longer polls while a conversation opens; the thread's one-second tick runs only while a run is live, for its time. This replaces Stream B's polling.
+- The thread: a conversation is as new as its last run (`lastRun`: `Resumed`, else `Started`) for `chooseThread`, not its end, so a thread the person left while it ran does not come back when it ends. The dock counts the last run's steps and time. All phones reads each phone's thread with `glanceThread` (Peek and the gateway's live tasks), opening nothing. A failed open or task read shows Try again, and is not tried again by itself. A Continue refused with `ErrNotLoaded` opens the conversation and goes on once it is held (`draft.again`).
+- A busy phone keeps an ended conversation's draft and its Continue words, with why it cannot go on.
+- Activity's Delete is off while the task's conversation runs, as between Continue and the gateway's connect.
+- Activity: one Watch recording for a task with one recording; a continued task's Watch recording opens a menu with one "Recording n · when" for each stretch, in order.
+- `BenchmarkIndex` (1000 transcripts of 40 messages, `transcript.List` into the index, Apple M4): about 25 ms and 78 MB allocated per pass, most of it the 64 KB header reader of `transcript.Peek` for each file.
