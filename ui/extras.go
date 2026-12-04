@@ -118,7 +118,7 @@ type (
 		AgentStream(ctx context.Context, deviceID string, opt driver.StreamOptions) (driver.Stream, error)
 	}
 	recordingFinder interface {
-		Recording(ctx context.Context, taskID string) (gateway.RecordingView, error)
+		Recordings(ctx context.Context, taskID string) ([]gateway.RecordingView, error)
 	}
 	recordingSetter interface {
 		SetRecording(on bool)

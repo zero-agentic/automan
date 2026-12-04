@@ -40,8 +40,9 @@ type recEntry struct {
 	at      time.Time // when the gateway answered
 }
 
-// recordingOf returns a task's recording, looking it up in the background
-// the first time; nil while it loads or when the task has none. A task
+// recordingOf returns a task's recording, its last stretch's, looking it up
+// in the background the first time; nil while it loads or when the task has
+// none. A task
 // without one is asked again after a while: the gateway may still be
 // writing the file of a task that just ended.
 func (a *app) recordingOf(taskID string) *gateway.RecordingView {
@@ -60,7 +61,11 @@ func (a *app) recordingOf(taskID string) *gateway.RecordingView {
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 		defer cancel()
-		rec, err := rf.Recording(ctx, taskID)
+		var rec gateway.RecordingView
+		recs, err := rf.Recordings(ctx, taskID)
+		if err == nil {
+			rec = recs[len(recs)-1]
+		}
 		a.post(func() {
 			e.loading, e.rec, e.err, e.at = false, rec, err, time.Now()
 		})

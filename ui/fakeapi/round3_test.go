@@ -128,10 +128,11 @@ func TestBackgroundAndAgentStream(t *testing.T) {
 func TestRecordings(t *testing.T) {
 	a := New(Options{Scenario: OnePhone, Speed: 50})
 	ctx := context.Background()
-	rec, err := a.Recording(ctx, "h-lunch")
-	if err != nil {
-		t.Fatal(err)
+	recs, err := a.Recordings(ctx, "h-lunch")
+	if err != nil || len(recs) != 1 {
+		t.Fatal(recs, err)
 	}
+	rec := recs[0]
 	if rec.Length != 108*time.Second || len(rec.Marks) != 7 || rec.Marks[4].Text != "You allowed: pay $12.80" {
 		t.Errorf("recording %+v", rec)
 	}
@@ -140,7 +141,7 @@ func TestRecordings(t *testing.T) {
 			t.Errorf("mark %d at %v", i, rec.Marks[i].At)
 		}
 	}
-	if _, err := a.Recording(ctx, "h-gate"); !errors.Is(err, driver.ErrNotFound) {
+	if _, err := a.Recordings(ctx, "h-gate"); !errors.Is(err, driver.ErrNotFound) {
 		t.Errorf("the boarding pass task has a recording: %v", err)
 	}
 	// A task that ends while recording is off has none.
@@ -151,7 +152,7 @@ func TestRecordings(t *testing.T) {
 	for _, t := range b.Tasks() {
 		id = t.ID
 	}
-	if _, err := b.Recording(ctx, id); !errors.Is(err, driver.ErrNotFound) {
+	if _, err := b.Recordings(ctx, id); !errors.Is(err, driver.ErrNotFound) {
 		t.Errorf("a task finished without recording has one: %v", err)
 	}
 }
