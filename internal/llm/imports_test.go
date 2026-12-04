@@ -24,7 +24,7 @@ func TestImports(t *testing.T) {
 		for _, imports := range [][]string{pkg.Imports, pkg.TestImports, pkg.XTestImports} {
 			for _, path := range imports {
 				p, ours := strings.CutPrefix(path, mod)
-				if !ours || p == "internal/golden" {
+				if !ours || p == "harness/golden" {
 					continue
 				}
 				found := false

@@ -21,7 +21,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/internal/frontmatter"
+	"github.com/zero-agentic/automan/harness/frontmatter"
 )
 
 // A skill is a folder the person keeps in skills/ of the data folder, in the

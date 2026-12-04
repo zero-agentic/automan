@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/golden"
+	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 

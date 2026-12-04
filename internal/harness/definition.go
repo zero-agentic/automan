@@ -17,7 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/zero-agentic/automan/internal/frontmatter"
+	"github.com/zero-agentic/automan/harness/frontmatter"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 )

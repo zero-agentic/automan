@@ -17,7 +17,7 @@ func TestImports(t *testing.T) {
 		"internal/agent":         true,
 		"internal/transcript":    true,
 		"internal/dataset":       true,
-		"internal/frontmatter":   true,
+		"harness/frontmatter":    true,
 		"internal/llm":           true,
 		"internal/llm/api":       true,
 		"internal/llm/providers": true,

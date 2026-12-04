@@ -15,7 +15,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/zero-agentic/automan/internal/frontmatter"
+	"github.com/zero-agentic/automan/harness/frontmatter"
 )
 
 //go:embed *.md
