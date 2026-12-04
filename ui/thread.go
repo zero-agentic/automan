@@ -15,7 +15,8 @@ import (
 // The right panel shows a conversation as a thread of items: what the
 // person and agents said, a line for each run of the model with its steps,
 // Automan's replies, the notes it suggests, the person's answers to what
-// it asked, the models the person switched to, and the days between. buildThread makes the items from the
+// it asked, the models the person switched to, where the earlier steps
+// were summarized, and the days between. buildThread makes the items from the
 // conversation and its gateway task; the view draws items, never the raw
 // state.
 
@@ -23,15 +24,16 @@ import (
 type itemKind uint8
 
 const (
-	itemDay     itemKind = iota // a separator with the day and time
-	itemPerson                  // the person's words, or the task an agent handed over
-	itemAgent                   // an agent's message in the conversation
-	itemRun                     // a stretch's run of the model, with its steps
-	itemReply                   // how a stretch ended, in the model's words
-	itemMemory                  // the notes the conversation suggests keeping
-	itemReceipt                 // the person's answer to a need of the task
-	itemPending                 // a message the model has not read
-	itemModel                   // the model the person switched to
+	itemDay        itemKind = iota // a separator with the day and time
+	itemPerson                     // the person's words, or the task an agent handed over
+	itemAgent                      // an agent's message in the conversation
+	itemRun                        // a stretch's run of the model, with its steps
+	itemReply                      // how a stretch ended, in the model's words
+	itemMemory                     // the notes the conversation suggests keeping
+	itemReceipt                    // the person's answer to a need of the task
+	itemPending                    // a message the model has not read
+	itemModel                      // the model the person switched to
+	itemCompaction                 // where the earlier steps were summarized
 )
 
 // item is one thing in the thread. ID stays the same while the item does,
@@ -51,9 +53,10 @@ type item struct {
 	Steps []gateway.StepView
 	Live  bool
 	// Opening marks the words the conversation started with.
-	Opening bool
-	Receipt *receipt
-	Switch  *runtime.Switch
+	Opening    bool
+	Receipt    *receipt
+	Switch     *runtime.Switch
+	Compaction *runtime.Compaction
 }
 
 // receipt is the person's answer to a need, which the thread of its task
@@ -171,6 +174,10 @@ func buildThread(in threadInput) []item {
 		for i, sw := range in.Conv.Switches {
 			k, sec := placeAt(stretches, sw.At, live)
 			add(item{ID: fmt.Sprintf("model:%d", i), Kind: itemModel, At: sw.At, Switch: &sw}, k, sec)
+		}
+		for i, x := range in.Conv.Compactions {
+			k, sec := placeAt(stretches, x.At, live)
+			add(item{ID: fmt.Sprintf("compact:%d", i), Kind: itemCompaction, At: x.At, Compaction: &x}, k, sec)
 		}
 	}
 	if in.Conv != nil && len(in.Conv.Suggested) > 0 {

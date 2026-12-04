@@ -98,6 +98,8 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 		a.receiptItem(c, d, *it.Receipt)
 	case itemModel:
 		a.modelSwitched(c, *it.Switch)
+	case itemCompaction:
+		compactionItem(c, *th.conv, *it.Compaction)
 	}
 }
 
@@ -456,6 +458,9 @@ func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
 					tx.TextColor(p.amber).FontWeight(fwSemibold)
 				}
 			}
+		}
+		if th.conv != nil && th.conv.CompactFailed != "" && it.N == max(0, len(th.conv.Stretches)-1) {
+			compactFailed(c)
 		}
 		if open {
 			a.runBody(c, d, th, it, run, agent, key)

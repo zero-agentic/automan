@@ -15805,5 +15805,55 @@
   "threadThinkingNow": "Thinking…",
   "@threadThinkingNow": {
     "description": "The line under a running task's folded line while the model thinks and has written nothing yet."
+  },
+  "threadCompacting": "Summarizing earlier steps…",
+  "@threadCompacting": {
+    "description": "In a running task's thread, while Automan has the model summarize the task's earlier steps so that the conversation fits the model."
+  },
+  "threadCompacted": "Earlier steps summarized",
+  "@threadCompacted": {
+    "description": "A line in a task's thread where the model summarized the task's earlier steps so that the conversation fits the model."
+  },
+  "threadCompactedFrom": "from {tokens} tokens",
+  "@threadCompactedFrom": {
+    "description": "After threadCompacted: how long the conversation was before the summary, as a short count such as 182K.",
+    "placeholders": {
+      "tokens": {
+        "type": "String",
+        "example": "182K"
+      }
+    }
+  },
+  "threadCompactFailed": "Couldn't summarize the earlier steps",
+  "@threadCompactFailed": {
+    "description": "Under a task's run in its thread, when the model failed to summarize the task's earlier steps and the task went on without the summary."
+  },
+  "composerContextAbout": "Context about {percent}%: about {used} of {window} tokens",
+  "@composerContextAbout": {
+    "description": "The tooltip of the ring in the box under a conversation right after the model summarized its earlier steps, when the numbers are Automan's estimate until the next answer.",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "12"
+      },
+      "used": {
+        "type": "int",
+        "example": "123456"
+      },
+      "window": {
+        "type": "int",
+        "example": "1000000"
+      }
+    }
+  },
+  "composerContextTokensAbout": "Context: about {used} tokens",
+  "@composerContextTokensAbout": {
+    "description": "The tooltip of the count in the box under a conversation when the model's window is not known and the count is Automan's estimate.",
+    "placeholders": {
+      "used": {
+        "type": "int",
+        "example": "123456"
+      }
+    }
   }
 }

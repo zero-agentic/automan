@@ -43046,3 +43046,105 @@ func ThreadThinkingNow() string { return In(i18n.Locale()).ThreadThinkingNow() }
 func (msgs Messages) ThreadThinkingNow() string {
 	return Catalog.Format(msgs.locale, "threadThinkingNow", nil)
 }
+
+// ThreadCompacting says "Summarizing earlier steps…"
+// in the language the app shows.
+//
+// In a running task's thread, while Automan has the model summarize the
+// task's earlier steps so that the conversation fits the model.
+func ThreadCompacting() string { return In(i18n.Locale()).ThreadCompacting() }
+
+// ThreadCompacting says "Summarizing earlier steps…"
+// in the language of msgs.
+//
+// In a running task's thread, while Automan has the model summarize the
+// task's earlier steps so that the conversation fits the model.
+func (msgs Messages) ThreadCompacting() string {
+	return Catalog.Format(msgs.locale, "threadCompacting", nil)
+}
+
+// ThreadCompacted says "Earlier steps summarized"
+// in the language the app shows.
+//
+// A line in a task's thread where the model summarized the task's earlier
+// steps so that the conversation fits the model.
+func ThreadCompacted() string { return In(i18n.Locale()).ThreadCompacted() }
+
+// ThreadCompacted says "Earlier steps summarized"
+// in the language of msgs.
+//
+// A line in a task's thread where the model summarized the task's earlier
+// steps so that the conversation fits the model.
+func (msgs Messages) ThreadCompacted() string {
+	return Catalog.Format(msgs.locale, "threadCompacted", nil)
+}
+
+// ThreadCompactedFrom says "from {tokens} tokens"
+// in the language the app shows.
+//
+// After threadCompacted: how long the conversation was before the summary,
+// as a short count such as 182K.
+func ThreadCompactedFrom(tokens string) string { return In(i18n.Locale()).ThreadCompactedFrom(tokens) }
+
+// ThreadCompactedFrom says "from {tokens} tokens"
+// in the language of msgs.
+//
+// After threadCompacted: how long the conversation was before the summary,
+// as a short count such as 182K.
+func (msgs Messages) ThreadCompactedFrom(tokens string) string {
+	return Catalog.Format(msgs.locale, "threadCompactedFrom", map[string]any{"tokens": tokens})
+}
+
+// ThreadCompactFailed says "Couldn't summarize the earlier steps"
+// in the language the app shows.
+//
+// Under a task's run in its thread, when the model failed to summarize the
+// task's earlier steps and the task went on without the summary.
+func ThreadCompactFailed() string { return In(i18n.Locale()).ThreadCompactFailed() }
+
+// ThreadCompactFailed says "Couldn't summarize the earlier steps"
+// in the language of msgs.
+//
+// Under a task's run in its thread, when the model failed to summarize the
+// task's earlier steps and the task went on without the summary.
+func (msgs Messages) ThreadCompactFailed() string {
+	return Catalog.Format(msgs.locale, "threadCompactFailed", nil)
+}
+
+// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
+// in the language the app shows.
+//
+// The tooltip of the ring in the box under a conversation right after the
+// model summarized its earlier steps, when the numbers are Automan's
+// estimate until the next answer.
+func ComposerContextAbout(percent int, used int, window int) string {
+	return In(i18n.Locale()).ComposerContextAbout(percent, used, window)
+}
+
+// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
+// in the language of msgs.
+//
+// The tooltip of the ring in the box under a conversation right after the
+// model summarized its earlier steps, when the numbers are Automan's
+// estimate until the next answer.
+func (msgs Messages) ComposerContextAbout(percent int, used int, window int) string {
+	return Catalog.Format(msgs.locale, "composerContextAbout", map[string]any{"percent": percent, "used": used, "window": window})
+}
+
+// ComposerContextTokensAbout says "Context: about {used} tokens"
+// in the language the app shows.
+//
+// The tooltip of the count in the box under a conversation when the model's
+// window is not known and the count is Automan's estimate.
+func ComposerContextTokensAbout(used int) string {
+	return In(i18n.Locale()).ComposerContextTokensAbout(used)
+}
+
+// ComposerContextTokensAbout says "Context: about {used} tokens"
+// in the language of msgs.
+//
+// The tooltip of the count in the box under a conversation when the model's
+// window is not known and the count is Automan's estimate.
+func (msgs Messages) ComposerContextTokensAbout(used int) string {
+	return Catalog.Format(msgs.locale, "composerContextTokensAbout", map[string]any{"used": used})
+}

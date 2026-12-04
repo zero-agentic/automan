@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -30,22 +31,28 @@ func streamed(m ai.AssistantMessage) (thinking, text string) {
 }
 
 // liveAnswer is what a conversation's model does now, beyond its steps:
-// its answer's thinking and words as they come.
-func (a *app) liveAnswer(conv *operator.Status) (thinking, text string) {
+// the summary of the earlier steps it writes, or its answer's thinking and
+// words as they come.
+func (a *app) liveAnswer(conv *operator.Status) (compacting bool, thinking, text string) {
 	if conv == nil || !conv.Running() {
-		return "", ""
+		return false, "", ""
+	}
+	if conv.Compacting != nil {
+		return true, "", ""
 	}
 	if m, ok := a.opt.Pilot.Streaming(conv.ID); ok {
-		return streamed(m)
+		thinking, text = streamed(m)
 	}
-	return "", ""
+	return false, thinking, text
 }
 
 // liveLine is the folded live run's line of what the model does now; ok
 // is false when it does nothing the steps do not show.
 func (a *app) liveLine(conv *operator.Status) (line string, ok bool) {
-	thinking, text := a.liveAnswer(conv)
+	compacting, thinking, text := a.liveAnswer(conv)
 	switch {
+	case compacting:
+		return locales.ThreadCompacting(), true
 	case text != "":
 		lines := strings.Split(text, "\n")
 		return strings.TrimSpace(lines[len(lines)-1]), true
@@ -55,12 +62,20 @@ func (a *app) liveLine(conv *operator.Status) (line string, ok bool) {
 	return "", false
 }
 
-// liveSteps follow a live run's steps: the answer that streams in, its
-// thinking folded (open on a click) above its words.
+// liveSteps follow a live run's steps: the summary being written, or the
+// answer that streams in, its thinking folded (open on a click) above its
+// words.
 func (a *app) liveSteps(c *mg.Context, conv *operator.Status, key string, open map[string]bool) {
 	p := pal(c)
-	thinking, text := a.liveAnswer(conv)
+	compacting, thinking, text := a.liveAnswer(conv)
 	mark := func(fn func()) { mg.Box(c).Size(14, 18).Shrink(0).Center().Children(fn) }
+	if compacting {
+		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Role(mg.RoleStatus).Children(func() {
+			mark(func() { spinner(c).Size(12, 12) })
+			mg.Text(c, locales.ThreadCompacting()).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink)
+		})
+		return
+	}
 	if thinking != "" {
 		k := key + "/thinking"
 		shown := open[k]
@@ -92,4 +107,35 @@ func (a *app) liveSteps(c *mg.Context, conv *operator.Status, key string, open m
 			mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink).Grow(1).MinWidth(0).Selectable()
 		})
 	}
+}
+
+// compactionItem is the line where the model summarized the earlier steps
+// of the conversation: from how many tokens, and what the summary cost.
+func compactionItem(c *mg.Context, conv operator.Status, x runtime.Compaction) {
+	p := pal(c)
+	parts := []string{locales.ThreadCompacted()}
+	if x.TokensBefore > 0 {
+		parts = append(parts, locales.ThreadCompactedFrom(tokenCount(x.TokensBefore)))
+	}
+	switch {
+	case conv.Priced:
+		parts = append(parts, dollars(x.Cost))
+	case x.Tokens > 0:
+		parts = append(parts, locales.AskTokens(int(x.Tokens)))
+	}
+	text := strings.Join(parts, " · ")
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
+		mg.Icon(c, icLayer).FontSize(iconSmall).TextColor(p.ink3)
+		mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
+	})
+}
+
+// compactFailed is the line under a run whose summary of the earlier
+// steps failed, the task going on without it.
+func compactFailed(c *mg.Context) {
+	p := pal(c)
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(0, 0, 0, 21).Children(func() {
+		mg.Icon(c, icAlert).FontSize(iconMicro).TextColor(p.amber)
+		mg.Text(c, locales.ThreadCompactFailed()).FontSize(fsSmall).TextColor(p.ink2)
+	})
 }

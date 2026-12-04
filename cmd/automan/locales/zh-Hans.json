@@ -2640,5 +2640,11 @@
   "providersCapTokens": "token",
   "providersCapUnknown": "未知",
   "threadThinking": "思考",
-  "threadThinkingNow": "正在思考…"
+  "threadThinkingNow": "正在思考…",
+  "threadCompacting": "正在总结之前的步骤…",
+  "threadCompacted": "之前的步骤已总结",
+  "threadCompactedFrom": "原 {tokens} token",
+  "threadCompactFailed": "无法总结之前的步骤",
+  "composerContextAbout": "上下文约 {percent}%：约 {used} / {window} token",
+  "composerContextTokensAbout": "上下文：约 {used} token"
 }

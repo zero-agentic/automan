@@ -5,7 +5,9 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -42,4 +44,27 @@ func TestThreadStreaming(t *testing.T) {
 	fp.mu.Unlock()
 	ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = false
 	frameUntil(t, ta, tt, locales.ThreadThinkingNow())
+}
+
+// A summary of the earlier steps shows on the live run while it is
+// written, then as a line of the thread; one that failed says so in the
+// person's language, not the runner's words.
+func TestThreadCompaction(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	now := time.Now()
+	run := operator.Status{ID: "c-run", Device: id, Task: "Book a table", Started: now.Add(-time.Minute), Steps: 2, TaskID: "t-run", Version: 1,
+		Priced: true, Compacting: &runtime.Compacting{Reason: agent.CompactThreshold, Started: now}}
+	showConv(ta, fp, run, convSteps(shotPanelWords["en"], run.Started, "", ""))
+	frameUntil(t, ta, tt, locales.ThreadCompacting())
+
+	run.Compacting, run.Version = nil, 2
+	run.Compactions = []runtime.Compaction{{At: now, Reason: agent.CompactThreshold, TokensBefore: 182_000, Cost: 0.02}}
+	run.CompactFailed = "summary: the model answered nothing"
+	showConv(ta, fp, run, convSteps(shotPanelWords["en"], run.Started, "", ""))
+	frameUntil(t, ta, tt, locales.ThreadCompacted()+" · "+locales.ThreadCompactedFrom("182K")+" · US$0.02")
+	frameUntil(t, ta, tt, locales.ThreadCompactFailed())
+	if hasText(tt, locales.ThreadCompacting()) || hasText(tt, run.CompactFailed) {
+		t.Errorf("%q", tt.Texts())
+	}
 }

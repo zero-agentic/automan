@@ -2640,5 +2640,11 @@
   "providersCapTokens": "トークン",
   "providersCapUnknown": "不明",
   "threadThinking": "思考",
-  "threadThinkingNow": "考えています…"
+  "threadThinkingNow": "考えています…",
+  "threadCompacting": "これまでのステップを要約しています…",
+  "threadCompacted": "これまでのステップを要約しました",
+  "threadCompactedFrom": "元は {tokens} トークン",
+  "threadCompactFailed": "これまでのステップを要約できませんでした",
+  "composerContextAbout": "コンテキスト約 {percent}%：約 {used} / {window} トークン",
+  "composerContextTokensAbout": "コンテキスト：約 {used} トークン"
 }

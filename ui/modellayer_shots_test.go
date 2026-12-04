@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -92,6 +93,26 @@ func TestModelScreenshots(t *testing.T) {
 		fp.mu.Lock()
 		fp.streaming = nil
 		fp.mu.Unlock()
+
+		// The earlier steps summarized: while it runs, open; then the line
+		// in the thread, the context about what is left; and a summary that
+		// failed.
+		ta.right.phone(id).open[key] = false
+		run.Version, run.Compacting = 2, &runtime.Compacting{Reason: agent.CompactThreshold, Started: now}
+		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
+		ps.take(ta, "summarizing", false, false)
+		ta.right.phone(id).open[key] = true
+		ps.take(ta, "summarizing-open", false, false)
+		ta.right.phone(id).open[key] = false
+		run.Version, run.Compacting = 3, nil
+		run.Compactions = []runtime.Compaction{{At: now.Add(-5 * time.Second), Reason: agent.CompactThreshold, TokensBefore: 182_400, Cost: 0.021}}
+		run.Context = runtime.Context{Tokens: 31_200, Window: 200_000, Estimated: true}
+		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
+		ps.take(ta, "summarized", false, false)
+		run.Version, run.Compactions, run.Context = 4, nil, runtime.Context{}
+		run.CompactFailed = "summary: the model answered nothing"
+		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
+		ps.take(ta, "summary-failed", false, false)
 
 		// Settings › Providers: a model's capabilities, and its prices
 		// with the cache's.

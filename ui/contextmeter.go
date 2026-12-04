@@ -11,18 +11,25 @@ import (
 const meterWarn = 80
 
 // contextMeter is how much of its model's window the conversation fills,
-// as the last answer told it: a ring, or the tokens when the window is not
-// known; the numbers in its tooltip. Nothing before an answer told it.
+// as the last answer told it, or about as much after a summary: a ring, or
+// the tokens when the window is not known; the numbers in its tooltip.
+// Nothing before an answer told it.
 func contextMeter(c *mg.Context, conv *operator.Status) {
-	if conv == nil || conv.Context.Estimated || conv.Context.Tokens <= 0 {
+	if conv == nil || conv.Context.Tokens <= 0 {
 		return
 	}
 	p := pal(c)
-	used, window := conv.Context.Tokens, conv.Context.Window
+	used, window, about := conv.Context.Tokens, conv.Context.Window, conv.Context.Estimated
 	tip, pct := locales.ComposerContextTokens(int(used)), 0
+	if about {
+		tip = locales.ComposerContextTokensAbout(int(used))
+	}
 	if window > 0 {
 		pct = int(min(100, used*100/window))
 		tip = locales.ComposerContext(pct, int(used), int(window))
+		if about {
+			tip = locales.ComposerContextAbout(pct, int(used), int(window))
+		}
 	}
 	ink := p.ink2
 	if pct >= meterWarn {

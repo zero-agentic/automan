@@ -8,8 +8,8 @@ import (
 )
 
 // The box under a conversation shows how much of its model's window the
-// last answer filled, the tokens alone when the window is not known, and
-// nothing before an answer told it.
+// last answer filled, about how much after a summary, the tokens alone
+// when the window is not known, and nothing before an answer told it.
 func TestContextMeter(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
@@ -21,7 +21,8 @@ func TestContextMeter(t *testing.T) {
 		ctx       runtime.Context
 		text, tip string
 	}{
-		{runtime.Context{Estimated: true, Window: 1_000_000}, "", ""},
+		{runtime.Context{Window: 1_000_000}, "", ""},
+		{runtime.Context{Tokens: 40_000, Window: 1_000_000, Estimated: true}, "", "Context about 4%: about 40,000 of 1,000,000 tokens"},
 		{runtime.Context{Tokens: 123_456, Window: 1_000_000}, "", "Context 12%: 123,456 of 1,000,000 tokens"},
 		{runtime.Context{Tokens: 1_200_000, Window: 1_000_000}, "", "Context 100%: 1,200,000 of 1,000,000 tokens"},
 		{runtime.Context{Tokens: 123_456}, "123K", "Context: 123,456 tokens"},
