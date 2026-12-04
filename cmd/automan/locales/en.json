@@ -15451,5 +15451,17 @@
   "composerSeeUsage": "See usage",
   "@composerSeeUsage": {
     "description": "The box's model menu: opens Usage in Settings › Agents."
+  },
+  "needsFold": "Fold",
+  "@needsFold": {
+    "description": "The card of a request under the thread: its button that folds the requests into rows."
+  },
+  "needsView": "View",
+  "@needsView": {
+    "description": "A request folded into a row under the thread: what a click on it does, bring its card to the front."
+  },
+  "needsUnlock": "Unlock",
+  "@needsUnlock": {
+    "description": "A request to unlock the phone, folded into a row under the thread: what a click on it does."
   }
 }

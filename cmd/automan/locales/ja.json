@@ -2581,5 +2581,8 @@
   "composerScreenPlaceholder": "画面について質問。空欄なら Automan が画面を説明します",
   "composerNewOnly": "このタスクは続けられません。送信すると新しい会話が始まります。",
   "composerChangeModel": "「設定 › エージェント」でモデルと上限を変更",
-  "composerSeeUsage": "使用量を見る"
+  "composerSeeUsage": "使用量を見る",
+  "needsFold": "折りたたむ",
+  "needsView": "表示",
+  "needsUnlock": "ロック解除"
 }

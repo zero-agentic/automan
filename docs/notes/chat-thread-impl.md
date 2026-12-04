@@ -316,3 +316,4 @@ What the build did differently from this plan, and why.
 - A conversation that started and ended after the person's last choice shows (`chooseThread`): it was not there to choose, and the thread would else fall back to an empty one when it ends.
 - Dismiss is gone: New conversation takes its place. Until B8 Activity keeps Continue on an interrupted task, which opens its conversation.
 - The bar's Stop is named "Stop {agent}'s task" for assistive technology, and shows Stop.
+- The fold and the request in front are the panel's, not each phone's: the dock lists the requests of every phone. The dock scrolls past 62% of the panel's height, as in the mockup; the first-connection card's tests use a taller window to have it whole.

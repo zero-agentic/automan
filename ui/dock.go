@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,20 +13,83 @@ import (
 )
 
 // dock is what waits for the person under the thread: the requests of
-// every phone, the lock card, and the bar of the task on the phone.
+// every phone, one card in front and the others in rows, else the lock
+// card; then the bar of the task on the phone.
 func (a *app) dock(c *mg.Context, d *gateway.DeviceView, th thread) {
-	mg.Column(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Children(func() {
-		mg.Scroll(c).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
-			for _, n := range a.needs {
-				a.needCard(c.Key("need-"+n.ID), n, false)
+	mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
+		a.needsStack(c)
+		if d != nil && a.isLocked(*d) && len(a.needs) == 0 {
+			a.lockCard(c, *d)
+		}
+		if d != nil {
+			a.statusBar(c, *d)
+		}
+	})
+}
+
+// needsStack is the requests that wait for the person: the front one's
+// card, the others' rows, or all in rows once folded.
+func (a *app) needsStack(c *mg.Context) {
+	if len(a.needs) == 0 {
+		a.right.needsMin = false
+		return
+	}
+	p := pal(c)
+	st := &a.right
+	front := frontNeed(a.needs, st.frontNeed)
+	title := locales.NeedsSection()
+	if len(a.needs) > 1 {
+		title += " · " + strconv.Itoa(len(a.needs))
+	}
+	mg.Column(c.Key("needs")).Gap(sp2).Label(locales.NeedsSection()).Children(func() {
+		mg.Text(c, title).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).FontFeatures("tnum")
+		if !st.needsMin {
+			a.needCard(c.Key("need-"+a.needs[front].ID), a.needs[front], false)
+		}
+		for i, n := range a.needs {
+			if i == front && !st.needsMin {
+				continue
 			}
-			if d != nil && a.isLocked(*d) && len(a.needs) == 0 {
-				a.lockCard(c, *d)
+			if needRow(c.Key("row-"+n.ID), n).Clicked() {
+				st.frontNeed, st.needsMin = n.ID, false
 			}
-			if d != nil {
-				a.statusBar(c, *d)
-			}
-		})
+		}
+	})
+}
+
+// frontNeed is the index of the request whose card shows: the one the
+// person brought to the front while it waits, else the first.
+func frontNeed(needs []gateway.NeedView, id string) int {
+	for i, n := range needs {
+		if n.ID == id {
+			return i
+		}
+	}
+	return 0
+}
+
+// needRow is a request in a row, which brings its card to the front.
+func needRow(c *mg.Context, n gateway.NeedView) mg.Element {
+	p := pal(c)
+	text := strings.TrimRight(needTitle(n), "?？")
+	if newAgentNeed(n) || n.DeviceName == "" {
+		text = locales.NeedsFirstConnection() + " · " + text
+	} else {
+		text = n.DeviceName + " · " + text
+	}
+	word := locales.NeedsView()
+	if n.Kind == gateway.NeedUnlock {
+		word = locales.NeedsUnlock()
+	}
+	b := mg.ButtonBase(c).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).Padding(7, 10).Radius(10).
+		Background(p.amberTint).Border(1, p.amberLine).Label(text)
+	if b.Hovered() {
+		b.Background(p.amberTint.Mix(p.amberLine, 0.35))
+	}
+	return b.Children(func() {
+		dot(c, p.amberDot, false)
+		mg.Text(c, text).FontSize(fsSmall).SingleLine().Grow(1).MinWidth(0)
+		mg.Text(c, word).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.accentInk).Shrink(0)
 	})
 }
 

@@ -97,7 +97,21 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 		card.Transition(cardIn())
 	}
 	card.Children(func() {
-		needEyebrow(c, n)
+		if floating {
+			needEyebrow(c, n)
+		} else {
+			mg.Row(c).AlignItems(mg.Center).Children(func() {
+				needEyebrow(c, n).Grow(1).MinWidth(0)
+				fold := mg.ButtonBase(c.Key("fold")).Size(20, 20).Radius(rSmall).Center().Label(locales.NeedsFold()).Tooltip(locales.NeedsFold())
+				if fold.Hovered() {
+					fold.Background(p.amberLine.Alpha(0.5))
+				}
+				if fold.Clicked() {
+					a.right.needsMin = true
+				}
+				fold.Children(func() { mg.Icon(c, icChevD).FontSize(iconMicro + 1).TextColor(p.amber) })
+			})
+		}
 		mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.35).Margin(6, 0, 0, 0)
 		detail := needDetail(n)
 		if newAgentNeed(n) {
@@ -155,7 +169,7 @@ func (a *app) cardShot(n gateway.NeedView) bool {
 	return m != nil && m.state == "failed"
 }
 
-func needEyebrow(c *mg.Context, n gateway.NeedView) {
+func needEyebrow(c *mg.Context, n gateway.NeedView) mg.Element {
 	p := pal(c)
 	text := n.DeviceName
 	if n.App != "" {
@@ -164,9 +178,9 @@ func needEyebrow(c *mg.Context, n gateway.NeedView) {
 	if text == "" {
 		text = locales.NeedsFirstConnection() // a New agent request is about no phone
 	}
-	mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
+	return mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
 		dot(c, p.amberDot, false)
-		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.amber).SingleLine()
+		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.amber).SingleLine().MinWidth(0)
 	})
 }
 

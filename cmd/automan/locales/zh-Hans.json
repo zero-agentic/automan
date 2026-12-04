@@ -2581,5 +2581,8 @@
   "composerScreenPlaceholder": "就屏幕提问，留空则让 Automan 解释屏幕",
   "composerNewOnly": "这个任务不能继续，发送会开始新对话。",
   "composerChangeModel": "在“设置 › 智能体”中更改模型和上限",
-  "composerSeeUsage": "查看用量"
+  "composerSeeUsage": "查看用量",
+  "needsFold": "收起",
+  "needsView": "查看",
+  "needsUnlock": "解锁"
 }

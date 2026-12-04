@@ -42090,3 +42090,51 @@ func ComposerSeeUsage() string { return In(i18n.Locale()).ComposerSeeUsage() }
 func (msgs Messages) ComposerSeeUsage() string {
 	return Catalog.Format(msgs.locale, "composerSeeUsage", nil)
 }
+
+// NeedsFold says "Fold"
+// in the language the app shows.
+//
+// The card of a request under the thread: its button that folds the
+// requests into rows.
+func NeedsFold() string { return In(i18n.Locale()).NeedsFold() }
+
+// NeedsFold says "Fold"
+// in the language of msgs.
+//
+// The card of a request under the thread: its button that folds the
+// requests into rows.
+func (msgs Messages) NeedsFold() string {
+	return Catalog.Format(msgs.locale, "needsFold", nil)
+}
+
+// NeedsView says "View"
+// in the language the app shows.
+//
+// A request folded into a row under the thread: what a click on it does,
+// bring its card to the front.
+func NeedsView() string { return In(i18n.Locale()).NeedsView() }
+
+// NeedsView says "View"
+// in the language of msgs.
+//
+// A request folded into a row under the thread: what a click on it does,
+// bring its card to the front.
+func (msgs Messages) NeedsView() string {
+	return Catalog.Format(msgs.locale, "needsView", nil)
+}
+
+// NeedsUnlock says "Unlock"
+// in the language the app shows.
+//
+// A request to unlock the phone, folded into a row under the thread: what a
+// click on it does.
+func NeedsUnlock() string { return In(i18n.Locale()).NeedsUnlock() }
+
+// NeedsUnlock says "Unlock"
+// in the language of msgs.
+//
+// A request to unlock the phone, folded into a row under the thread: what a
+// click on it does.
+func (msgs Messages) NeedsUnlock() string {
+	return Catalog.Format(msgs.locale, "needsUnlock", nil)
+}

@@ -24,6 +24,10 @@ type panelState struct {
 	opening map[string]bool
 	// tasks are the gateway's tasks read for threads (taskReader), by id.
 	tasks map[string]*taskRead
+	// needsMin folds the requests into rows, and frontNeed is the one whose
+	// card shows.
+	needsMin  bool
+	frontNeed string
 }
 
 // phonePanel is the right panel of one phone.
@@ -38,8 +42,6 @@ type phonePanel struct {
 
 	sheet      string // sheetHistory, sheetSchedules or ""
 	othersOpen bool   // the strip of the other phones' tasks is open
-	needsMin   bool   // the needs are folded into rows
-	frontNeed  string // the need whose card shows
 
 	// open, all and tech are the runs opened, showing all their steps,
 	// and showing their tool calls, by thread and item.
