@@ -26,7 +26,6 @@ type request struct {
 // the request found out on the way.
 type answered struct {
 	Message ai.AssistantMessage
-	Replace []ai.Message
 }
 
 // step is the model's answer to one request, as a test scripts it: a nil
@@ -54,9 +53,9 @@ func (s *script) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 		case err != nil && a == nil:
 			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Err: err})
 		case err != nil:
-			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Error: a.Message, Err: err, Replace: a.Replace})
+			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Error: a.Message, Err: err})
 		case a != nil:
-			yield(ai.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, Replace: a.Replace})
+			yield(ai.DoneEvent{Reason: a.Message.StopReason, Message: a.Message})
 		}
 	}
 }

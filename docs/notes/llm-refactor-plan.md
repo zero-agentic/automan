@@ -334,3 +334,11 @@ Goldens (structural diff, key order ignored): 47 request files and the 7 operato
 - Gone: `UserMessage.Dropped`, `DropImages`, `Options.NoImages`, `NoImages` on `DoneEvent`, `ErrorEvent` and `Answer`, the agent's `State` event, `Snapshot.NoImages`, `Message.Dropped()`, and the session `state` entry (no reader of it). `agent.Config.Learned` and `runtime.Options.Learned` carry the operator's `Learned` to `ClearOld` and the requests.
 
 Goldens: `noimages-*` (requests 5 and 6: the person's picture is a note), `trimdropped-*` (a note after each result once pictures were refused; request 12 refused again). Session fixtures `*.load.json`, `person.outline.json`: `Dropped` and `NoImages` gone.
+
+### A7: Chat Completions moves to Responses without replacing the conversation
+
+- When Chat Completions refuses the tools and points at Responses, the same conversation goes to Responses, whoever began it, and stays there (the route reads the API of the model's last turn). The person's messages before the first answer are no longer merged into one: Responses takes them as they are.
+- Gone: `Replace` on `DoneEvent`, `ErrorEvent` and `Answer`, and the agent's `replace`; the wire's ids stay as they were.
+- A refusal of Responses for a reason of its own returns Responses' error, whether or not a model had answered (before, a conversation no model answered got Chat Completions' answer with it).
+
+Goldens: `chatfirst-chat` request 8 and `chatfirstafter-chat` requests 3 to 6: two user items where one merged item was.

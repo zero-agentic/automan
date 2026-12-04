@@ -12,9 +12,8 @@
 // and a sender. The wire is what the model is given (ai.Message), in the
 // order the APIs need: the results of the model's calls, then one user
 // message that Config.Compose makes of everything sent with them. The
-// loop owns the wire, so that ai.ClearOld and
-// ai.DoneEvent.Replace, which change messages and never take a flag back,
-// keep working on one slice for the life of the agent.
+// loop owns the wire, so that ai.ClearOld, which marks messages and never
+// takes a mark back, keeps working on one slice for the life of the agent.
 //
 // Per Run (a "stretch": the first one, or each Continue of a task) the
 // limits start anew.
@@ -143,9 +142,8 @@ func New(c Config) *Agent {
 //     newly cleared are announced (Cleared) before TurnStart.
 //  5. Stream is called with a context that ends when the time limit does,
 //     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer.
-//  6. The answer's Replace, if set, becomes the wire; then its message is
-//     added to the log and the wire when the request worked, unless the
-//     model declined without a word. TurnEnd follows when the request
+//  6. The answer's message is added to the log and the wire when the
+//     request worked, unless the model declined without a word. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards
 //     Limits.Cost.
 //  7. If the parent context is alive and the time limit is now reached, the

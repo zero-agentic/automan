@@ -91,20 +91,6 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	}
 }
 
-// Replace becomes the wire, then the model's message follows it.
-func TestReplaceThenTheMessage(t *testing.T) {
-	s := newScript(func(context.Context, request) (*answered, error) {
-		return &answered{Replace: []ai.Message{ai.UserText("merged", png("p"))}, Message: reply("hi")}, nil
-	})
-	a := newAgent(s, Config{Model: openAI})
-	a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("one", png("p"))})
-	snap := a.Snapshot()
-	equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images]", "assistant: hi"})
-	if !slices.Equal(snap.IDs, []string{"m1", "m2"}) {
-		t.Errorf("ids %q", snap.IDs)
-	}
-}
-
 func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 	apiErr := &ai.APIError{Status: 500, Message: "boom"}
 	s := newScript(call(cl("1", "a")), fail(apiErr), say("ok"))

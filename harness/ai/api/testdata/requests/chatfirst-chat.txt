@@ -397,7 +397,7 @@ Authorization: Bearer <KEY 1>
 Content-Type: application/json
 
 {
-  "input": [{"role": "user", "content": "First words.\n\nMore words."}],
+  "input": [{"role": "user", "content": "First words."}, {"role": "user", "content": "More words."}],
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "kimi-k2",
   "store": false,

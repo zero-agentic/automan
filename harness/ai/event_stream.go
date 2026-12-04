@@ -7,10 +7,9 @@ import (
 )
 
 // Answer is what a request came to: the model's message, as far as it
-// came, and what the request found out on the way (DoneEvent.Replace).
+// came.
 type Answer struct {
 	Message AssistantMessage
-	Replace []Message
 }
 
 // EventsOf are the events of an answer that came whole: a StartEvent; the
@@ -65,7 +64,7 @@ func EventsOf(ctx context.Context, a Answer, err error) iter.Seq[AssistantMessag
 			}
 		}
 		if err == nil {
-			yield(DoneEvent{Reason: msg.StopReason, Message: msg, Replace: a.Replace})
+			yield(DoneEvent{Reason: msg.StopReason, Message: msg})
 			return
 		}
 		msg.StopReason = StopReasonError
@@ -75,6 +74,6 @@ func EventsOf(ctx context.Context, a Answer, err error) iter.Seq[AssistantMessag
 		if msg.ErrorMessage == "" {
 			msg.ErrorMessage = err.Error()
 		}
-		yield(ErrorEvent{Reason: msg.StopReason, Error: msg, Err: err, Replace: a.Replace})
+		yield(ErrorEvent{Reason: msg.StopReason, Error: msg, Err: err})
 	}
 }

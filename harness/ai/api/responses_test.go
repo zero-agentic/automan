@@ -372,8 +372,8 @@ func TestResponsesErrorOutput(t *testing.T) {
 
 func TestChatFirstFallback(t *testing.T) {
 	// A task's first turn: Chat Completions refuses the tools, Responses
-	// gets the person's whole turn with the pictures they shared, and the
-	// conversation stays there.
+	// gets the same conversation with the pictures the person shared, and
+	// the conversation stays there.
 	ctx := context.Background()
 	f := newFakeOpenAI(t, refuseTools, respondCall)
 	learned := ai.OpenLearned("")
@@ -410,7 +410,7 @@ func TestChatFirstFallback(t *testing.T) {
 	}
 
 	// Responses fails once for a reason of its own; the person continues
-	// the task, and Responses gets both their messages.
+	// the task, and Responses gets both their messages as they are.
 	n := 0
 	f = newFakeOpenAI(t, refuseTools, func(map[string]any) (int, string) {
 		n++
@@ -428,7 +428,7 @@ func TestChatFirstFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := f.last().body["input"].([]any)
-	if len(in) != 1 || in[0].(map[string]any)["content"] != "First words.\n\nMore words." {
+	if len(in) != 2 || in[0].(map[string]any)["content"] != "First words." || in[1].(map[string]any)["content"] != "More words." {
 		t.Errorf("input: %v", in)
 	}
 

@@ -74,21 +74,16 @@ type ToolCallEndEvent struct {
 type DoneEvent struct {
 	Reason  StopReason
 	Message AssistantMessage
-	// Replace is set when a conversation on Chat Completions moved to the
-	// Responses API: it is the conversation from now on, instead of the
-	// messages that were sent, and Message follows it.
-	Replace []Message
 }
 
 // ErrorEvent says the request failed, or was cut off (Reason
 // StopReasonAborted). Error is the message as far as it came, with its
 // StopReason and ErrorMessage; Err is the error, an *APIError when the
-// service answered with one. Replace is DoneEvent's.
+// service answered with one.
 type ErrorEvent struct {
-	Reason  StopReason
-	Error   AssistantMessage
-	Err     error
-	Replace []Message
+	Reason StopReason
+	Error  AssistantMessage
+	Err    error
 }
 
 func (StartEvent) isEvent()         {}

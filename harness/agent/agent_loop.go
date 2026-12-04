@@ -244,9 +244,6 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	cancel()
 
 	a.mu.Lock()
-	if e.replace != nil {
-		a.replace(e.replace)
-	}
 	var turn Message
 	hasTurn := joins(e)
 	if hasTurn {
@@ -268,9 +265,8 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 
 // outcome is what the last event of an answer says.
 type outcome struct {
-	msg     ai.AssistantMessage
-	err     error
-	replace []ai.Message
+	msg ai.AssistantMessage
+	err error
 }
 
 // joins reports whether the model's answer joins the conversation: an
@@ -284,26 +280,12 @@ func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options
 	for ev := range r.a.cfg.Stream(ctx, m, c, o) {
 		switch ev := ev.(type) {
 		case ai.DoneEvent:
-			return outcome{msg: ev.Message, replace: ev.Replace}
+			return outcome{msg: ev.Message}
 		case ai.ErrorEvent:
-			return outcome{msg: ev.Error, err: ev.Err, replace: ev.Replace}
+			return outcome{msg: ev.Error, err: ev.Err}
 		}
 	}
 	return outcome{err: errNoEnd}
-}
-
-// replace makes ms the wire, after a conversation moved to another API.
-// A message of ms has the id the same place of the old wire had.
-func (a *Agent) replace(ms []ai.Message) {
-	ids := make([]string, len(ms))
-	for i := range ms {
-		if i < len(a.ids) {
-			ids[i] = a.ids[i]
-		} else {
-			ids[i] = a.nextID()
-		}
-	}
-	a.wire, a.ids = slices.Clone(ms), ids
 }
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.

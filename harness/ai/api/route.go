@@ -43,56 +43,25 @@ func route(m ai.Model, msgs []ai.Message, l *ai.Learned) ai.API {
 }
 
 // sendChatFirst sends the first request of a model in a conversation over
-// Chat Completions, which moves to the Responses API when Chat Completions
-// refuses the model's tools and points there (ErrToolsAPI). A conversation
-// no model answered yet gets the person's turns whole there, as one message,
-// and goes on there (result.Replace); one another model began goes as it
-// is.
+// Chat Completions, and the same conversation over the Responses API when
+// Chat Completions refuses the model's tools and points there
+// (ErrToolsAPI); the conversation goes on there.
 func sendChatFirst(ctx context.Context, r request) (ai.Answer, error) {
 	t, err := sendChat(ctx, r)
 	if err == nil || !errors.Is(err, ai.ErrToolsAPI) {
 		return t, err
 	}
-	if lastAssistant(r.Messages) >= 0 {
-		rt, rerr := sendResponses(ctx, r)
-		switch {
-		case rerr == nil:
-			r.Learned.SetResponses(r.Model)
-			return rt, nil
-		case noEndpoint(rerr):
-			return t, err
-		}
-		return rt, rerr
-	}
-	var texts []string
-	var images []ai.ImageContent
-	for _, msg := range r.Messages {
-		var text string
-		switch m := msg.(type) {
-		case ai.UserMessage:
-			text, images = m.Text(), append(images, m.Images()...)
-		case ai.ToolResultMessage:
-			text, images = m.Text(), append(images, m.Images()...)
-		}
-		if text != "" {
-			texts = append(texts, text)
-		}
-	}
-	first := ai.UserText(strings.Join(texts, "\n\n"), images...)
-	rr := r
-	rr.Messages = []ai.Message{first}
-	rt, rerr := sendResponses(ctx, rr)
+	rt, rerr := sendResponses(ctx, r)
 	switch {
 	case rerr == nil:
 		r.Learned.SetResponses(r.Model)
-		rt.Replace = rr.Messages
 		return rt, nil
 	case noEndpoint(rerr):
 		// No Responses API at this address: what Chat Completions said
 		// is what the person can act on.
 		return t, err
 	}
-	return t, rerr
+	return rt, rerr
 }
 
 // lastAssistant is the index of the model's last turn, -1 when it has

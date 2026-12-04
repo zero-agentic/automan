@@ -39,9 +39,6 @@ func (c *refConv) send(key string, results []ai.Message, text string) (*answered
 	if t == nil {
 		return nil, err
 	}
-	if t.Replace != nil {
-		c.msgs = t.Replace
-	}
 	if err == nil && (len(t.Message.Content) > 0 || t.Message.StopReason != ai.StopReasonRefused) {
 		c.msgs = append(c.msgs, t.Message)
 	}
@@ -245,34 +242,5 @@ func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// A conversation that moved to the Responses API: Replace is the same on
-// both.
-func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
-	answers := func() []step {
-		return []step{
-			fail(errBoom),
-			func(context.Context, request) (*answered, error) {
-				return &answered{Replace: []ai.Message{ai.UserText("merged")}, Message: reply("hi")}, nil
-			},
-			say("end"),
-		}
-	}
-	s := newScript(answers()...)
-	a := newAgent(s, Config{Model: openAI, System: "sys", Session: "sess", Tools: []Tool{tool("t", nil)}})
-	a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("task")})
-	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")})
-	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("more")})
-
-	r := newScript(answers()...)
-	conv := &refConv{model: openAI, system: "sys", tools: []ai.Tool{{Name: "t"}}, session: "sess",
-		sendFn: func(req request) (*answered, error) { return r.send(context.Background(), req) }}
-	conv.send("", nil, "task")
-	conv.send("", nil, "again")
-	conv.send("", nil, "more")
-	if !reflect.DeepEqual(s.requests(), r.requests()) {
-		t.Errorf("requests differ:\n core %+v\n conv %+v", s.requests(), r.requests())
 	}
 }

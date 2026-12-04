@@ -121,12 +121,13 @@ Content-Type: application/json
 
 {
   "input": [
+    {"role": "user", "content": "First words."},
     {
       "role": "user",
       "content": [
         {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
         {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
-        {"type": "input_text", "text": "First words.\n\nMore words."}
+        {"type": "input_text", "text": "More words."}
       ]
     }
   ],
@@ -179,12 +180,13 @@ Content-Type: application/json
 
 {
   "input": [
+    {"role": "user", "content": "First words."},
     {
       "role": "user",
       "content": [
         {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
         {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
-        {"type": "input_text", "text": "First words.\n\nMore words."}
+        {"type": "input_text", "text": "More words."}
       ]
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
@@ -260,12 +262,13 @@ Content-Type: application/json
 
 {
   "input": [
+    {"role": "user", "content": "First words."},
     {
       "role": "user",
       "content": [
         {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
         {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
-        {"type": "input_text", "text": "First words.\n\nMore words."}
+        {"type": "input_text", "text": "More words."}
       ]
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},
@@ -349,12 +352,13 @@ Content-Type: application/json
 
 {
   "input": [
+    {"role": "user", "content": "First words."},
     {
       "role": "user",
       "content": [
         {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
         {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
-        {"type": "input_text", "text": "First words.\n\nMore words."}
+        {"type": "input_text", "text": "More words."}
       ]
     },
     {"encrypted_content": "enc-r1", "id": "rs_r1", "summary": [], "type": "reasoning"},

@@ -772,7 +772,7 @@ func scenarioWindow(e *env) {
 }
 
 // Chat Completions that points at the Responses API: after the move the
-// conversation goes on there with the person's turn as one item, and a
+// conversation goes on there as it was, and a
 // conversation that began on Chat Completions stays there when the
 // service is learned to use Responses meanwhile.
 func scenarioChatFirstAfter(e *env) {
