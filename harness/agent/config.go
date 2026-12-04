@@ -21,6 +21,9 @@ type Config struct {
 	Limits Limits
 	// Session is ai.Options.SessionID.
 	Session string
+	// Thinking is the thinking level the agent starts with
+	// (ai.Options.Thinking): Agent.SetThinking changes it.
+	Thinking ai.ThinkingLevel
 	// Learned is what was learned of the models (ai.Options.Learned): which
 	// read no pictures, for ai.ClearOld and the requests. Nil learns
 	// nothing.
@@ -34,7 +37,8 @@ type Config struct {
 	// Failed. Nil is no key (a server that wants none).
 	Key func(ctx context.Context) (string, error)
 	// Stream makes one request and is required. The agent gives the options
-	// APIKey, SessionID and Learned; the caller adds the HTTP client:
+	// APIKey, SessionID, Learned and Thinking; the caller adds the HTTP
+	// client:
 	//
 	//	func(ctx, m, c, o) { o.HTTPClient = hc; return models.Stream(ctx, m, c, o) }
 	//

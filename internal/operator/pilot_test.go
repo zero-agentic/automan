@@ -66,8 +66,7 @@ type request struct {
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, _ := io.ReadAll(r.Body)
-	var body map[string]any
-	json.Unmarshal(data, &body)
+	body := decodeBody(data)
 	f.mu.Lock()
 	n := len(f.reqs)
 	f.reqs = append(f.reqs, request{path: r.URL.Path, header: r.Header.Clone(), raw: string(data), body: body})
@@ -96,6 +95,27 @@ func (f *fakeAPI) requests() []request {
 type apiFailure struct {
 	status int
 	body   string
+}
+
+// decodeBody is a request's body without the system messages that only
+// set the effort, which the request goldens pin.
+func decodeBody(data []byte) map[string]any {
+	var body map[string]any
+	json.Unmarshal(data, &body)
+	msgs, ok := body["messages"].([]any)
+	if !ok {
+		return body
+	}
+	var kept []any
+	for _, x := range msgs {
+		m, _ := x.(map[string]any)
+		if c, ok := m["content"].([]any); m["role"] == "system" && ok && len(c) == 0 {
+			continue
+		}
+		kept = append(kept, x)
+	}
+	body["messages"] = kept
+	return body
 }
 
 // lastText is the text a request ends with: its last tool result's, or
@@ -330,7 +350,8 @@ func TestDoneTask(t *testing.T) {
 		t.Fatalf("request: %s %v", r.path, r.header)
 	}
 	beta := r.header.Get("Anthropic-Beta")
-	if !strings.Contains(beta, "context-management-2025-06-27") || !strings.Contains(beta, "server-side-fallback-2026-07-01") {
+	if !strings.Contains(beta, "context-management-2025-06-27") || !strings.Contains(beta, "server-side-fallback-2026-07-01") ||
+		!strings.Contains(beta, "mid-conversation-output-config-2026-07-01") {
 		t.Fatalf("betas: %q", beta)
 	}
 	for _, req := range reqs {
@@ -339,11 +360,19 @@ func TestDoneTask(t *testing.T) {
 		}
 	}
 	b := r.body
-	if b["model"] != "claude-opus-5-5" || b["fallbacks"] != "default" || b["thinking"] != nil || b["tool_choice"] != nil {
+	// The task's level, medium, is set within the conversation; the
+	// request's own effort stays low, and the thinking is summarized.
+	if th, _ := b["thinking"].(map[string]any); b["model"] != "claude-opus-5-5" || b["fallbacks"] != "default" ||
+		th["type"] != "adaptive" || th["display"] != "summarized" || b["tool_choice"] != nil {
 		t.Fatalf("body: %s", r.raw)
 	}
-	if oc, _ := b["output_config"].(map[string]any); oc["effort"] != "medium" {
-		t.Fatalf("output_config: %v", b["output_config"])
+	var whole struct {
+		Messages []json.RawMessage
+	}
+	json.Unmarshal([]byte(r.raw), &whole)
+	if oc, _ := b["output_config"].(map[string]any); oc["effort"] != "low" || len(whole.Messages) == 0 ||
+		string(whole.Messages[len(whole.Messages)-1]) != `{"role":"system","content":[],"output_config":{"effort":"medium"}}` {
+		t.Fatalf("output_config: %v; %s", b["output_config"], r.raw)
 	}
 	if cc, _ := b["cache_control"].(map[string]any); cc["type"] != "ephemeral" {
 		t.Fatalf("cache_control: %v", b["cache_control"])

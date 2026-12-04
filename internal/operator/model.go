@@ -41,6 +41,21 @@ func (r *Runner) SetModel(id string, m ai.Model) error {
 	return own(ru.s.SetModel(Config{}.withModel(m).Normalize().model()))
 }
 
+// SetThinking makes l the thinking level of the conversation id from its
+// next request on (runtime.AgentSession.SetThinking).
+func (r *Runner) SetThinking(id string, l ai.ThinkingLevel) error {
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru == nil {
+		if _, ok := r.index.get(id); ok {
+			return ErrNotLoaded
+		}
+		return ErrNotFound
+	}
+	return own(ru.s.SetThinking(l))
+}
+
 // keyFor returns the API key of m: runtime.ErrNoKey when it needs one and
 // its provider has none.
 func (r *Runner) keyFor(ctx context.Context, m ai.Model) (string, error) {

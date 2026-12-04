@@ -18,9 +18,15 @@ const anthropicVersion = "2026-10-21"
 // The Messages API, in plain HTTP: Automan needs one endpoint, and
 // Anthropic's Go SDK would add about 19 MB to it.
 //
+// A model that thinks adaptively is asked for the conversation's effort
+// and for summaries of its thinking (display "summarized"), which are
+// empty by default.
+//
 // On Anthropic's own API it uses what the API offers an agent like this:
 // the prompt cache (the system prompt and tools never change during a
-// task, and the history only grows), effort medium, context editing to
+// task, and the history only grows), the effort set within the
+// conversation for the models that take it, so that a change of level
+// keeps the cache, context editing to
 // clear old screens (clear_tool_uses, which is not an edit of the history,
 // so the cache and the model's thinking stay valid) and, for the models
 // that support it, server-side fallbacks, which give a request the model
@@ -44,6 +50,7 @@ type (
 		Tools             []anTool    `json:"tools,omitempty"`
 		Messages          []anMessage `json:"messages"`
 		CacheControl      *anCache    `json:"cache_control,omitempty"`
+		Thinking          *anThink    `json:"thinking,omitempty"`
 		OutputConfig      *anOutput   `json:"output_config,omitempty"`
 		ContextManagement *anContext  `json:"context_management,omitempty"`
 		Fallbacks         string      `json:"fallbacks,omitempty"`
@@ -53,6 +60,14 @@ type (
 	}
 	anOutput struct {
 		Effort string `json:"effort"`
+	}
+	anThink struct {
+		Type         string          `json:"type"`
+		Display      string          `json:"display,omitempty"`
+		BlockBinding *anBlockBinding `json:"block_binding,omitempty"`
+	}
+	anBlockBinding struct {
+		PrefixMismatchBehavior string `json:"prefix_mismatch_behavior"`
 	}
 	anTool struct {
 		Name         string         `json:"name"`
@@ -75,11 +90,13 @@ type (
 	}
 
 	// anMessage is a turn of the conversation. Its blocks are anText and
-	// *anToolResult in the person's turns, and the model's own blocks,
-	// as json.RawMessage, in its turns.
+	// *anToolResult in the person's turns, and the model's own blocks in
+	// its turns. A system message without content sets the effort from
+	// there on (OutputConfig).
 	anMessage struct {
-		Role    string `json:"role"`
-		Content []any  `json:"content"`
+		Role         string    `json:"role"`
+		Content      []any     `json:"content"`
+		OutputConfig *anOutput `json:"output_config,omitempty"`
 	}
 	anText struct {
 		Type         string   `json:"type"`
@@ -138,12 +155,10 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 		req.Tools = append(req.Tools, at)
 	}
 	var betas []string
+	effort := setThinking(&req, r, official)
 	if official {
 		// The conversation itself: the cache moves to its last block.
 		req.CacheControl = ephemeral
-		if m.Cost != nil {
-			req.OutputConfig = &anOutput{Effort: "medium"}
-		}
 		req.ContextManagement = &anContext{Edits: []anEdit{{
 			Type:         "clear_tool_uses_20250919",
 			Trigger:      anAmount{Type: "input_tokens", Value: ai.KeepChars / 4},
@@ -155,8 +170,11 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 			req.Fallbacks = "default"
 			betas = append(betas, "server-side-fallback-2026-07-01")
 		}
+		if effort != "" {
+			betas = append(betas, "mid-conversation-output-config-2026-07-01", "thinking-binding-controls-2026-08-01")
+		}
 	}
-	req.Messages = anMessages(r)
+	req.Messages = anMessages(r, effort)
 	body, err := ai.Marshal(req)
 	if err != nil {
 		return ai.Answer{}, err
@@ -171,13 +189,58 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 	}
 
 	out := ai.AssistantMessage{API: ai.APIAnthropicMessages, Provider: r.Model.Provider, Model: r.Model.ID,
-		Content: anContent(resp.Content), Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
+		Content: anContent(resp.Content), Effort: effort, Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
 			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
 	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
 	if out.StopReason == ai.StopReasonError {
 		return ai.Answer{Message: out}, &ai.APIError{Kind: ai.ErrOverflow, Message: out.ErrorMessage}
 	}
 	return ai.Answer{Message: out}, nil
+}
+
+// setThinking sets the thinking of req for a model that thinks adaptively
+// (ForceAdaptiveThinking), at the conversation's level. Off is the model's
+// own value of it, "disabled" when it names none. On Anthropic's own API a
+// model whose effort changes within the conversation (SupportsMidConvoEffort)
+// gets a fixed low effort and the level as an effort-only system message,
+// whose effort setThinking returns; empty for the effort of the request.
+func setThinking(req *anRequest, r request, official bool) (effort string) {
+	m := r.Model
+	level, ok := thinkingLevel(r)
+	if !ok || m.MessagesCompat == nil || !m.MessagesCompat.ForceAdaptiveThinking {
+		return ""
+	}
+	if level == ai.ThinkingOff {
+		off, set, _ := offValue(m)
+		if !set {
+			off = "disabled"
+		}
+		req.Thinking = &anThink{Type: off}
+		return ""
+	}
+	e := anEffort(m, level)
+	if official && m.MessagesCompat.SupportsMidConvoEffort {
+		req.Thinking = &anThink{Type: "adaptive", Display: "summarized", BlockBinding: &anBlockBinding{PrefixMismatchBehavior: "drop_block"}}
+		req.OutputConfig = &anOutput{Effort: "low"}
+		return e
+	}
+	req.Thinking = &anThink{Type: "adaptive", Display: "summarized"}
+	req.OutputConfig = &anOutput{Effort: e}
+	return ""
+}
+
+// anEffort is the Messages API's effort for level l of m.
+func anEffort(m ai.Model, l ai.ThinkingLevel) string {
+	if v := m.ThinkingLevelMap[l]; v != nil {
+		return *v
+	}
+	switch l {
+	case ai.ThinkingMinimal, ai.ThinkingLow:
+		return "low"
+	case ai.ThinkingMedium:
+		return "medium"
+	}
+	return "high"
 }
 
 // mapStopReason is the StopReason of the Messages API's stop_reason.
@@ -267,8 +330,9 @@ func anHeader(key string, official bool, betas []string) http.Header {
 
 // anMessages are the messages of a request: the results of the calls and
 // the person's texts that follow each other are one turn of the person's,
-// in the order they were added.
-func anMessages(r request) []anMessage {
+// in the order they were added. With an effort, each turn of the model's
+// that set one has it set again before it, and the effort is set last.
+func anMessages(r request, effort string) []anMessage {
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -286,6 +350,9 @@ func anMessages(r request) []anMessage {
 				continue
 			}
 			flush()
+			if effort != "" && effortTurn(m, r.Model, ai.APIAnthropicMessages) {
+				out = append(out, anEffortMessage(m.Effort))
+			}
 			out = append(out, anMessage{Role: "assistant", Content: blocks})
 		case ai.ToolResultMessage:
 			user = append(user, toolResult(m, r.noImages))
@@ -303,7 +370,15 @@ func anMessages(r request) []anMessage {
 		}
 	}
 	flush()
+	if effort != "" {
+		out = append(out, anEffortMessage(effort))
+	}
 	return out
+}
+
+// anEffortMessage is the system message that sets effort e.
+func anEffortMessage(e string) anMessage {
+	return anMessage{Role: "system", Content: []any{}, OutputConfig: &anOutput{Effort: e}}
 }
 
 // The blocks of the model's turns as a request sends them back.

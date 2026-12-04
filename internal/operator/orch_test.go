@@ -51,8 +51,7 @@ func newGoalRig(t *testing.T, n int, ropts ...func(*Options)) *goalRig {
 
 func (g *goalRig) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, _ := io.ReadAll(r.Body)
-	var body map[string]any
-	json.Unmarshal(data, &body)
+	body := decodeBody(data)
 	req := request{path: r.URL.Path, raw: string(data), body: body}
 	tools, _ := body["tools"].([]any)
 	isOrch := slices.ContainsFunc(tools, func(x any) bool { m, _ := x.(map[string]any); return m["name"] == subagentName })

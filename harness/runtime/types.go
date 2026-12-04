@@ -8,12 +8,15 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// Config is how a conversation runs: its model and the limits of each
-// stretch. Model is as the app names it, its Cost the price the person
-// gave (nil for the catalog's); Options.Resolve completes it.
+// Config is how a conversation runs: its model, its thinking level and
+// the limits of each stretch. Model is as the app names it, its Cost the
+// price the person gave (nil for the catalog's); Options.Resolve completes
+// it. Thinking is the level the person chose, which each request clamps to
+// what its model offers; empty is the model's default.
 type Config struct {
-	Model  ai.Model
-	Limits agent.Limits
+	Model    ai.Model
+	Thinking ai.ThinkingLevel
+	Limits   agent.Limits
 }
 
 // End is how a stretch of a conversation ended.
@@ -47,9 +50,12 @@ type Status[A any] struct {
 	// Ref is what the conversation works as outside its file, once a
 	// stretch reached it (StretchHooks.Connect).
 	Ref string
-	// Config is the conversation's model, which may change (SetModel), and
-	// its limits.
+	// Config is the conversation's model and thinking level, which may
+	// change (SetModel, SetThinking), and its limits.
 	Config Config
+	// Thinking is the level the requests go at: Config.Thinking clamped to
+	// the model (ai.ClampThinkingLevel); empty when Config has none.
+	Thinking ai.ThinkingLevel
 	// Priced says the model's prices are known.
 	Priced  bool
 	Started time.Time
@@ -158,6 +164,7 @@ var (
 	ErrRead           = errors.New("runtime: the message was read")
 	ErrNoMessage      = errors.New("runtime: no such message")
 	ErrCannotContinue = errors.New("runtime: the conversation cannot be continued")
+	ErrBadLevel       = errors.New("runtime: no such thinking level")
 	// ErrNoKey: the model's provider needs an API key and has none
 	// (Options.Key).
 	ErrNoKey = errors.New("runtime: the model's provider has no API key")

@@ -2,7 +2,7 @@
 
 === request 1
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -52,10 +52,16 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "BwgJ"}},
         {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -73,7 +79,7 @@ Content-Type: application/json
 
 === request 2
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -124,6 +130,7 @@ Content-Type: application/json
         {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
@@ -142,10 +149,16 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {"type": "text", "text": "Here is another picture."}
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -163,7 +176,7 @@ Content-Type: application/json
 
 === request 3
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -214,6 +227,7 @@ Content-Type: application/json
         {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
@@ -233,6 +247,7 @@ Content-Type: application/json
         {"type": "text", "text": "Here is another picture."}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
@@ -244,10 +259,16 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}},
         {"type": "text", "text": "And one more."}
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -265,7 +286,7 @@ Content-Type: application/json
 
 === request 4
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -316,6 +337,7 @@ Content-Type: application/json
         {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
@@ -335,6 +357,7 @@ Content-Type: application/json
         {"type": "text", "text": "Here is another picture."}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
@@ -347,6 +370,7 @@ Content-Type: application/json
         {"type": "text", "text": "And one more."}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
@@ -363,10 +387,16 @@ Content-Type: application/json
           ]
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -384,7 +414,7 @@ Content-Type: application/json
 
 === request 5
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -435,6 +465,7 @@ Content-Type: application/json
         {"type": "text", "text": "<task>Open Settings & read the version.</task>"}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
@@ -454,6 +485,7 @@ Content-Type: application/json
         {"type": "text", "text": "Here is another picture."}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
@@ -466,6 +498,7 @@ Content-Type: application/json
         {"type": "text", "text": "And one more."}
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}]
@@ -483,6 +516,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [{"type": "tool_use", "id": "call_4", "name": "phone_tap", "input": {"ref": 4}}]
@@ -494,10 +528,16 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {"type": "text", "text": "The one from before."}
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {

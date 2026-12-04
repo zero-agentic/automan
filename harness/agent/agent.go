@@ -76,6 +76,9 @@ type Agent struct {
 	model ai.Model
 	key   string
 	keyed bool
+	// thinking is the level of the requests (Config.Thinking), until
+	// SetThinking changes it.
+	thinking ai.ThinkingLevel
 	// queue holds the messages of Steer, follow those of FollowUp, and tail
 	// the parts that wait for the next send: guides, notes and follow-ups
 	// that no send has carried yet.
@@ -96,7 +99,7 @@ func New(c Config) *Agent {
 	if c.Stream == nil {
 		panic("agent: Config.Stream is nil")
 	}
-	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model}
+	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model, thinking: c.Thinking}
 	if s := c.Snapshot; s != nil {
 		a.wire = slices.Clone(s.Wire)
 		a.ids = slices.Clone(s.IDs)
@@ -267,6 +270,14 @@ func (a *Agent) SetModel(m ai.Model, key string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.model, a.key, a.keyed = m, key, true
+}
+
+// SetThinking makes l the thinking level of the requests from the next
+// one on. It may be called from any goroutine, while a Run goes or not.
+func (a *Agent) SetThinking(l ai.ThinkingLevel) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.thinking = l
 }
 
 // Model returns the model of the next request.

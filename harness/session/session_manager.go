@@ -87,11 +87,14 @@ type Header struct {
 	// stretch: the app's task.
 	Ref string `json:"task"`
 	// By is who started the conversation, empty for the person.
-	By      string `json:"by"`
-	Words   string `json:"words"`
-	Model   Model  `json:"model"`
-	Limits  Limits `json:"limits"`
-	Session string `json:"session"`
+	By    string `json:"by"`
+	Words string `json:"words"`
+	Model Model  `json:"model"`
+	// Thinking is the thinking level the conversation began with; empty is
+	// the model's default.
+	Thinking ai.ThinkingLevel `json:"thinking,omitempty"`
+	Limits   Limits           `json:"limits"`
+	Session  string           `json:"session"`
 	// Meta is the app's own part, as it wrote it.
 	Meta json.RawMessage `json:"meta,omitempty"`
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/agent"
@@ -22,6 +23,7 @@ const (
 	TypeUnqueued = "unqueued"
 	TypeEnd      = "end"
 	TypeModel    = "model"
+	TypeThinking = "thinking"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -69,7 +71,7 @@ type Entry struct {
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Content, API, Model, Stop and Usage; a tool
+	// assistant message Content, API, Model, Stop, Usage and Effort; a tool
 	// result Text, CallID, Tool, Error and Screens. TypeQueued has From,
 	// Text and Quotes.
 	From   string    `json:"from,omitempty"`
@@ -90,6 +92,12 @@ type Entry struct {
 	Error  bool          `json:"error,omitempty"`
 	Stop   ai.StopReason `json:"stop,omitempty"`
 	Usage  *Usage        `json:"usage,omitempty"`
+	// Effort is the effort an assistant message's request set within the
+	// conversation (ai.AssistantMessage.Effort).
+	Effort string `json:"effort,omitempty"`
+	// Thinking is, for TypeThinking, the thinking level the conversation
+	// goes on with from then on.
+	Thinking ai.ThinkingLevel `json:"thinking,omitempty"`
 
 	// TypeSend: the ids of the messages composed into the user message
 	// of one request. The results before it are the tool_result messages
@@ -121,7 +129,7 @@ func MessageEntry(m agent.Message) Entry {
 	switch m.Kind {
 	case agent.KindAssistant:
 		am, _ := m.Message.(ai.AssistantMessage)
-		e.Content, e.API, e.Stop, e.Usage = am.Content, am.API, am.StopReason, UsageOf(am.Usage)
+		e.Content, e.API, e.Stop, e.Usage, e.Effort = am.Content, am.API, am.StopReason, UsageOf(am.Usage), am.Effort
 		if am.Provider != "" || am.Model != "" {
 			e.Model = &Model{Provider: am.Provider, ID: am.Model}
 		}
@@ -169,6 +177,9 @@ func EndEntry(end, summary string, met *bool) Entry {
 // ModelEntry says the conversation goes on with m.
 func ModelEntry(m Model) Entry { return Entry{Type: TypeModel, Model: &m} }
 
+// ThinkingEntry says the conversation goes on at thinking level l.
+func ThinkingEntry(l ai.ThinkingLevel) Entry { return Entry{Type: TypeThinking, Thinking: l} }
+
 // kindPattern is what a message's kind may be.
 var kindPattern = regexp.MustCompile(`^[a-z_]+$`)
 
@@ -205,6 +216,10 @@ func (e Entry) check() error {
 	case TypeModel:
 		if e.Model == nil || e.Model.ID == "" {
 			return errors.New("transcript: a model entry needs its model")
+		}
+	case TypeThinking:
+		if !slices.Contains(ai.ThinkingLevels, e.Thinking) {
+			return fmt.Errorf("transcript: unknown thinking level %q", e.Thinking)
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

@@ -229,7 +229,7 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	model := a.model
 	cleared := a.marked(func() { ai.ClearOld(model, a.wire, a.cfg.Learned) })
 	c := ai.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
-	o := ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned}
+	o := ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned, Thinking: a.thinking}
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
 		c.Tools = append(c.Tools, t.Spec)

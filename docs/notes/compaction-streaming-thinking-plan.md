@@ -394,3 +394,9 @@ Decided by the owner on 2026-12-04.
 10. Estimates count bytes, as `ai.ClearOld` does, not UTF-16 units. Opaque blocks count their JSON. A dropped message of the person's counts no pictures, and a cleared one counts `ClearedText` in their place. `ResultText` cuts a result at 2000 runes.
 11. A call's arguments are serialized in key order, since Go maps have none.
 12. The summary's wrapper text (pi `messages.ts:11-17`) is C2's, where the summary is applied.
+
+**A8, the reasoning level** (details in `llm-refactor-plan.md`, "A8"):
+
+1. `ai.Options.Thinking` exists now; empty sends no thinking fields, so a summary request without a level gets the service's default. C4 passes the conversation's level (D3).
+2. The mid-conversation effort is sent only on Anthropic's own address.
+3. Deviations 10 and 11 of §8 are built as written.

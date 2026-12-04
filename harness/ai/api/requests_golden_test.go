@@ -203,14 +203,25 @@ type kind struct {
 	responses bool
 }
 
-// claudeCost is a cost of a Claude model, which its requests on
-// Anthropic's own API set a reasoning effort for.
+// claudeCost is a cost of a Claude model.
 var claudeCost = &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 4, Output: 20}}
+
+func str(s string) *string { return &s }
+
+// claude55 is a Claude 5.5 model as the catalog has it: adaptive thinking
+// at efforts low to max, set within the conversation, and off as off
+// names it (nil when the model cannot stop thinking).
+func claude55(id string, off *string) ai.Model {
+	return ai.Model{Provider: "anthropic", API: ai.APIAnthropicMessages, ID: id, Cost: claudeCost, Reasoning: true,
+		ThinkingLevelMap: ai.ThinkingLevelMap{ai.ThinkingOff: off, ai.ThinkingMinimal: nil, ai.ThinkingLow: str("low"),
+			ai.ThinkingMedium: str("medium"), ai.ThinkingHigh: str("high"), ai.ThinkingXHigh: str("xhigh"), ai.ThinkingMax: str("max")},
+		MessagesCompat: &ai.AnthropicMessagesCompat{ForceAdaptiveThinking: true, SupportsMidConvoEffort: true}}
+}
 
 var kinds = []kind{
 	{name: "anthropic", official: true, reply: anthropicReply,
 		cfg: func(string) ai.Model {
-			return ai.Model{Provider: "anthropic", API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", Cost: claudeCost}
+			return claude55("claude-opus-5-5", nil)
 		}},
 	{name: "anthropic-custom", reply: anthropicReply,
 		cfg: func(base string) ai.Model {
@@ -877,7 +888,7 @@ func scenarioSwitch(e *env) {
 	e.ok(m, "4 a result: this model's turn goes back as it came", []ai.Message{res("call_3", "settled")}, "",
 		e.ans(answer{text: "Version 12."}))
 	if e.kind.name == "anthropic" {
-		m.model = ai.Model{Provider: "anthropic", API: ai.APIAnthropicMessages, ID: "claude-sonnet-5-5", Cost: claudeCost}
+		m.model = claude55("claude-sonnet-5-5", str("between_tools"))
 		e.ok(m, "5 switched to claude-sonnet-5-5: Claude's turns go back as they came", nil, "And the build?",
 			e.ans(answer{text: "Build 7."}))
 	}
@@ -948,6 +959,84 @@ func scenarioRespItems(e *env) {
 	e.golden("respitems")
 }
 
+// The person changes the conversation's thinking level, which each request
+// clamps to its model. On Anthropic's own API the effort is set within the
+// conversation: before each of Claude's turns the effort it answered at,
+// and at the end the one asked for now; off sends the model's own off, and
+// no efforts. Chat Completions sets the level as each service takes it.
+// On Responses a GPT-6 model's effort goes in configuration_update items.
+func scenarioReasoning(e *env) {
+	switch e.kind.name {
+	case "anthropic":
+		m := e.newModel()
+		e.ok(m, "1 the task, at medium", nil, recTask,
+			e.ans(answer{think: "Look first.", calls: callsOf(1)}))
+		m.thinking = ai.ThinkingHigh
+		e.ok(m, "2 at high: the first turn's effort goes before it", []ai.Message{res("call_1", "settled")}, "",
+			e.ans(answer{think: "Tap it.", calls: callsOf(2)}))
+		m.thinking = ai.ThinkingOff
+		e.ok(m, "3 off: claude-opus-5-5 cannot stop thinking, and goes at low", []ai.Message{res("call_2", "settled")}, "",
+			e.ans(answer{text: "Version 12."}))
+		m.model = claude55("claude-sonnet-5-5", str("between_tools"))
+		e.ok(m, "4 off, switched to claude-sonnet-5-5: thinking between tools, and no efforts", nil, "And the build?",
+			e.ans(answer{text: "Build 7."}))
+		m.thinking = ai.ThinkingMax
+		e.ok(m, "5 at max: the efforts of the turns that had one", nil, "Thanks.",
+			e.ans(answer{text: "Bye."}))
+	case "chat":
+		base := e.cfg.BaseURL
+		models := []struct {
+			label string
+			level ai.ThinkingLevel
+			model ai.Model
+		}{
+			{"zai: thinking enabled, without an effort", ai.ThinkingHigh,
+				ai.Model{Provider: "zai", API: ai.APIOpenAICompletions, ID: "glm-5", BaseURL: base, Reasoning: true}},
+			{"qwen: enable_thinking and the effort", ai.ThinkingMedium,
+				ai.Model{Provider: "openai-compatible", API: ai.APIOpenAICompletions, ID: "qwen3.6-plus", BaseURL: base, Reasoning: true,
+					CompletionsCompat: &ai.OpenAICompletionsCompat{ThinkingFormat: "qwen"}}},
+			{"deepseek: thinking enabled and the effort", ai.ThinkingHigh,
+				ai.Model{Provider: "deepseek", API: ai.APIOpenAICompletions, ID: "deepseek-v4", BaseURL: base, Reasoning: true}},
+			{"openrouter: reasoning's effort", ai.ThinkingLow,
+				ai.Model{Provider: "openrouter", API: ai.APIOpenAICompletions, ID: "moonshotai/kimi-k3", BaseURL: base, Reasoning: true}},
+			{"openai: reasoning_effort, xhigh clamped to high", ai.ThinkingXHigh,
+				ai.Model{Provider: "openai-compatible", API: ai.APIOpenAICompletions, ID: "kimi-k2", BaseURL: base, Reasoning: true,
+					ThinkingLevelMap: ai.ThinkingLevelMap{ai.ThinkingOff: str("none")}}},
+		}
+		n := 0
+		for _, x := range models {
+			m := e.newModel()
+			m.model, m.thinking = x.model, x.level
+			n++
+			e.ok(m, fmt.Sprintf("%d %s at %s, %s", n, x.model.ID, x.level, x.label), nil, recTask, e.ans(answer{text: "Hello."}))
+			m.thinking = ai.ThinkingOff
+			n++
+			e.ok(m, fmt.Sprintf("%d %s off", n, x.model.ID), nil, "And?", e.ans(answer{text: "Bye."}))
+		}
+	case "responses":
+		m := e.newModel()
+		m.model.Reasoning = true
+		m.model.ThinkingLevelMap = ai.ThinkingLevelMap{ai.ThinkingOff: str("none"), ai.ThinkingMinimal: nil,
+			ai.ThinkingXHigh: str("xhigh"), ai.ThinkingMax: str("max")}
+		m.model.ResponsesCompat = &ai.OpenAIResponsesCompat{SupportsMidConvoEffort: true}
+		e.learned.SetResponses(m.model)
+		e.ok(m, "1 the task, at medium", nil, recTask,
+			e.ans(answer{think: "Look first.", calls: callsOf(1)}))
+		m.thinking = ai.ThinkingXHigh
+		e.ok(m, "2 at xhigh: the first turn's effort goes before it", []ai.Message{res("call_1", "settled")}, "",
+			e.ans(answer{think: "Tap it.", calls: callsOf(2)}))
+		m.thinking = ai.ThinkingOff
+		e.ok(m, "3 off: the model's none, and no efforts", []ai.Message{res("call_2", "settled")}, "",
+			e.ans(answer{text: "Version 12."}))
+		m.model = ai.Model{Provider: m.model.Provider, API: m.model.API, ID: "gpt-6", BaseURL: m.model.BaseURL, Reasoning: true,
+			ThinkingLevelMap: ai.ThinkingLevelMap{ai.ThinkingOff: nil, ai.ThinkingMinimal: nil}}
+		e.learned.SetResponses(m.model)
+		e.ok(m, "4 off, switched to a model that cannot stop thinking: low, set by the request", nil, "And the build?",
+			e.ans(answer{text: "Build 7."}))
+	}
+	e.golden("reasoning")
+}
+
 var recordedScenarios = []struct {
 	name  string
 	run   func(*env)
@@ -976,6 +1065,7 @@ var recordedScenarios = []struct {
 	{"switchresponses", scenarioSwitchResponses, []string{"chat"}},
 	{"redacted", scenarioRedacted, []string{"anthropic", "anthropic-custom"}},
 	{"respitems", scenarioRespItems, []string{"responses"}},
+	{"reasoning", scenarioReasoning, []string{"anthropic", "chat", "responses"}},
 }
 
 func TestRecordedRequests(t *testing.T) {

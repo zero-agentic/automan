@@ -2,7 +2,7 @@
 
 === request 1
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -48,10 +48,16 @@ Content-Type: application/json
     {
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -69,7 +75,7 @@ Content-Type: application/json
 
 === request 2
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -116,6 +122,7 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -138,10 +145,16 @@ Content-Type: application/json
           ]
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -159,7 +172,7 @@ Content-Type: application/json
 
 === request 3
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -206,6 +219,7 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -229,6 +243,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -240,10 +255,16 @@ Content-Type: application/json
     {
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -261,7 +282,7 @@ Content-Type: application/json
 
 === request 4
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY 1>
 Content-Type: application/json
@@ -308,6 +329,7 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -331,6 +353,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -343,6 +366,7 @@ Content-Type: application/json
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -354,10 +378,16 @@ Content-Type: application/json
     {
       "role": "user",
       "content": [{"type": "tool_result", "tool_use_id": "call_4", "content": [{"type": "text", "text": "settled"}]}]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {

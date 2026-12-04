@@ -58,6 +58,10 @@ type Options struct {
 	// Learned is what Automan learned of the services; nil learns
 	// nothing.
 	Learned *Learned
+	// Thinking is the conversation's thinking level, which each request
+	// clamps to what its model offers (ClampThinkingLevel); empty is the
+	// model's default, and sends nothing of it.
+	Thinking ThinkingLevel
 }
 
 // Client is o's HTTP client.

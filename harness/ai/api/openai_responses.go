@@ -18,6 +18,11 @@ import (
 // nothing stays on the service. Screenshots go in a message of the person's
 // after the tool results, as on Chat Completions.
 //
+// A model that thinks is sent the conversation's effort and asked for
+// summaries of its reasoning; one whose effort changes within the
+// conversation (SupportsMidConvoEffort) gets a fixed effort and the level
+// as configuration_update items, so that a change keeps the cache.
+//
 // The model's own output items go back as they came, without their ids:
 // a reasoning item carries its encrypted_content, which the API returns
 // by default, so the model keeps its reasoning between calls; one without
@@ -110,8 +115,9 @@ func rImageParts(images []ai.ImageContent) []rPart {
 
 // sendResponses sends the conversation over the Responses API.
 func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
+	reasoning, effort := responsesReasoning(r)
 	resp, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
-		return postResponses(ctx, r)
+		return postResponses(ctx, r, reasoning, effort)
 	})
 	if err != nil {
 		return ai.Answer{}, err
@@ -124,7 +130,7 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 		return ai.Answer{}, errors.New(msg)
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	out := ai.AssistantMessage{API: ai.APIOpenAIResponses, Provider: r.Model.Provider, Model: r.Model.ID,
+	out := ai.AssistantMessage{API: ai.APIOpenAIResponses, Provider: r.Model.Provider, Model: r.Model.ID, Effort: effort,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
 	refused := ai.Answer{Message: out}
 	refused.Message.StopReason = ai.StopReasonRefused
@@ -206,22 +212,69 @@ func parseTextSignature(sig string) (textSignatureV1, bool) {
 	return s, true
 }
 
-// postResponses sends the conversation of r; pictures says it carried
-// some.
-func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bool, err error) {
-	input, pictures := responsesInput(r)
+// rReasoning is the reasoning a request asks of the model.
+type rReasoning struct {
+	Effort  string `json:"effort"`
+	Summary string `json:"summary,omitempty"`
+}
+
+// responsesReasoning is the reasoning of a request at the conversation's
+// level, nil for none, and the effort set within the conversation, empty
+// when the request's reasoning sets it. Off is the model's value of it,
+// "none" when it names none.
+func responsesReasoning(r request) (*rReasoning, string) {
+	m := r.Model
+	level, ok := thinkingLevel(r)
+	if !ok {
+		return nil, ""
+	}
+	if level == ai.ThinkingOff {
+		off, set, canStop := offValue(m)
+		if !canStop {
+			return nil, ""
+		}
+		if !set {
+			off = "none"
+		}
+		return &rReasoning{Effort: off}, ""
+	}
+	v, _ := levelValue(m, level)
+	if m.ResponsesCompat != nil && m.ResponsesCompat.SupportsMidConvoEffort {
+		return &rReasoning{Effort: "medium", Summary: "auto"}, v
+	}
+	return &rReasoning{Effort: v, Summary: "auto"}, ""
+}
+
+// rConfigurationUpdate is the input item that sets the effort from there
+// on.
+type rConfigurationUpdate struct {
+	Type      string     `json:"type"`
+	Reasoning rReasoning `json:"reasoning"`
+}
+
+// postResponses sends the conversation of r with its reasoning and the
+// effort set within it; pictures says it carried some.
+func postResponses(ctx context.Context, r request, reasoning *rReasoning, effort string) (resp *rResponse, pictures bool, err error) {
+	input, pictures := responsesInput(r, effort)
 	var tools []rTool
 	for _, t := range r.Tools {
 		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Parameters)})
 	}
-	body, err := ai.Marshal(map[string]any{
+	req := map[string]any{
 		"model":        r.Model.ID,
 		"instructions": r.SystemPrompt,
 		"input":        input,
 		"tools":        tools,
 		"tool_choice":  "auto",
 		"store":        false,
-	})
+	}
+	if reasoning != nil {
+		req["reasoning"] = reasoning
+		if reasoning.Summary != "" {
+			req["include"] = []string{"reasoning.encrypted_content"}
+		}
+	}
+	body, err := ai.Marshal(req)
 	if err != nil {
 		return nil, pictures, err
 	}
@@ -238,15 +291,21 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 }
 
 // responsesInput is the input of a request; pictures says whether it sends
-// any of this send's.
-func responsesInput(r request) (out []any, pictures bool) {
+// any of this send's. With an effort, each turn of the model's that set
+// one has it set again before it, and the effort is set last.
+func responsesInput(r request, effort string) (out []any, pictures bool) {
 	msgs := transformMessages(r.Messages, r.Model, ai.APIOpenAIResponses)
 	last := lastAssistant(msgs)
 	for _, u := range ai.WireUnits(msgs) {
 		switch u.Role {
 		case ai.RoleAssistant:
 			m := msgs[u.I].(ai.AssistantMessage)
-			out = append(out, responsesAssistant(m, sameModel(m, r.Model, ai.APIOpenAIResponses))...)
+			same := sameModel(m, r.Model, ai.APIOpenAIResponses)
+			items := responsesAssistant(m, same)
+			if effort != "" && same && len(items) > 0 && effortTurn(m, r.Model, ai.APIOpenAIResponses) {
+				out = append(out, rConfigurationUpdate{Type: "configuration_update", Reasoning: rReasoning{Effort: m.Effort}})
+			}
+			out = append(out, items...)
 		case ai.RoleTool:
 			m := msgs[u.I].(ai.ToolResultMessage)
 			out = append(out, rItem{Type: "function_call_output", CallID: m.ToolCallID, Output: ai.ToolOutput(m)})
@@ -271,6 +330,9 @@ func responsesInput(r request) (out []any, pictures bool) {
 			}
 			out = append(out, rItem{Role: "user", Content: parts})
 		}
+	}
+	if effort != "" {
+		out = append(out, rConfigurationUpdate{Type: "configuration_update", Reasoning: rReasoning{Effort: effort}})
 	}
 	return out, pictures
 }

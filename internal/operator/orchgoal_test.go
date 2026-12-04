@@ -3,7 +3,6 @@ package operator
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,8 +21,7 @@ import (
 func opsByRow(sr *secretRig) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
-		var body map[string]any
-		json.Unmarshal(data, &body)
+		body := decodeBody(data)
 		msgs, _ := body["messages"].([]any)
 		first := ""
 		if len(msgs) > 0 {

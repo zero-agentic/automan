@@ -2,12 +2,51 @@ package session
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 )
+
+// The conversation begins at the header's level and goes on at the last
+// thinking entry's; a turn keeps the effort its request set.
+func TestThinkingEntries(t *testing.T) {
+	h := testHeader()
+	h.Thinking = ai.ThinkingMedium
+	tr, _ := create(t, h)
+	appendAll(t, tr, msgs(user("m1", kindTask, "<task>open Clock</task>"))...)
+	if info, err := Stat(tr.Path()); err != nil || info.Thinking != ai.ThinkingMedium {
+		t.Fatalf("header: %q %v", info.Thinking, err)
+	}
+	a := assistant("m2", "opening", ai.ToolCall{ID: "c1", Name: "phone_observe"})
+	am := a.Message.(ai.AssistantMessage)
+	am.Effort = "high"
+	a.Message = am
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}), MessageEntry(a), ThinkingEntry(ai.ThinkingLow))
+	appendAll(t, tr, append(msgs(result("m3", "c1", "settled")), ThinkingEntry(ai.ThinkingOff))...)
+	if err := tr.Append(Entry{Type: TypeThinking, Thinking: "hard"}); err == nil {
+		t.Fatal("an unknown level was written")
+	}
+	info, err := Stat(tr.Path())
+	if err != nil || info.Thinking != ai.ThinkingOff {
+		t.Fatalf("stat: %q %v", info.Thinking, err)
+	}
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var efforts []string
+	for _, m := range l.Snapshot.Wire {
+		if m, ok := m.(ai.AssistantMessage); ok {
+			efforts = append(efforts, m.Effort)
+		}
+	}
+	if !slices.Equal(efforts, []string{"high"}) {
+		t.Fatalf("efforts %q", efforts)
+	}
+}
 
 // The model changes twice: during a request of the first (whose turn is
 // written after the change), and after the stretch ended. Each turn is

@@ -38,14 +38,14 @@ func (s *AgentSession[A]) create(ref string) {
 		return
 	}
 	s.mu.Lock()
-	cfg, switches := s.st.Config, s.switches
+	cfg, switches, levels := s.st.Config, s.switches, s.levels
 	id := s.req.FileID
 	if id == "" {
 		id = s.req.ID
 	}
 	h := session.Header{
 		ID: id, Agent: s.req.Agent, Ref: ref, Words: s.st.Task, Created: s.st.Started,
-		Model:   fileModel(cfg.Model),
+		Model: fileModel(cfg.Model), Thinking: cfg.Thinking,
 		Limits:  session.Limits{Steps: cfg.Limits.Steps, TimeMS: cfg.Limits.Time.Milliseconds(), Cost: cfg.Limits.Cost},
 		Session: s.session, By: s.req.By,
 	}
@@ -65,6 +65,11 @@ func (s *AgentSession[A]) create(ref string) {
 	if s.switches != switches {
 		// Another model was chosen while the file was made.
 		e := session.ModelEntry(fileModel(s.st.Config.Model))
+		e.At = time.Now()
+		s.writeLocked(e)
+	}
+	if s.levels != levels {
+		e := session.ThinkingEntry(s.st.Config.Thinking)
 		e.At = time.Now()
 		s.writeLocked(e)
 	}

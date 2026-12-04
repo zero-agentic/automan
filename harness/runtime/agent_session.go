@@ -97,7 +97,7 @@ type StretchStart struct {
 // is optional.
 type StretchHooks struct {
 	// Config, for the first stretch, replaces the conversation's; a model
-	// chosen meanwhile (SetModel) stays.
+	// or a thinking level chosen meanwhile (SetModel, SetThinking) stays.
 	Config *Config
 	// Connect reaches what the conversation works on, after the API key was
 	// found: it gives the conversation's Ref, and the agent's system prompt
@@ -143,9 +143,10 @@ type AgentSession[A any] struct {
 	claimed bool
 	base    base
 	// key is the API key of the model, for the stretch that runs; switches
-	// counts the changes of the model.
+	// and levels count the changes of the model and of the thinking level.
 	key      string
 	switches int
+	levels   int
 	// agent is the last stretch's, which holds the conversation; restored
 	// says the conversation is in its file until a stretch loads it. early
 	// are the messages sent before the first agent, numbered by seq.
@@ -231,6 +232,9 @@ func (s *AgentSession[A]) statusLocked() Status[A] {
 	// Appends to the session's lists never show in a copy.
 	st.Stretches = st.Stretches[:len(st.Stretches):len(st.Stretches)]
 	st.Switches = st.Switches[:len(st.Switches):len(st.Switches)]
+	if st.Config.Thinking != "" {
+		st.Thinking = ai.ClampThinkingLevel(s.resolve(st.Config.Model), st.Config.Thinking)
+	}
 	return st
 }
 
@@ -318,7 +322,7 @@ func (s *AgentSession[A]) stretch(ctx context.Context) (End, string) {
 	s.mu.Lock()
 	first, fresh := s.agent == nil && !s.restored, s.agent == nil
 	by := s.st.Stretches[len(s.st.Stretches)-1].By
-	switches, path := s.switches, s.path
+	switches, levels, path := s.switches, s.levels, s.path
 	s.mu.Unlock()
 	var loaded *session.Loaded
 	if fresh && !first {
@@ -350,6 +354,9 @@ func (s *AgentSession[A]) stretch(ctx context.Context) (End, string) {
 		if s.switches != switches {
 			// The model chosen meanwhile wins.
 			cfg.Model = s.st.Config.Model
+		}
+		if s.levels != levels {
+			cfg.Thinking = s.st.Config.Thinking
 		}
 		s.st.Config, s.st.Priced = cfg, s.resolve(cfg.Model).Cost != nil
 		s.changedLocked()
@@ -442,6 +449,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		System:     reached.System,
 		Tools:      reached.Tools,
 		Limits:     limits,
+		Thinking:   s.st.Config.Thinking,
 		Learned:    s.o.Learned,
 		Key:        func(context.Context) (string, error) { return key, nil },
 		Stream:     s.o.Stream,

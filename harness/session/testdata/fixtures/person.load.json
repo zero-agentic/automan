@@ -42,6 +42,7 @@
     "id": "kimi-k2",
     "base_url": "http://127.0.0.1:64855/v1"
   },
+  "Thinking": "",
   "Seq": 12,
   "Turns": 3,
   "Results": 3,
@@ -84,7 +85,8 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "t1",
@@ -128,7 +130,8 @@
           "TotalTokens": 1020
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "c2",
@@ -172,7 +175,8 @@
           "TotalTokens": 1020
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "c3",
@@ -241,7 +245,8 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {
@@ -306,7 +311,8 @@
             "TotalTokens": 1020
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {
@@ -388,7 +394,8 @@
             "TotalTokens": 1020
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {

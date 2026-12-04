@@ -256,7 +256,7 @@ type jobRequest struct {
 func readJobRequest(r *http.Request) jobRequest {
 	q := jobRequest{}
 	q.raw, _ = io.ReadAll(r.Body)
-	json.Unmarshal(q.raw, &q.body)
+	q.body = decodeBody(q.raw)
 	msgs, _ := q.body["messages"].([]any)
 	for i, x := range msgs {
 		x, _ := x.(map[string]any)

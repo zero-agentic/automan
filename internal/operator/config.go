@@ -16,9 +16,10 @@ const (
 	DefaultMaxSteps = 100
 	DefaultMaxTime  = 20 * time.Minute
 	DefaultMaxCost  = 2.0
+	DefaultThinking = ai.ThinkingMedium
 )
 
-// Config is how a task runs: the model and the limits.
+// Config is how a task runs: the model, its thinking and the limits.
 type Config struct {
 	// Provider is the provider of the model Settings chose: a service of
 	// ai/providers.Services by id, or one the person added (models).
@@ -35,6 +36,9 @@ type Config struct {
 	// Price is what the person said the model costs; nil is the
 	// catalog's.
 	Price *ai.ModelCost
+	// Thinking is how much the model thinks (runtime.Config.Thinking);
+	// empty is DefaultThinking.
+	Thinking ai.ThinkingLevel
 	// The limits; the first one reached ends the task. Steps are the
 	// phone tools the model calls. Time leaves out what the task waits
 	// for the person (a handoff, an approval). Cost is in US dollars,
@@ -72,6 +76,9 @@ func (c Config) Normalize() Config {
 	if !c.NoModel() {
 		m := c.LLM()
 		c.Provider, c.API, c.Model, c.BaseURL = m.Provider, m.API, m.ID, m.BaseURL
+	}
+	if c.Thinking == "" {
+		c.Thinking = DefaultThinking
 	}
 	if c.MaxSteps <= 0 {
 		c.MaxSteps = DefaultMaxSteps
@@ -114,14 +121,18 @@ func (c Config) Limits() agent.Limits {
 type Status struct {
 	Device string // the phone's device id
 	Task   string // the person's words
-	// Config is the conversation's model, which the person may change
-	// (Runner.SetModel), and its limits.
-	Config  Config
-	Started time.Time
-	Ended   time.Time // zero while it runs
-	End     runtime.End
-	Summary string
-	Steps   int
+	// Config is the conversation's model and thinking level, which the
+	// person may change (Runner.SetModel, Runner.SetThinking), and its
+	// limits.
+	Config Config
+	// Thinking is the level the requests go at: Config.Thinking clamped to
+	// the model.
+	Thinking ai.ThinkingLevel
+	Started  time.Time
+	Ended    time.Time // zero while it runs
+	End      runtime.End
+	Summary  string
+	Steps    int
 	// Cost is in US dollars, each request priced with the model it went
 	// to; one whose prices are unknown adds nothing. Tokens counts every
 	// token sent and received.

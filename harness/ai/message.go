@@ -40,6 +40,10 @@ type AssistantMessage struct {
 	Usage         Usage
 	StopReason    StopReason
 	ErrorMessage  string
+	// Effort is the effort the request set within the conversation, for a
+	// model whose effort changes there (SupportsMidConvoEffort): later
+	// requests to its provider set it again before this turn.
+	Effort string
 }
 
 // ToolResultMessage is a tool's result, for a call of the model's: its

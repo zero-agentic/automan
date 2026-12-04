@@ -205,12 +205,16 @@ func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, 
 		ot.Function.Name, ot.Function.Description, ot.Function.Parameters = t.Name, t.Description, parameters(t.Parameters)
 		tools = append(tools, ot)
 	}
-	body, err := ai.Marshal(map[string]any{
+	req := map[string]any{
 		"model":       r.Model.ID,
 		"messages":    msgs,
 		"tools":       tools,
 		"tool_choice": "auto",
-	})
+	}
+	for k, v := range chatThinking(r) {
+		req[k] = v
+	}
+	body, err := ai.Marshal(req)
 	if err != nil {
 		return nil, pictures, err
 	}
@@ -329,6 +333,101 @@ func chatAssistant(m ai.AssistantMessage, model ai.Model) oaMessage {
 	return am
 }
 
+// chatThinking are the fields that set the conversation's thinking level
+// in a request, in the model's format (thinkingFormat).
+func chatThinking(r request) map[string]any {
+	m := r.Model
+	level, ok := thinkingLevel(r)
+	if !ok {
+		return nil
+	}
+	on := level != ai.ThinkingOff
+	out := map[string]any{}
+	effort := func(key string) {
+		if !on || !supportsReasoningEffort(m) {
+			return
+		}
+		if v, ok := levelValue(m, level); ok {
+			out[key] = v
+		}
+	}
+	_, _, canStop := offValue(m)
+	switch thinkingFormat(m) {
+	case "zai":
+		out["thinking"] = map[string]any{"type": "disabled"}
+		if on {
+			out["thinking"] = map[string]any{"type": "enabled", "clear_thinking": false}
+		}
+		effort("reasoning_effort")
+	case "qwen":
+		out["enable_thinking"] = on
+		effort("reasoning_effort")
+	case "deepseek":
+		switch {
+		case on:
+			out["thinking"] = map[string]any{"type": "enabled"}
+		case canStop:
+			out["thinking"] = map[string]any{"type": "disabled"}
+		}
+		effort("reasoning_effort")
+	case "openrouter":
+		switch {
+		case on:
+			v, _ := levelValue(m, level)
+			out["reasoning"] = map[string]any{"effort": v}
+		case canStop:
+			off, set, _ := offValue(m)
+			if !set {
+				off = "none"
+			}
+			out["reasoning"] = map[string]any{"effort": off}
+		}
+	default:
+		effort("reasoning_effort")
+		if off, set, _ := offValue(m); !on && set && supportsReasoningEffort(m) {
+			out["reasoning_effort"] = off
+		}
+	}
+	return out
+}
+
+// thinkingFormat is how a request to m sets the thinking level: m's
+// CompletionsCompat, else what its provider and address say.
+func thinkingFormat(m ai.Model) string {
+	if m.CompletionsCompat != nil && m.CompletionsCompat.ThinkingFormat != "" {
+		return m.CompletionsCompat.ThinkingFormat
+	}
+	switch {
+	case isDeepSeek(m):
+		return "deepseek"
+	case isZai(m):
+		return "zai"
+	case m.Provider == "openrouter" || strings.Contains(m.BaseURL, "openrouter.ai"):
+		return "openrouter"
+	}
+	return "openai"
+}
+
+// supportsReasoningEffort reports whether a request to m may carry
+// reasoning_effort: m's CompletionsCompat says so, else all but the
+// services known to refuse it.
+func supportsReasoningEffort(m ai.Model) bool {
+	if m.CompletionsCompat != nil && m.CompletionsCompat.SupportsReasoningEffort != nil {
+		return *m.CompletionsCompat.SupportsReasoningEffort
+	}
+	moonshot := m.Provider == "moonshotai" || strings.Contains(m.BaseURL, "api.moonshot.")
+	grok := m.Provider == "xai" || strings.Contains(m.BaseURL, "api.x.ai")
+	return !isZai(m) && !moonshot && !grok
+}
+
+func isDeepSeek(m ai.Model) bool {
+	return m.Provider == "deepseek" || strings.Contains(strings.ToLower(m.BaseURL), "deepseek.com")
+}
+
+func isZai(m ai.Model) bool {
+	return m.Provider == "zai" || strings.Contains(m.BaseURL, "api.z.ai") || strings.Contains(m.BaseURL, "open.bigmodel.cn")
+}
+
 // requiresReasoningContent reports whether every turn of the model's sent
 // back to m has reasoning_content: m's CompletionsCompat says so, or m is
 // DeepSeek's.
@@ -336,5 +435,5 @@ func requiresReasoningContent(m ai.Model) bool {
 	if m.CompletionsCompat != nil && m.CompletionsCompat.RequiresReasoningContentOnAssistantMessages != nil {
 		return *m.CompletionsCompat.RequiresReasoningContentOnAssistantMessages
 	}
-	return m.Provider == "deepseek" || strings.Contains(strings.ToLower(m.BaseURL), "deepseek.com")
+	return isDeepSeek(m)
 }

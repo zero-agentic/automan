@@ -27,12 +27,16 @@ type Info struct {
 	Summary string
 	Met     *bool
 	// Last is the time of the last entry (the header's when there is none).
-	// A TypeModel entry is passed over here and for Ended: changing the
-	// model neither ends nor continues a conversation.
+	// A TypeModel or TypeThinking entry is passed over here and for Ended:
+	// changing the model or its thinking neither ends nor continues a
+	// conversation.
 	Last time.Time
 	// Model is the model the conversation goes on with: the last TypeModel
 	// entry's, else the header's.
 	Model Model
+	// Thinking is the thinking level the conversation goes on at: the last
+	// TypeThinking entry's, else the header's.
+	Thinking ai.ThinkingLevel
 	// Seq is the highest number N among the ids "mN" of the messages and
 	// sends: a new message of the conversation must be numbered above it.
 	Seq int
@@ -132,7 +136,7 @@ func (s *infoScan) line(b []byte) error {
 		if s.info.Header.Version != Version {
 			return fmt.Errorf("version %d is not supported", s.info.Header.Version)
 		}
-		s.info.Model = s.info.Header.Model
+		s.info.Model, s.info.Thinking = s.info.Header.Model, s.info.Header.Thinking
 		s.last = b
 		return nil
 	}
@@ -142,6 +146,14 @@ func (s *infoScan) line(b []byte) error {
 			return fmt.Errorf("line %d: a model entry without its model", s.n)
 		}
 		s.info.Model = *e.Model
+		return nil
+	}
+	if typ == TypeThinking {
+		var e Entry
+		if err := json.Unmarshal(b, &e); err != nil {
+			return fmt.Errorf("line %d: %w", s.n, err)
+		}
+		s.info.Thinking = e.Thinking
 		return nil
 	}
 	s.last = b

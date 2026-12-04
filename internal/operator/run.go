@@ -89,7 +89,7 @@ type taskState struct {
 
 // runtimeConfig is c as the runtime takes it.
 func (c Config) runtimeConfig() runtime.Config {
-	return runtime.Config{Model: c.model(), Limits: c.Limits()}
+	return runtime.Config{Model: c.model(), Thinking: c.Thinking, Limits: c.Limits()}
 }
 
 // model is the model of c as Config names it, with the person's price.
@@ -100,14 +100,14 @@ func (c Config) model() ai.Model {
 // configOf is the Config of a conversation's status.
 func configOf(c runtime.Config, a taskState) Config {
 	m := c.Model
-	return Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost,
+	return Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost, Thinking: c.Thinking,
 		MaxSteps: c.Limits.Steps, MaxTime: c.Limits.Time, MaxCost: c.Limits.Cost, NoMemory: a.NoMemory, Agent: a.Agent}
 }
 
 // statusOf is a conversation's status as Status shows it.
 func statusOf(st runtime.Status[taskState]) Status {
 	a := st.App
-	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Started: st.Started, Ended: st.Ended,
+	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
 		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen,

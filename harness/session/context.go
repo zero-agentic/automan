@@ -196,7 +196,7 @@ func messageOf(e Entry) (agent.Message, error) {
 	m := agent.Message{ID: e.ID, Kind: e.Kind, From: e.From, At: e.At, Quotes: e.Quotes}
 	switch e.Kind {
 	case agent.KindAssistant:
-		am := ai.AssistantMessage{Content: e.Content, API: e.API, StopReason: e.Stop}
+		am := ai.AssistantMessage{Content: e.Content, API: e.API, StopReason: e.Stop, Effort: e.Effort}
 		if e.Model != nil {
 			am.Provider, am.Model = e.Model.Provider, e.Model.ID
 		}

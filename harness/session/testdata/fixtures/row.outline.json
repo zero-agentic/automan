@@ -43,6 +43,7 @@
     "api": "anthropic-messages",
     "id": "claude-opus-5-5"
   },
+  "Thinking": "",
   "Seq": 9,
   "Turns": 3,
   "Results": 3,

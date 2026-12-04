@@ -343,6 +343,75 @@ func TestSetModel(t *testing.T) {
 	}
 }
 
+// The level is the person's choice: each request carries it, the status
+// shows it clamped to the model, and it comes back with a model that has
+// it. The last change in the file wins, and a restore goes on with it.
+func TestSetThinking(t *testing.T) {
+	first, second := make(chan struct{}), make(chan struct{})
+	m := newModel(after(first, call("c1", "note")), after(second, call("c2", "note")), call("c3", "finish"))
+	o := options(t, m)
+	thinks := ai.Model{Provider: "test", ID: "one", Reasoning: true, ThinkingLevelMap: ai.ThinkingLevelMap{ai.ThinkingXHigh: nil}}
+	plain := ai.Model{Provider: "test", ID: "two"}
+	req := request()
+	req.Config.Model, req.Config.Thinking = thinks, ai.ThinkingXHigh
+	s := New(t.Context(), o, req, (&fake{}).hooks(), app{})
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return len(m.sent()) == 1 })
+	if st := s.Status(); st.Config.Thinking != ai.ThinkingXHigh || st.Thinking != ai.ThinkingHigh {
+		t.Fatalf("status = %q, at %q", st.Config.Thinking, st.Thinking)
+	}
+	if err := s.SetThinking("hard"); !errors.Is(err, ErrBadLevel) {
+		t.Fatalf("an unknown level: %v", err)
+	}
+	if err := s.SetModel(plain); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetThinking(ai.ThinkingLow); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.Status(); st.Config.Thinking != ai.ThinkingLow || st.Thinking != ai.ThinkingOff {
+		t.Fatalf("on a model that does not think: %q, at %q", st.Config.Thinking, st.Thinking)
+	}
+	close(first)
+	eventually(t, func() bool { return len(m.sent()) == 2 })
+	if err := s.SetModel(thinks); err != nil {
+		t.Fatal(err)
+	}
+	close(second)
+	if st := ended(t, s); st.Thinking != ai.ThinkingLow {
+		t.Fatalf("back on the first model: %q", st.Thinking)
+	}
+	var levels []ai.ThinkingLevel
+	for _, r := range m.sent() {
+		levels = append(levels, r.Thinking)
+	}
+	if want := []ai.ThinkingLevel{ai.ThinkingXHigh, ai.ThinkingLow, ai.ThinkingLow}; !slices.Equal(levels, want) {
+		t.Fatalf("requests at %v, want %v", levels, want)
+	}
+	if err := s.SetThinking(ai.ThinkingMax); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := session.Stat(s.Path()); err != nil || info.Thinking != ai.ThinkingMax {
+		t.Fatalf("file: %q %v", info.Thinking, err)
+	}
+	// The file names the model; the catalog says how it thinks.
+	o.Resolve = func(md ai.Model) ai.Model {
+		if md.ID == thinks.ID {
+			return thinks
+		}
+		return md
+	}
+	r, err := Restore(t.Context(), o, s.Path(), func(session.Outline, *Status[app]) (Hooks[app], error) { return (&fake{}).hooks(), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := r.Status(); st.Config.Thinking != ai.ThinkingMax || st.Thinking != ai.ThinkingHigh {
+		t.Fatalf("restored: %q, at %q", st.Config.Thinking, st.Thinking)
+	}
+}
+
 func TestRestore(t *testing.T) {
 	m := newModel(call("c1", "note"), call("c2", "finish"), call("c3", "finish"))
 	o := options(t, m)

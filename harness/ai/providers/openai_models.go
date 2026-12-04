@@ -9,16 +9,20 @@ var openaiModels = []ai.Model{
 	{ID: "gpt-5.6-terra", Name: "GPT-5.6 Terra", Reasoning: true, Input: textImage, Cost: openaiCost(2, 12, 0.20, 2.50),
 		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(value("none"))},
 	{ID: "gpt-6.1-terra", Name: "GPT-6.1 Terra", Reasoning: true, Input: textImage, Cost: openaiCost(1, 5, 0.05, 1.25),
-		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(value("none"))},
+		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(value("none")), ResponsesCompat: gpt6Compat},
 	{ID: "gpt-6.1-sol", Name: "GPT-6.1 Sol", Reasoning: true, Input: textImage, Cost: openaiCost(2, 10, 0.10, 2.50),
-		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil)},
+		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil), ResponsesCompat: gpt6Compat},
 	{ID: "gpt-6.2-astra", Reasoning: true, Input: textImage, Cost: openaiCost(8, 40, 0.40, 10),
-		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil)},
+		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil), ResponsesCompat: gpt6Compat},
 	{ID: "gpt-6-astra", Reasoning: true, Input: textImage, Cost: openaiCost(10, 50, 1, 12.50),
-		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil)},
+		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(nil), ResponsesCompat: gpt6Compat},
 	{ID: "gpt-6-luna", Reasoning: true, Input: textImage, Cost: openaiCost(0.10, 0.50, 0.01, 0.125),
-		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(value("none"))},
+		ContextWindow: 272_000, MaxTokens: 128_000, ThinkingLevelMap: openaiLevels(value("none")), ResponsesCompat: gpt6Compat},
 }
+
+// gpt6Compat is the GPT-6 models': their effort changes within a
+// conversation.
+var gpt6Compat = &ai.OpenAIResponsesCompat{SupportsMidConvoEffort: true}
 
 // openaiLevels are the levels of an OpenAI model, with off the effort that
 // stops it, nil when it cannot stop.

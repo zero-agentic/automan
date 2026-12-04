@@ -43,10 +43,13 @@ type testConv struct {
 	pending []ai.ImageContent
 	hc      *http.Client
 	learned *ai.Learned
+	// thinking is the conversation's level; medium unless a test says
+	// otherwise.
+	thinking ai.ThinkingLevel
 }
 
 func newTestConv(m ai.Model, key string, hc *http.Client, system string, tools []ai.Tool, learned *ai.Learned) *testConv {
-	return &testConv{model: m, key: key, hc: hc, system: system, tools: tools, learned: learned, session: ai.NewSession()}
+	return &testConv{model: m, key: key, hc: hc, system: system, tools: tools, learned: learned, session: ai.NewSession(), thinking: ai.ThinkingMedium}
 }
 
 // send adds the results of the model's calls (ToolResultMessage), then the
@@ -67,7 +70,7 @@ func (c *testConv) send(ctx context.Context, results []ai.Message, text string) 
 		err error
 	)
 	for ev := range (byAPI{}).Stream(ctx, c.model, ai.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
-		ai.Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned}) {
+		ai.Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned, Thinking: c.thinking}) {
 		switch ev := ev.(type) {
 		case ai.DoneEvent:
 			msg = ev.Message

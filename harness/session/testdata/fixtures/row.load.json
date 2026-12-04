@@ -43,6 +43,7 @@
     "api": "anthropic-messages",
     "id": "claude-opus-5-5"
   },
+  "Thinking": "",
   "Seq": 9,
   "Turns": 3,
   "Results": 3,
@@ -85,7 +86,8 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "c0",
@@ -125,7 +127,8 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "c1",
@@ -165,7 +168,8 @@
           "TotalTokens": 2150
         },
         "StopReason": "toolUse",
-        "ErrorMessage": ""
+        "ErrorMessage": "",
+        "Effort": ""
       },
       {
         "ToolCallID": "c2",
@@ -234,7 +238,8 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {
@@ -284,7 +289,8 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {
@@ -334,7 +340,8 @@
             "TotalTokens": 2150
           },
           "StopReason": "toolUse",
-          "ErrorMessage": ""
+          "ErrorMessage": "",
+          "Effort": ""
         }
       },
       {

@@ -30,10 +30,12 @@ type Model struct {
 	// writes at most; 0 is unknown.
 	ContextWindow int
 	MaxTokens     int
-	// CompletionsCompat and MessagesCompat change how Chat Completions and
-	// the Messages API are spoken to the model.
+	// CompletionsCompat, MessagesCompat and ResponsesCompat change how
+	// Chat Completions, the Messages API and the Responses API are spoken
+	// to the model.
 	CompletionsCompat *OpenAICompletionsCompat
 	MessagesCompat    *AnthropicMessagesCompat
+	ResponsesCompat   *OpenAIResponsesCompat
 }
 
 // The inputs of Model.Input.
@@ -73,6 +75,14 @@ type AnthropicMessagesCompat struct {
 	ForceAdaptiveThinking bool
 	// SupportsMidConvoEffort: the effort may change within a conversation
 	// without losing the cache.
+	SupportsMidConvoEffort bool
+}
+
+// OpenAIResponsesCompat is what a model needs of the Responses API beyond
+// the API.
+type OpenAIResponsesCompat struct {
+	// SupportsMidConvoEffort: the effort may change within a conversation
+	// without losing the cache, as configuration_update items.
 	SupportsMidConvoEffort bool
 }
 

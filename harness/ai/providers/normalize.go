@@ -43,7 +43,7 @@ func Normalize(m ai.Model) ai.Model {
 	}
 	if c, ok := longest(cat, m.ID); ok {
 		m.Reasoning, m.ThinkingLevelMap, m.Input, m.ContextWindow, m.MaxTokens = c.Reasoning, c.ThinkingLevelMap, c.Input, c.ContextWindow, c.MaxTokens
-		m.CompletionsCompat, m.MessagesCompat = c.CompletionsCompat, c.MessagesCompat
+		m.CompletionsCompat, m.MessagesCompat, m.ResponsesCompat = c.CompletionsCompat, c.MessagesCompat, c.ResponsesCompat
 		if m.Cost == nil {
 			m.Cost = c.Cost
 		}

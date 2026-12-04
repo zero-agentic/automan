@@ -1,6 +1,6 @@
 === request 1
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -20,10 +20,16 @@ Content-Type: application/json
           "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -39,7 +45,7 @@ Content-Type: application/json
 
 === request 2
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -60,6 +66,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -85,10 +92,16 @@ Content-Type: application/json
           "text": "Automan's guide to Calculator, from Automan's own files, no…<843 bytes, sha256 4663d69b7aac>"
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -104,7 +117,7 @@ Content-Type: application/json
 
 === request 3
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -125,6 +138,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -151,6 +165,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -184,10 +199,16 @@ Content-Type: application/json
           "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -203,7 +224,7 @@ Content-Type: application/json
 
 === request 4
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -224,6 +245,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -250,6 +272,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -284,6 +307,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -323,10 +347,16 @@ Content-Type: application/json
           ]
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -342,7 +372,7 @@ Content-Type: application/json
 
 === request 5
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -363,6 +393,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -389,6 +420,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -423,6 +455,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -463,6 +496,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
@@ -472,10 +506,16 @@ Content-Type: application/json
           "text": "Nobody reads your text during a task, and the person cannot reply to it. Go on with the tools, ask the person with phone_request_approval or phone_handoff, or end the task with finish."
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -491,7 +531,7 @@ Content-Type: application/json
 
 === request 6
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -512,6 +552,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -538,6 +579,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -572,6 +614,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -612,6 +655,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
@@ -625,10 +669,16 @@ Content-Type: application/json
           "text": "The task had ended. The person has continued it with the me…<814 bytes, sha256 334422fb9957>"
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {
@@ -644,7 +694,7 @@ Content-Type: application/json
 
 === request 7
 POST /v1/messages
-Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
 Anthropic-Version: 2026-10-21
 Authorization: Bearer <KEY>
 Content-Type: application/json
@@ -665,6 +715,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -691,6 +742,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -725,6 +777,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -765,6 +818,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {"role": "assistant", "content": [{"type": "text", "text": "I am looking."}]},
     {
       "role": "user",
@@ -779,6 +833,7 @@ Content-Type: application/json
         }
       ]
     },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
     {
       "role": "assistant",
       "content": [
@@ -834,10 +889,16 @@ Content-Type: application/json
           "text": "The task had ended. The person has continued it with the me…<814 bytes, sha256 425685f43080>"
         }
       ]
-    }
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
   ],
   "cache_control": {"type": "ephemeral"},
-  "output_config": {"effort": "medium"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
   "context_management": {
     "edits": [
       {

@@ -286,6 +286,9 @@ type StartRequest struct {
 	Images []StartImage `json:"images,omitempty"`
 	// NoMemory leaves the person's notes out of the task (operator.Config).
 	NoMemory bool `json:"no_memory"`
+	// Thinking is how much the model thinks (ai.ThinkingLevel); empty is
+	// operator.DefaultThinking.
+	Thinking ai.ThinkingLevel `json:"thinking,omitempty"`
 }
 
 // StartImage is a picture the person shared with a task: "image/jpeg",
@@ -312,7 +315,7 @@ func (r StartRequest) Config() operator.Config {
 		svc = providers.Anthropic
 	}
 	return operator.Config{Provider: svc, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
-		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory}
+		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory, Thinking: r.Thinking}
 }
 
 // Start starts the person's task on the phone. The task claims the phone
