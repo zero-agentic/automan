@@ -257,10 +257,10 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 // waitingRows reports whether a row of the job waits for the person.
 func (jr *jobRun) waitingRows() bool {
 	jr.mu.Lock()
-	var runs []*run
-	for _, ru := range jr.runs {
-		runs = append(runs, ru)
+	var runs []*conversation
+	for _, sess := range jr.runs {
+		runs = append(runs, sess)
 	}
 	jr.mu.Unlock()
-	return slices.ContainsFunc(runs, func(ru *run) bool { return ru.status().Waiting != "" })
+	return slices.ContainsFunc(runs, func(sess *conversation) bool { return sess.Status().App.Waiting != "" })
 }

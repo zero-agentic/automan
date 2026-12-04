@@ -304,7 +304,7 @@ func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, er
 		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
 		return agent.Result{Text: "Stopped batch " + id + "."}, nil
 	}
-	sub, ru := jr.job.Subs[i], jr.runs[i]
+	sub, sess := jr.job.Subs[i], jr.runs[i]
 	switch sub.State {
 	case SubQueued:
 		s := &jr.job.Subs[i]
@@ -320,7 +320,7 @@ func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, er
 		if jr.r.opt.Phones != nil {
 			jr.r.opt.Phones.Stop(sub.Device)
 		}
-		ru.stop()
+		sess.Stop()
 		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
 		return agent.Result{Text: "Stopping " + id + ": wait shows when it ended."}, nil
 	}
@@ -340,18 +340,18 @@ func (o *orchRun) steer(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	}
 	jr.mu.Lock()
 	i := jr.subIndexLocked(id)
-	var ru *run
+	var sess *conversation
 	if i >= 0 {
-		ru = jr.runs[i]
+		sess = jr.runs[i]
 	}
 	jr.mu.Unlock()
 	switch {
 	case i < 0:
 		return fail("not_found", fmt.Sprintf("No task with id %q.", id)), nil
-	case ru == nil:
+	case sess == nil:
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
-	if _, err := ru.s.Steer(orchestratorName, defang(text, quoteTags), nil); err != nil {
+	if _, err := sess.Steer(orchestratorName, defang(text, quoteTags), nil); err != nil {
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
 	o.note(OrchLine{Kind: OrchSteer, IDs: []string{id}, Text: text})

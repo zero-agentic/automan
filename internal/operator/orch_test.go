@@ -419,9 +419,9 @@ func TestWaitReturns(t *testing.T) {
 
 	set := func(i int, what string) {
 		jr.mu.Lock()
-		ru := jr.runs[jr.subIndexLocked(ids[i])]
+		sess := jr.runs[jr.subIndexLocked(ids[i])]
 		jr.mu.Unlock()
-		ru.waiting(what)
+		sess.Update(func(st *runtime.Status[taskState]) { st.App.Waiting = what })
 	}
 	time.AfterFunc(50*time.Millisecond, func() { set(0, WaitApproval) })
 	res, took = waitFor(map[string]any{"timeout_ms": 5000})
@@ -895,7 +895,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 	jr := g.r.findJob(id)
 	jr.mu.Lock()
 	jr.job.Subs = append(jr.job.Subs, SubTask{ID: "t1", Row: 1, Attempt: 1, Device: "p1", State: SubRunning})
-	jr.runs[0] = &run{s: runtime.New(t.Context(), runtime.Options{}, runtime.Request{}, runtime.Hooks[taskState]{}, taskState{})}
+	jr.runs[0] = runtime.New(t.Context(), runtime.Options{}, runtime.Request{}, runtime.Hooks[taskState]{}, taskState{})
 	jr.mu.Unlock()
 	ended := make(chan struct{})
 	go func() {

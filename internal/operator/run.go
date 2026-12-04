@@ -17,7 +17,7 @@ type run struct {
 	r   *Runner
 	id  string
 	req Request
-	s   *runtime.AgentSession[taskState]
+	s   *conversation
 	// handed says an agent handed Automan the task (StartFor), which the
 	// Runner holds for it a while after it ended (held.go).
 	handed bool
@@ -66,6 +66,9 @@ type run struct {
 	// (askedSkills), which the first message carries; they are in guided.
 	asked string
 }
+
+// conversation is a conversation of Automan's on a phone.
+type conversation = runtime.AgentSession[taskState]
 
 // taskState is Automan's part of a conversation's status
 // (runtime.Status.App): what Status shows besides the runtime's.

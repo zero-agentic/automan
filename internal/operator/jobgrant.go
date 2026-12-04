@@ -325,25 +325,25 @@ func (jr *jobRun) endGrant(gr *grantRun) {
 		return
 	}
 	jr.mu.Lock()
-	var rows []*run
+	var rows []*conversation
 	var devices []string
 	if jr.grant == gr && jr.job.State.Live() {
 		jr.revoked, jr.dirty = true, true
 		if jr.job.State == JobRunning {
 			jr.job.State = JobPaused
 		}
-		for i, ru := range jr.runs {
+		for i, sess := range jr.runs {
 			jr.cut[i] = true
-			rows = append(rows, ru)
+			rows = append(rows, sess)
 			devices = append(devices, jr.job.Subs[i].Device)
 		}
 	}
 	jr.mu.Unlock()
-	for i, ru := range rows {
+	for i, sess := range rows {
 		if jr.r.opt.Phones != nil {
 			jr.r.opt.Phones.Stop(devices[i])
 		}
-		ru.stop()
+		sess.Stop()
 	}
 	gr.end()
 	jr.poke()

@@ -361,8 +361,8 @@ func (jr *jobRun) subItemLocked(i int) waitItem {
 	if s.Cost > 0 {
 		parts = append(parts, fmt.Sprintf("US$%.4f", s.Cost))
 	}
-	if ru := jr.runs[i]; ru != nil {
-		if w := ru.status().Waiting; w != "" {
+	if sess := jr.runs[i]; sess != nil {
+		if w := sess.Status().App.Waiting; w != "" {
 			it.waiting = true
 			parts = append(parts, "waiting for the person: "+w)
 		}

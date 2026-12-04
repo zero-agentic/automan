@@ -83,9 +83,9 @@ type jobRun struct {
 	goOn sync.Mutex
 
 	job  Job
-	out  map[string]bool      // phones that left the job
-	away map[string]time.Time // since when a phone is offline, paused or in need of setup
-	runs map[int]*run         // the running attempts, by index in job.Subs
+	out  map[string]bool       // phones that left the job
+	away map[string]time.Time  // since when a phone is offline, paused or in need of setup
+	runs map[int]*conversation // the running attempts, by index in job.Subs
 	// grant is what the person authorized, nil for a job that needs none or
 	// before it is authorized; revoked: it ended while the job lived, and the
 	// rows it stopped run again when the job goes on.
@@ -116,7 +116,7 @@ type jobRun struct {
 }
 
 func newJobRun(r *Runner, j Job) *jobRun {
-	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*run{}, cut: map[int]bool{}, setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
+	return &jobRun{r: r, job: j, out: map[string]bool{}, away: map[string]time.Time{}, runs: map[int]*conversation{}, cut: map[int]bool{}, setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
 }
 
 func cloneJob(j Job) Job {
@@ -472,12 +472,12 @@ func (jr *jobRun) stop() {
 func (jr *jobRun) stopRuns() {
 	type row struct {
 		device string
-		ru     *run
+		sess   *conversation
 	}
 	jr.mu.Lock()
 	var rows []row
-	for i, ru := range jr.runs {
-		rows = append(rows, row{jr.job.Subs[i].Device, ru})
+	for i, sess := range jr.runs {
+		rows = append(rows, row{jr.job.Subs[i].Device, sess})
 	}
 	jr.mu.Unlock()
 	// The gateway's task first: a task whose MCP session just goes away
@@ -486,7 +486,7 @@ func (jr *jobRun) stopRuns() {
 		if jr.r.opt.Phones != nil {
 			jr.r.opt.Phones.Stop(x.device)
 		}
-		x.ru.stop()
+		x.sess.Stop()
 	}
 }
 
@@ -823,13 +823,13 @@ func (jr *jobRun) startAttempt(i int, cfg Config, req Request, deviceName string
 	}
 	s := &jr.job.Subs[i]
 	s.ID, s.State, s.Device, s.DeviceName, s.Started = ru.status().ID, SubRunning, req.Device, deviceName, time.Now()
-	jr.runs[i] = ru
+	jr.runs[i] = ru.s
 	jr.dirty, cut = true, cutNow()
 	if cut && jr.revoked {
 		jr.cut[i] = true
 	}
 	jr.bumpLocked()
-	if !r.goTracked(func() { jr.watch(i, ru) }) {
+	if !r.goTracked(func() { jr.watch(i, ru.s) }) {
 		return ErrClosed
 	}
 	return nil
@@ -845,17 +845,11 @@ func (jr *jobRun) failLocked(i int, device, deviceName, why string) {
 	jr.bumpLocked()
 }
 
-// snapshot is the status of a run, and the channel that closes when it next
-// changes.
-func (ru *run) snapshot() (Status, <-chan struct{}) {
-	ch := ru.s.Changed()
-	return ru.status(), ch
-}
-
 // watch follows a row's task: its steps and cost as they come, and its end.
-func (jr *jobRun) watch(i int, ru *run) {
+func (jr *jobRun) watch(i int, sess *conversation) {
 	for {
-		st, ch := ru.snapshot()
+		ch := sess.Changed()
+		st := statusOf(sess.Status())
 		if jr.r.ctx.Err() != nil {
 			// Automan is closing: the row is cut off, not ended.
 			return
