@@ -29,6 +29,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -162,12 +163,15 @@ func New(o Options) (*Core, error) {
 	}
 	popt := o.Pilot
 	popt.Server, popt.Version, popt.Notify = c.MCP, o.Version, c.changed
+	if popt.Models == nil {
+		popt.Models = providers.NewModels()
+	}
 	if popt.Usage == nil {
 		path := ""
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "model-usage.json")
 		}
-		popt.Usage = llm.OpenUsageLog(path)
+		popt.Usage = llm.OpenUsageLog(path, popt.Models)
 	}
 	if popt.Learned == nil && o.DataDir != "" {
 		popt.Learned = llm.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
@@ -304,9 +308,9 @@ func (r StartRequest) Config() harness.Config {
 	// The phone's settings name no service for Anthropic.
 	svc := r.Service
 	if svc == "" {
-		svc = llm.Anthropic
+		svc = providers.Anthropic
 	}
-	return harness.Config{Service: svc, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
+	return harness.Config{Provider: svc, Model: r.Model, BaseURL: r.BaseURL, MaxSteps: r.MaxSteps,
 		MaxTime: time.Duration(r.MaxMin) * time.Minute, MaxCost: r.MaxCost, NoMemory: r.NoMemory}
 }
 

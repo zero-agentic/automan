@@ -115,7 +115,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	var tr *transcript.Transcript
 	if dir := r.opt.TranscriptDir; dir != "" {
 		h := transcript.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: session, NoMemory: true, Apps: spec.Apps,
-			Model:  transcript.Model{Service: ocfg.Service, Provider: ocfg.Provider, Name: ocfg.Model, BaseURL: ocfg.BaseURL, Responses: ocfg.Responses, Price: ocfg.Price},
+			Model:  modelOf(ocfg),
 			Limits: transcript.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
 		if tr, err = transcript.Create(dir, h); err != nil {
 			return "", err
@@ -266,7 +266,7 @@ func (o *orchRun) count(m llm.Model, u llm.Usage) {
 	jr := o.jr
 	now := time.Now()
 	jr.r.opt.Usage.Add(now, m, u)
-	cost, priced := m.Cost(now, u)
+	cost, priced := llm.CalculateCost(m, now, u)
 	jr.mu.Lock()
 	orch := jr.job.Orch
 	orch.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite

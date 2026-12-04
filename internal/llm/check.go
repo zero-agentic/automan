@@ -68,23 +68,18 @@ const (
 
 // Check sends the model m one tiny request with one tool and reports
 // whether it answered and called the tool: what a task needs of it, and
-// the tokens it used. It costs a few hundred tokens. key may be empty for
-// a service that needs none (Model.KeyOptional). It asks ms with o, whose
-// key is key.
+// the tokens it used. It costs a few hundred tokens. It asks ms with o,
+// whose key is key.
 func Check(ctx context.Context, ms *Models, m Model, key string, o Options) (CheckResult, Usage) {
 	start := time.Now()
-	m = m.Normalize()
 	key = strings.TrimSpace(key)
 	done := func(r CheckResult) CheckResult {
 		r.OK = r.Problem == ""
 		r.Millis = time.Since(start).Milliseconds()
 		return r
 	}
-	switch {
-	case m.Name == "":
+	if m.ID == "" {
 		return done(CheckResult{Problem: CheckNoModel}), Usage{}
-	case key == "" && !m.KeyOptional():
-		return done(CheckResult{Problem: CheckNoKey}), Usage{}
 	}
 	ctx, cancel := context.WithTimeout(ctx, checkWait)
 	defer cancel()

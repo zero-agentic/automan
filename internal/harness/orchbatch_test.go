@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"context"
 	"errors"
 	"regexp"
@@ -12,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 var batchIDRe = regexp.MustCompile(`\bj[0-9a-f]{16}\b`)
@@ -93,7 +92,7 @@ func TestBatchRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +136,7 @@ func TestBatchHasTheJobsLimits(t *testing.T) {
 	g := newGoalRig(t, 1)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, PerRow: Limits{Steps: 7, Cost: 0.5}, Total: 2})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, PerRow: Limits{Steps: 7, Cost: 0.5}, Total: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +192,7 @@ func TestConfirmJobRefusals(t *testing.T) {
 func TestBatchesEndWithTheirJob(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
-	stranger, err := g.r.StartJob(Config{Service: llm.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p2"}})
+	stranger, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +241,7 @@ func TestFinishStopsRunningBatches(t *testing.T) {
 	hold := make(chan struct{})
 	g.model.setHold(hold)
 	defer close(hold)
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1", "p2"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1", "p2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +324,7 @@ func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orch
 	for _, d := range sr.devs {
 		phones = append(phones, d.Info().ID)
 	}
-	id, err := sr.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Sign in", Phones: phones, Apps: apps})
+	id, err := sr.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Sign in", Phones: phones, Apps: apps})
 	if err != nil {
 		t.Fatal(err)
 	}

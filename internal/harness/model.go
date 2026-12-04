@@ -3,10 +3,12 @@ package harness
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -21,11 +23,11 @@ import (
 // API key of its provider, which it asks for now: ErrNoKey when the
 // provider needs one and has none. ErrNotLoaded for a conversation on disk
 // that the Runner does not hold (Open it first). While a stretch opens or
-// closes its transcript it waits. m is normalized; choosing the model the
-// conversation has changes nothing.
+// closes its transcript it waits. m names the model as Config does; its
+// Cost is the person's price. Choosing the model the conversation has
+// changes nothing.
 func (r *Runner) SetModel(id string, m llm.Model) error {
-	m = m.Normalize()
-	if m.Name == "" {
+	if providers.Normalize(m).ID == "" {
 		return ErrNoModel
 	}
 	r.mu.Lock()
@@ -38,7 +40,7 @@ func (r *Runner) SetModel(id string, m llm.Model) error {
 		return ErrNotFound
 	}
 	ru.mu.Lock()
-	cfg := ru.st.Config.withModel(m)
+	cfg := ru.st.Config.withModel(m).Normalize()
 	same := sameModel(ru.st.Config, cfg)
 	ru.mu.Unlock()
 	if same {
@@ -87,7 +89,7 @@ func (ru *run) setModelLocked(cfg Config, key string) error {
 		}
 	}
 	ru.st.Config, ru.st.Priced, ru.key = cfg, cfg.Priced(), key
-	ru.st.Switches = append(ru.st.Switches[:len(ru.st.Switches):len(ru.st.Switches)], Switch{At: e.At, Service: cfg.Service, Model: cfg.Model})
+	ru.st.Switches = append(ru.st.Switches[:len(ru.st.Switches):len(ru.st.Switches)], Switch{At: e.At, Provider: cfg.Provider, Model: cfg.Model})
 	ru.switches++
 	if ru.agent != nil {
 		ru.agent.SetModel(cfg.LLM(), key)
@@ -110,23 +112,20 @@ func (r *Runner) keyFor(ctx context.Context, cfg Config) (string, error) {
 	return key, err
 }
 
-// withModel is c with the model m, and c's limits.
+// withModel is c with the model m, as Config names it, and c's limits.
 func (c Config) withModel(m llm.Model) Config {
-	c.Service, c.Provider, c.Model, c.BaseURL, c.Responses, c.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
+	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
 	return c
 }
 
 // sameModel reports whether a and b have the same model.
 func sameModel(a, b Config) bool {
-	am, bm := a.LLM(), b.LLM()
-	samePrice := am.Price == bm.Price || am.Price != nil && bm.Price != nil && *am.Price == *bm.Price
-	am.Price, bm.Price = nil, nil
-	return am == bm && samePrice
+	return reflect.DeepEqual(modelOf(a.Normalize()), modelOf(b.Normalize()))
 }
 
 // modelOf is the model of cfg as a transcript keeps it.
 func modelOf(cfg Config) transcript.Model {
-	return transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL, Responses: cfg.Responses, Price: cfg.Price}
+	return transcript.Model{Provider: cfg.Provider, API: cfg.API, ID: cfg.Model, BaseURL: cfg.BaseURL, Price: cfg.Price}
 }
 
 // appendEntry appends e to the transcript at path, which no stretch has

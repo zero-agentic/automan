@@ -20,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -114,7 +115,7 @@ func (g *goalRig) opRequests() []request {
 func (g *goalRig) held(phones ...string) (string, *orchRun) {
 	g.t.Helper()
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: phones})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: phones})
 	if err != nil {
 		g.t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 		callsFrom(func(string) []call { return []call{tool("c4", waitName, map[string]any{"ids": []any{ids[1]}})} }),
 		finishes("Searched pizza and noodles"),
 	)
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Search two dishes", Phones: []string{"p1", "p2"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Search two dishes", Phones: []string{"p1", "p2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 func TestSubagentRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +374,7 @@ func TestWaitDefangsASummary(t *testing.T) {
 		}),
 		finishes("seen"),
 	)
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Search", Phones: []string{"p1"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Search", Phones: []string{"p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -684,7 +685,7 @@ func TestStopCascades(t *testing.T) {
 				t.Error("the task still runs")
 			}
 			g.play(finishes("again"))
-			if _, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Again", Phones: []string{"p1"}}); err != nil {
+			if _, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Again", Phones: []string{"p1"}}); err != nil {
 				t.Errorf("the phone is not free: %v", err)
 			}
 		})
@@ -719,7 +720,7 @@ func TestGoalEndIsDescribed(t *testing.T) {
 			} else {
 				g.play(c.turn)
 			}
-			id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: c.total})
+			id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: c.total})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -735,7 +736,7 @@ func TestGoalEndIsDescribed(t *testing.T) {
 func TestGoalTotal(t *testing.T) {
 	g := newGoalRig(t, 1)
 	g.play(calls(tool("c1", phonesName, nil)))
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: 0.0001})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: 0.0001})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -762,7 +763,7 @@ func TestSteerJob(t *testing.T) {
 	g := newGoalRig(t, 1)
 	steered := make(chan struct{})
 	g.play(then(func() { <-steered }, calls(tool("c1", phonesName, nil))), finishes("ok"))
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -795,7 +796,7 @@ func TestSteerJob(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	batch, err := g.r.StartJob(Config{Service: llm.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p1"}})
+	batch, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -822,7 +823,7 @@ func TestStartGoalRefusals(t *testing.T) {
 		{"a phone in a job", "x", []string{"p1"}, Limits{}, ErrPhoneInJob},
 		{"a limit that is no number", "x", []string{"p2"}, Limits{Steps: -1}, ErrLimits},
 	} {
-		if _, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: c.goal, Phones: c.phones, PerRow: c.perRow}); !errors.Is(err, c.want) {
+		if _, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: c.goal, Phones: c.phones, PerRow: c.perRow}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
@@ -838,7 +839,7 @@ func TestGoalSurvivesARestart(t *testing.T) {
 	dir := t.TempDir()
 	g := newGoalRig(t, 1, withTranscripts(dir))
 	g.play(calls(tool("c1", phonesName, nil)), g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -927,7 +928,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 func TestResumeGoalNeedsItsTranscript(t *testing.T) {
 	g := newGoalRig(t, 1)
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Service: llm.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
 	if err != nil {
 		t.Fatal(err)
 	}

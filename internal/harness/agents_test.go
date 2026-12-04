@@ -14,7 +14,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // agent is an MCP client of the harness's server, an agent on the
@@ -96,7 +96,7 @@ func TestAgentHandsATask(t *testing.T) {
 			return message("tool_use", 1000, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Added the chicken rice bowl to the cart."}))
 		},
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Add my usual lunch to the cart"})
 	if isErr || firstWord(text) != "running" || !strings.Contains(text, "Pixel 9") || !strings.Contains(text, "claude-opus-5-5") {
 		t.Fatalf("run:\n%s", text)
@@ -137,7 +137,7 @@ func TestAgentHandsATask(t *testing.T) {
 	}
 
 	// Another agent sees none of it.
-	other := h.agent(t, "codex", Config{Service: llm.Anthropic}, true)
+	other := h.agent(t, "codex", Config{Provider: providers.Anthropic}, true)
 	if text, isErr := other.call(t, "phone_task_status", map[string]any{"task_id": id}); !isErr || !strings.HasPrefix(text, "error: not_found") {
 		t.Fatalf("another agent's status:\n%s", text)
 	}
@@ -170,7 +170,7 @@ func TestAgentTaskWaitNotifiesEachStep(t *testing.T) {
 			return message("tool_use", 100, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Reordered."}))
 		},
 	}
-	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a = h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	var mu sync.Mutex
 	notified := map[int]string{}
 	st, ct := sdk.NewInMemoryTransports()
@@ -245,7 +245,7 @@ func TestAgentTaskKeepsTheAgentsScope(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "failed", "summary": "Not allowed to open Dinely."}))
 		},
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Order lunch", "device": "Pixel 9"})
 	text = a.waitEnd(t, taskID(t, text))
 	if !strings.HasPrefix(text, "failed") || !strings.Contains(text, "Not allowed to open Dinely.") {
@@ -266,7 +266,7 @@ func TestAgentCancelsATask(t *testing.T) {
 			return nil
 		},
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
 	id := taskID(t, text)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Something else"}); !isErr || !strings.HasPrefix(text, "error: device_busy") {
@@ -307,32 +307,32 @@ func TestAgentTaskUnavailable(t *testing.T) {
 		t.Fatalf("without a runner:\n%s", text)
 	}
 	// Ask Automan turned off.
-	h.agent(t, "x", Config{Service: llm.Anthropic}, false)
+	h.agent(t, "x", Config{Provider: providers.Anthropic}, false)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "turned Ask Automan off") {
 		t.Fatalf("Ask Automan off:\n%s", text)
 	}
 	// No key.
-	h.agent(t, "x", Config{Service: llm.Anthropic}, true)
-	delete(h.keys, llm.Anthropic)
+	h.agent(t, "x", Config{Provider: providers.Anthropic}, true)
+	delete(h.keys, providers.Anthropic)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "no API key") {
 		t.Fatalf("no key:\n%s", text)
 	}
 	// No model: a custom OpenAI-compatible service has no default one.
-	h.agent(t, "x", Config{Service: llm.CustomOpenAI}, true)
+	h.agent(t, "x", Config{Provider: providers.CustomOpenAI}, true)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look"}); !isErr || !strings.Contains(text, "no model") {
 		t.Fatalf("no model:\n%s", text)
 	}
 	// No such phone.
-	h.agent(t, "x", Config{Service: llm.Anthropic}, true)
-	h.keys[llm.Anthropic] = testKey
+	h.agent(t, "x", Config{Provider: providers.Anthropic}, true)
+	h.keys[providers.Anthropic] = testKey
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {
 		t.Fatalf("no such phone:\n%s", text)
 	}
 	// A service's key is saved under its own name, not under its API's:
 	// with DeepSeek's key and no OpenAI one, the task gets past the key.
-	delete(h.keys, llm.Anthropic)
+	delete(h.keys, providers.Anthropic)
 	h.keys["deepseek"] = testKey
-	h.agent(t, "x", Config{Service: "deepseek"}, true)
+	h.agent(t, "x", Config{Provider: "deepseek"}, true)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {
 		t.Fatalf("DeepSeek with its key:\n%s", text)
 	}
@@ -341,7 +341,7 @@ func TestAgentTaskUnavailable(t *testing.T) {
 		t.Fatalf("DeepSeek without its key:\n%s", text)
 	}
 	// A server on the person's own computer needs no key.
-	h.agent(t, "x", Config{Service: "ollama", Model: "qwen4"}, true)
+	h.agent(t, "x", Config{Provider: "ollama", Model: "qwen4"}, true)
 	if text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look", "device": "iPhone"}); !isErr || !strings.Contains(text, "No phone matches") {
 		t.Fatalf("Ollama without a key:\n%s", text)
 	}
@@ -399,7 +399,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 			return message("tool_use", 100, use("t6", finishName, map[string]any{"outcome": "done", "summary": "Looked once more."}))
 		},
 	}
-	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a = h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	// The first turn waits for the task's id.
 	release := make(chan struct{})
 	first := h.api.turns[0]
@@ -440,7 +440,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 
 	// The person gives Automan another task on the phone; the agent still
 	// carries its own on after it, as the same task.
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Something else"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Something else"); st.End != Done {
 		t.Fatalf("the person's task: %+v", st)
 	}
 	if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "One more look"}); isErr ||
@@ -481,7 +481,7 @@ func TestAgentSeesQuotedMessages(t *testing.T) {
 		finish("t2", "Low Power Mode is on."),
 		finish("t3", "Wi-Fi is on now."),
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Check the battery"})
 	id := taskID(t, text)
 	a.waitEnd(t, id)
@@ -523,7 +523,7 @@ func TestAgentCannotContinueAStoppedTask(t *testing.T) {
 			return nil
 		},
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
 	id := taskID(t, text)
 	<-asked

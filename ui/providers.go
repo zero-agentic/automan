@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -110,10 +112,10 @@ const (
 )
 
 // apiNames are the names of providers.APIs, as the services name them.
-var apiNames = map[string]string{
-	providers.APIChat:      "OpenAI Chat Completions",
-	providers.APIResponses: "OpenAI Responses",
-	providers.APIAnthropic: "Anthropic Messages",
+var apiNames = map[llm.API]string{
+	llm.APIOpenAICompletions: "OpenAI Chat Completions",
+	llm.APIOpenAIResponses:   "OpenAI Responses",
+	llm.APIAnthropicMessages: "Anthropic Messages",
 }
 
 func (st *provState) init(store *providers.Store) {
@@ -149,7 +151,7 @@ func (a *app) saveProviders() {
 
 // modelConfig is the harness.Config of a model, without limits.
 func modelConfig(m llm.Model) harness.Config {
-	return harness.Config{Service: m.Service, Provider: m.Provider, Model: m.Name, BaseURL: m.BaseURL, Responses: m.Responses, Price: m.Price}
+	return harness.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
 }
 
 // provName is a provider as Settings names it.
@@ -196,9 +198,9 @@ func provIcon(c *mg.Context, pr providers.Provider, size, radius, font float32) 
 func provRegion(p providers.Provider) string {
 	s, _ := p.Service()
 	switch s.Region {
-	case llm.RegionChina:
+	case llmproviders.RegionChina:
 		return locales.SettingsAskRegionChina()
-	case llm.RegionGlobal:
+	case llmproviders.RegionGlobal:
 		return locales.SettingsAskRegionGlobal()
 	}
 	return ""
@@ -216,7 +218,7 @@ func (a *app) provKey(p providers.Provider) (has, known bool) {
 	if p.KeyOptional() {
 		return true, true
 	}
-	return a.askKey(p.LLM(providers.Model{}).KeyName())
+	return a.askKey(p.KeyName())
 }
 
 // provUsable reports whether a provider's models may be picked: it is on,
@@ -296,10 +298,11 @@ func (a *app) pickable() []providers.Provider {
 // defaultPrice is what Automan knows a model costs, a million tokens in and
 // out.
 func defaultPrice(m llm.Model) (in, out float64, ok bool) {
-	m.Price = nil
+	m.Cost = nil
+	m = llmproviders.Normalize(m)
 	at := time.Now()
-	in, ok = m.Cost(at, llm.Usage{Input: 1_000_000})
-	out, _ = m.Cost(at, llm.Usage{Output: 1_000_000})
+	in, ok = llm.CalculateCost(m, at, llm.Usage{Input: 1_000_000})
+	out, _ = llm.CalculateCost(m, at, llm.Usage{Output: 1_000_000})
 	return in, out, ok
 }
 
@@ -445,7 +448,7 @@ func (a *app) saveProviderKey(id, key string) {
 	if i < 0 || key == "" {
 		return
 	}
-	name := st.list[i].LLM(providers.Model{}).KeyName()
+	name := st.list[i].KeyName()
 	st.key, st.keyErr, st.keyBusy, st.keyShow = "", "", true, false
 	st.keyGen++
 	store := a.secrets()
@@ -484,7 +487,7 @@ func (a *app) removeProviderKey(id string) {
 	if i < 0 {
 		return
 	}
-	name := st.list[i].LLM(providers.Model{}).KeyName()
+	name := st.list[i].KeyName()
 	store := a.secrets()
 	go func() {
 		err := store.Delete(secret.ModelKeyAccount(name))
@@ -949,7 +952,7 @@ func (a *app) providerKeyCard(c *mg.Context, pr providers.Provider) {
 	}
 	has, known := a.provKey(pr)
 	if pr.KeyOptional() {
-		has, known = a.askKey(pr.LLM(providers.Model{}).KeyName())
+		has, known = a.askKey(pr.KeyName())
 	}
 	provCard(c, "prov-key", locales.SettingsAskKey(), aside, nil, func() {
 		if !known {
@@ -1115,7 +1118,7 @@ func (a *app) setProviderURL(id, v string) {
 
 // setProviderAPI changes the API a provider the person added speaks, and
 // checks it again.
-func (a *app) setProviderAPI(id, api string) {
+func (a *app) setProviderAPI(id string, api llm.API) {
 	st := &a.prov
 	i := st.find(id)
 	if i < 0 || st.list[i].API == api {
@@ -1412,12 +1415,11 @@ func (a *app) setModelPrice(id, model string) {
 		return
 	}
 	st.priceErr = ""
-	var price *llm.Price
+	var price *llm.ModelCost
 	if strings.TrimSpace(st.priceIn) != "" || strings.TrimSpace(st.priceOut) != "" {
-		price = &llm.Price{Input: in, Output: out}
+		price = &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: in, Output: out}}
 	}
-	old := pr.Models[j].Price
-	if old == nil && price == nil || old != nil && price != nil && *old == *price {
+	if reflect.DeepEqual(pr.Models[j].Price, price) {
 		return
 	}
 	pr.Models[j].Price = price
@@ -1472,7 +1474,7 @@ func (a *app) addProviderSheet(c *mg.Context) {
 			mg.Column(c).Gap(6).Children(func() {
 				label(locales.SettingsAskURL(), true)
 				ph := "https://gateway.example.com/v1"
-				if providers.APIs[f.api] == providers.APIAnthropic {
+				if providers.APIs[f.api] == llm.APIAnthropicMessages {
 					ph = "https://gateway.example.com"
 				}
 				in := mg.TextInput(key("url"), &f.url).Label(locales.SettingsAskURL()).Placeholder(ph).Font("monospace").Invalid(badURL)
@@ -1518,7 +1520,7 @@ func (a *app) addProvider() {
 	a.selectProvider(pr.ID)
 	a.toasts = append(a.toasts, locales.ProvidersAdded(pr.Name))
 	if k := strings.TrimSpace(f.key); k != "" {
-		name := pr.LLM(providers.Model{}).KeyName()
+		name := pr.KeyName()
 		store := a.secrets()
 		go func() {
 			err := store.Save(secret.ModelKeyAccount(name), k)
@@ -1572,7 +1574,7 @@ func (a *app) removeProvider(id string) {
 	st.confirm = ""
 	delete(st.checks, id)
 	a.saveProviders()
-	name := pr.LLM(providers.Model{}).KeyName()
+	name := pr.KeyName()
 	store := a.secrets()
 	go func() {
 		if err := store.Delete(secret.ModelKeyAccount(name)); err != nil && !errors.Is(err, secret.ErrNotFound) {

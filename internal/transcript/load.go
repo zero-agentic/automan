@@ -206,7 +206,7 @@ func messageOf(e Entry) (agent.Message, error) {
 	case agent.KindAssistant:
 		am := llm.AssistantMessage{Content: e.Content, Raw: e.Raw, API: e.API, StopReason: e.Stop}
 		if e.Model != nil {
-			am.Provider, am.Model = e.Model.Service, e.Model.Name
+			am.Provider, am.Model = e.Model.Provider, e.Model.ID
 		}
 		if e.Usage != nil {
 			am.Usage = e.Usage.LLM()

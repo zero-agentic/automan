@@ -56,7 +56,7 @@ func serveLongRun(t *testing.T, provider string, turns int) (*httptest.Server, *
 		}
 		input, _ := json.Marshal(args)
 		var out any
-		if provider == llm.OpenAI {
+		if provider == providers.OpenAI {
 			out = map[string]any{"choices": []any{map[string]any{"finish_reason": "tool_calls", "message": map[string]any{
 				"role": "assistant", "content": nil, "tool_calls": []any{map[string]any{"id": fmt.Sprintf("c%d", n), "type": "function",
 					"function": map[string]any{"name": name, "arguments": string(input)}}}}}},
@@ -116,18 +116,18 @@ func TestLongOrchestratorConversationStaysBounded(t *testing.T) {
 		report   int
 		peak     int // the most bytes a request may hold: the measured peak and a tenth
 	}{
-		{llm.Anthropic, 8 << 10, 340_000},
-		{llm.OpenAI, 8 << 10, 340_000},
-		{llm.Anthropic, 64 << 10, 400_000},
-		{llm.OpenAI, 64 << 10, 400_000},
+		{providers.Anthropic, 8 << 10, 340_000},
+		{providers.OpenAI, 8 << 10, 340_000},
+		{providers.Anthropic, 64 << 10, 400_000},
+		{providers.OpenAI, 64 << 10, 400_000},
 	} {
 		t.Run(fmt.Sprintf("%s %d KB", c.provider, c.report>>10), func(t *testing.T) {
 			srv, run := serveLongRun(t, c.provider, turns)
 			// A model of the person's own service: Automan clears its old
 			// reports (Anthropic's own API does it itself).
-			model := llm.Model{Provider: c.provider, Name: "orchestra-1", BaseURL: srv.URL}
-			if c.provider == llm.OpenAI {
-				model.BaseURL += "/v1"
+			model := llm.Model{Provider: providers.CustomAnthropic, API: llm.APIAnthropicMessages, ID: "orchestra-1", BaseURL: srv.URL}
+			if c.provider == providers.OpenAI {
+				model.Provider, model.API, model.BaseURL = providers.CustomOpenAI, llm.APIOpenAICompletions, model.BaseURL+"/v1"
 			}
 			sizes := runLong(t, srv, run, model, c.report)
 			if len(sizes) != turns {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // checkToolCall is an OpenAI-compatible API's answer that calls the tool
@@ -19,21 +20,34 @@ func TestCheckCountsUsage(t *testing.T) {
 		w.Write([]byte(checkToolCall))
 	}))
 	t.Cleanup(srv.Close)
-	u := llm.OpenUsageLog("")
+	u := llm.OpenUsageLog("", nil)
 	r := New(Options{HTTPClient: srv.Client(), Usage: u,
 		Key: func(_ context.Context, name string) (string, error) {
-			if name != llm.OpenAI {
+			if name != providers.OpenAI {
 				t.Errorf("key asked for %q", name)
 			}
 			return "k", nil
 		}})
 	defer r.Close()
-	if res := r.Check(context.Background(), Config{Service: llm.CustomOpenAI, Model: "m", BaseURL: srv.URL}); !res.OK {
+	if res := r.Check(context.Background(), Config{Provider: providers.CustomOpenAI, Model: "m", BaseURL: srv.URL}); !res.OK {
 		t.Fatalf("%+v", res)
 	}
 	rows := r.Usage("")
-	if len(rows) != 1 || rows[0].Requests != 1 || rows[0].Input != 300 || rows[0].Output != 10 || rows[0].Service != llm.CustomOpenAI ||
+	if len(rows) != 1 || rows[0].Requests != 1 || rows[0].Input != 300 || rows[0].Output != 10 || rows[0].Provider != providers.CustomOpenAI ||
 		rows[0].Host != strings.TrimPrefix(srv.URL, "http://") || rows[0].Unpriced != 310 {
 		t.Fatalf("%+v", rows)
+	}
+}
+
+// A provider that needs a key is not asked without one; a server on the
+// person's computer is.
+func TestCheckWithoutAKey(t *testing.T) {
+	r := New(Options{})
+	defer r.Close()
+	if res := r.CheckWith(context.Background(), Config{Provider: "deepseek"}, " "); res.Problem != llm.CheckNoKey {
+		t.Fatalf("DeepSeek: %+v", res)
+	}
+	if res := r.CheckWith(context.Background(), Config{Provider: "ollama"}, ""); res.Problem != llm.CheckNoModel {
+		t.Fatalf("Ollama: %+v", res)
 	}
 }

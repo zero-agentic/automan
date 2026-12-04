@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -50,7 +50,7 @@ func TestJobRunsEveryRow(t *testing.T) {
 	dir := t.TempDir()
 	rig := newJobRig(t, 4, func(o *Options) { o.TranscriptDir = dir })
 	spec := rig.spec(rig.dataset(queries(20)...), "p1", "p2", "p3", "p4")
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestJobRoundRobin(t *testing.T) {
 	rig := newJobRig(t, 3)
 	spec := rig.spec(rig.dataset(queries(9)...), "p1", "p2", "p3")
 	spec.Assign = AssignRoundRobin
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestJobRoundRobin(t *testing.T) {
 // Without a dataset a job is one row for each phone, named after it.
 func TestJobWithoutADataset(t *testing.T) {
 	rig := newJobRig(t, 2)
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, JobSpec{Steps: []string{"Open Dinely", "Search for noodles"}, Phones: []string{"p1", "p2"}})
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely", "Search for noodles"}, Phones: []string{"p1", "p2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestJobRetriesOnAnotherPhone(t *testing.T) {
 	rig.model.fails["q3"] = 1
 	spec := rig.spec(rig.dataset(queries(4)...), "p1", "p2")
 	spec.Retry = 1
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestJobFailsWhenTheRetriesRunOut(t *testing.T) {
 	rig.model.fails["q2"] = 5
 	spec := rig.spec(rig.dataset(queries(3)...), "p1", "p2")
 	spec.Retry = 1
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	j := rig.settled(id)
 	l := latest(j)
 	if j.State != JobFailed || l[2].State != SubFailed || l[2].Attempt != 2 || l[1].State != SubDone || l[3].State != SubDone {
@@ -220,11 +220,11 @@ func TestJobWaitsForAPhoneThatIsBusy(t *testing.T) {
 	rig := newJobRig(t, 1)
 	hold := make(chan struct{})
 	rig.model.hold = hold
-	if _, err := rig.r.Start(Config{Service: llm.Anthropic}, Request{Device: "p1", Task: "Search for mine"}); err != nil {
+	if _, err := rig.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "p1", Task: "Search for mine"}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the person's task runs", func() bool { st, _ := rig.r.Active("p1"); return st.Steps > 0 })
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestPersonStopsARow(t *testing.T) {
 	rig.model.hold = hold
 	spec := rig.spec(rig.dataset(queries(4)...), "p1", "p2")
 	spec.Retry = 2
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	// As the app does: the gateway's task first, then the run.
 	rig.g.Stop("p1")
@@ -280,7 +280,7 @@ func TestPersonStopsARow(t *testing.T) {
 func TestStopJob(t *testing.T) {
 	rig := newJobRig(t, 2)
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	rig.r.StopJob(id)
 	j := rig.settled(id)
@@ -302,7 +302,7 @@ func TestStopJob(t *testing.T) {
 func TestStopAllStopsJobs(t *testing.T) {
 	rig := newJobRig(t, 2)
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	rig.g.StopAll()
 	rig.r.StopAll()
@@ -316,7 +316,7 @@ func TestPauseAndResumeAJob(t *testing.T) {
 	rig := newJobRig(t, 2)
 	hold := make(chan struct{})
 	rig.model.hold = hold
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset(queries(6)...), "p1", "p2"))
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	if err := rig.r.PauseJob(id); err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestJobTotalEndsTheJob(t *testing.T) {
 	rig := newJobRig(t, 1)
 	spec := rig.spec(rig.dataset(queries(4)...), "p1")
 	spec.Total = 1e-9
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	j := rig.settled(id)
 	l := latest(j)
 	if j.State != JobFailed || l[1].State != SubDone || l[2].State != SubSkipped || l[4].State != SubSkipped || l[2].Summary != skipTotal {
@@ -367,7 +367,7 @@ func TestJobStopsOnAMissingKey(t *testing.T) {
 	})
 	spec := rig.spec(rig.dataset(queries(6)...), "p1", "p2")
 	spec.Retry = 2
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	j := rig.settled(id)
 	states := map[SubState]int{}
 	for _, s := range j.Subs {
@@ -385,7 +385,7 @@ func TestRestartInterruptsAJob(t *testing.T) {
 	dir := t.TempDir()
 	rig := newJobRig(t, 2, func(o *Options) { o.TranscriptDir = dir })
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(5)...), "p1", "p2"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset(queries(5)...), "p1", "p2"))
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	rig.model.mu.Lock()
 	rig.model.hold = nil
@@ -434,14 +434,14 @@ func TestRestartInterruptsAJob(t *testing.T) {
 func TestJobsOnOtherPhonesRunBesideEachOther(t *testing.T) {
 	rig := newJobRig(t, 4)
 	rig.model.hold = make(chan struct{})
-	first, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
+	first, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset(queries(4)...), "p1", "p2"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("a"), "p2", "p3")); !errors.Is(err, ErrPhoneInJob) {
+	if _, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("a"), "p2", "p3")); !errors.Is(err, ErrPhoneInJob) {
 		t.Fatalf("a phone of a running job: %v", err)
 	}
-	second, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("a", "b"), "p3", "p4"))
+	second, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("a", "b"), "p3", "p4"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestJobsOnOtherPhonesRunBesideEachOther(t *testing.T) {
 	// A phone is free again when its job ended.
 	rig.r.StopJob(first)
 	rig.settled(first)
-	if _, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("c"), "p1")); err != nil {
+	if _, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("c"), "p1")); err != nil {
 		t.Errorf("a phone of a job that ended: %v", err)
 	}
 }
@@ -472,12 +472,12 @@ func TestStartJobRefuses(t *testing.T) {
 		want error
 		text string // what the error says, for one with no type
 	}{
-		{"a phone that is gone", Config{Service: llm.Anthropic}, rig.spec(set, "p1", "nope"), ErrPhoneGone, ""},
-		{"no model", Config{Service: llm.CustomOpenAI}, rig.spec(set, "p1"), ErrNoModel, ""},
-		{"a spec that cannot start", Config{Service: llm.Anthropic}, JobSpec{Phones: []string{"p1"}}, ErrNoSteps, ""},
-		{"a dataset that is gone", Config{Service: llm.Anthropic}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
-		{"an agent that is not there", Config{Service: llm.Anthropic}, withAgent("ghost"), nil, `no agent named "ghost"`},
-		{"an agent that does no task on a phone", Config{Service: llm.Anthropic}, withAgent(orchestratorName), ErrNoAgent, ""},
+		{"a phone that is gone", Config{Provider: providers.Anthropic}, rig.spec(set, "p1", "nope"), ErrPhoneGone, ""},
+		{"no model", Config{Provider: providers.CustomOpenAI}, rig.spec(set, "p1"), ErrNoModel, ""},
+		{"a spec that cannot start", Config{Provider: providers.Anthropic}, JobSpec{Phones: []string{"p1"}}, ErrNoSteps, ""},
+		{"a dataset that is gone", Config{Provider: providers.Anthropic}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
+		{"an agent that is not there", Config{Provider: providers.Anthropic}, withAgent("ghost"), nil, `no agent named "ghost"`},
+		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(orchestratorName), ErrNoAgent, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -498,7 +498,7 @@ func TestJobKeepsItsOwnRows(t *testing.T) {
 	rig := newJobRig(t, 1)
 	set := rig.dataset("q1", "q2")
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(set, "p1"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(set, "p1"))
 	eventually(t, "the first row runs", func() bool { j, _ := rig.r.Job(id); return running(j) == 1 })
 	if err := rig.datasets.Delete(set); err != nil {
 		t.Fatal(err)
@@ -517,7 +517,7 @@ func TestJobKeepsItsOwnRows(t *testing.T) {
 func TestDeleteJob(t *testing.T) {
 	rig := newJobRig(t, 1)
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
 	if err := rig.r.DeleteJob(id); !errors.Is(err, ErrJobState) {
 		t.Errorf("deleting a running job: %v", err)
 	}
@@ -542,7 +542,7 @@ func TestDeleteJob(t *testing.T) {
 func TestSweepKeepsAJobThatRuns(t *testing.T) {
 	rig := newJobRig(t, 1, func(o *Options) { o.Tasks = &fakeTasks{} })
 	rig.model.hold = make(chan struct{})
-	id, _ := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
 	eventually(t, "the row runs", func() bool { j, _ := rig.r.Job(id); return running(j) == 1 && j.Subs[0].TaskID != "" })
 	if err := (jobStore{rig.jobs}).save(mustJob(t, rig, id)); err != nil {
 		t.Fatal(err)

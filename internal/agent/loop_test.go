@@ -181,11 +181,8 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 		equal(t, "wire", render(a.Snapshot().Wire)[2:], []string{"tool 1: " + notRunText + " (error)"})
 	})
 	t.Run("cost in dollars", func(t *testing.T) {
-		m := llm.Model{Provider: llm.Anthropic, Name: "claude-opus-5-5"}
-		if !m.Priced() {
-			t.Skip("the model is not priced")
-		}
-		cost, _ := m.Cost(time.Now(), llm.Usage{Input: 10_000})
+		m := llm.Model{API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", Cost: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 4, Output: 20}}}
+		cost, _ := llm.CalculateCost(m, time.Now(), llm.Usage{Input: 10_000})
 		s := newScript(call(cl("1", "a")).tokens(10_000), say("two").tokens(10_000), say("never"))
 		a := newAgent(s, Config{Model: m, Tools: []Tool{tool("a", nil)}, Limits: Limits{Cost: cost * 1.5}})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Idle {

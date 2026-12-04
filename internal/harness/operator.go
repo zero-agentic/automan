@@ -79,7 +79,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			ru.mu.Lock()
 			if ru.switches != switches {
 				// The person chose the model meanwhile: theirs wins.
-				cfg = cfg.withModel(ru.st.Config.LLM())
+				cfg = cfg.withModel(modelOf(ru.st.Config).LLM())
 			}
 			ru.st.Config, ru.st.Priced = cfg, cfg.Priced()
 			ru.mu.Unlock()
@@ -477,7 +477,7 @@ func (ru *run) count(u llm.Usage, m llm.Model) {
 	ru.r.opt.Usage.Add(now, m, u)
 	ru.update(func(s *Status) {
 		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if cost, ok := m.Cost(now, u); ok {
+		if cost, ok := llm.CalculateCost(m, now, u); ok {
 			s.Cost += cost
 		}
 	})

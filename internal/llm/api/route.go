@@ -10,15 +10,17 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// Routed streams each request on the API route picks for it.
-func Routed() llm.ProviderStreams { return routed{} }
+// OpenAI streams over OpenAI's Chat Completions or Responses API: the API
+// of the model's last answer in the conversation; else Responses for a
+// model on it (Model.API) or learned to need it; else Chat Completions
+// first, which moves to Responses where the service points there
+// (sendChatFirst).
+func OpenAI() llm.ProviderStreams { return openAI{} }
 
-type routed struct{}
+type openAI struct{}
 
-func (routed) Stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
-	switch api := route(m, c.Messages, o.Learned); api {
-	case llm.APIAnthropicMessages:
-		return AnthropicMessages().Stream(ctx, m, c, o)
+func (openAI) Stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+	switch route(m, c.Messages, o.Learned) {
 	case llm.APIOpenAIResponses:
 		return OpenAIResponses().Stream(ctx, m, c, o)
 	case llm.APIOpenAICompletions:
@@ -27,38 +29,17 @@ func (routed) Stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Opti
 	return streamOf(llm.APIOpenAICompletions, sendChatFirst).Stream(ctx, m, c, o)
 }
 
-// route is the API of a request of the model m in the conversation msgs:
-// the Messages API for Anthropic's kind; for the OpenAI family, the API of
-// the model's last answer in it, or the Responses API for a model known to
-// need it. Empty is Chat Completions first (sendChatFirst).
+// route is the OpenAI API of a request of the model m in the conversation
+// msgs; empty is Chat Completions first.
 func route(m llm.Model, msgs []llm.Message, l *llm.Learned) llm.API {
-	if m.Provider != llm.OpenAI {
-		return llm.APIAnthropicMessages
-	}
 	switch api := llm.OwnAPI(m, msgs); api {
 	case llm.APIOpenAIResponses, llm.APIOpenAICompletions:
 		return api
 	}
-	// The model has answered nothing yet in this conversation.
-	if usesResponses(m) || l.Responses(m) {
+	if m.API == llm.APIOpenAIResponses || l.Responses(m) {
 		return llm.APIOpenAIResponses
 	}
 	return ""
-}
-
-// usesResponses reports whether a conversation with the model m starts on
-// the Responses API: one whose provider says it speaks it (Model.Responses),
-// or a GPT-6 model at OpenAI's own address (GPT-6 Astra
-// and Luna, 6.1 Sol and 6.1 Terra), which OpenAI documents as calling tools
-// only through it, or on Chat Completions only without reasoning.
-func usesResponses(m llm.Model) bool {
-	if m.Provider == llm.OpenAI && m.Responses {
-		return true
-	}
-	if m.Provider != llm.OpenAI || (m.BaseURL != "" && m.BaseURL != llm.DefaultOpenAIURL) {
-		return false
-	}
-	return strings.HasPrefix(strings.ToLower(m.Name), "gpt-6")
 }
 
 // sendChatFirst sends the first request of a model in a conversation over

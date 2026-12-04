@@ -24,13 +24,13 @@ func replays(m llm.AssistantMessage, r request, api llm.API) bool {
 	if len(m.Raw) == 0 || m.API != api {
 		return false
 	}
-	return m.Provider == r.Model.Service && (m.Model == r.Model.Name || api == llm.APIAnthropicMessages && m.Provider == llm.Anthropic)
+	return m.Provider == r.Model.Provider && (m.Model == r.Model.ID || api == llm.APIAnthropicMessages && m.Provider == "anthropic")
 }
 
 // foreign reports whether another model than r's wrote m, a turn of the
 // model's.
 func foreign(m llm.AssistantMessage, r request) bool {
-	return m.Provider != r.Model.Service || m.Model != r.Model.Name
+	return m.Provider != r.Model.Provider || m.Model != r.Model.ID
 }
 
 // callIDPattern is what a call's id may be on every API: Anthropic's

@@ -39,7 +39,7 @@ type oaMessage struct {
 	ToolCallID string       `json:"tool_call_id,omitempty"`
 	// ReasoningContent goes back as it came, as the services whose
 	// thinking models write it (DeepSeek, Kimi) ask.
-	ReasoningContent string `json:"reasoning_content,omitempty"`
+	ReasoningContent *string `json:"reasoning_content,omitempty"`
 }
 
 type oaPart struct {
@@ -142,7 +142,7 @@ func sendChat(ctx context.Context, r request) (llm.Answer, error) {
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	out := llm.AssistantMessage{API: llm.APIOpenAICompletions, Provider: r.Model.Service, Model: r.Model.Name,
+	out := llm.AssistantMessage{API: llm.APIOpenAICompletions, Provider: r.Model.Provider, Model: r.Model.ID,
 		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
 		out.StopReason = llm.StopReasonRefused
@@ -153,7 +153,10 @@ func sendChat(ctx context.Context, r request) (llm.Answer, error) {
 	if len(ch.Message.Content) > 0 {
 		json.Unmarshal(ch.Message.Content, &content) // a string; anything else is left out
 	}
-	m := oaMessage{Role: "assistant", ToolCalls: ch.Message.ToolCalls, ReasoningContent: ch.Message.ReasoningContent}
+	m := oaMessage{Role: "assistant", ToolCalls: ch.Message.ToolCalls}
+	if ch.Message.ReasoningContent != "" {
+		m.ReasoningContent = &ch.Message.ReasoningContent
+	}
 	if content != "" {
 		m.Content = content
 	}
@@ -216,7 +219,7 @@ func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, 
 		tools = append(tools, ot)
 	}
 	body, err := llm.Marshal(map[string]any{
-		"model":       r.Model.Name,
+		"model":       r.Model.ID,
 		"messages":    msgs,
 		"tools":       tools,
 		"tool_choice": "auto",
@@ -225,9 +228,6 @@ func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, 
 		return nil, pictures, err
 	}
 	base := r.Model.BaseURL
-	if base == "" {
-		base = llm.DefaultOpenAIURL
-	}
 	data, err := post(ctx, r.client(), base+"/chat/completions", openAIHeader(r.APIKey, r.SessionID, base), body)
 	if err != nil {
 		return nil, pictures, err
@@ -263,7 +263,7 @@ func chatMessages(r request) (out []any, pictures bool) {
 		switch u.Role {
 		case llm.RoleAssistant:
 			if m := r.Messages[u.I].(llm.AssistantMessage); !skipped(m, r, llm.APIOpenAICompletions) {
-				out = append(out, chatAssistant(m, replays(m, r, llm.APIOpenAICompletions), ids))
+				out = append(out, chatAssistant(m, replays(m, r, llm.APIOpenAICompletions), ids, r.Model))
 			}
 		case llm.RoleTool:
 			m := r.Messages[u.I].(llm.ToolResultMessage)
@@ -299,10 +299,10 @@ func chatMessages(r request) (out []any, pictures bool) {
 	return out, pictures
 }
 
-// chatAssistant is the model's turn as the request sends it back: its
-// message as it came (raw), or built from its text and calls, with the call
-// ids of ids.
-func chatAssistant(m llm.AssistantMessage, raw bool, ids map[string]string) any {
+// chatAssistant is the model's turn as a request to model sends it back:
+// its message as it came (raw), or built from its text and calls, with the
+// call ids of ids.
+func chatAssistant(m llm.AssistantMessage, raw bool, ids map[string]string, model llm.Model) any {
 	if raw {
 		return m.Raw
 	}
@@ -319,5 +319,18 @@ func chatAssistant(m llm.AssistantMessage, raw bool, ids map[string]string) any 
 		tc.Function.Name, tc.Function.Arguments = c.Name, string(args)
 		am.ToolCalls = append(am.ToolCalls, tc)
 	}
+	if model.Reasoning && requiresReasoningContent(model) {
+		am.ReasoningContent = new(string)
+	}
 	return am
+}
+
+// requiresReasoningContent reports whether every turn of the model's sent
+// back to m has reasoning_content: m's CompletionsCompat says so, or m is
+// DeepSeek's.
+func requiresReasoningContent(m llm.Model) bool {
+	if m.CompletionsCompat != nil && m.CompletionsCompat.RequiresReasoningContentOnAssistantMessages != nil {
+		return *m.CompletionsCompat.RequiresReasoningContentOnAssistantMessages
+	}
+	return m.Provider == "deepseek" || strings.Contains(strings.ToLower(m.BaseURL), "deepseek.com")
 }

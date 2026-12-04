@@ -147,7 +147,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 					a.openAskSettings()
 				}
 			} else if linkButton(c, locales.AskSetupKey()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
-				a.openProvider(a.pilotConfig().Service)
+				a.openProvider(a.pilotConfig().Provider)
 			}
 		})
 		return

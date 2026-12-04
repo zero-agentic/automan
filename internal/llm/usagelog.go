@@ -5,20 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
 
-// UsageRow is what one model of one service used on one day, as the
-// services reported it.
+// UsageRow is what one model of one provider used on one day, as the
+// provider reported it.
 type UsageRow struct {
-	Day     string `json:"day"`     // the day in local time, 2006-01-02
-	Service string `json:"service"` // the service's ID (Services)
-	// Host is the address's host for a custom entry, so that two
-	// services typed by hand stay apart; empty for the others.
+	Day      string `json:"day"`     // the day in local time, 2006-01-02
+	Provider string `json:"service"` // the provider's id
+	// Host is the address's host for a provider without an address of
+	// its own, so that two addresses typed by hand stay apart.
 	Host       string `json:"host,omitempty"`
 	Model      string `json:"model"`
 	Requests   int    `json:"requests"`
@@ -41,11 +43,12 @@ func (r UsageRow) Priced() bool { return r.Unpriced == 0 }
 // UsageKeepDays is how many days UsageLog keeps.
 const UsageKeepDays = 180
 
-// UsageLog counts the tokens Automan's own agent uses, by day, service and
-// model, in a small JSON file on this device only. Nothing of it leaves
-// the device. A nil *UsageLog counts nothing.
+// UsageLog counts the tokens Automan's own agent uses, by day, provider
+// and model, in a small JSON file on this device only. Nothing of it
+// leaves the device. A nil *UsageLog counts nothing.
 type UsageLog struct {
-	path string
+	path   string
+	models *Models
 
 	mu     sync.Mutex
 	rows   []UsageRow
@@ -53,8 +56,11 @@ type UsageLog struct {
 }
 
 // OpenUsageLog counts usage in the file at path; empty keeps it in memory.
-// The file is read when first needed.
-func OpenUsageLog(path string) *UsageLog { return &UsageLog{path: path} }
+// The file is read when first needed. The usage of a provider without an
+// address of its own in models is kept by the host of its model's.
+func OpenUsageLog(path string, models *Models) *UsageLog {
+	return &UsageLog{path: path, models: models}
+}
 
 type usageFile struct {
 	Version int        `json:"version"`
@@ -67,16 +73,15 @@ func (u *UsageLog) Add(t time.Time, m Model, us Usage) {
 	if u == nil || us == (Usage{}) {
 		return
 	}
-	m = m.Normalize()
-	row := UsageRow{Day: t.Local().Format(time.DateOnly), Service: m.Service, Model: m.Name}
-	if s, ok := lookup(m.Service); !ok || s.Custom {
+	row := UsageRow{Day: t.Local().Format(time.DateOnly), Provider: m.Provider, Model: m.ID}
+	if p, ok := u.models.GetProvider(m.Provider); !ok || p.BaseURL() == "" {
 		row.Host = host(m.BaseURL)
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.load()
 	i := slices.IndexFunc(u.rows, func(r UsageRow) bool {
-		return r.Day == row.Day && r.Service == row.Service && r.Host == row.Host && r.Model == row.Model
+		return r.Day == row.Day && r.Provider == row.Provider && r.Host == row.Host && r.Model == row.Model
 	})
 	if i < 0 {
 		u.rows = append(u.rows, row)
@@ -88,8 +93,8 @@ func (u *UsageLog) Add(t time.Time, m Model, us Usage) {
 	r.Output += us.Output
 	r.CacheRead += us.CacheRead
 	r.CacheWrite += us.CacheWrite
-	if p, ok := priceOf(m); ok {
-		r.Cost += p.at(t).cost(us)
+	if cost, ok := CalculateCost(m, t, us); ok {
+		r.Cost += cost
 	} else {
 		r.Unpriced += us.Input + us.Output + us.CacheRead + us.CacheWrite
 	}
@@ -184,6 +189,15 @@ type UsageTotal struct {
 	Cost     float64 // US dollars, of the priced tokens
 	Unpriced int64   // tokens whose prices Automan did not know
 	Requests int
+}
+
+// host is the host of an address.
+func host(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return strings.ToLower(u.Host)
 }
 
 // Total sums rows.

@@ -15,6 +15,27 @@ const (
 	APIOpenAIResponses   API = "openai-responses"
 )
 
+// ThinkingLevel is how much a model thinks before it answers.
+type ThinkingLevel string
+
+const (
+	ThinkingOff     ThinkingLevel = "off"
+	ThinkingMinimal ThinkingLevel = "minimal"
+	ThinkingLow     ThinkingLevel = "low"
+	ThinkingMedium  ThinkingLevel = "medium"
+	ThinkingHigh    ThinkingLevel = "high"
+	ThinkingXHigh   ThinkingLevel = "xhigh"
+	ThinkingMax     ThinkingLevel = "max"
+)
+
+// ThinkingLevels are the levels, from none to the most.
+var ThinkingLevels = []ThinkingLevel{ThinkingOff, ThinkingMinimal, ThinkingLow, ThinkingMedium, ThinkingHigh, ThinkingXHigh, ThinkingMax}
+
+// ThinkingLevelMap is what a model's API is sent for each level. A level
+// it does not have is the API's default (off through high; xhigh and max
+// are offered only with a value); a nil value is a level not offered.
+type ThinkingLevelMap map[ThinkingLevel]*string
+
 // Context is the conversation a request sends: the system prompt, the
 // messages so far and the tools the model may call. It stays with the
 // caller, who adds the model's answer to it: a request is the same

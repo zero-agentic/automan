@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/golden"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // TestRecordedRunner records what the fake service receives from a whole
@@ -364,17 +365,19 @@ type runnerKind struct {
 
 var runnerKinds = []runnerKind{
 	{name: "anthropic", reply: anthropicReply,
-		cfg: func(string) Config { return Config{Service: llm.Anthropic, Model: "claude-opus-5-5"}.Normalize() }},
+		cfg: func(string) Config {
+			return Config{Provider: providers.Anthropic, Model: "claude-opus-5-5"}.Normalize()
+		}},
 	{name: "anthropic-custom", reply: anthropicReply,
 		cfg: func(base string) Config {
-			return Config{Service: llm.CustomAnthropic, Model: "glm-5", BaseURL: base}.Normalize()
+			return Config{Provider: providers.CustomAnthropic, Model: "glm-5", BaseURL: base}.Normalize()
 		}},
 	{name: "chat", reply: chatReply,
 		cfg: func(base string) Config {
-			return Config{Service: llm.CustomOpenAI, Model: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
+			return Config{Provider: providers.CustomOpenAI, Model: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
 		}},
 	{name: "responses", reply: responsesReply, responses: true,
 		cfg: func(base string) Config {
-			return Config{Service: llm.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
+			return Config{Provider: providers.CustomOpenAI, Model: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
 		}},
 }

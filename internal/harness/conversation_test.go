@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // Delete takes an ended conversation away with its transcript, refuses one
@@ -15,7 +15,7 @@ func TestDeleteAConversation(t *testing.T) {
 	dir := t.TempDir()
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir })
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	path := onlyTranscript(t, dir).Path
 	if err := h.r.Delete(st.ID); err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestDeleteAConversation(t *testing.T) {
 
 	asked, release := make(chan struct{}), make(chan struct{})
 	h.api.turns = []turn{then(func() { close(asked); <-release }, finishes("Looked."))}
-	id, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look again"})
+	id, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look again"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestOpenFails(t *testing.T) {
 	dir := t.TempDir()
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir })
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	h.r.mu.Lock()
 	delete(h.r.runs, st.ID)
 	h.r.mu.Unlock()
@@ -95,7 +95,7 @@ func TestHeldLimit(t *testing.T) {
 	var ids []string
 	for range keepOpen + 1 {
 		h.api.turns = []turn{finishes("Looked.")}
-		ids = append(ids, h.run(t, Config{Service: llm.Anthropic}, "Look around").ID)
+		ids = append(ids, h.run(t, Config{Provider: providers.Anthropic}, "Look around").ID)
 	}
 	if _, ok := h.r.Conversation(ids[0]); ok {
 		t.Fatal("the oldest is still held")
@@ -127,9 +127,9 @@ func TestHeldLimit(t *testing.T) {
 func TestHeldWithoutTranscripts(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []turn{finishes("Looked.")}
-	first := h.run(t, Config{Service: llm.Anthropic}, "Look around").ID
+	first := h.run(t, Config{Provider: providers.Anthropic}, "Look around").ID
 	h.api.turns = []turn{finishes("Looked.")}
-	second := h.run(t, Config{Service: llm.Anthropic}, "Look again").ID
+	second := h.run(t, Config{Provider: providers.Anthropic}, "Look again").ID
 	if _, ok := h.r.Conversation(first); ok {
 		t.Error("the earlier conversation is still held")
 	}
@@ -146,8 +146,8 @@ func TestHeldWithoutTranscripts(t *testing.T) {
 func TestUnreachedConversation(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h := restartHarness(t, data, dir)
-	h.keys[llm.Anthropic] = ""
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	h.keys[providers.Anthropic] = ""
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	if st.End != NoKey || st.TaskID != "" {
 		t.Fatalf("status: %+v", st)
 	}

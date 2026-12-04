@@ -53,21 +53,19 @@ var (
 
 // Model is a model of a transcript, as llm.Model names it: the one its
 // task began with (Header) or changed to (TypeModel), all of it, and the one
-// that wrote a turn of the model's, by its service and name.
+// that wrote a turn of the model's, by its provider and id.
 type Model struct {
-	Service  string `json:"service"`
-	Provider string `json:"provider,omitempty"`
-	Name     string `json:"name"`
-	BaseURL  string `json:"base_url,omitempty"`
-	// Responses and Price are llm.Model's: a provider the person added
-	// that speaks the Responses API, and the price they gave the model.
-	Responses bool       `json:"responses,omitempty"`
-	Price     *llm.Price `json:"price,omitempty"`
+	Provider string  `json:"provider"`
+	API      llm.API `json:"api,omitempty"`
+	ID       string  `json:"id"`
+	BaseURL  string  `json:"base_url,omitempty"`
+	// Price is what the person said the model costs.
+	Price *llm.ModelCost `json:"price,omitempty"`
 }
 
 // LLM is m as llm names it.
 func (m Model) LLM() llm.Model {
-	return llm.Model{Service: m.Service, Provider: m.Provider, Name: m.Name, BaseURL: m.BaseURL, Responses: m.Responses, Price: m.Price}
+	return llm.Model{Provider: m.Provider, API: m.API, ID: m.ID, BaseURL: m.BaseURL, Cost: m.Price}
 }
 
 // Limits are the limits of each stretch; Time is in milliseconds.

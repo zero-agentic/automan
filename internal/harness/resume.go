@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -106,7 +107,7 @@ func endInterrupted(path string, at time.Time) bool {
 // the person reads it (transcript.ReadOutline). Continue loads the model's
 // conversation from the file (agentFor).
 func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
-	o, err := transcript.ReadOutline(b.Path)
+	o, err := transcript.ReadOutline(b.Path, providers.Normalize)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +126,7 @@ func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
 	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Task,
 		ID: h.ID, By: h.By, Screen: h.Screen, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
 	for _, w := range o.Switches {
-		st.Switches = append(st.Switches, Switch{At: w.At, Service: w.Model.Service, Model: w.Model.Name})
+		st.Switches = append(st.Switches, Switch{At: w.At, Provider: w.Model.Provider, Model: w.Model.ID})
 	}
 	for i, s := range o.Stretches {
 		x := Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: End(s.End), Summary: s.Summary, Met: s.Met,

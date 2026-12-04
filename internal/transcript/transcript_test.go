@@ -26,7 +26,7 @@ var png = []byte("\x89PNG\r\n\x1a\n-a picture the person shared-")
 
 func testHeader() Header {
 	return Header{Agent: "operator", Device: "3e8be48e", Task: "t_1", Words: "open Clock",
-		Model:  Model{Service: "anthropic", Provider: "anthropic", Name: "glm-5", BaseURL: "http://example.invalid"},
+		Model:  Model{Provider: providers.Anthropic, API: llm.APIAnthropicMessages, ID: "glm-5", BaseURL: "http://example.invalid"},
 		Limits: Limits{Steps: 100, TimeMS: 20 * 60 * 1000, Cost: 2}, Session: "sess", Created: time.Date(2026, 12, 1, 9, 41, 2, 0, time.UTC)}
 }
 
@@ -153,7 +153,7 @@ func TestWriteAndLoad(t *testing.T) {
 	if l.Snapshot.Session != "sess" || l.Snapshot.NoImages {
 		t.Errorf("snapshot %+v", l.Snapshot)
 	}
-	if h := l.Header; h.ID != tr.Header().ID || h.Words != "open Clock" || h.Model.Name != "glm-5" || h.Limits.Steps != 100 || h.Version != Version || !h.Created.Equal(testHeader().Created) {
+	if h := l.Header; h.ID != tr.Header().ID || h.Words != "open Clock" || h.Model.ID != "glm-5" || h.Limits.Steps != 100 || h.Version != Version || !h.Created.Equal(testHeader().Created) {
 		t.Errorf("header %+v", h)
 	}
 	if l.Turns != 2 || l.Results != 1 || l.Ended {
@@ -215,7 +215,7 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 			`"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":7}}`)
 	}))
 	defer srv.Close()
-	model := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: srv.URL}
+	model := llm.Model{Provider: providers.CustomAnthropic, API: llm.APIAnthropicMessages, ID: "glm-5", BaseURL: srv.URL}
 	send := func(msgs []llm.Message) llm.AssistantMessage {
 		t.Helper()
 		turn, err := providers.NewModels().Complete(t.Context(), model, llm.Context{SystemPrompt: "sys",
@@ -327,7 +327,7 @@ func TestQueuedMessages(t *testing.T) {
 	if l.Snapshot.Seq != 6 {
 		t.Errorf("seq %d, with the message taken back", l.Snapshot.Seq)
 	}
-	o, err := ReadOutline(tr.Path())
+	o, err := ReadOutline(tr.Path(), providers.Normalize)
 	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m4", "m6"}) || o.Seq != 6 {
 		t.Errorf("outline pending %v seq %d %v", idsOf(o.Pending), o.Seq, err)
 	}
@@ -359,7 +359,7 @@ func TestOtherVersionRefused(t *testing.T) {
 	if _, err := Peek(tr.Path()); err == nil {
 		t.Error("Peek")
 	}
-	if _, err := ReadOutline(tr.Path()); err == nil {
+	if _, err := ReadOutline(tr.Path(), providers.Normalize); err == nil {
 		t.Error("ReadOutline")
 	}
 }
@@ -421,7 +421,7 @@ func TestOutlineStretches(t *testing.T) {
 	appendAll(t, tr, StretchEntry(""))
 	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: llm.UserText("try again")}))
 
-	o, err := ReadOutline(tr.Path())
+	o, err := ReadOutline(tr.Path(), providers.Normalize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +549,7 @@ func TestCutTurnAgrees(t *testing.T) {
 	if err != nil || !slices.Equal(idsOf(l.Pending), []string{"m3"}) {
 		t.Fatalf("load pending %v, %v", idsOf(l.Pending), err)
 	}
-	o, err := ReadOutline(tr.Path())
+	o, err := ReadOutline(tr.Path(), providers.Normalize)
 	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m3"}) || len(o.Said) != 0 {
 		t.Fatalf("outline pending %v said %v, %v", idsOf(o.Pending), idsOf(o.Said), err)
 	}

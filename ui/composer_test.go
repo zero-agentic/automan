@@ -11,7 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 func TestChooseMode(t *testing.T) {
@@ -179,7 +179,7 @@ func TestComposerModelMenu(t *testing.T) {
 	ta, _, tt := newAskApp(t, true, true)
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	frameUntil(t, ta, tt, "Claude Opus 5.5")
 	press(t, tt, "Claude Opus 5.5")
 	frameUntil(t, ta, tt, "GPT-6.1 Sol")
@@ -206,7 +206,7 @@ func TestComposerInAConversation(t *testing.T) {
 	ta, fp, tt, id := newSchedApp(t)
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
@@ -228,10 +228,10 @@ func TestComposerInAConversation(t *testing.T) {
 		frameUntil(t, ta, tt, to)
 		press(t, tt, to)
 		frameUntil(t, ta, tt, locales.ThreadModelSwitched(to))
-		if s, _ := fp.get(id); s.Config.Model != []string{"gpt-6.1-sol", llm.DefaultModel}[i] {
+		if s, _ := fp.get(id); s.Config.Model != []string{"gpt-6.1-sol", providers.DefaultModel}[i] {
 			t.Errorf("%s: the conversation's model is %q", field, s.Config.Model)
 		}
-		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.PilotModel != llm.Anthropic+"/"+llm.DefaultModel {
+		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.PilotModel != providers.Anthropic+"/"+providers.DefaultModel {
 			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
 		}
 		fp.Stop(id)

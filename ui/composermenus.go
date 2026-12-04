@@ -413,13 +413,13 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *harness.Status) {
 	if conv != nil {
 		cfg = conv.Config
 	}
-	name := a.modelName(cfg.Service, cfg.Model)
+	name := a.modelName(cfg.Provider, cfg.Model)
 	b := chipButton(c, "model", name, a.ask.model)
 	if b.Clicked() {
 		a.ask.model, a.ask.mq = a.ask.closeMenus(a.ask.model), ""
 	}
 	b.Children(func() {
-		if i := a.prov.find(cfg.Service); i >= 0 {
+		if i := a.prov.find(cfg.Provider); i >= 0 {
 			provIcon(c, a.prov.list[i], iconBody, 4, 9)
 		}
 		mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
@@ -437,7 +437,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *harness.Status) {
 				})
 				for _, m := range g.Models {
 					n++
-					if modelRow(c, g, m, g.ID == cfg.Service && m.ID == cfg.Model).Clicked() {
+					if modelRow(c, g, m, g.ID == cfg.Provider && m.ID == cfg.Model).Clicked() {
 						a.ask.model = false
 						if conv != nil {
 							a.switchModel(conv.ID, g, m)

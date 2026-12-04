@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 func TestTableRuleReadsTheToolCall(t *testing.T) {
@@ -22,10 +23,10 @@ func TestTableRuleReadsTheToolCall(t *testing.T) {
 		w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
-	r := New(Options{HTTPClient: srv.Client(), Usage: llm.OpenUsageLog(""),
+	r := New(Options{HTTPClient: srv.Client(), Usage: llm.OpenUsageLog("", nil),
 		Key: func(context.Context, string) (string, error) { return "k", nil }})
 	defer r.Close()
-	rule, res := r.TableRule(context.Background(), Config{Service: llm.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "标题\n账号：a@x.test----密码：pw123456")
+	rule, res := r.TableRule(context.Background(), Config{Provider: providers.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "标题\n账号：a@x.test----密码：pw123456")
 	if !res.OK {
 		t.Fatalf("%+v", res)
 	}
@@ -48,7 +49,7 @@ func TestTableRuleWithoutAToolCall(t *testing.T) {
 	t.Cleanup(srv.Close)
 	r := New(Options{HTTPClient: srv.Client(), Key: func(context.Context, string) (string, error) { return "k", nil }})
 	defer r.Close()
-	if _, res := r.TableRule(context.Background(), Config{Service: llm.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "a"); res.Problem != llm.CheckNoTools {
+	if _, res := r.TableRule(context.Background(), Config{Provider: providers.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "a"); res.Problem != llm.CheckNoTools {
 		t.Errorf("%+v", res)
 	}
 }

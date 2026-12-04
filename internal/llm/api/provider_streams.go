@@ -50,7 +50,7 @@ func (s apiStreams) Stream(ctx context.Context, m llm.Model, c llm.Context, o ll
 	return func(yield func(llm.AssistantMessageEvent) bool) {
 		a, err := s.send(ctx, request{Model: m, Context: c, Options: o})
 		if a.Message.API == "" {
-			a.Message.API, a.Message.Provider, a.Message.Model = s.api, m.Service, m.Name
+			a.Message.API, a.Message.Provider, a.Message.Model = s.api, m.Provider, m.ID
 		}
 		for ev := range llm.EventsOf(ctx, a, err) {
 			if !yield(ev) {

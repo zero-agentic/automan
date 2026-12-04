@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // askState is Ask Automan's: the box under the thread that gives Automan's
@@ -60,15 +61,15 @@ func (a *app) modelName(service, model string) string {
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
-func serviceLabel(s llm.Service) string {
+func serviceLabel(s llmproviders.Service) string {
 	switch {
-	case s.ID == llm.CustomOpenAI:
+	case s.ID == llmproviders.CustomOpenAI:
 		return locales.SettingsAskServiceOpenAI()
-	case s.ID == llm.CustomAnthropic:
+	case s.ID == llmproviders.CustomAnthropic:
 		return locales.SettingsAskServiceAnthropic()
-	case s.Region == llm.RegionChina:
+	case s.Region == llmproviders.RegionChina:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionChina())
-	case s.Region == llm.RegionGlobal:
+	case s.Region == llmproviders.RegionGlobal:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionGlobal())
 	}
 	return s.Name
@@ -334,15 +335,15 @@ func (a *app) askUsage(c *mg.Context) {
 // usageWho is the provider and model of a row: "DeepSeek · deepseek-flash".
 func (a *app) usageWho(r llm.UsageRow) string {
 	who := r.Host
-	if i := a.prov.find(r.Service); i >= 0 {
+	if i := a.prov.find(r.Provider); i >= 0 {
 		who = provName(a.prov.list[i])
-	} else if svc, ok := llm.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
+	} else if svc, ok := llmproviders.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
 	if who == "" {
-		who = r.Service
+		who = r.Provider
 	}
-	return who + " · " + a.modelName(r.Service, r.Model)
+	return who + " · " + a.modelName(r.Provider, r.Model)
 }
 
 // The limits Settings offers; one from the settings file that is not

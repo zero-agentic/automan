@@ -124,7 +124,7 @@ func sendResponses(ctx context.Context, r request) (llm.Answer, error) {
 		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	out := llm.AssistantMessage{API: llm.APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
+	out := llm.AssistantMessage{API: llm.APIOpenAIResponses, Provider: r.Model.Provider, Model: r.Model.ID,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
 	refused := llm.Answer{Message: out, NoImages: noImages}
 	refused.Message.StopReason = llm.StopReasonRefused
@@ -235,7 +235,7 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Parameters)})
 	}
 	body, err := llm.Marshal(map[string]any{
-		"model":        r.Model.Name,
+		"model":        r.Model.ID,
 		"instructions": r.SystemPrompt,
 		"input":        input,
 		"tools":        tools,
@@ -246,9 +246,6 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 		return nil, pictures, err
 	}
 	base := r.Model.BaseURL
-	if base == "" {
-		base = llm.DefaultOpenAIURL
-	}
 	data, err := post(ctx, r.client(), base+"/responses", openAIHeader(r.APIKey, r.SessionID, base), body)
 	if err != nil {
 		return nil, pictures, err

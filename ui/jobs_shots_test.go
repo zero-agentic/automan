@@ -28,7 +28,7 @@ func shotJob(device, lang string, ended bool) harness.Job {
 		"xu.hao", "sun.li", "ma.long", "gao.yuan", "he.tao", "lin.mei", "luo.kai", "zheng.yu", "xie.nan", "han.bing"}
 	j := harness.Job{ID: "job1", Spec: harness.JobSpec{Title: words[0], Steps: []string{"Sign in"}, Phones: phones, Assign: harness.AssignRoundRobin, Total: 10},
 		Columns: []string{"Email"}, State: harness.JobRunning, Created: now.Add(-14 * time.Minute), Started: now.Add(-13 * time.Minute)}
-	j.Config = harness.Config{Service: "anthropic", Model: "claude-sonnet-5-5"}.Normalize()
+	j.Config = harness.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize()
 	for i, e := range emails {
 		email := e + "@corp-test.com"
 		j.Rows = append(j.Rows, []string{email})

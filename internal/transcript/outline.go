@@ -57,7 +57,9 @@ type Stretch struct {
 }
 
 // ReadOutline reads the transcript at path, the whole file line by line.
-func ReadOutline(path string) (Outline, error) {
+// resolve gives a model of the transcript what is known of it, its cost
+// among it.
+func ReadOutline(path string, resolve func(llm.Model) llm.Model) (Outline, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Outline{}, err
@@ -84,7 +86,7 @@ func ReadOutline(path string) (Outline, error) {
 		if n == 1 {
 			h := is.info.Header
 			o.Stretches = []Stretch{{Started: h.Created, By: h.By, Opening: h.Words}}
-			models[[2]string{h.Model.Service, h.Model.Name}] = h.Model
+			models[[2]string{h.Model.Provider, h.Model.ID}] = h.Model
 			opened = true
 			return nil
 		}
@@ -98,7 +100,7 @@ func ReadOutline(path string) (Outline, error) {
 			o.Stretches = append(o.Stretches, Stretch{Started: e.At, By: e.By})
 			opened = false
 		case TypeModel:
-			models[[2]string{e.Model.Service, e.Model.Name}] = *e.Model
+			models[[2]string{e.Model.Provider, e.Model.ID}] = *e.Model
 			o.Switches = append(o.Switches, Switch{At: e.At, Model: *e.Model})
 		case TypeMessage:
 			cut.message(e)
@@ -119,11 +121,11 @@ func ReadOutline(path string) (Outline, error) {
 					m := is.info.Model
 					if e.Model != nil {
 						m = *e.Model
-						if full, ok := models[[2]string{m.Service, m.Name}]; ok {
+						if full, ok := models[[2]string{m.Provider, m.ID}]; ok {
 							m = full
 						}
 					}
-					if cost, ok := m.LLM().Cost(e.At, e.Usage.LLM()); ok {
+					if cost, ok := llm.CalculateCost(resolve(m.LLM()), e.At, e.Usage.LLM()); ok {
 						cur.Cost += cost
 					}
 				}

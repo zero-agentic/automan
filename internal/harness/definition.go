@@ -544,7 +544,7 @@ func (d Definition) apply(cfg Config, model func(string) (llm.Model, bool)) (Con
 		if !ok {
 			return cfg, fmt.Errorf("agent %s: model %s is not on in Settings › Providers", d.Name, d.Model)
 		}
-		cfg.Service, cfg.Provider, cfg.Model, cfg.BaseURL, cfg.Responses, cfg.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
+		cfg = cfg.withModel(m)
 	}
 	if d.Steps > 0 {
 		cfg.MaxSteps = d.Steps

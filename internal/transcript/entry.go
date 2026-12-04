@@ -129,7 +129,7 @@ func MessageEntry(m agent.Message) Entry {
 		am, _ := m.Message.(llm.AssistantMessage)
 		e.Content, e.Raw, e.API, e.Stop, e.Usage = am.Content, am.Raw, am.API, am.StopReason, UsageOf(am.Usage)
 		if am.Provider != "" || am.Model != "" {
-			e.Model = &Model{Service: am.Provider, Name: am.Model}
+			e.Model = &Model{Provider: am.Provider, ID: am.Model}
 		}
 	case agent.KindToolResult:
 		tr, _ := m.Message.(llm.ToolResultMessage)
@@ -215,7 +215,7 @@ func (e Entry) check() error {
 			return errors.New("transcript: an end entry needs its end")
 		}
 	case TypeModel:
-		if e.Model == nil || e.Model.Name == "" {
+		if e.Model == nil || e.Model.ID == "" {
 			return errors.New("transcript: a model entry needs its model")
 		}
 	default:

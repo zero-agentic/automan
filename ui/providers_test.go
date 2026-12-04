@@ -60,11 +60,11 @@ func TestProvidersAddAndPick(t *testing.T) {
 		t.Fatalf("no provider: %+v", ta.prov.list)
 	}
 	gw := ta.prov.list[i]
-	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != providers.APIChat ||
+	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != llm.APIOpenAICompletions ||
 		len(gw.Models) != 2 || !gw.Models[0].On || !gw.Models[1].On || ta.prov.sel != gw.ID {
 		t.Fatalf("added %+v", gw)
 	}
-	if c := lp.checks()[0]; c.Service != gw.ID || c.Model != "gw-large" || c.BaseURL != "https://gw.example/v1" {
+	if c := lp.checks()[0]; c.Provider != gw.ID || c.Model != "gw-large" || c.BaseURL != "https://gw.example/v1" {
 		t.Fatalf("checked %+v", c)
 	}
 	ta.waitFor(t, "the file", func() bool {
@@ -87,7 +87,7 @@ func TestProvidersAddAndPick(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if cfg := ta.pilotConfig(); ta.settings.PilotModel != gw.ID+"/gw-small" || cfg.Service != gw.ID || cfg.Model != "gw-small" {
+	if cfg := ta.pilotConfig(); ta.settings.PilotModel != gw.ID+"/gw-small" || cfg.Provider != gw.ID || cfg.Model != "gw-small" {
 		t.Fatalf("picked %q: %+v", ta.settings.PilotModel, cfg)
 	}
 }
@@ -150,7 +150,7 @@ func TestModelPrice(t *testing.T) {
 	ta.prov.priceIn = "3"
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	cfg := ta.pilotConfig()
-	if c, ok := cfg.LLM().Cost(timeNow(), llm.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
+	if c, ok := llm.CalculateCost(cfg.LLM(), timeNow(), llm.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
 		t.Fatalf("cost %v %v", c, ok)
 	}
 	frameUntil(t, ta, tt, locales.ProvidersPriceLine("US$3", "US$15"))

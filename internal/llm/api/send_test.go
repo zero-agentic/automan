@@ -36,15 +36,15 @@ func toolRuns(api llm.API, sizes ...int) []llm.Message {
 // The old results go once the conversation is over KeepChars, not at it,
 // and what goes stays gone.
 func TestClearOldBoundary(t *testing.T) {
-	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
+	custom := llm.Model{API: llm.APIAnthropicMessages, ID: "glm-5", BaseURL: "http://example.invalid"}
 	for _, tc := range []struct {
 		name  string
 		model llm.Model
 		api   llm.API
 	}{
 		{"messages", custom, llm.APIAnthropicMessages},
-		{"chat", llm.Model{Provider: llm.OpenAI, Name: "m"}, llm.APIOpenAICompletions},
-		{"responses", llm.Model{Provider: llm.OpenAI, Name: "m"}, llm.APIOpenAIResponses},
+		{"chat", llm.Model{API: llm.APIOpenAICompletions, ID: "m"}, llm.APIOpenAICompletions},
+		{"responses", llm.Model{API: llm.APIOpenAICompletions, ID: "m"}, llm.APIOpenAIResponses},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			at := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
@@ -75,8 +75,8 @@ func TestClearOldBoundary(t *testing.T) {
 	}
 	// The services that clear old results themselves are left alone.
 	for _, m := range []llm.Model{
-		{Provider: llm.Anthropic, Name: "claude-opus-5-5"},
-		{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"},
+		{API: llm.APIAnthropicMessages, ID: "claude-opus-5-5"},
+		{API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "http://example.invalid"},
 	} {
 		msgs := toolRuns(llm.APIAnthropicMessages, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000)
 		llm.ClearOld(m, msgs, false)
@@ -104,7 +104,7 @@ func TestClearOldStraddle(t *testing.T) {
 	// 7 results; the cut is the 3rd, 2b: the first two results go, with the
 	// message that carried the first one's picture, and 2b stays, with the
 	// message of its turn, which still has the picture of 2.
-	llm.ClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
+	llm.ClearOld(llm.Model{API: llm.APIOpenAICompletions, ID: "m"}, msgs, false)
 	if got := clearedAt(msgs); !slices.Equal(got, []int{1, 2, 4}) {
 		t.Fatalf("cleared %v", got)
 	}
@@ -125,7 +125,7 @@ func TestClearOldForgetsPictures(t *testing.T) {
 	for _, id := range []string{"1", "2", "3", "4", "5", "6", "7"} {
 		msgs = append(msgs, llm.AssistantMessage{API: llm.APIOpenAICompletions}, toolMsg(id, big, jpg), llm.UserMessage{})
 	}
-	llm.ClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
+	llm.ClearOld(llm.Model{API: llm.APIOpenAICompletions, ID: "m"}, msgs, false)
 	for i, msg := range msgs {
 		m, ok := msg.(llm.ToolResultMessage)
 		switch {
@@ -173,7 +173,7 @@ func TestDropImages(t *testing.T) {
 // and calls.
 func TestAssistantWithoutRaw(t *testing.T) {
 	m := llm.AssistantMessage{Content: []llm.Content{llm.TextContent{Text: "Looking."}, llm.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3}}}}
-	for name, got := range map[string]any{"messages": anAssistant(m, false, nil), "chat": chatAssistant(m, false, nil), "responses": responsesAssistant(m, false, nil)} {
+	for name, got := range map[string]any{"messages": anAssistant(m, false, nil), "chat": chatAssistant(m, false, nil, llm.Model{}), "responses": responsesAssistant(m, false, nil)} {
 		b, err := llm.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +184,7 @@ func TestAssistantWithoutRaw(t *testing.T) {
 			}
 		}
 	}
-	if b, _ := llm.Marshal(chatAssistant(m, false, nil)); !strings.Contains(string(b), `\"ref\":3`) {
+	if b, _ := llm.Marshal(chatAssistant(m, false, nil, llm.Model{})); !strings.Contains(string(b), `\"ref\":3`) {
 		t.Errorf("chat arguments: %s", b)
 	}
 }

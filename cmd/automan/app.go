@@ -187,7 +187,7 @@ func runApp(args []string) error {
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    llm.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json")),
+		Usage:    llm.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), models),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
 		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/zero-agentic/automan/internal/llm"
 )
@@ -29,46 +28,33 @@ func TestListModels(t *testing.T) {
 	defer srv.Close()
 	ctx := context.Background()
 
-	ids, err := ListModels(ctx, srv.Client(), llm.Model{Service: "gw", Provider: llm.OpenAI, BaseURL: srv.URL + "/v1"}, key)
+	ids, err := ListModels(ctx, srv.Client(), llm.Model{Provider: "gw", API: llm.APIOpenAICompletions, BaseURL: srv.URL + "/v1"}, key)
 	if err != nil || !slices.Equal(ids, []string{"a-model", "b-model"}) || got.Method != http.MethodGet ||
 		got.URL.Path != "/v1/models" || got.Header.Get("Authorization") != "Bearer "+key {
 		t.Fatalf("OpenAI: %v %v %s %s %v", ids, err, got.Method, got.URL, got.Header)
 	}
-	ids, err = ListModels(ctx, srv.Client(), llm.Model{Service: "gw", Provider: llm.Anthropic, BaseURL: srv.URL}, key)
+	ids, err = ListModels(ctx, srv.Client(), llm.Model{Provider: "gw", API: llm.APIAnthropicMessages, BaseURL: srv.URL}, key)
 	if err != nil || len(ids) != 2 || got.URL.Path != "/v1/models" || got.Header.Get("X-Api-Key") != key || got.Header.Get("Anthropic-Version") == "" {
 		t.Fatalf("Anthropic: %v %v %s %v", ids, err, got.URL, got.Header)
 	}
-	_, err = ListModels(ctx, srv.Client(), llm.Model{Service: "gw", Provider: llm.OpenAI, BaseURL: srv.URL + "/fail"}, key)
+	_, err = ListModels(ctx, srv.Client(), llm.Model{Provider: "gw", API: llm.APIOpenAICompletions, BaseURL: srv.URL + "/fail"}, key)
 	if err == nil || strings.Contains(err.Error(), key) {
 		t.Fatalf("a refusal: %v", err)
 	}
 }
 
-// TestProviderModel is a model of a provider the person added: it speaks
-// the API it was given, needs no key, starts on the Responses API when
-// told to, and costs what the person said.
-func TestProviderModel(t *testing.T) {
-	m := llm.Model{Service: "custom-1a2b", Provider: llm.OpenAI, Name: "gw-large", BaseURL: "https://gw.example/v1/"}.Normalize()
-	if m.Provider != llm.OpenAI || m.BaseURL != "https://gw.example/v1" || !m.KeyOptional() || m.KeyName() != "custom-1a2b" || usesResponses(m) || m.Priced() {
-		t.Fatalf("OpenAI-compatible: %+v", m)
+// A conversation starts on the Responses API with a model on it, and on
+// Chat Completions first with the others; then it keeps to the API of the
+// model's last answer.
+func TestRoute(t *testing.T) {
+	chat := llm.Model{Provider: "custom-1a2b", API: llm.APIOpenAICompletions, ID: "gw-large"}
+	resp := chat
+	resp.API = llm.APIOpenAIResponses
+	if a, b := route(chat, nil, nil), route(resp, nil, nil); a != "" || b != llm.APIOpenAIResponses {
+		t.Fatalf("first: %q, %q", a, b)
 	}
-	m.Responses = true
-	if !usesResponses(m) {
-		t.Fatal("Responses is not used")
-	}
-	if a := (llm.Model{Service: "custom-9", Name: "x"}).Normalize(); a.Provider != llm.Anthropic {
-		t.Fatalf("no API: %+v", a)
-	}
-	m.Price = &llm.Price{Input: 2, Output: 8}
-	if c, ok := m.Cost(time.Now(), llm.Usage{Input: 1_000_000, Output: 500_000}); !ok || c != 6 {
-		t.Fatalf("cost %v %v", c, ok)
-	}
-	// The person's price comes before Automan's own.
-	o := llm.Model{Service: llm.OpenAI, Name: "gpt-6.1-sol", Price: &llm.Price{Input: 1, Output: 1}}.Normalize()
-	if c, _ := o.Cost(time.Now(), llm.Usage{Input: 1_000_000}); c != 1 {
-		t.Fatalf("override: %v", c)
-	}
-	if (llm.Model{Service: llm.OpenAI}).KeyOptional() {
-		t.Fatal("OpenAI needs a key")
+	answered := []llm.Message{llm.AssistantMessage{API: llm.APIOpenAICompletions, Provider: "custom-1a2b", Model: "gw-large"}}
+	if a := route(resp, answered, nil); a != llm.APIOpenAICompletions {
+		t.Fatalf("after an answer: %q", a)
 	}
 }

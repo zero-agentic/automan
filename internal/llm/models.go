@@ -104,13 +104,13 @@ func (ms *Models) GetProviders() []*Provider {
 	return slices.Clone(ms.providers)
 }
 
-// GetProvider is the provider of id; empty is the first.
+// GetProvider is the provider of id. A nil *Models has none.
 func (ms *Models) GetProvider(id string) (*Provider, bool) {
+	if ms == nil {
+		return nil, false
+	}
 	ms.mu.RLock()
 	defer ms.mu.RUnlock()
-	if id == "" && len(ms.providers) > 0 {
-		return ms.providers[0], true
-	}
 	i := slices.IndexFunc(ms.providers, func(p *Provider) bool { return p.id == id })
 	if i < 0 {
 		return nil, false
@@ -120,15 +120,13 @@ func (ms *Models) GetProvider(id string) (*Provider, bool) {
 
 // Stream sends c to the model m, through its provider, and returns its
 // answer as events. The API key is in no error, nor in the message of one.
-// It sends m as given: a model that is not normalized is sent as it
-// stands.
 func (ms *Models) Stream(ctx context.Context, m Model, c Context, o Options) iter.Seq[AssistantMessageEvent] {
 	var s iter.Seq[AssistantMessageEvent]
-	if p, ok := ms.GetProvider(m.Service); ok {
+	if p, ok := ms.GetProvider(m.Provider); ok {
 		s = p.Stream(ctx, m, c, o)
 	} else {
-		msg := AssistantMessage{Provider: m.Service, Model: m.Name}
-		s = EventsOf(ctx, Answer{Message: msg}, errors.New("llm: no provider "+m.Service))
+		msg := AssistantMessage{Provider: m.Provider, Model: m.ID}
+		s = EventsOf(ctx, Answer{Message: msg}, errors.New("llm: no provider "+m.Provider))
 	}
 	return redacted(s, o.APIKey)
 }
@@ -176,4 +174,53 @@ func Redact(err error, key string) error {
 		return &c
 	}
 	return errors.New(strings.ReplaceAll(err.Error(), key, "…"))
+}
+
+// SupportedThinkingLevels are the levels m offers, from none to the most:
+// off alone for a model that does not reason.
+func SupportedThinkingLevels(m Model) []ThinkingLevel {
+	if !m.Reasoning {
+		return []ThinkingLevel{ThinkingOff}
+	}
+	var out []ThinkingLevel
+	for _, l := range ThinkingLevels {
+		v, ok := m.ThinkingLevelMap[l]
+		switch {
+		case ok && v == nil:
+		case (l == ThinkingXHigh || l == ThinkingMax) && !ok:
+		default:
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// ClampThinkingLevel is level, or the nearest level m offers: the next
+// above it, else the next below.
+func ClampThinkingLevel(m Model, level ThinkingLevel) ThinkingLevel {
+	have := SupportedThinkingLevels(m)
+	if slices.Contains(have, level) {
+		return level
+	}
+	i := slices.Index(ThinkingLevels, level)
+	if i < 0 {
+		if len(have) > 0 {
+			return have[0]
+		}
+		return ThinkingOff
+	}
+	for _, l := range ThinkingLevels[i:] {
+		if slices.Contains(have, l) {
+			return l
+		}
+	}
+	for j := i - 1; j >= 0; j-- {
+		if slices.Contains(have, ThinkingLevels[j]) {
+			return ThinkingLevels[j]
+		}
+	}
+	if len(have) > 0 {
+		return have[0]
+	}
+	return ThinkingOff
 }

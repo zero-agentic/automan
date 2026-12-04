@@ -18,6 +18,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -36,7 +37,7 @@ func restartHarness(t *testing.T, data, dir string) *harness {
 func cutOff(t *testing.T, h *harness, x Extra) []request {
 	t.Helper()
 	return cutOffBy(t, h, func() error {
-		return noID(h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Add my usual lunch to the cart", Extra: x}))
+		return noID(h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Add my usual lunch to the cart", Extra: x}))
 	})
 }
 
@@ -277,7 +278,7 @@ func TestRestoreEndsEveryCutStretch(t *testing.T) {
 	now := time.Now()
 	mk := func(device, words, by, job string, age time.Duration, end string) string {
 		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: device, Task: "t_" + words, Words: words, By: by, Job: job,
-			Created: now.Add(-age), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
+			Created: now.Add(-age), Model: transcript.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -532,7 +533,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h1 := restartHarness(t, data, dir)
 	cutOffBy(t, h1, func() error {
-		return noID(h1.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}))
+		return noID(h1.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}))
 	})
 	if info := onlyTranscript(t, dir); info.Ended || !info.Header.Scheduled.On || !info.Header.Scheduled.Unattended || info.Header.Scheduled.Condition != "it is under 10" {
 		t.Fatalf("transcript: %+v", info)

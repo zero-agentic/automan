@@ -2,19 +2,21 @@ package agent
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // A model set from another goroutine while a request is in flight takes
 // effect at the next request, with its key, for the later Runs too; each
 // turn's usage comes with the model it went to.
 func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
-	opus := llm.Model{Service: llm.Anthropic, Provider: llm.Anthropic, Name: "claude-opus-5-5"}
-	kimi := llm.Model{Service: llm.CustomOpenAI, Provider: llm.OpenAI, Name: "kimi-k2"}
+	opus := llm.Model{Provider: providers.Anthropic, API: llm.APIAnthropicMessages, ID: "claude-opus-5-5"}
+	kimi := llm.Model{Provider: providers.CustomOpenAI, API: llm.APIOpenAICompletions, ID: "kimi-k2"}
 	var keys atomic.Int32
 	var a *Agent
 	set := func() {
@@ -40,16 +42,16 @@ func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
 	a.Run(context.Background(), task("t"))
 	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")})
 	reqs := s.requests()
-	got := func(i int) string { return reqs[i].Model.Name + " " + reqs[i].APIKey }
+	got := func(i int) string { return reqs[i].Model.ID + " " + reqs[i].APIKey }
 	equal(t, "requests", []string{got(0), got(1), got(2)},
 		[]string{"claude-opus-5-5 key-opus", "kimi-k2 key-kimi", "kimi-k2 key-kimi"})
 	if keys.Load() != 1 {
 		t.Errorf("Key called %d times", keys.Load())
 	}
-	if len(turns) != 3 || turns[0] != opus || turns[1] != kimi || turns[2] != kimi {
+	if !reflect.DeepEqual(turns, []llm.Model{opus, kimi, kimi}) {
 		t.Errorf("turns priced with %v", turns)
 	}
-	if a.Model() != kimi {
+	if !reflect.DeepEqual(a.Model(), kimi) {
 		t.Errorf("Model = %v", a.Model())
 	}
 }

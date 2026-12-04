@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"context"
 	"os"
 	"path/filepath"
@@ -14,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // fakePhones gives each phone a folder under one root.
@@ -243,7 +242,7 @@ func (h hasTaskHook) HasTask(ctx context.Context, id string) (bool, error) {
 func TestSweepSparesAJobThatResumedMeanwhile(t *testing.T) {
 	rig := newJobRig(t, 1)
 	rig.model.setHold(make(chan struct{}))
-	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1", "q2"), "p1"))
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("q1", "q2"), "p1"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // The model changes twice: during a request of the first (whose turn is
@@ -15,14 +16,14 @@ import (
 // model, and a change ends or continues nothing.
 func TestModelEntries(t *testing.T) {
 	h := testHeader()
-	h.Model = Model{Service: llm.Anthropic, Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "https://api.anthropic.com"}
-	deepseek := Model{Service: "deepseek", Provider: llm.OpenAI, Name: "deepseek-flash", BaseURL: "https://api.deepseek.com"}
-	kimi := Model{Service: "custom-1", Provider: llm.OpenAI, Name: "kimi-k2", BaseURL: "http://localhost:1234/v1"}
+	h.Model = Model{Provider: providers.Anthropic, API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "https://api.anthropic.com"}
+	deepseek := Model{Provider: "deepseek", API: llm.APIOpenAICompletions, ID: "deepseek-flash", BaseURL: "https://api.deepseek.com"}
+	kimi := Model{Provider: "custom-1", API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: "http://localhost:1234/v1"}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	tr, _ := create(t, h)
 	turn := func(id, text string, m Model) Entry {
 		e := MessageEntry(assistant(id, text, llm.ToolCall{ID: "c" + id, Name: "phone_observe"}))
-		e.Model, e.Usage, e.At = &Model{Service: m.Service, Name: m.Name}, &Usage{Input: 1_000_000}, at
+		e.Model, e.Usage, e.At = &Model{Provider: m.Provider, ID: m.ID}, &Usage{Input: 1_000_000}, at
 		return e
 	}
 	switched := ModelEntry(deepseek)
@@ -59,7 +60,7 @@ func TestModelEntries(t *testing.T) {
 	if len(by) != 2 || by[0] != "anthropic/claude-opus-5-5" || by[1] != "deepseek/deepseek-flash" {
 		t.Errorf("turns by %v", by)
 	}
-	o, err := ReadOutline(tr.Path())
+	o, err := ReadOutline(tr.Path(), providers.Normalize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +68,8 @@ func TestModelEntries(t *testing.T) {
 		t.Errorf("outline: ended %v model %+v switches %+v", o.Ended, o.Model, o.Switches)
 	}
 	million := llm.Usage{Input: 1_000_000}
-	a, _ := h.Model.LLM().Cost(at, million)
-	d, _ := deepseek.LLM().Cost(at, million)
+	a, _ := llm.CalculateCost(providers.Normalize(h.Model.LLM()), at, million)
+	d, _ := llm.CalculateCost(providers.Normalize(deepseek.LLM()), at, million)
 	if got := o.Stretches[0].Cost; a == d || math.Abs(got-(a+d)) > 1e-9 {
 		t.Errorf("cost %v, want %v + %v", got, a, d)
 	}

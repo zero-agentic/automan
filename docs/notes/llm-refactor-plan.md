@@ -253,3 +253,27 @@ Automan's own, kept on purpose:
 - The providers the person adds in Settings are in the app's `Models`: `providers.Open(path, models)` sets and deletes them as the list is saved (`llm/providers.Custom`). `harness.Options.Models`, nil for the providers Automan knows.
 - `agent.Config.Stream` is a function of `Models.Stream`'s shape. The tests of `agent` and `transcript` may import `llm/providers` to reach a fake server.
 - The request goldens moved with their test to `internal/llm/api/testdata/requests`, byte for byte.
+
+### A4: model metadata and the catalog
+
+Model and cost, after pi (`types.ts`, `models.ts`, `providers/model-schema.ts`):
+- `llm.Model{ID, Name, API, Provider, BaseURL, Reasoning, ThinkingLevelMap, Input, Cost, ContextWindow, MaxTokens, CompletionsCompat, MessagesCompat}`. `Service` became `Provider`, the old `Provider` became `API`, `Name` became `ID` (the label is `Name`), `Responses` is `API == openai-responses`, `Price` is `Cost`. No `Known`: an unknown model is one without `Input` or `Cost`. `Input []string` ("text", "image") replaces `Images`.
+- `ThinkingLevel` is pi's full set (off, minimal, low, medium, high, xhigh, max), with `SupportedThinkingLevels` and `ClampThinkingLevel` as pi's. `ThinkingLevelMap` is pi's (an absent key is the API's default, nil is not offered). Two compat structs, as pi has them per API: `OpenAICompletionsCompat{RequiresReasoningContentOnAssistantMessages, SupportsReasoningEffort, ThinkingFormat}` and `AnthropicMessagesCompat{ForceAdaptiveThinking, SupportsMidConvoEffort}`. The plan's single `Compat` and `Levels` are dropped.
+- `ModelCost{ModelCostRates; Tiers; OffPeak; Next}` with pi's `inputTokensAbove` tiers; `OffPeak{rates, Peak}` and `Next{From, Cost}` are Automan's (DeepSeek, Gemini's announced rise) and not in JSON. `llm.CalculateCost(m, at, usage) (dollars, priced)` replaces `Model.Cost`; nil Cost is unpriced (pi uses zero).
+- The person's price is the `Cost` of the reference a task names (`harness.Config.Price`, `transcript.Model.Price`, `providers.Provider.LLM`); the catalog's fills in only when it is nil, in `providers.Normalize`.
+
+Catalog, in `llm/providers` (pi's per-vendor layout, not `catalog.json`):
+- `<vendor>.go` holds the service (id, name, region, API, address, suggested models), `<vendor>_models.go` its models. Prices are today's; models.dev data waits for A10, so there is no `gencatalog/` and no `overrides.go`, and ContextWindow and MaxTokens stay 0.
+- Thinking data is filled for Claude (Opus 5.5 and Fable 5.2 have `off: nil`; Sonnet 5.5's off is `between_tools`; every Claude model has xhigh and max), DeepSeek, Kimi K3 and OpenAI. Gemini, Qwen and GLM wait for A10. No request reads ThinkingLevelMap yet (A8).
+- `llm.Normalize`, `KeyName`, `KeyOptional`, `Priced` and `Cost` left the core: `providers.Normalize(m)`, `providers.KeyName(id)`, `providers.KeyOptional(id)`, and `harness.Config.LLM()` is the resolved model. `transcript.ReadOutline(path, resolve)` takes the resolver.
+- `llm.Check` no longer checks for a key; `harness.CheckWith` does (`CheckNoKey`).
+- `genservices` moved to `llm/providers/genservices`. The phone JSON keeps its `api` values `anthropic` and `openai` (Kotlin and Swift read them) through its own struct.
+
+Behaviour and storage:
+- `providers.json` stores `api` as llm API ids (`openai-completions`, `openai-responses`, `anthropic-messages`); a provider saved with the old values speaks Chat Completions. Transcript entries store the model as `{provider, api, id, base_url, price}`; older transcripts lose their model and resume on the default. No migration, by the owner's rule.
+- `llm.OpenUsageLog(path, models)`: a row records the address only when its provider is not in `models` or has none. `UsageRow` keeps JSON `service`; `model-learned.json` entries key the provider as `provider`.
+- `api.OpenAI()` replaces `api.Routed()`: the one ProviderStreams of every OpenAI-API provider, which routes as before. Anthropic's providers use `api.AnthropicMessages()`. `Models.GetProvider("")` is nobody: a model must name its provider.
+- No default address: a model on an OpenAI API without a BaseURL is an error, and Normalize gives every known service its own.
+- Chat Completions sends `reasoning_content: ""` on an assistant turn it rebuilds (not one replayed as it came) to a reasoning model whose compat requires it, or DeepSeek's (pi's rule). No golden has such a model.
+- `llm.EventsOf` emits pi's start, one delta and end for each block, with `ContentIndex` and `Partial`; `DoneEvent` and `ErrorEvent` still carry `NoImages` and `Replace` (A6, A7).
+- `harness.Config` keeps its flat fields (`Provider`, `API`, `Model`, `BaseURL`, `Price`) rather than `Model llm.Model`; `Responses` and `Service` are gone.

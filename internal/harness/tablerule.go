@@ -45,7 +45,7 @@ Capture only the values, without the labels, separators and spaces around them. 
 func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (dataset.Rule, llm.CheckResult) {
 	cfg = cfg.Normalize()
 	m := cfg.LLM()
-	if m.Name == "" {
+	if m.ID == "" {
 		return dataset.Rule{}, llm.CheckResult{Problem: llm.CheckNoModel}
 	}
 	key := ""

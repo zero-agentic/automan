@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"bytes"
 	"context"
 	"log"
@@ -16,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // syncBuffer is a log that many goroutines write.
@@ -74,7 +73,7 @@ func TestScenarioTwentyRowsOnFourPhones(t *testing.T) {
 	sr.smodel.fails[retried] = 1
 	spec := sr.installing(sr.signIn("p1", "p2", "p3", "p4"))
 	spec.Retry = 1
-	id, err := sr.r.StartJob(Config{Service: llm.Anthropic}, spec)
+	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
 	}

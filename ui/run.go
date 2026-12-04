@@ -335,7 +335,7 @@ func (s Settings) PilotConfig(l providers.List) harness.Config {
 		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
 	}
 	if m, ok := l.Resolve(providers.ParseRef(s.PilotModel)); ok {
-		cfg.Service, cfg.Provider, cfg.Model, cfg.BaseURL, cfg.Responses, cfg.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
+		cfg.Provider, cfg.API, cfg.Model, cfg.BaseURL, cfg.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
 	}
 	return cfg.Normalize()
 }

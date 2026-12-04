@@ -198,7 +198,7 @@ func (c *Core) State() State {
 
 func agentState(s harness.Status) *AgentState {
 	cfg := s.Config.Normalize()
-	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Service, KeyName: cfg.KeyName(),
+	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
 		Summary: s.Summary, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens,
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,

@@ -214,8 +214,8 @@ func (sc *scen) playReference(model llm.Model) []request {
 
 func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
 	models := map[string]llm.Model{
-		"anthropic":            {Provider: llm.Anthropic, Name: "claude-opus-5-5"},
-		"anthropic-compatible": {Provider: llm.Anthropic, BaseURL: "http://glm.test", Name: "glm-5"},
+		"anthropic":            {API: llm.APIAnthropicMessages, ID: "claude-opus-5-5"},
+		"anthropic-compatible": {API: llm.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5"},
 		"openai":               openAI,
 	}
 	for name, model := range models {

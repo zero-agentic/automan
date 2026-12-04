@@ -18,7 +18,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -149,8 +149,8 @@ func readyApp(t *testing.T, s fakeapi.Scenario) (*testApp, *fakePilot) {
 	ta := newTestApp(t, s)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, llm.Anthropic)
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	saveTestKey(t, ta, providers.Anthropic)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.frameUntil(t, tt, "the key", func() bool { ready, _ := ta.askReady(); return ready })
 	ta.tasksTip.loaded, ta.tasksTip.seen = true, true
@@ -254,7 +254,7 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "nomodel", false, false)
 		ta, _, tt := newAskApp(t, true, false)
 		ta.tasksTip.loaded, ta.tasksTip.seen = true, true
-		useModel(ta, llm.Anthropic, llm.DefaultModel)
+		useModel(ta, providers.Anthropic, providers.DefaultModel)
 		ta.newThread(id)
 		ta.frameUntil(t, tt, "the keychain", func() bool { _, known := ta.askReady(); return known })
 		ps.take(ta, "nokey", false, false)
@@ -538,7 +538,7 @@ func TestAskScreenshots(t *testing.T) {
 			tall.Frame()
 			tall.Frame()
 			shot(tall, name("settings"))
-			ta.openProvider(llm.Anthropic)
+			ta.openProvider(providers.Anthropic)
 			tall.Frame()
 			tall.Frame()
 			shot(tall, name("providers"))
@@ -551,7 +551,7 @@ func TestAskScreenshots(t *testing.T) {
 func threeProviders(t *testing.T, ta *testApp) {
 	t.Helper()
 	cur := ta.settings.PilotModel
-	for _, id := range []string{llm.Anthropic, "deepseek", "openai"} {
+	for _, id := range []string{providers.Anthropic, "deepseek", "openai"} {
 		saveTestKey(t, ta, id)
 		pr := &ta.prov.list[ta.prov.find(id)]
 		pr.On = true

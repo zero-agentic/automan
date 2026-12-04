@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -38,7 +38,7 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 		<-r.Context().Done()
 		return nil
 	}}
-	if _, err := h1.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Pick a color"}); err != nil {
+	if _, err := h1.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Pick a color"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -64,7 +64,7 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 		strings.Contains(reqs[0].raw, "Not this") || strings.Contains(reqs[0].raw, "Use the blue one") {
 		t.Fatalf("requests: %+v", reqs)
 	}
-	o, err := transcript.ReadOutline(onlyTranscript(t, dir).Path)
+	o, err := transcript.ReadOutline(onlyTranscript(t, dir).Path, providers.Normalize)
 	if err != nil || len(o.Pending) != 0 {
 		t.Fatalf("pending in the transcript: %+v, %v", o.Pending, err)
 	}
@@ -76,8 +76,8 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 	dir := t.TempDir()
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir })
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
-	h.keys[llm.Anthropic] = ""
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
+	h.keys[providers.Anthropic] = ""
 	if err := h.r.Continue(st.ID, "Again", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 func TestNoMessageOnceTheTranscriptCloses(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	h.r.mu.Lock()
 	ru := h.r.runs[st.ID]
 	h.r.mu.Unlock()
@@ -125,7 +125,7 @@ func TestALetGoConversationContinuesAsAHeldOne(t *testing.T) {
 	continued := func(letGo bool) []string {
 		h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
 		h.api.turns = []turn{calls(tool("t1", "phone_observe", nil)), finishes("Looked.")}
-		st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+		st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 		if letGo {
 			h.r.mu.Lock()
 			delete(h.r.runs, st.ID)

@@ -43,7 +43,7 @@ func shotGoalJob(device, lang string) harness.Job {
 	phones := []string{device, "p2", "p3", "p4"}
 	names := []string{"Pixel 9", "iPhone 17", "Galaxy S25", "Xiaomi 15"}
 	j := harness.Job{ID: "goal1", Spec: harness.JobSpec{Title: w.goal, Phones: phones, Total: 6},
-		Config: harness.Config{Service: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
+		Config: harness.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
 		Goal:   w.goal, State: harness.JobRunning, Created: at(9), Started: at(8)}
 	for i, name := range w.tasks {
 		s := harness.SubTask{ID: fmt.Sprintf("s%d", i), Name: name, Row: i + 1, Attempt: 1, Device: phones[i], DeviceName: names[i],

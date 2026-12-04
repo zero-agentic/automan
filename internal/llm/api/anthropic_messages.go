@@ -126,7 +126,7 @@ func sendMessages(ctx context.Context, r request) (llm.Answer, error) {
 		base = llm.AnthropicURL
 	}
 	req := anRequest{
-		Model:     m.Name,
+		Model:     m.ID,
 		MaxTokens: 16000,
 		System:    []anText{{Type: "text", Text: r.SystemPrompt, CacheControl: ephemeral}},
 	}
@@ -141,7 +141,7 @@ func sendMessages(ctx context.Context, r request) (llm.Answer, error) {
 	if official {
 		// The conversation itself: the cache moves to its last block.
 		req.CacheControl = ephemeral
-		if m.Priced() {
+		if m.Cost != nil {
 			req.OutputConfig = &anOutput{Effort: "medium"}
 		}
 		req.ContextManagement = &anContext{Edits: []anEdit{{
@@ -151,7 +151,7 @@ func sendMessages(ctx context.Context, r request) (llm.Answer, error) {
 			ClearAtLeast: anAmount{Type: "input_tokens", Value: llm.KeepChars / 4 / 2},
 		}}}
 		betas = []string{"context-management-2025-06-27"}
-		if slices.ContainsFunc(fallbackModels, func(f string) bool { return m.Name == f || strings.HasPrefix(m.Name, f+"-2") }) {
+		if slices.ContainsFunc(fallbackModels, func(f string) bool { return m.ID == f || strings.HasPrefix(m.ID, f+"-2") }) {
 			req.Fallbacks = "default"
 			betas = append(betas, "server-side-fallback-2026-07-01")
 		}
@@ -171,7 +171,7 @@ func sendMessages(ctx context.Context, r request) (llm.Answer, error) {
 	}
 
 	content := echo(resp.Content)
-	out := llm.AssistantMessage{API: llm.APIAnthropicMessages, Provider: r.Model.Service, Model: r.Model.Name,
+	out := llm.AssistantMessage{API: llm.APIAnthropicMessages, Provider: r.Model.Provider, Model: r.Model.ID,
 		Content: anContent(resp.Content), Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
 			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
 	if len(content) > 0 {

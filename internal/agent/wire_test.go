@@ -13,7 +13,7 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-var openAI = llm.Model{Provider: llm.OpenAI, Name: "gpt-x"}
+var openAI = llm.Model{API: llm.APIOpenAICompletions, ID: "gpt-x"}
 
 func png(s string) llm.ImageContent { return llm.ImageContent{Data: []byte(s), MimeType: "image/png"} }
 
@@ -282,7 +282,7 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 }
 
 func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
-	anthropicTrimming := llm.Model{Provider: llm.Anthropic, BaseURL: "http://glm.test", Name: "glm-5"}
+	anthropicTrimming := llm.Model{API: llm.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5"}
 	for _, tc := range []struct {
 		name  string
 		model llm.Model

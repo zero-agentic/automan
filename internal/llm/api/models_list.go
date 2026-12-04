@@ -20,7 +20,6 @@ const listWait = 30 * time.Second
 // Messages API. It says nothing of what each model can do. key may be
 // empty for a service that needs none.
 func ListModels(ctx context.Context, hc *http.Client, m llm.Model, key string) ([]string, error) {
-	m = m.Normalize()
 	key = strings.TrimSpace(key)
 	if hc == nil {
 		hc = http.DefaultClient
@@ -29,12 +28,8 @@ func ListModels(ctx context.Context, hc *http.Client, m llm.Model, key string) (
 	defer cancel()
 	var url string
 	var header http.Header
-	if m.Provider == llm.OpenAI {
-		base := m.BaseURL
-		if base == "" {
-			base = llm.DefaultOpenAIURL
-		}
-		url, header = base+"/models", openAIHeader(key, "", base)
+	if m.API != llm.APIAnthropicMessages {
+		url, header = m.BaseURL+"/models", openAIHeader(key, "", m.BaseURL)
 	} else {
 		base := m.BaseURL
 		if base == "" {

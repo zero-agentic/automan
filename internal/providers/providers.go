@@ -1,9 +1,9 @@
 // Package providers keeps the model providers of Settings › Providers: the
-// services Automan knows (llm.Services) and the ones the person added, each
-// with its address, whether it is on, and its models. Ask Automan and the
-// person's agent definitions pick a model of an enabled provider by its
-// Ref. The API keys are not here: they are in the system's keychain, under
-// each provider's ID (llm.KeyName).
+// services Automan knows (llm/providers.Services) and the ones the person
+// added, each with its address, whether it is on, and its models. Ask
+// Automan and the person's agent definitions pick a model of an enabled
+// provider by its Ref. The API keys are not here: they are in the system's
+// keychain, under each provider's ID (llm/providers.KeyName).
 package providers
 
 import (
@@ -21,30 +21,23 @@ import (
 	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 )
 
-// The APIs a provider the person added may speak.
-const (
-	APIChat      = "chat"      // OpenAI Chat Completions
-	APIResponses = "responses" // OpenAI Responses
-	APIAnthropic = "anthropic" // Anthropic Messages
-)
-
 // APIs are the APIs a provider the person added may speak, in the order
 // Settings offers them.
-var APIs = []string{APIChat, APIResponses, APIAnthropic}
+var APIs = []llm.API{llm.APIOpenAICompletions, llm.APIOpenAIResponses, llm.APIAnthropicMessages}
 
 // customPrefix starts the ID of a provider the person added.
 const customPrefix = "custom-"
 
 // Provider is a model provider.
 type Provider struct {
-	// ID is the service's (llm.Services) for one Automan knows, and
+	// ID is the service's (llm/providers.Services) for one Automan knows, and
 	// custom-<hex> for one the person added. The API key is saved under
 	// it.
 	ID string `json:"id"`
 	// Name and API are a provider the person added's; one Automan knows
 	// has its service's.
-	Name string `json:"name,omitempty"`
-	API  string `json:"api,omitempty"`
+	Name string  `json:"name,omitempty"`
+	API  llm.API `json:"api,omitempty"`
 	// BaseURL is the address; empty is the service's own.
 	BaseURL string  `json:"base_url,omitempty"`
 	On      bool    `json:"on,omitempty"`
@@ -60,7 +53,7 @@ type Model struct {
 	// Hand is a model the person typed in, which they may remove.
 	Hand bool `json:"hand,omitempty"`
 	// Price is what the person said it costs; nil is Automan's prices.
-	Price *llm.Price `json:"price,omitempty"`
+	Price *llm.ModelCost `json:"price,omitempty"`
 }
 
 // Label is the model as the person reads it.
@@ -75,17 +68,17 @@ func (m Model) Label() string {
 func (p Provider) Custom() bool { return strings.HasPrefix(p.ID, customPrefix) }
 
 // Service is the service of a provider Automan knows.
-func (p Provider) Service() (llm.Service, bool) {
+func (p Provider) Service() (llmproviders.Service, bool) {
 	if p.Custom() {
-		return llm.Service{}, false
+		return llmproviders.Service{}, false
 	}
-	return llm.ServiceByID(p.ID)
+	return llmproviders.ServiceByID(p.ID)
 }
 
 // DefaultURL is the address the provider has when the person set none.
 func (p Provider) DefaultURL() string {
 	if s, ok := p.Service(); ok {
-		if s.BaseURL == "" && s.API == llm.Anthropic {
+		if s.BaseURL == "" && s.API == llm.APIAnthropicMessages {
 			return llm.AnthropicURL
 		}
 		return s.BaseURL
@@ -101,36 +94,29 @@ func (p Provider) URL() string {
 	return p.DefaultURL()
 }
 
-// APIOf is the API the provider speaks: its own for one the person added;
-// APIAnthropic or APIChat (which moves to Responses where the service
-// needs it, llm.Learned) for one Automan knows.
-func (p Provider) APIOf() string {
+// APIOf is the API the provider speaks: its own for one the person added,
+// its service's for one Automan knows.
+func (p Provider) APIOf() llm.API {
 	if s, ok := p.Service(); ok {
-		if s.API == llm.Anthropic {
-			return APIAnthropic
-		}
-		return APIChat
+		return s.API
 	}
 	if slices.Contains(APIs, p.API) {
 		return p.API
 	}
-	return APIChat
+	return llm.APIOpenAICompletions
 }
 
 // KeyOptional reports whether the provider works without an API key: a
 // server on the person's computer, or an address the person added.
-func (p Provider) KeyOptional() bool { return p.LLM(Model{}).KeyOptional() }
+func (p Provider) KeyOptional() bool { return llmproviders.KeyOptional(p.ID) }
 
-// LLM is the model m of the provider, as a task uses it.
+// KeyName is the name the provider's API key is saved under.
+func (p Provider) KeyName() string { return llmproviders.KeyName(p.ID) }
+
+// LLM is the model m of the provider as a task names it: its Cost is the
+// person's price, and llmproviders.Normalize resolves the rest.
 func (p Provider) LLM(m Model) llm.Model {
-	api := p.APIOf()
-	out := llm.Model{Service: p.ID, Name: m.ID, BaseURL: p.BaseURL, Responses: api == APIResponses, Price: m.Price}
-	if api == APIAnthropic {
-		out.Provider = llm.Anthropic
-	} else {
-		out.Provider = llm.OpenAI
-	}
-	return out.Normalize()
+	return llm.Model{Provider: p.ID, API: p.APIOf(), ID: m.ID, BaseURL: p.BaseURL, Cost: m.Price}
 }
 
 // Model returns the provider's model of an ID.
@@ -226,7 +212,7 @@ func (l List) Clone() List {
 // have at all starts with them, the first on.
 func merge(saved []Provider) List {
 	var out List
-	for _, s := range llm.Services() {
+	for _, s := range llmproviders.Services() {
 		if s.Custom {
 			continue
 		}
@@ -322,7 +308,7 @@ func (s *Store) sync() {
 	var added []string
 	for _, p := range s.list {
 		if p.Custom() {
-			s.models.SetProvider(llmproviders.Custom(p.ID, p.Name))
+			s.models.SetProvider(llmproviders.Custom(p.ID, p.Name, p.APIOf()))
 			added = append(added, p.ID)
 		}
 	}

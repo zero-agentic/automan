@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -26,7 +27,7 @@ func chatCall(id, name string, args string) any {
 // opusTurn is what a turn of message costs on Claude Opus 5.5.
 func opusTurn(t *testing.T) float64 {
 	t.Helper()
-	c, ok := llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}.Normalize().Cost(time.Now(), llm.Usage{Input: 100, Output: 50, CacheRead: 2000})
+	c, ok := llm.CalculateCost(providers.Normalize(llm.Model{Provider: providers.Anthropic, ID: "claude-opus-5-5"}), time.Now(), llm.Usage{Input: 100, Output: 50, CacheRead: 2000})
 	if !ok {
 		t.Fatal("no price")
 	}
@@ -53,12 +54,12 @@ func modelEntries(t *testing.T, dir string) int {
 func TestSetModelWhileItRuns(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h := restartHarness(t, data, dir)
-	h.keys[llm.OpenAI] = "sk-kimi"
-	kimi := llm.Model{Service: llm.CustomOpenAI, Provider: llm.OpenAI, Name: "kimi-k2", BaseURL: llm.AnthropicURL + "/v1"}
+	h.keys[providers.OpenAI] = "sk-kimi"
+	kimi := llm.Model{Provider: providers.CustomOpenAI, API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: llm.AnthropicURL + "/v1"}
 	h.api.turns = []func(string, *http.Request) any{
 		then(func() {
 			id := convID(t, h.r, "pixel")
-			if err := h.r.SetModel(id, llm.Model{Service: "deepseek", Name: "deepseek-flash"}); !errors.Is(err, ErrNoKey) {
+			if err := h.r.SetModel(id, llm.Model{Provider: "deepseek", ID: "deepseek-flash"}); !errors.Is(err, ErrNoKey) {
 				t.Errorf("a model without a key: %v", err)
 			}
 			if n := modelEntries(t, dir); n != 0 {
@@ -78,7 +79,7 @@ func TestSetModelWhileItRuns(t *testing.T) {
 			return chatCall("c2", finishName, `{"outcome":"done","summary":"Opened Dinely."}`)
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Open Dinely")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
 	if st.End != Done || st.Config.Model != "kimi-k2" || st.Config.MaxSteps != DefaultMaxSteps {
 		t.Fatalf("status: %+v", st)
 	}
@@ -97,13 +98,13 @@ func TestSetModelWhileItRuns(t *testing.T) {
 		t.Fatalf("messages: %s", r.raw)
 	}
 	cost := opusTurn(t)
-	if math.Abs(st.Cost-cost) > 1e-12 || st.Tokens != 2150+1020 || len(st.Switches) != 1 || st.Switches[0].Service != llm.CustomOpenAI {
+	if math.Abs(st.Cost-cost) > 1e-12 || st.Tokens != 2150+1020 || len(st.Switches) != 1 || st.Switches[0].Provider != providers.CustomOpenAI {
 		t.Fatalf("cost %v (want %v), tokens %d, switches %+v", st.Cost, cost, st.Tokens, st.Switches)
 	}
 
 	h2 := restartHarness(t, data, dir)
 	st, _ = h2.conv(t, "pixel")
-	if st.Config.Model != "kimi-k2" || st.Config.Service != llm.CustomOpenAI || len(st.Switches) != 1 || math.Abs(st.Cost-cost) > 1e-12 {
+	if st.Config.Model != "kimi-k2" || st.Config.Provider != providers.CustomOpenAI || len(st.Switches) != 1 || math.Abs(st.Cost-cost) > 1e-12 {
 		t.Fatalf("after a restart: %+v", st)
 	}
 }
@@ -116,7 +117,7 @@ func TestCostAcrossSwitches(t *testing.T) {
 	h := restartHarness(t, data, dir)
 	h.keys["deepseek"] = "sk-ds"
 	base := llm.AnthropicURL + "/v1"
-	kimi := llm.Model{Service: llm.CustomOpenAI, Provider: llm.OpenAI, Name: "kimi-k2", BaseURL: base}
+	kimi := llm.Model{Provider: providers.CustomOpenAI, API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: base}
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
 			if err := h.r.SetModel(convID(t, h.r, "pixel"), kimi); err != nil {
@@ -125,14 +126,14 @@ func TestCostAcrossSwitches(t *testing.T) {
 			return chatCall("c1", "phone_launch", `{"app":"Dinely"}`)
 		},
 		func(string, *http.Request) any {
-			if err := h.r.SetModel(convID(t, h.r, "pixel"), llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}); err != nil {
+			if err := h.r.SetModel(convID(t, h.r, "pixel"), llm.Model{Provider: providers.Anthropic, ID: "claude-opus-5-5"}); err != nil {
 				t.Error(err)
 			}
 			return chatCall("c2", "phone_observe", `{}`)
 		},
 		finishes("Opened Dinely."),
 	}
-	st := h.run(t, Config{Service: "deepseek", Model: "deepseek-flash", BaseURL: base}, "Open Dinely")
+	st := h.run(t, Config{Provider: "deepseek", Model: "deepseek-flash", BaseURL: base}, "Open Dinely")
 	if st.End != Done || len(st.Switches) != 2 || !st.Priced {
 		t.Fatalf("status: %+v", st)
 	}
@@ -143,7 +144,7 @@ func TestCostAcrossSwitches(t *testing.T) {
 			break
 		}
 	}
-	ds, ok := llm.Model{Service: "deepseek", Name: "deepseek-flash"}.Normalize().Cost(at, llm.Usage{Input: 200, Output: 20, CacheRead: 800})
+	ds, ok := llm.CalculateCost(providers.Normalize(llm.Model{Provider: "deepseek", ID: "deepseek-flash"}), at, llm.Usage{Input: 200, Output: 20, CacheRead: 800})
 	if !ok || at.IsZero() {
 		t.Fatalf("DeepSeek's price at %v: %v", at, ok)
 	}
@@ -164,20 +165,20 @@ func TestSetModelOfAnEndedConversation(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	h := restartHarness(t, data, dir)
 	h.api.turns = []func(string, *http.Request) any{finishes("Opened Dinely.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Open Dinely")
-	if err := h.r.SetModel("t000000000000", llm.Model{Name: "claude-sonnet-5-5"}); !errors.Is(err, ErrNotFound) {
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
+	if err := h.r.SetModel("t000000000000", llm.Model{ID: "claude-sonnet-5-5"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("an unknown conversation: %v", err)
 	}
-	if err := h.r.SetModel(st.ID, llm.Model{Service: llm.Anthropic, Name: "claude-sonnet-5-5"}); err != nil {
+	if err := h.r.SetModel(st.ID, llm.Model{Provider: providers.Anthropic, ID: "claude-sonnet-5-5"}); err != nil {
 		t.Fatal(err)
 	}
-	if info := onlyTranscript(t, dir); !info.Ended || info.Model.Name != "claude-sonnet-5-5" {
+	if info := onlyTranscript(t, dir); !info.Ended || info.Model.ID != "claude-sonnet-5-5" {
 		t.Fatalf("transcript: ended %v, model %+v", info.Ended, info.Model)
 	}
 
 	h2 := restartHarness(t, data, dir)
-	h2.keys[llm.OpenAI] = "sk-kimi"
-	kimi := llm.Model{Service: llm.CustomOpenAI, Provider: llm.OpenAI, Name: "kimi-k2", BaseURL: llm.AnthropicURL + "/v1"}
+	h2.keys[providers.OpenAI] = "sk-kimi"
+	kimi := llm.Model{Provider: providers.CustomOpenAI, API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: llm.AnthropicURL + "/v1"}
 	if err := h2.r.SetModel(st.ID, kimi); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("a conversation not held: %v", err)
 	}

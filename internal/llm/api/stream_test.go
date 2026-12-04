@@ -22,7 +22,7 @@ func anthropicServer(t *testing.T, status int, body string) llm.Model {
 		fmt.Fprint(w, body)
 	}))
 	t.Cleanup(srv.Close)
-	return llm.Model{Provider: llm.Anthropic, Service: llm.CustomAnthropic, Name: "glm-5", BaseURL: srv.URL}
+	return llm.Model{API: llm.APIAnthropicMessages, Provider: "anthropic-compatible", ID: "glm-5", BaseURL: srv.URL}
 }
 
 // names are the events' types and content indexes.
@@ -34,6 +34,18 @@ func names(evs iter.Seq[llm.AssistantMessageEvent]) ([]string, []llm.AssistantMe
 		switch ev := ev.(type) {
 		case llm.StartEvent:
 			out = append(out, "start")
+		case llm.ThinkingStartEvent:
+			out = append(out, fmt.Sprintf("thinking_start %d %d", ev.ContentIndex, len(ev.Partial.Content)))
+		case llm.ThinkingDeltaEvent:
+			out = append(out, fmt.Sprintf("thinking_delta %d %s", ev.ContentIndex, ev.Delta))
+		case llm.TextStartEvent:
+			out = append(out, fmt.Sprintf("text_start %d %d", ev.ContentIndex, len(ev.Partial.Content)))
+		case llm.TextDeltaEvent:
+			out = append(out, fmt.Sprintf("text_delta %d %s", ev.ContentIndex, ev.Delta))
+		case llm.ToolCallStartEvent:
+			out = append(out, fmt.Sprintf("toolcall_start %d %d", ev.ContentIndex, len(ev.Partial.Content)))
+		case llm.ToolCallDeltaEvent:
+			out = append(out, fmt.Sprintf("toolcall_delta %d %s", ev.ContentIndex, ev.Delta))
 		case llm.ThinkingEndEvent:
 			out = append(out, fmt.Sprintf("thinking %d", ev.ContentIndex))
 		case llm.TextEndEvent:
@@ -55,12 +67,16 @@ func TestStreamEvents(t *testing.T) {
 		`"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":7}}`)
 	c := llm.Context{Messages: []llm.Message{llm.UserText("go")}}
 	got, all := names(testModels.Stream(context.Background(), m, c, llm.Options{APIKey: "k"}))
-	want := []string{"start", "thinking 0", "text 1", "toolcall 2 tap", "done toolUse"}
+	want := []string{"start",
+		"thinking_start 0 1", "thinking_delta 0 hm", "thinking 0",
+		"text_start 1 2", "text_delta 1 Tapping.", "text 1",
+		"toolcall_start 2 3", "toolcall_delta 2 {}", "toolcall 2 tap",
+		"done toolUse"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("events %q, want %q", got, want)
 	}
 	done := all[len(all)-1].(llm.DoneEvent).Message
-	if done.API != llm.APIAnthropicMessages || done.Model != "glm-5" || len(all[2].(llm.TextEndEvent).Partial.Content) != 2 {
+	if done.API != llm.APIAnthropicMessages || done.Model != "glm-5" || len(all[6].(llm.TextEndEvent).Partial.Content) != 2 {
 		t.Errorf("done %+v", done)
 	}
 	msg, err := testModels.Complete(context.Background(), m, c, llm.Options{APIKey: "k"})

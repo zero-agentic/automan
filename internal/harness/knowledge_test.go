@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -215,7 +214,7 @@ func TestTaskNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Opened Calculator."}))
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator. I always use calculator for tips")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator. I always use calculator for tips")
 	if st.End != Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -339,7 +338,7 @@ func TestContinueWithNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f2", finishName, map[string]any{"outcome": "done", "summary": "Opened it again."}))
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator. I use calculator for tips")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator. I use calculator for tips")
 	if st.End != Done || len(st.Suggested) != 2 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -401,7 +400,7 @@ func TestQuotesAreNotSaid(t *testing.T) {
 			return message("tool_use", 1000, use("f2", finishName, map[string]any{"outcome": "done", "summary": "Noted."}))
 		},
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Check the battery"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Check the battery"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	quotes := []string{"charging slowly with the travel adapter", "Battery at 12%"}
@@ -462,7 +461,7 @@ func TestAgentTaskNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Opened Calculator."}))
 		},
 	}
-	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a = h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Open Calculator. They use calculator for tips"})
 	id = taskID(t, text)
 	close(release)
@@ -532,7 +531,7 @@ func TestScheduledNotes(t *testing.T) {
 				"outcome": "done", "summary": "It is 12.", conditionMet: true}))
 		},
 	}
-	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Work out the tip in calculator"}, Scheduled{Unattended: true, Condition: "it is over 10"}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Work out the tip in calculator"}, Scheduled{Unattended: true, Condition: "it is over 10"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -597,7 +596,7 @@ func TestExtraNotes(t *testing.T) {
 		},
 	}
 	x := Extra{Screen: true, Shared: "Always tips at Luigi's"}
-	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Split the bill", Extra: x}); err != nil {
+	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Split the bill", Extra: x}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -629,7 +628,7 @@ func TestTaskWithoutNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	h.run(t, Config{Service: llm.Anthropic, NoMemory: true}, "Open Calculator")
+	h.run(t, Config{Provider: providers.Anthropic, NoMemory: true}, "Open Calculator")
 	reqs := h.api.requests()
 	for _, r := range reqs {
 		if strings.Contains(r.raw, "rounded to two decimals") || strings.Contains(r.raw, "equals key") || strings.Contains(r.raw, "<notes") ||
@@ -660,7 +659,7 @@ func TestGuideOnce(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	h.run(t, Config{Service: llm.Anthropic}, "Open Calculator")
+	h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator")
 	reqs := h.api.requests()
 	if len(reqs) != 4 {
 		t.Fatalf("%d requests", len(reqs))
@@ -706,7 +705,7 @@ func TestSkillsFollowTheirApp(t *testing.T) {
 	launch := func(app string) turn { return calls(tool("l"+app, "phone_launch", map[string]any{"app": app})) }
 	h.api.turns = []turn{launch("Calculator"), launch("Dinely"), launch("Calculator"), finishes("Done."),
 		launch("Calculator"), finishes("Again.")}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator, then Dinely"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator, then Dinely"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Open Calculator again", nil); err != nil {
@@ -745,7 +744,7 @@ func TestSkillOnTheFirstScreen(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
 	h.dev.Show("calc")
 	h.api.turns = []turn{finishes("Done.")}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Add 2 and 2"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Add 2 and 2"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	first := automanText(t, h.api.requests()[0])
@@ -757,7 +756,7 @@ func TestSkillOnTheFirstScreen(t *testing.T) {
 // What notes and guides add to a task, in characters (about 4 to a token
 // in English, 1 to 2 in Chinese). The limits keep each one small.
 func TestPromptCost(t *testing.T) {
-	cfg := Config{Service: llm.Anthropic}.Normalize()
+	cfg := Config{Provider: providers.Anthropic}.Normalize()
 	base := utf8.RuneCountInString(systemPrompt(operator(t), cfg, false, "", nil))
 	withMemory := utf8.RuneCountInString(systemPrompt(operator(t), cfg, true, "", nil))
 	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Parameters})
@@ -955,7 +954,7 @@ func TestAppNotesOnce(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Work out the tip"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Work out the tip"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -1021,7 +1020,7 @@ func TestAppNotesSnapshot(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	h.run(t, Config{Service: llm.Anthropic}, "Open Calculator")
+	h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator")
 	s := automanText(t, h.api.requests()[1])
 	if !strings.Contains(s, "<notes app=\"Calculator\">\n- Equals is the last key\n</notes>") || strings.Contains(s, "Clear with AC") || strings.Contains(s, "Percent") {
 		t.Fatalf("after Calculator's first screen:\n%s", s)
@@ -1046,7 +1045,7 @@ func TestContinueAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f2", finishName, map[string]any{"outcome": "done", "summary": "Opened it."}))
 		},
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Look at the phone"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the phone"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	h.dev.Show("calc")
@@ -1087,7 +1086,7 @@ func TestCarriedAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Open Calculator"); st.End != StepLimit || len(h.api.requests()) != 1 {
+	if st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Calculator"); st.End != StepLimit || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
@@ -1124,7 +1123,7 @@ func TestAgentTaskAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Opened Calculator."}))
 		},
 	}
-	a := h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Open Calculator"})
 	id := taskID(t, text)
 	end := a.waitEnd(t, id)
@@ -1161,7 +1160,7 @@ func TestBlockedAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	h.run(t, Config{Service: llm.Anthropic}, "Look at the phone")
+	h.run(t, Config{Provider: providers.Anthropic}, "Look at the phone")
 	raw := h.api.requests()[0].raw
 	if !strings.Contains(raw, "app: blocked app") || strings.Contains(raw, "Clear with AC") || strings.Contains(raw, "Automan's guide to") {
 		t.Fatalf("first request:\n%s", raw)
@@ -1192,7 +1191,7 @@ func TestLearnedNoteAppID(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator")
 	want := []Suggestion{
 		{Kind: Learned, Text: "Clear with AC before a new sum", App: "Calculator", AppID: demo.Calc},
 		{Kind: Learned, Text: "Chats are the first tab", App: "WeChat"},
@@ -1295,7 +1294,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 					return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 				},
 			}
-			if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
+			if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.end == Stopped {

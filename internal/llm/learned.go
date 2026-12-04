@@ -21,11 +21,11 @@ type Learned struct {
 	loaded bool
 }
 
-// learnedModel is a service, its address and a model.
+// learnedModel is a provider, its address and a model.
 type learnedModel struct {
-	Service string `json:"service"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
+	Provider string `json:"provider"`
+	BaseURL  string `json:"base_url"`
+	Model    string `json:"model"`
 }
 
 type learnedFile struct {
@@ -38,7 +38,7 @@ type learnedFile struct {
 func OpenLearned(path string) *Learned { return &Learned{path: path} }
 
 func learnedOf(m Model) learnedModel {
-	return learnedModel{Service: m.Service, BaseURL: m.BaseURL, Model: m.Name}
+	return learnedModel{Provider: m.Provider, BaseURL: m.BaseURL, Model: m.ID}
 }
 
 // Responses reports whether the service and model m use the Responses

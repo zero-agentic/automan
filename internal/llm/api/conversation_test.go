@@ -2,19 +2,31 @@ package api
 
 import (
 	"context"
+	"iter"
 	"net/http"
 
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// testModels are the providers of the tests: those of llm.Services.
+// testModels are the providers the tests name, each on the APIs of its
+// models.
 var testModels = func() *llm.Models {
 	var ps []*llm.Provider
-	for _, s := range llm.Services() {
-		ps = append(ps, llm.CreateProvider(llm.CreateProviderOptions{ID: s.ID, Name: s.Name, BaseURL: s.BaseURL, API: Routed()}))
+	for _, id := range []string{"anthropic", "anthropic-compatible", "openai", "openai-compatible", "openrouter", "deepseek", "ollama"} {
+		ps = append(ps, llm.CreateProvider(llm.CreateProviderOptions{ID: id, API: byAPI{}}))
 	}
 	return llm.CreateModels(ps...)
 }()
+
+// byAPI streams a model on its API.
+type byAPI struct{}
+
+func (byAPI) Stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+	if m.API == llm.APIAnthropicMessages {
+		return AnthropicMessages().Stream(ctx, m, c, o)
+	}
+	return OpenAI().Stream(ctx, m, c, o)
+}
 
 // testConv is a conversation for tests that sends the way the harness's
 // loop does: it keeps the messages, clears the old ones before a request
@@ -57,7 +69,7 @@ func (c *testConv) send(ctx context.Context, results []llm.Message, text string)
 		noImages bool
 		replace  []llm.Message
 	)
-	for ev := range testModels.Stream(ctx, c.model, llm.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
+	for ev := range (byAPI{}).Stream(ctx, c.model, llm.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
 		llm.Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned, NoImages: c.noImages}) {
 		switch ev := ev.(type) {
 		case llm.DoneEvent:

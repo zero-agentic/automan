@@ -33,7 +33,7 @@ func (r *run) elapsed() time.Duration { return time.Since(r.start) - r.waited }
 // is dollars or tokens is the model's now.
 func (r *run) limit() Reason {
 	l := r.a.cfg.Limits
-	priced := r.a.Model().Priced()
+	priced := r.a.Model().Cost != nil
 	switch {
 	case l.Steps > 0 && r.steps >= l.Steps:
 		return Steps
@@ -57,7 +57,7 @@ func (r *run) budget() (context.Context, context.CancelFunc) {
 // count counts what a request to m used.
 func (r *run) count(m llm.Model, u llm.Usage) {
 	r.tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-	if cost, ok := m.Cost(time.Now(), u); ok {
+	if cost, ok := llm.CalculateCost(m, time.Now(), u); ok {
 		r.dollars += cost
 	}
 }

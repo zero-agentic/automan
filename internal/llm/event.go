@@ -1,30 +1,69 @@
 package llm
 
-// AssistantMessageEvent is an event of the model's answer: a StartEvent,
-// then the end of each block (TextEndEvent, ThinkingEndEvent,
-// ToolCallEndEvent) in its order, then a DoneEvent, or else an ErrorEvent,
-// which may come at any point and is then the last. Answers are not
-// streamed yet: a block comes whole, at its end.
+// AssistantMessageEvent is an event of the model's answer: a StartEvent;
+// for each block in its order, its start, its deltas and its end; then a
+// DoneEvent, or else an ErrorEvent, which may come at any point and is then
+// the last. ContentIndex is the block's index in the message, and Partial
+// the message so far.
 type AssistantMessageEvent interface{ isEvent() }
 
-// StartEvent says the answer began. Partial is the message so far.
+// StartEvent says the answer began.
 type StartEvent struct{ Partial AssistantMessage }
 
-// TextEndEvent is a text block, the ContentIndex-th of the message.
+// TextStartEvent begins a text block.
+type TextStartEvent struct {
+	ContentIndex int
+	Partial      AssistantMessage
+}
+
+// TextDeltaEvent is more of a text block.
+type TextDeltaEvent struct {
+	ContentIndex int
+	Delta        string
+	Partial      AssistantMessage
+}
+
+// TextEndEvent ends a text block, whose text is Content.
 type TextEndEvent struct {
 	ContentIndex int
 	Content      string
 	Partial      AssistantMessage
 }
 
-// ThinkingEndEvent is a block of reasoning.
+// ThinkingStartEvent begins a block of reasoning.
+type ThinkingStartEvent struct {
+	ContentIndex int
+	Partial      AssistantMessage
+}
+
+// ThinkingDeltaEvent is more of a block of reasoning.
+type ThinkingDeltaEvent struct {
+	ContentIndex int
+	Delta        string
+	Partial      AssistantMessage
+}
+
+// ThinkingEndEvent ends a block of reasoning, whose text is Content.
 type ThinkingEndEvent struct {
 	ContentIndex int
 	Content      string
 	Partial      AssistantMessage
 }
 
-// ToolCallEndEvent is a call of a tool.
+// ToolCallStartEvent begins a call of a tool.
+type ToolCallStartEvent struct {
+	ContentIndex int
+	Partial      AssistantMessage
+}
+
+// ToolCallDeltaEvent is more of the JSON of a call's arguments.
+type ToolCallDeltaEvent struct {
+	ContentIndex int
+	Delta        string
+	Partial      AssistantMessage
+}
+
+// ToolCallEndEvent ends a call of a tool.
 type ToolCallEndEvent struct {
 	ContentIndex int
 	ToolCall     ToolCall
@@ -57,9 +96,15 @@ type ErrorEvent struct {
 	Replace  []Message
 }
 
-func (StartEvent) isEvent()       {}
-func (TextEndEvent) isEvent()     {}
-func (ThinkingEndEvent) isEvent() {}
-func (ToolCallEndEvent) isEvent() {}
-func (DoneEvent) isEvent()        {}
-func (ErrorEvent) isEvent()       {}
+func (StartEvent) isEvent()         {}
+func (TextStartEvent) isEvent()     {}
+func (TextDeltaEvent) isEvent()     {}
+func (TextEndEvent) isEvent()       {}
+func (ThinkingStartEvent) isEvent() {}
+func (ThinkingDeltaEvent) isEvent() {}
+func (ThinkingEndEvent) isEvent()   {}
+func (ToolCallStartEvent) isEvent() {}
+func (ToolCallDeltaEvent) isEvent() {}
+func (ToolCallEndEvent) isEvent()   {}
+func (DoneEvent) isEvent()          {}
+func (ErrorEvent) isEvent()         {}

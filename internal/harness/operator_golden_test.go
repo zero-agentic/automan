@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -14,6 +12,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/golden"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // TestRecordedOperator records what the built-in operator is given: the
@@ -30,17 +29,17 @@ import (
 func TestRecordedOperator(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		recordOperator(t, "default", func(h *harness) error {
-			return noID(h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}))
+			return noID(h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}))
 		})
 	})
 	t.Run("no-memory", func(t *testing.T) {
 		recordOperator(t, "no-memory", func(h *harness) error {
-			return noID(h.r.Start(Config{Service: llm.Anthropic, NoMemory: true}, Request{Device: "pixel", Task: "Open Calculator"}))
+			return noID(h.r.Start(Config{Provider: providers.Anthropic, NoMemory: true}, Request{Device: "pixel", Task: "Open Calculator"}))
 		})
 	})
 	t.Run("scheduled", func(t *testing.T) {
 		recordOperator(t, "scheduled", func(h *harness) error {
-			return noID(h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC}))
+			return noID(h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC}))
 		})
 	})
 }
@@ -52,7 +51,7 @@ func TestRecordedOrchestrator(t *testing.T) {
 	if !ok {
 		t.Fatal("no built-in orchestrator")
 	}
-	cfg, err := def.apply(Config{Service: llm.Anthropic}.Normalize(), nil)
+	cfg, err := def.apply(Config{Provider: providers.Anthropic}.Normalize(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

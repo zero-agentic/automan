@@ -17,7 +17,7 @@ import (
 func demoGoalJob(device string) harness.Job {
 	now := time.Now()
 	j := harness.Job{ID: "goal1", Spec: harness.JobSpec{Title: "Compare lunch prices", Phones: []string{device}},
-		Config: harness.Config{Service: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
+		Config: harness.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
 		Goal:   "Compare the lunch prices of the Dinely and Chatter apps", State: harness.JobRunning,
 		Created: now.Add(-9 * time.Minute), Started: now.Add(-8 * time.Minute)}
 	task := func(row int, name string, state harness.SubState) harness.SubTask {

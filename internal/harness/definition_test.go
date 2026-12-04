@@ -14,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -478,7 +479,7 @@ func TestDefinitionTools(t *testing.T) {
 // Automan's rules are in every prompt: where the body puts them, or before
 // the body when it does not.
 func TestSystemPromptRules(t *testing.T) {
-	cfg := Config{Service: llm.Anthropic, MaxSteps: 7}
+	cfg := Config{Provider: providers.Anthropic, MaxSteps: 7}
 	inside := Definition{Body: "Intro.\n\nRules:\n{{rules}}\n- Mine.\n\nStay within {{steps}} steps."}
 	want := "Intro.\n\nRules:\n" + rules + "\n- Mine.\n\nStay within 7 steps."
 	if got := systemPrompt(inside, cfg, false, "", nil); got != want {
@@ -508,11 +509,11 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) {
 		o.TranscriptDir, o.Definitions = dir, defs
 		o.Model = func(ref string) (llm.Model, bool) {
-			return llm.Model{Service: llm.Anthropic, Name: "claude-sonnet-5-5"}, ref == "anthropic/claude-sonnet-5-5"
+			return llm.Model{Provider: providers.Anthropic, ID: "claude-sonnet-5-5"}, ref == "anthropic/claude-sonnet-5-5"
 		}
 	})
 	h.api.turns = []turn{finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic, Agent: "quick-look"}, "Look at the screen")
+	st := h.run(t, Config{Provider: providers.Anthropic, Agent: "quick-look"}, "Look at the screen")
 	if st.End != Done || st.Config.MaxSteps != 7 || st.Config.Model != "claude-sonnet-5-5" {
 		t.Fatalf("status: %+v", st)
 	}
@@ -530,7 +531,7 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 		t.Errorf("the operator's prompt in\n%s", got)
 	}
 	h2 := onlyTranscript(t, dir).Header
-	if h2.Agent != "quick-look" || h2.Model.Name != "claude-sonnet-5-5" || h2.Limits.Steps != 7 {
+	if h2.Agent != "quick-look" || h2.Model.ID != "claude-sonnet-5-5" || h2.Limits.Steps != 7 {
 		t.Errorf("header: %+v", h2)
 	}
 }
@@ -543,7 +544,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Definitions = OpenDefinitions(dir) })
 	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`,
 		orchestratorName: "does no task on a phone"} {
-		st := h.run(t, Config{Service: llm.Anthropic, Agent: agent}, "Look at the screen")
+		st := h.run(t, Config{Provider: providers.Anthropic, Agent: agent}, "Look at the screen")
 		if st.End != Error || !strings.Contains(st.Summary, want) {
 			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
 		}
@@ -564,7 +565,7 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.Definitions = dir, defs },
 		func(o *gateway.Options) { o.TrustNewAgents = true })
 	h.api.turns = []turn{finishes("Looked.")}
-	if _, err := h.r.StartFor(Config{Service: llm.Anthropic, Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
+	if _, err := h.r.StartFor(Config{Provider: providers.Anthropic, Agent: "quick-look"}, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Config.Agent != "" {
@@ -591,7 +592,7 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 		{"mine", "e"}, {"gone", "e"}, // e: the newer conversation's agent is gone
 	} {
 		tr, err := transcript.Create(dir, transcript.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
-			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
+			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: transcript.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -657,7 +658,7 @@ func TestBuiltinOrchestrator(t *testing.T) {
 	if def.Steps != 60 || def.Minutes != 30 || def.Cost != 1 {
 		t.Errorf("limits %d steps, %d minutes, US$%v", def.Steps, def.Minutes, def.Cost)
 	}
-	if cfg, _ := def.apply(Config{Service: llm.Anthropic, MaxSteps: 100}.Normalize(), nil); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
+	if cfg, _ := def.apply(Config{Provider: providers.Anthropic, MaxSteps: 100}.Normalize(), nil); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
 		t.Errorf("config %+v", cfg)
 	}
 	// A pattern of phone tools picks none of them, and a removal drops one.
@@ -705,10 +706,10 @@ func TestOrchestratorToolNames(t *testing.T) {
 // with its address, API and price; one that is not on there is an error,
 // not a model of another provider.
 func TestDefinitionModel(t *testing.T) {
-	gw := llm.Model{Service: "custom-a1", Provider: llm.OpenAI, Name: "big", BaseURL: "https://gw.example/v1", Responses: true, Price: &llm.Price{Input: 1, Output: 2}}
+	gw := llm.Model{Provider: "custom-a1", API: llm.APIOpenAIResponses, ID: "big", BaseURL: "https://gw.example/v1", Cost: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 2}}}
 	resolve := func(ref string) (llm.Model, bool) { return gw, ref == "custom-a1/big" }
-	base := Config{Service: "deepseek", Model: "deepseek-flash", Price: &llm.Price{Input: 9, Output: 9}}.Normalize()
-	if cfg, err := (Definition{Model: "custom-a1/big"}).apply(base, resolve); err != nil || cfg.LLM() != gw {
+	base := Config{Provider: "deepseek", Model: "deepseek-flash", Price: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 9, Output: 9}}}.Normalize()
+	if cfg, err := (Definition{Model: "custom-a1/big"}).apply(base, resolve); err != nil || !reflect.DeepEqual(cfg.LLM(), gw) {
 		t.Fatalf("resolved: %+v %v", cfg, err)
 	}
 	for _, m := range []string{"deepseek-pro", "custom-a1/small"} {
@@ -716,7 +717,7 @@ func TestDefinitionModel(t *testing.T) {
 			t.Errorf("%s: %v", m, err)
 		}
 	}
-	if cfg, err := (Definition{}).apply(base, resolve); err != nil || cfg.LLM() != base.LLM() {
+	if cfg, err := (Definition{}).apply(base, resolve); err != nil || !reflect.DeepEqual(cfg.LLM(), base.LLM()) {
 		t.Errorf("no model: %+v %v", cfg, err)
 	}
 }

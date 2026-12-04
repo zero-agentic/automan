@@ -18,6 +18,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -668,8 +669,8 @@ func (f *fakePilot) SetModel(id string, m llm.Model) error {
 		return harness.ErrNotFound
 	}
 	c := &s.Config
-	c.Service, c.Provider, c.Model, c.BaseURL, c.Responses, c.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
-	s.Switches = append(slices.Clone(s.Switches), harness.Switch{At: time.Now(), Service: m.Service, Model: m.Name})
+	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
+	s.Switches = append(slices.Clone(s.Switches), harness.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
 	f.status[d] = s
 	return nil
 }
@@ -745,8 +746,8 @@ func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester
 		})
 	}
 	if keyed {
-		saveTestKey(t, ta, llm.Anthropic)
-		useModel(ta, llm.Anthropic, llm.DefaultModel)
+		saveTestKey(t, ta, llmproviders.Anthropic)
+		useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
 	}
 	return ta, fp, mg.NewTester(ta.view, 1280, 820)
 }
@@ -805,14 +806,14 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	frameUntil(t, ta, tt, "No models available")
 
 	// A model without its key: the box sends the person to the provider.
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
 	ta.page = pagePhones
 	frameUntil(t, ta, tt, "Add an API key in Settings › Providers")
 	if err := tt.Click("Add an API key in Settings › Providers"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.page != pageSettings || ta.set.sec != secProviders || ta.prov.sel != llm.Anthropic {
+	if ta.page != pageSettings || ta.set.sec != secProviders || ta.prov.sel != llmproviders.Anthropic {
 		t.Fatalf("the setup link opened page %v, section %v, provider %q", ta.page, ta.set.sec, ta.prov.sel)
 	}
 	ta.waitFor(t, "the key's field", func() bool {
@@ -831,7 +832,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEnter)
 	frameUntil(t, ta, tt, "Saved")
-	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(llm.Anthropic))
+	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(llmproviders.Anthropic))
 	if err != nil || key != "sk-ant-secret" {
 		t.Fatalf("keychain has %q, %v", key, err)
 	}
@@ -850,7 +851,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	tt.Key(0, mg.KeyEscape)
 
 	// Turning the provider off leaves no model.
-	ta.setProviderOn(llm.Anthropic, false, true)
+	ta.setProviderOn(llmproviders.Anthropic, false, true)
 	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 }
 
@@ -872,8 +873,8 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 		t.Fatalf("started %v", fp.started)
 	}
 	st := fp.started[0]
-	if st.device != id || st.task != "Check the battery level" || st.cfg.Provider != llm.Anthropic ||
-		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
+	if st.device != id || st.task != "Check the battery level" || st.cfg.API != llm.APIAnthropicMessages ||
+		st.cfg.Model != llmproviders.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
 	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
@@ -1026,8 +1027,8 @@ func TestAskAutomanAllPhones(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, llm.Anthropic)
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	saveTestKey(t, ta, llmproviders.Anthropic)
+	useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
 	if err := ta.api.StopAll(); err != nil {
 		t.Fatal(err)
@@ -1414,7 +1415,7 @@ func TestAskAutomanServices(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, false)
 	today := time.Now().Format(time.DateOnly)
 	cp := &checkingPilot{fakePilot: fp, rows: []llm.UsageRow{
-		{Day: today, Service: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
+		{Day: today, Provider: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
 	}}
 	ta.app.opt.Pilot = cp
 	useModel(ta, "deepseek", "deepseek-flash")
@@ -1460,12 +1461,12 @@ func TestPilotConfig(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	// One the person added: its address, API and the model's price.
-	price := &llm.Price{Input: 1, Output: 3}
-	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: providers.APIResponses, BaseURL: "https://gw.example/v1", On: true,
+	price := &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 3}}
+	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: llm.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
 		Models: []providers.Model{{ID: "gw/large", On: true, Price: price}}})
 	s.PilotModel = "custom-01/gw/large"
 	c := s.PilotConfig(l)
-	if c.Provider != llm.OpenAI || !c.Responses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
+	if c.API != llm.APIOpenAIResponses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -1480,7 +1481,7 @@ func TestComposerToolbarFits(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
 			model := "a-model-automan-has-no-prices-for-with-a-long-name"
-			useModel(ta, llm.Anthropic, model)
+			useModel(ta, llmproviders.Anthropic, model)
 			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
 				frameUntil(t, ta, tt, locales.AskStart())

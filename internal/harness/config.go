@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // Defaults of a Config.
@@ -18,27 +19,21 @@ const (
 
 // Config is how a task runs: the model and the limits.
 type Config struct {
-	// Service is the provider of the model Settings chose: a service of
-	// llm.Services by ID, or one the person added (providers). With Model
-	// empty too there is no model (NoModel); with a Model, empty is
-	// Anthropic. Normalize sets Provider from it, and BaseURL and Model
-	// when they are empty.
-	Service string
-	// Provider is the API the service speaks, llm.Anthropic or llm.OpenAI,
-	// as Normalize sets it.
+	// Provider is the provider of the model Settings chose: a service of
+	// llm/providers.Services by id, or one the person added (providers).
+	// With Model empty too there is no model (NoModel); with a Model, empty
+	// is Anthropic.
 	Provider string
-	// Model is the model's name; empty is llm.DefaultModel with Anthropic.
-	// An OpenAI-compatible API needs one.
+	// API is the API of a provider the person added; Normalize sets it.
+	API llm.API
+	// Model is the model's id; empty is the provider's first.
 	Model string
-	// BaseURL is the API's address; empty is the provider's own. For the
-	// Messages API it is what ANTHROPIC_BASE_URL is to Claude Code (the
-	// path ends before /v1/messages); for an OpenAI-compatible API, the
-	// address that /chat/completions or /responses is added to.
+	// BaseURL is the API's address (llm.Model.BaseURL); empty is the
+	// provider's own.
 	BaseURL string
-	// Responses and Price are llm.Model's: a provider that speaks the
-	// Responses API, and the price the person gave the model.
-	Responses bool
-	Price     *llm.Price
+	// Price is what the person said the model costs; nil is the
+	// catalog's.
+	Price *llm.ModelCost
 	// The limits; the first one reached ends the task. Steps are the
 	// phone tools the model calls. Time leaves out what the task waits
 	// for the person (a handoff, an approval). Cost is in US dollars,
@@ -64,17 +59,18 @@ func (c Config) agentName() string {
 	return c.Agent
 }
 
-// LLM is the model of c, as it is.
+// LLM is the model of c, with what the catalog knows of it
+// (llm/providers.Normalize).
 func (c Config) LLM() llm.Model {
-	return llm.Model{Service: c.Service, Provider: c.Provider, Name: c.Model, BaseURL: c.BaseURL, Responses: c.Responses, Price: c.Price}
+	return providers.Normalize(llm.Model{Provider: c.Provider, API: c.API, ID: c.Model, BaseURL: c.BaseURL, Cost: c.Price})
 }
 
 // Normalize fills in the defaults. A Config without a service and a
 // model has no model chosen (NoModel), and keeps none.
 func (c Config) Normalize() Config {
 	if !c.NoModel() {
-		m := c.LLM().Normalize()
-		c.Service, c.Provider, c.Model, c.BaseURL = m.Service, m.Provider, m.Name, m.BaseURL
+		m := c.LLM()
+		c.Provider, c.API, c.Model, c.BaseURL = m.Provider, m.API, m.ID, m.BaseURL
 	}
 	if c.MaxSteps <= 0 {
 		c.MaxSteps = DefaultMaxSteps
@@ -90,19 +86,18 @@ func (c Config) Normalize() Config {
 
 // NoModel reports whether c has no model chosen: the person picked none
 // in Settings, or the one they picked is off.
-func (c Config) NoModel() bool { return c.Service == "" && c.Model == "" }
+func (c Config) NoModel() bool { return c.Provider == "" && c.Model == "" }
 
-// KeyName is the name the service's API key is saved under (llm.KeyName),
-// which Options.Key is asked for.
-func (c Config) KeyName() string { return c.LLM().KeyName() }
+// KeyName is the name the provider's API key is saved under
+// (llm/providers.KeyName), which Options.Key is asked for.
+func (c Config) KeyName() string { return providers.KeyName(c.LLM().Provider) }
 
-// KeyOptional reports whether the service may be used without a key: a
-// server on the person's own computer.
-func (c Config) KeyOptional() bool { return c.LLM().KeyOptional() }
+// KeyOptional reports whether the provider may be used without a key.
+func (c Config) KeyOptional() bool { return providers.KeyOptional(c.LLM().Provider) }
 
 // Priced reports whether Automan knows the model's prices, so that the
 // cost limit is in dollars; otherwise it is a budget of tokens.
-func (c Config) Priced() bool { return c.LLM().Priced() }
+func (c Config) Priced() bool { return c.LLM().Cost != nil }
 
 // TokenLimit is the cost limit in tokens, for a model whose prices Automan
 // does not know: US$1 a million.
@@ -226,9 +221,9 @@ type Stretch struct {
 // Switch is a change of a conversation's model (Runner.SetModel): from At
 // on, its requests go to Model of Service.
 type Switch struct {
-	At      time.Time
-	Service string
-	Model   string
+	At       time.Time
+	Provider string
+	Model    string
 }
 
 // What a task waits for the person to do (Status.Waiting).

@@ -125,7 +125,7 @@ func WireUserOf(msgs []Message, u WireUnit, noImages bool) (w WireUser, ok bool)
 // anew whether the conversation is too big, and a flag is never taken back.
 func ClearOld(m Model, msgs []Message, noImages bool) {
 	switch {
-	case m.Provider == OpenAI:
+	case m.API != APIAnthropicMessages:
 		clearOldWire(msgs, noImages, OwnAPI(m, msgs) == APIOpenAIResponses)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
@@ -238,7 +238,7 @@ func DropImages(msgs []Message) {
 // anthropicTrims reports whether Automan clears the old screens of a
 // conversation with m itself.
 func anthropicTrims(m Model) bool {
-	return !AnthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
+	return !AnthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.ID), "claude")
 }
 
 // clearOldMessages clears the old tool results of a conversation with a

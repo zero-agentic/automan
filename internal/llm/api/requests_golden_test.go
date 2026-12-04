@@ -203,20 +203,26 @@ type kind struct {
 	responses bool
 }
 
+// claudeCost is a cost of a Claude model, which its requests on
+// Anthropic's own API set a reasoning effort for.
+var claudeCost = &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 4, Output: 20}}
+
 var kinds = []kind{
 	{name: "anthropic", official: true, reply: anthropicReply,
-		cfg: func(string) llm.Model { return llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}.Normalize() }},
+		cfg: func(string) llm.Model {
+			return llm.Model{Provider: "anthropic", API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", Cost: claudeCost}
+		}},
 	{name: "anthropic-custom", reply: anthropicReply,
 		cfg: func(base string) llm.Model {
-			return llm.Model{Service: llm.CustomAnthropic, Name: "glm-5", BaseURL: base}.Normalize()
+			return llm.Model{Provider: "anthropic-compatible", API: llm.APIAnthropicMessages, ID: "glm-5", BaseURL: base}
 		}},
 	{name: "chat", reply: chatReply,
 		cfg: func(base string) llm.Model {
-			return llm.Model{Service: llm.CustomOpenAI, Name: "kimi-k2", BaseURL: base + "/v1"}.Normalize()
+			return llm.Model{Provider: "openai-compatible", API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: base + "/v1"}
 		}},
 	{name: "responses", reply: responsesReply, responses: true,
 		cfg: func(base string) llm.Model {
-			return llm.Model{Service: llm.CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: base + "/v1"}.Normalize()
+			return llm.Model{Provider: "openai-compatible", API: llm.APIOpenAICompletions, ID: "gpt-6.1-terra", BaseURL: base + "/v1"}
 		}},
 }
 
@@ -866,7 +872,7 @@ func scenarioSwitch(e *env) {
 	e.ok(m, "4 a result: this model's turn goes back as it came", []llm.Message{res("call_3", "settled")}, "",
 		e.ans(answer{text: "Version 12."}))
 	if e.kind.name == "anthropic" {
-		m.model = llm.Model{Service: llm.Anthropic, Name: "claude-sonnet-5-5"}.Normalize()
+		m.model = llm.Model{Provider: "anthropic", API: llm.APIAnthropicMessages, ID: "claude-sonnet-5-5", Cost: claudeCost}
 		e.ok(m, "5 switched to claude-sonnet-5-5: Claude's turns go back as they came", nil, "And the build?",
 			e.ans(answer{text: "Build 7."}))
 	}

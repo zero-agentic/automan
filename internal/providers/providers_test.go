@@ -2,21 +2,23 @@ package providers
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // TestDefaults lists the services Automan knows, without the phones'
 // custom entries, each with its suggested models and the first on.
 func TestDefaults(t *testing.T) {
 	l := Defaults()
-	if _, ok := l.Find(llm.CustomOpenAI); ok {
+	if _, ok := l.Find(llmproviders.CustomOpenAI); ok {
 		t.Fatal("a custom entry is a provider")
 	}
-	a, ok := l.Find(llm.Anthropic)
-	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != llm.AnthropicURL || a.APIOf() != APIAnthropic {
+	a, ok := l.Find(llmproviders.Anthropic)
+	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != llm.AnthropicURL || a.APIOf() != llm.APIAnthropicMessages {
 		t.Fatalf("Anthropic: %+v", a)
 	}
 	if o, _ := l.Find("ollama"); !o.KeyOptional() || len(o.Models) != 0 {
@@ -33,14 +35,18 @@ func TestDefaults(t *testing.T) {
 // TestResolve picks a model only of an enabled provider, and only one
 // that is on, with the provider's address, API and the model's price.
 func TestResolve(t *testing.T) {
-	price := &llm.Price{Input: 1, Output: 2}
-	gw := Provider{ID: "custom-a1", Name: "Gateway", API: APIResponses, BaseURL: "https://gw.example/v1", On: true,
+	price := &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 2}}
+	gw := Provider{ID: "custom-a1", Name: "Gateway", API: llm.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
 		Models: []Model{{ID: "openai/gpt-x", On: true, Price: price}, {ID: "off"}}}
 	l := merge([]Provider{gw})
 	got, ok := l.Resolve(ParseRef("custom-a1/openai/gpt-x"))
-	want := llm.Model{Service: "custom-a1", Provider: llm.OpenAI, Name: "openai/gpt-x", BaseURL: "https://gw.example/v1", Responses: true, Price: price}
-	if !ok || got != want || got.KeyName() != "custom-a1" || !got.KeyOptional() {
+	want := llm.Model{Provider: "custom-a1", API: llm.APIOpenAIResponses, ID: "openai/gpt-x", BaseURL: "https://gw.example/v1", Cost: price}
+	if p, _ := l.Find("custom-a1"); !ok || !reflect.DeepEqual(got, want) || p.KeyName() != "custom-a1" || !p.KeyOptional() {
 		t.Fatalf("resolved %+v %v", got, ok)
+	}
+	an := Provider{ID: "anthropic", On: true, Models: []Model{{ID: "claude-opus-5-5", On: true}}}
+	if m := an.LLM(an.Models[0]); m.Cost != nil {
+		t.Fatalf("a catalog model without the person's price has a cost: %+v", m.Cost)
 	}
 	for _, r := range []string{"custom-a1/off", "custom-a1/none", "gpt-x", "anthropic/claude-opus-5-5"} {
 		if _, ok := l.Resolve(ParseRef(r)); ok {
@@ -88,7 +94,7 @@ func TestStore(t *testing.T) {
 		t.Fatalf("DeepSeek: %+v", d)
 	}
 	last := got[len(got)-1]
-	if last.Name != "Gateway" || last.APIOf() != APIChat || last.API != APIChat || !last.Custom() {
+	if last.Name != "Gateway" || last.APIOf() != llm.APIOpenAICompletions || last.API != llm.APIOpenAICompletions || !last.Custom() {
 		t.Fatalf("custom: %+v", last)
 	}
 	if _, ok := got.Find("custom-x"); ok {

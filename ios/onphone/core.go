@@ -397,7 +397,7 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 		}
 		return fail(code, err)
 	}
-	c.log.Info("task started", "service", cfg.Service, "provider", cfg.Provider, "model", cfg.Model)
+	c.log.Info("task started", "service", cfg.Provider, "provider", cfg.API, "model", cfg.Model)
 	// The next publish that finds the task ended logs how, also when it
 	// ended before any publish saw it run.
 	c.mu.Lock()

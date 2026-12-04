@@ -1,8 +1,6 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
-
 	"context"
 	"fmt"
 	"net/http"
@@ -12,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 func TestScheduled(t *testing.T) {
@@ -34,7 +33,7 @@ func TestScheduled(t *testing.T) {
 				"outcome": "done", "summary": "Rain from 3 pm.", conditionMet: true}))
 		},
 	}
-	_, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{
+	_, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{
 		Unattended: true, Condition: "it will rain", Zone: ny,
 		Last:    &Earlier{At: last, Summary: "Sunny all day."},
 		LastMet: &Earlier{At: last.AddDate(0, 0, -3), Summary: "Showers in the evening."},
@@ -84,7 +83,7 @@ func TestScheduledAttended(t *testing.T) {
 		},
 	}
 	// Run now: the person is there; the condition is still asked about.
-	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -126,7 +125,7 @@ func TestScheduledContinue(t *testing.T) {
 				"outcome": "done", "summary": "Ordered nothing; the price is 12.", conditionMet: false}))
 		},
 	}
-	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -179,7 +178,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 				"outcome": "done", "summary": "The price is 12."}))
 		},
 	}
-	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Failed {

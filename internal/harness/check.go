@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/llm"
@@ -26,9 +27,12 @@ func (r *Runner) Check(ctx context.Context, cfg Config) llm.CheckResult {
 
 // CheckWith is Check with a key of the caller's, which it does not keep.
 func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) llm.CheckResult {
-	cfg = cfg.Normalize()
-	res, u := llm.Check(ctx, r.opt.Models, cfg.LLM(), key, llm.Options{HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
-	r.opt.Usage.Add(time.Now(), cfg.LLM(), u)
+	m := cfg.Normalize().LLM()
+	if m.ID != "" && strings.TrimSpace(key) == "" && !cfg.KeyOptional() {
+		return llm.CheckResult{Problem: llm.CheckNoKey}
+	}
+	res, u := llm.Check(ctx, r.opt.Models, m, key, llm.Options{HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
+	r.opt.Usage.Add(time.Now(), m, u)
 	return res
 }
 

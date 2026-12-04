@@ -22,7 +22,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -300,7 +300,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		!strings.Contains(r.Error, "API key") || r.Code != CodeNoKey {
 		t.Fatalf("start without a key: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "service": llm.CustomOpenAI,
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "service": providers.CustomOpenAI,
 		"base_url": h.url}); r.OK || r.Code != CodeNoModel {
 		t.Fatalf("start without a model: %+v", r)
 	}

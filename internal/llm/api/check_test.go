@@ -72,7 +72,7 @@ func TestCheck(t *testing.T) {
 		{200, `<html>hello</html>`, llm.CheckBadAnswer},
 	} {
 		srv, reqs := checkServer(t, c.status, c.body)
-		r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, Name: "m", BaseURL: srv.URL}, key, srv.Client())
+		r := checkOf(ctx, llm.Model{Provider: "openai-compatible", ID: "m", BaseURL: srv.URL}, key, srv.Client())
 		if r.Problem != c.problem || r.OK != (c.problem == "") {
 			t.Errorf("%d %s: %+v", c.status, c.body, r)
 		}
@@ -95,19 +95,16 @@ func TestCheck(t *testing.T) {
 	srv, _ := checkServer(t, 200, checkToolCall)
 	url := srv.URL
 	srv.Close()
-	if r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, Name: "m", BaseURL: url}, key, nil); r.Problem != llm.CheckUnreachable {
+	if r := checkOf(ctx, llm.Model{Provider: "openai-compatible", ID: "m", BaseURL: url}, key, nil); r.Problem != llm.CheckUnreachable {
 		t.Errorf("closed server: %+v", r)
 	}
-	// Nothing to send without a model or a key, and a local server
-	// needs no key: no Authorization at all.
-	if r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, BaseURL: url}, key, nil); r.Problem != llm.CheckNoModel {
+	// Nothing to send without a model, and a server without a key gets
+	// no Authorization at all.
+	if r := checkOf(ctx, llm.Model{Provider: "openai-compatible", BaseURL: url}, key, nil); r.Problem != llm.CheckNoModel {
 		t.Errorf("no model: %+v", r)
 	}
-	if r := checkOf(ctx, llm.Model{Service: "deepseek"}, "", nil); r.Problem != llm.CheckNoKey {
-		t.Errorf("no key: %+v", r)
-	}
 	srv, reqs := checkServer(t, 200, checkToolCall)
-	if r := checkOf(ctx, llm.Model{Service: "ollama", Name: "qwen", BaseURL: srv.URL}, "", srv.Client()); !r.OK {
+	if r := checkOf(ctx, llm.Model{Provider: "ollama", ID: "qwen", BaseURL: srv.URL}, "", srv.Client()); !r.OK {
 		t.Errorf("local: %+v", r)
 	}
 	if h := (*reqs)[0].Header; h.Get("Authorization") != "" || h.Get("X-Api-Key") != "" {

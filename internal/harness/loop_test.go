@@ -12,7 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -63,7 +63,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 		calls(tool("t1", "phone_launch", map[string]any{"app": "Dinely"}), tool("t2", "phone_observe", nil)),
 		finishes("Done."),
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Reorder lunch")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Reorder lunch")
 	if st.End != Done || st.Steps != 2 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -134,7 +134,7 @@ func TestLoopSteerAnswersTextThenNudges(t *testing.T) {
 			return message("end_turn", 100, say("I do not know what else to do."))
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Pick a color")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color")
 	if st.End != Failed || st.Summary != "I do not know what else to do." || len(h.api.requests()) != 3 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
@@ -179,7 +179,7 @@ func TestLoopApprovalWait(t *testing.T) {
 			return finishes("Ordered.")(last, r)
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic, MaxTime: 500 * time.Millisecond}, "Order lunch")
+	st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 500 * time.Millisecond}, "Order lunch")
 	<-done
 	if st.End != Done || st.Steps != 1 {
 		t.Fatalf("status: %+v", st)
@@ -218,7 +218,7 @@ func TestLoopApprovalDenied(t *testing.T) {
 			return finishes("Did not order.")(last, r)
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Order lunch")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Order lunch")
 	if st.End != Done || st.Steps != 1 || taps(h.dev) != 0 {
 		t.Fatalf("status: %+v, %d taps", st, taps(h.dev))
 	}
@@ -263,7 +263,7 @@ func TestLoopApprovalInABatch(t *testing.T) {
 			return finishes("Ordered.")(last, r)
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Order lunch")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Order lunch")
 	if st.End != Done || st.Steps != 2 || taps(h.dev) != 1 {
 		t.Fatalf("status: %+v, %d taps", st, taps(h.dev))
 	}
@@ -301,7 +301,7 @@ func TestLoopHandoffWait(t *testing.T) {
 		calls(tool("t1", "phone_handoff", map[string]any{"reason": "Please sign in"})),
 		finishes("Signed in."),
 	}
-	st := h.run(t, Config{Service: llm.Anthropic, MaxTime: 400 * time.Millisecond}, "Sign in")
+	st := h.run(t, Config{Provider: providers.Anthropic, MaxTime: 400 * time.Millisecond}, "Sign in")
 	<-done
 	if st.End != Done || waiting != WaitHandoff || requests != 1 || st.Waited < wait || st.Waiting != "" {
 		t.Fatalf("status: %+v; waiting %q, %d requests", st, waiting, requests)
@@ -328,7 +328,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 			return finishes("Looked.")(last, r)
 		},
 	}
-	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
+	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -365,7 +365,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 			tool("t3", "phone_observe", nil)),
 		finishes("Opened Calculator."),
 	}
-	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
+	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the handoff", func() bool { st, _ := h.conv(t, "pixel"); return st.Waiting == WaitHandoff })
@@ -414,10 +414,10 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 		turns []turn
 		setup func(h *harness)
 	}{
-		{"cost", Config{Service: llm.Anthropic, MaxCost: 2}, CostLimit, []turn{
+		{"cost", Config{Provider: providers.Anthropic, MaxCost: 2}, CostLimit, []turn{
 			func(string, *http.Request) any { return message("tool_use", 300_000, use("x", "phone_observe", nil)) },
 			twoCalls(300_000)}, nil},
-		{"time after an answer", Config{Service: llm.Anthropic, MaxTime: 300 * time.Millisecond}, TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
+		{"time after an answer", Config{Provider: providers.Anthropic, MaxTime: 300 * time.Millisecond}, TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
 			// The budget ends right after the answer, before its calls.
 			h.r.opt.Notify = func() {
 				if st, ok := h.conv(t, "pixel"); ok && st.Running() && st.Tokens > 0 && st.Continues == 0 {
@@ -473,7 +473,7 @@ func TestLoopNudgeOnce(t *testing.T) {
 		},
 		writes("I am stuck."),
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
 	if st.End != Failed || st.Summary != "I am stuck." || st.Steps != 1 || !st.Continuable || len(h.api.requests()) != 3 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
@@ -506,7 +506,7 @@ func TestLoopStepsCountPhoneTools(t *testing.T) {
 		h.r.opt.Memories = mem
 		h.api.turns = []turn{calls(remember("r1"), launch("l1"), tool("u", "phone_nothing", nil), remember("r2"),
 			finishCall("f", "done", "Opened it."))}
-		st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Open Dinely")
+		st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Dinely")
 		if st.End != Done || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 {
 			t.Fatalf("status: %+v, %d launches", st, launches(h))
 		}
@@ -516,7 +516,7 @@ func TestLoopStepsCountPhoneTools(t *testing.T) {
 		mem, _ := OpenMemories("")
 		h.r.opt.Memories = mem
 		h.api.turns = []turn{calls(launch("l1"), remember("r1"), launch("l2"), finishCall("f", "done", "Opened it."))}
-		st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Open Dinely")
+		st := h.run(t, Config{Provider: providers.Anthropic, MaxSteps: 1}, "Open Dinely")
 		if st.End != StepLimit || st.Steps != 1 || launches(h) != 1 || len(st.Suggested) != 1 || len(h.api.requests()) != 1 {
 			t.Fatalf("status: %+v, %d launches, %d requests", st, launches(h), len(h.api.requests()))
 		}
@@ -537,11 +537,11 @@ func TestLoopLimitEndsAsAgentsRead(t *testing.T) {
 		limit    string
 		released string
 	}{
-		{"steps", Config{Service: llm.Anthropic, MaxSteps: 2}, observe, StepLimit, "steps", "Stopped: reached the limit of 2 steps."},
-		{"cost", Config{Service: llm.Anthropic, MaxCost: 2}, func(string, *http.Request) any {
+		{"steps", Config{Provider: providers.Anthropic, MaxSteps: 2}, observe, StepLimit, "steps", "Stopped: reached the limit of 2 steps."},
+		{"cost", Config{Provider: providers.Anthropic, MaxCost: 2}, func(string, *http.Request) any {
 			return message("tool_use", 300_000, use("t", "phone_observe", nil))
 		}, CostLimit, "cost", "Stopped: reached the limit of US$2.00."},
-		{"time", Config{Service: llm.Anthropic, MaxTime: 100 * time.Millisecond}, func(string, *http.Request) any {
+		{"time", Config{Provider: providers.Anthropic, MaxTime: 100 * time.Millisecond}, func(string, *http.Request) any {
 			time.Sleep(60 * time.Millisecond)
 			return message("tool_use", 100, use("t", "phone_observe", nil))
 		}, TimeLimit, "time", "Stopped: reached the limit of 0 minutes."},
@@ -583,15 +583,15 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 		asked = append(asked, name)
 		return h.keys[name], nil
 	}
-	h.keys[llm.Anthropic] = "sk-ant-wrong"
+	h.keys[providers.Anthropic] = "sk-ant-wrong"
 	h.api.turns = []turn{
 		func(string, *http.Request) any {
-			h.keys[llm.Anthropic] = testKey
+			h.keys[providers.Anthropic] = testKey
 			return apiFailure{401, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`}
 		},
 		finishes("Looked."),
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	if st.End != BadKey || !st.Continuable || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -624,7 +624,7 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 func TestLoopContinueAndAnother(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
 	h.api.turns = []turn{writes("Which phone?"), writes("I cannot tell."), finishes("Looked.")}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Do the thing")
 	first := st.ID
 	if st.End != Failed || !st.Continuable {
 		t.Fatalf("status: %+v", st)
@@ -644,7 +644,7 @@ func TestLoopContinueAndAnother(t *testing.T) {
 		<-r.Context().Done()
 		return nil
 	}}
-	second, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Wait"})
+	second, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Wait"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -714,7 +714,7 @@ func TestLoopNotify(t *testing.T) {
 		}, calls(tool("t1", "phone_observe", nil))),
 		finishes("Looked."),
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Look around")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -756,7 +756,7 @@ func TestLoopNotify(t *testing.T) {
 // An agent sees only its own tasks, the newest first.
 func TestLoopTasksAsAgentsRead(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
-	tasks := h.r.ForAgents(func() (Config, bool) { return Config{Service: llm.Anthropic}, true })
+	tasks := h.r.ForAgents(func() (Config, bool) { return Config{Provider: providers.Anthropic}, true })
 	const who = "Claude Code"
 	asked, release := make(chan struct{}), make(chan struct{})
 	h.api.turns = []turn{
@@ -875,7 +875,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 			return calls(finishCall("f", "failed", "Skipped the order: nobody approved it."))(last, r)
 		},
 	}
-	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Order lunch"}, Scheduled{Unattended: true}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Order lunch"}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -915,7 +915,7 @@ func TestLoopGuideAndMessageShareARequest(t *testing.T) {
 		calls(tool("t1", "phone_launch", map[string]any{"app": "Calculator"})),
 		finishes("Done."),
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Calculator"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	r := h.api.requests()[1]

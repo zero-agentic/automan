@@ -142,7 +142,7 @@ type Tool struct {
 // none: a conversation stays on the API its model answered on.
 func OwnAPI(m Model, msgs []Message) API {
 	for i := len(msgs) - 1; i >= 0; i-- {
-		if a, ok := msgs[i].(AssistantMessage); ok && a.Provider == m.Service && a.Model == m.Name {
+		if a, ok := msgs[i].(AssistantMessage); ok && a.Provider == m.Provider && a.Model == m.ID {
 			return a.API
 		}
 	}

@@ -9,7 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -60,7 +60,7 @@ func TestNewTaskTotalFollowsPhones(t *testing.T) {
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) >= 2 })
-	saveTestKey(t, ta, llm.Anthropic)
+	saveTestKey(t, ta, providers.Anthropic)
 	tt := mg.NewTester(ta.view, 1280, 1400)
 	ta.page = pageTasks
 	tt.Frame()

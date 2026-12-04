@@ -123,7 +123,7 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	f := newFakeOpenAI(t, refuseTools, respondCall)
 	path := filepath.Join(t.TempDir(), "model-learned.json")
 	learned := llm.OpenLearned(path)
-	cfg := llm.Model{Service: llm.CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}
+	cfg := llm.Model{Provider: "openai-compatible", ID: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}
 	res, used := llm.Check(context.Background(), testModels, cfg, key, llm.Options{HTTPClient: f.srv.Client(), Learned: learned})
 	if !res.OK {
 		t.Fatalf("check: %+v", res)
@@ -171,7 +171,7 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	}
 	// Another model of the same service starts on Chat Completions.
 	other := cfg
-	other.Name = "other"
+	other.ID = "other"
 	if res, _ := llm.Check(context.Background(), testModels, other, key, llm.Options{HTTPClient: f.srv.Client(), Learned: apis2}); !res.OK {
 		t.Fatalf("other model: %+v", res)
 	}
@@ -186,7 +186,7 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	// answered without a tool.
 	f := newFakeOpenAI(t, refuseTools, nil)
 	learned := llm.OpenLearned("")
-	cfg := llm.Model{Service: llm.CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL}
+	cfg := llm.Model{Provider: "openai-compatible", ID: "gpt-6.1-terra", BaseURL: f.srv.URL}
 	res, _ := llm.Check(context.Background(), testModels, cfg, "k", llm.Options{HTTPClient: f.srv.Client(), Learned: learned})
 	if res.OK || res.Problem != llm.CheckToolsAPI || res.Status != 400 || res.Detail != issueMessage {
 		t.Fatalf("%+v", res)
@@ -194,7 +194,7 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	if got := f.paths(); len(got) != 2 || got[1] != "/responses" {
 		t.Fatalf("requests: %v", got)
 	}
-	if learned.Responses(cfg.Normalize()) {
+	if learned.Responses(cfg) {
 		t.Error("remembered a Responses API that is not there")
 	}
 
@@ -203,7 +203,7 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	f = newFakeOpenAI(t, refuseTools, func(map[string]any) (int, string) {
 		return 400, `{"error":{"message":"Unsupported parameter: 'store'"}}`
 	})
-	res, _ = llm.Check(context.Background(), testModels, llm.Model{Service: llm.CustomOpenAI, Name: "m", BaseURL: f.srv.URL}, "k", llm.Options{HTTPClient: f.srv.Client()})
+	res, _ = llm.Check(context.Background(), testModels, llm.Model{Provider: "openai-compatible", ID: "m", BaseURL: f.srv.URL}, "k", llm.Options{HTTPClient: f.srv.Client()})
 	if res.Problem != llm.CheckRejected || res.Detail != "Unsupported parameter: 'store'" {
 		t.Fatalf("%+v", res)
 	}
@@ -227,46 +227,14 @@ func firstPath(t *testing.T, cfg llm.Model) (path, session string) {
 }
 
 func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
-	// Settings that never chose a model keep GPT-5.6 Terra, on Chat
-	// Completions.
-	for _, cfg := range []llm.Model{
-		{Service: llm.OpenAI},
-		{Service: llm.OpenAI, BaseURL: llm.DefaultOpenAIURL + "/"},
-	} {
-		cfg = cfg.Normalize()
-		if cfg.Name != "gpt-5.6-terra" {
-			t.Errorf("%+v: default model %q", cfg, cfg.Name)
-		}
-		if p, _ := firstPath(t, cfg); p != "/v1/chat/completions" {
-			t.Fatalf("%+v: %s", cfg, p)
-		}
-	}
-	// The GPT-6 models start on Responses at OpenAI's address, with the
-	// preset or the custom entry.
-	for _, cfg := range []llm.Model{
-		{Service: llm.OpenAI, Name: "gpt-6.1-terra"},
-		{Service: llm.OpenAI, Name: "gpt-6.1-sol"},
-		{Service: llm.OpenAI, Name: "gpt-6-astra"},
-		{Service: llm.OpenAI, Name: "gpt-6-luna"},
-		{Service: llm.CustomOpenAI, Name: "gpt-6.1-sol", BaseURL: llm.DefaultOpenAIURL},
-	} {
-		if p, _ := firstPath(t, cfg.Normalize()); p != "/v1/responses" {
-			t.Fatalf("%+v: %s", cfg, p)
-		}
-	}
-	// Other services start on Chat Completions, with the fallback, even
-	// with a GPT-6 model's name.
-	for _, cfg := range []llm.Model{
-		{Service: "deepseek"},
-		{Service: "openrouter", Name: "gpt-6.1-terra"},
-		{Service: llm.CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: "https://relay.example/v1"},
-	} {
-		if p, _ := firstPath(t, cfg.Normalize()); !strings.HasSuffix(p, "/chat/completions") {
-			t.Fatalf("%+v: %s", cfg, p)
+	// A model on Chat Completions starts there, one on Responses there.
+	for cfg, want := range map[llm.API]string{llm.APIOpenAICompletions: "/v1/chat/completions", llm.APIOpenAIResponses: "/v1/responses"} {
+		if p, _ := firstPath(t, llm.Model{Provider: "openai", API: cfg, ID: "gpt-6.1-terra", BaseURL: "https://api.openai.com/v1"}); p != want {
+			t.Fatalf("%s: %s", cfg, p)
 		}
 	}
 	// OpenCode's services get their session header on Responses too.
-	cfg := llm.Model{Provider: llm.OpenAI, Name: "m", BaseURL: "https://opencode.ai/zen/v1"}
+	cfg := llm.Model{API: llm.APIOpenAICompletions, ID: "m", BaseURL: "https://opencode.ai/zen/v1"}
 	learned := llm.OpenLearned("")
 	learned.SetResponses(cfg)
 	var session string
@@ -301,7 +269,7 @@ func TestResponsesConversation(t *testing.T) {
 		return 200, `{"status":"failed","error":{"code":"server_error","message":"boom"},"output":[]}`
 	})
 	tools := []llm.Tool{{Name: "phone_tap", Description: "Tap.", Parameters: map[string]any{"$schema": "x", "type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}}}}}
-	r := responsesConv(llm.Model{Provider: llm.OpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}, f.srv.Client(), tools)
+	r := responsesConv(llm.Model{API: llm.APIOpenAICompletions, ID: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}, f.srv.Client(), tools)
 	r.attach(llm.ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/png"})
 	tr, err := r.send(ctx, nil, "Open Settings.")
 	if err != nil {
@@ -386,7 +354,7 @@ func TestResponsesErrorOutput(t *testing.T) {
 	f := newFakeOpenAI(t, nil, func(map[string]any) (int, string) {
 		return 200, `{"status":"completed","output":[{"type":"function_call","call_id":"c1","name":"phone_tap","arguments":"{\"x\":"}]}`
 	})
-	r := responsesConv(llm.Model{Provider: llm.OpenAI, Name: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
+	r := responsesConv(llm.Model{API: llm.APIOpenAICompletions, ID: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
 	tr, err := r.send(context.Background(), nil, "go")
 	if err != nil || len(tr.ToolCalls()) != 1 || tr.ToolCalls()[0].ArgumentsError == "" {
 		t.Fatalf("%+v %v", tr, err)
@@ -409,7 +377,7 @@ func TestChatFirstFallback(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeOpenAI(t, refuseTools, respondCall)
 	learned := llm.OpenLearned("")
-	cfg := llm.Model{Service: "openrouter", Name: "openai/gpt-6.1-terra", BaseURL: f.srv.URL}.Normalize()
+	cfg := llm.Model{Provider: "openrouter", API: llm.APIOpenAICompletions, ID: "openai/gpt-6.1-terra", BaseURL: f.srv.URL}
 	m := newTestConv(cfg, "k", f.srv.Client(), "sys", []llm.Tool{checkTool}, learned)
 	m.attach(llm.ImageContent{Data: []byte{1}, MimeType: "image/png"})
 	tr, err := m.send(ctx, nil, "First words.")

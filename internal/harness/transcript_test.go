@@ -18,6 +18,7 @@ import (
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
@@ -158,7 +159,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 				map[string]any{"outcome": "done", "summary": "Signed in with " + pw}))
 		},
 	}
-	st := h.run(t, Config{Service: llm.Anthropic}, "Sign in to Dinely")
+	st := h.run(t, Config{Provider: providers.Anthropic}, "Sign in to Dinely")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -347,7 +348,7 @@ func TestTranscriptIsOnDiskBeforeTheNextRequest(t *testing.T) {
 		turn(1, calls(tool("t2", "phone_observe", map[string]any{}))),
 		turn(2, finishes("Done.")),
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Look at Dinely"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at Dinely"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 }
@@ -369,7 +370,7 @@ func TestTranscriptKeepsTheFirstScreenWithoutAField(t *testing.T) {
 		},
 		finishes("Done."),
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Look at the screen"); st.End != Done {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Look at the screen"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
 	mustNotHold(t, dir, "the password", pw)
@@ -389,7 +390,7 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{
 		then(func() { h.r.Stop("pixel") }, calls(tool("t1", "phone_launch", map[string]any{"app": "Dinely"}))),
 	}
-	if st := h.run(t, Config{Service: llm.Anthropic}, "Open Dinely"); st.End != Stopped {
+	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely"); st.End != Stopped {
 		t.Fatalf("status: %+v", st)
 	}
 	info := onlyTranscript(t, dir)
