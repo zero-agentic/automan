@@ -11,7 +11,9 @@ Agreed with the owner:
 - **Layout.** Top-level `harness/` with `ai`, `agent`, `session`, `runtime` and `skills`, laid out after pi's directories.
 - **Rename.** `internal/harness` becomes `internal/operator`.
 - **Import rule.** Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. One table test enforces this.
-- **Port pi's code** where we have a counterpart, with MIT attribution (pi-mono: Earendil Inc.; golder: smallnest).
+- **Port pi's code** where we have a counterpart. The code carries no attribution: no headers, no license files. pi is named in docs/notes only.
+- **No compatibility code.** Automan is unreleased: no readers of old formats, no aliases, no interim shims.
+- **Comments are short** and say what a thing is. No explanatory comments or copy.
 - **No compatibility layers.** No fallbacks or migrations; obsolete paths are removed.
 - **Order:**
   1. llm A1–A4 land.
@@ -54,7 +56,6 @@ This layout follows the owner's answers to D1–D10.
 harness/
   doc.go                  the layers, the import rules
   imports_test.go         the import table (§7)
-  LICENSE-pi, LICENSE-golder
   frontmatter/            pi coding-agent utils/frontmatter.ts
   golden/                 golden-file test helper (D7)
   ai/                     pi packages/ai/src: types, models (Models, Stream, Complete, calculateCost),
@@ -308,7 +309,7 @@ Each commit passes `make check`. Push them together.
 | 2.5 | `refactor!: internal/agent becomes harness/agent` | |
 | 2.6 | `refactor!: internal/transcript becomes harness/session` | |
 | 2.7 | `refactor!: internal/harness becomes internal/operator` | about 200 files, mostly import lines |
-| 2.8 | `refactor(harness): pi's file names, doc.go, import table` | renames only for 1:1 files; LICENSE files; attribution only on ported files (D3) |
+| 2.8 | `refactor(harness): pi's file names, doc.go, import table` | renames only for 1:1 files (D3) |
 | 2.9 | `docs: the harness foundation` | see below |
 
 The docs commit (2.9) covers:
@@ -390,8 +391,8 @@ Decided by the owner on 2026-12-04. The chosen option comes first in each.
   - The runtime is one `AgentSession` and the registry stays in the operator (**chosen**). This is faithful to pi and keeps business classes out of the foundation. About 600 lines stay in the operator.
   - The runtime holds the registry. That reuses more, but Hold, Listed, Records and Sweep become foundation API.
 - **D3. How much of pi is really ported outside `ai`: feature by feature (chosen).**
-  - `ai` is a line-by-line port. `agent` and `session` keep today's tested code and flat file, with their event and entry names brought in line with pi's. pi's own file names are used only for 1:1 counterparts, and attribution only on translated code.
-  - Later features port whole pi modules, in this order:
+  - `ai` is a line-by-line port. `agent` and `session` keep today's tested code and flat file, with their event and entry names brought in line with pi's. pi's own file names are used only for 1:1 counterparts.
+  - Compaction, streaming and thinking levels are in scope (owner, 2026-12-04), as whole pi modules, in this order:
     1. compaction (`coding-agent/src/core/compaction/compaction.ts`), because a phone task's screenshots fill the context fastest;
     2. streaming events (`agent-loop.ts` message_start/update/end);
     3. thinking levels.
@@ -423,16 +424,15 @@ Decided by the owner on 2026-12-04. The chosen option comes first in each.
 
 ## 12. Deviations from pi, kept and recorded
 
-1. No streaming to the UI yet. The API shape is `iter.Seq[Event]`.
-2. The OpenAI-family route and the learned table (`route.go`, `learned.go`).
-3. `clear.go`, `check.go` and typed errors are ours.
-4. Session files are a flat list (no `parentId`), with type `"transcript"` and version 2.
-5. `outline` and `peek` are views we added.
-6. The runtime holds back unanswered calls until their results come, and redaction is a hook that touches only the file.
-7. Message kinds are open strings.
-8. Skills carry metadata, reserved names and built-in fallbacks (guides).
-9. Error texts keep Automan's wording at the operator (D6).
-10. Many conversations: the registry is the operator's (D2).
+1. The OpenAI-family route and the learned table (`route.go`, `learned.go`).
+2. `clear.go`, `check.go` and typed errors are ours.
+3. Session files are a flat list (no `parentId`), with type `"transcript"` and version 2.
+4. `outline` and `peek` are views we added.
+5. The runtime holds back unanswered calls until their results come, and redaction is a hook that touches only the file.
+6. Message kinds are open strings.
+7. Skills carry metadata, reserved names and built-in fallbacks (guides).
+8. Error texts keep Automan's wording at the operator (D6).
+9. Many conversations: the registry is the operator's (D2).
 
 ## 13. Review log
 
@@ -445,7 +445,7 @@ The first draft was reviewed on 2026-12-04, against the code, pi and golder, wit
 - Moved the `ai` split into stream A and deleted the old 2.7 (F5).
 - Rewrote D1 now that v2 is known to be unreleased (F6).
 - Renamed Masker to Redactor and reshaped it (F8).
-- Kept topical file names and limited attribution to ported files (F9).
+- Kept topical file names (F9). Later the owner ruled out attribution in code altogether.
 - Removed stopgaps: `ai/utils`, the runtime's dependency on providers, and "internal for now" (F10).
 - Covered what skills touch in ui and yaml (F11).
 - Settled one rule for error texts (F12).

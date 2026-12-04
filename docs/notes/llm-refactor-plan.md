@@ -4,7 +4,7 @@ Status: plan, approved; the owner took every recommendation in section 7 (2026-1
 
 ## Principle (owner, 2026-12-04)
 
-Port pi's own code rather than designing our own: for every llm file, start from the corresponding file of pi-mono `packages/ai/src` (types.ts, models.ts, providers/*, api/transform-messages.ts, api/anthropic-messages.ts, api/openai-completions*.ts, api/openai-responses*.ts, utils/) and translate it to Go, keeping pi's names, structure, compat data and comments; golder's Go translations help. Where this plan and pi differ, pi wins, unless it would break a constraint of ours (byte-identical goldens outside the (G) commits, the recorder's masking, no SDK); each such case goes under Deviations. Ported files name their source and carry pi's (and golder's) MIT notice.
+Port pi's own code rather than designing our own: for every llm file, start from the corresponding file of pi-mono `packages/ai/src` (types.ts, models.ts, providers/*, api/transform-messages.ts, api/anthropic-messages.ts, api/openai-completions*.ts, api/openai-responses*.ts, utils/) and translate it to Go, keeping pi's names, structure and compat data; golder's Go translations help. Where this plan and pi differ, pi wins, unless it would break a constraint of ours (byte-identical goldens outside the (G) commits, the recorder's masking, no SDK); each such case goes under Deviations. The code carries no attribution and no compatibility code (owner, 2026-12-04): pi is named here, not in the code; comments stay short.
 
 ## 0. Where the model switch stands, and two notes on pi
 
