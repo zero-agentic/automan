@@ -466,3 +466,26 @@ Step 2 as built, on `feat/chat-thread` at `e8cde3ed`:
 8. **Texts unchanged.** Error and log prefixes `llm:` (in `ai`) and `harness:` (in the operator) stay, since people and tests read them (D6, step 3). Prose that calls the operator "the harness" stays; only paths and qualifiers changed.
 9. **Rename detection.** Nine small files in `ai/providers` and `ai/api` (2.2) and `genservices/main.go` (2.3) show as a delete and an add, since most of their lines name `llm.` or changed.
 10. **Notes.** Historical notes got a "paths moved" line. `chat-thread-plan.md` got its qualifiers and the one heading; its prose still says harness. `mockups/agent-architecture.html` is left as drawn.
+
+Step 3 as built, on `feat/harness-runtime`:
+
+1. **New and Start.** `Start` of §5 is `New`, which makes the conversation, and `Start`, which runs its first stretch, so that the app holds the session before a hook can run. For a restored conversation `Start` goes on with it.
+2. **Redactor.** It is a hook of each conversation (`Hooks.Redact`), not an option of the app: its secrets are the conversation's. It has `Entry` and `Text`; `Turn` and `Entry` of §5 are one method.
+3. **Hooks.** `Loaded` is gone: `Restore` takes a function of the file's outline and the restored status, which returns the hooks and fills in the app's part. Added: `Continue` (the status as a new stretch starts), `Meta` (the header's app fields, D4), `Filed` (the file exists or moved), `Ended` (after the file is closed; it shows the end) and `StretchStart` (first, fresh, the loaded messages, by). `Connect` returns `Reached` (ref, system prompt, tools), so `System` and `Tools` are no fields of `StretchHooks`. `End` gets the end the runtime read, its summary and the agent's end.
+4. **Options.** `Stream` replaces `HTTPClient`, `Learned` and the models; `Resolve` completes the app's model; `Go` runs a stretch on a goroutine the app waits for, and false (the app is closing) ends it as stopped. `Request` has `FileID`, `Agent` and `Once` (no `Continue`, and an unreached run still gets a file) instead of `Dir` and `Meta`.
+5. **Config.** It is `Model` and `Limits`; the model's `Cost` is the person's price. `Check`, `CheckWith` and `ListModels` stay in the operator, which owns the providers' keys.
+6. **Stop and Wait.** `Stop` takes no `by`; who stopped (the person, a schedule, a revoked grant) stays in the operator's status. `Wait` returns the status with no error: a done context returns the status as it is. `Done` is not there; `Changed` and `Status().Running()` serve.
+7. **Status.** An `Update` that changes only the time waited bumps the version too. After a restart some fields differ from before it (the times, the log's first line); the operator's tests pin the rest (`comparable`).
+8. **Load.** A restored conversation reads its file again at the start of each stretch, not in `Restore`.
+9. **Type alias.** `internal/operator` names `runtime.AgentSession[taskState]` `conversation`, for brevity.
+10. **Commits.** 3.2 is two commits, the code and the session fixtures (`0209d68b`). `0f4f46b4` fixes a test outside the plan: the stop gate of `TestResumeWhileARevokeStillStopsARow` dropped its signal when the stop came before the gate was waited on. On `feat/chat-thread`'s compaction, 3.1 also gives `harness/compaction`'s tests their own `task` and `guide` kinds.
+11. **The orchestrator (D10).** Its file is made with its first stretch, so the job's transcript is set through `Filed`, and a job refused before that leaves no file. A resumed orchestrator keeps the model and limits of its file rather than its definition's of the moment. A resume writes a stretch entry. A message the person sends it waits in the file and reaches it after a restart. The operator's recorder is gone.
+12. **Skills (3.3).**
+    1. `skills.Hooks` has `Fallbacks` (the names an unknown-name reply lists), `Escape` and `Err` beside `Reserved`, `Validate` and `Fallback`.
+    2. The `/skill:` handling is split: `Asked` and `Ask` are the package's, the operator's guides answer through `Fallback`.
+    3. `Write` no longer refuses an app id with a space; the UI splits ids at spaces anyway.
+    4. An `Edit` with no `Metadata` leaves the skill's metadata as it is.
+    5. A nil `Store` returns the neutral errors; `Hooks.Err` gives them Automan's texts.
+    6. `replaceFile` is copied into `skills/tool.go`, since `harness/` cannot import the operator's.
+    7. The operator's `guideIDs` is `allGuideIDs`, and its `CheckName` is gone (`skills.CheckName`).
+    8. `ui/errors_test.go` names the skills errors by their `skills.*` keys.

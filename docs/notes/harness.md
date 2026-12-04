@@ -8,18 +8,32 @@
 |---|---|---|
 | `harness/golden` | golden files for tests | nothing |
 | `harness/frontmatter` | the YAML front matter of Markdown files | `go.yaml.in/yaml/v3` |
-| `harness/ai` | models, messages, events, streams, costs, the usage log | nothing |
+| `harness/ai` | models, messages, events, streams, costs | nothing |
 | `harness/ai/api` | the model APIs | `ai` |
 | `harness/ai/providers` | the known providers and their models | `ai`, `ai/api` |
 | `harness/models` | the providers of Settings › Providers, known and added | `ai`, `ai/providers` |
 | `harness/agent` | the agent loop | `ai` |
 | `harness/session` | a conversation's file | `ai`, `agent` |
+| `harness/compaction` | summaries of what a conversation outgrew | `ai`, `agent` |
+| `harness/skills` | skills in the Agent Skills format, and the tool that reads them | `frontmatter`, `ai`, `go.yaml.in/yaml/v3` |
+| `harness/runtime` | one conversation, and the usage log | `ai`, `agent`, `session` |
 
-Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness/imports_test.go` holds the table: each package's imports, its tests' imports (`golden`, and `ai/providers` for `agent` and `session`), and the one third-party module.
+Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness/imports_test.go` holds the table: each package's imports, its tests' imports (`golden`, and `ai/providers` for `agent` and `session`), and the third-party modules.
 
-`harness/runtime` (one conversation) and `harness/skills` come in step 3 of the plan; the usage log moves to `runtime` then.
+`internal/operator` is Ask Automan on these layers: the registry of conversations, the hooks of a conversation on a phone (phone tools, prompts, guides, notes, the nudge, how a run ends, redaction), definitions, jobs, the orchestrator, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file.
 
-`internal/operator` is Ask Automan on these layers: the registry of conversations, phone tools, definitions, jobs, the orchestrator, redaction, guides, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file.
+## The runtime
+
+`runtime.AgentSession[A]` is one conversation: its stretches (one agent run each), the messages the person sends it, its file and its model. `A` is the app's part of the status: the operator's `taskState` (phone, screen, waiting, log, job row), `struct{}` for the orchestrator.
+
+- `New` makes a conversation from a `Request` (ids, agent, task, by, `Config`, `Once`); `Start` runs its first stretch. `Restore` reads one back from its file, and `Start` then goes on with it. `EndInterrupted` writes the end of a file a restart cut off.
+- `Status`, `Update`, `Changed` and `Wait` read and change the status under one lock, with a version.
+- `Steer`, `Edit` and `Withdraw` are the inbox: messages wait in the file as queued entries until the agent reads them, and a restore keeps them. `Continue` starts a new stretch with a message. `SetModel` switches the model between requests. `Stop` ends the stretch.
+- `Options` are what every conversation of an app shares: the key, the stream, `Resolve` (the app's model as the API needs it), `Compose`, the usage log, the folder, `Go` (a goroutine the app waits for) and `Notify`, never called under a lock.
+- `Hooks` are the app's part: `Stretch` (asked for each stretch, returns `StretchHooks`: `Connect`, `Open`, `AfterTool`, `FinishTurn`, `On`, `End`), `Continue`, `Meta` (the header's app fields, D4), `Filed`, `Ended` and `Redact`.
+- Errors are neutral (`runtime: …`); the operator gives them Automan's texts (D6).
+
+Room is left for what [compaction-streaming-thinking-plan.md](compaction-streaming-thinking-plan.md) adds: a `Context` field in `Status`, a compaction hook beside `FinishTurn`, a streaming snapshot in the status, and `SetThinking` beside `SetModel`.
 
 ## Map to pi
 
@@ -32,6 +46,8 @@ Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness
 | `agent` | `packages/agent/src`: `agent.ts`, `agent-loop.ts` (`agent_loop.go`), `types.ts` |
 | `session` | coding-agent `session-manager.ts`: `session_manager.go`, `entries.go`, `context.go` (`buildSessionContext`), `load_entries.go` (`loadEntriesFromFile`), `list.go` (`SessionManager.list`) |
 | `frontmatter` | coding-agent `utils/frontmatter.ts` |
+| `skills` | coding-agent `core/skills.ts` |
+| `runtime` | coding-agent `core/agent-session.ts` (`agent_session.go`); the usage log is ours |
 
 A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topical files keep theirs. `session`'s `outline.go`, `inbox.go` and `cut.go`, and `golden`, are ours.
 
@@ -46,3 +62,5 @@ A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topic
 7. Skills carry metadata, reserved names and built-in fallbacks (guides).
 8. Error texts keep Automan's wording at the operator.
 9. Many conversations: the registry is the operator's.
+10. A conversation runs in stretches, each a new agent with the tools and prompt of the moment; `Continue` starts one.
+11. The inbox lives in the file as queued entries, and a restore keeps unread messages.
