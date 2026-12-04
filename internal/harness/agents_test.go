@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -391,6 +392,12 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 			}
 			return message("tool_use", 100, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Checked the orders."}))
 		},
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t5", finishName, map[string]any{"outcome": "done", "summary": "Did it."}))
+		},
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t6", finishName, map[string]any{"outcome": "done", "summary": "Looked once more."}))
+		},
 	}
 	a = h.agent(t, "claude-code", Config{Service: llm.Anthropic}, true)
 	// The first turn waits for the task's id.
@@ -430,6 +437,26 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 	if tv.ID != gid || tv.Agent != "Claude Code" {
 		t.Fatalf("task: %+v", tv)
 	}
+
+	// The person gives Automan another task on the phone; the agent still
+	// carries its own on after it, as the same task.
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Something else"); st.End != Done {
+		t.Fatalf("the person's task: %+v", st)
+	}
+	if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "One more look"}); isErr ||
+		!strings.Contains(text, "carries the task on") {
+		t.Fatalf("continue after another task:\n%s", text)
+	}
+	if text = a.waitEnd(t, id); !strings.Contains(text, "Looked once more.") || !strings.Contains(text, "continued 3 times") {
+		t.Fatalf("after another task:\n%s", text)
+	}
+	h.g.Flush()
+	tasks, err := h.g.History(context.Background(), gateway.HistoryQuery{})
+	i := slices.IndexFunc(tasks, func(x gateway.TaskView) bool { return x.ID == gid })
+	if err != nil || len(tasks) != 2 || i < 0 {
+		t.Fatalf("history: %+v, %v", tasks, err)
+	}
+	tv = tasks[i]
 	said := strings.Join(personSteps(tv), "\n")
 	for _, want := range []string{"Claude Code said: “Look at the cart too”", "You said: “Skip the drinks”", "You said: “Look again”",
 		"Claude Code said: “Now check the orders”"} {

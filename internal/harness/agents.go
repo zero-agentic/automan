@@ -154,9 +154,9 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 
 // SteerFor gives the task with the ID that agent handed Automan a message
 // from the agent: as Steer while it runs, and as Continue once it ended,
-// unless the person stopped it (ErrStoppedByPerson) or the phone has had
-// another task of Automan's since (ErrCannotContinue). Like the person's,
-// the message approves nothing.
+// also after other tasks ran on the phone, unless the person stopped it
+// (ErrStoppedByPerson) or another task runs there now (ErrBusy). Like the
+// person's, the message approves nothing.
 func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -169,13 +169,9 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	_, err := ru.steer(text, agent, nil)
 	if errors.Is(err, ErrNotRunning) {
 		r.mu.Lock()
-		latest, _ := r.latestLocked(ru.st.Device)
-		switch st := ru.status(); {
-		case st.End == Stopped:
+		if ru.status().End == Stopped {
 			err = ErrStoppedByPerson
-		case latest != st.ID:
-			err = ErrCannotContinue
-		default:
+		} else {
 			err = r.continueRunLocked(ru, text, agent, nil)
 		}
 		r.mu.Unlock()
@@ -375,9 +371,12 @@ func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
 			Message: "The person stopped this task in Automan, so it cannot be carried on. Do not start it again unless they ask you to."}
 	case errors.Is(err, ErrCannotContinue):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
-			Message: "This task cannot be carried on: Automan has done another task on the phone since, or it ended before it reached the phone or the model. Hand Automan a new task with phone_task_run."}
-	case errors.Is(err, ErrBusy):
+			Message: "This task cannot be carried on: it ended before it reached the phone or the model. Hand Automan a new task with phone_task_run."}
+	case errors.Is(err, ErrBusy) && s.Running():
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy, Message: "The task is running again already. Follow it with phone_task_wait."}
+	case errors.Is(err, ErrBusy):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy,
+			Message: "Automan is doing another task on the phone now. Carry this one on once that one has ended."}
 	case errors.Is(err, ErrClosed):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported, Message: "Automan is closing."}
 	}
