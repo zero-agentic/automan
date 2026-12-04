@@ -887,6 +887,62 @@ func TestGoalSurvivesARestart(t *testing.T) {
 	}
 }
 
+// A message the person sent the orchestrator that it had not read when
+// Automan closed is in its transcript, and reaches it when the job resumes,
+// with the model it ran with.
+func TestGoalKeepsAnUnreadMessageOverARestart(t *testing.T) {
+	dir := t.TempDir()
+	g := newGoalRig(t, 1, withTranscripts(dir))
+	g.play(g.block())
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic, Model: "claude-sonnet-4-5"}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the first request", func() bool { return len(g.orchRequests()) == 1 })
+	if _, err := g.r.SteerJob(id, "use p1 first"); err != nil {
+		t.Fatal(err)
+	}
+	g.restart(withTranscripts(dir))
+	g.play(finishes("carried on"))
+	if err := g.r.ResumeJob(id); err != nil {
+		t.Fatal(err)
+	}
+	if j := g.settled(id); j.State != JobDone {
+		t.Fatalf("job %s %+v", j.State, j.Orch)
+	}
+	reqs := g.orchRequests()
+	first, last := reqs[0], reqs[len(reqs)-1]
+	if !strings.Contains(last.raw, "use p1 first") || !strings.Contains(last.raw, "Automan closed while you worked") {
+		t.Errorf("the resumed request lacks the message:\n%s", last.raw)
+	}
+	if last.body["model"] != first.body["model"] {
+		t.Errorf("model %v, then %v", first.body["model"], last.body["model"])
+	}
+}
+
+// Stopping a job with a goal ends the orchestrator's transcript as stopped.
+func TestStoppedGoalEndsItsTranscript(t *testing.T) {
+	dir := t.TempDir()
+	g := newGoalRig(t, 1, withTranscripts(dir))
+	g.play(calls(tool("c1", phonesName, nil)), g.block())
+	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the second request", func() bool { return len(g.orchRequests()) == 2 })
+	g.r.StopJob(id)
+	j := g.settled(id)
+	if j.State != JobStopped || j.Orch.End != runtime.Stopped {
+		t.Fatalf("job %s, orchestrator %q", j.State, j.Orch.End)
+	}
+	if info, err := session.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(runtime.Stopped) {
+		t.Errorf("the transcript: %+v, %v", info, err)
+	}
+	if err := g.r.ResumeJob(id); err != ErrJobState {
+		t.Errorf("resuming a stopped job: %v", err)
+	}
+}
+
 // The job with a goal ends when its tasks have, not when the orchestrator does:
 // it is not Done while a task it handed out still runs.
 func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {

@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -456,13 +455,13 @@ func (jr *jobRun) stop() {
 		return
 	}
 	jr.stopping, jr.dirty = true, true
-	var cancel context.CancelFunc
-	if o := jr.orch; o != nil {
-		o.stopped, cancel = true, o.cancel
+	o := jr.orch
+	if o != nil {
+		o.stopped = true
 	}
 	jr.mu.Unlock()
-	if cancel != nil {
-		cancel()
+	if o != nil {
+		o.stop()
 	}
 	jr.stopRuns()
 	jr.poke()

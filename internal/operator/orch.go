@@ -2,9 +2,9 @@ package operator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -14,23 +14,19 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // A job with a goal is run by an orchestrator: Automan's own model, which
 // splits the goal over the job's phones. It has no phone tool and no MCP
 // session; it hands tasks to operators (orchsub.go) and reads what they
-// report (orchtools.go). Its conversation is a transcript that goes with the
-// job, so that a restart can go on with it (resumeGoal). The job's phones are
-// the person's choice and stay with the job until it ends.
+// report (orchtools.go). Its conversation is a runtime.AgentSession, with a
+// transcript that goes with the job, so that a restart can go on with it
+// (resumeGoal). The job's phones are the person's choice and stay with the
+// job until it ends.
 
-// Errors of the jobs with a goal.
-var (
-	// ErrNoTranscript: the orchestrator's conversation was not kept, so a
-	// restart cannot go on with it.
-	ErrNoTranscript = errors.New("harness: the orchestrator's conversation was not kept")
-	errNoKey        = errors.New("harness: no API key")
-)
+// ErrNoTranscript: the orchestrator's conversation was not kept, so a
+// restart cannot go on with it.
+var ErrNoTranscript = errors.New("harness: the orchestrator's conversation was not kept")
 
 // maxOrchLog is how many lines of what the orchestrator did a job keeps.
 const maxOrchLog = 200
@@ -40,16 +36,15 @@ const maxOrchLog = 200
 const orchNudge = "Nobody reads your text, and the person cannot reply to it. Go on with the tools, or end with finish."
 
 // orchRun is the orchestrator of a job with a goal. What the job's lock
-// guards is marked; the rest belongs to the goroutine that runs the agent.
+// guards is marked; the rest belongs to the goroutine of its stretch.
 type orchRun struct {
-	jr     *jobRun
-	cfg    Config
-	skills skills.Set
-	agent  *agent.Agent // guarded; nil once it ended
+	jr *jobRun
+	s  *runtime.AgentSession[struct{}]
+	// ctx is done once the orchestrator stops or ends: the tasks it hands
+	// out in a chain wait no longer.
 	ctx    context.Context
 	cancel context.CancelFunc
 	red    *redactor
-	tr     *session.Transcript // guarded
 	// changed is closed, and replaced, when a task of the job changes.
 	changed chan struct{} // guarded
 	// stopped: the person stopped the job. limit: Automan ended it, for the
@@ -57,6 +52,8 @@ type orchRun struct {
 	stopped bool        // guarded
 	limit   runtime.End // guarded
 
+	cfg      Config
+	skills   skills.Set
 	finished *finished
 	nudged   bool
 	idle     string
@@ -113,36 +110,20 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sid := ai.NewSession()
-	var tr *session.Transcript
-	if dir := r.opt.TranscriptDir; dir != "" {
-		h := session.Header{Agent: orchestratorName, Words: goal, Session: sid, Meta: meta{Job: job.ID, NoMemory: true, Apps: spec.Apps}.raw(),
-			Model:  modelOf(ocfg),
-			Limits: session.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
-		if tr, err = session.Create(dir, h); err != nil {
-			return "", err
-		}
-		jr.job.Transcript = tr.Path()
-	}
-	o := r.newOrch(jr, def, ocfg, sid, nil, tr)
-	drop := func() {
-		o.cancel()
-		if tr != nil {
-			tr.Close()
-			session.Remove(tr.Path())
-		}
-	}
+	o := r.newOrch(jr)
+	o.s = runtime.New(r.ctx, r.runtimeOptions(), runtime.Request{ID: job.ID, FileID: session.NewID(), Agent: orchestratorName, Task: goal,
+		Config: ocfg.runtimeConfig(), Once: true}, o.hooks(), struct{}{})
 	r.mu.Lock()
 	closed := r.closed
 	r.mu.Unlock()
 	if closed {
-		drop()
+		o.cancel()
 		return "", ErrClosed
 	}
 	r.jmu.Lock()
 	if err := r.phonesFreeLocked(spec.Phones); err != nil {
 		r.jmu.Unlock()
-		drop()
+		o.cancel()
 		return "", err
 	}
 	jr.orch = o
@@ -152,7 +133,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: kindTask, Message: ai.UserText(goalMessage(goal, job.Spec, now))})
+	o.s.Start()
 	r.notify()
 	return job.ID, nil
 }
@@ -174,59 +155,70 @@ func goalMessage(goal string, spec JobSpec, now time.Time) string {
 	return b.String()
 }
 
-// newOrch makes the orchestrator of jr, which runs def with cfg: it goes on
-// from snap when there is one. tr is its transcript, nil when it keeps none.
-func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, sid string, snap *agent.Snapshot, tr *session.Transcript) *orchRun {
-	set := r.opt.Skills.Snapshot()
-	if def.Skills != nil {
-		set = set.Only(def.Skills)
-	}
+// newOrch makes an orchestrator of jr, whose conversation the caller makes.
+func (r *Runner) newOrch(jr *jobRun) *orchRun {
 	ctx, cancel := context.WithCancel(r.ctx)
-	o := &orchRun{jr: jr, cfg: cfg, skills: set, ctx: ctx, cancel: cancel, tr: tr, changed: make(chan struct{})}
-	if tr != nil {
-		o.red = newRedactor()
-	}
-	c := agent.Config{
-		Model:   cfg.LLM(),
-		System:  systemPrompt(def, cfg, false, skillsSection(set), nil),
-		Tools:   o.tools(def.orchestratorTools()),
-		Limits:  cfg.Limits(),
-		Session: sid,
-		Key: func(ctx context.Context) (string, error) {
-			key, err := r.opt.Key(ctx, cfg.KeyName())
-			if cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil) {
-				key, err = strings.TrimSpace(key), nil
-			}
-			switch {
-			case errors.Is(err, secret.ErrNotFound) || err == nil && strings.TrimSpace(key) == "" && !cfg.KeyOptional():
-				return "", errNoKey
-			case err != nil:
-				return "", err
-			}
-			return strings.TrimSpace(key), nil
-		},
-		Stream:     r.stream,
-		Compose:    compose,
-		FinishTurn: o.finishTurn,
-		Snapshot:   snap,
-	}
-	o.agent = agent.New(c)
-	if tr != nil {
-		o.agent.Subscribe(newRecorder(o.red, tr).on)
-	}
-	o.agent.Subscribe(o.on)
-	return o
+	return &orchRun{jr: jr, ctx: ctx, cancel: cancel, red: newRedactor(), changed: make(chan struct{})}
 }
 
-// startOrch runs the orchestrator, from first, on a goroutine Close waits for.
-func (r *Runner) startOrch(jr *jobRun, o *orchRun, first agent.Message) {
-	ag := o.agent // the job lets go of o.agent when it ends
-	if !r.goTracked(func() {
-		end := ag.Run(o.ctx, first)
-		o.cancel()
-		jr.endOrch(o, end)
-	}) {
-		o.cancel()
+// hooks are the orchestrator's part of its conversation.
+func (o *orchRun) hooks() runtime.Hooks[struct{}] {
+	return runtime.Hooks[struct{}]{
+		Stretch: o.stretch,
+		Meta: func() json.RawMessage {
+			jr := o.jr
+			jr.mu.Lock()
+			defer jr.mu.Unlock()
+			return meta{Job: jr.job.ID, NoMemory: true, Apps: jr.job.Spec.Apps}.raw()
+		},
+		Filed:  o.filed,
+		Ended:  o.ended,
+		Redact: o.red,
+	}
+}
+
+// stretch begins the orchestrator's run: the first, or the one that goes on
+// after a restart. Its tools and system prompt are those of its definition
+// as it is now.
+func (o *orchRun) stretch(_ context.Context, start runtime.StretchStart) (runtime.StretchHooks, error) {
+	r := o.jr.r
+	def, err := r.opt.Definitions.load(orchestratorName)
+	if err != nil {
+		return runtime.StretchHooks{}, err
+	}
+	st := o.s.Status()
+	o.cfg = configOf(st.Config, taskState{})
+	o.skills = r.opt.Skills.Snapshot()
+	if def.Skills != nil {
+		o.skills = o.skills.Only(def.Skills)
+	}
+	reached := runtime.Reached{System: systemPrompt(def, o.cfg, false, skillsSection(o.skills), nil), Tools: o.tools(def.orchestratorTools())}
+	return runtime.StretchHooks{
+		Connect: func(context.Context) (runtime.Reached, runtime.End, string) { return reached, runtime.Running, "" },
+		Open: func(context.Context) (agent.Message, runtime.End, string) {
+			jr := o.jr
+			jr.mu.Lock()
+			defer jr.mu.Unlock()
+			if start.First {
+				return agent.Message{Kind: kindTask, Message: ai.UserText(goalMessage(jr.job.Goal, jr.job.Spec, time.Now()))}, runtime.Running, ""
+			}
+			return agent.Message{Kind: kindResume, Message: ai.UserText(resumeMessage(jr.job.Subs, time.Now()))}, runtime.Running, ""
+		},
+		FinishTurn: o.finishTurn,
+		On:         o.on,
+		End:        o.end,
+	}, nil
+}
+
+// filed keeps the transcript's path with the job.
+func (o *orchRun) filed(b session.Brief) {
+	jr := o.jr
+	jr.mu.Lock()
+	same := jr.job.Transcript == b.Path
+	jr.job.Transcript, jr.dirty = b.Path, jr.dirty || !same
+	jr.mu.Unlock()
+	if !same {
+		jr.save()
 	}
 }
 
@@ -266,9 +258,7 @@ func (o *orchRun) on(e agent.Event) {
 // job reached its total.
 func (o *orchRun) count(m ai.Model, u ai.Usage) {
 	jr := o.jr
-	now := time.Now()
-	jr.r.opt.Usage.Add(now, m, u)
-	cost, priced := ai.CalculateCost(m, now, u)
+	cost, priced := ai.CalculateCost(m, time.Now(), u)
 	jr.mu.Lock()
 	orch := jr.job.Orch
 	orch.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
@@ -282,9 +272,15 @@ func (o *orchRun) count(m ai.Model, u ai.Usage) {
 		jr.mu.Lock()
 		o.limit = runtime.CostLimit
 		jr.mu.Unlock()
-		o.cancel()
+		o.stop()
 	}
 	jr.r.notify()
+}
+
+// stop stops the orchestrator, and the chains of tasks it hands out.
+func (o *orchRun) stop() {
+	o.cancel()
+	o.s.Stop()
 }
 
 // note adds a line to what the orchestrator did.
@@ -320,8 +316,7 @@ func (jr *jobRun) spent() float64 {
 // more to do, or a change of the goal. It reads it with its next request, as
 // the person's words. It approves nothing.
 func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
+	if strings.TrimSpace(text) == "" {
 		return runtime.Message{}, ErrEmpty
 	}
 	jr := r.findJob(id)
@@ -330,105 +325,80 @@ func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	}
 	jr.mu.Lock()
 	o := jr.orch
-	if jr.job.Goal == "" || !jr.job.State.Live() || o == nil || o.agent == nil {
-		jr.mu.Unlock()
+	live := jr.job.Goal != "" && jr.job.State.Live() && o != nil
+	jr.mu.Unlock()
+	if !live {
 		return runtime.Message{}, ErrJobState
 	}
-	a := o.agent
-	jr.mu.Unlock()
-	m := a.Steer(agent.Message{Message: ai.UserText(text)})
-	r.notify()
-	return runtime.MessageOf(m), nil
+	m, err := o.s.Steer("", text, nil)
+	if errors.Is(err, runtime.ErrNotRunning) {
+		return runtime.Message{}, ErrJobState
+	}
+	return m, own(err)
 }
 
-// endOrch is what the job does when its orchestrator's run ended.
-func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
+// end is how the job's orchestrator ended, with the summary the job shows.
+func (o *orchRun) end(_ context.Context, e runtime.End, summary string, ran *agent.End) (runtime.End, string) {
+	o.cancel()
+	jr := o.jr
 	jr.mu.Lock()
 	stopped, limit := o.stopped, o.limit
 	total := jr.job.Spec.Total
 	jr.mu.Unlock()
-	e, summary := runtime.Failed, ""
-	switch end.Reason {
-	case agent.Terminated:
+	switch {
+	case ran != nil && ran.Reason == agent.Terminated:
 		if f := o.finished; f != nil {
-			e, summary = f.end, f.summary
+			return f.end, f.summary
 		}
-	case agent.Aborted:
-		switch {
-		case stopped:
-			e = runtime.Stopped
-		case limit == runtime.CostLimit:
-			// The job's total, in US dollars, is the limit that ended it.
-			e, summary = runtime.CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: runtime.CostLimit})
-		case jr.r.ctx.Err() != nil:
-			jr.closeOrch(o)
-			return
-		default:
-			e = runtime.Stopped
-		}
-	case agent.Steps:
-		e = runtime.StepLimit
-	case agent.Time:
-		e = runtime.TimeLimit
-	case agent.Cost:
-		e = runtime.CostLimit
-	case agent.Refused:
-		e = runtime.Refused
-	case agent.Idle:
+		e, summary = runtime.Failed, ""
+	case e == runtime.Stopped && !stopped && limit == runtime.CostLimit:
+		// The job's total, in US dollars, is the limit that ended it.
+		return runtime.CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: runtime.CostLimit})
+	case e == runtime.Stopped:
+		return runtime.Stopped, ""
+	case ran != nil && ran.Reason == agent.Idle:
 		summary = o.idle
-	default:
-		var ae *ai.APIError
-		switch {
-		case errors.Is(end.Err, errNoKey):
-			e = runtime.NoKey
-		case errors.As(end.Err, &ae) && ae.Status == http.StatusUnauthorized:
-			e = runtime.BadKey
-		case end.Err != nil:
-			e, summary = runtime.Error, jr.r.opt.Describe(Status{Config: o.cfg, End: runtime.Error, Summary: end.Err.Error()})
-		}
+	case e == runtime.BadKey:
+		summary = ""
+	case e == runtime.Error:
+		summary = jr.r.opt.Describe(Status{Config: o.cfg, End: runtime.Error, Summary: summary})
 	}
 	if summary == "" {
 		summary = jr.r.opt.Describe(Status{Config: o.cfg, Priced: o.cfg.Priced(), End: e})
 	}
-	jr.finishGoal(o, e, summary)
+	return e, summary
 }
 
-// closeOrch is the end of an orchestrator that Automan's closing cut off: the
-// job stays as it was, which the next start reads as interrupted, and its
-// transcript has no end.
-func (jr *jobRun) closeOrch(o *orchRun) {
+// ended is what the job does when its orchestrator's run ended, its
+// transcript closed. One that Automan's closing cut off leaves the job as it
+// was, which the next start reads as interrupted, and its transcript has no
+// end.
+func (o *orchRun) ended(show func()) {
+	show()
+	jr := o.jr
+	st := o.s.Status()
 	jr.mu.Lock()
-	tr := o.tr
-	o.tr, o.agent = nil, nil
-	jr.dirty = true
+	stopped, limit := o.stopped, o.limit
 	jr.mu.Unlock()
-	if tr != nil {
-		tr.Close()
+	if st.End == runtime.Stopped && !stopped && limit == "" && jr.r.ctx.Err() != nil {
+		jr.mu.Lock()
+		jr.dirty = true
+		jr.mu.Unlock()
+		jr.save()
+		return
 	}
-	jr.save()
+	jr.finishGoal(o, st.End, st.Summary)
 }
 
 // finishGoal ends the job with how its orchestrator ended: the tasks that
 // still run are stopped, and the job ends when they have, and those that wait
-// are skipped. The transcript is closed before the job shows its end, as a
-// task's is (Runner.launch): a job deleted then takes its transcript with it,
-// which Windows does not remove while it is open.
+// are skipped.
 func (jr *jobRun) finishGoal(o *orchRun, e runtime.End, summary string) {
 	jr.mu.Lock()
 	jr.stopping = true
 	jr.mu.Unlock()
 	jr.stopRuns()
 	jr.awaitRuns(o)
-	jr.mu.Lock()
-	tr := o.tr
-	o.tr, o.agent = nil, nil
-	jr.mu.Unlock()
-	if tr != nil {
-		if err := tr.Append(session.EndEntry(string(e), summary, nil)); err == nil {
-			tr.Sync()
-		}
-		tr.Close()
-	}
 	now := time.Now()
 	jr.mu.Lock()
 	for i := range jr.job.Subs {
@@ -471,11 +441,11 @@ func (jr *jobRun) awaitRuns(o *orchRun) {
 }
 
 // resumeGoal goes on with a job with a goal that a restart interrupted: the
-// orchestrator carries on from its conversation, and is told which tasks
-// were cut off.
+// orchestrator carries on from its conversation, with its model and limits,
+// and is told which tasks were cut off.
 func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Lock()
-	state, path, phones, id, cfg := jr.job.State, jr.job.Transcript, jr.job.Spec.Phones, jr.job.ID, jr.job.Config
+	state, path, phones, id := jr.job.State, jr.job.Transcript, jr.job.Spec.Phones, jr.job.ID
 	jr.mu.Unlock()
 	if state != JobInterrupted {
 		return ErrJobState
@@ -483,41 +453,34 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	if path == "" {
 		return ErrNoTranscript
 	}
-	def, err := r.opt.Definitions.load(orchestratorName)
-	if err != nil {
-		return err
-	}
-	ocfg, err := def.apply(cfg, r.opt.Model)
-	if err != nil {
-		return err
-	}
-	loaded, err := session.Load(path, compose)
-	if err != nil {
+	if _, err := r.opt.Definitions.load(orchestratorName); err != nil {
 		return err
 	}
 	if _, err := r.phoneNames(phones); err != nil {
 		return err
 	}
-	tr, err := session.Open(path)
+	o := r.newOrch(jr)
+	s, err := runtime.Restore(r.ctx, r.runtimeOptions(), path, func(session.Outline, *runtime.Status[struct{}]) (runtime.Hooks[struct{}], error) {
+		return o.hooks(), nil
+	})
 	if err != nil {
+		o.cancel()
 		return err
 	}
+	o.s = s
 	r.jmu.Lock()
 	if err := r.phonesFreeLocked(phones, id); err != nil {
 		r.jmu.Unlock()
-		tr.Close()
+		o.cancel()
 		return err
 	}
 	jr.mu.Lock()
 	if jr.job.State != JobInterrupted {
 		jr.mu.Unlock()
 		r.jmu.Unlock()
-		tr.Close()
+		o.cancel()
 		return ErrJobState
 	}
-	snap := loaded.Snapshot
-	o := r.newOrch(jr, def, ocfg, snap.Session, &snap, tr)
-	text := resumeMessage(jr.job.Subs, time.Now())
 	jr.orch = o
 	jr.resetLocked()
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
@@ -525,7 +488,9 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Unlock()
 	r.jmu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: kindResume, Message: ai.UserText(text)})
+	if err := o.s.Start(); err != nil {
+		return own(err)
+	}
 	r.notify()
 	return nil
 }

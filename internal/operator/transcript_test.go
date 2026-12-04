@@ -412,14 +412,13 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	}
 	defer tr.Close()
 	rec := newRedactor()
-	c := newRecorder(rec, tr)
+	write := writeRedacted(t, rec, tr)
 
 	turn := func(id string, calls ...ai.ToolCall) {
-		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: ai.AssistantMessage{Content: contentOf(calls)}}})
-		c.on(agent.TurnEnd{})
+		write(agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: ai.AssistantMessage{Content: contentOf(calls)}})
 		for _, call := range calls {
-			c.on(agent.MessageAdded{Message: agent.Message{ID: "r" + call.ID, Kind: agent.KindToolResult,
-				Message: ai.ToolResult(call.ID, call.Name, "error: internal\ncontext canceled", true)}})
+			write(agent.Message{ID: "r" + call.ID, Kind: agent.KindToolResult,
+				Message: ai.ToolResult(call.ID, call.Name, "error: internal\ncontext canceled", true)})
 		}
 	}
 	turn("1", ai.ToolCall{ID: "c1", Name: "phone_type", Arguments: map[string]any{"ref": 7.0, "text": code}})
@@ -428,7 +427,6 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 		map[string]any{"tool": "type", "text": code + "9"},
 		map[string]any{"tool": "tap", "ref": 4.0},
 	}}})
-	c.on(agent.RunEnd{})
 
 	b, err := os.ReadFile(tr.Path())
 	if err != nil {
@@ -478,10 +476,10 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	defer tr.Close()
 	rec := newRedactor()
 	rec.addSecret(secret.NewValue("Password", word))
-	c := newRecorder(rec, tr)
+	write := writeRedacted(t, rec, tr)
 	kinds := []agent.Kind{kindResume, kindGuide, kindNote, kindNudge, agent.KindSummary, agent.KindSaid}
 	for _, k := range kinds {
-		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)}})
+		write(agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)})
 	}
 	l, err := session.Load(tr.Path(), nil)
 	if err != nil {
@@ -498,6 +496,16 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 		}
 		if got[k] != want {
 			t.Errorf("%s: %q, want %q", k, got[k], want)
+		}
+	}
+}
+
+// writeRedacted appends a message to tr as rd redacts it, with no kept
+// results.
+func writeRedacted(t *testing.T, rd *redactor, tr *session.Transcript) func(agent.Message) {
+	return func(m agent.Message) {
+		if err := tr.Append(rd.Entry(session.MessageEntry(m), m, nil)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
