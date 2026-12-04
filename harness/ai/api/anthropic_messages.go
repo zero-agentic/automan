@@ -146,7 +146,7 @@ func sendMessages(ctx context.Context, r request, o *out) error {
 		req.Tools = append(req.Tools, at)
 	}
 	var betas []string
-	effort := setThinking(&req, r, official)
+	effort, off := setThinking(&req, r, official)
 	if official {
 		// The conversation itself: the cache moves to its last block.
 		req.CacheControl = ephemeral
@@ -165,7 +165,7 @@ func sendMessages(ctx context.Context, r request, o *out) error {
 			betas = append(betas, "mid-conversation-output-config-2026-07-01", "thinking-binding-controls-2026-08-01")
 		}
 	}
-	req.Messages = anMessages(r, effort)
+	req.Messages = anMessages(r, effort, off)
 	body, err := ai.Marshal(req)
 	if err != nil {
 		return err
@@ -350,33 +350,34 @@ func readMessages(body io.Reader, o *out) error {
 
 // setThinking sets the thinking of req for a model that thinks adaptively
 // (ForceAdaptiveThinking), at the conversation's level. Off is the model's
-// own value of it, "disabled" when it names none. On Anthropic's own API a
-// model whose effort changes within the conversation (SupportsMidConvoEffort)
-// gets a fixed low effort and the level as an effort-only system message,
-// whose effort setThinking returns; empty for the effort of the request.
-func setThinking(req *anRequest, r request, official bool) (effort string) {
+// own value of it, "disabled" when it names none; off says the level is
+// off. On Anthropic's own API a model whose effort changes within the
+// conversation (SupportsMidConvoEffort) gets a fixed low effort and the
+// level as an effort-only system message, whose effort setThinking
+// returns; empty for the effort of the request.
+func setThinking(req *anRequest, r request, official bool) (effort string, off bool) {
 	m := r.Model
 	level, ok := thinkingLevel(r)
 	if !ok || m.MessagesCompat == nil || !m.MessagesCompat.ForceAdaptiveThinking {
-		return ""
+		return "", false
 	}
 	if level == ai.ThinkingOff {
-		off, set, _ := offValue(m)
+		v, set, _ := offValue(m)
 		if !set {
-			off = "disabled"
+			v = "disabled"
 		}
-		req.Thinking = &anThink{Type: off}
-		return ""
+		req.Thinking = &anThink{Type: v}
+		return "", true
 	}
 	e := anEffort(m, level)
 	if official && m.MessagesCompat.SupportsMidConvoEffort {
 		req.Thinking = &anThink{Type: "adaptive", Display: "summarized", BlockBinding: &anBlockBinding{PrefixMismatchBehavior: "drop_block"}}
 		req.OutputConfig = &anOutput{Effort: "low"}
-		return e
+		return e, false
 	}
 	req.Thinking = &anThink{Type: "adaptive", Display: "summarized"}
 	req.OutputConfig = &anOutput{Effort: e}
-	return ""
+	return "", false
 }
 
 // anEffort is the Messages API's effort for level l of m.
@@ -431,7 +432,9 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added. With an effort, each turn of the model's
 // that set one has it set again before it, and the effort is set last.
-func anMessages(r request, effort string) []anMessage {
+// Off, those turns go without their thinking: without the efforts before
+// them their thinking no longer holds, and off takes no block_binding.
+func anMessages(r request, effort string, off bool) []anMessage {
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -444,6 +447,9 @@ func anMessages(r request, effort string) []anMessage {
 	for _, msg := range transformMessages(r.Messages, r.Model, ai.APIAnthropicMessages) {
 		switch m := msg.(type) {
 		case ai.AssistantMessage:
+			if off && effortTurn(m, r.Model, ai.APIAnthropicMessages) {
+				m.Content = slices.DeleteFunc(slices.Clone(m.Content), func(c ai.Content) bool { _, ok := c.(ai.ThinkingContent); return ok })
+			}
 			blocks := anAssistant(m)
 			if len(blocks) == 0 {
 				continue

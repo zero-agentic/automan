@@ -961,8 +961,9 @@ func scenarioRespItems(e *env) {
 // The person changes the conversation's thinking level, which each request
 // clamps to its model. On Anthropic's own API the effort is set within the
 // conversation: before each of Claude's turns the effort it answered at,
-// and at the end the one asked for now; off sends the model's own off, and
-// no efforts. Chat Completions sets the level as each service takes it.
+// and at the end the one asked for now; off sends the model's own off, no
+// efforts, and the turns that had one without their thinking. Chat
+// Completions sets the level as each service takes it.
 // On Responses a GPT-6 model's effort goes in configuration_update items.
 func scenarioReasoning(e *env) {
 	switch e.kind.name {
@@ -977,11 +978,16 @@ func scenarioReasoning(e *env) {
 		e.ok(m, "3 off: claude-opus-5-5 cannot stop thinking, and goes at low", []ai.Message{res("call_2", "settled")}, "",
 			e.ans(answer{text: "Version 12."}))
 		m.model = claude55("claude-sonnet-5-5", str("between_tools"))
-		e.ok(m, "4 off, switched to claude-sonnet-5-5: thinking between tools, and no efforts", nil, "And the build?",
+		e.ok(m, "4 off, switched to claude-sonnet-5-5: thinking between tools, no efforts, and the turns that had one without their thinking", nil, "And the build?",
 			e.ans(answer{text: "Build 7."}))
 		m.thinking = ai.ThinkingMax
 		e.ok(m, "5 at max: the efforts of the turns that had one", nil, "Thanks.",
 			e.ans(answer{text: "Bye."}))
+		m.thinking = ai.ThinkingOff
+		e.ok(m, "6 off again: the turns that had an effort go without their thinking", nil, "One more tap.",
+			e.ans(answer{think: "Between taps.", calls: callsOf(3)}))
+		e.ok(m, "7 off: a turn at off keeps its thinking", []ai.Message{res("call_3", "settled")}, "",
+			e.ans(answer{text: "Tapped."}))
 	case "chat":
 		base := e.cfg.BaseURL
 		models := []struct {

@@ -256,7 +256,7 @@ Content-Type: application/json
   "fallbacks": "default"
 }
 
-# 4 off, switched to claude-sonnet-5-5: thinking between tools, and no efforts
+# 4 off, switched to claude-sonnet-5-5: thinking between tools, no efforts, and the turns that had one without their thinking
 
 === request 4
 POST /v1/messages
@@ -310,10 +310,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [
-        {"type": "thinking", "thinking": "Look first.", "signature": "sig-Look first."},
-        {"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}
-      ]
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
     },
     {
       "role": "user",
@@ -321,10 +318,7 @@ Content-Type: application/json
     },
     {
       "role": "assistant",
-      "content": [
-        {"type": "thinking", "thinking": "Tap it.", "signature": "sig-Tap it."},
-        {"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}
-      ]
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
     },
     {
       "role": "user",
@@ -438,6 +432,197 @@ Content-Type: application/json
     "block_binding": {"prefix_mismatch_behavior": "drop_block"}
   },
   "output_config": {"effort": "low"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 6 off again: the turns that had an effort go without their thinking
+
+=== request 6
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 16000,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {"role": "assistant", "content": [{"type": "text", "text": "Version 12."}]},
+    {"role": "user", "content": [{"type": "text", "text": "And the build?"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Build 7."}]},
+    {"role": "user", "content": [{"type": "text", "text": "Thanks."}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Bye."}]},
+    {"role": "user", "content": [{"type": "text", "text": "One more tap."}]}
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "thinking": {"type": "between_tools"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 7 off: a turn at off keeps its thinking
+
+=== request 7
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 16000,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "call_1", "name": "phone_tap", "input": {"ref": 1}}]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "call_2", "name": "phone_tap", "input": {"ref": 2}}]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_2", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {"role": "assistant", "content": [{"type": "text", "text": "Version 12."}]},
+    {"role": "user", "content": [{"type": "text", "text": "And the build?"}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Build 7."}]},
+    {"role": "user", "content": [{"type": "text", "text": "Thanks."}]},
+    {"role": "assistant", "content": [{"type": "text", "text": "Bye."}]},
+    {"role": "user", "content": [{"type": "text", "text": "One more tap."}]},
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "thinking", "thinking": "Between taps.", "signature": "sig-Between taps."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "thinking": {"type": "between_tools"},
   "context_management": {
     "edits": [
       {
