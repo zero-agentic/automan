@@ -104,7 +104,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	first := info.Tasks[0]
 
 	h2 := restartHarness(t, data, dir)
-	st, ok := h2.r.Status("pixel")
+	st, ok := h2.conv(t, "pixel")
 	if !ok || st.End != Interrupted || !st.Continuable || st.Running() {
 		t.Fatalf("status after the restart: %+v, %v", st, ok)
 	}
@@ -167,7 +167,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	}
 	// Another start finds nothing to continue.
 	h3 := restartHarness(t, data, dir)
-	if st, ok := h3.r.Status("pixel"); ok {
+	if st, ok := h3.conv(t, "pixel"); ok {
 		t.Errorf("an ended task was restored: %+v", st)
 	}
 }
@@ -229,7 +229,7 @@ func TestInterruptedTaskWithACutFile(t *testing.T) {
 			tc.cut(t, onlyTranscript(t, dir).Path)
 
 			h := restartHarness(t, data, dir)
-			if st, ok := h.r.Status("pixel"); !ok || st.End != Interrupted || !st.Continuable {
+			if st, ok := h.conv(t, "pixel"); !ok || st.End != Interrupted || !st.Continuable {
 				t.Fatalf("status: %+v, %v", st, ok)
 			}
 			h.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
@@ -261,11 +261,11 @@ func TestDismissInterruptedTask(t *testing.T) {
 	cutOff(t, restartHarness(t, data, dir), Extra{})
 
 	h2 := restartHarness(t, data, dir)
-	if st, ok := h2.r.Status("pixel"); !ok || st.End != Interrupted {
+	if st, ok := h2.conv(t, "pixel"); !ok || st.End != Interrupted {
 		t.Fatalf("status: %+v, %v", st, ok)
 	}
 	h2.r.Dismiss("pixel")
-	if _, ok := h2.r.Status("pixel"); ok {
+	if _, ok := h2.conv(t, "pixel"); ok {
 		t.Fatal("dismissed, and still there")
 	}
 	if err := h2.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {
@@ -276,7 +276,7 @@ func TestDismissInterruptedTask(t *testing.T) {
 		t.Fatalf("transcript: %+v", info)
 	}
 	h3 := restartHarness(t, data, dir)
-	if st, ok := h3.r.Status("pixel"); ok {
+	if st, ok := h3.conv(t, "pixel"); ok {
 		t.Errorf("restored after it was dismissed: %+v", st)
 	}
 	tasks, _ := h3.g.History(ctx, gateway.HistoryQuery{})
@@ -567,7 +567,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	h2.dev.SetLocked(true)
-	st, ok := h2.r.Status("pixel")
+	st, ok := h2.conv(t, "pixel")
 	if !ok || st.End != Interrupted || !st.Continuable || st.Scheduled == nil || !st.Scheduled.Unattended || st.Scheduled.Condition != "it is under 10" {
 		t.Fatalf("status after the restart: %+v, %v", st, ok)
 	}
@@ -639,7 +639,7 @@ func TestDismissDoesNotWaitForTheFile(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Dismiss waits for the transcript")
 	}
-	if _, ok := h.r.Status("pixel"); ok {
+	if _, ok := h.conv(t, "pixel"); ok {
 		t.Error("dismissed, and still there")
 	}
 	<-entered

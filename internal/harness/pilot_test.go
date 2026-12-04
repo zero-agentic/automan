@@ -237,7 +237,7 @@ func (h *harness) run(t *testing.T, cfg Config, task string) Status {
 func (h *harness) wait(t *testing.T) Status {
 	t.Helper()
 	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-		st, ok := h.r.Status("pixel")
+		st, ok := h.conv(t, "pixel")
 		if !ok {
 			t.Fatal("no status")
 		}
@@ -527,7 +527,7 @@ func TestStop(t *testing.T) {
 		t.Fatalf("task: %+v", tv)
 	}
 	h.r.Dismiss("pixel")
-	if _, ok := h.r.Status("pixel"); ok {
+	if _, ok := h.conv(t, "pixel"); ok {
 		t.Fatal("not dismissed")
 	}
 }
@@ -627,7 +627,7 @@ func TestLimits(t *testing.T) {
 		// answer but before acting on it. The agent's clock starts a little
 		// after the task's, so sleep past the limit by a margin.
 		h.r.opt.Notify = func() {
-			if st, ok := h.r.Status("pixel"); ok && st.Running() && st.Tokens > 0 {
+			if st, ok := h.conv(t, "pixel"); ok && st.Running() && st.Tokens > 0 {
 				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime + 50*time.Millisecond)))
 			}
 		}

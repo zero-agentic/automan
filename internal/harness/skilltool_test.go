@@ -334,7 +334,7 @@ func TestAnUnknownSkillStartsNothing(t *testing.T) {
 	if !errors.As(err, &no) || no.Name != "nope" {
 		t.Fatalf("error %v", err)
 	}
-	if _, ok := h.r.Status("pixel"); ok || len(h.api.requests()) != 0 {
+	if _, ok := h.conv(t, "pixel"); ok || len(h.api.requests()) != 0 {
 		t.Error("a task started")
 	}
 }

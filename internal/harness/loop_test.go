@@ -52,7 +52,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 			if err := h.r.Withdraw("pixel", m3.ID); !errors.Is(err, ErrNoMessage) {
 				t.Errorf("withdraw of a message taken back: %v", err)
 			}
-			st, _ := h.r.Status("pixel")
+			st, _ := h.conv(t, "pixel")
 			during = st.Pending
 			if n := len(h.api.requests()); n != 1 {
 				t.Errorf("%d requests while the tool runs", n)
@@ -165,7 +165,7 @@ func TestLoopApprovalWait(t *testing.T) {
 				asked++
 			}
 		}
-		st, _ := h.r.Status("pixel")
+		st, _ := h.conv(t, "pixel")
 		waiting = st.Waiting
 		requestsWhileWaiting, tapsWhileWaiting = len(h.api.requests()), taps(h.dev)
 		h.g.Decide(n.ID, gateway.AllowOnce, "go ahead")
@@ -244,7 +244,7 @@ func TestLoopApprovalInABatch(t *testing.T) {
 				t.Errorf("the batch's result:\n%s", last)
 				return finishes("?")(last, r)
 			}
-			if st, _ := h.r.Status("pixel"); st.Waiting != "" || taps(h.dev) != 0 {
+			if st, _ := h.conv(t, "pixel"); st.Waiting != "" || taps(h.dev) != 0 {
 				t.Errorf("waited in a batch: %+v, %d taps", st, taps(h.dev))
 			}
 			needs := h.g.Needs()
@@ -292,7 +292,7 @@ func TestLoopHandoffWait(t *testing.T) {
 			return
 		}
 		time.Sleep(wait)
-		st, _ := h.r.Status("pixel")
+		st, _ := h.conv(t, "pixel")
 		waiting, requests = st.Waiting, len(h.api.requests())
 		h.g.TakeOver("pixel")
 		h.g.HandBack("pixel", "signed in")
@@ -368,7 +368,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Open Calculator"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the handoff", func() bool { st, _ := h.r.Status("pixel"); return st.Waiting == WaitHandoff })
+	eventually(t, "the handoff", func() bool { st, _ := h.conv(t, "pixel"); return st.Waiting == WaitHandoff })
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	st := h.wait(t)
@@ -420,7 +420,7 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 		{"time after an answer", Config{Service: llm.Anthropic, MaxTime: 300 * time.Millisecond}, TimeLimit, []turn{twoCalls(100)}, func(h *harness) {
 			// The budget ends right after the answer, before its calls.
 			h.r.opt.Notify = func() {
-				if st, ok := h.r.Status("pixel"); ok && st.Running() && st.Tokens > 0 && st.Continues == 0 {
+				if st, ok := h.conv(t, "pixel"); ok && st.Running() && st.Tokens > 0 && st.Continues == 0 {
 					time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime)))
 				}
 			}
@@ -557,7 +557,7 @@ func TestLoopLimitEndsAsAgentsRead(t *testing.T) {
 				!strings.Contains(text, "ended with what it had done. "+tc.released) {
 				t.Fatalf("wait:\n%s", text)
 			}
-			st, _ := h.r.Status("pixel")
+			st, _ := h.conv(t, "pixel")
 			if st.End != tc.end || st.Summary != "" || !st.Continuable || st.Ended.IsZero() {
 				t.Fatalf("status: %+v", st)
 			}
@@ -633,7 +633,7 @@ func TestLoopContinueAndDismiss(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	h.r.Dismiss("pixel")
-	if _, ok := h.r.Status("pixel"); ok {
+	if _, ok := h.conv(t, "pixel"); ok {
 		t.Fatal("status after Dismiss")
 	}
 	if err := h.r.Continue("pixel", "Again"); !errors.Is(err, ErrCannotContinue) {
@@ -657,7 +657,7 @@ func TestLoopContinueAndDismiss(t *testing.T) {
 	}
 	<-asked
 	h.r.Dismiss("pixel")
-	if st, ok := h.r.Status("pixel"); !ok || !st.Running() {
+	if st, ok := h.conv(t, "pixel"); !ok || !st.Running() {
 		t.Fatalf("a running task after Dismiss: %+v", st)
 	}
 	h.g.Stop("pixel")
@@ -684,7 +684,7 @@ func TestLoopNotify(t *testing.T) {
 		// the reads.
 		mu.Lock()
 		defer mu.Unlock()
-		st, ok := h.r.Status("pixel")
+		st, ok := h.conv(t, "pixel")
 		if !ok {
 			log = append(log, seen{})
 			return

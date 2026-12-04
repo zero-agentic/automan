@@ -16,6 +16,13 @@ import (
 // are written against the Runner's public API so that a new Runner can
 // run the same tests with its names.
 
+// conv is the conversation the person sees on a phone: the one that runs,
+// else the newest.
+func (h *harness) conv(t *testing.T, device string) (Status, bool) {
+	t.Helper()
+	return h.r.Status(device)
+}
+
 // A turn of the fake model.
 type turn = func(last string, r *http.Request) any
 

@@ -101,7 +101,7 @@ func TestAgentHandsATask(t *testing.T) {
 		t.Fatalf("run:\n%s", text)
 	}
 	id := taskID(t, text)
-	if st, _ := h.r.Status("pixel"); st.By != "Claude Code" || st.ID != id {
+	if st, _ := h.conv(t, "pixel"); st.By != "Claude Code" || st.ID != id {
 		t.Fatalf("the Ask box's status: %+v", st)
 	}
 	// Claude Code is new: its task waits for the person, as its own
@@ -510,7 +510,7 @@ func TestAgentCannotContinueAStoppedTask(t *testing.T) {
 		t.Fatalf("continue a stopped task:\n%s", text)
 	}
 	// The person may.
-	if st, _ := h.r.Status("pixel"); !st.Continuable {
+	if st, _ := h.conv(t, "pixel"); !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 }

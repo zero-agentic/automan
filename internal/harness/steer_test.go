@@ -78,13 +78,13 @@ func TestSteer(t *testing.T) {
 			if err := h.r.Withdraw("pixel", second.ID); !errors.Is(err, ErrNoMessage) {
 				t.Errorf("withdrawn twice: %v", err)
 			}
-			if st, _ := h.r.Status("pixel"); len(st.Pending) != 1 || st.Pending[0].Text != "Use the blue one" {
+			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 1 || st.Pending[0].Text != "Use the blue one" {
 				t.Errorf("pending: %+v", st.Pending)
 			}
 			return message("tool_use", 100, use("t1", "phone_observe", nil))
 		},
 		func(string, *http.Request) any {
-			if st, _ := h.r.Status("pixel"); len(st.Pending) != 0 {
+			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 0 {
 				t.Errorf("still pending once read: %+v", st.Pending)
 			}
 			if err := h.r.Edit("pixel", first.ID, "Too late"); !errors.Is(err, ErrRead) {
@@ -127,6 +127,67 @@ func TestSteer(t *testing.T) {
 	}
 	if got := personSteps(h.task(t)); len(got) != 1 || got[0] != "You said: “Use the blue one”" {
 		t.Fatalf("steps: %q", got)
+	}
+}
+
+// The messages that wait keep their ids and their order through edits and
+// withdrawals, before the model exists and while it thinks, and the model
+// reads them in that order.
+func TestPendingKeepsIDsAndOrder(t *testing.T) {
+	h := newHarness(t)
+	var early Message
+	h.r.opt.Key = func(context.Context, string) (string, error) {
+		var err error
+		if early, err = h.r.Steer("pixel", "First"); err != nil {
+			t.Error(err)
+		}
+		return testKey, nil
+	}
+	ids := func() []string {
+		st, _ := h.conv(t, "pixel")
+		var out []string
+		for _, m := range st.Pending {
+			out = append(out, m.ID+":"+m.Text)
+		}
+		return out
+	}
+	h.api.turns = []turn{
+		then(func() {
+			a, _ := h.r.Steer("pixel", "Second")
+			b, _ := h.r.Steer("pixel", "Third")
+			c, _ := h.r.Steer("pixel", "Fourth")
+			if err := h.r.Edit("pixel", b.ID, "Third, edited"); err != nil {
+				t.Error(err)
+			}
+			if err := h.r.Withdraw("pixel", a.ID); err != nil {
+				t.Error(err)
+			}
+			want := []string{b.ID + ":Third, edited", c.ID + ":Fourth"}
+			if got := ids(); !slices.Equal(got, want) {
+				t.Errorf("pending %q, want %q", got, want)
+			}
+			seen := map[string]bool{early.ID: true}
+			for _, m := range []Message{a, b, c} {
+				if m.ID == "" || seen[m.ID] {
+					t.Errorf("id %q again", m.ID)
+				}
+				seen[m.ID] = true
+			}
+		}, calls(tool("t1", "phone_observe", nil))),
+		finishes("Done."),
+	}
+	if st := h.run(t, Config{Service: llm.Anthropic}, "Look around"); st.End != Done {
+		t.Fatalf("status: %+v", st)
+	}
+	reqs := h.api.requests()
+	first := reqs[0].raw
+	if !strings.Contains(first, "First") {
+		t.Fatalf("the early message is not in the first request: %s", first)
+	}
+	second := reqs[1].raw
+	i, j := strings.Index(second, "Third, edited"), strings.Index(second, "Fourth")
+	if i < 0 || j < i || strings.Contains(second, "Second") {
+		t.Fatalf("second request: %s", second)
 	}
 }
 
@@ -227,8 +288,12 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("history: %+v", tasks)
 	}
 	var tools []string
-	for _, s := range tasks[0].Steps {
+	for i, s := range tasks[0].Steps {
 		tools = append(tools, s.Tool)
+		// The second stretch numbers on: no step overwrites an earlier one.
+		if i > 0 && s.Index <= tasks[0].Steps[i-1].Index {
+			t.Errorf("step %d has index %d after %d", i, s.Index, tasks[0].Steps[i-1].Index)
+		}
 	}
 	want := "phone_connect phone_launch phone_release person_message phone_tap phone_release"
 	if got := strings.Join(tools, " "); got != want {
@@ -284,7 +349,7 @@ func TestContinueQuoting(t *testing.T) {
 	var mu sync.Mutex
 	var pending []Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
-		st, _ := h.r.Status("pixel")
+		st, _ := h.conv(t, "pixel")
 		mu.Lock()
 		pending = append(pending, st.Pending...)
 		mu.Unlock()

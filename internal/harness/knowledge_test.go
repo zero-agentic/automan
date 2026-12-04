@@ -251,7 +251,7 @@ func TestTaskNotes(t *testing.T) {
 	if err := h.r.Keep("pixel", 1); !errors.Is(err, ErrMemoryGone) {
 		t.Fatalf("Keep of a dropped note = %v", err)
 	}
-	st, _ = h.r.Status("pixel")
+	st, _ = h.conv(t, "pixel")
 	if k := st.Suggested[0].Kept; k == nil || !st.Suggested[1].Dropped {
 		t.Fatalf("suggested: %+v", st.Suggested)
 	}
@@ -489,7 +489,7 @@ func TestAgentTaskNotes(t *testing.T) {
 	}
 
 	// The person sees the suggestions in Automan; the agent never does.
-	st, _ := h.r.Status("pixel")
+	st, _ := h.conv(t, "pixel")
 	if len(st.Suggested) != 2 || st.Suggested[0].Text != "Likes short answers" || st.By == "" {
 		t.Fatalf("status: %+v", st)
 	}
