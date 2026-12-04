@@ -271,7 +271,7 @@ func TestConnectAgentsNoneFound(t *testing.T) {
 // found agents on this computer or not. Once one has connected, Ask Automan
 // comes first again.
 func TestConnectAgentsInView(t *testing.T) {
-	sizes := [][2]int{{1280, 820}, {960, 620}}
+	sizes := [][2]int{{1280, 820}, {1040, 620}}
 	for _, f := range []struct {
 		what  string
 		list  []agents.Status
@@ -468,7 +468,7 @@ func TestAgentSetupScreenshots(t *testing.T) {
 		ta.page, ta.set.sec = pageSettings, secAgents
 		loaded(ta)
 		save(ta, "agents-first-"+lang)
-		saveAt(ta, "agents-first-small-"+lang, 960, 620)
+		saveAt(ta, "agents-first-small-"+lang, 1040, 620)
 
 		list := someAgents()
 		list = append(list[:3:3], agents.Status{ID: "windsurf", Name: "Windsurf", Found: true,

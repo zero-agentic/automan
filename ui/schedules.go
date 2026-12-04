@@ -297,32 +297,25 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	return title, detail
 }
 
-// scheduledSection lists the schedules of the phone shown, or of every
-// phone, under Tasks.
-func (a *app) scheduledSection(c *mg.Context) {
-	if !a.schedOn() {
-		return
-	}
+// schedulesOf are a phone's schedules.
+func (a *app) schedulesOf(device string) []schedule.Schedule {
 	var list []schedule.Schedule
 	for _, s := range a.sched.list {
-		if a.sel == allPhones || a.device(a.sel) == nil || s.Device == a.sel {
+		if s.Device == device {
 			list = append(list, s)
 		}
 	}
-	if len(list) == 0 {
-		return
+	return list
+}
+
+// schedulesSheet lists a phone's schedules, over its thread.
+func (a *app) schedulesSheet(c *mg.Context, d gateway.DeviceView) {
+	for _, s := range a.schedulesOf(d.Info.ID) {
+		a.schedRow(c.Key("sched-"+s.ID), s)
 	}
-	mg.Column(c).Label(locales.SchedSection()).Children(func() {
-		sectionLabel(c, locales.SchedSection())
-		mg.Column(c).Gap(8).Children(func() {
-			for _, s := range list {
-				a.schedRow(c.Key("sched-"+s.ID), s)
-			}
-			if linkButton(c.Key("sched-new"), locales.SchedNew()).AlignSelf(mg.Start).Clicked() {
-				a.newSchedule(a.sel, "")
-			}
-		})
-	})
+	if linkButton(c.Key("sched-new"), locales.SchedNew()).AlignSelf(mg.Start).Margin(6, 4, 0, 4).Clicked() {
+		a.newSchedule(d.Info.ID, "")
+	}
 }
 
 // schedRow is a schedule in the list: its task, when it runs next and how

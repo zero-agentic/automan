@@ -783,22 +783,6 @@ func (msgs Messages) SchedRuns() string {
 	return Catalog.Format(msgs.locale, "schedRuns", nil)
 }
 
-// SchedSection says "Scheduled"
-// in the language the app shows.
-//
-// The right panel: the heading of the list of scheduled tasks (Ask Automan
-// tasks set to run at set times), under Tasks.
-func SchedSection() string { return In(i18n.Locale()).SchedSection() }
-
-// SchedSection says "Scheduled"
-// in the language of msgs.
-//
-// The right panel: the heading of the list of scheduled tasks (Ask Automan
-// tasks set to run at set times), under Tasks.
-func (msgs Messages) SchedSection() string {
-	return Catalog.Format(msgs.locale, "schedSection", nil)
-}
-
 // SchedSkipBusy says "{phone} was busy with another task."
 // in the language the app shows.
 //
@@ -31927,22 +31911,6 @@ func (msgs Messages) TailnetUnreachable(name string) string {
 	return Catalog.Format(msgs.locale, "tailnetUnreachable", map[string]any{"name": name})
 }
 
-// TasksDetails says "Details"
-// in the language the app shows.
-//
-// Developer mode: the title of the row at the bottom of a task card, whose
-// switch shows the tool calls behind the steps.
-func TasksDetails() string { return In(i18n.Locale()).TasksDetails() }
-
-// TasksDetails says "Details"
-// in the language of msgs.
-//
-// Developer mode: the title of the row at the bottom of a task card, whose
-// switch shows the tool calls behind the steps.
-func (msgs Messages) TasksDetails() string {
-	return Catalog.Format(msgs.locale, "tasksDetails", nil)
-}
-
 // TasksDeveloperModeOn says "Developer mode is on"
 // in the language the app shows.
 //
@@ -32225,22 +32193,6 @@ func TasksRowWaiting() string { return In(i18n.Locale()).TasksRowWaiting() }
 // the person.
 func (msgs Messages) TasksRowWaiting() string {
 	return Catalog.Format(msgs.locale, "tasksRowWaiting", nil)
-}
-
-// TasksSection says "Tasks"
-// in the language the app shows.
-//
-// The heading (and accessibility label) of the agents' tasks in the Phones
-// page's right-hand column.
-func TasksSection() string { return In(i18n.Locale()).TasksSection() }
-
-// TasksSection says "Tasks"
-// in the language of msgs.
-//
-// The heading (and accessibility label) of the agents' tasks in the Phones
-// page's right-hand column.
-func (msgs Messages) TasksSection() string {
-	return Catalog.Format(msgs.locale, "tasksSection", nil)
 }
 
 // TasksShowTechnicalDetails says "Show technical details"
@@ -41849,4 +41801,250 @@ func ThreadNoSteps() string { return In(i18n.Locale()).ThreadNoSteps() }
 // it took no step on the phone.
 func (msgs Messages) ThreadNoSteps() string {
 	return Catalog.Format(msgs.locale, "threadNoSteps", nil)
+}
+
+// ThreadLabel says "Conversation"
+// in the language the app shows.
+//
+// Right panel: the accessible name of a phone's thread, its conversation
+// with Automan or an agent's task.
+func ThreadLabel() string { return In(i18n.Locale()).ThreadLabel() }
+
+// ThreadLabel says "Conversation"
+// in the language of msgs.
+//
+// Right panel: the accessible name of a phone's thread, its conversation
+// with Automan or an agent's task.
+func (msgs Messages) ThreadLabel() string {
+	return Catalog.Format(msgs.locale, "threadLabel", nil)
+}
+
+// ThreadEmpty says "No tasks running. Tell Automan what to do, or ask your agent to use a phone."
+// in the language the app shows.
+//
+// Right panel: a phone's new conversation before it starts, while Automan
+// can take a task.
+func ThreadEmpty() string { return In(i18n.Locale()).ThreadEmpty() }
+
+// ThreadEmpty says "No tasks running. Tell Automan what to do, or ask your agent to use a phone."
+// in the language of msgs.
+//
+// Right panel: a phone's new conversation before it starts, while Automan
+// can take a task.
+func (msgs Messages) ThreadEmpty() string {
+	return Catalog.Format(msgs.locale, "threadEmpty", nil)
+}
+
+// ThreadSuggestScreen says "Explain what the phone shows"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestScreen() string { return In(i18n.Locale()).ThreadSuggestScreen() }
+
+// ThreadSuggestScreen says "Explain what the phone shows"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestScreen() string {
+	return Catalog.Format(msgs.locale, "threadSuggestScreen", nil)
+}
+
+// ThreadSuggestLanguage says "Add English to the phone's languages"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestLanguage() string { return In(i18n.Locale()).ThreadSuggestLanguage() }
+
+// ThreadSuggestLanguage says "Add English to the phone's languages"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestLanguage() string {
+	return Catalog.Format(msgs.locale, "threadSuggestLanguage", nil)
+}
+
+// ThreadSuggestRain says "Check whether it will rain tomorrow"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestRain() string { return In(i18n.Locale()).ThreadSuggestRain() }
+
+// ThreadSuggestRain says "Check whether it will rain tomorrow"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestRain() string {
+	return Catalog.Format(msgs.locale, "threadSuggestRain", nil)
+}
+
+// ThreadHandedToPhone says "{agent} handed to the phone"
+// in the language the app shows.
+//
+// Right panel: the mark on the task an agent on the computer gave the phone
+// (not Automan's own agent).
+func ThreadHandedToPhone(agent string) string { return In(i18n.Locale()).ThreadHandedToPhone(agent) }
+
+// ThreadHandedToPhone says "{agent} handed to the phone"
+// in the language of msgs.
+//
+// Right panel: the mark on the task an agent on the computer gave the phone
+// (not Automan's own agent).
+func (msgs Messages) ThreadHandedToPhone(agent string) string {
+	return Catalog.Format(msgs.locale, "threadHandedToPhone", map[string]any{"agent": agent})
+}
+
+// ThreadScheduled says "Scheduled"
+// in the language the app shows.
+//
+// Right panel: the mark on the first message of a conversation a schedule
+// started.
+func ThreadScheduled() string { return In(i18n.Locale()).ThreadScheduled() }
+
+// ThreadScheduled says "Scheduled"
+// in the language of msgs.
+//
+// Right panel: the mark on the first message of a conversation a schedule
+// started.
+func (msgs Messages) ThreadScheduled() string {
+	return Catalog.Format(msgs.locale, "threadScheduled", nil)
+}
+
+// ThreadCopy says "Copy"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the button that copies it.
+func ThreadCopy() string { return In(i18n.Locale()).ThreadCopy() }
+
+// ThreadCopy says "Copy"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the button that copies it.
+func (msgs Messages) ThreadCopy() string {
+	return Catalog.Format(msgs.locale, "threadCopy", nil)
+}
+
+// ThreadQuoteSelection says "Quote the selected text"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the button that quotes the selected
+// words in the next message.
+func ThreadQuoteSelection() string { return In(i18n.Locale()).ThreadQuoteSelection() }
+
+// ThreadQuoteSelection says "Quote the selected text"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the button that quotes the selected
+// words in the next message.
+func (msgs Messages) ThreadQuoteSelection() string {
+	return Catalog.Format(msgs.locale, "threadQuoteSelection", nil)
+}
+
+// ThreadSchedules says "Scheduled tasks"
+// in the language the app shows.
+//
+// Right panel: the head's button for the phone's scheduled tasks, and the
+// title of their list.
+func ThreadSchedules() string { return In(i18n.Locale()).ThreadSchedules() }
+
+// ThreadSchedules says "Scheduled tasks"
+// in the language of msgs.
+//
+// Right panel: the head's button for the phone's scheduled tasks, and the
+// title of their list.
+func (msgs Messages) ThreadSchedules() string {
+	return Catalog.Format(msgs.locale, "threadSchedules", nil)
+}
+
+// ThreadNew says "New conversation"
+// in the language the app shows.
+//
+// Right panel: the head's button that opens an empty thread for a new task.
+func ThreadNew() string { return In(i18n.Locale()).ThreadNew() }
+
+// ThreadNew says "New conversation"
+// in the language of msgs.
+//
+// Right panel: the head's button that opens an empty thread for a new task.
+func (msgs Messages) ThreadNew() string {
+	return Catalog.Format(msgs.locale, "threadNew", nil)
+}
+
+// ThreadOthers says "{count, plural, one {# other phone has a task} other {# other phones have tasks}}"
+// in the language the app shows.
+//
+// Right panel, under the head: the other phones that have a task running;
+// it opens on a row for each.
+func ThreadOthers(count int) string { return In(i18n.Locale()).ThreadOthers(count) }
+
+// ThreadOthers says "{count, plural, one {# other phone has a task} other {# other phones have tasks}}"
+// in the language of msgs.
+//
+// Right panel, under the head: the other phones that have a task running;
+// it opens on a row for each.
+func (msgs Messages) ThreadOthers(count int) string {
+	return Catalog.Format(msgs.locale, "threadOthers", map[string]any{"count": count})
+}
+
+// ThreadLatest says "Each phone's latest conversation"
+// in the language the app shows.
+//
+// Right panel on All phones: the heading of the rows, one for each phone.
+func ThreadLatest() string { return In(i18n.Locale()).ThreadLatest() }
+
+// ThreadLatest says "Each phone's latest conversation"
+// in the language of msgs.
+//
+// Right panel on All phones: the heading of the rows, one for each phone.
+func (msgs Messages) ThreadLatest() string {
+	return Catalog.Format(msgs.locale, "threadLatest", nil)
+}
+
+// DockWorking says "{agent} is working"
+// in the language the app shows.
+//
+// Right panel, the bar above the box while a task runs on the phone.
+func DockWorking(agent string) string { return In(i18n.Locale()).DockWorking(agent) }
+
+// DockWorking says "{agent} is working"
+// in the language of msgs.
+//
+// Right panel, the bar above the box while a task runs on the phone.
+func (msgs Messages) DockWorking(agent string) string {
+	return Catalog.Format(msgs.locale, "dockWorking", map[string]any{"agent": agent})
+}
+
+// DockWaiting says "{agent} is waiting for you"
+// in the language the app shows.
+//
+// Right panel, the bar above the box while the task on the phone waits for
+// the person.
+func DockWaiting(agent string) string { return In(i18n.Locale()).DockWaiting(agent) }
+
+// DockWaiting says "{agent} is waiting for you"
+// in the language of msgs.
+//
+// Right panel, the bar above the box while the task on the phone waits for
+// the person.
+func (msgs Messages) DockWaiting(agent string) string {
+	return Catalog.Format(msgs.locale, "dockWaiting", map[string]any{"agent": agent})
+}
+
+// DockStop says "Stop {agent}'s task"
+// in the language the app shows.
+//
+// Right panel, the bar's Stop button: its tooltip.
+func DockStop(agent string) string { return In(i18n.Locale()).DockStop(agent) }
+
+// DockStop says "Stop {agent}'s task"
+// in the language of msgs.
+//
+// Right panel, the bar's Stop button: its tooltip.
+func (msgs Messages) DockStop(agent string) string {
+	return Catalog.Format(msgs.locale, "dockStop", map[string]any{"agent": agent})
 }

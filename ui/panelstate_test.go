@@ -1,0 +1,35 @@
+package ui
+
+import (
+	"testing"
+	"time"
+)
+
+func TestChooseThread(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	for _, tc := range []struct {
+		name string
+		in   threadChoice
+		want threadRef
+	}{
+		{"nothing", threadChoice{}, threadRef{}},
+		{"latest conversation", threadChoice{Latest: "c1", LatestAt: at(0)}, threadRef{Conv: "c1"}},
+		{"newer outside task", threadChoice{Latest: "c1", LatestAt: at(0), Recent: "t1", RecentAt: at(5)}, threadRef{Task: "t1"}},
+		{"older outside task", threadChoice{Latest: "c1", LatestAt: at(5), Recent: "t1", RecentAt: at(0)}, threadRef{Conv: "c1"}},
+		{"latest not held yet", threadChoice{Latest: "c1", Recent: "t1", RecentAt: at(5)}, threadRef{Conv: "c1"}},
+		{"active", threadChoice{Latest: "c1", LatestAt: at(0), Active: "c2", ActiveStarted: at(3)}, threadRef{Conv: "c2"}},
+		{"running outside task", threadChoice{Latest: "c1", Running: "t1", RunningAt: at(3)}, threadRef{Task: "t1"}},
+		{"pick stays over an older run", threadChoice{Pick: threadRef{Conv: "c0"}, PickAt: at(5), Active: "c2", ActiveStarted: at(3)}, threadRef{Conv: "c0"}},
+		{"a run after the pick wins", threadChoice{Pick: threadRef{Conv: "c0"}, PickAt: at(5), Active: "c2", ActiveStarted: at(6)}, threadRef{Conv: "c2"}},
+		{"an outside run after the pick wins", threadChoice{Pick: threadRef{Conv: "c0"}, PickAt: at(5), Running: "t1", RunningAt: at(6)}, threadRef{Task: "t1"}},
+		{"the pick runs", threadChoice{Pick: threadRef{Conv: "c2"}, PickAt: at(5), Active: "c2", ActiveStarted: at(3)}, threadRef{Conv: "c2"}},
+		{"new conversation", threadChoice{Fresh: true, FreshAt: at(5), Latest: "c1", LatestAt: at(0)}, threadRef{}},
+		{"new conversation over an older run", threadChoice{Fresh: true, FreshAt: at(5), Running: "t1", RunningAt: at(3)}, threadRef{}},
+		{"a run after the new conversation", threadChoice{Fresh: true, FreshAt: at(5), Active: "c2", ActiveStarted: at(6)}, threadRef{Conv: "c2"}},
+	} {
+		if got := chooseThread(tc.in); got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}

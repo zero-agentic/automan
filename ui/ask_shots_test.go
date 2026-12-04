@@ -93,7 +93,7 @@ func TestAskScreenshots(t *testing.T) {
 			fp.mu.Unlock()
 			ta.addQuote(s, words[1])
 			ta.addQuote(s, words[2])
-			for _, w := range []int{1280, 960} {
+			for _, w := range []int{1280, 1040} {
 				tt.SetSize(w, 820)
 				tt.Frame()
 				tt.Frame()

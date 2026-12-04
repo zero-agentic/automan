@@ -153,6 +153,7 @@ const (
 	btnDefault btnKind = iota
 	btnPrimary
 	btnRed
+	btnQuiet // no fill and no border until hovered
 )
 
 type btnOpt struct {
@@ -244,6 +245,14 @@ func button(c *mg.Context, text string, o btnOpt) mg.Element {
 			bg = bg.Mix(mg.RGB(255, 255, 255), 0.08)
 		}
 		border = bg
+	case btnQuiet:
+		bg, border, fg = mg.Transparent, mg.Transparent, p.ink2
+		switch {
+		case pressed:
+			bg = p.sel
+		case hovered:
+			bg = p.bg3
+		}
 	case btnRed:
 		fg, border = p.red, p.redLine
 		switch {
@@ -267,7 +276,7 @@ func button(c *mg.Context, text string, o btnOpt) mg.Element {
 		}
 	}
 	fillFade(b.Background(bg).Border(buttonBorder, border).TextColor(fg))
-	if !o.dark && !p.dark {
+	if !o.dark && !p.dark && o.kind != btnQuiet {
 		// A push button stands a hair off the page, as the system's do.
 		b.Shadow(0, 1, 1, 0, mg.RGBA(18, 18, 28, 0.04))
 	}

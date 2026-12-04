@@ -426,7 +426,6 @@ type app struct {
 
 	noting   map[string]bool   // needs whose Deny with a note is open
 	notes    map[string]string // the notes
-	details  map[string]bool   // tasks whose technical details show
 	answered []answer          // recent answers the approval panel shows
 	panelIdx int               // the approval the floating panel shows
 	notified map[string]bool   // needs a notification went out for
@@ -512,6 +511,7 @@ type app struct {
 	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState          // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
 	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
+	right     panelState        // the right panel: each phone's thread (panelstate.go)
 	prov      provState         // Settings › Providers (providers.go)
 	sched     schedState        // Ask Automan's scheduled tasks (schedules.go)
 	mem       memState          // Ask Automan's notes, after a task and in its settings (memory.go)
@@ -577,7 +577,7 @@ func newApp(api gateway.API, opt Options) *app {
 		api: api, opt: opt, ctx: ctx, end: end,
 		sel:     "",
 		mirrors: map[string]*mirror{}, shots: map[string]*mg.Bitmap{},
-		noting: map[string]bool{}, notes: map[string]string{}, details: map[string]bool{},
+		noting: map[string]bool{}, notes: map[string]string{},
 		notified: map[string]bool{}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
 		callQueue:  map[string]chan func(){},
 		mediaCache: map[string]*mediaEntry{}, previews: map[string]bool{},
@@ -632,7 +632,7 @@ func (a *app) ready() {
 	a.startSchedules()
 
 	a.main = mygo.NewWindow(mygo.WindowOptions{
-		Title: "Automan", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
+		Title: "Automan", Width: 1280, Height: 820, MinWidth: 1040, MinHeight: 620,
 		StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, Hidden: a.opt.Hidden,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 19},
 		BackgroundColor:      "light-dark(#f7f7f8, #212125)",

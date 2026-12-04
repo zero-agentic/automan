@@ -276,7 +276,7 @@ func TestDefinitionsPaneFits(t *testing.T) {
 			inLanguage(t, lang, tt)
 			writeDef(t, fp, "careful", "Careful")
 			rereadDefs(ta, tt)
-			for _, w := range []int{960, 1280} {
+			for _, w := range []int{1040, 1280} {
 				tt.SetSize(w, 820)
 				tt.Frame()
 				tt.Frame()

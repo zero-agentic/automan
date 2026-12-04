@@ -1308,7 +1308,7 @@ func TestAskAutomanLimitFits(t *testing.T) {
 			useModel(ta, llm.Anthropic, "a-model-automan-has-no-prices-for")
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
-			for _, w := range []int{960, 1280, 1920} {
+			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
 				frameUntil(t, ta, tt, locales.SchedButton())
 				r, ok := tt.Find(limit)

@@ -119,7 +119,7 @@ func paid(tasks []gateway.TaskView) bool {
 }
 
 // TestGatewayAlwaysAllowedStep: a lunch paid on an earlier Always allow
-// says so under the payment's step, on the task card and in Activity, in
+// says so under the payment's step, in the task's run and in Activity, in
 // English and in Chinese.
 func TestGatewayAlwaysAllowedStep(t *testing.T) {
 	ga := newGatewayApp(t, true)
@@ -154,8 +154,9 @@ func TestGatewayAlwaysAllowedStep(t *testing.T) {
 		task := ga.taskOf(pixel)
 		return task != nil && !running(task.State)
 	})
+	openRuns(ga.app, pixel)
 	tt.Frame()
-	check("the task card", en, "")
+	check("the task's run", en, "")
 	ga.page = pageActivity
 	ga.waitFor(t, "Activity", func() bool { tt.Frame(); return ga.act.loaded && len(ga.act.tasks) > 0 })
 	ga.act.sel = ga.act.tasks[0].ID
@@ -167,7 +168,7 @@ func TestGatewayAlwaysAllowedStep(t *testing.T) {
 	check("Activity in Chinese", cn, "Always allowed")
 	ga.page = pagePhones
 	tt.Frame()
-	check("the task card in Chinese", cn, "Always allowed")
+	check("the task's run in Chinese", cn, "Always allowed")
 }
 
 // TestGatewayAlwaysAllowNotOffered: while every action asks, More options

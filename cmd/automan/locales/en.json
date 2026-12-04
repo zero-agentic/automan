@@ -238,10 +238,6 @@
   "@schedRuns": {
     "description": "Scheduled task dialog: the heading of the task's last ten runs."
   },
-  "schedSection": "Scheduled",
-  "@schedSection": {
-    "description": "The right panel: the heading of the list of scheduled tasks (Ask Automan tasks set to run at set times), under Tasks."
-  },
   "schedSkipBusy": "{phone} was busy with another task.",
   "@schedSkipBusy": {
     "description": "A scheduled task's skipped run: another task had the phone for 15 minutes after its time.",
@@ -11602,10 +11598,6 @@
       }
     }
   },
-  "tasksDetails": "Details",
-  "@tasksDetails": {
-    "description": "Developer mode: the title of the row at the bottom of a task card, whose switch shows the tool calls behind the steps."
-  },
   "tasksDeveloperModeOn": "Developer mode is on",
   "@tasksDeveloperModeOn": {
     "description": "Developer mode: under Details at the bottom of a task card, why the row is there."
@@ -11701,10 +11693,6 @@
   "tasksRowWaiting": "waiting",
   "@tasksRowWaiting": {
     "description": "The short state at the end of a one-line task row: the agent waits for the person."
-  },
-  "tasksSection": "Tasks",
-  "@tasksSection": {
-    "description": "The heading (and accessibility label) of the agents' tasks in the Phones page's right-hand column."
   },
   "tasksShowTechnicalDetails": "Show technical details",
   "@tasksShowTechnicalDetails": {
@@ -15357,5 +15345,99 @@
   "threadNoSteps": "No steps",
   "@threadNoSteps": {
     "description": "Under a run of the model in the right panel's conversation, opened, when it took no step on the phone."
+  },
+  "threadLabel": "Conversation",
+  "@threadLabel": {
+    "description": "Right panel: the accessible name of a phone's thread, its conversation with Automan or an agent's task."
+  },
+  "threadEmpty": "No tasks running. Tell Automan what to do, or ask your agent to use a phone.",
+  "@threadEmpty": {
+    "description": "Right panel: a phone's new conversation before it starts, while Automan can take a task."
+  },
+  "threadSuggestScreen": "Explain what the phone shows",
+  "@threadSuggestScreen": {
+    "description": "Right panel, a new conversation: a task to start from, which fills the box."
+  },
+  "threadSuggestLanguage": "Add English to the phone's languages",
+  "@threadSuggestLanguage": {
+    "description": "Right panel, a new conversation: a task to start from, which fills the box."
+  },
+  "threadSuggestRain": "Check whether it will rain tomorrow",
+  "@threadSuggestRain": {
+    "description": "Right panel, a new conversation: a task to start from, which fills the box."
+  },
+  "threadHandedToPhone": "{agent} handed to the phone",
+  "@threadHandedToPhone": {
+    "description": "Right panel: the mark on the task an agent on the computer gave the phone (not Automan's own agent).",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "threadScheduled": "Scheduled",
+  "@threadScheduled": {
+    "description": "Right panel: the mark on the first message of a conversation a schedule started."
+  },
+  "threadCopy": "Copy",
+  "@threadCopy": {
+    "description": "Right panel, under Automan's reply: the button that copies it."
+  },
+  "threadQuoteSelection": "Quote the selected text",
+  "@threadQuoteSelection": {
+    "description": "Right panel, under Automan's reply: the button that quotes the selected words in the next message."
+  },
+  "threadSchedules": "Scheduled tasks",
+  "@threadSchedules": {
+    "description": "Right panel: the head's button for the phone's scheduled tasks, and the title of their list."
+  },
+  "threadNew": "New conversation",
+  "@threadNew": {
+    "description": "Right panel: the head's button that opens an empty thread for a new task."
+  },
+  "threadOthers": "{count, plural, one {# other phone has a task} other {# other phones have tasks}}",
+  "@threadOthers": {
+    "description": "Right panel, under the head: the other phones that have a task running; it opens on a row for each.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "threadLatest": "Each phone's latest conversation",
+  "@threadLatest": {
+    "description": "Right panel on All phones: the heading of the rows, one for each phone."
+  },
+  "dockWorking": "{agent} is working",
+  "@dockWorking": {
+    "description": "Right panel, the bar above the box while a task runs on the phone.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Automan"
+      }
+    }
+  },
+  "dockWaiting": "{agent} is waiting for you",
+  "@dockWaiting": {
+    "description": "Right panel, the bar above the box while the task on the phone waits for the person.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Automan"
+      }
+    }
+  },
+  "dockStop": "Stop {agent}'s task",
+  "@dockStop": {
+    "description": "Right panel, the bar's Stop button: its tooltip.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
   }
 }

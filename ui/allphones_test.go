@@ -46,7 +46,7 @@ func TestAllPhonesGrid(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	for _, w := range []int{960, 1280, 1500, 1920} {
+	for _, w := range []int{1040, 1280, 1500, 1920} {
 		tt := mg.NewTester(ta.view, w, 4000)
 		tt.Frame()
 		rs := tileRects(t, tt)
@@ -56,7 +56,7 @@ func TestAllPhonesGrid(t *testing.T) {
 				cols++
 			}
 		}
-		want := map[int]int{960: 1, 1280: 3, 1500: 4, 1920: 6}[w]
+		want := map[int]int{1040: 1, 1280: 2, 1500: 4, 1920: 5}[w]
 		if cols != want {
 			t.Errorf("width %d: %d columns, want %d", w, cols, want)
 		}
@@ -170,7 +170,7 @@ func TestSidebarScrolls(t *testing.T) {
 	if len(ta.devices) != 12 {
 		t.Fatalf("%d phones", len(ta.devices))
 	}
-	tt := mg.NewTester(ta.view, 960, 620)
+	tt := mg.NewTester(ta.view, 1040, 620)
 	tt.Frame()
 	for _, s := range []string{locales.SidebarAddPhone(), locales.SidebarActivity(), locales.SidebarSettings(), locales.SidebarStopAll()} {
 		if r, ok := tt.Find(s); !ok || r.H == 0 || r.Y+r.H > 620 {
@@ -289,7 +289,7 @@ func TestSidebarFollowsSelection(t *testing.T) {
 	}
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 960, 620)
+	tt := mg.NewTester(ta.view, 1040, 620)
 	tt.Frame()
 	d := ta.devices[len(ta.devices)-1]
 	row := locales.SidebarPhoneRow(d.Info.Name, statusLine(d))
@@ -375,7 +375,7 @@ func TestAllPhonesScreenshots(t *testing.T) {
 	}
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 960, 620)
+	tt := mg.NewTester(ta.view, 1040, 620)
 	inLanguage(t, "en", tt)
 	tt.SetScale(2)
 	tt.Frame()

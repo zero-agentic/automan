@@ -685,7 +685,7 @@ func TestUnlockWindowFits(t *testing.T) {
 			clockAt(t, wallTime(2026, 11, 26, 14, 31))
 			words := locales.UnlockWindowBanner(leftWords(24*60 - 1))
 			whole := textWidth(t, lang, words)
-			for _, w := range []int{960, 1280} {
+			for _, w := range []int{1040, 1280} {
 				tt.SetSize(w, 820)
 				tt.Frame()
 				r, ok := tt.Find(words)

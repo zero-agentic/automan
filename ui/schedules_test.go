@@ -119,7 +119,11 @@ func TestScheduleDialog(t *testing.T) {
 	if ta.draftOf(newDraft(id)).text != "" {
 		t.Error("the Ask box kept the scheduled task")
 	}
-	frameUntil(t, ta, tt, locales.SchedSection())
+	frameUntil(t, ta, tt, locales.ThreadSchedules())
+	if err := tt.Click(locales.ThreadSchedules()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if _, ok := tt.Access(locales.SchedOpen("Check the weather")); !ok {
 		t.Fatalf("no row: %q", tt.Texts())
 	}

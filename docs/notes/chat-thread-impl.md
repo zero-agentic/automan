@@ -299,3 +299,14 @@ What the build did differently from this plan, and why.
 
 - The phone cores' view (Active, else `Latest` behind the core's own `dismissed`) came in A4; this commit keys the core's cached gateway task (`Core.last`) to the shown conversation's task, so that Start and Dismiss no longer clear it by hand. No test: no path reaches another conversation's cached task today.
 - `ios/onphone` needed no change: it sends `dismiss` to the standalone core as before.
+
+### Stream B
+
+- `buildThread` runs each frame, without the cache by version: a step's status changes in place (an approval answered) without a new step, so a cache keyed on the version and the step count would show it stale, and building is cheap next to drawing.
+- The window does not wire `Pilot.Notify`; the thread polls each second while a run is live or a conversation is being opened, as the Ask box did.
+- `Status` has no flag for a question about the screen: the panel keeps the conversations it started with Extra.Screen (`panelState.screen`), so the chip shows in this session only.
+- A phone's thread (`chooseThread`, tested): a run that started after the person's last choice, else what they opened (History, Activity, New conversation), else what runs there, else the newer of its latest conversation and its latest outside task the gateway still lists.
+- The panel is 400 wide and the window's whole height, beside the phone's own header; the window's least width goes from 960 to 1040 so the phone keeps the room it had. The phone's header stays on one line, cut short.
+- `dock.go` comes with B4, with the bar of the task on the phone (Take over, Hand back, Stop): the task card that held them goes in B4. B6 brings the needs stack.
+- The schedules sheet comes with B4: the Scheduled section under Tasks goes with the task list.
+- Receipts are the person's answers this session (the floating panel's `remember`), the newest 200; Activity keeps the rest.

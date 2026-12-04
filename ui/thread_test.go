@@ -134,3 +134,14 @@ func TestThreadIDsStayAsItGoesOn(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// openRuns opens the runs of the thread a phone shows, as a click on each
+// would.
+func openRuns(a *app, device string) {
+	th := a.threadOf(device)
+	for _, it := range buildThread(threadInput{Conv: th.conv, Task: th.task, Now: time.Now()}) {
+		if it.Kind == itemRun {
+			a.right.phone(device).open[th.ref.key()+"/"+it.ID] = true
+		}
+	}
+}

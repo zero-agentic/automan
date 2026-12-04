@@ -87,7 +87,7 @@ func (a *app) view(c *mg.Context) {
 // room between them is the phone's, or All phones'.
 const (
 	sidebarWidth    = 220
-	rightPanelWidth = 320
+	rightPanelWidth = 400
 )
 
 // sidebar is the prototype's nav: the logo, the phones, Add phone, and
@@ -322,11 +322,17 @@ func statusDot(c *mg.Context, d gateway.DeviceView) mg.Element {
 // pageHeader is the header of a page, as high as the sidebar's brand
 // row beside it, which drags the window.
 func pageHeader(c *mg.Context, fn func()) {
-	p := pal(c)
 	pad := float32(sp6)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		pad = bar.Right + sp3
 	}
+	pageHeaderPad(c, pad, fn)
+}
+
+// pageHeaderPad is a page's header with pad on its right: beside the
+// right panel, whose own head leaves the title bar's buttons room.
+func pageHeaderPad(c *mg.Context, pad float32, fn func()) {
+	p := pal(c)
 	mg.Row(c).MinHeight(headerHeight).Shrink(0).Padding(sp2, pad, sp2, sp6).Gap(10).AlignItems(mg.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.line).DragWindow().Children(fn)
 }

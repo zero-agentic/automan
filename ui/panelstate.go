@@ -1,0 +1,295 @@
+package ui
+
+import (
+	"context"
+	"time"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
+)
+
+// panelState is the right panel's, for each phone: which thread it shows,
+// what the person opened and folded there, and what it read for it.
+type panelState struct {
+	phones map[string]*phonePanel
+	// screen are the conversations the person started about the screen.
+	screen map[string]bool
+	// receipts are the person's answers to needs, which the threads of
+	// their tasks keep while Automan runs.
+	receipts []receipt
+	// opening are the conversations asked of the runner (Pilot.Open) that it
+	// does not hold yet.
+	opening map[string]bool
+	// tasks are the gateway's tasks read for threads (taskReader), by id.
+	tasks map[string]*taskRead
+}
+
+// phonePanel is the right panel of one phone.
+type phonePanel struct {
+	// pick is the thread the person opened (from History or Activity, or
+	// by starting a conversation) at pickAt; fresh is New conversation,
+	// an empty thread, at freshAt.
+	pick    threadRef
+	pickAt  time.Time
+	fresh   bool
+	freshAt time.Time
+
+	sheet      string // sheetHistory, sheetSchedules or ""
+	othersOpen bool   // the strip of the other phones' tasks is open
+	needsMin   bool   // the needs are folded into rows
+	frontNeed  string // the need whose card shows
+
+	// open, all and tech are the runs opened, showing all their steps,
+	// and showing their tool calls, by thread and item.
+	open, all, tech map[string]bool
+
+	scroll mg.ScrollState
+	// shown is the thread last drawn and count its items, to follow its
+	// end as it grows.
+	shown string
+	count int
+}
+
+// maxReceipts are the answers the threads keep, the newest.
+const maxReceipts = 200
+
+// The sheets over a phone's thread.
+const (
+	sheetHistory   = "history"
+	sheetSchedules = "schedules"
+)
+
+// threadRef names a thread: a conversation of Automan's own agent, or a
+// task of the gateway's that has none (an outside agent's). Both empty is
+// the phone's new conversation.
+type threadRef struct {
+	Conv, Task string
+}
+
+func (r threadRef) empty() bool { return r.Conv == "" && r.Task == "" }
+
+// key tells threads apart, for what the panel keeps of each.
+func (r threadRef) key() string {
+	if r.Conv != "" {
+		return "c:" + r.Conv
+	}
+	return "t:" + r.Task
+}
+
+// phone is the panel of a phone, made when there is none.
+func (s *panelState) phone(id string) *phonePanel {
+	if s.phones == nil {
+		s.phones = map[string]*phonePanel{}
+	}
+	pp := s.phones[id]
+	if pp == nil {
+		pp = &phonePanel{open: map[string]bool{}, all: map[string]bool{}, tech: map[string]bool{}}
+		s.phones[id] = pp
+	}
+	return pp
+}
+
+// threadChoice is what decides a phone's thread.
+type threadChoice struct {
+	Pick    threadRef
+	PickAt  time.Time
+	Fresh   bool
+	FreshAt time.Time
+	// Active is the conversation that runs on the phone, and Running a
+	// task of the gateway's that runs there without one.
+	Active        string
+	ActiveStarted time.Time
+	Running       string
+	RunningAt     time.Time
+	// Latest is the phone's newest conversation, started at LatestAt
+	// (zero when the runner does not hold it), and Recent its newest task
+	// without one that ended a short while ago.
+	Latest   string
+	LatestAt time.Time
+	Recent   string
+	RecentAt time.Time
+}
+
+// chooseThread is the thread a phone shows: a run that started after the
+// person's last choice, else what they opened, else what runs there, else
+// its newest conversation or task.
+func chooseThread(in threadChoice) threadRef {
+	since := in.PickAt
+	if in.Fresh && in.FreshAt.After(since) {
+		since = in.FreshAt
+	}
+	chose := !in.Pick.empty() || in.Fresh
+	active := threadRef{Conv: in.Active}
+	run := threadRef{Task: in.Running}
+	switch {
+	case in.Active != "" && (!chose || in.ActiveStarted.After(since) || in.Pick == active):
+		return active
+	case in.Running != "" && (!chose || in.RunningAt.After(since)):
+		return run
+	case !in.Pick.empty():
+		return in.Pick
+	case in.Fresh:
+		return threadRef{}
+	case in.Recent != "" && (in.Latest == "" || in.RecentAt.After(in.LatestAt) && !in.LatestAt.IsZero()):
+		return threadRef{Task: in.Recent}
+	case in.Latest != "":
+		return threadRef{Conv: in.Latest}
+	}
+	return threadRef{}
+}
+
+// pickThread opens a thread on a phone, as the person chose it.
+func (a *app) pickThread(device string, r threadRef) {
+	pp := a.right.phone(device)
+	pp.pick, pp.pickAt, pp.fresh, pp.sheet = r, time.Now(), false, ""
+}
+
+// newThread opens the phone's new conversation.
+func (a *app) newThread(device string) {
+	pp := a.right.phone(device)
+	pp.pick, pp.fresh, pp.freshAt, pp.sheet = threadRef{}, true, time.Now(), ""
+}
+
+// thread is a phone's thread as the panel draws it.
+type thread struct {
+	ref  threadRef
+	conv *harness.Status
+	task *gateway.TaskView
+	// loading says the conversation or its task is being read.
+	loading bool
+}
+
+// threadOf is the thread a phone shows.
+func (a *app) threadOf(device string) thread {
+	pp := a.right.phone(device)
+	in := threadChoice{Pick: pp.pick, PickAt: pp.pickAt, Fresh: pp.fresh, FreshAt: pp.freshAt}
+	pilot := a.opt.Pilot != nil && a.settings.AskAutoman
+	if pilot {
+		if s, ok := a.opt.Pilot.Active(device); ok {
+			in.Active, in.ActiveStarted = s.ID, s.Started
+		}
+		if id, ok := a.opt.Pilot.Latest(device); ok {
+			in.Latest = id
+			if s, ok := a.opt.Pilot.Conversation(id); ok {
+				in.LatestAt = s.Started
+			}
+		}
+	}
+	for _, t := range a.tasks {
+		if t.DeviceID != device || pilot && a.convOf(t.ID) != "" {
+			continue
+		}
+		switch {
+		case running(t.State):
+			in.Running, in.RunningAt = t.ID, t.Started
+		case in.Recent == "" || t.Started.After(in.RecentAt):
+			in.Recent, in.RecentAt = t.ID, t.Started
+		}
+	}
+	ref := chooseThread(in)
+	if !pilot && ref.Conv != "" {
+		ref = threadRef{}
+	}
+	th := thread{ref: ref}
+	switch {
+	case ref.Conv != "":
+		s, ok := a.conversation(ref.Conv)
+		if !ok {
+			th.loading = true
+			return th
+		}
+		th.conv = &s
+		if s.TaskID != "" {
+			th.task = a.taskView(s.TaskID, s.Version)
+		}
+	case ref.Task != "":
+		th.task = a.taskView(ref.Task, 0)
+		th.loading = th.task == nil
+	}
+	return th
+}
+
+// convOf is the conversation that ran as a task of the gateway's, "" for
+// an outside agent's task.
+func (a *app) convOf(taskID string) string {
+	if a.opt.Pilot == nil {
+		return ""
+	}
+	id, _ := a.opt.Pilot.ConversationOf(taskID)
+	return id
+}
+
+// conversation is a conversation the runner holds; one it does not it
+// opens, once, and the panel shows it once it holds it.
+func (a *app) conversation(id string) (harness.Status, bool) {
+	st := &a.right
+	if s, ok := a.opt.Pilot.Conversation(id); ok {
+		delete(st.opening, id)
+		return s, true
+	}
+	if !st.opening[id] {
+		if st.opening == nil {
+			st.opening = map[string]bool{}
+		}
+		st.opening[id] = true
+		a.opt.Pilot.Open(id)
+	}
+	return harness.Status{}, false
+}
+
+// taskReader reads one task of the gateway's with all its steps
+// (gateway.Gateway.Task).
+type taskReader interface {
+	Task(ctx context.Context, id string) (gateway.TaskView, bool, error)
+}
+
+// taskRead is a task read for a thread: as read, and for which version of
+// its conversation.
+type taskRead struct {
+	view    gateway.TaskView
+	ok      bool
+	version int
+	busy    bool
+}
+
+// taskView is a task of the gateway's for a thread: the one the gateway
+// shows now, else one read off the main thread, again when its
+// conversation changed (version). nil until it is read.
+func (a *app) taskView(id string, version int) *gateway.TaskView {
+	for i := range a.tasks {
+		if a.tasks[i].ID == id {
+			return &a.tasks[i]
+		}
+	}
+	tr, ok := a.api.(taskReader)
+	if !ok {
+		return nil
+	}
+	st := &a.right
+	if st.tasks == nil {
+		st.tasks = map[string]*taskRead{}
+	}
+	r := st.tasks[id]
+	if r == nil {
+		r = &taskRead{version: -1}
+		st.tasks[id] = r
+	}
+	if !r.busy && r.version != version {
+		r.busy = true
+		go func() {
+			v, found, err := tr.Task(a.ctx, id)
+			a.post(func() {
+				r.busy, r.version = false, version
+				if err == nil {
+					r.view, r.ok = v, found
+				}
+			})
+		}()
+	}
+	if !r.ok {
+		return nil
+	}
+	return &r.view
+}

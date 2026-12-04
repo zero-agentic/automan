@@ -104,6 +104,12 @@ func (a *app) remember(n gateway.NeedView, d gateway.Decision, note string) {
 		return
 	}
 	a.answered = append(a.answered, answer{need: n, d: d, note: note, until: time.Now().Add(2500 * time.Millisecond)})
+	if n.TaskID != "" {
+		a.right.receipts = append(a.right.receipts, receipt{Need: n, D: d, Note: note, At: time.Now()})
+		if len(a.right.receipts) > maxReceipts {
+			a.right.receipts = a.right.receipts[len(a.right.receipts)-maxReceipts:]
+		}
+	}
 	delete(a.noting, n.ID)
 }
 
@@ -376,55 +382,12 @@ func (a *app) panelAnswered(c *mg.Context, x answer) {
 			// What was answered, in the room the panel had for it.
 			a.approvalFigure(c, x.need, nil).Margin(12, 0, 0, 0).Grow(1).MinHeight(60)
 		}
+		title, detail, ok := answerWords(x.need, x.d, x.note)
+		ic, col := icCheck, p.green
+		if !ok {
+			ic, col = icX, p.ink2
+		}
 		mg.Column(c).Margin(14, 0, 0, 0).Gap(4).Children(func() {
-			title, detail := "", ""
-			ic, col := icCheck, p.green
-			kind, app := x.need.Rule, x.need.App
-			agent := agentOf(x.need)
-			withNote := func(s string) string {
-				if x.note != "" {
-					return locales.PanelWithNote(s, x.note)
-				}
-				return s
-			}
-			switch {
-			case x.need.Kind == gateway.NeedHandoff && x.d == gateway.AllowOnce:
-				title, detail = locales.PanelHandedBack(), withNote(locales.PanelHandedBackDetail(agent))
-			case x.need.Kind == gateway.NeedHandoff:
-				ic, col = icX, p.ink2
-				title, detail = locales.PanelDeclined(), withNote(locales.PanelToldNo(agent))
-			case newAgentNeed(x.need) && x.d == gateway.Deny:
-				ic, col = icX, p.ink2
-				title, detail = locales.PanelDenied(), locales.PanelAgentDenied(agent)
-			case newAgentNeed(x.need):
-				title, detail = locales.PanelAllowed(), locales.PanelAgentAllowed(agent)
-			case x.need.Unblock && x.d != gateway.Deny:
-				title, detail = locales.PanelAllowedTask(), locales.PanelUnblockedDetail(agent, nonEmpty(app, locales.PanelThisApp()))
-			}
-			switch {
-			case title != "":
-			default:
-				switch x.d {
-				case gateway.AllowOnce:
-					title, detail = locales.PanelAllowedOnce(), locales.PanelAllowedOnceDetail()
-				case gateway.AllowTask:
-					title = locales.PanelAllowedTask()
-					detail = locales.PanelAllowedTaskDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp()))
-				case gateway.AllowAlways:
-					title = locales.PanelAlwaysAllowed()
-					detail = alwaysAllowedDetail(x.need)
-					if detail == "" {
-						detail = locales.PanelAlwaysAllowedDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp()))
-					}
-				default:
-					ic, col = icX, p.ink2
-					title = locales.PanelDenied()
-					detail = locales.PanelDeniedDetail(agentOf(x.need))
-					if x.note != "" {
-						detail = locales.PanelDeniedDetailNote(agentOf(x.need), x.note)
-					}
-				}
-			}
 			mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
 				mg.Icon(c, ic).FontSize(iconLarge).TextColor(col)
 				mg.Text(c, title).FontWeight(fwSemibold)
@@ -432,6 +395,48 @@ func (a *app) panelAnswered(c *mg.Context, x answer) {
 			mg.Text(c, detail).FontSize(fsSmall).TextColor(p.ink2)
 		})
 	})
+}
+
+// answerWords say how the person answered a need: a title, what it means,
+// and whether it was a yes.
+func answerWords(n gateway.NeedView, d gateway.Decision, note string) (title, detail string, yes bool) {
+	kind, app := n.Rule, n.App
+	agent := agentOf(n)
+	withNote := func(s string) string {
+		if note != "" {
+			return locales.PanelWithNote(s, note)
+		}
+		return s
+	}
+	switch {
+	case n.Kind == gateway.NeedHandoff && d == gateway.AllowOnce:
+		return locales.PanelHandedBack(), withNote(locales.PanelHandedBackDetail(agent)), true
+	case n.Kind == gateway.NeedHandoff:
+		return locales.PanelDeclined(), withNote(locales.PanelToldNo(agent)), false
+	case newAgentNeed(n) && d == gateway.Deny:
+		return locales.PanelDenied(), locales.PanelAgentDenied(agent), false
+	case newAgentNeed(n):
+		return locales.PanelAllowed(), locales.PanelAgentAllowed(agent), true
+	case n.Unblock && d != gateway.Deny:
+		return locales.PanelAllowedTask(), locales.PanelUnblockedDetail(agent, nonEmpty(app, locales.PanelThisApp())), true
+	}
+	switch d {
+	case gateway.AllowOnce:
+		return locales.PanelAllowedOnce(), locales.PanelAllowedOnceDetail(), true
+	case gateway.AllowTask:
+		return locales.PanelAllowedTask(),
+			locales.PanelAllowedTaskDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp())), true
+	case gateway.AllowAlways:
+		detail = alwaysAllowedDetail(n)
+		if detail == "" {
+			detail = locales.PanelAlwaysAllowedDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp()))
+		}
+		return locales.PanelAlwaysAllowed(), detail, true
+	}
+	if note != "" {
+		return locales.PanelDenied(), locales.PanelDeniedDetailNote(agent, note), false
+	}
+	return locales.PanelDenied(), locales.PanelDeniedDetail(agent), false
 }
 
 func nonEmpty(s, alt string) string {
