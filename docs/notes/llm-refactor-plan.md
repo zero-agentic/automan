@@ -237,7 +237,7 @@ Interim, until the stage named:
 - `DoneEvent` and `ErrorEvent` carry `NoImages` and `Replace` (A6, A7), and agent `State`, `Snapshot.NoImages` and `replace` stay.
 - `Learned` (`learned.go`) holds what `APIs` held, in `model-learned.json` in the data directory. `model-apis.json` is not read: a model that moved to Responses asks Chat Completions once more.
 - The harness still tells a bad key by `APIError.Status == 401`.
-- `docs/notes/agent-harness.md` describes the old API until A11.
+- `docs/notes/agent-harness.md` described the old API until A11, which rewrote its Layer 1.
 
 ### A3 follow-up: pi's Models and the package split (owner's D1)
 

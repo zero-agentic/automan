@@ -11,7 +11,7 @@
 | `harness/ai` | models, messages, events, streams, costs | nothing |
 | `harness/ai/api` | the model APIs | `ai` |
 | `harness/ai/providers` | the known providers and their models | `ai`, `ai/api` |
-| `harness/models` | the providers of Settings › Providers, known and added | `ai`, `ai/providers` |
+| `harness/models` | the providers of Settings › Providers, known and added, and what the person said of the models they typed in | `ai`, `ai/providers` |
 | `harness/agent` | the agent loop | `ai` |
 | `harness/session` | a conversation's file | `ai`, `agent` |
 | `harness/compaction` | summaries of what a conversation outgrew | `ai`, `agent` |
@@ -28,22 +28,24 @@ Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness
 
 - `New` makes a conversation from a `Request` (ids, agent, task, by, `Config`, `Once`); `Start` runs its first stretch. `Restore` reads one back from its file, and `Start` then goes on with it. `EndInterrupted` writes the end of a file a restart cut off.
 - `Status`, `Update`, `Changed` and `Wait` read and change the status under one lock, with a version.
-- `Steer`, `Edit` and `Withdraw` are the inbox: messages wait in the file as queued entries until the agent reads them, and a restore keeps them. `Continue` starts a new stretch with a message. `SetModel` switches the model between requests. `Stop` ends the stretch.
-- `Options` are what every conversation of an app shares: the key, the stream, `Resolve` (the app's model as the API needs it), `Compose`, the usage log, the folder, `Go` (a goroutine the app waits for) and `Notify`, never called under a lock.
+- `Steer`, `Edit` and `Withdraw` are the inbox: messages wait in the file as queued entries until the agent reads them, and a restore keeps them. `Continue` starts a new stretch with a message. `SetModel` and `SetThinking` switch the model and the thinking level between requests. `Compact` makes the next request summarize the start of the conversation first. `Stop` ends the stretch.
+- `Streaming` is a copy of the answer as far as it came, while it streams in; `Status.Context` is how much of the window the conversation fills (estimated until an answer tells it, and again right after a summary); `Status.Compacting` is the summary being written, `Compactions` the summaries, `CompactFailed` why the last one failed.
+- `Options` are what every conversation of an app shares: the key, the stream, `Resolve` (the app's model as the API needs it: the operator's reads the person's providers, `models.Store.Describe`), `Compose`, `Compaction` (the app's part of the summaries: prompts, `TurnStart`, `Result`, `Details`), the usage log, the folder, `Go` (a goroutine the app waits for), `Notify`, never called under a lock, and `Streamed`, called as an answer streams in, at most every 50 ms.
 - `Hooks` are the app's part: `Stretch` (asked for each stretch, returns `StretchHooks`: `Connect`, `Open`, `AfterTool`, `FinishTurn`, `On`, `End`), `Continue`, `Meta` (the header's app fields, D4), `Filed`, `Ended` and `Redact`.
 - Errors are neutral (`runtime: …`); the operator gives them Automan's texts (D6).
 
-Room is left for what [compaction-streaming-thinking-plan.md](compaction-streaming-thinking-plan.md) adds: a `Context` field in `Status`, a compaction hook beside `FinishTurn`, a streaming snapshot in the status, and `SetThinking` beside `SetModel`.
+Compaction, streaming and thinking levels are in [compaction-streaming-thinking-plan.md](compaction-streaming-thinking-plan.md); §8 there lists what was built otherwise than planned.
 
 ## Map to pi
 
 | Package | pi |
 |---|---|
-| `ai` | `packages/ai/src`: `types.ts`, `models.ts`, `utils/event-stream.ts` |
+| `ai` | `packages/ai/src`: `types.ts`, `models.ts`, `utils/event-stream.ts`, `utils/overflow.ts` |
 | `ai/api` | `packages/ai/src/api/*.ts`, `utils/error-body.ts` |
 | `ai/providers` | `packages/ai/src/providers/*.ts`, `models.generated.ts`, `env-api-keys.ts` |
 | `models` | coding-agent `model-registry.ts`, `models-store.ts` |
-| `agent` | `packages/agent/src`: `agent.ts`, `agent-loop.ts` (`agent_loop.go`), `types.ts` |
+| `agent` | `packages/agent/src`: `agent.ts`, `agent-loop.ts` (`agent_loop.go`), `types.ts`; the wire's side of coding-agent compaction (`compaction.go`) |
+| `compaction` | coding-agent `core/compaction/compaction.ts`, `utils.ts` |
 | `session` | coding-agent `session-manager.ts`: `session_manager.go`, `entries.go`, `context.go` (`buildSessionContext`), `load_entries.go` (`loadEntriesFromFile`), `list.go` (`SessionManager.list`) |
 | `frontmatter` | coding-agent `utils/frontmatter.ts` |
 | `skills` | coding-agent `core/skills.ts` |
@@ -64,3 +66,5 @@ A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topic
 9. Many conversations: the registry is the operator's.
 10. A conversation runs in stretches, each a new agent with the tools and prompt of the moment; `Continue` starts one.
 11. The inbox lives in the file as queued entries, and a restore keeps unread messages.
+12. A compaction never cuts after the call of the oldest of the 5 newest results, and the app says which messages start a turn, what the summary reads of a result, and what it keeps verbatim (`compaction.Hooks`).
+13. A typed model's capabilities come from Settings › Providers at resolution (`models.Store.Describe`), not from the session file.
