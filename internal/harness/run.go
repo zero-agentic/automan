@@ -90,6 +90,14 @@ type run struct {
 	attended string
 }
 
+// takesMessagesLocked reports whether the person's messages can go to ru
+// now: it runs, and the transcript, when it keeps one, is open to write
+// them before they show. As a stretch ends, its transcript closes before
+// the status says so. The caller holds ru.mu.
+func (ru *run) takesMessagesLocked() bool {
+	return ru.st.Running() && (ru.rec == nil || ru.tr != nil)
+}
+
 func (ru *run) status() Status {
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
@@ -180,26 +188,32 @@ func (ru *run) pendingLocked() []Message {
 }
 
 // changePendingLocked changes the text of the pending message id, or
-// withdraws it when text is empty, and writes so to the transcript. The
-// caller holds ru.mu.
+// withdraws it when text is empty, and writes so to the transcript: a
+// message of a conversation that no longer takes messages stays as it is
+// (ErrNotRunning). The caller holds ru.mu.
 func (ru *run) changePendingLocked(id, text string) error {
 	var m agent.Message
-	if i := slices.IndexFunc(ru.early, func(m agent.Message) bool { return m.ID == id }); i >= 0 {
+	i := slices.IndexFunc(ru.early, func(m agent.Message) bool { return m.ID == id })
+	found := i >= 0
+	if found {
 		m = ru.early[i]
-		if text == "" {
-			ru.early = slices.Delete(ru.early, i, i+1)
-		} else {
-			ru.early[i].Text = text
-		}
-	} else {
-		if ru.agent == nil {
-			return ErrNoMessage
-		}
+	} else if ru.agent != nil {
 		for _, p := range ru.agent.Pending() {
 			if p.ID == id {
-				m = p
+				m, found = p, true
 			}
 		}
+	}
+	switch {
+	case found && !ru.takesMessagesLocked():
+		return ErrNotRunning
+	case i >= 0 && text == "":
+		ru.early = slices.Delete(ru.early, i, i+1)
+	case i >= 0:
+		ru.early[i].Text = text
+	case ru.agent == nil:
+		return ErrNoMessage
+	default:
 		var err error
 		if text == "" {
 			err = ru.agent.Withdraw(id)
@@ -258,7 +272,7 @@ func oneLine(s string) string {
 // the agent that handed Automan the task (Message.From).
 func (ru *run) steer(text, from string, quotes []string) (Message, error) {
 	ru.mu.Lock()
-	if !ru.st.Running() {
+	if !ru.takesMessagesLocked() {
 		ru.mu.Unlock()
 		return Message{}, ErrNotRunning
 	}

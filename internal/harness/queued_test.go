@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 	"slices"
@@ -95,6 +96,26 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 	}
 	if !slices.Equal(types[len(types)-3:], []string{transcript.TypeStretch, transcript.TypeQueued, transcript.TypeEnd}) {
 		t.Errorf("entries %q", types)
+	}
+}
+
+// As a stretch ends, its transcript closes before its status says so: a
+// message then is refused, rather than shown and not kept.
+func TestNoMessageOnceTheTranscriptCloses(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
+	h.api.turns = []turn{finishes("Looked.")}
+	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	h.r.mu.Lock()
+	ru := h.r.runs[st.ID]
+	h.r.mu.Unlock()
+	ru.mu.Lock()
+	ru.st.Ended = time.Time{} // the status as it is until the end shows
+	ru.mu.Unlock()
+	if _, err := h.r.Steer(st.ID, "And the cart", nil); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("steer: %v", err)
+	}
+	if st, _ := h.r.Conversation(st.ID); len(st.Pending) != 0 {
+		t.Errorf("pending %+v", st.Pending)
 	}
 }
 

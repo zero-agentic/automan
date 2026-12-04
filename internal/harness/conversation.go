@@ -264,7 +264,7 @@ func (r *Runner) Edit(id, msgID, text string) (Message, error) {
 }
 
 // Withdraw takes back a message the model has not read yet: ErrRead once
-// it has.
+// it has. Both change only a conversation that runs (ErrNotRunning).
 func (r *Runner) Withdraw(id, msgID string) error { return r.pending(id, msgID, "") }
 
 // pending changes the pending message msgID to text, or withdraws it when
