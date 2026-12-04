@@ -108,6 +108,55 @@ func TestSetModelWhileItRuns(t *testing.T) {
 	}
 }
 
+// Each turn is priced with its own model at its own time, also after a
+// restart: DeepSeek, whose prices change with the hour, then an unpriced
+// model, then Claude.
+func TestCostAcrossSwitches(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	h := restartHarness(t, data, dir)
+	h.keys["deepseek"] = "sk-ds"
+	base := llm.AnthropicURL + "/v1"
+	kimi := llm.Model{Service: llm.CustomOpenAI, Provider: llm.OpenAI, Name: "kimi-k2", BaseURL: base}
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			if err := h.r.SetModel(convID(t, h.r, "pixel"), kimi); err != nil {
+				t.Error(err)
+			}
+			return chatCall("c1", "phone_launch", `{"app":"Dinely"}`)
+		},
+		func(string, *http.Request) any {
+			if err := h.r.SetModel(convID(t, h.r, "pixel"), llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}); err != nil {
+				t.Error(err)
+			}
+			return chatCall("c2", "phone_observe", `{}`)
+		},
+		finishes("Opened Dinely."),
+	}
+	st := h.run(t, Config{Service: "deepseek", Model: "deepseek-flash", BaseURL: base}, "Open Dinely")
+	if st.End != Done || len(st.Switches) != 2 || !st.Priced {
+		t.Fatalf("status: %+v", st)
+	}
+	var at time.Time
+	for _, l := range transcriptLines(t, dir) {
+		if l["kind"] == "assistant" {
+			at, _ = time.Parse(time.RFC3339Nano, l["at"].(string))
+			break
+		}
+	}
+	ds, ok := llm.Model{Service: "deepseek", Name: "deepseek-flash"}.Normalize().Cost(at, llm.Tokens{Input: 200, Output: 20, CacheRead: 800})
+	if !ok || at.IsZero() {
+		t.Fatalf("DeepSeek's price at %v: %v", at, ok)
+	}
+	want := ds + opusTurn(t)
+	if math.Abs(st.Cost-want) > 1e-12 || st.Tokens != 2*1020+2150 {
+		t.Fatalf("live: cost %v (want %v), tokens %d", st.Cost, want, st.Tokens)
+	}
+	h2 := restartHarness(t, data, dir)
+	if st, _ = h2.conv(t, "pixel"); math.Abs(st.Cost-want) > 1e-12 || st.Tokens != 2*1020+2150 || len(st.Switches) != 2 {
+		t.Fatalf("after a restart: cost %v (want %v), %+v", st.Cost, want, st)
+	}
+}
+
 // A model chosen for an ended conversation is the next Continue's, also
 // for one read back after a restart; the model before it does not end or
 // continue anything.

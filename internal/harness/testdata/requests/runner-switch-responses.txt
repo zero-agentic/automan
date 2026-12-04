@@ -1,0 +1,168 @@
+=== request 1
+POST /v1/chat/completions
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "<system prompt>"},
+    {
+      "role": "user",
+      "content": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": "<17 tools>"
+}
+
+=== request 2
+POST /v1/chat/completions
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "<system prompt>"},
+    {
+      "role": "user",
+      "content": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+    },
+    {
+      "role": "assistant",
+      "content": "Opening.",
+      "tool_calls": [
+        {
+          "id": "functions.phone_observe:1",
+          "type": "function",
+          "function": {"name": "phone_launch", "arguments": "{\"app\":\"Calculator\"}"}
+        }
+      ],
+      "reasoning_content": "Open it."
+    },
+    {
+      "role": "tool",
+      "content": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>",
+      "tool_call_id": "functions.phone_observe:1"
+    },
+    {
+      "role": "user",
+      "content": "Automan's guide to Calculator, from Automan's own files, no…<843 bytes, sha256 4663d69b7aac>"
+    }
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": "<17 tools>"
+}
+
+=== request 3
+POST /v1/responses
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "The person's task, in their words:\n\u003ctask\u003e\nOpen …<749 bytes, sha256 382dfc01f63b>"
+    },
+    {"content": [{"text": "Opening.", "type": "output_text"}], "role": "assistant", "type": "message"},
+    {
+      "arguments": "{\"app\":\"Calculator\"}",
+      "call_id": "call_64fee4c5dab428ae201e5e28",
+      "name": "phone_launch",
+      "type": "function_call"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_64fee4c5dab428ae201e5e28",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
+    },
+    {
+      "arguments": "{}",
+      "call_id": "call_de6c9b6f2bfa10de12ecd270",
+      "name": "phone_observe",
+      "type": "function_call"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_de6c9b6f2bfa10de12ecd270",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    }
+  ],
+  "instructions": "<system prompt>",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": "<17 tools>"
+}
+
+=== request 4
+POST /v1/responses
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "The person's task, in their words:\n\u003ctask\u003e\nOpen …<749 bytes, sha256 382dfc01f63b>"
+    },
+    {"content": [{"text": "Opening.", "type": "output_text"}], "role": "assistant", "type": "message"},
+    {
+      "arguments": "{\"app\":\"Calculator\"}",
+      "call_id": "call_64fee4c5dab428ae201e5e28",
+      "name": "phone_launch",
+      "type": "function_call"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_64fee4c5dab428ae201e5e28",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
+    },
+    {
+      "arguments": "{}",
+      "call_id": "call_de6c9b6f2bfa10de12ecd270",
+      "name": "phone_observe",
+      "type": "function_call"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_de6c9b6f2bfa10de12ecd270",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {"encrypted_content": "enc-Mine now.", "id": "rs_Mine now.", "summary": [], "type": "reasoning"},
+    {
+      "content": [{"annotations": [], "text": "Done.", "type": "output_text"}],
+      "role": "assistant",
+      "status": "completed",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened.\"}",
+      "call_id": "call_3",
+      "name": "finish",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {"type": "function_call_output", "call_id": "call_3", "output": "settled\nThe task ended here."},
+    {
+      "role": "user",
+      "content": "The task had ended. The person has continued it with the me…<816 bytes, sha256 4050d89fdd08>"
+    }
+  ],
+  "instructions": "<system prompt>",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "tool_choice": "auto",
+  "tools": "<17 tools>"
+}
+

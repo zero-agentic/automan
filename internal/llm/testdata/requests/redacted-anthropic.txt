@@ -1,0 +1,271 @@
+# 1 the task; the answer has signed and redacted thinking
+
+=== request 1
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 2 a result; the answer has only redacted thinking and a call
+
+=== request 2
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & \u003c",
+          "signature": "EqQBCkYIBxgCKkA+/="
+        },
+        {
+          "type": "redacted_thinking",
+          "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpP"
+        },
+        {"text": "Je regarde.", "type": "text"},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 3 a result
+
+=== request 3
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "Écran d’accueil — «réglages» 😀 <ok> & \u003c",
+          "signature": "EqQBCkYIBxgCKkA+/="
+        },
+        {
+          "type": "redacted_thinking",
+          "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpP"
+        },
+        {"text": "Je regarde.", "type": "text"},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_observe", "input": {}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {"type": "text", "text": "settled"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "redacted_thinking", "data": "RmFrZSByZWRhY3RlZA=="},
+        {"type": "tool_use", "id": "toolu_02", "name": "phone_tap", "input": {"ref": 1}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_02", "content": [{"type": "text", "text": "settled"}]}
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}

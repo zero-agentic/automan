@@ -889,6 +889,51 @@ func scenarioSwitchResponses(e *env) {
 	e.golden("switchresponses")
 }
 
+// Thinking as Anthropic signs it goes back byte for byte: a thinking block
+// whose text is not ASCII, written with escapes and without, and redacted
+// thinking, alone in a turn too.
+func scenarioRedacted(e *env) {
+	m := e.newModel()
+	body := func(blocks ...string) reply {
+		return reply{200, `{"id":"msg_1","type":"message","role":"assistant","stop_reason":"tool_use","content":[` +
+			strings.Join(blocks, ",") + `],"usage":{"input_tokens":10,"output_tokens":5}}`}
+	}
+	e.ok(m, "1 the task; the answer has signed and redacted thinking", nil, recTask, body(
+		`{"type":"thinking","thinking":"Écran d’accueil — «réglages» 😀 <ok> & \u003c","signature":"EqQBCkYIBxgCKkA+/="}`,
+		`{"type":"redacted_thinking","data":"EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpP"}`,
+		`{"type":"text","text":"Je regarde.","citations":null}`,
+		`{"type":"tool_use","id":"toolu_01","name":"phone_observe","input":{}}`))
+	e.ok(m, "2 a result; the answer has only redacted thinking and a call", []Message{res("toolu_01", "settled", jpg)}, "", body(
+		`{"type":"redacted_thinking","data":"RmFrZSByZWRhY3RlZA=="}`,
+		`{"type":"tool_use","id":"toolu_02","name":"phone_tap","input":{"ref":1}}`))
+	e.ok(m, "3 a result", []Message{res("toolu_02", "settled")}, "", e.ans(answer{text: "Done."}))
+	e.golden("redacted")
+}
+
+// The Responses API's output items: a reasoning item with a summary and
+// one without encrypted content, which is left out, messages with a phase
+// and two parts, a call, and an item of a tool Automan does not offer.
+func scenarioRespItems(e *env) {
+	m := e.newModel()
+	body := func(items ...string) reply {
+		return reply{200, `{"id":"resp_1","status":"completed","output":[` + strings.Join(items, ",") +
+			`],"usage":{"input_tokens":10,"output_tokens":5,"input_tokens_details":{"cached_tokens":0}}}`}
+	}
+	e.ok(m, "1 the task; the answer has every kind of item", nil, recTask, body(
+		`{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Look <first> & tap."}],"encrypted_content":"gAAAA+/enc1=="}`,
+		`{"type":"reasoning","id":"rs_2","summary":[]}`,
+		`{"type":"message","id":"msg_1","role":"assistant","status":"completed","phase":"commentary","content":[`+
+			`{"type":"output_text","text":"Opening ","annotations":[],"logprobs":[]},{"type":"output_text","text":"Settings.","annotations":[]}]}`,
+		`{"type":"function_call","id":"fc_1","call_id":"call_1","name":"phone_tap","arguments":"{\"ref\":1}","status":"completed"}`,
+		`{"type":"web_search_call","id":"ws_1","status":"completed"}`))
+	e.ok(m, "2 a result; the answer is a final message", []Message{res("call_1", "settled", jpg)}, "", body(
+		`{"type":"reasoning","id":"rs_3","summary":[],"encrypted_content":"gAAAA+/enc2=="}`,
+		`{"type":"message","id":"msg_2","role":"assistant","status":"completed","phase":"final_answer","content":[`+
+			`{"type":"output_text","text":"Version 12.","annotations":[]}]}`))
+	e.ok(m, "3 the person's message", nil, "Thanks.", e.ans(answer{text: "Bye."}))
+	e.golden("respitems")
+}
+
 var recordedScenarios = []struct {
 	name  string
 	run   func(*env)
@@ -915,6 +960,8 @@ var recordedScenarios = []struct {
 	{"notools", scenarioNoTools, nil},
 	{"switch", scenarioSwitch, nil},
 	{"switchresponses", scenarioSwitchResponses, []string{"chat"}},
+	{"redacted", scenarioRedacted, []string{"anthropic", "anthropic-custom"}},
+	{"respitems", scenarioRespItems, []string{"responses"}},
 }
 
 func TestRecordedRequests(t *testing.T) {

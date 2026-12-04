@@ -1,0 +1,292 @@
+=== request 1
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": "<system prompt>",
+  "tools": "<17 tools>",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+=== request 2
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": "<system prompt>",
+  "tools": "<17 tools>",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"signature": "sig-Open it.", "thinking": "Open it.", "type": "thinking"},
+        {"text": "Opening.", "type": "text"},
+        {"id": "toolu_01", "input": {"app": "Calculator"}, "name": "phone_launch", "type": "tool_use"}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Automan's guide to Calculator, from Automan's own files, no…<843 bytes, sha256 4663d69b7aac>"
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+=== request 3
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": "<system prompt>",
+  "tools": "<17 tools>",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Opening."},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_launch", "input": {"app": "Calculator"}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Automan's guide to Calculator, from Automan's own files, no…<843 bytes, sha256 4663d69b7aac>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "toolu_02", "name": "phone_observe", "input": {}}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_02",
+          "content": [
+            {
+              "type": "text",
+              "text": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  }
+}
+
+=== request 4
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "model": "glm-5",
+  "max_tokens": 16000,
+  "system": "<system prompt>",
+  "tools": "<17 tools>",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<729 bytes, sha256 11967740a1d8>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Opening."},
+        {"type": "tool_use", "id": "toolu_01", "name": "phone_launch", "input": {"app": "Calculator"}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {
+              "type": "text",
+              "text": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Automan's guide to Calculator, from Automan's own files, no…<843 bytes, sha256 4663d69b7aac>"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [{"type": "tool_use", "id": "toolu_02", "name": "phone_observe", "input": {}}]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_02",
+          "content": [
+            {
+              "type": "text",
+              "text": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"signature": "sig-Mine now.", "thinking": "Mine now.", "type": "thinking"},
+        {"text": "Done.", "type": "text"},
+        {
+          "id": "call_3",
+          "input": {"outcome": "done", "summary": "Opened."},
+          "name": "finish",
+          "type": "tool_use"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_3",
+          "content": [{"type": "text", "text": "settled\nThe task ended here."}]
+        },
+        {
+          "type": "text",
+          "text": "The task had ended. The person has continued it with the me…<796 bytes, sha256 3614d481645f>"
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  }
+}
+

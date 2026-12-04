@@ -95,6 +95,12 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	if len(reqs) != 7 {
 		t.Fatalf("%d requests", len(reqs))
 	}
+	golden.Compare(t, "testdata/requests"+"/runner-"+k.name+".txt", recorded(t, reqs))
+}
+
+// recorded is the recording of requests, as the golden files hold it.
+func recorded(t *testing.T, reqs []request) string {
+	t.Helper()
 	var out strings.Builder
 	for i, r := range reqs {
 		fmt.Fprintf(&out, "=== request %d\nPOST %s\n", i+1, r.path)
@@ -114,7 +120,81 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 		body := timeLine.ReplaceAllString(r.raw, "It is <time> on their computer.")
 		fmt.Fprintf(&out, "\n%s\n\n", golden.Pretty(t, leaveOut(t, []byte(body))))
 	}
-	golden.Compare(t, "testdata/requests"+"/runner-"+k.name+".txt", out.String())
+	return out.String()
+}
+
+// TestRecordedRunnerSwitch records a task whose model the person changes
+// while a request is in flight, for each kind from the kind switchFrom
+// gives: the other model's turns reach the new one, and a Continue goes on
+// with it.
+func TestRecordedRunnerSwitch(t *testing.T) {
+	for _, k := range runnerKinds {
+		t.Run(k.name, func(t *testing.T) {
+			h := newHarness(t)
+			src := runnerKindNamed(switchFrom[k.name])
+			cfg := k.cfg(llm.AnthropicURL)
+			if k.responses {
+				h.r.opt.APIs.SetResponses(cfg.LLM())
+			}
+			id := func(n int) string {
+				if src.name == "chat" {
+					return fmt.Sprintf("functions.phone_observe:%d", n)
+				}
+				return fmt.Sprintf("toolu_0%d", n)
+			}
+			args := func(v any) string { return mustJSON(v) }
+			h.api.turns = []func(string, *http.Request) any{
+				func(string, *http.Request) any {
+					return json.RawMessage(src.reply(answer{think: "Open it.", text: "Opening.", calls: []acall{
+						{id: id(1), name: "phone_launch", args: args(map[string]any{"app": "Calculator"})}}}))
+				},
+				func(string, *http.Request) any {
+					if err := h.r.SetModel(convID(t, h.r, "pixel"), cfg.LLM()); err != nil {
+						t.Error(err)
+					}
+					return json.RawMessage(src.reply(answer{think: "Look.", calls: []acall{{id: id(2), name: "phone_observe"}}}))
+				},
+				func(string, *http.Request) any {
+					return json.RawMessage(k.reply(answer{think: "Mine now.", text: "Done.", calls: []acall{
+						{id: "call_3", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Opened."})}}}))
+				},
+				func(string, *http.Request) any {
+					return json.RawMessage(k.reply(answer{calls: []acall{
+						{id: "call_4", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}}))
+				},
+			}
+			if _, err := h.r.Start(src.cfg(llm.AnthropicURL), Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
+				t.Fatal(err)
+			}
+			if st := h.wait(t); st.End != Done {
+				t.Fatalf("status: %+v", st)
+			}
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil); err != nil {
+				t.Fatal(err)
+			}
+			if st := h.wait(t); st.End != Done {
+				t.Fatalf("status after continue: %+v", st)
+			}
+			reqs := h.api.requests()
+			if len(reqs) != 4 {
+				t.Fatalf("%d requests", len(reqs))
+			}
+			golden.Compare(t, "testdata/requests/runner-switch-"+k.name+".txt", recorded(t, reqs))
+		})
+	}
+}
+
+// switchFrom is, for each kind, the kind a task switches to it from, as in
+// llm's recorded switches.
+var switchFrom = map[string]string{"chat": "anthropic", "anthropic": "chat", "responses": "chat", "anthropic-custom": "anthropic"}
+
+func runnerKindNamed(name string) runnerKind {
+	for _, k := range runnerKinds {
+		if k.name == name {
+			return k
+		}
+	}
+	panic("no kind " + name)
 }
 
 // leaveOut is a request's body without the system prompt and the tools,
