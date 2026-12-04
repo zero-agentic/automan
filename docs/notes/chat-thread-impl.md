@@ -245,6 +245,6 @@ Then an independent review by a subagent that wrote none of the code, against th
 
 ## 6. Lead's decisions on the open questions
 
-1. **Recordings of a reopened task** — pending the owner (history schema). Default until answered: a stretch's recording must never truncate an earlier one.
+1. **Recordings of a reopened task** — owner, 2026-12-04: one recording per stretch. The recordings table is keyed `(task_id, started)` with the path `RecordingPath(taskID, leaseStarted)`; Activity lists a row's recordings in order. Part of A6 (history schema, gateway video, the export and Activity readers of `store.Recording`).
 2. **Panel width**: follow the approved mockup (400); check the window's minimum width and the device column with screenshots.
 3. **Agents seeing the person's stretch**: unchanged from today: `phone_task_status` shows the whole conversation.
