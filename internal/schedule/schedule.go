@@ -111,6 +111,9 @@ type Run struct {
 	Cost   float64 `json:"cost,omitempty"`
 	Tokens int64   `json:"tokens,omitempty"`
 	Priced bool    `json:"priced,omitempty"`
+
+	// Conv is the conversation the task ran as, when the host keeps one.
+	Conv string `json:"conv,omitempty"`
 }
 
 // Ends of a Run besides the harness's.

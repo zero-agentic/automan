@@ -167,6 +167,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		}
 		return r
 	}
+	r.Conv = id
 	denied := map[string]bool{}
 	t := time.NewTicker(schedPoll)
 	defer t.Stop()
@@ -218,7 +219,8 @@ func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
 }
 
 // notifySchedule tells the person how a scheduled task went: a system
-// notification, or a toast while Automan's window is in front.
+// notification, which opens the run's conversation, or a toast while
+// Automan's window is in front.
 func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	title, detail := a.runText(s, r)
 	head := locales.SchedNotifyTitle(clipTask(s.Task))
@@ -233,7 +235,11 @@ func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	nt := mygo.NewNotification(mygo.NotificationOptions{ID: fmt.Sprintf("schedule-%s-%d", s.ID, r.Due.Unix()),
 		Group: "schedules", Title: head, Subtitle: a.phoneName(s.Device), Body: body})
 	nt.OnClick(func() {
-		a.openSchedule(s.ID)
+		if r.Conv != "" && a.device(s.Device) != nil {
+			a.openRun(s.Device, r.Conv)
+		} else {
+			a.openSchedule(s.ID)
+		}
 		a.showMain()
 		nt.Close()
 	})
@@ -697,23 +703,62 @@ func (a *app) schedRuns(c *mg.Context) {
 			mg.Text(c, locales.SchedNoRuns()).FontSize(fsSmall).TextColor(p.ink2)
 			return
 		}
-		for _, r := range s.Runs {
+		for i, r := range s.Runs {
 			title, detail := a.runText(s, r)
 			when := locales.SchedWhen(r.Due.In(loc))
 			if r.Manual {
 				when += " · " + locales.SchedRunNow()
 			}
-			mg.Column(c).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Children(func() {
+			body := func(sel bool) {
 				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 					mg.Text(c, title).FontSize(fsSmall).FontWeight(fwMedium).Grow(1).MinWidth(0)
 					mg.Text(c, when).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
 				})
 				if detail != "" {
-					mg.Text(c, detail).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Selectable()
+					t := mg.Text(c, detail).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2)
+					if sel {
+						t.Selectable()
+					}
 				}
-			})
+			}
+			conv := a.runConv(s, r)
+			if conv == "" {
+				mg.Column(c).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Children(func() { body(true) })
+				continue
+			}
+			row := mg.ButtonBase(c.Key(fmt.Sprint("run-", i))).Column().AlignItems(mg.Stretch).Gap(2).Padding(sp2, sp3).
+				Radius(rControl).Background(p.bg2).Label(title + " · " + when)
+			if row.Hovered() {
+				row.Background(p.bg3)
+			}
+			if row.Clicked() {
+				a.openRun(s.Device, conv)
+			}
+			row.Children(func() { body(false) })
 		}
 	})
+}
+
+// runConv is the conversation a run of the schedule ran as: the one on its
+// phone now while it runs.
+func (a *app) runConv(s schedule.Schedule, r schedule.Run) string {
+	if r.End != schedule.Running {
+		return r.Conv
+	}
+	if st, ok := a.activeConv(s.Device); ok && st.Scheduled != nil {
+		return st.ID
+	}
+	return ""
+}
+
+// openRun shows a scheduled run's conversation in its phone's thread.
+func (a *app) openRun(device, conv string) {
+	a.sched.open = false
+	if a.device(device) == nil {
+		return
+	}
+	a.selectPhone(device)
+	a.pickThread(device, threadRef{Conv: conv})
 }
 
 // schedButtons are the dialog's buttons: Delete, Pause and Run now for a

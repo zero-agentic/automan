@@ -186,7 +186,7 @@ func TestScheduleCheck(t *testing.T) {
 }
 
 // Run passes the condition and the last results to the agent and copies
-// how the task ended; Report notifies in the language shown.
+// how the task ended and its conversation; Report notifies in the language shown.
 func TestScheduleRun(t *testing.T) {
 	ta, sp, _, id := newSchedApp(t)
 	h := schedHost{ta.app}
@@ -217,7 +217,10 @@ func TestScheduleRun(t *testing.T) {
 			return false
 		}
 	})
-	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met {
+	sp.mu.Lock()
+	conv := sp.status[id].ID
+	sp.mu.Unlock()
+	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
 		t.Errorf("run = %+v", r)
 	}
 	title, detail := ta.runText(s, r)
