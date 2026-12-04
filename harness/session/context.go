@@ -41,11 +41,13 @@ type logEntry struct {
 }
 
 // wireEntry is a message of the wire: one a message of the log made as it
-// is (an assistant or tool message), or a send, composed at the end.
+// is (an assistant or tool message), a send, composed at the end, or a
+// compaction, applied to the wire before it.
 type wireEntry struct {
-	id    string
-	log   int   // the log index of the message, -1 for a send
-	parts []int // for a send, the log indexes of its parts
+	id         string
+	log        int   // the log index of the message, -1 for a send
+	parts      []int // for a send, the log indexes of its parts
+	compaction *agent.Compaction
 }
 
 // Load reads the transcript at path (the whole file, line by line) and
@@ -112,6 +114,15 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 				log[i].send = e.ID
 			}
 			wire = append(wire, w)
+		case TypeCompaction:
+			if _, dup := byID[e.ID]; dup {
+				return fmt.Errorf("line %d: message id %s again", n, e.ID)
+			}
+			byID[e.ID] = len(log)
+			log = append(log, logEntry{msg: agent.Message{ID: e.ID, Kind: agent.KindSummary, At: e.At, Message: ai.UserText(e.Summary)}})
+			cut.message(Entry{Kind: agent.KindSummary})
+			c := compactionOf(e)
+			wire = append(wire, wireEntry{id: e.ID, log: len(log) - 1, compaction: &c})
 		case TypeClear:
 			for _, id := range e.IDs {
 				cleared[id] = true
@@ -166,6 +177,14 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 	}
 	snap := agent.Snapshot{Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
+		if c := w.compaction; c != nil {
+			var ok bool
+			if snap.Wire, snap.IDs, ok = agent.ApplyCompaction(snap.Wire, snap.IDs, w.id, *c); !ok {
+				return nil, fmt.Errorf("transcript: %s: compaction %s keeps the unknown message %s", filepath.Base(path), w.id, c.FirstKept)
+			}
+			snap.Compaction = c
+			continue
+		}
 		var m ai.Message
 		if w.log >= 0 {
 			m = log[w.log].msg.Message

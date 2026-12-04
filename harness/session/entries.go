@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -24,6 +25,9 @@ const (
 	TypeEnd      = "end"
 	TypeModel    = "model"
 	TypeThinking = "thinking"
+	// TypeCompaction is a summary of the start of the conversation: the
+	// model reads it, then the messages from FirstKept on.
+	TypeCompaction = "compaction"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -83,9 +87,9 @@ type Entry struct {
 	Screens int         `json:"screens,omitempty"`
 	Content ai.Contents `json:"content,omitempty"`
 	API     ai.API      `json:"api,omitempty"`
-	// Model is, for an assistant message, the model that wrote it (its
-	// service and name); for TypeModel, the model the conversation goes on
-	// with from then on.
+	// Model is, for an assistant message or TypeCompaction, the model that
+	// wrote it (its service and name); for TypeModel, the model the
+	// conversation goes on with from then on.
 	Model  *Model        `json:"model,omitempty"`
 	CallID string        `json:"call,omitempty"`
 	Tool   string        `json:"tool,omitempty"`
@@ -114,6 +118,16 @@ type Entry struct {
 	End     string `json:"end,omitempty"`
 	Summary string `json:"summary,omitempty"`
 	Met     *bool  `json:"met,omitempty"`
+
+	// TypeCompaction: ID is the summary's message, Summary the summary,
+	// Model and Usage those of its requests; the wire keeps the messages
+	// from FirstKept on (agent.ApplyCompaction). TokensBefore is the
+	// context it summarized, Reason why (agent.CompactReason), Details the
+	// app's own data.
+	FirstKept    string          `json:"first_kept,omitempty"`
+	TokensBefore int64           `json:"tokens_before,omitempty"`
+	Reason       string          `json:"reason,omitempty"`
+	Details      json.RawMessage `json:"details,omitempty"`
 
 	// Pictures are the pictures of a message of the person's, which Append
 	// saves as files and names in Images. They are never encoded.
@@ -180,6 +194,26 @@ func ModelEntry(m Model) Entry { return Entry{Type: TypeModel, Model: &m} }
 // ThinkingEntry says the conversation goes on at thinking level l.
 func ThinkingEntry(l ai.ThinkingLevel) Entry { return Entry{Type: TypeThinking, Thinking: l} }
 
+// CompactionEntry is the entry of agent.Compacted.
+func CompactionEntry(e agent.Compacted) Entry {
+	c := e.Compaction
+	return Entry{Type: TypeCompaction, ID: e.Message.ID, At: e.Message.At, Summary: c.Summary,
+		Model: &Model{Provider: c.Model.Provider, ID: c.Model.ID}, Usage: UsageOf(c.Usage),
+		FirstKept: c.FirstKept, TokensBefore: c.TokensBefore, Reason: string(e.Reason), Details: c.Details}
+}
+
+// compactionOf is the compaction of a TypeCompaction entry.
+func compactionOf(e Entry) agent.Compaction {
+	c := agent.Compaction{Summary: e.Summary, FirstKept: e.FirstKept, TokensBefore: e.TokensBefore, Details: e.Details}
+	if e.Model != nil {
+		c.Model = ai.Model{Provider: e.Model.Provider, ID: e.Model.ID}
+	}
+	if e.Usage != nil {
+		c.Usage = e.Usage.LLM()
+	}
+	return c
+}
+
 // kindPattern is what a message's kind may be.
 var kindPattern = regexp.MustCompile(`^[a-z_]+$`)
 
@@ -220,6 +254,10 @@ func (e Entry) check() error {
 	case TypeThinking:
 		if !slices.Contains(ai.ThinkingLevels, e.Thinking) {
 			return fmt.Errorf("transcript: unknown thinking level %q", e.Thinking)
+		}
+	case TypeCompaction:
+		if e.ID == "" || e.FirstKept == "" {
+			return errors.New("transcript: a compaction needs its id and the first message it keeps")
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

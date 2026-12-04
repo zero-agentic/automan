@@ -27,8 +27,22 @@ type Outline struct {
 	// Switches are the changes of the model (TypeModel), in order.
 	Switches []Switch
 	// Context is the context of the last answer's request, as its usage
-	// tells it; 0 when no answer told it.
+	// tells it; 0 when no answer told it since the latest compaction.
 	Context int64
+	// Compactions are the summaries of the conversation, in order.
+	Compactions []Compaction
+}
+
+// Compaction is a summary of the start of a conversation, as the outline
+// tells it.
+type Compaction struct {
+	At           time.Time
+	Reason       string
+	TokensBefore int64
+	// Tokens is what the summary's requests used, and Cost that usage in
+	// US dollars when the model's prices are known.
+	Tokens ai.Usage
+	Cost   float64
 }
 
 // Switch is a change of the conversation's model.
@@ -124,18 +138,25 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 						o.Context = e.Usage.Input + e.Usage.Output + e.Usage.CacheRead + e.Usage.CacheWrite
 					}
 					cur.Tokens = addTokens(cur.Tokens, e.Usage.LLM())
-					m := is.info.Model
-					if e.Model != nil {
-						m = *e.Model
-						if full, ok := models[[2]string{m.Provider, m.ID}]; ok {
-							m = full
-						}
-					}
-					if cost, ok := ai.CalculateCost(resolve(m.LLM()), e.At, e.Usage.LLM()); ok {
+					if cost, ok := ai.CalculateCost(resolve(fullModel(models, is.info.Model, e.Model).LLM()), e.At, e.Usage.LLM()); ok {
 						cur.Cost += cost
 					}
 				}
 			}
+		case TypeCompaction:
+			cut.message(Entry{Kind: agent.KindSummary})
+			ids = append(ids, e.ID)
+			o.Context = 0
+			c := Compaction{At: e.At, Reason: e.Reason, TokensBefore: e.TokensBefore}
+			if e.Usage != nil {
+				c.Tokens = e.Usage.LLM()
+				cur.Tokens = addTokens(cur.Tokens, c.Tokens)
+				if cost, ok := ai.CalculateCost(resolve(fullModel(models, is.info.Model, e.Model).LLM()), e.At, c.Tokens); ok {
+					c.Cost = cost
+					cur.Cost += cost
+				}
+			}
+			o.Compactions = append(o.Compactions, c)
 		case TypeSend:
 			if !opened {
 				opened = true
@@ -168,6 +189,18 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 	o.Said = slices.DeleteFunc(o.Said, func(m agent.Message) bool { return slices.Contains(ids[k:], m.ID) })
 	o.Path, o.Pending = path, queue.pending()
 	return o, nil
+}
+
+// fullModel is the model an entry names, as the conversation's models
+// know it; the conversation's model when it names none.
+func fullModel(models map[[2]string]Model, current Model, named *Model) Model {
+	if named == nil {
+		return current
+	}
+	if full, ok := models[[2]string{named.Provider, named.ID}]; ok {
+		return full
+	}
+	return *named
 }
 
 func addTokens(a, b ai.Usage) ai.Usage {
