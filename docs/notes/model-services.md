@@ -29,7 +29,7 @@ On the phones, no service chosen is Anthropic (the core's `start`, and the phone
 | `openai` | Chat; Responses for `gpt-6*` | `https://api.openai.com/v1` | `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.1-sol` | USD |
 | `deepseek` | Chat | `https://api.deepseek.com` | `deepseek-flash` | USD, peak and off-peak |
 | `gemini` | Chat | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-hydrogen`, `gemini-4-carbon` | USD, Carbon doubles on 2026-12-01 |
-| `kimi-cn` / `kimi-intl` | Chat | `https://api.moonshot.cn/v1` / `https://api.moonshot.ai/v1` | `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3` | not verified |
+| `kimi-cn` / `kimi-intl` | Chat | `https://api.moonshot.cn/v1` / `https://api.moonshot.ai/v1` | `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3` | USD, from pi's catalog (A10) |
 | `openrouter` | Chat | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-5.5`, `google/gemini-4-hydrogen` | vary by provider |
 | `qwen-cn` / `qwen-intl` | Chat | `https://dashscope.aliyuncs.com/compatible-mode/v1` / `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus` | USD |
 | `siliconflow-cn` / `siliconflow-intl` | Chat | `https://api.siliconflow.cn/v1` / `https://api.siliconflow.com/v1` | none (the person names one) | not mapped |
@@ -116,6 +116,6 @@ Chat Completions usage is read from `prompt_tokens_details.cached_tokens`, Respo
 
 ## Left open
 
-- Kimi, BigModel, SiliconFlow and Volcengine prices in a form Automan can use (USD by API ID).
+- BigModel, SiliconFlow and Volcengine prices in a form Automan can use (USD by API ID).
 - The Responses API was checked against fake servers only, not a live OpenAI key: whether every OpenAI-compatible relay that forwards `/responses` takes `store: false` and reasoning items back as they came.
 - Links to each service's key page in Settings.
