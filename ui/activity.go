@@ -13,7 +13,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // activityState is the Activity screen's: finished tasks by day.
@@ -180,6 +179,7 @@ func (a *app) deleteTask(t gateway.TaskView) {
 		a.closeRecording() // before its file goes
 	}
 	s.deleting = t.ID
+	conv := a.convOf(t.ID)
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
@@ -190,6 +190,7 @@ func (a *app) deleteTask(t gateway.TaskView) {
 				a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
 				return
 			}
+			a.forgetConversation(t.ID, conv)
 			delete(a.rec.views, t.ID)
 			for _, st := range t.Steps {
 				delete(a.mediaCache, st.Before)
@@ -242,23 +243,15 @@ func outcome(c *mg.Context, t gateway.TaskView) (string, mg.Element) {
 	return locales.ActivityOutcomeDone(), dot(c, p.green, false)
 }
 
-// interruptedRun reports whether t is a task of Automan's own agent that
-// was interrupted and can still be continued.
-func (a *app) interruptedRun(t gateway.TaskView) bool {
-	if a.opt.Pilot == nil || !a.settings.AskAutoman || t.Outcome != gateway.OutcomeInterrupted {
-		return false
+// openConversation shows a task of History in its phone's thread: its
+// conversation when Automan ran it, else the task.
+func (a *app) openConversation(t gateway.TaskView) {
+	ref := threadRef{Task: t.ID}
+	if conv := a.convOf(t.ID); conv != "" {
+		ref = threadRef{Conv: conv}
 	}
-	s, ok := a.opt.Pilot.Conversation(a.convOf(t.ID))
-	return ok && s.End == harness.Interrupted && s.Continuable
-}
-
-// continueInterrupted shows the conversation of an interrupted task with
-// its box focused: Continue needs the words to go on with.
-func (a *app) continueInterrupted(t gateway.TaskView) {
-	a.page, a.sel = pagePhones, t.DeviceID
-	id := a.convOf(t.ID)
-	a.pickThread(t.DeviceID, threadRef{Conv: id})
-	a.draftOf(id).focus = true
+	a.selectPhone(t.DeviceID)
+	a.pickThread(t.DeviceID, ref)
 }
 
 // answered reports whether a step is the person's answer to an approval,
@@ -369,10 +362,8 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 			mg.Text(c, strings.Join(meta, " · ")).FontSize(fsSmall).TextColor(p.ink2)
 		})
 		mg.Row(c).Gap(sp2).Children(func() {
-			if a.interruptedRun(t) {
-				if button(c, locales.AskContinue(), btnOpt{kind: btnPrimary}).Clicked() {
-					a.continueInterrupted(t)
-				}
+			if a.device(t.DeviceID) != nil && button(c, locales.ActivityOpenConversation(), btnOpt{}).Clicked() {
+				a.openConversation(t)
 			}
 			rec := a.recordingOf(t.ID)
 			switch {

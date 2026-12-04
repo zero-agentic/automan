@@ -2,10 +2,12 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 )
@@ -224,6 +226,25 @@ func (a *app) threadOf(device string) thread {
 		th.loading = th.task == nil
 	}
 	return th
+}
+
+// forgetConversation drops a deleted task and its conversation: the
+// runner deletes the conversation's transcript, and no phone shows them.
+func (a *app) forgetConversation(taskID, conv string) {
+	if conv != "" {
+		if err := a.opt.Pilot.Delete(conv); err != nil && !errors.Is(err, harness.ErrNotFound) {
+			a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
+		}
+		delete(a.drafts, conv)
+	}
+	for _, pp := range a.right.phones {
+		if pp.pick.Task == taskID || conv != "" && pp.pick.Conv == conv {
+			pp.pick = threadRef{}
+		}
+	}
+	for _, h := range a.right.history {
+		h.at = time.Time{}
+	}
 }
 
 // convOf is the conversation that ran as a task of the gateway's, "" for

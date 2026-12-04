@@ -42184,3 +42184,19 @@ func ThreadEarlier() string { return In(i18n.Locale()).ThreadEarlier() }
 func (msgs Messages) ThreadEarlier() string {
 	return Catalog.Format(msgs.locale, "threadEarlier", nil)
 }
+
+// ActivityOpenConversation says "Open conversation"
+// in the language the app shows.
+//
+// Activity, a task's detail: shows its phone with the task's conversation
+// in the thread beside it.
+func ActivityOpenConversation() string { return In(i18n.Locale()).ActivityOpenConversation() }
+
+// ActivityOpenConversation says "Open conversation"
+// in the language of msgs.
+//
+// Activity, a task's detail: shows its phone with the task's conversation
+// in the thread beside it.
+func (msgs Messages) ActivityOpenConversation() string {
+	return Catalog.Format(msgs.locale, "activityOpenConversation", nil)
+}

@@ -2587,5 +2587,6 @@
   "needsUnlock": "ロック解除",
   "threadHistory": "{phone} の会話",
   "threadRunning": "実行中",
-  "threadEarlier": "それ以前のタスクは「アクティビティ」にあります"
+  "threadEarlier": "それ以前のタスクは「アクティビティ」にあります",
+  "activityOpenConversation": "会話を開く"
 }

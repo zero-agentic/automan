@@ -2587,5 +2587,6 @@
   "needsUnlock": "解锁",
   "threadHistory": "{phone} 的对话",
   "threadRunning": "运行中",
-  "threadEarlier": "更早的任务在“活动”中查看"
+  "threadEarlier": "更早的任务在“活动”中查看",
+  "activityOpenConversation": "打开对话"
 }

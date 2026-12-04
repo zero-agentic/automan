@@ -15481,5 +15481,9 @@
   "threadEarlier": "Earlier tasks are in Activity",
   "@threadEarlier": {
     "description": "The phone's conversations, under the list: opens Activity, which has the older ones."
+  },
+  "activityOpenConversation": "Open conversation",
+  "@activityOpenConversation": {
+    "description": "Activity, a task's detail: shows its phone with the task's conversation in the thread beside it."
   }
 }

@@ -19,6 +19,10 @@ import (
 // the task runs and for a gateway that cannot delete one.
 func TestDeleteTask(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
+	fp := newFakePilot(t)
+	ta.app.opt.Pilot = fp
+	fp.status["pixel-9"] = harness.Status{ID: "c-lunch", Device: "pixel-9", Task: "Reorder last week's lunch", TaskID: "h-lunch",
+		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: harness.Done}
 	ta.page = pageActivity
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
@@ -57,6 +61,9 @@ func TestDeleteTask(t *testing.T) {
 	ta.waitFor(t, "the delete", func() bool { tt.Frame(); return ta.act.deleting == "" && len(ta.api.Deleted()) == 1 })
 	if d := ta.api.Deleted(); d[0] != "h-lunch" {
 		t.Fatalf("deleted %v", d)
+	}
+	if _, ok := fp.Conversation("c-lunch"); ok {
+		t.Error("the task's conversation was kept")
 	}
 	ta.waitFor(t, "Activity read again", func() bool {
 		tt.Frame()
@@ -122,11 +129,11 @@ func (refusingDelete) DeleteTasks(context.Context, []string) error {
 	return gateway.ErrTaskRunning
 }
 
-// TestActivityInterrupted: a task Automan's closing cut short shows the
-// label Interrupted, whatever its state. Continue is on the one whose
-// conversation can go on, and shows that conversation with its box
-// focused; older interrupted tasks show the label only.
-func TestActivityInterrupted(t *testing.T) {
+// TestActivityOpensConversation: a task Automan's closing cut short shows
+// the label Interrupted, whatever its state, and every task opens in its
+// phone's thread: Automan's as its conversation, with the box to go on, an
+// outside agent's as the task.
+func TestActivityOpensConversation(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	now := testNow()
@@ -135,8 +142,9 @@ func TestActivityInterrupted(t *testing.T) {
 			Outcome: gateway.OutcomeInterrupted, Started: now.Add(-ago), Ended: now.Add(-ago + time.Minute)}
 	}
 	older, latest := task("t-old", "Check the battery", 3*time.Hour), task("t-new", "Open the clock", time.Hour)
+	older.Agent = "Claude Code"
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
+	fp.status[id] = harness.Status{ID: "c-new", Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
 		Ended: latest.Ended, End: harness.Interrupted, Continuable: true, TaskID: latest.ID}
 	fp.mu.Unlock()
 	ta.page = pageActivity
@@ -145,39 +153,22 @@ func TestActivityInterrupted(t *testing.T) {
 	ta.act.tasks = append([]gateway.TaskView{latest, older}, ta.act.tasks...)
 	ta.act.lastRun = time.Now().Add(time.Hour) // no reading of the history again
 
-	count := func(s string) int {
-		n := 0
-		for _, x := range tt.Texts() {
-			if x == s {
-				n++
-			}
-		}
-		return n
-	}
-	ta.act.sel = older.ID
-	tt.Frame()
-	if n := count("Interrupted"); n != 2 {
-		t.Errorf("%d rows say Interrupted, want 2: %q", n, tt.Texts())
-	}
-	if hasText(tt, "Continue") {
-		t.Errorf("an older task offers Continue: %q", tt.Texts())
-	}
-
 	ta.act.sel = latest.ID
 	tt.Frame()
-	mustHave(t, tt, "Continue")
-	if err := tt.Click("Continue"); err != nil {
-		t.Fatal(err)
+	if n := slices.Index(tt.Texts(), "Interrupted"); n < 0 {
+		t.Errorf("no Interrupted: %q", tt.Texts())
 	}
+	press(t, tt, "Open conversation")
 	frameUntil(t, ta, tt, "Next message for Automan")
-	if ta.page != pagePhones || ta.sel != id {
-		t.Errorf("Continue shows page %v, phone %q", ta.page, ta.sel)
+	if ta.page != pagePhones || ta.sel != id || ta.threadOf(id).ref != (threadRef{Conv: "c-new"}) {
+		t.Errorf("Open conversation shows page %v, phone %q, thread %+v", ta.page, ta.sel, ta.threadOf(id).ref)
 	}
+
+	ta.page = pageActivity
+	ta.act.sel = older.ID
 	tt.Frame()
-	if !tt.Focused("Next message for Automan") {
-		t.Error("the Continue field was not focused")
-	}
-	if got, _ := fp.continued(); len(got) != 0 {
-		t.Errorf("Continue ran without words: %q", got)
+	press(t, tt, "Open conversation")
+	if ta.page != pagePhones || ta.threadOf(id).ref != (threadRef{Task: older.ID}) {
+		t.Errorf("an outside agent's task shows page %v, thread %+v", ta.page, ta.threadOf(id).ref)
 	}
 }
