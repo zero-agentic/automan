@@ -134,7 +134,7 @@ func sendMessages(ctx context.Context, r request, o *out) error {
 	}
 	req := anRequest{
 		Model:     m.ID,
-		MaxTokens: 16000,
+		MaxTokens: anMaxTokens(m),
 		Stream:    true,
 		System:    []anText{{Type: "text", Text: r.SystemPrompt, CacheControl: ephemeral}},
 	}
@@ -378,6 +378,16 @@ func setThinking(req *anRequest, r request, official bool) (effort string, off b
 	req.Thinking = &anThink{Type: "adaptive", Display: "summarized"}
 	req.OutputConfig = &anOutput{Effort: e}
 	return "", false
+}
+
+// anMaxTokens is the longest answer a request to m allows, thinking
+// included: the model's longest, at most 64,000, which leaves the highest
+// efforts room to think; 16,000 when the model's is unknown.
+func anMaxTokens(m ai.Model) int {
+	if m.MaxTokens <= 0 {
+		return 16000
+	}
+	return min(m.MaxTokens, 64000)
 }
 
 // anEffort is the Messages API's effort for level l of m.
