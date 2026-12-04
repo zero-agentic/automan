@@ -19,8 +19,8 @@ import (
 type Loaded struct {
 	Info
 	// Snapshot is the conversation: the wire with its Cleared and Dropped
-	// marks, the id of each wire message, the log, NoImages, and the
-	// header's session.
+	// marks, the id of each wire message, the log, NoImages, the
+	// header's session, and Seq.
 	//
 	// It holds no picture a tool returned (a transcript has none) and no
 	// turn the crash cut in two: when the last turn of the model made calls
@@ -168,7 +168,7 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 		}
 		le.msg.Cleared, le.msg.Dropped = cleared[le.msg.ID], dropped[le.msg.ID]
 	}
-	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session}
+	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
 		var m llm.Message
 		if w.log >= 0 {

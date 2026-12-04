@@ -309,6 +309,9 @@ func TestQueuedMessages(t *testing.T) {
 	if p := l.Pending[0]; p.Text != "edited" || p.Kind != agent.KindSaid || p.Role != llm.RoleUser || !slices.Equal(p.Quotes, []string{"q"}) {
 		t.Errorf("pending %+v", p)
 	}
+	if l.Snapshot.Seq != 6 {
+		t.Errorf("seq %d, with the message taken back", l.Snapshot.Seq)
+	}
 	o, err := ReadOutline(tr.Path())
 	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m4", "m6"}) || o.Seq != 6 {
 		t.Errorf("outline pending %v seq %d %v", idsOf(o.Pending), o.Seq, err)

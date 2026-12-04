@@ -368,7 +368,11 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 		pending = append(last.Pending(), pending...)
 	default:
 		c.Session = ru.session
+		c.Snapshot = &agent.Snapshot{}
 	}
+	// Ids go on from those the person's messages took before the agent,
+	// withdrawn ones too.
+	c.Snapshot.Seq = max(c.Snapshot.Seq, ru.seq)
 	a := agent.New(c)
 	for _, m := range pending {
 		a.Steer(m)

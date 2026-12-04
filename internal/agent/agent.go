@@ -108,6 +108,7 @@ func New(c Config) *Agent {
 		for _, id := range a.ids {
 			a.seen(id)
 		}
+		a.seq = max(a.seq, s.Seq)
 		a.noImages = s.NoImages
 		if s.Session != "" {
 			a.session = s.Session
@@ -273,7 +274,7 @@ func (a *Agent) Snapshot() Snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
-		NoImages: a.noImages, Session: a.session}
+		NoImages: a.noImages, Session: a.session, Seq: a.seq}
 }
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,
