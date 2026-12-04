@@ -56,6 +56,10 @@ type Options struct {
 	// (models.Ref); nil, or false, leaves the name a model of the
 	// task's own provider.
 	Model func(ref string) (ai.Model, bool)
+	// Resolve is what is known of a model as Config names it: what it
+	// can do, from the catalog and from what the person said of a model of
+	// theirs (models.Store.Describe). Nil is providers.Normalize.
+	Resolve func(ai.Model) ai.Model
 	// Notify is called, from any goroutine, when a task's status changes.
 	Notify func()
 	// Streamed is called, from any goroutine, as a model's answer streams
@@ -203,9 +207,17 @@ func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 	return r.opt.Models.Stream(ctx, m, c, o)
 }
 
+// resolve is Options.Resolve.
+func (r *Runner) resolve(m ai.Model) ai.Model {
+	if r.opt.Resolve != nil {
+		return r.opt.Resolve(m)
+	}
+	return providers.Normalize(m)
+}
+
 // runtimeOptions are what the Runner's conversations share.
 func (r *Runner) runtimeOptions() runtime.Options {
-	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
+	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: r.resolve, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
 		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed, Compaction: phoneSummary}
 }
 

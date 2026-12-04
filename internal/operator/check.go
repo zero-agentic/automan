@@ -27,7 +27,7 @@ func (r *Runner) Check(ctx context.Context, cfg Config) ai.CheckResult {
 
 // CheckWith is Check with a key of the caller's, which it does not keep.
 func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) ai.CheckResult {
-	m := cfg.Normalize().LLM()
+	m := r.resolve(cfg.Normalize().model())
 	if m.ID != "" && strings.TrimSpace(key) == "" && !cfg.KeyOptional() {
 		return ai.CheckResult{Problem: ai.CheckNoKey}
 	}

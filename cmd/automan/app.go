@@ -185,6 +185,8 @@ func runApp(args []string) error {
 		Model: func(ref string) (ai.Model, bool) {
 			return provs.List().Resolve(models.ParseRef(ref))
 		},
+		// What the person said of the models they typed in.
+		Resolve:  provs.Describe,
 		Describe: ui.DescribePilot,
 		// Each task keeps a transcript of its conversation here, on this
 		// computer only.

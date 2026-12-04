@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,6 +55,24 @@ type Model struct {
 	Hand bool `json:"hand,omitempty"`
 	// Price is what the person said it costs; nil is Automan's prices.
 	Price *ai.ModelCost `json:"price,omitempty"`
+	// Capabilities are what the person said the model can do; nil is
+	// what Automan knows of it.
+	Capabilities *Capabilities `json:"capabilities,omitempty"`
+}
+
+// Capabilities are what a model can do, as the person typed them.
+type Capabilities struct {
+	// Reasoning says the model thinks before it answers; Levels is what
+	// the API is sent at each thinking level (ai.ThinkingLevelMap: nil is
+	// the API's default levels, a level with no value is not offered).
+	Reasoning bool                `json:"reasoning,omitempty"`
+	Levels    ai.ThinkingLevelMap `json:"levels,omitempty"`
+	// Images says the model reads pictures.
+	Images bool `json:"images,omitempty"`
+	// ContextWindow and MaxTokens are the tokens the model reads and
+	// writes at most; 0 is unknown.
+	ContextWindow int `json:"context_window,omitempty"`
+	MaxTokens     int `json:"max_tokens,omitempty"`
 }
 
 // Label is the model as the person reads it.
@@ -114,7 +133,7 @@ func (p Provider) KeyOptional() bool { return providers.KeyOptional(p.ID) }
 func (p Provider) KeyName() string { return providers.KeyName(p.ID) }
 
 // LLM is the model m of the provider as a task names it: its Cost is the
-// person's price, and providers.Normalize resolves the rest.
+// person's price, and Describe resolves the rest.
 func (p Provider) LLM(m Model) ai.Model {
 	return ai.Model{Provider: p.ID, API: p.APIOf(), ID: m.ID, BaseURL: p.BaseURL, Cost: m.Price}
 }
@@ -180,6 +199,28 @@ func (l List) Resolve(r Ref) (ai.Model, bool) {
 	return p.LLM(m), true
 }
 
+// Describe is m, a model as a task names it (LLM), with what is known of
+// it: the catalog's (providers.Normalize), and over that the capabilities
+// the person gave the provider's model of m's ID, whether it is on or not.
+func (l List) Describe(m ai.Model) ai.Model {
+	m = providers.Normalize(m)
+	p, ok := l.Find(m.Provider)
+	if !ok {
+		return m
+	}
+	pm, ok := p.Model(m.ID)
+	if !ok || pm.Capabilities == nil {
+		return m
+	}
+	c := pm.Capabilities
+	m.Reasoning, m.ThinkingLevelMap, m.ContextWindow, m.MaxTokens = c.Reasoning, maps.Clone(c.Levels), c.ContextWindow, c.MaxTokens
+	m.Input = []string{ai.InputText}
+	if c.Images {
+		m.Input = append(m.Input, ai.InputImage)
+	}
+	return m
+}
+
 // Enabled are the models that may be picked: the ones that are on, of the
 // providers that are on, by provider.
 func (l List) Enabled() []Provider {
@@ -202,6 +243,13 @@ func (l List) Clone() List {
 	out := slices.Clone(l)
 	for i := range out {
 		out[i].Models = slices.Clone(out[i].Models)
+		for j, m := range out[i].Models {
+			if m.Capabilities != nil {
+				c := *m.Capabilities
+				c.Levels = maps.Clone(c.Levels)
+				out[i].Models[j].Capabilities = &c
+			}
+		}
 	}
 	return out
 }
@@ -318,6 +366,15 @@ func (s *Store) sync() {
 		}
 	}
 	s.added = added
+}
+
+// Describe is List().Describe(m), for whoever resolves models from
+// another goroutine.
+func (s *Store) Describe(m ai.Model) ai.Model {
+	s.mu.Lock()
+	l := s.list
+	s.mu.Unlock()
+	return l.Describe(m)
 }
 
 // List is the providers as last saved.

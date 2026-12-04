@@ -116,3 +116,34 @@ func TestStoreModels(t *testing.T) {
 		t.Fatal("removed, still there")
 	}
 }
+
+// TestDescribe gives a model the person typed in what they said it can do,
+// over what the catalog knows of its name, and keeps it in the file.
+func TestDescribe(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "providers.json")
+	s, _ := Open(path, nil)
+	high := "high"
+	caps := &Capabilities{Reasoning: true, Levels: ai.ThinkingLevelMap{ai.ThinkingHigh: &high, ai.ThinkingMinimal: nil}, ContextWindow: 64_000, MaxTokens: 8_000}
+	l := append(s.List(), Provider{ID: "custom-b2", Name: "Mine", API: ai.APIAnthropicMessages, BaseURL: "https://mine.example", On: true,
+		Models: []Model{{ID: "claude-opus-5-5", Hand: true, Capabilities: caps}, {ID: "plain", Hand: true}}})
+	if err := s.Save(1, l); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := s.List().Find("custom-b2")
+	m := s.Describe(p.LLM(p.Models[0]))
+	want := []ai.ThinkingLevel{ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}
+	if m.ContextWindow != 64_000 || m.MaxTokens != 8_000 || ai.ReadsImages(m, nil) || !reflect.DeepEqual(ai.SupportedThinkingLevels(m), want) {
+		t.Fatalf("typed: %+v, levels %v", m, ai.SupportedThinkingLevels(m))
+	}
+	if m := s.Describe(p.LLM(p.Models[1])); m.Reasoning || m.ContextWindow != 0 {
+		t.Fatalf("a model the person said nothing of: %+v", m)
+	}
+	opus := ai.Model{Provider: providers.Anthropic, ID: "claude-opus-5-5"}
+	if !reflect.DeepEqual(s.Describe(opus), providers.Normalize(opus)) {
+		t.Fatal("a catalog model is not the catalog's")
+	}
+}

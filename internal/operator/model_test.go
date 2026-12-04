@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 )
@@ -201,5 +202,24 @@ func TestSetModelOfAnEndedConversation(t *testing.T) {
 	r := h2.api.requests()[0]
 	if r.path != "/v1/chat/completions" || r.body["model"] != "kimi-k2" || r.header.Get("Authorization") != "Bearer sk-kimi" {
 		t.Fatalf("the Continue's request: %s %s", r.path, r.raw)
+	}
+}
+
+// A model the person typed in runs as they described it: with its window,
+// at a level it offers, and without the phone's pictures when it reads none.
+func TestTypedModel(t *testing.T) {
+	var l models.List
+	h := newHarnessWith(t, func(o *Options) { o.Resolve = func(m ai.Model) ai.Model { return l.Describe(m) } })
+	l = models.List{{ID: "custom-c3", Name: "Mine", API: ai.APIAnthropicMessages, BaseURL: ai.AnthropicURL, On: true,
+		Models: []models.Model{{ID: "mine-1", On: true, Hand: true,
+			Capabilities: &models.Capabilities{Reasoning: true, Levels: ai.ThinkingLevelMap{ai.ThinkingHigh: nil}, ContextWindow: 123_456}}}}}
+	h.r.opt.Models.SetProvider(providers.Custom("custom-c3", "Mine", ai.APIAnthropicMessages))
+	h.api.turns = []turn{finishes("Opened.")}
+	st := h.run(t, Config{Provider: "custom-c3", API: ai.APIAnthropicMessages, Model: "mine-1", BaseURL: ai.AnthropicURL, Thinking: ai.ThinkingHigh}, "Open Calculator")
+	if st.End != runtime.Done || st.Context.Window != 123_456 || st.Thinking != ai.ThinkingMedium {
+		t.Fatalf("status: end %s, context %+v, thinking %s", st.End, st.Context, st.Thinking)
+	}
+	if raw := h.api.requests()[0].raw; strings.Contains(raw, `"type":"image"`) {
+		t.Error("a model that reads no pictures was sent one")
 	}
 }
