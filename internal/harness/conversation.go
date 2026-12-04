@@ -76,7 +76,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	ctx, cancel := context.WithCancel(r.ctx)
 	now := time.Now()
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}), handed: req.Agent.Name != "",
-		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Scheduled: req.Scheduled,
+		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Screen: req.Extra.Screen, Scheduled: req.Scheduled,
 			Stretches: []Stretch{{Started: now, By: req.Agent.Name, Opening: task}}}}
 	ru.asked, ru.skills = asked, skills
 	if j := req.job; j != nil {

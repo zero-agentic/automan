@@ -128,7 +128,7 @@ func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
 		req.Scheduled = &Scheduled{Unattended: sch.Unattended, Condition: sch.Condition}
 	}
 	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Task,
-		ID: h.ID, By: h.By, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
+		ID: h.ID, By: h.By, Screen: h.Screen, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
 	for i, s := range o.Stretches {
 		x := Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: End(s.End), Summary: s.Summary, Met: s.Met,
 			Steps: s.Results, Tokens: s.Tokens.Input + s.Tokens.Output + s.Tokens.CacheRead + s.Tokens.CacheWrite}

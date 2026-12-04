@@ -71,7 +71,7 @@ func TestStartWith(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Task != "What is this?" {
+	if st.End != Done || st.Task != "What is this?" || !st.Screen {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()

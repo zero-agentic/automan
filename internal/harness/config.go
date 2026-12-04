@@ -164,6 +164,9 @@ type Status struct {
 	// by the name the person knows it by; empty when the person started
 	// it in Automan's window.
 	By string
+	// Screen says the task is a question about the screen the phone showed
+	// (Extra.Screen).
+	Screen bool
 	// Waiting is set while the task waits for the person: WaitApproval or
 	// WaitHandoff.
 	Waiting string
