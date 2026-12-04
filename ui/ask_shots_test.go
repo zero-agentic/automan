@@ -1,48 +1,507 @@
 package ui
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
-// TestAskScreenshots writes Ask Automan's box (before a key is saved, ready,
-// working, ended, and ended with passages of the reply quoted) and its part
-// of Settings › Agents and Providers, in each language and theme, to the folder
-// AUTOMAN_SCREENSHOTS names. The model is the fake one of ask_test.go.
-func TestAskScreenshots(t *testing.T) {
+// panelWords are what the person, Automan and the phone say in the panel's
+// screenshots, in each language.
+type panelWords struct {
+	task, reply, steer, more, agentSays, memory, kept, failed string
+	question, waiting                                         string
+	sched, schedReply, photos                                 string
+	steps                                                     []string
+}
+
+var shotPanelWords = map[string]panelWords{
+	"en": {
+		task:       "Add English as a language",
+		reply:      "English is added under Settings › General › Language & Region. The system language is still Chinese, and apps keep their own languages.",
+		steer:      "Set the region to the United States too",
+		more:       "Tell me when it is done",
+		kept:       "Look for language options under General in Settings",
+		question:   "Make English the main language?",
+		waiting:    "Asking you: Make English the main language?",
+		agentSays:  "Keep the system language as it is",
+		memory:     "This phone's system language is Chinese",
+		failed:     "This phone's Settings has no Language & Region.",
+		photos:     "Clear the screenshots in Photos",
+		sched:      "Check whether it will rain tomorrow, and remind me to take an umbrella if it will",
+		schedReply: "Cloudy turning to light rain tomorrow, 70% chance after 3 pm. The condition held, so you are told.",
+		steps:      []string{"Opened Settings", "Tapped General", "Tapped Language & Region", "Tapped Add Language…", "Searched for “English”", "Chose English (US)"},
+	},
+	"zh": {
+		task:       "添加英文语言",
+		reply:      "已在 设置 › 通用 › 语言与地区 中添加英文。系统语言仍是中文，各个 App 保留自己的语言。",
+		steer:      "顺便把地区改成美国",
+		more:       "弄好了告诉我",
+		kept:       "在“设置”中找语言选项时先进“通用”",
+		question:   "要把 English 设为主语言吗？",
+		waiting:    "询问你：要把 English 设为主语言吗？",
+		agentSays:  "系统语言保持不变",
+		memory:     "这台手机的系统语言是中文",
+		failed:     "这台手机的设置里没有“语言与地区”。",
+		photos:     "清理相册里的截图",
+		sched:      "看看明天会不会下雨，会下雨就提醒我带伞",
+		schedReply: "明天多云转小雨，下午 3 点后降雨概率 70%。条件成立，已经通知你。",
+		steps:      []string{"打开了 设置", "点了 通用", "点了 语言与地区", "点了 添加语言…", "搜索了“English”", "选了 English (US)"},
+	},
+	"ja": {
+		task:       "英語を言語に追加して",
+		reply:      "設定 › 一般 › 言語と地域 に英語を追加しました。システムの言語は中国語のままで、アプリはそれぞれの言語のままです。",
+		steer:      "ついでに地域をアメリカにして",
+		more:       "終わったら教えて",
+		kept:       "設定の言語は「一般」の中にある",
+		question:   "English をメインの言語にしますか？",
+		waiting:    "確認中：English をメインの言語にしますか？",
+		agentSays:  "システムの言語はそのままにして",
+		memory:     "このスマホのシステム言語は中国語",
+		failed:     "このスマホの設定には「言語と地域」がありません。",
+		photos:     "写真のスクリーンショットを整理して",
+		sched:      "明日雨が降るか確認して、降るなら傘を持つよう知らせて",
+		schedReply: "明日はくもりのち小雨、午後 3 時以降の降水確率は 70% です。条件を満たしたのでお知らせします。",
+		steps:      []string{"設定を開きました", "一般をタップしました", "言語と地域をタップしました", "言語を追加…をタップしました", "「English」を検索しました", "English (US) を選びました"},
+	},
+}
+
+// panelShooter writes the right panel, or the whole window, in a language
+// and both themes into the folder AUTOMAN_SCREENSHOTS names.
+type panelShooter struct {
+	t    *testing.T
+	dir  string
+	lang string
+}
+
+// take draws ta a few frames in each theme, running what the views post
+// (and reading the fake again when live), and writes the panel, or the
+// window when whole.
+func (ps panelShooter) take(ta *testApp, name string, live, whole bool) {
+	t := ps.t
+	t.Helper()
+	for _, dark := range []bool{false, true} {
+		theme := "light"
+		if dark {
+			theme = "dark"
+		}
+		tt := shotTester(t, ta, ps.lang, dark, 1280, 820)
+		for i := 0; i < 8; i++ {
+			if live {
+				ta.sync()
+			} else {
+				ta.drain()
+			}
+			tt.Frame()
+			time.Sleep(10 * time.Millisecond)
+		}
+		var img image.Image = tt.Image()
+		if !whole {
+			b := img.Bounds()
+			img = tt.Image().SubImage(image.Rect(b.Max.X-b.Dx()*rightPanelWidth/1280, b.Min.Y, b.Max.X, b.Max.Y))
+		}
+		f, err := os.Create(filepath.Join(ps.dir, "thread-"+name+"-"+theme+"-"+langShort(ps.lang)+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, img); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+}
+
+// panelApp is Pixel 9 with Automan's model and key ready and the demo
+// agent's task stopped: each state sets what the panel shows.
+func panelApp(t *testing.T) (*testApp, *fakePilot, string) {
+	t.Helper()
+	ta, fp, tt := newAskApp(t, true, true)
+	ta.frameUntil(t, tt, "the key", func() bool { ready, _ := ta.askReady(); return ready })
+	ta.tasksTip.loaded, ta.tasksTip.seen = true, true
+	return ta, fp, ta.devices[0].Info.ID
+}
+
+// readyApp is a scenario of the fake with Automan's model and key ready.
+func readyApp(t *testing.T, s fakeapi.Scenario) (*testApp, *fakePilot) {
+	t.Helper()
+	ta := newTestApp(t, s)
+	fp := newFakePilot(t)
+	ta.app.opt.Pilot = fp
+	saveTestKey(t, ta, llm.Anthropic)
+	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.frameUntil(t, tt, "the key", func() bool { ready, _ := ta.askReady(); return ready })
+	ta.tasksTip.loaded, ta.tasksTip.seen = true, true
+	return ta, fp
+}
+
+// showConv makes s the phone's conversation and shows it, its run's steps
+// those given: the gateway's task of the run, which it lists while it runs.
+func showConv(ta *testApp, fp *fakePilot, s harness.Status, steps []gateway.StepView) {
+	fp.mu.Lock()
+	s.Config = ta.pilotConfig()
+	fp.status[s.Device] = s
+	fp.mu.Unlock()
+	ta.tasks = slices.DeleteFunc(ta.tasks, func(t gateway.TaskView) bool { return t.DeviceID == s.Device })
+	if s.TaskID != "" {
+		v := gateway.TaskView{ID: s.TaskID, DeviceID: s.Device, DeviceName: "Pixel 9", Agent: "Automan", Title: s.Task,
+			State: gateway.TaskDone, Started: s.Started, Ended: s.Ended, Steps: steps}
+		switch {
+		case s.Waiting != "":
+			v.State = gateway.TaskWaiting
+		case s.Running():
+			v.State = gateway.TaskWorking
+		}
+		if s.Running() {
+			ta.tasks = append(ta.tasks, v)
+		} else {
+			if ta.right.tasks == nil {
+				ta.right.tasks = map[string]*taskRead{}
+			}
+			ta.right.tasks[s.TaskID] = &taskRead{ok: true, version: s.Version, view: v}
+		}
+	}
+	ta.pickThread(s.Device, threadRef{Conv: s.ID})
+}
+
+// convSteps are the steps of a run that started at start, a few seconds
+// apart, and the person's message among them when said is set.
+func convSteps(w panelWords, start time.Time, said string, from string) []gateway.StepView {
+	var out []gateway.StepView
+	for i, s := range w.steps {
+		out = append(out, gateway.StepView{Index: i, Text: s, Tool: "phone_tap", Args: fmt.Sprintf(`{"x":540,"y":%d}`, 400+i*180), Status: "settled",
+			At: start.Add(time.Duration(i+1) * 6 * time.Second), Elapsed: time.Second})
+		if i == 2 && said != "" {
+			out = append(out, gateway.StepView{Index: 100, Tool: gateway.PersonStep, Text: said,
+				Args: `{"text":` + quoteJSON(said) + `,"from":` + quoteJSON(from) + `}`, At: start.Add(20 * time.Second)})
+		}
+	}
+	return out
+}
+
+// TestThreadScreenshots writes every state of the right panel in the
+// mockup (docs/notes/mockups/chat-panel.html), in each language and theme,
+// to the folder AUTOMAN_SCREENSHOTS names: thread-<state>-<theme>-<lang>.png,
+// the panel alone, or the window for a dialog. The model is the fake one
+// of ask_test.go, the phones the fake gateway's.
+func TestThreadScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
 		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
 	}
-	shot := func(tt *mg.Tester, name string) {
-		f, err := os.Create(filepath.Join(dir, name))
+	for _, lang := range testLanguages() {
+		inLanguage(t, lang)
+		ps := panelShooter{t: t, dir: dir, lang: lang}
+		w := shotPanelWords[langShort(lang)]
+		now := time.Now()
+
+		// The box: a new conversation, its examples, the card about
+		// Automan on the phone, the model's menu, about the screen, a
+		// start that failed, and a question about the screen asked.
+		ta, fp, id := panelApp(t)
+		ta.newThread(id)
+		ps.take(ta, "idle", false, false)
+		ta.tasksTip.seen = false
+		ps.take(ta, "phonetasks", false, false)
+		ta.tasksTip.seen = true
+		ta.ask.model = true
+		ps.take(ta, "model-menu", false, false)
+		ta.ask.model = false
+		dr := ta.draftOf(newDraft(id))
+		dr.screen = true
+		ps.take(ta, "askscreen", false, false)
+		dr.screen = false
+		fp.startErr = errors.New("the phone did not answer")
+		dr.text = w.task
+		ta.askStart(id)
+		ps.take(ta, "starterr", false, false)
+		fp.startErr = nil
+		dr.text, dr.err, dr.screen = "", "", true
+		ta.askStart(id)
+		ps.take(ta, "askscreen-sent", false, false)
+
+		// No agent connected yet, no model, no key.
+		ta, _, id = panelApp(t)
+		ta.newThread(id)
+		ta.app.api = noAgents{ta.api}
+		ta.opt.AgentSetup = &fakeSetup{}
+		ta.setup.loaded, ta.setup.list, ta.agents.list, ta.tasks, ta.act.tasks = true, nil, nil, nil, nil
+		ps.take(ta, "noagent", false, false)
+		ta, _, _ = panelApp(t)
+		ta.newThread(id)
+		ta.settings.PilotModel = ""
+		ps.take(ta, "nomodel", false, false)
+		ta, _, tt := newAskApp(t, true, false)
+		ta.tasksTip.loaded, ta.tasksTip.seen = true, true
+		useModel(ta, llm.Anthropic, llm.DefaultModel)
+		ta.newThread(id)
+		ta.frameUntil(t, tt, "the keychain", func() bool { _, known := ta.askReady(); return known })
+		ps.take(ta, "nokey", false, false)
+
+		// A conversation of Automan's: running, then the person's message
+		// it did not read yet, then one an agent handed over.
+		ta, fp, id = panelApp(t)
+		run := harness.Status{ID: "c-run", Device: id, Task: w.task, Started: now.Add(-40 * time.Second), Steps: 6, Cost: 0.04,
+			Priced: true, TaskID: "t-run", Version: 1}
+		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
+		ps.take(ta, "running", false, false)
+		ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
+		ps.take(ta, "running-open", false, false)
+		ta.settings.DeveloperMode = true
+		ta.right.phone(id).tech[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
+		ps.take(ta, "devmode", false, false)
+		ta.settings.DeveloperMode = false
+		run.Version, run.Pending = 2, []harness.Message{{ID: "m1", Text: w.more, At: now}}
+		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
+		ps.take(ta, "steer", false, false)
+		run.Version, run.Pending, run.By = 3, nil, "Claude Code"
+		showConv(ta, fp, run, convSteps(w, run.Started, w.agentSays, "Claude Code"))
+		ps.take(ta, "byagent", false, false)
+
+		// How Automan's conversations end: its reply and a note to keep,
+		// the reply quoted, a message it did not read, and every other
+		// end.
+		done := harness.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
+			End: harness.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
+			Suggested: []harness.Suggestion{{Kind: harness.Learned, Text: w.memory},
+				{Kind: harness.Learned, Text: w.kept, Kept: &harness.Memory{Kind: harness.Learned, Text: w.kept}}}}
+		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
+		ps.take(ta, "done", false, false)
+		dr = ta.draftOf(idOf(done))
+		dr.quote(w.reply)
+		ps.take(ta, "quote", false, false)
+		dr.quotes = nil
+		unread := done
+		unread.ID, unread.TaskID, unread.Suggested = "c-unread", "t-unread", nil
+		unread.Pending = []harness.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
+		showConv(ta, fp, unread, convSteps(w, done.Started, "", ""))
+		ps.take(ta, "unread", false, false)
+		for _, e := range []struct {
+			name    string
+			end     harness.End
+			summary string
+		}{{"stopped", harness.Stopped, ""}, {"limit", harness.StepLimit, ""}, {"refused", harness.Refused, w.failed},
+			{"failed", harness.Failed, w.failed}, {"badkey", harness.BadKey, "invalid x-api-key"},
+			{"interrupted", harness.Interrupted, ""}, {"cancelled", harness.Cancelled, ""}} {
+			s := done
+			s.ID, s.TaskID, s.End, s.Summary, s.Suggested = "c-"+e.name, "t-"+e.name, e.end, e.summary, nil
+			steps := convSteps(w, done.Started, "", "")[:3]
+			switch e.end {
+			case harness.BadKey:
+				s.Continuable, s.Steps, s.Cost, s.Priced, steps = false, 0, 0, false, nil
+			case harness.Cancelled:
+				s.By = "Claude Code"
+			}
+			showConv(ta, fp, s, steps)
+			ps.take(ta, e.name, false, false)
+		}
+
+		// A row of a batch task.
+		fp.jobList = []harness.Job{{ID: "job1", Spec: harness.JobSpec{Title: "Check stores"}, State: harness.JobRunning}}
+		ta.jobs.read = time.Time{}
+		showConv(ta, fp, harness.Status{ID: "c-job", Device: id, Task: w.task, Job: "job1", Row: 3, Name: "East Dock",
+			Started: now.Add(-time.Minute), Ended: now, End: harness.Failed, Summary: w.failed}, nil)
+		ps.take(ta, "job", false, false)
+
+		// What a conversation asks of the person, in front of the box:
+		// a question, and an app the rules block.
+		ta, fp, id = panelApp(t)
+		ask := harness.Status{ID: "c-ask", Device: id, Task: w.task, Started: now.Add(-66 * time.Second), Steps: 7, Cost: 0.03,
+			Priced: true, TaskID: "t-ask", Version: 1, Waiting: harness.WaitApproval}
+		steps := convSteps(w, ask.Started, "", "")
+		steps = append(steps, gateway.StepView{Index: 50, Text: w.waiting, Tool: "ask_person", Status: "approval_pending", At: now})
+		showConv(ta, fp, ask, steps)
+		ta.setNeeds([]gateway.NeedView{{ID: "q1", Kind: gateway.NeedApproval, DeviceID: id, DeviceName: "Pixel 9", Agent: "Automan",
+			TaskID: "t-ask", Title: w.question, Detail: "Automan · " + w.task, Rule: "Agent request",
+			Created: now, Deadline: now.Add(time.Minute)}})
+		ps.take(ta, "question", false, false)
+		ta.setNeeds([]gateway.NeedView{{ID: "ub", Kind: gateway.NeedApproval, DeviceID: id, DeviceName: "Pixel 9", App: "Wise",
+			Agent: "Claude Code", Title: "Open Wise?", Detail: "Claude Code · Bookkeeping", Rule: "Finance apps", Unblock: true,
+			AllowTask: true, Created: now, Deadline: now.Add(time.Minute)}})
+		ps.take(ta, "unblock", false, false)
+
+		// A locked phone with nothing waiting: its PIN not saved, then
+		// saved.
+		ta, _, id = panelApp(t)
+		ta.newThread(id)
+		ta.devices[0].Status = gateway.DeviceLocked
+		ps.take(ta, "locked-nopin", false, false)
+		if err := ta.opt.Secrets.Save(secret.PINAccount(id), "2468"); err != nil {
+			t.Fatal(err)
+		}
+		ta.pin.saved[id] = true
+		ps.take(ta, "locked", false, false)
+
+		// An outside agent's task: working, waiting for an approval, its
+		// steps, the person's note to a denial, the answer, and how the
+		// task ended after it.
+		ta, _ = readyApp(t, fakeapi.OnePhone)
+		ta.waitFor(t, "the task", func() bool { return ta.anyRunning() && len(ta.tasks[0].Steps) >= 2 })
+		ps.take(ta, "busy", true, false)
+		ta.waitFor(t, "the approval", func() bool { _, ok := ta.approval(); return ok })
+		ps.take(ta, "approval", true, false)
+		openRuns(ta.app, ta.sel)
+		ps.take(ta, "ext-waiting", true, false)
+		th := ta.threadOf(ta.sel)
+		if th.task != nil {
+			for _, s := range th.task.Steps {
+				if ta.hasShot(s) {
+					ta.previews[th.ref.key()+"/run:0/"+itoa(int64(s.Index))] = true
+				}
+			}
+		}
+		ps.take(ta, "shots", true, false)
+		n, _ := ta.approval()
+		ta.noting[n.ID] = true
+		ps.take(ta, "deny-note", true, false)
+		delete(ta.noting, n.ID)
+		clear(ta.previews)
+		ta.decide(n, gateway.Deny, "")
+		ta.waitFor(t, "the end", func() bool { tk := ta.taskOf(ta.sel); return tk != nil && !running(tk.State) })
+		ps.take(ta, "ext-denied", true, false)
+
+		ta, _ = readyApp(t, fakeapi.OnePhone)
+		ta.waitFor(t, "the approval", func() bool { _, ok := ta.approval(); return ok })
+		n, _ = ta.approval()
+		ta.decide(n, gateway.AllowOnce, "")
+		ps.take(ta, "answered", true, false)
+
+		// An outside agent's task that failed, its steps' results, and
+		// one that reads only.
+		ta, _, id = panelApp(t)
+		ext := gateway.TaskView{ID: "t-ext", DeviceID: id, DeviceName: "Pixel 9", Agent: "Claude Code", Title: w.task,
+			State: gateway.TaskFailed, Started: now.Add(-2 * time.Minute), Ended: now.Add(-time.Minute)}
+		for i, st := range []string{"settled", "uncertain", "blocked_by_policy", "approval_denied", "error"} {
+			ext.Steps = append(ext.Steps, gateway.StepView{Index: i, Text: w.steps[i], Tool: "phone_tap", Status: st,
+				At: ext.Started.Add(time.Duration(i+1) * 5 * time.Second)})
+		}
+		ta.tasks = append(ta.tasks, ext)
+		ta.pickThread(id, threadRef{Task: ext.ID})
+		openRuns(ta.app, id)
+		ps.take(ta, "ext-failed", false, false)
+		ro := ext
+		ro.ID, ro.State, ro.Ended, ro.ReadOnly, ro.Steps = "t-ro", gateway.TaskWorking, time.Time{}, true, ext.Steps[:2]
+		ta.tasks = append(ta.tasks, ro)
+		ta.pickThread(id, threadRef{Task: ro.ID})
+		openRuns(ta.app, id)
+		ps.take(ta, "readonly", false, false)
+
+		// The phone's conversations.
+		ta.right.phone(id).sheet = sheetHistory
+		ps.take(ta, "history", true, false)
+
+		// Three phones: requests of several, folded, one of another phone
+		// in front, the other phones' tasks, All phones, and a phone that
+		// is offline.
+		ta, _ = readyApp(t, fakeapi.ThreePhones)
+		ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })
+		ps.take(ta, "multi", true, false)
+		ta.right.needsMin = true
+		ps.take(ta, "multi-folded", true, false)
+		ta.right.needsMin = false
+		for _, n := range ta.needs {
+			if n.DeviceID != ta.sel {
+				ta.right.frontNeed = n.ID
+			}
+		}
+		ps.take(ta, "approval-other", true, false)
+		ta.right.frontNeed = ""
+		ps.take(ta, "others", true, false)
+		ta.right.phone(ta.sel).othersOpen = true
+		ps.take(ta, "others-open", true, false)
+		sel := ta.sel
+		ta.sel = allPhones
+		ps.take(ta, "allphones", true, false)
+		for _, d := range ta.devices {
+			if d.Status == gateway.DeviceOffline {
+				ta.sel = d.Info.ID
+			}
+		}
+		ps.take(ta, "offline", true, false)
+		ta.sel = sel
+
+		// The person in control, a handoff, a new agent, and a phone
+		// to unlock.
+		for _, s := range []struct {
+			name  string
+			sc    fakeapi.Scenario
+			ready func(ta *testApp) bool
+		}{
+			{"paused", fakeapi.Takeover, func(ta *testApp) bool { return len(ta.devices) > 0 && ta.devices[0].Status == "in_control" }},
+			{"handoff", fakeapi.Handoff, func(ta *testApp) bool { return len(ta.needs) > 0 }},
+			{"newagent", fakeapi.NewAgent, func(ta *testApp) bool { return len(ta.needs) > 0 }},
+			{"unlock", fakeapi.Locked, func(ta *testApp) bool { return len(ta.needs) > 0 }},
+		} {
+			ta, _ = readyApp(t, s.sc)
+			ta.waitFor(t, s.name, func() bool { return s.ready(ta) })
+			ps.take(ta, s.name, true, false)
+		}
+
+		// Schedules: the list, a new one from the box's draft, one with
+		// its last runs, and a run in the thread.
+		ta, sp, _, id := newSchedApp(t)
+		ta.tasksTip.loaded, ta.tasksTip.seen = true, true
+		store := ta.opt.Schedules
+		if _, err := store.Save(schedule.Schedule{Task: w.photos, Device: id, Repeat: schedule.Weekly,
+			Days: []int{1}, Times: []string{"21:00"}, Paused: true}, now); err != nil {
+			t.Fatal(err)
+		}
+		s, err := store.Save(schedule.Schedule{Task: w.sched, Device: id, Repeat: schedule.Daily, Times: []string{"08:00"},
+			Condition: "it will rain tomorrow"}, now)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
+		if err := ta.sched.sc.RunNow(s.ID, now, schedHost{ta.app}); err != nil {
 			t.Fatal(err)
 		}
+		ta.waitFor(t, "the scheduled task", func() bool { return sp.running(id) })
+		met := true
+		sp.end(id, harness.Done, w.schedReply, &met)
+		sp.mu.Lock()
+		st := sp.status[id]
+		st.Continuable = true
+		sp.status[id] = st
+		sp.mu.Unlock()
+		ta.waitFor(t, "the run", func() bool {
+			s, _ := store.Get(s.ID)
+			return len(s.Runs) > 0 && s.Runs[0].End != schedule.Running
+		})
+		ta.readSchedules()
+		ps.take(ta, "sched-run", false, false)
+		ta.right.phone(id).sheet = sheetSchedules
+		ps.take(ta, "sched-list", false, false)
+		ta.right.phone(id).sheet = ""
+		ta.openSchedule(s.ID)
+		ps.take(ta, "sched-edit", false, true)
+		ta.sched.open = false
+		ta.newThread(id)
+		ta.draftOf(newDraft(id)).text = w.sched
+		ta.newSchedule(id, w.sched)
+		ps.take(ta, "sched-new", false, true)
 	}
-	// What the model would say, in the language it was asked in, and a
-	// longer reply, for quotes.
-	tasks := map[string][3]string{
-		"en": {"Check the battery level", "The battery is at 82% and charging.",
-			"At this rate it is full in about 40 minutes. Low Power Mode is off, and Optimized Battery Charging holds the battery at 80% overnight, so it may stop there before morning."},
-		"zh": {"看看电量还剩多少", "电量还剩 82%，正在充电。",
-			"照这个速度，大约 40 分钟能充满。低电量模式已关闭，优化电池充电会在夜里把电量停在 80%，所以早上之前可能会停在那里。"},
-		"ja": {"バッテリー残量を確認して", "バッテリー残量は 82% で、充電中です。",
-			"このペースだと約 40 分で満充電になります。低電力モードはオフで、バッテリー充電の最適化により夜間は 80% で止まるため、朝までそこで止まることがあります。"},
-	}
+}
+
+// TestAskScreenshots writes Ask Automan's part of Settings › Agents and
+// Providers, in each language and theme, to the folder AUTOMAN_SCREENSHOTS
+// names.
+func TestAskScreenshots(t *testing.T) {
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -50,61 +509,9 @@ func TestAskScreenshots(t *testing.T) {
 				theme = "dark"
 			}
 			name := func(what string) string { return "ask-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
-			setUp := func(tt *mg.Tester) {
-				tt.SetScale(2)
-				tt.SetDark(dark)
-				inLanguage(t, lang, tt)
-			}
-
-			// Before an API key is saved.
-			ta, _, tt := newAskApp(t, true, false)
-			setUp(tt)
-			ta.frameUntil(t, tt, "the keychain", func() bool { _, known := ta.askReady(); return known })
-			shot(tt, name("setup"))
-
-			ta, fp, tt := newAskApp(t, true, true)
-			setUp(tt)
-			ta.frameUntil(t, tt, "the key", func() bool { ready, _ := ta.askReady(); return ready })
-			shot(tt, name("ready"))
-
-			id := ta.devices[0].Info.ID
-			words := tasks[langShort(lang)]
-			now := time.Now()
-			fp.mu.Lock()
-			fp.status[id] = harness.Status{Device: id, Task: words[0], Config: ta.pilotConfig(),
-				Started: now.Add(-2 * time.Minute), Steps: 12, Cost: 0.18, Priced: true}
-			fp.mu.Unlock()
-			tt.Frame()
-			shot(tt, name("working"))
-
-			fp.mu.Lock()
-			s := fp.status[id]
-			s.Ended, s.End, s.Summary = now, harness.Done, words[1]
-			fp.status[id] = s
-			fp.mu.Unlock()
-			tt.Frame()
-			shot(tt, name("ended"))
-
-			// Ended, with two passages of a longer reply quoted for
-			// Continue, in the default window and the narrowest.
-			fp.mu.Lock()
-			s.Summary, s.Continuable = words[1]+" "+words[2], true
-			fp.status[id] = s
-			fp.mu.Unlock()
-			ta.draftOf(idOf(s)).quote(words[1])
-			ta.draftOf(idOf(s)).quote(words[2])
-			for _, w := range []int{1280, 1040} {
-				tt.SetSize(w, 820)
-				tt.Frame()
-				tt.Frame()
-				shot(tt, name(fmt.Sprintf("quoted-%d", w)))
-			}
-			tt.SetSize(1280, 820)
-
-			// Its part of Settings › Agents, in a window tall enough to show
-			// all of it.
-			tall := mg.NewTester(ta.view, 1280, 1500)
-			setUp(tall)
+			ta, _, _ := newAskApp(t, true, true)
+			// In a window tall enough to show all of it.
+			tall := shotTester(t, ta, lang, dark, 1280, 1500)
 			ta.openAskSettings()
 			tall.Frame()
 			tall.Frame()
@@ -115,4 +522,10 @@ func TestAskScreenshots(t *testing.T) {
 			shot(tall, name("providers"))
 		}
 	}
+}
+
+// quoteJSON is s as a JSON string.
+func quoteJSON(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }
