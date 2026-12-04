@@ -8,7 +8,7 @@ The Anthropic facts below were checked against the claude-api reference (model-m
 
 - **Opus 5.5 thinking.** `{type:"disabled"}` returns 400 at every effort, so effort is the only lever. On Sonnet 5.5, off is `{type:"between_tools"}`, accepted at effort `high` or below, with no other field.
 - **Display.** `display` defaults to `"omitted"` on Opus 5.5 and Sonnet 5.5. Opus 5.5 also returns the notes it writes between tool calls as progress-update `thinking` blocks, and under `"omitted"` those are empty.
-  - `internal/llm/messages.go` sets no `display`, so today on the default model a step's note (`noteOf` of the turn's text) can be empty. A8 must fix this (D5).
+  - `harness/ai/api/anthropic_messages.go` sets no `display`, so today on the default model a step's note (`noteOf` of the turn's text) can be empty. A8 must fix this (D5).
   - `display:"updates"` (beta `thinking-display-updates-2026-08-18`) returns only the progress notes. `"summarized"` returns them mixed with reasoning summaries.
 - **The history-editing check.** Editing or removing an earlier turn invalidates every later thinking block. Accounts created on or after 2026-08-31 are enforced on Opus 5.5 and Sonnet 5.5, and get a 400.
   - Server-side context editing (our `clear_tool_uses` on Anthropic's own API) and server-side compaction (beta `compact-2026-01-12`, whose `instructions` take our own prompt) are not edits.
@@ -21,11 +21,11 @@ The Anthropic facts below were checked against the claude-api reference (model-m
 
 1. **On the default model, Claude Opus 5.5, thinking cannot be turned off.** `thinking:{type:"disabled"}` is a 400 at every effort level. On Claude Sonnet 5.5 "off" is spelled `thinking:{type:"between_tools"}`. So `llm-refactor-plan.md` §2.4 ("Anthropic official, off → `thinking disabled`") is wrong for Anthropic's current models. "Off" has to come from per-model data, as pi does it: a level map where `off:null` means "not offered", and `getSupportedThinkingLevels` / `clampThinkingLevel` in `ai/src/models.ts:1316-1348`.
 2. **Thinking text is empty by default on Anthropic's current models.** `display` defaults to `"omitted"`, so thinking blocks arrive with no text. "Watch the agent think" therefore needs `thinking:{type:"adaptive", display:"summarized"}`, which is what pi sends (`anthropic-messages.ts:1426-1459`). It costs nothing extra but changes the request.
-   - Related: on Opus 5.5 the text the model writes between tool calls arrives as thinking blocks. `noteOf(e.Message.Text())` (`internal/harness/operator.go`, on `TurnEnd`) may already be empty there, which would leave `Step.Note` blank. Check this with a real key.
+   - Related: on Opus 5.5 the text the model writes between tool calls arrives as thinking blocks. `noteOf(e.Message.Text())` (`internal/operator/operator.go`, on `TurnEnd`) may already be empty there, which would leave `Step.Note` blank. Check this with a real key.
 3. **Anthropic's preserved-thinking check rejects edited history.** It ties replayed thinking blocks to an unedited history and is enforced for accounts created after 2026-08-31. A client-side compaction rewrites the history, so after one the kept turns must be replayed without their thinking (see §1.4). Anthropic also offers server-side compaction (beta `compact-2026-01-12`); that choice is D1.
 4. **pi's "turn" is one step for us.** Our wire adds a user message after every send, even an empty one (`agent/loop.go` `send`, worktree), so a pi turn is a single step here. Split-turn detection needs our own definition of where a turn starts (§1.3).
-5. **ClearOld only flags old results.** It sets `Cleared` and drops picture bytes but keeps result text (`internal/llm/clear.go:126`, `forgetPictures` at `:209`). The session file never stores tool screenshots, only their count (`transcript/entry.go:83` `Screens`). So the summarizer can still read old result text, and after a restart old screenshots are already gone.
-6. **A 1M-token window rarely fills before the cost limit hits.** On Opus 5.5 (1M window, $0.20/M cache reads), pi's trigger fires near 984k tokens. At that size each step costs about $0.20 against a $2 per-stretch limit (`DefaultMaxCost`, `internal/harness/config.go`). Compaction will mostly fire on 128k–272k-window models. For the 1M models the real issue is cost per step; the owner kept pi's threshold (D2).
+5. **ClearOld only flags old results.** It sets `Cleared` and drops picture bytes but keeps result text (`harness/ai/clear.go:126`, `forgetPictures` at `:209`). The session file never stores tool screenshots, only their count (`session/entries.go:83` `Screens`). So the summarizer can still read old result text, and after a restart old screenshots are already gone.
+6. **A 1M-token window rarely fills before the cost limit hits.** On Opus 5.5 (1M window, $0.20/M cache reads), pi's trigger fires near 984k tokens. At that size each step costs about $0.20 against a $2 per-stretch limit (`DefaultMaxCost`, `internal/operator/config.go`). Compaction will mostly fire on 128k–272k-window models. For the 1M models the real issue is cost per step; the owner kept pi's threshold (D2).
 
 ## 1. Automatic compaction
 
@@ -189,7 +189,7 @@ type Compaction struct {
 
 | Piece | Place | pi source |
 |---|---|---|
-| The full event set: `TextStart/Delta/End`, `ThinkingStart/Delta/End`, `ToolCallStart/Delta/End`, `Done`, `Error`, each with `ContentIndex` and `Partial` | `harness/ai/event.go` (extends today's `internal/llm/event.go`) | `ai/src/types.ts:856-872` |
+| The full event set: `TextStart/Delta/End`, `ThinkingStart/Delta/End`, `ToolCallStart/Delta/End`, `Done`, `Error`, each with `ContentIndex` and `Partial` | `harness/ai/event.go` (extends today's events) | `ai/src/types.ts:856-872` |
 | SSE decoder (LF, CRLF and CR; splits across chunks; comments; multi-line `data`) | `harness/ai/api/sse.go` | `utils/sse.ts:13-84` |
 | Anthropic parsing | `api/anthropic_messages.go` | `anthropic-messages.ts:826-1065` |
 | Chat Completions parsing (`[DONE]`, `include_usage`, reasoning fields, tool calls by index, all blocks finished at stream end) | `api/openai_completions.go` | `openai-completions.ts:306-645`, `:758-760` |

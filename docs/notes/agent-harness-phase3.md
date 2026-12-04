@@ -1,5 +1,7 @@
 # Phase 3 plan: definitions, skills, templates
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 Status (2026-12-02): built and reviewed, not pushed (`adc1d528` .. `c1bca1b3`, 15 commits). The plan below is kept as written, for the record; what the code did differently is in [handoff.md](handoff.md#phase-3-definitions-skills) under Deviations and in the phase 3 row of [agent-harness.md](agent-harness.md#phases). Phase 3 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md).
 
 Checked against the code on main (25d20ca2): `internal/harness` (`prompt.go`, `operator.go`, `tools.go`, `knowledge.go`, `scheduled.go`, `record.go`, `resume.go`, `pilot.go`), `guides/`, `internal/transcript`, `ui/settings.go`, `ui/memory.go`, `ui/run.go`, `cmd/automan/app.go`, `internal/standalone/core.go`, `ios/onphone`. The Agent Skills format was read at https://agentskills.io/specification.

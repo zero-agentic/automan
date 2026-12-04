@@ -1,5 +1,7 @@
 # Automan on the phone itself
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 Researched on 2026-11-11. The question: can Automan run entirely on a phone, with no computer, and operate that same phone, with the person watching, approving, taking over and stopping it from the phone? This is a feasibility study, not a build. Nothing here ships; one throwaway prototype ran on an emulator and was deleted. A second Android prototype, kept in the repository, then ran end to end: see [Prototype results (Android)](#prototype-results-android). An iOS prototype, also kept, ran tasks on a real iPhone with no computer at run time: see [Prototype results (iOS)](#prototype-results-ios).
 
 Sources are cited inline. **[P]** marks a primary source (the vendor's documentation, AOSP or Apple's own text, a project's own repository), **[S]** a secondary one (press, forums, other people's write-ups). "Measured here" means it ran in this study.

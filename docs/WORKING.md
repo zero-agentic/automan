@@ -13,6 +13,8 @@ These rules are for everyone working on the code, people and agents alike. Sever
 | `internal/video/`, `ui/`, `internal/gwtext/`, `assets/` | Desktop client session | `internal/gwtext` also speaks for the phones' cores (`internal/standalone`) |
 | `internal/gateway/` (but `api.go`), `internal/policy/`, `internal/approval/`, `internal/history/`, `internal/mcp/`, `cmd/automan/` | Main session | Integrates everything |
 | `internal/update/`, `ui/update.go`, `cmd/automan/update.go`, `cmd/automan/shimconn.go` | Auto-update session | The feed contract with the release pipeline is in `docs/notes/updates.md` |
+| `harness/` | Agent harness session | The generic AI foundation; it imports only the standard library, itself and yaml (`harness/imports_test.go`). See `docs/notes/harness.md` |
+| `internal/operator/` | Agent harness session | Ask Automan on `harness/`: conversations, phone tools, jobs, the orchestrator |
 | `docs/` | Anyone | Keep DESIGN.md as the reference; add notes under `docs/notes/<area>.md` |
 
 Do not edit files another session owns. If you need a change in a shared contract, make it additive and describe it in your final report.

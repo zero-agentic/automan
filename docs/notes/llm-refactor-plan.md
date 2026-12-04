@@ -1,5 +1,7 @@
 # Plan: the model layer after pi-ai
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 Status: plan, approved; the owner took every recommendation in section 7 (2026-12-04). Built on `feat/chat-thread` after the model-switch work (`09ee3fbf`, `0d9407ca`, and `Runner.SetModel` with the transcript `model` entry). Checked against the code at `0d9407ca` and against pi's current source (`badlogic/pi-mono`, `packages/ai/src/api/*.ts`).
 
 ## Principle (owner, 2026-12-04)

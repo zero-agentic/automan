@@ -451,3 +451,18 @@ The first draft was reviewed on 2026-12-04, against the code, pi and golder, wit
 - Settled one rule for error texts (F12).
 - Dropped `runtime.Inspect` (F13).
 - Added decisions D5–D9.
+
+## Deviations
+
+Step 2 as built, on `feat/chat-thread` at `e8cde3ed`:
+
+1. **Order.** The services-file commit (2.3) comes after the operator move (2.7), since `internal/operator` exists only then: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 2.3, 2.8, 2.9.
+2. **Usage log.** It stays in `harness/ai` (`usagelog.go`) until `runtime` exists in step 3 (D8).
+3. **genservices.** `internal/operator/genservices` is a command that holds `ServicesJSON`, `ServicesFiles`, its `go:generate` line and `TestServicesFiles`: `go generate ./internal/operator/genservices`.
+4. **gopls.** It renamed the package clause, the qualifiers and the main import path, but not the import paths of `internal/llm`'s subpackages; sed rewrote those. The only conflicting locals were `models` in `cmd/automan/app.go` (now `catalog`) and `session` in the operator's `orch.go` and `record.go` (now `sid`). None for `ai` or `operator`.
+5. **Import alias.** `llmproviders` existed because `internal/providers` had the same name. It went in 2.4: ui and cmd import `ai/providers` as `providers`.
+6. **Import table.** The tests of `agent` and `session` import `ai/providers`, an edge §7 does not list; the table allows it for tests only.
+7. **Test file names.** `agent/loop_test.go` became `agent_loop_test.go` with its file. `session/transcript_test.go` tests the whole package and keeps its name.
+8. **Texts unchanged.** Error and log prefixes `llm:` (in `ai`) and `harness:` (in the operator) stay, since people and tests read them (D6, step 3). Prose that calls the operator "the harness" stays; only paths and qualifiers changed.
+9. **Rename detection.** Nine small files in `ai/providers` and `ai/api` (2.2) and `genservices/main.go` (2.3) show as a delete and an add, since most of their lines name `llm.` or changed.
+10. **Notes.** Historical notes got a "paths moved" line. `chat-thread-plan.md` got its qualifiers and the one heading; its prose still says harness. `mockups/agent-architecture.html` is left as drawn.

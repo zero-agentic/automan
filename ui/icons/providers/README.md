@@ -21,4 +21,4 @@ Each is copied unchanged from `icons/<name>.svg` in the package, the `-color` fi
 | `ollama.svg` | `ollama.svg` |
 | `lmstudio.svg` | `lmstudio.svg` |
 
-A new provider in `internal/llm` needs its logo here, and `TestProviderLogos` checks that every provider has one and every file is used.
+A new provider in `harness/ai/providers` needs its logo here, and `TestProviderLogos` checks that every provider has one and every file is used.

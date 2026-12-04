@@ -8,7 +8,7 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 | --- | --- | --- |
 | Schedules and their store | `internal/schedule` (`schedule.go`, `store.go`) | The `Schedule` and `Run` types, validation, the next times (`Next`, `Upcoming` for the preview of the next three), the last 10 runs (`MaxRuns`), and whether a run is told (`notify`). Kept in `schedules.json` in Automan's data folder. |
 | Scheduler | `internal/schedule/scheduler.go` | `Tick(now, Host)` runs or skips what is due, one task at a time; `RunNow`; `NextTick` for the host's timer or alarm. |
-| Agent | `internal/harness/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. The run keeps a transcript like every task (`Scheduled` is in its header), so one that Automan's closing cut off can be continued (see [Steer and Continue](#steer-and-continue)). |
+| Agent | `internal/operator/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. The run keeps a transcript like every task (`Scheduled` is in its header), so one that Automan's closing cut off can be continued (see [Steer and Continue](#steer-and-continue)). |
 | Desktop | `ui/schedules.go`, `cmd/automan/app.go` | The Schedules screen of Ask Automan, the host (`schedHost`) and its notifications. |
 | Android core | `internal/standalone/schedules.go` | The control commands (`schedules`, `schedule_save`, `schedule_preview`, `schedule_delete`, `schedule_pause`, `schedule_run`, `schedule_due`, `notice_seen`) and the host on the phone, with `State.Notices`. |
 | Android app | `android/companion/.../Schedules.kt`, `ScheduleNotices.kt`, `SchedulesActivity.kt`, `ScheduleEditActivity.kt` | The alarm, the notifications, and the two screens. |
@@ -25,7 +25,7 @@ Saving a schedule moves its cursor to now, so that an edit never runs a time tha
 
 ## Limits
 
-A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`harness.Config`), and ends at the first it reaches. One task at a time per phone: a time due while the phone runs another waits (below).
+A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`operator.Config`), and ends at the first it reaches. One task at a time per phone: a time due while the phone runs another waits (below).
 
 ## When nobody watches
 
@@ -54,7 +54,7 @@ A scheduled task is a task of Automan's own agent like any other, so the person 
 
 - **Steer during a run** is fine, also during one nobody was meant to watch: the message goes to the model as from the person, and the run stays unattended (payments are still denied, there is still no handoff) until it ends. It ends, is recorded and is told as the schedule's run.
 - **Continue after a run** is the person's own doing, so what follows is theirs: the schedule recorded the run that ended, and the continued task is no longer the schedule's run. `Runner.Continue` marks it attended (`run.attendLocked`): `Status.Scheduled` stays set (a schedule started it) with `Unattended` and `Condition` cleared and `Met` dropped. When the run was unattended, the continue message tells the model that the person watches now, that payments and other risky steps go to them for approval as in any task, and that the condition was answered. The host no longer watches it: it does not deny payments, and nothing is told by notification.
-- The model's tools stay as they were for the conversation and its prompt cache (`internal/llm/messages.go`), so a continued unattended run still has no `phone_handoff`: the model finishes saying what the phone needs, and the person continues again once they did it. Giving the tool back would need the models to change their tools mid-conversation; a follow-up if people need it.
+- The model's tools stay as they were for the conversation and its prompt cache (`harness/ai/api/anthropic_messages.go`), so a continued unattended run still has no `phone_handoff`: the model finishes saying what the phone needs, and the person continues again once they did it. Giving the tool back would need the models to change their tools mid-conversation; a follow-up if people need it.
 - Continue is never automatic: a schedule's next time starts a new task, which ends the conversation Continue would carry on (one task a phone at a time).
 - **A run that Automan's closing cut off.** The schedule's own record of it ends failed, with the reason that Automan quit, as before. The task shows, after the next start, as Interrupted in Activity and in the Ask box ([builtin-agent.md](builtin-agent.md#messages-and-continue)), and the person may continue it from either. That Continue is theirs like any other: attended, with its condition answered. The schedule does not run it again, and its next time, like any new task on the phone, ends the interrupted one.
 
@@ -122,7 +122,7 @@ A scheduled task on the iPhone alone would be skipped almost every time, so Auto
 ## Verified
 
 - `internal/schedule`: next times across repeats, zones and daylight saving; validation; the scheduler's grace, waits and skips; notify with conditions and cooldowns; the last runs.
-- `internal/harness`: the unattended prompt, no `phone_handoff`, `condition_met`, and Continue of an unattended run (`TestScheduledContinue`). Not tried: continuing a scheduled run after a restart (its header keeps `unattended` and `condition`; no test restores one).
+- `internal/operator`: the unattended prompt, no `phone_handoff`, `condition_met`, and Continue of an unattended run (`TestScheduledContinue`). Not tried: continuing a scheduled run after a restart (its header keeps `unattended` and `condition`; no test restores one).
 - `ui`: the desktop host with a fake model: a run, a skipped time, payments denied.
 - `internal/standalone`: the phone's commands with a fake model: a run with its notice, locked, in use, off, a payment denied, run now (not told), pause, delete; when the background screen counts as ready (`TestScheduleBackgroundReady`, without a phone that has background displays).
 - Android: unit tests of the rules (`ScheduleRulesTest`) and a debug build. Not yet tried on a real phone with a real model.

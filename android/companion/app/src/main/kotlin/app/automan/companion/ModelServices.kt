@@ -6,9 +6,10 @@ import org.json.JSONObject
 
 /**
  * The services that run the model of Automan on the phone, as desktop
- * Automan offers them (internal/llm/services.go). The list is the core's,
- * written into assets/model_services.json by `go generate ./internal/llm`;
- * the llm package's TestServicesFiles fails when the file is out of date.
+ * Automan offers them (harness/ai/providers/all.go). The list is the
+ * core's, written into assets/model_services.json by `go generate
+ * ./internal/operator/genservices`, whose TestServicesFiles fails when the
+ * file is out of date.
  */
 object ModelServices {
 

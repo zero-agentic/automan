@@ -1,5 +1,7 @@
 # Handoff: where the work stands
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 For an agent taking over. Written 2026-12-02; phase 3 ends at `c1bca1b3` and phase 4 at `ec2be4a6`, each with its docs commit after it. Read [CLAUDE.md](../../CLAUDE.md) and [WORKING.md](../WORKING.md) first, then this note, then [agent-harness.md](agent-harness.md) (the design), [agent-harness-phase3.md](agent-harness-phase3.md) and [agent-harness-phase4.md](agent-harness-phase4.md) (phases 3 and 4, built; phase 5 is next).
 
 ## What was done, in order

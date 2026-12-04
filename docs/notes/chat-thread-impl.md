@@ -1,5 +1,7 @@
 # Chat thread: implementation plan
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 Status: plan, built on the approved proposal ([chat-thread-plan.md](chat-thread-plan.md), decisions D1–D4). UI spec: [mockups/chat-panel.html](mockups/chat-panel.html). Where this file and the proposal's sections 2–3 differ, this file wins. Lead's decisions on the planner's open questions are in section 6.
 
 ## 0. Corrections to the proposal's draft

@@ -1,10 +1,10 @@
 import Foundation
 
-/// A model service Settings offers (internal/llm.Service): the API it
-/// speaks, its address and the models to suggest. The list comes from
-/// ModelServices.json, which `go generate ./internal/llm` writes from
-/// internal/llm/services.go, so that Settings has it while the core may
-/// not run.
+/// A model service Settings offers (harness/ai/providers.Service): the API
+/// it speaks, its address and the models to suggest. The list comes from
+/// ModelServices.json, which `go generate ./internal/operator/genservices`
+/// writes from harness/ai/providers/all.go, so that Settings has it while
+/// the core may not run.
 struct ModelService: Decodable, Identifiable, Hashable {
     struct Model: Decodable, Hashable {
         var id: String
