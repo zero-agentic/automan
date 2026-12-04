@@ -271,7 +271,7 @@ type Message struct {
 	// message (Runner.SteerFor); empty for the person.
 	From string
 	// Quotes are the passages of Automan's reply the person quoted to
-	// continue the task (ContinueQuoting), in the order they quoted them:
+	// continue the task (Continue), in the order they quoted them:
 	// what Text is about. Text may be empty when they wrote nothing else.
 	// The passages are Automan's own words, which may hold text from the
 	// phone's screen, never the person's: a said note cannot quote them.

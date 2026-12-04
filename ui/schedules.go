@@ -24,9 +24,9 @@ import (
 // to run on a phone at set times, once or again and again, optionally
 // telling them only when a condition holds. They run while Automan runs on
 // this computer; a time missed while it was not running is reported, not
-// run late (docs/notes/schedules.md). The right panel lists a phone's
-// schedules under Tasks, Schedule… in the Ask box makes one, and a dialog
-// edits one, with its next times and last runs.
+// run late (docs/notes/schedules.md). The right panel's Schedules sheet
+// lists a phone's, the composer's clock makes one, and a dialog edits one,
+// with its next times and last runs.
 
 // schedPilot is the Pilot that runs scheduled tasks (harness.Runner).
 type schedPilot interface {
