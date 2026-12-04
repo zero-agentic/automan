@@ -23,6 +23,7 @@ const (
 	TypeQueued   = "queued"
 	TypeUnqueued = "unqueued"
 	TypeEnd      = "end"
+	TypeModel    = "model"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -90,7 +91,8 @@ type Entry struct {
 	Raw     json.RawMessage `json:"raw,omitempty"`
 	API     string          `json:"api,omitempty"`
 	// Model is, for an assistant message, the model that wrote it (its
-	// service and name).
+	// service and name); for TypeModel, the model the conversation goes on
+	// with from then on.
 	Model  *Model `json:"model,omitempty"`
 	CallID string `json:"call,omitempty"`
 	Error  bool   `json:"error,omitempty"`
@@ -180,6 +182,9 @@ func EndEntry(end, summary string, met *bool) Entry {
 	return Entry{Type: TypeEnd, End: end, Summary: summary, Met: met}
 }
 
+// ModelEntry says the conversation goes on with m.
+func ModelEntry(m Model) Entry { return Entry{Type: TypeModel, Model: &m} }
+
 // kinds are the kinds a message may have.
 var kinds = []agent.Kind{agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote,
 	agent.KindNudge, agent.KindAssistant, agent.KindToolResult, agent.KindSummary}
@@ -213,6 +218,10 @@ func (e Entry) check() error {
 	case TypeEnd:
 		if e.End == "" {
 			return errors.New("transcript: an end entry needs its end")
+		}
+	case TypeModel:
+		if e.Model == nil || e.Model.Name == "" {
+			return errors.New("transcript: a model entry needs its model")
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

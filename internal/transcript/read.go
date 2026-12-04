@@ -27,7 +27,12 @@ type Info struct {
 	Summary string
 	Met     *bool
 	// Last is the time of the last entry (the header's when there is none).
+	// A TypeModel entry is passed over here and for Ended: changing the
+	// model neither ends nor continues a conversation.
 	Last time.Time
+	// Model is the model the conversation goes on with: the last TypeModel
+	// entry's, else the header's.
+	Model Model
 	// Seq is the highest number N among the ids "mN" of the messages and
 	// sends: a new message of the conversation must be numbered above it.
 	Seq int
@@ -127,7 +132,16 @@ func (s *infoScan) line(b []byte) error {
 		if s.info.Header.Version != Version {
 			return fmt.Errorf("version %d is not supported", s.info.Header.Version)
 		}
+		s.info.Model = s.info.Header.Model
 		s.last = b
+		return nil
+	}
+	if typ == TypeModel {
+		var e Entry
+		if err := json.Unmarshal(b, &e); err != nil || e.Model == nil {
+			return fmt.Errorf("line %d: a model entry without its model", s.n)
+		}
+		s.info.Model = *e.Model
 		return nil
 	}
 	s.last = b

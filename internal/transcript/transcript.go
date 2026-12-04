@@ -65,6 +65,11 @@ type Model struct {
 	Price     *llm.Price `json:"price,omitempty"`
 }
 
+// LLM is m as llm names it.
+func (m Model) LLM() llm.Model {
+	return llm.Model{Service: m.Service, Provider: m.Provider, Name: m.Name, BaseURL: m.BaseURL, Responses: m.Responses, Price: m.Price}
+}
+
 // Limits are the limits of each stretch; Time is in milliseconds.
 type Limits struct {
 	Steps  int     `json:"steps"`

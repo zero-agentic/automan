@@ -24,6 +24,14 @@ type Outline struct {
 	Said []agent.Message
 	// Pending are the messages the model has not read, oldest first.
 	Pending []agent.Message
+	// Switches are the changes of the model (TypeModel), in order.
+	Switches []Switch
+}
+
+// Switch is a change of the conversation's model.
+type Switch struct {
+	At    time.Time
+	Model Model
 }
 
 // Stretch is one run of the model in a conversation: the start, or a
@@ -41,8 +49,11 @@ type Stretch struct {
 	Summary string
 	Met     *bool
 	// Results counts the tool results, and Tokens sums the model's usage.
+	// Cost is that usage in US dollars, each turn priced with the model that
+	// wrote it at its time; a model without prices adds nothing.
 	Results int
 	Tokens  llm.Tokens
+	Cost    float64
 }
 
 // ReadOutline reads the transcript at path, the whole file line by line.
@@ -61,6 +72,9 @@ func ReadOutline(path string) (Outline, error) {
 		said   = map[string]string{}
 		opened bool // the current stretch's first send was seen
 		n      int
+		// models are the conversation's models, by service and name, for
+		// the price of each turn.
+		models = map[[2]string]Model{}
 	)
 	_, err = scan(f, func(line []byte) error {
 		n++
@@ -70,6 +84,7 @@ func ReadOutline(path string) (Outline, error) {
 		if n == 1 {
 			h := is.info.Header
 			o.Stretches = []Stretch{{Started: h.Created, By: h.By, Opening: h.Words}}
+			models[[2]string{h.Model.Service, h.Model.Name}] = h.Model
 			opened = true
 			return nil
 		}
@@ -82,6 +97,9 @@ func ReadOutline(path string) (Outline, error) {
 		case TypeStretch:
 			o.Stretches = append(o.Stretches, Stretch{Started: e.At, By: e.By})
 			opened = false
+		case TypeModel:
+			models[[2]string{e.Model.Service, e.Model.Name}] = *e.Model
+			o.Switches = append(o.Switches, Switch{At: e.At, Model: *e.Model})
 		case TypeMessage:
 			cut.message(e)
 			ids = append(ids, e.ID)
@@ -98,6 +116,16 @@ func ReadOutline(path string) (Outline, error) {
 			case agent.KindAssistant:
 				if e.Usage != nil {
 					cur.Tokens = addTokens(cur.Tokens, e.Usage.Tokens())
+					m := is.info.Model
+					if e.Model != nil {
+						m = *e.Model
+						if full, ok := models[[2]string{m.Service, m.Name}]; ok {
+							m = full
+						}
+					}
+					if cost, ok := m.LLM().Cost(e.At, e.Usage.Tokens()); ok {
+						cur.Cost += cost
+					}
 				}
 			}
 		case TypeSend:

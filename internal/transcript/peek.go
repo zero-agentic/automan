@@ -16,7 +16,9 @@ import (
 )
 
 // Brief is what a list of conversations needs of a transcript: its header
-// and its last entry, read without the lines between.
+// and its last entry but a TypeModel one, read without the lines between.
+// Its Header.Model is the model the conversation began with: the one it goes
+// on with is Info.Model, which takes reading every line.
 type Brief struct {
 	Header
 	Path string
@@ -84,9 +86,10 @@ func peek(f *os.File) (Brief, error) {
 }
 
 // lastLine returns the last line after the header (which ends at from) that
-// scan would keep: the last one that ends with a newline, unless it is not
-// valid JSON, then the one before it. nil when there is none. It reads the
-// file's end in a chunk that doubles until it holds that line whole.
+// scan would keep and that is not a TypeModel entry: of the lines that end
+// with a newline, the last one is left out when it is not valid JSON. nil
+// when there is none. It reads the file's end in a chunk that doubles until
+// it holds that line whole.
 func lastLine(f *os.File, from, size int64) ([]byte, error) {
 	for chunk := int64(peekChunk); ; chunk *= 2 {
 		start := max(from, size-chunk)
@@ -111,11 +114,13 @@ func lastLine(f *os.File, from, size int64) ([]byte, error) {
 			whole = lines[1:]
 		}
 		n := len(whole)
-		if n > 0 && json.Valid(whole[n-1]) {
-			return bytes.TrimSuffix(whole[n-1], []byte{'\n'}), nil
+		if n > 0 && !json.Valid(whole[n-1]) {
+			n--
 		}
-		if n > 1 {
-			return bytes.TrimSuffix(whole[n-2], []byte{'\n'}), nil
+		for i := n - 1; i >= 0; i-- {
+			if entryType(whole[i]) != TypeModel {
+				return bytes.TrimSuffix(whole[i], []byte{'\n'}), nil
+			}
 		}
 		if start == from {
 			return nil, nil

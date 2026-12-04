@@ -116,20 +116,26 @@ func (c Config) Limits() agent.Limits {
 // Status is a conversation of Automan's own agent with the model about a
 // task: its first stretch and each continue, running or ended.
 type Status struct {
-	Device  string // the phone's device id
-	Task    string // the person's words
+	Device string // the phone's device id
+	Task   string // the person's words
+	// Config is the conversation's model, which the person may change
+	// (Runner.SetModel), and its limits.
 	Config  Config
 	Started time.Time
 	Ended   time.Time // zero while it runs
 	End     End
 	Summary string
 	Steps   int
-	// Cost is in US dollars, zero when the model's prices are unknown;
-	// Tokens counts every token sent and received.
+	// Cost is in US dollars, each request priced with the model it went
+	// to; one whose prices are unknown adds nothing. Tokens counts every
+	// token sent and received.
 	Cost   float64
 	Tokens int64
-	// Priced says Cost is known; without it the cost limit is in tokens.
+	// Priced says the model's prices are known; without them the cost
+	// limit is in tokens.
 	Priced bool
+	// Switches are the person's changes of the model, oldest first.
+	Switches []Switch
 
 	// TaskID is the task's id in the gateway, its Activity and history,
 	// once Automan has connected to the phone for it.
@@ -217,6 +223,14 @@ type Stretch struct {
 	Tokens int64
 }
 
+// Switch is a change of a conversation's model (Runner.SetModel): from At
+// on, its requests go to Model of Service.
+type Switch struct {
+	At      time.Time
+	Service string
+	Model   string
+}
+
 // What a task waits for the person to do (Status.Waiting).
 const (
 	WaitApproval = "approval" // decide on an approval in Automan
@@ -293,7 +307,7 @@ var (
 	ErrNotLoaded = errors.New("harness: the conversation is not open")
 )
 
-// Errors of Steer, Edit, Withdraw and Continue.
+// Errors of Steer, Edit, Withdraw, Continue and SetModel.
 var (
 	// ErrEmpty: the message has no words.
 	ErrEmpty = errors.New("harness: empty message")
@@ -307,6 +321,9 @@ var (
 	// ErrCannotContinue: the conversation cannot be carried on
 	// (Status.Continuable).
 	ErrCannotContinue = errors.New("harness: this task cannot be continued")
+	// ErrNoKey: SetModel's model needs an API key and its provider has
+	// none.
+	ErrNoKey = errors.New("harness: the model's provider has no API key")
 )
 
 // Describe is the line, in English, Automan gives a task it ends itself.

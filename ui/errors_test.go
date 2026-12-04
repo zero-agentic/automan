@@ -31,6 +31,7 @@ var shownElsewhere = map[string]string{
 	"harness.ErrEmpty":              "Send is off while a message is empty (composer.go, orchestra.go)",
 	"harness.ErrNotRunning":         "Ask Automan's box (composer.go)",
 	"harness.ErrNotLoaded":          "Continue goes on once the runner holds the conversation (composer.go)",
+	"harness.ErrNoKey":              "the box's model menu offers only providers with a key (composermenus.go)",
 	"harness.ErrRead":               "Ask Automan's box (composer.go)",
 	"harness.ErrNoMessage":          "Ask Automan's box (composer.go)",
 	"harness.ErrCannotContinue":     "Continue is offered only when it can (composer.go)",

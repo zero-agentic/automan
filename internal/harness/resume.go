@@ -93,15 +93,9 @@ func (r *Runner) restore() {
 // endInterrupted appends the end of a stretch that was cut off to its
 // transcript, at the time of its last entry, and reports whether it did.
 func endInterrupted(path string, at time.Time) bool {
-	tr, err := transcript.Open(path)
-	if err != nil {
-		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
-		return false
-	}
-	defer tr.Close()
 	e := transcript.EndEntry(string(Interrupted), "", nil)
 	e.At = at
-	if err := tr.Append(e); err != nil {
+	if err := appendEntry(path, e); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
 		return false
 	}
@@ -117,10 +111,10 @@ func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
 		return nil, err
 	}
 	h := o.Header
-	cfg := Config{Service: h.Model.Service, Provider: h.Model.Provider, Model: h.Model.Name, BaseURL: h.Model.BaseURL,
-		Responses: h.Model.Responses, Price: h.Model.Price,
-		MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
-		NoMemory: h.NoMemory, Agent: h.Agent}.Normalize()
+	// The model is the one the conversation goes on with; the limits are
+	// those it began with.
+	cfg := Config{MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
+		NoMemory: h.NoMemory, Agent: h.Agent}.withModel(o.Model.LLM()).Normalize()
 	req := Request{Device: h.Device, Task: h.Words, Agent: gateway.AgentInfo{Name: h.By}, Apps: h.Apps, ReadOnly: h.ReadOnly,
 		Extra: Extra{Screen: h.Screen}}
 	var sch *Scheduled
@@ -130,14 +124,14 @@ func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
 	}
 	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Task,
 		ID: h.ID, By: h.By, Screen: h.Screen, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
+	for _, w := range o.Switches {
+		st.Switches = append(st.Switches, Switch{At: w.At, Service: w.Model.Service, Model: w.Model.Name})
+	}
 	for i, s := range o.Stretches {
 		x := Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: End(s.End), Summary: s.Summary, Met: s.Met,
-			Steps: s.Results, Tokens: s.Tokens.Input + s.Tokens.Output + s.Tokens.CacheRead + s.Tokens.CacheWrite}
+			Steps: s.Results, Cost: s.Cost, Tokens: s.Tokens.Input + s.Tokens.Output + s.Tokens.CacheRead + s.Tokens.CacheWrite}
 		if x.Ended.IsZero() {
 			x.Ended, x.End = o.Last, Interrupted
-		}
-		if cost, ok := cfg.LLM().Cost(x.Ended, s.Tokens); ok {
-			x.Cost = cost
 		}
 		st.Steps, st.Cost, st.Tokens = st.Steps+x.Steps, st.Cost+x.Cost, st.Tokens+x.Tokens
 		if i < len(o.Stretches)-1 {

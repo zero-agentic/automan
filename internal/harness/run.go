@@ -57,6 +57,10 @@ type run struct {
 	skills SkillSet
 	// session is the model API's session id of the task (llm.NewSession).
 	session string
+	// key is the API key of st.Config's model, for the stretch that runs;
+	// switches counts the person's changes of the model (SetModel).
+	key      string
+	switches int
 	// rec is the task's transcript, nil when it keeps none, and tr that
 	// transcript open for the stretch that runs (record.go).
 	rec *record
