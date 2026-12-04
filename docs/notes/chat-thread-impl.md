@@ -360,3 +360,20 @@ After the independent review of the branch. Findings 1 (an earlier build's `reco
 - Activity's Delete is off while the task's conversation runs, as between Continue and the gateway's connect.
 - Activity: one Watch recording for a task with one recording; a continued task's Watch recording opens a menu with one "Recording n · when" for each stretch, in order.
 - `BenchmarkIndex` (1000 transcripts of 40 messages, `transcript.List` into the index, Apple M4): about 25 ms and 78 MB allocated per pass, most of it the 64 KB header reader of `transcript.Peek` for each file.
+
+### Model switching
+
+Built after the thread, at the owner's request (2026-12-04): the person may change a conversation's model, as in pi, overruling agent-harness.md's "Leave for now". The chip of the box is a menu in Continue and Steer too, and its choice is the conversation's (`Runner.SetModel`); in a new conversation it still sets Ask Automan's model. The design is in agent-harness.md (Layer 1's replay rule, the `model` entry, `SetModel`). Where it differs from pi, or from the request:
+
+- A turn of another Claude model on Anthropic's own service goes back with its blocks, thinking included, where pi sends only same-model turns raw: Anthropic's API takes another Claude model's thinking blocks and drops what the model cannot read, and leaving them out would lose that reasoning for good. On every other service and API, only the same model's turns go back raw.
+- A foreign turn with no text and no calls is left out, as pi does.
+- Call ids are rewritten only in foreign turns, and only when they fail `^[a-zA-Z0-9_-]{1,40}$`: Anthropic's pattern, held to Chat Completions' 40 characters. The new id is a hash of the old, so the same id becomes the same in every request and the cache holds.
+- No synthetic results for calls without one: the agent already answers calls that did not run, and a transcript cuts a turn whose results are missing, so a conversation never holds a call without its result.
+- Each assistant entry carries the model that wrote it (`model: {service, name}`). A `model` entry written while a request is in flight comes before the old model's turn in the file, so the order of entries cannot say which model wrote a turn.
+- `transcript.Peek` reads the header and the last line only, so its `Header.Model` is the model the conversation began with; `Stat`, `Load` and `ReadOutline` apply the `model` entries. Nothing reads the model from the index (`briefStatus` has no `Config`), so this shows nowhere.
+- `SetModel` waits (for the status to change) while a Continue opens the transcript or a stretch closes it, so that one writer at a time appends to the file. A model chosen while the first stretch creates its transcript is written after the header (`createRecord`). No test for either: the windows are where locks are let go.
+- A model chosen while the first stretch starts is kept over the agent definition's model.
+- The step, time and cost limits stay the conversation's. Tokens and cost are priced turn by turn with the model each went to, in the status, the transcript's outline and the usage log; the cost limit counts both models, and "priced" follows the model in use.
+- Stretches do not record their model; the thread shows a line where the model changed (`Status.Switches`).
+- The box's menu in a conversation drops the task-limit row: its Change opens Settings, which sets new conversations' limits, not this one's.
+- The box's other gates are as before: Continue still needs Ask Automan's model and key to be set up, not the conversation's.

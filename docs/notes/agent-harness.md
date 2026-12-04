@@ -120,7 +120,8 @@ pi (`badlogic/pi-mono`, now `earendil-works/pi`) is four layers: `pi-ai` (one st
 | `subagent` tool: single, parallel (≤ 8, 4 at once), chain with `{previous}`; isolated contexts; results capped; abort cascades | **Take**, with phones as the unit of parallelism | The core of batch work. |
 | Extensions in TypeScript with full process rights, 30+ events | **Leave** | An extension could act on a phone around the gateway. Skills, definitions and templates cover customization. |
 | Interactive, print, JSON, RPC and SDK modes on one core | **Take** the idea | The window, MCP, `automanctl task`, the Android control socket and iOS all call the harness. |
-| Subscription login (`/login`), cross-provider handoff mid-task | **Leave for now** | Not needed for the scenario. |
+| Subscription login (`/login`) | **Leave for now** | Not needed for the scenario. |
+| Switching the model mid-conversation (`model_change`, cross-provider handoff) | **Take** (`Runner.SetModel`) | The person may choose another model for a conversation at any time, also of another provider: the next request goes to it, with the conversation so far. |
 
 ## Target architecture
 
@@ -192,8 +193,10 @@ type Message struct {
     IsError bool    // Tool
     Cleared bool    // an old result, or a message with pictures, sent as "cleared"
     Dropped bool    // User: its pictures (or those of the results before it) were not sent
-    Raw     json.RawMessage // Assistant: the API's own message, sent back as it came
+    Raw     json.RawMessage // Assistant: the API's own message, sent back where it fits
     API     string  // Assistant: "messages", "chat" or "responses"
+    Service string  // Assistant: the Model.Service and Model.Name that wrote it
+    Model   string
 }
 
 type Request struct {
@@ -236,13 +239,14 @@ How a conversation goes, which the caller follows. Since phase 2 this sequence l
 
 - Every send adds the results of the model's calls (a `RoleTool` message each), then one `RoleUser` message that ends the send: the text, empty when there is none, with the pictures the person shared. After the model answers, the caller adds `Turn.Message` when its `Role` is not empty, also when `Send` returned an error.
 - The caller runs `ClearOld` before each request, then `Send`. If `Turn.NoImages`, it keeps it, calls `DropImages` and sends `Request.NoImages` from then on. If `Turn.Replace` is set, that is the conversation now, and `Turn.Message` follows it.
-- `Send` follows the API of the last assistant message (`Message.API`); only a conversation without one asks `APIs` and the model's name. A send after one that failed adds to the unanswered turn: at Anthropic, user messages that follow each other are joined.
+- `Send` follows the API of the last turn the request's model wrote (`ownAPI`); only a conversation without one asks `APIs` and the model's name. A send after one that failed adds to the unanswered turn: at Anthropic, user messages that follow each other are joined.
+- **Another model's turns** (`replay.go`, after pi's `transformMessages`): a turn goes back as its `Raw` when the request has its API and service and either its model or, on Anthropic's own service, any Claude model: Anthropic's API takes thinking blocks of another Claude model and drops what the model cannot read, and leaving them out would lose them for good. Any other turn is sent from its neutral parts, its text and its calls, and its reasoning is dropped; a turn with neither is left out. The ids of those calls that do not fit `^[a-zA-Z0-9_-]{1,40}$` (Anthropic's pattern, within Chat Completions' 40 characters) become `call_` and 24 hex digits of their SHA-256, in the calls and in the results that answer them, so Kimi's `functions.phone_tap:3` reaches Anthropic. A turn of the same model is sent byte for byte as before, so the recorded requests did not change. No call goes without a result: the agent answers calls that did not run, and a transcript cuts a turn whose results are missing.
 
 What each `model` kept before became a field, so a conversation can be saved and sent again byte for byte:
 
 | Before | In `llm` |
 | --- | --- |
-| The model's blocks, kept to send back: thinking and `fallback` blocks at Anthropic (`echo`), `reasoning_content`, Responses items | `Message.Raw` (Messages: the echoed blocks; Chat: the whole assistant message; Responses: the kept items), with `Message.API`. It belongs to one API, so a conversation stays on the service and model it began with, as Continue does. |
+| The model's blocks, kept to send back: thinking and `fallback` blocks at Anthropic (`echo`), `reasoning_content`, Responses items | `Message.Raw` (Messages: the echoed blocks; Chat: the whole assistant message; Responses: the kept items), with `Message.API`, `Service` and `Model`. It goes back only to the API and model that wrote it; another model gets the turn's text and calls (above). |
 | Old results cleared in place, all at once, so the cache breaks once per trim (`clearOld`) | `Message.Cleared`, set by `ClearOld`, which the caller runs before every request: it decides anew whether the conversation is past `keepChars`, and only its flags are kept; a flag is never taken back. The bytes of pictures that will not be sent again are freed. A saved conversation keeps the flags, so it is sent as it was. |
 | A send after one that failed adds to the unanswered turn | The messages stay as they are, and a send adds to them. At Anthropic, user messages that follow each other are joined when the request is built. |
 | `noImages`, after a service refused images | `Turn.NoImages` out, `Request.NoImages` in, `Message.Dropped` marks what was not sent (`DropImages`). |
@@ -309,7 +313,7 @@ type Config struct {
     Session  string
     Snapshot *Snapshot // the conversation to go on from, for a Continue or a restart
 
-    Key  func(ctx context.Context) (string, error) // once per Run; its error ends it Failed
+    Key  func(ctx context.Context) (string, error) // once per Run, until SetModel gives one; its error ends it Failed
     Send func(ctx context.Context, r llm.Request) (*llm.Turn, error) // required
 
     // Compose makes the user message of a send from its parts (task, resume,
@@ -344,11 +348,13 @@ func (a *Agent) Withdraw(id string) error     // the same
 func (a *Agent) Messages() []Message
 func (a *Agent) Snapshot() Snapshot
 func (a *Agent) Subscribe(f func(Event)) (cancel func())
+func (a *Agent) SetModel(m llm.Model, key string) // from the next request, from any goroutine
+func (a *Agent) Model() llm.Model
 ```
 
 `End` is `{Reason, Err}`, and `Reason` says why a run ended: `Terminated` (a tool said so), `Idle` (a turn without calls, nothing queued and `FinishTurn` had nothing to add), `Aborted`, `Steps`, `Time`, `Cost`, `Refused`, or `Failed` with the error (a `Send` error comes back as it is, so `errors.As` finds `*llm.APIError`). The harness turns it into its own `End` (`harness/end.go`): `done`, `failed`, `stopped`, `cancelled`, `steps`, `time`, `cost`, `refused`, `no_key`, `bad_key`, `error` and `interrupted`, which `phone_task_*` and the phone apps already know. `Terminated` is the model's `finish` (its outcome) or a stopped phone tool; `Idle` is the model writing to the person twice without going on.
 
-Events, delivered by value on the goroutine of `Run`, in order, so that the loop goes on when subscribers return: `MessageAdded` (every message, as it joins the log, once; a Snapshot's messages do not fire), `Cleared` (ids `llm.ClearOld` newly marked, before `TurnStart`), `TurnStart` (the wire's user message `ID` and the `Parts` it was composed of), `ToolStart`, `ToolEnd` (the final `Result`, `Details` included, before the result's `MessageAdded`), `State` (the service refused pictures: `NoImages` and the ids newly `Dropped`), `TurnEnd` (the `Turn` and the send's error), `RunEnd`. The harness writes the transcript in a subscriber, so an entry is on disk before the next request.
+Events, delivered by value on the goroutine of `Run`, in order, so that the loop goes on when subscribers return: `MessageAdded` (every message, as it joins the log, once; a Snapshot's messages do not fire), `Cleared` (ids `llm.ClearOld` newly marked, before `TurnStart`), `TurnStart` (the wire's user message `ID` and the `Parts` it was composed of), `ToolStart`, `ToolEnd` (the final `Result`, `Details` included, before the result's `MessageAdded`), `State` (the service refused pictures: `NoImages` and the ids newly `Dropped`), `TurnEnd` (the `Turn`, the send's error, and the `Model` it went to, which prices it), `RunEnd`. The harness writes the transcript in a subscriber, so an entry is on disk before the next request.
 
 The loop, per turn:
 
@@ -401,7 +407,7 @@ Built in phase 2. What the model read, kept in a JSONL file, one line for each e
 | Entry | Holds |
 | --- | --- |
 | header (`transcript`) | One conversation, `version` 2 (a file of another version is not read). Everything the harness needs to rebuild the task's system prompt and tools after a restart: the task's words, the model, the limits of the first stretch, whether notes were used, the names of the person's skills the task had, the apps and read-only scope, the schedule's `unattended` and `condition`, whether it is about the screen, and `by` (the agent that handed the task over, empty for the person's). The prompt and the tools themselves come from code and are not kept. `task` is the gateway task the conversation runs as, in every stretch, empty for one that ended before it reached the phone; `created` is when the conversation started |
-| `message` | One message of the log. `kind` is `task`, `resume` (the message that continues a task), `said` (the person's, or an agent's, with `from`, and the passages they quoted), `guide`, `note`, `nudge`, `assistant` (`text`, `calls`, `raw`, `api`, `usage`), `tool_result` (`call`, `text`, `error`, `screens`) or `summary` (read back; nothing writes one yet) |
+| `message` | One message of the log. `kind` is `task`, `resume` (the message that continues a task), `said` (the person's, or an agent's, with `from`, and the passages they quoted), `guide`, `note`, `nudge`, `assistant` (`text`, `calls`, `raw`, `api`, `usage`, and `model`, the `service` and `name` that wrote it), `tool_result` (`call`, `text`, `error`, `screens`) or `summary` (read back; nothing writes one yet) |
 | `send` | The request: its `id` is the wire's user message, `parts` the messages `Compose` made it of. The results before it are the `tool_result` messages since the last `send` |
 | `clear` | The wire messages `llm.ClearOld` newly marked as cleared |
 | `state` | The service refused pictures (`no_images`), and the messages marked `dropped` |
@@ -409,6 +415,7 @@ Built in phase 2. What the model read, kept in a JSONL file, one line for each e
 | `queued` | A message sent to the conversation that the model has not read yet (`id`, `from`, `text`, `quotes`), on disk before the window shows it. The `message` that reads it has the same id |
 | `unqueued` | Queued messages the person withdrew (`ids`); an edit is an `unqueued` and a new `queued` |
 | `end` | A stretch ended, with the harness's end, its summary, and `met`, whether a scheduled task's condition held |
+| `model` | The person chose another model (`model`: the header's fields), from the next request on; also after an `end`, for the next Continue. It neither ends nor continues anything: `Stat` and `Peek` skip it for `Last` and `Ended`. `Load`, `Stat` (`Info.Model`) and `ReadOutline` (`Model`, `Switches`) go on with the last one; `Peek` reads only the last line and gives the header's. Each `assistant` turn is priced with its own `model` |
 
 ```go
 package transcript
@@ -426,7 +433,7 @@ func Peek(path string) (Brief, error)            // the header and the last line
 func List(dir string, since time.Time) ([]Brief, error) // newest first
 func Remove(path string) error                   // the file and its pictures
 
-func MessageEntry(m agent.Message) Entry         // also SendEntry, ClearEntry, StateEntry, StretchEntry, QueuedEntry, UnqueuedEntry, EndEntry
+func MessageEntry(m agent.Message) Entry         // also SendEntry, ClearEntry, StateEntry, StretchEntry, QueuedEntry, UnqueuedEntry, EndEntry, ModelEntry
 ```
 
 - **Where**: `transcripts/<yyyy-mm>/<transcript id>.jsonl` in Automan's data folder (`cmd/automan/app.go`), files 0600 and folders 0700. The pictures the person shared with a task (`Extra.Images`) are files in `<id>.files` next to it, deleted with it; an entry names them and never holds their bytes. The Android and iOS cores keep no transcripts in phase 2.
@@ -448,7 +455,7 @@ func MessageEntry(m agent.Message) Entry         // also SendEntry, ClearEntry, 
   - Text of fewer than three characters is masked in the call that types it, and is not searched for in other entries.
   - A token or key typed into an ordinary field is in the transcript as it is in the history. Datasets (phase 4) change this for a job's typed columns, which are masked everywhere; these are not.
 - **Resume**, after Automan closed or crashed (`harness/resume.go`). A stretch that ended is closed by an `end` entry. When Automan closes while a conversation runs, it writes none, and a crash cannot. When the next Runner starts (`restore`), it reads every transcript's header and last line into the index (`transcript.List`), and writes `end: interrupted`, at the time of the last entry, to every one that has none and a phone, whoever started it. It tells the gateway which tasks were cut off (`Tasks.MarkInterrupted`), and the gateway relabels their outcome `gateway stopped` (a crash) or `disconnected` (a clean quit) as `interrupted`. Nothing is held and nothing runs again by itself: the phone's thread shows its latest conversation, which `Open` reads back, Interrupted and continuable.
-  - Continue of a conversation read back loads its transcript, builds the stretch's tools and prompt from the header, and goes on as the same gateway task, with the transcript's own model and key name: a `stretch` entry, a `resume` message with the phone's screen now, and the conversation as it was. A wire that ends at a request the crash left (the model had not answered) gets the continuing text as a second user message; `llm` joins them for Anthropic.
+  - Continue of a conversation read back loads its transcript, builds the stretch's tools and prompt from the header, and goes on as the same gateway task, with the transcript's last model (its last `model` entry, else the header's) and that model's key: a `stretch` entry, a `resume` message with the phone's screen now, and the conversation as it was. A wire that ends at a request the crash left (the model had not answered) gets the continuing text as a second user message; `llm` joins them for Anthropic.
   - The notes the task suggested and the guides it had are not read back, so a guide may be sent once more.
 - **Retention**: a sweep at start and once a day deletes a transcript, with its pictures, when its gateway task is gone (`Tasks.HasTask`: pruned by age, deleted in Activity, or Delete all), and lets go of a conversation it holds that ended. It never deletes one that runs, one written in the last minute, or one it could not ask about. A transcript with no task (one that ended before it reached the phone) goes a day after its last entry (`noTaskAfter`), ended or not. An orchestrator's transcript has no gateway task: the sweep keeps it while its job exists, and it goes with the job (`removeJob`). `Runner.Delete` deletes one conversation and its transcript at once.
 - **Compaction**, not built. It was planned for the orchestrator, the first conversation that clearing old results might not keep small: the harness would ask the same model for a summary of the oldest turns and add a `summary` entry, which `Compose` would send in their place. Phase 4 measured the orchestrator's conversation ([Orchestrator tools](#orchestrator-tools)) and the step cap ends it before that matters.
@@ -477,6 +484,7 @@ func (r *Runner) Continue(id, text string, quotes []string) error      // ErrNot
 func (r *Runner) Stop(device string)
 func (r *Runner) StopAll()
 func (r *Runner) Delete(id string) error                               // with its transcript; ErrBusy while it runs
+func (r *Runner) SetModel(id string, m llm.Model) error                // the conversation's model from its next request
 
 func (r *Runner) Active(device string) (Status, bool)                  // what runs on the phone
 func (r *Runner) Latest(device string) (string, bool)                  // the phone's newest conversation, from the index
@@ -491,6 +499,7 @@ func (r *Runner) Unreached(device string) []Status                     // ended 
 - **The index** (`index.go`): every conversation on disk, from its transcript's header and last line (`transcript.Brief`), read once as the Runner starts (`restore`) and kept up to date as it writes; nothing reads the folder again but the daily sweep. `Latest`, `Peek`, `ConversationOf` and `Unreached` answer from it. Reading 1000 transcripts into it takes about 25 ms (`BenchmarkIndex`, Apple M4).
 - **Held** (`held.go`): the Runner holds in memory the conversations that run, those agents handed it for a while after they ended (`keepEnded`), and the person's last `keepOpen` (8) ended ones, the least recently used let go first. Rows of batch jobs are held while they run, their jobs after. A conversation let go is whole on disk and `Open` reads it back (`openedRun`, from `transcript.ReadOutline`). Without a transcripts folder (the phone cores) the Runner holds only each phone's latest ended conversation: nothing could open another.
 - **Continue** claims the conversation and the phone under the Runner's lock (`claimLocked`), then opens the transcript and writes the `stretch` entry and the message outside it, then launches the stretch. A `Stop` meanwhile cancels the new stretch; `Close` waits for it.
+- **SetModel** makes another model the conversation's, as pi's `model_change` does. It asks for the provider's key first (`ErrNoKey` when there is none, and nothing changes), writes a `model` entry, synced, then shows it: `Status.Config` is the conversation's model now, with its limits as they were, and `Status.Switches` lists the changes. A stretch that runs sends its next request to it (`agent.SetModel`); an ended or held conversation's next Continue uses it, also after a restart. `ErrNotLoaded` for one not held; while a stretch opens or closes its transcript it waits, so that one writer at a time appends to the file. A model chosen while the first stretch creates its transcript is written after the header. Tokens and cost are priced turn by turn with the model each went to, so a conversation's cost and its cost limit count both models; the step, time and cost limits stay the conversation's.
 - **Agents**: `SteerFor` steers an agent's message into the conversation it handed over; into a stretch the person continued, only while the gateway approves the agent now (`ErrAgentNotApproved`, which `phone_task_steer` answers as `scope_denied`).
 - **Restore** ends every open transcript as Interrupted and holds nothing ([Transcripts](#transcripts-internaltranscript)). There is no Dismiss: New conversation in the window leaves a conversation as it is.
 
