@@ -73,11 +73,11 @@ func (a *app) askSuggestions(c *mg.Context, s harness.Status) {
 						mg.Text(c, locales.AskMemoryDropped()).FontSize(fsCaption).TextColor(p.ink3)
 					default:
 						if button(c, locales.AskMemoryDrop(), btnOpt{small: true}).Clicked() {
-							_ = a.opt.Pilot.Drop(s.Device, i)
+							_ = a.opt.Pilot.Drop(s.ID, i)
 						}
 						if button(c, locales.AskMemoryKeep(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 							st.err, st.errFor = "", ""
-							if err := a.opt.Pilot.Keep(s.Device, i); err != nil {
+							if err := a.opt.Pilot.Keep(s.ID, i); err != nil {
 								st.err, st.errFor = memoryError(err), key
 							}
 						}

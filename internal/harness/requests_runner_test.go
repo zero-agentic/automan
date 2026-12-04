@@ -50,7 +50,7 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 			return say(answer{think: "Open it.", calls: []acall{{id: "call_1", name: "phone_launch", args: args(map[string]any{"app": "Calculator"})}}})
 		},
 		func(string, *http.Request) any {
-			if _, err := h.r.Steer("pixel", "Use the dark theme."); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme.", nil); err != nil {
 				t.Error(err)
 			}
 			return say(answer{text: "Now look.", calls: []acall{{id: "call_2", name: "phone_observe", args: args(observe)}}})
@@ -76,14 +76,14 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 			return say(answer{calls: []acall{{id: "call_7", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}})
 		},
 	}
-	if err := h.r.StartWith(cfg, "pixel", "Open Calculator & look at it", Extra{Images: []Image{{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}}}); err != nil {
+	if _, err := h.r.Start(cfg, Request{Device: "pixel", Task: "Open Calculator & look at it", Extra: Extra{Images: []Image{{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Error || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	for i, text := range []string{"Go on <please>.", "One more thing."} {
-		if err := h.r.Continue("pixel", text); err != nil {
+		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil); err != nil {
 			t.Fatalf("continue %d: %v", i+1, err)
 		}
 		if st := h.wait(t); st.End != Done {

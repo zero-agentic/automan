@@ -351,7 +351,7 @@ func (o *orchRun) steer(_ context.Context, c llm.Call) (agent.Result, error) {
 	case ru == nil:
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
-	if _, err := ru.steer(defang(text, quoteTags), orchestratorName); err != nil {
+	if _, err := ru.steer(defang(text, quoteTags), orchestratorName, nil); err != nil {
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
 	o.note(OrchLine{Kind: OrchSteer, IDs: []string{id}, Text: text})

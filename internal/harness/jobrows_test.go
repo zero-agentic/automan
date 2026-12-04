@@ -195,7 +195,7 @@ func TestSecretsAreScrubbedFromWhatARowSays(t *testing.T) {
 	if kinds["transcript"] != 2 {
 		t.Errorf("looked at %v", kinds)
 	}
-	if st, _ := sr.r.Status("p1"); !strings.Contains(st.Summary, "🔒Password") {
+	if st, _ := rowOn(sr.r, "p1"); !strings.Contains(st.Summary, "🔒Password") {
 		t.Errorf("status summary %q", st.Summary)
 	}
 }
@@ -211,7 +211,7 @@ func TestSecretsAreScrubbedFromTheNotesOfTheLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := sr.settled(id)
-	st, _ := sr.r.Status("p1")
+	st, _ := rowOn(sr.r, "p1")
 	var notes []string
 	for _, step := range st.Log {
 		notes = append(notes, step.Note)

@@ -47,14 +47,13 @@ type stretch struct {
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
 	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
-	// A task made from its transcript at start has no agent yet, and the
-	// gateway no longer has its task: it goes on as a new one (resume.go).
-	// Its tools and system prompt are those of the task as it started.
+	// A conversation read back from its transcript has no agent yet. Its
+	// tools and system prompt are those of the task as it started.
 	rs := ru.restored
 	fresh, first := ru.agent == nil, ru.agent == nil && rs == nil
 	specSch := sch
 	if rs != nil {
-		taskID, specSch = "", rs.sched
+		specSch = rs.sched
 	}
 	attended := ru.attended
 	ru.attended = ""
@@ -229,8 +228,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// An agent's first connection the person did not allow.
 		return Error, res.message()
 	}
-	if taskID == "" {
-		taskID = ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
+	// The gateway's task, which a continue takes back where the gateway can.
+	if now := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name); now != taskID {
+		taskID = now
 		ru.update(func(s *Status) { s.TaskID = taskID })
 	}
 	if first {

@@ -337,7 +337,7 @@ func (sr *secretRig) sources(t *testing.T, transcripts string, jobs ...Job) leak
 	}
 	src.texts["history rows"] = string(hjson)
 	for _, d := range sr.devs {
-		st, _ := sr.r.Status(d.Info().ID)
+		st, _ := rowOn(sr.r, d.Info().ID)
 		log, _ := json.Marshal(st.Log)
 		src.texts["status "+d.Info().ID] = st.Task + st.Summary + Describe(st) + string(log)
 	}

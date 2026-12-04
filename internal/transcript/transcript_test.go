@@ -363,7 +363,7 @@ func TestPeek(t *testing.T) {
 	}
 	tr.Close()
 	for name, stub := range map[string]string{
-		"a part of a line":        `{"type":"message","kind":"said","id":"m40","at":"2026`,
+		"a part of a line":       `{"type":"message","kind":"said","id":"m40","at":"2026`,
 		"a whole line, not JSON": "{\"type\":\"message\",\"kind\n",
 	} {
 		f, err := os.OpenFile(tr.Path(), os.O_WRONLY|os.O_APPEND, 0)

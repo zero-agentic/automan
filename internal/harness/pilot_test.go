@@ -228,7 +228,7 @@ func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.O
 // run starts a task and waits for it to end.
 func (h *harness) run(t *testing.T, cfg Config, task string) Status {
 	t.Helper()
-	if err := h.r.Start(cfg, "pixel", task); err != nil {
+	if _, err := h.r.Start(cfg, Request{Device: "pixel", Task: task}); err != nil {
 		t.Fatal(err)
 	}
 	return h.wait(t)
@@ -510,10 +510,10 @@ func TestStop(t *testing.T) {
 			return nil
 		},
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Something else"); err != ErrBusy {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Something else"}); err != ErrBusy {
 		t.Fatalf("a second task: %v", err)
 	}
 	<-asked
@@ -525,10 +525,6 @@ func TestStop(t *testing.T) {
 	}
 	if tv := h.task(t); tv.State != gateway.TaskStopped {
 		t.Fatalf("task: %+v", tv)
-	}
-	h.r.Dismiss("pixel")
-	if _, ok := h.conv(t, "pixel"); ok {
-		t.Fatal("not dismissed")
 	}
 }
 
@@ -549,7 +545,7 @@ func TestStoppedByThePerson(t *testing.T) {
 			return message("end_turn", 100, say("?"))
 		},
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
 		t.Fatal(err)
 	}
 	<-asked
@@ -743,14 +739,14 @@ func TestEnds(t *testing.T) {
 func TestStartErrors(t *testing.T) {
 	r := New(Options{})
 	defer r.Close()
-	if err := r.Start(Config{Service: llm.Anthropic}, "pixel", "  "); err != ErrNoTask {
+	if _, err := r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "  "}); err != ErrNoTask {
 		t.Fatalf("no task: %v", err)
 	}
-	if err := r.Start(Config{Service: llm.CustomOpenAI}, "pixel", "Do it"); err != ErrNoModel {
+	if _, err := r.Start(Config{Service: llm.CustomOpenAI}, Request{Device: "pixel", Task: "Do it"}); err != ErrNoModel {
 		t.Fatalf("no model: %v", err)
 	}
 	r.Close()
-	if err := r.Start(Config{Service: llm.Anthropic}, "pixel", "Do it"); err != ErrClosed {
+	if _, err := r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Do it"}); err != ErrClosed {
 		t.Fatalf("closed: %v", err)
 	}
 }

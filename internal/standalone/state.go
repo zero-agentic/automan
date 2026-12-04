@@ -163,7 +163,7 @@ func (c *Core) State() State {
 	// The agent's task, never an earlier one or a dismissed one.
 	var task *gateway.TaskView
 	if ok {
-		if s, has := c.pilot.Status(d.Info.ID); has {
+		if s, has := c.conv(); has {
 			st.Agent = agentState(s)
 			task = c.taskOf(d.Info.ID, s)
 		}

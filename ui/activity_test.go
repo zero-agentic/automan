@@ -187,7 +187,7 @@ func TestActivityInterrupted(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if _, ok := fp.Status(id); ok {
+	if _, ok := ta.askConv(id); ok {
 		t.Error("Dismiss left the task")
 	}
 	tt.Frame()

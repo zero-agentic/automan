@@ -65,17 +65,17 @@ func TestSteer(t *testing.T) {
 			// The person writes while the model thinks: one message they
 			// edit, one they take back.
 			var err error
-			if first, err = h.r.Steer("pixel", "Use the red one"); err != nil {
+			if first, err = h.r.Steer(convID(t, h.r, "pixel"), "Use the red one", nil); err != nil {
 				t.Error(err)
 			}
-			if err := h.r.Edit("pixel", first.ID, "  Use the blue one  "); err != nil {
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), first.ID, "  Use the blue one  "); err != nil {
 				t.Error(err)
 			}
-			second, _ := h.r.Steer("pixel", "Never mind")
-			if err := h.r.Withdraw("pixel", second.ID); err != nil {
+			second, _ := h.r.Steer(convID(t, h.r, "pixel"), "Never mind", nil)
+			if err := h.r.Withdraw(convID(t, h.r, "pixel"), second.ID); err != nil {
 				t.Error(err)
 			}
-			if err := h.r.Withdraw("pixel", second.ID); !errors.Is(err, ErrNoMessage) {
+			if err := h.r.Withdraw(convID(t, h.r, "pixel"), second.ID); !errors.Is(err, ErrNoMessage) {
 				t.Errorf("withdrawn twice: %v", err)
 			}
 			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 1 || st.Pending[0].Text != "Use the blue one" {
@@ -87,26 +87,26 @@ func TestSteer(t *testing.T) {
 			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 0 {
 				t.Errorf("still pending once read: %+v", st.Pending)
 			}
-			if err := h.r.Edit("pixel", first.ID, "Too late"); !errors.Is(err, ErrRead) {
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), first.ID, "Too late"); !errors.Is(err, ErrRead) {
 				t.Errorf("edit after reading: %v", err)
 			}
-			if err := h.r.Withdraw("pixel", first.ID); !errors.Is(err, ErrRead) {
+			if err := h.r.Withdraw(convID(t, h.r, "pixel"), first.ID); !errors.Is(err, ErrRead) {
 				t.Errorf("withdraw after reading: %v", err)
 			}
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Picked blue."}))
 		},
 	}
-	if _, err := h.r.Steer("pixel", "Hello"); !errors.Is(err, ErrNotRunning) {
+	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Hello", nil); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("steer with no task: %v", err)
 	}
 	st := h.run(t, Config{Service: llm.Anthropic}, "Pick a color")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	if _, err := h.r.Steer("pixel", "More"); !errors.Is(err, ErrNotRunning) {
+	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "More", nil); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("steer after the end: %v", err)
 	}
-	if _, err := h.r.Steer("pixel", "  "); !errors.Is(err, ErrEmpty) {
+	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "  ", nil); !errors.Is(err, ErrEmpty) {
 		t.Fatalf("empty: %v", err)
 	}
 
@@ -138,7 +138,7 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 	var early Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
 		var err error
-		if early, err = h.r.Steer("pixel", "First"); err != nil {
+		if early, err = h.r.Steer(convID(t, h.r, "pixel"), "First", nil); err != nil {
 			t.Error(err)
 		}
 		return testKey, nil
@@ -153,13 +153,13 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 	}
 	h.api.turns = []turn{
 		then(func() {
-			a, _ := h.r.Steer("pixel", "Second")
-			b, _ := h.r.Steer("pixel", "Third")
-			c, _ := h.r.Steer("pixel", "Fourth")
-			if err := h.r.Edit("pixel", b.ID, "Third, edited"); err != nil {
+			a, _ := h.r.Steer(convID(t, h.r, "pixel"), "Second", nil)
+			b, _ := h.r.Steer(convID(t, h.r, "pixel"), "Third", nil)
+			c, _ := h.r.Steer(convID(t, h.r, "pixel"), "Fourth", nil)
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), b.ID, "Third, edited"); err != nil {
 				t.Error(err)
 			}
-			if err := h.r.Withdraw("pixel", a.ID); err != nil {
+			if err := h.r.Withdraw(convID(t, h.r, "pixel"), a.ID); err != nil {
 				t.Error(err)
 			}
 			want := []string{b.ID + ":Third, edited", c.ID + ":Fourth"}
@@ -200,7 +200,7 @@ func TestSteerBeforeTheModel(t *testing.T) {
 		},
 	}
 	h.r.opt.Key = func(context.Context, string) (string, error) {
-		if _, err := h.r.Steer("pixel", "Be quick"); err != nil {
+		if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil); err != nil {
 			t.Error(err)
 		}
 		return testKey, nil
@@ -221,7 +221,7 @@ func TestSteerAnswersText(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
-			h.r.Steer("pixel", "Yes, the blue one")
+			h.r.Steer(convID(t, h.r, "pixel"), "Yes, the blue one", nil)
 			return message("end_turn", 100, say("Which color?"))
 		},
 		func(last string, _ *http.Request) any {
@@ -255,7 +255,7 @@ func TestContinue(t *testing.T) {
 			return message("tool_use", 100, use("t4", finishName, map[string]any{"outcome": "done", "summary": "Opened your orders."}))
 		},
 	}
-	if err := h.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("continue with no task: %v", err)
 	}
 	st := h.run(t, Config{Service: llm.Anthropic}, "Open Dinely")
@@ -263,13 +263,13 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	first := h.task(t)
-	if err := h.r.Continue("pixel", ""); !errors.Is(err, ErrEmpty) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "", nil); !errors.Is(err, ErrEmpty) {
 		t.Fatalf("continue with nothing: %v", err)
 	}
-	if err := h.r.Continue("pixel", "Now open my orders"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Now open my orders", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Continue("pixel", "Again"); !errors.Is(err, ErrBusy) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Again", nil); !errors.Is(err, ErrBusy) {
 		t.Fatalf("continue while running: %v", err)
 	}
 	st = h.wait(t)
@@ -355,22 +355,22 @@ func TestContinueQuoting(t *testing.T) {
 		mu.Unlock()
 		return testKey, nil
 	}
-	if err := h.r.ContinueQuoting("pixel", "", []string{"Wi-Fi is off."}); !errors.Is(err, ErrCannotContinue) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "", []string{"Wi-Fi is off."}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("continue with no task: %v", err)
 	}
 	if st := h.run(t, Config{Service: llm.Anthropic}, "Check the battery"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.ContinueQuoting("pixel", " ", []string{"", "  "}); !errors.Is(err, ErrEmpty) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), " ", []string{"", "  "}); !errors.Is(err, ErrEmpty) {
 		t.Fatalf("continue with empty quotes: %v", err)
 	}
-	if err := h.r.ContinueQuoting("pixel", "", []string{" Wi-Fi is off. "}); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "", []string{" Wi-Fi is off. "}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Continues != 1 || st.Summary != "Wi-Fi is off to save power." {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.ContinueQuoting("pixel", "Turn it on", []string{"Wi-Fi is off to save power.", "Battery at 12%."}); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Turn it on", []string{"Wi-Fi is off to save power.", "Battery at 12%."}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Continues != 2 {
@@ -430,7 +430,7 @@ func TestContinueLimits(t *testing.T) {
 	if st.End != StepLimit || st.Steps != 1 || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Look once more"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look once more", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
@@ -468,12 +468,12 @@ func TestContinueAfterStop(t *testing.T) {
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
 		t.Fatal(err)
 	}
 	<-asked
 	// A message typed just before Stop waits for Continue.
-	if _, err := h.r.Steer("pixel", "Check the cart too"); err != nil {
+	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Check the cart too", nil); err != nil {
 		t.Fatal(err)
 	}
 	h.g.Stop("pixel")
@@ -482,7 +482,7 @@ func TestContinueAfterStop(t *testing.T) {
 	if st.End != Stopped || !st.Continuable || len(st.Pending) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", ""); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != Done {
@@ -522,7 +522,7 @@ func TestContinueOpenAI(t *testing.T) {
 	if st := h.run(t, cfg, "Look around"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Look again"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look again", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Summary != "Looked again." {
@@ -548,7 +548,7 @@ func TestCannotContinue(t *testing.T) {
 	if st := h.run(t, Config{Service: llm.Anthropic}, "Look around"); st.End != NoKey || st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Go on"); !errors.Is(err, ErrCannotContinue) {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); !errors.Is(err, ErrCannotContinue) {
 		t.Fatalf("continue: %v", err)
 	}
 }

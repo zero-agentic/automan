@@ -74,36 +74,13 @@ func (r *Runner) StartFor(cfg Config, req Request) (Status, error) {
 	return ru.status(), nil
 }
 
-// keepLocked remembers an agent's task by its ID, and forgets the oldest
-// that ended. The caller holds r.mu.
-func (r *Runner) keepLocked(ru *run) {
-	r.byID[ru.st.ID] = ru
-	var ended []*run
-	for id, x := range r.byID {
-		s := x.status()
-		switch {
-		case s.Running():
-		case time.Since(s.Ended) > keepFor:
-			delete(r.byID, id)
-		default:
-			ended = append(ended, x)
-		}
-	}
-	if len(ended) <= keepEnded {
-		return
-	}
-	sort.Slice(ended, func(i, j int) bool { return ended[i].status().Ended.Before(ended[j].status().Ended) })
-	for _, x := range ended[:len(ended)-keepEnded] {
-		delete(r.byID, x.status().ID)
-	}
-}
-
-// find returns an agent's task by its ID; another agent's is not found.
+// find returns a task an agent handed Automan by its ID; another agent's is
+// not found.
 func (r *Runner) find(agent, id string) *run {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	ru := r.byID[strings.TrimSpace(id)]
-	if ru == nil || ru.req.Agent.Name != agent {
+	ru := r.runs[strings.TrimSpace(id)]
+	if ru == nil || !ru.handed || ru.req.Agent.Name != agent {
 		return nil
 	}
 	return ru
@@ -123,8 +100,8 @@ func (r *Runner) Task(agent, id string) (Status, bool) {
 func (r *Runner) Tasks(agent string) []Status {
 	r.mu.Lock()
 	var out []Status
-	for _, ru := range r.byID {
-		if ru.req.Agent.Name == agent {
+	for _, ru := range r.runs {
+		if ru.handed && ru.req.Agent.Name == agent {
 			out = append(out, ru.status())
 		}
 	}
@@ -189,13 +166,14 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	_, err := ru.steer(text, agent)
+	_, err := ru.steer(text, agent, nil)
 	if errors.Is(err, ErrNotRunning) {
 		r.mu.Lock()
+		latest, _ := r.latestLocked(ru.st.Device)
 		switch st := ru.status(); {
 		case st.End == Stopped:
 			err = ErrStoppedByPerson
-		case r.runs[st.Device] != ru:
+		case latest != st.ID:
 			err = ErrCannotContinue
 		default:
 			err = r.continueRunLocked(ru, text, agent, nil)

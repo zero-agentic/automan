@@ -15,10 +15,16 @@ import (
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
-// run is one task.
+// run is one conversation.
 type run struct {
 	r   *Runner
 	req Request
+	// handed says an agent handed Automan the task (StartFor), which the
+	// Runner holds for it a while after it ended (held.go).
+	handed bool
+	// used is when the conversation last started, ended or was opened, for
+	// which ended ones the Runner holds. r.mu guards it.
+	used time.Time
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc // the current stretch's
@@ -29,6 +35,8 @@ type run struct {
 	// read, without the passages they quoted: with the task, what a said
 	// note may quote.
 	said []string
+	// base is the status's count as the stretch began.
+	base stretchBase
 
 	// The conversation, kept after the task ends for Continue: the agent
 	// of the last stretch, which holds the messages, the guides that
@@ -51,8 +59,8 @@ type run struct {
 	// transcript open for the stretch that runs (record.go).
 	rec *record
 	tr  *transcript.Transcript
-	// restored is set for a task made from its transcript at start, until
-	// Continue loads it (resume.go).
+	// restored is set for a conversation read back from its transcript
+	// (Open), until Continue loads it (resume.go).
 	restored *restored
 
 	// Of the work goroutine alone, which one stretch at a time runs, for
@@ -88,7 +96,31 @@ func (ru *run) status() Status {
 	s.Waited += ru.waited
 	// Appends to the run's log never show in a copy.
 	s.Log = s.Log[:len(s.Log):len(s.Log)]
+	s.Stretches = s.Stretches[:len(s.Stretches):len(s.Stretches)]
 	return s
+}
+
+// stretchBase is what a status counted as a stretch began.
+type stretchBase struct {
+	steps  int
+	cost   float64
+	tokens int64
+}
+
+// endStretchLocked ends the stretch that ran. The caller holds ru.mu.
+func (ru *run) endStretchLocked(end End, summary string) {
+	now := time.Now()
+	ru.st.End, ru.st.Summary, ru.st.Ended, ru.st.Waiting = end, summary, now, ""
+	ru.st.Continuable = (ru.agent != nil || ru.restored != nil) && ru.st.TaskID != "" && ru.req.job == nil && ru.st.Job == ""
+	// Status hands out copies: change a copy of the list.
+	ss := slices.Clone(ru.st.Stretches)
+	if n := len(ss); n > 0 {
+		s := &ss[n-1]
+		s.Ended, s.End, s.Summary, s.Met = now, end, summary, ru.st.Met
+		s.Steps, s.Cost, s.Tokens = ru.st.Steps-ru.base.steps, ru.st.Cost-ru.base.cost, ru.st.Tokens-ru.base.tokens
+	}
+	ru.st.Stretches = ss
+	ru.changedLocked()
 }
 
 func (ru *run) stop() {
@@ -190,13 +222,13 @@ func oneLine(s string) string {
 
 // steer gives ru, running, a message (Steer) from the person, or from
 // the agent that handed Automan the task (Message.From).
-func (ru *run) steer(text, from string) (Message, error) {
+func (ru *run) steer(text, from string, quotes []string) (Message, error) {
 	ru.mu.Lock()
 	if !ru.st.Running() {
 		ru.mu.Unlock()
 		return Message{}, ErrNotRunning
 	}
-	m := ru.addLocked(text, from, nil)
+	m := ru.addLocked(text, from, quotes)
 	ru.mu.Unlock()
 	ru.r.notify()
 	return m, nil

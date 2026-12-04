@@ -79,7 +79,7 @@ func (a *app) jobsView() *jobsView {
 		for _, j := range st.list {
 			for _, s := range j.Subs {
 				if _, seen := v.status[s.Device]; s.State == harness.SubRunning && !seen {
-					if status, ok := a.opt.Pilot.Status(s.Device); ok {
+					if status, ok := a.opt.Pilot.Active(s.Device); ok {
 						v.status[s.Device] = status
 					}
 				}

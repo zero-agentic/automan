@@ -29,10 +29,10 @@ const operatorName = "operator"
 // themselves, the task's words and their messages, stays as they wrote it,
 // as it does in the history's title for the task.
 
-// record is the transcript of one task, across its stretches.
+// record is the transcript of one conversation, across its stretches.
 type record struct {
-	// path is the transcript's file.
-	path string
+	// id and path are the transcript's id and file.
+	id, path string
 	// secrets are the texts the task's calls typed into password and code
 	// fields, which no later entry may hold. They are not kept: a task
 	// that Automan restarted begins with none, and what was written
@@ -156,14 +156,16 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	ru.mu.Lock()
 	cfg := ru.st.Config
 	h := transcript.Header{
-		Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
+		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
 		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL, Responses: cfg.Responses, Price: cfg.Price},
 		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
 		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
 	}
 	if j := ru.req.job; j != nil {
-		h.Job, h.Row = j.id, j.row
+		// Attempts of a row share its task's id: each has a transcript of
+		// its own.
+		h.ID, h.Job, h.Row = "", j.id, j.row
 	}
 	for _, sk := range ru.skills.List() {
 		h.Skills = append(h.Skills, sk.Name)
@@ -178,20 +180,30 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		return
 	}
 	ru.mu.Lock()
-	ru.tr, ru.rec = tr, &record{path: tr.Path()}
+	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
 	ru.mu.Unlock()
+	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 }
 
-// reopenRecord opens the transcript of a task that goes on (Continue) to
-// append to it. A transcript that cannot be opened is kept no more.
+// reopenRecord opens the transcript of a conversation that goes on
+// (Continue) to append to it, and writes who continued it. A transcript that
+// cannot be opened is kept no more.
 func (ru *run) reopenRecord() {
 	ru.mu.Lock()
 	rec := ru.rec
+	by := ru.st.Stretches[len(ru.st.Stretches)-1].By
 	ru.mu.Unlock()
 	if rec == nil {
 		return
 	}
 	tr, err := transcript.Open(rec.path)
+	if err == nil {
+		if err = tr.Append(transcript.StretchEntry(by)); err != nil {
+			tr.Close()
+		} else {
+			ru.r.index.continued(rec.id)
+		}
+	}
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
 	if err != nil {
@@ -218,11 +230,13 @@ func (ru *run) finishRecord(end End, summary string) {
 	if end == Stopped && !stopped && ru.r.ctx.Err() != nil {
 		return
 	}
-	if err := tr.Append(transcript.EndEntry(string(end), rec.scrub(summary), met)); err != nil {
+	summary = rec.scrub(summary)
+	if err := tr.Append(transcript.EndEntry(string(end), summary, met)); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		return
 	}
 	tr.Sync()
+	ru.r.index.ended(rec.id, end, summary, met)
 }
 
 // recorder writes the events of a stretch's agent to the transcript. It

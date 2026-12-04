@@ -113,7 +113,8 @@ func (c Config) Limits() agent.Limits {
 	return agent.Limits{Steps: c.MaxSteps, Time: c.MaxTime, Cost: c.MaxCost}
 }
 
-// Status is a task of Automan's own agent, running or ended.
+// Status is a conversation of Automan's own agent with the model about a
+// task: its first stretch and each continue, running or ended.
 type Status struct {
 	Device  string // the phone's device id
 	Task    string // the person's words
@@ -140,19 +141,24 @@ type Status struct {
 	// the task (gateway.PersonStep). A task that ends keeps the ones it
 	// did not read, for Continue to send.
 	Pending []Message
-	// Continues counts the times the person continued the task.
+	// Continues counts the times the task was continued.
 	Continues int
 	// Continuable says that the task ended and Continue can carry it on:
-	// Automan reached the phone and the model for it, and keeps the
-	// conversation until Dismiss or the next task on the phone.
+	// Automan reached the phone and the model for it, and it is not a row of
+	// a batch job.
 	Continuable bool
+	// Stretches are the runs of the model in the conversation: the start,
+	// then each continue, oldest first.
+	Stretches []Stretch
 	// Resumed is when the task started or was last continued; the limits
 	// count from there. Worked is the time of the stretches before it.
 	Resumed time.Time
 	Worked  time.Duration
 
-	// ID names the task for the agent that handed it to Automan
-	// (phone_task_*); every task has one.
+	// ID names the conversation: for the window, for the agent that handed
+	// it to Automan (phone_task_*), and as its transcript's id. A row of a
+	// batch job has the job's id for its task, and its transcript one of its
+	// own.
 	ID string
 	// By is the agent that handed Automan the task over MCP (phone_task_run),
 	// by the name the person knows it by; empty when the person started
@@ -187,6 +193,25 @@ type Status struct {
 	// task's: a continued task keeps those of its earlier stretches, and
 	// MaxSuggestions counts them all.
 	Suggested []Suggestion
+}
+
+// Stretch is one run of the model in a conversation: the start, or a
+// continue.
+type Stretch struct {
+	Started time.Time
+	Ended   time.Time // zero while it runs
+	// By is the agent that started or continued it, empty for the person.
+	By string
+	// Opening is what it began with: the task's words, or the words of the
+	// message that continued it.
+	Opening string
+	End     End
+	Summary string
+	Met     *bool
+	// Steps, Cost and Tokens are the stretch's own.
+	Steps  int
+	Cost   float64
+	Tokens int64
 }
 
 // What a task waits for the person to do (Status.Waiting).
@@ -261,21 +286,23 @@ var (
 	ErrNoSkill = errors.New("harness: no skill")
 	// ErrNotFound: no task has that ID.
 	ErrNotFound = errors.New("harness: no such task")
+	// ErrNotLoaded: the conversation is on disk and not held: Open it first.
+	ErrNotLoaded = errors.New("harness: the conversation is not open")
 )
 
 // Errors of Steer, Edit, Withdraw and Continue.
 var (
 	// ErrEmpty: the message has no words.
 	ErrEmpty = errors.New("harness: empty message")
-	// ErrNotRunning: Automan does no task on the phone; an ended one takes
+	// ErrNotRunning: the conversation does not run; an ended one takes
 	// Continue.
-	ErrNotRunning = errors.New("harness: Automan is doing no task on this phone")
+	ErrNotRunning = errors.New("harness: the task is not running")
 	// ErrRead: the model has read the message, which can no longer change.
 	ErrRead = errors.New("harness: Automan has already read the message")
 	// ErrNoMessage: the task has no such message, or it was withdrawn.
 	ErrNoMessage = errors.New("harness: no such message")
-	// ErrCannotContinue: the phone has no task that ended which Automan can
-	// carry on (Status.Continuable).
+	// ErrCannotContinue: the conversation cannot be carried on
+	// (Status.Continuable).
 	ErrCannotContinue = errors.New("harness: this task cannot be continued")
 )
 

@@ -98,11 +98,11 @@ func TestJobRunsEveryRow(t *testing.T) {
 	}
 	// A row cannot be continued, and its transcript knows its job.
 	for _, d := range []string{"p1", "p2", "p3", "p4"} {
-		st, ok := rig.r.Status(d)
+		st, ok := rowOn(rig.r, d)
 		if !ok || st.Job != id || st.Row == 0 || st.Continuable || st.Name == "" {
 			t.Errorf("%s: %+v", d, st)
 		}
-		if err := rig.r.Continue(d, "more"); !errors.Is(err, ErrCannotContinue) {
+		if err := rig.r.Continue(st.ID, "more", nil); !errors.Is(err, ErrCannotContinue) {
 			t.Errorf("continue on %s: %v", d, err)
 		}
 	}
@@ -220,10 +220,10 @@ func TestJobWaitsForAPhoneThatIsBusy(t *testing.T) {
 	rig := newJobRig(t, 1)
 	hold := make(chan struct{})
 	rig.model.hold = hold
-	if err := rig.r.Start(Config{Service: llm.Anthropic}, "p1", "Search for mine"); err != nil {
+	if _, err := rig.r.Start(Config{Service: llm.Anthropic}, Request{Device: "p1", Task: "Search for mine"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the person's task runs", func() bool { st, _ := rig.r.Status("p1"); return st.Steps > 0 })
+	eventually(t, "the person's task runs", func() bool { st, _ := rig.r.Active("p1"); return st.Steps > 0 })
 	id, err := rig.r.StartJob(Config{Service: llm.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
 	if err != nil {
 		t.Fatal(err)
@@ -404,8 +404,8 @@ func TestRestartInterruptsAJob(t *testing.T) {
 	}
 	time.Sleep(150 * time.Millisecond)
 	for _, d := range []string{"p1", "p2"} {
-		if st, ok := rig.r.Status(d); ok {
-			t.Errorf("%s: a row is offered as the person's task: %+v", d, st)
+		if id, ok := rig.r.Latest(d); ok {
+			t.Errorf("%s: a row is offered as the person's task: %s", d, id)
 		}
 	}
 	for _, d := range rig.devs {

@@ -250,7 +250,7 @@ func (a *app) interruptedRun(t gateway.TaskView) bool {
 	if a.opt.Pilot == nil || !a.settings.AskAutoman || t.Outcome != gateway.OutcomeInterrupted {
 		return false
 	}
-	s, ok := a.opt.Pilot.Status(t.DeviceID)
+	s, ok := a.askConv(t.DeviceID)
 	return ok && s.End == harness.Interrupted && s.Continuable && s.TaskID == t.ID
 }
 
@@ -372,8 +372,8 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 		mg.Row(c).Gap(sp2).Children(func() {
 			if a.interruptedRun(t) {
 				if quietButton(c, locales.AskDismiss()).Clicked() {
-					a.opt.Pilot.Dismiss(t.DeviceID)
-					a.ask.dropQuotes(t.DeviceID)
+					s, _ := a.askConv(t.DeviceID)
+					a.askDismiss(s)
 				}
 				if button(c, locales.AskContinue(), btnOpt{kind: btnPrimary}).Clicked() {
 					a.continueInterrupted(t)

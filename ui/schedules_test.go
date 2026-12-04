@@ -25,19 +25,20 @@ type schedFakePilot struct {
 	scheduled []harness.Scheduled
 }
 
-func (f *schedFakePilot) StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error {
-	if err := f.Start(cfg, device, task); err != nil {
-		return err
+func (f *schedFakePilot) StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error) {
+	id, err := f.Start(cfg, req)
+	if err != nil {
+		return "", err
 	}
 	f.mu.Lock()
-	st := f.status[device]
+	st := f.status[req.Device]
 	st.Scheduled = &s
-	f.status[device] = st
+	f.status[req.Device] = st
 	f.mu.Unlock()
 	f.smu.Lock()
 	f.scheduled = append(f.scheduled, s)
 	f.smu.Unlock()
-	return nil
+	return id, nil
 }
 
 // end ends the device's task as the agent would.
@@ -50,7 +51,7 @@ func (f *schedFakePilot) end(device string, end harness.End, summary string, met
 }
 
 func (f *schedFakePilot) running(device string) bool {
-	s, ok := f.Status(device)
+	s, ok := f.get(device)
 	return ok && s.Running()
 }
 
@@ -170,7 +171,7 @@ func TestScheduleCheck(t *testing.T) {
 	if got := checkOn("gone"); got != schedule.SkipNoPhone {
 		t.Errorf("no phone: %q", got)
 	}
-	_ = sp.Start(harness.Config{}, id, "Open Clock")
+	_, _ = sp.Start(harness.Config{}, harness.Request{Device: id, Task: "Open Clock"})
 	if got := check(); got != schedule.SkipBusy {
 		t.Errorf("Ask Automan busy: %q", got)
 	}

@@ -30,18 +30,17 @@ import (
 func TestRecordedOperator(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		recordOperator(t, "default", func(h *harness) error {
-			return h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Open Calculator")
+			return noID(h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}))
 		})
 	})
 	t.Run("no-memory", func(t *testing.T) {
 		recordOperator(t, "no-memory", func(h *harness) error {
-			return h.r.Start(Config{Service: llm.Anthropic, NoMemory: true}, "pixel", "Open Calculator")
+			return noID(h.r.Start(Config{Service: llm.Anthropic, NoMemory: true}, Request{Device: "pixel", Task: "Open Calculator"}))
 		})
 	})
 	t.Run("scheduled", func(t *testing.T) {
 		recordOperator(t, "scheduled", func(h *harness) error {
-			return h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the weather",
-				Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC})
+			return noID(h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC}))
 		})
 	})
 }

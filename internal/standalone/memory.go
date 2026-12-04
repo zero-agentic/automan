@@ -101,18 +101,18 @@ func (c *Core) DeleteAllMemories() error { return c.mem.DeleteAll() }
 // Keep keeps the note the task suggested at index i of
 // AgentState.Suggested; Drop does not.
 func (c *Core) Keep(i int) error {
-	d, ok := c.device()
+	s, ok := c.conv()
 	if !ok {
 		return harness.ErrMemoryGone
 	}
-	return c.pilot.Keep(d.Info.ID, i)
+	return c.pilot.Keep(s.ID, i)
 }
 
 // Drop answers no to the note the task suggested at index i.
 func (c *Core) Drop(i int) error {
-	d, ok := c.device()
+	s, ok := c.conv()
 	if !ok {
 		return harness.ErrMemoryGone
 	}
-	return c.pilot.Drop(d.Info.ID, i)
+	return c.pilot.Drop(s.ID, i)
 }

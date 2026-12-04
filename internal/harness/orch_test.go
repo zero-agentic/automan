@@ -225,7 +225,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 	if j.Orch.Steps != 4 || j.Orch.Tokens == 0 || j.Orch.Cost <= 0 {
 		t.Errorf("orchestrator used %+v", j.Orch)
 	}
-	if st, _ := g.r.Status("p1"); st.Job != id || st.Row != 1 || st.ID != ids[0] {
+	if st, _ := rowOn(g.r, "p1"); st.Job != id || st.Row != 1 || st.ID != ids[0] {
 		t.Errorf("status of p1: job %q row %d id %q", st.Job, st.Row, st.ID)
 	}
 	reqs := g.orchRequests()
@@ -664,7 +664,7 @@ func TestStopCascades(t *testing.T) {
 			eventually(t, "the tasks end", func() bool {
 				return g.sub(id, ids[0]).State == SubStopped && g.sub(id, ids[1]).State == SubSkipped
 			})
-			if st, _ := g.r.Status("p1"); st.Running() {
+			if st, _ := rowOn(g.r, "p1"); st.Running() {
 				t.Error("the task still runs")
 			}
 			g.play(finishes("again"))

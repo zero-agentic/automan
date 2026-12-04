@@ -181,7 +181,7 @@ func (h schedHost) Check(s schedule.Schedule) string {
 			return schedule.SkipBusy
 		}
 	}
-	if st, ok := c.pilot.Status(d.Info.ID); ok && st.Running() {
+	if _, ok := c.pilot.Active(d.Info.ID); ok {
 		return schedule.SkipBusy
 	}
 	return ""
@@ -199,7 +199,8 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	}
 	req := h.req
 	req.Task = s.Task
-	if err := c.start(req, &ps); err != nil {
+	id, err := c.start(req, &ps)
+	if err != nil {
 		switch {
 		case errors.Is(err, harness.ErrBusy), errors.Is(err, ErrComputer):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
@@ -217,7 +218,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	defer done()
 	denied := map[string]bool{}
 	for {
-		st, ok := c.pilot.Status(d.Info.ID)
+		st, ok := c.pilot.Conversation(id)
 		if !ok {
 			r.End = string(harness.Error)
 			return r
@@ -307,7 +308,7 @@ func (c *Core) RunSchedule(id string, req StartRequest) error {
 		return schedule.ErrNotFound
 	}
 	if d, ok := c.device(); ok {
-		if st, ok := c.pilot.Status(d.Info.ID); ok && st.Running() {
+		if _, ok := c.pilot.Active(d.Info.ID); ok {
 			return harness.ErrBusy
 		}
 	}

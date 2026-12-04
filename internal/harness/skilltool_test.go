@@ -249,7 +249,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 	}
 	h2 := with(t)
 	h2.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-	if err := h2.r.Continue("pixel", "Go on"); err != nil {
+	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h2.wait(t); st.End != Done {
@@ -329,7 +329,7 @@ func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
 
 func TestAnUnknownSkillStartsNothing(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
-	err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Add 2 and 2 /skill:nope")
+	_, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Add 2 and 2 /skill:nope"})
 	var no *NoSkillError
 	if !errors.As(err, &no) || no.Name != "nope" {
 		t.Fatalf("error %v", err)

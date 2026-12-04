@@ -664,10 +664,9 @@ func (r *Runner) phoneViews(devices []string) map[string]phoneView {
 		case !ok || d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceNeedsSetup:
 			v.away = true
 		case d.Status == gateway.DeviceIdle:
-			// No task of Automan's runs on it, and the last is not one the
-			// person's restart cut off, which the job never ends.
-			last := r.runs[id]
-			v.ready = last == nil || !last.status().Running() && !(last.req.job == nil && last.status().End == Interrupted)
+			// No conversation of Automan's runs on it.
+			_, busy := r.active[id]
+			v.ready = !busy
 		}
 		out[id] = v
 	}

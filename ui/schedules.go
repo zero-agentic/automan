@@ -30,7 +30,7 @@ import (
 
 // schedPilot is the Pilot that runs scheduled tasks (harness.Runner).
 type schedPilot interface {
-	StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error
+	StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error)
 }
 
 // schedState is the scheduled tasks': the scheduler, the schedules as the
@@ -131,7 +131,7 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	case d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceWorking:
 		return schedule.SkipBusy
 	}
-	if ps, ok := a.opt.Pilot.Status(s.Device); ok && ps.Running() {
+	if _, ok := a.opt.Pilot.Active(s.Device); ok {
 		return schedule.SkipBusy
 	}
 	return ""
@@ -155,7 +155,8 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	if m := s.LastMet; m != nil {
 		ps.LastMet = &harness.Earlier{At: m.Due, Summary: m.Summary}
 	}
-	if err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, s.Device, s.Task, ps); err != nil {
+	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, harness.Request{Device: s.Device, Task: s.Task}, ps)
+	if err != nil {
 		switch {
 		case errors.Is(err, harness.ErrBusy):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
@@ -170,7 +171,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	t := time.NewTicker(schedPoll)
 	defer t.Stop()
 	for {
-		st, ok := a.opt.Pilot.Status(s.Device)
+		st, ok := a.opt.Pilot.Conversation(id)
 		if !ok {
 			r.End = string(harness.Error)
 			return r

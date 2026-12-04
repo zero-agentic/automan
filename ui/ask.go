@@ -63,6 +63,48 @@ type askState struct {
 	usage     []llm.UsageRow
 	usageAt   time.Time
 	usageBusy bool
+
+	// dismissed is the conversation the person put away, by phone; opening
+	// are those asked of the runner (Pilot.Open) that it does not hold yet.
+	dismissed map[string]string
+	opening   map[string]bool
+}
+
+// askConv is the conversation the Ask box shows for a phone: the one that
+// runs there, else the phone's latest until the person dismisses it. One the
+// runner does not hold it opens, once, and shows when it holds it.
+func (a *app) askConv(device string) (harness.Status, bool) {
+	if s, ok := a.opt.Pilot.Active(device); ok {
+		return s, true
+	}
+	st := &a.ask
+	id, ok := a.opt.Pilot.Latest(device)
+	if !ok || st.dismissed[device] == id {
+		return harness.Status{}, false
+	}
+	if s, ok := a.opt.Pilot.Conversation(id); ok {
+		delete(st.opening, id)
+		return s, true
+	}
+	if !st.opening[id] {
+		if st.opening == nil {
+			st.opening = map[string]bool{}
+		}
+		st.opening[id] = true
+		a.opt.Pilot.Open(id)
+	}
+	return harness.Status{}, false
+}
+
+// askDismiss puts the ended conversation s away: its phone's Ask box shows
+// none until the next.
+func (a *app) askDismiss(s harness.Status) {
+	st := &a.ask
+	if st.dismissed == nil {
+		st.dismissed = map[string]string{}
+	}
+	st.dismissed[s.Device] = s.ID
+	st.dropQuotes(s.Device)
 }
 
 // askQuoted is what the person quoted of Automan's reply on a phone's ended
@@ -192,7 +234,7 @@ func (a *app) askBox(c *mg.Context) {
 	p := pal(c)
 	st := &a.ask
 	id := d.Info.ID
-	ps, has := a.opt.Pilot.Status(id)
+	ps, has := a.askConv(id)
 	// Quotes last as long as the reply they are of: Continue, Dismiss and
 	// another task, from wherever they come, end them.
 	if st.quoted.device == id && (!has || st.quoted.task != quoteKey(ps)) {
@@ -306,7 +348,7 @@ func (a *app) askStart(id string, screen bool) {
 	if screen && strings.TrimSpace(task) == "" {
 		task = locales.AskScreenDefault()
 	}
-	err := a.opt.Pilot.StartWith(a.pilotConfig(), id, task, harness.Extra{Screen: screen})
+	_, err := a.opt.Pilot.Start(a.pilotConfig(), harness.Request{Device: id, Task: task, Extra: harness.Extra{Screen: screen}})
 	var noSkill *harness.NoSkillError
 	switch {
 	case err == nil:
@@ -435,7 +477,7 @@ func (a *app) askMessageRow(c *mg.Context, device string, ended bool) {
 		// nothing typed.
 		can := strings.TrimSpace(*text) != ""
 		if ended && !can {
-			s, _ := a.opt.Pilot.Status(device)
+			s, _ := a.askConv(device)
 			can = len(s.Pending) > 0 || len(a.askQuotes(s)) > 0
 		}
 		send := button(c, action, btnOpt{small: true, kind: btnPrimary}).Disabled(!can)
@@ -451,7 +493,8 @@ func (a *app) askMessageRow(c *mg.Context, device string, ended bool) {
 
 func (a *app) askSteer(device string) {
 	st := &a.ask
-	_, err := a.opt.Pilot.Steer(device, st.steer)
+	s, _ := a.askConv(device)
+	_, err := a.opt.Pilot.Steer(s.ID, st.steer, nil)
 	switch {
 	case err == nil:
 		st.steer, st.msgErr = "", ""
@@ -469,11 +512,12 @@ func (a *app) askSteer(device string) {
 // askEdit changes a message Automan has not read; empty text withdraws it.
 func (a *app) askEdit(device, id, text string) {
 	st := &a.ask
+	s, _ := a.askConv(device)
 	var err error
 	if strings.TrimSpace(text) == "" {
-		err = a.opt.Pilot.Withdraw(device, id)
+		err = a.opt.Pilot.Withdraw(s.ID, id)
 	} else {
-		err = a.opt.Pilot.Edit(device, id, text)
+		_, err = a.opt.Pilot.Edit(s.ID, id, text)
 	}
 	st.editID, st.edit = "", ""
 	st.mgen++
@@ -491,14 +535,8 @@ func (a *app) askEdit(device, id, text string) {
 // the passages of Automan's reply quoted.
 func (a *app) askContinue(device string) {
 	st := &a.ask
-	s, _ := a.opt.Pilot.Status(device)
-	var err error
-	if qs := a.askQuotes(s); len(qs) > 0 {
-		err = a.opt.Pilot.(PilotQuoting).ContinueQuoting(device, st.next, qs)
-	} else {
-		err = a.opt.Pilot.Continue(device, st.next)
-	}
-	if err != nil {
+	s, _ := a.askConv(device)
+	if err := a.opt.Pilot.Continue(s.ID, st.next, a.askQuotes(s)); err != nil {
 		st.msgErr, st.msgFor = locales.AskErrSend(err.Error()), device
 		return
 	}
@@ -529,8 +567,7 @@ func (a *app) askEnded(c *mg.Context, s harness.Status) {
 			}
 			mg.Text(c, title).FontWeight(fwSemibold).Grow(1).MinWidth(0)
 			if s.Job == "" && quietButton(c, locales.AskDismiss()).Clicked() {
-				a.opt.Pilot.Dismiss(s.Device)
-				a.ask.dropQuotes(s.Device)
+				a.askDismiss(s)
 			}
 		})
 		switch {
@@ -561,10 +598,9 @@ func (a *app) askEnded(c *mg.Context, s harness.Status) {
 
 // quotable is whether the person may quote the reply on a task that
 // ended, for Continue: a reply the model wrote (Done, Failed), not
-// Automan's own words about a limit or an error, on a task that can go on,
-// with a runner that takes quotes (PilotQuoting).
+// Automan's own words about a limit or an error, on a task that can go on.
 func (a *app) quotable(s harness.Status) bool {
-	if _, ok := a.opt.Pilot.(PilotQuoting); !ok || !s.Continuable || strings.TrimSpace(s.Summary) == "" {
+	if !s.Continuable || strings.TrimSpace(s.Summary) == "" {
 		return false
 	}
 	return s.End == harness.Done || s.End == harness.Failed

@@ -34,7 +34,7 @@ func TestScheduled(t *testing.T) {
 				"outcome": "done", "summary": "Rain from 3 pm.", conditionMet: true}))
 		},
 	}
-	err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the weather", Scheduled{
+	_, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{
 		Unattended: true, Condition: "it will rain", Zone: ny,
 		Last:    &Earlier{At: last, Summary: "Sunny all day."},
 		LastMet: &Earlier{At: last.AddDate(0, 0, -3), Summary: "Showers in the evening."},
@@ -84,7 +84,7 @@ func TestScheduledAttended(t *testing.T) {
 		},
 	}
 	// Run now: the person is there; the condition is still asked about.
-	if err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the weather", Scheduled{}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -126,14 +126,14 @@ func TestScheduledContinue(t *testing.T) {
 				"outcome": "done", "summary": "Ordered nothing; the price is 12.", conditionMet: false}))
 		},
 	}
-	if err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the price", Scheduled{Unattended: true, Condition: "it is under 10"}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
 	if st.End != Failed || st.Met == nil || *st.Met || !st.Continuable || !st.Scheduled.Unattended {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "I signed in, go on"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "I signed in, go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
@@ -179,7 +179,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 				"outcome": "done", "summary": "The price is 12."}))
 		},
 	}
-	if err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Check the price", Scheduled{Unattended: true}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Failed {
@@ -192,7 +192,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 		t.Fatalf("steps of the scheduled run: %q", s)
 	}
 
-	if err := h.r.Continue("pixel", "Go on"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done {

@@ -578,9 +578,9 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	}
 }
 
-// A restart restores a task cut off for any operator definition that is
-// still there, and leaves one whose definition is gone or refused, without
-// reaching back to an older task of that phone.
+// A conversation cut off by a restart can be continued when its operator
+// definition is still there; one whose definition is gone or refused opens
+// but cannot be continued.
 func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 	defs := t.TempDir()
 	writeFile(t, defs, "mine.md", defText("name: mine\ndescription: d\n", "Be brief."))
@@ -588,7 +588,7 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 	dir := t.TempDir()
 	for i, c := range []struct{ agent, device string }{
 		{operatorName, "a"}, {"mine", "b"}, {"gone", "c"}, {"broken", "d"},
-		{"mine", "e"}, {"gone", "e"}, // e: the older task is cut off, the newer one's agent is gone
+		{"mine", "e"}, {"gone", "e"}, // e: the newer conversation's agent is gone
 	} {
 		tr, err := transcript.Create(dir, transcript.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
 			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: transcript.Model{Service: "anthropic", Name: "claude-opus-5-5"}})
@@ -597,16 +597,16 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 		}
 		tr.Close()
 	}
-	r := New(Options{TranscriptDir: dir, Tasks: &fakeTasks{}, Definitions: OpenDefinitions(defs)})
+	r := New(Options{TranscriptDir: dir, Definitions: OpenDefinitions(defs)})
 	t.Cleanup(r.Close)
 	got := map[string]string{}
 	for _, device := range []string{"a", "b", "c", "d", "e"} {
-		if st, ok := r.Status(device); ok {
+		if st, ok := convOf(t, r, device); ok && st.Continuable {
 			got[device] = st.Config.Agent
 		}
 	}
 	if len(got) != 2 || got["a"] != operatorName || got["b"] != "mine" {
-		t.Errorf("restored %v, want a (operator) and b (mine)", got)
+		t.Errorf("continuable %v, want a (operator) and b (mine)", got)
 	}
 }
 

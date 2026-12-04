@@ -29,6 +29,7 @@ var shownElsewhere = map[string]string{
 	"harness.ErrNotFound":           "a task Ask Automan does not have (ask.go)",
 	"harness.ErrEmpty":              "Send is off while a message is empty (ask.go, orchestra.go)",
 	"harness.ErrNotRunning":         "Ask Automan's box (ask.go)",
+	"harness.ErrNotLoaded":          "Ask Automan's box shows a conversation once the runner holds it (ask.go)",
 	"harness.ErrRead":               "Ask Automan's box (ask.go)",
 	"harness.ErrNoMessage":          "Ask Automan's box (ask.go)",
 	"harness.ErrCannotContinue":     "Continue is offered only when it can (ask.go)",

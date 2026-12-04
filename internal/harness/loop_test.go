@@ -34,22 +34,22 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 	h.dev.OnInput(func(in demo.Input) {
 		steered.Do(func() {
 			var err error
-			m1, err = h.r.Steer("pixel", "Look at the cart first")
+			m1, err = h.r.Steer(convID(t, h.r, "pixel"), "Look at the cart first", nil)
 			if err != nil {
 				t.Error(err)
 			}
-			m2, _ = h.r.Steer("pixel", "Skip the drinks")
-			m3, _ = h.r.Steer("pixel", "Never mind this one")
-			if err := h.r.Edit("pixel", m2.ID, "  Skip the drinks and the dessert  "); err != nil {
+			m2, _ = h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil)
+			m3, _ = h.r.Steer(convID(t, h.r, "pixel"), "Never mind this one", nil)
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), m2.ID, "  Skip the drinks and the dessert  "); err != nil {
 				t.Error(err)
 			}
-			if err := h.r.Edit("pixel", m3.ID, "   "); err != nil {
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), m3.ID, "   "); err != nil {
 				t.Errorf("edit with no words: %v", err)
 			}
-			if err := h.r.Edit("pixel", "m99", "Nothing"); !errors.Is(err, ErrNoMessage) {
+			if _, err := h.r.Edit(convID(t, h.r, "pixel"), "m99", "Nothing"); !errors.Is(err, ErrNoMessage) {
 				t.Errorf("edit of a message that never was: %v", err)
 			}
-			if err := h.r.Withdraw("pixel", m3.ID); !errors.Is(err, ErrNoMessage) {
+			if err := h.r.Withdraw(convID(t, h.r, "pixel"), m3.ID); !errors.Is(err, ErrNoMessage) {
 				t.Errorf("withdraw of a message taken back: %v", err)
 			}
 			st, _ := h.conv(t, "pixel")
@@ -120,7 +120,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 func TestLoopSteerAnswersTextThenNudges(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []turn{
-		then(func() { h.r.Steer("pixel", "The blue one") }, writes("Which color?")),
+		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "The blue one", nil) }, writes("Which color?")),
 		func(last string, _ *http.Request) any {
 			if !strings.Contains(last, "<message>\nThe blue one\n</message>") {
 				t.Errorf("answer: %s", last)
@@ -328,7 +328,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 			return finishes("Looked.")(last, r)
 		},
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Look around"); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Look around"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -341,7 +341,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 	if tv := h.task(t); tv.State != gateway.TaskStopped {
 		t.Fatalf("task: %+v", tv)
 	}
-	if err := h.r.Continue("pixel", "Go on"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != Done || st.Continues != 1 {
@@ -365,7 +365,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 			tool("t3", "phone_observe", nil)),
 		finishes("Opened Calculator."),
 	}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Open Calculator"); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the handoff", func() bool { st, _ := h.conv(t, "pixel"); return st.Waiting == WaitHandoff })
@@ -375,7 +375,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	if st.End != Stopped || st.Steps != 2 || !st.Continuable || st.Waiting != "" || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
-	if err := h.r.Continue("pixel", "Go on"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != Done {
@@ -436,7 +436,7 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 				t.Fatalf("status: %+v", st)
 			}
 			n := len(h.api.requests())
-			if err := h.r.Continue("pixel", "Go on"); err != nil {
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 				t.Fatal(err)
 			}
 			st := h.wait(t)
@@ -595,7 +595,7 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 	if st.End != BadKey || !st.Continuable || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "I fixed the key"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "I fixed the key", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != Done || st.Continues != 1 {
@@ -617,57 +617,58 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 	}
 }
 
-// What can and cannot be continued: an ended task until it is dismissed, and
-// never a task that was dismissed or does not exist.
-func TestLoopContinueAndDismiss(t *testing.T) {
+// What can and cannot be continued: an ended conversation, also after
+// another one ran on its phone, but not while another runs there, and never
+// one that does not exist.
+func TestLoopContinueAndAnother(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []turn{writes("Which phone?"), writes("I cannot tell."), finishes("Looked.")}
 	st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
+	first := st.ID
 	if st.End != Failed || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Look around"); err != nil {
+	if err := h.r.Continue(first, "Look around", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	h.r.Dismiss("pixel")
-	if _, ok := h.conv(t, "pixel"); ok {
-		t.Fatal("status after Dismiss")
+	if err := h.r.Continue("t000000000000", "Again", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("continue what does not exist: %v", err)
 	}
-	if err := h.r.Continue("pixel", "Again"); !errors.Is(err, ErrCannotContinue) {
-		t.Fatalf("continue a dismissed task: %v", err)
-	}
-	if err := h.r.ContinueQuoting("pixel", "", []string{"Looked."}); !errors.Is(err, ErrCannotContinue) {
-		t.Fatalf("continue a dismissed task, quoting: %v", err)
-	}
-	if err := h.r.Continue("other", "Again"); !errors.Is(err, ErrCannotContinue) {
-		t.Fatalf("continue a phone without a task: %v", err)
-	}
-	// Dismiss does not touch a task that runs.
 	asked := make(chan struct{})
 	h.api.turns = []turn{func(_ string, r *http.Request) any {
 		close(asked)
 		<-r.Context().Done()
 		return nil
 	}}
-	if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Wait"); err != nil {
+	second, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Wait"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	<-asked
-	h.r.Dismiss("pixel")
-	if st, ok := h.conv(t, "pixel"); !ok || !st.Running() {
-		t.Fatalf("a running task after Dismiss: %+v", st)
+	if err := h.r.Continue(first, "Again", nil); !errors.Is(err, ErrBusy) {
+		t.Fatalf("continue while another runs on the phone: %v", err)
 	}
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	h.wait(t)
+	h.api.turns = []turn{finishes("Again.")}
+	if err := h.r.Continue(first, "Again", nil); err != nil {
+		t.Fatal(err)
+	}
+	if st = h.wait(t); st.ID != first || st.End != Done || st.Continues != 2 {
+		t.Fatalf("status: %+v", st)
+	}
+	if s, ok := h.r.Conversation(second); !ok || s.End != Stopped {
+		t.Fatalf("the other: %+v, %v", s, ok)
+	}
 }
 
 // Notify fires for each change of a task, with the status as it is by then:
 // as it starts, with each step, when a message waits, is edited or taken
-// back, as the task ends (with its End set) and when it is dismissed.
+// back, and as the task ends (with its End set).
 func TestLoopNotify(t *testing.T) {
 	h := newHarness(t)
 	type seen struct {
@@ -695,17 +696,17 @@ func TestLoopNotify(t *testing.T) {
 	h.api.turns = []turn{
 		then(func() {
 			before := count()
-			m, _ := h.r.Steer("pixel", "Be quick")
+			m, _ := h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil)
 			if count() <= before {
 				t.Error("no notification for a message")
 			}
 			before = count()
-			h.r.Edit("pixel", m.ID, "Be very quick")
+			h.r.Edit(convID(t, h.r, "pixel"), m.ID, "Be very quick")
 			if count() <= before {
 				t.Error("no notification for an edit")
 			}
 			before = count()
-			h.r.Withdraw("pixel", m.ID)
+			h.r.Withdraw(convID(t, h.r, "pixel"), m.ID)
 			if count() <= before {
 				t.Error("no notification for a withdrawn message")
 			}
@@ -716,7 +717,6 @@ func TestLoopNotify(t *testing.T) {
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	h.r.Dismiss("pixel")
 	mu.Lock()
 	defer mu.Unlock()
 	if len(log) < 6 {
@@ -737,11 +737,8 @@ func TestLoopNotify(t *testing.T) {
 	if !sawStep || !sawPending {
 		t.Errorf("a step seen %v, a message seen %v: %+v", sawStep, sawPending, log)
 	}
-	// The last notification is the dismissal, the one before it the end.
-	if last := log[len(log)-1]; last != (seen{}) {
-		t.Errorf("last: %+v", last)
-	}
-	if end := log[len(log)-2]; end.running || end.end != Done || end.steps != 1 {
+	// The last notification is the end.
+	if end := log[len(log)-1]; end.running || end.end != Done || end.steps != 1 {
 		t.Errorf("the end: %+v", end)
 	}
 	// No notification shows an ended task whose End is not set yet.
@@ -868,7 +865,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 	})
 	h.dev.Show("cart")
 	h.api.turns = []turn{
-		then(func() { h.r.Steer("pixel", "Be careful with the order") },
+		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "Be careful with the order", nil) },
 			callsFrom(func(last string) []call { return []call{placeOrder(t, "t1", last)} })),
 		func(last string, r *http.Request) any {
 			if !strings.HasPrefix(last, "approval_denied") {
@@ -877,7 +874,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 			return calls(finishCall("f", "failed", "Skipped the order: nobody approved it."))(last, r)
 		},
 	}
-	if err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Order lunch", Scheduled{Unattended: true}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Order lunch"}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -910,7 +907,7 @@ func TestLoopGuideAndMessageShareARequest(t *testing.T) {
 	h := newHarness(t)
 	h.dev.OnInput(func(in demo.Input) {
 		if in.Kind == "launch" {
-			h.r.Steer("pixel", "Use the dark theme")
+			h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme", nil)
 		}
 	})
 	h.api.turns = []turn{

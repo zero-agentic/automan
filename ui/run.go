@@ -136,28 +136,39 @@ type Options struct {
 }
 
 // Pilot runs Automan's own agent, one task a phone at a time, as
-// harness.Runner does. The client calls it on the main thread: each call
-// returns at once.
+// harness.Runner does. A conversation is one task, by its id
+// (harness.Status.ID), with every time it was continued. The client calls it
+// on the main thread: each call returns at once.
 type Pilot interface {
-	Start(cfg harness.Config, device, task string) error
-	// StartWith starts a task with what goes with it: a question about
-	// the screen the phone shows (harness.Extra.Screen).
-	StartWith(cfg harness.Config, device, task string, x harness.Extra) error
+	// Start starts a conversation on a phone: its id, or why it did not
+	// start.
+	Start(cfg harness.Config, req harness.Request) (string, error)
 	Stop(device string)
 	StopAll()
-	Status(device string) (harness.Status, bool)
-	Dismiss(device string)
-	// Steer, Edit and Withdraw are the person's messages to the task while
-	// it runs; Continue goes on with the task that ended (harness.Runner).
-	Steer(device, text string) (harness.Message, error)
-	Edit(device, id, text string) error
-	Withdraw(device, id string) error
-	Continue(device, text string) error
-	// Keep and Drop decide a note the task on device suggested, by its
-	// index in Status.Suggested; Memories are the notes kept (nil when
-	// the runner keeps none).
-	Keep(device string, i int) error
-	Drop(device string, i int) error
+	// Active is the conversation that runs on a phone; Latest is the id of
+	// the phone's newest one. Conversation is one the runner holds; Open
+	// reads one that it does not from its transcript, off the main thread,
+	// and Notify fires once it holds it. ConversationOf is the conversation
+	// that ran as a gateway task.
+	Active(device string) (harness.Status, bool)
+	Latest(device string) (string, bool)
+	Conversation(id string) (harness.Status, bool)
+	Open(id string)
+	ConversationOf(taskID string) (string, bool)
+	// Steer, Edit and Withdraw are the person's messages to a conversation
+	// while it runs; Continue goes on with one that ended, with passages of
+	// Automan's reply the person quoted (text may be empty when quotes are
+	// not). Delete deletes one that does not run.
+	Steer(id, text string, quotes []string) (harness.Message, error)
+	Edit(id, msgID, text string) (harness.Message, error)
+	Withdraw(id, msgID string) error
+	Continue(id, text string, quotes []string) error
+	Delete(id string) error
+	// Keep and Drop decide a note a conversation suggested, by its index in
+	// Status.Suggested; Memories are the notes kept (nil when the runner
+	// keeps none).
+	Keep(id string, i int) error
+	Drop(id string, i int) error
 	Memories() *harness.Memories
 	// Skills and Definitions are the person's skills and agents (nil when
 	// the runner keeps none).
@@ -223,16 +234,6 @@ var _ PilotTables = (*harness.Runner)(nil)
 type PilotUsage interface {
 	Usage(since string) []llm.UsageRow
 }
-
-// PilotQuoting is a Pilot that continues a task with passages of Automan's
-// reply the person quoted, as harness.Runner.ContinueQuoting does; text may
-// be empty when quotes are not. Without it, the reply on an ended task
-// offers no Quote.
-type PilotQuoting interface {
-	ContinueQuoting(device, text string, quotes []string) error
-}
-
-var _ PilotQuoting = (*harness.Runner)(nil)
 
 // Settings are what the Settings screen changes.
 type Settings struct {

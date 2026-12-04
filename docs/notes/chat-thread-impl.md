@@ -259,3 +259,17 @@ What the build did differently from this plan, and why.
 - `Outline.Said` holds the messages the model read (with their quotes and `from`) for the whole conversation, not a `Said` per stretch: the window places them by time, as it does steps. `Outline` embeds `Info` (`Seq`, `Turns`, `Results`, `Tokens`).
 - `Load` and `ReadOutline` take a message out of `Pending` when the conversation keeps it; a message a crash-cut turn took with it is pending again.
 - Between A3 and A6 a conversation continued after a restart still runs as a new gateway task, which the transcript no longer records (no `task` entry): the gateway reopens the stored task only from A6.
+
+### A4
+
+- `Status.Stretches` (with `Stretch.Tokens` an `int64`, as `Status.Tokens`) is filled from A4, not A5: `Open` builds it from the outline, and the Runner keeps it as stretches start and end. The `stretch` entry is still written by `reopenRecord`, after connect; A5 moves it before launch.
+- `Steer` takes quotes and `Edit` returns the changed message, as the API above says; `Edit` with empty text withdraws.
+- `SteerFor` keeps an equivalent of the `r.runs[st.Device] != ru` check until A8: an agent cannot carry on its task once another conversation of the phone changed since (`Latest`).
+- `Continuable` is as today for a held run (it has an agent or was opened, has a task, is no row). An opened conversation is continuable when it has a task and a phone, is no row, and its agent's definition still loads as Automan's operator.
+- Rows: the last ended row of a phone stays held while nothing runs on the phone (the jobs read their end from it); `ConversationOf` of a row's task is its `Status.ID` while held, its transcript id after.
+- A held run keeps no file open: each stretch opens its transcript again (`reopenRecord`), so that `keepOpen` holds no file handles.
+- An opened conversation's `Log` holds the person's and agents' messages only (`Outline.Said`); its steps are in the gateway's task.
+- The sweep still lists the folder (once a day) rather than reading the index: the disk also has files this Runner did not write.
+- Restore writes the `interrupted` end at the time of the transcript's last entry, so that `Latest` keeps the order the conversations had.
+- `Continue` of an id the Runner never had is `ErrNotFound`; of one on disk it does not hold, `ErrNotLoaded`.
+- Dismiss is the caller's own view flag from A4, in `ui/` (`askState.dismissed`) and in `internal/standalone` (`Core.dismissed`), with `Latest` behind it; A9 keeps the standalone one.
