@@ -24,12 +24,13 @@ type Settings struct {
 	// context larger than the window less this is compacted.
 	ReserveTokens int64
 	// KeepRecentTokens is about how much of the newest context stays as it
-	// is.
+	// is; KeepResults newest results stay too, with their calls.
 	KeepRecentTokens int64
+	KeepResults      int
 }
 
 // DefaultSettings are the settings of a new conversation.
-var DefaultSettings = Settings{Enabled: true, ReserveTokens: 16384, KeepRecentTokens: 20000}
+var DefaultSettings = Settings{Enabled: true, ReserveTokens: 16384, KeepRecentTokens: 20000, KeepResults: ai.KeepResults}
 
 // Hooks are the application's part of a compaction. Each nil hook is the
 // default.
@@ -179,8 +180,8 @@ type Cut struct {
 // FindCutPoint finds where to cut wire[start:] so that about keepRecent
 // tokens stay. turnStart[i] says wire[i] starts a turn. The cut is never
 // at a result, so a result stays with its call, and never after the call
-// of the oldest result that is not cleared.
-func FindCutPoint(wire []ai.Message, turnStart []bool, start int, keepRecent int64) Cut {
+// of the oldest of the keepResults newest results.
+func FindCutPoint(wire []ai.Message, turnStart []bool, start int, keepRecent int64, keepResults int) Cut {
 	var points []int
 	for i := start; i < len(wire); i++ {
 		if _, ok := wire[i].(ai.ToolResultMessage); !ok {
@@ -203,7 +204,7 @@ func FindCutPoint(wire []ai.Message, turnStart []bool, start int, keepRecent int
 			break
 		}
 	}
-	if limit := oldestUncleared(wire, start); cut > limit {
+	if limit := newestResults(wire, start, keepResults); cut > limit {
 		j, found := slices.BinarySearch(points, limit)
 		if !found {
 			j--
@@ -221,23 +222,26 @@ func FindCutPoint(wire []ai.Message, turnStart []bool, start int, keepRecent int
 	return Cut{FirstKept: cut, TurnStart: -1}
 }
 
-// oldestUncleared is the index of the call of the first result in
-// wire[start:] that is not cleared (the result's own index when its call is
-// not there), or len(wire) when there is no such result.
-func oldestUncleared(wire []ai.Message, start int) int {
-	for i := start; i < len(wire); i++ {
-		r, ok := wire[i].(ai.ToolResultMessage)
-		if !ok || r.Cleared {
-			continue
+// newestResults is the index of the call of the oldest of the n newest
+// results in wire[start:] (the result's own index when its call is not
+// there), or len(wire) when there is none.
+func newestResults(wire []ai.Message, start, n int) int {
+	oldest := -1
+	for i := len(wire) - 1; i >= start && n > 0; i-- {
+		if _, ok := wire[i].(ai.ToolResultMessage); ok {
+			oldest, n = i, n-1
 		}
-		for j := i - 1; j >= start; j-- {
-			if a, ok := wire[j].(ai.AssistantMessage); ok && slices.ContainsFunc(a.ToolCalls(), func(c ai.ToolCall) bool { return c.ID == r.ToolCallID }) {
-				return j
-			}
-		}
-		return i
 	}
-	return len(wire)
+	if oldest < 0 {
+		return len(wire)
+	}
+	id := wire[oldest].(ai.ToolResultMessage).ToolCallID
+	for j := oldest - 1; j >= start; j-- {
+		if a, ok := wire[j].(ai.AssistantMessage); ok && slices.ContainsFunc(a.ToolCalls(), func(c ai.ToolCall) bool { return c.ID == id }) {
+			return j
+		}
+	}
+	return oldest
 }
 
 // Preparation is what a compaction summarizes and what it keeps.
@@ -274,7 +278,7 @@ func Prepare(r agent.CompactRequest, s Settings, h Hooks) (*Preparation, bool) {
 		_, user := m.(ai.UserMessage)
 		turnStart[i] = user && slices.ContainsFunc(parts[i], isStart)
 	}
-	cut := FindCutPoint(r.Wire, turnStart, start, s.KeepRecentTokens)
+	cut := FindCutPoint(r.Wire, turnStart, start, s.KeepRecentTokens, s.KeepResults)
 	if cut.FirstKept == start {
 		return nil, false
 	}

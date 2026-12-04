@@ -33,12 +33,13 @@ func result(id string, n int, cleared bool) ai.Message {
 func TestFindCutPoint(t *testing.T) {
 	cleared := EstimateTokens(result("", 0, true))
 	tests := []struct {
-		name  string
-		wire  []ai.Message
-		turn  []bool
-		start int
-		keep  int64
-		want  Cut
+		name    string
+		wire    []ai.Message
+		turn    []bool
+		start   int
+		keep    int64
+		results int
+		want    Cut
 	}{{
 		name: "the budget ends at a result: the cut moves on to the next message",
 		wire: []ai.Message{user(100), call(50, "a"), result("a", 0, true), user(10), call(50, "b"), result("b", 0, true), user(10)},
@@ -46,11 +47,19 @@ func TestFindCutPoint(t *testing.T) {
 		keep: 10 + cleared,
 		want: Cut{FirstKept: 6, TurnStart: 0, Split: true},
 	}, {
-		name: "never after the call of the oldest result not cleared",
-		wire: []ai.Message{user(100), call(50, "a"), result("a", 10, false), user(10), call(50, "b"), result("b", 0, true), user(10)},
-		turn: []bool{true, false, false, false, false, false, false},
-		keep: 10 + cleared,
-		want: Cut{FirstKept: 1, TurnStart: 0, Split: true},
+		name:    "the newest results stay with their calls, cleared or not",
+		wire:    []ai.Message{user(100), call(50, "a"), result("a", 10, false), user(10), call(50, "b"), result("b", 0, true), user(10)},
+		turn:    []bool{true, false, false, false, false, false, false},
+		keep:    10 + cleared,
+		results: 2,
+		want:    Cut{FirstKept: 1, TurnStart: 0, Split: true},
+	}, {
+		name:    "older results go",
+		wire:    []ai.Message{user(100), call(50, "a"), result("a", 10, false), user(10), call(50, "b"), result("b", 10, false), user(10)},
+		turn:    []bool{true, false, false, false, false, false, false},
+		keep:    10,
+		results: 1,
+		want:    Cut{FirstKept: 4, TurnStart: 0, Split: true},
 	}, {
 		name: "a cut at an assistant message splits its turn",
 		wire: []ai.Message{user(100), call(50, "a"), result("a", 0, true), user(10), call(50, "b"), result("b", 0, true), user(10)},
@@ -71,11 +80,12 @@ func TestFindCutPoint(t *testing.T) {
 		keep:  85,
 		want:  Cut{FirstKept: 3, TurnStart: -1},
 	}, {
-		name: "one result larger than the budget keeps its call",
-		wire: []ai.Message{user(10), call(10, "a"), result("a", 1000, false), user(10)},
-		turn: []bool{true, false, false, false},
-		keep: 100,
-		want: Cut{FirstKept: 1, TurnStart: 0, Split: true},
+		name:    "one result larger than the budget keeps its call",
+		wire:    []ai.Message{user(10), call(10, "a"), result("a", 1000, false), user(10)},
+		turn:    []bool{true, false, false, false},
+		keep:    100,
+		results: 1,
+		want:    Cut{FirstKept: 1, TurnStart: 0, Split: true},
 	}, {
 		name: "a context within the budget is kept from its start",
 		wire: []ai.Message{user(10), call(10, "a"), result("a", 10, true), user(10)},
@@ -85,7 +95,7 @@ func TestFindCutPoint(t *testing.T) {
 	}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := FindCutPoint(tt.wire, tt.turn, tt.start, tt.keep); got != tt.want {
+			if got := FindCutPoint(tt.wire, tt.turn, tt.start, tt.keep, tt.results); got != tt.want {
 				t.Fatalf("got %+v, want %+v", got, tt.want)
 			}
 		})
