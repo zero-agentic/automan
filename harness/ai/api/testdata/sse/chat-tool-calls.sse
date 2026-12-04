@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_AbcDefGhiJkl0001","type":"function","function":{"name":"phone","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"action\":\"tap\","}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_AbcDefGhiJkl0002","type":"function","function":{"name":"note","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"x\":120,\"y\":640}"}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"{\"text\":\"Tapped Send\"}"}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Tools01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+

@@ -1,0 +1,12 @@
+data: {"id":"3f1c6a2e-reasoning","object":"chat.completion.chunk","created":1764835200,"model":"deepseek-v4-pro","system_fingerprint":"fp_ds_0001","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"3f1c6a2e-reasoning","object":"chat.completion.chunk","created":1764835200,"model":"deepseek-v4-pro","system_fingerprint":"fp_ds_0001","choices":[{"index":0,"delta":{"content":null,"reasoning_content":"The screen shows the lock screen,"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"3f1c6a2e-reasoning","object":"chat.completion.chunk","created":1764835200,"model":"deepseek-v4-pro","system_fingerprint":"fp_ds_0001","choices":[{"index":0,"delta":{"content":null,"reasoning_content":" so the phone must be unlocked first."},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"3f1c6a2e-reasoning","object":"chat.completion.chunk","created":1764835200,"model":"deepseek-v4-pro","system_fingerprint":"fp_ds_0001","choices":[{"index":0,"delta":{"content":"The phone is locked.","reasoning_content":null},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"3f1c6a2e-reasoning","object":"chat.completion.chunk","created":1764835200,"model":"deepseek-v4-pro","system_fingerprint":"fp_ds_0001","choices":[{"index":0,"delta":{"content":"","reasoning_content":null},"logprobs":null,"finish_reason":"stop"}],"usage":{"prompt_tokens":1830,"completion_tokens":44,"total_tokens":1874,"prompt_tokens_details":{"cached_tokens":1792},"completion_tokens_details":{"reasoning_tokens":31},"prompt_cache_hit_tokens":1792,"prompt_cache_miss_tokens":38}}
+
+data: [DONE]
+
