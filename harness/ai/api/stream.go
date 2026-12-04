@@ -1,10 +1,12 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/zero-agentic/automan/harness/ai"
@@ -262,28 +264,49 @@ func isHex(s string) bool {
 	return true
 }
 
-// streamError is an error the API sent within its stream, of type typ (the
-// Messages API's error types, the Responses API's codes).
-func streamError(typ, msg string) error {
-	status := http.StatusInternalServerError
-	switch typ {
-	case "rate_limit_error", "rate_limit_exceeded":
-		status = http.StatusTooManyRequests
-	case "invalid_request_error", "invalid_request", "context_length_exceeded":
-		status = http.StatusBadRequest
-	case "authentication_error":
-		status = http.StatusUnauthorized
-	case "permission_error":
-		status = http.StatusForbidden
-	case "not_found_error":
-		status = http.StatusNotFound
-	case "request_too_large":
-		status = http.StatusRequestEntityTooLarge
+// streamError is an error the API sent within its stream: msg, and its
+// types, codes or HTTP statuses as the API names them. An error of no type
+// Automan knows is the service's, unless msg says the conversation outgrew
+// the model.
+func streamError(msg string, types ...string) error {
+	status := 0
+	for _, typ := range types {
+		switch typ {
+		case "context_length_exceeded", "model_context_window_exceeded":
+			return &ai.APIError{Kind: ai.ErrOverflow, Message: cmp.Or(msg, typ)}
+		case "rate_limit_error", "rate_limit_exceeded":
+			status = cmp.Or(status, http.StatusTooManyRequests)
+		case "invalid_request_error", "invalid_request":
+			status = cmp.Or(status, http.StatusBadRequest)
+		case "authentication_error":
+			status = cmp.Or(status, http.StatusUnauthorized)
+		case "permission_error":
+			status = cmp.Or(status, http.StatusForbidden)
+		case "not_found_error":
+			status = cmp.Or(status, http.StatusNotFound)
+		case "request_too_large":
+			status = cmp.Or(status, http.StatusRequestEntityTooLarge)
+		default:
+			if n, err := strconv.Atoi(typ); err == nil && n >= 400 && n < 600 {
+				status = cmp.Or(status, n)
+			}
+		}
+		msg = cmp.Or(msg, typ)
 	}
-	if msg == "" {
-		msg = typ
+	if status == 0 {
+		status = http.StatusInternalServerError
+		if ai.OverflowMessage(msg) {
+			status = http.StatusBadRequest
+		}
 	}
 	return &ai.APIError{Kind: kindOf(status, msg), Message: msg}
+}
+
+// noData reports whether ev holds nothing to read: an event without data,
+// such as a ping, or the end of the stream as some services mark it.
+func noData(ev SSEEvent) bool {
+	d := strings.TrimSpace(ev.Data)
+	return d == "" || d == "[DONE]"
 }
 
 // badJSON is the error of an event whose data is not JSON.

@@ -180,6 +180,9 @@ func readResponses(body io.Reader, o *out) error {
 		if err != nil {
 			return err
 		}
+		if noData(ev) {
+			continue
+		}
 		var e rEvent
 		if err := json.Unmarshal([]byte(ev.Data), &e); err != nil {
 			return badJSON(err)
@@ -220,7 +223,7 @@ func readResponses(body io.Reader, o *out) error {
 				return badJSON(err)
 			}
 		case "error":
-			return streamError(e.Code, e.Message)
+			return streamError(e.Message, e.Code)
 		}
 		if err != nil {
 			return err
@@ -238,7 +241,7 @@ func readResponses(body io.Reader, o *out) error {
 				msg += ": " + resp.Error.Message
 			}
 		}
-		return streamError(code, msg)
+		return streamError(msg, code)
 	}
 	if len(slots) > 0 && o.hasCalls() {
 		return &ai.APIError{Kind: ai.ErrUnreachable, Message: "the API's answer ended before its calls did"}

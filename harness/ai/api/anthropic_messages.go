@@ -234,6 +234,9 @@ func readMessages(body io.Reader, o *out) error {
 		if err != nil {
 			return err
 		}
+		if noData(ev) {
+			continue
+		}
 		var e anEvent
 		if err := json.Unmarshal([]byte(ev.Data), &e); err != nil {
 			return badJSON(err)
@@ -329,7 +332,7 @@ func readMessages(body io.Reader, o *out) error {
 				e.Usage.apply(&o.msg.Usage)
 			}
 		case "error":
-			return streamError(e.Error.Type, e.Error.Message)
+			return streamError(e.Error.Message, e.Error.Type)
 		}
 	}
 	if stop == "" {

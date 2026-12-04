@@ -148,8 +148,9 @@ type chatChunk struct {
 	} `json:"choices"`
 	Usage *chatUsage `json:"usage"`
 	Error *struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
+		Message string          `json:"message"`
+		Type    string          `json:"type"`
+		Code    json.RawMessage `json:"code"`
 	} `json:"error"`
 }
 
@@ -178,12 +179,15 @@ func readChat(body io.Reader, o *out) error {
 		if strings.TrimSpace(ev.Data) == "[DONE]" {
 			break
 		}
+		if noData(ev) {
+			continue
+		}
 		var c chatChunk
 		if err := json.Unmarshal([]byte(ev.Data), &c); err != nil {
 			return badJSON(err)
 		}
 		if c.Error != nil {
-			return streamError(c.Error.Type, c.Error.Message)
+			return streamError(c.Error.Message, c.Error.Type, strings.Trim(string(c.Error.Code), `"`))
 		}
 		if c.Usage != nil {
 			o.msg.Usage = c.Usage.of()

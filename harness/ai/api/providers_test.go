@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -135,6 +136,29 @@ func TestOpenAIImages(t *testing.T) {
 	}
 	if learned.NoImages(m) {
 		t.Error("a picture model was learned to read none")
+	}
+
+	// A conversation too long for the model is not about its pictures, even
+	// when it fits without them: it goes once, and nothing is learned.
+	posts = nil
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		posts = append(posts, string(data))
+		if strings.Contains(string(data), "image_url") {
+			w.WriteHeader(400)
+			w.Write([]byte(`{"error":{"message":"This model's maximum context length is 8192 tokens."}}`))
+			return
+		}
+		apitest.Write(w, r, 200, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
+	})
+	m.ID, m.Input = "short", nil
+	o = newTestConv(m, "k", srv.Client(), "sys", nil, learned)
+	o.msgs = append(o.msgs, ai.AssistantMessage{Content: []ai.Content{ai.ToolCall{ID: "c1"}}, API: ai.APIOpenAICompletions})
+	if _, err := o.send(context.Background(), []ai.Message{toolMsg("c1", "settled", ai.ImageContent{Data: []byte{1}})}, ""); !errors.Is(err, ai.ErrOverflow) || len(posts) != 1 {
+		t.Fatalf("err %v, posts %d", err, len(posts))
+	}
+	if learned.NoImages(m) {
+		t.Error("an overflow taught that the model reads no pictures")
 	}
 }
 
