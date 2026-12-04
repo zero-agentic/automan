@@ -248,3 +248,14 @@ Then an independent review by a subagent that wrote none of the code, against th
 1. **Recordings of a reopened task** — owner, 2026-12-04: one recording per stretch. The recordings table is keyed `(task_id, started)` with the path `RecordingPath(taskID, leaseStarted)`; Activity lists a row's recordings in order. Part of A6 (history schema, gateway video, the export and Activity readers of `store.Recording`).
 2. **Panel width**: follow the approved mockup (400); check the window's minimum width and the device column with screenshots.
 3. **Agents seeing the person's stretch**: unchanged from today: `phone_task_status` shows the whole conversation.
+
+## Deviations
+
+What the build did differently from this plan, and why.
+
+### A3
+
+- `Info.Tasks` is gone without an `Info.Task`: `Info.Header.Task` already holds the one task. `Brief` embeds `Header`, so `Brief.ID`, `Device`, `Task`, `By`, `Job`, `Row`, `Words`, `Created` are the plan's fields; it also has `Path`, `Summary` and the header's `Agent` (the sweep needs it).
+- `Outline.Said` holds the messages the model read (with their quotes and `from`) for the whole conversation, not a `Said` per stretch: the window places them by time, as it does steps. `Outline` embeds `Info` (`Seq`, `Turns`, `Results`, `Tokens`).
+- `Load` and `ReadOutline` take a message out of `Pending` when the conversation keeps it; a message a crash-cut turn took with it is pending again.
+- Between A3 and A6 a conversation continued after a restart still runs as a new gateway task, which the transcript no longer records (no `task` entry): the gateway reopens the stored task only from A6.

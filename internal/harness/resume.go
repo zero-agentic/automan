@@ -70,14 +70,14 @@ func (r *Runner) restore() {
 	if r.opt.TranscriptDir == "" {
 		return
 	}
-	infos, err := transcript.List(r.opt.TranscriptDir, time.Now().AddDate(0, -restoreMonths, 0))
+	briefs, err := transcript.List(r.opt.TranscriptDir, time.Now().AddDate(0, -restoreMonths, 0))
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
 	seen := map[string]bool{}
 	var ids []string
-	for _, in := range infos { // newest first
-		h := in.Header
+	for _, b := range briefs { // newest first
+		h := b.Header
 		if h.Device == "" || seen[h.Device] {
 			continue
 		}
@@ -89,12 +89,17 @@ func (r *Runner) restore() {
 		if def, err := r.opt.Definitions.load(h.Agent); err != nil || def.Kind != KindOperator {
 			continue
 		}
-		if in.Ended || h.By != "" || h.Job != "" {
+		if b.Ended || h.By != "" || h.Job != "" {
+			continue
+		}
+		in, err := transcript.Stat(b.Path)
+		if err != nil {
+			log.Printf("harness: transcripts: %v", err)
 			continue
 		}
 		r.runs[h.Device] = r.restoredRun(in)
-		if n := len(in.Tasks); n > 0 {
-			ids = append(ids, in.Tasks[n-1])
+		if h.Task != "" {
+			ids = append(ids, h.Task)
 		}
 	}
 	if len(ids) > 0 && r.opt.Tasks != nil {
@@ -120,15 +125,12 @@ func (r *Runner) restoredRun(in transcript.Info) *run {
 	}
 	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Resumed: h.Created, Ended: in.Last,
 		End: Interrupted, Steps: in.Results, Tokens: in.Tokens.Input + in.Tokens.Output + in.Tokens.CacheRead + in.Tokens.CacheWrite,
-		Priced: cfg.Priced(), Continuable: true, ID: newID(), Scheduled: req.Scheduled}
+		Priced: cfg.Priced(), Continuable: true, ID: newID(), Scheduled: req.Scheduled, TaskID: h.Task}
 	if cost, ok := cfg.LLM().Cost(in.Last, in.Tokens); ok {
 		st.Cost = cost
 	}
-	if n := len(in.Tasks); n > 0 {
-		st.TaskID = in.Tasks[n-1]
-	}
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},
-		rec: &record{path: in.Path, tasks: in.Tasks}, restored: &restored{path: in.Path, sched: sch, skills: h.Skills},
+		rec: &record{path: in.Path}, restored: &restored{path: in.Path, sched: sch, skills: h.Skills},
 		// The messages sent before the agent exists are numbered above the
 		// transcript's own.
 		seq: in.Seq}
@@ -174,7 +176,7 @@ var endInterrupted = func(path string) {
 	if tr.Ended() {
 		return
 	}
-	if err := tr.Append(transcript.EndEntry(string(Interrupted), "")); err != nil {
+	if err := tr.Append(transcript.EndEntry(string(Interrupted), "", nil)); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
 	}
 }
@@ -214,12 +216,12 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
 	}
-	infos, err := transcript.List(r.opt.TranscriptDir, time.Time{})
+	briefs, err := transcript.List(r.opt.TranscriptDir, time.Time{})
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
 	held := r.heldTranscripts()
-	for _, in := range infos {
+	for _, in := range briefs {
 		if ctx.Err() != nil {
 			return
 		}
@@ -230,10 +232,10 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 		if h := in.Header; h.Agent == orchestratorName && h.Job != "" && r.findJob(h.Job) != nil {
 			continue
 		}
-		if len(in.Tasks) == 0 && !in.Ended && time.Since(in.Last) < noTaskAfter {
+		if in.Task == "" && !in.Ended && time.Since(in.Last) < noTaskAfter {
 			continue
 		}
-		if !r.tasksGone(ctx, in.Tasks) {
+		if in.Task != "" && !r.tasksGone(ctx, []string{in.Task}) {
 			continue
 		}
 		if err := transcript.Remove(in.Path); err != nil {

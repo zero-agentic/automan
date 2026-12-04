@@ -130,8 +130,8 @@ func TestWriteAndLoad(t *testing.T) {
 	if got := idsOf(l.Snapshot.Messages); !slices.Equal(got, []string{"m1", "m2", "m3", "m4", "m5", "m6", "m7"}) {
 		t.Errorf("log %v", got)
 	}
-	if got := idsOf(l.Unsent); !slices.Equal(got, []string{"m7"}) {
-		t.Errorf("unsent %v", got)
+	if len(l.Pending) != 0 {
+		t.Errorf("pending %v", idsOf(l.Pending))
 	}
 	said := l.Snapshot.Messages[5]
 	if said.Kind != agent.KindSaid || said.From != "person" || !slices.Equal(said.Quotes, []string{"done"}) {
@@ -285,25 +285,147 @@ func TestClearAndStateMarks(t *testing.T) {
 	}
 }
 
-// Several gateway tasks per transcript: the header's, then each task entry.
-func TestTaskEntries(t *testing.T) {
-	tr, dir := create(t, testHeader())
+// The messages that wait are those queued, less those read and those taken
+// back, whatever the order of the lines; the last edit counts, and a message
+// keeps the id it was queued with.
+func TestQueuedMessages(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	q := func(id, text string) Entry {
+		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: llm.Message{Text: text}})
+	}
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
-	appendAll(t, tr, TaskEntry("t_2"), TaskEntry("t_2"), TaskEntry("t_3"), TaskEntry("t_1"))
-	want := []string{"t_1", "t_2", "t_3"}
-	info, err := Stat(tr.Path())
-	if err != nil || !slices.Equal(info.Tasks, want) {
-		t.Errorf("stat %v %v", info.Tasks, err)
-	}
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	// m3 is read before its queued line is written.
+	appendAll(t, tr, msgs(assistant("m2", "ok"), user("m3", agent.KindSaid, "read first"))...)
+	appendAll(t, tr, SendEntry("m3", []string{"m3"}), q("m3", "read first"), q("m4", "draft"), q("m5", "taken back"),
+		q("m4", "edited"), q("m6", "waits"), UnqueuedEntry("m5"))
 	l, err := Load(tr.Path(), nil)
-	if err != nil || !slices.Equal(l.Tasks, want) {
-		t.Errorf("load %v %v", l.Tasks, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if infos, err := List(dir, time.Time{}); err != nil || len(infos) != 1 || !slices.Equal(infos[0].Tasks, want) {
-		t.Errorf("list %+v %v", infos, err)
+	if got := idsOf(l.Pending); !slices.Equal(got, []string{"m4", "m6"}) {
+		t.Fatalf("pending %v", got)
 	}
-	if err := tr.Append(TaskEntry("")); err == nil {
-		t.Error("a task entry without an id was accepted")
+	if p := l.Pending[0]; p.Text != "edited" || p.Kind != agent.KindSaid || p.Role != llm.RoleUser || !slices.Equal(p.Quotes, []string{"q"}) {
+		t.Errorf("pending %+v", p)
+	}
+	o, err := ReadOutline(tr.Path())
+	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m4", "m6"}) || o.Seq != 6 {
+		t.Errorf("outline pending %v seq %d %v", idsOf(o.Pending), o.Seq, err)
+	}
+	// Read later, as the id it was queued with.
+	appendAll(t, tr, msgs(assistant("m7", "more"), user("m4", agent.KindSaid, "edited"))...)
+	if l, err := Load(tr.Path(), nil); err != nil || !slices.Equal(idsOf(l.Pending), []string{"m6"}) {
+		t.Errorf("after reading: %v %v", idsOf(l.Pending), err)
+	}
+}
+
+// A file of another version is refused by every reader.
+func TestOtherVersionRefused(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	tr.Close()
+	b, err := os.ReadFile(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := bytes.Replace(b, []byte(`"version":2`), []byte(`"version":1`), 1)
+	if err := os.WriteFile(tr.Path(), old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(tr.Path()); err == nil {
+		t.Error("Open")
+	}
+	if _, err := Load(tr.Path(), nil); err == nil {
+		t.Error("Load")
+	}
+	if _, err := Peek(tr.Path()); err == nil {
+		t.Error("Peek")
+	}
+	if _, err := ReadOutline(tr.Path()); err == nil {
+		t.Error("ReadOutline")
+	}
+}
+
+// Peek reads the last whole line, however long, and passes over a line a
+// crash cut.
+func TestPeek(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	if b, err := Peek(tr.Path()); err != nil || b.Ended || !b.Last.Equal(testHeader().Created) || b.Task != "t_1" || b.Words != "open Clock" {
+		t.Fatalf("header only: %+v %v", b, err)
+	}
+	long := strings.Repeat("a long summary ", 3*peekChunk/15)
+	met := true
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, strings.Repeat("x", 2*peekChunk)))...)
+	appendAll(t, tr, EndEntry("done", long, &met))
+	b, err := Peek(tr.Path())
+	if err != nil || !b.Ended || b.End != "done" || b.Summary != long || b.Met == nil || !*b.Met || b.Path != tr.Path() {
+		t.Fatalf("long: ended %v %q met %v %v", b.Ended, b.End, b.Met, err)
+	}
+	tr.Close()
+	for name, stub := range map[string]string{
+		"a part of a line":        `{"type":"message","kind":"said","id":"m40","at":"2026`,
+		"a whole line, not JSON": "{\"type\":\"message\",\"kind\n",
+	} {
+		f, err := os.OpenFile(tr.Path(), os.O_WRONLY|os.O_APPEND, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.WriteString(stub)
+		f.Close()
+		if b, err := Peek(tr.Path()); err != nil || !b.Ended || b.Summary != long {
+			t.Errorf("%s: %+v %v", name, b.Ended, err)
+		}
+		tr2, err := Open(tr.Path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr2.Close()
+	}
+}
+
+// An outline has a stretch for the start and one for each continue, with
+// what began it, how it ended and what it used.
+func TestOutlineStretches(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	met := false
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "<task>open Clock</task> and the screen"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	e := MessageEntry(assistant("m2", "done"))
+	e.Usage = &Usage{Input: 10, Output: 2}
+	appendAll(t, tr, e)
+	appendAll(t, tr, msgs(result("m3", "c1", "settled"))...)
+	appendAll(t, tr, EndEntry("done", "Opened Clock.", nil))
+	appendAll(t, tr, StretchEntry("claude-code"))
+	appendAll(t, tr, msgs(user("m4", agent.KindResume, "the screen now"),
+		agent.Message{ID: "m5", Kind: agent.KindSaid, From: "claude-code", Message: llm.Message{Text: "and the alarm"}})...)
+	appendAll(t, tr, SendEntry("m6", []string{"m4", "m5"}))
+	appendAll(t, tr, EndEntry("failed", "No alarm.", &met))
+	appendAll(t, tr, StretchEntry(""))
+	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: llm.Message{Text: "try again"}}))
+
+	o, err := ReadOutline(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Stretches) != 3 {
+		t.Fatalf("stretches %+v", o.Stretches)
+	}
+	s0, s1, s2 := o.Stretches[0], o.Stretches[1], o.Stretches[2]
+	if s0.Opening != "open Clock" || s0.By != "" || s0.End != "done" || s0.Summary != "Opened Clock." || s0.Results != 1 ||
+		s0.Tokens.Input != 10 || s0.Ended.IsZero() || !s0.Started.Equal(testHeader().Created) {
+		t.Errorf("first %+v", s0)
+	}
+	if s1.Opening != "and the alarm" || s1.By != "claude-code" || s1.End != "failed" || s1.Met == nil || *s1.Met || s1.Results != 0 {
+		t.Errorf("second %+v", s1)
+	}
+	if s2.Opening != "" || s2.By != "" || !s2.Ended.IsZero() || s2.Started.IsZero() {
+		t.Errorf("third %+v", s2)
+	}
+	if len(o.Said) != 1 || o.Said[0].ID != "m5" || o.Said[0].From != "claude-code" {
+		t.Errorf("said %+v", o.Said)
+	}
+	if len(o.Pending) != 1 || o.Pending[0].Text != "try again" || o.Ended {
+		t.Errorf("pending %+v ended %v", o.Pending, o.Ended)
 	}
 }
 
@@ -326,7 +448,7 @@ func TestEndDetection(t *testing.T) {
 	check("header only", false, "")
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
 	check("running", false, "")
-	appendAll(t, tr, EndEntry("done", "all <done>"))
+	appendAll(t, tr, EndEntry("done", "all <done>", nil))
 	check("done", true, "done")
 	info, _ := Stat(tr.Path())
 	if info.Summary != "all <done>" || info.Last.IsZero() {
@@ -334,7 +456,7 @@ func TestEndDetection(t *testing.T) {
 	}
 	appendAll(t, tr, msgs(user("m2", agent.KindResume, "again"))...)
 	check("continued", false, "")
-	appendAll(t, tr, EndEntry("interrupted", ""))
+	appendAll(t, tr, EndEntry("interrupted", "", nil))
 	check("dismissed", true, "interrupted")
 }
 
@@ -525,11 +647,11 @@ func TestPicturesAndRemove(t *testing.T) {
 		t.Errorf("pictures %+v", got)
 	}
 
-	// A picture that is gone is reported, not an error.
+	// A picture that is gone is left out, not an error.
 	os.Remove(filepath.Join(files, "2.jpg"))
 	l, err = Load(tr.Path(), nil)
-	if err != nil || !slices.Equal(l.Lost, []string{"2.jpg"}) || len(l.Snapshot.Messages[0].Images) != 1 {
-		t.Errorf("lost %v %v", l.Lost, err)
+	if err != nil || len(l.Snapshot.Messages[0].Images) != 1 {
+		t.Errorf("a picture gone: %v", err)
 	}
 
 	tr.Close()
@@ -593,7 +715,7 @@ func TestListSince(t *testing.T) {
 func TestAppendErrors(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	for _, e := range []Entry{{Type: "bogus"}, {Type: TypeMessage, ID: "m1", Kind: "weird"}, {Type: TypeMessage, Kind: agent.KindTask},
-		{Type: TypeSend}, {Type: TypeClear}, {Type: TypeEnd}} {
+		{Type: TypeSend}, {Type: TypeClear}, {Type: TypeEnd}, {Type: TypeQueued}, {Type: TypeUnqueued}, {Type: "task"}} {
 		if err := tr.Append(e); err == nil {
 			t.Errorf("accepted %+v", e)
 		}
@@ -601,7 +723,7 @@ func TestAppendErrors(t *testing.T) {
 	if err := tr.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := tr.Append(EndEntry("done", "")); err != ErrClosed {
+	if err := tr.Append(EndEntry("done", "", nil)); err != ErrClosed {
 		t.Errorf("after Close: %v", err)
 	}
 	if err := tr.Sync(); err != ErrClosed {
@@ -641,7 +763,7 @@ func TestConcurrentAppend(t *testing.T) {
 func TestOpenContinues(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
-	appendAll(t, tr, EndEntry("done", "ok"))
+	appendAll(t, tr, EndEntry("done", "ok", nil))
 	tr.Close()
 	tr, err := Open(tr.Path())
 	if err != nil {
@@ -658,7 +780,7 @@ func TestOpenContinues(t *testing.T) {
 	if tr.Ended() {
 		t.Error("still ended after a message")
 	}
-	appendAll(t, tr, EndEntry("done", "again"))
+	appendAll(t, tr, EndEntry("done", "again", nil))
 	if !tr.Ended() {
 		t.Error("not ended after an end")
 	}

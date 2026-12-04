@@ -50,11 +50,15 @@ func files(t *testing.T, dir string) map[string][]byte {
 // onlyTranscript is the one transcript under dir.
 func onlyTranscript(t *testing.T, dir string) transcript.Info {
 	t.Helper()
-	infos, err := transcript.List(dir, time.Time{})
-	if err != nil || len(infos) != 1 {
-		t.Fatalf("transcripts in %s: %d, %v", dir, len(infos), err)
+	briefs, err := transcript.List(dir, time.Time{})
+	if err != nil || len(briefs) != 1 {
+		t.Fatalf("transcripts in %s: %d, %v", dir, len(briefs), err)
 	}
-	return infos[0]
+	info, err := transcript.Stat(briefs[0].Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
 }
 
 // forms are the ways text may be written in a file: as it is, escaped as
@@ -229,7 +233,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 			recordRunnerOn(t, k, h)
 
 			info := onlyTranscript(t, dir)
-			if !info.Ended || info.End != string(Done) || len(info.Tasks) != 1 {
+			if !info.Ended || info.End != string(Done) || info.Header.Task == "" {
 				t.Fatalf("transcript: %+v", info)
 			}
 			shared := []byte{0x89, 'P', 'N', 'G', 4, 5}

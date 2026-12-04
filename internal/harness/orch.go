@@ -424,7 +424,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	o.tr, o.agent = nil, nil
 	jr.mu.Unlock()
 	if tr != nil {
-		if err := tr.Append(transcript.EndEntry(string(e), summary)); err == nil {
+		if err := tr.Append(transcript.EndEntry(string(e), summary, nil)); err == nil {
 			tr.Sync()
 		}
 		tr.Close()

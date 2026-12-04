@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/zero-agentic/automan/internal/agent"
@@ -28,14 +27,10 @@ type Loaded struct {
 	// out, so that the conversation ends at a result or at the person's
 	// message, and the next request is valid.
 	Snapshot agent.Snapshot
-	// Unsent are the messages of the person's kinds (guide, note, nudge,
-	// said, ...) that no send took: they were added after the last
-	// request. They are also in Snapshot.Messages; the harness passes them
-	// to Run, or drops them.
-	Unsent []agent.Message
-	// Lost names the pictures of the person's that were in the transcript's
-	// entries but not in its files.
-	Lost []string
+	// Pending are the messages sent to the conversation that the model has
+	// not read (TypeQueued), oldest first, for the harness to steer into the
+	// next stretch.
+	Pending []agent.Message
 }
 
 // logEntry is a message of the log with what Load needs to finish it.
@@ -74,7 +69,7 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 		log      []logEntry
 		byID     = map[string]int{}
 		wire     []wireEntry
-		pending  []int
+		queue    = newQueue()
 		cleared  = map[string]bool{}
 		dropped  = map[string]bool{}
 		noImages bool
@@ -103,11 +98,8 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 			}
 			byID[e.ID] = len(log)
 			log = append(log, logEntry{msg: m, pictures: e.Images})
-			switch e.Kind {
-			case agent.KindAssistant, agent.KindToolResult:
+			if e.Kind == agent.KindAssistant || e.Kind == agent.KindToolResult {
 				wire = append(wire, wireEntry{id: e.ID, log: len(log) - 1})
-			default:
-				pending = append(pending, len(log)-1)
 			}
 		case TypeSend:
 			w := wireEntry{id: e.ID, log: -1}
@@ -118,7 +110,6 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				}
 				w.parts = append(w.parts, i)
 				log[i].send = e.ID
-				pending = slices.DeleteFunc(pending, func(p int) bool { return p == i })
 			}
 			wire = append(wire, w)
 		case TypeClear:
@@ -130,6 +121,10 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 			for _, id := range e.Dropped {
 				dropped[id] = true
 			}
+		case TypeQueued:
+			queue.queued(e)
+		case TypeUnqueued:
+			queue.done(e.IDs...)
 		}
 		return nil
 	})
@@ -156,7 +151,6 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				cut := wire[i].log
 				wire = wire[:i]
 				log = log[:cut]
-				pending = slices.DeleteFunc(pending, func(p int) bool { return p >= cut })
 				break
 			}
 		}
@@ -173,7 +167,6 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				data, err := readPicture(files, p.File)
 				switch {
 				case errors.Is(err, fs.ErrNotExist):
-					l.Lost = append(l.Lost, p.File)
 					continue
 				case err != nil:
 					return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
@@ -205,11 +198,11 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 	}
 	for _, le := range log {
 		snap.Messages = append(snap.Messages, le.msg)
+		// A message the model read is no longer queued; one a cut turn took
+		// with it is, again.
+		queue.done(le.msg.ID)
 	}
-	for _, p := range pending {
-		l.Unsent = append(l.Unsent, log[p].msg)
-	}
-	l.Snapshot = snap
+	l.Snapshot, l.Pending = snap, queue.pending()
 	return l, nil
 }
 

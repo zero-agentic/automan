@@ -40,8 +40,9 @@ import (
 	"time"
 )
 
-// Version is the format of the files this package writes and reads.
-const Version = 1
+// Version is the format of the files this package writes and reads; it
+// refuses any other.
+const Version = 2
 
 var (
 	// ErrClosed: the transcript was closed.
@@ -62,8 +63,7 @@ type Model struct {
 	Price     *llm.Price `json:"price,omitempty"`
 }
 
-// Limits are the limits of the task's first stretch; Time is in
-// milliseconds.
+// Limits are the limits of each stretch; Time is in milliseconds.
 type Limits struct {
 	Steps  int     `json:"steps"`
 	TimeMS int64   `json:"time_ms"`
@@ -89,8 +89,7 @@ type Header struct {
 	Agent   string    `json:"agent"`
 	Created time.Time `json:"created"`
 	Device  string    `json:"device"`
-	// Task is the gateway task of the first stretch. Later stretches that
-	// run as another task have a TypeTask entry.
+	// Task is the gateway task the conversation runs as, in every stretch.
 	Task     string   `json:"task"`
 	Words    string   `json:"words"`
 	Model    Model    `json:"model"`

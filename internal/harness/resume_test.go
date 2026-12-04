@@ -98,10 +98,10 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Fatalf("%d requests before the close", len(before))
 	}
 	info := onlyTranscript(t, dir)
-	if info.Ended || len(info.Tasks) != 1 {
+	if info.Ended || info.Header.Task == "" {
 		t.Fatalf("a closed Runner wrote an end: %+v", info)
 	}
-	first := info.Tasks[0]
+	first := info.Header.Task
 
 	h2 := restartHarness(t, data, dir)
 	st, ok := h2.conv(t, "pixel")
@@ -160,9 +160,9 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Errorf("headers: %v", req[0].header)
 	}
 
-	// The transcript runs as both tasks, and ends.
+	// The transcript ends.
 	info = onlyTranscript(t, dir)
-	if !info.Ended || info.End != string(Done) || len(info.Tasks) != 2 || info.Tasks[0] != first || info.Tasks[1] != st.TaskID {
+	if !info.Ended || info.End != string(Done) || info.Header.Task != first {
 		t.Fatalf("transcript after Continue: %+v", info)
 	}
 	// Another start finds nothing to continue.
@@ -396,17 +396,12 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().Add(-time.Hour)
 	var held string
-	write := func(device string, created time.Time, ended bool, tasks ...string) string {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: device, Task: first(tasks), Words: device, Created: created})
+	write := func(device string, created time.Time, ended bool, task string) string {
+		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: device, Task: task, Words: device, Created: created})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tr.Close()
-		for _, id := range tasks[min(1, len(tasks)):] {
-			if err := tr.Append(transcript.Entry{Type: transcript.TypeTask, Task: id, At: created.Add(time.Second)}); err != nil {
-				t.Fatal(err)
-			}
-		}
 		// A picture of the person's, which goes with the transcript.
 		if err := tr.Append(transcript.Entry{Type: transcript.TypeMessage, Kind: "task", ID: "m1", At: created.Add(2 * time.Second),
 			Pictures: []llm.Image{{Data: []byte{1, 2, 3}, MIME: "image/png"}}}); err != nil {
@@ -419,18 +414,18 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 		}
 		return tr.Path()
 	}
-	gone := write("gone", old, true, "t_gone1", "t_gone2")
-	alive := write("alive", old, true, "t_gone3", "t_alive")
+	gone := write("gone", old, true, "t_gone1")
+	alive := write("alive", old, true, "t_alive")
 	unknown := write("unknown", old, true, "t_fail")
 	recent := write("recent", time.Now(), true, "t_gone4")
 	held = write("held", old, false, "t_gone5") // the last task of a phone, cut off: Status holds it
-	none := write("none", old, true)
+	none := write("none", old, true, "")
 	// With no task to ask the gateway about: a transcript ended, or open for
 	// a day, goes unless Status holds it; the newest of a phone is held.
-	staleHeld := write("dup", time.Now().Add(-2*time.Hour), false)
-	stale := write("dup", time.Now().Add(-26*time.Hour), false)
-	youngHeld := write("dup2", time.Now().Add(-time.Hour), false)
-	young := write("dup2", time.Now().Add(-2*time.Hour), false)
+	staleHeld := write("dup", time.Now().Add(-2*time.Hour), false, "")
+	stale := write("dup", time.Now().Add(-26*time.Hour), false, "")
+	youngHeld := write("dup2", time.Now().Add(-time.Hour), false, "")
+	young := write("dup2", time.Now().Add(-2*time.Hour), false, "")
 
 	tasks := &fakeTasks{live: map[string]bool{"t_alive": true}, fail: map[string]bool{"t_fail": true}}
 	r := New(Options{TranscriptDir: dir, Tasks: tasks})
@@ -460,13 +455,6 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	if _, ok := r.Status("held"); !ok {
 		t.Error("Status lost the task it holds")
 	}
-}
-
-func first(s []string) string {
-	if len(s) == 0 {
-		return ""
-	}
-	return s[0]
 }
 
 // The sweep stops when the Runner closes, and a Runner without a gateway to

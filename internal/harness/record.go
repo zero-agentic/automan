@@ -38,8 +38,6 @@ type record struct {
 	// that Automan restarted begins with none, and what was written
 	// before holds only the mask.
 	secrets []secret.Value
-	// tasks are the gateway tasks the transcript ran as.
-	tasks []string
 }
 
 // addSecret keeps a copy of v, trimmed, unless it is too short to tell from
@@ -180,15 +178,13 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		return
 	}
 	ru.mu.Lock()
-	ru.tr, ru.rec = tr, &record{path: tr.Path(), tasks: []string{taskID}}
+	ru.tr, ru.rec = tr, &record{path: tr.Path()}
 	ru.mu.Unlock()
 }
 
 // reopenRecord opens the transcript of a task that goes on (Continue) to
-// append to it, as the gateway's task taskID: a task that differs from
-// those it ran as is a new entry. A transcript that cannot be opened is
-// kept no more.
-func (ru *run) reopenRecord(taskID string) {
+// append to it. A transcript that cannot be opened is kept no more.
+func (ru *run) reopenRecord() {
 	ru.mu.Lock()
 	rec := ru.rec
 	ru.mu.Unlock()
@@ -196,13 +192,6 @@ func (ru *run) reopenRecord(taskID string) {
 		return
 	}
 	tr, err := transcript.Open(rec.path)
-	if err == nil && taskID != "" && !slices.Contains(rec.tasks, taskID) {
-		if err = tr.Append(transcript.TaskEntry(taskID)); err == nil {
-			rec.tasks = append(rec.tasks, taskID)
-		} else {
-			tr.Close()
-		}
-	}
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
 	if err != nil {
@@ -219,7 +208,7 @@ func (ru *run) reopenRecord(taskID string) {
 // interrupted.
 func (ru *run) finishRecord(end End, summary string) {
 	ru.mu.Lock()
-	tr, rec, stopped := ru.tr, ru.rec, ru.stopped
+	tr, rec, stopped, met := ru.tr, ru.rec, ru.stopped, ru.st.Met
 	ru.tr = nil
 	ru.mu.Unlock()
 	if tr == nil {
@@ -229,7 +218,7 @@ func (ru *run) finishRecord(end End, summary string) {
 	if end == Stopped && !stopped && ru.r.ctx.Err() != nil {
 		return
 	}
-	if err := tr.Append(transcript.EndEntry(string(end), rec.scrub(summary))); err != nil {
+	if err := tr.Append(transcript.EndEntry(string(end), rec.scrub(summary), met)); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		return
 	}

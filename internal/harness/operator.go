@@ -253,7 +253,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			}
 		}
 	} else {
-		ru.reopenRecord(taskID)
+		ru.reopenRecord()
 	}
 
 	var msg agent.Message
