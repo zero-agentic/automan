@@ -2564,5 +2564,6 @@
   "providersManage": "プロバイダを管理…",
   "providersSearchModels": "モデルを検索",
   "providersSwitched": "{model} に切り替えました",
-  "providersKeyOptionalDesc": "サーバーが求める場合のみ。"
+  "providersKeyOptionalDesc": "サーバーが求める場合のみ。",
+  "threadNoSteps": "ステップはありません"
 }

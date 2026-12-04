@@ -1189,7 +1189,7 @@ func TestQuotedStep(t *testing.T) {
 		name string
 		view func(c *mg.Context)
 	}{
-		{"the task card", func(c *mg.Context) { ta.stepList(c, tv, 10) }},
+		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all) }},
 		{"Activity", func(c *mg.Context) { ta.activityDetail(c, tv) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {

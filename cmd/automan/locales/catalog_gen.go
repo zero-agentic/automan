@@ -41834,3 +41834,19 @@ func ProvidersKeyOptionalDesc() string { return In(i18n.Locale()).ProvidersKeyOp
 func (msgs Messages) ProvidersKeyOptionalDesc() string {
 	return Catalog.Format(msgs.locale, "providersKeyOptionalDesc", nil)
 }
+
+// ThreadNoSteps says "No steps"
+// in the language the app shows.
+//
+// Under a run of the model in the right panel's conversation, opened, when
+// it took no step on the phone.
+func ThreadNoSteps() string { return In(i18n.Locale()).ThreadNoSteps() }
+
+// ThreadNoSteps says "No steps"
+// in the language of msgs.
+//
+// Under a run of the model in the right panel's conversation, opened, when
+// it took no step on the phone.
+func (msgs Messages) ThreadNoSteps() string {
+	return Catalog.Format(msgs.locale, "threadNoSteps", nil)
+}

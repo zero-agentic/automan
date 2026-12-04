@@ -15353,5 +15353,9 @@
   "providersKeyOptionalDesc": "Only if the server requires one.",
   "@providersKeyOptionalDesc": {
     "description": "Beside the API key of a local provider or one the person added."
+  },
+  "threadNoSteps": "No steps",
+  "@threadNoSteps": {
+    "description": "Under a run of the model in the right panel's conversation, opened, when it took no step on the phone."
   }
 }

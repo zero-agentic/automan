@@ -2564,5 +2564,6 @@
   "providersManage": "管理提供商…",
   "providersSearchModels": "搜索模型",
   "providersSwitched": "已切换为 {model}",
-  "providersKeyOptionalDesc": "仅在服务器要求时填写。"
+  "providersKeyOptionalDesc": "仅在服务器要求时填写。",
+  "threadNoSteps": "没有步骤"
 }

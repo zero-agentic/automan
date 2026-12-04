@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -498,12 +497,14 @@ func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
 		if run {
 			c.After(time.Second) // the elapsed time ticks
 		}
-		tech := a.settings.DeveloperMode && a.details[t.ID]
-		if tech {
-			techList(c, t)
-		} else {
-			a.stepList(c, t, 8)
-		}
+		mg.Column(c).Margin(14, 0, 0, 0).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+			if a.settings.DeveloperMode && a.details[t.ID] {
+				techSteps(c, t)
+				return
+			}
+			all := false
+			a.runSteps(c, t, t.ID, &all)
+		})
 		if a.settings.DeveloperMode {
 			mg.Row(c).Margin(12, 0, 0, 0).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).
 				Gap(10).AlignItems(mg.Center).Children(func() {
@@ -516,121 +517,6 @@ func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
 					a.details[t.ID] = on
 				}
 			})
-		}
-	})
-}
-
-// stepList lists a task's last steps with their marks. A step with a
-// screenshot opens it under the step on a click.
-func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
-	p := pal(c)
-	from := max(0, len(t.Steps)-last)
-	mg.Column(c).Gap(sp2).Margin(14, 0, 0, 0).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Role(mg.RoleList).Children(func() {
-		if from > 0 {
-			mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(p.ink3).Padding(0, 0, 0, 28)
-		}
-		for i := from; i < len(t.Steps); i++ {
-			s := t.Steps[i]
-			text, sub, kind := stepDisplay(t, i)
-			key := fmt.Sprintf("%s/%d", t.ID, s.Index)
-			shot := a.hasShot(s)
-			open := shot && a.previews[key]
-			mg.Column(c.Key(i)).Gap(8).Role(mg.RoleListItem).Transition(rowIn()).Children(func() {
-				var row mg.Element
-				if shot {
-					row = mg.ButtonBase(c).Radius(rSmall).Gap(10).AlignItems(mg.Start).Justify(mg.Start).
-						Label(locales.TasksStepWithShot(text)).Expanded(open)
-					if row.Hovered() || open {
-						row.Background(p.bg3)
-					}
-					if row.Clicked() {
-						a.previews[key] = !open
-					}
-				} else {
-					row = mg.Row(c).Gap(10).AlignItems(mg.Start)
-				}
-				row.Children(func() {
-					mg.Box(c).Size(18, 19).Shrink(0).Center().Children(func() {
-						switch kind {
-						case stepWait:
-							dot(c, p.amberDot, false)
-						case stepNow:
-							dot(c, p.green, true)
-						case stepYou:
-							mg.Icon(c, icPerson).FontSize(iconBody).TextColor(p.ink2)
-						default:
-							mg.Icon(c, icCheck).FontSize(iconBody).TextColor(p.ink3)
-						}
-					})
-					mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						// The passages of Automan's reply the person's message
-						// quoted, above it.
-						for _, q := range s.Quotes {
-							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)
-						}
-						tx := mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45)
-						switch kind {
-						case stepWait:
-							tx.TextColor(p.amber).FontWeight(fwSemibold)
-						case stepNow:
-							tx.FontWeight(fwSemibold)
-						case stepYou:
-							if i == len(t.Steps)-1 && running(t.State) {
-								tx.FontWeight(fwSemibold)
-							}
-						}
-						if sub != "" {
-							mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2)
-						}
-					})
-					if shot {
-						// Hidden until the row is pointed at or focused: most
-						// steps have one, and a camera on each is noise.
-						cam := mg.Icon(c, icCamera).FontSize(iconSmall).TextColor(p.ink3).Margin(3, 2, 0, 0).Shrink(0)
-						if !row.Hovered() && !row.Focused() && !open {
-							cam.Opacity(0)
-						}
-					}
-				})
-				if open {
-					a.shotView(c, t, s, 300).Margin(0, 0, 4, 28)
-				}
-			})
-		}
-	})
-}
-
-// techList shows the tool calls behind the steps, in Developer mode.
-func techList(c *mg.Context, t gateway.TaskView) {
-	p := pal(c)
-	mg.Column(c).Gap(8).Margin(12, 0, 0, 0).Children(func() {
-		n := 0
-		for i, s := range t.Steps {
-			if s.Tool == "" {
-				continue
-			}
-			n++
-			call := s.Tool
-			if s.Args != "" && s.Args != "{}" {
-				call += " " + s.Args
-			}
-			result := s.Status
-			if result == "" {
-				result = "running"
-			}
-			if s.Elapsed > 0 {
-				result += fmt.Sprintf(" · %.1f"+nbsp+"s", s.Elapsed.Seconds())
-			}
-			if !s.Target.Empty() {
-				result += fmt.Sprintf(" · target %d,%d %dx%d", s.Target.X, s.Target.Y, s.Target.W, s.Target.H)
-			}
-			mg.Column(c.Key(i)).Padding(0, 0, 8, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-				mg.Text(c, call).Font("monospace").FontSize(11.5).Selectable()
-				mg.Text(c, result).Font("monospace").FontSize(11.5).TextColor(p.ink2).Selectable()
-			})
-		}
-		if n == 0 {
-			mg.Text(c, locales.TasksNoToolCalls()).FontSize(fsSmall).TextColor(p.ink2)
 		}
 	})
 }
