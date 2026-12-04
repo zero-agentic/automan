@@ -18,7 +18,8 @@ type Redactor interface {
 	// to (agent.ToolEnd), by call id. A turn of the model's comes before the
 	// entries of its results.
 	Entry(e session.Entry, m agent.Message, results map[string]agent.Result) session.Entry
-	// Text is a stretch's summary as the file keeps it.
+	// Text is a stretch's summary, or a text of a compaction (its summary,
+	// each string of its details), as the file keeps it.
 	Text(s string) string
 }
 
@@ -220,6 +221,13 @@ func (c *recorder) on(e agent.Event) {
 	case agent.Cleared:
 		c.force()
 		c.append(session.ClearEntry(e.IDs))
+	case agent.Compacted:
+		c.force()
+		en := session.CompactionEntry(e)
+		if c.redact != nil {
+			en.Summary, en.Details = c.redact.Text(en.Summary), scrubJSON(en.Details, c.redact.Text)
+		}
+		c.append(en)
 	case agent.TurnStart:
 		c.force()
 		c.append(session.SendEntry(e.ID, e.Parts))

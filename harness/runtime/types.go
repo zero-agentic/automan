@@ -69,6 +69,13 @@ type Status[A any] struct {
 	Thinking ai.ThinkingLevel
 	// Context is how much of the model's window the conversation fills.
 	Context Context
+	// Compacting is the summary being written, nil when none is;
+	// Compactions are the summaries of the conversation, oldest first.
+	// CompactFailed says why the last summary failed, empty when it did
+	// not.
+	Compacting    *Compacting
+	Compactions   []Compaction
+	CompactFailed string
 	// Priced says the model's prices are known.
 	Priced  bool
 	Started time.Time

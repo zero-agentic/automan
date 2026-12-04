@@ -57,7 +57,7 @@ func (s *AgentSession[A]) fits(m ai.Model) error {
 		}
 		wire = l.Snapshot.Wire
 	}
-	if compaction.SummaryInputTokens(wire, compaction.Hooks{}) > window-cs.ReserveTokens {
+	if compaction.SummaryInputTokens(wire, s.o.Compaction) > window-cs.ReserveTokens {
 		return ErrTooLong
 	}
 	return nil

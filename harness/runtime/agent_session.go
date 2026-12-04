@@ -43,6 +43,9 @@ type Options struct {
 	// Notify is called after each change of a conversation's status, never
 	// under its lock.
 	Notify func()
+	// Compaction are the app's part of the conversations' summaries
+	// (compaction.Hooks).
+	Compaction compaction.Hooks
 	// Streamed is called as the model's answer streams in (Streaming): as
 	// it begins and ends and, between, at most once every 50 ms, never
 	// under the conversation's lock; nil is not told.
@@ -169,6 +172,8 @@ type AgentSession[A any] struct {
 	streaming  *ai.AssistantMessage
 	streamedAt time.Time
 	due        *time.Timer
+	// compactNext says the next stretch's agent compacts first (Compact).
+	compactNext bool
 }
 
 // base is what the status counted as a stretch began.
@@ -242,6 +247,7 @@ func (s *AgentSession[A]) statusLocked() Status[A] {
 	// Appends to the session's lists never show in a copy.
 	st.Stretches = st.Stretches[:len(st.Stretches):len(st.Stretches)]
 	st.Switches = st.Switches[:len(st.Switches):len(st.Switches)]
+	st.Compactions = st.Compactions[:len(st.Compactions):len(st.Compactions)]
 	m := s.resolve(st.Config.Model)
 	if st.Config.Thinking != "" {
 		st.Thinking = ai.ClampThinkingLevel(m, st.Config.Thinking)
@@ -528,6 +534,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		Compose:    s.o.Compose,
 		AfterTool:  sh.AfterTool,
 		FinishTurn: sh.FinishTurn,
+		Compact:    s.compact,
 	}
 	pending := s.early
 	s.early = nil
@@ -551,6 +558,10 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 	for _, m := range pending {
 		a.Steer(m)
 	}
+	if s.compactNext {
+		a.CompactNext()
+		s.compactNext = false
+	}
 	if s.tr != nil {
 		a.Subscribe(newRecorder(s.tr, s.h.Redact).on)
 	}
@@ -572,6 +583,8 @@ func (s *AgentSession[A]) on(e agent.Event) {
 		s.stream(&e.Partial, false)
 	case agent.MessageEnd:
 		s.stream(nil, true)
+	case agent.Compacted:
+		s.compacted(e)
 	case agent.ToolStart:
 		s.Update(func(st *Status[A]) { st.Steps++ })
 	case agent.TurnEnd:

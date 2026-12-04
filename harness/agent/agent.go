@@ -86,8 +86,10 @@ type Agent struct {
 	follow []Message
 	tail   []Message
 	subs   []*subscription
-	// compaction is the latest compaction, whose summary is wire[0].
-	compaction *Compaction
+	// compaction is the latest compaction, whose summary is wire[0];
+	// compactNext says the next request compacts first (CompactNext).
+	compaction  *Compaction
+	compactNext bool
 }
 
 type subscription struct {

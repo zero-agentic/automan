@@ -1,12 +1,10 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
 )
@@ -21,7 +19,7 @@ const (
 	// CompactOverflow: the model could not read the conversation; the
 	// request goes again after.
 	CompactOverflow CompactReason = "overflow"
-	// CompactManual: the app asked (Agent.Compact).
+	// CompactManual: the app asked (Agent.CompactNext).
 	CompactManual CompactReason = "manual"
 )
 
@@ -109,26 +107,13 @@ func foreign(a ai.AssistantMessage) ai.AssistantMessage {
 	return a
 }
 
-// Compact compacts the conversation now (CompactManual), while no Run
-// goes: ErrRunning while one does. It reports whether it compacted.
-func (a *Agent) Compact(ctx context.Context) (bool, error) {
+// CompactNext makes the next request summarize the start of the
+// conversation first (CompactManual), whatever Config.Compact would say of
+// its size. It may be called from any goroutine, while a Run goes or not.
+func (a *Agent) CompactNext() {
 	a.mu.Lock()
-	if a.running {
-		a.mu.Unlock()
-		return false, ErrRunning
-	}
-	a.running = true
-	a.mu.Unlock()
-	defer func() {
-		a.mu.Lock()
-		a.running = false
-		a.mu.Unlock()
-	}()
-	if err := a.keyFor(ctx); err != nil {
-		return false, err
-	}
-	r := &run{a: a, ctx: ctx, start: time.Now()}
-	return r.compact(CompactManual)
+	defer a.mu.Unlock()
+	a.compactNext = true
 }
 
 // compact asks Config.Compact to compact the conversation, and applies

@@ -117,7 +117,13 @@ func (r *run) loop(first []Message) End {
 		if end := r.check(); end != nil {
 			return *end
 		}
-		compacted, err := r.compact(CompactThreshold)
+		reason := CompactThreshold
+		a.mu.Lock()
+		if a.compactNext {
+			reason, a.compactNext = CompactManual, false
+		}
+		a.mu.Unlock()
+		compacted, err := r.compact(reason)
 		if errors.Is(err, ai.ErrOverflow) {
 			return End{Reason: Failed, Err: err}
 		}
