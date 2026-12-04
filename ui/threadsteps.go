@@ -21,9 +21,10 @@ const stepsShown = 8
 
 // runSteps lists t's steps, the last stepsShown unless all is set, with
 // "N earlier steps" above them to show the rest (all), or says there are
-// none unless more follow. key tells the run from others for the
-// screenshots its steps open.
-func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool, more bool) {
+// none unless more follow. Each step's thinking (thoughts, by its index)
+// folds under it. key tells the run from others for the screenshots and
+// thinking its steps open.
+func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool, more bool, thoughts map[int]string) {
 	p := pal(c)
 	from := 0
 	if !*all {
@@ -42,7 +43,7 @@ func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool,
 			more.Children(func() { mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(col) })
 		}
 		for i := from; i < len(t.Steps); i++ {
-			a.stepRow(c.Key(t.Steps[i].Index), t, i, key)
+			a.stepRow(c.Key(t.Steps[i].Index), t, i, key, thoughts[t.Steps[i].Index])
 		}
 		if len(t.Steps) == 0 && !more {
 			mg.Text(c, locales.ThreadNoSteps()).FontSize(fsCaption).TextColor(p.ink3)
@@ -51,9 +52,9 @@ func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool,
 }
 
 // stepRow is one step: its mark, its words with what it quoted above them
-// and its second line under them. A step with a screenshot opens it under
-// the step on a click.
-func (a *app) stepRow(c *mg.Context, t gateway.TaskView, i int, key string) {
+// and its second line under them, and the model's thinking folded under
+// it. A step with a screenshot opens it under the step on a click.
+func (a *app) stepRow(c *mg.Context, t gateway.TaskView, i int, key, thinking string) {
 	p := pal(c)
 	s := t.Steps[i]
 	text, sub, kind := stepDisplay(t, i)
@@ -103,6 +104,9 @@ func (a *app) stepRow(c *mg.Context, t gateway.TaskView, i int, key string) {
 				}
 			}
 		})
+		if thinking != "" {
+			thinkingFold(c, c.Key("thinking"), thinking, a.previews, shotKey+"/thinking", true)
+		}
 		if open {
 			a.shotView(c, t, s, 300).Margin(0, 0, 4, 22)
 		}

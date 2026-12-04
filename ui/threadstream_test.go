@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -67,4 +69,55 @@ func TestThreadCompaction(t *testing.T) {
 	if hasText(tt, locales.ThreadCompacting()) || hasText(tt, run.CompactFailed) {
 		t.Errorf("%q", tt.Texts())
 	}
+}
+
+// Each log step's thinking goes under the first of the task's steps that
+// began after the log step before it: a batch's first, past the person's
+// messages; none when the log lost the step before it.
+func TestStepThoughts(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	at := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
+	steps := []gateway.StepView{
+		{Index: 0, Tool: "phone_launch", At: at(10)},
+		{Index: 1, Tool: gateway.PersonStep, At: at(150)},
+		{Index: 2, Tool: "tap", At: at(200)},
+		{Index: 3, Tool: "type", At: at(250)},
+		{Index: 4, Tool: "phone_observe", At: at(400)},
+	}
+	log := []operator.Step{
+		{Tool: "phone_launch", At: at(100), Thinking: "Open it."},
+		{Tool: gateway.PersonStep, At: at(160), Note: "hurry"},
+		{Tool: "phone_batch", At: at(300), Thinking: "Sign in."},
+		{Tool: "phone_observe", At: at(450)},
+	}
+	conv := &operator.Status{Log: log, LogFirst: 1}
+	want := map[int]string{0: "Open it.", 2: "Sign in."}
+	if got := stepThoughts(conv, steps); !maps.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+	conv.LogFirst = 5
+	if got := stepThoughts(conv, steps); !maps.Equal(got, map[int]string{2: "Sign in."}) {
+		t.Errorf("a trimmed log: %v", got)
+	}
+}
+
+// A finished step's thinking folds under it until it is opened.
+func TestStepThinkingFolds(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	now := time.Now()
+	run := operator.Status{ID: "c-run", Device: id, Task: "Book a table", Started: now.Add(-time.Minute), Ended: now, End: runtime.Done,
+		Summary: "Booked.", Steps: 2, TaskID: "t-run", Version: 1, LogFirst: 1}
+	steps := convSteps(shotPanelWords["en"], run.Started, "", "")
+	run.Log = []operator.Step{{Tool: "phone_tap", At: steps[0].At.Add(time.Second), Thinking: "Settings is on the home screen."}}
+	showConv(ta, fp, run, steps)
+	ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
+	frameUntil(t, ta, tt, steps[0].Text)
+	if hasText(tt, "Settings is on the home screen.") {
+		t.Error("the thinking shows before it is opened")
+	}
+	if err := tt.Click(locales.ThreadThinking()); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Settings is on the home screen.")
 }

@@ -13,19 +13,23 @@ import (
 )
 
 // streamWords are, by language, the model's thinking and words as they
-// stream in.
-var streamWords = map[string][2]string{
+// stream in, and the thinking of a first step.
+var streamWords = map[string][3]string{
 	"en": {"Settings is open on General. Language & Region should be near the bottom of the list, so I scroll down before I tap.",
-		"General is open. I'm looking for Language & Region"},
+		"General is open. I'm looking for Language & Region",
+		"The home screen shows Settings in the dock."},
 	"zh": {"设置已打开到“通用”。“语言与地区”应该在列表靠下的位置，所以先向下滚动再点按。",
-		"已打开“通用”，正在找“语言与地区”"},
+		"已打开“通用”，正在找“语言与地区”",
+		"主屏幕的程序坞里有“设置”。"},
 	"ja": {"設定は「一般」が開いています。「言語と地域」はリストの下の方にあるので、下にスクロールしてからタップします。",
-		"「一般」を開きました。「言語と地域」を探しています"},
+		"「一般」を開きました。「言語と地域」を探しています",
+		"ホーム画面のドックに「設定」があります。"},
 }
 
 // TestModelScreenshots writes the box's model and reasoning menus, its
-// context meter and a model refused as too small, and a model's prices in
-// Settings › Providers, in each language and theme, to
+// context meter and a model refused as too small, a run's words, thinking
+// and summaries, and a model's prices and capabilities in Settings ›
+// Providers, in each language and theme, to
 // the folder AUTOMAN_SCREENSHOTS names: thread-<state>-<theme>-<lang>.png.
 func TestModelScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
@@ -113,6 +117,22 @@ func TestModelScreenshots(t *testing.T) {
 		run.CompactFailed = "summary: the model answered nothing"
 		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
 		ps.take(ta, "summary-failed", false, false)
+
+		// The steps of a run that ended, two with their thinking folded,
+		// then the second open.
+		steps := convSteps(w, done.Started, "", "")
+		done.ID, done.TaskID, done.Version, done.Context, done.LogFirst = "c-think", "t-think", 2, runtime.Context{}, 1
+		done.Log = []operator.Step{
+			{Tool: "phone_tap", At: steps[0].At.Add(time.Second), Thinking: sw[2]},
+			{Tool: "phone_tap", At: steps[1].At.Add(time.Second)},
+			{Tool: "phone_tap", At: steps[2].At.Add(time.Second), Thinking: sw[0]},
+		}
+		showConv(ta, fp, done, steps)
+		thinkKey := threadRef{Conv: done.ID}.key() + "/run:0"
+		ta.right.phone(id).open[thinkKey] = true
+		ps.take(ta, "step-thinking", false, false)
+		ta.previews[thinkKey+"/2/thinking"] = true
+		ps.take(ta, "step-thinking-open", false, false)
 
 		// Settings › Providers: a model's capabilities, and its prices
 		// with the cache's.

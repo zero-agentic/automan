@@ -2,12 +2,14 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -77,29 +79,7 @@ func (a *app) liveSteps(c *mg.Context, conv *operator.Status, key string, open m
 		return
 	}
 	if thinking != "" {
-		k := key + "/thinking"
-		shown := open[k]
-		b := mg.ButtonBase(c.Key("thinking")).Gap(sp2).AlignItems(mg.Start).Justify(mg.Start).Padding(2, 0).Radius(rSmall).
-			Label(locales.ThreadThinking()).Expanded(shown)
-		if b.Clicked() {
-			open[k] = !shown
-		}
-		ink := p.ink3
-		if b.Hovered() {
-			ink = p.ink
-		}
-		b.Children(func() {
-			mark(func() { mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(ink) })
-			mg.Text(c, locales.ThreadThinking()).FontSize(fsSmall).LineHeight(1.45).TextColor(ink)
-			ch := mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3).Margin(3, 0, 0, 0)
-			if shown {
-				ch.Rotate(90)
-			}
-		})
-		if shown {
-			mg.Text(c, thinking).FontSize(fsCaption).LineHeight(1.5).TextColor(p.ink3).Margin(0, 0, 0, 22).Padding(0, 0, 0, sp2).
-				BorderWidth(0, 0, 0, 1).BorderColor(p.line2).Selectable()
-		}
+		thinkingFold(c, c.Key("thinking"), thinking, open, key+"/thinking", false)
 	}
 	if text != "" {
 		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Children(func() {
@@ -138,4 +118,67 @@ func compactFailed(c *mg.Context) {
 		mg.Icon(c, icAlert).FontSize(iconMicro).TextColor(p.amber)
 		mg.Text(c, locales.ThreadCompactFailed()).FontSize(fsSmall).TextColor(p.ink2)
 	})
+}
+
+// thinkingFold is the model's thinking folded in a line, which a click
+// opens: the live answer's, in the steps' column with its mark, or under a
+// step's words (sub).
+func thinkingFold(c *mg.Context, kc *mg.Context, thinking string, open map[string]bool, key string, sub bool) {
+	p := pal(c)
+	shown := open[key]
+	b := mg.ButtonBase(kc).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).Padding(2, 0).Radius(rSmall).
+		Label(locales.ThreadThinking()).Expanded(shown).AlignSelf(mg.Start)
+	if sub {
+		b.Gap(sp1).Margin(-sp1, 0, 0, 22)
+	}
+	if b.Clicked() {
+		open[key] = !shown
+	}
+	ink := p.ink3
+	if b.Hovered() {
+		ink = p.ink
+	}
+	b.Children(func() {
+		if sub {
+			mg.Text(c, locales.ThreadThinking()).FontSize(fsCaption).TextColor(ink)
+		} else {
+			mg.Box(c).Size(14, 18).Shrink(0).Center().Children(func() { mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(ink) })
+			mg.Text(c, locales.ThreadThinking()).FontSize(fsSmall).LineHeight(1.45).TextColor(ink)
+		}
+		ch := mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3)
+		if shown {
+			ch.Rotate(90)
+		}
+	})
+	if shown {
+		mg.Text(c, thinking).FontSize(fsCaption).LineHeight(1.5).TextColor(p.ink3).Margin(0, 0, 0, 22).Padding(0, 0, 0, sp2).
+			BorderWidth(0, 0, 0, 1).BorderColor(p.line2).Selectable()
+	}
+}
+
+// stepThoughts are the thinking of a conversation's log by the gateway
+// step it goes under: each log step's under the first of the task's steps
+// that began after the log step before it ended and by the time it ended.
+// When the log lost its oldest steps, its first step's thinking has no
+// step it can be told to go under.
+func stepThoughts(conv *operator.Status, steps []gateway.StepView) map[int]string {
+	if conv == nil {
+		return nil
+	}
+	out := map[int]string{}
+	var prev time.Time
+	j := 0
+	for _, x := range conv.Log {
+		if x.Tool == gateway.PersonStep {
+			continue
+		}
+		for j < len(steps) && (steps[j].Tool == gateway.PersonStep || !prev.IsZero() && !steps[j].At.After(prev)) {
+			j++
+		}
+		if x.Thinking != "" && j < len(steps) && !steps[j].At.After(x.At) && (!prev.IsZero() || conv.LogFirst <= 1) {
+			out[steps[j].Index] = x.Thinking
+		}
+		prev = x.At
+	}
+	return out
 }

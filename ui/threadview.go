@@ -506,7 +506,11 @@ func (a *app) runBody(c *mg.Context, d gateway.DeviceView, th thread, it item, r
 		} else {
 			all := pp.all[key]
 			_, live := a.liveLine(th.conv)
-			a.runSteps(c, run, key, &all, it.Live && live)
+			var thoughts map[int]string
+			if th.task != nil {
+				thoughts = stepThoughts(th.conv, th.task.Steps)
+			}
+			a.runSteps(c, run, key, &all, it.Live && live, thoughts)
 			pp.all[key] = all
 			if it.Live {
 				a.liveSteps(c, th.conv, key, pp.open)

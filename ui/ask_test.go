@@ -1382,7 +1382,7 @@ func TestQuotedStep(t *testing.T) {
 		name string
 		view func(c *mg.Context)
 	}{
-		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all, false) }},
+		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all, false, nil) }},
 		{"Activity", func(c *mg.Context) { ta.activityDetail(c, tv) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
