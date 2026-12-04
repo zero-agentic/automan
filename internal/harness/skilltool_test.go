@@ -281,6 +281,8 @@ func TestAskedSkills(t *testing.T) {
 		{"/skill:nope", nil, "nope"},
 		{"/skill:calc-off", nil, "calc-off"},
 		{"/skill:calc-a /skill:nope", nil, "nope"},
+		{AskSkills([]string{"calc-a", "calculator"}, "Add 2 and 2"), []string{"skill:calc-a", "calculator"}, ""},
+		{AskSkills(nil, "Add 2 and 2"), nil, ""},
 	} {
 		text, keys, err := askedSkills(set, c.words)
 		var no *NoSkillError

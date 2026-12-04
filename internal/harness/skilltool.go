@@ -154,19 +154,32 @@ func (e *NoSkillError) Error() string { return fmt.Sprintf("%s %q", ErrNoSkill.E
 
 func (e *NoSkillError) Is(target error) bool { return target == ErrNoSkill }
 
-// maxAsked is how many skills the words of a task may ask for.
-const maxAsked = 3
+// MaxAsked is how many skills the words of a task may ask for.
+const MaxAsked = 3
 
 var skillCall = regexp.MustCompile(`(?:^|\s)/skill:([a-z0-9-]+)`)
 
+// AskSkills is words that ask for the skills names, as askedSkills reads
+// them: a /skill:name for each, then the words.
+func AskSkills(names []string, words string) string {
+	if len(names) == 0 {
+		return words
+	}
+	calls := make([]string, len(names))
+	for i, n := range names {
+		calls[i] = "/skill:" + n
+	}
+	return strings.Join(calls, " ") + " " + words
+}
+
 // askedSkills is what the person's words ask for with /skill:name, the
-// first maxAsked of them: the text the first message carries, and the keys
+// first MaxAsked of them: the text the first message carries, and the keys
 // of run.guided that mark them read. A name that is neither a skill of set
 // nor a guide's id is a NoSkillError.
 func askedSkills(set SkillSet, words string) (text string, keys []string, err error) {
 	var names []string
 	for _, m := range skillCall.FindAllStringSubmatch(words, -1) {
-		if !slices.Contains(names, m[1]) && len(names) < maxAsked {
+		if !slices.Contains(names, m[1]) && len(names) < MaxAsked {
 			names = append(names, m[1])
 		}
 	}
