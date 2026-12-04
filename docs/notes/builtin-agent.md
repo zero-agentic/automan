@@ -88,7 +88,7 @@ The API key is in the system's keychain (`secret.Store`, account `model-key:<nam
 - Activity (`ui/activity.go`) shows the outcome `interrupted` as Interrupted, with an amber dot, like the others. The row of the task the Runner holds as its phone's last task (`interruptedRun`) has Dismiss and Continue; Continue opens that phone's page with the Ask box's field focused, as Continue needs words to go on with. Older interrupted rows of the phone show the label only.
 - Stop and Stop all stop the gateway's task first, then Automan's loop, so the phone is free at once.
 - Settings › Agents › Ask Automan: on or off (on by default), the model (a searchable menu of the enabled models, by provider, with their prices, and Manage Providers…), the three limits, and usage: today, the last 7 and 30 days, and the last 7 days by service and model.
-- Settings › Providers: the list (search, On and Off, each provider's state: in use, ready, needs a key, failed) and the chosen provider: Check (and a menu to check one model), its key, its address (and API, for one the person added), its models with their check and ⚙ price, Rename and Remove for one the person added.
+- Settings › Providers: the list (search, On and Off, each provider's state: in use, ready, needs a key, failed) and the chosen provider: Check (and a menu to check one model), its key, its address (and API, for one the person added), its models with what they read and whether they reason, their window, their check and ⚙ prices (input, output, cache read and cache write; a field left empty is Automan's rate, or nothing when it has none), Rename and Remove for one the person added.
 - The box shows today's usage under the model.
 
 ## Memory and app guides
