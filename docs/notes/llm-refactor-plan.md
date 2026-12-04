@@ -2,6 +2,10 @@
 
 Status: plan, approved; the owner took every recommendation in section 7 (2026-12-04). Built on `feat/chat-thread` after the model-switch work (`09ee3fbf`, `0d9407ca`, and `Runner.SetModel` with the transcript `model` entry). Checked against the code at `0d9407ca` and against pi's current source (`badlogic/pi-mono`, `packages/ai/src/api/*.ts`).
 
+## Principle (owner, 2026-12-04)
+
+Port pi's own code rather than designing our own: for every llm file, start from the corresponding file of pi-mono `packages/ai/src` (types.ts, models.ts, providers/*, api/transform-messages.ts, api/anthropic-messages.ts, api/openai-completions*.ts, api/openai-responses*.ts, utils/) and translate it to Go, keeping pi's names, structure, compat data and comments; golder's Go translations help. Where this plan and pi differ, pi wins, unless it would break a constraint of ours (byte-identical goldens outside the (G) commits, the recorder's masking, no SDK); each such case goes under Deviations. Ported files name their source and carry pi's (and golder's) MIT notice.
+
 ## 0. Where the model switch stands, and two notes on pi
 
 - `09ee3fbf`: llm replays a turn's `Raw` only to the API and model that wrote it; foreign turns go as text and calls with tool-call ids normalized (`replay.go`); goldens `switch-*.txt`, `switchresponses-chat.txt`.
