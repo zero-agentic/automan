@@ -848,9 +848,7 @@ func (jr *jobRun) failLocked(i int, device, deviceName, why string) {
 // snapshot is the status of a run, and the channel that closes when it next
 // changes.
 func (ru *run) snapshot() (Status, <-chan struct{}) {
-	ru.mu.Lock()
-	ch := ru.changed
-	ru.mu.Unlock()
+	ch := ru.s.Changed()
 	return ru.status(), ch
 }
 

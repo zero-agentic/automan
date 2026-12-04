@@ -76,7 +76,7 @@ func (ru *run) setupFor() (jr *jobRun, spec JobSpec, st phoneSetup) {
 	}
 	jr.mu.Lock()
 	defer jr.mu.Unlock()
-	if p := jr.setup[ru.st.Device]; p != nil {
+	if p := jr.setup[ru.req.Device]; p != nil {
 		st = *p
 	}
 	return jr, jr.job.Spec.clone(), st
@@ -173,13 +173,10 @@ func (r *Runner) scrubFor(job, text string) string {
 // keeps one, whoever writes it.
 func (ru *run) seedMasks() {
 	j := ru.req.job
-	ru.mu.Lock()
-	rec := ru.rec
-	ru.mu.Unlock()
-	if j == nil || rec == nil {
+	if j == nil {
 		return
 	}
 	for _, m := range (jobGrants{ru.r}).Masks(j.id) {
-		rec.addSecret(m.Value)
+		ru.red.addSecret(m.Value)
 	}
 }

@@ -895,7 +895,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 	jr := g.r.findJob(id)
 	jr.mu.Lock()
 	jr.job.Subs = append(jr.job.Subs, SubTask{ID: "t1", Row: 1, Attempt: 1, Device: "p1", State: SubRunning})
-	jr.runs[0] = &run{cancel: func() {}}
+	jr.runs[0] = &run{s: runtime.New(t.Context(), runtime.Options{}, runtime.Request{}, runtime.Hooks[taskState]{}, taskState{})}
 	jr.mu.Unlock()
 	ended := make(chan struct{})
 	go func() {

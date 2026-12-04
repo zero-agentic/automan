@@ -48,7 +48,7 @@ type orchRun struct {
 	agent  *agent.Agent // guarded; nil once it ended
 	ctx    context.Context
 	cancel context.CancelFunc
-	rec    *record
+	red    *redactor
 	tr     *session.Transcript // guarded
 	// changed is closed, and replaced, when a task of the job changes.
 	changed chan struct{} // guarded
@@ -184,7 +184,7 @@ func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, sid string, sna
 	ctx, cancel := context.WithCancel(r.ctx)
 	o := &orchRun{jr: jr, cfg: cfg, skills: set, ctx: ctx, cancel: cancel, tr: tr, changed: make(chan struct{})}
 	if tr != nil {
-		o.rec = &record{path: tr.Path()}
+		o.red = newRedactor()
 	}
 	c := agent.Config{
 		Model:   cfg.LLM(),
@@ -212,7 +212,7 @@ func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, sid string, sna
 	}
 	o.agent = agent.New(c)
 	if tr != nil {
-		o.agent.Subscribe(newRecorder(o.rec, tr, "", "").on)
+		o.agent.Subscribe(newRecorder(o.red, tr).on)
 	}
 	o.agent.Subscribe(o.on)
 	return o
@@ -338,7 +338,7 @@ func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	jr.mu.Unlock()
 	m := a.Steer(agent.Message{Message: ai.UserText(text)})
 	r.notify()
-	return messageOf(m), nil
+	return runtime.MessageOf(m), nil
 }
 
 // endOrch is what the job does when its orchestrator's run ended.

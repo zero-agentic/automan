@@ -184,7 +184,7 @@ type Status struct {
 
 	// Scheduled is set for a scheduled task (StartScheduled); Met says
 	// whether its condition held, when it has one and the model finished.
-	// Continue makes it a task the person watches (run.attendLocked).
+	// Continue makes it a task the person watches (run.attend).
 	Scheduled *Scheduled
 	Met       *bool
 	// Job and Row are, for a row of a batch job, the job's id and the row's

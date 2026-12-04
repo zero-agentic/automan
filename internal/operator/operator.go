@@ -3,7 +3,6 @@ package operator
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -34,10 +33,25 @@ const (
 // stretch is one run of a task's agent: the task's first, or each Continue.
 // It holds what the agent's tools and hooks of the stretch share: the MCP
 // session, which lives as long as the stretch. The hooks run on the
-// goroutine of the agent's run, one at a time.
+// stretch's goroutine, one at a time.
 type stretch struct {
 	ru *run
-	cs *sdk.ClientSession
+	// first is the task's first stretch, and fresh one whose tools and
+	// system prompt are made anew (the first, or the first after Open).
+	first, fresh bool
+	by           string
+	def          Definition
+	// sch is the task's schedule as the stretch began; attended what the
+	// model is told of a scheduled task the person continued.
+	sch      *Scheduled
+	attended string
+
+	cs      *sdk.ClientSession
+	scancel context.CancelFunc
+	// memory says the task uses the person's notes; res is phone_connect's
+	// answer.
+	memory bool
+	res    phoneResult
 	// nudged says the model was asked once to go on or finish after it wrote
 	// to the person, who cannot answer; a message of theirs resets it.
 	nudged bool
@@ -45,81 +59,75 @@ type stretch struct {
 	idle string
 	// finished is how the model's finish call ended the task, once it did.
 	finished *finished
-	// shown and kept are the phone's screen the stretch's first message
-	// carries, as the model read it and as the transcript keeps it.
-	shown, kept string
 }
 
-// work runs the task, or its next stretch after Continue, to its end.
-func (ru *run) work(ctx context.Context) (runtime.End, string) {
-	ru.mu.Lock()
-	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
-	switches := ru.switches
-	by := ru.st.Stretches[len(ru.st.Stretches)-1].By
-	// A conversation read back from its transcript has no agent yet. Its
-	// tools and system prompt are those of the task as it started.
-	rs := ru.restored
-	fresh, first := ru.agent == nil, ru.agent == nil && rs == nil
-	specSch := sch
-	if rs != nil {
-		specSch = rs.sched
+// hooks are Automan's part of the conversation.
+func (ru *run) hooks() runtime.Hooks[taskState] {
+	return runtime.Hooks[taskState]{
+		Stretch:  ru.stretch,
+		Continue: ru.continued,
+		Meta:     ru.meta,
+		Filed:    ru.filed,
+		Ended:    ru.ended,
+		Redact:   ru.red,
 	}
-	attended := ru.attended
-	ru.attended = ""
-	ru.mu.Unlock()
-	// The definition the task runs, as it is now: a new task takes its
-	// model and limits, and a task made from its transcript keeps those it
-	// started with.
-	var def Definition
-	if fresh {
-		var err error
-		if def, err = ru.r.opt.Definitions.load(cfg.Agent); err != nil {
-			return runtime.Error, err.Error()
-		}
-		if def.Kind != KindOperator {
-			return runtime.Error, fmt.Sprintf("agent %s does no task on a phone", def.Name)
-		}
-		if first {
-			if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
-				return runtime.Error, err.Error()
-			}
-			if j := ru.req.job; j != nil {
-				cfg = applyLimits(cfg, j.limits)
-			}
-			ru.mu.Lock()
-			if ru.switches != switches {
-				// The person chose the model meanwhile: theirs wins.
-				cfg = cfg.withModel(modelOf(ru.st.Config).LLM())
-			}
-			ru.st.Config, ru.st.Priced = cfg, cfg.Priced()
-			ru.mu.Unlock()
-		}
-	}
-	key, err := ru.r.keyFor(ctx, cfg)
-	switch {
-	case ctx.Err() != nil:
-		return ru.stoppedEnd()
-	case errors.Is(err, ErrNoKey):
-		return runtime.NoKey, ""
-	case err != nil:
-		return runtime.Error, err.Error()
-	}
-	ru.mu.Lock()
-	if sameModel(ru.st.Config, cfg) {
-		// Else the person chose another model meanwhile, with its key.
-		ru.key = key
-	}
-	ru.mu.Unlock()
+}
 
-	// The MCP session lives as long as the stretch, also after a Stop
-	// cancelled ctx, so that it can still end the task. A session that
-	// continues the task takes the gateway's task back.
+// stretch begins a stretch: a new task takes the model and limits of the
+// definition it runs as it is now, and a task made from its file keeps those
+// it started with.
+func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.StretchHooks, error) {
+	st := ru.s.Status()
+	ru.mu.Lock()
+	s := &stretch{ru: ru, first: start.First, fresh: start.Fresh, by: start.By, sch: st.App.Scheduled, attended: ru.attended}
+	ru.attended = ""
+	// The words the person wrote, which a said note may quote.
+	for _, m := range start.Loaded {
+		if m.Kind == agent.KindSaid && m.From == "" && m.Text() != "" {
+			ru.said = append(ru.said, m.Text())
+		}
+	}
+	ru.mu.Unlock()
+	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, FinishTurn: s.finishTurn, On: s.on, End: s.end}
+	if !s.fresh {
+		return sh, nil
+	}
+	cfg := configOf(st.Config, st.App)
+	def, err := ru.r.opt.Definitions.load(cfg.Agent)
+	if err != nil {
+		return sh, err
+	}
+	if def.Kind != KindOperator {
+		return sh, fmt.Errorf("agent %s does no task on a phone", def.Name)
+	}
+	s.def = def
+	if s.first {
+		if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
+			return sh, err
+		}
+		if j := ru.req.job; j != nil {
+			cfg = applyLimits(cfg, j.limits)
+		}
+		c := cfg.runtimeConfig()
+		sh.Config = &c
+	}
+	return sh, nil
+}
+
+// connect connects the stretch to the phone over an MCP session of its own,
+// which lives as long as the stretch, also after a Stop cancelled ctx, so
+// that it can still end the task. A session that continues the task takes
+// the gateway's task back.
+func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, string) {
+	ru := s.ru
+	st := ru.s.Status()
+	cfg, device, taskID := configOf(st.Config, st.App), st.App.Device, st.Ref
 	sctx, scancel := context.WithCancel(context.Background())
-	defer scancel()
-	st, ct := sdk.NewInMemoryTransports()
+	s.scancel = scancel
+	srv, cli := sdk.NewInMemoryTransports()
 	// A scheduled run nobody started: an unlock window never unlocks the
-	// phone for it. One the person continued is theirs (attendLocked).
-	unattended := sch != nil && sch.Unattended
+	// phone for it. One the person continued is theirs (attend).
+	unattended := s.sch != nil && s.sch.Unattended
 	connect := func(ctx context.Context, t sdk.Transport) error {
 		if unattended {
 			return ru.r.opt.Server.ConnectUnattended(ctx, t, taskID)
@@ -140,71 +148,60 @@ func (ru *run) work(ctx context.Context) (runtime.End, string) {
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
 			from.Unattended = unattended
-			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, by == "")
+			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, s.by == "")
 		}
 	}
-	if err := connect(sctx, st); err != nil {
-		return runtime.Error, err.Error()
+	if err := connect(sctx, srv); err != nil {
+		return runtime.Reached{}, runtime.Error, err.Error()
 	}
 	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
-	cs, err := cl.Connect(sctx, ct, nil)
+	cs, err := cl.Connect(sctx, cli, nil)
 	if err != nil {
-		return runtime.Error, err.Error()
+		return runtime.Reached{}, runtime.Error, err.Error()
 	}
-	defer cs.Close()
-	defer func() {
-		// The agent cancelled it: the task ends as cancelled in Activity
-		// rather than as the session's going away.
-		ru.mu.Lock()
-		cancelled := ru.cancelled
-		ru.mu.Unlock()
-		if cancelled {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			st := ru.status()
-			st.End = Cancelled
-			cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: map[string]any{
-				"outcome": "cancelled", "summary": ru.r.opt.Describe(st)}})
-		}
-	}()
+	s.cs = cs
 
-	memory := !cfg.NoMemory && ru.r.opt.Memories != nil
-	if fresh {
+	s.memory = !cfg.NoMemory && ru.r.opt.Memories != nil
+	if s.fresh {
 		list, err := cs.ListTools(ctx, nil)
 		if err != nil {
-			return ru.ended(ctx, cs, err)
+			end, summary := ru.failed(ctx, cs, err)
+			return runtime.Reached{}, end, summary
 		}
 		offered := make([]ai.Tool, 0, len(list.Tools))
 		for _, t := range list.Tools {
-			s, _ := t.InputSchema.(map[string]any)
-			if s == nil {
+			sc, _ := t.InputSchema.(map[string]any)
+			if sc == nil {
 				b, _ := json.Marshal(t.InputSchema)
-				json.Unmarshal(b, &s)
+				json.Unmarshal(b, &sc)
 			}
-			offered = append(offered, ai.Tool{Name: t.Name, Description: t.Description, Parameters: s})
+			offered = append(offered, ai.Tool{Name: t.Name, Description: t.Description, Parameters: sc})
 		}
-		// Whether the task uses the notes is decided as it starts: a
-		// continued task goes on with the same tools and system prompt.
-		specs := def.tools(offered, specSch, ru.req.job, memory)
+		// The tools and system prompt are those of the task as it started:
+		// a task made from its file has its schedule as it began, and whether
+		// it uses the notes is decided as it starts.
+		specSch := s.sch
+		if rs := ru.restored; rs != nil {
+			specSch = rs.sched
+		}
+		specs := s.def.tools(offered, specSch, ru.req.job, s.memory)
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
 		}
 		// The skills the definition has, and those of a task made from its
-		// transcript that still exist. A new task has the set it started
-		// with (start).
+		// file that still exist. A new task has the set it started with
+		// (start).
 		set := ru.skills
-		if rs != nil {
+		if rs := ru.restored; rs != nil {
 			set = ru.r.opt.Skills.Snapshot().Only(rs.skills)
 		}
-		if def.Skills != nil {
-			set = set.Only(def.Skills)
+		if s.def.Skills != nil {
+			set = set.Only(s.def.Skills)
 		}
-		ru.mu.Lock()
-		ru.specs, ru.skills, ru.system = specs, set, systemPrompt(def, cfg, has(rememberName), skillsSection(set), specSch)
-		ru.mu.Unlock()
+		ru.specs, ru.skills, ru.system = specs, set, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
 	}
 
-	title := oneLine(task)
+	title := oneLine(st.Task)
 	if j := ru.req.job; j != nil {
 		title = j.name
 	}
@@ -237,164 +234,113 @@ func (ru *run) work(ctx context.Context) (runtime.End, string) {
 	}
 	switch {
 	case ctx.Err() != nil || res.status == "stopped":
-		return ru.stoppedEnd()
+		end, summary := ru.stoppedEnd()
+		return runtime.Reached{}, end, summary
 	case res.isError:
-		return runtime.Error, res.message()
+		return runtime.Reached{}, runtime.Error, res.message()
 	case res.status == "approval_denied":
 		// An agent's first connection the person did not allow.
-		return runtime.Error, res.message()
+		return runtime.Reached{}, runtime.Error, res.message()
 	}
+	s.res = res
+	kept := res.text
+	if res.kept != nil {
+		kept = res.kept.Kept
+	}
+	ru.red.shown, ru.red.kept = strings.TrimSpace(res.text), strings.TrimSpace(kept)
 	// The gateway's task: a new one for the first stretch, the same one for
 	// each continue (the gateway refuses a continue it cannot take back).
-	if now := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name); now != taskID {
-		taskID = now
-		ru.update(func(s *Status) { s.TaskID = taskID })
-	}
-	if first {
-		ru.mu.Lock()
-		ru.session = ai.NewSession()
-		ru.mu.Unlock()
-		ru.createRecord(taskID, ru.session, memory, sch)
-		ru.seedMasks()
-		// A row of a job installs its file and clears the app's data first,
-		// as steps of its own.
-		if ru.req.job != nil {
-			if ctx.Err() != nil {
-				return ru.stoppedEnd()
-			}
-			if why := ru.jobSetup(ctx, cs); why != "" {
-				if ctx.Err() != nil {
-					return ru.stoppedEnd()
-				}
-				return ru.end(cs, runtime.Error, why)
-			}
-		}
-	}
+	ref := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
+	return runtime.Reached{Ref: ref, System: ru.system, Tools: s.tools(ru.specs)}, runtime.Running, ""
+}
 
-	var msg agent.Message
-	if first {
-		// The notes are those the person keeps as the task starts, and go
-		// once: those about an app with its first screen (notesFor), the
-		// others in the first message. A continued task has them in its
-		// conversation already.
-		var kept string
-		if memory {
-			var firstNotes []Memory
-			firstNotes, ru.later = splitNotes(ru.r.opt.Memories.List())
-			kept = notes(firstNotes)
-		}
-		waiting := len(ru.later) > 0
-		text := firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
-		extra := scheduledMessage(sch) + ru.asked
-		if j := ru.req.job; j != nil {
-			extra += j.intro + "\n\n"
-		}
-		if extra != "" {
-			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
-		}
-		text += ru.req.Extra.prompt()
-		if ru.req.Agent.Name != "" {
-			text += "\n\n" + fromAgent(ru.req.Agent.Name)
-			if kept != "" || waiting || len(ru.skills.List()) > 0 {
-				text += "\n\n" + agentNotes
-			}
-		}
-		// The pictures the person shared go with the first message.
-		msg = agent.Message{Kind: kindTask, Message: ai.UserText(text, ru.req.Extra.images()...)}
-	} else {
+// open gives the stretch's first message. A row of a job installs its file
+// and clears the app's data first, as steps of its own.
+func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string) {
+	ru := s.ru
+	st := ru.s.Status()
+	device := st.App.Device
+	if !s.first {
 		// The guides and notes of the screen now, if the task has not had
 		// them; those the last stretch had no request left to send go
 		// after the message, from the agent's own memory of them.
-		text := continueMessage(device, res.text, time.Now().In(zone(sch)), ru.continuedBy())
-		if attended != "" {
-			text += "\n\n" + attended
+		text := continueMessage(device, s.res.text, time.Now().In(zone(s.sch)), ru.continuedBy())
+		if s.attended != "" {
+			text += "\n\n" + s.attended
 		}
-		text = joinText(text, ru.guideFor(res.text))
-		msg = agent.Message{Kind: kindResume, Message: ai.UserText(text)}
+		text = joinText(text, ru.guideFor(s.res.text))
+		return agent.Message{Kind: kindResume, Message: ai.UserText(text)}, runtime.Running, ""
 	}
-	keptScreen := res.text
-	if res.kept != nil {
-		keptScreen = res.kept.Kept
+	ru.seedMasks()
+	if ru.req.job != nil {
+		if ctx.Err() != nil {
+			end, summary := ru.stoppedEnd()
+			return agent.Message{}, end, summary
+		}
+		if why := ru.jobSetup(ctx, s.cs); why != "" {
+			if ctx.Err() != nil {
+				end, summary := ru.stoppedEnd()
+				return agent.Message{}, end, summary
+			}
+			end, summary := ru.end(s.cs, runtime.Error, why)
+			return agent.Message{}, end, summary
+		}
 	}
-	s := &stretch{ru: ru, cs: cs, shown: res.text, kept: keptScreen}
-	a, err := ru.agentFor(s)
-	if err != nil {
-		return ru.ended(ctx, cs, err)
+	// The notes are those the person keeps as the task starts, and go
+	// once: those about an app with its first screen (notesFor), the
+	// others in the first message. A continued task has them in its
+	// conversation already.
+	var kept string
+	if s.memory {
+		var firstNotes []Memory
+		firstNotes, ru.later = splitNotes(ru.r.opt.Memories.List())
+		kept = notes(firstNotes)
 	}
-	return ru.endOf(ctx, cs, s, a.Run(ctx, msg))
+	waiting := len(ru.later) > 0
+	text := firstMessage(st.Task, device, s.res.text, time.Now().In(zone(s.sch)), kept, ru.guideFor(s.res.text))
+	extra := scheduledMessage(s.sch) + ru.asked
+	if j := ru.req.job; j != nil {
+		extra += j.intro + "\n\n"
+	}
+	if extra != "" {
+		text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
+	}
+	text += ru.req.Extra.prompt()
+	if ru.req.Agent.Name != "" {
+		text += "\n\n" + fromAgent(ru.req.Agent.Name)
+		if kept != "" || waiting || len(ru.skills.List()) > 0 {
+			text += "\n\n" + agentNotes
+		}
+	}
+	// The pictures the person shared go with the first message.
+	return agent.Message{Kind: kindTask, Message: ai.UserText(text, ru.req.Extra.images()...)}, runtime.Running, ""
 }
 
-// agentFor makes the agent of a stretch, and the agent of the task from now
-// on. The first stretch's starts with an empty conversation; each later one
-// goes on from the Snapshot of the last, with the messages the person sent
-// that the model has not read. The agent counts its limits from the start
-// of its Run, and the stretch's time began when the task started or was
-// continued, so what has passed since, but for what the task waited for the
-// person, is taken off its time.
-func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
-	// A task made from its transcript goes on from the file's conversation.
+// close ends the stretch's MCP session. The agent that handed Automan the
+// task cancelled it: the task ends as cancelled in Activity rather than as
+// the session's going away.
+func (s *stretch) close() {
+	defer func() {
+		if s.scancel != nil {
+			s.scancel()
+		}
+	}()
+	if s.cs == nil {
+		return
+	}
+	defer s.cs.Close()
+	ru := s.ru
 	ru.mu.Lock()
-	rs := ru.restored
+	cancelled := ru.cancelled
 	ru.mu.Unlock()
-	var loaded *session.Loaded
-	if rs != nil {
-		var err error
-		if loaded, err = session.Load(rs.path, compose); err != nil {
-			return nil, err
-		}
+	if cancelled {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		st := ru.status()
+		st.End = Cancelled
+		s.cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: map[string]any{
+			"outcome": "cancelled", "summary": ru.r.opt.Describe(st)}})
 	}
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	cfg, key := ru.st.Config, ru.key
-	limits := cfg.Limits()
-	if limits.Time > 0 {
-		limits.Time = max(limits.Time-(time.Since(ru.st.Resumed)-ru.waited), time.Nanosecond)
-	}
-	c := agent.Config{
-		Model:      cfg.LLM(),
-		System:     ru.system,
-		Tools:      s.tools(ru.specs),
-		Limits:     limits,
-		Key:        func(context.Context) (string, error) { return key, nil },
-		Stream:     ru.r.stream,
-		Compose:    compose,
-		AfterTool:  s.after,
-		FinishTurn: s.finishTurn,
-	}
-	pending := ru.early
-	ru.early = nil
-	switch last := ru.agent; {
-	case loaded != nil:
-		snap := loaded.Snapshot
-		c.Snapshot = &snap
-		ru.restored = nil
-		// The words the person wrote, which a said note may quote.
-		for _, m := range snap.Messages {
-			if m.Kind == agent.KindSaid && m.From == "" && m.Text() != "" {
-				ru.said = append(ru.said, m.Text())
-			}
-		}
-	case last != nil:
-		snap := last.Snapshot()
-		c.Snapshot = &snap
-		pending = append(last.Pending(), pending...)
-	default:
-		c.Session = ru.session
-		c.Snapshot = &agent.Snapshot{}
-	}
-	// Ids go on from those the person's messages took before the agent,
-	// withdrawn ones too.
-	c.Snapshot.Seq = max(c.Snapshot.Seq, ru.seq)
-	a := agent.New(c)
-	for _, m := range pending {
-		a.Steer(m)
-	}
-	if ru.tr != nil {
-		a.Subscribe(newRecorder(ru.rec, ru.tr, s.shown, s.kept).on)
-	}
-	a.Subscribe(s.on)
-	ru.agent = a
-	return a, nil
 }
 
 // compose is the user message of a send: Automan's own text first (the
@@ -409,7 +355,7 @@ func compose(parts []agent.Message) ai.UserMessage {
 	for _, p := range parts {
 		images = append(images, p.Images()...)
 		if p.Kind == agent.KindSaid {
-			said = append(said, messageOf(p))
+			said = append(said, runtime.MessageOf(p))
 			continue
 		}
 		text = joinText(text, p.Text())
@@ -435,8 +381,8 @@ func (s *stretch) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.De
 	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(nudge)}}}
 }
 
-// on keeps the status in step with the agent: the steps, the model's usage,
-// and what the person said that the model reads now.
+// on keeps the status in step with the agent: the steps it logs, and what
+// the person said that the model reads now.
 func (s *stretch) on(e agent.Event) {
 	ru := s.ru
 	switch e := e.(type) {
@@ -445,13 +391,10 @@ func (s *stretch) on(e agent.Event) {
 			s.nudged = false
 			ru.hear(e.Message)
 		}
-	case agent.ToolStart:
-		ru.update(func(st *Status) { st.Steps++ })
 	case agent.ToolEnd:
 		res, _ := e.Result.Details.(phoneResult)
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
-		ru.count(e.Message.Usage, e.Model)
 		if e.Err == nil {
 			note := ru.scrub(noteOf(e.Message.Text()))
 			ru.mu.Lock()
@@ -465,30 +408,65 @@ func (s *stretch) on(e agent.Event) {
 // person's (or of the agent that handed Automan the task): it is a step of
 // the task, and the person's own words are what a said note may quote.
 func (ru *run) hear(m agent.Message) {
-	ru.mu.Lock()
 	if m.From == "" && m.Text() != "" {
 		// An agent's message is not their words, nor are the passages of
 		// Automan's reply they quoted (Message.Quotes).
+		ru.mu.Lock()
 		ru.said = append(ru.said, m.Text())
+		ru.mu.Unlock()
 	}
-	device := ru.st.Device
-	ru.mu.Unlock()
 	if m.From != "" {
-		_ = ru.r.opt.Server.AgentSaid(device, m.From, m.Text())
+		_ = ru.r.opt.Server.AgentSaid(ru.req.Device, m.From, m.Text())
 	} else {
-		_ = ru.r.opt.Server.PersonSaidQuoting(device, m.Text(), m.Quotes)
+		_ = ru.r.opt.Server.PersonSaidQuoting(ru.req.Device, m.Text(), m.Quotes)
 	}
-	ru.logMessages([]runtime.Message{messageOf(m)})
+	ru.logMessages([]runtime.Message{runtime.MessageOf(m)})
 }
 
-// count adds what a request to m used.
-func (ru *run) count(u ai.Usage, m ai.Model) {
-	now := time.Now()
-	ru.r.opt.Usage.Add(now, m, u)
-	ru.update(func(s *Status) {
-		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if cost, ok := ai.CalculateCost(m, now, u); ok {
-			s.Cost += cost
-		}
-	})
+// meta is Automan's part of the file's header.
+func (ru *run) meta() json.RawMessage {
+	st := ru.s.Status()
+	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
+		Screen: ru.req.Extra.Screen}
+	if j := ru.req.job; j != nil {
+		m.Job, m.Row = j.id, j.row
+	}
+	for _, sk := range ru.skills.List() {
+		m.Skills = append(m.Skills, sk.Name)
+	}
+	if sch := st.App.Scheduled; sch != nil {
+		m.Scheduled = scheduledMeta{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
+	}
+	return m.raw()
+}
+
+// continued is what a Continue changes as it shows its stretch: a cancel of
+// the agent's no longer holds, and a scheduled task becomes the person's.
+func (ru *run) continued(st *runtime.Status[taskState]) {
+	ru.mu.Lock()
+	ru.cancelled = false
+	ru.mu.Unlock()
+	ru.attend(st)
+}
+
+// filed keeps the index up to date with the conversation's file.
+func (ru *run) filed(b session.Brief) {
+	ru.mu.Lock()
+	ru.file = b.ID
+	ru.mu.Unlock()
+	ru.r.index.put(briefOf(b))
+}
+
+// ended shows the end of a stretch, and lets go of the phone and of what no
+// longer needs holding.
+func (ru *run) ended(show func()) {
+	r := ru.r
+	r.mu.Lock()
+	show()
+	if r.active[ru.req.Device] == ru.id {
+		delete(r.active, ru.req.Device)
+	}
+	ru.used = time.Now()
+	r.trimLocked()
+	r.mu.Unlock()
 }

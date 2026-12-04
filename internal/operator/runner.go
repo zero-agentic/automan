@@ -14,12 +14,15 @@
 // (mcp.BuiltinName) and needs no New agent approval: the person started
 // it from Automan's window.
 //
-// The loop that asks the model and calls its tools is package agent. What
-// makes it Automan's operator is here: the phone tools over the MCP
+// The loop that asks the model and calls its tools is package agent, and one
+// conversation (its stretches, the messages it is sent, its transcript and
+// its model) is harness/runtime. What makes it Automan's operator is here,
+// as the conversation's hooks (operator.go): the phone tools over the MCP
 // session (tools.go), the system prompt and the first message (prompt.go),
 // the guides and notes that follow a screen (knowledge.go), the nudge, how
-// a run ends (end.go), and the status the window shows, fed by the agent's
-// events (operator.go).
+// a run ends (end.go), what the transcript keeps (redact.go), and the status
+// the window shows; and which conversations the Runner holds and lists
+// (conversation.go, held.go, index.go).
 package operator
 
 import (
@@ -195,6 +198,12 @@ func New(o Options) *Runner {
 func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	o.HTTPClient, o.Learned = r.opt.HTTPClient, r.opt.Learned
 	return r.opt.Models.Stream(ctx, m, c, o)
+}
+
+// runtimeOptions are what the Runner's conversations share.
+func (r *Runner) runtimeOptions() runtime.Options {
+	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage,
+		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify}
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the

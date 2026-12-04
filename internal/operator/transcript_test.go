@@ -411,8 +411,8 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tr.Close()
-	rec := &record{path: tr.Path()}
-	c := newRecorder(rec, tr, "", "")
+	rec := newRedactor()
+	c := newRecorder(rec, tr)
 
 	turn := func(id string, calls ...ai.ToolCall) {
 		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: ai.AssistantMessage{Content: contentOf(calls)}}})
@@ -476,9 +476,9 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tr.Close()
-	rec := &record{path: tr.Path()}
+	rec := newRedactor()
 	rec.addSecret(secret.NewValue("Password", word))
-	c := newRecorder(rec, tr, "", "")
+	c := newRecorder(rec, tr)
 	kinds := []agent.Kind{kindResume, kindGuide, kindNote, kindNudge, agent.KindSummary, agent.KindSaid}
 	for _, k := range kinds {
 		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)}})
@@ -502,11 +502,11 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	}
 }
 
-// A record keeps its own copy of each secret, trimmed: it still scrubs after
+// A redactor keeps its own copy of each secret, trimmed: it still scrubs after
 // the owner wiped the value it was given, takes no secret twice, and leaves
 // short words, which would blot out other text.
-func TestRecordKeepsCopiesOfItsSecrets(t *testing.T) {
-	rec := &record{}
+func TestRedactorKeepsCopiesOfItsSecrets(t *testing.T) {
+	rec := newRedactor()
 	owned := secret.NewValue("Password", "  hunter22  ")
 	rec.addSecret(owned)
 	rec.addSecret(secret.NewValue("Password", "hunter22"))
@@ -519,7 +519,7 @@ func TestRecordKeepsCopiesOfItsSecrets(t *testing.T) {
 		t.Errorf("scrubbed to %q", got)
 	}
 	if got := fmt.Sprintf("%v %s %+v", rec.secrets, rec.secrets, rec); strings.Contains(got, "hunter22") {
-		t.Errorf("formatting a record shows a secret: %q", got)
+		t.Errorf("formatting a redactor shows a secret: %q", got)
 	}
 }
 

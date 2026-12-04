@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // Scheduled is how a scheduled task differs from one the person starts
@@ -123,25 +124,27 @@ func forbiddenFor(s *Scheduled, job *jobRef, name string) bool {
 		job != nil && (name == "phone_app" || job.secrets && secretJobLeftOut[name])
 }
 
-// attendLocked makes a scheduled task the person continued (Continue) one
+// attend makes a scheduled task the person continued (Continue) one
 // they watch: the run that ended was the schedule's, recorded and told as
 // such, and what follows is theirs. Its condition was answered by then,
 // and a task nobody watched gets the rules of one they watch, which the
 // model hears with the continue message. Its tools stay as they were, for
 // the conversation and its prompt cache, so it still has no phone_handoff.
 // A person's Steer during the run changes none of this: the run stays
-// unattended until it ends. The caller holds ru.mu.
-func (ru *run) attendLocked() {
-	s := ru.st.Scheduled
+// unattended until it ends. It runs under the conversation's lock.
+func (ru *run) attend(st *runtime.Status[taskState]) {
+	s := st.App.Scheduled
 	if s == nil {
 		return
 	}
 	c := *s
 	if c.Unattended {
+		ru.mu.Lock()
 		ru.attended = attendedNote
+		ru.mu.Unlock()
 	}
 	c.Unattended, c.Condition = false, ""
-	ru.st.Scheduled, ru.st.Met = &c, nil
+	st.App.Scheduled, st.Met = &c, nil
 }
 
 // attendedNote is what the continue message adds for a scheduled task

@@ -109,9 +109,8 @@ func TestNoMessageOnceTheTranscriptCloses(t *testing.T) {
 	h.r.mu.Lock()
 	ru := h.r.runs[st.ID]
 	h.r.mu.Unlock()
-	ru.mu.Lock()
-	ru.st.Ended = time.Time{} // the status as it is until the end shows
-	ru.mu.Unlock()
+	// The status as it is until the end shows.
+	ru.update(func(st *runtime.Status[taskState]) { st.Ended = time.Time{} })
 	if _, err := h.r.Steer(st.ID, "And the cart", nil); !errors.Is(err, ErrNotRunning) {
 		t.Errorf("steer: %v", err)
 	}

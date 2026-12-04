@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -80,11 +81,12 @@ func (ru *run) remember(c ai.ToolCall) string {
 	// The person's own words: the task, and the messages they sent
 	// during it or to continue it that the model has read. An agent's
 	// task and messages are the agent's words, not the person's.
+	byAgent := ru.req.Agent.Name != ""
+	task := ru.s.Status().Task
 	ru.mu.Lock()
-	byAgent := ru.st.By != ""
 	words := ru.said
 	if !byAgent {
-		words = append([]string{ru.st.Task}, words...)
+		words = append([]string{task}, words...)
 	}
 	theirs := strings.Join(words, "\n")
 	ru.mu.Unlock()
@@ -117,19 +119,21 @@ func (ru *run) remember(c ai.ToolCall) string {
 			return "settled\nThe person already keeps this note."
 		}
 	}
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	for _, s := range ru.st.Suggested {
-		if sameNote(s.Text, text) {
-			return "settled\nAlready suggested."
+	answer := "settled\nSuggested. The person decides after the task whether Automan keeps it; go on with the task."
+	ru.update(func(st *runtime.Status[taskState]) {
+		for _, s := range st.App.Suggested {
+			if sameNote(s.Text, text) {
+				answer = "settled\nAlready suggested."
+				return
+			}
 		}
-	}
-	if len(ru.st.Suggested) >= MaxSuggestions {
-		return refuse(fmt.Sprintf("A task suggests at most %d notes.", MaxSuggestions))
-	}
-	ru.st.Suggested = append(ru.st.Suggested, Suggestion{Kind: MemoryKind(kind), Text: text, App: app, AppID: appID})
-	go ru.r.notify()
-	return "settled\nSuggested. The person decides after the task whether Automan keeps it; go on with the task."
+		if len(st.App.Suggested) >= MaxSuggestions {
+			answer = refuse(fmt.Sprintf("A task suggests at most %d notes.", MaxSuggestions))
+			return
+		}
+		st.App.Suggested = append(st.App.Suggested, Suggestion{Kind: MemoryKind(kind), Text: text, App: app, AppID: appID})
+	})
+	return answer
 }
 
 var digits = regexp.MustCompile(`\d+`)

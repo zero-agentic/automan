@@ -20,7 +20,7 @@ const keepOpen = 8
 // caller holds r.mu.
 func (r *Runner) holdLocked(ru *run) {
 	ru.used = time.Now()
-	r.runs[ru.st.ID] = ru
+	r.runs[ru.id] = ru
 	r.trimLocked()
 }
 
@@ -49,14 +49,14 @@ func (r *Runner) trimLocked() {
 		}
 		slices.SortFunc(rs, func(a, b *run) int { return b.used.Compare(a.used) })
 		for _, ru := range rs[keep:] {
-			delete(r.runs, ru.st.ID)
+			delete(r.runs, ru.id)
 		}
 	}
 	drop(handed, keepEnded)
 	if r.opt.TranscriptDir == "" {
 		for _, ru := range person {
-			if latest, _ := r.latestLocked(ru.req.Device); latest != ru.st.ID {
-				delete(r.runs, ru.st.ID)
+			if latest, _ := r.latestLocked(ru.req.Device); latest != ru.id {
+				delete(r.runs, ru.id)
 			}
 		}
 	} else {

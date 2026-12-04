@@ -119,19 +119,7 @@ func (r *Runner) Wait(ctx context.Context, agent, id string, version int) (Statu
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	for {
-		ru.mu.Lock()
-		s, ch := ru.st, ru.changed
-		ru.mu.Unlock()
-		if s.Version != version || !s.Running() {
-			return ru.status(), nil
-		}
-		select {
-		case <-ch:
-		case <-ctx.Done():
-			return ru.status(), nil
-		}
-	}
+	return statusOf(ru.s.Wait(ctx, version)), nil
 }
 
 // Cancel ends the task with the ID that agent handed Automan, as Cancelled.
@@ -141,14 +129,11 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	ru.mu.Lock()
-	running, cancel := ru.st.Running(), ru.cancel
-	if running {
-		ru.cancelled, ru.stopped = true, true
-	}
-	ru.mu.Unlock()
-	if running {
-		cancel()
+	if ru.s.Status().Running() {
+		ru.mu.Lock()
+		ru.cancelled = true
+		ru.mu.Unlock()
+		ru.s.Stop()
 	}
 	return ru.status(), nil
 }
@@ -173,18 +158,14 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 		!r.opt.Server.AgentApproved(r.ctx, agent) {
 		return s, ErrAgentNotApproved
 	}
-	_, err := ru.steer(text, agent, nil)
-	if errors.Is(err, ErrNotRunning) {
+	_, err := ru.s.Steer(agent, text, nil)
+	if errors.Is(err, runtime.ErrNotRunning) {
 		if ru.status().End == runtime.Stopped {
-			err = ErrStoppedByPerson
-		} else {
-			err = r.continueRun(ru, text, agent, nil)
+			return ru.status(), ErrStoppedByPerson
 		}
-		if err == nil {
-			r.notify()
-		}
+		return ru.status(), r.continueRun(ru, text, agent, nil)
 	}
-	return ru.status(), err
+	return ru.status(), own(err)
 }
 
 // ErrStoppedByPerson: the person stopped the task, which its agent may
@@ -198,12 +179,12 @@ var ErrAgentNotApproved = errors.New("harness: the person does not approve this 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.
 func (ru *run) logMessages(msgs []runtime.Message) {
-	ru.update(func(s *Status) {
+	ru.update(func(st *runtime.Status[taskState]) {
 		for _, m := range msgs {
-			s.Log = append(s.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
+			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
 				Quoted: len(m.Quotes)})
 		}
-		trimLog(s)
+		trimLog(&st.App)
 	})
 }
 
@@ -221,11 +202,8 @@ func (ru *run) stoppedEnd() (runtime.End, string) {
 // waiting sets what the task waits for the person to do; "" when it no
 // longer waits.
 func (ru *run) waiting(what string) {
-	ru.mu.Lock()
-	same := ru.st.Waiting == what
-	ru.mu.Unlock()
-	if !same {
-		ru.update(func(s *Status) { s.Waiting = what })
+	if ru.s.Status().App.Waiting != what {
+		ru.update(func(st *runtime.Status[taskState]) { st.App.Waiting = what })
 	}
 }
 
@@ -244,14 +222,14 @@ func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	note := ru.note
 	ru.note = ""
 	ru.mu.Unlock()
-	ru.update(func(s *Status) {
-		s.Log = append(s.Log, Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note})
-		trimLog(s)
+	ru.update(func(st *runtime.Status[taskState]) {
+		st.App.Log = append(st.App.Log, Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note})
+		trimLog(&st.App)
 	})
 }
 
 // trimLog keeps the newest maxLog steps of s.Log.
-func trimLog(s *Status) {
+func trimLog(s *taskState) {
 	if s.LogFirst == 0 {
 		s.LogFirst = 1
 	}
@@ -273,9 +251,7 @@ func noteOf(text string) string {
 // continuedBy is the agent whose message continues the task, "" when it
 // is the person's.
 func (ru *run) continuedBy() string {
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	if p := ru.pendingLocked(); len(p) > 0 {
+	if p := ru.s.Status().Pending; len(p) > 0 {
 		return p[len(p)-1].From
 	}
 	return ""

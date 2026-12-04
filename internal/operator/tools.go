@@ -93,7 +93,7 @@ func (s *stretch) finish(ctx context.Context, c ai.ToolCall) (agent.Result, erro
 	}
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
 		met, _ := c.Arguments[conditionMet].(bool)
-		ru.update(func(s *Status) { s.Met = &met })
+		ru.update(func(st *runtime.Status[taskState]) { st.Met = &met })
 	}
 	if ctx.Err() == nil {
 		ru.clearAfter(s.cs)
@@ -157,9 +157,8 @@ func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, arg
 	defer func() {
 		if waited {
 			out.waited = time.Since(start)
-			ru.mu.Lock()
-			ru.waited += out.waited
-			ru.mu.Unlock()
+			d := out.waited
+			ru.update(func(st *runtime.Status[taskState]) { st.Waited += d })
 			ru.waiting("")
 		}
 	}()
