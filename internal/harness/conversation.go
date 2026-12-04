@@ -350,6 +350,7 @@ func (r *Runner) continueRunLocked(ru *run, text, from string, quotes []string) 
 		ru.mu.Unlock()
 		return ErrEmpty
 	}
+	ru.reopenLocked(from)
 	if text != "" || len(quotes) > 0 {
 		ru.addLocked(text, from, quotes)
 	}

@@ -146,8 +146,8 @@ func clone(v any) any {
 }
 
 // createRecord starts the transcript of a task that has connected to its
-// phone, as the gateway's task taskID. It keeps none, and says so in the
-// log, when the folder fails.
+// phone, as the gateway's task taskID, with the messages the person sent
+// before it. It keeps none, and says so in the log, when the folder fails.
 func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled) {
 	dir := ru.r.opt.TranscriptDir
 	if dir == "" {
@@ -179,20 +179,20 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		log.Printf("harness: no transcript for the task on %s: %v", h.Device, err)
 		return
 	}
+	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 	ru.mu.Lock()
 	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
+	for _, m := range ru.early {
+		ru.writeLocked(transcript.QueuedEntry(m))
+	}
 	ru.mu.Unlock()
-	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 }
 
-// reopenRecord opens the transcript of a conversation that goes on
+// reopenLocked opens the transcript of a conversation that goes on
 // (Continue) to append to it, and writes who continued it. A transcript that
-// cannot be opened is kept no more.
-func (ru *run) reopenRecord() {
-	ru.mu.Lock()
+// cannot be opened is kept no more. The caller holds ru.mu.
+func (ru *run) reopenLocked(by string) {
 	rec := ru.rec
-	by := ru.st.Stretches[len(ru.st.Stretches)-1].By
-	ru.mu.Unlock()
 	if rec == nil {
 		return
 	}
@@ -200,18 +200,15 @@ func (ru *run) reopenRecord() {
 	if err == nil {
 		if err = tr.Append(transcript.StretchEntry(by)); err != nil {
 			tr.Close()
-		} else {
-			ru.r.index.continued(rec.id)
 		}
 	}
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
 	if err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		ru.rec = nil
 		return
 	}
 	ru.tr = tr
+	ru.r.index.continued(rec.id)
 }
 
 // finishRecord writes the end of a stretch, when it ended the task, and

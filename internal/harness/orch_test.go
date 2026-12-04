@@ -193,7 +193,8 @@ func withTranscripts(dir string) func(*Options) {
 // to each, waits for the reports and finishes with its own summary. The job
 // counts the tasks as its own, with the orchestrator's usage.
 func TestGoalRunsTasksOnPhones(t *testing.T) {
-	g := newGoalRig(t, 2)
+	dir := t.TempDir()
+	g := newGoalRig(t, 2, withTranscripts(dir))
 	var ids []string
 	g.play(
 		calls(tool("c1", phonesName, nil)),
@@ -245,6 +246,21 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 	}
 	if sub := j.Orch.Log[1]; sub.Kind != OrchSubagent || sub.Mode != "parallel" || sub.Count != 2 || len(sub.IDs) != 2 {
 		t.Errorf("the line of the subagent call: %+v", sub)
+	}
+	// A row's transcript has an id of its own: the attempts of a task share
+	// the task's.
+	briefs, err := transcript.List(dir, time.Time{})
+	rows := 0
+	for _, b := range briefs {
+		if b.Job == id && b.Agent != orchestratorName {
+			rows++
+			if slices.Contains(ids, b.ID) {
+				t.Errorf("a row's transcript has its task's id %s", b.ID)
+			}
+		}
+	}
+	if err != nil || rows != 2 {
+		t.Errorf("%d transcripts of rows, %v", rows, err)
 	}
 }
 

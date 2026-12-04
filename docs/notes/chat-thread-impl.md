@@ -273,3 +273,9 @@ What the build did differently from this plan, and why.
 - Restore writes the `interrupted` end at the time of the transcript's last entry, so that `Latest` keeps the order the conversations had.
 - `Continue` of an id the Runner never had is `ErrNotFound`; of one on disk it does not hold, `ErrNotLoaded`.
 - Dismiss is the caller's own view flag from A4, in `ui/` (`askState.dismissed`) and in `internal/standalone` (`Core.dismissed`), with `Latest` behind it; A9 keeps the standalone one.
+
+### A5
+
+- A message is on disk (appended and synced) before the status shows it; a write that fails is logged and the message still goes to the model, as the recorder does with a transcript it cannot write.
+- `Continue` opens the transcript and writes `stretch` and the message's `queued` under the Runner's lock, before it launches the stretch; the transcript stays closed between stretches (A4).
+- The LRU test drops the run from `Runner.runs` rather than opening nine conversations: what it checks is that the request from `transcript.Load` matches the held run's.

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -132,7 +134,7 @@ func (ru *run) stop() {
 }
 
 // addLocked adds a message from the person to those the model has not
-// read. The caller holds ru.mu.
+// read, in the transcript first. The caller holds ru.mu.
 func (ru *run) addLocked(text, from string, quotes []string) Message {
 	m := agent.Message{From: from, Quotes: quotes, Message: llm.Message{Text: text}}
 	if ru.agent != nil {
@@ -142,8 +144,24 @@ func (ru *run) addLocked(text, from string, quotes []string) Message {
 		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", ru.seq), agent.KindSaid, time.Now()
 		ru.early = append(ru.early, m)
 	}
+	ru.writeLocked(transcript.QueuedEntry(m))
 	ru.changedLocked()
 	return messageOf(m)
+}
+
+// writeLocked appends e to the transcript of the stretch that runs, if any,
+// and syncs it. The caller holds ru.mu.
+func (ru *run) writeLocked(e transcript.Entry) {
+	if ru.tr == nil {
+		return
+	}
+	err := ru.tr.Append(e)
+	if err == nil {
+		err = ru.tr.Sync()
+	}
+	if err != nil {
+		log.Printf("harness: transcript %s: %v", filepath.Base(ru.rec.path), err)
+	}
 }
 
 // pendingLocked returns the messages the model has not read, oldest first:
@@ -162,32 +180,48 @@ func (ru *run) pendingLocked() []Message {
 }
 
 // changePendingLocked changes the text of the pending message id, or
-// withdraws it when text is empty. The caller holds ru.mu.
+// withdraws it when text is empty, and writes so to the transcript. The
+// caller holds ru.mu.
 func (ru *run) changePendingLocked(id, text string) error {
+	var m agent.Message
 	if i := slices.IndexFunc(ru.early, func(m agent.Message) bool { return m.ID == id }); i >= 0 {
+		m = ru.early[i]
 		if text == "" {
 			ru.early = slices.Delete(ru.early, i, i+1)
 		} else {
 			ru.early[i].Text = text
 		}
-		return nil
-	}
-	if ru.agent == nil {
-		return ErrNoMessage
-	}
-	var err error
-	if text == "" {
-		err = ru.agent.Withdraw(id)
 	} else {
-		err = ru.agent.Edit(id, text)
+		if ru.agent == nil {
+			return ErrNoMessage
+		}
+		for _, p := range ru.agent.Pending() {
+			if p.ID == id {
+				m = p
+			}
+		}
+		var err error
+		if text == "" {
+			err = ru.agent.Withdraw(id)
+		} else {
+			err = ru.agent.Edit(id, text)
+		}
+		switch {
+		case errors.Is(err, agent.ErrRead):
+			return ErrRead
+		case errors.Is(err, agent.ErrNoMessage):
+			return ErrNoMessage
+		case err != nil:
+			return err
+		}
 	}
-	switch {
-	case errors.Is(err, agent.ErrRead):
-		return ErrRead
-	case errors.Is(err, agent.ErrNoMessage):
-		return ErrNoMessage
+	if text == "" {
+		ru.writeLocked(transcript.UnqueuedEntry(id))
+	} else {
+		m.Text = text
+		ru.writeLocked(transcript.QueuedEntry(m))
 	}
-	return err
+	return nil
 }
 
 // messageOf is a message of the agent as the person's window shows it.

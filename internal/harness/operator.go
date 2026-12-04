@@ -252,8 +252,6 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				return ru.end(cs, Error, why)
 			}
 		}
-	} else {
-		ru.reopenRecord()
 	}
 
 	var msg agent.Message
