@@ -21,10 +21,10 @@ func reasonChoices(m ai.Model) []ai.ThinkingLevel {
 	return slices.DeleteFunc(slices.Clone(reasonLevels), func(l ai.ThinkingLevel) bool { return !slices.Contains(have, l) })
 }
 
-// reasonLevel is the level cfg's requests go at: its choice, clamped to
-// its model.
-func reasonLevel(cfg operator.Config) ai.ThinkingLevel {
-	return ai.ClampThinkingLevel(cfg.LLM(), cmp.Or(cfg.Thinking, operator.DefaultThinking))
+// reasonLevel is the level requests to m go at when the person chose
+// choice.
+func reasonLevel(m ai.Model, choice ai.ThinkingLevel) ai.ThinkingLevel {
+	return ai.ClampThinkingLevel(m, cmp.Or(choice, operator.DefaultThinking))
 }
 
 // levelName is a thinking level as the menu names it.
@@ -82,9 +82,9 @@ func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status)
 	if conv != nil {
 		cfg = conv.Config
 	}
-	m := cfg.LLM()
+	m := a.prov.list.Describe(cfg.LLM())
 	on := m.Reasoning
-	cur := reasonLevel(cfg)
+	cur := reasonLevel(m, cfg.Thinking)
 	label, tip := locales.ComposerReasoning(), locales.ComposerReasoning()
 	if on {
 		tip = locales.ComposerReasoningLevel(levelName(cur))

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -56,6 +57,7 @@ type provState struct {
 	gear     string    // the model whose prices show
 	prices   [4]string // and what is typed in them (rateList)
 	priceErr string
+	caps     capsForm // and, for a model typed in, what it can do
 
 	// confirm is the question shown: confirmKey, confirmOff, confirmRemove,
 	// or confirmModel and a model's ID.
@@ -316,9 +318,9 @@ func defaultRates(m ai.Model) (ai.ModelCostRates, bool) {
 	return ratesOf(providers.Normalize(m))
 }
 
-// modelInfo is a provider's model with what the catalog knows of it, and
-// the person's price.
-func modelInfo(p models.Provider, m models.Model) ai.Model { return providers.Normalize(p.LLM(m)) }
+// modelInfo is a provider's model with what the catalog knows of it, or
+// what the person said it can do, and the person's price.
+func modelInfo(p models.Provider, m models.Model) ai.Model { return models.List{p}.Describe(p.LLM(m)) }
 
 // modelRates is what a model costs: what the person said, or what Automan
 // knows.
@@ -1352,6 +1354,7 @@ func (a *app) toggleGear(pr models.Provider, m models.Model) {
 		return
 	}
 	st.gear, st.prices, st.priceErr = m.ID, [4]string{}, ""
+	st.caps = capsFormOf(pr, m)
 	if m.Price != nil {
 		for i, v := range rateList(m.Price.ModelCostRates) {
 			st.prices[i] = strconv.FormatFloat(v, 'f', -1, 64)
@@ -1366,7 +1369,8 @@ func rateList(r ai.ModelCostRates) [4]float64 {
 }
 
 // modelGear is a model's prices, in and out, then the cache's, Automan's
-// own as the fields' placeholders, saved as they lose the focus.
+// own as the fields' placeholders, saved as they lose the focus; above
+// them, what a model typed in can do.
 func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
@@ -1378,18 +1382,14 @@ func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 		if known {
 			ph = strconv.FormatFloat(defs[i], 'f', -1, 64)
 		}
-		mg.Column(c).Gap(4).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			mg.Text(c, labels[i]).FontSize(fsCaption).TextColor(p.ink2)
-			mg.Row(c).AlignItems(mg.Center).Children(func() {
-				e := mg.TextInput(c.Key("price-"+strconv.Itoa(i)+"-"+m.ID), &st.prices[i]).Label(labels[i]).Placeholder(ph).PlaceholderColor(p.hint).Grow(1).MinWidth(0).PaddingEnd(150)
-				if e.Submitted() || e.FocusLeft() {
-					a.setModelPrice(pr.ID, m.ID)
-				}
-				mg.Text(c, locales.ProvidersPriceUnit()).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Margin(0, 0, 0, -144).Width(136).TextAlign(mg.End)
-			})
-		})
+		if gearField(c, "price-"+strconv.Itoa(i)+"-"+m.ID, labels[i], &st.prices[i], ph, locales.ProvidersPriceUnit()) {
+			a.setModelPrice(pr.ID, m.ID)
+		}
 	}
 	mg.Column(c).Gap(10).Padding(sp3).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+		if m.Hand {
+			a.modelCapsGear(c, pr, m)
+		}
 		for _, pair := range [][2]int{{0, 1}, {2, 3}} {
 			mg.Row(c).Gap(14).Children(func() {
 				field(pair[0])
@@ -1397,13 +1397,14 @@ func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 			})
 		}
 		mg.Row(c).AlignItems(mg.Center).Children(func() {
-			if st.priceErr != "" {
-				redText(c, st.priceErr)
+			if err := cmp.Or(st.caps.err, st.priceErr); err != "" {
+				redText(c, err)
 			}
 			mg.Spacer(c)
-			if m.Price != nil && linkButton(c, locales.ProvidersPriceReset()).Clicked() {
+			if (m.Price != nil || m.Capabilities != nil) && linkButton(c, locales.ProvidersPriceReset()).Clicked() {
 				st.prices = [4]string{}
 				a.setModelPrice(pr.ID, m.ID)
+				a.resetModelCaps(pr.ID, m.ID)
 			}
 		})
 	})

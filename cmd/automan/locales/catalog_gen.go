@@ -42918,3 +42918,99 @@ func ComposerReasonMaxShort() string { return In(i18n.Locale()).ComposerReasonMa
 func (msgs Messages) ComposerReasonMaxShort() string {
 	return Catalog.Format(msgs.locale, "composerReasonMaxShort", nil)
 }
+
+// ProvidersCapReasoning says "Thinks before answering"
+// in the language the app shows.
+//
+// A checkbox in the settings of a model the person typed in, in Settings
+// › Providers: the model reasons before it answers.
+func ProvidersCapReasoning() string { return In(i18n.Locale()).ProvidersCapReasoning() }
+
+// ProvidersCapReasoning says "Thinks before answering"
+// in the language of msgs.
+//
+// A checkbox in the settings of a model the person typed in, in Settings
+// › Providers: the model reasons before it answers.
+func (msgs Messages) ProvidersCapReasoning() string {
+	return Catalog.Format(msgs.locale, "providersCapReasoning", nil)
+}
+
+// ProvidersCapLevels says "Thinking levels"
+// in the language the app shows.
+//
+// The label above the checkboxes of the thinking levels a model the person
+// typed in offers, in Settings › Providers.
+func ProvidersCapLevels() string { return In(i18n.Locale()).ProvidersCapLevels() }
+
+// ProvidersCapLevels says "Thinking levels"
+// in the language of msgs.
+//
+// The label above the checkboxes of the thinking levels a model the person
+// typed in offers, in Settings › Providers.
+func (msgs Messages) ProvidersCapLevels() string {
+	return Catalog.Format(msgs.locale, "providersCapLevels", nil)
+}
+
+// ProvidersCapWindow says "Context window"
+// in the language the app shows.
+//
+// The label of the field of how many tokens a model the person typed in
+// reads at most, in Settings › Providers.
+func ProvidersCapWindow() string { return In(i18n.Locale()).ProvidersCapWindow() }
+
+// ProvidersCapWindow says "Context window"
+// in the language of msgs.
+//
+// The label of the field of how many tokens a model the person typed in
+// reads at most, in Settings › Providers.
+func (msgs Messages) ProvidersCapWindow() string {
+	return Catalog.Format(msgs.locale, "providersCapWindow", nil)
+}
+
+// ProvidersCapMaxTokens says "Longest answer"
+// in the language the app shows.
+//
+// The label of the field of how many tokens a model the person typed in
+// writes at most in one answer, in Settings › Providers.
+func ProvidersCapMaxTokens() string { return In(i18n.Locale()).ProvidersCapMaxTokens() }
+
+// ProvidersCapMaxTokens says "Longest answer"
+// in the language of msgs.
+//
+// The label of the field of how many tokens a model the person typed in
+// writes at most in one answer, in Settings › Providers.
+func (msgs Messages) ProvidersCapMaxTokens() string {
+	return Catalog.Format(msgs.locale, "providersCapMaxTokens", nil)
+}
+
+// ProvidersCapTokens says "tokens"
+// in the language the app shows.
+//
+// The unit at the end of the token fields of a model's settings, in
+// Settings › Providers.
+func ProvidersCapTokens() string { return In(i18n.Locale()).ProvidersCapTokens() }
+
+// ProvidersCapTokens says "tokens"
+// in the language of msgs.
+//
+// The unit at the end of the token fields of a model's settings, in
+// Settings › Providers.
+func (msgs Messages) ProvidersCapTokens() string {
+	return Catalog.Format(msgs.locale, "providersCapTokens", nil)
+}
+
+// ProvidersCapUnknown says "Unknown"
+// in the language the app shows.
+//
+// The placeholder of a token field of a model's settings when Automan does
+// not know the number.
+func ProvidersCapUnknown() string { return In(i18n.Locale()).ProvidersCapUnknown() }
+
+// ProvidersCapUnknown says "Unknown"
+// in the language of msgs.
+//
+// The placeholder of a token field of a model's settings when Automan does
+// not know the number.
+func (msgs Messages) ProvidersCapUnknown() string {
+	return Catalog.Format(msgs.locale, "providersCapUnknown", nil)
+}

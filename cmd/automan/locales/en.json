@@ -15773,5 +15773,29 @@
   "composerReasonMaxShort": "Max",
   "@composerReasonMaxShort": {
     "description": "The badge on the box's reasoning button, a few letters at most: composerReasonMax."
+  },
+  "providersCapReasoning": "Thinks before answering",
+  "@providersCapReasoning": {
+    "description": "A checkbox in the settings of a model the person typed in, in Settings › Providers: the model reasons before it answers."
+  },
+  "providersCapLevels": "Thinking levels",
+  "@providersCapLevels": {
+    "description": "The label above the checkboxes of the thinking levels a model the person typed in offers, in Settings › Providers."
+  },
+  "providersCapWindow": "Context window",
+  "@providersCapWindow": {
+    "description": "The label of the field of how many tokens a model the person typed in reads at most, in Settings › Providers."
+  },
+  "providersCapMaxTokens": "Longest answer",
+  "@providersCapMaxTokens": {
+    "description": "The label of the field of how many tokens a model the person typed in writes at most in one answer, in Settings › Providers."
+  },
+  "providersCapTokens": "tokens",
+  "@providersCapTokens": {
+    "description": "The unit at the end of the token fields of a model's settings, in Settings › Providers."
+  },
+  "providersCapUnknown": "Unknown",
+  "@providersCapUnknown": {
+    "description": "The placeholder of a token field of a model's settings when Automan does not know the number."
   }
 }

@@ -2632,5 +2632,11 @@
   "composerReasonMediumShort": "中",
   "composerReasonHighShort": "高",
   "composerReasonXHighShort": "超高",
-  "composerReasonMaxShort": "最大"
+  "composerReasonMaxShort": "最大",
+  "providersCapReasoning": "回答の前に考える",
+  "providersCapLevels": "推論レベル",
+  "providersCapWindow": "コンテキストウィンドウ",
+  "providersCapMaxTokens": "最長の回答",
+  "providersCapTokens": "トークン",
+  "providersCapUnknown": "不明"
 }

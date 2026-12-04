@@ -2632,5 +2632,11 @@
   "composerReasonMediumShort": "中",
   "composerReasonHighShort": "高",
   "composerReasonXHighShort": "超高",
-  "composerReasonMaxShort": "最高"
+  "composerReasonMaxShort": "最高",
+  "providersCapReasoning": "回答前先思考",
+  "providersCapLevels": "推理程度",
+  "providersCapWindow": "上下文窗口",
+  "providersCapMaxTokens": "最长回答",
+  "providersCapTokens": "token",
+  "providersCapUnknown": "未知"
 }

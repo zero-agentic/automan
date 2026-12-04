@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -69,6 +70,18 @@ func TestModelScreenshots(t *testing.T) {
 		sonnet, _ := pr.Model("claude-sonnet-5-5")
 		ta.toggleGear(pr, sonnet)
 		ps.take(ta, "providers-prices", false, true)
+		ta.toggleGear(pr, sonnet)
+
+		// A model typed in, which reasons at some levels and reads pictures.
+		ta.openProvider("openrouter")
+		ta.addModel("openrouter", "acme/reasoner")
+		or := ta.prov.list[ta.prov.find("openrouter")]
+		typed, _ := or.Model("acme/reasoner")
+		ta.toggleGear(or, typed)
+		ta.prov.caps.reasoning, ta.prov.caps.images, ta.prov.caps.window = true, true, "128000"
+		ta.prov.caps.levels[ai.ThinkingOff] = false
+		ta.setModelCaps("openrouter", "acme/reasoner")
+		ps.take(ta, "providers-caps", false, true)
 		ta.page = pagePhones
 	}
 }

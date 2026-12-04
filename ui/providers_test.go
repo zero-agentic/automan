@@ -163,6 +163,54 @@ func TestModelPrice(t *testing.T) {
 	}
 }
 
+// What the person says a model typed in can do describes it everywhere,
+// from the levels they keep; Restore Defaults gives it Automan's knowledge.
+func TestModelCapabilities(t *testing.T) {
+	ta, _, tt := newProvidersApp(t)
+	saveTestKey(t, ta, "openrouter")
+	ta.selectProvider("openrouter")
+	ta.addModel("openrouter", "acme/plain")
+	useModel(ta, "openrouter", "acme/plain")
+	frameUntil(t, ta, tt, "acme/plain")
+	describe := func() ai.Model { return ta.prov.list.Describe(ta.pilotConfig().LLM()) }
+	if m := describe(); m.Reasoning || m.ContextWindow != 0 {
+		t.Fatalf("an unknown model is described as %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelSettings()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, label := range []string{locales.ProvidersCapReasoning(), locales.ProvidersModelPictures()} {
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	ta.prov.caps.levels[ai.ThinkingOff] = false
+	ta.prov.caps.window = "64000"
+	ta.setModelCaps("openrouter", "acme/plain")
+	m := describe()
+	if !m.Reasoning || !readsPictures(m) || m.ContextWindow != 64000 || m.MaxTokens != 0 {
+		t.Fatalf("described as %+v", m)
+	}
+	if got, want := reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}; !slices.Equal(got, want) {
+		t.Errorf("levels %v, want %v", got, want)
+	}
+	ta.prov.caps.out = "many"
+	ta.setModelCaps("openrouter", "acme/plain")
+	if ta.prov.caps.err == "" {
+		t.Error("a count that is not a number was kept")
+	}
+	ta.prov.caps.out = ""
+	tt.Frame()
+	if err := tt.Click(locales.ProvidersPriceReset()); err != nil {
+		t.Fatal(err)
+	}
+	if m := describe(); m.Reasoning || readsPictures(m) || m.ContextWindow != 0 {
+		t.Fatalf("Restore Defaults kept %+v", m)
+	}
+}
+
 // A price the person gives a model Automan knows keeps Automan's cache
 // rates for the fields left empty, so the cache is not free; one typed
 // replaces them.
