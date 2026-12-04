@@ -94,8 +94,6 @@ func TestFindCutPoint(t *testing.T) {
 
 func TestEstimateTokens(t *testing.T) {
 	pic := ai.ImageContent{Data: []byte{1}, MimeType: "image/png"}
-	dropped := ai.UserText(text(10), pic)
-	dropped.Dropped = true
 	clearedUser := ai.UserText(text(10), ai.ImageContent{})
 	clearedUser.Cleared = true
 	clearedResult := ai.ToolResult("a", "t", text(500), false, ai.ImageContent{})
@@ -109,7 +107,6 @@ func TestEstimateTokens(t *testing.T) {
 		{"a cleared result is its placeholder", clearedResult, int64(len(ai.ClearedText)+3) / 4},
 		{"the person's pictures", ai.UserText(text(10), pic, pic), 10 + 3000},
 		{"a cleared message of the person's", clearedUser, 10 + int64(len(ai.ClearedText)+3)/4},
-		{"pictures the service refused", dropped, 10},
 		{"thinking counts, calls by name and arguments", ai.AssistantMessage{Content: []ai.Content{
 			ai.ThinkingContent{Thinking: text(20)}, ai.TextContent{Text: text(5)},
 			ai.ToolCall{Name: "tap", Arguments: map[string]any{"x": 1}}, // tap{"x":1}

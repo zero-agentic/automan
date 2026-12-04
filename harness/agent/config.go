@@ -21,6 +21,10 @@ type Config struct {
 	Limits Limits
 	// Session is ai.Options.SessionID.
 	Session string
+	// Learned is what was learned of the models (ai.Options.Learned): which
+	// read no pictures, for ai.ClearOld and the requests. Nil learns
+	// nothing.
+	Learned *ai.Learned
 	// Snapshot, when not nil, is the conversation the agent starts with,
 	// so that the next Run adds to it as a Continue does.
 	Snapshot *Snapshot
@@ -29,11 +33,10 @@ type Config struct {
 	// request, until Agent.SetModel gives a key; its error ends the Run with
 	// Failed. Nil is no key (a server that wants none).
 	Key func(ctx context.Context) (string, error)
-	// Stream makes one request and is required. The agent
-	// gives the options APIKey, SessionID and NoImages; the caller adds the
-	// HTTP client and what is learned:
+	// Stream makes one request and is required. The agent gives the options
+	// APIKey, SessionID and Learned; the caller adds the HTTP client:
 	//
-	//	func(ctx, m, c, o) { o.HTTPClient, o.Learned = hc, learned; return models.Stream(ctx, m, c, o) }
+	//	func(ctx, m, c, o) { o.HTTPClient = hc; return models.Stream(ctx, m, c, o) }
 	//
 	// The agent reads the answer from its ai.DoneEvent or ai.ErrorEvent;
 	// a stream that ends without one failed. The agent never retries a

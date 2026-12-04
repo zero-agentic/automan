@@ -134,14 +134,14 @@ func imageParts(images []ai.ImageContent) []oaPart {
 
 // sendChat sends the conversation over Chat Completions.
 func sendChat(ctx context.Context, r request) (ai.Answer, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r request) (*oaResponse, bool, error) {
+	resp, err := postWithoutPictures(r, func(r request) (*oaResponse, bool, error) {
 		return postChat(ctx, r)
 	})
 	if err != nil {
-		return failed(noImages, err)
+		return ai.Answer{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return failed(noImages, errors.New("the API answered with no message"))
+		return ai.Answer{}, errors.New("the API answered with no message")
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
@@ -149,7 +149,7 @@ func sendChat(ctx context.Context, r request) (ai.Answer, error) {
 		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
 		out.StopReason = ai.StopReasonRefused
-		return ai.Answer{Message: out, NoImages: noImages}, nil
+		return ai.Answer{Message: out}, nil
 	}
 	out.StopReason = mapFinishReason(ch.FinishReason)
 	var content string
@@ -181,7 +181,7 @@ func sendChat(ctx context.Context, r request) (ai.Answer, error) {
 		}
 		out.Content = append(out.Content, call)
 	}
-	return ai.Answer{Message: out, NoImages: noImages}, nil
+	return ai.Answer{Message: out}, nil
 }
 
 // mapFinishReason is the StopReason of Chat Completions' finish_reason.
@@ -260,7 +260,7 @@ func chatMessages(r request) (out []any, pictures bool) {
 			}
 			out = append(out, oaMessage{Role: "tool", ToolCallID: m.ToolCallID, Content: content})
 		default:
-			w, ok := ai.WireUserOf(msgs, u, r.NoImages)
+			w, ok := ai.WireUserOf(msgs, u, r.noImages)
 			if !ok {
 				continue
 			}

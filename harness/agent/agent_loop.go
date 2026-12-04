@@ -227,9 +227,9 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	a.ids = append(a.ids, uid)
 	a.sends[uid] = ids
 	model := a.model
-	cleared, _ := a.marked(func() { ai.ClearOld(model, a.wire, a.noImages) })
+	cleared := a.marked(func() { ai.ClearOld(model, a.wire, a.cfg.Learned) })
 	c := ai.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
-	o := ai.Options{APIKey: a.key, SessionID: a.session, NoImages: a.noImages}
+	o := ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned}
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
 		c.Tools = append(c.Tools, t.Spec)
@@ -252,11 +252,6 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	if hasTurn {
 		turn = a.record(Message{Kind: KindAssistant, Message: e.msg})
 	}
-	var dropped []string
-	if e.noImages {
-		a.noImages = true
-		_, dropped = a.marked(func() { ai.DropImages(a.wire) })
-	}
 	a.mu.Unlock()
 	used := e.msg.Usage != (ai.Usage{})
 	if used || e.err == nil {
@@ -264,9 +259,6 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	}
 	if hasTurn {
 		a.emit(MessageAdded{Message: turn})
-	}
-	if e.noImages {
-		a.emit(State{NoImages: true, Dropped: dropped})
 	}
 	if e.err == nil || used {
 		a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: model})
@@ -276,10 +268,9 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 
 // outcome is what the last event of an answer says.
 type outcome struct {
-	msg      ai.AssistantMessage
-	err      error
-	noImages bool
-	replace  []ai.Message
+	msg     ai.AssistantMessage
+	err     error
+	replace []ai.Message
 }
 
 // joins reports whether the model's answer joins the conversation: an
@@ -293,17 +284,16 @@ func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options
 	for ev := range r.a.cfg.Stream(ctx, m, c, o) {
 		switch ev := ev.(type) {
 		case ai.DoneEvent:
-			return outcome{msg: ev.Message, noImages: ev.NoImages, replace: ev.Replace}
+			return outcome{msg: ev.Message, replace: ev.Replace}
 		case ai.ErrorEvent:
-			return outcome{msg: ev.Error, err: ev.Err, noImages: ev.NoImages, replace: ev.Replace}
+			return outcome{msg: ev.Error, err: ev.Err, replace: ev.Replace}
 		}
 	}
 	return outcome{err: errNoEnd}
 }
 
-// replace makes ms the wire, after a conversation moved to another API,
-// and clears NoImages. A message of ms has the id the same place of the old
-// wire had.
+// replace makes ms the wire, after a conversation moved to another API.
+// A message of ms has the id the same place of the old wire had.
 func (a *Agent) replace(ms []ai.Message) {
 	ids := make([]string, len(ms))
 	for i := range ms {
@@ -313,7 +303,7 @@ func (a *Agent) replace(ms []ai.Message) {
 			ids[i] = a.nextID()
 		}
 	}
-	a.wire, a.ids, a.noImages = slices.Clone(ms), ids, false
+	a.wire, a.ids = slices.Clone(ms), ids
 }
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.

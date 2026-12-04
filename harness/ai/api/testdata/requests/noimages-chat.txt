@@ -319,7 +319,7 @@ Content-Type: application/json
       ]
     },
     {"role": "tool", "content": "settled", "tool_call_id": "call_3"},
-    {"role": "user", "content": "Hurry."}
+    {"role": "user", "content": "Hurry.\n[The pictures could not be sent: this model takes no images.]"}
   ],
   "model": "kimi-k2",
   "tool_choice": "auto",
@@ -403,7 +403,7 @@ Content-Type: application/json
       ]
     },
     {"role": "tool", "content": "settled", "tool_call_id": "call_3"},
-    {"role": "user", "content": "Hurry."},
+    {"role": "user", "content": "Hurry.\n[The pictures could not be sent: this model takes no images.]"},
     {
       "role": "assistant",
       "content": null,

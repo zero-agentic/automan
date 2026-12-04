@@ -105,7 +105,7 @@ func EstimateTokens(m ai.Message) int64 {
 		switch n := len(m.Images()); {
 		case m.Cleared && n > 0:
 			chars += len(ai.ClearedText)
-		case !m.Dropped:
+		default:
 			chars += imageChars * n
 		}
 	case ai.AssistantMessage:

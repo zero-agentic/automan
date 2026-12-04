@@ -17,14 +17,13 @@ import (
 // that is what keeps the recorded requests of the harness (step 5) as they
 // are. The package cannot import the harness, so the code is copied.
 type refConv struct {
-	model    ai.Model
-	system   string
-	tools    []ai.Tool
-	msgs     []ai.Message
-	noImages bool
-	session  string
-	pending  []ai.ImageContent
-	sendFn   func(request) (*answered, error)
+	model   ai.Model
+	system  string
+	tools   []ai.Tool
+	msgs    []ai.Message
+	session string
+	pending []ai.ImageContent
+	sendFn  func(request) (*answered, error)
 }
 
 func (c *refConv) send(key string, results []ai.Message, text string) (*answered, error) {
@@ -34,21 +33,17 @@ func (c *refConv) send(key string, results []ai.Message, text string) (*answered
 		images, c.pending = c.pending, nil
 	}
 	c.msgs = append(c.msgs, ai.UserText(text, images...))
-	ai.ClearOld(c.model, c.msgs, c.noImages)
+	ai.ClearOld(c.model, c.msgs, nil)
 	t, err := c.sendFn(request{Model: c.model, Context: ai.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
-		Options: ai.Options{APIKey: key, SessionID: c.session, NoImages: c.noImages}})
+		Options: ai.Options{APIKey: key, SessionID: c.session}})
 	if t == nil {
 		return nil, err
 	}
 	if t.Replace != nil {
-		c.msgs, c.noImages = t.Replace, false
+		c.msgs = t.Replace
 	}
 	if err == nil && (len(t.Message.Content) > 0 || t.Message.StopReason != ai.StopReasonRefused) {
 		c.msgs = append(c.msgs, t.Message)
-	}
-	if t.NoImages {
-		c.noImages = true
-		ai.DropImages(c.msgs)
 	}
 	return t, err
 }
@@ -64,7 +59,6 @@ type round struct {
 	// pictures.
 	said     string
 	saidImgs []ai.ImageContent
-	noImages bool
 	// failNext makes the request after this turn's results fail once.
 	failNext bool
 }
@@ -147,7 +141,7 @@ func (sc *scen) steps() []step {
 			if rd.said != "" && sc.ag != nil {
 				sc.ag.Steer(Message{From: "me", Message: ai.UserText(rd.said, rd.saidImgs...)})
 			}
-			return &answered{Message: reply("turn", rd.calls...), NoImages: rd.noImages}, nil
+			return &answered{Message: reply("turn", rd.calls...)}, nil
 		})
 		if rd.failNext {
 			out = append(out, fail(errBoom))
@@ -219,13 +213,14 @@ func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
 		"openai":               openAI,
 	}
 	for name, model := range models {
-		for _, variant := range []string{"plain", "pictures refused", "a request fails"} {
+		for _, variant := range []string{"plain", "a model that reads no pictures", "a request fails"} {
 			t.Run(name+"/"+variant, func(t *testing.T) {
+				model := model
 				mk := func() *scen {
 					sc := scenario(10)
 					switch variant {
-					case "pictures refused":
-						sc.rounds[5].noImages = true
+					case "a model that reads no pictures":
+						model.Input = []string{ai.InputText}
 					case "a request fails":
 						sc.rounds[2].failNext = true
 						sc.rounds[7].failNext = true
@@ -243,8 +238,7 @@ func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
 				}
 				cleared := false
 				for _, m := range got[len(got)-1].Messages {
-					c, _ := marks(m)
-					cleared = cleared || c
+					cleared = cleared || wm(m).Cleared()
 				}
 				if name != "anthropic" && !cleared {
 					t.Error("the scenario never cleared anything")

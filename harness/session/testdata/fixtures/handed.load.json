@@ -61,8 +61,7 @@
             "text": "The person's task, in their words:\n\u003ctask\u003e\nLook at the screen\n\u003c/task\u003e\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected:\nsettled · Pixel 9\nConnected to Pixel 9 for “Look at the screen”.\ndevice: pixel\nscreen 1080x2400 · app: Pixel Launcher (com.google.android.apps.nexuslauncher) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[2] button \"Dinely\" @540,280\n[3] button \"Chatter\" @540,464\n[4] button \"Calculator\" @540,648\n[5] button \"Settings\" @540,832\n[6] button \"Messages\" @540,1016\n[7] other \"Hidden by Automan: a blocked app's card\" @540,1200\n\nThe person wrote the task in English: write finish's summary in English, whatever language the phone's screen is in.\n\nThe person's agent Claude Code on their computer handed you this task, and gets finish's summary: make it say what you found or did. It may send you more in a message marked from=\"agent\": follow it as you follow the task. Where the person's own message (from=\"person\") differs, follow the person."
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       },
       {
         "Content": [
@@ -99,8 +98,7 @@
       },
       {
         "Content": null,
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       },
       {
         "Content": [
@@ -160,8 +158,7 @@
               "text": "The person's task, in their words:\n\u003ctask\u003e\nLook at the screen\n\u003c/task\u003e\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected:\nsettled · Pixel 9\nConnected to Pixel 9 for “Look at the screen”.\ndevice: pixel\nscreen 1080x2400 · app: Pixel Launcher (com.google.android.apps.nexuslauncher) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[2] button \"Dinely\" @540,280\n[3] button \"Chatter\" @540,464\n[4] button \"Calculator\" @540,648\n[5] button \"Settings\" @540,832\n[6] button \"Messages\" @540,1016\n[7] other \"Hidden by Automan: a blocked app's card\" @540,1200\n\nThe person wrote the task in English: write finish's summary in English, whatever language the phone's screen is in.\n\nThe person's agent Claude Code on their computer handed you this task, and gets finish's summary: make it say what you found or did. It may send you more in a message marked from=\"agent\": follow it as you follow the task. Where the person's own message (from=\"person\") differs, follow the person."
             }
           ],
-          "Cleared": false,
-          "Dropped": false
+          "Cleared": false
         }
       },
       {
@@ -262,7 +259,6 @@
         }
       }
     ],
-    "NoImages": false,
     "Session": "automan-90a88abd4febb860823fc38c2d454a4a",
     "Seq": 6
   },

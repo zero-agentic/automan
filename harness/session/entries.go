@@ -17,7 +17,6 @@ const (
 	TypeMessage  = "message"
 	TypeSend     = "send"
 	TypeClear    = "clear"
-	TypeState    = "state"
 	TypeStretch  = "stretch"
 	TypeQueued   = "queued"
 	TypeUnqueued = "unqueued"
@@ -79,9 +78,9 @@ type Entry struct {
 	Images []Picture `json:"images,omitempty"`
 	// Screens is how many pictures a tool result had. Only the number is
 	// kept.
-	Screens int             `json:"screens,omitempty"`
-	Content ai.Contents     `json:"content,omitempty"`
-	API     ai.API          `json:"api,omitempty"`
+	Screens int         `json:"screens,omitempty"`
+	Content ai.Contents `json:"content,omitempty"`
+	API     ai.API      `json:"api,omitempty"`
 	// Model is, for an assistant message, the model that wrote it (its
 	// service and name); for TypeModel, the model the conversation goes on
 	// with from then on.
@@ -98,10 +97,7 @@ type Entry struct {
 	Parts []string `json:"parts,omitempty"`
 	// TypeClear: the ids newly marked Cleared. TypeUnqueued: the queued
 	// messages taken back.
-	// TypeState: Dropped are the ids newly marked Dropped.
-	IDs      []string `json:"ids,omitempty"`
-	NoImages bool     `json:"no_images,omitempty"`
-	Dropped  []string `json:"dropped,omitempty"`
+	IDs []string `json:"ids,omitempty"`
 	// TypeStretch: who continued the conversation, the agent's name or
 	// empty for the person.
 	By string `json:"by,omitempty"`
@@ -151,11 +147,6 @@ func SendEntry(id string, parts []string) Entry {
 // ClearEntry is the entry of agent.Cleared.
 func ClearEntry(ids []string) Entry { return Entry{Type: TypeClear, IDs: ids} }
 
-// StateEntry is the entry of agent.State.
-func StateEntry(noImages bool, dropped []string) Entry {
-	return Entry{Type: TypeState, NoImages: noImages, Dropped: dropped}
-}
-
 // StretchEntry says the conversation goes on, continued by an agent (by)
 // or the person (empty).
 func StretchEntry(by string) Entry { return Entry{Type: TypeStretch, By: by} }
@@ -198,7 +189,7 @@ func (e Entry) check() error {
 		if len(e.IDs) == 0 {
 			return errors.New("transcript: a clear needs ids")
 		}
-	case TypeState, TypeStretch:
+	case TypeStretch:
 	case TypeQueued:
 		if e.ID == "" {
 			return errors.New("transcript: a queued message needs an id")

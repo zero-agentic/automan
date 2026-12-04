@@ -263,11 +263,12 @@ func newEnv(t *testing.T, k kind) *env {
 // setBase points the configuration at base, reached through hc.
 func (e *env) setBase(base string, hc *http.Client) {
 	e.cfg, e.hc = e.kind.cfg(base), hc
-	e.resetAPIs()
+	e.forget()
 }
 
-// resetAPIs forgets which services use the Responses API.
-func (e *env) resetAPIs() {
+// forget forgets what was learned of the service, but that a Responses
+// kind uses Responses.
+func (e *env) forget() {
 	e.learned = ai.OpenLearned("")
 	if e.kind.responses {
 		e.learned.SetResponses(e.cfg)
@@ -466,7 +467,8 @@ func scenarioTrim(e *env) {
 }
 
 // A service that refuses pictures after taking some: the request goes
-// again without them, and later ones carry none, the person's too.
+// again without them, and every request after carries notes for them, the
+// person's too.
 func scenarioNoImages(e *env) {
 	m := e.newModel()
 	refuse := errReply(http.StatusBadRequest, "image input is not supported")
@@ -547,19 +549,19 @@ func scenarioChatFirst(e *env) {
 	e.ok(m, "3 the next conversation of the service starts on Responses", nil, "Second task.",
 		responsesReply(answer{calls: callsOf(1)}))
 
-	e.resetAPIs()
+	e.forget()
 	m = e.newModel()
 	e.fails(m, "4 Chat Completions refuses, Responses fails for a reason of its own", nil, "First words.",
 		refuse, errReply(http.StatusBadRequest, "Unsupported parameter: 'store'"))
 	e.ok(m, "5 continued: Responses gets both messages", nil, "More words.",
 		refuse, responsesReply(answer{calls: callsOf(1)}))
 
-	e.resetAPIs()
+	e.forget()
 	m = e.newModel()
 	e.fails(m, "6 a refusal for another reason", nil, "Hi.", errReply(http.StatusBadRequest, "bad request"))
 	e.ok(m, "7 continued on Chat Completions", nil, "Hi again.", chatReply(answer{calls: callsOf(1)}))
 
-	e.resetAPIs()
+	e.forget()
 	m = e.newModel()
 	e.fails(m, "8 no Responses API at the address", nil, "Hello.", refuse, errReply(http.StatusNotFound, "Invalid URL (POST /v1/responses)"))
 	e.golden("chatfirst")
@@ -656,8 +658,9 @@ func scenarioTrimShared(e *env) {
 }
 
 // Pictures refused after some were taken, then the conversation trimmed:
-// what was dropped stays text, what came after has no pictures. The
-// second conversation has the retry refused too.
+// from then on every picture is a note. The second conversation, on a
+// device that learned nothing, has the retry refused too, which teaches
+// nothing.
 func scenarioTrimDropped(e *env) {
 	refuse := errReply(http.StatusBadRequest, "image input is not supported")
 	m := e.newModel()
@@ -674,11 +677,12 @@ func scenarioTrimDropped(e *env) {
 		e.ok(m, fmt.Sprintf("%d a result", i+1), []ai.Message{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(a))
 	}
 
+	e.forget()
 	m = e.newModel()
 	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	e.fails(m, "11 a result with a screenshot, refused, and the retry refused too",
 		[]ai.Message{res("call_1", bigScreen(1), jpg), res("call_1b", "settled", png)}, "", refuse, refuse)
-	e.ok(m, "12 continued: no pictures", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
+	e.ok(m, "12 continued: nothing learned, so the pictures are refused again", nil, "<task>Continue.</task>", refuse, e.ans(answer{calls: callsOf(2)}))
 	for i := 2; i <= 7; i++ {
 		a := answer{calls: callsOf(i + 1)}
 		if i == 7 {
@@ -703,6 +707,7 @@ func scenarioFailTrim(e *env) {
 		e.ok(m, fmt.Sprintf("%d a result", i+2), []ai.Message{res(fmt.Sprintf("call_%d", i), bigScreen(i), jpg)}, "", e.ans(answer{calls: callsOf(i + 1)}))
 	}
 
+	e.forget()
 	m = e.newModel()
 	e.ok(m, "10 another conversation: the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	e.fails(m, "11 results with screenshots, the request fails",
@@ -782,7 +787,7 @@ func scenarioChatFirstAfter(e *env) {
 	e.ok(m, "4 a result", []ai.Message{res("call_2", "ready")}, "", responsesReply(answer{calls: callsOf(3)}))
 	e.ok(m, "5 a result with a screenshot", []ai.Message{res("call_3", "ready", png)}, "", responsesReply(answer{text: "Done."}))
 
-	e.resetAPIs()
+	e.forget()
 	m = e.newModel()
 	e.ok(m, "6 a conversation that starts on Chat Completions", nil, "Third task.", chatReply(answer{calls: callsOf(1)}))
 	e.learned.SetResponses(e.cfg)

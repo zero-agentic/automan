@@ -90,27 +90,22 @@ func (a *Agent) unsent() []Message {
 	return out
 }
 
-// marked runs f, which may set Cleared and Dropped on the wire's messages
-// and free the bytes of their pictures, and writes what it changed back to
-// the log. It returns the ids newly cleared and newly dropped.
-func (a *Agent) marked(f func()) (cleared, dropped []string) {
+// marked runs f, which may set Cleared on the wire's messages and free the
+// bytes of their pictures, and writes what it changed back to the log. It
+// returns the ids newly cleared.
+func (a *Agent) marked(f func()) (ids []string) {
 	before := slices.Clone(a.wire)
 	f()
 	for i, w := range a.wire {
 		if i >= len(before) {
 			break
 		}
-		c, d := marks(w)
-		bc, bd := marks(before[i])
-		if c && !bc {
-			cleared = append(cleared, a.ids[i])
-		}
-		if d && !bd {
-			dropped = append(dropped, a.ids[i])
+		if cleared(w) && !cleared(before[i]) {
+			ids = append(ids, a.ids[i])
 		}
 	}
 	a.writeBack()
-	return cleared, dropped
+	return ids
 }
 
 // writeBack copies the marks of the wire to the log messages that have its
@@ -128,7 +123,7 @@ func (a *Agent) writeBack() {
 			continue
 		}
 		if u, ok := m.Message.(ai.UserMessage); ok {
-			u.Cleared, u.Dropped = w.Cleared, w.Dropped
+			u.Cleared = w.Cleared
 			m.Message = u
 		}
 		if !w.Cleared {

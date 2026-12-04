@@ -48,12 +48,12 @@ func TestClearOldBoundary(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			at := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
-			ai.ClearOld(tc.model, at, false)
+			ai.ClearOld(tc.model, at, nil)
 			if got := clearedAt(at); len(got) != 0 {
 				t.Fatalf("at KeepChars: %v", got)
 			}
 			over := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_001)
-			ai.ClearOld(tc.model, over, false)
+			ai.ClearOld(tc.model, over, nil)
 			// The last KeepResults stay: the results at 1, 4, 7 and 10 go.
 			if got := clearedAt(over); !slices.Equal(got, []int{1, 4, 7}) {
 				t.Fatalf("over KeepChars: %v", got)
@@ -62,12 +62,12 @@ func TestClearOldBoundary(t *testing.T) {
 			// with the result that made it too big gone, nothing is taken
 			// back.
 			again := slices.Clone(over)
-			ai.ClearOld(tc.model, again, false)
+			ai.ClearOld(tc.model, again, nil)
 			if !slices.EqualFunc(again, over, func(a, b ai.Message) bool { return isCleared(a) == isCleared(b) }) {
 				t.Fatal("a second call changed the flags")
 			}
 			over[22] = toolMsg("h", "short")
-			ai.ClearOld(tc.model, over, false)
+			ai.ClearOld(tc.model, over, nil)
 			if got := clearedAt(over); !slices.Equal(got, []int{1, 4, 7}) {
 				t.Fatalf("a flag was taken back: %v", got)
 			}
@@ -79,7 +79,7 @@ func TestClearOldBoundary(t *testing.T) {
 		{API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "http://example.invalid"},
 	} {
 		msgs := toolRuns(ai.APIAnthropicMessages, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000)
-		ai.ClearOld(m, msgs, false)
+		ai.ClearOld(m, msgs, nil)
 		if got := clearedAt(msgs); len(got) != 0 {
 			t.Errorf("%+v: %v", m, got)
 		}
@@ -104,7 +104,7 @@ func TestClearOldStraddle(t *testing.T) {
 	// 7 results; the cut is the 3rd, 2b: the first two results go, with the
 	// message that carried the first one's picture, and 2b stays, with the
 	// message of its turn, which still has the picture of 2.
-	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, false)
+	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, nil)
 	if got := clearedAt(msgs); !slices.Equal(got, []int{1, 2, 4}) {
 		t.Fatalf("cleared %v", got)
 	}
@@ -125,7 +125,7 @@ func TestClearOldForgetsPictures(t *testing.T) {
 	for _, id := range []string{"1", "2", "3", "4", "5", "6", "7"} {
 		msgs = append(msgs, ai.AssistantMessage{API: ai.APIOpenAICompletions}, toolMsg(id, big, jpg), ai.UserMessage{})
 	}
-	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, false)
+	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, nil)
 	for i, msg := range msgs {
 		m, ok := msg.(ai.ToolResultMessage)
 		switch {
@@ -138,28 +138,23 @@ func TestClearOldForgetsPictures(t *testing.T) {
 	}
 }
 
-// A service that refuses pictures: what was sent with them stays as text
-// with a note, and nothing after it has a note.
-func TestDropImages(t *testing.T) {
+// Pictures for a model that reads none are a note that they could not be
+// sent, wherever they are in the conversation.
+func TestPicturesForAModelThatReadsNone(t *testing.T) {
 	msgs := []ai.Message{
 		ai.UserText("The task", png),
 		ai.AssistantMessage{API: ai.APIOpenAICompletions},
 		toolMsg("1", "settled", jpg), ai.UserMessage{},
 		ai.AssistantMessage{API: ai.APIOpenAICompletions},
-		toolMsg("2", "settled"), ai.UserText("Go on."),
+		toolMsg("2", "settled"), ai.UserText("Go on.", png),
 	}
-	ai.DropImages(msgs)
-	dropped := func(i int) bool { return msgs[i].(ai.UserMessage).Dropped }
-	if got := []bool{dropped(0), dropped(3), dropped(6)}; !slices.Equal(got, []bool{true, true, false}) {
-		t.Fatalf("dropped %v", got)
-	}
-	sent, pictures := chatMessages(request{Context: ai.Context{Messages: msgs}, Options: ai.Options{NoImages: true}})
+	m := ai.Model{API: ai.APIOpenAICompletions, ID: "text-only", Input: []string{ai.InputText}}
+	sent, pictures := chatMessages(request{Model: m, Context: ai.Context{Messages: msgs}, noImages: !ai.ReadsImages(m, nil)})
 	if pictures {
-		t.Error("pictures after a drop")
+		t.Error("pictures for a model that reads none")
 	}
 	b, _ := json.Marshal(sent)
-	for _, want := range []string{`"The task\n[The pictures could not be sent: this model takes no images.]"`,
-		`"[The screenshot could not be sent: this model takes no images.]"`, `"content":"Go on."`} {
+	for _, want := range []string{`"The task\n` + ai.NoImagesText + `"`, `"` + ai.NoImageText + `"`, `"Go on.\n` + ai.NoImagesText + `"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("no %s in %s", want, b)
 		}
@@ -168,4 +163,3 @@ func TestDropImages(t *testing.T) {
 		t.Errorf("a picture: %s", b)
 	}
 }
-

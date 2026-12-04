@@ -60,8 +60,7 @@
             "text": "The person's task, in their words:\n\u003ctask\u003e\nOpen Dinely\n\u003c/task\u003e\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected:\nsettled · Pixel 9\nConnected to Pixel 9 for “Open Dinely”.\ndevice: pixel\nscreen 1080x2400 · app: Pixel Launcher (com.google.android.apps.nexuslauncher) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[2] button \"Dinely\" @540,280\n[3] button \"Chatter\" @540,464\n[4] button \"Calculator\" @540,648\n[5] button \"Settings\" @540,832\n[6] button \"Messages\" @540,1016\n[7] other \"Hidden by Automan: a blocked app's card\" @540,1200\n\nThe person wrote the task in English: write finish's summary in English, whatever language the phone's screen is in."
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       },
       {
         "Content": [
@@ -104,8 +103,7 @@
             "text": "Use the red one"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       },
       {
         "Content": [
@@ -149,8 +147,7 @@
             "text": "The task had ended. The person has continued it with the message below: carry on from here, and end with finish again. The limits start anew.\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected again:\nsettled · Pixel 9\nConnected to Pixel 9 for “Open Dinely”.\ndevice: pixel\nscreen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[8] text \"Dinely\" @540,240\n[9] input \"Search dishes\" @540,364 editable\n[10] button \"Account\" @540,508\n[11] tab \"Home\" @280,2240 selected\n[12] tab \"Orders\" @800,2240\n\nAnd order a drink"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       },
       {
         "Content": [
@@ -213,8 +210,7 @@
               "text": "The person's task, in their words:\n\u003ctask\u003e\nOpen Dinely\n\u003c/task\u003e\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected:\nsettled · Pixel 9\nConnected to Pixel 9 for “Open Dinely”.\ndevice: pixel\nscreen 1080x2400 · app: Pixel Launcher (com.google.android.apps.nexuslauncher) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[2] button \"Dinely\" @540,280\n[3] button \"Chatter\" @540,464\n[4] button \"Calculator\" @540,648\n[5] button \"Settings\" @540,832\n[6] button \"Messages\" @540,1016\n[7] other \"Hidden by Automan: a blocked app's card\" @540,1200\n\nThe person wrote the task in English: write finish's summary in English, whatever language the phone's screen is in."
             }
           ],
-          "Cleared": false,
-          "Dropped": false
+          "Cleared": false
         }
       },
       {
@@ -278,8 +274,7 @@
               "text": "Use the red one"
             }
           ],
-          "Cleared": false,
-          "Dropped": false
+          "Cleared": false
         }
       },
       {
@@ -344,8 +339,7 @@
               "text": "The task had ended. The person has continued it with the message below: carry on from here, and end with finish again. The limits start anew.\n\nIt is Saturday 5 December 2026, 00:03 (+08) on their computer.\n\nThe phone (device \"pixel\") is connected again:\nsettled · Pixel 9\nConnected to Pixel 9 for “Open Dinely”.\ndevice: pixel\nscreen 1080x2400 · app: Dinely (com.dinely.app) · portrait · keyboard hidden\n[1] text \"9:41\" @100,52\n[8] text \"Dinely\" @540,240\n[9] input \"Search dishes\" @540,364 editable\n[10] button \"Account\" @540,508\n[11] tab \"Home\" @280,2240 selected\n[12] tab \"Orders\" @800,2240"
             }
           ],
-          "Cleared": false,
-          "Dropped": false
+          "Cleared": false
         }
       },
       {
@@ -362,8 +356,7 @@
               "text": "And order a drink"
             }
           ],
-          "Cleared": false,
-          "Dropped": false
+          "Cleared": false
         }
       },
       {
@@ -417,7 +410,6 @@
         }
       }
     ],
-    "NoImages": false,
     "Session": "automan-17c1031f9193ce702e7a72b5b19d41af",
     "Seq": 12
   },
@@ -434,8 +426,7 @@
             "text": "Waiting for you"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       }
     }
   ]

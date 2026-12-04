@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
@@ -74,21 +73,20 @@ func requestOnce(ctx context.Context, hc *http.Client, method, url string, heade
 }
 
 // postWithoutPictures sends a request with post; if the service refuses it
-// as it carried pictures (likely a model that takes no images: the
-// screens' text will do), it sends it again without them. noImages says
-// it did.
-func postWithoutPictures[T any](r request, post func(request) (*T, bool, error)) (resp *T, noImages bool, err error) {
+// as it carried pictures, for a model whose inputs are unknown (likely one
+// that takes no images: the screens' text will do), it sends it again
+// without them, and learns that the model reads none when that works.
+func postWithoutPictures[T any](r request, post func(request) (*T, bool, error)) (*T, error) {
 	resp, pictures, err := post(r)
 	var ae *ai.APIError
-	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
+	if pictures && len(r.Model.Input) == 0 && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
 		again := r
-		again.Messages = slices.Clone(r.Messages)
-		ai.DropImages(again.Messages)
-		again.NoImages = true
-		resp, _, err = post(again)
-		return resp, true, err
+		again.noImages = true
+		if resp, _, err = post(again); err == nil {
+			r.Learned.SetNoImages(r.Model)
+		}
 	}
-	return resp, false, err
+	return resp, err
 }
 
 // usageOf is a Usage with its total.

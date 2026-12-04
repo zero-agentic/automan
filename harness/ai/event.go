@@ -74,10 +74,6 @@ type ToolCallEndEvent struct {
 type DoneEvent struct {
 	Reason  StopReason
 	Message AssistantMessage
-	// NoImages says the service refused images in this request, which went
-	// again without them: send none from now on, and DropImages the
-	// conversation.
-	NoImages bool
 	// Replace is set when a conversation on Chat Completions moved to the
 	// Responses API: it is the conversation from now on, instead of the
 	// messages that were sent, and Message follows it.
@@ -87,13 +83,12 @@ type DoneEvent struct {
 // ErrorEvent says the request failed, or was cut off (Reason
 // StopReasonAborted). Error is the message as far as it came, with its
 // StopReason and ErrorMessage; Err is the error, an *APIError when the
-// service answered with one. NoImages and Replace are DoneEvent's.
+// service answered with one. Replace is DoneEvent's.
 type ErrorEvent struct {
-	Reason   StopReason
-	Error    AssistantMessage
-	Err      error
-	NoImages bool
-	Replace  []Message
+	Reason  StopReason
+	Error   AssistantMessage
+	Err     error
+	Replace []Message
 }
 
 func (StartEvent) isEvent()         {}

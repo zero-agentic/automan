@@ -22,10 +22,6 @@ type UserMessage struct {
 	// results before it) are sent as cleared: ClearOld sets it, and
 	// nothing takes it back.
 	Cleared bool
-	// Dropped says the message's pictures (its own, or those of the
-	// results before it) were not sent, because the service refused
-	// images: DropImages sets it.
-	Dropped bool
 }
 
 // AssistantMessage is a turn of the model's.

@@ -32,13 +32,12 @@ func (byAPI) Stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options)
 // loop does: it keeps the messages, clears the old ones before a request
 // and takes the turn back.
 type testConv struct {
-	model    ai.Model
-	key      string
-	system   string
-	tools    []ai.Tool
-	msgs     []ai.Message
-	noImages bool
-	session  string
+	model   ai.Model
+	key     string
+	system  string
+	tools   []ai.Tool
+	msgs    []ai.Message
+	session string
 	// pending are pictures the person shared, for their next message with
 	// words, before its text.
 	pending []ai.ImageContent
@@ -62,31 +61,26 @@ func (c *testConv) send(ctx context.Context, results []ai.Message, text string) 
 		images, c.pending = c.pending, nil
 	}
 	c.msgs = append(c.msgs, ai.UserText(text, images...))
-	ai.ClearOld(c.model, c.msgs, c.noImages)
+	ai.ClearOld(c.model, c.msgs, c.learned)
 	var (
-		msg      ai.AssistantMessage
-		err      error
-		noImages bool
-		replace  []ai.Message
+		msg     ai.AssistantMessage
+		err     error
+		replace []ai.Message
 	)
 	for ev := range (byAPI{}).Stream(ctx, c.model, ai.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
-		ai.Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned, NoImages: c.noImages}) {
+		ai.Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned}) {
 		switch ev := ev.(type) {
 		case ai.DoneEvent:
-			msg, noImages, replace = ev.Message, ev.NoImages, ev.Replace
+			msg, replace = ev.Message, ev.Replace
 		case ai.ErrorEvent:
-			msg, err, noImages, replace = ev.Error, ev.Err, ev.NoImages, ev.Replace
+			msg, err, replace = ev.Error, ev.Err, ev.Replace
 		}
 	}
 	if replace != nil {
-		c.msgs, c.noImages = replace, false
+		c.msgs = replace
 	}
 	if err == nil && (len(msg.Content) > 0 || msg.StopReason != ai.StopReasonRefused) {
 		c.msgs = append(c.msgs, msg)
-	}
-	if noImages {
-		c.noImages = true
-		ai.DropImages(c.msgs)
 	}
 	return msg, err
 }

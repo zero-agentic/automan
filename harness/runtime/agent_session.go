@@ -31,6 +31,8 @@ type Options struct {
 	Compose func(parts []agent.Message) ai.UserMessage
 	// Usage counts the tokens of each request; nil counts nothing.
 	Usage *UsageLog
+	// Learned is what was learned of the models (agent.Config.Learned).
+	Learned *ai.Learned
 	// Dir is the folder of the conversations' files (harness/session);
 	// empty keeps none.
 	Dir string
@@ -440,6 +442,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		System:     reached.System,
 		Tools:      reached.Tools,
 		Limits:     limits,
+		Learned:    s.o.Learned,
 		Key:        func(context.Context) (string, error) { return key, nil },
 		Stream:     s.o.Stream,
 		Compose:    s.o.Compose,

@@ -288,10 +288,14 @@ func anMessages(r request) []anMessage {
 			flush()
 			out = append(out, anMessage{Role: "assistant", Content: blocks})
 		case ai.ToolResultMessage:
-			user = append(user, toolResult(m, m.ToolCallID))
+			user = append(user, toolResult(m, r.noImages))
 			inUser = true
 		case ai.UserMessage:
-			user = append(user, imageBlocks(m.Images())...)
+			if images := m.Images(); r.noImages && len(images) > 0 {
+				user = append(user, anText{Type: "text", Text: ai.NoImagesText})
+			} else {
+				user = append(user, imageBlocks(images)...)
+			}
 			if text := m.Text(); text != "" {
 				user = append(user, anText{Type: "text", Text: text})
 			}
@@ -386,8 +390,10 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-func toolResult(m ai.ToolResultMessage, id string) *anToolResult {
-	tr := &anToolResult{Type: "tool_result", ToolUseID: id, IsError: m.IsError}
+// toolResult is a call's result; pictures for a model that reads none
+// (noImages) are a note that they could not be sent.
+func toolResult(m ai.ToolResultMessage, noImages bool) *anToolResult {
+	tr := &anToolResult{Type: "tool_result", ToolUseID: m.ToolCallID, IsError: m.IsError}
 	if m.Cleared {
 		tr.Content = []any{anText{Type: "text", Text: ai.ClearedText}}
 		return tr
@@ -395,6 +401,10 @@ func toolResult(m ai.ToolResultMessage, id string) *anToolResult {
 	text, images := m.Text(), m.Images()
 	if text != "" || len(images) == 0 {
 		tr.Content = append(tr.Content, anText{Type: "text", Text: text})
+	}
+	if noImages && len(images) > 0 {
+		tr.Content = append(tr.Content, anText{Type: "text", Text: ai.NoImageText})
+		return tr
 	}
 	tr.Content = append(tr.Content, imageBlocks(images)...)
 	return tr

@@ -20,20 +20,16 @@ func OpenAICompletions() ai.ProviderStreams { return streamOf(ai.APIOpenAIComple
 func OpenAIResponses() ai.ProviderStreams { return streamOf(ai.APIOpenAIResponses, sendResponses) }
 
 // request is a request to an API: the model, the conversation and the
-// options.
+// options, and whether pictures go as a note that they could not be sent
+// (ai.ReadsImages).
 type request struct {
 	Model ai.Model
 	ai.Context
 	ai.Options
+	noImages bool
 }
 
 func (r request) client() *http.Client { return r.Client() }
-
-// failed is the answer of a request that failed after a retry without
-// pictures.
-func failed(noImages bool, err error) (ai.Answer, error) {
-	return ai.Answer{NoImages: noImages}, err
-}
 
 // sendFunc makes a request of an API.
 type sendFunc func(context.Context, request) (ai.Answer, error)
@@ -48,7 +44,7 @@ func streamOf(api ai.API, send sendFunc) ai.ProviderStreams { return apiStreams{
 
 func (s apiStreams) Stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	return func(yield func(ai.AssistantMessageEvent) bool) {
-		a, err := s.send(ctx, request{Model: m, Context: c, Options: o})
+		a, err := s.send(ctx, request{Model: m, Context: c, Options: o, noImages: !ai.ReadsImages(m, o.Learned)})
 		if a.Message.API == "" {
 			a.Message.API, a.Message.Provider, a.Message.Model = s.api, m.Provider, m.ID
 		}

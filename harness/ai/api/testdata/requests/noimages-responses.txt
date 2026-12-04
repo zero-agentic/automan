@@ -321,7 +321,7 @@ Content-Type: application/json
       "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
-    {"role": "user", "content": "Hurry."}
+    {"role": "user", "content": "Hurry.\n[The pictures could not be sent: this model takes no images.]"}
   ],
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
@@ -405,7 +405,7 @@ Content-Type: application/json
       "status": "completed"
     },
     {"type": "function_call_output", "call_id": "call_3", "output": "settled"},
-    {"role": "user", "content": "Hurry."},
+    {"role": "user", "content": "Hurry.\n[The pictures could not be sent: this model takes no images.]"},
     {
       "type": "function_call",
       "call_id": "call_4",

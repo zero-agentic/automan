@@ -12,7 +12,7 @@
 // and a sender. The wire is what the model is given (ai.Message), in the
 // order the APIs need: the results of the model's calls, then one user
 // message that Config.Compose makes of everything sent with them. The
-// loop owns the wire, so that ai.ClearOld, ai.DropImages and
+// loop owns the wire, so that ai.ClearOld and
 // ai.DoneEvent.Replace, which change messages and never take a flag back,
 // keep working on one slice for the life of the agent.
 //
@@ -69,9 +69,8 @@ type Agent struct {
 	// sends maps the id of a user message of the wire to the ids of the log
 	// messages that Compose made it of, so that what clearing frees is freed
 	// in the log as well.
-	sends    map[string][]string
-	noImages bool
-	session  string
+	sends   map[string][]string
+	session string
 	// model and key are what the requests go to (Config.Model, the key
 	// of Config.Key), until SetModel changes them; keyed says SetModel
 	// gave the key.
@@ -115,7 +114,6 @@ func New(c Config) *Agent {
 			a.seen(id)
 		}
 		a.seq = max(a.seq, s.Seq)
-		a.noImages = s.NoImages
 		if s.Session != "" {
 			a.session = s.Session
 		}
@@ -145,11 +143,9 @@ func New(c Config) *Agent {
 //     newly cleared are announced (Cleared) before TurnStart.
 //  5. Stream is called with a context that ends when the time limit does,
 //     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer.
-//  6. The answer's Replace, if set, becomes the wire (and NoImages is
-//     cleared); then its message is added to the log and the wire when the
-//     request worked, unless the model declined without a word; then, if its NoImages,
-//     the agent sets NoImages, runs ai.DropImages on the wire and
-//     announces it (State). In this order. TurnEnd follows when the request
+//  6. The answer's Replace, if set, becomes the wire; then its message is
+//     added to the log and the wire when the request worked, unless the
+//     model declined without a word. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards
 //     Limits.Cost.
 //  7. If the parent context is alive and the time limit is now reached, the
@@ -292,14 +288,14 @@ func (a *Agent) Messages() []Message {
 }
 
 // Snapshot returns a copy of the agent's state as Config.Snapshot takes
-// it: the wire with its Cleared and Dropped marks, the id of each wire
-// message, the log, NoImages and the session. A New agent given this
+// it: the wire with its Cleared marks, the id of each wire message, the
+// log and the session. A New agent given this
 // Snapshot builds the same next request as this one.
 func (a *Agent) Snapshot() Snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
-		NoImages: a.noImages, Session: a.session, Seq: a.seq}
+		Session: a.session, Seq: a.seq}
 }
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,

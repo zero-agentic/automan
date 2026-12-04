@@ -219,8 +219,6 @@ func (c *recorder) on(e agent.Event) {
 		c.force()
 		c.append(session.SendEntry(e.ID, e.Parts))
 		c.sync()
-	case agent.State:
-		c.append(session.StateEntry(e.NoImages, e.Dropped))
 	case agent.TurnEnd:
 		c.ended = true
 		c.maybe()

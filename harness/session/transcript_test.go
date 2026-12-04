@@ -150,7 +150,7 @@ func TestWriteAndLoad(t *testing.T) {
 	if said.Kind != agent.KindSaid || said.From != "person" || !slices.Equal(said.Quotes, []string{"done"}) {
 		t.Errorf("said %+v", said)
 	}
-	if l.Snapshot.Session != "sess" || l.Snapshot.NoImages {
+	if l.Snapshot.Session != "sess" {
 		t.Errorf("snapshot %+v", l.Snapshot)
 	}
 	if h := l.Header; h.ID != tr.Header().ID || h.Words != "open Clock" || h.Model.ID != "glm-5" || h.Limits.Steps != 100 || h.Version != Version || !h.Created.Equal(testHeader().Created) {
@@ -216,9 +216,9 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	}
 }
 
-// Clear and state marks come back on the messages they name, and a cleared
+// Clear marks come back on the messages they name, and a cleared
 // message of the person's has no picture bytes.
-func TestClearAndStateMarks(t *testing.T) {
+func TestClearMarks(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", kindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
@@ -227,23 +227,19 @@ func TestClearAndStateMarks(t *testing.T) {
 	appendAll(t, tr, msgs(assistant("m5", "", ai.ToolCall{ID: "c2", Name: "t"}), result("m6", "c2", "r2"))...)
 	appendAll(t, tr, ClearEntry([]string{"m3", "m1"}))
 	appendAll(t, tr, SendEntry("m7", nil))
-	appendAll(t, tr, StateEntry(true, []string{"m7"}))
 
 	l, err := Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cleared, dropped []string
+	var cleared []string
 	for i, w := range l.Snapshot.Wire {
 		if m := (agent.Message{Message: w}); m.Cleared() {
 			cleared = append(cleared, l.Snapshot.IDs[i])
 		}
-		if m := (agent.Message{Message: w}); m.Dropped() {
-			dropped = append(dropped, l.Snapshot.IDs[i])
-		}
 	}
-	if !slices.Equal(cleared, []string{"m1", "m3"}) || !slices.Equal(dropped, []string{"m7"}) || !l.Snapshot.NoImages {
-		t.Errorf("cleared %v dropped %v noImages %v", cleared, dropped, l.Snapshot.NoImages)
+	if !slices.Equal(cleared, []string{"m1", "m3"}) {
+		t.Errorf("cleared %v", cleared)
 	}
 	if got := l.Snapshot.Wire[0].(ai.UserMessage).Images(); !reflect.DeepEqual(got, []ai.ImageContent{{MimeType: "image/png"}}) {
 		t.Errorf("the cleared message keeps %+v", got)

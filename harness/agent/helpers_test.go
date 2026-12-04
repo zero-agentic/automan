@@ -25,9 +25,8 @@ type request struct {
 // answered is the last event of a scripted answer: its message, and what
 // the request found out on the way.
 type answered struct {
-	Message  ai.AssistantMessage
-	NoImages bool
-	Replace  []ai.Message
+	Message ai.AssistantMessage
+	Replace []ai.Message
 }
 
 // step is the model's answer to one request, as a test scripts it: a nil
@@ -55,9 +54,9 @@ func (s *script) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 		case err != nil && a == nil:
 			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Err: err})
 		case err != nil:
-			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Error: a.Message, Err: err, NoImages: a.NoImages, Replace: a.Replace})
+			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Error: a.Message, Err: err, Replace: a.Replace})
 		case a != nil:
-			yield(ai.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, NoImages: a.NoImages, Replace: a.Replace})
+			yield(ai.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, Replace: a.Replace})
 		}
 	}
 }
@@ -220,8 +219,6 @@ func (e *events) names() []string {
 			out = append(out, "turnend")
 		case Cleared:
 			out = append(out, "cleared")
-		case State:
-			out = append(out, "state")
 		case RunEnd:
 			out = append(out, "runend:"+string(ev.End.Reason))
 		}
@@ -266,12 +263,8 @@ func render(msgs []ai.Message) []string {
 		if len(images) > 0 {
 			fmt.Fprintf(&b, " [%d images]", len(images))
 		}
-		cleared, dropped := marks(msg)
-		if cleared {
+		if wm(msg).Cleared() {
 			b.WriteString(" (cleared)")
-		}
-		if dropped {
-			b.WriteString(" (dropped)")
 		}
 		out = append(out, b.String())
 	}

@@ -193,16 +193,16 @@ func New(o Options) *Runner {
 	return r
 }
 
-// stream is Options.Models.Stream through the Runner's HTTP client, with what it
-// learned: the agents' Config.Stream.
+// stream is Options.Models.Stream through the Runner's HTTP client: the
+// agents' Config.Stream.
 func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
-	o.HTTPClient, o.Learned = r.opt.HTTPClient, r.opt.Learned
+	o.HTTPClient = r.opt.HTTPClient
 	return r.opt.Models.Stream(ctx, m, c, o)
 }
 
 // runtimeOptions are what the Runner's conversations share.
 func (r *Runner) runtimeOptions() runtime.Options {
-	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage,
+	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
 		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify}
 }
 

@@ -80,7 +80,7 @@ func sendChatFirst(ctx context.Context, r request) (ai.Answer, error) {
 	}
 	first := ai.UserText(strings.Join(texts, "\n\n"), images...)
 	rr := r
-	rr.Messages, rr.NoImages = []ai.Message{first}, false
+	rr.Messages = []ai.Message{first}
 	rt, rerr := sendResponses(ctx, rr)
 	switch {
 	case rerr == nil:

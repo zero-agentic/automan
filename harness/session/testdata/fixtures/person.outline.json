@@ -103,8 +103,7 @@
             "text": "Use the red one"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       }
     },
     {
@@ -121,8 +120,7 @@
             "text": "And order a drink"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       }
     }
   ],
@@ -139,8 +137,7 @@
             "text": "Waiting for you"
           }
         ],
-        "Cleared": false,
-        "Dropped": false
+        "Cleared": false
       }
     }
   ],

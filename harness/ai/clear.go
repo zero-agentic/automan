@@ -82,7 +82,15 @@ type WireUser struct {
 	Shared []ImageContent // the person's
 }
 
-// WireUserOf returns what u says, and whether it says anything.
+// The words that stand for pictures a model does not read.
+const (
+	NoImageText  = "[The screenshot could not be sent: this model takes no images.]"
+	NoImagesText = "[The pictures could not be sent: this model takes no images.]"
+)
+
+// WireUserOf returns what u says, and whether it says anything. Pictures
+// for a model that reads none (noImages) are a note that they could not be
+// sent.
 func WireUserOf(msgs []Message, u WireUnit, noImages bool) (w WireUser, ok bool) {
 	var m UserMessage
 	if !u.None {
@@ -102,14 +110,14 @@ func WireUserOf(msgs []Message, u WireUnit, noImages bool) (w WireUser, ok bool)
 			w.Text = text + "\n" + ClearedText
 		}
 		return w, true
-	case m.Dropped && pictures:
+	case noImages && pictures:
 		w.Run, w.Shared = nil, nil
-		w.Text = "[The screenshot could not be sent: this model takes no images.]"
+		w.Text = NoImageText
 		if text != "" {
-			w.Text = text + "\n[The pictures could not be sent: this model takes no images.]"
+			w.Text = text + "\n" + NoImagesText
 		}
 		return w, true
-	case noImages || !pictures:
+	case !pictures:
 		return WireUser{Text: text}, text != ""
 	}
 	w.Parts, w.Text = true, text
@@ -123,12 +131,14 @@ func WireUserOf(msgs []Message, u WireUnit, noImages bool) (w WireUser, ok bool)
 // keeps working until the next time. It sets Cleared on the messages, and
 // only that stays: the caller runs it before every request, it decides
 // anew whether the conversation is too big, and a flag is never taken back.
-func ClearOld(m Model, msgs []Message, noImages bool) {
+// l is what was learned of m's pictures (ReadsImages).
+func ClearOld(m Model, msgs []Message, l *Learned) {
+	noImages := !ReadsImages(m, l)
 	switch {
 	case m.API != APIAnthropicMessages:
 		clearOldWire(msgs, noImages, OwnAPI(m, msgs) == APIOpenAIResponses)
 	case anthropicTrims(m):
-		clearOldMessages(msgs)
+		clearOldMessages(msgs, noImages)
 	}
 }
 
@@ -219,22 +229,6 @@ func forgetPictures(content []Content) []Content {
 	return out
 }
 
-// DropImages marks the messages that have pictures as dropped, after a
-// service refused them (DoneEvent.NoImages): they are sent as text from now
-// on, with a note that the pictures could not be sent.
-func DropImages(msgs []Message) {
-	for _, u := range WireUnits(msgs) {
-		if u.Role != RoleUser || u.None {
-			continue
-		}
-		if w, ok := WireUserOf(msgs, u, false); ok && w.Parts {
-			m := msgs[u.I].(UserMessage)
-			m.Dropped = true
-			msgs[u.I] = m
-		}
-	}
-}
-
 // anthropicTrims reports whether Automan clears the old screens of a
 // conversation with m itself.
 func anthropicTrims(m Model) bool {
@@ -243,7 +237,7 @@ func anthropicTrims(m Model) bool {
 
 // clearOldMessages clears the old tool results of a conversation with a
 // service that does not do it itself, once they grow past KeepChars.
-func clearOldMessages(msgs []Message) {
+func clearOldMessages(msgs []Message, noImages bool) {
 	var tools []int
 	size := 0
 	for i, msg := range msgs {
@@ -252,9 +246,12 @@ func clearOldMessages(msgs []Message) {
 			continue
 		}
 		tools = append(tools, i)
-		if m.Cleared {
+		switch {
+		case m.Cleared:
 			size += len(ClearedText)
-		} else {
+		case noImages:
+			size += len(m.Text())
+		default:
 			size += len(m.Text()) + imageChars*len(m.Images())
 		}
 	}

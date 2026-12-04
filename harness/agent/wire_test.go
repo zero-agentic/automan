@@ -91,84 +91,18 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	}
 }
 
-func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
-	shot := tool("shot", func(context.Context, ai.ToolCall) (Result, error) {
-		return Result{Text: "shot", Images: []ai.ImageContent{png("pixels")}}, nil
+// Replace becomes the wire, then the model's message follows it.
+func TestReplaceThenTheMessage(t *testing.T) {
+	s := newScript(func(context.Context, request) (*answered, error) {
+		return &answered{Replace: []ai.Message{ai.UserText("merged", png("p"))}, Message: reply("hi")}, nil
 	})
-	refused := call(cl("r3", "shot"))
-	s := newScript(call(cl("r1", "shot")), call(cl("r2", "shot")), func(ctx context.Context, r request) (*answered, error) {
-		turn, _ := refused(ctx, r)
-		turn.NoImages = true
-		return turn, nil
-	}, say("done"))
-	a := newAgent(s, Config{Tools: []Tool{shot}, AfterTool: func(_ context.Context, c ai.ToolCall, _ *Result) []Message {
-		return []Message{{Kind: kindGuide, Message: ai.UserText("guide of " + c.ID)}}
-	}})
-	ev := watch(a)
-	a.Run(context.Background(), task("go"))
-	var state State
-	for _, e := range ev.events() {
-		if st, ok := e.(State); ok {
-			state = st
-		}
-	}
+	a := newAgent(s, Config{Model: openAI})
+	a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("one", png("p"))})
 	snap := a.Snapshot()
-	if !state.NoImages || len(state.Dropped) != 2 || state.Dropped[0] != snap.IDs[3] || state.Dropped[1] != snap.IDs[6] {
-		t.Errorf("State = %+v, ids %q", state, snap.IDs)
+	equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images]", "assistant: hi"})
+	if !slices.Equal(snap.IDs, []string{"m1", "m2"}) {
+		t.Errorf("ids %q", snap.IDs)
 	}
-	for _, i := range []int{3, 6} {
-		if !wm(snap.Wire[i]).Dropped() {
-			t.Errorf("wire[%d] is not dropped", i)
-		}
-	}
-	for _, m := range snap.Messages {
-		if want := m.ID == snap.IDs[3] || m.ID == snap.IDs[6]; m.Dropped() != want {
-			t.Errorf("log %s: Dropped %v", m.ID, m.Dropped())
-		}
-	}
-	if !snap.NoImages || s.requests()[3].NoImages != true || s.requests()[2].NoImages {
-		t.Errorf("NoImages: snapshot %v, requests %v %v", snap.NoImages, s.requests()[2].NoImages, s.requests()[3].NoImages)
-	}
-	n := ev.names()
-	i := slices.Index(n, "state")
-	equal(t, "order", n[i-2:i+2], []string{"turnstart", "added:assistant", "state", "turnend"})
-}
-
-// Replace becomes the wire, then the model's message follows it, then the
-// pictures are dropped: in this order.
-func TestReplaceThenTheMessageThenDropImages(t *testing.T) {
-	replaced := func(noImages bool) step {
-		return func(context.Context, request) (*answered, error) {
-			return &answered{
-				Replace:  []ai.Message{ai.UserText("merged", png("p"))},
-				Message:  reply("hi"),
-				NoImages: noImages,
-			}, nil
-		}
-	}
-	t.Run("pictures refused", func(t *testing.T) {
-		s := newScript(replaced(true))
-		a := newAgent(s, Config{Model: openAI})
-		a.Run(context.Background(), Message{Kind: kindTask, Message: ai.UserText("one", png("p"))})
-		snap := a.Snapshot()
-		equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images] (dropped)", "assistant: hi"})
-		if !snap.NoImages || snap.IDs[0] != "m1" || snap.IDs[1] != "m2" {
-			t.Errorf("NoImages %v, ids %q", snap.NoImages, snap.IDs)
-		}
-	})
-	t.Run("replace takes NoImages back", func(t *testing.T) {
-		s := newScript(replaced(false))
-		a := newAgent(s, Config{Model: openAI, Snapshot: &Snapshot{NoImages: true}})
-		a.Run(context.Background(), task("one"))
-		if !s.requests()[0].NoImages {
-			t.Error("the request did not carry NoImages")
-		}
-		snap := a.Snapshot()
-		equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images]", "assistant: hi"})
-		if snap.NoImages {
-			t.Error("NoImages is still set")
-		}
-	})
 }
 
 func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
@@ -282,7 +216,7 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 }
 
 func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
-	anthropicTrimming := ai.Model{API: ai.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5"}
+	noPictures := ai.Model{API: ai.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5", Input: []string{ai.InputText}}
 	for _, tc := range []struct {
 		name  string
 		model ai.Model
@@ -290,11 +224,10 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 	}{
 		{"idle", openAI, 0},
 		{"a limit leaves guides unsent", openAI, 7},
-		{"pictures refused and cleared", anthropicTrimming, 8},
+		{"a model that reads no pictures, cleared", noPictures, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sc := scenario(9)
-			sc.rounds[5].noImages = true
 			start := func(snap *Snapshot) (*Agent, *script) {
 				// What the Run after a restart goes on with.
 				s := newScript(call(cl("r8c0", "t")), say("end"))
@@ -340,7 +273,7 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 				}
 			}
 			sa, sbs := a.Snapshot(), b.Snapshot()
-			if !reflect.DeepEqual(sa.Wire, sbs.Wire) || !slices.Equal(sa.IDs, sbs.IDs) || sa.NoImages != sbs.NoImages || len(sa.Messages) != len(sbs.Messages) {
+			if !reflect.DeepEqual(sa.Wire, sbs.Wire) || !slices.Equal(sa.IDs, sbs.IDs) || len(sa.Messages) != len(sbs.Messages) {
 				t.Errorf("snapshots differ:\n a %q %q\n b %q %q", render(sa.Wire), sa.IDs, render(sbs.Wire), sbs.IDs)
 			}
 		})

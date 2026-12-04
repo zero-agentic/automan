@@ -135,8 +135,8 @@ type roundTrip func(*http.Request) (*http.Response, error)
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestOpenAIImages(t *testing.T) {
-	// A model that takes no images: the request goes again without them,
-	// and later ones carry none.
+	// A model of unknown inputs that takes no images: the request goes
+	// again without them, which is learned, and later ones carry none.
 	var posts []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
@@ -149,15 +149,30 @@ func TestOpenAIImages(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(ai.Model{API: ai.APIOpenAICompletions, ID: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	learned := ai.OpenLearned("")
+	m := ai.Model{API: ai.APIOpenAICompletions, ID: "text-only", BaseURL: srv.URL}
+	o := newTestConv(m, "k", srv.Client(), "sys", nil, learned)
 	o.msgs = append(o.msgs, ai.AssistantMessage{Content: []ai.Content{ai.ToolCall{ID: "c1"}}, API: ai.APIOpenAICompletions})
 	tr, err := o.send(context.Background(), []ai.Message{toolMsg("c1", "settled", ai.ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/jpeg"})}, "")
-	if err != nil || tr.Text() != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
+	if err != nil || tr.Text() != "ok" || !learned.NoImages(m) || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
 		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
 	}
 	o.msgs = append(o.msgs, ai.AssistantMessage{Content: []ai.Content{ai.ToolCall{ID: "c2"}}, API: ai.APIOpenAICompletions})
 	if _, err := o.send(context.Background(), []ai.Message{toolMsg("c2", "settled", ai.ImageContent{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
 		t.Fatalf("err %v, posts %d", err, len(posts))
+	}
+
+	// A model known to read pictures is never sent without them, nor
+	// learned to read none: the refusal is the service's error.
+	posts = nil
+	m.ID, m.Input = "vision", []string{ai.InputText, ai.InputImage}
+	o = newTestConv(m, "k", srv.Client(), "sys", nil, learned)
+	o.msgs = append(o.msgs, ai.AssistantMessage{Content: []ai.Content{ai.ToolCall{ID: "c1"}}, API: ai.APIOpenAICompletions})
+	if _, err := o.send(context.Background(), []ai.Message{toolMsg("c1", "settled", ai.ImageContent{Data: []byte{1}})}, ""); err == nil || len(posts) != 1 {
+		t.Fatalf("err %v, posts %d", err, len(posts))
+	}
+	if learned.NoImages(m) {
+		t.Error("a picture model was learned to read none")
 	}
 }
 
@@ -208,12 +223,12 @@ func TestClearOld(t *testing.T) {
 
 	custom := ai.Model{API: ai.APIAnthropicMessages, ID: "glm-5", BaseURL: "http://example.invalid"}
 	msgs := tools(6)
-	ai.ClearOld(custom, msgs, false)
+	ai.ClearOld(custom, msgs, nil)
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
 	msgs = tools(6)
-	ai.ClearOld(ai.Model{API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "http://example.invalid"}, msgs, false)
+	ai.ClearOld(ai.Model{API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "http://example.invalid"}, msgs, nil)
 	if got := clearedOf(msgs); len(got) != 0 {
 		t.Fatalf("a Claude model's history edited: %v", got)
 	}
@@ -222,12 +237,12 @@ func TestClearOld(t *testing.T) {
 	// size passes KeepChars.
 	chat := ai.Model{API: ai.APIOpenAICompletions, ID: "m"}
 	msgs = tools(6)
-	ai.ClearOld(chat, msgs, false)
+	ai.ClearOld(chat, msgs, nil)
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
 	msgs = tools(4)
-	ai.ClearOld(chat, msgs, false)
+	ai.ClearOld(chat, msgs, nil)
 	if got := clearedOf(msgs); len(got) != 0 {
 		t.Fatalf("cleared %v of 4 results", got)
 	}
@@ -278,13 +293,13 @@ func TestClearOldKeepsNotes(t *testing.T) {
 		{API: ai.APIOpenAICompletions, ID: "m"},
 	} {
 		msgs := slices.Clone(msgs)
-		ai.ClearOld(m, msgs, false)
+		ai.ClearOld(m, msgs, nil)
 		if !isCleared(msgs[1]) || isCleared(msgs[2]) || msgs[2].(ai.UserMessage).Text() != notes {
 			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.API, isCleared(msgs[1]), msgs[2])
 		}
 	}
 	// What the model reads: the result is cleared, the notes are there.
-	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, false)
+	ai.ClearOld(ai.Model{API: ai.APIOpenAICompletions, ID: "m"}, msgs, nil)
 	sent, _ := chatMessages(request{Context: ai.Context{Messages: msgs}})
 	if sent[2].(oaMessage).Content != ai.ClearedText || sent[3].(oaMessage).Content != notes {
 		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)

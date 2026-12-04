@@ -85,46 +85,35 @@ func (m Message) Images() []ai.ImageContent {
 }
 
 // Cleared says the message is sent as cleared (ai.ClearOld).
-func (m Message) Cleared() bool {
-	c, _ := marks(m.Message)
-	return c
-}
+func (m Message) Cleared() bool { return cleared(m.Message) }
 
-// Dropped says the message's pictures were not sent (ai.DropImages).
-func (m Message) Dropped() bool {
-	_, d := marks(m.Message)
-	return d
-}
-
-// marks are the Cleared and Dropped marks of m.
-func marks(m ai.Message) (cleared, dropped bool) {
+// cleared is the Cleared mark of m.
+func cleared(m ai.Message) bool {
 	switch m := m.(type) {
 	case ai.UserMessage:
-		return m.Cleared, m.Dropped
+		return m.Cleared
 	case ai.ToolResultMessage:
-		return m.Cleared, false
+		return m.Cleared
 	}
-	return false, false
+	return false
 }
 
 // Snapshot is the state of an Agent, to start another that goes on from
 // it (Config.Snapshot): after a restart, from a transcript.
 type Snapshot struct {
 	// Wire is the conversation as the model is given it, with its Cleared
-	// and Dropped marks and the pictures' bytes as they are kept (none
+	// marks and the pictures' bytes as they are kept (none
 	// for what was cleared).
 	Wire []ai.Message
 	// IDs name the messages of Wire: IDs[i] is the id of Wire[i], and
 	// len(IDs) == len(Wire). An assistant or tool message has the id of its
 	// log message. A user message has the id of the first part of its
 	// send, or the id TurnStart.ID gave it when the send had none. These
-	// are the ids Cleared and State name.
+	// are the ids Cleared names.
 	IDs []string
 	// Messages is the log, to be returned by Messages before anything new;
 	// nil is an empty log (a conversation restored without its messages).
 	Messages []Message
-	// NoImages says the service refused pictures earlier: none are sent.
-	NoImages bool
 	// Session, when not empty, replaces Config.Session.
 	Session string
 	// Seq is the highest N of the ids "mN" the conversation gave, also to

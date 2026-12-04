@@ -324,3 +324,13 @@ Automan's own, kept on purpose:
 - Session entries lose `raw`; the session fixtures lost their `raw` keys with it (v2 in place, no reader of the old key). The recorder masks per block: a block of reasoning holding a secret, in its text or its signature, is left out; a turn with any block masked or left out keeps no reasoning, fallback blocks or signatures.
 
 Goldens (structural diff, key order ignored): 47 request files and the 7 operator `runner-*` files change in key order only (replayed Messages blocks, Responses items). `respitems-responses`: the commentary message of two `output_text` parts goes back as one part. `window-anthropic` and `window-anthropic-custom`: request 3 no longer carries the overflowed turn. Session fixtures `*.load.json`: `Raw` gone.
+
+### A6: pictures follow what the model reads
+
+- Whether a model reads pictures is the model's, not the conversation's: its `Input` when the catalog knows it, else what `ai.Learned` learned (`no_images` in `model-learned.json`, next to `responses`). `ai.ReadsImages(m, learned)` decides for `ClearOld` and for every API's request, so the two agree.
+- A 400 to a request with pictures is retried without them only for a model of unknown inputs; a model known to read pictures gets the service's error. The model is learned to read none only when the retry is answered: a retry refused too teaches nothing (`trimdropped-*`, request 12 sends the pictures again).
+- Every picture for a model that reads none is a note, the earlier and the later alike: "[The pictures could not be sent: …]" after the person's text, "[The screenshot could not be sent: …]" for the results' (`noimages-*`, `trimdropped-*`). Before, the pictures before the refusal were notes and later ones were left out without a word. pi writes its note in each block; here the note stands where the pictures would go on the wire. Anthropic writes the same notes for a model known to read none.
+- No `ErrImages` kind: a 400 is known to be about pictures only once the request without them is answered.
+- Gone: `UserMessage.Dropped`, `DropImages`, `Options.NoImages`, `NoImages` on `DoneEvent`, `ErrorEvent` and `Answer`, the agent's `State` event, `Snapshot.NoImages`, `Message.Dropped()`, and the session `state` entry (no reader of it). `agent.Config.Learned` and `runtime.Options.Learned` carry the operator's `Learned` to `ClearOld` and the requests.
+
+Goldens: `noimages-*` (requests 5 and 6: the person's picture is a note), `trimdropped-*` (a note after each result once pictures were refused; request 12 refused again). Session fixtures `*.load.json`, `person.outline.json`: `Dropped` and `NoImages` gone.

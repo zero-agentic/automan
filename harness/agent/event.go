@@ -8,7 +8,7 @@ import "github.com/zero-agentic/automan/harness/ai"
 // In one turn: MessageAdded for each message taken for the send and for
 // each message of the first parts that is new; Cleared when ClearOld
 // marked something; TurnStart; the request; MessageAdded (the model's
-// turn); State when the service refused pictures; TurnEnd; then for each
+// turn); TurnEnd; then for each
 // call in the model's order ToolStart, ToolEnd and the MessageAdded of its
 // result as described at each type, then MessageAdded for the guides and
 // notes AfterTool left, once the turn's last result is added. RunEnd is
@@ -65,14 +65,6 @@ type TurnEnd struct {
 // Clearing happens before the request, so that is when it is announced.
 type Cleared struct{ IDs []string }
 
-// State fires after a request when the service refused pictures: NoImages
-// is now set (it is never taken back), and Dropped names the messages
-// ai.DropImages newly marked Dropped.
-type State struct {
-	NoImages bool
-	Dropped  []string
-}
-
 // RunEnd is the last event of a Run.
 type RunEnd struct{ End End }
 
@@ -82,5 +74,4 @@ func (ToolStart) event()    {}
 func (ToolEnd) event()      {}
 func (TurnEnd) event()      {}
 func (Cleared) event()      {}
-func (State) event()        {}
 func (RunEnd) event()       {}

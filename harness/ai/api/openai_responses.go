@@ -110,23 +110,23 @@ func rImageParts(images []ai.ImageContent) []rPart {
 
 // sendResponses sends the conversation over the Responses API.
 func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
+	resp, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
 		return postResponses(ctx, r)
 	})
 	if err != nil {
-		return failed(noImages, err)
+		return ai.Answer{}, err
 	}
 	if resp.Status == "failed" {
 		msg := "the API could not answer"
 		if resp.Error != nil && resp.Error.Message != "" {
 			msg += ": " + resp.Error.Message
 		}
-		return failed(noImages, errors.New(msg))
+		return ai.Answer{}, errors.New(msg)
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
 	out := ai.AssistantMessage{API: ai.APIOpenAIResponses, Provider: r.Model.Provider, Model: r.Model.ID,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
-	refused := ai.Answer{Message: out, NoImages: noImages}
+	refused := ai.Answer{Message: out}
 	refused.Message.StopReason = ai.StopReasonRefused
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		return refused, nil
@@ -167,7 +167,7 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 		}
 	}
 	if len(resp.Output) == 0 {
-		return failed(noImages, errors.New("the API answered with no message"))
+		return ai.Answer{}, errors.New("the API answered with no message")
 	}
 	out.StopReason = ai.StopReasonStop
 	if len(out.ToolCalls()) > 0 {
@@ -175,7 +175,7 @@ func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
 	} else if resp.Status == "incomplete" {
 		out.StopReason = ai.StopReasonLength
 	}
-	return ai.Answer{Message: out, NoImages: noImages}, nil
+	return ai.Answer{Message: out}, nil
 }
 
 // encodeTextSignatureV1 is the TextSignature of the text of a message
@@ -251,7 +251,7 @@ func responsesInput(r request) (out []any, pictures bool) {
 			m := msgs[u.I].(ai.ToolResultMessage)
 			out = append(out, rItem{Type: "function_call_output", CallID: m.ToolCallID, Output: ai.ToolOutput(m)})
 		default:
-			w, ok := ai.WireUserOf(msgs, u, r.NoImages)
+			w, ok := ai.WireUserOf(msgs, u, r.noImages)
 			if !ok {
 				continue
 			}
@@ -280,11 +280,11 @@ func responsesInput(r request) (out []any, pictures bool) {
 // and a call go without theirs; a reasoning item goes as it came.
 type (
 	rMessageItem struct {
-		Type    string         `json:"type"`
-		Role    string         `json:"role"`
-		Content []rOutputText  `json:"content"`
-		Status  string         `json:"status"`
-		Phase   string         `json:"phase,omitempty"`
+		Type    string        `json:"type"`
+		Role    string        `json:"role"`
+		Content []rOutputText `json:"content"`
+		Status  string        `json:"status"`
+		Phase   string        `json:"phase,omitempty"`
 	}
 	rOutputText struct {
 		Type        string `json:"type"`

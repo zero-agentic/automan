@@ -18,9 +18,8 @@ import (
 // to go on from it.
 type Loaded struct {
 	Info
-	// Snapshot is the conversation: the wire with its Cleared and Dropped
-	// marks, the id of each wire message, the log, NoImages, the
-	// header's session, and Seq.
+	// Snapshot is the conversation: the wire with its Cleared marks, the
+	// id of each wire message, the log, the header's session, and Seq.
 	//
 	// It holds no picture a tool returned (a transcript has none) and no
 	// turn the crash cut in two: when the last turn of the model made calls
@@ -66,15 +65,13 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 	}
 	defer f.Close()
 	var (
-		is       infoScan
-		log      []logEntry
-		byID     = map[string]int{}
-		wire     []wireEntry
-		queue    = newQueue()
-		cut      = newCutTurn()
-		cleared  = map[string]bool{}
-		dropped  = map[string]bool{}
-		noImages bool
+		is      infoScan
+		log     []logEntry
+		byID    = map[string]int{}
+		wire    []wireEntry
+		queue   = newQueue()
+		cut     = newCutTurn()
+		cleared = map[string]bool{}
 	)
 	n := 0
 	_, err = scan(f, func(line []byte) error {
@@ -118,11 +115,6 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		case TypeClear:
 			for _, id := range e.IDs {
 				cleared[id] = true
-			}
-		case TypeState:
-			noImages = noImages || e.NoImages
-			for _, id := range e.Dropped {
-				dropped[id] = true
 			}
 		case TypeQueued:
 			queue.queued(e)
@@ -170,9 +162,9 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		if u, ok := le.msg.Message.(ai.UserMessage); ok && len(images) > 0 {
 			le.msg.Message = ai.UserText(u.Text(), images...)
 		}
-		le.msg.Message = marked(le.msg.Message, cleared[le.msg.ID], dropped[le.msg.ID])
+		le.msg.Message = marked(le.msg.Message, cleared[le.msg.ID])
 	}
-	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session, Seq: info.Seq}
+	snap := agent.Snapshot{Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
 		var m ai.Message
 		if w.log >= 0 {
@@ -185,7 +177,7 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 			m = compose(parts)
 		}
 		was := agent.Message{Message: m}
-		m = marked(m, was.Cleared() || cleared[w.id], was.Dropped() || dropped[w.id])
+		m = marked(m, was.Cleared() || cleared[w.id])
 		snap.Wire = append(snap.Wire, m)
 		snap.IDs = append(snap.IDs, w.id)
 	}
@@ -227,12 +219,11 @@ func readPicture(dir, name string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(dir, name))
 }
 
-// marked is m with the marks Cleared and Dropped (a result has only the
-// first).
-func marked(m ai.Message, cleared, dropped bool) ai.Message {
+// marked is m with the mark Cleared.
+func marked(m ai.Message, cleared bool) ai.Message {
 	switch m := m.(type) {
 	case ai.UserMessage:
-		m.Cleared, m.Dropped = cleared, dropped
+		m.Cleared = cleared
 		return m
 	case ai.ToolResultMessage:
 		m.Cleared = cleared

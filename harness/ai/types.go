@@ -58,9 +58,6 @@ type Options struct {
 	// Learned is what Automan learned of the services; nil learns
 	// nothing.
 	Learned *Learned
-	// NoImages says the service refused images earlier in this
-	// conversation: pictures are not sent.
-	NoImages bool
 }
 
 // Client is o's HTTP client.
