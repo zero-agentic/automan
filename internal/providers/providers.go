@@ -1,9 +1,9 @@
 // Package providers keeps the model providers of Settings › Providers: the
-// services Automan knows (llm/providers.Services) and the ones the person
+// services Automan knows (ai/providers.Services) and the ones the person
 // added, each with its address, whether it is on, and its models. Ask
 // Automan and the person's agent definitions pick a model of an enabled
 // provider by its Ref. The API keys are not here: they are in the system's
-// keychain, under each provider's ID (llm/providers.KeyName).
+// keychain, under each provider's ID (ai/providers.KeyName).
 package providers
 
 import (
@@ -17,27 +17,27 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // APIs are the APIs a provider the person added may speak, in the order
 // Settings offers them.
-var APIs = []llm.API{llm.APIOpenAICompletions, llm.APIOpenAIResponses, llm.APIAnthropicMessages}
+var APIs = []ai.API{ai.APIOpenAICompletions, ai.APIOpenAIResponses, ai.APIAnthropicMessages}
 
 // customPrefix starts the ID of a provider the person added.
 const customPrefix = "custom-"
 
 // Provider is a model provider.
 type Provider struct {
-	// ID is the service's (llm/providers.Services) for one Automan knows, and
+	// ID is the service's (ai/providers.Services) for one Automan knows, and
 	// custom-<hex> for one the person added. The API key is saved under
 	// it.
 	ID string `json:"id"`
 	// Name and API are a provider the person added's; one Automan knows
 	// has its service's.
-	Name string  `json:"name,omitempty"`
-	API  llm.API `json:"api,omitempty"`
+	Name string `json:"name,omitempty"`
+	API  ai.API `json:"api,omitempty"`
 	// BaseURL is the address; empty is the service's own.
 	BaseURL string  `json:"base_url,omitempty"`
 	On      bool    `json:"on,omitempty"`
@@ -53,7 +53,7 @@ type Model struct {
 	// Hand is a model the person typed in, which they may remove.
 	Hand bool `json:"hand,omitempty"`
 	// Price is what the person said it costs; nil is Automan's prices.
-	Price *llm.ModelCost `json:"price,omitempty"`
+	Price *ai.ModelCost `json:"price,omitempty"`
 }
 
 // Label is the model as the person reads it.
@@ -78,8 +78,8 @@ func (p Provider) Service() (llmproviders.Service, bool) {
 // DefaultURL is the address the provider has when the person set none.
 func (p Provider) DefaultURL() string {
 	if s, ok := p.Service(); ok {
-		if s.BaseURL == "" && s.API == llm.APIAnthropicMessages {
-			return llm.AnthropicURL
+		if s.BaseURL == "" && s.API == ai.APIAnthropicMessages {
+			return ai.AnthropicURL
 		}
 		return s.BaseURL
 	}
@@ -96,14 +96,14 @@ func (p Provider) URL() string {
 
 // APIOf is the API the provider speaks: its own for one the person added,
 // its service's for one Automan knows.
-func (p Provider) APIOf() llm.API {
+func (p Provider) APIOf() ai.API {
 	if s, ok := p.Service(); ok {
 		return s.API
 	}
 	if slices.Contains(APIs, p.API) {
 		return p.API
 	}
-	return llm.APIOpenAICompletions
+	return ai.APIOpenAICompletions
 }
 
 // KeyOptional reports whether the provider works without an API key: a
@@ -115,8 +115,8 @@ func (p Provider) KeyName() string { return llmproviders.KeyName(p.ID) }
 
 // LLM is the model m of the provider as a task names it: its Cost is the
 // person's price, and llmproviders.Normalize resolves the rest.
-func (p Provider) LLM(m Model) llm.Model {
-	return llm.Model{Provider: p.ID, API: p.APIOf(), ID: m.ID, BaseURL: p.BaseURL, Cost: m.Price}
+func (p Provider) LLM(m Model) ai.Model {
+	return ai.Model{Provider: p.ID, API: p.APIOf(), ID: m.ID, BaseURL: p.BaseURL, Cost: m.Price}
 }
 
 // Model returns the provider's model of an ID.
@@ -168,14 +168,14 @@ func (l List) Find(id string) (Provider, bool) {
 
 // Resolve is the model r names, when its provider and the model are on.
 // A Ref without a provider resolves nothing.
-func (l List) Resolve(r Ref) (llm.Model, bool) {
+func (l List) Resolve(r Ref) (ai.Model, bool) {
 	p, ok := l.Find(r.Provider)
 	if !ok || !p.On {
-		return llm.Model{}, false
+		return ai.Model{}, false
 	}
 	m, ok := p.Model(r.Model)
 	if !ok || !m.On {
-		return llm.Model{}, false
+		return ai.Model{}, false
 	}
 	return p.LLM(m), true
 }
@@ -266,7 +266,7 @@ type file struct {
 // person added are in its Models, as the list has them.
 type Store struct {
 	path   string
-	models *llm.Models
+	models *ai.Models
 
 	mu    sync.Mutex
 	gen   int
@@ -278,7 +278,7 @@ type Store struct {
 // memory only. It returns the store with the defaults when there is no
 // file yet, and with them and an error when it cannot be read. models,
 // when not nil, gets the providers the person added.
-func Open(path string, models *llm.Models) (*Store, error) {
+func Open(path string, models *ai.Models) (*Store, error) {
 	s := &Store{path: path, models: models, list: Defaults()}
 	defer func() { s.sync() }()
 	if path == "" {

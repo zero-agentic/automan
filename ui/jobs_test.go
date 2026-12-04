@@ -13,9 +13,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -104,7 +104,7 @@ func TestJobListAndPage(t *testing.T) {
 func TestJobCostTodayCountsTheOrchestrator(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
 	j.Orch = &harness.Orchestrator{Cost: 0.5}
-	j.Config = harness.Config{Provider: "anthropic", API: llm.APIAnthropicMessages, Model: "claude-opus-5-5"}
+	j.Config = harness.Config{Provider: "anthropic", API: ai.APIAnthropicMessages, Model: "claude-opus-5-5"}
 	fp.jobList = []harness.Job{j}
 	refreshJobs(ta, tt)
 	if want := dollars(0.02 + 0.03 + 0.5); !hasText(tt, want) {

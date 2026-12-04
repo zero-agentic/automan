@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 var batchIDRe = regexp.MustCompile(`\bj[0-9a-f]{16}\b`)

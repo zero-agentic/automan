@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -111,7 +111,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	session := llm.NewSession()
+	session := ai.NewSession()
 	var tr *transcript.Transcript
 	if dir := r.opt.TranscriptDir; dir != "" {
 		h := transcript.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: session, NoMemory: true, Apps: spec.Apps,
@@ -150,7 +150,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindTask, Message: llm.UserText(goalMessage(goal, job.Spec, now))})
+	r.startOrch(jr, o, agent.Message{Kind: agent.KindTask, Message: ai.UserText(goalMessage(goal, job.Spec, now))})
 	r.notify()
 	return job.ID, nil
 }
@@ -231,13 +231,13 @@ func (r *Runner) startOrch(jr *jobRun, o *orchRun, first agent.Message) {
 // finishTurn is what happens when the orchestrator wrote and called nothing:
 // once it is asked to go on or finish; after the second time the job fails
 // with its words.
-func (o *orchRun) finishTurn(_ context.Context, m *llm.AssistantMessage) agent.Decision {
+func (o *orchRun) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.Decision {
 	if o.nudged {
 		o.idle = strings.TrimSpace(m.Text())
 		return agent.Decision{Stop: true}
 	}
 	o.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.UserText(orchNudge)}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: ai.UserText(orchNudge)}}}
 }
 
 // on keeps the job in step with the orchestrator's agent: the person's words
@@ -262,11 +262,11 @@ func (o *orchRun) on(e agent.Event) {
 
 // count adds a request's usage to the job, and ends the orchestrator when the
 // job reached its total.
-func (o *orchRun) count(m llm.Model, u llm.Usage) {
+func (o *orchRun) count(m ai.Model, u ai.Usage) {
 	jr := o.jr
 	now := time.Now()
 	jr.r.opt.Usage.Add(now, m, u)
-	cost, priced := llm.CalculateCost(m, now, u)
+	cost, priced := ai.CalculateCost(m, now, u)
 	jr.mu.Lock()
 	orch := jr.job.Orch
 	orch.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
@@ -334,7 +334,7 @@ func (r *Runner) SteerJob(id, text string) (Message, error) {
 	}
 	a := o.agent
 	jr.mu.Unlock()
-	m := a.Steer(agent.Message{Message: llm.UserText(text)})
+	m := a.Steer(agent.Message{Message: ai.UserText(text)})
 	r.notify()
 	return messageOf(m), nil
 }
@@ -375,7 +375,7 @@ func (jr *jobRun) endOrch(o *orchRun, end agent.End) {
 	case agent.Idle:
 		summary = o.idle
 	default:
-		var ae *llm.APIError
+		var ae *ai.APIError
 		switch {
 		case errors.Is(end.Err, errNoKey):
 			e = NoKey
@@ -523,7 +523,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Unlock()
 	r.jmu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindResume, Message: llm.UserText(text)})
+	r.startOrch(jr, o, agent.Message{Kind: agent.KindResume, Message: ai.UserText(text)})
 	r.notify()
 	return nil
 }

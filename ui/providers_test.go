@@ -13,8 +13,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/providers"
 )
 
@@ -60,7 +60,7 @@ func TestProvidersAddAndPick(t *testing.T) {
 		t.Fatalf("no provider: %+v", ta.prov.list)
 	}
 	gw := ta.prov.list[i]
-	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != llm.APIOpenAICompletions ||
+	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != ai.APIOpenAICompletions ||
 		len(gw.Models) != 2 || !gw.Models[0].On || !gw.Models[1].On || ta.prov.sel != gw.ID {
 		t.Fatalf("added %+v", gw)
 	}
@@ -150,7 +150,7 @@ func TestModelPrice(t *testing.T) {
 	ta.prov.priceIn = "3"
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	cfg := ta.pilotConfig()
-	if c, ok := llm.CalculateCost(cfg.LLM(), timeNow(), llm.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
+	if c, ok := ai.CalculateCost(cfg.LLM(), timeNow(), ai.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
 		t.Fatalf("cost %v %v", c, ok)
 	}
 	frameUntil(t, ta, tt, locales.ProvidersPriceLine("US$3", "US$15"))

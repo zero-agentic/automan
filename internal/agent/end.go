@@ -16,7 +16,7 @@ const (
 	Steps Reason = "steps"
 	Time  Reason = "time"
 	Cost  Reason = "cost"
-	// Refused: the model declined (llm.StopReasonRefused).
+	// Refused: the model declined (ai.StopReasonRefused).
 	Refused Reason = "refused"
 	// Failed: Key or the request returned an error (End.Err), or another Run was
 	// going.
@@ -27,7 +27,7 @@ const (
 type End struct {
 	Reason Reason
 	// Err is the error behind Failed (a request's error is returned as it is,
-	// *llm.APIError included, so that errors.As finds it), and the
+	// *ai.APIError included, so that errors.As finds it), and the
 	// context's error behind Aborted; nil for the rest.
 	Err error
 }

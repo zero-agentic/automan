@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // ruleTool is the one tool TableRule offers, which the model answers with.
-var ruleTool = llm.Tool{
+var ruleTool = ai.Tool{
 	Name:        "table_rule",
 	Description: "Give the rule that turns each line of the text into a row of a table.",
 	Parameters: map[string]any{
@@ -42,32 +42,32 @@ Capture only the values, without the labels, separators and spaces around them. 
 // and counts what it used in Options.Usage. It blocks: call it off the UI's
 // thread. A model that called no tool is CheckNoTools; a rule it gave that
 // cannot be used is found by dataset.Rule.Apply.
-func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (dataset.Rule, llm.CheckResult) {
+func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (dataset.Rule, ai.CheckResult) {
 	cfg = cfg.Normalize()
 	m := cfg.LLM()
 	if m.ID == "" {
-		return dataset.Rule{}, llm.CheckResult{Problem: llm.CheckNoModel}
+		return dataset.Rule{}, ai.CheckResult{Problem: ai.CheckNoModel}
 	}
 	key := ""
 	if r.opt.Key != nil {
 		k, err := r.opt.Key(ctx, cfg.KeyName())
 		if err != nil && !cfg.KeyOptional() {
-			return dataset.Rule{}, llm.CheckResult{Problem: llm.CheckNoKey}
+			return dataset.Rule{}, ai.CheckResult{Problem: ai.CheckNoKey}
 		}
 		key = k
 	}
-	t, err := r.opt.Models.Complete(ctx, m, llm.Context{SystemPrompt: ruleSystem, Tools: []llm.Tool{ruleTool}, Messages: []llm.Message{llm.UserText(sample)}},
-		llm.Options{APIKey: key, SessionID: llm.NewSession(), HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
+	t, err := r.opt.Models.Complete(ctx, m, ai.Context{SystemPrompt: ruleSystem, Tools: []ai.Tool{ruleTool}, Messages: []ai.Message{ai.UserText(sample)}},
+		ai.Options{APIKey: key, SessionID: ai.NewSession(), HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
 	if err != nil {
-		return dataset.Rule{}, llm.ProblemOf(err)
+		return dataset.Rule{}, ai.ProblemOf(err)
 	}
 	r.opt.Usage.Add(time.Now(), m, t.Usage)
 	for _, c := range t.ToolCalls() {
 		if c.Name == ruleTool.Name {
-			return ruleOf(c.Arguments), llm.CheckResult{OK: true}
+			return ruleOf(c.Arguments), ai.CheckResult{OK: true}
 		}
 	}
-	return dataset.Rule{}, llm.CheckResult{Problem: llm.CheckNoTools}
+	return dataset.Rule{}, ai.CheckResult{Problem: ai.CheckNoTools}
 }
 
 // ruleOf reads the rule from the tool's arguments; what is missing stays

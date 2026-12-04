@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 

@@ -1,6 +1,6 @@
 // Package transcript keeps a conversation with a model in a file: what
 // the model read and wrote, in the order it happened, so that a task can be
-// continued after Automan restarted. It knows the shapes of agent and llm
+// continued after Automan restarted. It knows the shapes of agent and ai
 // and nothing of the loop (internal/agent), the harness that records one
 // (internal/harness) or the gateway.
 //
@@ -16,13 +16,13 @@
 // password field) is the caller's to replace before.
 //
 // Lines are written with HTML escaping off and the model's own blocks
-// (llm.Message.Raw) as they came, compacted: Load returns them byte for
+// (ai.Message.Raw) as they came, compacted: Load returns them byte for
 // byte. A last line cut by a crash is dropped on reading, and cut off by
 // the next Open.
 package transcript
 
 import (
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 
 	"bytes"
 	"crypto/rand"
@@ -51,21 +51,21 @@ var (
 	ErrNoHeader = errors.New("transcript: no header")
 )
 
-// Model is a model of a transcript, as llm.Model names it: the one its
+// Model is a model of a transcript, as ai.Model names it: the one its
 // task began with (Header) or changed to (TypeModel), all of it, and the one
 // that wrote a turn of the model's, by its provider and id.
 type Model struct {
-	Provider string  `json:"provider"`
-	API      llm.API `json:"api,omitempty"`
-	ID       string  `json:"id"`
-	BaseURL  string  `json:"base_url,omitempty"`
+	Provider string `json:"provider"`
+	API      ai.API `json:"api,omitempty"`
+	ID       string `json:"id"`
+	BaseURL  string `json:"base_url,omitempty"`
 	// Price is what the person said the model costs.
-	Price *llm.ModelCost `json:"price,omitempty"`
+	Price *ai.ModelCost `json:"price,omitempty"`
 }
 
-// LLM is m as llm names it.
-func (m Model) LLM() llm.Model {
-	return llm.Model{Provider: m.Provider, API: m.API, ID: m.ID, BaseURL: m.BaseURL, Cost: m.Price}
+// LLM is m as ai names it.
+func (m Model) LLM() ai.Model {
+	return ai.Model{Provider: m.Provider, API: m.API, ID: m.ID, BaseURL: m.BaseURL, Cost: m.Price}
 }
 
 // Limits are the limits of each stretch; Time is in milliseconds.

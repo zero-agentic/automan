@@ -13,15 +13,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // An orchestrator's conversation is long: it hands tasks out and waits for
 // their reports, turn after turn. These tests run such a conversation through
 // the real loop and the providers against a server that records the size of each
 // request, which is what a long conversation costs, and pin how big it stays
-// once llm clears the old reports.
+// once ai clears the old reports.
 
 // longRun is the server's record of a conversation.
 type longRun struct {
@@ -76,27 +76,27 @@ func serveLongRun(t *testing.T, provider string, turns int) (*httptest.Server, *
 // runLong runs the loop with model against srv until the model finishes; each
 // wait answers with a report of reportBytes. It returns the size of each
 // request.
-func runLong(t *testing.T, srv *httptest.Server, run *longRun, model llm.Model, reportBytes int) []int {
+func runLong(t *testing.T, srv *httptest.Server, run *longRun, model ai.Model, reportBytes int) []int {
 	t.Helper()
 	unit := "The shop opens at nine and closes at six; the price is 4.99. "
 	report := strings.Repeat(unit, reportBytes/len(unit)+1)[:reportBytes]
 	started := "Started: t0000000000a1 on p1, t0000000000a2 on p2, t0000000000a3 on p3. Follow them with wait."
-	text := func(s string) func(context.Context, llm.ToolCall) (Result, error) {
-		return func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: s}, nil }
+	text := func(s string) func(context.Context, ai.ToolCall) (Result, error) {
+		return func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: s}, nil }
 	}
 	a := New(Config{Model: model, System: strings.Repeat("You split a goal over phones. ", 100),
 		Tools: []Tool{
-			{Spec: llm.Tool{Name: "subagent", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(started)},
-			{Spec: llm.Tool{Name: "wait", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(report)},
-			{Spec: llm.Tool{Name: "finish", Parameters: map[string]any{"type": "object"}}, Sequential: true, Free: true,
-				Run: func(context.Context, llm.ToolCall) (Result, error) { return Result{Terminate: true}, nil }},
+			{Spec: ai.Tool{Name: "subagent", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(started)},
+			{Spec: ai.Tool{Name: "wait", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(report)},
+			{Spec: ai.Tool{Name: "finish", Parameters: map[string]any{"type": "object"}}, Sequential: true, Free: true,
+				Run: func(context.Context, ai.ToolCall) (Result, error) { return Result{Terminate: true}, nil }},
 		},
 		Key: func(context.Context) (string, error) { return "key", nil },
-		Stream: func(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+		Stream: func(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 			o.HTTPClient = srv.Client()
 			return providers.NewModels().Stream(ctx, m, c, o)
 		}})
-	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("Look into the three shops.")}); end.Reason != Terminated {
+	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: ai.UserText("Look into the three shops.")}); end.Reason != Terminated {
 		t.Fatalf("the run ended %v: %v", end.Reason, end.Err)
 	}
 	run.mu.Lock()
@@ -105,7 +105,7 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model llm.Model, 
 }
 
 // Two hundred turns of subagent and wait, whose reports are what the
-// orchestrator caps them at (8 KB a summary, 64 KB a wait): llm clears the
+// orchestrator caps them at (8 KB a summary, 64 KB a wait): ai clears the
 // old reports, so a request never grows with their number. What stays is the
 // model's own calls, which the loop never drops; the numbers are in the log
 // as the size to compare a compaction against.
@@ -125,9 +125,9 @@ func TestLongOrchestratorConversationStaysBounded(t *testing.T) {
 			srv, run := serveLongRun(t, c.provider, turns)
 			// A model of the person's own service: Automan clears its old
 			// reports (Anthropic's own API does it itself).
-			model := llm.Model{Provider: providers.CustomAnthropic, API: llm.APIAnthropicMessages, ID: "orchestra-1", BaseURL: srv.URL}
+			model := ai.Model{Provider: providers.CustomAnthropic, API: ai.APIAnthropicMessages, ID: "orchestra-1", BaseURL: srv.URL}
 			if c.provider == providers.OpenAI {
-				model.Provider, model.API, model.BaseURL = providers.CustomOpenAI, llm.APIOpenAICompletions, model.BaseURL+"/v1"
+				model.Provider, model.API, model.BaseURL = providers.CustomOpenAI, ai.APIOpenAICompletions, model.BaseURL+"/v1"
 			}
 			sizes := runLong(t, srv, run, model, c.report)
 			if len(sizes) != turns {

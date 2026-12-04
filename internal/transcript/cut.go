@@ -1,8 +1,8 @@
 package transcript
 
 import (
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // cutTurn finds the model's turn a crash cut in two: its last turn, when
@@ -23,7 +23,7 @@ func (c *cutTurn) message(e Entry) {
 	case agent.KindAssistant:
 		c.last, c.waiting = c.n, map[string]bool{}
 		for _, b := range e.Content {
-			if call, ok := b.(llm.ToolCall); ok {
+			if call, ok := b.(ai.ToolCall); ok {
 				c.waiting[call.ID] = true
 			}
 		}

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // An orchestrator starts no batch task. It proposes one: the job waits in
@@ -20,7 +20,7 @@ import (
 const batchRowSummary = 1 << 10
 
 // batch proposes a batch task over one of the person's tables.
-func (o *orchRun) batch(_ context.Context, c llm.ToolCall) (agent.Result, error) {
+func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) {
 	jr := o.jr
 	r := jr.r
 	if jr.totalReached() {

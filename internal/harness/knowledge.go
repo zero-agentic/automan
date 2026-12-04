@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -22,7 +22,7 @@ import (
 // rememberName is the tool that suggests a note.
 const rememberName = "remember"
 
-var rememberTool = llm.Tool{
+var rememberTool = ai.Tool{
 	Name: rememberName,
 	Description: "Suggest a note for Automan to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
 		"Suggest only what will matter again: something the person's task says about them or how they like things done (kind said, with their words from the task or their messages as quote), " +
@@ -61,7 +61,7 @@ func (s Suggestion) Decided() bool { return s.Kept != nil || s.Dropped }
 
 // remember answers the model's remember: a suggestion for the person, or
 // why not.
-func (ru *run) remember(c llm.ToolCall) string {
+func (ru *run) remember(c ai.ToolCall) string {
 	kind, _ := c.Arguments["kind"].(string)
 	text, _ := c.Arguments["text"].(string)
 	quote, _ := c.Arguments["quote"].(string)

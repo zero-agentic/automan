@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The types of a line. The first line of a file is a TypeHeader; every other
@@ -43,16 +43,16 @@ type Usage struct {
 }
 
 // UsageOf returns u as a Usage, nil when u is zero.
-func UsageOf(u llm.Usage) *Usage {
+func UsageOf(u ai.Usage) *Usage {
 	if u.Input == 0 && u.Output == 0 && u.CacheRead == 0 && u.CacheWrite == 0 {
 		return nil
 	}
 	return &Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}
 }
 
-// LLM returns u as llm.Usage.
-func (u Usage) LLM() llm.Usage {
-	return llm.Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
+// LLM returns u as ai.Usage.
+func (u Usage) LLM() ai.Usage {
+	return ai.Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
 		TotalTokens: u.Input + u.Output + u.CacheRead + u.CacheWrite}
 }
 
@@ -81,18 +81,18 @@ type Entry struct {
 	// Screens is how many pictures a tool result had. Only the number is
 	// kept.
 	Screens int             `json:"screens,omitempty"`
-	Content llm.Contents    `json:"content,omitempty"`
+	Content ai.Contents     `json:"content,omitempty"`
 	Raw     json.RawMessage `json:"raw,omitempty"`
-	API     llm.API         `json:"api,omitempty"`
+	API     ai.API          `json:"api,omitempty"`
 	// Model is, for an assistant message, the model that wrote it (its
 	// service and name); for TypeModel, the model the conversation goes on
 	// with from then on.
-	Model  *Model         `json:"model,omitempty"`
-	CallID string         `json:"call,omitempty"`
-	Tool   string         `json:"tool,omitempty"`
-	Error  bool           `json:"error,omitempty"`
-	Stop   llm.StopReason `json:"stop,omitempty"`
-	Usage  *Usage         `json:"usage,omitempty"`
+	Model  *Model        `json:"model,omitempty"`
+	CallID string        `json:"call,omitempty"`
+	Tool   string        `json:"tool,omitempty"`
+	Error  bool          `json:"error,omitempty"`
+	Stop   ai.StopReason `json:"stop,omitempty"`
+	Usage  *Usage        `json:"usage,omitempty"`
 
 	// TypeSend: the ids of the messages composed into the user message
 	// of one request. The results before it are the tool_result messages
@@ -115,7 +115,7 @@ type Entry struct {
 
 	// Pictures are the pictures of a message of the person's, which Append
 	// saves as files and names in Images. They are never encoded.
-	Pictures []llm.ImageContent `json:"-"`
+	Pictures []ai.ImageContent `json:"-"`
 }
 
 // MessageEntry returns the entry of m as it is: the caller replaces what
@@ -126,13 +126,13 @@ func MessageEntry(m agent.Message) Entry {
 	e := Entry{Type: TypeMessage, Kind: m.Kind, ID: m.ID, At: m.At}
 	switch m.Kind {
 	case agent.KindAssistant:
-		am, _ := m.Message.(llm.AssistantMessage)
+		am, _ := m.Message.(ai.AssistantMessage)
 		e.Content, e.Raw, e.API, e.Stop, e.Usage = am.Content, am.Raw, am.API, am.StopReason, UsageOf(am.Usage)
 		if am.Provider != "" || am.Model != "" {
 			e.Model = &Model{Provider: am.Provider, ID: am.Model}
 		}
 	case agent.KindToolResult:
-		tr, _ := m.Message.(llm.ToolResultMessage)
+		tr, _ := m.Message.(ai.ToolResultMessage)
 		e.Text, e.CallID, e.Tool, e.Error, e.Screens = tr.Text(), tr.ToolCallID, tr.ToolName, tr.IsError, len(tr.Images())
 	default:
 		e.Text, e.From, e.Quotes = m.Text(), m.From, m.Quotes

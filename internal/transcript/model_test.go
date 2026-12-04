@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // The model changes twice: during a request of the first (whose turn is
@@ -16,13 +16,13 @@ import (
 // model, and a change ends or continues nothing.
 func TestModelEntries(t *testing.T) {
 	h := testHeader()
-	h.Model = Model{Provider: providers.Anthropic, API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "https://api.anthropic.com"}
-	deepseek := Model{Provider: "deepseek", API: llm.APIOpenAICompletions, ID: "deepseek-flash", BaseURL: "https://api.deepseek.com"}
-	kimi := Model{Provider: "custom-1", API: llm.APIOpenAICompletions, ID: "kimi-k2", BaseURL: "http://localhost:1234/v1"}
+	h.Model = Model{Provider: providers.Anthropic, API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "https://api.anthropic.com"}
+	deepseek := Model{Provider: "deepseek", API: ai.APIOpenAICompletions, ID: "deepseek-flash", BaseURL: "https://api.deepseek.com"}
+	kimi := Model{Provider: "custom-1", API: ai.APIOpenAICompletions, ID: "kimi-k2", BaseURL: "http://localhost:1234/v1"}
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	tr, _ := create(t, h)
 	turn := func(id, text string, m Model) Entry {
-		e := MessageEntry(assistant(id, text, llm.ToolCall{ID: "c" + id, Name: "phone_observe"}))
+		e := MessageEntry(assistant(id, text, ai.ToolCall{ID: "c" + id, Name: "phone_observe"}))
 		e.Model, e.Usage, e.At = &Model{Provider: m.Provider, ID: m.ID}, &Usage{Input: 1_000_000}, at
 		return e
 	}
@@ -53,7 +53,7 @@ func TestModelEntries(t *testing.T) {
 	}
 	var by []string
 	for _, m := range l.Snapshot.Wire {
-		if m, ok := m.(llm.AssistantMessage); ok {
+		if m, ok := m.(ai.AssistantMessage); ok {
 			by = append(by, m.Provider+"/"+m.Model)
 		}
 	}
@@ -67,9 +67,9 @@ func TestModelEntries(t *testing.T) {
 	if !o.Ended || o.Model != kimi || len(o.Switches) != 2 || o.Switches[0].Model != deepseek || !o.Switches[1].At.Equal(later.At) {
 		t.Errorf("outline: ended %v model %+v switches %+v", o.Ended, o.Model, o.Switches)
 	}
-	million := llm.Usage{Input: 1_000_000}
-	a, _ := llm.CalculateCost(providers.Normalize(h.Model.LLM()), at, million)
-	d, _ := llm.CalculateCost(providers.Normalize(deepseek.LLM()), at, million)
+	million := ai.Usage{Input: 1_000_000}
+	a, _ := ai.CalculateCost(providers.Normalize(h.Model.LLM()), at, million)
+	d, _ := ai.CalculateCost(providers.Normalize(deepseek.LLM()), at, million)
 	if got := o.Stretches[0].Cost; a == d || math.Abs(got-(a+d)) > 1e-9 {
 		t.Errorf("cost %v, want %v + %v", got, a, d)
 	}

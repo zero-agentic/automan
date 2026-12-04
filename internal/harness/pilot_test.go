@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -197,8 +197,8 @@ func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.O
 	}
 	h := &harness{g: g, dev: dev, api: &fakeAPI{t: t}, keys: map[string]string{providers.Anthropic: testKey, providers.OpenAI: testKey}}
 	srv := httptest.NewServer(h.api)
-	old := llm.AnthropicURL
-	llm.AnthropicURL = srv.URL
+	old := ai.AnthropicURL
+	ai.AnthropicURL = srv.URL
 	ro := Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(),
 		Key: func(ctx context.Context, provider string) (string, error) {
 			if k := h.keys[provider]; k != "" {
@@ -214,7 +214,7 @@ func newHarnessWith(t *testing.T, ropts func(*Options), gopts ...func(*gateway.O
 	t.Cleanup(func() {
 		h.r.Close()
 		srv.Close()
-		llm.AnthropicURL = old
+		ai.AnthropicURL = old
 		g.Close()
 	})
 	// The demo phone shows up after the first discovery.
@@ -639,7 +639,7 @@ func TestLimits(t *testing.T) {
 		// A model whose prices Automan does not know: a budget of tokens.
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{observe}
-		st := h.run(t, Config{Model: "glm-5", BaseURL: llm.AnthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
+		st := h.run(t, Config{Model: "glm-5", BaseURL: ai.AnthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
 		if st.End != CostLimit || st.Priced || st.Cost != 0 || st.Tokens < 3000 {
 			t.Fatalf("status: %+v", st)
 		}
@@ -759,7 +759,7 @@ func TestCustomAnthropicAddress(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 		return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "ok"}))
 	}}
-	st := h.run(t, Config{Model: "kimi-k3", BaseURL: llm.AnthropicURL + "/anthropic/"}, "Something")
+	st := h.run(t, Config{Model: "kimi-k3", BaseURL: ai.AnthropicURL + "/anthropic/"}, "Something")
 	if st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
@@ -804,7 +804,7 @@ func TestOpenAI(t *testing.T) {
 		},
 	}
 	h.keys[providers.OpenAI] = "sk-openai-test"
-	st := h.run(t, Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: llm.AnthropicURL + "/v1"}, "Open Dinely")
+	st := h.run(t, Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: ai.AnthropicURL + "/v1"}, "Open Dinely")
 	if st.End != Done || st.Summary != "Opened Dinely." || st.Steps != 1 || st.Priced || st.Tokens != 2*1020 {
 		t.Fatalf("status: %+v", st)
 	}
@@ -835,10 +835,10 @@ func TestOpenAI(t *testing.T) {
 
 func TestNormalize(t *testing.T) {
 	c := Config{Provider: " openai-compatible ", Model: " m ", BaseURL: "https://x/v1/ "}.Normalize()
-	if c.API == llm.APIAnthropicMessages || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
+	if c.API == ai.APIAnthropicMessages || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
 		t.Fatalf("%+v", c)
 	}
-	if c := (Config{Provider: providers.Anthropic}).Normalize(); c.API != llm.APIAnthropicMessages || c.Model != providers.DefaultModel {
+	if c := (Config{Provider: providers.Anthropic}).Normalize(); c.API != ai.APIAnthropicMessages || c.Model != providers.DefaultModel {
 		t.Fatalf("%+v", c)
 	}
 }

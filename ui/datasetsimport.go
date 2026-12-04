@@ -12,8 +12,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The import sheet shows a table as it would be kept, from a file or from
@@ -223,11 +223,11 @@ func (a *app) tidyPasted() {
 }
 
 // tidyProblem says why the model gave no rule, and where to fix it.
-func tidyProblem(r llm.CheckResult) string {
+func tidyProblem(r ai.CheckResult) string {
 	switch r.Problem {
-	case llm.CheckNoModel:
+	case ai.CheckNoModel:
 		return locales.AskSetupModel()
-	case llm.CheckNoKey:
+	case ai.CheckNoKey:
 		return locales.AskNoKey()
 	}
 	if d := checkDetail(r); d != "" {

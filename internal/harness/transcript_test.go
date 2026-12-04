@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
@@ -196,7 +196,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 	}
 	typed := 0
 	for _, m := range l.Snapshot.Messages {
-		am, _ := m.Message.(llm.AssistantMessage)
+		am, _ := m.Message.(ai.AssistantMessage)
 		for _, c := range am.ToolCalls() {
 			if c.Name == "phone_type" && c.Arguments["text"] == gateway.SecretMask {
 				typed++
@@ -413,16 +413,16 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	rec := &record{path: tr.Path()}
 	c := newRecorder(rec, tr, "", "")
 
-	turn := func(id string, calls ...llm.ToolCall) {
-		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: llm.AssistantMessage{Content: contentOf(calls)}}})
+	turn := func(id string, calls ...ai.ToolCall) {
+		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: ai.AssistantMessage{Content: contentOf(calls)}}})
 		c.on(agent.TurnEnd{})
 		for _, call := range calls {
 			c.on(agent.MessageAdded{Message: agent.Message{ID: "r" + call.ID, Kind: agent.KindToolResult,
-				Message: llm.ToolResult(call.ID, call.Name, "error: internal\ncontext canceled", true)}})
+				Message: ai.ToolResult(call.ID, call.Name, "error: internal\ncontext canceled", true)}})
 		}
 	}
-	turn("1", llm.ToolCall{ID: "c1", Name: "phone_type", Arguments: map[string]any{"ref": 7.0, "text": code}})
-	turn("2", llm.ToolCall{ID: "c2", Name: "phone_batch", Arguments: map[string]any{"steps": []any{
+	turn("1", ai.ToolCall{ID: "c1", Name: "phone_type", Arguments: map[string]any{"ref": 7.0, "text": code}})
+	turn("2", ai.ToolCall{ID: "c2", Name: "phone_batch", Arguments: map[string]any{"steps": []any{
 		map[string]any{"tool": "tap", "ref": 3.0},
 		map[string]any{"tool": "type", "text": code + "9"},
 		map[string]any{"tool": "tap", "ref": 4.0},
@@ -436,13 +436,13 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	if strings.Contains(string(b), code) {
 		t.Fatalf("the typed text is in the transcript:\n%s", b)
 	}
-	var typed, batch llm.ToolCall
+	var typed, batch ai.ToolCall
 	l, err := transcript.Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range l.Snapshot.Messages {
-		am, _ := m.Message.(llm.AssistantMessage)
+		am, _ := m.Message.(ai.AssistantMessage)
 		for _, call := range am.ToolCalls() {
 			switch call.ID {
 			case "c1":
@@ -480,7 +480,7 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	c := newRecorder(rec, tr, "", "")
 	kinds := []agent.Kind{agent.KindResume, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary, agent.KindSaid}
 	for _, k := range kinds {
-		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: llm.UserText("the password is " + word)}})
+		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)}})
 	}
 	l, err := transcript.Load(tr.Path(), nil)
 	if err != nil {
@@ -523,8 +523,8 @@ func TestRecordKeepsCopiesOfItsSecrets(t *testing.T) {
 }
 
 // contentOf is the content of a turn of calls.
-func contentOf(calls []llm.ToolCall) []llm.Content {
-	var out []llm.Content
+func contentOf(calls []ai.ToolCall) []ai.Content {
+	var out []ai.Content
 	for _, c := range calls {
 		out = append(out, c)
 	}

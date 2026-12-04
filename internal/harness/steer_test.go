@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // lastUser is the blocks of a Messages API request's last message, which
@@ -519,7 +519,7 @@ func TestContinueOpenAI(t *testing.T) {
 			return toolCall("c2", finishName, map[string]any{"outcome": "done", "summary": "Looked again."})
 		},
 	}
-	cfg := Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: llm.AnthropicURL + "/v1"}
+	cfg := Config{Provider: providers.CustomOpenAI, Model: "gpt-6", BaseURL: ai.AnthropicURL + "/v1"}
 	if st := h.run(t, cfg, "Look around"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}

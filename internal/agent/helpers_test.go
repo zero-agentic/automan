@@ -13,22 +13,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // request is what the agent asks of the model.
 type request struct {
-	Model llm.Model
-	llm.Context
-	llm.Options
+	Model ai.Model
+	ai.Context
+	ai.Options
 }
 
 // answered is the last event of a scripted answer: its message, and what
 // the request found out on the way.
 type answered struct {
-	Message  llm.AssistantMessage
+	Message  ai.AssistantMessage
 	NoImages bool
-	Replace  []llm.Message
+	Replace  []ai.Message
 }
 
 // step is the model's answer to one request, as a test scripts it: a nil
@@ -49,16 +49,16 @@ type script struct {
 func newScript(steps ...step) *script { return &script{steps: steps} }
 
 // stream is the script as Config.Stream.
-func (s *script) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
-	return func(yield func(llm.AssistantMessageEvent) bool) {
+func (s *script) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
+	return func(yield func(ai.AssistantMessageEvent) bool) {
 		a, err := s.send(ctx, request{Model: m, Context: c, Options: o})
 		switch {
 		case err != nil && a == nil:
-			yield(llm.ErrorEvent{Reason: llm.StopReasonError, Err: err})
+			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Err: err})
 		case err != nil:
-			yield(llm.ErrorEvent{Reason: llm.StopReasonError, Error: a.Message, Err: err, NoImages: a.NoImages, Replace: a.Replace})
+			yield(ai.ErrorEvent{Reason: ai.StopReasonError, Error: a.Message, Err: err, NoImages: a.NoImages, Replace: a.Replace})
 		case a != nil:
-			yield(llm.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, NoImages: a.NoImages, Replace: a.Replace})
+			yield(ai.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, NoImages: a.NoImages, Replace: a.Replace})
 		}
 	}
 }
@@ -101,20 +101,20 @@ func say(text string) step {
 	}
 }
 
-func call(calls ...llm.ToolCall) step {
+func call(calls ...ai.ToolCall) step {
 	return func(context.Context, request) (*answered, error) {
 		return &answered{Message: reply("", calls...)}, nil
 	}
 }
 
-func cl(id, name string) llm.ToolCall { return llm.ToolCall{ID: id, Name: name} }
+func cl(id, name string) ai.ToolCall { return ai.ToolCall{ID: id, Name: name} }
 
 // reply is a turn of the model's as an API keeps it (with Raw): its text,
 // if any, then its calls.
-func reply(text string, calls ...llm.ToolCall) llm.AssistantMessage {
-	m := llm.AssistantMessage{Raw: json.RawMessage(`{}`)}
+func reply(text string, calls ...ai.ToolCall) ai.AssistantMessage {
+	m := ai.AssistantMessage{Raw: json.RawMessage(`{}`)}
 	if text != "" {
-		m.Content = append(m.Content, llm.TextContent{Text: text})
+		m.Content = append(m.Content, ai.TextContent{Text: text})
 	}
 	for _, c := range calls {
 		m.Content = append(m.Content, c)
@@ -123,13 +123,13 @@ func reply(text string, calls ...llm.ToolCall) llm.AssistantMessage {
 }
 
 // refused is m, which the model declined.
-func refused(m llm.AssistantMessage) llm.AssistantMessage {
-	m.StopReason = llm.StopReasonRefused
+func refused(m ai.AssistantMessage) ai.AssistantMessage {
+	m.StopReason = ai.StopReasonRefused
 	return m
 }
 
 // withUsage is m having used u.
-func withUsage(m llm.AssistantMessage, u llm.Usage) llm.AssistantMessage {
+func withUsage(m ai.AssistantMessage, u ai.Usage) ai.AssistantMessage {
 	m.Usage = u
 	return m
 }
@@ -151,24 +151,24 @@ func (s step) tokens(n int64) step {
 	return func(ctx context.Context, r request) (*answered, error) {
 		t, err := s(ctx, r)
 		if t != nil {
-			t.Message.Usage = llm.Usage{Input: n}
+			t.Message.Usage = ai.Usage{Input: n}
 		}
 		return t, err
 	}
 }
 
 // tool is a tool that answers with its own name.
-func tool(name string, f func(ctx context.Context, c llm.ToolCall) (Result, error)) Tool {
+func tool(name string, f func(ctx context.Context, c ai.ToolCall) (Result, error)) Tool {
 	if f == nil {
-		f = func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: "ok " + name}, nil }
+		f = func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: "ok " + name}, nil }
 	}
-	return Tool{Spec: llm.Tool{Name: name}, Run: f}
+	return Tool{Spec: ai.Tool{Name: name}, Run: f}
 }
 
 func (t Tool) sequential() Tool { t.Sequential = true; return t }
 func (t Tool) free() Tool       { t.Free = true; return t }
 
-func task(text string) Message { return Message{Kind: KindTask, Message: llm.UserText(text)} }
+func task(text string) Message { return Message{Kind: KindTask, Message: ai.UserText(text)} }
 
 // newAgent makes an agent over s.
 func newAgent(s *script, cfg Config) *Agent {
@@ -208,7 +208,7 @@ func (e *events) names() []string {
 		case MessageAdded:
 			n := "added:" + string(ev.Message.Kind)
 			if ev.Message.Kind == KindToolResult {
-				n += ":" + ev.Message.Message.(llm.ToolResultMessage).ToolCallID
+				n += ":" + ev.Message.Message.(ai.ToolResultMessage).ToolCallID
 			}
 			out = append(out, n)
 		case TurnStart:
@@ -237,7 +237,7 @@ func (e *events) reset() {
 }
 
 // render writes a wire as one short line per message.
-func render(msgs []llm.Message) []string {
+func render(msgs []ai.Message) []string {
 	var out []string
 	short := func(text string) string {
 		if len(text) > 200 {
@@ -247,20 +247,20 @@ func render(msgs []llm.Message) []string {
 	}
 	for _, msg := range msgs {
 		var b strings.Builder
-		var images []llm.ImageContent
+		var images []ai.ImageContent
 		switch m := msg.(type) {
-		case llm.AssistantMessage:
+		case ai.AssistantMessage:
 			b.WriteString("assistant: " + short(m.Text()))
 			for _, c := range m.ToolCalls() {
 				b.WriteString(" <" + c.ID + ">")
 			}
-		case llm.ToolResultMessage:
+		case ai.ToolResultMessage:
 			b.WriteString("tool " + m.ToolCallID + ": " + short(m.Text()))
 			if m.IsError {
 				b.WriteString(" (error)")
 			}
 			images = m.Images()
-		case llm.UserMessage:
+		case ai.UserMessage:
 			b.WriteString("user: " + short(m.Text()))
 			images = m.Images()
 		}
@@ -315,4 +315,4 @@ func within(t *testing.T, what string, f func()) {
 
 // wm is a message of the wire as a Message, for its Text, Images and
 // marks.
-func wm(m llm.Message) Message { return Message{Message: m} }
+func wm(m ai.Message) Message { return Message{Message: m} }

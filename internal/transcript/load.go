@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Loaded is a transcript read back, with what agent.Config.Snapshot needs
@@ -52,11 +52,11 @@ type wireEntry struct {
 // Load reads the transcript at path (the whole file, line by line) and
 // rebuilds the conversation. compose makes the user message of a send from
 // its parts, as agent.Config.Compose does; nil is its default (the parts'
-// texts joined with a blank line, their pictures, Role llm.RoleUser). The
+// texts joined with a blank line, their pictures, Role ai.RoleUser). The
 // pictures of the person's that are in the files come back with their bytes,
 // except those of a message a clear took out of the conversation: those
 // are as agent leaves them, the type without the bytes.
-func Load(path string, compose func([]agent.Message) llm.UserMessage) (*Loaded, error) {
+func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, error) {
 	if compose == nil {
 		compose = composeDefault
 	}
@@ -152,9 +152,9 @@ func Load(path string, compose func([]agent.Message) llm.UserMessage) (*Loaded, 
 	for i := range log {
 		le := &log[i]
 		free := le.send != "" && cleared[le.send]
-		var images []llm.ImageContent
+		var images []ai.ImageContent
 		for _, p := range le.pictures {
-			im := llm.ImageContent{MimeType: p.MIME}
+			im := ai.ImageContent{MimeType: p.MIME}
 			if !free {
 				data, err := readPicture(files, p.File)
 				switch {
@@ -167,14 +167,14 @@ func Load(path string, compose func([]agent.Message) llm.UserMessage) (*Loaded, 
 			}
 			images = append(images, im)
 		}
-		if u, ok := le.msg.Message.(llm.UserMessage); ok && len(images) > 0 {
-			le.msg.Message = llm.UserText(u.Text(), images...)
+		if u, ok := le.msg.Message.(ai.UserMessage); ok && len(images) > 0 {
+			le.msg.Message = ai.UserText(u.Text(), images...)
 		}
 		le.msg.Message = marked(le.msg.Message, cleared[le.msg.ID], dropped[le.msg.ID])
 	}
 	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
-		var m llm.Message
+		var m ai.Message
 		if w.log >= 0 {
 			m = log[w.log].msg.Message
 		} else {
@@ -204,7 +204,7 @@ func messageOf(e Entry) (agent.Message, error) {
 	m := agent.Message{ID: e.ID, Kind: e.Kind, From: e.From, At: e.At, Quotes: e.Quotes}
 	switch e.Kind {
 	case agent.KindAssistant:
-		am := llm.AssistantMessage{Content: e.Content, Raw: e.Raw, API: e.API, StopReason: e.Stop}
+		am := ai.AssistantMessage{Content: e.Content, Raw: e.Raw, API: e.API, StopReason: e.Stop}
 		if e.Model != nil {
 			am.Provider, am.Model = e.Model.Provider, e.Model.ID
 		}
@@ -213,9 +213,9 @@ func messageOf(e Entry) (agent.Message, error) {
 		}
 		m.Message = am
 	case agent.KindToolResult:
-		m.Message = llm.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
+		m.Message = ai.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
 	case agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary:
-		m.Message = llm.UserText(e.Text)
+		m.Message = ai.UserText(e.Text)
 	default:
 		return m, fmt.Errorf("unknown kind %q", e.Kind)
 	}
@@ -231,12 +231,12 @@ func readPicture(dir, name string) ([]byte, error) {
 
 // marked is m with the marks Cleared and Dropped (a result has only the
 // first).
-func marked(m llm.Message, cleared, dropped bool) llm.Message {
+func marked(m ai.Message, cleared, dropped bool) ai.Message {
 	switch m := m.(type) {
-	case llm.UserMessage:
+	case ai.UserMessage:
 		m.Cleared, m.Dropped = cleared, dropped
 		return m
-	case llm.ToolResultMessage:
+	case ai.ToolResultMessage:
 		m.Cleared = cleared
 		return m
 	}
@@ -244,14 +244,14 @@ func marked(m llm.Message, cleared, dropped bool) llm.Message {
 }
 
 // composeDefault is agent.Config.Compose's default.
-func composeDefault(parts []agent.Message) llm.UserMessage {
+func composeDefault(parts []agent.Message) ai.UserMessage {
 	var texts []string
-	var images []llm.ImageContent
+	var images []ai.ImageContent
 	for _, p := range parts {
 		if text := p.Text(); text != "" {
 			texts = append(texts, text)
 		}
 		images = append(images, p.Images()...)
 	}
-	return llm.UserText(strings.Join(texts, "\n\n"), images...)
+	return ai.UserText(strings.Join(texts, "\n\n"), images...)
 }

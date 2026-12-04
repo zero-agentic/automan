@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // No picture's bytes are ever in a line, whatever the message: not as they
@@ -36,15 +36,15 @@ func checkNoPayload(t *testing.T, seed []byte, kinds []agent.Kind) {
 	for i, k := range kinds {
 		p := payload(i)
 		payloads = append(payloads, p)
-		images := []llm.ImageContent{{Data: p, MimeType: "image/png"}, {Data: p}}
+		images := []ai.ImageContent{{Data: p, MimeType: "image/png"}, {Data: p}}
 		m := agent.Message{ID: "m" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Kind: k}
 		switch k {
 		case agent.KindAssistant:
-			m.Message = llm.AssistantMessage{Content: []llm.Content{llm.TextContent{Text: "t"}}}
+			m.Message = ai.AssistantMessage{Content: []ai.Content{ai.TextContent{Text: "t"}}}
 		case agent.KindToolResult:
-			m.Message = llm.ToolResult("c", "", "t", false, images...)
+			m.Message = ai.ToolResult("c", "", "t", false, images...)
 		default:
-			m.Message = llm.UserText("t", images...)
+			m.Message = ai.UserText("t", images...)
 			shared += 2
 		}
 		if err := tr.Append(MessageEntry(m)); err != nil {
@@ -150,7 +150,7 @@ func TestNoImagePayloadProperty(t *testing.T) {
 // made.
 func TestEntryNeverEncodesPictures(t *testing.T) {
 	data := []byte("\x00PIC\xff\xfe#entry")
-	e := Entry{Type: TypeMessage, Kind: agent.KindTask, ID: "m1", Text: "x", Pictures: []llm.ImageContent{{Data: data}}}
+	e := Entry{Type: TypeMessage, Kind: agent.KindTask, ID: "m1", Text: "x", Pictures: []ai.ImageContent{{Data: data}}}
 	line, err := encode(e)
 	if err != nil {
 		t.Fatal(err)

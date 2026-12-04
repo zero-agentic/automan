@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
@@ -334,7 +334,7 @@ func (c *recorder) message(m agent.Message) {
 // maybe writes the held turn once the request ended and every call has its
 // result.
 func (c *recorder) maybe() {
-	if c.held != nil && c.ended && len(c.results) >= len(c.held.Message.(llm.AssistantMessage).ToolCalls()) {
+	if c.held != nil && c.ended && len(c.results) >= len(c.held.Message.(ai.AssistantMessage).ToolCalls()) {
 		c.force()
 	}
 }
@@ -346,7 +346,7 @@ func (c *recorder) force() {
 	}
 	m := *c.held
 	e := transcript.MessageEntry(m)
-	am, _ := m.Message.(llm.AssistantMessage)
+	am, _ := m.Message.(ai.AssistantMessage)
 	var changed bool
 	e.Content, changed = c.content(am.Content)
 	if len(e.Raw) == 0 || changed || c.rec.holds(am.Raw) {
@@ -366,34 +366,34 @@ func (c *recorder) force() {
 // text and the reasoning included; a fallback block that holds one is left
 // out. changed says the turn's raw blocks go: a call or a text changed,
 // whatever the length of the text.
-func (c *recorder) content(blocks []llm.Content) (out llm.Contents, changed bool) {
+func (c *recorder) content(blocks []ai.Content) (out ai.Contents, changed bool) {
 	out = slices.Clone(blocks)
 	for i, b := range out {
-		if call, ok := b.(llm.ToolCall); ok {
+		if call, ok := b.(ai.ToolCall); ok {
 			var hid bool
 			call.Arguments, hid = c.hidden(call)
 			changed = changed || hid
 			out[i] = call
 		}
 	}
-	out = slices.DeleteFunc(out, func(b llm.Content) bool {
-		o, ok := b.(llm.OpaqueContent)
+	out = slices.DeleteFunc(out, func(b ai.Content) bool {
+		o, ok := b.(ai.OpaqueContent)
 		return ok && c.rec.holds(o.JSON)
 	})
 	changed = changed || len(out) < len(blocks)
 	for i, b := range out {
 		switch b := b.(type) {
-		case llm.TextContent:
+		case ai.TextContent:
 			text := c.rec.scrub(b.Text)
 			changed = changed || text != b.Text
 			b.Text = text
 			out[i] = b
-		case llm.ThinkingContent:
+		case ai.ThinkingContent:
 			thinking, sig := c.rec.scrub(b.Thinking), c.rec.scrub(b.ThinkingSignature)
 			changed = changed || thinking != b.Thinking || sig != b.ThinkingSignature
 			b.Thinking, b.ThinkingSignature = thinking, sig
 			out[i] = b
-		case llm.ToolCall:
+		case ai.ToolCall:
 			b.Arguments = c.rec.scrubAny(b.Arguments).(map[string]any)
 			out[i] = b
 		}
@@ -403,7 +403,7 @@ func (c *recorder) content(blocks []llm.Content) (out llm.Contents, changed bool
 
 // hidden are the arguments of a call with what a secret call typed masked,
 // and whether that changed them.
-func (c *recorder) hidden(call llm.ToolCall) (map[string]any, bool) {
+func (c *recorder) hidden(call ai.ToolCall) (map[string]any, bool) {
 	args := clone(call.Arguments).(map[string]any)
 	if args == nil {
 		args = map[string]any{}
@@ -464,7 +464,7 @@ func (c *recorder) hide(args map[string]any, tool string) bool {
 func (c *recorder) resultEntry(m agent.Message) transcript.Entry {
 	e := transcript.MessageEntry(m)
 	text := m.Text()
-	if s, ok := c.seen[m.Message.(llm.ToolResultMessage).ToolCallID]; ok && s.text == m.Text() && s.res.kept != nil {
+	if s, ok := c.seen[m.Message.(ai.ToolResultMessage).ToolCallID]; ok && s.text == m.Text() && s.res.kept != nil {
 		text = s.res.kept.Kept
 	}
 	e.Text = c.rec.scrub(text)

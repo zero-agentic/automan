@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // TestRecordedOperator records what the built-in operator is given: the

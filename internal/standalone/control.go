@@ -9,10 +9,10 @@ import (
 	"net"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -33,8 +33,8 @@ import (
 //	{"cmd":"history","before":<ms>,"limit":20}          → {"ok":true,"history":[...],"more":true}
 //	                                                      (History: PastTask, newest first; both fields optional)
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
-//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; llm.CheckResult)
-//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
+//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; ai.CheckResult)
+//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (ai.UsageRow, newest first)
 //	{"cmd":"steer","text":"..."}                        → {"ok":true,"id":"m1"}  (Steer: to the running task)
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
@@ -113,9 +113,9 @@ type reply struct {
 	ID      string     `json:"id,omitempty"`    // steer: the new message's
 	Video   *videoInfo `json:"video,omitempty"` // video: the stream that follows
 	// Check is how a model answered the check command.
-	Check *llm.CheckResult `json:"check,omitempty"`
+	Check *ai.CheckResult `json:"check,omitempty"`
 	// Usage answers the usage command; an empty list is [].
-	Usage *[]llm.UsageRow `json:"usage,omitempty"`
+	Usage *[]ai.UsageRow `json:"usage,omitempty"`
 	// The schedules' commands (schedules.go).
 	Schedules []schedule.Schedule `json:"schedules,omitempty"`
 	NextMS    int64               `json:"next_ms,omitempty"`
@@ -304,7 +304,7 @@ func (c *Core) handle(r request) reply {
 	case "usage":
 		rows := c.Usage(r.Since)
 		if rows == nil {
-			rows = []llm.UsageRow{}
+			rows = []ai.UsageRow{}
 		}
 		return reply{OK: true, Usage: &rows}
 	case "schedules", "schedule_save", "schedule_preview", "schedule_delete", "schedule_pause", "schedule_run",

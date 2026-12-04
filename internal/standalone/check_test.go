@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
@@ -25,7 +25,7 @@ func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
 	}
 	// Nothing to send without a key; the service is the person's own.
 	r := ctl.do(map[string]any{"cmd": "check", "service": providers.CustomAnthropic, "base_url": h.url, "model": "fake"})
-	if !r.OK || r.Check == nil || r.Check.OK || r.Check.Problem != llm.CheckNoKey {
+	if !r.OK || r.Check == nil || r.Check.OK || r.Check.Problem != ai.CheckNoKey {
 		t.Fatalf("check without a key: %+v", r)
 	}
 	r = ctl.do(map[string]any{"cmd": "check", "service": providers.CustomAnthropic, "base_url": h.url, "model": "fake", "key": "sk-check"})

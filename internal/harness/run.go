@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -50,12 +50,12 @@ type run struct {
 	agent  *agent.Agent
 	early  []agent.Message
 	seq    int
-	specs  []llm.Tool
+	specs  []ai.Tool
 	system string
 	// skills are the person's skills the task has, as they were when it
 	// began (skilltool.go).
 	skills SkillSet
-	// session is the model API's session id of the task (llm.NewSession).
+	// session is the model API's session id of the task (ai.NewSession).
 	session string
 	// key is the API key of st.Config's model, for the stretch that runs;
 	// switches counts the person's changes of the model (SetModel).
@@ -158,7 +158,7 @@ func (ru *run) stop() {
 // addLocked adds a message from the person to those the model has not
 // read, in the transcript first. The caller holds ru.mu.
 func (ru *run) addLocked(text, from string, quotes []string) Message {
-	m := agent.Message{From: from, Quotes: quotes, Message: llm.UserText(text)}
+	m := agent.Message{From: from, Quotes: quotes, Message: ai.UserText(text)}
 	if ru.agent != nil {
 		m = ru.agent.Steer(m)
 	} else {
@@ -224,7 +224,7 @@ func (ru *run) changePendingLocked(id, text string) error {
 	case i >= 0 && text == "":
 		ru.early = slices.Delete(ru.early, i, i+1)
 	case i >= 0:
-		ru.early[i].Message = llm.UserText(text)
+		ru.early[i].Message = ai.UserText(text)
 	case ru.agent == nil:
 		return ErrNoMessage
 	default:
@@ -246,7 +246,7 @@ func (ru *run) changePendingLocked(id, text string) error {
 	if text == "" {
 		ru.writeLocked(transcript.UnqueuedEntry(id))
 	} else {
-		m.Message = llm.UserText(text)
+		m.Message = ai.UserText(text)
 		ru.writeLocked(transcript.QueuedEntry(m))
 	}
 	return nil

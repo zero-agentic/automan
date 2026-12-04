@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // checkToolCall is an OpenAI-compatible API's answer that calls the tool
@@ -20,7 +20,7 @@ func TestCheckCountsUsage(t *testing.T) {
 		w.Write([]byte(checkToolCall))
 	}))
 	t.Cleanup(srv.Close)
-	u := llm.OpenUsageLog("", nil)
+	u := ai.OpenUsageLog("", nil)
 	r := New(Options{HTTPClient: srv.Client(), Usage: u,
 		Key: func(_ context.Context, name string) (string, error) {
 			if name != providers.OpenAI {
@@ -44,10 +44,10 @@ func TestCheckCountsUsage(t *testing.T) {
 func TestCheckWithoutAKey(t *testing.T) {
 	r := New(Options{})
 	defer r.Close()
-	if res := r.CheckWith(context.Background(), Config{Provider: "deepseek"}, " "); res.Problem != llm.CheckNoKey {
+	if res := r.CheckWith(context.Background(), Config{Provider: "deepseek"}, " "); res.Problem != ai.CheckNoKey {
 		t.Fatalf("DeepSeek: %+v", res)
 	}
-	if res := r.CheckWith(context.Background(), Config{Provider: "ollama"}, ""); res.Problem != llm.CheckNoModel {
+	if res := r.CheckWith(context.Background(), Config{Provider: "ollama"}, ""); res.Problem != ai.CheckNoModel {
 		t.Fatalf("Ollama: %+v", res)
 	}
 }

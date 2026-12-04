@@ -20,7 +20,7 @@ func TestImportsOnlyTheStandardLibraryAndLLM(t *testing.T) {
 			if !strings.Contains(first, ".") {
 				continue // the standard library
 			}
-			if path != "github.com/zero-agentic/automan/internal/llm" && (i == 0 || path != "github.com/zero-agentic/automan/internal/llm/providers") {
+			if path != "github.com/zero-agentic/automan/harness/ai" && (i == 0 || path != "github.com/zero-agentic/automan/harness/ai/providers") {
 				t.Errorf("imports %s", path)
 			}
 		}

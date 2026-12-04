@@ -11,8 +11,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -164,20 +164,20 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		if err != nil {
 			return ru.ended(ctx, cs, err)
 		}
-		offered := make([]llm.Tool, 0, len(list.Tools))
+		offered := make([]ai.Tool, 0, len(list.Tools))
 		for _, t := range list.Tools {
 			s, _ := t.InputSchema.(map[string]any)
 			if s == nil {
 				b, _ := json.Marshal(t.InputSchema)
 				json.Unmarshal(b, &s)
 			}
-			offered = append(offered, llm.Tool{Name: t.Name, Description: t.Description, Parameters: s})
+			offered = append(offered, ai.Tool{Name: t.Name, Description: t.Description, Parameters: s})
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
 		specs := def.tools(offered, specSch, ru.req.job, memory)
 		has := func(name string) bool {
-			return slices.ContainsFunc(specs, func(t llm.Tool) bool { return t.Name == name })
+			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
 		}
 		// The skills the definition has, and those of a task made from its
 		// transcript that still exist. A new task has the set it started
@@ -242,7 +242,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 	if first {
 		ru.mu.Lock()
-		ru.session = llm.NewSession()
+		ru.session = ai.NewSession()
 		ru.mu.Unlock()
 		ru.createRecord(taskID, ru.session, memory, sch)
 		ru.seedMasks()
@@ -290,7 +290,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			}
 		}
 		// The pictures the person shared go with the first message.
-		msg = agent.Message{Kind: agent.KindTask, Message: llm.UserText(text, ru.req.Extra.images()...)}
+		msg = agent.Message{Kind: agent.KindTask, Message: ai.UserText(text, ru.req.Extra.images()...)}
 	} else {
 		// The guides and notes of the screen now, if the task has not had
 		// them; those the last stretch had no request left to send go
@@ -300,7 +300,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			text += "\n\n" + attended
 		}
 		text = joinText(text, ru.guideFor(res.text))
-		msg = agent.Message{Kind: agent.KindResume, Message: llm.UserText(text)}
+		msg = agent.Message{Kind: agent.KindResume, Message: ai.UserText(text)}
 	}
 	keptScreen := res.text
 	if res.kept != nil {
@@ -392,10 +392,10 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 // in the order they were added, then what the person sent, marked as theirs
 // and apart from any screen. Pictures go with text, so a send of nothing
 // but results has none.
-func compose(parts []agent.Message) llm.UserMessage {
+func compose(parts []agent.Message) ai.UserMessage {
 	var text string
 	var said []Message
-	var images []llm.ImageContent
+	var images []ai.ImageContent
 	for _, p := range parts {
 		images = append(images, p.Images()...)
 		if p.Kind == agent.KindSaid {
@@ -408,21 +408,21 @@ func compose(parts []agent.Message) llm.UserMessage {
 		text = joinText(text, personMessages(said))
 	}
 	if text == "" {
-		return llm.UserMessage{}
+		return ai.UserMessage{}
 	}
-	return llm.UserText(text, images...)
+	return ai.UserText(text, images...)
 }
 
 // finishTurn is what happens when the model wrote to the person, who cannot
 // answer: once, it is asked to go on or finish; after the second time, the
 // task fails with its words.
-func (s *stretch) finishTurn(_ context.Context, m *llm.AssistantMessage) agent.Decision {
+func (s *stretch) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.Decision {
 	if s.nudged {
 		s.idle = strings.TrimSpace(m.Text())
 		return agent.Decision{Stop: true}
 	}
 	s.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.UserText(nudge)}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: ai.UserText(nudge)}}}
 }
 
 // on keeps the status in step with the agent: the steps, the model's usage,
@@ -472,12 +472,12 @@ func (ru *run) hear(m agent.Message) {
 }
 
 // count adds what a request to m used.
-func (ru *run) count(u llm.Usage, m llm.Model) {
+func (ru *run) count(u ai.Usage, m ai.Model) {
 	now := time.Now()
 	ru.r.opt.Usage.Add(now, m, u)
 	ru.update(func(s *Status) {
 		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if cost, ok := llm.CalculateCost(m, now, u); ok {
+		if cost, ok := ai.CalculateCost(m, now, u); ok {
 			s.Cost += cost
 		}
 	})

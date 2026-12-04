@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // TestDefaults lists the services Automan knows, without the phones'
@@ -18,7 +18,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal("a custom entry is a provider")
 	}
 	a, ok := l.Find(llmproviders.Anthropic)
-	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != llm.AnthropicURL || a.APIOf() != llm.APIAnthropicMessages {
+	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != ai.AnthropicURL || a.APIOf() != ai.APIAnthropicMessages {
 		t.Fatalf("Anthropic: %+v", a)
 	}
 	if o, _ := l.Find("ollama"); !o.KeyOptional() || len(o.Models) != 0 {
@@ -35,12 +35,12 @@ func TestDefaults(t *testing.T) {
 // TestResolve picks a model only of an enabled provider, and only one
 // that is on, with the provider's address, API and the model's price.
 func TestResolve(t *testing.T) {
-	price := &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 2}}
-	gw := Provider{ID: "custom-a1", Name: "Gateway", API: llm.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
+	price := &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 1, Output: 2}}
+	gw := Provider{ID: "custom-a1", Name: "Gateway", API: ai.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
 		Models: []Model{{ID: "openai/gpt-x", On: true, Price: price}, {ID: "off"}}}
 	l := merge([]Provider{gw})
 	got, ok := l.Resolve(ParseRef("custom-a1/openai/gpt-x"))
-	want := llm.Model{Provider: "custom-a1", API: llm.APIOpenAIResponses, ID: "openai/gpt-x", BaseURL: "https://gw.example/v1", Cost: price}
+	want := ai.Model{Provider: "custom-a1", API: ai.APIOpenAIResponses, ID: "openai/gpt-x", BaseURL: "https://gw.example/v1", Cost: price}
 	if p, _ := l.Find("custom-a1"); !ok || !reflect.DeepEqual(got, want) || p.KeyName() != "custom-a1" || !p.KeyOptional() {
 		t.Fatalf("resolved %+v %v", got, ok)
 	}
@@ -94,7 +94,7 @@ func TestStore(t *testing.T) {
 		t.Fatalf("DeepSeek: %+v", d)
 	}
 	last := got[len(got)-1]
-	if last.Name != "Gateway" || last.APIOf() != llm.APIOpenAICompletions || last.API != llm.APIOpenAICompletions || !last.Custom() {
+	if last.Name != "Gateway" || last.APIOf() != ai.APIOpenAICompletions || last.API != ai.APIOpenAICompletions || !last.Custom() {
 		t.Fatalf("custom: %+v", last)
 	}
 	if _, ok := got.Find("custom-x"); ok {
@@ -104,7 +104,7 @@ func TestStore(t *testing.T) {
 
 // The providers the person added are in the store's Models, as saved.
 func TestStoreModels(t *testing.T) {
-	ms := llm.CreateModels()
+	ms := ai.CreateModels()
 	s, _ := Open("", ms)
 	l := append(s.List(), Provider{ID: "custom-a", Name: "A"})
 	s.Save(1, l)

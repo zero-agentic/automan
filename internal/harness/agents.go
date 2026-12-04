@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -237,7 +237,7 @@ func waitOf(tool string) string {
 }
 
 // logStep adds a phone tool the model called to the task's log.
-func (ru *run) logStep(c llm.ToolCall, res phoneResult) {
+func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	intent, _ := c.Arguments["intent"].(string)
 	ru.mu.Lock()
 	note := ru.note

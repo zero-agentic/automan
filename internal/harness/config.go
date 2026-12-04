@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // Defaults of a Config.
@@ -20,20 +20,20 @@ const (
 // Config is how a task runs: the model and the limits.
 type Config struct {
 	// Provider is the provider of the model Settings chose: a service of
-	// llm/providers.Services by id, or one the person added (providers).
+	// ai/providers.Services by id, or one the person added (providers).
 	// With Model empty too there is no model (NoModel); with a Model, empty
 	// is Anthropic.
 	Provider string
 	// API is the API of a provider the person added; Normalize sets it.
-	API llm.API
+	API ai.API
 	// Model is the model's id; empty is the provider's first.
 	Model string
-	// BaseURL is the API's address (llm.Model.BaseURL); empty is the
+	// BaseURL is the API's address (ai.Model.BaseURL); empty is the
 	// provider's own.
 	BaseURL string
 	// Price is what the person said the model costs; nil is the
 	// catalog's.
-	Price *llm.ModelCost
+	Price *ai.ModelCost
 	// The limits; the first one reached ends the task. Steps are the
 	// phone tools the model calls. Time leaves out what the task waits
 	// for the person (a handoff, an approval). Cost is in US dollars,
@@ -60,9 +60,9 @@ func (c Config) agentName() string {
 }
 
 // LLM is the model of c, with what the catalog knows of it
-// (llm/providers.Normalize).
-func (c Config) LLM() llm.Model {
-	return providers.Normalize(llm.Model{Provider: c.Provider, API: c.API, ID: c.Model, BaseURL: c.BaseURL, Cost: c.Price})
+// (ai/providers.Normalize).
+func (c Config) LLM() ai.Model {
+	return providers.Normalize(ai.Model{Provider: c.Provider, API: c.API, ID: c.Model, BaseURL: c.BaseURL, Cost: c.Price})
 }
 
 // Normalize fills in the defaults. A Config without a service and a
@@ -89,7 +89,7 @@ func (c Config) Normalize() Config {
 func (c Config) NoModel() bool { return c.Provider == "" && c.Model == "" }
 
 // KeyName is the name the provider's API key is saved under
-// (llm/providers.KeyName), which Options.Key is asked for.
+// (ai/providers.KeyName), which Options.Key is asked for.
 func (c Config) KeyName() string { return providers.KeyName(c.LLM().Provider) }
 
 // KeyOptional reports whether the provider may be used without a key.

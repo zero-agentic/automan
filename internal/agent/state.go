@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // The helpers below, but emit, are called with a.mu held.
@@ -55,7 +55,7 @@ func (a *Agent) record(m Message) Message {
 	m = a.given(m)
 	model := m.Kind == KindAssistant || m.Kind == KindToolResult
 	if !model && m.Message == nil {
-		m.Message = llm.UserMessage{}
+		m.Message = ai.UserMessage{}
 	}
 	a.byID[m.ID] = len(a.log)
 	a.log = append(a.log, m)
@@ -74,7 +74,7 @@ func (a *Agent) unsent() []Message {
 	if last < 0 {
 		return nil
 	}
-	if _, user := a.wire[last].(llm.UserMessage); user {
+	if _, user := a.wire[last].(ai.UserMessage); user {
 		return nil
 	}
 	i, ok := a.byID[a.ids[last]]
@@ -122,12 +122,12 @@ func (a *Agent) writeBack() {
 			continue
 		}
 		m := &a.log[li]
-		w, user := w.(llm.UserMessage)
+		w, user := w.(ai.UserMessage)
 		if !user {
 			m.Message = a.wire[i]
 			continue
 		}
-		if u, ok := m.Message.(llm.UserMessage); ok {
+		if u, ok := m.Message.(ai.UserMessage); ok {
 			u.Cleared, u.Dropped = w.Cleared, w.Dropped
 			m.Message = u
 		}
@@ -143,17 +143,17 @@ func (a *Agent) writeBack() {
 }
 
 // withoutBytes is a message of the person's without the bytes of its
-// pictures, as llm leaves the pictures of what it cleared: their number
+// pictures, as ai leaves the pictures of what it cleared: their number
 // stays.
-func withoutBytes(m llm.Message) llm.Message {
-	u, ok := m.(llm.UserMessage)
-	if !ok || !slices.ContainsFunc(u.Content, func(c llm.Content) bool { im, ok := c.(llm.ImageContent); return ok && im.Data != nil }) {
+func withoutBytes(m ai.Message) ai.Message {
+	u, ok := m.(ai.UserMessage)
+	if !ok || !slices.ContainsFunc(u.Content, func(c ai.Content) bool { im, ok := c.(ai.ImageContent); return ok && im.Data != nil }) {
 		return m
 	}
 	u.Content = slices.Clone(u.Content)
 	for i, c := range u.Content {
-		if im, ok := c.(llm.ImageContent); ok {
-			u.Content[i] = llm.ImageContent{MimeType: im.MimeType}
+		if im, ok := c.(ai.ImageContent); ok {
+			u.Content[i] = ai.ImageContent{MimeType: im.MimeType}
 		}
 	}
 	return u
@@ -172,14 +172,14 @@ func (a *Agent) emit(e Event) {
 }
 
 // join is Config.Compose's default.
-func join(parts []Message) llm.UserMessage {
+func join(parts []Message) ai.UserMessage {
 	var texts []string
-	var images []llm.ImageContent
+	var images []ai.ImageContent
 	for _, p := range parts {
 		if text := p.Text(); text != "" {
 			texts = append(texts, text)
 		}
 		images = append(images, p.Images()...)
 	}
-	return llm.UserText(strings.Join(texts, "\n\n"), images...)
+	return ai.UserText(strings.Join(texts, "\n\n"), images...)
 }

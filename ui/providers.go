@@ -12,9 +12,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
+	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
-	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -64,7 +64,7 @@ type provState struct {
 	// The checks: the last of each provider, of each model by
 	// provider and model, and the model being checked of each provider.
 	checks   map[string]provCheck
-	mchecks  map[string]llm.CheckResult
+	mchecks  map[string]ai.CheckResult
 	checkRun map[string]string
 
 	testOpen bool   // the menu that checks one model
@@ -81,7 +81,7 @@ type provState struct {
 
 // provCheck is how a provider's last check went, and with which model.
 type provCheck struct {
-	res   llm.CheckResult
+	res   ai.CheckResult
 	model string
 	at    time.Time
 }
@@ -112,10 +112,10 @@ const (
 )
 
 // apiNames are the names of providers.APIs, as the services name them.
-var apiNames = map[llm.API]string{
-	llm.APIOpenAICompletions: "OpenAI Chat Completions",
-	llm.APIOpenAIResponses:   "OpenAI Responses",
-	llm.APIAnthropicMessages: "Anthropic Messages",
+var apiNames = map[ai.API]string{
+	ai.APIOpenAICompletions: "OpenAI Chat Completions",
+	ai.APIOpenAIResponses:   "OpenAI Responses",
+	ai.APIAnthropicMessages: "Anthropic Messages",
 }
 
 func (st *provState) init(store *providers.Store) {
@@ -123,7 +123,7 @@ func (st *provState) init(store *providers.Store) {
 		store, _ = providers.Open("", nil)
 	}
 	st.store, st.list = store, store.List()
-	st.fetching, st.checks, st.mchecks, st.checkRun = map[string]bool{}, map[string]provCheck{}, map[string]llm.CheckResult{}, map[string]string{}
+	st.fetching, st.checks, st.mchecks, st.checkRun = map[string]bool{}, map[string]provCheck{}, map[string]ai.CheckResult{}, map[string]string{}
 	if len(st.list) > 0 {
 		st.sel = st.list[0].ID
 		if e := st.list.Enabled(); len(e) > 0 {
@@ -150,7 +150,7 @@ func (a *app) saveProviders() {
 }
 
 // modelConfig is the harness.Config of a model, without limits.
-func modelConfig(m llm.Model) harness.Config {
+func modelConfig(m ai.Model) harness.Config {
 	return harness.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
 }
 
@@ -297,12 +297,12 @@ func (a *app) pickable() []providers.Provider {
 
 // defaultPrice is what Automan knows a model costs, a million tokens in and
 // out.
-func defaultPrice(m llm.Model) (in, out float64, ok bool) {
+func defaultPrice(m ai.Model) (in, out float64, ok bool) {
 	m.Cost = nil
 	m = llmproviders.Normalize(m)
 	at := time.Now()
-	in, ok = llm.CalculateCost(m, at, llm.Usage{Input: 1_000_000})
-	out, _ = llm.CalculateCost(m, at, llm.Usage{Output: 1_000_000})
+	in, ok = ai.CalculateCost(m, at, ai.Usage{Input: 1_000_000})
+	out, _ = ai.CalculateCost(m, at, ai.Usage{Output: 1_000_000})
 	return in, out, ok
 }
 
@@ -386,7 +386,7 @@ func (a *app) runProviderCheck(id, model string) {
 			delete(st.checkRun, id)
 			st.checks[id] = provCheck{res: r, model: model, at: time.Now()}
 			st.mchecks[id+"\n"+model] = r
-			if r.Problem == llm.CheckNoKey || r.Problem == llm.CheckBadKey {
+			if r.Problem == ai.CheckNoKey || r.Problem == ai.CheckBadKey {
 				a.forgetKey(cfg.KeyName())
 			}
 			a.ask.usageAt = time.Time{} // the check used a few tokens
@@ -1118,7 +1118,7 @@ func (a *app) setProviderURL(id, v string) {
 
 // setProviderAPI changes the API a provider the person added speaks, and
 // checks it again.
-func (a *app) setProviderAPI(id string, api llm.API) {
+func (a *app) setProviderAPI(id string, api ai.API) {
 	st := &a.prov
 	i := st.find(id)
 	if i < 0 || st.list[i].API == api {
@@ -1415,9 +1415,9 @@ func (a *app) setModelPrice(id, model string) {
 		return
 	}
 	st.priceErr = ""
-	var price *llm.ModelCost
+	var price *ai.ModelCost
 	if strings.TrimSpace(st.priceIn) != "" || strings.TrimSpace(st.priceOut) != "" {
-		price = &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: in, Output: out}}
+		price = &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: in, Output: out}}
 	}
 	if reflect.DeepEqual(pr.Models[j].Price, price) {
 		return
@@ -1474,7 +1474,7 @@ func (a *app) addProviderSheet(c *mg.Context) {
 			mg.Column(c).Gap(6).Children(func() {
 				label(locales.SettingsAskURL(), true)
 				ph := "https://gateway.example.com/v1"
-				if providers.APIs[f.api] == llm.APIAnthropicMessages {
+				if providers.APIs[f.api] == ai.APIAnthropicMessages {
 					ph = "https://gateway.example.com"
 				}
 				in := mg.TextInput(key("url"), &f.url).Label(locales.SettingsAskURL()).Placeholder(ph).Font("monospace").Invalid(badURL)

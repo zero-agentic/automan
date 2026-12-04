@@ -8,8 +8,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // End is how a task ended.
@@ -68,7 +68,7 @@ func (ru *run) ended(ctx context.Context, cs *sdk.ClientSession, err error) (End
 	if ctx.Err() != nil {
 		return ru.stoppedEnd()
 	}
-	var ae *llm.APIError
+	var ae *ai.APIError
 	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
 		return ru.end(cs, BadKey, ae.Message)
 	}

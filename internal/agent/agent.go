@@ -5,15 +5,15 @@
 // agent a phone operator (the system prompt, the tools, the guides) is the
 // caller's (internal/harness), and what is kept of a conversation is the
 // caller's too (internal/transcript, fed by Subscribe). It imports the
-// standard library and internal/llm only.
+// standard library and harness/ai only.
 //
 // An Agent keeps two views of one conversation. The log (Messages) is
 // what happened, as the person reads it: every message has an id, a kind
-// and a sender. The wire is what the model is given (llm.Message), in the
+// and a sender. The wire is what the model is given (ai.Message), in the
 // order the APIs need: the results of the model's calls, then one user
 // message that Config.Compose makes of everything sent with them. The
-// loop owns the wire, so that llm.ClearOld, llm.DropImages and
-// llm.DoneEvent.Replace, which change messages and never take a flag back,
+// loop owns the wire, so that ai.ClearOld, ai.DropImages and
+// ai.DoneEvent.Replace, which change messages and never take a flag back,
 // keep working on one slice for the life of the agent.
 //
 // Per Run (a "stretch": the first one, or each Continue of a task) the
@@ -28,11 +28,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// TokensPerDollar is the cost budget of a model whose prices llm does not
-// know (llm.Model.Priced is false): Limits.Cost then counts tokens, at
+// TokensPerDollar is the cost budget of a model whose prices ai does not
+// know (ai.Model.Priced is false): Limits.Cost then counts tokens, at
 // this many to one unit of cost.
 const TokensPerDollar = 1_000_000
 
@@ -60,7 +60,7 @@ type Agent struct {
 	// wire, ids: the conversation as the model is given it, and the id of
 	// each message (Snapshot). Tool results join the wire when their call is
 	// answered, so that it ends at the last answer or at the last send.
-	wire []llm.Message
+	wire []ai.Message
 	ids  []string
 	// log is the conversation as the person reads it; byID finds a message
 	// of it.
@@ -75,7 +75,7 @@ type Agent struct {
 	// model and key are what the requests go to (Config.Model, the key
 	// of Config.Key), until SetModel changes them; keyed says SetModel
 	// gave the key.
-	model llm.Model
+	model ai.Model
 	key   string
 	keyed bool
 	// queue holds the messages of Steer, follow those of FollowUp, and tail
@@ -133,29 +133,29 @@ func New(c Config) *Agent {
 //  2. The messages of Steer are taken, in arrival order, each with a
 //     MessageAdded, before the request.
 //  3. The send is composed: the results of the last turn's calls (one
-//     llm.ToolResultMessage each, in the model's order), then one
-//     llm.UserMessage, Compose of the parts: first (in the order
+//     ai.ToolResultMessage each, in the model's order), then one
+//     ai.UserMessage, Compose of the parts: first (in the order
 //     given; first turn of the Run only), then the messages AfterTool and
 //     FinishTurn left unsent (in the order added; they may come from an
 //     earlier Run that ended before sending them), then the messages taken
 //     from Steer. A send with no parts still adds a user message (Compose
 //     of none).
-//  4. llm.ClearOld runs on a copy of the wire; its marks (Cleared, and the
+//  4. ai.ClearOld runs on a copy of the wire; its marks (Cleared, and the
 //     freed bytes of Images) are written back to the wire, and the ids
 //     newly cleared are announced (Cleared) before TurnStart.
 //  5. Stream is called with a context that ends when the time limit does,
-//     and read up to its llm.DoneEvent or llm.ErrorEvent: the answer.
+//     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer.
 //  6. The answer's Replace, if set, becomes the wire (and NoImages is
 //     cleared); then its message is added to the wire when the API kept it
 //     (it has Raw; also when the request failed); then, if its NoImages,
-//     the agent sets NoImages, runs llm.DropImages on the wire and
+//     the agent sets NoImages, runs ai.DropImages on the wire and
 //     announces it (State). In this order. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards
 //     Limits.Cost.
 //  7. If the parent context is alive and the time limit is now reached, the
 //     Run ends with Time. Otherwise, an error of the request ends it with
 //     Aborted (the parent context is done) or Failed. A turn that stopped
-//     with llm.StopReasonRefused ends it with Refused. Steps and Cost are not checked here, only at a call.
+//     with ai.StopReasonRefused ends it with Refused. Steps and Cost are not checked here, only at a call.
 //  8. A turn with no calls: if messages wait in Steer, the next turn takes
 //     them (the person's words are the answer; FinishTurn is not asked).
 //     Otherwise FinishTurn is asked: Stop ends the Run with Idle; its
@@ -249,7 +249,7 @@ func (a *Agent) Edit(id, text string) error {
 	if err != nil {
 		return err
 	}
-	a.queue[i].Message = llm.UserText(text, a.queue[i].Images()...)
+	a.queue[i].Message = ai.UserText(text, a.queue[i].Images()...)
 	return nil
 }
 
@@ -269,14 +269,14 @@ func (a *Agent) Withdraw(id string) error {
 // next one on: a request in flight goes on with the model it went to. The
 // key stays for the agent's later Runs, which ask Config.Key no more. It
 // may be called from any goroutine, while a Run goes or not.
-func (a *Agent) SetModel(m llm.Model, key string) {
+func (a *Agent) SetModel(m ai.Model, key string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.model, a.key, a.keyed = m, key, true
 }
 
 // Model returns the model of the next request.
-func (a *Agent) Model() llm.Model {
+func (a *Agent) Model() ai.Model {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.model
@@ -329,7 +329,7 @@ type Limits struct {
 	// time its tools report as Result.Waited.
 	Time time.Duration
 	// Cost is the budget for the tokens the model's turns used: US dollars
-	// when the model is priced (llm.Model.Cost), else tokens at
+	// when the model is priced (ai.Model.Cost), else tokens at
 	// TokensPerDollar to the dollar. Each turn is priced with the model it
 	// went to.
 	Cost float64

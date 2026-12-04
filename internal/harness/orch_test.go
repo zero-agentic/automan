@@ -17,10 +17,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -122,8 +122,8 @@ func (g *goalRig) held(phones ...string) (string, *orchRun) {
 	return id, g.r.findJob(id).orch
 }
 
-func toolCall(name string, args map[string]any) llm.ToolCall {
-	return llm.ToolCall{ID: "c", Name: name, Arguments: args}
+func toolCall(name string, args map[string]any) ai.ToolCall {
+	return ai.ToolCall{ID: "c", Name: name, Arguments: args}
 }
 
 func task(phone, words string) map[string]any { return map[string]any{"phone": phone, "task": words} }

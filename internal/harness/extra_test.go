@@ -1,7 +1,7 @@
 package harness
 
 import (
-	"github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 
 	"encoding/base64"
 	"errors"

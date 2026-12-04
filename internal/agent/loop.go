@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 var errNoEnd = errors.New("agent: the answer ended without its last event")
@@ -55,9 +55,9 @@ func (r *run) budget() (context.Context, context.CancelFunc) {
 }
 
 // count counts what a request to m used.
-func (r *run) count(m llm.Model, u llm.Usage) {
+func (r *run) count(m ai.Model, u ai.Usage) {
 	r.tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-	if cost, ok := llm.CalculateCost(m, time.Now(), u); ok {
+	if cost, ok := ai.CalculateCost(m, time.Now(), u); ok {
 		r.dollars += cost
 	}
 }
@@ -175,7 +175,7 @@ func (r *run) addTail(ms []Message, kind Kind) {
 
 // send composes the next request, makes it and puts the model's turn in
 // the conversation (steps 2 to 6 of Run).
-func (r *run) send(first []Message) (llm.AssistantMessage, error) {
+func (r *run) send(first []Message) (ai.AssistantMessage, error) {
 	a := r.a
 	a.mu.Lock()
 	var parts, added []Message
@@ -203,7 +203,7 @@ func (r *run) send(first []Message) (llm.AssistantMessage, error) {
 	if compose == nil {
 		compose = join
 	}
-	var user llm.UserMessage
+	var user ai.UserMessage
 	if len(parts) == 0 {
 		user = compose(nil)
 	} else {
@@ -225,9 +225,9 @@ func (r *run) send(first []Message) (llm.AssistantMessage, error) {
 	a.ids = append(a.ids, uid)
 	a.sends[uid] = ids
 	model := a.model
-	cleared, _ := a.marked(func() { llm.ClearOld(model, a.wire, a.noImages) })
-	c := llm.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
-	o := llm.Options{APIKey: a.key, SessionID: a.session, NoImages: a.noImages}
+	cleared, _ := a.marked(func() { ai.ClearOld(model, a.wire, a.noImages) })
+	c := ai.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
+	o := ai.Options{APIKey: a.key, SessionID: a.session, NoImages: a.noImages}
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
 		c.Tools = append(c.Tools, t.Spec)
@@ -253,10 +253,10 @@ func (r *run) send(first []Message) (llm.AssistantMessage, error) {
 	var dropped []string
 	if e.noImages {
 		a.noImages = true
-		_, dropped = a.marked(func() { llm.DropImages(a.wire) })
+		_, dropped = a.marked(func() { ai.DropImages(a.wire) })
 	}
 	a.mu.Unlock()
-	used := e.msg.Usage != (llm.Usage{})
+	used := e.msg.Usage != (ai.Usage{})
 	if used || e.err == nil {
 		r.count(model, e.msg.Usage)
 	}
@@ -274,19 +274,19 @@ func (r *run) send(first []Message) (llm.AssistantMessage, error) {
 
 // outcome is what the last event of an answer says.
 type outcome struct {
-	msg      llm.AssistantMessage
+	msg      ai.AssistantMessage
 	err      error
 	noImages bool
-	replace  []llm.Message
+	replace  []ai.Message
 }
 
 // stream makes the request and reads its answer from its last event.
-func (r *run) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) outcome {
+func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) outcome {
 	for ev := range r.a.cfg.Stream(ctx, m, c, o) {
 		switch ev := ev.(type) {
-		case llm.DoneEvent:
+		case ai.DoneEvent:
 			return outcome{msg: ev.Message, noImages: ev.NoImages, replace: ev.Replace}
-		case llm.ErrorEvent:
+		case ai.ErrorEvent:
 			return outcome{msg: ev.Error, err: ev.Err, noImages: ev.NoImages, replace: ev.Replace}
 		}
 	}
@@ -296,7 +296,7 @@ func (r *run) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Opti
 // replace makes ms the wire, after a conversation moved to another API,
 // and clears NoImages. A message of ms has the id the same place of the old
 // wire had.
-func (a *Agent) replace(ms []llm.Message) {
+func (a *Agent) replace(ms []ai.Message) {
 	ids := make([]string, len(ms))
 	for i := range ms {
 		if i < len(a.ids) {
@@ -309,7 +309,7 @@ func (a *Agent) replace(ms []llm.Message) {
 }
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.
-func (r *run) sendEnd(t llm.AssistantMessage, err error) *End {
+func (r *run) sendEnd(t ai.AssistantMessage, err error) *End {
 	switch {
 	case r.ctx.Err() == nil && r.limit() == Time:
 		return &End{Reason: Time}
@@ -317,7 +317,7 @@ func (r *run) sendEnd(t llm.AssistantMessage, err error) *End {
 		return &End{Reason: Aborted, Err: r.ctx.Err()}
 	case err != nil:
 		return &End{Reason: Failed, Err: err}
-	case t.StopReason == llm.StopReasonRefused:
+	case t.StopReason == ai.StopReasonRefused:
 		return &End{Reason: Refused}
 	}
 	return nil
@@ -325,11 +325,11 @@ func (r *run) sendEnd(t llm.AssistantMessage, err error) *End {
 
 // pend is one call of a turn, on its way to its answer.
 type pend struct {
-	call llm.ToolCall
+	call ai.ToolCall
 	tool *Tool
 	// msg is the answer the loop gave by itself: bad arguments, an unknown
 	// tool.
-	msg *llm.ToolResultMessage
+	msg *ai.ToolResultMessage
 	// ran says the tool is to run (or has).
 	ran bool
 	res Result
@@ -341,7 +341,7 @@ type pend struct {
 // the conversation, in the model's order. It reports how the Run ends when
 // it does; the calls it did not answer then get their NotRun answer
 // (steps 9 to 11 of Run).
-func (r *run) answerCalls(calls []llm.ToolCall) (End, bool) {
+func (r *run) answerCalls(calls []ai.ToolCall) (End, bool) {
 	ps := make([]pend, len(calls))
 	for i, c := range calls {
 		ps[i] = pend{call: c, tool: r.tool(c.Name)}
@@ -364,7 +364,7 @@ func (r *run) answerCalls(calls []llm.ToolCall) (End, bool) {
 }
 
 // answerRest answers calls that no tool saw, after the Run ended.
-func (r *run) answerRest(calls []llm.ToolCall) {
+func (r *run) answerRest(calls []ai.ToolCall) {
 	for _, c := range calls {
 		r.notRun(c, r.tool(c.Name))
 	}
@@ -435,10 +435,10 @@ func (r *run) together(ps []pend, guides *[]Message) (int, End, bool) {
 func (r *run) prepare(p *pend) Reason {
 	switch {
 	case p.call.ArgumentsError != "":
-		m := llm.ToolResult(p.call.ID, p.call.Name, "error: invalid_argument\n"+p.call.ArgumentsError, true)
+		m := ai.ToolResult(p.call.ID, p.call.Name, "error: invalid_argument\n"+p.call.ArgumentsError, true)
 		p.msg = &m
 	case p.tool == nil:
-		m := llm.ToolResult(p.call.ID, p.call.Name, "error: unknown_tool\nThere is no tool "+p.call.Name+".", true)
+		m := ai.ToolResult(p.call.ID, p.call.Name, "error: unknown_tool\nThere is no tool "+p.call.Name+".", true)
 		p.msg = &m
 	case p.tool.Free:
 		p.ran = true
@@ -488,21 +488,21 @@ func (r *run) settle(p *pend, guides *[]Message) (End, bool) {
 		*guides = append(*guides, r.a.cfg.AfterTool(r.ctx, p.call, &p.res)...)
 	}
 	r.toolEnd(p)
-	r.answer(llm.ToolResult(p.call.ID, p.call.Name, p.res.Text, p.res.IsError, p.res.Images...))
+	r.answer(ai.ToolResult(p.call.ID, p.call.Name, p.res.Text, p.res.IsError, p.res.Images...))
 	return End{}, false
 }
 
 // notRun answers a call that never ran.
-func (r *run) notRun(c llm.ToolCall, t *Tool) {
+func (r *run) notRun(c ai.ToolCall, t *Tool) {
 	if t != nil && t.NotRun != "" {
-		r.answer(llm.ToolResult(c.ID, c.Name, t.NotRun, false))
+		r.answer(ai.ToolResult(c.ID, c.Name, t.NotRun, false))
 		return
 	}
-	r.answer(llm.ToolResult(c.ID, c.Name, notRunText, true))
+	r.answer(ai.ToolResult(c.ID, c.Name, notRunText, true))
 }
 
 // answer adds a tool's result to the conversation.
-func (r *run) answer(m llm.ToolResultMessage) {
+func (r *run) answer(m ai.ToolResultMessage) {
 	r.a.mu.Lock()
 	added := r.a.record(Message{Kind: KindToolResult, Message: m})
 	r.a.mu.Unlock()

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -391,16 +391,16 @@ func TestDefinitionsDeleteRefused(t *testing.T) {
 }
 
 // server is the tools the MCP server offers, as a task lists them.
-func server(t *testing.T) []llm.Tool {
+func server(t *testing.T) []ai.Tool {
 	t.Helper()
-	var out []llm.Tool
+	var out []ai.Tool
 	for _, n := range mcp.ToolNames() {
-		out = append(out, llm.Tool{Name: n})
+		out = append(out, ai.Tool{Name: n})
 	}
 	return out
 }
 
-func toolNames(ts []llm.Tool) []string {
+func toolNames(ts []ai.Tool) []string {
 	var out []string
 	for _, t := range ts {
 		out = append(out, t.Name)
@@ -440,7 +440,7 @@ func TestDefinitionTools(t *testing.T) {
 		{name: "none", exactly: []string{skillName, finishName}},
 	} {
 		// A phone_task_ tool added to the server later is never given either.
-		offered := append(server(t), llm.Tool{Name: "phone_task_later"})
+		offered := append(server(t), ai.Tool{Name: "phone_task_later"})
 		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, c.job, c.memory))
 		for _, n := range got {
 			if forbidden(n) {
@@ -508,8 +508,8 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	dir := t.TempDir()
 	h := newHarnessWith(t, func(o *Options) {
 		o.TranscriptDir, o.Definitions = dir, defs
-		o.Model = func(ref string) (llm.Model, bool) {
-			return llm.Model{Provider: providers.Anthropic, ID: "claude-sonnet-5-5"}, ref == "anthropic/claude-sonnet-5-5"
+		o.Model = func(ref string) (ai.Model, bool) {
+			return ai.Model{Provider: providers.Anthropic, ID: "claude-sonnet-5-5"}, ref == "anthropic/claude-sonnet-5-5"
 		}
 	})
 	h.api.turns = []turn{finishes("Looked.")}
@@ -706,9 +706,9 @@ func TestOrchestratorToolNames(t *testing.T) {
 // with its address, API and price; one that is not on there is an error,
 // not a model of another provider.
 func TestDefinitionModel(t *testing.T) {
-	gw := llm.Model{Provider: "custom-a1", API: llm.APIOpenAIResponses, ID: "big", BaseURL: "https://gw.example/v1", Cost: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 2}}}
-	resolve := func(ref string) (llm.Model, bool) { return gw, ref == "custom-a1/big" }
-	base := Config{Provider: "deepseek", Model: "deepseek-flash", Price: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 9, Output: 9}}}.Normalize()
+	gw := ai.Model{Provider: "custom-a1", API: ai.APIOpenAIResponses, ID: "big", BaseURL: "https://gw.example/v1", Cost: &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 1, Output: 2}}}
+	resolve := func(ref string) (ai.Model, bool) { return gw, ref == "custom-a1/big" }
+	base := Config{Provider: "deepseek", Model: "deepseek-flash", Price: &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 9, Output: 9}}}.Normalize()
 	if cfg, err := (Definition{Model: "custom-a1/big"}).apply(base, resolve); err != nil || !reflect.DeepEqual(cfg.LLM(), gw) {
 		t.Fatalf("resolved: %+v %v", cfg, err)
 	}

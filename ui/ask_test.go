@@ -14,11 +14,11 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
+	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
-	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -73,7 +73,7 @@ type fakePilot struct {
 	// rule and ruleRes are what TableRule answers; samples, what it was
 	// sent.
 	rule    dataset.Rule
-	ruleRes llm.CheckResult
+	ruleRes ai.CheckResult
 	samples []string
 }
 
@@ -156,7 +156,7 @@ func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
 
 func (f *fakePilot) Templates() *harness.Templates { return f.templates }
 
-func (f *fakePilot) TableRule(_ context.Context, _ harness.Config, sample string) (dataset.Rule, llm.CheckResult) {
+func (f *fakePilot) TableRule(_ context.Context, _ harness.Config, sample string) (dataset.Rule, ai.CheckResult) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.samples = append(f.samples, sample)
@@ -658,7 +658,7 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	return nil
 }
 
-func (f *fakePilot) SetModel(id string, m llm.Model) error {
+func (f *fakePilot) SetModel(id string, m ai.Model) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.away[id]; ok {
@@ -873,7 +873,7 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 		t.Fatalf("started %v", fp.started)
 	}
 	st := fp.started[0]
-	if st.device != id || st.task != "Check the battery level" || st.cfg.API != llm.APIAnthropicMessages ||
+	if st.device != id || st.task != "Check the battery level" || st.cfg.API != ai.APIAnthropicMessages ||
 		st.cfg.Model != llmproviders.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
@@ -1001,15 +1001,15 @@ func TestDescribePilot(t *testing.T) {
 func TestCheckText(t *testing.T) {
 	const said = "Function tools with reasoning effort are not supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."
 	for _, c := range []struct {
-		r            llm.CheckResult
+		r            ai.CheckResult
 		text, detail string
 	}{
-		{llm.CheckResult{Problem: llm.CheckNoTools, Detail: "Ready!"},
+		{ai.CheckResult{Problem: ai.CheckNoTools, Detail: "Ready!"},
 			"The model answered but didn't use a tool. Automan works through tools, so choose a model that uses them.", ""},
-		{llm.CheckResult{Problem: llm.CheckNoTools, Status: 400, Detail: "this model does not support tools"},
+		{ai.CheckResult{Problem: ai.CheckNoTools, Status: 400, Detail: "this model does not support tools"},
 			"The service says this model can't use tools. Automan works through tools, so choose a model that uses them.",
 			"HTTP 400 · this model does not support tools"},
-		{llm.CheckResult{Problem: llm.CheckToolsAPI, Status: 400, Detail: said},
+		{ai.CheckResult{Problem: ai.CheckToolsAPI, Status: 400, Detail: said},
 			"The service lets this model use tools only through OpenAI's Responses API, or with its reasoning turned off, and this address has no Responses API. Choose another model, or an address that offers the Responses API.",
 			"HTTP 400 · " + said},
 	} {
@@ -1380,23 +1380,23 @@ type checkingPilot struct {
 	*fakePilot
 	mu      sync.Mutex
 	checked []harness.Config
-	rows    []llm.UsageRow
+	rows    []ai.UsageRow
 }
 
-func (f *checkingPilot) Check(_ context.Context, cfg harness.Config) llm.CheckResult {
+func (f *checkingPilot) Check(_ context.Context, cfg harness.Config) ai.CheckResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, cfg)
 	if cfg.Model == "bad-model" {
-		return llm.CheckResult{Problem: llm.CheckNotFound, Status: 404, Detail: "no such model"}
+		return ai.CheckResult{Problem: ai.CheckNotFound, Status: 404, Detail: "no such model"}
 	}
-	return llm.CheckResult{OK: true, Millis: 1200}
+	return ai.CheckResult{OK: true, Millis: 1200}
 }
 
-func (f *checkingPilot) Usage(since string) []llm.UsageRow {
+func (f *checkingPilot) Usage(since string) []ai.UsageRow {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []llm.UsageRow
+	var out []ai.UsageRow
 	for _, r := range f.rows {
 		if r.Day >= since {
 			out = append(out, r)
@@ -1414,7 +1414,7 @@ func (f *checkingPilot) checks() []harness.Config {
 func TestAskAutomanServices(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, false)
 	today := time.Now().Format(time.DateOnly)
-	cp := &checkingPilot{fakePilot: fp, rows: []llm.UsageRow{
+	cp := &checkingPilot{fakePilot: fp, rows: []ai.UsageRow{
 		{Day: today, Provider: "deepseek", Model: "deepseek-flash", Requests: 3, Input: 40_000, Output: 1_000, Cost: 0.0123},
 	}}
 	ta.app.opt.Pilot = cp
@@ -1461,12 +1461,12 @@ func TestPilotConfig(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	// One the person added: its address, API and the model's price.
-	price := &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 1, Output: 3}}
-	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: llm.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
+	price := &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 1, Output: 3}}
+	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: ai.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
 		Models: []providers.Model{{ID: "gw/large", On: true, Price: price}}})
 	s.PilotModel = "custom-01/gw/large"
 	c := s.PilotConfig(l)
-	if c.API != llm.APIOpenAIResponses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
+	if c.API != ai.APIOpenAIResponses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
 		t.Fatalf("%+v", c)
 	}
 }

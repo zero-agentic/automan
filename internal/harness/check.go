@@ -5,20 +5,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/api"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api"
 )
 
-// Check checks the model of cfg as llm.Check does, with the key Options.Key
+// Check checks the model of cfg as ai.Check does, with the key Options.Key
 // gives for it and the Runner's HTTP client, and counts what it used in
 // Options.Usage. It blocks: call it off the UI's thread.
-func (r *Runner) Check(ctx context.Context, cfg Config) llm.CheckResult {
+func (r *Runner) Check(ctx context.Context, cfg Config) ai.CheckResult {
 	cfg = cfg.Normalize()
 	key := ""
 	if r.opt.Key != nil {
 		k, err := r.opt.Key(ctx, cfg.KeyName())
 		if err != nil && !cfg.KeyOptional() {
-			return llm.CheckResult{Problem: llm.CheckNoKey}
+			return ai.CheckResult{Problem: ai.CheckNoKey}
 		}
 		key = k
 	}
@@ -26,12 +26,12 @@ func (r *Runner) Check(ctx context.Context, cfg Config) llm.CheckResult {
 }
 
 // CheckWith is Check with a key of the caller's, which it does not keep.
-func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) llm.CheckResult {
+func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) ai.CheckResult {
 	m := cfg.Normalize().LLM()
 	if m.ID != "" && strings.TrimSpace(key) == "" && !cfg.KeyOptional() {
-		return llm.CheckResult{Problem: llm.CheckNoKey}
+		return ai.CheckResult{Problem: ai.CheckNoKey}
 	}
-	res, u := llm.Check(ctx, r.opt.Models, m, key, llm.Options{HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
+	res, u := ai.Check(ctx, r.opt.Models, m, key, ai.Options{HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
 	r.opt.Usage.Add(time.Now(), m, u)
 	return res
 }

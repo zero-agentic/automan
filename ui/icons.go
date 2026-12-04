@@ -134,7 +134,7 @@ var (
 //go:embed icons/providers/*.svg
 var providerSVGs embed.FS
 
-// providerLogos are the logos by the providers' IDs, the services of llm.
+// providerLogos are the logos by the providers' IDs, the services of ai.
 // A provider of the person's own has none and shows its letter.
 var providerLogos = func() map[string]*mg.SVG {
 	files := map[string]string{

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // Info is what a transcript says about itself without its conversation.
@@ -39,7 +39,7 @@ type Info struct {
 	// Turns and Results count the model's turns and the tool results, and
 	// Tokens sums their usage.
 	Turns, Results int
-	Tokens         llm.Usage
+	Tokens         ai.Usage
 }
 
 // Stat reads the header and the entries of the transcript at path, and

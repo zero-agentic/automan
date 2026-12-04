@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // Extra is what the person gave with a task besides its words: that it is
@@ -94,10 +94,10 @@ func (x Extra) prompt() string {
 }
 
 // images are x's pictures as the models take them.
-func (x Extra) images() []llm.ImageContent {
-	var out []llm.ImageContent
+func (x Extra) images() []ai.ImageContent {
+	var out []ai.ImageContent
 	for _, im := range x.Images {
-		out = append(out, llm.ImageContent{Data: im.Data, MimeType: im.MIME})
+		out = append(out, ai.ImageContent{Data: im.Data, MimeType: im.MIME})
 	}
 	return out
 }

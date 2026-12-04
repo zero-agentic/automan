@@ -29,10 +29,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -50,7 +50,7 @@ type Options struct {
 	// Model is the model an agent definition names as provider/model
 	// (providers.Ref); nil, or false, leaves the name a model of the
 	// task's own provider.
-	Model func(ref string) (llm.Model, bool)
+	Model func(ref string) (ai.Model, bool)
 	// Notify is called, from any goroutine, when a task's status changes.
 	Notify func()
 	// Describe writes the line Automan gives a task it ends itself (a
@@ -61,7 +61,7 @@ type Options struct {
 	HTTPClient *http.Client
 	// Usage counts the tokens each request used (and checks, Check), by
 	// day, service and model; nil counts nothing.
-	Usage *llm.UsageLog
+	Usage *ai.UsageLog
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories
@@ -70,12 +70,12 @@ type Options struct {
 	// Blocked reports whether the person blocked an app (the gateway's
 	// policy.Engine.Blocked): a note about it is refused. nil blocks none.
 	Blocked func(screen.App) bool
-	// Learned is what Automan learned of the services (llm.Options.Learned);
+	// Learned is what Automan learned of the services (ai.Options.Learned);
 	// nil keeps it while the Runner runs.
-	Learned *llm.Learned
+	Learned *ai.Learned
 	// Models are the providers the tasks' models go through; nil is those
 	// Automan knows (providers.NewModels).
-	Models *llm.Models
+	Models *ai.Models
 	// Definitions are the agents a task can run (Config.Agent); nil has the
 	// built-in operator only.
 	Definitions *Definitions
@@ -155,7 +155,7 @@ func New(o Options) *Runner {
 		o.HTTPClient = http.DefaultClient
 	}
 	if o.Learned == nil {
-		o.Learned = llm.OpenLearned("")
+		o.Learned = ai.OpenLearned("")
 	}
 	if o.Models == nil {
 		o.Models = providers.NewModels()
@@ -190,14 +190,14 @@ func New(o Options) *Runner {
 
 // stream is Options.Models.Stream through the Runner's HTTP client, with what it
 // learned: the agents' Config.Stream.
-func (r *Runner) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	o.HTTPClient, o.Learned = r.opt.HTTPClient, r.opt.Learned
 	return r.opt.Models.Stream(ctx, m, c, o)
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the
 // Runner counts none.
-func (r *Runner) Usage(since string) []llm.UsageRow { return r.opt.Usage.Rows(since) }
+func (r *Runner) Usage(since string) []ai.UsageRow { return r.opt.Usage.Rows(since) }
 
 // Stop ends the task that runs on a phone at once, cancelling a model
 // request in flight. Stop the gateway's task first (gateway.API.Stop): a

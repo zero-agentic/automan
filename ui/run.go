@@ -17,12 +17,12 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -175,7 +175,7 @@ type Pilot interface {
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, from
 	// its next request.
-	SetModel(id string, m llm.Model) error
+	SetModel(id string, m ai.Model) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).
@@ -228,7 +228,7 @@ type Pilot interface {
 // harness.Runner.Check does: one tiny request with one tool. Check blocks;
 // the client calls it off the main thread.
 type PilotChecker interface {
-	Check(ctx context.Context, cfg harness.Config) llm.CheckResult
+	Check(ctx context.Context, cfg harness.Config) ai.CheckResult
 }
 
 // PilotTables is a Pilot that can ask its model how to read a pasted table,
@@ -236,7 +236,7 @@ type PilotChecker interface {
 // client applies to every line. TableRule blocks; the client calls it off the
 // main thread.
 type PilotTables interface {
-	TableRule(ctx context.Context, cfg harness.Config, sample string) (dataset.Rule, llm.CheckResult)
+	TableRule(ctx context.Context, cfg harness.Config, sample string) (dataset.Rule, ai.CheckResult)
 }
 
 var _ PilotTables = (*harness.Runner)(nil)
@@ -244,7 +244,7 @@ var _ PilotTables = (*harness.Runner)(nil)
 // PilotUsage is a Pilot that counts the tokens its model used, as
 // harness.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {
-	Usage(since string) []llm.UsageRow
+	Usage(since string) []ai.UsageRow
 }
 
 // Settings are what the Settings screen changes.

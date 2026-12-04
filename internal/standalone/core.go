@@ -25,11 +25,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -171,10 +171,10 @@ func New(o Options) (*Core, error) {
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "model-usage.json")
 		}
-		popt.Usage = llm.OpenUsageLog(path, popt.Models)
+		popt.Usage = ai.OpenUsageLog(path, popt.Models)
 	}
 	if popt.Learned == nil && o.DataDir != "" {
-		popt.Learned = llm.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
+		popt.Learned = ai.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
 	}
 	if popt.Memories == nil {
 		path := ""
@@ -268,7 +268,7 @@ func (c *Core) device() (gateway.DeviceView, bool) {
 // StartRequest starts a task.
 type StartRequest struct {
 	Task string `json:"task"`
-	// Service is the service Settings chose (llm.Services); empty is
+	// Service is the service Settings chose (providers.Services); empty is
 	// Anthropic.
 	Service  string  `json:"service"`
 	Model    string  `json:"model"`
@@ -561,17 +561,17 @@ func (c *Core) SetPreset(p policy.Preset) error {
 	return nil
 }
 
-// Check checks a model before a task uses it (llm.Check, through the Runner), with the key
+// Check checks a model before a task uses it (ai.Check, through the Runner), with the key
 // the screens send; the key is not kept. It blocks for up to a minute.
-func (c *Core) Check(r StartRequest) llm.CheckResult {
+func (c *Core) Check(r StartRequest) ai.CheckResult {
 	ctx, cancel := context.WithTimeout(c.ctx, time.Minute)
 	defer cancel()
 	return c.pilot.CheckWith(ctx, r.Config(), r.Key)
 }
 
 // Usage is what Automan's agent used on this phone, by day, service and
-// model, from since on (llm.UsageLog.Rows).
-func (c *Core) Usage(since string) []llm.UsageRow { return c.pilot.Usage(since) }
+// model, from since on (ai.UsageLog.Rows).
+func (c *Core) Usage(since string) []ai.UsageRow { return c.pilot.Usage(since) }
 
 // Dismiss puts the ended task away: the core shows none until the next.
 func (c *Core) Dismiss() {

@@ -1,8 +1,8 @@
 package transcript
 
 import (
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // queue follows the messages sent to a conversation that the model has not
@@ -25,7 +25,7 @@ func (q *queue) queued(e Entry) {
 		q.order = append(q.order, e.ID)
 	}
 	m := agent.Message{ID: e.ID, Kind: agent.KindSaid, At: e.At, From: e.From, Quotes: e.Quotes}
-	m.Message = llm.UserText(e.Text)
+	m.Message = ai.UserText(e.Text)
 	q.msgs[e.ID] = m
 }
 

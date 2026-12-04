@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // TestRecordedRunner records what the fake service receives from a whole
-// task, as llm's TestRecordedRequests does for the models alone: it guards what
+// task, as ai/api's TestRecordedRequests does for the models alone: it guards what
 // the loop adds to each request (the results of the calls, its own text,
 // the guides, the person's messages and pictures) and what it carries
 // from one stretch of a task to the next. The task goes through a first
@@ -39,7 +39,7 @@ func recordRunner(t *testing.T, k runnerKind) { recordRunnerOn(t, k, newHarness(
 
 // recordRunnerOn is recordRunner on a harness the caller made.
 func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
-	cfg := k.cfg(llm.AnthropicURL)
+	cfg := k.cfg(ai.AnthropicURL)
 	if k.responses {
 		h.r.opt.Learned.SetResponses(cfg.LLM())
 	}
@@ -133,7 +133,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 		t.Run(k.name, func(t *testing.T) {
 			h := newHarness(t)
 			src := runnerKindNamed(switchFrom[k.name])
-			cfg := k.cfg(llm.AnthropicURL)
+			cfg := k.cfg(ai.AnthropicURL)
 			if k.responses {
 				h.r.opt.Learned.SetResponses(cfg.LLM())
 			}
@@ -164,7 +164,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 						{id: "call_4", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}}))
 				},
 			}
-			if _, err := h.r.Start(src.cfg(llm.AnthropicURL), Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
+			if _, err := h.r.Start(src.cfg(ai.AnthropicURL), Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 				t.Fatal(err)
 			}
 			if st := h.wait(t); st.End != Done {
@@ -186,7 +186,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 }
 
 // switchFrom is, for each kind, the kind a task switches to it from, as in
-// llm's recorded switches.
+// ai/api's recorded switches.
 var switchFrom = map[string]string{"chat": "anthropic", "anthropic": "chat", "responses": "chat", "anthropic-custom": "anthropic"}
 
 func runnerKindNamed(name string) runnerKind {

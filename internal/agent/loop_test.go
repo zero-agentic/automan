@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 func TestIdleAfterAPlainAnswer(t *testing.T) {
@@ -37,7 +37,7 @@ func TestKeyIsReadOncePerRun(t *testing.T) {
 		return "key" + string(rune('0'+keys.Add(1))), nil
 	}})
 	a.Run(context.Background(), task("t"))
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")})
 	if keys.Load() != 2 {
 		t.Errorf("Key called %d times", keys.Load())
 	}
@@ -58,7 +58,7 @@ func TestKeyIsReadOncePerRun(t *testing.T) {
 func TestParallelToolsAnswerInTheModelsOrder(t *testing.T) {
 	bRan := make(chan struct{})
 	// a returns only after b has: the calls must run together.
-	ta := tool("a", func(ctx context.Context, _ llm.ToolCall) (Result, error) {
+	ta := tool("a", func(ctx context.Context, _ ai.ToolCall) (Result, error) {
 		select {
 		case <-bRan:
 			return Result{Text: "A"}, nil
@@ -66,7 +66,7 @@ func TestParallelToolsAnswerInTheModelsOrder(t *testing.T) {
 			return Result{Text: "deadlock", IsError: true}, nil
 		}
 	})
-	tb := tool("b", func(context.Context, llm.ToolCall) (Result, error) {
+	tb := tool("b", func(context.Context, ai.ToolCall) (Result, error) {
 		close(bRan)
 		return Result{Text: "B"}, nil
 	})
@@ -87,8 +87,8 @@ func TestASequentialToolMakesTheTurnSequential(t *testing.T) {
 	var running, peak atomic.Int32
 	var order []string
 	var mu sync.Mutex
-	run := func(name string) func(context.Context, llm.ToolCall) (Result, error) {
-		return func(context.Context, llm.ToolCall) (Result, error) {
+	run := func(name string) func(context.Context, ai.ToolCall) (Result, error) {
+		return func(context.Context, ai.ToolCall) (Result, error) {
 			n := running.Add(1)
 			if n > peak.Load() {
 				peak.Store(n)
@@ -115,7 +115,7 @@ func TestASequentialToolMakesTheTurnSequential(t *testing.T) {
 
 func TestBadAndUnknownCallsAreAnsweredAndNotCounted(t *testing.T) {
 	s := newScript(call(
-		llm.ToolCall{ID: "1", Name: "a", ArgumentsError: "args are not JSON"},
+		ai.ToolCall{ID: "1", Name: "a", ArgumentsError: "args are not JSON"},
 		cl("2", "nope"),
 		cl("3", "a"),
 	), say("done"))
@@ -159,7 +159,7 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 		}
 	})
 	t.Run("time between two calls", func(t *testing.T) {
-		slow := tool("slow", func(context.Context, llm.ToolCall) (Result, error) {
+		slow := tool("slow", func(context.Context, ai.ToolCall) (Result, error) {
 			time.Sleep(80 * time.Millisecond)
 			return Result{Text: "slow"}, nil
 		})
@@ -181,8 +181,8 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 		equal(t, "wire", render(a.Snapshot().Wire)[2:], []string{"tool 1: " + notRunText + " (error)"})
 	})
 	t.Run("cost in dollars", func(t *testing.T) {
-		m := llm.Model{API: llm.APIAnthropicMessages, ID: "claude-opus-5-5", Cost: &llm.ModelCost{ModelCostRates: llm.ModelCostRates{Input: 4, Output: 20}}}
-		cost, _ := llm.CalculateCost(m, time.Now(), llm.Usage{Input: 10_000})
+		m := ai.Model{API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", Cost: &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 4, Output: 20}}}
+		cost, _ := ai.CalculateCost(m, time.Now(), ai.Usage{Input: 10_000})
 		s := newScript(call(cl("1", "a")).tokens(10_000), say("two").tokens(10_000), say("never"))
 		a := newAgent(s, Config{Model: m, Tools: []Tool{tool("a", nil)}, Limits: Limits{Cost: cost * 1.5}})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
@@ -195,7 +195,7 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 		}
 		// The limit starts anew with each Run.
 		s.steps = []step{say("fine")}
-		if end := a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("go on")}); end.Reason != Idle {
+		if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
 			t.Errorf("next Run: %+v", end)
 		}
 	})
@@ -210,8 +210,8 @@ func TestEachLimitEndsTheRun(t *testing.T) {
 
 func TestFreeToolsAreNotSteps(t *testing.T) {
 	var ran []string
-	rec := func(name string) func(context.Context, llm.ToolCall) (Result, error) {
-		return func(context.Context, llm.ToolCall) (Result, error) {
+	rec := func(name string) func(context.Context, ai.ToolCall) (Result, error) {
+		return func(context.Context, ai.ToolCall) (Result, error) {
 			ran = append(ran, name)
 			return Result{Text: name}, nil
 		}
@@ -233,7 +233,7 @@ func TestFreeToolsAreNotSteps(t *testing.T) {
 
 func TestWaitedIsLeftOutOfTheTimeLimit(t *testing.T) {
 	run := func(waited time.Duration) End {
-		wait := tool("wait", func(context.Context, llm.ToolCall) (Result, error) {
+		wait := tool("wait", func(context.Context, ai.ToolCall) (Result, error) {
 			time.Sleep(80 * time.Millisecond)
 			return Result{Text: "approved", Waited: waited}, nil
 		}).sequential()
@@ -276,7 +276,7 @@ func TestALimitAfterTheAnswerAnswersTheCalls(t *testing.T) {
 		time.Sleep(80 * time.Millisecond) // does not look at ctx
 		return &answered{Message: reply("", cl("1", "a"), cl("2", "b"))}, nil
 	}
-	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) { ran.Store(true); return Result{}, nil })
+	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) { ran.Store(true); return Result{}, nil })
 	tb := tool("b", nil)
 	tb.NotRun = "settled\nThe task ended here."
 	s := newScript(slowSend, say("back"))
@@ -291,7 +291,7 @@ func TestALimitAfterTheAnswerAnswersTheCalls(t *testing.T) {
 
 	// The next Run's request is valid: the results come before its message.
 	a.cfg.Limits = Limits{}
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("go on")}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("go on")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	w := s.requests()[1].Messages
@@ -300,16 +300,16 @@ func TestALimitAfterTheAnswerAnswersTheCalls(t *testing.T) {
 
 func TestTerminateDiscardsItsOwnResult(t *testing.T) {
 	var afterTool []string
-	finish := tool("finish", func(context.Context, llm.ToolCall) (Result, error) {
+	finish := tool("finish", func(context.Context, ai.ToolCall) (Result, error) {
 		return Result{Text: "settled\nDone", Terminate: true, Details: "why"}, nil
 	}).sequential()
 	finish.NotRun = "settled\nThe task ended here."
 	var later atomic.Bool
-	tb := tool("b", func(context.Context, llm.ToolCall) (Result, error) { later.Store(true); return Result{}, nil }).sequential()
+	tb := tool("b", func(context.Context, ai.ToolCall) (Result, error) { later.Store(true); return Result{}, nil }).sequential()
 	s := newScript(call(cl("1", "a"), cl("2", "finish"), cl("3", "b")), say("never"))
 	a := newAgent(s, Config{
 		Tools: []Tool{tool("a", nil).sequential(), finish, tb},
-		AfterTool: func(_ context.Context, c llm.ToolCall, r *Result) []Message {
+		AfterTool: func(_ context.Context, c ai.ToolCall, r *Result) []Message {
 			afterTool = append(afterTool, c.ID)
 			return nil
 		},
@@ -333,7 +333,7 @@ func TestTerminateDiscardsItsOwnResult(t *testing.T) {
 }
 
 func TestTerminateAmongParallelCalls(t *testing.T) {
-	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: "A", Terminate: true}, nil })
+	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: "A", Terminate: true}, nil })
 	tb := tool("b", nil)
 	s := newScript(call(cl("1", "a"), cl("2", "b")))
 	a := newAgent(s, Config{Tools: []Tool{ta, tb}})
@@ -349,7 +349,7 @@ func TestTerminateAmongParallelCalls(t *testing.T) {
 func TestAbortMidTool(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	ta := tool("a", func(ctx context.Context, _ llm.ToolCall) (Result, error) {
+	ta := tool("a", func(ctx context.Context, _ ai.ToolCall) (Result, error) {
 		cancel()
 		<-ctx.Done()
 		return Result{Text: "half", Waited: time.Second}, ctx.Err()
@@ -368,7 +368,7 @@ func TestAbortMidTool(t *testing.T) {
 	equal(t, "events", ev.names()[4:], []string{"toolstart:1", "toolend:1", "added:tool_result:1", "added:tool_result:2", "added:tool_result:3", "runend:aborted"})
 
 	// A later Run goes on from a valid conversation.
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	w := render(s.requests()[1].Messages)
@@ -412,8 +412,8 @@ func TestRefused(t *testing.T) {
 }
 
 func TestToolErrorsAreResults(t *testing.T) {
-	boom := tool("boom", func(context.Context, llm.ToolCall) (Result, error) {
-		return Result{Text: "ignored", Images: []llm.ImageContent{{MimeType: "image/png"}}, Waited: time.Millisecond}, errors.New("it broke")
+	boom := tool("boom", func(context.Context, ai.ToolCall) (Result, error) {
+		return Result{Text: "ignored", Images: []ai.ImageContent{{MimeType: "image/png"}}, Waited: time.Millisecond}, errors.New("it broke")
 	})
 	s := newScript(call(cl("1", "boom")), say("done"))
 	a := newAgent(s, Config{Tools: []Tool{boom}})
@@ -431,9 +431,9 @@ func TestAfterToolChangesTheResultAndLeavesGuides(t *testing.T) {
 	s := newScript(call(cl("1", "a"), cl("2", "a")), say("done"))
 	a := newAgent(s, Config{
 		Tools: []Tool{tool("a", nil)},
-		AfterTool: func(_ context.Context, c llm.ToolCall, r *Result) []Message {
+		AfterTool: func(_ context.Context, c ai.ToolCall, r *Result) []Message {
 			r.Text += " + " + c.ID
-			return []Message{{Kind: KindGuide, Message: llm.UserText("guide " + c.ID)}}
+			return []Message{{Kind: KindGuide, Message: ai.UserText("guide " + c.ID)}}
 		},
 	})
 	ev := watch(a)
@@ -456,20 +456,20 @@ func TestGuidesAfterAnEndedRunGoWithTheNextRun(t *testing.T) {
 	a := newAgent(s, Config{
 		Tools:  []Tool{tool("a", nil)},
 		Limits: Limits{Steps: 1},
-		AfterTool: func(context.Context, llm.ToolCall, *Result) []Message {
-			return []Message{{Kind: KindGuide, Message: llm.UserText("about the app")}}
+		AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
+			return []Message{{Kind: KindGuide, Message: ai.UserText("about the app")}}
 		},
 	})
 	if end := a.Run(context.Background(), task("go")); end.Reason != Steps {
 		t.Fatalf("end = %+v", end)
 	}
 	a.cfg.Limits = Limits{}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("continue")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("continue")})
 	w := render(s.requests()[1].Messages)
 	equal(t, "wire", w[2:], []string{"tool 1: ok a", "user: continue\n\nabout the app"})
 	// Once: a third Run does not carry it again.
 	s.steps = []step{say("again")}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("more")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("more")})
 	equal(t, "third", render(s.requests()[2].Messages)[len(w)+1:], []string{"user: more"})
 }
 
@@ -480,30 +480,30 @@ func TestComposeOrder(t *testing.T) {
 	a := newAgent(s, Config{
 		Tools:  []Tool{tool("a", nil)},
 		Limits: Limits{Steps: 1},
-		AfterTool: func(context.Context, llm.ToolCall, *Result) []Message {
-			return []Message{{Kind: KindGuide, Message: llm.UserText("guide")}, {Kind: KindNote, Message: llm.UserText("note")}}
+		AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
+			return []Message{{Kind: KindGuide, Message: ai.UserText("guide")}, {Kind: KindNote, Message: ai.UserText("note")}}
 		},
-		Compose: func(ps []Message) llm.UserMessage {
+		Compose: func(ps []Message) ai.UserMessage {
 			var ks []string
 			for _, p := range ps {
 				ks = append(ks, string(p.Kind)+":"+p.Text())
 			}
 			parts = append(parts, ks)
 			if len(ps) == 0 {
-				return llm.UserText("none")
+				return ai.UserText("none")
 			}
-			return llm.UserText("composed")
+			return ai.UserText("composed")
 		},
 	})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
 	// Run ended after the step; the person writes, and the next Run starts.
-	said := a.Steer(Message{From: "me", Message: llm.UserText("hello"), Quotes: []string{"q"}})
+	said := a.Steer(Message{From: "me", Message: ai.UserText("hello"), Quotes: []string{"q"}})
 	if said.ID != "m6" || said.Kind != KindSaid || said.At.IsZero() {
 		t.Errorf("Steer = %+v", said)
 	}
 	a.cfg.Limits = Limits{}
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("resume")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("resume")})
 	equal(t, "first send", parts[0], []string{"task:go"})
 	equal(t, "second send", parts[1], []string{"resume:resume", "guide:guide", "note:note", "said:hello"})
 	for _, e := range ev.events() {
@@ -530,13 +530,13 @@ func TestComposeOrder(t *testing.T) {
 func TestSteeringWhileAToolRunsGoesWithTheNextRequest(t *testing.T) {
 	var a *Agent
 	var steered Message
-	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) {
-		steered = a.Steer(Message{From: "me", Message: llm.UserText("use the other one")})
+	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) {
+		steered = a.Steer(Message{From: "me", Message: ai.UserText("use the other one")})
 		return Result{Text: "result"}, nil
 	})
 	s := newScript(call(cl("1", "a")), say("ok"))
-	a = newAgent(s, Config{Tools: []Tool{ta}, AfterTool: func(context.Context, llm.ToolCall, *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: llm.UserText("guide")}}
+	a = newAgent(s, Config{Tools: []Tool{ta}, AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
+		return []Message{{Kind: KindGuide, Message: ai.UserText("guide")}}
 	}})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
@@ -555,7 +555,7 @@ func TestSteeringWhileAToolRunsGoesWithTheNextRequest(t *testing.T) {
 func TestSteeringTakenBeforeTheFirstRequestComesAfterTheTask(t *testing.T) {
 	s := newScript(say("ok"))
 	a := newAgent(s, Config{})
-	a.Steer(Message{Message: llm.UserText("also this")})
+	a.Steer(Message{Message: ai.UserText("also this")})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
 	equal(t, "wire", render(s.requests()[0].Messages), []string{"user: go\n\nalso this"})
@@ -565,8 +565,8 @@ func TestSteeringTakenBeforeTheFirstRequestComesAfterTheTask(t *testing.T) {
 func TestSteeringAnswersATextTurn(t *testing.T) {
 	var a *Agent
 	var asked atomic.Int32
-	s := newScript(say("question?").with(func() { a.Steer(Message{Message: llm.UserText("the answer")}) }), say("thanks"))
-	a = newAgent(s, Config{FinishTurn: func(context.Context, *llm.AssistantMessage) Decision {
+	s := newScript(say("question?").with(func() { a.Steer(Message{Message: ai.UserText("the answer")}) }), say("thanks"))
+	a = newAgent(s, Config{FinishTurn: func(context.Context, *ai.AssistantMessage) Decision {
 		asked.Add(1)
 		return Decision{Stop: true}
 	}})
@@ -582,12 +582,12 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 	t.Run("a nudge, then stop", func(t *testing.T) {
 		var asked int
 		s := newScript(say("one"), say("two"), say("never"))
-		a := newAgent(s, Config{FinishTurn: func(_ context.Context, tn *llm.AssistantMessage) Decision {
+		a := newAgent(s, Config{FinishTurn: func(_ context.Context, tn *ai.AssistantMessage) Decision {
 			asked++
 			if asked == 1 {
-				return Decision{FollowUp: []Message{{Kind: KindNudge, Message: llm.UserText("go on or finish")}}}
+				return Decision{FollowUp: []Message{{Kind: KindNudge, Message: ai.UserText("go on or finish")}}}
 			}
-			return Decision{Stop: true, FollowUp: []Message{{Kind: KindNudge, Message: llm.UserText("ignored")}}}
+			return Decision{Stop: true, FollowUp: []Message{{Kind: KindNudge, Message: ai.UserText("ignored")}}}
 		}})
 		ev := watch(a)
 		end := a.Run(context.Background(), task("go"))
@@ -601,8 +601,8 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 	t.Run("one follow-up per turn without calls", func(t *testing.T) {
 		s := newScript(say("one"), say("two"), say("three"))
 		a := newAgent(s, Config{})
-		a.FollowUp(Message{Message: llm.UserText("f1")})
-		a.FollowUp(Message{Message: llm.UserText("f2")})
+		a.FollowUp(Message{Message: ai.UserText("f1")})
+		a.FollowUp(Message{Message: ai.UserText("f2")})
 		ev := watch(a)
 		end := a.Run(context.Background(), task("go"))
 		if end.Reason != Idle || len(s.requests()) != 3 {
@@ -615,7 +615,7 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 	})
 	t.Run("nothing to say ends the run", func(t *testing.T) {
 		s := newScript(say("bye"))
-		a := newAgent(s, Config{FinishTurn: func(context.Context, *llm.AssistantMessage) Decision { return Decision{} }})
+		a := newAgent(s, Config{FinishTurn: func(context.Context, *ai.AssistantMessage) Decision { return Decision{} }})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
 			t.Errorf("end = %+v", end)
 		}
@@ -626,10 +626,10 @@ func TestEditAndWithdrawPendingMessages(t *testing.T) {
 	var a *Agent
 	var m1, m2, m3 Message
 	s := newScript(call(cl("1", "a")), say("done"))
-	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) {
-		m1 = a.Steer(Message{Message: llm.UserText("one")})
-		m2 = a.Steer(Message{Message: llm.UserText("two")})
-		m3 = a.Steer(Message{Message: llm.UserText("three")})
+	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) {
+		m1 = a.Steer(Message{Message: ai.UserText("one")})
+		m2 = a.Steer(Message{Message: ai.UserText("two")})
+		m3 = a.Steer(Message{Message: ai.UserText("three")})
 		if err := a.Edit(m1.ID, "ONE"); err != nil {
 			t.Error(err)
 		}
@@ -663,7 +663,7 @@ func TestEditAndWithdrawPendingMessages(t *testing.T) {
 func TestSteerFromManyGoroutinesWhileAToolRuns(t *testing.T) {
 	var a *Agent
 	entered, release := make(chan struct{}), make(chan struct{})
-	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) {
+	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) {
 		close(entered)
 		<-release
 		return Result{Text: "r"}, nil
@@ -678,7 +678,7 @@ func TestSteerFromManyGoroutinesWhileAToolRuns(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			m := a.Steer(Message{Message: llm.UserText("x")})
+			m := a.Steer(Message{Message: ai.UserText("x")})
 			a.Pending()
 			a.Messages()
 			a.Snapshot()
@@ -691,8 +691,8 @@ func TestSteerFromManyGoroutinesWhileAToolRuns(t *testing.T) {
 	close(release)
 	within(t, "Run", func() { <-done })
 	last := s.requests()[1].Messages
-	if n := len(last[len(last)-1].(llm.UserMessage).Text()); n != 10+9*2 { // ten "x" with blank lines
-		t.Errorf("last message = %q", last[len(last)-1].(llm.UserMessage).Text())
+	if n := len(last[len(last)-1].(ai.UserMessage).Text()); n != 10+9*2 { // ten "x" with blank lines
+		t.Errorf("last message = %q", last[len(last)-1].(ai.UserMessage).Text())
 	}
 }
 

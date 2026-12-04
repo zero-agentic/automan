@@ -4,14 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // Tool is a tool the model may call, and how the loop runs it.
 type Tool struct {
 	// Spec is what the model is told of the tool. The tools of a Config are
 	// offered in its order.
-	Spec llm.Tool
+	Spec ai.Tool
 	// Sequential says the tool must not run beside another call of the
 	// turn: when any call of a turn is to a Sequential tool, the turn's
 	// calls run one after the other in the model's order.
@@ -30,14 +30,14 @@ type Tool struct {
 	// internal\n<error>" with IsError set (what Result.Text would have said
 	// is ignored); when the context is done, the Run ends Aborted either
 	// way. Run must return when ctx is done.
-	Run func(ctx context.Context, c llm.ToolCall) (Result, error)
+	Run func(ctx context.Context, c ai.ToolCall) (Result, error)
 }
 
 // Result is what a tool call came to.
 type Result struct {
 	// Text and Images are what the model reads; IsError marks it an error.
 	Text    string
-	Images  []llm.ImageContent
+	Images  []ai.ImageContent
 	IsError bool
 	// Waited is how long the call waited for a person (an approval, a
 	// handoff). It does not count towards Limits.Time. It is counted

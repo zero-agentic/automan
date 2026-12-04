@@ -17,8 +17,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/frontmatter"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -500,7 +500,7 @@ func checkTool(kind Kind, p string) error {
 // (forbiddenFor); then remember when the task uses notes and d picked it, which
 // a row of a batch job never does: nobody goes through 20 rows of suggestions;
 // skill and finish, which every task has, last.
-func (d Definition) tools(server []llm.Tool, sch *Scheduled, job *jobRef, memory bool) []llm.Tool {
+func (d Definition) tools(server []ai.Tool, sch *Scheduled, job *jobRef, memory bool) []ai.Tool {
 	names := make([]string, 0, len(server)+1)
 	for _, t := range server {
 		names = append(names, t.Name)
@@ -515,7 +515,7 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, job *jobRef, memory
 			}
 		}
 	}
-	var out []llm.Tool
+	var out []ai.Tool
 	for _, t := range server {
 		if picked[t.Name] && !forbiddenFor(sch, job, t.Name) {
 			out = append(out, t)
@@ -528,9 +528,9 @@ func (d Definition) tools(server []llm.Tool, sch *Scheduled, job *jobRef, memory
 }
 
 // resolveModel is the model ref names, if model knows it.
-func resolveModel(model func(string) (llm.Model, bool), ref string) (llm.Model, bool) {
+func resolveModel(model func(string) (ai.Model, bool), ref string) (ai.Model, bool) {
 	if model == nil {
-		return llm.Model{}, false
+		return ai.Model{}, false
 	}
 	return model(ref)
 }
@@ -538,7 +538,7 @@ func resolveModel(model func(string) (llm.Model, bool), ref string) (llm.Model, 
 // apply is cfg with the model and limits d sets, for a task that starts.
 // model resolves the definition's model, provider/model (Options.Model);
 // one that is not on in Settings › Providers is an error.
-func (d Definition) apply(cfg Config, model func(string) (llm.Model, bool)) (Config, error) {
+func (d Definition) apply(cfg Config, model func(string) (ai.Model, bool)) (Config, error) {
 	if d.Model != "" {
 		m, ok := resolveModel(model, d.Model)
 		if !ok {

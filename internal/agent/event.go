@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/zero-agentic/automan/internal/llm"
+import "github.com/zero-agentic/automan/harness/ai"
 
 // Event is what Subscribe delivers: one of the types below, by value.
 // Events fire in the order described here, on the goroutine of Run.
@@ -39,14 +39,14 @@ type TurnStart struct {
 
 // ToolStart fires before a call to a tool that is not Free runs: the
 // step. It does not fire for a call a limit stopped.
-type ToolStart struct{ Call llm.ToolCall }
+type ToolStart struct{ Call ai.ToolCall }
 
 // ToolEnd fires after such a call returned, also when the context is done
 // or the Result says Terminate (then the result added to the log is the
 // NotRun answer, not this Result). Result is final: AfterTool has run.
 // ToolEnd comes before the MessageAdded of the call's result.
 type ToolEnd struct {
-	Call   llm.ToolCall
+	Call   ai.ToolCall
 	Result Result
 }
 
@@ -55,19 +55,19 @@ type ToolEnd struct {
 // added already (MessageAdded) when it entered the conversation, and its
 // Usage counts, priced with Model, the model the request went to.
 type TurnEnd struct {
-	Message llm.AssistantMessage
+	Message ai.AssistantMessage
 	Err     error
-	Model   llm.Model
+	Model   ai.Model
 }
 
-// Cleared fires before TurnStart when llm.ClearOld newly marked messages
+// Cleared fires before TurnStart when ai.ClearOld newly marked messages
 // Cleared: IDs name them as Snapshot.IDs do (never one already cleared).
 // Clearing happens before the request, so that is when it is announced.
 type Cleared struct{ IDs []string }
 
 // State fires after a request when the service refused pictures: NoImages
 // is now set (it is never taken back), and Dropped names the messages
-// llm.DropImages newly marked Dropped.
+// ai.DropImages newly marked Dropped.
 type State struct {
 	NoImages bool
 	Dropped  []string

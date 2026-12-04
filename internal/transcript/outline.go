@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // Outline is a conversation as the person follows it: its stretches, the
@@ -52,14 +52,14 @@ type Stretch struct {
 	// Cost is that usage in US dollars, each turn priced with the model that
 	// wrote it at its time; a model without prices adds nothing.
 	Results int
-	Tokens  llm.Usage
+	Tokens  ai.Usage
 	Cost    float64
 }
 
 // ReadOutline reads the transcript at path, the whole file line by line.
 // resolve gives a model of the transcript what is known of it, its cost
 // among it.
-func ReadOutline(path string, resolve func(llm.Model) llm.Model) (Outline, error) {
+func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Outline{}, err
@@ -125,7 +125,7 @@ func ReadOutline(path string, resolve func(llm.Model) llm.Model) (Outline, error
 							m = full
 						}
 					}
-					if cost, ok := llm.CalculateCost(resolve(m.LLM()), e.At, e.Usage.LLM()); ok {
+					if cost, ok := ai.CalculateCost(resolve(m.LLM()), e.At, e.Usage.LLM()); ok {
 						cur.Cost += cost
 					}
 				}
@@ -164,8 +164,8 @@ func ReadOutline(path string, resolve func(llm.Model) llm.Model) (Outline, error
 	return o, nil
 }
 
-func addTokens(a, b llm.Usage) llm.Usage {
-	return llm.Usage{Input: a.Input + b.Input, Output: a.Output + b.Output,
+func addTokens(a, b ai.Usage) ai.Usage {
+	return ai.Usage{Input: a.Input + b.Input, Output: a.Output + b.Output,
 		CacheRead: a.CacheRead + b.CacheRead, CacheWrite: a.CacheWrite + b.CacheWrite,
 		TotalTokens: a.TotalTokens + b.TotalTokens}
 }

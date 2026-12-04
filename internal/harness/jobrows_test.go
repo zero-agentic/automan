@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // bare takes the Demo App off the phones, for a job that installs it.

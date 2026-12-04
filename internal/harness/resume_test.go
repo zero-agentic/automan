@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -374,7 +374,7 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 		defer tr.Close()
 		// A picture of the person's, which goes with the transcript.
 		if err := tr.Append(transcript.Entry{Type: transcript.TypeMessage, Kind: "task", ID: "m1", At: created.Add(2 * time.Second),
-			Pictures: []llm.ImageContent{{Data: []byte{1, 2, 3}, MimeType: "image/png"}}}); err != nil {
+			Pictures: []ai.ImageContent{{Data: []byte{1, 2, 3}, MimeType: "image/png"}}}); err != nil {
 			t.Fatal(err)
 		}
 		if ended {

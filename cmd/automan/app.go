@@ -21,14 +21,14 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/zero-agentic/automan"
+	"github.com/zero-agentic/automan/harness/ai"
+	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
-	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -176,7 +176,7 @@ func runApp(args []string) error {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
 		},
 		// An agent definition's model of a provider (provider/model).
-		Model: func(ref string) (llm.Model, bool) {
+		Model: func(ref string) (ai.Model, bool) {
 			return provs.List().Resolve(providers.ParseRef(ref))
 		},
 		Describe: ui.DescribePilot,
@@ -187,7 +187,7 @@ func runApp(args []string) error {
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    llm.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), models),
+		Usage:    ai.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), models),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
 		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
@@ -200,7 +200,7 @@ func runApp(args []string) error {
 		Phones:    rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
-		Learned: llm.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
+		Learned: ai.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
 		Models:  models,
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)

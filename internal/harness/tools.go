@@ -8,8 +8,8 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/agent"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -40,7 +40,7 @@ type finished struct {
 // calls of a turn run in the model's order, so that a suggestion or a finish
 // after a tap sees what the tap did, and finish ends the task before the
 // calls after it.
-func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
+func (s *stretch) tools(specs []ai.Tool) []agent.Tool {
 	out := make([]agent.Tool, len(specs))
 	for i, spec := range specs {
 		switch spec.Name {
@@ -61,7 +61,7 @@ func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
 }
 
 // phone calls a tool of the phone.
-func (s *stretch) phone(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
+func (s *stretch) phone(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
 	res := s.ru.call(ctx, s.cs, c.Name, c.Arguments)
 	return agent.Result{Text: res.text, Images: res.images, IsError: res.isError, Waited: res.waited,
 		// The person stopped the task: nothing more is done.
@@ -69,19 +69,19 @@ func (s *stretch) phone(ctx context.Context, c llm.ToolCall) (agent.Result, erro
 }
 
 // remember suggests a note.
-func (s *stretch) remember(_ context.Context, c llm.ToolCall) (agent.Result, error) {
+func (s *stretch) remember(_ context.Context, c ai.ToolCall) (agent.Result, error) {
 	r := s.ru.remember(c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
 // skill reads a skill.
-func (s *stretch) skill(_ context.Context, c llm.ToolCall) (agent.Result, error) {
+func (s *stretch) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) {
 	r := s.ru.skill(c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
 // finish ends the task with the model's own outcome and summary.
-func (s *stretch) finish(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
+func (s *stretch) finish(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
 	ru := s.ru
 	outcome, _ := c.Arguments["outcome"].(string)
 	summary, _ := c.Arguments["summary"].(string)
@@ -108,13 +108,13 @@ func (s *stretch) finish(ctx context.Context, c llm.ToolCall) (agent.Result, err
 // person's notes about it, each once a task. They are Automan's own text
 // after the results, not a tool's result, so they stay when old results
 // are cleared.
-func (s *stretch) after(_ context.Context, c llm.ToolCall, r *agent.Result) []agent.Message {
+func (s *stretch) after(_ context.Context, c ai.ToolCall, r *agent.Result) []agent.Message {
 	// What a skill says is not the screen.
 	if c.Name == rememberName || c.Name == skillName {
 		return nil
 	}
 	if g := s.ru.guideFor(r.Text); g != "" {
-		return []agent.Message{{Kind: agent.KindGuide, Message: llm.UserText(g)}}
+		return []agent.Message{{Kind: agent.KindGuide, Message: ai.UserText(g)}}
 	}
 	return nil
 }
@@ -122,7 +122,7 @@ func (s *stretch) after(_ context.Context, c llm.ToolCall, r *agent.Result) []ag
 // phoneResult is a tool's result as the model gets it, with its status.
 type phoneResult struct {
 	text       string
-	images     []llm.ImageContent
+	images     []ai.ImageContent
 	isError    bool
 	status     string // settled, approval_pending, …, or the error's code
 	approvalID string
@@ -212,7 +212,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 		case *sdk.TextContent:
 			texts = append(texts, c.Text)
 		case *sdk.ImageContent:
-			p.images = append(p.images, llm.ImageContent{Data: c.Data, MimeType: c.MIMEType})
+			p.images = append(p.images, ai.ImageContent{Data: c.Data, MimeType: c.MIMEType})
 		}
 	}
 	p.text = strings.Join(texts, "\n")

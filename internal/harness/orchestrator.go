@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // The orchestrator's tools are the harness's own, like finish: it has no MCP
@@ -80,7 +80,7 @@ func schemaEnum(desc string, values ...string) map[string]any {
 	return map[string]any{"type": "string", "enum": e, "description": desc}
 }
 
-var orchestratorSpecs = []llm.Tool{
+var orchestratorSpecs = []ai.Tool{
 	{
 		Name: phonesName,
 		Description: "List the phones you can give tasks to: the name, device id and system of each and what it is doing now. " +
@@ -160,7 +160,7 @@ var orchestratorSpecs = []llm.Tool{
 // orchestratorTools are the tools an orchestrator of d has: those of its
 // patterns that name one, as tools picks an operator's, then skill and
 // finish, which every agent has.
-func (d Definition) orchestratorTools() []llm.Tool {
+func (d Definition) orchestratorTools() []ai.Tool {
 	picked := map[string]bool{}
 	for _, p := range d.Tools {
 		name, drop := strings.CutPrefix(p, "-")
@@ -170,7 +170,7 @@ func (d Definition) orchestratorTools() []llm.Tool {
 			}
 		}
 	}
-	var out []llm.Tool
+	var out []ai.Tool
 	for _, t := range orchestratorSpecs {
 		if picked[t.Name] {
 			out = append(out, t)

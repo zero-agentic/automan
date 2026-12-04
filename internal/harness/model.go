@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/llm/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
@@ -26,7 +26,7 @@ import (
 // closes its transcript it waits. m names the model as Config does; its
 // Cost is the person's price. Choosing the model the conversation has
 // changes nothing.
-func (r *Runner) SetModel(id string, m llm.Model) error {
+func (r *Runner) SetModel(id string, m ai.Model) error {
 	if providers.Normalize(m).ID == "" {
 		return ErrNoModel
 	}
@@ -113,7 +113,7 @@ func (r *Runner) keyFor(ctx context.Context, cfg Config) (string, error) {
 }
 
 // withModel is c with the model m, as Config names it, and c's limits.
-func (c Config) withModel(m llm.Model) Config {
+func (c Config) withModel(m ai.Model) Config {
 	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
 	return c
 }

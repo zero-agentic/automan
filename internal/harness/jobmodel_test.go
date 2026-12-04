@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -167,8 +167,8 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 		rig.model.ServeHTTP(w, r)
 	}))
 	rig.client = srv.Client()
-	old := llm.AnthropicURL
-	llm.AnthropicURL = srv.URL
+	old := ai.AnthropicURL
+	ai.AnthropicURL = srv.URL
 	ro := Options{Server: mcp.New(g, "test"), Version: "test", HTTPClient: srv.Client(), Tasks: g, Phones: g, JobsDir: jobs, Datasets: rig.datasets,
 		Key: func(context.Context, string) (string, error) { return testKey, nil }}
 	for _, f := range ropts {
@@ -179,7 +179,7 @@ func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Op
 	t.Cleanup(func() {
 		rig.r.Close()
 		srv.Close()
-		llm.AnthropicURL = old
+		ai.AnthropicURL = old
 		g.Close()
 	})
 	eventually(t, "the phones", func() bool { return len(g.Devices()) == n })

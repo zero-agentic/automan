@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // refConv is conversation.send of internal/harness (conversation.go) as it
@@ -17,26 +17,26 @@ import (
 // that is what keeps the recorded requests of the harness (step 5) as they
 // are. The package cannot import the harness, so the code is copied.
 type refConv struct {
-	model    llm.Model
+	model    ai.Model
 	system   string
-	tools    []llm.Tool
-	msgs     []llm.Message
+	tools    []ai.Tool
+	msgs     []ai.Message
 	noImages bool
 	session  string
-	pending  []llm.ImageContent
+	pending  []ai.ImageContent
 	sendFn   func(request) (*answered, error)
 }
 
-func (c *refConv) send(key string, results []llm.Message, text string) (*answered, error) {
+func (c *refConv) send(key string, results []ai.Message, text string) (*answered, error) {
 	c.msgs = append(c.msgs, results...)
-	var images []llm.ImageContent
+	var images []ai.ImageContent
 	if text != "" {
 		images, c.pending = c.pending, nil
 	}
-	c.msgs = append(c.msgs, llm.UserText(text, images...))
-	llm.ClearOld(c.model, c.msgs, c.noImages)
-	t, err := c.sendFn(request{Model: c.model, Context: llm.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
-		Options: llm.Options{APIKey: key, SessionID: c.session, NoImages: c.noImages}})
+	c.msgs = append(c.msgs, ai.UserText(text, images...))
+	ai.ClearOld(c.model, c.msgs, c.noImages)
+	t, err := c.sendFn(request{Model: c.model, Context: ai.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
+		Options: ai.Options{APIKey: key, SessionID: c.session, NoImages: c.noImages}})
 	if t == nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (c *refConv) send(key string, results []llm.Message, text string) (*answere
 	}
 	if t.NoImages {
 		c.noImages = true
-		llm.DropImages(c.msgs)
+		ai.DropImages(c.msgs)
 	}
 	return t, err
 }
@@ -56,14 +56,14 @@ func (c *refConv) send(key string, results []llm.Message, text string) (*answere
 // round is one turn of a scripted conversation: the calls the model makes
 // and what comes of them.
 type round struct {
-	calls   []llm.ToolCall
+	calls   []ai.ToolCall
 	results []Result
 	// guides, per call, as Automan's own text after a result.
 	guides []string
 	// said is what the person writes while the turn is answered, with
 	// pictures.
 	said     string
-	saidImgs []llm.ImageContent
+	saidImgs []ai.ImageContent
 	noImages bool
 	// failNext makes the request after this turn's results fail once.
 	failNext bool
@@ -90,7 +90,7 @@ func scenario(n int) *scen {
 				r.Text += strings.Repeat(".", 45_000)
 			}
 			if (i+j)%2 == 1 {
-				r.Images = []llm.ImageContent{png("shot " + id)}
+				r.Images = []ai.ImageContent{png("shot " + id)}
 			}
 			if i == 4 && j == 0 {
 				r.IsError = true
@@ -105,7 +105,7 @@ func scenario(n int) *scen {
 		if i%4 == 1 {
 			rd.said = fmt.Sprintf("said %d", i)
 			if i%8 == 1 {
-				rd.saidImgs = []llm.ImageContent{png("said picture")}
+				rd.saidImgs = []ai.ImageContent{png("said picture")}
 			}
 		}
 		sc.rounds = append(sc.rounds, rd)
@@ -125,15 +125,15 @@ func (sc *scen) lookup(id string) (Result, string) {
 }
 
 func (sc *scen) tool() Tool {
-	return Tool{Spec: llm.Tool{Name: "t"}, Run: func(_ context.Context, c llm.ToolCall) (Result, error) {
+	return Tool{Spec: ai.Tool{Name: "t"}, Run: func(_ context.Context, c ai.ToolCall) (Result, error) {
 		r, _ := sc.lookup(c.ID)
 		return r, nil
 	}}
 }
 
-func (sc *scen) afterTool(_ context.Context, c llm.ToolCall, _ *Result) []Message {
+func (sc *scen) afterTool(_ context.Context, c ai.ToolCall, _ *Result) []Message {
 	if _, g := sc.lookup(c.ID); g != "" {
-		return []Message{{Kind: KindGuide, Message: llm.UserText(g)}}
+		return []Message{{Kind: KindGuide, Message: ai.UserText(g)}}
 	}
 	return nil
 }
@@ -145,7 +145,7 @@ func (sc *scen) steps() []step {
 	for _, rd := range sc.rounds {
 		out = append(out, func(context.Context, request) (*answered, error) {
 			if rd.said != "" && sc.ag != nil {
-				sc.ag.Steer(Message{From: "me", Message: llm.UserText(rd.said, rd.saidImgs...)})
+				sc.ag.Steer(Message{From: "me", Message: ai.UserText(rd.said, rd.saidImgs...)})
 			}
 			return &answered{Message: reply("turn", rd.calls...), NoImages: rd.noImages}, nil
 		})
@@ -156,13 +156,13 @@ func (sc *scen) steps() []step {
 	return append(out, say("end"))
 }
 
-func (sc *scen) config(model llm.Model) Config {
+func (sc *scen) config(model ai.Model) Config {
 	return Config{Model: model, System: "sys", Session: "sess", Tools: []Tool{sc.tool()}, AfterTool: sc.afterTool,
 		Key: func(context.Context) (string, error) { return "k", nil }}
 }
 
 // playAgent runs the scenario on the agent core.
-func (sc *scen) playAgent(model llm.Model) []request {
+func (sc *scen) playAgent(model ai.Model) []request {
 	s := newScript(sc.steps()...)
 	a := newAgent(s, sc.config(model))
 	sc.ag = a
@@ -174,12 +174,12 @@ func (sc *scen) playAgent(model llm.Model) []request {
 }
 
 // playReference runs it on the conversation of the harness.
-func (sc *scen) playReference(model llm.Model) []request {
+func (sc *scen) playReference(model ai.Model) []request {
 	sc.ag = nil
 	s := newScript(sc.steps()...)
-	conv := &refConv{model: model, system: "sys", tools: []llm.Tool{{Name: "t"}}, session: "sess",
+	conv := &refConv{model: model, system: "sys", tools: []ai.Tool{{Name: "t"}}, session: "sess",
 		sendFn: func(r request) (*answered, error) { return s.send(context.Background(), r) }}
-	results, text := []llm.Message(nil), "task"
+	results, text := []ai.Message(nil), "task"
 	for n := 0; n < 100; n++ {
 		t, err := conv.send("k", results, text)
 		if err != nil {
@@ -193,7 +193,7 @@ func (sc *scen) playReference(model llm.Model) []request {
 		var guides []string
 		for _, c := range t.Message.ToolCalls() {
 			r, g := sc.lookup(c.ID)
-			results = append(results, llm.ToolResult(c.ID, c.Name, r.Text, r.IsError, r.Images...))
+			results = append(results, ai.ToolResult(c.ID, c.Name, r.Text, r.IsError, r.Images...))
 			if g != "" {
 				guides = append(guides, g)
 			}
@@ -213,9 +213,9 @@ func (sc *scen) playReference(model llm.Model) []request {
 }
 
 func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
-	models := map[string]llm.Model{
-		"anthropic":            {API: llm.APIAnthropicMessages, ID: "claude-opus-5-5"},
-		"anthropic-compatible": {API: llm.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5"},
+	models := map[string]ai.Model{
+		"anthropic":            {API: ai.APIAnthropicMessages, ID: "claude-opus-5-5"},
+		"anthropic-compatible": {API: ai.APIAnthropicMessages, BaseURL: "http://glm.test", ID: "glm-5"},
 		"openai":               openAI,
 	}
 	for name, model := range models {
@@ -261,19 +261,19 @@ func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
 		return []step{
 			fail(errBoom),
 			func(context.Context, request) (*answered, error) {
-				return &answered{Replace: []llm.Message{llm.UserText("merged")}, Message: reply("hi")}, nil
+				return &answered{Replace: []ai.Message{ai.UserText("merged")}, Message: reply("hi")}, nil
 			},
 			say("end"),
 		}
 	}
 	s := newScript(answers()...)
 	a := newAgent(s, Config{Model: openAI, System: "sys", Session: "sess", Tools: []Tool{tool("t", nil)}})
-	a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("task")})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("more")})
+	a.Run(context.Background(), Message{Kind: KindTask, Message: ai.UserText("task")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("again")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: ai.UserText("more")})
 
 	r := newScript(answers()...)
-	conv := &refConv{model: openAI, system: "sys", tools: []llm.Tool{{Name: "t"}}, session: "sess",
+	conv := &refConv{model: openAI, system: "sys", tools: []ai.Tool{{Name: "t"}}, session: "sess",
 		sendFn: func(req request) (*answered, error) { return r.send(context.Background(), req) }}
 	conv.send("", nil, "task")
 	conv.send("", nil, "again")
