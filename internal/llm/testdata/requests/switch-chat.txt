@@ -1,0 +1,321 @@
+# 1 the task, on anthropic
+
+=== request 1
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 2 a result
+
+=== request 2
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"signature": "sig-Look first.", "thinking": "Look first.", "type": "thinking"},
+        {"text": "Starting.", "type": "text"},
+        {"id": "toolu_01", "input": {}, "name": "phone_observe", "type": "tool_use"}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01",
+          "content": [
+            {"type": "text", "text": "settled\n[1] Settings"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    }
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "output_config": {"effort": "medium"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 3 switched to chat: the result of the other model's call
+
+=== request 3
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": "Starting.",
+      "tool_calls": [{"id": "toolu_01", "type": "function", "function": {"name": "phone_observe", "arguments": "{}"}}]
+    },
+    {"role": "tool", "content": "settled\n[1] Settings", "tool_call_id": "toolu_01"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "toolu_02",
+          "type": "function",
+          "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}
+        }
+      ]
+    },
+    {"role": "tool", "content": "settled\n[1] About", "tool_call_id": "toolu_02"}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 4 a result: this model's turn goes back as it came
+
+=== request 4
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": "Starting.",
+      "tool_calls": [{"id": "toolu_01", "type": "function", "function": {"name": "phone_observe", "arguments": "{}"}}]
+    },
+    {"role": "tool", "content": "settled\n[1] Settings", "tool_call_id": "toolu_01"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "toolu_02",
+          "type": "function",
+          "function": {"name": "phone_tap", "arguments": "{\"ref\":1}"}
+        }
+      ]
+    },
+    {"role": "tool", "content": "settled\n[1] About", "tool_call_id": "toolu_02"},
+    {
+      "role": "assistant",
+      "content": "Going on.",
+      "tool_calls": [
+        {"id": "call_3", "type": "function", "function": {"name": "phone_tap", "arguments": "{\"ref\":3}"}}
+      ],
+      "reasoning_content": "Now me."
+    },
+    {"role": "tool", "content": "settled", "tool_call_id": "call_3"}
+  ],
+  "model": "kimi-k2",
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}

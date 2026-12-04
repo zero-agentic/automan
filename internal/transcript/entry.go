@@ -77,7 +77,7 @@ type Entry struct {
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Text, Calls, Raw, API and Usage; a tool result
+	// assistant message Text, Calls, Raw, API, Model and Usage; a tool result
 	// Text, CallID, Error and Screens. TypeQueued has From, Text and Quotes.
 	From   string    `json:"from,omitempty"`
 	Text   string    `json:"text,omitempty"`
@@ -89,9 +89,12 @@ type Entry struct {
 	Calls   []Call          `json:"calls,omitempty"`
 	Raw     json.RawMessage `json:"raw,omitempty"`
 	API     string          `json:"api,omitempty"`
-	CallID  string          `json:"call,omitempty"`
-	Error   bool            `json:"error,omitempty"`
-	Usage   *Usage          `json:"usage,omitempty"`
+	// Model is, for an assistant message, the model that wrote it (its
+	// service and name).
+	Model  *Model `json:"model,omitempty"`
+	CallID string `json:"call,omitempty"`
+	Error  bool   `json:"error,omitempty"`
+	Usage  *Usage `json:"usage,omitempty"`
 
 	// TypeSend: the ids of the messages composed into the user message
 	// of one request. The results before it are the tool_result messages
@@ -129,6 +132,9 @@ func MessageEntry(m agent.Message) Entry {
 			e.Calls = append(e.Calls, Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
 		}
 		e.Raw, e.API = m.Raw, m.API
+		if m.Service != "" || m.Model != "" {
+			e.Model = &Model{Service: m.Service, Name: m.Model}
+		}
 	case agent.KindToolResult:
 		e.CallID, e.Error, e.Screens = m.CallID, m.IsError, len(m.Images)
 	default:

@@ -129,7 +129,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 	}
 	var texts []string
 	items := []json.RawMessage{}
-	msg := Message{Role: RoleAssistant, API: apiResponses}
+	msg := Message{Role: RoleAssistant, API: apiResponses, Service: r.Model.Service, Model: r.Model.Name}
 	for _, raw := range resp.Output {
 		var o rOutput
 		if json.Unmarshal(raw, &o) != nil {
@@ -255,13 +255,16 @@ func toolOutput(m Message) string {
 // any of this send's.
 func responsesInput(r Request) (out []any, pictures bool) {
 	last := lastAssistant(r.Messages)
+	ids := callIDs(r, apiResponses)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
 		case RoleAssistant:
-			out = append(out, responsesAssistant(r.Messages[u.i])...)
+			if m := r.Messages[u.i]; !skipped(m, r, apiResponses) {
+				out = append(out, responsesAssistant(m, replays(m, r, apiResponses), ids)...)
+			}
 		case RoleTool:
 			m := r.Messages[u.i]
-			out = append(out, rItem{Type: "function_call_output", CallID: m.CallID, Output: toolOutput(m)})
+			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.CallID), Output: toolOutput(m)})
 		default:
 			w, ok := wireUserOf(r.Messages, u, r.NoImages)
 			if !ok {
@@ -288,11 +291,11 @@ func responsesInput(r Request) (out []any, pictures bool) {
 }
 
 // responsesAssistant are the items of the model's turn as the request
-// sends them back: as they came, or, for a message that has none, built
-// from its text and calls.
-func responsesAssistant(m Message) []any {
+// sends them back: as they came (raw), or built from its text and calls,
+// with the call ids of ids.
+func responsesAssistant(m Message, raw bool, ids map[string]string) []any {
 	var items []json.RawMessage
-	if len(m.Raw) > 0 && json.Unmarshal(m.Raw, &items) == nil {
+	if raw && json.Unmarshal(m.Raw, &items) == nil {
 		out := make([]any, len(items))
 		for i, it := range items {
 			out[i] = it
@@ -309,7 +312,7 @@ func responsesAssistant(m Message) []any {
 		if c.Args == nil {
 			args = []byte("{}")
 		}
-		out = append(out, map[string]any{"type": "function_call", "call_id": c.ID, "name": c.Name, "arguments": string(args)})
+		out = append(out, map[string]any{"type": "function_call", "call_id": renamed(ids, c.ID), "name": c.Name, "arguments": string(args)})
 	}
 	return out
 }

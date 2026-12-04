@@ -51,12 +51,14 @@ var (
 	ErrNoHeader = errors.New("transcript: no header")
 )
 
-// Model is the model a transcript's task used, as llm.Model names it.
+// Model is a model of a transcript, as llm.Model names it: the one its
+// task began with (Header) or changed to (TypeModel), all of it, and the one
+// that wrote a turn of the model's, by its service and name.
 type Model struct {
 	Service  string `json:"service"`
-	Provider string `json:"provider"`
+	Provider string `json:"provider,omitempty"`
 	Name     string `json:"name"`
-	BaseURL  string `json:"base_url"`
+	BaseURL  string `json:"base_url,omitempty"`
 	// Responses and Price are llm.Model's: a provider the person added
 	// that speaks the Responses API, and the price they gave the model.
 	Responses bool       `json:"responses,omitempty"`

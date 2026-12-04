@@ -204,6 +204,9 @@ func messageOf(e Entry) (agent.Message, error) {
 	switch e.Kind {
 	case agent.KindAssistant:
 		m.Role, m.Raw, m.API = llm.RoleAssistant, e.Raw, e.API
+		if e.Model != nil {
+			m.Service, m.Model = e.Model.Service, e.Model.Name
+		}
 		for _, c := range e.Calls {
 			m.Calls = append(m.Calls, llm.Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
 		}

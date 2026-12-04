@@ -76,9 +76,13 @@ type Message struct {
 	Dropped bool
 	// Raw is an Assistant message as the API's request takes it back, in
 	// JSON: Messages' blocks, Chat Completions' message, Responses' items.
-	// It belongs to API, so a conversation stays on the API it began on.
-	Raw json.RawMessage
-	API string
+	// API, Service and Model say which API and model wrote it: a request
+	// sends Raw only where that fits (replay.go), and Text and Calls
+	// elsewhere.
+	Raw     json.RawMessage
+	API     string
+	Service string // Model.Service
+	Model   string // Model.Name
 }
 
 // Request is what Send sends: the conversation, and what it needs to
