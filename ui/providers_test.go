@@ -14,8 +14,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 )
 
 // listingPilot is a checkingPilot whose providers offer models.
@@ -55,7 +55,7 @@ func TestProvidersAddAndPick(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the check", func() bool { ta.sync(); tt.Frame(); return len(lp.checks()) > 0 })
-	i := slices.IndexFunc(ta.prov.list, func(p providers.Provider) bool { return p.Name == "Gateway" })
+	i := slices.IndexFunc(ta.prov.list, func(p models.Provider) bool { return p.Name == "Gateway" })
 	if i < 0 {
 		t.Fatalf("no provider: %+v", ta.prov.list)
 	}

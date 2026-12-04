@@ -13,9 +13,9 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -28,8 +28,8 @@ type PilotModels interface {
 
 // provState is Settings › Providers, and the model picker of Ask Automan.
 type provState struct {
-	store *providers.Store
-	list  providers.List
+	store *models.Store
+	list  models.List
 	gen   int // bumped on each save
 
 	sel string // the provider shown
@@ -90,7 +90,7 @@ type provCheck struct {
 type addProvForm struct {
 	open           bool
 	name, url, key string
-	api            int // of providers.APIs
+	api            int // of models.APIs
 	show           bool
 	err            string
 	gen            int
@@ -111,16 +111,16 @@ const (
 	confirmModel  = "model:"
 )
 
-// apiNames are the names of providers.APIs, as the services name them.
+// apiNames are the names of models.APIs, as the services name them.
 var apiNames = map[ai.API]string{
 	ai.APIOpenAICompletions: "OpenAI Chat Completions",
 	ai.APIOpenAIResponses:   "OpenAI Responses",
 	ai.APIAnthropicMessages: "Anthropic Messages",
 }
 
-func (st *provState) init(store *providers.Store) {
+func (st *provState) init(store *models.Store) {
 	if store == nil {
-		store, _ = providers.Open("", nil)
+		store, _ = models.Open("", nil)
 	}
 	st.store, st.list = store, store.List()
 	st.fetching, st.checks, st.mchecks, st.checkRun = map[string]bool{}, map[string]provCheck{}, map[string]ai.CheckResult{}, map[string]string{}
@@ -134,7 +134,7 @@ func (st *provState) init(store *providers.Store) {
 
 // find is the index of a provider in the list, -1 when it is gone.
 func (st *provState) find(id string) int {
-	return slices.IndexFunc(st.list, func(p providers.Provider) bool { return p.ID == id })
+	return slices.IndexFunc(st.list, func(p models.Provider) bool { return p.ID == id })
 }
 
 // saveProviders keeps the list, writing it off the main thread.
@@ -155,7 +155,7 @@ func modelConfig(m ai.Model) harness.Config {
 }
 
 // provName is a provider as Settings names it.
-func provName(p providers.Provider) string {
+func provName(p models.Provider) string {
 	if p.Custom() {
 		return p.Name
 	}
@@ -168,7 +168,7 @@ func provName(p providers.Provider) string {
 
 // provShortName is a provider's name without its region, which a tag
 // says beside it.
-func provShortName(p providers.Provider) string {
+func provShortName(p models.Provider) string {
 	if s, ok := p.Service(); ok {
 		return s.Name
 	}
@@ -177,7 +177,7 @@ func provShortName(p providers.Provider) string {
 
 // provIcon is a provider's logo on a tile, or bare beside a line of
 // text, and the letter of its name when it has no logo.
-func provIcon(c *mg.Context, pr providers.Provider, size, radius, font float32) mg.Element {
+func provIcon(c *mg.Context, pr models.Provider, size, radius, font float32) mg.Element {
 	logo := providerLogos[pr.ID]
 	if logo == nil {
 		return appIcon(c, provShortName(pr), size, radius, font, "")
@@ -195,26 +195,26 @@ func provIcon(c *mg.Context, pr providers.Provider, size, radius, font float32) 
 
 // provRegion is the tag of a provider with one entry for mainland China and
 // one for elsewhere.
-func provRegion(p providers.Provider) string {
+func provRegion(p models.Provider) string {
 	s, _ := p.Service()
 	switch s.Region {
-	case llmproviders.RegionChina:
+	case providers.RegionChina:
 		return locales.SettingsAskRegionChina()
-	case llmproviders.RegionGlobal:
+	case providers.RegionGlobal:
 		return locales.SettingsAskRegionGlobal()
 	}
 	return ""
 }
 
 // provLocal reports whether a provider runs on the person's computer.
-func provLocal(p providers.Provider) bool {
+func provLocal(p models.Provider) bool {
 	s, ok := p.Service()
 	return ok && s.Local
 }
 
 // provKey reports whether the provider has the key it needs: always for one
 // that needs none. known is false while the keychain has not answered.
-func (a *app) provKey(p providers.Provider) (has, known bool) {
+func (a *app) provKey(p models.Provider) (has, known bool) {
 	if p.KeyOptional() {
 		return true, true
 	}
@@ -223,7 +223,7 @@ func (a *app) provKey(p providers.Provider) (has, known bool) {
 
 // provUsable reports whether a provider's models may be picked: it is on,
 // has its key and did not fail its last check.
-func (a *app) provUsable(p providers.Provider) bool {
+func (a *app) provUsable(p models.Provider) bool {
 	has, known := a.provKey(p)
 	ck, checked := a.prov.checks[p.ID]
 	return p.On && (has || !known) && !(checked && !ck.res.OK)
@@ -241,7 +241,7 @@ const (
 )
 
 // provStatus is a provider's state, in words and in kind.
-func (a *app) provStatus(p providers.Provider) (string, provStateKind) {
+func (a *app) provStatus(p models.Provider) (string, provStateKind) {
 	has, known := a.provKey(p)
 	switch {
 	case !p.On && (has || !known || p.KeyOptional()):
@@ -256,18 +256,18 @@ func (a *app) provStatus(p providers.Provider) (string, provStateKind) {
 	if ck, ok := a.prov.checks[p.ID]; ok && !ck.res.OK {
 		return locales.ProvidersStateFailed(), provBad
 	}
-	if !slices.ContainsFunc(p.Models, func(m providers.Model) bool { return m.On }) {
+	if !slices.ContainsFunc(p.Models, func(m models.Model) bool { return m.On }) {
 		return locales.ProvidersStateNoModel(), provWarn
 	}
 	return locales.ProvidersStateReady(), provOK
 }
 
 // pilotRef is the model Ask Automan picked.
-func (a *app) pilotRef() providers.Ref { return providers.ParseRef(a.settings.PilotModel) }
+func (a *app) pilotRef() models.Ref { return models.ParseRef(a.settings.PilotModel) }
 
 // inUse reports whether Ask Automan uses the provider, and the model when
 // one is given.
-func (a *app) inUse(p providers.Provider, model string) bool {
+func (a *app) inUse(p models.Provider, model string) bool {
 	r := a.pilotRef()
 	return r.Provider == p.ID && r.Model != "" && (model == "" || r.Model == model)
 }
@@ -285,8 +285,8 @@ func (a *app) pickOK() bool {
 
 // pickable are the providers whose models may be picked, with only those
 // models.
-func (a *app) pickable() []providers.Provider {
-	var out []providers.Provider
+func (a *app) pickable() []models.Provider {
+	var out []models.Provider
 	for _, p := range a.prov.list.Enabled() {
 		if a.provUsable(p) {
 			out = append(out, p)
@@ -299,7 +299,7 @@ func (a *app) pickable() []providers.Provider {
 // out.
 func defaultPrice(m ai.Model) (in, out float64, ok bool) {
 	m.Cost = nil
-	m = llmproviders.Normalize(m)
+	m = providers.Normalize(m)
 	at := time.Now()
 	in, ok = ai.CalculateCost(m, at, ai.Usage{Input: 1_000_000})
 	out, _ = ai.CalculateCost(m, at, ai.Usage{Output: 1_000_000})
@@ -308,7 +308,7 @@ func defaultPrice(m ai.Model) (in, out float64, ok bool) {
 
 // modelPrice is what a model costs, a million tokens in and out: what the
 // person said, or what Automan knows.
-func modelPrice(p providers.Provider, m providers.Model) (in, out float64, ok bool) {
+func modelPrice(p models.Provider, m models.Model) (in, out float64, ok bool) {
 	if m.Price != nil {
 		return m.Price.Input, m.Price.Output, true
 	}
@@ -317,7 +317,7 @@ func modelPrice(p providers.Provider, m providers.Model) (in, out float64, ok bo
 
 // priceText is a model's prices, or that they are unknown; empty for a
 // model on the person's computer.
-func priceText(p providers.Provider, m providers.Model) string {
+func priceText(p models.Provider, m models.Model) string {
 	if in, out, ok := modelPrice(p, m); ok {
 		return locales.ProvidersPriceLine(usd(in), usd(out))
 	}
@@ -403,7 +403,7 @@ func (a *app) fetchModels(id string, all bool) {
 	if !ok || i < 0 || st.fetching[id] {
 		return
 	}
-	cfg := modelConfig(st.list[i].LLM(providers.Model{ID: "-"}))
+	cfg := modelConfig(st.list[i].LLM(models.Model{ID: "-"}))
 	st.fetching[id] = true
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
@@ -423,7 +423,7 @@ func (a *app) fetchModels(id string, all bool) {
 			n := 0
 			for _, mid := range ids {
 				if _, ok := p.Model(mid); !ok {
-					p.Models = append(p.Models, providers.Model{ID: mid, On: all})
+					p.Models = append(p.Models, models.Model{ID: mid, On: all})
 					n++
 				}
 			}
@@ -509,8 +509,8 @@ func (a *app) removeProviderKey(id string) {
 }
 
 // firstOn turns on a provider's first model when none is on.
-func firstOn(p *providers.Provider) {
-	if len(p.Models) > 0 && !slices.ContainsFunc(p.Models, func(m providers.Model) bool { return m.On }) {
+func firstOn(p *models.Provider) {
+	if len(p.Models) > 0 && !slices.ContainsFunc(p.Models, func(m models.Model) bool { return m.On }) {
 		p.Models[0].On = true
 	}
 }
@@ -554,7 +554,7 @@ func (a *app) setModelOn(id, model string, on, confirmed bool) {
 		return
 	}
 	p := &st.list[i]
-	j := slices.IndexFunc(p.Models, func(m providers.Model) bool { return m.ID == model })
+	j := slices.IndexFunc(p.Models, func(m models.Model) bool { return m.ID == model })
 	if j < 0 {
 		return
 	}
@@ -590,11 +590,11 @@ func (a *app) providerList(c *mg.Context) {
 	p := pal(c)
 	st := &a.prov
 	q := strings.ToLower(strings.TrimSpace(st.q))
-	match := func(pr providers.Provider) bool {
+	match := func(pr models.Provider) bool {
 		return q == "" || strings.Contains(strings.ToLower(provName(pr)), q) ||
-			slices.ContainsFunc(pr.Models, func(m providers.Model) bool { return strings.Contains(strings.ToLower(m.ID), q) })
+			slices.ContainsFunc(pr.Models, func(m models.Model) bool { return strings.Contains(strings.ToLower(m.ID), q) })
 	}
-	var on, off []providers.Provider
+	var on, off []models.Provider
 	for _, pr := range st.list {
 		if !match(pr) {
 			continue
@@ -623,7 +623,7 @@ func (a *app) providerList(c *mg.Context) {
 			}
 			for _, sec := range []struct {
 				title string
-				list  []providers.Provider
+				list  []models.Provider
 			}{{locales.ProvidersSectionOn(), on}, {locales.ProvidersSectionOff(), off}} {
 				if len(sec.list) == 0 {
 					continue
@@ -643,7 +643,7 @@ func (a *app) providerList(c *mg.Context) {
 }
 
 // providerItem is a provider's row of the list.
-func (a *app) providerItem(c *mg.Context, pr providers.Provider) {
+func (a *app) providerItem(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	on := st.sel == pr.ID
@@ -698,7 +698,7 @@ func (a *app) providerItem(c *mg.Context, pr providers.Provider) {
 }
 
 // provTags are a provider's tags: its region, local or custom.
-func provTags(c *mg.Context, pr providers.Provider) {
+func provTags(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	tag := func(s string) {
 		mg.Text(c, s).FontSize(10.5).TextColor(p.ink2).Padding(0, 4).Radius(4).Border(1, p.line2).Shrink(0)
@@ -747,7 +747,7 @@ func provBadge(c *mg.Context, label string, kind provStateKind) {
 
 // providerDetail is a provider: its header, its check, key, address and
 // models.
-func (a *app) providerDetail(c *mg.Context, pr providers.Provider) {
+func (a *app) providerDetail(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	label, kind := a.provStatus(pr)
@@ -807,7 +807,7 @@ func (a *app) provConfirm(c *mg.Context, text, label string, do func()) {
 
 // providerCheckButton is Check, which checks the model in use or the first
 // on, and the menu beside it that checks any model.
-func (a *app) providerCheckButton(c *mg.Context, pr providers.Provider) {
+func (a *app) providerCheckButton(c *mg.Context, pr models.Provider) {
 	if _, ok := a.opt.Pilot.(PilotChecker); !ok {
 		return
 	}
@@ -854,7 +854,7 @@ func (a *app) providerCheckButton(c *mg.Context, pr providers.Provider) {
 
 // providerMore is the ⋯ menu of a provider the person added: Rename and
 // Remove.
-func (a *app) providerMore(c *mg.Context, pr providers.Provider) {
+func (a *app) providerMore(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	b := mg.ButtonBase(c.Key("prov-more-"+pr.ID)).Size(smallButtonHeight, smallButtonHeight).Center().Radius(7).
@@ -879,7 +879,7 @@ func (a *app) providerMore(c *mg.Context, pr providers.Provider) {
 }
 
 // providerCheckStrip says how the provider's last check went.
-func (a *app) providerCheckStrip(c *mg.Context, pr providers.Provider) {
+func (a *app) providerCheckStrip(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	row := func(bg, fg mg.Color, fn func()) {
@@ -937,7 +937,7 @@ func provCard(c *mg.Context, key, title, aside string, end func(), fn func()) {
 
 // providerKeyCard is the provider's API key: saved, with Change and
 // Remove, or a field to type it in.
-func (a *app) providerKeyCard(c *mg.Context, pr providers.Provider) {
+func (a *app) providerKeyCard(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	if !secret.Supported(a.secrets()) {
@@ -1026,7 +1026,7 @@ func (a *app) keyField(c *mg.Context, key string, value *string, show *bool, gen
 
 // providerURLCard is the provider's address, saved when the field loses
 // the focus or on Return, and for one the person added, its API.
-func (a *app) providerURLCard(c *mg.Context, pr providers.Provider) {
+func (a *app) providerURLCard(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	if st.urlFor != pr.ID {
@@ -1063,15 +1063,15 @@ func (a *app) providerURLCard(c *mg.Context, pr providers.Provider) {
 			}
 			row(locales.SettingsAskURL(), urlField)
 			row(locales.ProvidersAPIType(), func() {
-				labels := make([]string, len(providers.APIs))
-				for i, api := range providers.APIs {
+				labels := make([]string, len(models.APIs))
+				for i, api := range models.APIs {
 					labels[i] = apiNames[api]
 				}
 				cur := apiNames[pr.APIOf()]
 				if mg.Select(c.Key("prov-api-"+pr.ID), &cur, labels).Label(locales.ProvidersAPIType()).Grow(1).Changed() {
 					for i, l := range labels {
 						if l == cur {
-							a.setProviderAPI(pr.ID, providers.APIs[i])
+							a.setProviderAPI(pr.ID, models.APIs[i])
 						}
 					}
 				}
@@ -1134,7 +1134,7 @@ func (a *app) setProviderAPI(id string, api ai.API) {
 
 // providerModelsCard is the provider's models: each with its prices, its
 // last check and its switch; Fetch List and Add Model.
-func (a *app) providerModelsCard(c *mg.Context, pr providers.Provider) {
+func (a *app) providerModelsCard(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
 	on := 0
@@ -1208,7 +1208,7 @@ func (a *app) addModel(id, model string) {
 		a.toasts = append(a.toasts, locales.ProvidersModelExists(model))
 		return
 	}
-	pr.Models = append([]providers.Model{{ID: model, On: true, Hand: true}}, pr.Models...)
+	pr.Models = append([]models.Model{{ID: model, On: true, Hand: true}}, pr.Models...)
 	st.adding, st.newModel = false, ""
 	a.saveProviders()
 	a.toasts = append(a.toasts, locales.ProvidersModelAdded(model))
@@ -1227,7 +1227,7 @@ func (a *app) removeModel(id, model string) {
 		st.confirm = confirmModel + model
 		return
 	}
-	pr.Models = slices.DeleteFunc(pr.Models, func(m providers.Model) bool { return m.ID == model })
+	pr.Models = slices.DeleteFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
 	if st.gear == model {
 		st.gear = ""
 	}
@@ -1236,7 +1236,7 @@ func (a *app) removeModel(id, model string) {
 }
 
 // providerModelRow is a model of the provider shown.
-func (a *app) providerModelRow(c *mg.Context, pr providers.Provider, m providers.Model) {
+func (a *app) providerModelRow(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
 	bg := p.panel
@@ -1306,7 +1306,7 @@ func (a *app) providerModelRow(c *mg.Context, pr providers.Provider, m providers
 }
 
 // modelCheckMark is how a model's last check went, beside its name.
-func (a *app) modelCheckMark(c *mg.Context, pr providers.Provider, m providers.Model) {
+func (a *app) modelCheckMark(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
 	if st.checkRun[pr.ID] == m.ID {
@@ -1331,7 +1331,7 @@ func (a *app) modelCheckMark(c *mg.Context, pr providers.Provider, m providers.M
 
 // toggleGear shows or hides a model's prices, starting their fields from
 // what the person gave.
-func (a *app) toggleGear(pr providers.Provider, m providers.Model) {
+func (a *app) toggleGear(pr models.Provider, m models.Model) {
 	st := &a.prov
 	if st.gear == m.ID {
 		st.gear = ""
@@ -1346,7 +1346,7 @@ func (a *app) toggleGear(pr providers.Provider, m providers.Model) {
 
 // modelGear is a model's prices, Automan's own as the fields'
 // placeholders, saved as they lose the focus.
-func (a *app) modelGear(c *mg.Context, pr providers.Provider, m providers.Model) {
+func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
 	in, out, known := defaultPrice(pr.LLM(m))
@@ -1396,7 +1396,7 @@ func (a *app) setModelPrice(id, model string) {
 		return
 	}
 	pr := &st.list[i]
-	j := slices.IndexFunc(pr.Models, func(m providers.Model) bool { return m.ID == model })
+	j := slices.IndexFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
 	if j < 0 {
 		return
 	}
@@ -1474,7 +1474,7 @@ func (a *app) addProviderSheet(c *mg.Context) {
 			mg.Column(c).Gap(6).Children(func() {
 				label(locales.SettingsAskURL(), true)
 				ph := "https://gateway.example.com/v1"
-				if providers.APIs[f.api] == ai.APIAnthropicMessages {
+				if models.APIs[f.api] == ai.APIAnthropicMessages {
 					ph = "https://gateway.example.com"
 				}
 				in := mg.TextInput(key("url"), &f.url).Label(locales.SettingsAskURL()).Placeholder(ph).Font("monospace").Invalid(badURL)
@@ -1485,8 +1485,8 @@ func (a *app) addProviderSheet(c *mg.Context) {
 			})
 			mg.Column(c).Gap(6).Children(func() {
 				label(locales.ProvidersAPIType(), false)
-				labels := make([]string, len(providers.APIs))
-				for i, api := range providers.APIs {
+				labels := make([]string, len(models.APIs))
+				for i, api := range models.APIs {
 					labels[i] = apiNames[api]
 				}
 				cur := labels[f.api]
@@ -1512,7 +1512,7 @@ func (a *app) addProviderSheet(c *mg.Context) {
 func (a *app) addProvider() {
 	st := &a.prov
 	f := st.add
-	pr := providers.Provider{ID: providers.NewID(st.list), Name: strings.TrimSpace(f.name), API: providers.APIs[f.api],
+	pr := models.Provider{ID: models.NewID(st.list), Name: strings.TrimSpace(f.name), API: models.APIs[f.api],
 		BaseURL: strings.TrimRight(strings.TrimSpace(f.url), "/"), On: true}
 	st.list = append(st.list, pr)
 	st.add = addProvForm{gen: f.gen}
@@ -1594,8 +1594,8 @@ func (a *app) pilotModelRow(c *mg.Context) {
 	st := &a.prov
 	groups := a.pickable()
 	r := a.pilotRef()
-	var cur providers.Provider
-	var curM providers.Model
+	var cur models.Provider
+	var curM models.Model
 	found := false
 	if i := st.find(r.Provider); i >= 0 {
 		cur = st.list[i]
@@ -1684,9 +1684,9 @@ func (a *app) pilotModelRow(c *mg.Context) {
 
 // modelsMatching are the providers with those of their models whose
 // name, ID or provider's name holds q; all of them for an empty q.
-func modelsMatching(groups []providers.Provider, q string) []providers.Provider {
+func modelsMatching(groups []models.Provider, q string) []models.Provider {
 	q = strings.ToLower(strings.TrimSpace(q))
-	var out []providers.Provider
+	var out []models.Provider
 	for _, g := range groups {
 		h := g
 		h.Models = nil
@@ -1704,8 +1704,8 @@ func modelsMatching(groups []providers.Provider, q string) []providers.Provider 
 }
 
 // pickModel makes a provider's model Ask Automan's.
-func (a *app) pickModel(g providers.Provider, m providers.Model) {
-	ref := providers.Ref{Provider: g.ID, Model: m.ID}.String()
+func (a *app) pickModel(g models.Provider, m models.Model) {
+	ref := models.Ref{Provider: g.ID, Model: m.ID}.String()
 	if ref != a.settings.PilotModel {
 		a.settings.PilotModel = ref
 		a.changed()
@@ -1714,7 +1714,7 @@ func (a *app) pickModel(g providers.Provider, m providers.Model) {
 }
 
 // pickItem is a model of the picker.
-func (a *app) pickItem(c *mg.Context, g providers.Provider, m providers.Model, chosen bool) {
+func (a *app) pickItem(c *mg.Context, g models.Provider, m models.Model, chosen bool) {
 	p := pal(c)
 	st := &a.prov
 	b := mg.ButtonBase(c.Key("pick-"+g.ID+"/"+m.ID)).MinHeight(30).Padding(5, sp2).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).

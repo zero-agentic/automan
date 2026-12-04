@@ -1,4 +1,4 @@
-package providers
+package models
 
 import (
 	"path/filepath"
@@ -7,17 +7,17 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // TestDefaults lists the services Automan knows, without the phones'
 // custom entries, each with its suggested models and the first on.
 func TestDefaults(t *testing.T) {
 	l := Defaults()
-	if _, ok := l.Find(llmproviders.CustomOpenAI); ok {
+	if _, ok := l.Find(providers.CustomOpenAI); ok {
 		t.Fatal("a custom entry is a provider")
 	}
-	a, ok := l.Find(llmproviders.Anthropic)
+	a, ok := l.Find(providers.Anthropic)
 	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != ai.AnthropicURL || a.APIOf() != ai.APIAnthropicMessages {
 		t.Fatalf("Anthropic: %+v", a)
 	}

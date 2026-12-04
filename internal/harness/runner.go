@@ -48,7 +48,7 @@ type Options struct {
 	// each task starts and keeps it no longer than the task.
 	Key func(ctx context.Context, name string) (string, error)
 	// Model is the model an agent definition names as provider/model
-	// (providers.Ref); nil, or false, leaves the name a model of the
+	// (models.Ref); nil, or false, leaves the name a model of the
 	// task's own provider.
 	Model func(ref string) (ai.Model, bool)
 	// Notify is called, from any goroutine, when a task's status changes.

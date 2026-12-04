@@ -22,7 +22,8 @@ import (
 
 	"github.com/zero-agentic/automan"
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -30,7 +31,6 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -157,8 +157,8 @@ func runApp(args []string) error {
 	}
 	// The model providers of Settings › Providers, and the ones tasks go
 	// through: those Automan knows and those the person added.
-	models := llmproviders.NewModels()
-	provs, err := providers.Open(filepath.Join(dirs.Config, "providers.json"), models)
+	catalog := providers.NewModels()
+	provs, err := models.Open(filepath.Join(dirs.Config, "providers.json"), catalog)
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
@@ -177,7 +177,7 @@ func runApp(args []string) error {
 		},
 		// An agent definition's model of a provider (provider/model).
 		Model: func(ref string) (ai.Model, bool) {
-			return provs.List().Resolve(providers.ParseRef(ref))
+			return provs.List().Resolve(models.ParseRef(ref))
 		},
 		Describe: ui.DescribePilot,
 		// Each task keeps a transcript of its conversation here, on this
@@ -187,7 +187,7 @@ func runApp(args []string) error {
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    ai.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), models),
+		Usage:    ai.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
 		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
@@ -201,7 +201,7 @@ func runApp(args []string) error {
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
 		Learned: ai.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
-		Models:  models,
+		Models:  catalog,
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked

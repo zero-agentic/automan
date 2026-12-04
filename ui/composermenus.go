@@ -12,9 +12,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 )
 
 // The box's toolbar and what sits on the box above its words: the menus
@@ -474,7 +474,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *harness.Status) {
 // switchModel makes a provider's model the conversation's from its next
 // request, off the main thread: the runner asks the keychain for its key.
 // Ask Automan's model stays.
-func (a *app) switchModel(id string, g providers.Provider, m providers.Model) {
+func (a *app) switchModel(id string, g models.Provider, m models.Model) {
 	dr := a.draftOf(id)
 	dr.err = ""
 	model := g.LLM(m)
@@ -488,7 +488,7 @@ func (a *app) switchModel(id string, g providers.Provider, m providers.Model) {
 
 // modelRow is a model of the box's menu: its name and price a million
 // tokens in and out, its ID, and a check and a fill on the current one.
-func modelRow(c *mg.Context, g providers.Provider, m providers.Model, chosen bool) mg.Element {
+func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c.Key("model-"+g.ID+"/"+m.ID)).Label(m.Label()).Padding(6, 10, 6, sp1).Radius(rSmall).Gap(sp1).AlignItems(mg.Start).
 		Justify(mg.Start).Selected(chosen)

@@ -11,8 +11,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 )
 
 // Settings › Agents › Definitions: the agents a task can run (harness.
@@ -308,7 +308,7 @@ func (a *app) defModelSelect(c *mg.Context, model *string) {
 	for _, p := range a.prov.list.Enabled() {
 		for _, m := range p.Models {
 			labels = append(labels, provName(p)+" · "+m.Label())
-			refs = append(refs, providers.Ref{Provider: p.ID, Model: m.ID}.String())
+			refs = append(refs, models.Ref{Provider: p.ID, Model: m.ID}.String())
 		}
 	}
 	if !slices.Contains(refs, *model) {

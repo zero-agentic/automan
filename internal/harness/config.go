@@ -20,7 +20,7 @@ const (
 // Config is how a task runs: the model and the limits.
 type Config struct {
 	// Provider is the provider of the model Settings chose: a service of
-	// ai/providers.Services by id, or one the person added (providers).
+	// ai/providers.Services by id, or one the person added (models).
 	// With Model empty too there is no model (NoModel); with a Model, empty
 	// is Anthropic.
 	Provider string

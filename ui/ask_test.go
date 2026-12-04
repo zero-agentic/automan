@@ -15,11 +15,11 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -746,8 +746,8 @@ func newAskApp(t *testing.T, idle, keyed bool) (*testApp, *fakePilot, *mg.Tester
 		})
 	}
 	if keyed {
-		saveTestKey(t, ta, llmproviders.Anthropic)
-		useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
+		saveTestKey(t, ta, providers.Anthropic)
+		useModel(ta, providers.Anthropic, providers.DefaultModel)
 	}
 	return ta, fp, mg.NewTester(ta.view, 1280, 820)
 }
@@ -758,13 +758,13 @@ func useModel(ta *testApp, provider, model string) {
 	i := ta.prov.find(provider)
 	pr := &ta.prov.list[i]
 	pr.On = true
-	j := slices.IndexFunc(pr.Models, func(m providers.Model) bool { return m.ID == model })
+	j := slices.IndexFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
 	if j < 0 {
-		pr.Models = append(pr.Models, providers.Model{ID: model})
+		pr.Models = append(pr.Models, models.Model{ID: model})
 		j = len(pr.Models) - 1
 	}
 	pr.Models[j].On = true
-	ta.settings.PilotModel = providers.Ref{Provider: provider, Model: model}.String()
+	ta.settings.PilotModel = models.Ref{Provider: provider, Model: model}.String()
 }
 
 // frameUntil draws frames, running what goroutines post, until the view
@@ -806,14 +806,14 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	frameUntil(t, ta, tt, "No models available")
 
 	// A model without its key: the box sends the person to the provider.
-	useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	ta.page = pagePhones
 	frameUntil(t, ta, tt, "Add an API key in Settings › Providers")
 	if err := tt.Click("Add an API key in Settings › Providers"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.page != pageSettings || ta.set.sec != secProviders || ta.prov.sel != llmproviders.Anthropic {
+	if ta.page != pageSettings || ta.set.sec != secProviders || ta.prov.sel != providers.Anthropic {
 		t.Fatalf("the setup link opened page %v, section %v, provider %q", ta.page, ta.set.sec, ta.prov.sel)
 	}
 	ta.waitFor(t, "the key's field", func() bool {
@@ -832,7 +832,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEnter)
 	frameUntil(t, ta, tt, "Saved")
-	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(llmproviders.Anthropic))
+	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(providers.Anthropic))
 	if err != nil || key != "sk-ant-secret" {
 		t.Fatalf("keychain has %q, %v", key, err)
 	}
@@ -851,7 +851,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	tt.Key(0, mg.KeyEscape)
 
 	// Turning the provider off leaves no model.
-	ta.setProviderOn(llmproviders.Anthropic, false, true)
+	ta.setProviderOn(providers.Anthropic, false, true)
 	frameUntil(t, ta, tt, "Choose a model in Settings › Agents")
 }
 
@@ -874,7 +874,7 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 	st := fp.started[0]
 	if st.device != id || st.task != "Check the battery level" || st.cfg.API != ai.APIAnthropicMessages ||
-		st.cfg.Model != llmproviders.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
+		st.cfg.Model != providers.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
 	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
@@ -1027,8 +1027,8 @@ func TestAskAutomanAllPhones(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, llmproviders.Anthropic)
-	useModel(ta, llmproviders.Anthropic, llmproviders.DefaultModel)
+	saveTestKey(t, ta, providers.Anthropic)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
 	if err := ta.api.StopAll(); err != nil {
 		t.Fatal(err)
@@ -1445,7 +1445,7 @@ func TestAskAutomanServices(t *testing.T) {
 
 func TestPilotConfig(t *testing.T) {
 	s := DefaultSettings()
-	l := providers.Defaults()
+	l := models.Defaults()
 	if c := s.PilotConfig(l); !c.NoModel() || c.MaxSteps != harness.DefaultMaxSteps {
 		t.Fatalf("no model: %+v", c)
 	}
@@ -1454,7 +1454,7 @@ func TestPilotConfig(t *testing.T) {
 	if c := s.PilotConfig(l); !c.NoModel() {
 		t.Fatalf("off: %+v", c)
 	}
-	i := slices.IndexFunc(l, func(p providers.Provider) bool { return p.ID == "kimi-cn" })
+	i := slices.IndexFunc(l, func(p models.Provider) bool { return p.ID == "kimi-cn" })
 	l[i].On = true
 	l[i].Models[2].On = true
 	if c := s.PilotConfig(l); c.Model != "kimi-k3" || c.BaseURL != "https://api.moonshot.cn/v1" || c.KeyName() != "kimi-cn" {
@@ -1462,8 +1462,8 @@ func TestPilotConfig(t *testing.T) {
 	}
 	// One the person added: its address, API and the model's price.
 	price := &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 1, Output: 3}}
-	l = append(l, providers.Provider{ID: "custom-01", Name: "Gateway", API: ai.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
-		Models: []providers.Model{{ID: "gw/large", On: true, Price: price}}})
+	l = append(l, models.Provider{ID: "custom-01", Name: "Gateway", API: ai.APIOpenAIResponses, BaseURL: "https://gw.example/v1", On: true,
+		Models: []models.Model{{ID: "gw/large", On: true, Price: price}}})
 	s.PilotModel = "custom-01/gw/large"
 	c := s.PilotConfig(l)
 	if c.API != ai.APIOpenAIResponses || c.Price != price || c.BaseURL != "https://gw.example/v1" || c.KeyName() != "custom-01" || !c.KeyOptional() || !c.Priced() {
@@ -1481,7 +1481,7 @@ func TestComposerToolbarFits(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
 			model := "a-model-automan-has-no-prices-for-with-a-long-name"
-			useModel(ta, llmproviders.Anthropic, model)
+			useModel(ta, providers.Anthropic, model)
 			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
 				frameUntil(t, ta, tt, locales.AskStart())

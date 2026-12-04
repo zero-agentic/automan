@@ -18,12 +18,12 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -82,7 +82,7 @@ type Options struct {
 	// when the first Needs you item arrives, and from the menu bar icon.
 	Hidden bool
 	// Providers keeps Settings › Providers; nil keeps them in memory.
-	Providers *providers.Store
+	Providers *models.Store
 	// Secrets keeps the phones' PINs for unlocking from this computer; nil
 	// is the system keychain (secret.System). The client only saves and
 	// removes them: the gateway reads one, after Touch ID, to unlock.
@@ -309,7 +309,7 @@ type Settings struct {
 	// agent a task (Options.Pilot).
 	AskAutoman bool
 	// PilotModel is the model Automan's own agent uses, as provider/model
-	// (providers.Ref): one of a provider of Settings › Providers. Empty, or
+	// (models.Ref): one of a provider of Settings › Providers. Empty, or
 	// one that is off, is none, and tasks do not start.
 	PilotModel string `json:",omitempty"`
 	// The limits of each task: steps, minutes (time spent waiting for the
@@ -329,12 +329,12 @@ type Settings struct {
 // PilotConfig is the harness.Config of the settings, with the model they
 // pick of the providers l; one without a model (harness.Config.NoModel)
 // when the pick is none or off.
-func (s Settings) PilotConfig(l providers.List) harness.Config {
+func (s Settings) PilotConfig(l models.List) harness.Config {
 	cfg := harness.Config{
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
 		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
 	}
-	if m, ok := l.Resolve(providers.ParseRef(s.PilotModel)); ok {
+	if m, ok := l.Resolve(models.ParseRef(s.PilotModel)); ok {
 		cfg.Provider, cfg.API, cfg.Model, cfg.BaseURL, cfg.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
 	}
 	return cfg.Normalize()

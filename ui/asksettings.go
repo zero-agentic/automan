@@ -11,7 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/harness"
 )
 
@@ -61,15 +61,15 @@ func (a *app) modelName(service, model string) string {
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
-func serviceLabel(s llmproviders.Service) string {
+func serviceLabel(s providers.Service) string {
 	switch {
-	case s.ID == llmproviders.CustomOpenAI:
+	case s.ID == providers.CustomOpenAI:
 		return locales.SettingsAskServiceOpenAI()
-	case s.ID == llmproviders.CustomAnthropic:
+	case s.ID == providers.CustomAnthropic:
 		return locales.SettingsAskServiceAnthropic()
-	case s.Region == llmproviders.RegionChina:
+	case s.Region == providers.RegionChina:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionChina())
-	case s.Region == llmproviders.RegionGlobal:
+	case s.Region == providers.RegionGlobal:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionGlobal())
 	}
 	return s.Name
@@ -337,7 +337,7 @@ func (a *app) usageWho(r ai.UsageRow) string {
 	who := r.Host
 	if i := a.prov.find(r.Provider); i >= 0 {
 		who = provName(a.prov.list[i])
-	} else if svc, ok := llmproviders.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
+	} else if svc, ok := providers.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
 	if who == "" {

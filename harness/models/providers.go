@@ -1,10 +1,10 @@
-// Package providers keeps the model providers of Settings › Providers: the
+// Package models keeps the model providers of Settings › Providers: the
 // services Automan knows (ai/providers.Services) and the ones the person
 // added, each with its address, whether it is on, and its models. Ask
 // Automan and the person's agent definitions pick a model of an enabled
 // provider by its Ref. The API keys are not here: they are in the system's
 // keychain, under each provider's ID (ai/providers.KeyName).
-package providers
+package models
 
 import (
 	"crypto/rand"
@@ -18,7 +18,7 @@ import (
 	"sync"
 
 	"github.com/zero-agentic/automan/harness/ai"
-	llmproviders "github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // APIs are the APIs a provider the person added may speak, in the order
@@ -68,11 +68,11 @@ func (m Model) Label() string {
 func (p Provider) Custom() bool { return strings.HasPrefix(p.ID, customPrefix) }
 
 // Service is the service of a provider Automan knows.
-func (p Provider) Service() (llmproviders.Service, bool) {
+func (p Provider) Service() (providers.Service, bool) {
 	if p.Custom() {
-		return llmproviders.Service{}, false
+		return providers.Service{}, false
 	}
-	return llmproviders.ServiceByID(p.ID)
+	return providers.ServiceByID(p.ID)
 }
 
 // DefaultURL is the address the provider has when the person set none.
@@ -108,13 +108,13 @@ func (p Provider) APIOf() ai.API {
 
 // KeyOptional reports whether the provider works without an API key: a
 // server on the person's computer, or an address the person added.
-func (p Provider) KeyOptional() bool { return llmproviders.KeyOptional(p.ID) }
+func (p Provider) KeyOptional() bool { return providers.KeyOptional(p.ID) }
 
 // KeyName is the name the provider's API key is saved under.
-func (p Provider) KeyName() string { return llmproviders.KeyName(p.ID) }
+func (p Provider) KeyName() string { return providers.KeyName(p.ID) }
 
 // LLM is the model m of the provider as a task names it: its Cost is the
-// person's price, and llmproviders.Normalize resolves the rest.
+// person's price, and providers.Normalize resolves the rest.
 func (p Provider) LLM(m Model) ai.Model {
 	return ai.Model{Provider: p.ID, API: p.APIOf(), ID: m.ID, BaseURL: p.BaseURL, Cost: m.Price}
 }
@@ -212,7 +212,7 @@ func (l List) Clone() List {
 // have at all starts with them, the first on.
 func merge(saved []Provider) List {
 	var out List
-	for _, s := range llmproviders.Services() {
+	for _, s := range providers.Services() {
 		if s.Custom {
 			continue
 		}
@@ -308,7 +308,7 @@ func (s *Store) sync() {
 	var added []string
 	for _, p := range s.list {
 		if p.Custom() {
-			s.models.SetProvider(llmproviders.Custom(p.ID, p.Name, p.APIOf()))
+			s.models.SetProvider(providers.Custom(p.ID, p.Name, p.APIOf()))
 			added = append(added, p.ID)
 		}
 	}
