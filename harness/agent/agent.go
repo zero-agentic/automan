@@ -22,6 +22,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -121,6 +122,7 @@ func New(c Config) *Agent {
 		}
 		a.seq = max(a.seq, s.Seq)
 		a.compaction = s.Compaction
+		maps.Copy(a.sends, s.Sends)
 		if s.Session != "" {
 			a.session = s.Session
 		}
@@ -308,13 +310,13 @@ func (a *Agent) Messages() []Message {
 
 // Snapshot returns a copy of the agent's state as Config.Snapshot takes
 // it: the wire with its Cleared marks, the id of each wire message, the
-// log and the session. A New agent given this
+// log, the sends and the session. A New agent given this
 // Snapshot builds the same next request as this one.
 func (a *Agent) Snapshot() Snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
-		Session: a.session, Seq: a.seq, Compaction: a.compaction}
+		Session: a.session, Seq: a.seq, Compaction: a.compaction, Sends: maps.Clone(a.sends)}
 }
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,

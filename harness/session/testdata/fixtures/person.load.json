@@ -419,7 +419,19 @@
     ],
     "Session": "automan-17c1031f9193ce702e7a72b5b19d41af",
     "Seq": 12,
-    "Compaction": null
+    "Compaction": null,
+    "Sends": {
+      "m1": [
+        "m1"
+      ],
+      "m2": [
+        "m2"
+      ],
+      "m9": [
+        "m9",
+        "m8"
+      ]
+    }
   },
   "Pending": [
     {

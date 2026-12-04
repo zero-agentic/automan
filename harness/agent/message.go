@@ -122,4 +122,7 @@ type Snapshot struct {
 	// Compaction is the latest compaction, whose summary is Wire[0]; nil
 	// is none.
 	Compaction *Compaction
+	// Sends are the ids of the log messages each user message of Wire was
+	// composed of, by its id (CompactRequest.Sends).
+	Sends map[string][]string
 }

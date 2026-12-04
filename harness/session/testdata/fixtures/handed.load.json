@@ -266,7 +266,13 @@
     ],
     "Session": "automan-90a88abd4febb860823fc38c2d454a4a",
     "Seq": 6,
-    "Compaction": null
+    "Compaction": null,
+    "Sends": {
+      "m1": [
+        "m1"
+      ],
+      "m4": []
+    }
   },
   "Pending": null
 }

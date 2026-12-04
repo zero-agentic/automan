@@ -67,8 +67,9 @@ func (a *Agent) record(m Message) Message {
 }
 
 // unsent returns the parts a restored conversation had not sent: the
-// messages of the log after the wire's last assistant or tool message.
-// When the wire ends at a user message those were sent with it.
+// messages of the log after the wire's last assistant or tool message, but
+// a summary, which the wire holds already. When the wire ends at a user
+// message those were sent with it.
 func (a *Agent) unsent() []Message {
 	last := len(a.wire) - 1
 	if last < 0 {
@@ -83,7 +84,7 @@ func (a *Agent) unsent() []Message {
 	}
 	var out []Message
 	for _, m := range a.log[i+1:] {
-		if m.Kind != KindAssistant && m.Kind != KindToolResult {
+		if m.Kind != KindAssistant && m.Kind != KindToolResult && m.Kind != KindSummary {
 			out = append(out, m)
 		}
 	}

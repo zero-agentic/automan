@@ -19,7 +19,8 @@ import (
 type Loaded struct {
 	Info
 	// Snapshot is the conversation: the wire with its Cleared marks, the
-	// id of each wire message, the log, the header's session, and Seq.
+	// id of each wire message, the log, the sends, the header's session,
+	// and Seq.
 	//
 	// It holds no picture a tool returned (a transcript has none) and no
 	// turn the crash cut in two: when the last turn of the model made calls
@@ -175,8 +176,15 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		}
 		le.msg.Message = marked(le.msg.Message, cleared[le.msg.ID])
 	}
-	snap := agent.Snapshot{Session: info.Header.Session, Seq: info.Seq}
+	snap := agent.Snapshot{Session: info.Header.Session, Seq: info.Seq, Sends: map[string][]string{}}
 	for _, w := range wire {
+		if w.log < 0 {
+			ids := make([]string, len(w.parts))
+			for i, p := range w.parts {
+				ids[i] = log[p].msg.ID
+			}
+			snap.Sends[w.id] = ids
+		}
 		if c := w.compaction; c != nil {
 			var ok bool
 			if snap.Wire, snap.IDs, ok = agent.ApplyCompaction(snap.Wire, snap.IDs, w.id, *c); !ok {

@@ -8,6 +8,7 @@ import (
 	"iter"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -94,6 +95,9 @@ func TestLoadedRequestEqualsLiveAfterCompaction(t *testing.T) {
 			if l.Snapshot.Compaction == nil || l.Snapshot.Compaction.Summary != live.Compaction.Summary || !slices.Equal(l.Snapshot.IDs, live.IDs) {
 				t.Fatalf("loaded compaction %+v, ids %v; live %+v, ids %v", l.Snapshot.Compaction, l.Snapshot.IDs, live.Compaction, live.IDs)
 			}
+			if !reflect.DeepEqual(l.Snapshot.Sends, live.Sends) {
+				t.Errorf("loaded sends %v, live %v", l.Snapshot.Sends, live.Sends)
+			}
 			for _, snap := range []agent.Snapshot{live, l.Snapshot} {
 				b := agent.New(agent.Config{Model: model, System: "sys", Tools: []agent.Tool{tap}, Session: "sess", Stream: stream, Snapshot: &snap,
 					Key: func(context.Context) (string, error) { return "k", nil }})
@@ -145,5 +149,41 @@ func TestCompactionThenACutTurn(t *testing.T) {
 	}
 	if info, err := Stat(tr.Path()); err != nil || info.Seq != 6 {
 		t.Errorf("seq %d, %v", info.Seq, err)
+	}
+}
+
+// A stretch that ended right after a summary goes on from the file with the
+// summary sent once.
+func TestContinueAfterACompaction(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
+	appendAll(t, tr, msgs(assistant("m2", "Tapping.", ai.ToolCall{ID: "c1", Name: "t"}), result("m3", "c1", "r1"))...)
+	appendAll(t, tr, CompactionEntry(agent.Compacted{Message: agent.Message{ID: "m4", Kind: agent.KindSummary},
+		Compaction: agent.Compaction{Summary: "S", FirstKept: "m2"}, Reason: agent.CompactThreshold}))
+	l, err := Load(tr.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []ai.Message
+	stream := func(_ context.Context, _ ai.Model, c ai.Context, _ ai.Options) iter.Seq[ai.AssistantMessageEvent] {
+		sent = c.Messages
+		return func(yield func(ai.AssistantMessageEvent) bool) {
+			yield(ai.DoneEvent{Reason: ai.StopReasonStop, Message: ai.AssistantMessage{Content: ai.Contents{ai.TextContent{Text: "ok"}}, StopReason: ai.StopReasonStop}})
+		}
+	}
+	a := agent.New(agent.Config{Model: ai.Model{ID: "m"}, Stream: stream, Snapshot: &l.Snapshot})
+	if end := a.Run(t.Context(), agent.Message{Kind: agent.KindSaid, Message: ai.UserText("more")}); end.Reason != agent.Idle {
+		t.Fatalf("end %+v", end)
+	}
+	if len(sent) != 4 || sent[3].(ai.UserMessage).Text() != "more" {
+		t.Fatalf("sent %+v", sent)
+	}
+	seen := map[string]bool{}
+	for _, m := range a.Messages() {
+		if seen[m.ID] {
+			t.Errorf("id %s twice", m.ID)
+		}
+		seen[m.ID] = true
 	}
 }

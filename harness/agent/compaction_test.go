@@ -171,4 +171,58 @@ func TestCompactCountsAgainstTheLimit(t *testing.T) {
 	}
 }
 
+// A stretch that ended right after a summary goes on with the summary sent
+// once: the next send holds only what is new.
+func TestContinueAfterACompaction(t *testing.T) {
+	s := newScript(call(cl("c1", "a")), say("done"))
+	c := &compactor{reasons: map[CompactReason]bool{CompactThreshold: true}}
+	a := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact, Limits: Limits{Cost: 0.000005}})
+	if end := a.Run(context.Background(), task("go")); end.Reason != Cost {
+		t.Fatalf("end = %+v", end)
+	}
+	snap := a.Snapshot()
+	b := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Snapshot: &snap})
+	if end := b.Run(context.Background(), Message{Kind: KindSaid, Message: ai.UserText("more")}); end.Reason != Idle {
+		t.Fatalf("end = %+v", end)
+	}
+	reqs := s.requests()
+	equal(t, "the next request", render(reqs[len(reqs)-1].Messages),
+		render([]ai.Message{ai.UserText(SummaryText("summary threshold")), reply("", cl("c1", "a")), ai.ToolResult("c1", "a", "ok a", false), ai.UserText("more")}))
+	seen := map[string]bool{}
+	for _, m := range b.Messages() {
+		if seen[m.ID] {
+			t.Errorf("id %s twice", m.ID)
+		}
+		seen[m.ID] = true
+	}
+}
+
+// The sends come back with a snapshot, so that a summary after a restart
+// still reads every part of a send.
+func TestSnapshotKeepsTheSends(t *testing.T) {
+	s := newScript(say("noted"), say("done"))
+	a := newAgent(s, Config{Model: openAI})
+	a.Steer(Message{Message: ai.UserText("and hurry")})
+	if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
+		t.Fatalf("end = %+v", end)
+	}
+	snap := a.Snapshot()
+	c := &compactor{reasons: map[CompactReason]bool{}}
+	b := newAgent(s, Config{Model: openAI, Snapshot: &snap, Compact: c.compact})
+	b.Run(context.Background(), Message{Kind: KindSaid, Message: ai.UserText("more")})
+	if len(c.asked) == 0 {
+		t.Fatal("no compaction asked")
+	}
+	r := c.asked[0]
+	var parts []Message
+	for _, id := range r.Sends[r.IDs[0]] {
+		for _, m := range r.Messages {
+			if m.ID == id {
+				parts = append(parts, m)
+			}
+		}
+	}
+	equal(t, "the first send's parts", kinds(parts), []string{string(kindTask), string(KindSaid)})
+}
+
 func isResult(m ai.Message) bool { _, ok := m.(ai.ToolResultMessage); return ok }
