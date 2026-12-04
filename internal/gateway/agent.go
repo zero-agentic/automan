@@ -55,6 +55,12 @@ type AgentInfo struct {
 	// server sets it; it lets the session continue a task (Continue) and
 	// take the person's messages (PersonSaid), and changes nothing else.
 	Pilot bool
+	// ForPerson marks a session of Automan's own agent (Pilot) doing a
+	// stretch the person asked for, in a conversation another agent handed
+	// it: the person continued it. It needs no New agent approval, as the
+	// person asked, and never gives the agent one; the agent's scope and
+	// rules still apply. Only Automan's MCP server sets it.
+	ForPerson bool
 	// Unattended marks a run nobody started: a scheduled task of Automan's
 	// own agent that ran by itself. An unlock window never unlocks the
 	// phone for it (unlockwindow.go). Only Automan's MCP server sets it.
@@ -1209,7 +1215,7 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 // it. It returns nil once the agent may connect.
 func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOnly bool, apps []string) *Result {
 	g := s.g
-	if g.agentApproved(ctx, s.agent) {
+	if g.agentApproved(ctx, s.agent) || s.agent.ForPerson && s.agent.Pilot {
 		return nil
 	}
 	if g.opt.TrustNewAgents || s.agent.Trusted {

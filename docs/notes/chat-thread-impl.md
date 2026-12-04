@@ -288,3 +288,9 @@ What the build did differently from this plan, and why.
 - `ReplaceRecording` finds the row by task and path, so making one stretch's file smaller leaves the others.
 - The recordings table changed in place (`PRIMARY KEY (task_id, started)`), with no migration, as decided: a history made by an earlier build keeps its old `recordings` table, which `CREATE TABLE IF NOT EXISTS` leaves as it is, and recording reads and writes fail there until the table goes.
 - `Gateway.Recording` (the last stretch's) stays for one commit, so that every commit builds while `ui/` moves to `Recordings` in a commit of its own; the commit after removes it.
+
+### A7
+
+- `ForPerson` counts only on a session of Automan's own agent (`Pilot`), which only Automan's MCP server opens.
+- The test is the gateway's: a handed conversation whose agent the person never approved does not come about through the harness, which needs the approval for the agent's own first stretch.
+- This commit also removes `Gateway.Recording`, which A6 kept while `ui/` moved to `Recordings`.

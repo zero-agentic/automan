@@ -777,15 +777,6 @@ func (g *Gateway) Recordings(ctx context.Context, taskID string) ([]RecordingVie
 	return out, nil
 }
 
-// Recording returns the recording of a task's last stretch (Recordings).
-func (g *Gateway) Recording(ctx context.Context, taskID string) (RecordingView, error) {
-	recs, err := g.Recordings(ctx, taskID)
-	if err != nil {
-		return RecordingView{}, err
-	}
-	return recs[len(recs)-1], nil
-}
-
 // storedRecording is a recording of the history as the client plays it. The
 // file is the truth about its length: a crash leaves the row's behind.
 func storedRecording(r history.Recording) RecordingView {

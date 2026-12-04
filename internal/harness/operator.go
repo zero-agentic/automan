@@ -47,6 +47,7 @@ type stretch struct {
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
 	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
+	by := ru.st.Stretches[len(ru.st.Stretches)-1].By
 	// A conversation read back from its transcript has no agent yet. Its
 	// tools and system prompt are those of the task as it started.
 	rs := ru.restored
@@ -119,12 +120,13 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 	if ru.req.Agent.Name != "" {
 		// An agent's task works as that agent, also when the person
-		// continues it: its scope, its approval as a new agent, a Stop
-		// that keeps it off the phone.
+		// continues it: its scope, a Stop that keeps it off the phone. The
+		// person's stretch needs no approval of the agent, which it never
+		// gives.
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
 			from.Unattended = unattended
-			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID)
+			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, by == "")
 		}
 	}
 	if err := connect(sctx, st); err != nil {
