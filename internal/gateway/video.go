@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,9 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Screen recordings: one MP4 per task, remuxed without re-encoding from
+// Screen recordings: one MP4 per stretch of a task (from a connect to the
+// lease's end: a task Automan's own agent continues has several), remuxed
+// without re-encoding from
 // the stream of the screen the agent uses (the phone's, or its background
 // display), shared with the mirror through the device's hub.
 //
@@ -67,11 +70,13 @@ type vpacket struct {
 	cfg     *driver.Packet
 }
 
-// taskVideo records one task.
+// taskVideo records one stretch of a task.
 type taskVideo struct {
 	g *Gateway
 	d *device
 	t *task
+	// stretch is when the lease began: the stretch the file is of.
+	stretch time.Time
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -126,12 +131,12 @@ func (g *Gateway) startVideoLocked(l *lease) {
 	if l.bg != nil {
 		key = hubKey(d.id, true)
 	}
-	v := &taskVideo{g: g, d: d, t: l.task, floor: stamp(), key: key, moved: make(chan struct{}),
+	v := &taskVideo{g: g, d: d, t: l.task, stretch: l.created, floor: stamp(), key: key, moved: make(chan struct{}),
 		needKey: true, ran: make(chan struct{}), wrote: make(chan struct{})}
 	v.cond = sync.NewCond(&v.mu)
 	v.ctx, v.cancel = context.WithCancel(g.ctx)
 	d.video = v
-	// One file per task: a task whose recording was turned off is not
+	// One file per stretch: a stretch whose recording was turned off is not
 	// recorded again, which would overwrite it.
 	l.recorded = true
 	g.videos.add()
@@ -483,8 +488,8 @@ func (v *taskVideo) write(vp vpacket, codec driver.Codec) {
 	}
 	g := v.g
 	if v.w == nil {
-		path, err := g.store.RecordingPath(v.t.id, v.t.started)
-		hist, herr := g.store.HistoryRecordingPath(v.t.id, v.t.started)
+		path, err := g.store.RecordingPath(v.t.id, v.stretch)
+		hist, herr := g.store.HistoryRecordingPath(v.t.id, v.stretch)
 		chosen := err == nil && herr == nil && hist != path
 		if err == nil {
 			v.w, err = recording.Create(path, codec)
@@ -540,7 +545,7 @@ func (v *taskVideo) save() {
 	v.mu.Lock()
 	origin := v.origin
 	v.mu.Unlock()
-	rec := history.Recording{TaskID: v.t.id, Path: w.Path(), Started: origin, Length: w.Length(),
+	rec := history.Recording{TaskID: v.t.id, Started: v.stretch, Path: w.Path(), Origin: origin, Length: w.Length(),
 		Codec: string(v.codec), Width: width, Height: height}
 	if fi, err := os.Stat(w.Path()); err == nil {
 		rec.Size = fi.Size()
@@ -715,12 +720,13 @@ func (g *Gateway) CheckRecordingsDir(dir string) error {
 	return g.store.CheckRecordingsDir(dir)
 }
 
-// Recording returns a task's screen recording, or driver.ErrNotFound when
-// it has none (recording was off, the phone never showed a recordable
-// screen, or the retention limit removed it). A running task's recording
+// Recordings returns a task's screen recordings, one for each stretch that
+// has one, in the order they ran, or driver.ErrNotFound when it has none
+// (recording was off, the phone never showed a recordable screen, or the
+// retention limit removed it). A task Automan's own agent continued has a
+// stretch for its start and each continue. A running task's last recording
 // grows; Length is what is written so far.
-func (g *Gateway) Recording(ctx context.Context, taskID string) (RecordingView, error) {
-	notFound := fmt.Errorf("task %s has no recording: %w", taskID, driver.ErrNotFound)
+func (g *Gateway) Recordings(ctx context.Context, taskID string) ([]RecordingView, error) {
 	g.mu.Lock()
 	var running *taskVideo
 	for _, d := range g.devices {
@@ -733,40 +739,61 @@ func (g *Gateway) Recording(ctx context.Context, taskID string) (RecordingView, 
 		steps = append(steps, running.t.steps...)
 	}
 	g.mu.Unlock()
-	var view RecordingView
-	if running != nil {
-		v, ok := running.view()
-		if !ok {
-			return RecordingView{}, notFound
-		}
-		view = v
-	} else {
-		if g.store == nil {
-			return RecordingView{}, notFound
-		}
+	var out []RecordingView
+	if g.store != nil {
 		g.Flush()
-		r, err := g.store.Recording(ctx, taskID)
-		if errors.Is(err, history.ErrNoRecording) {
-			return RecordingView{}, notFound
-		}
+		recs, err := g.store.Recordings(ctx, taskID)
 		if err != nil {
-			return RecordingView{}, err
+			return nil, err
 		}
-		view = RecordingView{TaskID: taskID, Path: r.Path, Start: r.Started, Length: r.Length}
-		// The file is the truth: a crash leaves the row's length behind.
-		if info, err := recording.Probe(r.Path); err == nil {
-			view.Length = info.Length
+		for _, r := range recs {
+			out = append(out, storedRecording(r))
 		}
-		recs, err := g.store.Steps(ctx, taskID)
-		if err != nil {
-			return RecordingView{}, err
-		}
-		for _, st := range recs {
-			steps = append(steps, StepView{Index: st.Index, Text: st.Text, At: st.Started})
+		if running == nil && len(out) > 0 {
+			stored, err := g.store.Steps(ctx, taskID)
+			if err != nil {
+				return nil, err
+			}
+			for _, st := range stored {
+				steps = append(steps, StepView{Index: st.Index, Text: st.Text, At: st.Started})
+			}
 		}
 	}
-	view.Marks = marksFor(view, steps)
-	return view, nil
+	if running != nil {
+		if v, ok := running.view(); ok {
+			if i := slices.IndexFunc(out, func(x RecordingView) bool { return x.Path == v.Path }); i >= 0 {
+				out[i] = v
+			} else {
+				out = append(out, v)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("task %s has no recording: %w", taskID, driver.ErrNotFound)
+	}
+	for i := range out {
+		out[i].Marks = marksFor(out[i], steps)
+	}
+	return out, nil
+}
+
+// Recording returns the recording of a task's last stretch (Recordings).
+func (g *Gateway) Recording(ctx context.Context, taskID string) (RecordingView, error) {
+	recs, err := g.Recordings(ctx, taskID)
+	if err != nil {
+		return RecordingView{}, err
+	}
+	return recs[len(recs)-1], nil
+}
+
+// storedRecording is a recording of the history as the client plays it. The
+// file is the truth about its length: a crash leaves the row's behind.
+func storedRecording(r history.Recording) RecordingView {
+	v := RecordingView{TaskID: r.TaskID, Path: r.Path, Start: r.Origin, Length: r.Length}
+	if info, err := recording.Probe(r.Path); err == nil {
+		v.Length = info.Length
+	}
+	return v
 }
 
 // marksFor places steps on a recording: where each started, from the

@@ -228,7 +228,8 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// An agent's first connection the person did not allow.
 		return Error, res.message()
 	}
-	// The gateway's task, which a continue takes back where the gateway can.
+	// The gateway's task: a new one for the first stretch, the same one for
+	// each continue (the gateway refuses a continue it cannot take back).
 	if now := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name); now != taskID {
 		taskID = now
 		ru.update(func(s *Status) { s.TaskID = taskID })

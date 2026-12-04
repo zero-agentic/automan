@@ -122,14 +122,16 @@ CREATE TABLE IF NOT EXISTS media (
 	created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS recordings (
-	task_id    TEXT PRIMARY KEY,
+	task_id    TEXT NOT NULL,
+	started    INTEGER NOT NULL,
 	path       TEXT NOT NULL,
-	started_at INTEGER NOT NULL,
+	origin_at  INTEGER NOT NULL,
 	length_ms  INTEGER NOT NULL DEFAULT 0,
 	codec      TEXT NOT NULL DEFAULT '',
 	width      INTEGER NOT NULL DEFAULT 0,
 	height     INTEGER NOT NULL DEFAULT 0,
-	size       INTEGER NOT NULL DEFAULT 0
+	size       INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (task_id, started)
 );
 CREATE TABLE IF NOT EXISTS device_settings (
 	device_id  TEXT PRIMARY KEY,

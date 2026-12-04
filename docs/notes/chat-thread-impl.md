@@ -279,3 +279,12 @@ What the build did differently from this plan, and why.
 - A message is on disk (appended and synced) before the status shows it; a write that fails is logged and the message still goes to the model, as the recorder does with a transcript it cannot write.
 - `Continue` opens the transcript and writes `stretch` and the message's `queued` under the Runner's lock, before it launches the stretch; the transcript stays closed between stretches (A4).
 - The LRU test drops the run from `Runner.runs` rather than opening nine conversations: what it checks is that the request from `transcript.Load` matches the held run's.
+
+### A6
+
+- `storedTask(ctx, s)` takes the session and reads its `Continue` itself; it reads the task's `ApprovalCount` rather than its approvals, which the reopened task only counts.
+- A continue the gateway refuses (`not_found`) ends the stretch as `Error` with the gateway's words, as any failed connect does, not as `Failed`.
+- Recordings: the history keeps `history.Recording.Started` as the stretch's start (the key, with the task) and `Origin` as the file's start; the file is `<month>/<task>-<stretch start in ms>.mp4`. `Store.Recording` became `Store.Recordings` (none is no error; `ErrNoRecording` is gone), `Gateway.Recording` became `Gateway.Recordings`, and the export's JSON has `recordings`, a list, with the second stretch's file named `…-<task>-2.mp4`.
+- `ReplaceRecording` finds the row by task and path, so making one stretch's file smaller leaves the others.
+- The recordings table changed in place (`PRIMARY KEY (task_id, started)`), with no migration, as decided: a history made by an earlier build keeps its old `recordings` table, which `CREATE TABLE IF NOT EXISTS` leaves as it is, and recording reads and writes fail there until the table goes.
+- `Gateway.Recording` (the last stretch's) stays for one commit, so that every commit builds while `ui/` moves to `Recordings` in a commit of its own; the commit after removes it.

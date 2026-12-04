@@ -4,27 +4,27 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-// Recording is a task's screen recording: one MP4 file in the store's
-// recordings folder.
+// Recording is the screen recording of one stretch of a task: from the
+// time an agent connected to the phone for it until it let it go. A task
+// that was continued has one for each stretch, each one MP4 file.
 type Recording struct {
 	TaskID  string
+	Started time.Time // the stretch's start, which with TaskID names it
 	Path    string    // absolute
-	Started time.Time // the wall time of the file's start
+	Origin  time.Time // the wall time of the file's start
 	Length  time.Duration
 	Codec   string
 	Width   int
 	Height  int
 	Size    int64
 }
-
-// ErrNoRecording means the task has no recording, or its file is gone.
-var ErrNoRecording = errors.New("no recording")
 
 // ErrRecordingsDirInside means the folder chosen for recordings is Automan's
 // own recordings folder or one in it, which deleting all activity removes
@@ -101,15 +101,15 @@ func (s *Store) newRecordingsDir() string {
 	return s.recDir
 }
 
-// RecordingPath returns where a task's recording goes, by the month it
-// started in.
+// RecordingPath returns where the recording of a task's stretch that
+// started then goes, by the month it started in.
 func (s *Store) RecordingPath(taskID string, started time.Time) (string, error) {
 	return recordingIn(s.newRecordingsDir(), taskID, started)
 }
 
-// HistoryRecordingPath returns where a task's recording goes in the history
-// folder, for a recording the chosen folder did not take (it cannot be
-// written there).
+// HistoryRecordingPath returns where a stretch's recording goes in the
+// history folder, for a recording the chosen folder did not take (it cannot
+// be written there).
 func (s *Store) HistoryRecordingPath(taskID string, started time.Time) (string, error) {
 	return recordingIn(s.recDir, taskID, started)
 }
@@ -118,7 +118,7 @@ func recordingIn(dir, taskID string, started time.Time) (string, error) {
 	if taskID == "" || strings.ContainsAny(taskID, `/\.`) {
 		return "", errors.New("bad task id")
 	}
-	return filepath.Join(dir, started.Format("2006-01"), taskID+".mp4"), nil
+	return filepath.Join(dir, started.Format("2006-01"), fmt.Sprintf("%s-%d.mp4", taskID, started.UnixMilli())), nil
 }
 
 // rowPath is how a recording's row keeps the file at path: relative to the
@@ -148,7 +148,7 @@ func recordingFile(dir, row string) (string, bool) {
 	return filepath.Join(dir, filepath.FromSlash(row)), true
 }
 
-// SaveRecording inserts or updates a task's recording.
+// SaveRecording inserts or updates the recording of a task's stretch.
 func (s *Store) SaveRecording(ctx context.Context, r Recording) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -156,11 +156,11 @@ func (s *Store) SaveRecording(ctx context.Context, r Recording) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO recordings (task_id, path, started_at, length_ms, codec, width, height, size)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(task_id) DO UPDATE SET path=excluded.path, started_at=excluded.started_at, length_ms=excluded.length_ms,
+	_, err = s.db.ExecContext(ctx, `INSERT INTO recordings (task_id, started, path, origin_at, length_ms, codec, width, height, size)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(task_id, started) DO UPDATE SET path=excluded.path, origin_at=excluded.origin_at, length_ms=excluded.length_ms,
 			codec=excluded.codec, width=excluded.width, height=excluded.height, size=excluded.size`,
-		r.TaskID, rel, ms(r.Started), r.Length.Milliseconds(), r.Codec, r.Width, r.Height, r.Size)
+		r.TaskID, ms(r.Started), rel, ms(r.Origin), r.Length.Milliseconds(), r.Codec, r.Width, r.Height, r.Size)
 	return err
 }
 
@@ -173,8 +173,8 @@ const recordingTempSuffix = ".part"
 // ReplaceRecording puts the file at RecordingTemp(r.Path) in the place of
 // the task's recording at r.Path, and updates its row with r's length,
 // codec, size and bytes, as when the recording was made smaller. When the
-// task's recording is gone or is another file (the task was deleted while
-// the new file was written), it removes the new file and reports false.
+// task has no recording at r.Path any more (the task was deleted while the
+// new file was written), it removes the new file and reports false.
 // Deleting and pruning wait for it, so a deleted task never gets its file
 // back.
 func (s *Store) ReplaceRecording(ctx context.Context, r Recording) (bool, error) {
@@ -186,9 +186,9 @@ func (s *Store) ReplaceRecording(ctx context.Context, r Recording) (bool, error)
 		os.Remove(tmp)
 		return false, err
 	}
-	var cur string
-	err = s.db.QueryRowContext(ctx, `SELECT path FROM recordings WHERE task_id = ?`, r.TaskID).Scan(&cur)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && cur != rel) {
+	var n int
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM recordings WHERE task_id = ? AND path = ?`, r.TaskID, rel).Scan(&n)
+	if err == nil && n == 0 {
 		os.Remove(tmp)
 		return false, nil
 	}
@@ -201,8 +201,8 @@ func (s *Store) ReplaceRecording(ctx context.Context, r Recording) (bool, error)
 		os.Remove(tmp)
 		return false, err
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE recordings SET length_ms = ?, codec = ?, width = ?, height = ?, size = ? WHERE task_id = ?`,
-		r.Length.Milliseconds(), r.Codec, r.Width, r.Height, r.Size, r.TaskID)
+	_, err = s.db.ExecContext(ctx, `UPDATE recordings SET length_ms = ?, codec = ?, width = ?, height = ?, size = ? WHERE task_id = ? AND path = ?`,
+		r.Length.Milliseconds(), r.Codec, r.Width, r.Height, r.Size, r.TaskID, rel)
 	return true, err
 }
 
@@ -242,31 +242,37 @@ func (s *Store) RemoveRecordingTemps() error {
 	return errors.Join(append(errs, err)...)
 }
 
-// Recording returns a task's recording, or ErrNoRecording.
-func (s *Store) Recording(ctx context.Context, taskID string) (Recording, error) {
+// Recordings returns a task's recordings whose files are there, one for
+// each stretch that has one, in the order the stretches ran: none, with no
+// error, when it has none.
+func (s *Store) Recordings(ctx context.Context, taskID string) ([]Recording, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	r := Recording{TaskID: taskID}
-	var rel string
-	var started, length int64
-	err := s.db.QueryRowContext(ctx, `SELECT path, started_at, length_ms, codec, width, height, size FROM recordings WHERE task_id = ?`, taskID).
-		Scan(&rel, &started, &length, &r.Codec, &r.Width, &r.Height, &r.Size)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Recording{}, ErrNoRecording
-	}
+	rows, err := s.db.QueryContext(ctx, `SELECT started, path, origin_at, length_ms, codec, width, height, size
+		FROM recordings WHERE task_id = ? ORDER BY started`, taskID)
 	if err != nil {
-		return Recording{}, err
+		return nil, err
 	}
-	f, ok := recordingFile(s.dir, rel)
-	if !ok {
-		return Recording{}, ErrNoRecording
+	defer rows.Close()
+	var out []Recording
+	for rows.Next() {
+		r := Recording{TaskID: taskID}
+		var rel string
+		var started, origin, length int64
+		if err := rows.Scan(&started, &rel, &origin, &length, &r.Codec, &r.Width, &r.Height, &r.Size); err != nil {
+			return nil, err
+		}
+		f, ok := recordingFile(s.dir, rel)
+		if !ok {
+			continue
+		}
+		if _, err := os.Stat(f); err != nil {
+			continue
+		}
+		r.Path, r.Started, r.Origin, r.Length = f, fromMS(started), fromMS(origin), time.Duration(length)*time.Millisecond
+		out = append(out, r)
 	}
-	r.Path = f
-	if _, err := os.Stat(r.Path); err != nil {
-		return Recording{}, ErrNoRecording
-	}
-	r.Started, r.Length = fromMS(started), time.Duration(length)*time.Millisecond
-	return r, nil
+	return out, rows.Err()
 }
 
 // SetDeviceBackground saves whether agents work on a phone's background

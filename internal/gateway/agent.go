@@ -45,8 +45,9 @@ type AgentInfo struct {
 	// that ended which the session's phone_connect continues: the person
 	// gave the task a new message (harness.Runner.Continue). The task
 	// runs again as the same task, in Activity and the history, with its
-	// steps so far; a task the gateway no longer has, or one on another
-	// phone, starts afresh.
+	// steps so far, also after a restart (reopen.go). A task the history no
+	// longer has, one that runs, or one of another phone or agent is not
+	// continued: phone_connect fails with not_found.
 	Continue string
 	// Pilot marks a session of Automan's own agent (internal/harness): one the
 	// person started (Trusted), or one doing a task another agent handed
@@ -691,6 +692,10 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 	if res := s.approveAgent(ctx, req.Call, title, req.ReadOnly, req.Apps); res != nil {
 		return res
 	}
+	stored, err := g.storedTask(ctx, s)
+	if err != nil {
+		return errResult(ErrInternal, "The task cannot be continued: %v. End the task.", err)
+	}
 
 	g.mu.Lock()
 	if s.closed {
@@ -813,8 +818,12 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 			return sharedNote(withNote(readOnlyNote(withUnknownApps(g.firstScreen(ctx, l), unknown), ro), note), shared)
 		}
 	}
-	l := g.newLeaseLocked(s, d, title, req.Apps)
-	continued := l.task.continued
+	t, err := g.reopenLocked(s, d, stored)
+	if err != nil {
+		g.mu.Unlock()
+		return errResult(ErrNotFound, "%v. End the task.", err)
+	}
+	l := g.newLeaseLocked(s, d, title, req.Apps, t)
 	l.readOnly, l.task.readOnly = req.ReadOnly, req.ReadOnly
 	l.inflight++
 	shared := g.noteSharedLocked(s)
@@ -824,10 +833,7 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 	unknown := g.resolveTaskApps(ctx, l)
 	g.recordSession(s)
 	own := req.OwnScreen && g.useOwnScreen(l)
-	if !continued {
-		// A task that continues has its connection among its steps.
-		g.addStep(l, connectStep(d.name(), title, req, own))
-	}
+	g.addStep(l, connectStep(d.name(), title, req, own))
 	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	res, note := g.taskConnection(ctx, l, way)
@@ -936,9 +942,10 @@ func readOnlyNote(res *Result, readOnly bool) *Result {
 	return res
 }
 
-func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []string) *lease {
+// newLeaseLocked gives s the phone d for its task title: t, a task taken
+// back (reopenLocked), or a new one when t is nil. The caller holds g.mu.
+func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []string, t *task) *lease {
 	now := time.Now()
-	t := g.reopenLocked(s, d)
 	if t == nil {
 		t = &task{id: history.NewID("t_"), sessionID: s.id, title: title, agent: s.agent.Name, deviceID: d.id,
 			deviceName: d.name(), state: TaskWorking, started: now}
@@ -970,33 +977,6 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 		g.captureSoon()
 	}
 	return l
-}
-
-// reopenLocked takes back the ended task that s continues on d
-// (AgentInfo.Continue), running again; nil when s continues none, or the
-// gateway no longer has it. Only one phone_connect continues it. The
-// caller holds g.mu.
-func (g *Gateway) reopenLocked(s *Session, d *device) *task {
-	id := s.agent.Continue
-	if id == "" || !s.agent.Trusted && !s.agent.Pilot {
-		return nil
-	}
-	s.agent.Continue = ""
-	for i := len(g.ended) - 1; i >= 0; i-- {
-		t := g.ended[i]
-		if t.id != id {
-			continue
-		}
-		if t.deviceID != d.id || t.agent != s.agent.Name {
-			return nil
-		}
-		g.ended = append(g.ended[:i:i], g.ended[i+1:]...)
-		t.state, t.ended, t.outcome, t.summary = TaskWorking, time.Time{}, "", ""
-		t.deviceName = d.name()
-		t.continued = true
-		return t
-	}
-	return nil
 }
 
 // PersonSaid adds what the person told Automan's own agent during its task

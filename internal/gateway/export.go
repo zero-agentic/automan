@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/history"
-	"github.com/zero-agentic/automan/internal/recording"
 )
 
 // History export (round three, decision 9): an HTML report that opens in
@@ -24,19 +23,19 @@ import (
 
 // exportTask is one task in the JSON file and the report.
 type exportTask struct {
-	ID        string           `json:"id"`
-	Device    string           `json:"device"`
-	DeviceID  string           `json:"device_id"`
-	Agent     string           `json:"agent"`
-	Title     string           `json:"title"`
-	State     string           `json:"state"`
-	Outcome   string           `json:"outcome,omitempty"`
-	Summary   string           `json:"summary,omitempty"`
-	Started   time.Time        `json:"started"`
-	Ended     *time.Time       `json:"ended,omitempty"`
-	Steps     []exportStep     `json:"steps"`
-	Approvals []exportApproval `json:"approvals,omitempty"`
-	Recording *exportRecording `json:"recording,omitempty"`
+	ID         string            `json:"id"`
+	Device     string            `json:"device"`
+	DeviceID   string            `json:"device_id"`
+	Agent      string            `json:"agent"`
+	Title      string            `json:"title"`
+	State      string            `json:"state"`
+	Outcome    string            `json:"outcome,omitempty"`
+	Summary    string            `json:"summary,omitempty"`
+	Started    time.Time         `json:"started"`
+	Ended      *time.Time        `json:"ended,omitempty"`
+	Steps      []exportStep      `json:"steps"`
+	Approvals  []exportApproval  `json:"approvals,omitempty"`
+	Recordings []exportRecording `json:"recordings,omitempty"` // one for each stretch that has one
 }
 
 type exportStep struct {
@@ -132,18 +131,23 @@ func (g *Gateway) exportTo(ctx context.Context, taskIDs []string, dir, base stri
 			}
 		}
 		if !videos {
-			t.Recording = nil
+			t.Recordings = nil
 		}
-		if t.Recording != nil {
+		var copied []exportRecording
+		for k, rec := range t.Recordings {
 			name := base + "-" + t.ID + ".mp4"
-			if err := copyFile(filepath.Join(dir, name), t.Recording.File); err != nil {
+			if k > 0 {
+				name = fmt.Sprintf("%s-%s-%d.mp4", base, t.ID, k+1)
+			}
+			if err := copyFile(filepath.Join(dir, name), rec.File); err != nil {
 				g.log.Warn("export: recording", "task", t.ID, "err", err)
-				t.Recording = nil
 				continue
 			}
-			t.Recording.File = name
+			rec.File = name
+			copied = append(copied, rec)
 			out.videos = append(out.videos, filepath.Join(dir, name))
 		}
+		t.Recordings = copied
 	}
 	data, err := json.MarshalIndent(map[string]any{"exported": now, "tasks": tasks}, "", "  ")
 	if err != nil {
@@ -244,16 +248,17 @@ func (g *Gateway) exportTasks(ctx context.Context, ids []string) ([]exportTask, 
 			}
 			t.Approvals = append(t.Approvals, e)
 		}
-		if rec, err := g.store.Recording(ctx, r.ID); err == nil {
-			view := RecordingView{TaskID: r.ID, Path: rec.Path, Start: rec.Started, Length: rec.Length}
-			if info, err := recording.Probe(rec.Path); err == nil {
-				view.Length = info.Length
-			}
-			er := &exportRecording{File: rec.Path, Codec: rec.Codec, Length: view.Length.Milliseconds()}
+		recs, err := g.store.Recordings(ctx, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range recs {
+			view := storedRecording(rec)
+			er := exportRecording{File: rec.Path, Codec: rec.Codec, Length: view.Length.Milliseconds()}
 			for _, m := range marksFor(view, views) {
 				er.Marks = append(er.Marks, exportMark{At: m.At.Milliseconds(), Step: m.Step, Text: m.Text})
 			}
-			t.Recording = er
+			t.Recordings = append(t.Recordings, er)
 		}
 		out = append(out, t)
 	}
@@ -422,10 +427,10 @@ td, th { text-align: left; border-top: 1px solid var(--line); padding: 4px 8px 4
 <h2>{{.Title}}</h2>
 <p class="meta">{{.Agent}} on {{.Device}} · {{.When}}{{if .Duration}} · {{.Duration}}{{end}} · {{.State}}{{if and .Outcome (ne .Outcome .State)}} ({{.Outcome}}){{end}}</p>
 {{if .Summary}}<p class="summary">{{.Summary}}</p>{{end}}
-{{if .Recording}}
-<video controls preload="metadata" src="{{.Recording.File}}" id="v-{{.ID}}"></video>
-{{if eq .Recording.Codec "hevc"}}<p class="meta">This recording is HEVC, which some browsers do not play; open the file in a video player.</p>{{end}}
-{{if .Recording.Marks}}<ol class="marks">{{$id := .ID}}{{range .Recording.Marks}}<li><a href="#" data-video="v-{{$id}}" data-at="{{sec .At}}">{{ms .At}}</a> {{.Text}}</li>{{end}}</ol>{{end}}
+{{$id := .ID}}{{range $k, $r := .Recordings}}
+<video controls preload="metadata" src="{{$r.File}}" id="v-{{$id}}-{{$k}}"></video>
+{{if eq $r.Codec "hevc"}}<p class="meta">This recording is HEVC, which some browsers do not play; open the file in a video player.</p>{{end}}
+{{if $r.Marks}}<ol class="marks">{{range $r.Marks}}<li><a href="#" data-video="v-{{$id}}-{{$k}}" data-at="{{sec .At}}">{{ms .At}}</a> {{.Text}}</li>{{end}}</ol>{{end}}
 {{end}}
 <ol class="steps">
 {{range .Steps}}

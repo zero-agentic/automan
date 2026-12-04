@@ -362,11 +362,16 @@ func (g *Gateway) storedView(ctx context.Context, t history.Task) (TaskView, err
 	v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
 		State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
 	for _, st := range steps {
-		v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
-			At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
-			Quotes: quotesOf(st.Tool, st.Args)})
+		v.Steps = append(v.Steps, stepViewOf(st))
 	}
 	return v, nil
+}
+
+// stepViewOf is a step of the history as a task shows it.
+func stepViewOf(st history.Step) StepView {
+	return StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
+		At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
+		Quotes: quotesOf(st.Tool, st.Args)}
 }
 
 func (g *Gateway) memoryHistory(q HistoryQuery) []TaskView {

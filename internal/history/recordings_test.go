@@ -3,11 +3,52 @@ package history
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
+
+// onlyRecording is a task's one recording.
+func onlyRecording(t *testing.T, s *Store, id string) Recording {
+	t.Helper()
+	recs, err := s.Recordings(context.Background(), id)
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("recordings of %s: %+v, %v", id, recs, err)
+	}
+	return recs[0]
+}
+
+// A task continued has a recording for each stretch, each a file of its own,
+// in the order they ran; making the later one smaller leaves the earlier one.
+func TestRecordingsOfStretches(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t)
+	at := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
+	saveEnded(t, s, "t1", at)
+	later := saveRecFile(t, s, "t1", at.Add(time.Minute))
+	first := saveRecFile(t, s, "t1", at)
+	if first == later {
+		t.Fatalf("both stretches record to %s", first)
+	}
+	recs, err := s.Recordings(ctx, "t1")
+	if err != nil || len(recs) != 2 || recs[0].Path != first || recs[1].Path != later || !recs[0].Started.Equal(at) {
+		t.Fatalf("recordings %+v, %v", recs, err)
+	}
+	if err := os.WriteFile(RecordingTemp(later), []byte("smaller"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.ReplaceRecording(ctx, Recording{TaskID: "t1", Path: later, Codec: "h264", Size: 7}); err != nil || !ok {
+		t.Fatalf("ReplaceRecording: %v, %v", ok, err)
+	}
+	if got, err := os.ReadFile(first); err != nil || string(got) != "not a real recording" {
+		t.Errorf("the first stretch's file holds %q, %v", got, err)
+	}
+	if recs, _ := s.Recordings(ctx, "t1"); len(recs) != 2 || recs[0].Size != 20 || recs[1].Size != 7 {
+		t.Errorf("recordings after the replace %+v", recs)
+	}
+}
 
 func TestReplaceRecording(t *testing.T) {
 	ctx := context.Background()
@@ -29,10 +70,7 @@ func TestReplaceRecording(t *testing.T) {
 	if err != nil || string(got) != string(small) {
 		t.Fatalf("the file holds %q, %v", got, err)
 	}
-	r, err := s.Recording(ctx, "t1")
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := onlyRecording(t, s, "t1")
 	if r.Length != 2*time.Second || r.Codec != "h264" || r.Width != 4 || r.Height != 6 || r.Size != int64(len(small)) ||
 		!r.Started.Equal(at) {
 		t.Errorf("row %+v", r)
@@ -97,7 +135,7 @@ func TestRecordingsDir(t *testing.T) {
 	}
 	saveEnded(t, s, "after", at)
 	after := saveRecFile(t, s, "after", at)
-	if want := filepath.Join(dir, at.Format("2006-01"), "after.mp4"); after != want {
+	if want := filepath.Join(dir, at.Format("2006-01"), fmt.Sprintf("after-%d.mp4", at.UnixMilli())); after != want {
 		t.Fatalf("a new recording goes to %s, want %s", after, want)
 	}
 	// The one made before stays where it is, and both are found after the
@@ -106,9 +144,8 @@ func TestRecordingsDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, want := range map[string]string{"before": before, "after": after} {
-		r, err := s.Recording(ctx, id)
-		if err != nil || r.Path != want {
-			t.Errorf("Recording(%s) = %s, %v; want %s", id, r.Path, err, want)
+		if r := onlyRecording(t, s, id); r.Path != want {
+			t.Errorf("the recording of %s is %s, want %s", id, r.Path, want)
 		}
 	}
 	if _, err := s.DeleteTasks(ctx, []string{"after"}, nil); err != nil {
@@ -127,11 +164,12 @@ func TestRecordingsDirNotThere(t *testing.T) {
 	if err := s.SetRecordingsDir(filepath.Join(t.TempDir(), "unplugged")); err != nil {
 		t.Fatal(err)
 	}
-	path, err := s.RecordingPath("t1", time.Now())
+	now := time.Now()
+	path, err := s.RecordingPath("t1", now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rel, err := filepath.Rel(s.Dir(), path); err != nil || rel != filepath.Join("recordings", time.Now().Format("2006-01"), "t1.mp4") {
+	if rel, err := filepath.Rel(s.Dir(), path); err != nil || rel != filepath.Join("recordings", now.Format("2006-01"), fmt.Sprintf("t1-%d.mp4", now.UnixMilli())) {
 		t.Errorf("with the folder not there, a recording goes to %s", path)
 	}
 }

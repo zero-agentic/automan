@@ -277,8 +277,8 @@ func TestContinue(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 
-	// One task in the history, done, with both stretches' steps and the
-	// person's message between them.
+	// One task in the history, done, with both stretches' steps, each from its
+	// connect, and the person's message after the second connect.
 	h.g.Flush()
 	tasks, err := h.g.History(context.Background(), gateway.HistoryQuery{Limit: 5})
 	if err != nil {
@@ -295,7 +295,7 @@ func TestContinue(t *testing.T) {
 			t.Errorf("step %d has index %d after %d", i, s.Index, tasks[0].Steps[i-1].Index)
 		}
 	}
-	want := "phone_connect phone_launch phone_release person_message phone_tap phone_release"
+	want := "phone_connect phone_launch phone_release phone_connect person_message phone_tap phone_release"
 	if got := strings.Join(tools, " "); got != want {
 		t.Fatalf("steps: %s, want %s", got, want)
 	}

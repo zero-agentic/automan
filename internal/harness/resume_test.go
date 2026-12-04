@@ -126,9 +126,14 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = h2.wait(t)
-	if st.End != Done || st.Summary != "Added it." || st.Continues != 1 || st.TaskID == "" || len(st.Stretches) != 2 ||
+	if st.End != Done || st.Summary != "Added it." || st.Continues != 1 || st.TaskID != first || len(st.Stretches) != 2 ||
 		st.Stretches[1].Opening != "Go on, please" || st.Stretches[1].End != Done {
 		t.Fatalf("status after Continue: %+v", st)
+	}
+	// The gateway took the task back from its history: one row, done.
+	h2.g.Flush()
+	if tasks, err := h2.g.History(ctx, gateway.HistoryQuery{}); err != nil || len(tasks) != 1 || tasks[0].ID != first || tasks[0].Outcome != gateway.OutcomeDone {
+		t.Fatalf("history after Continue: %+v, %v", tasks, err)
 	}
 
 	// The next request holds the whole conversation: the first message with

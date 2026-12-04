@@ -81,6 +81,15 @@ func taskID(t *testing.T, g *Gateway, s *Session) string {
 	return ""
 }
 
+// lastRecording is the recording of a task's last stretch.
+func lastRecording(g *Gateway, ctx context.Context, id string) (RecordingView, error) {
+	recs, err := g.Recordings(ctx, id)
+	if err != nil {
+		return RecordingView{}, err
+	}
+	return recs[len(recs)-1], nil
+}
+
 func TestRecordingKeepsOnlyWhatReadsVouchFor(t *testing.T) {
 	ctx := context.Background()
 	v := newVideoDev("pixel")
@@ -117,7 +126,7 @@ func TestRecordingKeepsOnlyWhatReadsVouchFor(t *testing.T) {
 	// The task ends: one more read keeps the last part.
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +180,7 @@ func TestRecordingDropsTheTakeover(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +205,7 @@ func TestNoRecordingWhenOff(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
-	if _, err := g.Recording(ctx, id); !errors.Is(err, driver.ErrNotFound) {
+	if _, err := lastRecording(g, ctx, id); !errors.Is(err, driver.ErrNotFound) {
 		t.Fatalf("recording of an unrecorded task: %v", err)
 	}
 }
@@ -223,7 +232,7 @@ func TestRecordingStartsWithTheTask(t *testing.T) {
 	st.pictures(4, true)
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +265,7 @@ func TestRecordingDropsAnUnknownApp(t *testing.T) {
 	st.pictures(3, false)
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +359,7 @@ func TestRecordingEndsWithTheTask(t *testing.T) {
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	st.pictures(6, false) // the person's own use, after the task
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +489,7 @@ func deviceOf(t *testing.T, g *Gateway, id string) *device {
 
 func recordedFrames(t *testing.T, g *Gateway, id string) int {
 	t.Helper()
-	rec, err := g.Recording(context.Background(), id)
+	rec, err := lastRecording(g, context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +562,7 @@ func TestRecordingAfterReconnect(t *testing.T) {
 	st.pictures(8, true)
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	g.Flush()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}

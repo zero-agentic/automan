@@ -34,7 +34,7 @@ func TestSmallerRecordings(t *testing.T) {
 	g.SetSmallerRecordings(true)
 	id := recordTask(t, g, v, 30)
 	g.shrinks.wait()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,10 +46,11 @@ func TestSmallerRecordings(t *testing.T) {
 	if info.Codec != driver.H264 || info.Frames >= 30 || info.Frames == 0 {
 		t.Errorf("recording %+v, want fewer pictures in H.264", info)
 	}
-	row, err := g.store.Recording(ctx, id)
-	if err != nil {
-		t.Fatal(err)
+	rows, err := g.store.Recordings(ctx, id)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows %+v, %v", rows, err)
 	}
+	row := rows[0]
 	fi, err := os.Stat(rec.Path)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +71,7 @@ func TestOriginalRecordings(t *testing.T) {
 	g.SetSmallerRecordings(false)
 	id := recordTask(t, g, v, 30)
 	g.shrinks.wait()
-	rec, err := g.Recording(ctx, id)
+	rec, err := lastRecording(g, ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
