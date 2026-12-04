@@ -1,6 +1,6 @@
 # Plan: compaction, streaming and thinking levels
 
-Status: approved 2026-12-04 (§7). Part of the harness foundation (`harness-extract-plan.md`). The rules there hold: no attribution in code, no compatibility code, short comments.
+Status: approved 2026-12-04 (§7); built 2026-12-05 but for the window (B-S, B-C), which waits for the UI. The deviations are at the end. Part of the harness foundation (`harness-extract-plan.md`). The rules there hold: no attribution in code, no compatibility code, short comments.
 
 ## Verification (2026-12-04)
 
@@ -360,13 +360,13 @@ Decided by the owner on 2026-12-04.
 
 1. The agent owns the wire, and `Load` replays compactions with the same function.
 2. A turn starts at the person's or an agent's words.
-3. The cut keeps every uncleared result.
+3. The cut keeps the 5 newest results with their calls, cleared or not.
 4. An image is estimated at 6000 chars.
 5. Results are serialized through an app hook (status line plus 500 chars).
 6. The appendix is the person's words and the approved steps, not file lists.
 7. Kept turns lose their thinking.
 8. Tool arguments are not parsed while they stream.
-9. Streaming does not bump the status version; Notify is throttled.
+9. Streaming does not bump the status version; it has a callback of its own (`Options.Streamed`), throttled to one call every 50 ms.
 10. The thinking entry keeps the person's choice; requests clamp it.
 11. Anthropic's off value is data (`between_tools`).
 
@@ -400,3 +400,66 @@ Decided by the owner on 2026-12-04.
 1. `ai.Options.Thinking` exists now; empty sends no thinking fields, so a summary request without a level gets the service's default. C4 passes the conversation's level (D3).
 2. The mid-conversation effort is sent only on Anthropic's own address.
 3. Deviations 10 and 11 of §8 are built as written.
+
+## Deviations (S2–S4, C2–C5, the typed model)
+
+**S2, every API streams:**
+
+1. No real captures (no keys): the new fixtures (`anthropic-fallback` with pings, `responses-function-call` with two summary parts, sequence numbers and obfuscation, `responses-refusal`, `chat-error` as OpenRouter sends it) are hand-written in the APIs' documented shapes. Each has a golden of its events and final message.
+2. A fallback block mid-stream drops the declining model's other blocks already streamed; the partial shrinks, and later blocks count their indexes from the kept ones.
+3. A refusal on Chat Completions or Responses clears what streamed: the final message has no blocks, as before streaming.
+4. Between two reasoning summary parts of Responses, `"\n\n"` streams when the next part starts, not after each part as in pi, so thinking never ends with a blank line.
+5. Arguments of `null` stay nil, without an error, as before.
+6. The test fakes keep their whole-answer scripts: `ai/api/apitest` turns an answer into each API's stream (text, thinking and arguments in two deltas each). The phone cores' `fakemodel` uses it too.
+7. The API layer retries (429, 5xx, no connection) only before the answer begins. A 2-minute idle timeout between reads replaces the 5-minute total.
+
+**S3, message start, update and end:**
+
+1. `MessageStart` and `MessageEnd` fire for an answer that failed before it began too, as in pi: every request gives one pair.
+2. The agent asks again after 1 s, then 3 s, only for an answer that began (D8). A broken attempt's usage counts through a `TurnEnd` with its error (cost, usage log, limits); the file keeps none of it.
+
+**S4, the streaming message:**
+
+1. Deltas go to `runtime.Options.Streamed` (and `operator.Options.Streamed`), not to `Notify`, whose callers (the phone cores, MCP waits) never wake for a delta. The desktop sets it to its redraw; the phone cores leave it nil.
+2. `Streaming()` is a copy of the partial with its own content, taken under the session's lock at each event.
+
+**C2, compaction of the wire:**
+
+1. `Compaction` and `CompactRequest` are `agent` types; `harness/compaction` takes and returns them. The request carries the next request's model and options (key, session, thinking), so the summary uses the conversation's own (D3).
+2. The request has no usage. `ApplyCompaction` zeroes the kept turns' usage, so `compaction.LastUsage` is always an answer since the latest summary (this replaces C1's deviation 3).
+3. The summary's log message fires `Compacted`, not `MessageAdded`.
+4. Kept turns lose thinking, opaque blocks, text and thought signatures and usage on the wire; the log keeps them whole.
+5. No summary is asked while the wire is empty.
+6. Overflow means an `ErrOverflow` error, or an empty answer whose input filled the window. An answer with content is kept, and the threshold compacts before the next request. A threshold summary that fails with `ErrOverflow` ends the run Failed; other failures are passed over and the request goes as it is.
+
+**C3, the compaction entry:**
+
+1. On `Load` the entry's summary is a log message of `KindSummary`, which counts for the cut turn and for `Seq`.
+2. `Stat`'s tokens and the outline's stretch tokens and cost count the summaries' usage. `Outline.Compactions` lists them, without the tokens after (the entry does not keep them). `Outline.Context` is 0 after a compaction until the next answer.
+3. A compaction that keeps a message the file does not have fails `Load`.
+
+**C4, automatic compaction:**
+
+1. Manual compaction is `AgentSession.Compact()`: the next request, in the stretch that runs or the next one, summarizes first (`agent.CompactNext`).
+2. A summary that leaves the context above the threshold is not applied, and the stretch ends Failed with "the task outgrew what the model can read at once".
+3. A summary's other failures are passed over; `Status.CompactFailed` says why. Stop during a summary writes nothing and sets no `CompactFailed`.
+4. Right after a compaction, `Status.Context` is the estimate of the new wire, `Estimated` true, until the next answer tells it, as pi does. A restored conversation whose last event is a compaction shows 0 until then.
+5. `ai.Options` has no cache retention, so the summary request is cached as any other (pi asks none).
+6. The summary's usage counts in `Status.Tokens` and `Cost`, the stretch, the usage log and the cost limit, live and restored. The redactor's `Text` runs over the summary and over each string of the details.
+
+**The cut** (`fix(compaction)`, before C5): the cut never falls after the call of the oldest of the 5 newest results (`Settings.KeepResults`), cleared or not. The planned rule, the oldest uncleared result, never let a cut pass the first call on Anthropic's own API, which clears results on its server and marks none here.
+
+**C5, the phone's summary:**
+
+1. The prompts are pi's, worded for a phone, with "Done on the phone (cannot be undone)" and never a password or a code.
+2. A result is read as its status line and 500 characters of the rest.
+3. A turn starts at `said`, `task`, `resume` and a summary.
+4. An approved step is told from its result: the gateway's line "The person allowed this …", for a call or a step of a batch. The model reads that line and the transcript keeps it, so the list is the same live, restored and on the phone cores, with no new field in the file.
+5. The details keep the task (from the first message's `<task>`), the newest 20 messages of the person or their agent, each cut at 2,000 characters, and the newest 50 approved steps (time, tool, intent, status), each list with a count of the earlier ones. The appendix defangs tags in them.
+6. Every conversation of the Runner gets the phone summary, the orchestrator's too.
+
+**The typed model** (`feat(models)`):
+
+1. A model the person types in may carry `models.Capabilities`: reasoning, the level map, pictures, the window and the longest answer. Nil is what Automan knows of it.
+2. Resolution reads them, not the conversation: `operator.Options.Resolve` is `models.Store.Describe`, which is `providers.Normalize` with the person's capabilities over it, for that provider's model of the ID, on or off. `Config`, the status and the transcript keep naming the model (provider, API, ID, address, price). What a model can do is a fact about the model, kept in one place the person edits, and found where the catalog's facts are; a correction applies to every conversation, also those read back from their files. The price stays with the conversation, as the cost of its history.
+3. `Runner.Check` and `TableRule` resolve through it too. A provider removed from Settings leaves its conversations with the catalog's knowledge.
