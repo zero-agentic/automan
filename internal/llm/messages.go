@@ -1,3 +1,6 @@
+// Parts ported from pi's packages/ai/src/api/anthropic-messages.ts (the blocks
+// of a turn, redacted thinking, mapStopReason). See LICENSE-pi.
+
 package llm
 
 import (
@@ -144,7 +147,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 		System:    []anText{{Type: "text", Text: r.System, CacheControl: ephemeral}},
 	}
 	for i, t := range r.Tools {
-		at := anTool{Name: t.Name, Description: t.Description, InputSchema: parameters(t.Schema)}
+		at := anTool{Name: t.Name, Description: t.Description, InputSchema: parameters(t.Parameters)}
 		if i == len(r.Tools)-1 {
 			at.CacheControl = ephemeral
 		}
@@ -183,53 +186,78 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
-	t := &Turn{Tokens: Tokens{
-		Input:      resp.Usage.InputTokens,
-		Output:     resp.Usage.OutputTokens,
-		CacheRead:  resp.Usage.CacheReadInputTokens,
-		CacheWrite: resp.Usage.CacheCreationInputTokens,
-	}}
-	if content := echo(resp.Content); len(content) > 0 {
+	content := echo(resp.Content)
+	out := AssistantMessage{API: APIAnthropicMessages, Provider: r.Model.Service, Model: r.Model.Name,
+		Content: anContent(resp.Content), Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
+			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
+	if len(content) > 0 {
 		raw, err := marshal(content)
 		if err != nil {
 			return nil, err
 		}
-		t.Message = Message{Role: RoleAssistant, Raw: raw, API: apiMessages, Service: r.Model.Service, Model: r.Model.Name}
+		out.Raw = raw
 	}
-	switch resp.StopReason {
+	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
+	t := &Turn{Message: out}
+	if out.StopReason == StopReasonError {
+		return t, errors.New(out.ErrorMessage)
+	}
+	return t, nil
+}
+
+// mapStopReason is the StopReason of the Messages API's stop_reason.
+func mapStopReason(reason string) (StopReason, string) {
+	switch reason {
+	case "max_tokens":
+		return StopReasonLength, ""
+	case "tool_use":
+		return StopReasonToolUse, ""
 	case "refusal":
-		t.Refused = true
-		return t, nil
+		return StopReasonRefused, ""
 	case "model_context_window_exceeded":
-		return t, errors.New("the task outgrew what the model can read at once")
+		return StopReasonError, "the task outgrew what the model can read at once"
 	}
-	var texts []string
-	for _, raw := range resp.Content {
+	return StopReasonStop, ""
+}
+
+// anContent are the blocks of the model's content as the turn keeps them:
+// text, thinking, redacted thinking, calls, and fallback blocks.
+func anContent(blocks []json.RawMessage) []Content {
+	var out []Content
+	for _, raw := range blocks {
 		var b struct {
-			Type  string          `json:"type"`
-			Text  string          `json:"text"`
-			ID    string          `json:"id"`
-			Name  string          `json:"name"`
-			Input json.RawMessage `json:"input"`
+			Type      string          `json:"type"`
+			Text      string          `json:"text"`
+			Thinking  string          `json:"thinking"`
+			Signature string          `json:"signature"`
+			Data      string          `json:"data"`
+			ID        string          `json:"id"`
+			Name      string          `json:"name"`
+			Input     json.RawMessage `json:"input"`
 		}
 		if json.Unmarshal(raw, &b) != nil {
 			continue
 		}
 		switch b.Type {
 		case "text":
-			texts = append(texts, b.Text)
+			out = append(out, TextContent{Text: b.Text})
+		case "thinking":
+			out = append(out, ThinkingContent{Thinking: b.Thinking, ThinkingSignature: b.Signature})
+		case "redacted_thinking":
+			out = append(out, ThinkingContent{Thinking: "[Reasoning redacted]", ThinkingSignature: b.Data, Redacted: true})
 		case "tool_use":
-			cl := Call{ID: b.ID, Name: b.Name}
+			tc := ToolCall{ID: b.ID, Name: b.Name}
 			if len(b.Input) > 0 {
-				if err := json.Unmarshal(b.Input, &cl.Args); err != nil {
-					cl.Bad = "The arguments are not a JSON object: " + err.Error()
+				if err := json.Unmarshal(b.Input, &tc.Arguments); err != nil {
+					tc.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
 				}
 			}
-			t.Message.Calls = append(t.Message.Calls, cl)
+			out = append(out, tc)
+		case "fallback":
+			out = append(out, OpaqueContent{JSON: raw})
 		}
 	}
-	t.Message.Text = strings.Join(texts, "\n")
-	return t, nil
+	return out
 }
 
 // anHeader is what each request carries besides its body. The key goes as
@@ -255,7 +283,7 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
 func anMessages(r Request) []anMessage {
-	ids := callIDs(r, apiMessages)
+	ids := callIDs(r, APIAnthropicMessages)
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -265,21 +293,21 @@ func anMessages(r Request) []anMessage {
 			user, inUser = nil, false
 		}
 	}
-	for _, m := range r.Messages {
-		switch m.Role {
-		case RoleAssistant:
-			if skipped(m, r, apiMessages) {
+	for _, msg := range r.Messages {
+		switch m := msg.(type) {
+		case AssistantMessage:
+			if skipped(m, r, APIAnthropicMessages) {
 				continue
 			}
 			flush()
-			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, apiMessages), ids)})
-		case RoleTool:
-			user = append(user, toolResult(m, renamed(ids, m.CallID)))
+			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, APIAnthropicMessages), ids)})
+		case ToolResultMessage:
+			user = append(user, toolResult(m, renamed(ids, m.ToolCallID)))
 			inUser = true
-		default:
-			user = append(user, imageBlocks(m.Images)...)
-			if m.Text != "" {
-				user = append(user, anText{Type: "text", Text: m.Text})
+		case UserMessage:
+			user = append(user, imageBlocks(m.Images())...)
+			if text := m.Text(); text != "" {
+				user = append(user, anText{Type: "text", Text: text})
 			}
 			inUser = true
 		}
@@ -291,7 +319,7 @@ func anMessages(r Request) []anMessage {
 // anAssistant is the content of the model's turn: the blocks it came
 // back as (raw), or built from its text and calls, with the call ids of
 // ids.
-func anAssistant(m Message, raw bool, ids map[string]string) []any {
+func anAssistant(m AssistantMessage, raw bool, ids map[string]string) []any {
 	var blocks []json.RawMessage
 	if raw {
 		if json.Unmarshal(m.Raw, &blocks) == nil {
@@ -303,11 +331,11 @@ func anAssistant(m Message, raw bool, ids map[string]string) []any {
 		}
 	}
 	var out []any
-	if m.Text != "" {
-		out = append(out, anText{Type: "text", Text: m.Text})
+	if text := m.Text(); text != "" {
+		out = append(out, anText{Type: "text", Text: text})
 	}
-	for _, c := range m.Calls {
-		input := c.Args
+	for _, c := range m.ToolCalls() {
+		input := c.Arguments
 		if input == nil {
 			input = map[string]any{}
 		}
@@ -326,7 +354,7 @@ func anAssistant(m Message, raw bool, ids map[string]string) []any {
 // of the output, the blocks before the last fallback block are the
 // declining model's, and only their text goes back, with the fallback
 // blocks where they were.
-func echo(content []json.RawMessage) []any {
+func echo(content []json.RawMessage) (out []any) {
 	typ := func(raw json.RawMessage) string {
 		var b struct {
 			Type string `json:"type"`
@@ -340,7 +368,6 @@ func echo(content []json.RawMessage) []any {
 			last = i
 		}
 	}
-	out := make([]any, 0, len(content))
 	for i, raw := range content {
 		if t := typ(raw); i < last && t != "text" && t != "fallback" {
 			continue
@@ -373,23 +400,24 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-func toolResult(m Message, id string) *anToolResult {
+func toolResult(m ToolResultMessage, id string) *anToolResult {
 	tr := &anToolResult{Type: "tool_result", ToolUseID: id, IsError: m.IsError}
 	if m.Cleared {
 		tr.Content = []any{anText{Type: "text", Text: cleared}}
 		return tr
 	}
-	if m.Text != "" || len(m.Images) == 0 {
-		tr.Content = append(tr.Content, anText{Type: "text", Text: m.Text})
+	text, images := m.Text(), m.Images()
+	if text != "" || len(images) == 0 {
+		tr.Content = append(tr.Content, anText{Type: "text", Text: text})
 	}
-	tr.Content = append(tr.Content, imageBlocks(m.Images)...)
+	tr.Content = append(tr.Content, imageBlocks(images)...)
 	return tr
 }
 
-func imageBlocks(images []Image) []any {
+func imageBlocks(images []ImageContent) []any {
 	var out []any
 	for _, im := range images {
-		mt := im.MIME
+		mt := im.MimeType
 		if mt == "" {
 			mt = "image/jpeg"
 		}
@@ -405,22 +433,25 @@ func imageBlocks(images []Image) []any {
 func clearOldMessages(msgs []Message) {
 	var tools []int
 	size := 0
-	for i, m := range msgs {
-		if m.Role != RoleTool {
+	for i, msg := range msgs {
+		m, ok := msg.(ToolResultMessage)
+		if !ok {
 			continue
 		}
 		tools = append(tools, i)
 		if m.Cleared {
 			size += len(cleared)
 		} else {
-			size += len(m.Text) + imageChars*len(m.Images)
+			size += len(m.Text()) + imageChars*len(m.Images())
 		}
 	}
 	if size <= keepChars {
 		return
 	}
 	for _, i := range tools[:max(0, len(tools)-keepResults)] {
-		msgs[i].Cleared = true
-		msgs[i].Images = forgetPictures(msgs[i].Images)
+		m := msgs[i].(ToolResultMessage)
+		m.Cleared = true
+		m.Content = forgetPictures(m.Content)
+		msgs[i] = m
 	}
 }

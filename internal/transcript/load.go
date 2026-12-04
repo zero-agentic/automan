@@ -56,7 +56,7 @@ type wireEntry struct {
 // pictures of the person's that are in the files come back with their bytes,
 // except those of a message a clear took out of the conversation: those
 // are as agent leaves them, the type without the bytes.
-func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, error) {
+func Load(path string, compose func([]agent.Message) llm.UserMessage) (*Loaded, error) {
 	if compose == nil {
 		compose = composeDefault
 	}
@@ -152,8 +152,9 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 	for i := range log {
 		le := &log[i]
 		free := le.send != "" && cleared[le.send]
+		var images []llm.ImageContent
 		for _, p := range le.pictures {
-			im := llm.Image{MIME: p.MIME}
+			im := llm.ImageContent{MimeType: p.MIME}
 			if !free {
 				data, err := readPicture(files, p.File)
 				switch {
@@ -164,9 +165,12 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				}
 				im.Data = data
 			}
-			le.msg.Images = append(le.msg.Images, im)
+			images = append(images, im)
 		}
-		le.msg.Cleared, le.msg.Dropped = cleared[le.msg.ID], dropped[le.msg.ID]
+		if u, ok := le.msg.Message.(llm.UserMessage); ok && len(images) > 0 {
+			le.msg.Message = llm.UserText(u.Text(), images...)
+		}
+		le.msg.Message = marked(le.msg.Message, cleared[le.msg.ID], dropped[le.msg.ID])
 	}
 	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
@@ -179,11 +183,9 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				parts = append(parts, log[p].msg)
 			}
 			m = compose(parts)
-			if m.Role == "" {
-				m.Role = llm.RoleUser
-			}
 		}
-		m.Cleared, m.Dropped = m.Cleared || cleared[w.id], m.Dropped || dropped[w.id]
+		was := agent.Message{Message: m}
+		m = marked(m, was.Cleared() || cleared[w.id], was.Dropped() || dropped[w.id])
 		snap.Wire = append(snap.Wire, m)
 		snap.IDs = append(snap.IDs, w.id)
 	}
@@ -200,20 +202,20 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 // messageOf is the message of a message entry, without its pictures.
 func messageOf(e Entry) (agent.Message, error) {
 	m := agent.Message{ID: e.ID, Kind: e.Kind, From: e.From, At: e.At, Quotes: e.Quotes}
-	m.Text = e.Text
 	switch e.Kind {
 	case agent.KindAssistant:
-		m.Role, m.Raw, m.API = llm.RoleAssistant, e.Raw, e.API
+		am := llm.AssistantMessage{Content: e.Content, Raw: e.Raw, API: e.API, StopReason: e.Stop}
 		if e.Model != nil {
-			m.Service, m.Model = e.Model.Service, e.Model.Name
+			am.Provider, am.Model = e.Model.Service, e.Model.Name
 		}
-		for _, c := range e.Calls {
-			m.Calls = append(m.Calls, llm.Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
+		if e.Usage != nil {
+			am.Usage = e.Usage.LLM()
 		}
+		m.Message = am
 	case agent.KindToolResult:
-		m.Role, m.CallID, m.IsError = llm.RoleTool, e.CallID, e.Error
+		m.Message = llm.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
 	case agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote, agent.KindNudge, agent.KindSummary:
-		m.Role = llm.RoleUser
+		m.Message = llm.UserText(e.Text)
 	default:
 		return m, fmt.Errorf("unknown kind %q", e.Kind)
 	}
@@ -227,16 +229,29 @@ func readPicture(dir, name string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(dir, name))
 }
 
-// composeDefault is agent.Config.Compose's default.
-func composeDefault(parts []agent.Message) llm.Message {
-	m := llm.Message{Role: llm.RoleUser}
-	var texts []string
-	for _, p := range parts {
-		if p.Text != "" {
-			texts = append(texts, p.Text)
-		}
-		m.Images = append(m.Images, p.Images...)
+// marked is m with the marks Cleared and Dropped (a result has only the
+// first).
+func marked(m llm.Message, cleared, dropped bool) llm.Message {
+	switch m := m.(type) {
+	case llm.UserMessage:
+		m.Cleared, m.Dropped = cleared, dropped
+		return m
+	case llm.ToolResultMessage:
+		m.Cleared = cleared
+		return m
 	}
-	m.Text = strings.Join(texts, "\n\n")
 	return m
+}
+
+// composeDefault is agent.Config.Compose's default.
+func composeDefault(parts []agent.Message) llm.UserMessage {
+	var texts []string
+	var images []llm.ImageContent
+	for _, p := range parts {
+		if text := p.Text(); text != "" {
+			texts = append(texts, text)
+		}
+		images = append(images, p.Images()...)
+	}
+	return llm.UserText(strings.Join(texts, "\n\n"), images...)
 }

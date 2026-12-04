@@ -171,7 +171,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				b, _ := json.Marshal(t.InputSchema)
 				json.Unmarshal(b, &s)
 			}
-			offered = append(offered, llm.Tool{Name: t.Name, Description: t.Description, Schema: s})
+			offered = append(offered, llm.Tool{Name: t.Name, Description: t.Description, Parameters: s})
 		}
 		// Whether the task uses the notes is decided as it starts: a
 		// continued task goes on with the same tools and system prompt.
@@ -290,7 +290,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			}
 		}
 		// The pictures the person shared go with the first message.
-		msg = agent.Message{Kind: agent.KindTask, Message: llm.Message{Text: text, Images: ru.req.Extra.images()}}
+		msg = agent.Message{Kind: agent.KindTask, Message: llm.UserText(text, ru.req.Extra.images()...)}
 	} else {
 		// The guides and notes of the screen now, if the task has not had
 		// them; those the last stretch had no request left to send go
@@ -300,7 +300,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			text += "\n\n" + attended
 		}
 		text = joinText(text, ru.guideFor(res.text))
-		msg = agent.Message{Kind: agent.KindResume, Message: llm.Message{Text: text}}
+		msg = agent.Message{Kind: agent.KindResume, Message: llm.UserText(text)}
 	}
 	keptScreen := res.text
 	if res.kept != nil {
@@ -362,8 +362,8 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 		ru.restored = nil
 		// The words the person wrote, which a said note may quote.
 		for _, m := range snap.Messages {
-			if m.Kind == agent.KindSaid && m.From == "" && m.Text != "" {
-				ru.said = append(ru.said, m.Text)
+			if m.Kind == agent.KindSaid && m.From == "" && m.Text() != "" {
+				ru.said = append(ru.said, m.Text())
 			}
 		}
 	case last != nil:
@@ -394,25 +394,25 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 // in the order they were added, then what the person sent, marked as theirs
 // and apart from any screen. Pictures go with text, so a send of nothing
 // but results has none.
-func compose(parts []agent.Message) llm.Message {
-	u := llm.Message{Role: llm.RoleUser}
+func compose(parts []agent.Message) llm.UserMessage {
+	var text string
 	var said []Message
-	var images []llm.Image
+	var images []llm.ImageContent
 	for _, p := range parts {
-		images = append(images, p.Images...)
+		images = append(images, p.Images()...)
 		if p.Kind == agent.KindSaid {
 			said = append(said, messageOf(p))
 			continue
 		}
-		u.Text = joinText(u.Text, p.Text)
+		text = joinText(text, p.Text())
 	}
 	if len(said) > 0 {
-		u.Text = joinText(u.Text, personMessages(said))
+		text = joinText(text, personMessages(said))
 	}
-	if u.Text != "" {
-		u.Images = images
+	if text == "" {
+		return llm.UserMessage{}
 	}
-	return u
+	return llm.UserText(text, images...)
 }
 
 // finishTurn is what happens when the model wrote to the person, who cannot
@@ -420,11 +420,11 @@ func compose(parts []agent.Message) llm.Message {
 // task fails with its words.
 func (s *stretch) finishTurn(_ context.Context, t *llm.Turn) agent.Decision {
 	if s.nudged {
-		s.idle = strings.TrimSpace(t.Message.Text)
+		s.idle = strings.TrimSpace(t.Message.Text())
 		return agent.Decision{Stop: true}
 	}
 	s.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.Message{Text: nudge}}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.UserText(nudge)}}}
 }
 
 // on keeps the status in step with the agent: the steps, the model's usage,
@@ -443,9 +443,9 @@ func (s *stretch) on(e agent.Event) {
 		res, _ := e.Result.Details.(phoneResult)
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
-		ru.count(e.Turn.Tokens, e.Model)
+		ru.count(e.Turn.Message.Usage, e.Model)
 		if e.Err == nil {
-			note := ru.scrub(noteOf(e.Turn.Message.Text))
+			note := ru.scrub(noteOf(e.Turn.Message.Text()))
 			ru.mu.Lock()
 			ru.note = note
 			ru.mu.Unlock()
@@ -458,23 +458,23 @@ func (s *stretch) on(e agent.Event) {
 // the task, and the person's own words are what a said note may quote.
 func (ru *run) hear(m agent.Message) {
 	ru.mu.Lock()
-	if m.From == "" && m.Text != "" {
+	if m.From == "" && m.Text() != "" {
 		// An agent's message is not their words, nor are the passages of
 		// Automan's reply they quoted (Message.Quotes).
-		ru.said = append(ru.said, m.Text)
+		ru.said = append(ru.said, m.Text())
 	}
 	device := ru.st.Device
 	ru.mu.Unlock()
 	if m.From != "" {
-		_ = ru.r.opt.Server.AgentSaid(device, m.From, m.Text)
+		_ = ru.r.opt.Server.AgentSaid(device, m.From, m.Text())
 	} else {
-		_ = ru.r.opt.Server.PersonSaidQuoting(device, m.Text, m.Quotes)
+		_ = ru.r.opt.Server.PersonSaidQuoting(device, m.Text(), m.Quotes)
 	}
 	ru.logMessages([]Message{messageOf(m)})
 }
 
 // count adds what a request to m used.
-func (ru *run) count(u llm.Tokens, m llm.Model) {
+func (ru *run) count(u llm.Usage, m llm.Model) {
 	now := time.Now()
 	ru.r.opt.Usage.Add(now, m, u)
 	ru.update(func(s *Status) {

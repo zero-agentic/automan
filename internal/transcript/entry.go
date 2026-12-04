@@ -34,14 +34,6 @@ type Picture struct {
 	MIME string `json:"mime,omitempty"`
 }
 
-// Call is a tool call of the model's.
-type Call struct {
-	ID   string         `json:"id"`
-	Name string         `json:"name"`
-	Args map[string]any `json:"args"`
-	Bad  string         `json:"bad,omitempty"`
-}
-
 // Usage is what one request used.
 type Usage struct {
 	Input      int64 `json:"in,omitempty"`
@@ -50,17 +42,18 @@ type Usage struct {
 	CacheWrite int64 `json:"cache_write,omitempty"`
 }
 
-// UsageOf returns t as a Usage, nil when t is zero.
-func UsageOf(t llm.Tokens) *Usage {
-	if t == (llm.Tokens{}) {
+// UsageOf returns u as a Usage, nil when u is zero.
+func UsageOf(u llm.Usage) *Usage {
+	if u.Input == 0 && u.Output == 0 && u.CacheRead == 0 && u.CacheWrite == 0 {
 		return nil
 	}
-	return &Usage{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}
+	return &Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}
 }
 
-// Tokens returns u as llm.Tokens.
-func (u Usage) Tokens() llm.Tokens {
-	return llm.Tokens{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite}
+// LLM returns u as llm.Usage.
+func (u Usage) LLM() llm.Usage {
+	return llm.Usage{Input: u.Input, Output: u.Output, CacheRead: u.CacheRead, CacheWrite: u.CacheWrite,
+		TotalTokens: u.Input + u.Output + u.CacheRead + u.CacheWrite}
 }
 
 // Entry is one line of a transcript after its header. Which fields are
@@ -78,8 +71,9 @@ type Entry struct {
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Text, Calls, Raw, API, Model and Usage; a tool result
-	// Text, CallID, Error and Screens. TypeQueued has From, Text and Quotes.
+	// assistant message Content, Raw, API, Model, Stop and Usage; a tool
+	// result Text, CallID, Tool, Error and Screens. TypeQueued has From,
+	// Text and Quotes.
 	From   string    `json:"from,omitempty"`
 	Text   string    `json:"text,omitempty"`
 	Quotes []string  `json:"quotes,omitempty"`
@@ -87,16 +81,18 @@ type Entry struct {
 	// Screens is how many pictures a tool result had. Only the number is
 	// kept.
 	Screens int             `json:"screens,omitempty"`
-	Calls   []Call          `json:"calls,omitempty"`
+	Content llm.Contents    `json:"content,omitempty"`
 	Raw     json.RawMessage `json:"raw,omitempty"`
-	API     string          `json:"api,omitempty"`
+	API     llm.API         `json:"api,omitempty"`
 	// Model is, for an assistant message, the model that wrote it (its
 	// service and name); for TypeModel, the model the conversation goes on
 	// with from then on.
-	Model  *Model `json:"model,omitempty"`
-	CallID string `json:"call,omitempty"`
-	Error  bool   `json:"error,omitempty"`
-	Usage  *Usage `json:"usage,omitempty"`
+	Model  *Model         `json:"model,omitempty"`
+	CallID string         `json:"call,omitempty"`
+	Tool   string         `json:"tool,omitempty"`
+	Error  bool           `json:"error,omitempty"`
+	Stop   llm.StopReason `json:"stop,omitempty"`
+	Usage  *Usage         `json:"usage,omitempty"`
 
 	// TypeSend: the ids of the messages composed into the user message
 	// of one request. The results before it are the tool_result messages
@@ -119,7 +115,7 @@ type Entry struct {
 
 	// Pictures are the pictures of a message of the person's, which Append
 	// saves as files and names in Images. They are never encoded.
-	Pictures []llm.Image `json:"-"`
+	Pictures []llm.ImageContent `json:"-"`
 }
 
 // MessageEntry returns the entry of m as it is: the caller replaces what
@@ -127,21 +123,20 @@ type Entry struct {
 // go to Pictures; those of a tool result are only counted, and a message
 // of the model's has none.
 func MessageEntry(m agent.Message) Entry {
-	e := Entry{Type: TypeMessage, Kind: m.Kind, ID: m.ID, At: m.At, Text: m.Text}
+	e := Entry{Type: TypeMessage, Kind: m.Kind, ID: m.ID, At: m.At}
 	switch m.Kind {
 	case agent.KindAssistant:
-		for _, c := range m.Calls {
-			e.Calls = append(e.Calls, Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
-		}
-		e.Raw, e.API = m.Raw, m.API
-		if m.Service != "" || m.Model != "" {
-			e.Model = &Model{Service: m.Service, Name: m.Model}
+		am, _ := m.Message.(llm.AssistantMessage)
+		e.Content, e.Raw, e.API, e.Stop, e.Usage = am.Content, am.Raw, am.API, am.StopReason, UsageOf(am.Usage)
+		if am.Provider != "" || am.Model != "" {
+			e.Model = &Model{Service: am.Provider, Name: am.Model}
 		}
 	case agent.KindToolResult:
-		e.CallID, e.Error, e.Screens = m.CallID, m.IsError, len(m.Images)
+		tr, _ := m.Message.(llm.ToolResultMessage)
+		e.Text, e.CallID, e.Tool, e.Error, e.Screens = tr.Text(), tr.ToolCallID, tr.ToolName, tr.IsError, len(tr.Images())
 	default:
-		e.From, e.Quotes = m.From, m.Quotes
-		for _, im := range m.Images {
+		e.Text, e.From, e.Quotes = m.Text(), m.From, m.Quotes
+		for _, im := range m.Images() {
 			if len(im.Data) > 0 {
 				e.Pictures = append(e.Pictures, im)
 			}
@@ -170,7 +165,7 @@ func StretchEntry(by string) Entry { return Entry{Type: TypeStretch, By: by} }
 // QueuedEntry is a message sent to the conversation that the model has not
 // read yet. The same id again is an edit: the last one counts.
 func QueuedEntry(m agent.Message) Entry {
-	return Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text, Quotes: m.Quotes, From: m.From}
+	return Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text(), Quotes: m.Quotes, From: m.From}
 }
 
 // UnqueuedEntry takes queued messages back.

@@ -18,7 +18,7 @@ var finishTool = llm.Tool{
 	Name: finishName,
 	Description: "End the task: done when you did what the person asked, failed when you could not or should not. " +
 		"The summary is what the person reads in Automan afterwards.",
-	Schema: map[string]any{
+	Parameters: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"outcome": map[string]any{"type": "string", "enum": []any{"done", "failed"},

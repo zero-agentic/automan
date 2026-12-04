@@ -53,7 +53,7 @@ const checkWait = 45 * time.Second
 var checkTool = Tool{
 	Name:        "ready",
 	Description: "Say that you are ready.",
-	Schema: map[string]any{
+	Parameters: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"word": map[string]any{"type": "string", "description": "The word ready."},
@@ -71,7 +71,7 @@ const (
 // whether it answered and called the tool: what a task needs of it, and
 // the tokens it used. It costs a few hundred tokens. key may be empty for
 // a service that needs none (Model.KeyOptional). apis is as Send's.
-func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string) (CheckResult, Tokens) {
+func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string) (CheckResult, Usage) {
 	start := time.Now()
 	m = m.Normalize()
 	key = strings.TrimSpace(key)
@@ -82,9 +82,9 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 	}
 	switch {
 	case m.Name == "":
-		return done(CheckResult{Problem: CheckNoModel}), Tokens{}
+		return done(CheckResult{Problem: CheckNoModel}), Usage{}
 	case key == "" && !m.KeyOptional():
-		return done(CheckResult{Problem: CheckNoKey}), Tokens{}
+		return done(CheckResult{Problem: CheckNoKey}), Usage{}
 	}
 	if hc == nil {
 		hc = http.DefaultClient
@@ -92,14 +92,14 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 	ctx, cancel := context.WithTimeout(ctx, checkWait)
 	defer cancel()
 	t, err := Send(ctx, hc, apis, Request{Model: m, Key: key, System: checkSystem, Tools: []Tool{checkTool},
-		Messages: []Message{{Role: RoleUser, Text: checkText}}, Session: NewSession()})
+		Messages: []Message{UserText(checkText)}, Session: NewSession()})
 	if err != nil {
-		return done(ProblemOf(err)), Tokens{}
+		return done(ProblemOf(err)), Usage{}
 	}
-	if len(t.Message.Calls) == 0 {
-		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text))}), t.Tokens
+	if len(t.Message.ToolCalls()) == 0 {
+		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text()))}), t.Message.Usage
 	}
-	return done(CheckResult{}), t.Tokens
+	return done(CheckResult{}), t.Message.Usage
 }
 
 // ProblemOf is the problem of a failed request to a model, as a check

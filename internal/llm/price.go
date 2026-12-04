@@ -156,7 +156,7 @@ func (p price) at(t time.Time) price {
 }
 
 // cost is what a request cost, in US dollars.
-func (p price) cost(u Tokens) float64 {
+func (p price) cost(u Usage) float64 {
 	if p.long != nil && u.Input+u.CacheRead+u.CacheWrite > p.longPrompt {
 		p = *p.long
 	}

@@ -19,7 +19,7 @@ func TestCheckCountsUsage(t *testing.T) {
 		w.Write([]byte(checkToolCall))
 	}))
 	t.Cleanup(srv.Close)
-	u := llm.OpenUsage("")
+	u := llm.OpenUsageLog("")
 	r := New(Options{HTTPClient: srv.Client(), Usage: u,
 		Key: func(_ context.Context, name string) (string, error) {
 			if name != llm.OpenAI {

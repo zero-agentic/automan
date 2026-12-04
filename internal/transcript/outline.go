@@ -52,7 +52,7 @@ type Stretch struct {
 	// Cost is that usage in US dollars, each turn priced with the model that
 	// wrote it at its time; a model without prices adds nothing.
 	Results int
-	Tokens  llm.Tokens
+	Tokens  llm.Usage
 	Cost    float64
 }
 
@@ -115,7 +115,7 @@ func ReadOutline(path string) (Outline, error) {
 				cur.Results++
 			case agent.KindAssistant:
 				if e.Usage != nil {
-					cur.Tokens = addTokens(cur.Tokens, e.Usage.Tokens())
+					cur.Tokens = addTokens(cur.Tokens, e.Usage.LLM())
 					m := is.info.Model
 					if e.Model != nil {
 						m = *e.Model
@@ -123,7 +123,7 @@ func ReadOutline(path string) (Outline, error) {
 							m = full
 						}
 					}
-					if cost, ok := m.LLM().Cost(e.At, e.Usage.Tokens()); ok {
+					if cost, ok := m.LLM().Cost(e.At, e.Usage.LLM()); ok {
 						cur.Cost += cost
 					}
 				}
@@ -162,7 +162,8 @@ func ReadOutline(path string) (Outline, error) {
 	return o, nil
 }
 
-func addTokens(a, b llm.Tokens) llm.Tokens {
-	return llm.Tokens{Input: a.Input + b.Input, Output: a.Output + b.Output,
-		CacheRead: a.CacheRead + b.CacheRead, CacheWrite: a.CacheWrite + b.CacheWrite}
+func addTokens(a, b llm.Usage) llm.Usage {
+	return llm.Usage{Input: a.Input + b.Input, Output: a.Output + b.Output,
+		CacheRead: a.CacheRead + b.CacheRead, CacheWrite: a.CacheWrite + b.CacheWrite,
+		TotalTokens: a.TotalTokens + b.TotalTokens}
 }

@@ -112,7 +112,7 @@ func TestOpenAIExtraContent(t *testing.T) {
 	})}
 	o := newTestConv(Model{Provider: OpenAI, Name: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
-	if err != nil || len(tn.Message.Calls) != 1 {
+	if err != nil || len(tn.Message.ToolCalls()) != 1 {
 		t.Fatalf("first turn: %+v, %v", tn, err)
 	}
 	if _, err := o.send(context.Background(), []Message{toolMsg("c1", "apps")}, ""); err != nil {
@@ -146,13 +146,13 @@ func TestOpenAIImages(t *testing.T) {
 	}))
 	defer srv.Close()
 	o := newTestConv(Model{Provider: OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.msgs = append(o.msgs, Message{Role: RoleAssistant, Calls: []Call{{ID: "c1"}}, API: apiChat})
-	tr, err := o.send(context.Background(), []Message{toolMsg("c1", "settled", Image{Data: []byte{1, 2, 3}, MIME: "image/jpeg"})}, "")
-	if err != nil || tr.Message.Text != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
+	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c1"}}, API: APIOpenAICompletions})
+	tr, err := o.send(context.Background(), []Message{toolMsg("c1", "settled", ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/jpeg"})}, "")
+	if err != nil || tr.Message.Text() != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
 		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
 	}
-	o.msgs = append(o.msgs, Message{Role: RoleAssistant, Calls: []Call{{ID: "c2"}}, API: apiChat})
-	if _, err := o.send(context.Background(), []Message{toolMsg("c2", "settled", Image{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
+	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c2"}}, API: APIOpenAICompletions})
+	if _, err := o.send(context.Background(), []Message{toolMsg("c2", "settled", ImageContent{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
 		t.Fatalf("err %v, posts %d", err, len(posts))
 	}
 }
@@ -171,7 +171,7 @@ func TestOpenAIRetries(t *testing.T) {
 	}))
 	defer srv.Close()
 	o := newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text != "ok" || n != 2 {
+	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text() != "ok" || n != 2 {
 		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
 	}
 	o = newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
@@ -189,13 +189,13 @@ func TestClearOld(t *testing.T) {
 	tools := func(n int) []Message {
 		var msgs []Message
 		for i := range n {
-			msgs = append(msgs, Message{Role: RoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), Message{Role: RoleUser})
+			msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), UserMessage{})
 		}
 		return msgs
 	}
 	clearedOf := func(msgs []Message) (out []int) {
 		for i, m := range msgs {
-			if m.Cleared {
+			if isCleared(m) {
 				out = append(out, i)
 			}
 		}
@@ -246,7 +246,7 @@ func TestOpenAIAttach(t *testing.T) {
 	}))
 	defer srv.Close()
 	o := newTestConv(Model{Provider: OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.attach(Image{Data: []byte{1, 2}, MIME: "image/png"})
+	o.attach(ImageContent{Data: []byte{1, 2}, MimeType: "image/png"})
 	if _, err := o.send(context.Background(), nil, "The task"); err != nil {
 		t.Fatal(err)
 	}
@@ -266,9 +266,9 @@ func TestOpenAIAttach(t *testing.T) {
 func TestClearOldKeepsNotes(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
 	notes := "<notes>Calculator: Clear with AC before a new sum</notes>"
-	msgs := []Message{{Role: RoleAssistant, API: apiChat}, toolMsg("0", big), {Role: RoleUser, Text: notes}}
+	msgs := []Message{AssistantMessage{API: APIOpenAICompletions}, toolMsg("0", big), UserText(notes)}
 	for i := 1; i < 8; i++ {
-		msgs = append(msgs, Message{Role: RoleAssistant, API: apiChat}, toolMsg(strconv.Itoa(i), big), Message{Role: RoleUser})
+		msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), UserMessage{})
 	}
 	for _, m := range []Model{
 		{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
@@ -276,8 +276,8 @@ func TestClearOldKeepsNotes(t *testing.T) {
 	} {
 		msgs := slices.Clone(msgs)
 		ClearOld(m, msgs, false)
-		if !msgs[1].Cleared || msgs[2].Cleared || msgs[2].Text != notes {
-			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.Provider, msgs[1].Cleared, msgs[2])
+		if !isCleared(msgs[1]) || isCleared(msgs[2]) || msgs[2].(UserMessage).Text() != notes {
+			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.Provider, isCleared(msgs[1]), msgs[2])
 		}
 	}
 	// What the model reads: the result is cleared, the notes are there.

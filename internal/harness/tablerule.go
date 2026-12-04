@@ -12,7 +12,7 @@ import (
 var ruleTool = llm.Tool{
 	Name:        "table_rule",
 	Description: "Give the rule that turns each line of the text into a row of a table.",
-	Schema: map[string]any{
+	Parameters: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"columns": map[string]any{
@@ -57,14 +57,14 @@ func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (data
 		key = k
 	}
 	t, err := llm.Send(ctx, r.opt.HTTPClient, r.opt.APIs, llm.Request{Model: m, Key: key, System: ruleSystem, Tools: []llm.Tool{ruleTool},
-		Messages: []llm.Message{{Role: llm.RoleUser, Text: sample}}, Session: llm.NewSession()})
+		Messages: []llm.Message{llm.UserText(sample)}, Session: llm.NewSession()})
 	if err != nil {
 		return dataset.Rule{}, llm.ProblemOf(err)
 	}
-	r.opt.Usage.Add(time.Now(), m, t.Tokens)
-	for _, c := range t.Message.Calls {
+	r.opt.Usage.Add(time.Now(), m, t.Message.Usage)
+	for _, c := range t.Message.ToolCalls() {
 		if c.Name == ruleTool.Name {
-			return ruleOf(c.Args), llm.CheckResult{OK: true}
+			return ruleOf(c.Arguments), llm.CheckResult{OK: true}
 		}
 	}
 	return dataset.Rule{}, llm.CheckResult{Problem: llm.CheckNoTools}

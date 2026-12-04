@@ -38,13 +38,13 @@ func (r UsageRow) Tokens() int64 { return r.Input + r.Output + r.CacheRead + r.C
 // Priced reports whether Cost covers all of the row's tokens.
 func (r UsageRow) Priced() bool { return r.Unpriced == 0 }
 
-// UsageKeepDays is how many days Usage keeps.
+// UsageKeepDays is how many days UsageLog keeps.
 const UsageKeepDays = 180
 
-// Usage counts the tokens Automan's own agent uses, by day, service and
+// UsageLog counts the tokens Automan's own agent uses, by day, service and
 // model, in a small JSON file on this device only. Nothing of it leaves
-// the device. A nil *Usage counts nothing.
-type Usage struct {
+// the device. A nil *UsageLog counts nothing.
+type UsageLog struct {
 	path string
 
 	mu     sync.Mutex
@@ -52,9 +52,9 @@ type Usage struct {
 	loaded bool
 }
 
-// OpenUsage counts usage in the file at path; empty keeps it in memory.
+// OpenUsageLog counts usage in the file at path; empty keeps it in memory.
 // The file is read when first needed.
-func OpenUsage(path string) *Usage { return &Usage{path: path} }
+func OpenUsageLog(path string) *UsageLog { return &UsageLog{path: path} }
 
 type usageFile struct {
 	Version int        `json:"version"`
@@ -63,8 +63,8 @@ type usageFile struct {
 
 // Add counts the usage of a request to the model m at t, which is the
 // time of its price too. A request that used nothing is not counted.
-func (u *Usage) Add(t time.Time, m Model, us Tokens) {
-	if u == nil || us == (Tokens{}) {
+func (u *UsageLog) Add(t time.Time, m Model, us Usage) {
+	if u == nil || us == (Usage{}) {
 		return
 	}
 	m = m.Normalize()
@@ -99,7 +99,7 @@ func (u *Usage) Add(t time.Time, m Model, us Tokens) {
 
 // Rows returns the rows of the days from since on (2006-01-02; empty for
 // all), the newest day first, and within a day the most used first.
-func (u *Usage) Rows(since string) []UsageRow {
+func (u *UsageLog) Rows(since string) []UsageRow {
 	if u == nil {
 		return nil
 	}
@@ -122,7 +122,7 @@ func (u *Usage) Rows(since string) []UsageRow {
 }
 
 // Clear forgets all usage.
-func (u *Usage) Clear() error {
+func (u *UsageLog) Clear() error {
 	if u == nil {
 		return nil
 	}
@@ -138,7 +138,7 @@ func (u *Usage) Clear() error {
 	return nil
 }
 
-func (u *Usage) load() {
+func (u *UsageLog) load() {
 	if u.loaded {
 		return
 	}
@@ -157,13 +157,13 @@ func (u *Usage) load() {
 }
 
 // prune drops the days before the last UsageKeepDays.
-func (u *Usage) prune(now time.Time) {
+func (u *UsageLog) prune(now time.Time) {
 	first := now.Local().AddDate(0, 0, -UsageKeepDays+1).Format(time.DateOnly)
 	u.rows = slices.DeleteFunc(u.rows, func(r UsageRow) bool { return r.Day < first })
 }
 
 // save writes the file; a failure only costs the count, never the task.
-func (u *Usage) save() {
+func (u *UsageLog) save() {
 	if u.path == "" {
 		return
 	}

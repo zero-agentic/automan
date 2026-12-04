@@ -36,21 +36,20 @@ type Config struct {
 	// never empty except for a send with no parts at all (then nil):
 	// KindTask, KindResume, KindSaid, KindGuide, KindNote, KindNudge and
 	// KindSummary messages, in the order Run describes. It returns what
-	// the model reads: Role llm.RoleUser, the joined text, and the
-	// pictures that go with it. Whether pictures attach when the text is
-	// empty is Compose's rule. It must not keep or change parts. Nil joins
-	// the Text of the parts with a blank line, adds their Images, and has
-	// Role llm.RoleUser.
-	Compose func(parts []Message) llm.Message
+	// the model reads: the joined text and the pictures that go with it.
+	// Whether pictures attach when the text is empty is Compose's rule. It
+	// must not keep or change parts. Nil joins the Text of the parts with a
+	// blank line and adds their Images.
+	Compose func(parts []Message) llm.UserMessage
 	// AfterTool runs after a call that ran to its end and whose result the
-	// loop keeps: not for a call with Bad arguments or an unknown tool, nor
+	// loop keeps: not for a call with bad arguments or an unknown tool, nor
 	// for one whose result is discarded (Terminate, or the context done).
 	// It may change *r, which is what is then added and sent, and returns
 	// messages (KindGuide, KindNote) for the model's next send: they are
 	// added to the log after the turn's last result, and are not sent until
 	// the next send; if the Run ends first they wait for the next Run. Nil
 	// is none.
-	AfterTool func(ctx context.Context, c llm.Call, r *Result) []Message
+	AfterTool func(ctx context.Context, c llm.ToolCall, r *Result) []Message
 	// FinishTurn runs when the model's turn has no calls and nothing waits
 	// in Steer. See Run, step 8. Nil is Decision{}.
 	FinishTurn func(ctx context.Context, t *llm.Turn) Decision

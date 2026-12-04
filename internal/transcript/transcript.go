@@ -250,11 +250,11 @@ func (t *Transcript) Append(e Entry) error {
 	if len(e.Pictures) > 0 {
 		images := append([]Picture(nil), e.Images...)
 		for _, im := range e.Pictures {
-			name, err := t.savePicture(im.Data, im.MIME)
+			name, err := t.savePicture(im.Data, im.MimeType)
 			if err != nil {
 				return err
 			}
-			images = append(images, Picture{File: name, MIME: im.MIME})
+			images = append(images, Picture{File: name, MIME: im.MimeType})
 		}
 		e.Images = images
 	}

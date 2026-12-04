@@ -28,7 +28,7 @@ var rememberTool = llm.Tool{
 		"Suggest only what will matter again: something the person's task says about them or how they like things done (kind said, with their words from the task or their messages as quote), " +
 		"or a way of doing something in an app that you found and that will save steps next time (kind learned). At most 3 a task. " +
 		"Never secrets, codes, card, account, ID or phone numbers, email or street addresses, or what the screen says about other people.",
-	Schema: map[string]any{
+	Parameters: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"kind": map[string]any{"type": "string", "enum": []any{string(Said), string(Learned)}},
@@ -61,11 +61,11 @@ func (s Suggestion) Decided() bool { return s.Kept != nil || s.Dropped }
 
 // remember answers the model's remember: a suggestion for the person, or
 // why not.
-func (ru *run) remember(c llm.Call) string {
-	kind, _ := c.Args["kind"].(string)
-	text, _ := c.Args["text"].(string)
-	quote, _ := c.Args["quote"].(string)
-	app, _ := c.Args["app"].(string)
+func (ru *run) remember(c llm.ToolCall) string {
+	kind, _ := c.Arguments["kind"].(string)
+	text, _ := c.Arguments["text"].(string)
+	quote, _ := c.Arguments["quote"].(string)
+	app, _ := c.Arguments["app"].(string)
 	refuse := func(why string) string { return "error: refused\n" + why + " Do not suggest it again." }
 	text, err := CheckMemory(text)
 	switch {

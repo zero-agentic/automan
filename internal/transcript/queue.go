@@ -25,7 +25,7 @@ func (q *queue) queued(e Entry) {
 		q.order = append(q.order, e.ID)
 	}
 	m := agent.Message{ID: e.ID, Kind: agent.KindSaid, At: e.At, From: e.From, Quotes: e.Quotes}
-	m.Role, m.Text = llm.RoleUser, e.Text
+	m.Message = llm.UserText(e.Text)
 	q.msgs[e.ID] = m
 }
 

@@ -34,9 +34,9 @@ func send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, e
 		return sendMessages(ctx, hc, r)
 	}
 	switch ownAPI(r.Model, r.Messages) {
-	case apiResponses:
+	case APIOpenAIResponses:
 		return sendResponses(ctx, hc, r)
-	case apiChat:
+	case APIOpenAICompletions:
 		return sendChat(ctx, hc, r)
 	}
 	// The model has answered nothing yet in this conversation.
@@ -68,14 +68,20 @@ func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) 
 		return rt, rerr
 	}
 	var texts []string
-	var images []Image
-	for _, m := range r.Messages {
-		if m.Text != "" {
-			texts = append(texts, m.Text)
+	var images []ImageContent
+	for _, msg := range r.Messages {
+		var text string
+		switch m := msg.(type) {
+		case UserMessage:
+			text, images = m.Text(), append(images, m.Images()...)
+		case ToolResultMessage:
+			text, images = m.Text(), append(images, m.Images()...)
 		}
-		images = append(images, m.Images...)
+		if text != "" {
+			texts = append(texts, text)
+		}
 	}
-	first := Message{Role: RoleUser, Text: strings.Join(texts, "\n\n"), Images: images}
+	first := UserText(strings.Join(texts, "\n\n"), images...)
 	rr := r
 	rr.Messages, rr.NoImages = []Message{first}, false
 	rt, rerr := sendResponses(ctx, hc, rr)
@@ -96,7 +102,7 @@ func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) 
 // none.
 func lastAssistant(msgs []Message) int {
 	for i := len(msgs) - 1; i >= 0; i-- {
-		if msgs[i].Role == RoleAssistant {
+		if _, ok := msgs[i].(AssistantMessage); ok {
 			return i
 		}
 	}
@@ -131,19 +137,27 @@ func postWithoutPictures[T any](r Request, post func(Request) (*T, bool, error))
 	return resp, false, err
 }
 
+// The roles of the units of wireUnits.
+type role int
+
+const (
+	roleUser role = iota
+	roleAssistant
+	roleTool
+)
+
 // wireUnit is a message of a conversation on Chat Completions or
 // Responses, as the request has it. A tool's screenshots are not in its
 // message there: they go in a message of the person's after the run of
-// results they belong to, with the text of the User message that ends the
+// results they belong to, with the text of the UserMessage that ends the
 // send. A unit of the person's is that message, and the results before
 // it, if any.
 type wireUnit struct {
-	role Role
-	i    int   // the message; for the person's unit, its User message
+	role role
+	i    int   // the message; for the person's unit, its UserMessage
 	run  []int // the results the unit's pictures come from
 	// none says the unit of the person's has no message: a run of results
-	// that no User message ends (the send is being made up), at position
-	// i.
+	// that no UserMessage ends (the send is being made up), at position i.
 	none bool
 }
 
@@ -153,21 +167,21 @@ func wireUnits(msgs []Message) []wireUnit {
 	var run []int
 	flush := func(i int) {
 		if len(run) > 0 {
-			out = append(out, wireUnit{role: RoleUser, i: i, run: run, none: true})
+			out = append(out, wireUnit{role: roleUser, i: i, run: run, none: true})
 			run = nil
 		}
 	}
 	for i, m := range msgs {
-		switch m.Role {
-		case RoleTool:
-			out = append(out, wireUnit{role: RoleTool, i: i})
+		switch m.(type) {
+		case ToolResultMessage:
+			out = append(out, wireUnit{role: roleTool, i: i})
 			run = append(run, i)
-		case RoleUser:
-			out = append(out, wireUnit{role: RoleUser, i: i, run: run})
+		case UserMessage:
+			out = append(out, wireUnit{role: roleUser, i: i, run: run})
 			run = nil
 		default:
 			flush(i)
-			out = append(out, wireUnit{role: m.Role, i: i})
+			out = append(out, wireUnit{role: roleAssistant, i: i})
 		}
 	}
 	flush(len(msgs))
@@ -180,40 +194,41 @@ func wireUnits(msgs []Message) []wireUnit {
 type wireUser struct {
 	text   string
 	parts  bool
-	run    []Image // the results' pictures
-	shared []Image // the person's
+	run    []ImageContent // the results' pictures
+	shared []ImageContent // the person's
 }
 
 // wireUserOf returns what u says, and whether it says anything.
 func wireUserOf(msgs []Message, u wireUnit, noImages bool) (w wireUser, ok bool) {
-	var m Message
+	var m UserMessage
 	if !u.none {
-		m = msgs[u.i]
+		m = msgs[u.i].(UserMessage)
 	}
 	for _, i := range u.run {
-		w.run = append(w.run, msgs[i].Images...)
+		w.run = append(w.run, msgs[i].(ToolResultMessage).Images()...)
 	}
-	w.shared = m.Images
+	w.shared = m.Images()
+	text := m.Text()
 	pictures := len(w.run)+len(w.shared) > 0
 	switch {
 	case m.Cleared && pictures:
 		w.run, w.shared = nil, nil
 		w.text = cleared
-		if m.Text != "" {
-			w.text = m.Text + "\n" + cleared
+		if text != "" {
+			w.text = text + "\n" + cleared
 		}
 		return w, true
 	case m.Dropped && pictures:
 		w.run, w.shared = nil, nil
 		w.text = "[The screenshot could not be sent: this model takes no images.]"
-		if m.Text != "" {
-			w.text = m.Text + "\n[The pictures could not be sent: this model takes no images.]"
+		if text != "" {
+			w.text = text + "\n[The pictures could not be sent: this model takes no images.]"
 		}
 		return w, true
 	case noImages || !pictures:
-		return wireUser{text: m.Text}, m.Text != ""
+		return wireUser{text: text}, text != ""
 	}
-	w.parts, w.text = true, m.Text
+	w.parts, w.text = true, text
 	return w, true
 }
 
@@ -227,7 +242,7 @@ func wireUserOf(msgs []Message, u wireUnit, noImages bool) (w wireUser, ok bool)
 func ClearOld(m Model, msgs []Message, noImages bool) {
 	switch {
 	case m.Provider == OpenAI:
-		clearOldWire(msgs, noImages, ownAPI(m, msgs) == apiResponses)
+		clearOldWire(msgs, noImages, ownAPI(m, msgs) == APIOpenAIResponses)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
 	}
@@ -242,22 +257,23 @@ func clearOldWire(msgs []Message, noImages, responses bool) {
 	size := 0
 	for _, u := range units {
 		switch u.role {
-		case RoleTool:
+		case roleTool:
 			tools = append(tools, u.i)
+			m := msgs[u.i].(ToolResultMessage)
 			if responses {
-				size += len(toolOutput(msgs[u.i]))
+				size += len(toolOutput(m))
 				break
 			}
-			m := msgs[u.i]
+			text := m.Text()
 			switch {
 			case m.Cleared:
 				size += len(cleared)
-			case m.IsError && !strings.HasPrefix(m.Text, "error"):
-				size += len("error: " + m.Text)
+			case m.IsError && !strings.HasPrefix(text, "error"):
+				size += len("error: " + text)
 			default:
-				size += len(m.Text)
+				size += len(text)
 			}
-		case RoleUser:
+		case roleUser:
 			if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
 				size += imageChars * (len(w.run) + len(w.shared))
 			}
@@ -270,11 +286,15 @@ func clearOldWire(msgs []Message, noImages, responses bool) {
 				break
 			}
 			switch {
-			case u.role == RoleTool:
-				msgs[u.i].Cleared = true
-			case u.role == RoleUser && !u.none:
+			case u.role == roleTool:
+				m := msgs[u.i].(ToolResultMessage)
+				m.Cleared = true
+				msgs[u.i] = m
+			case u.role == roleUser && !u.none:
 				if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
-					msgs[u.i].Cleared = true
+					m := msgs[u.i].(UserMessage)
+					m.Cleared = true
+					msgs[u.i] = m
 				}
 			}
 		}
@@ -284,24 +304,33 @@ func clearOldWire(msgs []Message, noImages, responses bool) {
 	// the person's. Their number stays, for it decides whether the message
 	// exists.
 	for _, u := range units {
-		if u.role != RoleUser || u.none || !msgs[u.i].Cleared {
+		if u.role != roleUser || u.none {
 			continue
 		}
-		msgs[u.i].Images = forgetPictures(msgs[u.i].Images)
+		m := msgs[u.i].(UserMessage)
+		if !m.Cleared {
+			continue
+		}
+		m.Content = forgetPictures(m.Content)
+		msgs[u.i] = m
 		for _, i := range u.run {
-			msgs[i].Images = forgetPictures(msgs[i].Images)
+			r := msgs[i].(ToolResultMessage)
+			r.Content = forgetPictures(r.Content)
+			msgs[i] = r
 		}
 	}
 }
 
-// forgetPictures is images without their bytes.
-func forgetPictures(images []Image) []Image {
-	if !slices.ContainsFunc(images, func(im Image) bool { return im.Data != nil }) {
-		return images
+// forgetPictures is content without the bytes of its pictures.
+func forgetPictures(content []Content) []Content {
+	if !slices.ContainsFunc(content, func(c Content) bool { im, ok := c.(ImageContent); return ok && im.Data != nil }) {
+		return content
 	}
-	out := make([]Image, len(images))
-	for i, im := range images {
-		out[i].MIME = im.MIME
+	out := slices.Clone(content)
+	for i, c := range out {
+		if im, ok := c.(ImageContent); ok {
+			out[i] = ImageContent{MimeType: im.MimeType}
+		}
 	}
 	return out
 }
@@ -311,11 +340,13 @@ func forgetPictures(images []Image) []Image {
 // on, with a note that the pictures could not be sent.
 func DropImages(msgs []Message) {
 	for _, u := range wireUnits(msgs) {
-		if u.role != RoleUser || u.none {
+		if u.role != roleUser || u.none {
 			continue
 		}
 		if w, ok := wireUserOf(msgs, u, false); ok && w.parts {
-			msgs[u.i].Dropped = true
+			m := msgs[u.i].(UserMessage)
+			m.Dropped = true
+			msgs[u.i] = m
 		}
 	}
 }

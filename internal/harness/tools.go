@@ -61,37 +61,37 @@ func (s *stretch) tools(specs []llm.Tool) []agent.Tool {
 }
 
 // phone calls a tool of the phone.
-func (s *stretch) phone(ctx context.Context, c llm.Call) (agent.Result, error) {
-	res := s.ru.call(ctx, s.cs, c.Name, c.Args)
+func (s *stretch) phone(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
+	res := s.ru.call(ctx, s.cs, c.Name, c.Arguments)
 	return agent.Result{Text: res.text, Images: res.images, IsError: res.isError, Waited: res.waited,
 		// The person stopped the task: nothing more is done.
 		Terminate: res.status == "stopped", Details: res}, nil
 }
 
 // remember suggests a note.
-func (s *stretch) remember(_ context.Context, c llm.Call) (agent.Result, error) {
+func (s *stretch) remember(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	r := s.ru.remember(c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
 // skill reads a skill.
-func (s *stretch) skill(_ context.Context, c llm.Call) (agent.Result, error) {
+func (s *stretch) skill(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	r := s.ru.skill(c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
 // finish ends the task with the model's own outcome and summary.
-func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) {
+func (s *stretch) finish(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
 	ru := s.ru
-	outcome, _ := c.Args["outcome"].(string)
-	summary, _ := c.Args["summary"].(string)
+	outcome, _ := c.Arguments["outcome"].(string)
+	summary, _ := c.Arguments["summary"].(string)
 	summary = ru.scrub(strings.TrimSpace(summary))
 	end := Failed
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
 		end = Done
 	}
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
-		met, _ := c.Args[conditionMet].(bool)
+		met, _ := c.Arguments[conditionMet].(bool)
 		ru.update(func(s *Status) { s.Met = &met })
 	}
 	if ctx.Err() == nil {
@@ -108,13 +108,13 @@ func (s *stretch) finish(ctx context.Context, c llm.Call) (agent.Result, error) 
 // person's notes about it, each once a task. They are Automan's own text
 // after the results, not a tool's result, so they stay when old results
 // are cleared.
-func (s *stretch) after(_ context.Context, c llm.Call, r *agent.Result) []agent.Message {
+func (s *stretch) after(_ context.Context, c llm.ToolCall, r *agent.Result) []agent.Message {
 	// What a skill says is not the screen.
 	if c.Name == rememberName || c.Name == skillName {
 		return nil
 	}
 	if g := s.ru.guideFor(r.Text); g != "" {
-		return []agent.Message{{Kind: agent.KindGuide, Message: llm.Message{Text: g}}}
+		return []agent.Message{{Kind: agent.KindGuide, Message: llm.UserText(g)}}
 	}
 	return nil
 }
@@ -122,7 +122,7 @@ func (s *stretch) after(_ context.Context, c llm.Call, r *agent.Result) []agent.
 // phoneResult is a tool's result as the model gets it, with its status.
 type phoneResult struct {
 	text       string
-	images     []llm.Image
+	images     []llm.ImageContent
 	isError    bool
 	status     string // settled, approval_pending, …, or the error's code
 	approvalID string
@@ -212,7 +212,7 @@ func parse(res *sdk.CallToolResult) phoneResult {
 		case *sdk.TextContent:
 			texts = append(texts, c.Text)
 		case *sdk.ImageContent:
-			p.images = append(p.images, llm.Image{Data: c.Data, MIME: c.MIMEType})
+			p.images = append(p.images, llm.ImageContent{Data: c.Data, MimeType: c.MIMEType})
 		}
 	}
 	p.text = strings.Join(texts, "\n")

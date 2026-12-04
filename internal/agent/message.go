@@ -29,11 +29,9 @@ const (
 	// KindNudge asks the model to go on or finish after it wrote to a
 	// person who cannot answer.
 	KindNudge Kind = "nudge"
-	// KindAssistant is a turn of the model: Text, Calls, and the API's own
-	// form of it (Raw, API).
+	// KindAssistant is a turn of the model: an llm.AssistantMessage.
 	KindAssistant Kind = "assistant"
-	// KindToolResult is the answer to one call: CallID, Text, Images,
-	// IsError.
+	// KindToolResult is the answer to one call: an llm.ToolResultMessage.
 	KindToolResult Kind = "tool_result"
 	// KindSummary stands for earlier messages that were left out. The loop
 	// never makes one (nothing compacts a conversation yet); a transcript
@@ -47,10 +45,10 @@ const (
 // only for the kinds the loop makes whole: KindAssistant is the Turn's
 // Message as it came, KindToolResult is the Result as sent. For the
 // kinds Compose turns into the user message of a send (KindTask,
-// KindResume, KindSaid, KindGuide, KindNote, KindNudge, KindSummary) the
-// embedded Role is llm.RoleUser, Text is the text of this message alone
-// and Images are the pictures that go with it; the user message the model
-// is given is Compose of all of a send's parts, and is not in the log.
+// KindResume, KindSaid, KindGuide, KindNote, KindNudge, KindSummary) it
+// is an llm.UserMessage of the text of this message alone and the
+// pictures that go with it; the user message the model is given is
+// Compose of all of a send's parts, and is not in the log.
 type Message struct {
 	// ID is "m<n>" for every message the agent creates, counting up from
 	// 1 for the life of the agent (a Snapshot continues the count after its
@@ -70,6 +68,54 @@ type Message struct {
 	// quoted (KindSaid).
 	Quotes []string
 	llm.Message
+}
+
+// Text is the message's text: the person's or Automan's, the model's
+// (its text blocks), or the result's.
+func (m Message) Text() string {
+	switch m := m.Message.(type) {
+	case llm.UserMessage:
+		return m.Text()
+	case llm.AssistantMessage:
+		return m.Text()
+	case llm.ToolResultMessage:
+		return m.Text()
+	}
+	return ""
+}
+
+// Images are the message's pictures.
+func (m Message) Images() []llm.ImageContent {
+	switch m := m.Message.(type) {
+	case llm.UserMessage:
+		return m.Images()
+	case llm.ToolResultMessage:
+		return m.Images()
+	}
+	return nil
+}
+
+// Cleared says the message is sent as cleared (llm.ClearOld).
+func (m Message) Cleared() bool {
+	c, _ := marks(m.Message)
+	return c
+}
+
+// Dropped says the message's pictures were not sent (llm.DropImages).
+func (m Message) Dropped() bool {
+	_, d := marks(m.Message)
+	return d
+}
+
+// marks are the Cleared and Dropped marks of m.
+func marks(m llm.Message) (cleared, dropped bool) {
+	switch m := m.(type) {
+	case llm.UserMessage:
+		return m.Cleared, m.Dropped
+	case llm.ToolResultMessage:
+		return m.Cleared, false
+	}
+	return false, false
 }
 
 // Snapshot is the state of an Agent, to start another that goes on from

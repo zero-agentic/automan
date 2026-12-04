@@ -373,7 +373,7 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 		defer tr.Close()
 		// A picture of the person's, which goes with the transcript.
 		if err := tr.Append(transcript.Entry{Type: transcript.TypeMessage, Kind: "task", ID: "m1", At: created.Add(2 * time.Second),
-			Pictures: []llm.Image{{Data: []byte{1, 2, 3}, MIME: "image/png"}}}); err != nil {
+			Pictures: []llm.ImageContent{{Data: []byte{1, 2, 3}, MimeType: "image/png"}}}); err != nil {
 			t.Fatal(err)
 		}
 		if ended {

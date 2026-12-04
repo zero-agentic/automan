@@ -17,14 +17,14 @@ import (
 // of a turn run in the model's order, so that a wait sees the tasks a
 // subagent before it started. finish and skill are not steps.
 func (o *orchRun) tools(specs []llm.Tool) []agent.Tool {
-	run := map[string]func(context.Context, llm.Call) (agent.Result, error){
+	run := map[string]func(context.Context, llm.ToolCall) (agent.Result, error){
 		phonesName: o.phones, rowsName: o.rows, subagentName: o.subagent, batchName: o.batch,
 		waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, skillName: o.skill, finishName: o.finish,
 	}
 	out := make([]agent.Tool, len(specs))
 	for i, spec := range specs {
 		f := run[spec.Name]
-		t := agent.Tool{Spec: spec, Sequential: true, Run: func(ctx context.Context, c llm.Call) (agent.Result, error) {
+		t := agent.Tool{Spec: spec, Sequential: true, Run: func(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
 			res, err := f(ctx, c)
 			// Whatever the tool wrote, an answer is at most this long.
 			res.Text = cutBytes(res.Text, maxAnswerBytes)
@@ -85,27 +85,27 @@ func argInt(m map[string]any, key string, def int) int {
 }
 
 // skill reads a skill.
-func (o *orchRun) skill(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) skill(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	r := answerSkill(o.skills, c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 
 // finish ends the job with the orchestrator's own outcome and summary.
-func (o *orchRun) finish(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) finish(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	end := Failed
-	if strings.EqualFold(argString(c.Args, "outcome"), "done") {
+	if strings.EqualFold(argString(c.Arguments, "outcome"), "done") {
 		end = Done
 	}
-	summary := argString(c.Args, "summary")
+	summary := argString(c.Arguments, "summary")
 	o.finished = &finished{end: end, summary: summary}
 	o.note(OrchLine{Kind: OrchFinish, End: end, Text: summary})
 	return agent.Result{Terminate: true}, nil
 }
 
 // phones lists the job's phones and what each does.
-func (o *orchRun) phones(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) phones(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	jr := o.jr
-	filter := strings.ToLower(argString(c.Args, "filter"))
+	filter := strings.ToLower(argString(c.Arguments, "filter"))
 	jr.mu.Lock()
 	devices := slices.Clone(jr.job.Spec.Phones)
 	jr.mu.Unlock()
@@ -150,10 +150,10 @@ func (o *orchRun) phones(_ context.Context, c llm.Call) (agent.Result, error) {
 
 // rows lists the person's tables, or reads rows of one: a secret column is
 // its name with a lock, never its values.
-func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) rows(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	store := o.jr.r.opt.Datasets
 	list, _ := store.List()
-	name := argString(c.Args, "dataset")
+	name := argString(c.Arguments, "dataset")
 	if name == "" {
 		if len(list) == 0 {
 			return agent.Result{Text: "The person has no tables."}, nil
@@ -172,8 +172,8 @@ func (o *orchRun) rows(_ context.Context, c llm.Call) (agent.Result, error) {
 	if err != nil {
 		return fail("internal", err.Error()), nil
 	}
-	from := max(argInt(c.Args, "from", 1), 1)
-	count := min(max(argInt(c.Args, "count", 20), 1), maxRowsAtOnce)
+	from := max(argInt(c.Arguments, "from", 1), 1)
+	count := min(max(argInt(c.Arguments, "count", 20), 1), maxRowsAtOnce)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%q: %d rows, columns: %s\n", cut(oneLine(t.Name), 80), len(t.Cells), columnList(t.Columns))
 	if from > len(t.Cells) {
@@ -242,11 +242,11 @@ func waitShare(n int) int {
 // wait follows tasks and batches until one ended or waits for the person, or
 // the time passed. Its time is not the orchestrator's: it does not count
 // against it.
-func (o *orchRun) wait(ctx context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) wait(ctx context.Context, c llm.ToolCall) (agent.Result, error) {
 	start := time.Now()
 	jr := o.jr
-	ids := uniqueStrings(argStrings(c.Args, "ids"))
-	timeout := time.Duration(min(max(argInt(c.Args, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
+	ids := uniqueStrings(argStrings(c.Arguments, "ids"))
+	timeout := time.Duration(min(max(argInt(c.Arguments, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
 	for _, id := range ids {
 		if !o.known(id) {
 			return fail("not_found", fmt.Sprintf("No task or batch with id %q.", id)), nil

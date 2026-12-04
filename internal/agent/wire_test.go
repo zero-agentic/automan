@@ -15,14 +15,14 @@ import (
 
 var openAI = llm.Model{Provider: llm.OpenAI, Name: "gpt-x"}
 
-func png(s string) llm.Image { return llm.Image{Data: []byte(s), MIME: "image/png"} }
+func png(s string) llm.ImageContent { return llm.ImageContent{Data: []byte(s), MimeType: "image/png"} }
 
 // A conversation that grows past what ClearOld keeps: the old results are
 // cleared on the wire, in the log, and announced.
 func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	shot := tool("shot", func(context.Context, llm.Call) (Result, error) {
-		return Result{Text: big, Images: []llm.Image{png("pixels")}}, nil
+	shot := tool("shot", func(context.Context, llm.ToolCall) (Result, error) {
+		return Result{Text: big, Images: []llm.ImageContent{png("pixels")}}, nil
 	})
 	var steps []step
 	for i := 1; i <= 8; i++ {
@@ -30,8 +30,8 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	}
 	steps = append(steps, say("done"))
 	s := newScript(steps...)
-	a := newAgent(s, Config{Model: openAI, Tools: []Tool{shot}, AfterTool: func(_ context.Context, c llm.Call, _ *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: llm.Message{Text: "guide of " + c.ID}}}
+	a := newAgent(s, Config{Model: openAI, Tools: []Tool{shot}, AfterTool: func(_ context.Context, c llm.ToolCall, _ *Result) []Message {
+		return []Message{{Kind: KindGuide, Message: llm.UserText("guide of " + c.ID)}}
 	}})
 	ev := watch(a)
 	if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
@@ -63,37 +63,37 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 		t.Fatal("nothing was cleared")
 	}
 	for i, w := range snap.Wire {
-		if w.Cleared != slices.Contains(announced, snap.IDs[i]) {
-			t.Errorf("wire[%d] %s: Cleared %v, announced %v", i, snap.IDs[i], w.Cleared, announced)
+		if wm(w).Cleared() != slices.Contains(announced, snap.IDs[i]) {
+			t.Errorf("wire[%d] %s: Cleared %v, announced %v", i, snap.IDs[i], wm(w).Cleared(), announced)
 		}
-		if m, ok := log[snap.IDs[i]]; ok && m.Cleared != w.Cleared {
-			t.Errorf("log %s: Cleared %v, wire %v", m.ID, m.Cleared, w.Cleared)
+		if m, ok := log[snap.IDs[i]]; ok && m.Cleared() != wm(w).Cleared() {
+			t.Errorf("log %s: Cleared %v, wire %v", m.ID, m.Cleared(), wm(w).Cleared())
 		}
 	}
 	// The first result is cleared and has lost its picture's bytes, in the
 	// wire and in the log; the last results are as they were.
-	first, last := snap.Wire[2], snap.Wire[len(snap.Wire)-3]
-	if first.CallID != "r1" || !first.Cleared || len(first.Images) != 1 || first.Images[0].Data != nil {
+	first, last := wm(snap.Wire[2]), wm(snap.Wire[len(snap.Wire)-3])
+	if first.Message.(llm.ToolResultMessage).ToolCallID != "r1" || !first.Cleared() || len(first.Images()) != 1 || first.Images()[0].Data != nil {
 		t.Errorf("first result = %+v", first)
 	}
-	if m := log[snap.IDs[2]]; !m.Cleared || len(m.Images) != 1 || m.Images[0].Data != nil {
+	if m := log[snap.IDs[2]]; !m.Cleared() || len(m.Images()) != 1 || m.Images()[0].Data != nil {
 		t.Errorf("first result in the log = %+v", m)
 	}
-	if last.Cleared || string(last.Images[0].Data) != "pixels" {
+	if last.Cleared() || string(last.Images()[0].Data) != "pixels" {
 		t.Errorf("last result = %+v", last)
 	}
-	if m := log[snap.IDs[len(snap.IDs)-3]]; string(m.Images[0].Data) != "pixels" {
+	if m := log[snap.IDs[len(snap.IDs)-3]]; string(m.Images()[0].Data) != "pixels" {
 		t.Errorf("last result in the log = %+v", m)
 	}
 	// The send that carried the first guide, and the picture of the result before it, are cleared.
-	if u := snap.Wire[3]; !u.Cleared || log[snap.IDs[3]].Text != "guide of r1" || !log[snap.IDs[3]].Cleared {
+	if u := wm(snap.Wire[3]); !u.Cleared() || log[snap.IDs[3]].Text() != "guide of r1" || !log[snap.IDs[3]].Cleared() {
 		t.Errorf("first user message = %+v", u)
 	}
 }
 
 func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
-	shot := tool("shot", func(context.Context, llm.Call) (Result, error) {
-		return Result{Text: "shot", Images: []llm.Image{png("pixels")}}, nil
+	shot := tool("shot", func(context.Context, llm.ToolCall) (Result, error) {
+		return Result{Text: "shot", Images: []llm.ImageContent{png("pixels")}}, nil
 	})
 	refused := call(cl("r3", "shot"))
 	s := newScript(call(cl("r1", "shot")), call(cl("r2", "shot")), func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
@@ -101,8 +101,8 @@ func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
 		turn.NoImages = true
 		return turn, nil
 	}, say("done"))
-	a := newAgent(s, Config{Tools: []Tool{shot}, AfterTool: func(_ context.Context, c llm.Call, _ *Result) []Message {
-		return []Message{{Kind: KindGuide, Message: llm.Message{Text: "guide of " + c.ID}}}
+	a := newAgent(s, Config{Tools: []Tool{shot}, AfterTool: func(_ context.Context, c llm.ToolCall, _ *Result) []Message {
+		return []Message{{Kind: KindGuide, Message: llm.UserText("guide of " + c.ID)}}
 	}})
 	ev := watch(a)
 	a.Run(context.Background(), task("go"))
@@ -117,13 +117,13 @@ func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
 		t.Errorf("State = %+v, ids %q", state, snap.IDs)
 	}
 	for _, i := range []int{3, 6} {
-		if !snap.Wire[i].Dropped {
+		if !wm(snap.Wire[i]).Dropped() {
 			t.Errorf("wire[%d] is not dropped", i)
 		}
 	}
 	for _, m := range snap.Messages {
-		if want := m.ID == snap.IDs[3] || m.ID == snap.IDs[6]; m.Dropped != want {
-			t.Errorf("log %s: Dropped %v", m.ID, m.Dropped)
+		if want := m.ID == snap.IDs[3] || m.ID == snap.IDs[6]; m.Dropped() != want {
+			t.Errorf("log %s: Dropped %v", m.ID, m.Dropped())
 		}
 	}
 	if !snap.NoImages || s.requests()[3].NoImages != true || s.requests()[2].NoImages {
@@ -140,8 +140,8 @@ func TestReplaceThenTheMessageThenDropImages(t *testing.T) {
 	replaced := func(noImages bool) step {
 		return func(context.Context, llm.Request) (*llm.Turn, error) {
 			return &llm.Turn{
-				Replace:  []llm.Message{{Role: llm.RoleUser, Text: "merged", Images: []llm.Image{png("p")}}},
-				Message:  llm.Message{Role: llm.RoleAssistant, Text: "hi"},
+				Replace:  []llm.Message{llm.UserText("merged", png("p"))},
+				Message:  reply("hi"),
 				NoImages: noImages,
 			}, nil
 		}
@@ -149,7 +149,7 @@ func TestReplaceThenTheMessageThenDropImages(t *testing.T) {
 	t.Run("pictures refused", func(t *testing.T) {
 		s := newScript(replaced(true))
 		a := newAgent(s, Config{Model: openAI})
-		a.Run(context.Background(), Message{Kind: KindTask, Message: llm.Message{Text: "one", Images: []llm.Image{png("p")}}})
+		a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("one", png("p"))})
 		snap := a.Snapshot()
 		equal(t, "wire", render(snap.Wire), []string{"user: merged [1 images] (dropped)", "assistant: hi"})
 		if !snap.NoImages || snap.IDs[0] != "m1" || snap.IDs[1] != "m2" {
@@ -181,7 +181,7 @@ func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 	if end.Reason != Failed || end.Err != error(apiErr) || !errors.As(end.Err, &got) {
 		t.Fatalf("end = %+v", end)
 	}
-	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: llm.Message{Text: "again"}}); end.Reason != Idle {
+	if end := a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}
 	equal(t, "wire", render(s.requests()[2].Messages), []string{"user: go", "assistant:  <1>", "tool 1: ok a", "user: ", "user: again"})
@@ -191,13 +191,13 @@ func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 
 func TestAFailedSendWithATurn(t *testing.T) {
 	apiErr := errors.New("cut off")
-	partial := func(tokens llm.Tokens) step {
+	partial := func(tokens llm.Usage) step {
 		return func(context.Context, llm.Request) (*llm.Turn, error) {
-			return &llm.Turn{Message: llm.Message{Role: llm.RoleAssistant, Text: "partial", Calls: []llm.Call{cl("1", "a")}}, Tokens: tokens}, apiErr
+			return &llm.Turn{Message: withUsage(reply("partial", cl("1", "a")), tokens)}, apiErr
 		}
 	}
 	t.Run("with tokens", func(t *testing.T) {
-		s := newScript(partial(llm.Tokens{Input: 5}))
+		s := newScript(partial(llm.Usage{Input: 5}))
 		a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
 		ev := watch(a)
 		end := a.Run(context.Background(), task("go"))
@@ -217,7 +217,7 @@ func TestAFailedSendWithATurn(t *testing.T) {
 		equal(t, "wire", render(a.Snapshot().Wire), []string{"user: go", "assistant: partial <1>", "tool 1: " + notRunText + " (error)"})
 	})
 	t.Run("without tokens", func(t *testing.T) {
-		s := newScript(partial(llm.Tokens{}))
+		s := newScript(partial(llm.Usage{}))
 		a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
 		ev := watch(a)
 		a.Run(context.Background(), task("go"))
@@ -236,16 +236,16 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 			elsewhere = append(elsewhere, what)
 		}
 	}
-	ta := tool("a", func(context.Context, llm.Call) (Result, error) { return Result{Text: "r"}, nil }).sequential()
+	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: "r"}, nil }).sequential()
 	s := newScript(call(cl("1", "a")).with(func() { note("send") }), say("done").with(func() { note("send") }))
 	a := newAgent(s, Config{
 		Tools: []Tool{ta},
 		Key:   func(context.Context) (string, error) { note("key"); return "k", nil },
-		Compose: func(ps []Message) llm.Message {
+		Compose: func(ps []Message) llm.UserMessage {
 			note("compose")
 			return join(ps)
 		},
-		AfterTool:  func(context.Context, llm.Call, *Result) []Message { note("after"); return nil },
+		AfterTool:  func(context.Context, llm.ToolCall, *Result) []Message { note("after"); return nil },
 		FinishTurn: func(context.Context, *llm.Turn) Decision { note("finish"); return Decision{} },
 	})
 	var order []string
@@ -318,8 +318,8 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 			snap := a.Snapshot()
 			// Both go on the same way; the other knows only the snapshot.
 			cont := func(a *Agent, s *script) []llm.Request {
-				a.Steer(Message{Message: llm.Message{Text: "and this", Images: []llm.Image{png("q")}}})
-				a.Run(context.Background(), Message{Kind: KindResume, Message: llm.Message{Text: "continue"}})
+				a.Steer(Message{Message: llm.UserText("and this", png("q"))})
+				a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("continue")})
 				return s.requests()
 			}
 			a.cfg.Limits = Limits{}
@@ -352,14 +352,14 @@ func TestSnapshotIsACopy(t *testing.T) {
 	a := newAgent(s, Config{})
 	a.Run(context.Background(), task("go"))
 	snap := a.Snapshot()
-	snap.Wire[0].Text = "changed"
+	snap.Wire[0] = llm.UserText("changed")
 	snap.IDs[0] = "x"
-	snap.Messages[0].Text = "changed"
-	if a.Snapshot().Wire[0].Text != "go" || a.Snapshot().IDs[0] != "m1" || a.Messages()[0].Text != "go" {
+	snap.Messages[0].Message = llm.UserText("changed")
+	if wm(a.Snapshot().Wire[0]).Text() != "go" || a.Snapshot().IDs[0] != "m1" || a.Messages()[0].Text() != "go" {
 		t.Error("the snapshot shares memory with the agent")
 	}
 	// The counter goes on after the snapshot's highest id.
-	b := newAgent(newScript(), Config{Snapshot: &Snapshot{Messages: []Message{{ID: "m41"}}, Wire: []llm.Message{{Role: llm.RoleUser}}, IDs: []string{"m7"}}})
+	b := newAgent(newScript(), Config{Snapshot: &Snapshot{Messages: []Message{{ID: "m41"}}, Wire: []llm.Message{llm.UserMessage{}}, IDs: []string{"m7"}}})
 	if m := b.Steer(Message{}); m.ID != "m42" {
 		t.Errorf("id = %s", m.ID)
 	}

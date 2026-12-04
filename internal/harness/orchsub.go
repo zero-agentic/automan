@@ -50,10 +50,10 @@ func cutBytes(s string, n int) string {
 
 // subagent hands tasks to operators: one, one on each of several phones, or a
 // chain. It validates all of them before it starts any.
-func (o *orchRun) subagent(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) subagent(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	jr := o.jr
-	mode := argString(c.Args, "mode")
-	specs, why := o.subSpecs(c.Args)
+	mode := argString(c.Arguments, "mode")
+	specs, why := o.subSpecs(c.Arguments)
 	switch {
 	case why != "":
 		return fail("invalid_argument", why), nil
@@ -286,9 +286,9 @@ func (jr *jobRun) subIndexLocked(id string) int {
 }
 
 // cancelTask stops a task, or one that waits for its turn, or a batch.
-func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) cancelTask(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	jr := o.jr
-	id := argString(c.Args, "id")
+	id := argString(c.Arguments, "id")
 	jr.mu.Lock()
 	i := jr.subIndexLocked(id)
 	if i < 0 {
@@ -329,9 +329,9 @@ func (o *orchRun) cancelTask(_ context.Context, c llm.Call) (agent.Result, error
 }
 
 // steer sends a running task a message from the orchestrator.
-func (o *orchRun) steer(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) steer(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	jr := o.jr
-	id, text := argString(c.Args, "id"), strings.TrimSpace(argString(c.Args, "message"))
+	id, text := argString(c.Arguments, "id"), strings.TrimSpace(argString(c.Arguments, "message"))
 	switch {
 	case text == "":
 		return fail("invalid_argument", "message is empty."), nil

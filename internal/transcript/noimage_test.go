@@ -36,15 +36,15 @@ func checkNoPayload(t *testing.T, seed []byte, kinds []agent.Kind) {
 	for i, k := range kinds {
 		p := payload(i)
 		payloads = append(payloads, p)
-		m := agent.Message{ID: "m" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Kind: k,
-			Message: llm.Message{Text: "t", Images: []llm.Image{{Data: p, MIME: "image/png"}, {Data: p}}}}
+		images := []llm.ImageContent{{Data: p, MimeType: "image/png"}, {Data: p}}
+		m := agent.Message{ID: "m" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Kind: k}
 		switch k {
 		case agent.KindAssistant:
-			m.Role = llm.RoleAssistant
+			m.Message = llm.AssistantMessage{Content: []llm.Content{llm.TextContent{Text: "t"}}}
 		case agent.KindToolResult:
-			m.Role, m.CallID = llm.RoleTool, "c"
+			m.Message = llm.ToolResult("c", "", "t", false, images...)
 		default:
-			m.Role = llm.RoleUser
+			m.Message = llm.UserText("t", images...)
 			shared += 2
 		}
 		if err := tr.Append(MessageEntry(m)); err != nil {
@@ -82,7 +82,7 @@ func checkNoPayload(t *testing.T, seed []byte, kinds []agent.Kind) {
 		t.Fatal(err)
 	}
 	for _, m := range l.Snapshot.Messages {
-		if m.Kind == agent.KindToolResult && len(m.Images) > 0 || m.Kind == agent.KindAssistant && len(m.Images) > 0 {
+		if m.Kind == agent.KindToolResult && len(m.Images()) > 0 || m.Kind == agent.KindAssistant && len(m.Images()) > 0 {
 			t.Errorf("%s has pictures after Load", m.Kind)
 		}
 	}
@@ -150,7 +150,7 @@ func TestNoImagePayloadProperty(t *testing.T) {
 // made.
 func TestEntryNeverEncodesPictures(t *testing.T) {
 	data := []byte("\x00PIC\xff\xfe#entry")
-	e := Entry{Type: TypeMessage, Kind: agent.KindTask, ID: "m1", Text: "x", Pictures: []llm.Image{{Data: data}}}
+	e := Entry{Type: TypeMessage, Kind: agent.KindTask, ID: "m1", Text: "x", Pictures: []llm.ImageContent{{Data: data}}}
 	line, err := encode(e)
 	if err != nil {
 		t.Fatal(err)

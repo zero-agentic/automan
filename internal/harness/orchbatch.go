@@ -20,7 +20,7 @@ import (
 const batchRowSummary = 1 << 10
 
 // batch proposes a batch task over one of the person's tables.
-func (o *orchRun) batch(_ context.Context, c llm.Call) (agent.Result, error) {
+func (o *orchRun) batch(_ context.Context, c llm.ToolCall) (agent.Result, error) {
 	jr := o.jr
 	r := jr.r
 	if jr.totalReached() {
@@ -29,9 +29,9 @@ func (o *orchRun) batch(_ context.Context, c llm.Call) (agent.Result, error) {
 	jr.mu.Lock()
 	cfg, parent, perRow, total, phones, apps := jr.job.Config, jr.job.ID, jr.job.Spec.PerRow, jr.job.Spec.Total, slices.Clone(jr.job.Spec.Phones), slices.Clone(jr.job.Spec.Apps)
 	jr.mu.Unlock()
-	spec := JobSpec{Title: argString(c.Args, "title"), Steps: argStrings(c.Args, "steps"), Phones: argStrings(c.Args, "phones"),
-		Assign: Assign(argString(c.Args, "assign")), Retry: argInt(c.Args, "retry", 0), Apps: argStrings(c.Args, "apps"), PerRow: perRow}
-	if b, _ := c.Args["clear_after_row"].(bool); b {
+	spec := JobSpec{Title: argString(c.Arguments, "title"), Steps: argStrings(c.Arguments, "steps"), Phones: argStrings(c.Arguments, "phones"),
+		Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0), Apps: argStrings(c.Arguments, "apps"), PerRow: perRow}
+	if b, _ := c.Arguments["clear_after_row"].(bool); b {
 		spec.ClearAfterRow = true
 	}
 	switch {
@@ -43,7 +43,7 @@ func (o *orchRun) batch(_ context.Context, c llm.Call) (agent.Result, error) {
 	if len(spec.Apps) == 0 {
 		spec.Apps = apps
 	}
-	name := argString(c.Args, "dataset")
+	name := argString(c.Arguments, "dataset")
 	table, ok := r.tableNamed(name)
 	switch {
 	case name == "":
@@ -52,7 +52,7 @@ func (o *orchRun) batch(_ context.Context, c llm.Call) (agent.Result, error) {
 		return fail("invalid_argument", fmt.Sprintf("No table %q. Call rows without dataset to list them.", name)), nil
 	}
 	spec.Dataset = table.ID
-	if path := argString(c.Args, "install"); path != "" {
+	if path := argString(c.Arguments, "install"); path != "" {
 		in, err := ReadInstall(path)
 		if err != nil {
 			return fail("invalid_argument", "install: "+err.Error()), nil

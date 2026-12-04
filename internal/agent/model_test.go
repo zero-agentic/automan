@@ -38,7 +38,7 @@ func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
 		}
 	})
 	a.Run(context.Background(), task("t"))
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.Message{Text: "again"}})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")})
 	reqs := s.requests()
 	got := func(i int) string { return reqs[i].Model.Name + " " + reqs[i].Key }
 	equal(t, "requests", []string{got(0), got(1), got(2)},

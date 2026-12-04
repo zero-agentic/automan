@@ -30,14 +30,14 @@ type Tool struct {
 	// internal\n<error>" with IsError set (what Result.Text would have said
 	// is ignored); when the context is done, the Run ends Aborted either
 	// way. Run must return when ctx is done.
-	Run func(ctx context.Context, c llm.Call) (Result, error)
+	Run func(ctx context.Context, c llm.ToolCall) (Result, error)
 }
 
 // Result is what a tool call came to.
 type Result struct {
 	// Text and Images are what the model reads; IsError marks it an error.
 	Text    string
-	Images  []llm.Image
+	Images  []llm.ImageContent
 	IsError bool
 	// Waited is how long the call waited for a person (an approval, a
 	// handoff). It does not count towards Limits.Time. It is counted

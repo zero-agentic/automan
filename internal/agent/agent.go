@@ -133,8 +133,8 @@ func New(c Config) *Agent {
 //  2. The messages of Steer are taken, in arrival order, each with a
 //     MessageAdded, before the request.
 //  3. The send is composed: the results of the last turn's calls (one
-//     llm.RoleTool message each, in the model's order), then one
-//     llm.RoleUser message, Compose of the parts: first (in the order
+//     llm.ToolResultMessage each, in the model's order), then one
+//     llm.UserMessage, Compose of the parts: first (in the order
 //     given; first turn of the Run only), then the messages AfterTool and
 //     FinishTurn left unsent (in the order added; they may come from an
 //     earlier Run that ended before sending them), then the messages taken
@@ -145,24 +145,25 @@ func New(c Config) *Agent {
 //     newly cleared are announced (Cleared) before TurnStart.
 //  5. Send is called with a context that ends when the time limit does.
 //  6. Turn.Replace, if set, becomes the wire (and NoImages is cleared); then
-//     Turn.Message is added to the wire when its Role is not empty (also
-//     when Send returned an error); then, if Turn.NoImages, the agent sets
+//     Turn.Message is added to the wire when the API kept it (it has Raw;
+//     also when Send returned an error); then, if Turn.NoImages, the agent sets
 //     NoImages, runs llm.DropImages on the wire and announces it (State).
 //     In this order. TurnEnd follows when the Turn is not nil and either
-//     Send returned no error or Turn.Tokens is not zero. The turn's tokens
-//     count towards Limits.Cost.
+//     Send returned no error or the turn's Usage is not zero. The turn's
+//     tokens count towards Limits.Cost.
 //  7. If the parent context is alive and the time limit is now reached, the
 //     Run ends with Time. Otherwise, an error from Send ends it with
-//     Aborted (the parent context is done) or Failed. Turn.Refused ends
-//     it with Refused. Steps and Cost are not checked here, only at a call.
+//     Aborted (the parent context is done) or Failed. A turn that stopped
+//     with llm.StopReasonRefused ends it with Refused. Steps and Cost are not checked here, only at a call.
 //  8. A turn with no calls: if messages wait in Steer, the next turn takes
 //     them (the person's words are the answer; FinishTurn is not asked).
 //     Otherwise FinishTurn is asked: Stop ends the Run with Idle; its
 //     FollowUp messages are added, and the next turn sends them. When it
 //     returned neither, or Config.FinishTurn is nil, one message of
 //     FollowUp is taken if there is one; if not, the Run ends with Idle.
-//  9. A turn with calls: each call in the model's order. A call with Bad
-//     set gets an "error: invalid_argument\n<Bad>" result, and a call to
+//  9. A turn with calls: each call in the model's order. A call with
+//     ArgumentsError set gets an "error: invalid_argument\n<ArgumentsError>"
+//     result, and a call to
 //     a tool Config.Tools does not have "error: unknown_tool\nThere is no
 //     tool <name>."; neither counts as a step or is checked against a
 //     limit. A Free tool runs without a limit check and is not a step. For
@@ -247,7 +248,7 @@ func (a *Agent) Edit(id, text string) error {
 	if err != nil {
 		return err
 	}
-	a.queue[i].Text = text
+	a.queue[i].Message = llm.UserText(text, a.queue[i].Images()...)
 	return nil
 }
 

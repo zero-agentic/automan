@@ -52,16 +52,28 @@ func appendAll(t *testing.T, tr *Transcript, entries ...Entry) {
 	}
 }
 
-func user(id string, kind agent.Kind, text string, images ...llm.Image) agent.Message {
-	return agent.Message{ID: id, Kind: kind, Message: llm.Message{Role: llm.RoleUser, Text: text, Images: images}}
+func user(id string, kind agent.Kind, text string, images ...llm.ImageContent) agent.Message {
+	return agent.Message{ID: id, Kind: kind, Message: llm.UserText(text, images...)}
 }
 
-func assistant(id, text string, calls ...llm.Call) agent.Message {
-	return agent.Message{ID: id, Kind: agent.KindAssistant, Message: llm.Message{Role: llm.RoleAssistant, Text: text, Calls: calls}}
+func assistant(id, text string, calls ...llm.ToolCall) agent.Message {
+	return agent.Message{ID: id, Kind: agent.KindAssistant, Message: turn(text, calls...)}
 }
 
-func result(id, callID, text string, images ...llm.Image) agent.Message {
-	return agent.Message{ID: id, Kind: agent.KindToolResult, Message: llm.Message{Role: llm.RoleTool, CallID: callID, Text: text, Images: images}}
+// turn is a turn of the model's of text, if any, and calls.
+func turn(text string, calls ...llm.ToolCall) llm.AssistantMessage {
+	var m llm.AssistantMessage
+	if text != "" {
+		m.Content = append(m.Content, llm.TextContent{Text: text})
+	}
+	for _, c := range calls {
+		m.Content = append(m.Content, c)
+	}
+	return m
+}
+
+func result(id, callID, text string, images ...llm.ImageContent) agent.Message {
+	return agent.Message{ID: id, Kind: agent.KindToolResult, Message: llm.ToolResult(callID, "", text, false, images...)}
 }
 
 func msgs(ms ...agent.Message) []Entry {
@@ -93,18 +105,18 @@ func readLines(t *testing.T, path string) [][]byte {
 // the agent needs.
 func TestWriteAndLoad(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	tap := llm.Call{ID: "c1", Name: "phone_tap", Args: map[string]any{"x": float64(1), "intent": "Open <Clock> & go"}}
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "Open Clock", llm.Image{Data: png, MIME: "image/png"}))...)
+	tap := llm.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"x": float64(1), "intent": "Open <Clock> & go"}}
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "Open Clock", llm.ImageContent{Data: png, MimeType: "image/png"}))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(
 		assistant("m2", "ok", tap),
-		result("m3", "c1", "settled\nClock", llm.Image{Data: []byte("a screenshot")}),
+		result("m3", "c1", "settled\nClock", llm.ImageContent{Data: []byte("a screenshot")}),
 		user("m4", agent.KindGuide, "About Clock"),
 	)...)
 	appendAll(t, tr, SendEntry("m4", []string{"m4"}))
 	appendAll(t, tr, msgs(
 		assistant("m5", "done"),
-		agent.Message{ID: "m6", Kind: agent.KindSaid, From: "person", Quotes: []string{"done"}, Message: llm.Message{Role: llm.RoleUser, Text: "and the alarm?"}},
+		agent.Message{ID: "m6", Kind: agent.KindSaid, From: "person", Quotes: []string{"done"}, Message: llm.UserText("and the alarm?")},
 	)...)
 	appendAll(t, tr, SendEntry("m6", []string{"m6"}))
 	appendAll(t, tr, msgs(user("m7", agent.KindNote, "a note nobody sent"))...)
@@ -114,12 +126,12 @@ func TestWriteAndLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantWire := []llm.Message{
-		{Role: llm.RoleUser, Text: "Open Clock", Images: []llm.Image{{Data: png, MIME: "image/png"}}},
-		{Role: llm.RoleAssistant, Text: "ok", Calls: []llm.Call{tap}},
-		{Role: llm.RoleTool, CallID: "c1", Text: "settled\nClock"},
-		{Role: llm.RoleUser, Text: "About Clock"},
-		{Role: llm.RoleAssistant, Text: "done"},
-		{Role: llm.RoleUser, Text: "and the alarm?"},
+		llm.UserText("Open Clock", llm.ImageContent{Data: png, MimeType: "image/png"}),
+		turn("ok", tap),
+		llm.ToolResult("c1", "", "settled\nClock", false),
+		llm.UserText("About Clock"),
+		turn("done"),
+		llm.UserText("and the alarm?"),
 	}
 	if !reflect.DeepEqual(l.Snapshot.Wire, wantWire) {
 		t.Errorf("wire:\n got %+v\nwant %+v", l.Snapshot.Wire, wantWire)
@@ -155,8 +167,9 @@ func TestRawIsByteIdentical(t *testing.T) {
 	for name, raw := range map[string]string{"signed": signed, "spaced": spaced} {
 		t.Run(name, func(t *testing.T) {
 			tr, _ := create(t, testHeader())
-			a := assistant("m2", "t")
-			a.Raw, a.API = json.RawMessage(raw), "messages"
+			am := turn("t")
+			am.Raw, am.API = json.RawMessage(raw), llm.APIAnthropicMessages
+			a := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: am}
 			appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
 			appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 			appendAll(t, tr, msgs(a)...)
@@ -176,11 +189,12 @@ func TestRawIsByteIdentical(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := string(l.Snapshot.Wire[1].Raw); got != want {
-				t.Errorf("raw %s, want %s", got, want)
+			got := l.Snapshot.Wire[1].(llm.AssistantMessage)
+			if string(got.Raw) != want {
+				t.Errorf("raw %s, want %s", got.Raw, want)
 			}
-			if l.Snapshot.Wire[1].API != "messages" {
-				t.Errorf("api %q", l.Snapshot.Wire[1].API)
+			if got.API != llm.APIAnthropicMessages {
+				t.Errorf("api %q", got.API)
 			}
 		})
 	}
@@ -204,23 +218,23 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	send := func(msgs []llm.Message) *llm.Turn {
 		t.Helper()
 		turn, err := llm.Send(t.Context(), srv.Client(), nil, llm.Request{Model: model, Key: "k", System: "sys",
-			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Schema: map[string]any{"type": "object"}}}, Messages: msgs, Session: "sess"})
+			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}}}, Messages: msgs, Session: "sess"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return turn
 	}
 
-	first := llm.Message{Role: llm.RoleUser, Text: "Open <Clock> & go", Images: []llm.Image{{Data: png, MIME: "image/png"}}}
-	turn := send([]llm.Message{first})
-	live := []llm.Message{first, turn.Message,
-		{Role: llm.RoleTool, CallID: "toolu_1", Text: "settled <ok> & 'q'"},
-		{Role: llm.RoleUser, Text: "next"}}
+	first := llm.UserText("Open <Clock> & go", llm.ImageContent{Data: png, MimeType: "image/png"})
+	answer := send([]llm.Message{first})
+	live := []llm.Message{first, answer.Message,
+		llm.ToolResult("toolu_1", "", "settled <ok> & 'q'", false),
+		llm.UserText("next")}
 	send(live)
 
 	tr, _ := create(t, testHeader())
-	taskMsg := user("m1", agent.KindTask, first.Text, first.Images...)
-	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: turn.Message}
+	taskMsg := user("m1", agent.KindTask, first.Text(), first.Images()...)
+	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: answer.Message}
 	appendAll(t, tr, msgs(taskMsg)...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(asst, result("m3", "toolu_1", "settled <ok> & 'q'"), user("m4", agent.KindSaid, "next"))...)
@@ -245,11 +259,11 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 // message of the person's has no picture bytes.
 func TestClearAndStateMarks(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}))...)
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.ImageContent{Data: png, MimeType: "image/png"}))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
-	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "c1", Name: "t"}), result("m3", "c1", "r1"))...)
+	appendAll(t, tr, msgs(assistant("m2", "", llm.ToolCall{ID: "c1", Name: "t"}), result("m3", "c1", "r1"))...)
 	appendAll(t, tr, SendEntry("m4", nil))
-	appendAll(t, tr, msgs(assistant("m5", "", llm.Call{ID: "c2", Name: "t"}), result("m6", "c2", "r2"))...)
+	appendAll(t, tr, msgs(assistant("m5", "", llm.ToolCall{ID: "c2", Name: "t"}), result("m6", "c2", "r2"))...)
 	appendAll(t, tr, ClearEntry([]string{"m3", "m1"}))
 	appendAll(t, tr, SendEntry("m7", nil))
 	appendAll(t, tr, StateEntry(true, []string{"m7"}))
@@ -259,28 +273,28 @@ func TestClearAndStateMarks(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cleared, dropped []string
-	for i, m := range l.Snapshot.Wire {
-		if m.Cleared {
+	for i, w := range l.Snapshot.Wire {
+		if m := (agent.Message{Message: w}); m.Cleared() {
 			cleared = append(cleared, l.Snapshot.IDs[i])
 		}
-		if m.Dropped {
+		if m := (agent.Message{Message: w}); m.Dropped() {
 			dropped = append(dropped, l.Snapshot.IDs[i])
 		}
 	}
 	if !slices.Equal(cleared, []string{"m1", "m3"}) || !slices.Equal(dropped, []string{"m7"}) || !l.Snapshot.NoImages {
 		t.Errorf("cleared %v dropped %v noImages %v", cleared, dropped, l.Snapshot.NoImages)
 	}
-	if got := l.Snapshot.Wire[0].Images; !reflect.DeepEqual(got, []llm.Image{{MIME: "image/png"}}) {
+	if got := l.Snapshot.Wire[0].(llm.UserMessage).Images(); !reflect.DeepEqual(got, []llm.ImageContent{{MimeType: "image/png"}}) {
 		t.Errorf("the cleared message keeps %+v", got)
 	}
-	if got := l.Snapshot.Messages[0].Images; !reflect.DeepEqual(got, []llm.Image{{MIME: "image/png"}}) {
+	if got := l.Snapshot.Messages[0].Images(); !reflect.DeepEqual(got, []llm.ImageContent{{MimeType: "image/png"}}) {
 		t.Errorf("the log's message keeps %+v", got)
 	}
-	if !l.Snapshot.Messages[2].Cleared {
+	if !l.Snapshot.Messages[2].Cleared() {
 		t.Error("the cleared result is not marked in the log")
 	}
 	// A send without parts is still a user message.
-	if m := l.Snapshot.Wire[3]; m.Role != llm.RoleUser || m.Text != "" {
+	if m, ok := l.Snapshot.Wire[3].(llm.UserMessage); !ok || m.Text() != "" {
 		t.Errorf("an empty send: %+v", m)
 	}
 }
@@ -291,7 +305,7 @@ func TestClearAndStateMarks(t *testing.T) {
 func TestQueuedMessages(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	q := func(id, text string) Entry {
-		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: llm.Message{Text: text}})
+		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: llm.UserText(text)})
 	}
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
@@ -306,7 +320,7 @@ func TestQueuedMessages(t *testing.T) {
 	if got := idsOf(l.Pending); !slices.Equal(got, []string{"m4", "m6"}) {
 		t.Fatalf("pending %v", got)
 	}
-	if p := l.Pending[0]; p.Text != "edited" || p.Kind != agent.KindSaid || p.Role != llm.RoleUser || !slices.Equal(p.Quotes, []string{"q"}) {
+	if p := l.Pending[0]; p.Text() != "edited" || p.Kind != agent.KindSaid || !slices.Equal(p.Quotes, []string{"q"}) {
 		t.Errorf("pending %+v", p)
 	}
 	if l.Snapshot.Seq != 6 {
@@ -400,11 +414,11 @@ func TestOutlineStretches(t *testing.T) {
 	appendAll(t, tr, EndEntry("done", "Opened Clock.", nil))
 	appendAll(t, tr, StretchEntry("claude-code"))
 	appendAll(t, tr, msgs(user("m4", agent.KindResume, "the screen now"),
-		agent.Message{ID: "m5", Kind: agent.KindSaid, From: "claude-code", Message: llm.Message{Text: "and the alarm"}})...)
+		agent.Message{ID: "m5", Kind: agent.KindSaid, From: "claude-code", Message: llm.UserText("and the alarm")})...)
 	appendAll(t, tr, SendEntry("m6", []string{"m4", "m5"}))
 	appendAll(t, tr, EndEntry("failed", "No alarm.", &met))
 	appendAll(t, tr, StretchEntry(""))
-	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: llm.Message{Text: "try again"}}))
+	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: llm.UserText("try again")}))
 
 	o, err := ReadOutline(tr.Path())
 	if err != nil {
@@ -427,7 +441,7 @@ func TestOutlineStretches(t *testing.T) {
 	if len(o.Said) != 1 || o.Said[0].ID != "m5" || o.Said[0].From != "claude-code" {
 		t.Errorf("said %+v", o.Said)
 	}
-	if len(o.Pending) != 1 || o.Pending[0].Text != "try again" || o.Ended {
+	if len(o.Pending) != 1 || o.Pending[0].Text() != "try again" || o.Ended {
 		t.Errorf("pending %+v ended %v", o.Pending, o.Ended)
 	}
 }
@@ -472,13 +486,13 @@ func TestSummaryKind(t *testing.T) {
 	)...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1", "m2"}))
 	var got []agent.Kind
-	l, err := Load(tr.Path(), func(parts []agent.Message) llm.Message {
+	l, err := Load(tr.Path(), func(parts []agent.Message) llm.UserMessage {
 		var texts []string
 		for _, p := range parts {
 			got = append(got, p.Kind)
-			texts = append(texts, p.Text)
+			texts = append(texts, p.Text())
 		}
-		return llm.Message{Role: llm.RoleUser, Text: strings.Join(texts, " | ")}
+		return llm.UserText(strings.Join(texts, " | "))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -486,7 +500,7 @@ func TestSummaryKind(t *testing.T) {
 	if !slices.Equal(got, []agent.Kind{agent.KindSummary, agent.KindSaid}) {
 		t.Errorf("parts %v", got)
 	}
-	if m := l.Snapshot.Wire[0]; m.Text != "Earlier: Clock was opened. | next" {
+	if m := l.Snapshot.Wire[0].(llm.UserMessage); m.Text() != "Earlier: Clock was opened. | next" {
 		t.Errorf("wire %+v", m)
 	}
 	if k := l.Snapshot.Messages[0].Kind; k != agent.KindSummary {
@@ -499,9 +513,9 @@ func TestIncompleteTurnIsLeftOut(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
-	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "a", Name: "t"}), result("m3", "a", "ra"))...)
+	appendAll(t, tr, msgs(assistant("m2", "", llm.ToolCall{ID: "a", Name: "t"}), result("m3", "a", "ra"))...)
 	appendAll(t, tr, SendEntry("m4", nil))
-	appendAll(t, tr, msgs(assistant("m5", "", llm.Call{ID: "b", Name: "t"}, llm.Call{ID: "c", Name: "t"}), result("m6", "b", "rb"))...)
+	appendAll(t, tr, msgs(assistant("m5", "", llm.ToolCall{ID: "b", Name: "t"}, llm.ToolCall{ID: "c", Name: "t"}), result("m6", "b", "rb"))...)
 	l, err := Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -528,8 +542,8 @@ func TestIncompleteTurnIsLeftOut(t *testing.T) {
 func TestCutTurnAgrees(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go"))...)
-	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: llm.Message{Text: "also this"}}))
-	appendAll(t, tr, msgs(assistant("m2", "", llm.Call{ID: "a", Name: "t"}), user("m3", agent.KindSaid, "also this"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: llm.UserText("also this")}))
+	appendAll(t, tr, msgs(assistant("m2", "", llm.ToolCall{ID: "a", Name: "t"}), user("m3", agent.KindSaid, "also this"))...)
 	l, err := Load(tr.Path(), nil)
 	if err != nil || !slices.Equal(idsOf(l.Pending), []string{"m3"}) {
 		t.Fatalf("load pending %v, %v", idsOf(l.Pending), err)
@@ -619,7 +633,7 @@ func TestPermissions(t *testing.T) {
 		t.Skip("no unix permissions")
 	}
 	tr, dir := create(t, testHeader())
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}))...)
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.ImageContent{Data: png, MimeType: "image/png"}))...)
 	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
 	for path, want := range map[string]os.FileMode{
 		dir: 0o700, filepath.Dir(tr.Path()): 0o700, tr.Path(): 0o600, files: 0o700, filepath.Join(files, "1.png"): 0o600,
@@ -638,15 +652,15 @@ func TestPermissions(t *testing.T) {
 // across an Open, and go with Remove.
 func TestPicturesAndRemove(t *testing.T) {
 	tr, dir := create(t, testHeader())
-	jpg := llm.Image{Data: []byte("jpeg bytes")}
-	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.Image{Data: png, MIME: "image/png"}, jpg))...)
+	jpg := llm.ImageContent{Data: []byte("jpeg bytes")}
+	appendAll(t, tr, msgs(user("m1", agent.KindTask, "go", llm.ImageContent{Data: png, MimeType: "image/png"}, jpg))...)
 	tr.Close()
 	tr, err := Open(tr.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer tr.Close()
-	appendAll(t, tr, msgs(user("m2", agent.KindSaid, "more", llm.Image{Data: []byte("gif"), MIME: "image/gif"}))...)
+	appendAll(t, tr, msgs(user("m2", agent.KindSaid, "more", llm.ImageContent{Data: []byte("gif"), MimeType: "image/gif"}))...)
 	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
 	entries, _ := os.ReadDir(files)
 	var names []string
@@ -660,17 +674,17 @@ func TestPicturesAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := l.Snapshot.Messages[0].Images; !reflect.DeepEqual(got, []llm.Image{{Data: png, MIME: "image/png"}, {Data: jpg.Data}}) {
+	if got := l.Snapshot.Messages[0].Images(); !reflect.DeepEqual(got, []llm.ImageContent{{Data: png, MimeType: "image/png"}, {Data: jpg.Data}}) {
 		t.Errorf("pictures %+v", got)
 	}
-	if got := l.Snapshot.Messages[1].Images; !reflect.DeepEqual(got, []llm.Image{{Data: []byte("gif"), MIME: "image/gif"}}) {
+	if got := l.Snapshot.Messages[1].Images(); !reflect.DeepEqual(got, []llm.ImageContent{{Data: []byte("gif"), MimeType: "image/gif"}}) {
 		t.Errorf("pictures %+v", got)
 	}
 
 	// A picture that is gone is left out, not an error.
 	os.Remove(filepath.Join(files, "2.jpg"))
 	l, err = Load(tr.Path(), nil)
-	if err != nil || len(l.Snapshot.Messages[0].Images) != 1 {
+	if err != nil || len(l.Snapshot.Messages[0].Images()) != 1 {
 		t.Errorf("a picture gone: %v", err)
 	}
 

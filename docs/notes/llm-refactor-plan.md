@@ -189,3 +189,30 @@ A2 size (mechanical, as chat-thread A4); A5 key-order churn hiding a real change
 Superseded by `compaction-streaming-thinking-plan.md` §7 (owner, 2026-12-04): decision 1 (the menu adds xhigh and max where the model has them; Anthropic's off is per-model data), decision 3 (refuse only when the summary input cannot fit; otherwise compact), decision 4 (streaming is in scope) and decision 5 (thinking streamed and kept folded per step). Overflow is compacted and retried once before it ends the stretch.
 
 Lead's decisions: Raw removed in favour of blocks with signatures and Opaque; `iter.Seq` events; Replace removed; cost stored per turn; no SDK; overflow stays End Error (no new End value for the phone apps).
+
+## 8. Deviations
+
+Owner, 2026-12-04: port pi's code where pi has it (`/tmp/ref/pi-mono`, `packages/ai` 1.8.0, MIT; golder, MIT), with Go idioms only where TypeScript does not translate; Automan's constraints (goldens, no SDK, recorder masking) still win. `internal/llm/README.md` and `LICENSE-pi`, `LICENSE-golder` name the sources; each file with ported code says so in its first comment.
+
+### A2
+
+Plan choices replaced by pi's:
+- Block and message names are pi's: `TextContent{Text, TextSignature}`, `ThinkingContent{Thinking, ThinkingSignature, Redacted}`, `ImageContent{Data, MimeType}`, `ToolCall{ID, Name, Arguments, ThoughtSignature}`, `UserMessage`, `AssistantMessage`, `ToolResultMessage{ToolCallID, ToolName, …}`, `Usage{Input, Output, CacheRead, CacheWrite, TotalTokens}`. JSON keys of `Contents` are pi's too (`toolCall`, `textSignature`, …), with golder's dispatch on `"type"`.
+- `AssistantMessage{Content, API, Provider, Model, ResponseModel, Usage, StopReason, ErrorMessage}`, stop reasons pi's `stop | length | toolUse | error | aborted`; the API ids pi's `anthropic-messages | openai-completions | openai-responses` (type `API`; the plan's `APIID`).
+- Redacted thinking is pi's `{thinking: "[Reasoning redacted]", thinkingSignature: data, redacted: true}`. Chat Completions' reasoning is a `ThinkingContent` whose signature is the field it came in (`reasoning_content`, `reasoning`, `reasoning_text`, pi's order). A Responses reasoning item is a `ThinkingContent` of its summaries (a blank line apart) whose signature is the item's JSON; a message item a `TextContent` whose `TextSignature` is pi's `{"v":1,"id","phase"}`.
+- `mapStopReason` (Messages) and `mapFinishReason` (Chat Completions, pi's `mapStopReason`) map the stop reasons.
+
+Automan's own, kept on purpose:
+- `StopReasonRefused` ("refused"): pi makes a refusal an error; the harness ends a refused task its own way. A content filter (Chat Completions, Responses) is a refusal too. An unknown stop or finish reason is `stop`, not pi's error, and Anthropic's `sensitive` too: an error stop would change what the agent does before A5.
+- `OpaqueContent` keeps Anthropic's `fallback` block, which pi does not know.
+- `ToolCall.ID` is the Responses `call_id` alone (pi's is `call_id|item_id`); `ThoughtSignature` holds Chat Completions' `extra_content` JSON (Gemini), which pi keeps only for Google's own API.
+- `ImageContent.Data` is bytes (pi's base64 text), and an empty `MimeType` is a JPEG. Messages have no timestamps: `agent.Message.At` has them.
+- A message's `Text()` joins its text blocks a line apart. Responses gave its text parts joined with nothing; a turn of several message items (commentary, then the final answer) now has a line between them, also when another model is sent it. No golden has such a turn.
+- `Usage.Cost` is not filled: the cost is computed as before until A9.
+
+Interim, until the stage named:
+- `Raw` stays on `AssistantMessage` (A5). A turn goes into the conversation when it has `Raw`, as a turn with a role did before: a refusal on Chat Completions or Responses, an empty Anthropic answer and a failed request have none. Builders keep today's rules (`replays`, `foreign`, `skipped`); a foreign turn goes as one text block of `Text()` and its calls, as before.
+- `Request`, `Turn{Message, NoImages, Replace}` and `UserMessage.Dropped` stay (A3, A6, A7).
+- The usage store is `UsageLog` now (`usagelog.go`, plan 2.3), as pi's `Usage` takes the name.
+- agent: `Config.Compose` returns `llm.UserMessage`; `Message` has `Text()`, `Images()`, `Cleared()`, `Dropped()`; a tool's result carries the tool's name. `Config.Send`, `FinishTurn(*llm.Turn)` and `TurnEnd{Turn}` change in A3.
+- transcript (v2 in place, no migration): an assistant entry has `content` (the blocks), `raw`, `api` (pi's ids), `model`, `stop` and `usage`, taken from the message; `text` and `calls` go from it, and the `Call` type with them. A tool result has `tool`. The recorder masks per block: text and thinking scrubbed, calls masked as before, a fallback block holding a secret left out; any change drops `raw`.

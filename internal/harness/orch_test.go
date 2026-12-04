@@ -121,8 +121,8 @@ func (g *goalRig) held(phones ...string) (string, *orchRun) {
 	return id, g.r.findJob(id).orch
 }
 
-func toolCall(name string, args map[string]any) llm.Call {
-	return llm.Call{ID: "c", Name: name, Args: args}
+func toolCall(name string, args map[string]any) llm.ToolCall {
+	return llm.ToolCall{ID: "c", Name: name, Arguments: args}
 }
 
 func task(phone, words string) map[string]any { return map[string]any{"phone": phone, "task": words} }

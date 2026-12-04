@@ -312,7 +312,7 @@ func (e *env) fails(m *testConv, label string, results []Message, text string, r
 	return err
 }
 
-func (e *env) attach(m *testConv, images ...Image) { m.attach(images...) }
+func (e *env) attach(m *testConv, images ...ImageContent) { m.attach(images...) }
 
 func (e *env) serve(w http.ResponseWriter, r *http.Request) {
 	data, _ := io.ReadAll(r.Body)
@@ -370,24 +370,24 @@ const (
 )
 
 var recTools = []Tool{
-	{Name: "phone_observe", Description: "Look at the screen.", Schema: map[string]any{
+	{Name: "phone_observe", Description: "Look at the screen.", Parameters: map[string]any{
 		"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": map[string]any{}}},
-	{Name: "phone_tap", Description: "Tap a thing on the screen.", Schema: map[string]any{
+	{Name: "phone_tap", Description: "Tap a thing on the screen.", Parameters: map[string]any{
 		"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
 		"properties": map[string]any{"ref": map[string]any{"type": "integer", "description": "The ref."}},
 		"required":   []string{"ref"}}},
 	{Name: "remember", Description: "Keep a note."},
-	{Name: "finish", Description: "End the task.", Schema: map[string]any{
+	{Name: "finish", Description: "End the task.", Parameters: map[string]any{
 		"type": "object", "properties": map[string]any{"outcome": map[string]any{"type": "string"}}}},
 }
 
 var (
-	jpg  = Image{Data: []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}, MIME: "image/jpeg"}
-	png  = Image{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}
-	bare = Image{Data: []byte{7, 8, 9}} // no type: sent as a JPEG
+	jpg  = ImageContent{Data: []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2, 3}, MimeType: "image/jpeg"}
+	png  = ImageContent{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MimeType: "image/png"}
+	bare = ImageContent{Data: []byte{7, 8, 9}} // no type: sent as a JPEG
 )
 
-func res(id, text string, images ...Image) Message { return toolMsg(id, text, images...) }
+func res(id, text string, images ...ImageContent) Message { return toolMsg(id, text, images...) }
 
 func fail(id, text string) Message {
 	m := toolMsg(id, text)
@@ -716,7 +716,7 @@ func scenarioRefusal(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	tr := e.ok(m, "2 a result; the model declines", []Message{res("call_1", "settled", jpg)}, "", e.ans(answer{refuse: true, text: "I can't help with that."}))
-	if !tr.Refused {
+	if tr.Message.StopReason != StopReasonRefused {
 		e.t.Error("the turn is not refused")
 	}
 	e.ok(m, "3 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))

@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
@@ -270,7 +271,6 @@ type recorder struct {
 	shown, kept string
 
 	held    *agent.Message
-	usage   *transcript.Usage
 	ended   bool
 	results []agent.Message
 	seen    map[string]seenResult
@@ -302,7 +302,7 @@ func (c *recorder) on(e agent.Event) {
 	case agent.State:
 		c.append(transcript.StateEntry(e.NoImages, e.Dropped))
 	case agent.TurnEnd:
-		c.usage, c.ended = transcript.UsageOf(e.Turn.Tokens), true
+		c.ended = true
 		c.maybe()
 	case agent.ToolEnd:
 		res, _ := e.Result.Details.(phoneResult)
@@ -317,7 +317,7 @@ func (c *recorder) message(m agent.Message) {
 	switch m.Kind {
 	case agent.KindAssistant:
 		c.force()
-		c.held, c.usage, c.ended, c.results = &m, nil, false, nil
+		c.held, c.ended, c.results = &m, false, nil
 	case agent.KindToolResult:
 		if c.held == nil {
 			c.append(c.resultEntry(m))
@@ -334,7 +334,7 @@ func (c *recorder) message(m agent.Message) {
 // maybe writes the held turn once the request ended and every call has its
 // result.
 func (c *recorder) maybe() {
-	if c.held != nil && c.ended && len(c.results) >= len(c.held.Calls) {
+	if c.held != nil && c.ended && len(c.results) >= len(c.held.Message.(llm.AssistantMessage).ToolCalls()) {
 		c.force()
 	}
 }
@@ -346,10 +346,10 @@ func (c *recorder) force() {
 	}
 	m := *c.held
 	e := transcript.MessageEntry(m)
-	e.Usage = c.usage
-	e.Calls, e.Raw = c.calls(m)
-	e.Text = c.rec.scrub(m.Text)
-	if len(e.Raw) == 0 || c.rec.holds(m.Raw) || e.Text != m.Text {
+	am, _ := m.Message.(llm.AssistantMessage)
+	var changed bool
+	e.Content, changed = c.content(am.Content)
+	if len(e.Raw) == 0 || changed || c.rec.holds(am.Raw) {
 		e.Raw = nil
 	}
 	results := c.results
@@ -360,55 +360,82 @@ func (c *recorder) force() {
 	}
 }
 
-// calls returns the calls of the model's turn as the transcript keeps them:
-// the text a secret call typed is the mask (and the key it tapped on a
-// passcode keypad is gone), and the text is a secret from now on. The
-// turn's raw blocks go when they held a call that changed, whatever the
-// length of the text.
-func (c *recorder) calls(m agent.Message) ([]transcript.Call, json.RawMessage) {
-	raw := m.Raw
-	out := make([]transcript.Call, len(m.Calls))
-	for i, call := range m.Calls {
-		args := clone(call.Args).(map[string]any)
-		if args == nil {
-			args = map[string]any{}
+// content is the model's turn as the transcript keeps it: the text a secret
+// call typed is the mask (and the key it tapped on a passcode keypad is
+// gone), and that text is a secret from then on, which no block holds, the
+// text and the reasoning included; a fallback block that holds one is left
+// out. changed says the turn's raw blocks go: a call or a text changed,
+// whatever the length of the text.
+func (c *recorder) content(blocks []llm.Content) (out llm.Contents, changed bool) {
+	out = slices.Clone(blocks)
+	for i, b := range out {
+		if call, ok := b.(llm.ToolCall); ok {
+			var hid bool
+			call.Arguments, hid = c.hidden(call)
+			changed = changed || hid
+			out[i] = call
 		}
-		// A call whose result has no kept form (the call failed, or Stop
-		// cut it off) is judged by what it asked for: any type may have
-		// typed a secret.
-		k := c.seen[call.ID].res.kept
-		if k == nil {
-			k = &mcp.KeptMeta{}
-			switch call.Name {
-			case "phone_type":
-				k.Secret = true
-			case "phone_batch":
-				steps, _ := args["steps"].([]any)
-				k.SecretSteps = mcp.MaybeSecretSteps(steps)
-			}
+	}
+	out = slices.DeleteFunc(out, func(b llm.Content) bool {
+		o, ok := b.(llm.OpaqueContent)
+		return ok && c.rec.holds(o.JSON)
+	})
+	changed = changed || len(out) < len(blocks)
+	for i, b := range out {
+		switch b := b.(type) {
+		case llm.TextContent:
+			text := c.rec.scrub(b.Text)
+			changed = changed || text != b.Text
+			b.Text = text
+			out[i] = b
+		case llm.ThinkingContent:
+			thinking, sig := c.rec.scrub(b.Thinking), c.rec.scrub(b.ThinkingSignature)
+			changed = changed || thinking != b.Thinking || sig != b.ThinkingSignature
+			b.Thinking, b.ThinkingSignature = thinking, sig
+			out[i] = b
+		case llm.ToolCall:
+			b.Arguments = c.rec.scrubAny(b.Arguments).(map[string]any)
+			out[i] = b
 		}
-		changed := false
-		if call.Name == "phone_batch" {
+	}
+	return out, changed
+}
+
+// hidden are the arguments of a call with what a secret call typed masked,
+// and whether that changed them.
+func (c *recorder) hidden(call llm.ToolCall) (map[string]any, bool) {
+	args := clone(call.Arguments).(map[string]any)
+	if args == nil {
+		args = map[string]any{}
+	}
+	// A call whose result has no kept form (the call failed, or Stop cut it
+	// off) is judged by what it asked for: any type may have typed a
+	// secret.
+	k := c.seen[call.ID].res.kept
+	if k == nil {
+		k = &mcp.KeptMeta{}
+		switch call.Name {
+		case "phone_type":
+			k.Secret = true
+		case "phone_batch":
 			steps, _ := args["steps"].([]any)
-			for _, j := range k.SecretSteps {
-				if j >= 0 && j < len(steps) {
-					step, _ := steps[j].(map[string]any)
-					tool, _ := step["tool"].(string)
-					changed = c.hide(step, tool) || changed
-				}
+			k.SecretSteps = mcp.MaybeSecretSteps(steps)
+		}
+	}
+	changed := false
+	if call.Name == "phone_batch" {
+		steps, _ := args["steps"].([]any)
+		for _, j := range k.SecretSteps {
+			if j >= 0 && j < len(steps) {
+				step, _ := steps[j].(map[string]any)
+				tool, _ := step["tool"].(string)
+				changed = c.hide(step, tool) || changed
 			}
-		} else if k.Secret {
-			changed = c.hide(args, call.Name)
 		}
-		if changed {
-			raw = nil
-		}
-		out[i] = transcript.Call{ID: call.ID, Name: call.Name, Args: args, Bad: call.Bad}
+	} else if k.Secret {
+		changed = c.hide(args, call.Name)
 	}
-	for i := range out {
-		out[i].Args = c.rec.scrubAny(out[i].Args).(map[string]any)
-	}
-	return out, raw
+	return args, changed
 }
 
 // hide masks what a secret step, of the tool (phone_tap or tap, ...), types,
@@ -436,8 +463,8 @@ func (c *recorder) hide(args map[string]any, tool string) bool {
 // MCP session says to keep, when the model read that very result.
 func (c *recorder) resultEntry(m agent.Message) transcript.Entry {
 	e := transcript.MessageEntry(m)
-	text := m.Text
-	if s, ok := c.seen[m.CallID]; ok && s.text == m.Text && s.res.kept != nil {
+	text := m.Text()
+	if s, ok := c.seen[m.Message.(llm.ToolResultMessage).ToolCallID]; ok && s.text == m.Text() && s.res.kept != nil {
 		text = s.res.kept.Kept
 	}
 	e.Text = c.rec.scrub(text)

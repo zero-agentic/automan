@@ -150,7 +150,7 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 		t.Errorf("input: %v", input)
 	}
 	// What it used: 1000 in, 400 of them from the cache, 50 out.
-	if used != (Tokens{Input: 600, CacheRead: 400, Output: 50}) {
+	if used != usageOf(600, 50, 400, 0) {
 		t.Errorf("usage: %+v", used)
 	}
 
@@ -298,18 +298,18 @@ func TestResponsesConversation(t *testing.T) {
 		}
 		return 200, `{"status":"failed","error":{"code":"server_error","message":"boom"},"output":[]}`
 	})
-	tools := []Tool{{Name: "phone_tap", Description: "Tap.", Schema: map[string]any{"$schema": "x", "type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}}}}}
+	tools := []Tool{{Name: "phone_tap", Description: "Tap.", Parameters: map[string]any{"$schema": "x", "type": "object", "properties": map[string]any{"x": map[string]any{"type": "number"}}}}}
 	r := responsesConv(Model{Provider: OpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}, f.srv.Client(), tools)
-	r.attach(Image{Data: []byte{1, 2, 3}, MIME: "image/png"})
+	r.attach(ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/png"})
 	tr, err := r.send(ctx, nil, "Open Settings.")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls := tr.Message.Calls; len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "ready" || calls[0].Args["word"] != "ready" {
-		t.Fatalf("calls %+v", tr.Message.Calls)
+	if calls := tr.Message.ToolCalls(); len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "ready" || calls[0].Arguments["word"] != "ready" {
+		t.Fatalf("calls %+v", calls)
 	}
-	if tr.Tokens != (Tokens{Input: 600, Output: 50, CacheRead: 400}) {
-		t.Errorf("usage %+v", tr.Tokens)
+	if tr.Message.Usage != usageOf(600, 50, 400, 0) {
+		t.Errorf("usage %+v", tr.Message.Usage)
 	}
 	req := f.last()
 	if req.path != "/v1/responses" {
@@ -329,11 +329,11 @@ func TestResponsesConversation(t *testing.T) {
 	// The call's result, with a screenshot: the model's items go back as
 	// they came, without the call's id; then the output; then the
 	// screenshot in a message of the person's.
-	tr, err = r.send(ctx, []Message{toolMsg("call_1", "tapped", Image{Data: []byte{9}})}, "")
+	tr, err = r.send(ctx, []Message{toolMsg("call_1", "tapped", ImageContent{Data: []byte{9}})}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr.Message.Text != "All done." || len(tr.Message.Calls) != 0 || tr.Tokens != (Tokens{Input: 1000, Output: 5, CacheRead: 1000}) {
+	if tr.Message.Text() != "All done." || len(tr.Message.ToolCalls()) != 0 || tr.Message.Usage != usageOf(1000, 5, 1000, 0) {
 		t.Errorf("turn %+v", tr)
 	}
 	in = f.last().body["input"].([]any)
@@ -360,7 +360,7 @@ func TestResponsesConversation(t *testing.T) {
 
 	// The answer's message goes back without its id; the reasoning item
 	// without encrypted content does not go back at all.
-	if tr, err = r.send(ctx, nil, "Thanks."); err != nil || !tr.Refused {
+	if tr, err = r.send(ctx, nil, "Thanks."); err != nil || tr.Message.StopReason != StopReasonRefused {
 		t.Fatalf("refusal: %+v %v", tr, err)
 	}
 	in = f.last().body["input"].([]any)
@@ -386,7 +386,7 @@ func TestResponsesErrorOutput(t *testing.T) {
 	})
 	r := responsesConv(Model{Provider: OpenAI, Name: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
 	tr, err := r.send(context.Background(), nil, "go")
-	if err != nil || len(tr.Message.Calls) != 1 || tr.Message.Calls[0].Bad == "" {
+	if err != nil || len(tr.Message.ToolCalls()) != 1 || tr.Message.ToolCalls()[0].ArgumentsError == "" {
 		t.Fatalf("%+v %v", tr, err)
 	}
 	bad := toolMsg("c1", "bad arguments")
@@ -409,9 +409,9 @@ func TestChatFirstFallback(t *testing.T) {
 	apis := OpenAPIs("")
 	cfg := Model{Service: "openrouter", Name: "openai/gpt-6.1-terra", BaseURL: f.srv.URL}.Normalize()
 	m := newTestConv(cfg, "k", f.srv.Client(), "sys", []Tool{checkTool}, apis)
-	m.attach(Image{Data: []byte{1}, MIME: "image/png"})
+	m.attach(ImageContent{Data: []byte{1}, MimeType: "image/png"})
 	tr, err := m.send(ctx, nil, "First words.")
-	if err != nil || len(tr.Message.Calls) != 1 {
+	if err != nil || len(tr.Message.ToolCalls()) != 1 {
 		t.Fatalf("turn %+v, err %v", tr, err)
 	}
 	// The refusal was about tools, not pictures: Chat Completions was not

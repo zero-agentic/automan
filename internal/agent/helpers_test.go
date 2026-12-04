@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
@@ -63,17 +64,42 @@ func goroutineID() uint64 {
 
 func say(text string) step {
 	return func(context.Context, llm.Request) (*llm.Turn, error) {
-		return &llm.Turn{Message: llm.Message{Role: llm.RoleAssistant, Text: text}}, nil
+		return &llm.Turn{Message: reply(text)}, nil
 	}
 }
 
-func call(calls ...llm.Call) step {
+func call(calls ...llm.ToolCall) step {
 	return func(context.Context, llm.Request) (*llm.Turn, error) {
-		return &llm.Turn{Message: llm.Message{Role: llm.RoleAssistant, Calls: calls}}, nil
+		return &llm.Turn{Message: reply("", calls...)}, nil
 	}
 }
 
-func cl(id, name string) llm.Call { return llm.Call{ID: id, Name: name} }
+func cl(id, name string) llm.ToolCall { return llm.ToolCall{ID: id, Name: name} }
+
+// reply is a turn of the model's as an API keeps it (with Raw): its text,
+// if any, then its calls.
+func reply(text string, calls ...llm.ToolCall) llm.AssistantMessage {
+	m := llm.AssistantMessage{Raw: json.RawMessage(`{}`)}
+	if text != "" {
+		m.Content = append(m.Content, llm.TextContent{Text: text})
+	}
+	for _, c := range calls {
+		m.Content = append(m.Content, c)
+	}
+	return m
+}
+
+// refused is m, which the model declined.
+func refused(m llm.AssistantMessage) llm.AssistantMessage {
+	m.StopReason = llm.StopReasonRefused
+	return m
+}
+
+// withUsage is m having used u.
+func withUsage(m llm.AssistantMessage, u llm.Usage) llm.AssistantMessage {
+	m.Usage = u
+	return m
+}
 
 func fail(err error) step {
 	return func(context.Context, llm.Request) (*llm.Turn, error) { return nil, err }
@@ -92,16 +118,16 @@ func (s step) tokens(n int64) step {
 	return func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
 		t, err := s(ctx, r)
 		if t != nil {
-			t.Tokens = llm.Tokens{Input: n}
+			t.Message.Usage = llm.Usage{Input: n}
 		}
 		return t, err
 	}
 }
 
 // tool is a tool that answers with its own name.
-func tool(name string, f func(ctx context.Context, c llm.Call) (Result, error)) Tool {
+func tool(name string, f func(ctx context.Context, c llm.ToolCall) (Result, error)) Tool {
 	if f == nil {
-		f = func(context.Context, llm.Call) (Result, error) { return Result{Text: "ok " + name}, nil }
+		f = func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: "ok " + name}, nil }
 	}
 	return Tool{Spec: llm.Tool{Name: name}, Run: f}
 }
@@ -109,7 +135,7 @@ func tool(name string, f func(ctx context.Context, c llm.Call) (Result, error)) 
 func (t Tool) sequential() Tool { t.Sequential = true; return t }
 func (t Tool) free() Tool       { t.Free = true; return t }
 
-func task(text string) Message { return Message{Kind: KindTask, Message: llm.Message{Text: text}} }
+func task(text string) Message { return Message{Kind: KindTask, Message: llm.UserText(text)} }
 
 // newAgent makes an agent over s.
 func newAgent(s *script, cfg Config) *Agent {
@@ -149,7 +175,7 @@ func (e *events) names() []string {
 		case MessageAdded:
 			n := "added:" + string(ev.Message.Kind)
 			if ev.Message.Kind == KindToolResult {
-				n += ":" + ev.Message.CallID
+				n += ":" + ev.Message.Message.(llm.ToolResultMessage).ToolCallID
 			}
 			out = append(out, n)
 		case TurnStart:
@@ -180,33 +206,39 @@ func (e *events) reset() {
 // render writes a wire as one short line per message.
 func render(msgs []llm.Message) []string {
 	var out []string
-	for _, m := range msgs {
-		var b strings.Builder
-		if len(m.Text) > 200 {
-			m.Text = m.Text[:40] + fmt.Sprintf("…(%d bytes)", len(m.Text))
+	short := func(text string) string {
+		if len(text) > 200 {
+			return text[:40] + fmt.Sprintf("…(%d bytes)", len(text))
 		}
-		b.WriteString(string(m.Role))
-		switch m.Role {
-		case llm.RoleAssistant:
-			b.WriteString(": " + m.Text)
-			for _, c := range m.Calls {
+		return text
+	}
+	for _, msg := range msgs {
+		var b strings.Builder
+		var images []llm.ImageContent
+		switch m := msg.(type) {
+		case llm.AssistantMessage:
+			b.WriteString("assistant: " + short(m.Text()))
+			for _, c := range m.ToolCalls() {
 				b.WriteString(" <" + c.ID + ">")
 			}
-		case llm.RoleTool:
-			b.WriteString(" " + m.CallID + ": " + m.Text)
+		case llm.ToolResultMessage:
+			b.WriteString("tool " + m.ToolCallID + ": " + short(m.Text()))
 			if m.IsError {
 				b.WriteString(" (error)")
 			}
-		default:
-			b.WriteString(": " + m.Text)
+			images = m.Images()
+		case llm.UserMessage:
+			b.WriteString("user: " + short(m.Text()))
+			images = m.Images()
 		}
-		if len(m.Images) > 0 {
-			fmt.Fprintf(&b, " [%d images]", len(m.Images))
+		if len(images) > 0 {
+			fmt.Fprintf(&b, " [%d images]", len(images))
 		}
-		if m.Cleared {
+		cleared, dropped := marks(msg)
+		if cleared {
 			b.WriteString(" (cleared)")
 		}
-		if m.Dropped {
+		if dropped {
 			b.WriteString(" (dropped)")
 		}
 		out = append(out, b.String())
@@ -224,7 +256,7 @@ func equal(t *testing.T, what string, got, want []string) {
 func texts(ms []Message) []string {
 	var out []string
 	for _, m := range ms {
-		out = append(out, m.Text)
+		out = append(out, m.Text())
 	}
 	return out
 }
@@ -247,3 +279,7 @@ func within(t *testing.T, what string, f func()) {
 		t.Fatalf("%s: timed out", what)
 	}
 }
+
+// wm is a message of the wire as a Message, for its Text, Images and
+// marks.
+func wm(m llm.Message) Message { return Message{Message: m} }

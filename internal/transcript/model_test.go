@@ -21,7 +21,7 @@ func TestModelEntries(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	tr, _ := create(t, h)
 	turn := func(id, text string, m Model) Entry {
-		e := MessageEntry(assistant(id, text, llm.Call{ID: "c" + id, Name: "phone_observe"}))
+		e := MessageEntry(assistant(id, text, llm.ToolCall{ID: "c" + id, Name: "phone_observe"}))
 		e.Model, e.Usage, e.At = &Model{Service: m.Service, Name: m.Name}, &Usage{Input: 1_000_000}, at
 		return e
 	}
@@ -52,8 +52,8 @@ func TestModelEntries(t *testing.T) {
 	}
 	var by []string
 	for _, m := range l.Snapshot.Wire {
-		if m.Role == llm.RoleAssistant {
-			by = append(by, m.Service+"/"+m.Model)
+		if m, ok := m.(llm.AssistantMessage); ok {
+			by = append(by, m.Provider+"/"+m.Model)
 		}
 	}
 	if len(by) != 2 || by[0] != "anthropic/claude-opus-5-5" || by[1] != "deepseek/deepseek-flash" {
@@ -66,7 +66,7 @@ func TestModelEntries(t *testing.T) {
 	if !o.Ended || o.Model != kimi || len(o.Switches) != 2 || o.Switches[0].Model != deepseek || !o.Switches[1].At.Equal(later.At) {
 		t.Errorf("outline: ended %v model %+v switches %+v", o.Ended, o.Model, o.Switches)
 	}
-	million := llm.Tokens{Input: 1_000_000}
+	million := llm.Usage{Input: 1_000_000}
 	a, _ := h.Model.LLM().Cost(at, million)
 	d, _ := deepseek.LLM().Cost(at, million)
 	if got := o.Stretches[0].Cost; a == d || math.Abs(got-(a+d)) > 1e-9 {

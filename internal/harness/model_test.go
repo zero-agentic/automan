@@ -26,7 +26,7 @@ func chatCall(id, name string, args string) any {
 // opusTurn is what a turn of message costs on Claude Opus 5.5.
 func opusTurn(t *testing.T) float64 {
 	t.Helper()
-	c, ok := llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}.Normalize().Cost(time.Now(), llm.Tokens{Input: 100, Output: 50, CacheRead: 2000})
+	c, ok := llm.Model{Service: llm.Anthropic, Name: "claude-opus-5-5"}.Normalize().Cost(time.Now(), llm.Usage{Input: 100, Output: 50, CacheRead: 2000})
 	if !ok {
 		t.Fatal("no price")
 	}
@@ -143,7 +143,7 @@ func TestCostAcrossSwitches(t *testing.T) {
 			break
 		}
 	}
-	ds, ok := llm.Model{Service: "deepseek", Name: "deepseek-flash"}.Normalize().Cost(at, llm.Tokens{Input: 200, Output: 20, CacheRead: 800})
+	ds, ok := llm.Model{Service: "deepseek", Name: "deepseek-flash"}.Normalize().Cost(at, llm.Usage{Input: 200, Output: 20, CacheRead: 800})
 	if !ok || at.IsZero() {
 		t.Fatalf("DeepSeek's price at %v: %v", at, ok)
 	}

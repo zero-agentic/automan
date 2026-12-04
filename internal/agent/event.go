@@ -22,7 +22,7 @@ type Event interface{ event() }
 // it, the model's turn when it comes (Kind KindAssistant, also when Send
 // returned an error with a turn), a tool's result when the call is
 // answered (KindToolResult, in the order of the calls, also for calls
-// with Bad arguments, for unknown tools and for NotRun answers). A message
+// with bad arguments, for unknown tools and for NotRun answers). A message
 // that was in the log before (a Snapshot's, the unsent tail of an earlier
 // Run) does not fire again.
 type MessageAdded struct{ Message Message }
@@ -39,20 +39,20 @@ type TurnStart struct {
 
 // ToolStart fires before a call to a tool that is not Free runs: the
 // step. It does not fire for a call a limit stopped.
-type ToolStart struct{ Call llm.Call }
+type ToolStart struct{ Call llm.ToolCall }
 
 // ToolEnd fires after such a call returned, also when the context is done
 // or the Result says Terminate (then the result added to the log is the
 // NotRun answer, not this Result). Result is final: AfterTool has run.
 // ToolEnd comes before the MessageAdded of the call's result.
 type ToolEnd struct {
-	Call   llm.Call
+	Call   llm.ToolCall
 	Result Result
 }
 
 // TurnEnd fires after a request that returned a Turn with a message or
 // tokens: Turn is never nil. Err is Send's error, nil when it worked; the
-// Turn's Message was added already (MessageAdded) and its Tokens count,
+// Turn's Message was added already (MessageAdded) and its Usage counts,
 // priced with Model, the model the request went to.
 type TurnEnd struct {
 	Turn  *llm.Turn

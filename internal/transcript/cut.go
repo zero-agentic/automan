@@ -1,6 +1,9 @@
 package transcript
 
-import "github.com/zero-agentic/automan/internal/agent"
+import (
+	"github.com/zero-agentic/automan/internal/agent"
+	"github.com/zero-agentic/automan/internal/llm"
+)
 
 // cutTurn finds the model's turn a crash cut in two: its last turn, when
 // calls of it have no result. Load and ReadOutline keep the conversation up
@@ -19,8 +22,10 @@ func (c *cutTurn) message(e Entry) {
 	switch e.Kind {
 	case agent.KindAssistant:
 		c.last, c.waiting = c.n, map[string]bool{}
-		for _, call := range e.Calls {
-			c.waiting[call.ID] = true
+		for _, b := range e.Content {
+			if call, ok := b.(llm.ToolCall); ok {
+				c.waiting[call.ID] = true
+			}
 		}
 	case agent.KindToolResult:
 		delete(c.waiting, e.CallID)

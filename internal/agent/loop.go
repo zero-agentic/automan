@@ -55,7 +55,7 @@ func (r *run) budget() (context.Context, context.CancelFunc) {
 }
 
 // count counts what a request to m used.
-func (r *run) count(m llm.Model, u llm.Tokens) {
+func (r *run) count(m llm.Model, u llm.Usage) {
 	r.tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
 	if cost, ok := m.Cost(time.Now(), u); ok {
 		r.dollars += cost
@@ -100,12 +100,12 @@ func (r *run) loop(first []Message) End {
 		if end := r.sendEnd(t, err); end != nil {
 			// The turn's calls, if it made any, still need an answer.
 			if t != nil {
-				r.answerRest(t.Message.Calls)
+				r.answerRest(t.Message.ToolCalls())
 			}
 			return *end
 		}
-		if len(t.Message.Calls) > 0 {
-			if end, stopped := r.answerCalls(t.Message.Calls); stopped {
+		if calls := t.Message.ToolCalls(); len(calls) > 0 {
+			if end, stopped := r.answerCalls(calls); stopped {
 				return end
 			}
 			continue
@@ -205,14 +205,11 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	if compose == nil {
 		compose = join
 	}
-	var user llm.Message
+	var user llm.UserMessage
 	if len(parts) == 0 {
 		user = compose(nil)
 	} else {
 		user = compose(slices.Clone(parts))
-	}
-	if user.Role == "" {
-		user.Role = llm.RoleUser
 	}
 	ids := make([]string, len(parts))
 	for i, p := range parts {
@@ -254,7 +251,7 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 		a.replace(t.Replace)
 	}
 	var turn Message
-	hasTurn := t.Message.Role != ""
+	hasTurn := t.Message.Raw != nil
 	if hasTurn {
 		turn = a.record(Message{Kind: KindAssistant, Message: t.Message})
 	}
@@ -264,8 +261,9 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 		_, dropped = a.marked(func() { llm.DropImages(a.wire) })
 	}
 	a.mu.Unlock()
-	if t.Tokens != (llm.Tokens{}) || err == nil {
-		r.count(model, t.Tokens)
+	used := t.Message.Usage != (llm.Usage{})
+	if used || err == nil {
+		r.count(model, t.Message.Usage)
 	}
 	if hasTurn {
 		a.emit(MessageAdded{Message: turn})
@@ -273,7 +271,7 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	if t.NoImages {
 		a.emit(State{NoImages: true, Dropped: dropped})
 	}
-	if err == nil || t.Tokens != (llm.Tokens{}) {
+	if err == nil || used {
 		a.emit(TurnEnd{Turn: t, Err: err, Model: model})
 	}
 	return t, err
@@ -305,7 +303,7 @@ func (r *run) sendEnd(t *llm.Turn, err error) *End {
 		return &End{Reason: Failed, Err: err}
 	case t == nil:
 		return &End{Reason: Failed, Err: errNoTurn}
-	case t.Refused:
+	case t.Message.StopReason == llm.StopReasonRefused:
 		return &End{Reason: Refused}
 	}
 	return nil
@@ -313,11 +311,11 @@ func (r *run) sendEnd(t *llm.Turn, err error) *End {
 
 // pend is one call of a turn, on its way to its answer.
 type pend struct {
-	call llm.Call
+	call llm.ToolCall
 	tool *Tool
 	// msg is the answer the loop gave by itself: bad arguments, an unknown
 	// tool.
-	msg *llm.Message
+	msg *llm.ToolResultMessage
 	// ran says the tool is to run (or has).
 	ran bool
 	res Result
@@ -329,7 +327,7 @@ type pend struct {
 // the conversation, in the model's order. It reports how the Run ends when
 // it does; the calls it did not answer then get their NotRun answer
 // (steps 9 to 11 of Run).
-func (r *run) answerCalls(calls []llm.Call) (End, bool) {
+func (r *run) answerCalls(calls []llm.ToolCall) (End, bool) {
 	ps := make([]pend, len(calls))
 	for i, c := range calls {
 		ps[i] = pend{call: c, tool: r.tool(c.Name)}
@@ -352,7 +350,7 @@ func (r *run) answerCalls(calls []llm.Call) (End, bool) {
 }
 
 // answerRest answers calls that no tool saw, after the Run ended.
-func (r *run) answerRest(calls []llm.Call) {
+func (r *run) answerRest(calls []llm.ToolCall) {
 	for _, c := range calls {
 		r.notRun(c, r.tool(c.Name))
 	}
@@ -422,10 +420,12 @@ func (r *run) together(ps []pend, guides *[]Message) (int, End, bool) {
 // limit stops the Run here.
 func (r *run) prepare(p *pend) Reason {
 	switch {
-	case p.call.Bad != "":
-		p.msg = &llm.Message{Role: llm.RoleTool, CallID: p.call.ID, Text: "error: invalid_argument\n" + p.call.Bad, IsError: true}
+	case p.call.ArgumentsError != "":
+		m := llm.ToolResult(p.call.ID, p.call.Name, "error: invalid_argument\n"+p.call.ArgumentsError, true)
+		p.msg = &m
 	case p.tool == nil:
-		p.msg = &llm.Message{Role: llm.RoleTool, CallID: p.call.ID, Text: "error: unknown_tool\nThere is no tool " + p.call.Name + ".", IsError: true}
+		m := llm.ToolResult(p.call.ID, p.call.Name, "error: unknown_tool\nThere is no tool "+p.call.Name+".", true)
+		p.msg = &m
 	case p.tool.Free:
 		p.ran = true
 	default:
@@ -474,21 +474,21 @@ func (r *run) settle(p *pend, guides *[]Message) (End, bool) {
 		*guides = append(*guides, r.a.cfg.AfterTool(r.ctx, p.call, &p.res)...)
 	}
 	r.toolEnd(p)
-	r.answer(llm.Message{Role: llm.RoleTool, CallID: p.call.ID, Text: p.res.Text, Images: p.res.Images, IsError: p.res.IsError})
+	r.answer(llm.ToolResult(p.call.ID, p.call.Name, p.res.Text, p.res.IsError, p.res.Images...))
 	return End{}, false
 }
 
 // notRun answers a call that never ran.
-func (r *run) notRun(c llm.Call, t *Tool) {
-	m := llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: notRunText, IsError: true}
+func (r *run) notRun(c llm.ToolCall, t *Tool) {
 	if t != nil && t.NotRun != "" {
-		m.Text, m.IsError = t.NotRun, false
+		r.answer(llm.ToolResult(c.ID, c.Name, t.NotRun, false))
+		return
 	}
-	r.answer(m)
+	r.answer(llm.ToolResult(c.ID, c.Name, notRunText, true))
 }
 
 // answer adds a tool's result to the conversation.
-func (r *run) answer(m llm.Message) {
+func (r *run) answer(m llm.ToolResultMessage) {
 	r.a.mu.Lock()
 	added := r.a.record(Message{Kind: KindToolResult, Message: m})
 	r.a.mu.Unlock()

@@ -1,3 +1,6 @@
+// Parts ported from pi's packages/ai/src/api/openai-responses-shared.ts (the
+// blocks of the output items, encodeTextSignatureV1). See LICENSE-pi.
+
 package llm
 
 import (
@@ -65,10 +68,15 @@ type rOutput struct {
 		Text    string `json:"text"`
 		Refusal string `json:"refusal"`
 	} `json:"content"`
+	ID               string `json:"id"`
+	Phase            string `json:"phase"`
 	CallID           string `json:"call_id"`
 	Name             string `json:"name"`
 	Arguments        string `json:"arguments"`
 	EncryptedContent string `json:"encrypted_content"`
+	Summary          []struct {
+		Text string `json:"text"`
+	} `json:"summary"`
 }
 
 type rResponse struct {
@@ -89,10 +97,10 @@ type rResponse struct {
 	} `json:"usage"`
 }
 
-func rImageParts(images []Image) []rPart {
+func rImageParts(images []ImageContent) []rPart {
 	var out []rPart
 	for _, im := range images {
-		mime := im.MIME
+		mime := im.MimeType
 		if mime == "" {
 			mime = "image/jpeg"
 		}
@@ -118,18 +126,14 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	t := &Turn{NoImages: noImages, Tokens: Tokens{
-		Input:     max(0, resp.Usage.InputTokens-cached),
-		Output:    resp.Usage.OutputTokens,
-		CacheRead: cached,
-	}}
+	out := AssistantMessage{API: APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
+		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
+	refused := &Turn{Message: out, NoImages: noImages}
+	refused.Message.StopReason = StopReasonRefused
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
-		t.Refused = true
-		return t, nil
+		return refused, nil
 	}
-	var texts []string
 	items := []json.RawMessage{}
-	msg := Message{Role: RoleAssistant, API: apiResponses, Service: r.Model.Service, Model: r.Model.Name}
 	for _, raw := range resp.Output {
 		var o rOutput
 		if json.Unmarshal(raw, &o) != nil {
@@ -137,25 +141,32 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 		}
 		switch o.Type {
 		case "message":
+			var text strings.Builder
 			for _, p := range o.Content {
 				switch p.Type {
 				case "refusal":
-					t.Refused = true
+					return refused, nil
 				case "output_text":
-					texts = append(texts, p.Text)
+					text.WriteString(p.Text)
 				}
 			}
+			out.Content = append(out.Content, TextContent{Text: text.String(), TextSignature: encodeTextSignatureV1(o.ID, o.Phase)})
 		case "function_call":
-			cl := Call{ID: o.CallID, Name: o.Name}
+			call := ToolCall{ID: o.CallID, Name: o.Name}
 			args := strings.TrimSpace(o.Arguments)
 			if args == "" {
 				args = "{}"
 			}
-			if err := json.Unmarshal([]byte(args), &cl.Args); err != nil {
-				cl.Bad = "The arguments are not a JSON object: " + err.Error()
+			if err := json.Unmarshal([]byte(args), &call.Arguments); err != nil {
+				call.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
 			}
-			msg.Calls = append(msg.Calls, cl)
+			out.Content = append(out.Content, call)
 		case "reasoning":
+			summary := make([]string, len(o.Summary))
+			for i, s := range o.Summary {
+				summary[i] = s.Text
+			}
+			out.Content = append(out.Content, ThinkingContent{Thinking: strings.Join(summary, "\n\n"), ThinkingSignature: string(raw)})
 			if o.EncryptedContent == "" {
 				continue // without it, the service could not find the item
 			}
@@ -164,12 +175,14 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 		}
 		items = append(items, withoutID(raw, o.Type))
 	}
-	if t.Refused {
-		return t, nil
-	}
-	msg.Text = strings.Join(texts, "")
 	if len(resp.Output) == 0 {
 		return failed(noImages, errors.New("the API answered with no message"))
+	}
+	out.StopReason = StopReasonStop
+	if len(out.ToolCalls()) > 0 {
+		out.StopReason = StopReasonToolUse
+	} else if resp.Status == "incomplete" {
+		out.StopReason = StopReasonLength
 	}
 	// A turn with no items is kept too, as an empty one: the conversation
 	// stays on this API.
@@ -177,9 +190,23 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 	if err != nil {
 		return failed(noImages, err)
 	}
-	msg.Raw = raw
-	t.Message = msg
-	return t, nil
+	out.Raw = raw
+	return &Turn{Message: out, NoImages: noImages}, nil
+}
+
+// encodeTextSignatureV1 is the TextSignature of the text of a message
+// item: its id and phase, after pi's encodeTextSignatureV1.
+func encodeTextSignatureV1(id, phase string) string {
+	if id == "" {
+		return ""
+	}
+	sig := struct {
+		V     int    `json:"v"`
+		ID    string `json:"id"`
+		Phase string `json:"phase,omitempty"`
+	}{1, id, phase}
+	b, _ := marshal(sig)
+	return string(b)
 }
 
 // withoutID is an output item as it came, without the id of a message or
@@ -207,7 +234,7 @@ func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResp
 	input, pictures := responsesInput(r)
 	var tools []rTool
 	for _, t := range r.Tools {
-		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Schema)})
+		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Parameters)})
 	}
 	body, err := marshal(map[string]any{
 		"model":        r.Model.Name,
@@ -237,11 +264,11 @@ func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResp
 
 // toolOutput is a tool message's output as Responses takes it: its text,
 // with the error's prefix, and "ok" for an empty one, which it needs.
-func toolOutput(m Message) string {
+func toolOutput(m ToolResultMessage) string {
 	if m.Cleared {
 		return cleared
 	}
-	content := m.Text
+	content := m.Text()
 	if m.IsError && !strings.HasPrefix(content, "error") {
 		content = "error: " + content
 	}
@@ -255,16 +282,16 @@ func toolOutput(m Message) string {
 // any of this send's.
 func responsesInput(r Request) (out []any, pictures bool) {
 	last := lastAssistant(r.Messages)
-	ids := callIDs(r, apiResponses)
+	ids := callIDs(r, APIOpenAIResponses)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
-		case RoleAssistant:
-			if m := r.Messages[u.i]; !skipped(m, r, apiResponses) {
-				out = append(out, responsesAssistant(m, replays(m, r, apiResponses), ids)...)
+		case roleAssistant:
+			if m := r.Messages[u.i].(AssistantMessage); !skipped(m, r, APIOpenAIResponses) {
+				out = append(out, responsesAssistant(m, replays(m, r, APIOpenAIResponses), ids)...)
 			}
-		case RoleTool:
-			m := r.Messages[u.i]
-			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.CallID), Output: toolOutput(m)})
+		case roleTool:
+			m := r.Messages[u.i].(ToolResultMessage)
+			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.ToolCallID), Output: toolOutput(m)})
 		default:
 			w, ok := wireUserOf(r.Messages, u, r.NoImages)
 			if !ok {
@@ -293,7 +320,7 @@ func responsesInput(r Request) (out []any, pictures bool) {
 // responsesAssistant are the items of the model's turn as the request
 // sends them back: as they came (raw), or built from its text and calls,
 // with the call ids of ids.
-func responsesAssistant(m Message, raw bool, ids map[string]string) []any {
+func responsesAssistant(m AssistantMessage, raw bool, ids map[string]string) []any {
 	var items []json.RawMessage
 	if raw && json.Unmarshal(m.Raw, &items) == nil {
 		out := make([]any, len(items))
@@ -303,13 +330,13 @@ func responsesAssistant(m Message, raw bool, ids map[string]string) []any {
 		return out
 	}
 	var out []any
-	if m.Text != "" {
+	if text := m.Text(); text != "" {
 		out = append(out, map[string]any{"type": "message", "role": "assistant",
-			"content": []any{map[string]any{"type": "output_text", "text": m.Text}}})
+			"content": []any{map[string]any{"type": "output_text", "text": text}}})
 	}
-	for _, c := range m.Calls {
-		args, _ := marshal(c.Args)
-		if c.Args == nil {
+	for _, c := range m.ToolCalls() {
+		args, _ := marshal(c.Arguments)
+		if c.Arguments == nil {
 			args = []byte("{}")
 		}
 		out = append(out, map[string]any{"type": "function_call", "call_id": renamed(ids, c.ID), "name": c.Name, "arguments": string(args)})

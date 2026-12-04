@@ -58,12 +58,12 @@ func TestProviderModel(t *testing.T) {
 		t.Fatalf("no API: %+v", a)
 	}
 	m.Price = &Price{Input: 2, Output: 8}
-	if c, ok := m.Cost(time.Now(), Tokens{Input: 1_000_000, Output: 500_000}); !ok || c != 6 {
+	if c, ok := m.Cost(time.Now(), Usage{Input: 1_000_000, Output: 500_000}); !ok || c != 6 {
 		t.Fatalf("cost %v %v", c, ok)
 	}
 	// The person's price comes before Automan's own.
 	o := Model{Service: OpenAI, Name: "gpt-6.1-sol", Price: &Price{Input: 1, Output: 1}}.Normalize()
-	if c, _ := o.Cost(time.Now(), Tokens{Input: 1_000_000}); c != 1 {
+	if c, _ := o.Cost(time.Now(), Usage{Input: 1_000_000}); c != 1 {
 		t.Fatalf("override: %v", c)
 	}
 	if (Model{Service: OpenAI}).KeyOptional() {

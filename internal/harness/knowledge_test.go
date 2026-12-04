@@ -760,7 +760,7 @@ func TestPromptCost(t *testing.T) {
 	cfg := Config{Service: llm.Anthropic}.Normalize()
 	base := utf8.RuneCountInString(systemPrompt(operator(t), cfg, false, "", nil))
 	withMemory := utf8.RuneCountInString(systemPrompt(operator(t), cfg, true, "", nil))
-	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Schema})
+	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Parameters})
 	m, _ := OpenMemories("")
 	for _, s := range []string{"Likes oat milk in coffee", "Orders lunch under ¥40", "Wakes up at 7:00 on weekdays", "Calls Mom on Sundays", "Prefers window seats"} {
 		m.Add(Said, s, "")

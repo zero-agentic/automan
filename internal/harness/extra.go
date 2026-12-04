@@ -94,10 +94,10 @@ func (x Extra) prompt() string {
 }
 
 // images are x's pictures as the models take them.
-func (x Extra) images() []llm.Image {
-	var out []llm.Image
+func (x Extra) images() []llm.ImageContent {
+	var out []llm.ImageContent
 	for _, im := range x.Images {
-		out = append(out, llm.Image{Data: im.Data, MIME: im.MIME})
+		out = append(out, llm.ImageContent{Data: im.Data, MimeType: im.MIME})
 	}
 	return out
 }

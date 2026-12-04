@@ -150,7 +150,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindTask, Message: llm.Message{Text: goalMessage(goal, job.Spec, now)}})
+	r.startOrch(jr, o, agent.Message{Kind: agent.KindTask, Message: llm.UserText(goalMessage(goal, job.Spec, now))})
 	r.notify()
 	return job.ID, nil
 }
@@ -235,11 +235,11 @@ func (r *Runner) startOrch(jr *jobRun, o *orchRun, first agent.Message) {
 // with its words.
 func (o *orchRun) finishTurn(_ context.Context, t *llm.Turn) agent.Decision {
 	if o.nudged {
-		o.idle = strings.TrimSpace(t.Message.Text)
+		o.idle = strings.TrimSpace(t.Message.Text())
 		return agent.Decision{Stop: true}
 	}
 	o.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.Message{Text: orchNudge}}}}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: agent.KindNudge, Message: llm.UserText(orchNudge)}}}
 }
 
 // on keeps the job in step with the orchestrator's agent: the person's words
@@ -249,7 +249,7 @@ func (o *orchRun) on(e agent.Event) {
 	case agent.MessageAdded:
 		if e.Message.Kind == agent.KindSaid {
 			o.nudged = false
-			o.note(OrchLine{Kind: OrchMessage, Text: e.Message.Text})
+			o.note(OrchLine{Kind: OrchMessage, Text: e.Message.Text()})
 		}
 	case agent.ToolStart:
 		jr := o.jr
@@ -258,13 +258,13 @@ func (o *orchRun) on(e agent.Event) {
 		jr.progress = true
 		jr.mu.Unlock()
 	case agent.TurnEnd:
-		o.count(e.Model, e.Turn.Tokens)
+		o.count(e.Model, e.Turn.Message.Usage)
 	}
 }
 
 // count adds a request's usage to the job, and ends the orchestrator when the
 // job reached its total.
-func (o *orchRun) count(m llm.Model, u llm.Tokens) {
+func (o *orchRun) count(m llm.Model, u llm.Usage) {
 	jr := o.jr
 	now := time.Now()
 	jr.r.opt.Usage.Add(now, m, u)
@@ -336,7 +336,7 @@ func (r *Runner) SteerJob(id, text string) (Message, error) {
 	}
 	a := o.agent
 	jr.mu.Unlock()
-	m := a.Steer(agent.Message{Message: llm.Message{Text: text}})
+	m := a.Steer(agent.Message{Message: llm.UserText(text)})
 	r.notify()
 	return messageOf(m), nil
 }
@@ -525,7 +525,7 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.mu.Unlock()
 	r.jmu.Unlock()
 	jr.save()
-	r.startOrch(jr, o, agent.Message{Kind: agent.KindResume, Message: llm.Message{Text: text}})
+	r.startOrch(jr, o, agent.Message{Kind: agent.KindResume, Message: llm.UserText(text)})
 	r.notify()
 	return nil
 }

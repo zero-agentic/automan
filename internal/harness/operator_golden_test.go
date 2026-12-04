@@ -59,7 +59,7 @@ func TestRecordedOrchestrator(t *testing.T) {
 	system := systemPrompt(def, cfg, false, skillsSection(SkillSet{}), nil)
 	var tools []map[string]json.RawMessage
 	for _, spec := range def.orchestratorTools() {
-		schema, err := json.Marshal(spec.Schema)
+		schema, err := json.Marshal(spec.Parameters)
 		if err != nil {
 			t.Fatal(err)
 		}

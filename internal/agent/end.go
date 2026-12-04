@@ -16,7 +16,7 @@ const (
 	Steps Reason = "steps"
 	Time  Reason = "time"
 	Cost  Reason = "cost"
-	// Refused: the model declined (llm.Turn.Refused).
+	// Refused: the model declined (llm.StopReasonRefused).
 	Refused Reason = "refused"
 	// Failed: Key or Send returned an error (End.Err), or another Run was
 	// going.

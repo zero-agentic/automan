@@ -54,8 +54,8 @@ func (a *Agent) pending(id string) (int, error) {
 func (a *Agent) record(m Message) Message {
 	m = a.given(m)
 	model := m.Kind == KindAssistant || m.Kind == KindToolResult
-	if !model {
-		m.Role = llm.RoleUser
+	if !model && m.Message == nil {
+		m.Message = llm.UserMessage{}
 	}
 	a.byID[m.ID] = len(a.log)
 	a.log = append(a.log, m)
@@ -71,7 +71,10 @@ func (a *Agent) record(m Message) Message {
 // When the wire ends at a user message those were sent with it.
 func (a *Agent) unsent() []Message {
 	last := len(a.wire) - 1
-	if last < 0 || a.wire[last].Role == llm.RoleUser {
+	if last < 0 {
+		return nil
+	}
+	if _, user := a.wire[last].(llm.UserMessage); user {
 		return nil
 	}
 	i, ok := a.byID[a.ids[last]]
@@ -97,10 +100,12 @@ func (a *Agent) marked(f func()) (cleared, dropped []string) {
 		if i >= len(before) {
 			break
 		}
-		if w.Cleared && !before[i].Cleared {
+		c, d := marks(w)
+		bc, bd := marks(before[i])
+		if c && !bc {
 			cleared = append(cleared, a.ids[i])
 		}
-		if w.Dropped && !before[i].Dropped {
+		if d && !bd {
 			dropped = append(dropped, a.ids[i])
 		}
 	}
@@ -117,33 +122,41 @@ func (a *Agent) writeBack() {
 			continue
 		}
 		m := &a.log[li]
-		m.Cleared, m.Dropped = w.Cleared, w.Dropped
-		if w.Role != llm.RoleUser {
-			m.Images = w.Images
+		w, user := w.(llm.UserMessage)
+		if !user {
+			m.Message = a.wire[i]
 			continue
+		}
+		if u, ok := m.Message.(llm.UserMessage); ok {
+			u.Cleared, u.Dropped = w.Cleared, w.Dropped
+			m.Message = u
 		}
 		if !w.Cleared {
 			continue
 		}
 		for _, id := range a.sends[a.ids[i]] {
 			if pi, ok := a.byID[id]; ok {
-				a.log[pi].Images = withoutBytes(a.log[pi].Images)
+				a.log[pi].Message = withoutBytes(a.log[pi].Message)
 			}
 		}
 	}
 }
 
-// withoutBytes is images without their bytes, as llm leaves the pictures
-// of what it cleared: their number stays.
-func withoutBytes(images []llm.Image) []llm.Image {
-	if !slices.ContainsFunc(images, func(im llm.Image) bool { return im.Data != nil }) {
-		return images
+// withoutBytes is a message of the person's without the bytes of its
+// pictures, as llm leaves the pictures of what it cleared: their number
+// stays.
+func withoutBytes(m llm.Message) llm.Message {
+	u, ok := m.(llm.UserMessage)
+	if !ok || !slices.ContainsFunc(u.Content, func(c llm.Content) bool { im, ok := c.(llm.ImageContent); return ok && im.Data != nil }) {
+		return m
 	}
-	out := make([]llm.Image, len(images))
-	for i, im := range images {
-		out[i].MIME = im.MIME
+	u.Content = slices.Clone(u.Content)
+	for i, c := range u.Content {
+		if im, ok := c.(llm.ImageContent); ok {
+			u.Content[i] = llm.ImageContent{MimeType: im.MimeType}
+		}
 	}
-	return out
+	return u
 }
 
 // emit delivers e to the subscribers, one at a time, without the lock.
@@ -159,15 +172,14 @@ func (a *Agent) emit(e Event) {
 }
 
 // join is Config.Compose's default.
-func join(parts []Message) llm.Message {
-	u := llm.Message{Role: llm.RoleUser}
+func join(parts []Message) llm.UserMessage {
 	var texts []string
+	var images []llm.ImageContent
 	for _, p := range parts {
-		if p.Text != "" {
-			texts = append(texts, p.Text)
+		if text := p.Text(); text != "" {
+			texts = append(texts, text)
 		}
-		u.Images = append(u.Images, p.Images...)
+		images = append(images, p.Images()...)
 	}
-	u.Text = strings.Join(texts, "\n\n")
-	return u
+	return llm.UserText(strings.Join(texts, "\n\n"), images...)
 }

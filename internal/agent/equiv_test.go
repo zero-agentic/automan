@@ -23,17 +23,17 @@ type refConv struct {
 	msgs     []llm.Message
 	noImages bool
 	session  string
-	pending  []llm.Image
+	pending  []llm.ImageContent
 	sendFn   func(llm.Request) (*llm.Turn, error)
 }
 
 func (c *refConv) send(key string, results []llm.Message, text string) (*llm.Turn, error) {
 	c.msgs = append(c.msgs, results...)
-	u := llm.Message{Role: llm.RoleUser, Text: text}
+	var images []llm.ImageContent
 	if text != "" {
-		u.Images, c.pending = c.pending, nil
+		images, c.pending = c.pending, nil
 	}
-	c.msgs = append(c.msgs, u)
+	c.msgs = append(c.msgs, llm.UserText(text, images...))
 	llm.ClearOld(c.model, c.msgs, c.noImages)
 	t, err := c.sendFn(llm.Request{Model: c.model, Key: key, System: c.system, Tools: c.tools,
 		Messages: c.msgs, Session: c.session, NoImages: c.noImages})
@@ -43,7 +43,7 @@ func (c *refConv) send(key string, results []llm.Message, text string) (*llm.Tur
 	if t.Replace != nil {
 		c.msgs, c.noImages = t.Replace, false
 	}
-	if t.Message.Role != "" {
+	if t.Message.Raw != nil {
 		c.msgs = append(c.msgs, t.Message)
 	}
 	if t.NoImages {
@@ -56,14 +56,14 @@ func (c *refConv) send(key string, results []llm.Message, text string) (*llm.Tur
 // round is one turn of a scripted conversation: the calls the model makes
 // and what comes of them.
 type round struct {
-	calls   []llm.Call
+	calls   []llm.ToolCall
 	results []Result
 	// guides, per call, as Automan's own text after a result.
 	guides []string
 	// said is what the person writes while the turn is answered, with
 	// pictures.
 	said     string
-	saidImgs []llm.Image
+	saidImgs []llm.ImageContent
 	noImages bool
 	// failNext makes the request after this turn's results fail once.
 	failNext bool
@@ -90,7 +90,7 @@ func scenario(n int) *scen {
 				r.Text += strings.Repeat(".", 45_000)
 			}
 			if (i+j)%2 == 1 {
-				r.Images = []llm.Image{png("shot " + id)}
+				r.Images = []llm.ImageContent{png("shot " + id)}
 			}
 			if i == 4 && j == 0 {
 				r.IsError = true
@@ -105,7 +105,7 @@ func scenario(n int) *scen {
 		if i%4 == 1 {
 			rd.said = fmt.Sprintf("said %d", i)
 			if i%8 == 1 {
-				rd.saidImgs = []llm.Image{png("said picture")}
+				rd.saidImgs = []llm.ImageContent{png("said picture")}
 			}
 		}
 		sc.rounds = append(sc.rounds, rd)
@@ -125,15 +125,15 @@ func (sc *scen) lookup(id string) (Result, string) {
 }
 
 func (sc *scen) tool() Tool {
-	return Tool{Spec: llm.Tool{Name: "t"}, Run: func(_ context.Context, c llm.Call) (Result, error) {
+	return Tool{Spec: llm.Tool{Name: "t"}, Run: func(_ context.Context, c llm.ToolCall) (Result, error) {
 		r, _ := sc.lookup(c.ID)
 		return r, nil
 	}}
 }
 
-func (sc *scen) afterTool(_ context.Context, c llm.Call, _ *Result) []Message {
+func (sc *scen) afterTool(_ context.Context, c llm.ToolCall, _ *Result) []Message {
 	if _, g := sc.lookup(c.ID); g != "" {
-		return []Message{{Kind: KindGuide, Message: llm.Message{Text: g}}}
+		return []Message{{Kind: KindGuide, Message: llm.UserText(g)}}
 	}
 	return nil
 }
@@ -145,9 +145,9 @@ func (sc *scen) steps() []step {
 	for _, rd := range sc.rounds {
 		out = append(out, func(context.Context, llm.Request) (*llm.Turn, error) {
 			if rd.said != "" && sc.ag != nil {
-				sc.ag.Steer(Message{From: "me", Message: llm.Message{Text: rd.said, Images: rd.saidImgs}})
+				sc.ag.Steer(Message{From: "me", Message: llm.UserText(rd.said, rd.saidImgs...)})
 			}
-			return &llm.Turn{Message: llm.Message{Role: llm.RoleAssistant, Text: "turn", Calls: rd.calls}, NoImages: rd.noImages}, nil
+			return &llm.Turn{Message: reply("turn", rd.calls...), NoImages: rd.noImages}, nil
 		})
 		if rd.failNext {
 			out = append(out, fail(errBoom))
@@ -186,21 +186,21 @@ func (sc *scen) playReference(model llm.Model) []llm.Request {
 			results, text = nil, ""
 			continue
 		}
-		if len(t.Message.Calls) == 0 {
+		if len(t.Message.ToolCalls()) == 0 {
 			break
 		}
 		results, text = nil, ""
 		var guides []string
-		for _, c := range t.Message.Calls {
+		for _, c := range t.Message.ToolCalls() {
 			r, g := sc.lookup(c.ID)
-			results = append(results, llm.Message{Role: llm.RoleTool, CallID: c.ID, Text: r.Text, Images: r.Images, IsError: r.IsError})
+			results = append(results, llm.ToolResult(c.ID, c.Name, r.Text, r.IsError, r.Images...))
 			if g != "" {
 				guides = append(guides, g)
 			}
 		}
 		text = strings.Join(guides, "\n\n")
 		for _, rd := range sc.rounds {
-			if rd.calls[0].ID == t.Message.Calls[0].ID && rd.said != "" {
+			if rd.calls[0].ID == t.Message.ToolCalls()[0].ID && rd.said != "" {
 				if text != "" {
 					text += "\n\n"
 				}
@@ -243,7 +243,8 @@ func TestRequestsEqualThoseOfTheHarnessConversation(t *testing.T) {
 				}
 				cleared := false
 				for _, m := range got[len(got)-1].Messages {
-					cleared = cleared || m.Cleared
+					c, _ := marks(m)
+					cleared = cleared || c
 				}
 				if name != "anthropic" && !cleared {
 					t.Error("the scenario never cleared anything")
@@ -260,16 +261,16 @@ func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
 		return []step{
 			fail(errBoom),
 			func(context.Context, llm.Request) (*llm.Turn, error) {
-				return &llm.Turn{Replace: []llm.Message{{Role: llm.RoleUser, Text: "merged"}}, Message: llm.Message{Role: llm.RoleAssistant, Text: "hi"}}, nil
+				return &llm.Turn{Replace: []llm.Message{llm.UserText("merged")}, Message: reply("hi")}, nil
 			},
 			say("end"),
 		}
 	}
 	s := newScript(answers()...)
 	a := newAgent(s, Config{Model: openAI, System: "sys", Session: "sess", Tools: []Tool{tool("t", nil)}})
-	a.Run(context.Background(), Message{Kind: KindTask, Message: llm.Message{Text: "task"}})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.Message{Text: "again"}})
-	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.Message{Text: "more"}})
+	a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("task")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("again")})
+	a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("more")})
 
 	r := newScript(answers()...)
 	conv := &refConv{model: openAI, system: "sys", tools: []llm.Tool{{Name: "t"}}, session: "sess",

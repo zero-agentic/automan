@@ -158,7 +158,7 @@ func (ru *run) stop() {
 // addLocked adds a message from the person to those the model has not
 // read, in the transcript first. The caller holds ru.mu.
 func (ru *run) addLocked(text, from string, quotes []string) Message {
-	m := agent.Message{From: from, Quotes: quotes, Message: llm.Message{Text: text}}
+	m := agent.Message{From: from, Quotes: quotes, Message: llm.UserText(text)}
 	if ru.agent != nil {
 		m = ru.agent.Steer(m)
 	} else {
@@ -224,7 +224,7 @@ func (ru *run) changePendingLocked(id, text string) error {
 	case i >= 0 && text == "":
 		ru.early = slices.Delete(ru.early, i, i+1)
 	case i >= 0:
-		ru.early[i].Text = text
+		ru.early[i].Message = llm.UserText(text)
 	case ru.agent == nil:
 		return ErrNoMessage
 	default:
@@ -246,7 +246,7 @@ func (ru *run) changePendingLocked(id, text string) error {
 	if text == "" {
 		ru.writeLocked(transcript.UnqueuedEntry(id))
 	} else {
-		m.Text = text
+		m.Message = llm.UserText(text)
 		ru.writeLocked(transcript.QueuedEntry(m))
 	}
 	return nil
@@ -254,7 +254,7 @@ func (ru *run) changePendingLocked(id, text string) error {
 
 // messageOf is a message of the agent as the person's window shows it.
 func messageOf(m agent.Message) Message {
-	return Message{ID: m.ID, Text: m.Text, At: m.At, From: m.From, Quotes: m.Quotes}
+	return Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes}
 }
 
 func (ru *run) update(f func(s *Status)) {

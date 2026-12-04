@@ -79,21 +79,21 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model llm.Model, 
 	unit := "The shop opens at nine and closes at six; the price is 4.99. "
 	report := strings.Repeat(unit, reportBytes/len(unit)+1)[:reportBytes]
 	started := "Started: t0000000000a1 on p1, t0000000000a2 on p2, t0000000000a3 on p3. Follow them with wait."
-	text := func(s string) func(context.Context, llm.Call) (Result, error) {
-		return func(context.Context, llm.Call) (Result, error) { return Result{Text: s}, nil }
+	text := func(s string) func(context.Context, llm.ToolCall) (Result, error) {
+		return func(context.Context, llm.ToolCall) (Result, error) { return Result{Text: s}, nil }
 	}
 	a := New(Config{Model: model, System: strings.Repeat("You split a goal over phones. ", 100),
 		Tools: []Tool{
-			{Spec: llm.Tool{Name: "subagent", Schema: map[string]any{"type": "object"}}, Sequential: true, Run: text(started)},
-			{Spec: llm.Tool{Name: "wait", Schema: map[string]any{"type": "object"}}, Sequential: true, Run: text(report)},
-			{Spec: llm.Tool{Name: "finish", Schema: map[string]any{"type": "object"}}, Sequential: true, Free: true,
-				Run: func(context.Context, llm.Call) (Result, error) { return Result{Terminate: true}, nil }},
+			{Spec: llm.Tool{Name: "subagent", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(started)},
+			{Spec: llm.Tool{Name: "wait", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(report)},
+			{Spec: llm.Tool{Name: "finish", Parameters: map[string]any{"type": "object"}}, Sequential: true, Free: true,
+				Run: func(context.Context, llm.ToolCall) (Result, error) { return Result{Terminate: true}, nil }},
 		},
 		Key: func(context.Context) (string, error) { return "key", nil },
 		Send: func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
 			return llm.Send(ctx, srv.Client(), llm.OpenAPIs(""), r)
 		}})
-	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: llm.Message{Text: "Look into the three shops."}}); end.Reason != Terminated {
+	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("Look into the three shops.")}); end.Reason != Terminated {
 		t.Fatalf("the run ended %v: %v", end.Reason, end.Err)
 	}
 	run.mu.Lock()

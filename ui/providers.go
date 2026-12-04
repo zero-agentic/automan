@@ -298,8 +298,8 @@ func (a *app) pickable() []providers.Provider {
 func defaultPrice(m llm.Model) (in, out float64, ok bool) {
 	m.Price = nil
 	at := time.Now()
-	in, ok = m.Cost(at, llm.Tokens{Input: 1_000_000})
-	out, _ = m.Cost(at, llm.Tokens{Output: 1_000_000})
+	in, ok = m.Cost(at, llm.Usage{Input: 1_000_000})
+	out, _ = m.Cost(at, llm.Usage{Output: 1_000_000})
 	return in, out, ok
 }
 

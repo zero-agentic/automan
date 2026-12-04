@@ -146,7 +146,7 @@ func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
 	def, err := r.opt.Definitions.load(h.Agent)
 	st.Continuable = st.TaskID != "" && st.Device != "" && st.Job == "" && err == nil && def.Kind == KindOperator
 	for _, m := range o.Said {
-		st.Log = append(st.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From, Quoted: len(m.Quotes)})
+		st.Log = append(st.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text()), From: m.From, Quoted: len(m.Quotes)})
 	}
 	trimLog(&st)
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},

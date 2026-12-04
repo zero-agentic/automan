@@ -39,7 +39,7 @@ type Info struct {
 	// Turns and Results count the model's turns and the tool results, and
 	// Tokens sums their usage.
 	Turns, Results int
-	Tokens         llm.Tokens
+	Tokens         llm.Usage
 }
 
 // Stat reads the header and the entries of the transcript at path, and
@@ -159,7 +159,7 @@ func (s *infoScan) line(b []byte) error {
 				return fmt.Errorf("line %d: %w", s.n, err)
 			}
 			s.info.Turns++
-			s.info.Tokens = addTokens(s.info.Tokens, e.Usage.Tokens())
+			s.info.Tokens = addTokens(s.info.Tokens, e.Usage.LLM())
 		case bytes.HasPrefix(b, []byte(`{"type":"message","kind":"tool_result"`)):
 			s.info.Results++
 		}

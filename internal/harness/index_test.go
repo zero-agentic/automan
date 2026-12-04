@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/agent"
+	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -27,7 +28,7 @@ func BenchmarkIndex(b *testing.B) {
 			if j%2 == 0 {
 				kind = agent.KindAssistant
 			}
-			m := agent.Message{Kind: kind, ID: fmt.Sprintf("m%d", j), At: at.Add(time.Duration(j) * time.Second), Text: text}
+			m := agent.Message{Kind: kind, ID: fmt.Sprintf("m%d", j), At: at.Add(time.Duration(j) * time.Second), Message: llm.UserText(text)}
 			if err := tr.Append(transcript.MessageEntry(m)); err != nil {
 				b.Fatal(err)
 			}

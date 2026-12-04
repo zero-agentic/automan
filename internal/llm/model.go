@@ -96,20 +96,12 @@ func (m Model) Priced() bool {
 	return ok
 }
 
-// Cost is what a request that used t cost at time at, in US dollars; false
+// Cost is what a request that used u cost at time at, in US dollars; false
 // when Automan does not know the model's prices.
-func (m Model) Cost(at time.Time, t Tokens) (float64, bool) {
+func (m Model) Cost(at time.Time, u Usage) (float64, bool) {
 	p, ok := priceOf(m)
 	if !ok {
 		return 0, false
 	}
-	return p.at(at).cost(t), true
-}
-
-// Tokens is what a request used, in tokens.
-type Tokens struct {
-	Input      int64 // input not read from or written to the cache
-	Output     int64
-	CacheRead  int64
-	CacheWrite int64
+	return p.at(at).cost(u), true
 }

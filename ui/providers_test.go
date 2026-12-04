@@ -150,7 +150,7 @@ func TestModelPrice(t *testing.T) {
 	ta.prov.priceIn = "3"
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	cfg := ta.pilotConfig()
-	if c, ok := cfg.LLM().Cost(timeNow(), llm.Tokens{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
+	if c, ok := cfg.LLM().Cost(timeNow(), llm.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
 		t.Fatalf("cost %v %v", c, ok)
 	}
 	frameUntil(t, ta, tt, locales.ProvidersPriceLine("US$3", "US$15"))

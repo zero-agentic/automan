@@ -129,7 +129,7 @@ func TestServicePrices(t *testing.T) {
 		if !ok {
 			t.Fatalf("%+v not priced", m)
 		}
-		return p.at(at).cost(Tokens{Input: 1_000_000})
+		return p.at(at).cost(Usage{Input: 1_000_000})
 	}
 	ds := Model{Service: "deepseek", Provider: OpenAI, Name: "deepseek-flash"}
 	wed := time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC)
@@ -169,14 +169,14 @@ func TestServicePrices(t *testing.T) {
 
 func TestUsage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "usage.json")
-	u := OpenUsage(path)
+	u := OpenUsageLog(path)
 	day := time.Date(2026, 11, 13, 12, 0, 0, 0, time.Local)
 	opus := Model{Service: Anthropic, Name: "claude-opus-5-5"}
-	u.Add(day, opus, Tokens{Input: 1_000_000, Output: 100_000})
-	u.Add(day, opus, Tokens{Input: 1_000_000})
-	u.Add(day, Model{Service: "kimi-cn", Name: "kimi-k3"}, Tokens{Input: 5_000_000})
-	u.Add(day.AddDate(0, 0, -1), opus, Tokens{Input: 10})
-	u.Add(day, opus, Tokens{}) // nothing used: no request counted
+	u.Add(day, opus, Usage{Input: 1_000_000, Output: 100_000})
+	u.Add(day, opus, Usage{Input: 1_000_000})
+	u.Add(day, Model{Service: "kimi-cn", Name: "kimi-k3"}, Usage{Input: 5_000_000})
+	u.Add(day.AddDate(0, 0, -1), opus, Usage{Input: 10})
+	u.Add(day, opus, Usage{}) // nothing used: no request counted
 	rows := u.Rows("")
 	if len(rows) != 3 {
 		t.Fatalf("%+v", rows)
@@ -208,12 +208,12 @@ func TestUsage(t *testing.T) {
 	if err := json.Unmarshal(data, &f); err != nil || f.Version != 1 || len(f.Rows) != 3 {
 		t.Fatalf("file %s: %v", data, err)
 	}
-	if got := OpenUsage(path).Rows(""); len(got) != 3 {
+	if got := OpenUsageLog(path).Rows(""); len(got) != 3 {
 		t.Fatalf("read back: %+v", got)
 	}
 
 	// Old days go.
-	u.Add(day.AddDate(0, 0, UsageKeepDays), opus, Tokens{Input: 1})
+	u.Add(day.AddDate(0, 0, UsageKeepDays), opus, Usage{Input: 1})
 	if got := u.Rows(""); len(got) != 1 {
 		t.Errorf("after %d days: %+v", UsageKeepDays, got)
 	}
@@ -223,9 +223,9 @@ func TestUsage(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("file after Clear: %v", err)
 	}
-	var none *Usage
-	none.Add(day, opus, Tokens{Input: 1})
+	var none *UsageLog
+	none.Add(day, opus, Usage{Input: 1})
 	if none.Rows("") != nil {
-		t.Error("a nil Usage counted")
+		t.Error("a nil UsageLog counted")
 	}
 }

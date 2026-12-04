@@ -22,7 +22,7 @@ func TestTableRuleReadsTheToolCall(t *testing.T) {
 		w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
-	r := New(Options{HTTPClient: srv.Client(), Usage: llm.OpenUsage(""),
+	r := New(Options{HTTPClient: srv.Client(), Usage: llm.OpenUsageLog(""),
 		Key: func(context.Context, string) (string, error) { return "k", nil }})
 	defer r.Close()
 	rule, res := r.TableRule(context.Background(), Config{Service: llm.CustomOpenAI, Model: "m", BaseURL: srv.URL}, "标题\n账号：a@x.test----密码：pw123456")

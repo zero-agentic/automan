@@ -1,3 +1,6 @@
+// Parts ported from pi's packages/ai/src/api/openai-completions.ts (the
+// reasoning fields, mapStopReason). See LICENSE-pi.
+
 package llm
 
 import (
@@ -71,6 +74,8 @@ type oaResponse struct {
 			Content          json.RawMessage `json:"content"`
 			Refusal          string          `json:"refusal"`
 			ReasoningContent string          `json:"reasoning_content"`
+			Reasoning        string          `json:"reasoning"`
+			ReasoningText    string          `json:"reasoning_text"`
 			ToolCalls        []oaToolCall    `json:"tool_calls"`
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
@@ -122,10 +127,10 @@ func parameters(s map[string]any) map[string]any {
 	return p
 }
 
-func imageParts(images []Image) []oaPart {
+func imageParts(images []ImageContent) []oaPart {
 	var out []oaPart
 	for _, im := range images {
-		mime := im.MIME
+		mime := im.MimeType
 		if mime == "" {
 			mime = "image/jpeg"
 		}
@@ -148,15 +153,13 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 	}
 	ch := resp.Choices[0]
 	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	t := &Turn{NoImages: noImages, Tokens: Tokens{
-		Input:     max(0, resp.Usage.PromptTokens-cached),
-		Output:    resp.Usage.CompletionTokens,
-		CacheRead: cached,
-	}}
+	out := AssistantMessage{API: APIOpenAICompletions, Provider: r.Model.Service, Model: r.Model.Name,
+		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
-		t.Refused = true
-		return t, nil
+		out.StopReason = StopReasonRefused
+		return &Turn{Message: out, NoImages: noImages}, nil
 	}
+	out.StopReason = mapFinishReason(ch.FinishReason)
 	var content string
 	if len(ch.Message.Content) > 0 {
 		json.Unmarshal(ch.Message.Content, &content) // a string; anything else is left out
@@ -165,29 +168,54 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 	if content != "" {
 		m.Content = content
 	}
-	msg := Message{Role: RoleAssistant, Text: content, API: apiChat, Service: r.Model.Service, Model: r.Model.Name}
+	// The reasoning, with the name of the field it came in, after pi's
+	// OPENAI_COMPLETIONS_REASONING_FIELDS.
+	for _, f := range []struct{ name, text string }{
+		{"reasoning_content", ch.Message.ReasoningContent},
+		{"reasoning", ch.Message.Reasoning},
+		{"reasoning_text", ch.Message.ReasoningText},
+	} {
+		if f.text != "" {
+			out.Content = append(out.Content, ThinkingContent{Thinking: f.text, ThinkingSignature: f.name})
+			break
+		}
+	}
+	if content != "" {
+		out.Content = append(out.Content, TextContent{Text: content})
+	}
 	for i := range m.ToolCalls {
 		if m.ToolCalls[i].Type == "" {
 			m.ToolCalls[i].Type = "function"
 		}
 		tc := m.ToolCalls[i]
-		cl := Call{ID: tc.ID, Name: tc.Function.Name}
+		call := ToolCall{ID: tc.ID, Name: tc.Function.Name, ThoughtSignature: string(tc.ExtraContent)}
 		args := strings.TrimSpace(tc.Function.Arguments)
 		if args == "" {
 			args = "{}"
 		}
-		if err := json.Unmarshal([]byte(args), &cl.Args); err != nil {
-			cl.Bad = "The arguments are not a JSON object: " + err.Error()
+		if err := json.Unmarshal([]byte(args), &call.Arguments); err != nil {
+			call.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
 		}
-		msg.Calls = append(msg.Calls, cl)
+		out.Content = append(out.Content, call)
 	}
 	raw, err := marshal(m)
 	if err != nil {
 		return failed(noImages, err)
 	}
-	msg.Raw = raw
-	t.Message = msg
-	return t, nil
+	out.Raw = raw
+	return &Turn{Message: out, NoImages: noImages}, nil
+}
+
+// mapFinishReason is the StopReason of Chat Completions' finish_reason,
+// after pi's mapStopReason.
+func mapFinishReason(reason string) StopReason {
+	switch reason {
+	case "length":
+		return StopReasonLength
+	case "function_call", "tool_calls":
+		return StopReasonToolUse
+	}
+	return StopReasonStop
 }
 
 // postChat sends the conversation of r; pictures says it carried some.
@@ -197,7 +225,7 @@ func postChat(ctx context.Context, hc *http.Client, r Request) (resp *oaResponse
 	for _, t := range r.Tools {
 		var ot oaTool
 		ot.Type = "function"
-		ot.Function.Name, ot.Function.Description, ot.Function.Parameters = t.Name, t.Description, parameters(t.Schema)
+		ot.Function.Name, ot.Function.Description, ot.Function.Parameters = t.Name, t.Description, parameters(t.Parameters)
 		tools = append(tools, ot)
 	}
 	body, err := marshal(map[string]any{
@@ -243,22 +271,22 @@ func openAIHeader(key, session, base string) http.Header {
 func chatMessages(r Request) (out []any, pictures bool) {
 	out = []any{oaMessage{Role: "system", Content: r.System}}
 	last := lastAssistant(r.Messages)
-	ids := callIDs(r, apiChat)
+	ids := callIDs(r, APIOpenAICompletions)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
-		case RoleAssistant:
-			if m := r.Messages[u.i]; !skipped(m, r, apiChat) {
-				out = append(out, chatAssistant(m, replays(m, r, apiChat), ids))
+		case roleAssistant:
+			if m := r.Messages[u.i].(AssistantMessage); !skipped(m, r, APIOpenAICompletions) {
+				out = append(out, chatAssistant(m, replays(m, r, APIOpenAICompletions), ids))
 			}
-		case RoleTool:
-			m := r.Messages[u.i]
-			content := m.Text
+		case roleTool:
+			m := r.Messages[u.i].(ToolResultMessage)
+			content := m.Text()
 			if m.Cleared {
 				content = cleared
 			} else if m.IsError && !strings.HasPrefix(content, "error") {
 				content = "error: " + content
 			}
-			out = append(out, oaMessage{Role: "tool", ToolCallID: renamed(ids, m.CallID), Content: content})
+			out = append(out, oaMessage{Role: "tool", ToolCallID: renamed(ids, m.ToolCallID), Content: content})
 		default:
 			w, ok := wireUserOf(r.Messages, u, r.NoImages)
 			if !ok {
@@ -287,17 +315,17 @@ func chatMessages(r Request) (out []any, pictures bool) {
 // chatAssistant is the model's turn as the request sends it back: its
 // message as it came (raw), or built from its text and calls, with the call
 // ids of ids.
-func chatAssistant(m Message, raw bool, ids map[string]string) any {
+func chatAssistant(m AssistantMessage, raw bool, ids map[string]string) any {
 	if raw {
 		return m.Raw
 	}
 	am := oaMessage{Role: "assistant"}
-	if m.Text != "" {
-		am.Content = m.Text
+	if text := m.Text(); text != "" {
+		am.Content = text
 	}
-	for _, c := range m.Calls {
-		args, _ := marshal(c.Args)
-		if c.Args == nil {
+	for _, c := range m.ToolCalls() {
+		args, _ := marshal(c.Arguments)
+		if c.Arguments == nil {
 			args = []byte("{}")
 		}
 		tc := oaToolCall{ID: renamed(ids, c.ID), Type: "function"}

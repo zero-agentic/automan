@@ -59,7 +59,7 @@ type Options struct {
 	HTTPClient *http.Client
 	// Usage counts the tokens each request used (and checks, Check), by
 	// day, service and model; nil counts nothing.
-	Usage *llm.Usage
+	Usage *llm.UsageLog
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories

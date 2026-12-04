@@ -167,7 +167,7 @@ func New(o Options) (*Core, error) {
 		if o.DataDir != "" {
 			path = filepath.Join(o.DataDir, "model-usage.json")
 		}
-		popt.Usage = llm.OpenUsage(path)
+		popt.Usage = llm.OpenUsageLog(path)
 	}
 	if popt.APIs == nil && o.DataDir != "" {
 		popt.APIs = llm.OpenAPIs(filepath.Join(o.DataDir, "model-apis.json"))
@@ -566,7 +566,7 @@ func (c *Core) Check(r StartRequest) llm.CheckResult {
 }
 
 // Usage is what Automan's agent used on this phone, by day, service and
-// model, from since on (llm.Usage.Rows).
+// model, from since on (llm.UsageLog.Rows).
 func (c *Core) Usage(since string) []llm.UsageRow { return c.pilot.Usage(since) }
 
 // Dismiss puts the ended task away: the core shows none until the next.
