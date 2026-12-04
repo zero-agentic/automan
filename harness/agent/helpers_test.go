@@ -191,10 +191,17 @@ func watch(a *Agent) *events {
 	return e
 }
 
+// events are the events but those of the answers as they stream.
 func (e *events) events() []Event {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return slices.Clone(e.all)
+	return slices.DeleteFunc(slices.Clone(e.all), func(ev Event) bool {
+		switch ev.(type) {
+		case MessageStart, MessageUpdate, MessageEnd:
+			return true
+		}
+		return false
+	})
 }
 
 // names are the events as short words: "added:assistant", "toolstart:a".

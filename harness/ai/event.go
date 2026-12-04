@@ -98,3 +98,35 @@ func (ToolCallDeltaEvent) isEvent() {}
 func (ToolCallEndEvent) isEvent()   {}
 func (DoneEvent) isEvent()          {}
 func (ErrorEvent) isEvent()         {}
+
+// PartialOf is the message as far as ev tells it: its Partial, the
+// message of a DoneEvent, the Error of an ErrorEvent.
+func PartialOf(ev AssistantMessageEvent) AssistantMessage {
+	switch ev := ev.(type) {
+	case StartEvent:
+		return ev.Partial
+	case TextStartEvent:
+		return ev.Partial
+	case TextDeltaEvent:
+		return ev.Partial
+	case TextEndEvent:
+		return ev.Partial
+	case ThinkingStartEvent:
+		return ev.Partial
+	case ThinkingDeltaEvent:
+		return ev.Partial
+	case ThinkingEndEvent:
+		return ev.Partial
+	case ToolCallStartEvent:
+		return ev.Partial
+	case ToolCallDeltaEvent:
+		return ev.Partial
+	case ToolCallEndEvent:
+		return ev.Partial
+	case DoneEvent:
+		return ev.Message
+	case ErrorEvent:
+		return ev.Error
+	}
+	return AssistantMessage{}
+}

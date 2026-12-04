@@ -275,17 +275,64 @@ func joins(e outcome) bool {
 	return e.err == nil && (len(e.msg.Content) > 0 || e.msg.StopReason != ai.StopReasonRefused)
 }
 
-// stream makes the request and reads its answer from its last event.
+// stream makes the request and reads its answer, which MessageStart,
+// MessageUpdate and MessageEnd tell as it comes. An answer that broke off
+// after it began, with an error that may pass, is asked for again, twice
+// at most: what it said goes, and a TurnEnd counts what it used.
 func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) outcome {
-	for ev := range r.a.cfg.Stream(ctx, m, c, o) {
+	wait := retryWait
+	for try := 0; ; try++ {
+		e, began := r.streamOnce(ctx, m, c, o)
+		if e.err == nil || !began || try == 2 || ctx.Err() != nil || !transient(e.err) {
+			return e
+		}
+		if e.msg.Usage != (ai.Usage{}) {
+			r.count(m, e.msg.Usage)
+			r.a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: m})
+		}
+		select {
+		case <-ctx.Done():
+			return e
+		case <-time.After(wait):
+		}
+		wait *= 3
+	}
+}
+
+// retryWait is the wait before an answer that broke off is asked for again.
+var retryWait = time.Second
+
+// transient reports whether err may pass when the request goes again.
+func transient(err error) bool {
+	return errors.Is(err, ai.ErrUnreachable) || errors.Is(err, ai.ErrServer) || errors.Is(err, ai.ErrRate)
+}
+
+// streamOnce makes the request once and reads its answer from its last
+// event; began says the answer began.
+func (r *run) streamOnce(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) (outcome, bool) {
+	a := r.a
+	began := false
+	end := func(e outcome) (outcome, bool) {
+		if !began {
+			a.emit(MessageStart{Partial: e.msg})
+		}
+		a.emit(MessageEnd{Message: e.msg})
+		return e, began
+	}
+	for ev := range a.cfg.Stream(ctx, m, c, o) {
 		switch ev := ev.(type) {
+		case ai.StartEvent:
+			began = true
+			a.emit(MessageStart{Partial: ev.Partial})
 		case ai.DoneEvent:
-			return outcome{msg: ev.Message}
+			return end(outcome{msg: ev.Message})
 		case ai.ErrorEvent:
-			return outcome{msg: ev.Error, err: ev.Err}
+			return end(outcome{msg: ev.Error, err: ev.Err})
+		default:
+			a.emit(MessageUpdate{Partial: ai.PartialOf(ev), Event: ev})
 		}
 	}
-	return outcome{err: errNoEnd}
+	return end(outcome{err: errNoEnd})
 }
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.

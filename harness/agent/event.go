@@ -7,7 +7,8 @@ import "github.com/zero-agentic/automan/harness/ai"
 //
 // In one turn: MessageAdded for each message taken for the send and for
 // each message of the first parts that is new; Cleared when ClearOld
-// marked something; TurnStart; the request; MessageAdded (the model's
+// marked something; TurnStart; the request, with MessageStart, its
+// MessageUpdates and MessageEnd for each answer; MessageAdded (the model's
 // turn); TurnEnd; then for each
 // call in the model's order ToolStart, ToolEnd and the MessageAdded of its
 // result as described at each type, then MessageAdded for the guides and
@@ -26,6 +27,24 @@ type Event interface{ event() }
 // that was in the log before (a Snapshot's, the unsent tail of an earlier
 // Run) does not fire again.
 type MessageAdded struct{ Message Message }
+
+// MessageStart fires when an answer of the model begins to come, or
+// failed before it did; Partial is the answer so far. An answer that broke
+// off and is asked for again has its own MessageStart and MessageEnd (and a
+// TurnEnd when it used tokens), and never joins the log.
+type MessageStart struct{ Partial ai.AssistantMessage }
+
+// MessageUpdate fires for each event of the answer between its start and
+// its end: Event, and Partial, the answer so far, whose Content the
+// answer's next events change: a subscriber that keeps it clones Content.
+type MessageUpdate struct {
+	Partial ai.AssistantMessage
+	Event   ai.AssistantMessageEvent
+}
+
+// MessageEnd fires when the answer ended, also when it failed; Message is
+// the answer as it ended. The MessageAdded of the model's turn comes after.
+type MessageEnd struct{ Message ai.AssistantMessage }
 
 // TurnStart fires before a request. ID is the id of the wire's new user
 // message: the first of Parts, or an id of its own when the send had no
@@ -68,10 +87,13 @@ type Cleared struct{ IDs []string }
 // RunEnd is the last event of a Run.
 type RunEnd struct{ End End }
 
-func (MessageAdded) event() {}
-func (TurnStart) event()    {}
-func (ToolStart) event()    {}
-func (ToolEnd) event()      {}
-func (TurnEnd) event()      {}
-func (Cleared) event()      {}
-func (RunEnd) event()       {}
+func (MessageAdded) event()  {}
+func (MessageStart) event()  {}
+func (MessageUpdate) event() {}
+func (MessageEnd) event()    {}
+func (TurnStart) event()     {}
+func (ToolStart) event()     {}
+func (ToolEnd) event()       {}
+func (TurnEnd) event()       {}
+func (Cleared) event()       {}
+func (RunEnd) event()        {}

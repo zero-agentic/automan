@@ -193,9 +193,10 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 		}
 	}
 	// Both see each event, in the order they subscribed, until the second
-	// cancels at the first TurnEnd (the fourth event).
-	n := len(all.events())
-	want := strings.Repeat("12", 4) + strings.Repeat("1", n-4)
+	// cancels at the first TurnEnd (the sixth event, after the answer's
+	// start and end).
+	n := len(all.all)
+	want := strings.Repeat("12", 6) + strings.Repeat("1", n-6)
 	if got := strings.Join(order, ""); got != want {
 		t.Errorf("order = %s, want %s", got, want)
 	}
