@@ -75,45 +75,26 @@ type Limits struct {
 	Cost   float64 `json:"cost"`
 }
 
-// Scheduled says what a scheduled task needs to be set up again.
-type Scheduled struct {
-	// On says the task was scheduled at all (a schedule's, run now or on
-	// time), which the system prompt tells the model.
-	On         bool   `json:"on,omitempty"`
-	Unattended bool   `json:"unattended"`
-	Condition  string `json:"condition"`
-}
-
-// Header is the first line of a transcript: everything the harness needs
-// to rebuild the stretch's system prompt and tools after a restart. The
-// prompt and the tools themselves come from code and are not kept.
+// Header is the first line of a transcript: what the app needs to rebuild
+// the stretch's system prompt and tools after a restart, which come from
+// code and are not kept.
 type Header struct {
 	Type    string    `json:"type"`
 	Version int       `json:"version"`
 	ID      string    `json:"id"`
 	Agent   string    `json:"agent"`
 	Created time.Time `json:"created"`
-	Device  string    `json:"device"`
-	// Task is the gateway task the conversation runs as, in every stretch.
-	Task     string   `json:"task"`
-	Words    string   `json:"words"`
-	Model    Model    `json:"model"`
-	Limits   Limits   `json:"limits"`
-	NoMemory bool     `json:"no_memory"`
-	Session  string   `json:"session"`
-	Apps     []string `json:"apps"`
-	ReadOnly bool     `json:"read_only"`
-	// Screen says the task is about the screen the phone showed as it
-	// started (the task's own screen, not a background display).
-	Screen    bool      `json:"screen,omitempty"`
-	Scheduled Scheduled `json:"scheduled"`
-	By        string    `json:"by"`
-	// Skills are the names of the person's skills the task had.
-	Skills []string `json:"skills,omitempty"`
-	// Job and Row are, for a row of a batch job, the job's id and the row's
-	// number from 1: a restart does not offer it as the person's task.
-	Job string `json:"job,omitempty"`
-	Row int    `json:"row,omitempty"`
+	// Ref is what the conversation works as outside the file, in every
+	// stretch: the app's task.
+	Ref string `json:"task"`
+	// By is who started the conversation, empty for the person.
+	By      string `json:"by"`
+	Words   string `json:"words"`
+	Model   Model  `json:"model"`
+	Limits  Limits `json:"limits"`
+	Session string `json:"session"`
+	// Meta is the app's own part, as it wrote it.
+	Meta json.RawMessage `json:"meta,omitempty"`
 }
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -155,9 +136,6 @@ func Create(dir string, h Header) (*Transcript, error) {
 		h.Created = time.Now()
 	}
 	h.Type, h.Version = TypeHeader, Version
-	if h.Apps == nil {
-		h.Apps = []string{}
-	}
 	path := filepath.Join(dir, h.Created.Format("2006-01"), h.ID+".jsonl")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err

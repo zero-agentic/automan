@@ -25,7 +25,7 @@ import (
 var png = []byte("\x89PNG\r\n\x1a\n-a picture the person shared-")
 
 func testHeader() Header {
-	return Header{Agent: "operator", Device: "3e8be48e", Task: "t_1", Words: "open Clock",
+	return Header{Agent: "operator", Ref: "t_1", Words: "open Clock", Meta: json.RawMessage(`{"device":"3e8be48e"}`),
 		Model:  Model{Provider: providers.Anthropic, API: ai.APIAnthropicMessages, ID: "glm-5", BaseURL: "http://example.invalid"},
 		Limits: Limits{Steps: 100, TimeMS: 20 * 60 * 1000, Cost: 2}, Session: "sess", Created: time.Date(2026, 12, 1, 9, 41, 2, 0, time.UTC)}
 }
@@ -368,7 +368,7 @@ func TestOtherVersionRefused(t *testing.T) {
 // crash cut.
 func TestPeek(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	if b, err := Peek(tr.Path()); err != nil || b.Ended || !b.Last.Equal(testHeader().Created) || b.Task != "t_1" || b.Words != "open Clock" {
+	if b, err := Peek(tr.Path()); err != nil || b.Ended || !b.Last.Equal(testHeader().Created) || b.Ref != "t_1" || b.Words != "open Clock" {
 		t.Fatalf("header only: %+v %v", b, err)
 	}
 	long := strings.Repeat("a long summary ", 3*peekChunk/15)

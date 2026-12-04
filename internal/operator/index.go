@@ -7,33 +7,42 @@ import (
 	"github.com/zero-agentic/automan/harness/session"
 )
 
+// brief is a conversation of the index: its file's Brief and Automan's part
+// of its header.
+type brief struct {
+	session.Brief
+	meta
+}
+
+func briefOf(b session.Brief) brief { return brief{b, metaOf(b.Header)} }
+
 // index is every conversation on disk, from its transcript's header and last
-// line (session.Brief). The Runner reads them all once, as it starts, and
+// line (brief). The Runner reads them all once, as it starts, and
 // keeps the index up to date as it writes, so that nothing reads the folder
 // again. A Runner without a transcripts folder (the phone cores) has an empty
 // one.
 type index struct {
 	mu     sync.Mutex
-	byID   map[string]session.Brief // by transcript id
+	byID   map[string]brief // by transcript id
 	byTask map[string]string        // a gateway task's transcript id
 }
 
 func newIndex() *index {
-	return &index{byID: map[string]session.Brief{}, byTask: map[string]string{}}
+	return &index{byID: map[string]brief{}, byTask: map[string]string{}}
 }
 
 // put adds or replaces a conversation.
-func (x *index) put(b session.Brief) {
+func (x *index) put(b brief) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.byID[b.ID] = b
-	if b.Task != "" {
-		x.byTask[b.Task] = b.ID
+	if b.Ref != "" {
+		x.byTask[b.Ref] = b.ID
 	}
 }
 
 // change changes the conversation id with f, if the index has it.
-func (x *index) change(id string, f func(*session.Brief)) {
+func (x *index) change(id string, f func(*brief)) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if b, ok := x.byID[id]; ok {
@@ -44,14 +53,14 @@ func (x *index) change(id string, f func(*session.Brief)) {
 
 // ended says the conversation id ended a stretch.
 func (x *index) ended(id string, end End, summary string, met *bool) {
-	x.change(id, func(b *session.Brief) {
+	x.change(id, func(b *brief) {
 		b.Last, b.Ended, b.End, b.Summary, b.Met = time.Now(), true, string(end), summary, met
 	})
 }
 
 // continued says the conversation id runs again.
 func (x *index) continued(id string) {
-	x.change(id, func(b *session.Brief) {
+	x.change(id, func(b *brief) {
 		b.Last, b.Ended, b.End, b.Summary, b.Met = time.Now(), false, "", "", nil
 	})
 }
@@ -59,13 +68,13 @@ func (x *index) continued(id string) {
 func (x *index) remove(id string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if b, ok := x.byID[id]; ok && x.byTask[b.Task] == id {
-		delete(x.byTask, b.Task)
+	if b, ok := x.byID[id]; ok && x.byTask[b.Ref] == id {
+		delete(x.byTask, b.Ref)
 	}
 	delete(x.byID, id)
 }
 
-func (x *index) get(id string) (session.Brief, bool) {
+func (x *index) get(id string) (brief, bool) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	b, ok := x.byID[id]
@@ -82,10 +91,10 @@ func (x *index) of(task string) (string, bool) {
 
 // latest returns the conversation of a phone that changed last, rows of
 // batch jobs left out.
-func (x *index) latest(device string) (session.Brief, bool) {
+func (x *index) latest(device string) (brief, bool) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	var out session.Brief
+	var out brief
 	found := false
 	for _, b := range x.byID {
 		if b.Device == device && b.Job == "" && (!found || b.Last.After(out.Last)) {
@@ -97,12 +106,12 @@ func (x *index) latest(device string) (session.Brief, bool) {
 
 // unreached returns a phone's conversations with no task of the gateway's,
 // rows of batch jobs left out.
-func (x *index) unreached(device string) []session.Brief {
+func (x *index) unreached(device string) []brief {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	var out []session.Brief
+	var out []brief
 	for _, b := range x.byID {
-		if b.Device == device && b.Task == "" && b.Job == "" {
+		if b.Device == device && b.Ref == "" && b.Job == "" {
 			out = append(out, b)
 		}
 	}
@@ -110,10 +119,10 @@ func (x *index) unreached(device string) []session.Brief {
 }
 
 // all returns every conversation.
-func (x *index) all() []session.Brief {
+func (x *index) all() []brief {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	out := make([]session.Brief, 0, len(x.byID))
+	out := make([]brief, 0, len(x.byID))
 	for _, b := range x.byID {
 		out = append(out, b)
 	}

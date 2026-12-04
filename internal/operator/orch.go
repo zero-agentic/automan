@@ -114,7 +114,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	sid := ai.NewSession()
 	var tr *session.Transcript
 	if dir := r.opt.TranscriptDir; dir != "" {
-		h := session.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: sid, NoMemory: true, Apps: spec.Apps,
+		h := session.Header{Agent: orchestratorName, Words: goal, Session: sid, Meta: meta{Job: job.ID, NoMemory: true, Apps: spec.Apps}.raw(),
 			Model:  modelOf(ocfg),
 			Limits: session.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
 		if tr, err = session.Create(dir, h); err != nil {

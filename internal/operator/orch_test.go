@@ -253,7 +253,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 	briefs, err := session.List(dir, time.Time{})
 	rows := 0
 	for _, b := range briefs {
-		if b.Job == id && b.Agent != orchestratorName {
+		if metaOf(b.Header).Job == id && b.Agent != orchestratorName {
 			rows++
 			if slices.Contains(ids, b.ID) {
 				t.Errorf("a row's transcript has its task's id %s", b.ID)
@@ -966,7 +966,7 @@ func TestSweepKeepsAnOrchestratorsTranscriptWithItsJob(t *testing.T) {
 	old := time.Now().Add(-48 * time.Hour)
 	job := sampleJob(newJobID(), JobDone, time.Now(), "t_x")
 	write := func(jobID string) string {
-		tr, err := session.Create(dir, session.Header{Agent: orchestratorName, Words: "goal", Created: old, Job: jobID})
+		tr, err := session.Create(dir, session.Header{Agent: orchestratorName, Words: "goal", Created: old, Meta: meta{Job: jobID}.raw()})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -235,7 +235,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 			recordRunnerOn(t, k, h)
 
 			info := onlyTranscript(t, dir)
-			if !info.Ended || info.End != string(Done) || info.Header.Task == "" {
+			if !info.Ended || info.End != string(Done) || info.Header.Ref == "" {
 				t.Fatalf("transcript: %+v", info)
 			}
 			shared := []byte{0x89, 'P', 'N', 'G', 4, 5}
@@ -405,7 +405,7 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 // after one, which may press a passcode keypad).
 func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	const code = "482913"
-	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Ref: "t_1", Words: "sign in", Meta: meta{Device: "pixel"}.raw()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 // person's own words stay as they wrote them.
 func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	const word = "hunter22"
-	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Ref: "t_1", Words: "sign in", Meta: meta{Device: "pixel"}.raw()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@ func BenchmarkIndex(b *testing.B) {
 	text := strings.Repeat("Tapped “Place order”. The screen shows the cart. ", 10)
 	for i := range 1000 {
 		at := start.Add(time.Duration(i) * 4 * time.Hour)
-		tr, err := session.Create(dir, session.Header{Created: at, Device: "pixel", Task: fmt.Sprintf("t%d", i), Words: "Reorder lunch"})
+		tr, err := session.Create(dir, session.Header{Created: at, Ref: fmt.Sprintf("t%d", i), Words: "Reorder lunch", Meta: meta{Device: "pixel"}.raw()})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func BenchmarkIndex(b *testing.B) {
 		}
 		x := newIndex()
 		for _, br := range briefs {
-			x.put(br)
+			x.put(briefOf(br))
 		}
 	}
 }

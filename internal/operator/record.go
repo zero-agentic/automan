@@ -19,6 +19,49 @@ import (
 // operatorName is the transcript header's agent: Automan's own.
 const operatorName = "operator"
 
+// meta is Automan's part of a transcript's header (session.Header.Meta).
+type meta struct {
+	Device   string   `json:"device"`
+	NoMemory bool     `json:"no_memory"`
+	Apps     []string `json:"apps"`
+	ReadOnly bool     `json:"read_only"`
+	// Screen says the task is about the screen the phone showed as it
+	// started (the task's own screen, not a background display).
+	Screen    bool          `json:"screen,omitempty"`
+	Scheduled scheduledMeta `json:"scheduled"`
+	// Skills are the names of the person's skills the task had.
+	Skills []string `json:"skills,omitempty"`
+	// Job and Row are, for a row of a batch job, the job's id and the row's
+	// number from 1: a restart does not offer it as the person's task.
+	Job string `json:"job,omitempty"`
+	Row int    `json:"row,omitempty"`
+}
+
+// scheduledMeta is what a scheduled task needs to be set up again.
+type scheduledMeta struct {
+	// On says the task was scheduled at all (a schedule's, run now or on
+	// time), which the system prompt tells the model.
+	On         bool   `json:"on,omitempty"`
+	Unattended bool   `json:"unattended"`
+	Condition  string `json:"condition"`
+}
+
+// raw is m as a header keeps it.
+func (m meta) raw() json.RawMessage {
+	if m.Apps == nil {
+		m.Apps = []string{}
+	}
+	b, _ := json.Marshal(m)
+	return b
+}
+
+// metaOf is Automan's part of h; zero when it has none.
+func metaOf(h session.Header) meta {
+	var m meta
+	json.Unmarshal(h.Meta, &m)
+	return m
+}
+
 // A task of Automan's own agent keeps a transcript (harness/session),
 // so that it can be continued after Automan closed or crashed. It holds
 // what the model read and wrote, the screen text included, which the history
@@ -159,30 +202,31 @@ func (ru *run) createRecord(taskID, sid string, memory bool, sch *Scheduled) {
 	ru.mu.Lock()
 	cfg, switches := ru.st.Config, ru.switches
 	h := session.Header{
-		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task, Created: ru.st.Started,
-		Model:    modelOf(cfg),
-		Limits:   session.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
-		NoMemory: !memory, Session: sid, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
-		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
+		ID: ru.st.ID, Agent: cfg.agentName(), Ref: taskID, Words: ru.st.Task, Created: ru.st.Started,
+		Model:   modelOf(cfg),
+		Limits:  session.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
+		Session: sid, By: ru.req.Agent.Name,
 	}
+	m := meta{Device: ru.st.Device, NoMemory: !memory, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly, Screen: ru.req.Extra.Screen}
 	if j := ru.req.job; j != nil {
 		// Attempts of a row share its task's id: each has a transcript of
 		// its own.
-		h.ID, h.Job, h.Row = "", j.id, j.row
+		h.ID, m.Job, m.Row = "", j.id, j.row
 	}
 	for _, sk := range ru.skills.List() {
-		h.Skills = append(h.Skills, sk.Name)
+		m.Skills = append(m.Skills, sk.Name)
 	}
 	ru.mu.Unlock()
 	if sch != nil {
-		h.Scheduled = session.Scheduled{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
+		m.Scheduled = scheduledMeta{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
 	}
+	h.Meta = m.raw()
 	tr, err := session.Create(dir, h)
 	if err != nil {
-		log.Printf("harness: no transcript for the task on %s: %v", h.Device, err)
+		log.Printf("harness: no transcript for the task on %s: %v", m.Device, err)
 		return
 	}
-	ru.r.index.put(session.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
+	ru.r.index.put(briefOf(session.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created}))
 	ru.mu.Lock()
 	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
 	if ru.switches != switches {

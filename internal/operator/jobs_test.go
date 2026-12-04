@@ -111,7 +111,7 @@ func TestJobRunsEveryRow(t *testing.T) {
 		t.Fatalf("transcripts: %d, %v", len(infos), err)
 	}
 	for _, in := range infos {
-		if in.Header.Job != id || in.Header.Row == 0 || !in.Ended {
+		if m := metaOf(in.Header); m.Job != id || m.Row == 0 || !in.Ended {
 			t.Errorf("header %+v", in.Header)
 		}
 	}

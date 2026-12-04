@@ -148,7 +148,7 @@ func TestATaskReadsASkill(t *testing.T) {
 	if !strings.Contains(prompt, "<available_skills>\n- sign-in-demo: Signs in to Demo App.\n- tips: How the person tips.\n</available_skills>\n") {
 		t.Errorf("the skills are not listed:\n%s", prompt)
 	}
-	if got := onlyTranscript(t, dir).Header.Skills; strings.Join(got, ",") != "sign-in-demo,tips" {
+	if got := metaOf(onlyTranscript(t, dir).Header).Skills; strings.Join(got, ",") != "sign-in-demo,tips" {
 		t.Errorf("header skills: %v", got)
 	}
 }
@@ -177,7 +177,7 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	if !strings.Contains(reqs[1].raw, "error: not_found") {
 		t.Errorf("a skill the definition does not have was read:\n%s", reqs[1].raw)
 	}
-	if got := onlyTranscript(t, dir).Header.Skills; strings.Join(got, ",") != "tips" {
+	if got := metaOf(onlyTranscript(t, dir).Header).Skills; strings.Join(got, ",") != "tips" {
 		t.Errorf("header skills: %v", got)
 	}
 }
@@ -238,7 +238,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 			func(o *gateway.Options) { o.DataDir = data })
 	}
 	cutOff(t, with(t), Extra{})
-	if got := onlyTranscript(t, dir).Header.Skills; strings.Join(got, ",") != "sign-in-demo,tips" {
+	if got := metaOf(onlyTranscript(t, dir).Header).Skills; strings.Join(got, ",") != "sign-in-demo,tips" {
 		t.Fatalf("header skills: %v", got)
 	}
 	// One is gone and one is new since the task began.

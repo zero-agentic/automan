@@ -73,13 +73,14 @@ func (r *Runner) restore() {
 		log.Printf("harness: transcripts: %v", err)
 	}
 	var ids []string
-	for _, b := range briefs {
+	for _, sb := range briefs {
+		b := briefOf(sb)
 		if !b.Ended && b.Device != "" {
 			if endInterrupted(b.Path, b.Last) {
 				b.Ended, b.End, b.Summary, b.Met = true, string(Interrupted), "", nil
 			}
-			if b.Task != "" {
-				ids = append(ids, b.Task)
+			if b.Ref != "" {
+				ids = append(ids, b.Ref)
 			}
 		}
 		r.index.put(b)
@@ -106,25 +107,25 @@ func endInterrupted(path string, at time.Time) bool {
 // openedRun is the run of a conversation read back from its transcript, as
 // the person reads it (session.ReadOutline). Continue loads the model's
 // conversation from the file (agentFor).
-func (r *Runner) openedRun(b session.Brief) (*run, error) {
+func (r *Runner) openedRun(b brief) (*run, error) {
 	o, err := session.ReadOutline(b.Path, providers.Normalize)
 	if err != nil {
 		return nil, err
 	}
-	h := o.Header
+	h, m := o.Header, metaOf(o.Header)
 	// The model is the one the conversation goes on with; the limits are
 	// those it began with.
 	cfg := Config{MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
-		NoMemory: h.NoMemory, Agent: h.Agent}.withModel(o.Model.LLM()).Normalize()
-	req := Request{Device: h.Device, Task: h.Words, Agent: gateway.AgentInfo{Name: h.By}, Apps: h.Apps, ReadOnly: h.ReadOnly,
-		Extra: Extra{Screen: h.Screen}}
+		NoMemory: m.NoMemory, Agent: h.Agent}.withModel(o.Model.LLM()).Normalize()
+	req := Request{Device: m.Device, Task: h.Words, Agent: gateway.AgentInfo{Name: h.By}, Apps: m.Apps, ReadOnly: m.ReadOnly,
+		Extra: Extra{Screen: m.Screen}}
 	var sch *Scheduled
-	if h.Scheduled.On {
-		sch = &Scheduled{Unattended: h.Scheduled.Unattended, Condition: h.Scheduled.Condition}
+	if m.Scheduled.On {
+		sch = &Scheduled{Unattended: m.Scheduled.Unattended, Condition: m.Scheduled.Condition}
 		req.Scheduled = &Scheduled{Unattended: sch.Unattended, Condition: sch.Condition}
 	}
-	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Task,
-		ID: h.ID, By: h.By, Screen: h.Screen, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
+	st := Status{Device: m.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Ref,
+		ID: h.ID, By: h.By, Screen: m.Screen, Scheduled: req.Scheduled, Job: m.Job, Row: m.Row, Continues: len(o.Stretches) - 1}
 	for _, w := range o.Switches {
 		st.Switches = append(st.Switches, Switch{At: w.At, Provider: w.Model.Provider, Model: w.Model.ID})
 	}
@@ -151,7 +152,7 @@ func (r *Runner) openedRun(b session.Brief) (*run, error) {
 	}
 	trimLog(&st)
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},
-		rec: &record{id: h.ID, path: o.Path}, restored: &restored{path: o.Path, sched: sch, skills: h.Skills},
+		rec: &record{id: h.ID, path: o.Path}, restored: &restored{path: o.Path, sched: sch, skills: m.Skills},
 		// The messages that wait go with the next Continue, numbered as they
 		// were; new ones are numbered above the transcript's own.
 		early: o.Pending, seq: o.Seq}, nil
@@ -197,7 +198,8 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 		log.Printf("harness: transcripts: %v", err)
 	}
 	running := r.runningTranscripts()
-	for _, b := range briefs {
+	for _, sb := range briefs {
+		b := briefOf(sb)
 		if ctx.Err() != nil {
 			return
 		}
@@ -208,10 +210,10 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 		if b.Agent == orchestratorName && b.Job != "" && r.findJob(b.Job) != nil {
 			continue
 		}
-		if b.Task == "" && time.Since(b.Last) < noTaskAfter {
+		if b.Ref == "" && time.Since(b.Last) < noTaskAfter {
 			continue
 		}
-		if b.Task != "" && !r.tasksGone(ctx, []string{b.Task}) {
+		if b.Ref != "" && !r.tasksGone(ctx, []string{b.Ref}) {
 			continue
 		}
 		if r.forget(b.Path) {

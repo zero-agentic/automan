@@ -206,8 +206,8 @@ func (r *Runner) Peek(id string) (Status, bool) {
 }
 
 // briefStatus is what Peek returns of a conversation's Brief.
-func briefStatus(b session.Brief) Status {
-	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Task, Started: b.Created, By: b.By, Screen: b.Screen,
+func briefStatus(b brief) Status {
+	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
 		s.Ended, s.End, s.Summary, s.Met = b.Last, End(b.End), b.Summary, b.Met

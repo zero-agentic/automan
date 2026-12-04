@@ -99,10 +99,10 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Fatalf("%d requests before the close", len(before))
 	}
 	info := onlyTranscript(t, dir)
-	if info.Ended || info.Header.Task == "" {
+	if info.Ended || info.Header.Ref == "" {
 		t.Fatalf("a closed Runner wrote an end: %+v", info)
 	}
-	first := info.Header.Task
+	first := info.Header.Ref
 
 	h2 := restartHarness(t, data, dir)
 	if info := onlyTranscript(t, dir); !info.Ended || info.End != string(Interrupted) {
@@ -169,7 +169,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 
 	// One transcript, of one task, with a stretch for the continue, ended.
 	info = onlyTranscript(t, dir)
-	if !info.Ended || info.End != string(Done) || info.Header.Task != first {
+	if !info.Ended || info.End != string(Done) || info.Header.Ref != first {
 		t.Fatalf("transcript after Continue: %+v", info)
 	}
 	stretches := 0
@@ -277,7 +277,7 @@ func TestRestoreEndsEveryCutStretch(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
 	mk := func(device, words, by, job string, age time.Duration, end string) string {
-		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: device, Task: "t_" + words, Words: words, By: by, Job: job,
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_" + words, Words: words, By: by, Meta: meta{Device: device, Job: job}.raw(),
 			Created: now.Add(-age), Model: session.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
@@ -367,7 +367,7 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().Add(-time.Hour)
 	write := func(device string, created time.Time, ended bool, task string) string {
-		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: device, Task: task, Words: device, Created: created})
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: task, Words: device, Created: created, Meta: meta{Device: device}.raw()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -425,7 +425,7 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 // and deletes its transcript.
 func TestSweepLetsGoOfAHeldConversation(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "d", Task: "t_gone", Created: time.Now().Add(-time.Hour)})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_gone", Created: time.Now().Add(-time.Hour), Meta: meta{Device: "d"}.raw()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +453,7 @@ func TestSweepLetsGoOfAHeldConversation(t *testing.T) {
 // ask never deletes.
 func TestSweepNeedsTheGateway(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "d", Task: "t_1", Created: time.Now().Add(-time.Hour)})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_1", Created: time.Now().Add(-time.Hour), Meta: meta{Device: "d"}.raw()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -535,7 +535,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 	cutOffBy(t, h1, func() error {
 		return noID(h1.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true, Condition: "it is under 10"}))
 	})
-	if info := onlyTranscript(t, dir); info.Ended || !info.Header.Scheduled.On || !info.Header.Scheduled.Unattended || info.Header.Scheduled.Condition != "it is under 10" {
+	if info := onlyTranscript(t, dir); info.Ended || !metaOf(info.Header).Scheduled.On || !metaOf(info.Header).Scheduled.Unattended || metaOf(info.Header).Scheduled.Condition != "it is under 10" {
 		t.Fatalf("transcript: %+v", info)
 	}
 
@@ -597,7 +597,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 // start leaves it as it is.
 func TestRestoreSkipsATranscriptWithNoDevice(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := session.Create(dir, session.Header{Agent: operatorName, Task: "t_x", Words: "no phone", Created: time.Now()})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_x", Words: "no phone", Created: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,8 +626,8 @@ func TestSweepKeepsARowsTranscriptByItsTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	write := func(row int, task string) string {
-		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "pixel", Task: task, Words: "row",
-			Created: old, Job: job.ID, Row: row})
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: task, Words: "row",
+			Created: old, Meta: meta{Device: "pixel", Job: job.ID, Row: row}.raw()})
 		if err != nil {
 			t.Fatal(err)
 		}

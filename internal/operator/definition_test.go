@@ -591,7 +591,7 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 		{operatorName, "a"}, {"mine", "b"}, {"gone", "c"}, {"broken", "d"},
 		{"mine", "e"}, {"gone", "e"}, // e: the newer conversation's agent is gone
 	} {
-		tr, err := session.Create(dir, session.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
+		tr, err := session.Create(dir, session.Header{Agent: c.agent, Ref: fmt.Sprintf("t_%d", i), Words: c.device, Meta: meta{Device: c.device}.raw(),
 			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: session.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
