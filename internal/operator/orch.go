@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -42,7 +43,7 @@ const orchNudge = "Nobody reads your text, and the person cannot reply to it. Go
 type orchRun struct {
 	jr     *jobRun
 	cfg    Config
-	skills SkillSet
+	skills skills.Set
 	agent  *agent.Agent // guarded; nil once it ended
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -175,18 +176,18 @@ func goalMessage(goal string, spec JobSpec, now time.Time) string {
 // newOrch makes the orchestrator of jr, which runs def with cfg: it goes on
 // from snap when there is one. tr is its transcript, nil when it keeps none.
 func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, sid string, snap *agent.Snapshot, tr *session.Transcript) *orchRun {
-	skills := r.opt.Skills.Snapshot()
+	set := r.opt.Skills.Snapshot()
 	if def.Skills != nil {
-		skills = skills.Only(def.Skills)
+		set = set.Only(def.Skills)
 	}
 	ctx, cancel := context.WithCancel(r.ctx)
-	o := &orchRun{jr: jr, cfg: cfg, skills: skills, ctx: ctx, cancel: cancel, tr: tr, changed: make(chan struct{})}
+	o := &orchRun{jr: jr, cfg: cfg, skills: set, ctx: ctx, cancel: cancel, tr: tr, changed: make(chan struct{})}
 	if tr != nil {
 		o.rec = &record{path: tr.Path()}
 	}
 	c := agent.Config{
 		Model:   cfg.LLM(),
-		System:  systemPrompt(def, cfg, false, skillsSection(skills), nil),
+		System:  systemPrompt(def, cfg, false, skillsSection(set), nil),
 		Tools:   o.tools(def.orchestratorTools()),
 		Limits:  cfg.Limits(),
 		Session: sid,

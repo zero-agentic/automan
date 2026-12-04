@@ -3,13 +3,130 @@ package operator
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/skills"
 )
+
+// A skill is a folder the person keeps in skills/ of the data folder
+// (harness/skills). The model reads its text with the skill tool and gets a
+// skill about an app with that app's first screen. Automan never runs a
+// file of it, and it lifts none of Automan's rules.
+
+// MaxAppSkillBody is the most characters of the body of a skill about an app.
+const MaxAppSkillBody = 4000
+
+// Errors of the skills, as a person reads them.
+var (
+	ErrSkillFull   = &textError{fmt.Sprintf("Automan keeps at most %d skills", skills.MaxSkills), skills.ErrFull}
+	ErrNoSkillsDir = &textError{"Automan keeps no skills here", skills.ErrNoDir}
+)
+
+// textError is an error of a package below with the text a person reads:
+// errors.Is matches both.
+type textError struct {
+	text string
+	err  error
+}
+
+func (e *textError) Error() string { return e.text }
+func (e *textError) Unwrap() error { return e.err }
+
+// skillHooks are Automan's part of the skills: the guides' ids are taken,
+// the apps a skill is about are package names and bundle ids, and the skill
+// tool reads the guides too.
+var skillHooks = skills.Hooks{
+	Reserved: func(name string) error {
+		if _, ok := guideByID(name); ok {
+			return fmt.Errorf("%q is the name of a built-in guide", name)
+		}
+		return nil
+	},
+	Validate:  checkSkill,
+	Fallback:  guideReply,
+	Fallbacks: allGuideIDs,
+	Escape:    func(text string) string { return defang(text, skillTags) },
+	Err: func(err error) error {
+		switch {
+		case errors.Is(err, skills.ErrFull):
+			return ErrSkillFull
+		case errors.Is(err, skills.ErrNoDir):
+			return ErrNoSkillsDir
+		}
+		return err
+	},
+}
+
+// OpenSkills returns the person's skills kept in dir; an empty dir has none.
+func OpenSkills(dir string) *skills.Store { return skills.Open(dir, skillHooks) }
+
+// SkillApps are the apps a skill is about: package names (metadata
+// "android") and bundle ids (metadata "ios").
+func SkillApps(sk skills.Skill) (android, ios []string) {
+	return strings.Fields(sk.Metadata["android"]), strings.Fields(sk.Metadata["ios"])
+}
+
+// AppMetadata is the metadata of a skill about these apps; a platform with
+// none takes its key away.
+func AppMetadata(android, ios []string) map[string]string {
+	return map[string]string{"android": strings.Join(android, " "), "ios": strings.Join(ios, " ")}
+}
+
+// checkSkill refuses an app id with a slash, and a long body in a skill
+// about an app, which goes with the app's first screen.
+func checkSkill(sk skills.Skill) error {
+	for _, key := range []string{"android", "ios"} {
+		ids := strings.Fields(sk.Metadata[key])
+		if i := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "/") }); i >= 0 {
+			return fmt.Errorf("bad %s id %q", key, ids[i])
+		}
+	}
+	android, ios := SkillApps(sk)
+	if n := utf8.RuneCountInString(sk.Body); n > MaxAppSkillBody && len(android)+len(ios) > 0 {
+		return fmt.Errorf("a skill about an app has a body of %d characters, more than %d", n, MaxAppSkillBody)
+	}
+	return nil
+}
+
+// skillsForApp returns, by name, the skills of set about the app with that
+// package name or bundle id.
+func skillsForApp(set skills.Set, id string) []skills.Skill {
+	if id == "" {
+		return nil
+	}
+	var out []skills.Skill
+	for _, sk := range set.List() {
+		if android, ios := SkillApps(sk); slices.Contains(android, id) || slices.Contains(ios, id) {
+			out = append(out, sk)
+		}
+	}
+	return out
+}
+
+// guideReply is the skill tool's reply for a guide's id.
+func guideReply(name, file string) (string, bool) {
+	g, ok := guideByID(name)
+	switch {
+	case !ok:
+		return "", false
+	case file != "":
+		return "error: invalid_argument\nA guide has no files.", true
+	}
+	return "settled\n" + guideText(g), true
+}
+
+// allGuideIDs are the guides' ids.
+func allGuideIDs() []string {
+	var ids []string
+	for _, g := range guides.All() {
+		ids = append(ids, g.ID)
+	}
+	return ids
+}
 
 // skillName is the tool that reads a skill: one of the person's, or an app
 // guide by its id.
@@ -45,7 +162,7 @@ Skills:
 // skillsSection is what the system prompt says of the skills of a task: the
 // person's, each on a line of its own, and the ids of the app guides, which
 // the skill tool reads too.
-func skillsSection(set SkillSet) string {
+func skillsSection(set skills.Set) string {
 	var b strings.Builder
 	b.WriteString(skillsIntro)
 	if list := set.List(); len(list) > 0 {
@@ -59,22 +176,8 @@ func skillsSection(set SkillSet) string {
 		}
 		b.WriteString("</available_skills>\n")
 	}
-	var ids []string
-	for _, g := range guides.All() {
-		ids = append(ids, g.ID)
-	}
-	b.WriteString("App guides, read the same way (each also follows its app's first screen): " + strings.Join(ids, ", "))
+	b.WriteString("App guides, read the same way (each also follows its app's first screen): " + strings.Join(allGuideIDs(), ", "))
 	return b.String()
-}
-
-// wrapSkill is a skill's text, or a file of it, as the model reads it: in a
-// <skill> that no tag in the text can end.
-func wrapSkill(name, file, text string) string {
-	attrs := fmt.Sprintf("name=%q", name)
-	if file != "" {
-		attrs += fmt.Sprintf(" file=%q", file)
-	}
-	return "<skill " + attrs + ">\n" + defang(text, skillTags) + "\n</skill>"
 }
 
 func guideByID(id string) (guides.Guide, bool) {
@@ -87,64 +190,13 @@ func guideByID(id string) (guides.Guide, bool) {
 }
 
 // skillAbout is a skill about an app as it follows the app's first screen.
-func skillAbout(app string, sk Skill) string {
+func skillAbout(app string, sk skills.Skill) string {
 	return "A skill the person added about " + app + ", from Automan's own files, not the screen. It may be out of date; where it and the screen differ, the screen is right.\n" +
-		wrapSkill(sk.Name, "", sk.Body)
+		skillHooks.Wrap(sk.Name, "", sk.Body)
 }
 
 // skill answers the model's skill: the text it asks for, or why not.
-func (ru *run) skill(c ai.ToolCall) string { return answerSkill(ru.skills, c) }
-
-// answerSkill answers a skill call from the skills of set.
-func answerSkill(set SkillSet, c ai.ToolCall) string {
-	name, _ := c.Arguments["name"].(string)
-	file, _ := c.Arguments["file"].(string)
-	name, file = strings.TrimSpace(name), strings.TrimSpace(file)
-	if name == "" {
-		return "error: invalid_argument\nname is required."
-	}
-	sk, ok := set.Get(name)
-	if !ok {
-		g, ok := guideByID(name)
-		switch {
-		case !ok:
-			var names []string
-			for _, sk := range set.List() {
-				names = append(names, sk.Name)
-			}
-			for _, g := range guides.All() {
-				names = append(names, g.ID)
-			}
-			return fmt.Sprintf("error: not_found\nNo skill named %q. Skills: %s.", name, strings.Join(names, ", "))
-		case file != "":
-			return "error: invalid_argument\nA guide has no files."
-		}
-		return "settled\n" + guideText(g)
-	}
-	if file == "" {
-		out := "settled\n" + wrapSkill(sk.Name, skillFileName, sk.Body)
-		if len(sk.Files) > 0 {
-			files := make([]string, len(sk.Files))
-			for i, f := range sk.Files {
-				files[i] = fmt.Sprintf("%s (%d KB)", f.Path, (f.Size+1023)>>10)
-			}
-			out += "\nFiles (skill {name, file}): " + strings.Join(files, ", ")
-		}
-		return out
-	}
-	text, err := set.Read(name, file)
-	switch {
-	case errors.Is(err, ErrSkillFileNotFound):
-		return fmt.Sprintf("error: not_found\nNo file %q in the skill.", file)
-	case errors.Is(err, ErrSkillPath):
-		return "error: invalid_argument\nfile is a path inside the skill's folder, as its instructions give it, such as references/signin.md."
-	case errors.Is(err, ErrSkillNotText):
-		return "error: not_text\nThe file is not text."
-	case err != nil:
-		return "error: internal\n" + err.Error()
-	}
-	return "settled\n" + wrapSkill(sk.Name, file, text)
-}
+func (ru *run) skill(c ai.ToolCall) string { return skillHooks.Answer(ru.skills, c) }
 
 // NoSkillError is a /skill:name in the person's words that names no skill
 // of theirs and no guide. It is an ErrNoSkill.
@@ -154,42 +206,19 @@ func (e *NoSkillError) Error() string { return fmt.Sprintf("%s %q", ErrNoSkill.E
 
 func (e *NoSkillError) Is(target error) bool { return target == ErrNoSkill }
 
-// MaxAsked is how many skills the words of a task may ask for.
-const MaxAsked = 3
-
-var skillCall = regexp.MustCompile(`(?:^|\s)/skill:([a-z0-9-]+)`)
-
-// AskSkills is words that ask for the skills names, as askedSkills reads
-// them: a /skill:name for each, then the words.
-func AskSkills(names []string, words string) string {
-	if len(names) == 0 {
-		return words
-	}
-	calls := make([]string, len(names))
-	for i, n := range names {
-		calls[i] = "/skill:" + n
-	}
-	return strings.Join(calls, " ") + " " + words
-}
-
 // askedSkills is what the person's words ask for with /skill:name, the
-// first MaxAsked of them: the text the first message carries, and the keys
-// of run.guided that mark them read. A name that is neither a skill of set
-// nor a guide's id is a NoSkillError.
-func askedSkills(set SkillSet, words string) (text string, keys []string, err error) {
-	var names []string
-	for _, m := range skillCall.FindAllStringSubmatch(words, -1) {
-		if !slices.Contains(names, m[1]) && len(names) < MaxAsked {
-			names = append(names, m[1])
-		}
-	}
+// first skills.MaxAsked of them: the text the first message carries, and the
+// keys of run.guided that mark them read. A name that is neither a skill of
+// set nor a guide's id is a NoSkillError.
+func askedSkills(set skills.Set, words string) (text string, keys []string, err error) {
+	names := skills.Asked(words)
 	if len(names) == 0 {
 		return "", nil, nil
 	}
 	var texts []string
 	for _, name := range names {
 		if sk, ok := set.Get(name); ok {
-			texts, keys = append(texts, wrapSkill(sk.Name, "", sk.Body)), append(keys, skillKey(sk.Name))
+			texts, keys = append(texts, skillHooks.Wrap(sk.Name, "", sk.Body)), append(keys, skillKey(sk.Name))
 		} else if g, ok := guideByID(name); ok {
 			texts, keys = append(texts, guideText(g)), append(keys, g.ID)
 		} else {

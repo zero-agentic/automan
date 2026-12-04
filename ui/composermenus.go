@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -326,7 +327,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 		p := pal(c)
 		overButton(c, panel, b, box, skillsMenuW)
 		a.readSkills()
-		var list []operator.Skill
+		var list []skills.Skill
 		for _, sk := range a.skills.list {
 			if sk.On {
 				list = append(list, sk)
@@ -342,7 +343,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 				}
 				n++
 				chosen := slices.Contains(dr.skills, sk.Name)
-				full := !chosen && len(dr.skills) >= operator.MaxAsked
+				full := !chosen && len(dr.skills) >= skills.MaxAsked
 				if skillItem(c, sk, chosen, full).Clicked() && !full {
 					dr.toggleSkill(sk.Name)
 					a.ask.skills = false
@@ -363,7 +364,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 
 // skillItem is a skill of the menu: its name and what it is for, filled and
 // checked when the draft asks for it.
-func skillItem(c *mg.Context, sk operator.Skill, chosen, disabled bool) mg.Element {
+func skillItem(c *mg.Context, sk skills.Skill, chosen, disabled bool) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c.Key("skill-"+sk.Name)).Label(sk.Name).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).
 		Disabled(disabled).Selected(chosen)

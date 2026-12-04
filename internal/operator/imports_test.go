@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The operator is where Automan's pieces meet: the loop (agent), the model
+// The operator is where Automan's pieces meet: the loop (agent), the skills, the model
 // (ai, its APIs and providers), its own MCP server and the gateway's types behind it (the policy's
 // rules, an .apk for a job to install), and the notes and guides. It does not reach for the schedule, which calls it, nor
 // for the window or the drivers. What the packages under harness import is
@@ -18,6 +18,7 @@ func TestImports(t *testing.T) {
 		"harness/session":      true,
 		"internal/dataset":     true,
 		"harness/frontmatter":  true,
+		"harness/skills":       true,
 		"harness/ai":           true,
 		"harness/ai/api":       true,
 		"harness/ai/providers": true,

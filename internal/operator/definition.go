@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/frontmatter"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -190,7 +190,7 @@ func (d *Definitions) load(name string) (Definition, error) {
 	if i := slices.IndexFunc(builtins(), func(b Definition) bool { return b.Name == name }); i >= 0 {
 		return builtins()[i], nil
 	}
-	if d.dir == "" || CheckName(name) != nil {
+	if d.dir == "" || skills.CheckName(name) != nil {
 		return Definition{}, fmt.Errorf("no agent named %q", name)
 	}
 	def, err := readDefinition(filepath.Join(d.dir, name+".md"))
@@ -396,18 +396,6 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 	return def, nil
 }
 
-var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-// CheckName reports why name is not the name of a definition or a skill: 1
-// to 64 lowercase letters, digits and hyphens, none at its start or end and
-// none doubled.
-func CheckName(name string) error {
-	if len(name) > 64 || !namePattern.MatchString(name) {
-		return fmt.Errorf("name %q: 1 to 64 lowercase letters, digits and hyphens, none at the start or end, none doubled", name)
-	}
-	return nil
-}
-
 // check is where a definition is judged, whether it was read from a file or
 // written in Settings. It returns the definition tidied (trimmed, "inherit"
 // as empty, the kind as the operator when it says none), or why it is
@@ -415,7 +403,7 @@ func CheckName(name string) error {
 func check(d Definition) (Definition, error) {
 	d.Name, d.Description = strings.TrimSpace(d.Name), strings.TrimSpace(d.Description)
 	d.Model, d.Body = strings.TrimSpace(d.Model), strings.TrimSpace(d.Body)
-	if err := CheckName(d.Name); err != nil {
+	if err := skills.CheckName(d.Name); err != nil {
 		return d, err
 	}
 	if !d.Builtin && isBuiltin(d.Name) {

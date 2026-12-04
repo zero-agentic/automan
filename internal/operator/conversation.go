@@ -51,13 +51,13 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	req.Extra = x
 	// The task's skills are those as it starts, for its words and for its
 	// system prompt.
-	skills := r.opt.Skills.Snapshot()
+	set := r.opt.Skills.Snapshot()
 	var asked string
 	var read []string
 	if req.Agent.Name == "" && req.job == nil {
 		// An agent's words stay as they are, and so do a row's, which hold the
 		// data of a table; only the person's own ask for skills.
-		if asked, read, err = askedSkills(skills, task); err != nil {
+		if asked, read, err = askedSkills(set, task); err != nil {
 			return nil, err
 		}
 	}
@@ -79,7 +79,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	ru := &run{r: r, cancel: cancel, req: req, changed: make(chan struct{}), handed: req.Agent.Name != "",
 		st: Status{Device: req.Device, Task: task, Config: cfg, Started: now, Resumed: now, ID: newID(), By: req.Agent.Name, Screen: req.Extra.Screen, Scheduled: req.Scheduled,
 			Stretches: []Stretch{{Started: now, By: req.Agent.Name, Opening: task}}}}
-	ru.asked, ru.skills = asked, skills
+	ru.asked, ru.skills = asked, set
 	if j := req.job; j != nil {
 		ru.st.Job, ru.st.Row, ru.st.Name = j.id, j.row, j.name
 		if j.task != "" {

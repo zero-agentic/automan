@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
+	"github.com/zero-agentic/automan/harness/skills"
 )
 
 // TestRecordedOperator records what the built-in operator is given: the
@@ -55,7 +56,7 @@ func TestRecordedOrchestrator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	system := systemPrompt(def, cfg, false, skillsSection(SkillSet{}), nil)
+	system := systemPrompt(def, cfg, false, skillsSection(skills.Set{}), nil)
 	var tools []map[string]json.RawMessage
 	for _, spec := range def.orchestratorTools() {
 		schema, err := json.Marshal(spec.Parameters)

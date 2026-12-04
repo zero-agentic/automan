@@ -31,6 +31,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -65,8 +66,8 @@ type Options struct {
 	// Memories are the person's notes, which each task reads and suggests
 	// more of; nil keeps no notes.
 	Memories *Memories
-	// Skills are the person's skills (skills.go); nil keeps none.
-	Skills *Skills
+	// Skills are the person's skills (skilltool.go); nil keeps none.
+	Skills *skills.Store
 	// Blocked reports whether the person blocked an app (the gateway's
 	// policy.Engine.Blocked): a note about it is refused. nil blocks none.
 	Blocked func(screen.App) bool
@@ -229,7 +230,7 @@ func (r *Runner) StopAll() {
 func (r *Runner) Memories() *Memories { return r.opt.Memories }
 
 // Skills returns the person's skills, nil when Automan keeps none.
-func (r *Runner) Skills() *Skills { return r.opt.Skills }
+func (r *Runner) Skills() *skills.Store { return r.opt.Skills }
 
 // DefinitionsNotUpdated is what WriteSkill returns when the skill was
 // written and renamed, and only some agents that list it could not be
@@ -243,7 +244,7 @@ func (e *DefinitionsNotUpdated) Unwrap() error { return e.Err }
 // agents that list it; the Runner holds both stores. The skill is the
 // operation: its error is returned as it is, and a failure to update agents
 // after it is a *DefinitionsNotUpdated.
-func (r *Runner) WriteSkill(old string, e SkillEdit) error {
+func (r *Runner) WriteSkill(old string, e skills.Edit) error {
 	if err := r.opt.Skills.Write(old, e); err != nil {
 		return err
 	}

@@ -22,6 +22,7 @@ var layers = map[string][]string{
 	"agent":        {"ai"},
 	"session":      {"ai", "agent"},
 	"compaction":   {"ai", "agent"},
+	"skills":       {"frontmatter", "ai"},
 }
 
 // testLayers are what a package's tests import besides its layers and golden.
@@ -33,6 +34,7 @@ var testLayers = map[string][]string{
 // thirdParty are the imports from outside the standard library and harness.
 var thirdParty = map[string][]string{
 	"frontmatter": {"go.yaml.in/yaml/v3"},
+	"skills":      {"go.yaml.in/yaml/v3"},
 }
 
 func TestImports(t *testing.T) {

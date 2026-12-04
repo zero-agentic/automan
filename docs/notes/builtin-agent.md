@@ -169,7 +169,7 @@ Before notes about an app waited for it, the six notes were 478 characters in ev
 
 ## Agent definitions and skills
 
-`internal/operator/definition.go`, `skills.go`, `skilltool.go`, `harness/frontmatter`, `ui/definitions.go`, `ui/skills.go`. Design: [agent-harness.md](agent-harness.md#agent-definitions); the plan and its decisions: [agent-harness-phase3.md](agent-harness-phase3.md).
+`internal/operator/definition.go`, `skilltool.go`, `harness/skills`, `harness/frontmatter`, `ui/definitions.go`, `ui/skills.go`. Design: [agent-harness.md](agent-harness.md#agent-definitions); the plan and its decisions: [agent-harness-phase3.md](agent-harness-phase3.md).
 
 ### Where the files live
 

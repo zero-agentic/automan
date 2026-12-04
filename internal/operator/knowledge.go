@@ -183,7 +183,7 @@ func (ru *run) guideFor(text string) string {
 	if g, ok := guides.For(app.ID, app.Name); ok && ru.firstTime(g.ID) {
 		out = guideText(g)
 	}
-	about := ru.skills.ForApp(app.ID)
+	about := skillsForApp(ru.skills, app.ID)
 	for _, sk := range about[:min(len(about), maxAppSkills)] {
 		if ru.firstTime(skillKey(sk.Name)) {
 			out = joinText(out, skillAbout(appLabel(app), sk))

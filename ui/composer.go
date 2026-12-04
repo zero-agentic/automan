@@ -11,6 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -405,7 +406,7 @@ func (a *app) askStart(device string) {
 		task = locales.ComposerPicturesDefault()
 	}
 	if task != "" {
-		task = operator.AskSkills(nd.skills, task)
+		task = skills.Ask(nd.skills, task)
 	}
 	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
 	var noSkill *operator.NoSkillError

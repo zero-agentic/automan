@@ -9,6 +9,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -68,8 +69,8 @@ func TestAgentsScreenshots(t *testing.T) {
 			words := shotSkill[langShort(lang)]
 
 			// Two skills, one switched off, and a folder that is not one.
-			if err := fp.skills.Write("", operator.SkillEdit{Name: "demo-app-sign-in", Description: words[0], Body: words[1],
-				Android: []string{"com.demo.app"}, IOS: []string{"com.demo.app"}}); err != nil {
+			if err := fp.skills.Write("", skills.Edit{Name: "demo-app-sign-in", Description: words[0], Body: words[1],
+				Metadata: operator.AppMetadata([]string{"com.demo.app"}, []string{"com.demo.app"})}); err != nil {
 				t.Fatal(err)
 			}
 			writeSkill(t, fp, "write-like-me", words[2], "# Write like me\n")

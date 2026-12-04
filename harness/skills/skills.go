@@ -1,4 +1,8 @@
-package operator
+// Package skills keeps an app's skills: folders in the Agent Skills format
+// (https://agentskills.io/specification), each a SKILL.md with a name and a
+// description, and files it names. The model reads a skill's text with the
+// skill tool. A skill is text: nothing of it is ever run.
+package skills
 
 import (
 	"bytes"
@@ -15,31 +19,21 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"unicode"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/frontmatter"
 )
 
-// A skill is a folder the person keeps in skills/ of the data folder, in the
-// Agent Skills format (https://agentskills.io/specification): a SKILL.md with
-// a name and a description, and files it names. The model reads its text with
-// the skill tool and gets a skill about an app with that app's first screen.
-// A skill is text: Automan never runs a file of it, and it lifts none of
-// Automan's rules.
-
 // Limits of the skills.
 const (
-	MaxSkills         = 30       // skills of the person
-	MaxSkillText      = 32 << 10 // bytes of SKILL.md
-	MaxAppSkillBody   = 4000     // characters of the body of a skill about an app
-	MaxSkillFiles     = 50       // files besides SKILL.md
-	MaxSkillBytes     = 1 << 20  // bytes of those files together
-	MaxSkillFileBytes = 256 << 10
-	MaxSkillRead      = 32 << 10 // bytes of a file the model reads at once
+	MaxSkills    = 30       // skills of a folder
+	MaxText      = 32 << 10 // bytes of SKILL.md
+	MaxFiles     = 50       // files besides SKILL.md
+	MaxBytes     = 1 << 20  // bytes of those files together
+	MaxFileBytes = 256 << 10
+	MaxRead      = 32 << 10 // bytes of a file the model reads at once
 
 	maxSkillDescription = 1024
 	maxSkillCompat      = 500
@@ -52,44 +46,59 @@ const (
 // OffFile is the file of skills/ that keeps the names switched off.
 const OffFile = "off.json"
 
-// Errors of the skills. The skill tool answers not_found for
-// ErrSkillNotFound and ErrSkillFileNotFound, invalid_argument for
-// ErrSkillPath and not_text for ErrSkillNotText.
+// Errors of the skills. The skill tool answers not_found for ErrNotFound and
+// ErrFileNotFound, invalid_argument for ErrPath and not_text for ErrNotText.
 var (
-	ErrInvalidSkill = errors.New("not a valid skill")
-	ErrSkillFull    = fmt.Errorf("Automan keeps at most %d skills", MaxSkills)
-	ErrSkillExists  = errors.New("a skill of that name exists")
-	ErrSkillChanged = errors.New("the skill changed since the preview")
-	ErrNoSkillsDir  = errors.New("Automan keeps no skills here")
+	ErrInvalid = errors.New("not a valid skill")
+	ErrFull    = fmt.Errorf("at most %d skills are kept", MaxSkills)
+	ErrExists  = errors.New("a skill of that name exists")
+	ErrChanged = errors.New("the skill changed since the preview")
+	ErrNoDir   = errors.New("no skills are kept here")
 
-	ErrSkillNotFound     = errors.New("no such skill")
-	ErrSkillFileNotFound = errors.New("no such file in the skill")
-	ErrSkillPath         = errors.New("a skill's file is named by a relative path inside its folder")
-	ErrSkillNotText      = errors.New("the file is not text")
+	ErrNotFound     = errors.New("no such skill")
+	ErrFileNotFound = errors.New("no such file in the skill")
+	ErrPath         = errors.New("a skill's file is named by a relative path inside its folder")
+	ErrNotText      = errors.New("the file is not text")
 )
 
-// SkillFile is a file of a skill besides SKILL.md.
-type SkillFile struct {
+// Hooks are the app's part of its skills. Every field is optional.
+type Hooks struct {
+	// Reserved says why no skill may take name; nil when one may.
+	Reserved func(name string) error
+	// Validate is the app's check of a skill read from its SKILL.md.
+	Validate func(sk Skill) error
+	// Fallback is the skill tool's reply for a name that is no skill, and
+	// false when the app knows no such name either. Fallbacks are the names
+	// it knows, which a reply about an unknown name lists.
+	Fallback  func(name, file string) (string, bool)
+	Fallbacks func() []string
+	// Escape keeps a skill's text from ending the tag it is wrapped in.
+	Escape func(text string) string
+	// Err is the error a person reads for one the store returns.
+	Err func(err error) error
+}
+
+// File is a file of a skill besides SKILL.md.
+type File struct {
 	Path string // relative to the skill's folder, with slashes
 	Size int64
 }
 
-// Skill is one of the person's skills.
+// Skill is a skill of the folder.
 type Skill struct {
 	Name        string
 	Description string
-	Android     []string // package names, from metadata "android"
-	IOS         []string // bundle ids, from metadata "ios"
-	Body        string   // SKILL.md without its front matter
-	Text        string   // SKILL.md as it is in the folder
+	Metadata    map[string]string // the front matter's metadata
+	Body        string            // SKILL.md without its front matter
+	Text        string            // SKILL.md as it is in the folder
 	Dir         string
-	Files       []SkillFile // text files only, by path
-	// On is false for a skill the person switched off: Snapshot leaves it out.
+	Files       []File // text files only, by path
+	// On is false for a skill switched off: Snapshot leaves it out.
 	On bool
 }
 
-// SkillProblem is a folder in skills/ that is not loaded, and why.
-type SkillProblem struct {
+// Problem is a folder of the skills that is not loaded, and why.
+type Problem struct {
 	Name string // the folder, or the file
 	Err  error
 }
@@ -101,7 +110,7 @@ const (
 	NotKeptSymlink NotKeptReason = "symlink"
 	NotKeptSpecial NotKeptReason = "special" // a device, a socket, a pipe
 	NotKeptHidden  NotKeptReason = "hidden"  // a name that starts with a dot
-	NotKeptLarge   NotKeptReason = "large"   // over MaxSkillFileBytes
+	NotKeptLarge   NotKeptReason = "large"   // over MaxFileBytes
 	NotKeptNotText NotKeptReason = "not_text"
 )
 
@@ -121,16 +130,25 @@ type Preview struct {
 	Long    bool // SKILL.md has more lines than the spec asks for
 }
 
-// Skills is the person's skill folder.
-type Skills struct {
-	dir string
-	mu  sync.Mutex // serves the writers
+// Store is a folder of skills.
+type Store struct {
+	dir   string
+	hooks Hooks
+	mu    sync.Mutex // serves the writers
 }
 
-// OpenSkills returns the skills kept in dir; an empty dir has none.
-func OpenSkills(dir string) *Skills { return &Skills{dir: dir} }
+// Open returns the skills kept in dir; an empty dir has none.
+func Open(dir string, h Hooks) *Store { return &Store{dir: dir, hooks: h} }
 
-func (s *Skills) folder() string {
+// err is err as a person reads it.
+func (s *Store) err(err error) error {
+	if err == nil || s == nil || s.hooks.Err == nil {
+		return err
+	}
+	return s.hooks.Err(err)
+}
+
+func (s *Store) folder() string {
 	if s == nil {
 		return ""
 	}
@@ -138,12 +156,12 @@ func (s *Skills) folder() string {
 }
 
 // skillError is the reason a skill is refused, as a person reads it; it is
-// an ErrInvalidSkill.
+// an ErrInvalid.
 type skillError string
 
 func (e skillError) Error() string { return string(e) }
 
-func (e skillError) Is(target error) bool { return target == ErrInvalidSkill }
+func (e skillError) Is(target error) bool { return target == ErrInvalid }
 
 func invalidSkill(format string, args ...any) error {
 	return skillError(fmt.Sprintf(format, args...))
@@ -156,11 +174,11 @@ type skillFront struct {
 	Metadata      map[string]string `yaml:"metadata"`
 }
 
-// parseSkill checks a SKILL.md. folder is the name it must have, "" when it
+// parse checks a SKILL.md. folder is the name it must have, "" when it
 // has none yet.
-func parseSkill(folder string, data []byte) (Skill, error) {
-	if len(data) > MaxSkillText {
-		return Skill{}, invalidSkill("SKILL.md has %d bytes, more than %d", len(data), MaxSkillText)
+func (h Hooks) parse(folder string, data []byte) (Skill, error) {
+	if len(data) > MaxText {
+		return Skill{}, invalidSkill("SKILL.md has %d bytes, more than %d", len(data), MaxText)
 	}
 	if !isText(data) {
 		return Skill{}, invalidSkill("SKILL.md is not text")
@@ -179,31 +197,22 @@ func parseSkill(folder string, data []byte) (Skill, error) {
 	if folder != "" && f.Name != folder {
 		return Skill{}, invalidSkill("the name %q is not its folder's, %q", f.Name, folder)
 	}
-	for _, g := range guides.All() {
-		if g.ID == f.Name {
-			return Skill{}, invalidSkill("%q is the name of a built-in guide", f.Name)
+	if h.Reserved != nil {
+		if err := h.Reserved(f.Name); err != nil {
+			return Skill{}, invalidSkill("%v", err)
 		}
 	}
-	sk := Skill{Name: f.Name, Description: strings.TrimSpace(f.Description), Body: strings.TrimSpace(string(body)), Text: string(data)}
+	sk := Skill{Name: f.Name, Description: strings.TrimSpace(f.Description), Metadata: f.Metadata, Body: strings.TrimSpace(string(body)), Text: string(data)}
 	if n := utf8.RuneCountInString(sk.Description); n < 1 || n > maxSkillDescription {
 		return Skill{}, invalidSkill("the description has %d characters, not 1 to %d", n, maxSkillDescription)
 	}
 	if n := utf8.RuneCountInString(f.Compatibility); n > maxSkillCompat {
 		return Skill{}, invalidSkill("compatibility has %d characters, more than %d", n, maxSkillCompat)
 	}
-	for _, key := range []string{"android", "ios"} {
-		ids := strings.Fields(f.Metadata[key])
-		if i := slices.IndexFunc(ids, func(id string) bool { return strings.Contains(id, "/") }); i >= 0 {
-			return Skill{}, invalidSkill("bad %s id %q", key, ids[i])
+	if h.Validate != nil {
+		if err := h.Validate(sk); err != nil {
+			return Skill{}, invalidSkill("%v", err)
 		}
-		if key == "android" {
-			sk.Android = ids
-		} else {
-			sk.IOS = ids
-		}
-	}
-	if n := utf8.RuneCountInString(sk.Body); n > MaxAppSkillBody && len(sk.Android)+len(sk.IOS) > 0 {
-		return Skill{}, invalidSkill("a skill about an app has a body of %d characters, more than %d", n, MaxAppSkillBody)
 	}
 	return sk, nil
 }
@@ -233,7 +242,7 @@ func readUpTo(root *os.Root, name string, max int64) ([]byte, error) {
 }
 
 type keptFile struct {
-	SkillFile
+	File
 	data []byte
 }
 
@@ -276,7 +285,7 @@ func scanFiles(root *os.Root) (kept []keptFile, left []NotKept, err error) {
 		if err != nil {
 			return err
 		}
-		if info.Size() > MaxSkillFileBytes {
+		if info.Size() > MaxFileBytes {
 			return skip(NotKeptLarge)
 		}
 		data, err := fs.ReadFile(fsys, p)
@@ -286,15 +295,15 @@ func scanFiles(root *os.Root) (kept []keptFile, left []NotKept, err error) {
 		if !isText(data) {
 			return skip(NotKeptNotText)
 		}
-		kept = append(kept, keptFile{SkillFile{p, int64(len(data))}, data})
+		kept = append(kept, keptFile{File{p, int64(len(data))}, data})
 		// Refuse as soon as there is too much, rather than read a folder of
 		// large files whole.
 		total += int64(len(data))
 		switch {
-		case len(kept) > MaxSkillFiles:
-			return invalidSkill("more than %d files", MaxSkillFiles)
-		case total > MaxSkillBytes:
-			return invalidSkill("the files have more than %d bytes", MaxSkillBytes)
+		case len(kept) > MaxFiles:
+			return invalidSkill("more than %d files", MaxFiles)
+		case total > MaxBytes:
+			return invalidSkill("the files have more than %d bytes", MaxBytes)
 		}
 		return nil
 	})
@@ -304,29 +313,29 @@ func scanFiles(root *os.Root) (kept []keptFile, left []NotKept, err error) {
 	return kept, left, nil
 }
 
-func skillFiles(kept []keptFile) []SkillFile {
-	out := make([]SkillFile, len(kept))
+func filesOf(kept []keptFile) []File {
+	out := make([]File, len(kept))
 	for i, k := range kept {
-		out[i] = k.SkillFile
+		out[i] = k.File
 	}
 	return out
 }
 
-// readSkill reads the skill in the folder name of dir.
-func readSkill(dir, name string) (Skill, error) {
+// read reads the skill in the folder name of dir.
+func (h Hooks) read(dir, name string) (Skill, error) {
 	root, err := os.OpenRoot(filepath.Join(dir, name))
 	if err != nil {
 		return Skill{}, err
 	}
 	defer root.Close()
-	data, err := readUpTo(root, skillFileName, MaxSkillText)
+	data, err := readUpTo(root, skillFileName, MaxText)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Skill{}, invalidSkill("no SKILL.md")
 	}
 	if err != nil {
 		return Skill{}, invalidSkill("SKILL.md is not a readable file")
 	}
-	sk, err := parseSkill(name, data)
+	sk, err := h.parse(name, data)
 	if err != nil {
 		return Skill{}, err
 	}
@@ -334,13 +343,13 @@ func readSkill(dir, name string) (Skill, error) {
 	if err != nil {
 		return Skill{}, err
 	}
-	sk.Dir, sk.Files = filepath.Join(dir, name), skillFiles(kept)
+	sk.Dir, sk.Files = filepath.Join(dir, name), filesOf(kept)
 	return sk, nil
 }
 
 // loadAll reads every skill of the folder, without the limit on their number
 // and the Off state.
-func (s *Skills) loadAll() (list []Skill, problems []SkillProblem) {
+func (s *Store) loadAll() (list []Skill, problems []Problem) {
 	if s.folder() == "" {
 		return nil, nil
 	}
@@ -349,15 +358,15 @@ func (s *Skills) loadAll() (list []Skill, problems []SkillProblem) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, []SkillProblem{{Err: err}}
+		return nil, []Problem{{Err: err}}
 	}
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		sk, err := readSkill(s.dir, e.Name())
+		sk, err := s.hooks.read(s.dir, e.Name())
 		if err != nil {
-			problems = append(problems, SkillProblem{e.Name(), err})
+			problems = append(problems, Problem{e.Name(), err})
 			continue
 		}
 		list = append(list, sk)
@@ -365,52 +374,54 @@ func (s *Skills) loadAll() (list []Skill, problems []SkillProblem) {
 	return list, problems
 }
 
-// List returns the person's skills by name, the ones switched off too, and
-// what is wrong with the folders that are not skills. It reads the folder
-// each time.
-func (s *Skills) List() ([]Skill, []SkillProblem) {
+// List returns the skills by name, the ones switched off too, and what is
+// wrong with the folders that are not skills. It reads the folder each time.
+func (s *Store) List() ([]Skill, []Problem) {
 	list, problems := s.loadAll()
 	if len(list) > MaxSkills {
 		for _, sk := range list[MaxSkills:] {
-			problems = append(problems, SkillProblem{sk.Name, ErrSkillFull})
+			problems = append(problems, Problem{sk.Name, ErrFull})
 		}
 		list = list[:MaxSkills]
 	}
 	if s.folder() != "" {
 		off, err := s.readOff(list)
 		if err != nil {
-			problems = append(problems, SkillProblem{OffFile, err})
+			problems = append(problems, Problem{OffFile, err})
 		}
 		for i := range list {
 			list[i].On = !off[list[i].Name]
 		}
 	}
+	for i := range problems {
+		problems[i].Err = s.err(problems[i].Err)
+	}
 	sort.Slice(problems, func(i, j int) bool { return problems[i].Name < problems[j].Name })
 	return list, problems
 }
 
-// SkillSet is the skills a task works with, as they were when it began. A
-// skill the person edits or deletes afterwards does not change it.
-type SkillSet struct {
+// Set is the skills a conversation works with, as they were when it began.
+// A skill edited or deleted afterwards does not change it.
+type Set struct {
 	skills []Skill // by name
 }
 
 // Snapshot returns the skills that are on.
-func (s *Skills) Snapshot() SkillSet {
+func (s *Store) Snapshot() Set {
 	list, _ := s.List()
-	return SkillSet{skills: slices.DeleteFunc(list, func(sk Skill) bool { return !sk.On })}
+	return Set{skills: slices.DeleteFunc(list, func(sk Skill) bool { return !sk.On })}
 }
 
 // Only returns the skills of the set that are among names.
-func (set SkillSet) Only(names []string) SkillSet {
-	return SkillSet{skills: slices.DeleteFunc(slices.Clone(set.skills), func(sk Skill) bool { return !slices.Contains(names, sk.Name) })}
+func (set Set) Only(names []string) Set {
+	return Set{skills: slices.DeleteFunc(slices.Clone(set.skills), func(sk Skill) bool { return !slices.Contains(names, sk.Name) })}
 }
 
 // List returns the skills by name.
-func (set SkillSet) List() []Skill { return slices.Clone(set.skills) }
+func (set Set) List() []Skill { return slices.Clone(set.skills) }
 
 // Get returns the skill of that name.
-func (set SkillSet) Get(name string) (Skill, bool) {
+func (set Set) Get(name string) (Skill, bool) {
 	i := sort.Search(len(set.skills), func(i int) bool { return set.skills[i].Name >= name })
 	if i < len(set.skills) && set.skills[i].Name == name {
 		return set.skills[i], true
@@ -418,51 +429,36 @@ func (set SkillSet) Get(name string) (Skill, bool) {
 	return Skill{}, false
 }
 
-// ForApp returns, by name, the skills about the app with that package name or
-// bundle id.
-func (set SkillSet) ForApp(id string) []Skill {
-	var out []Skill
-	if id == "" {
-		return nil
-	}
-	for _, sk := range set.skills {
-		if slices.Contains(sk.Android, id) || slices.Contains(sk.IOS, id) {
-			out = append(out, sk)
-		}
-	}
-	return out
-}
-
 // Read returns a file of a skill by the path its instructions give, at most
-// MaxSkillRead bytes of it; a longer file ends in a line that says so. The
+// MaxRead bytes of it; a longer file ends in a line that says so. The
 // name is looked up in the set, never made into a path; the file is opened
 // inside the skill's folder, whatever links it holds.
-func (set SkillSet) Read(name, file string) (string, error) {
+func (set Set) Read(name, file string) (string, error) {
 	sk, ok := set.Get(name)
 	if !ok {
-		return "", ErrSkillNotFound
+		return "", ErrNotFound
 	}
 	clean := path.Clean(file)
 	if file == "" || path.IsAbs(file) || strings.ContainsAny(file, "\x00\\") ||
 		clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", ErrSkillPath
+		return "", ErrPath
 	}
 	root, err := os.OpenRoot(sk.Dir)
 	if err != nil {
-		return "", skillFileError(err)
+		return "", fileError(err)
 	}
 	defer root.Close()
-	data, err := readUpTo(root, filepath.FromSlash(clean), MaxSkillRead)
+	data, err := readUpTo(root, filepath.FromSlash(clean), MaxRead)
 	if err != nil {
-		return "", skillFileError(err)
+		return "", fileError(err)
 	}
-	cut := len(data) > MaxSkillRead
+	cut := len(data) > MaxRead
 	if cut {
-		data = data[:MaxSkillRead]
+		data = data[:MaxRead]
 		data = trimPartialRune(data)
 	}
 	if !isText(data) {
-		return "", ErrSkillNotText
+		return "", ErrNotText
 	}
 	if cut {
 		return string(data) + "\n[cut at 32 KB]", nil
@@ -483,34 +479,34 @@ func trimPartialRune(b []byte) []byte {
 	return b
 }
 
-func skillFileError(err error) error {
+func fileError(err error) error {
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNotRegular) {
-		return ErrSkillFileNotFound
+		return ErrFileNotFound
 	}
-	return ErrSkillPath
+	return ErrPath
 }
 
 // Preview reads the folder src, which holds a skill, and says what Import
 // would keep. It writes nothing.
-func (s *Skills) Preview(src string) (Preview, error) {
+func (s *Store) Preview(src string) (Preview, error) {
 	p, _, err := s.preview(src)
-	return p, err
+	return p, s.err(err)
 }
 
-func (s *Skills) preview(src string) (Preview, []keptFile, error) {
+func (s *Store) preview(src string) (Preview, []keptFile, error) {
 	root, err := os.OpenRoot(src)
 	if err != nil {
 		return Preview{}, nil, err
 	}
 	defer root.Close()
-	data, err := readUpTo(root, skillFileName, MaxSkillText)
+	data, err := readUpTo(root, skillFileName, MaxText)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Preview{}, nil, invalidSkill("no SKILL.md")
 	}
 	if err != nil {
 		return Preview{}, nil, invalidSkill("SKILL.md is not a readable file")
 	}
-	sk, err := parseSkill("", data)
+	sk, err := s.hooks.parse("", data)
 	if err != nil {
 		return Preview{}, nil, err
 	}
@@ -518,13 +514,13 @@ func (s *Skills) preview(src string) (Preview, []keptFile, error) {
 	if err != nil {
 		return Preview{}, nil, err
 	}
-	sk.Dir, sk.Files = filepath.Join(s.folder(), sk.Name), skillFiles(kept)
+	sk.Dir, sk.Files = filepath.Join(s.folder(), sk.Name), filesOf(kept)
 	p := Preview{Src: src, Skill: sk, NotKept: left, Long: bytes.Count(data, []byte("\n")) > longSkillLines}
 	if s.folder() != "" {
 		if _, err := os.Lstat(sk.Dir); err == nil {
 			p.Exists = true
 		} else if all, _ := s.loadAll(); len(all) >= MaxSkills {
-			return Preview{}, nil, ErrSkillFull
+			return Preview{}, nil, ErrFull
 		}
 	}
 	return p, kept, nil
@@ -533,9 +529,13 @@ func (s *Skills) preview(src string) (Preview, []keptFile, error) {
 // Import keeps the skill that Preview showed. A skill of that name is
 // replaced only when replace is set; its On state stays. The folder is read
 // again, and a change since the preview is refused.
-func (s *Skills) Import(p Preview, replace bool) error {
+func (s *Store) Import(p Preview, replace bool) error {
+	return s.err(s.importSkill(p, replace))
+}
+
+func (s *Store) importSkill(p Preview, replace bool) error {
 	if s.folder() == "" {
-		return ErrNoSkillsDir
+		return ErrNoDir
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -544,10 +544,10 @@ func (s *Skills) Import(p Preview, replace bool) error {
 		return err
 	}
 	if now.Skill.Text != p.Skill.Text || !slices.Equal(now.Skill.Files, p.Skill.Files) {
-		return ErrSkillChanged
+		return ErrChanged
 	}
 	if now.Exists && !replace {
-		return ErrSkillExists
+		return ErrExists
 	}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return err
@@ -557,7 +557,7 @@ func (s *Skills) Import(p Preview, replace bool) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	files := append([]keptFile{{SkillFile{Path: skillFileName}, []byte(now.Skill.Text)}}, kept...)
+	files := append([]keptFile{{File{Path: skillFileName}, []byte(now.Skill.Text)}}, kept...)
 	for _, f := range files {
 		to := filepath.Join(tmp, filepath.FromSlash(f.Path))
 		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
@@ -582,11 +582,11 @@ func (s *Skills) Import(p Preview, replace bool) error {
 	return os.RemoveAll(old)
 }
 
-// SkillEdit is what the editor sets of a skill. Android and IOS are the
-// metadata ids of the apps it is about; none removes the key.
-type SkillEdit struct {
+// Edit is what the editor sets of a skill. Metadata sets those keys of the
+// front matter's metadata; an empty value removes its key.
+type Edit struct {
 	Name, Description string
-	Android, IOS      []string
+	Metadata          map[string]string
 	Body              string
 }
 
@@ -595,17 +595,16 @@ type SkillEdit struct {
 // another name than e.Name renames it, with its files and its On state. A
 // name that is taken is refused. The fields of the front matter that the edit
 // does not set stay as they were.
-func (s *Skills) Write(old string, e SkillEdit) error {
+func (s *Store) Write(old string, e Edit) error {
+	return s.err(s.write(old, e))
+}
+
+func (s *Store) write(old string, e Edit) error {
 	if s.folder() == "" {
-		return ErrNoSkillsDir
+		return ErrNoDir
 	}
 	if err := CheckName(e.Name); err != nil {
 		return invalidSkill("%v", err)
-	}
-	for _, id := range append(slices.Clone(e.Android), e.IOS...) {
-		if id == "" || strings.ContainsFunc(id, unicode.IsSpace) {
-			return invalidSkill("bad app id %q", id)
-		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -615,10 +614,10 @@ func (s *Skills) Write(old string, e SkillEdit) error {
 	var prev []byte
 	if old == "" {
 		if taken {
-			return ErrSkillExists
+			return ErrExists
 		}
 		if all, _ := s.loadAll(); len(all) >= MaxSkills {
-			return ErrSkillFull
+			return ErrFull
 		}
 	} else {
 		from, err := s.skillFolder(old, false)
@@ -626,10 +625,10 @@ func (s *Skills) Write(old string, e SkillEdit) error {
 			return err
 		}
 		if old != e.Name && taken {
-			return ErrSkillExists
+			return ErrExists
 		}
 		if root, err := os.OpenRoot(from); err == nil {
-			prev, _ = readUpTo(root, skillFileName, MaxSkillText)
+			prev, _ = readUpTo(root, skillFileName, MaxText)
 			root.Close()
 		}
 	}
@@ -637,7 +636,7 @@ func (s *Skills) Write(old string, e SkillEdit) error {
 	if err != nil {
 		return err
 	}
-	if _, err := parseSkill(e.Name, text); err != nil {
+	if _, err := s.hooks.parse(e.Name, text); err != nil {
 		return err
 	}
 	if old != "" && old != e.Name {
@@ -654,7 +653,7 @@ func (s *Skills) Write(old string, e SkillEdit) error {
 
 // rename moves the folder of a skill and gives it the new SKILL.md; a
 // failure leaves the old skill as it was.
-func (s *Skills) rename(old, name string, text []byte) error {
+func (s *Store) rename(old, name string, text []byte) error {
 	from, to := filepath.Join(s.dir, old), filepath.Join(s.dir, name)
 	staged := filepath.Join(s.dir, "."+name+".SKILL.md")
 	if err := replaceFile(staged, text); err != nil {
@@ -689,7 +688,7 @@ func (s *Skills) rename(old, name string, text []byte) error {
 
 // composeSkill returns SKILL.md with the fields that e sets put in the front
 // matter of prev, which it otherwise keeps, and the body of e.
-func composeSkill(prev []byte, e SkillEdit) ([]byte, error) {
+func composeSkill(prev []byte, e Edit) ([]byte, error) {
 	var doc yaml.Node
 	if head, _, err := frontmatter.Split(prev); err == nil {
 		if yaml.Unmarshal(head, &doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
@@ -702,8 +701,9 @@ func composeSkill(prev []byte, e SkillEdit) ([]byte, error) {
 	fields := doc.Content[0]
 	setField(fields, "name", e.Name)
 	setField(fields, "description", strings.TrimSpace(e.Description))
-	setMetadata(fields, "android", e.Android)
-	setMetadata(fields, "ios", e.IOS)
+	for _, key := range slices.Sorted(maps.Keys(e.Metadata)) {
+		setMetadata(fields, key, e.Metadata[key])
+	}
 	var head bytes.Buffer
 	enc := yaml.NewEncoder(&head)
 	enc.SetIndent(2)
@@ -737,15 +737,15 @@ func setField(m *yaml.Node, key, value string) {
 	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, v)
 }
 
-// setMetadata sets the ids in a key of the metadata mapping, or removes the
-// key when there are none, and the mapping with it when it is left empty.
-func setMetadata(m *yaml.Node, key string, ids []string) {
+// setMetadata sets a key of the metadata mapping, or removes the key when
+// value is empty, and the mapping with it when it is left empty.
+func setMetadata(m *yaml.Node, key, value string) {
 	i := fieldIndex(m, "metadata")
 	var meta *yaml.Node
 	if i >= 0 && m.Content[i+1].Kind == yaml.MappingNode {
 		meta = m.Content[i+1]
 	}
-	if len(ids) == 0 {
+	if value == "" {
 		if meta == nil {
 			return
 		}
@@ -765,13 +765,17 @@ func setMetadata(m *yaml.Node, key string, ids []string) {
 			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "metadata"}, meta)
 		}
 	}
-	setField(meta, key, strings.Join(ids, " "))
+	setField(meta, key, value)
 }
 
 // Delete removes a skill with its files, or a folder that is not a skill.
-func (s *Skills) Delete(name string) error {
+func (s *Store) Delete(name string) error {
+	return s.err(s.delete(name))
+}
+
+func (s *Store) delete(name string) error {
 	if s.folder() == "" {
-		return ErrNoSkillsDir
+		return ErrNoDir
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -786,10 +790,14 @@ func (s *Skills) Delete(name string) error {
 }
 
 // SetOn switches a skill on or off. An off skill stays in the folder and
-// shows in List; the task does not see it.
-func (s *Skills) SetOn(name string, on bool) error {
+// shows in List; Snapshot leaves it out.
+func (s *Store) SetOn(name string, on bool) error {
+	return s.err(s.setOn(name, on))
+}
+
+func (s *Store) setOn(name string, on bool) error {
 	if s.folder() == "" {
-		return ErrNoSkillsDir
+		return ErrNoDir
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -802,22 +810,22 @@ func (s *Skills) SetOn(name string, on bool) error {
 // skillFolder returns the folder of a skill that is there. A name that is
 // not a skill's is accepted unless valid is set: Delete removes the folders
 // that List shows as problems.
-func (s *Skills) skillFolder(name string, valid bool) (string, error) {
+func (s *Store) skillFolder(name string, valid bool) (string, error) {
 	plain := name != "" && !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, "/\\\x00")
 	if !plain || valid && CheckName(name) != nil {
-		return "", ErrSkillNotFound
+		return "", ErrNotFound
 	}
 	dir := filepath.Join(s.dir, name)
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", ErrSkillNotFound
+		return "", ErrNotFound
 	}
 	return dir, nil
 }
 
-// readOff returns the names the person switched off. A file that cannot be
+// readOff returns the names switched off. A file that cannot be
 // read leaves every skill of list off, with the error: nothing is run that
-// the person may have switched off.
-func (s *Skills) readOff(list []Skill) (map[string]bool, error) {
+// may have been switched off.
+func (s *Store) readOff(list []Skill) (map[string]bool, error) {
 	off, err := s.readOffFile()
 	if err != nil {
 		off = make(map[string]bool, len(list))
@@ -828,7 +836,7 @@ func (s *Skills) readOff(list []Skill) (map[string]bool, error) {
 	return off, err
 }
 
-func (s *Skills) readOffFile() (map[string]bool, error) {
+func (s *Store) readOffFile() (map[string]bool, error) {
 	data, err := os.ReadFile(filepath.Join(s.dir, OffFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -850,7 +858,7 @@ func (s *Skills) readOffFile() (map[string]bool, error) {
 // setOff adds name to the file of the switched-off skills or drops it. A
 // file that cannot be read is written anew from the state it stood for, every
 // skill off.
-func (s *Skills) setOff(name string, off bool) error {
+func (s *Store) setOff(name string, off bool) error {
 	all, _ := s.loadAll()
 	set, _ := s.readOff(all)
 	if set == nil {
@@ -868,7 +876,7 @@ func (s *Skills) setOff(name string, off bool) error {
 }
 
 // writeOff writes the file of the switched-off skills.
-func (s *Skills) writeOff(set map[string]bool) error {
+func (s *Store) writeOff(set map[string]bool) error {
 	names := make([]string, 0, len(set))
 	for n, off := range set {
 		if off {

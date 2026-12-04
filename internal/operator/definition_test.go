@@ -15,6 +15,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
@@ -270,7 +271,7 @@ func TestDefinitionsWriteOld(t *testing.T) {
 // list them in the ways that matter, with the agents' folder.
 func agentsAndSkills(t *testing.T) (*Runner, string) {
 	t.Helper()
-	skills, sdir := openSkills(t)
+	store, sdir := openSkills(t)
 	keep(t, sdir, "a", skillText("a", "A.", "", "a"), nil)
 	keep(t, sdir, "b", skillText("b", "B.", "", "b"), nil)
 	dir := t.TempDir()
@@ -289,7 +290,7 @@ func agentsAndSkills(t *testing.T) (*Runner, string) {
 	}
 	// A refused file that lists a is kept as it is.
 	writeFile(t, dir, "refused.md", defText("name: refused\ndescription: d\nskills: [a]\nbogus: 1\n", "Be brief."))
-	r := New(Options{Skills: skills, Definitions: defs})
+	r := New(Options{Skills: store, Definitions: defs})
 	t.Cleanup(r.Close)
 	return r, dir
 }
@@ -355,7 +356,7 @@ func TestWriteSkillRefusedChangesNoAgent(t *testing.T) {
 		return out
 	}
 	before := read()
-	if err := r.WriteSkill("a", edit("b", "A.", "a")); !errors.Is(err, ErrSkillExists) {
+	if err := r.WriteSkill("a", edit("b", "A.", "a")); !errors.Is(err, skills.ErrExists) {
 		t.Fatalf("onto a taken name: error = %v", err)
 	}
 	if err := r.WriteSkill("a", edit("a", "Edited.", "a")); err != nil {

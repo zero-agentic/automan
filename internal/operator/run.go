@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -54,7 +55,7 @@ type run struct {
 	system string
 	// skills are the person's skills the task has, as they were when it
 	// began (skilltool.go).
-	skills SkillSet
+	skills skills.Set
 	// session is the model API's session id of the task (ai.NewSession).
 	session string
 	// key is the API key of st.Config's model, for the stretch that runs;

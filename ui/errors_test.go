@@ -18,9 +18,10 @@ import (
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// shownElsewhere are the exported errors of internal/dataset and
-// internal/operator that errorTable has no label for, each with why: the page
-// that says it in its own way, or why the person cannot meet it.
+// shownElsewhere are the exported errors of internal/dataset,
+// internal/operator and harness/skills that errorTable has no label for, each
+// with why: the page that says it in its own way, or why the person cannot
+// meet it.
 var shownElsewhere = map[string]string{
 	"dataset.ErrKind": "the grid offers the two kinds of column there are",
 
@@ -45,18 +46,21 @@ var shownElsewhere = map[string]string{
 	"operator.ErrMemoryFull":         "Settings › Memory (memory.go)",
 	"operator.ErrSensitive":          "Settings › Memory (memory.go)",
 	"operator.ErrMemoryGone":         "Settings › Memory (memory.go)",
-	"operator.ErrInvalidSkill":       "Settings › Skills (skills.go)",
 	"operator.ErrSkillFull":          "Settings › Skills (skills.go)",
-	"operator.ErrSkillExists":        "Settings › Skills (skills.go)",
-	"operator.ErrSkillChanged":       "Settings › Skills (skills.go)",
 	"operator.ErrNoSkillsDir":        "Settings › Skills (skills.go)",
-	"operator.ErrSkillNotFound":      "Settings › Skills (skills.go)",
-	"operator.ErrSkillFileNotFound":  "Settings › Skills (skills.go)",
-	"operator.ErrSkillPath":          "Settings › Skills (skills.go)",
-	"operator.ErrSkillNotText":       "Settings › Skills (skills.go)",
 	"operator.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
 	"operator.ErrAssign":             "the form offers Queue and Round robin",
 	"operator.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
+
+	"skills.ErrInvalid":      "Settings › Skills (skills.go)",
+	"skills.ErrFull":         "read as operator.ErrSkillFull",
+	"skills.ErrExists":       "Settings › Skills (skills.go)",
+	"skills.ErrChanged":      "Settings › Skills (skills.go)",
+	"skills.ErrNoDir":        "read as operator.ErrNoSkillsDir",
+	"skills.ErrNotFound":     "Settings › Skills (skills.go)",
+	"skills.ErrFileNotFound": "Settings › Skills (skills.go)",
+	"skills.ErrPath":         "Settings › Skills (skills.go)",
+	"skills.ErrNotText":      "Settings › Skills (skills.go)",
 }
 
 // exportedErrors are the exported error variables and error types of the Go
@@ -126,12 +130,14 @@ func tabled(t *testing.T) map[string]bool {
 	return names
 }
 
-// Every exported error of internal/dataset and internal/operator is in
-// errorTable with a label, or is listed with the reason it has none.
+// Every exported error of internal/dataset, internal/operator and
+// harness/skills is in errorTable with a label, or is listed with the reason
+// it has none.
 func TestEveryErrorHasALabel(t *testing.T) {
 	var all []string
 	all = append(all, exportedErrors(t, "dataset", "../internal/dataset")...)
 	all = append(all, exportedErrors(t, "operator", "../internal/operator")...)
+	all = append(all, exportedErrors(t, "skills", "../harness/skills")...)
 	in := tabled(t)
 	for _, name := range all {
 		_, elsewhere := shownElsewhere[name]

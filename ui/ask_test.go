@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -47,7 +48,7 @@ type fakePilot struct {
 	cont      []string   // the texts Continue was given
 	quotes    [][]string // the quotes it was given with each of them
 	mem       *operator.Memories
-	skills    *operator.Skills
+	skills    *skills.Store
 	defs      *operator.Definitions
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
@@ -148,7 +149,7 @@ func newFakePilot(t testing.TB) *fakePilot {
 
 func (f *fakePilot) Memories() *operator.Memories { return f.mem }
 
-func (f *fakePilot) Skills() *operator.Skills { return f.skills }
+func (f *fakePilot) Skills() *skills.Store { return f.skills }
 
 func (f *fakePilot) Definitions() *operator.Definitions { return f.defs }
 
@@ -345,7 +346,7 @@ func (f *fakePilot) DeleteJob(id string) error {
 	return nil
 }
 
-func (f *fakePilot) WriteSkill(old string, e operator.SkillEdit) error {
+func (f *fakePilot) WriteSkill(old string, e skills.Edit) error {
 	r := operator.New(operator.Options{Skills: f.skills, Definitions: f.defs})
 	defer r.Close()
 	return r.WriteSkill(old, e)

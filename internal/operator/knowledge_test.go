@@ -15,6 +15,7 @@ import (
 
 	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -684,7 +685,7 @@ func TestGuideOnce(t *testing.T) {
 // appSkills keeps skills about Calculator (four, one of them off), about
 // Dinely and about an app no screen shows, each with a body that says its
 // name.
-func appSkills(t *testing.T) *Skills {
+func appSkills(t *testing.T) *skills.Store {
 	t.Helper()
 	s, dir := openSkills(t)
 	for name, id := range map[string]string{"calc-d": demo.Calc, "calc-b": demo.Calc, "calc-a": demo.Calc, "calc-c": demo.Calc,

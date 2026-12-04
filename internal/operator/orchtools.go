@@ -86,7 +86,7 @@ func argInt(m map[string]any, key string, def int) int {
 
 // skill reads a skill.
 func (o *orchRun) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) {
-	r := answerSkill(o.skills, c)
+	r := skillHooks.Answer(o.skills, c)
 	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
 }
 

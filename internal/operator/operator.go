@@ -191,15 +191,15 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// The skills the definition has, and those of a task made from its
 		// transcript that still exist. A new task has the set it started
 		// with (start).
-		skills := ru.skills
+		set := ru.skills
 		if rs != nil {
-			skills = ru.r.opt.Skills.Snapshot().Only(rs.skills)
+			set = ru.r.opt.Skills.Snapshot().Only(rs.skills)
 		}
 		if def.Skills != nil {
-			skills = skills.Only(def.Skills)
+			set = set.Only(def.Skills)
 		}
 		ru.mu.Lock()
-		ru.specs, ru.skills, ru.system = specs, skills, systemPrompt(def, cfg, has(rememberName), skillsSection(skills), specSch)
+		ru.specs, ru.skills, ru.system = specs, set, systemPrompt(def, cfg, has(rememberName), skillsSection(set), specSch)
 		ru.mu.Unlock()
 	}
 

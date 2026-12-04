@@ -7,6 +7,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
@@ -24,7 +25,7 @@ type draft struct {
 	quotes []string
 	screen bool
 	pics   []picture
-	skills []string // names, operator.MaxAsked at most
+	skills []string // names, skills.MaxAsked at most
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule
@@ -85,11 +86,11 @@ func (d *draft) unquote(q string) {
 }
 
 // toggleSkill adds a skill to the draft, or takes it out when it is there;
-// past operator.MaxAsked it adds nothing.
+// past skills.MaxAsked it adds nothing.
 func (d *draft) toggleSkill(name string) {
 	if i := slices.Index(d.skills, name); i >= 0 {
 		d.skills = slices.Delete(slices.Clone(d.skills), i, i+1)
-	} else if len(d.skills) < operator.MaxAsked {
+	} else if len(d.skills) < skills.MaxAsked {
 		d.skills = append(slices.Clone(d.skills), name)
 	}
 	d.focus = true

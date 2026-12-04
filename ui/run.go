@@ -19,6 +19,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
@@ -184,11 +185,11 @@ type Pilot interface {
 	Memories() *operator.Memories
 	// Skills and Definitions are the person's skills and agents (nil when
 	// the runner keeps none).
-	Skills() *operator.Skills
+	Skills() *skills.Store
 	Definitions() *operator.Definitions
 	// WriteSkill is Skills().Write, which also renames a skill in the
 	// agents that list it.
-	WriteSkill(old string, e operator.SkillEdit) error
+	WriteSkill(old string, e skills.Edit) error
 	// Datasets and Templates are the person's tables and batch task
 	// templates; StartJob starts a batch task, as operator.Runner does: a
 	// job's id, or why it did not start.
