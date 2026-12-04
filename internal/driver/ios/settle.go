@@ -56,6 +56,9 @@ func (d *Device) quietSince(m *media, t time.Time) bool {
 	if ax != nil && ax.lastChange().After(t) {
 		return false
 	}
+	if m.blind.Load() {
+		return true // no frames to go by
+	}
 	fs := m.framesSince(t)
 	if len(fs) == 0 {
 		return m.alive()

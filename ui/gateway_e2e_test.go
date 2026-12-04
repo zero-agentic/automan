@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -16,7 +17,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/video"
 	"github.com/zero-agentic/automan/ui/demogw"
@@ -919,18 +922,19 @@ func TestGatewayScreenshots(t *testing.T) {
 	shoot(ga.view, 1280, 820, "activity-shots")
 }
 
-// TestMirrorFirstPicture checks that the first picture, which arrives
-// while the mirror paints, asks for the view to be built again: painting
-// does not build it, and a still phone sends nothing else that would, so
-// "Connecting…" stayed over the live picture.
-func TestMirrorFirstPicture(t *testing.T) {
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
-		t.Skip("needs the ffmpeg command")
+// newMirrorApp opens the demo's Pixel on the Phone screen, with the demo's
+// video or none.
+func newMirrorApp(t *testing.T, withVideo bool) (*gwApp, *mg.Tester) {
+	t.Helper()
+	if withVideo {
+		if _, err := exec.LookPath("ffmpeg"); err != nil {
+			t.Skip("needs the ffmpeg command")
+		}
+		if err := video.Load(); err != nil {
+			t.Skip(err)
+		}
 	}
-	if err := video.Load(); err != nil {
-		t.Skip(err)
-	}
-	w, err := demogw.New(demogw.Options{Video: true, TrustNewAgents: true})
+	w, err := demogw.New(demogw.Options{Video: withVideo, TrustNewAgents: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -949,7 +953,15 @@ func TestMirrorFirstPicture(t *testing.T) {
 	})
 	ga.waitFor(t, "the phones", func() bool { return ga.device(pixel).Status == gateway.DeviceIdle })
 	ga.selectPhone(pixel)
-	tt := mg.NewTester(ga.view, 1280, 820)
+	return ga, mg.NewTester(ga.view, 1280, 820)
+}
+
+// TestMirrorFirstPicture checks that the first picture, which arrives
+// while the mirror paints, asks for the view to be built again: painting
+// does not build it, and a still phone sends nothing else that would, so
+// "Connecting…" stayed over the live picture.
+func TestMirrorFirstPicture(t *testing.T) {
+	ga, tt := newMirrorApp(t, true)
 	ga.waitFor(t, "the stream", func() bool {
 		tt.Frame()
 		m := ga.mirrors[pixel]
@@ -979,30 +991,116 @@ func TestMirrorFirstPicture(t *testing.T) {
 	}
 }
 
+// TestMirrorHeldBackBanner checks that the banner's buttons take their
+// clicks, a click on its words goes to the phone, a closed banner stays
+// closed, and the header's picture source menu offers the live video again.
+func TestMirrorHeldBackBanner(t *testing.T) {
+	ga, tt := newMirrorApp(t, true)
+	ga.waitFor(t, "the stream", func() bool {
+		tt.Frame()
+		m := ga.mirrors[pixel]
+		return m != nil && m.state == "playing"
+	})
+	m := ga.mirrors[pixel]
+	for i := 0; m.bitmap == nil; i++ {
+		if i > 400 {
+			t.Fatalf("no picture: %+v", m.player.Stats())
+		}
+		time.Sleep(25 * time.Millisecond)
+		tt.Frame()
+	}
+	ga.sync()
+	m.degraded = driver.DegradedVideoHeldBack
+	tt.Frame()
+	tt.Frame()
+	shot := func(name string) {
+		dir := os.Getenv("AUTOMAN_SCREENSHOTS")
+		if dir == "" {
+			return
+		}
+		f, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shot("held-back-banner")
+
+	r, ok := tt.Find(locales.MirrorVideoHeldBack())
+	if !ok {
+		t.Fatalf("no banner: %q", tt.Texts())
+	}
+	m.inputOn = onTile
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+	if m.inputOn != onPage {
+		t.Error("a click on the banner's words did not reach the phone")
+	}
+
+	m.inputOn = onTile
+	if err := tt.Click(locales.MirrorHeldBackClose()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if hasText(tt, locales.MirrorVideoHeldBack()) || m.inputOn != onTile {
+		t.Fatalf("closing the banner: still there %v, reached the phone %v", hasText(tt, locales.MirrorVideoHeldBack()), m.inputOn != onTile)
+	}
+	if hasText(tt, locales.PhoneStreaming()) {
+		t.Error("the header says the phone streams its screen while it shows screenshots")
+	}
+	if err := tt.Click(locales.PhonePictureScreenshots()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !hasText(tt, locales.PhonePictureRecheck()) {
+		t.Fatalf("no picture source menu: %q", tt.Texts())
+	}
+	shot("held-back-source-menu")
+	if err := tt.Click(locales.PhonePictureRecheck()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !m.rechecking {
+		t.Error("Try the live video again did not try it")
+	}
+	ga.waitFor(t, "the try", func() bool { ga.sync(); return !m.rechecking })
+	tt.Frame()
+	if !m.stillHeld || !hasText(tt, locales.PhonePictureStillHeld()) {
+		t.Errorf("after a try that did not bring the video back: %q", tt.Texts())
+	}
+	m.sourceOpen = false
+
+	m.degraded = driver.DegradedUSBCaptureFailed
+	tt.Frame()
+	if !hasText(tt, locales.MirrorUSBCaptureDidNotStart()) {
+		t.Error("a closed banner did not come back for a failure after")
+	}
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	m.degraded, m.bannerShut = driver.DegradedVideoHeldBack, ""
+	tt.Frame()
+	m.inputOn = onTile
+	if err := tt.Click(locales.MirrorUSBCaptureStart()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !m.usbBusy && m.usbErr == nil {
+		t.Error("the button did not turn USB screen capture on")
+	}
+	if m.inputOn != onTile {
+		t.Error("the button's click reached the phone")
+	}
+}
+
 // TestMirrorRetryKeepsError checks that trying a failed stream again keeps
 // showing why it failed: a phone without a picture used to flip to the
 // Connecting spinner every few seconds.
 func TestMirrorRetryKeepsError(t *testing.T) {
-	w, err := demogw.New(demogw.Options{TrustNewAgents: true}) // no video: Stream fails
-	if err != nil {
-		t.Fatal(err)
-	}
-	ga := &gwApp{w: w}
-	ga.app = newApp(w.Gateway, Options{NoTray: true, Shortcut: "-"})
-	testHooks(t, ga.app)
-	ga.app.postHook = func(fn func()) {
-		ga.mu.Lock()
-		ga.q = append(ga.q, fn)
-		ga.mu.Unlock()
-	}
-	t.Cleanup(func() {
-		ga.closeMirrors()
-		ga.app.end()
-		w.Gateway.Close()
-	})
-	ga.waitFor(t, "the phones", func() bool { return ga.device(pixel).Status == gateway.DeviceIdle })
-	ga.selectPhone(pixel)
-	tt := mg.NewTester(ga.view, 1280, 820)
+	ga, tt := newMirrorApp(t, false) // no video: Stream fails
 	ga.waitFor(t, "the failure", func() bool {
 		tt.Frame()
 		m := ga.mirrors[pixel]

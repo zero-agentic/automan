@@ -632,6 +632,40 @@ func (g *Gateway) Stream(ctx context.Context, deviceID string, opt driver.Stream
 	return g.watch(ctx, hubKey(d.id, false), dev, opt)
 }
 
+// SetUSBCapture implements driver.USBCapturer for the phone deviceID.
+func (g *Gateway) SetUSBCapture(ctx context.Context, deviceID string, on bool) error {
+	d, err := g.device(deviceID)
+	if err != nil {
+		return err
+	}
+	dev := g.driverOf(d)
+	if dev == nil {
+		return driver.ErrOffline
+	}
+	uc, ok := dev.(driver.USBCapturer)
+	if !ok {
+		return fmt.Errorf("%s cannot show its screen over USB screen capture: %w", d.name(), driver.ErrUnsupported)
+	}
+	return uc.SetUSBCapture(ctx, on)
+}
+
+// RecheckVideo implements driver.VideoRechecker for the phone deviceID.
+func (g *Gateway) RecheckVideo(ctx context.Context, deviceID string) error {
+	d, err := g.device(deviceID)
+	if err != nil {
+		return err
+	}
+	dev := g.driverOf(d)
+	if dev == nil {
+		return driver.ErrOffline
+	}
+	vr, ok := dev.(driver.VideoRechecker)
+	if !ok {
+		return fmt.Errorf("%s cannot try its live video again: %w", d.name(), driver.ErrUnsupported)
+	}
+	return vr.RecheckVideo(ctx)
+}
+
 // Touch implements API. The person's input pauses the agent.
 func (g *Gateway) Touch(deviceID string, a driver.TouchAction, p screen.Point) error {
 	d, dev, err := g.personInput(deviceID)

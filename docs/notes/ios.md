@@ -1441,3 +1441,24 @@ The words leave typing out of what still works: a paste still goes in, but `Type
 - `AXDevice` no longer takes a walk's app from the session's app states; it has not run on a phone below iOS 27.
 - While reads find the daemon silent and nothing else gave a picture within a minute, a screenshot is taken to see, one every 30 s at most. It does not ask `MayCapture`, which could name no app for it either; nothing of it is decoded, read, kept or passed on.
 - After an action the gateway's own advice ("Observe before anything else") comes with the driver's (`phone_handoff`).
+
+## A VPN that takes all traffic
+
+With **Include All Networks** (`NEVPNProtocol.includeAllNetworks`) on in a VPN app such as Shadowrocket, the phone's video never reaches Automan, on a cable too and in any routing mode; Xcode's mirror is black as well. Connections Automan opens to the phone (lockdown, the CoreDevice tunnel, display service, HID, screenshots, accessibility) work. The video does not: the phone starts it, RTP and RTCP over UDP to Automan's tunnel address, and iOS routes it into the VPN. Neither `excludeDeviceCommunication` (iOS 17.4, on by default) nor the RemotePairing tunnel helps. QuickTime Player's movie recording, over USB, shows the screen.
+
+**Held back** (`media.go`, `heldback.go`). A stream from which no datagram arrives within `videoSilence` turns blind (`errVideoHeldBack`) instead of failing. `try` first tries the other displays and keeps the last one. The stream runs on for HID input, with receiver reports but no probes or key requests. `Stream` gives screenshot views (`DegradedVideoHeldBack`), upright; `Touch` takes their points as such. `WaitSettled` goes by accessibility alone, `ScreenshotFromFrame` declines, `watchEcho` stops. Every stream start under such a VPN waits 5 s before the screenshots start.
+
+**Coming back.** A blind stream gets nothing once the option is turned off either, so the video only comes back on a stream started afresh. While a held-back view is open, `heldLoop` restarts the display stream 20 s after it opened, then every 40 s, 80 s and 2 min, each time once nothing was input for 10 s: a restart takes input away for about 6 s, more on a phone with several displays. **Try the live video again** in the header's picture source menu does the same at once (`driver.VideoRechecker`; `ErrVideoHeldBack` while still held back). A restart that is still held back keeps the held-back views, one that brings video ends them (`leaveHeldViews`), and so does `Close`. A blind stream that stops starts again at once.
+
+**USB screen capture** (`usbcap`; macOS, a cable). **Show over USB** in the banner asks for the camera, allows capture devices, which reconnects the phone, and keeps the choice per UDID until Automan quits (`usbChosen`). Held-back views on the cable then wait up to 20 s for the phone to show up as a capture device and come over USB (`DegradedUSBCapture`) at 30 fps, NV12 to the encoder, unchanged pictures skipped; the wait ends with the display stream. A capture that does not start drops the choice and shows screenshots with a hint (`DegradedUSBCaptureFailed`).
+
+- Allowing capture devices (`kCMIOHardwarePropertyAllowScreenCaptureDevices`) switches each phone on USB to a USB configuration with audio and video endpoints: the phone leaves USB and comes back ([quicktime_video_hack](https://github.com/danielpaulus/quicktime_video_hack/blob/main/doc/technical_documentation.md)). Every connection to it ends meanwhile, and the gateway moves it to Wi-Fi and back. The iPhone 14 Pro left USB up to 9 s after allowing and showed up as a capture device only then; starting the first capture reconnected it once more, later ones did not.
+- Right after a reconnect the phone's own video sometimes arrives for 10 to 25 s with the VPN on, then stops.
+- The capture device's id is not the UDID: the phone is matched by name, or as the only one (`usbcap.Pick`). It shows up as "iOS Device" (muxed; Continuity Camera lists it again, video only).
+- AVFoundation finds capture devices on the main run loop, which the app's UI runs; `automan daemon` finds none.
+- Autorelease pools belong to a thread: one pushed and popped from a goroutine that moved crashes in `objc_autoreleasePoolPop` (`pooled`).
+- Signing: `com.apple.security.device.camera` (`cmd/automan/automan.entitlements`) and `NSCameraUsageDescription`; `scripts/macapp.sh` keeps the entitlements when it signs the app again.
+
+**Not tried on a phone:** HID input on a held-back stream; the video coming back on a restarted stream once the option is off, and whether the phone streams its display while USB screen capture runs; pictures when the phone turns; the signed app's camera prompt.
+
+**Not done.** The USB choice is not saved across restarts. Windows and Linux have no USB screen capture (libusb and the protocol by hand, as quicktime_video_hack does).

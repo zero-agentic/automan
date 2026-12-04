@@ -4,6 +4,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+- When a VPN on the iPhone holds back its live video (Include All Networks on, as in Shadowrocket), Automan shows screenshots instead of no picture, and taps and typing still work. The live video comes back by itself once the option is off; Try the live video again in the phone's header tries at once.
+- On a Mac with the iPhone on a cable, Show over USB shows such an iPhone live through USB screen capture, as QuickTime Player does. Choose between USB screen capture and screenshots in the phone's header.
 - Settings › Providers lists the model providers, each with its logo: add a provider's API key, turn its models on or off, fetch its model list, set a model's price, and add any service that speaks the OpenAI or Anthropic API.
 - Ask Automan and your agent definitions pick their model from the models you turned on. Your earlier model settings are not carried over: choose the model again in Settings › Agents; saved API keys still work.
 - Paste dataset has Smart parse: the model of Ask Automan works out the columns of loosely formatted lines from the first 10 of them, and Automan reads every line with those columns on your computer. Restore puts back what you pasted.

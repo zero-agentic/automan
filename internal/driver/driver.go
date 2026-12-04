@@ -455,6 +455,45 @@ type Stream interface {
 	Close() error
 }
 
+// DegradedStream is a Stream that is not the phone's own live video,
+// because that video does not reach Automan. Degraded says why.
+type DegradedStream interface {
+	Degraded() string
+}
+
+// Degraded reasons.
+const (
+	// DegradedVideoHeldBack: the stream is screenshots, as a VPN on the
+	// phone takes its video.
+	DegradedVideoHeldBack = "video_held_back"
+	// DegradedUSBCapture: the stream is the computer's USB screen capture
+	// of the phone, in place of video held back (USBCapturer).
+	DegradedUSBCapture = "usb_capture"
+	// DegradedUSBCaptureFailed: screenshots, as USB screen capture did not
+	// start; it is no longer chosen.
+	DegradedUSBCaptureFailed = "usb_capture_failed"
+)
+
+// USBCapturer is a phone whose held-back screen can come over the
+// computer's USB screen capture (macOS, a cable). SetUSBCapture turns that
+// on or off until Automan quits; the open views end and open again.
+// It fails with ErrUSBCaptureDenied, or ErrUnsupported.
+type USBCapturer interface {
+	SetUSBCapture(ctx context.Context, on bool) error
+}
+
+var ErrUSBCaptureDenied = errors.New("macOS does not let Automan use the camera, which USB screen capture needs")
+
+// VideoRechecker is a phone that can try its held-back video again
+// (DegradedVideoHeldBack, DegradedUSBCapture): RecheckVideo starts the
+// phone's stream afresh. Once the video is back, the open views end and
+// open again on it; while it is not, it fails with ErrVideoHeldBack.
+type VideoRechecker interface {
+	RecheckVideo(ctx context.Context) error
+}
+
+var ErrVideoHeldBack = errors.New("the phone's live video still does not reach Automan")
+
 // Optional capabilities. The gateway checks for them with type assertions.
 
 // TouchAction is a raw touch phase, used for the person's input on the mirror.

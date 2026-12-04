@@ -26,6 +26,14 @@ const rtpClock = 24000
 // changed, but the phone's RTCP sender reports keep coming every second.
 const videoSilence = 5 * time.Second
 
+// A held-back stream: the phone answered its start, but none of it arrives,
+// as when a VPN on the phone takes all its traffic (docs/notes/ios.md). It
+// runs on for HID input, and fails once a packet arrives after all.
+var (
+	errVideoHeldBack = errors.New("no packet of the phone's video stream reaches Automan")
+	errVideoBack     = errors.New("the phone's video stream reaches Automan again")
+)
+
 // keyWaitLimit is how long the stream, once it showed a picture, may wait
 // for a key frame while the phone goes on sending video (keyWaitPackets or
 // more packets) before it counts as stalled: the phone answers a request
@@ -52,15 +60,18 @@ type media struct {
 	ans streamAnswer
 	dst *net.UDPAddr // where RTCP goes
 
-	log      atomic.Pointer[slog.Logger] // what the stream noticed (setLog); none before
-	started  time.Time
-	lastRTP  atomic.Int64 // unix nanos of the last RTP packet
-	lastRTCP atomic.Int64 // unix nanos of the last RTCP packet from the phone
-	rtcpIn   atomic.Int64 // RTCP packets received
-	done     chan struct{}
-	stopped  atomic.Bool
-	errMu    sync.Mutex
-	err      error
+	log       atomic.Pointer[slog.Logger] // what the stream noticed (setLog); none before
+	started   time.Time
+	lastRTP   atomic.Int64  // unix nanos of the last RTP packet
+	lastRTCP  atomic.Int64  // unix nanos of the last RTCP packet from the phone
+	rtcpIn    atomic.Int64  // RTCP packets received
+	datagrams atomic.Int64  // UDP datagrams received, of any kind
+	blind     atomic.Bool   // held back (errVideoHeldBack)
+	heldBack  chan struct{} // closed once blind
+	done      chan struct{}
+	stopped   atomic.Bool
+	errMu     sync.Mutex
+	err       error
 
 	// rxMu guards the receive statistics that receiver reports carry.
 	rxMu      sync.Mutex
@@ -187,7 +198,7 @@ func startMedia(ctx context.Context, l *link, displayID int) (*media, error) {
 		return nil, err
 	}
 	m := &media{
-		l: l, svc: svc, udp: udp, done: make(chan struct{}), ready: make(chan struct{}),
+		l: l, svc: svc, udp: udp, done: make(chan struct{}), ready: make(chan struct{}), heldBack: make(chan struct{}),
 		subs: map[*subscriber]struct{}{}, needKey: true, rxNeedKey: true, display: displayID,
 	}
 	port := udp.LocalAddr().(*net.UDPAddr).Port
@@ -237,6 +248,8 @@ func (m *media) waitReady(ctx context.Context) error {
 	select {
 	case <-m.ready:
 		return nil
+	case <-m.heldBack:
+		return errVideoHeldBack
 	case <-m.done:
 		// The phone ended the stream before its first picture.
 		return &noVideoError{cause: m.Err(), tries: []noVideoTry{m.noVideoTry()}}
@@ -308,6 +321,11 @@ func (m *media) receive() {
 			if !m.stopped.Load() {
 				m.fail(fmt.Errorf("video receive: %w", err))
 			}
+			return
+		}
+		m.datagrams.Add(1)
+		if m.blind.Load() {
+			m.fail(errVideoBack)
 			return
 		}
 		pkt := buf[:n]
@@ -717,8 +735,8 @@ func (m *media) feedback() {
 		// Silence on both RTP and RTCP means the phone stopped the stream:
 		// after a lost tunnel, a restarted media daemon, or receiver reports
 		// that did not arrive for 10 s. Fail, so the device restarts it.
-		if since := time.Since(m.lastPacket()); since > videoSilence {
-			m.fail(fmt.Errorf("nothing from the phone's video stream for %v", since.Round(time.Second)))
+		if err := m.silence(time.Now()); err != nil {
+			m.fail(err)
 			return
 		}
 		waiting := m.waitingForKey()
@@ -737,6 +755,9 @@ func (m *media) feedback() {
 			lastRR = time.Now()
 			m.udp.WriteTo(m.receiverReport(), m.dst)
 		}
+		if m.blind.Load() {
+			continue
+		}
 		// A stream that gives no frame after input, even when asked, broke
 		// without a sign (media_probe.go).
 		if err := m.probeTick(time.Now()); err != nil {
@@ -752,6 +773,27 @@ func (m *media) feedback() {
 			}
 		}
 	}
+}
+
+// silence returns why the stream counts as stopped at now: nothing came
+// for videoSilence. A stream that never got a datagram turns blind instead.
+func (m *media) silence(now time.Time) error {
+	if m.blind.Load() {
+		return nil
+	}
+	since := now.Sub(m.lastPacket())
+	if since <= videoSilence {
+		return nil
+	}
+	if m.datagrams.Load() == 0 && m.dst != nil {
+		if m.blind.CompareAndSwap(false, true) {
+			logTo(m.log.Load()).Warn("iphone: no packet of the video stream arrives; showing screenshots",
+				"display", m.display, "waited", since.Round(100*time.Millisecond))
+			close(m.heldBack)
+		}
+		return nil
+	}
+	return fmt.Errorf("nothing from the phone's video stream for %v", since.Round(time.Second))
 }
 
 // keyStalled returns why the stream stalled when someone has waited for a

@@ -30,6 +30,10 @@ type frame struct {
 	turn   quarter
 	tagged bool
 	size   func() (int, int, error)
+	// nv12, when set, gives the picture as NV12 (video range) without
+	// decoding it, and release gives its buffers back once encoded.
+	nv12    func() (y, uv []byte, w, h int)
+	release func()
 }
 
 // wide reports whether the frame, turned the right way up, is wider than
@@ -75,6 +79,8 @@ type frameStream struct {
 	w, h   int
 	turn   atomic.Int32 // the last frame's turn, plus one; 0 before the first
 
+	fps, bitRate int // what the encoder is set up for
+
 	mu  sync.Mutex
 	err error
 }
@@ -89,6 +95,12 @@ func startFrameStream(ctx context.Context, open func(context.Context) (frameSour
 // does (nil: none). It returns once the first frame is encoded, so Size is
 // known.
 func startFrameStreamLog(ctx context.Context, log *slog.Logger, open func(context.Context) (frameSource, error), screenW, screenH int) (driver.Stream, error) {
+	return startFrameStreamRate(ctx, log, open, frameFPS, frameBitRate)
+}
+
+// startFrameStreamRate is startFrameStreamLog for a source of about fps
+// pictures a second, encoded at bitRate.
+func startFrameStreamRate(ctx context.Context, log *slog.Logger, open func(context.Context) (frameSource, error), fps, bitRate int) (driver.Stream, error) {
 	if err := h264enc.Available(); err != nil {
 		return nil, fmt.Errorf("the live picture of iPhones below iOS 27 needs an H.264 encoder: %w", err)
 	}
@@ -98,7 +110,8 @@ func startFrameStreamLog(ctx context.Context, log *slog.Logger, open func(contex
 		cancel()
 		return nil, fmt.Errorf("video: %w", err)
 	}
-	s := &frameStream{src: src, log: logTo(log), cancel: cancel, pk: make(chan driver.Packet, 64), done: make(chan struct{})}
+	s := &frameStream{src: src, log: logTo(log), cancel: cancel, pk: make(chan driver.Packet, 64), done: make(chan struct{}),
+		fps: fps, bitRate: bitRate}
 	first := make(chan error, 1)
 	go s.run(sctx, first)
 	select {
@@ -148,17 +161,30 @@ func (s *frameStream) run(ctx context.Context, first chan<- error) {
 			fail(err)
 			return
 		}
+		release := func() {
+			if f.release != nil {
+				f.release()
+			}
+		}
 		now := time.Now()
 		refresh := started && now.Sub(lastAt) >= frameRefresh
 		if started && f.key == lastKey && !refresh {
+			release()
 			continue
 		}
-		img, err := f.decode()
-		if err != nil {
-			continue // a damaged frame; the next one will do
+		var y, uv []byte
+		var w, h int
+		if f.nv12 != nil {
+			y, uv, w, h = f.nv12()
+		} else {
+			img, err := f.decode()
+			if err != nil {
+				continue // a damaged frame; the next one will do
+			}
+			y, uv, w, h = toNV12(img)
 		}
-		y, uv, w, h := toNV12(img)
 		if w == 0 {
+			release()
 			continue
 		}
 		y, uv, w, h = turnNV12(y, uv, w, h, f.turn)
@@ -171,7 +197,8 @@ func (s *frameStream) run(ctx context.Context, first chan<- error) {
 		}
 		forceKey := refresh
 		if enc == nil {
-			if enc, err = h264enc.New(w, h, h264enc.Options{FPS: frameFPS, BitRate: frameBitRate}); err != nil {
+			if enc, err = h264enc.New(w, h, h264enc.Options{FPS: s.fps, BitRate: s.bitRate}); err != nil {
+				release()
 				fail(err)
 				return
 			}
@@ -182,13 +209,14 @@ func (s *frameStream) run(ctx context.Context, first chan<- error) {
 			// changes size), so this is one line per stream, not per
 			// picture.
 			s.log.Info("iphone: encoding the live picture", "encoder", enc.Name(),
-				"size", fmt.Sprintf("%dx%d", w, h), "fps", frameFPS, "bitrate", frameBitRate)
+				"size", fmt.Sprintf("%dx%d", w, h), "fps", s.fps, "bitrate", s.bitRate)
 			forceKey = true
 			s.mu.Lock()
 			s.w, s.h = w, h
 			s.mu.Unlock()
 		}
 		out, err := enc.Encode(y, uv, now.Sub(start), forceKey)
+		release()
 		if err != nil {
 			fail(err)
 			return

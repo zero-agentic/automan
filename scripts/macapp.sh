@@ -142,8 +142,9 @@ done
 
 # shellcheck disable=SC2086 # signflags splits on purpose
 codesign --force $signflags --sign "$sign" "$frameworks"/*.dylib
+# Keep mygo's entitlements (the camera, for USB screen capture).
 # shellcheck disable=SC2086
-codesign --force --deep $signflags --sign "$sign" "$app"
+codesign --force --deep $signflags --preserve-metadata=entitlements --sign "$sign" "$app"
 codesign --verify --deep --strict "$app"
 if [ -n "${ADB:-}" ]; then
 	echo "added FFmpeg's libraries and adb to $app"

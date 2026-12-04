@@ -66,6 +66,7 @@ func OpenOverTunnel(ctx context.Context, info driver.Info, conn io.ReadWriteClos
 	}
 	go d.idleLoop()
 	go d.orientLoop()
+	go d.heldLoop()
 	go func() {
 		c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()

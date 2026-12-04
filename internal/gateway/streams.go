@@ -62,10 +62,11 @@ type hub struct {
 	ready chan struct{} // closed once the stream is open, or failed to
 
 	// Set before ready closes.
-	src    driver.Stream
-	cancel context.CancelFunc
-	codec  driver.Codec
-	w, h   int
+	src      driver.Stream
+	cancel   context.CancelFunc
+	codec    driver.Codec
+	w, h     int
+	degraded string // driver.DegradedStream's reason
 
 	srcOnce sync.Once
 
@@ -172,6 +173,9 @@ func (h *hub) open(dev driver.Device, opt driver.StreamOptions) {
 	h.src, h.cancel = src, cancel
 	h.codec = src.Codec()
 	h.w, h.h = src.Size()
+	if ds, ok := src.(driver.DegradedStream); ok {
+		h.degraded = ds.Degraded()
+	}
 	left := h.ended // everyone left while it opened
 	h.mu.Unlock()
 	close(h.ready)
@@ -491,6 +495,9 @@ func (v *viewer) finish() {
 func (v *viewer) Codec() driver.Codec           { <-v.h.ready; return v.h.codec }
 func (v *viewer) Size() (int, int)              { <-v.h.ready; return v.h.w, v.h.h }
 func (v *viewer) Packets() <-chan driver.Packet { return v.out }
+
+// Degraded implements driver.DegradedStream.
+func (v *viewer) Degraded() string { <-v.h.ready; return v.h.degraded }
 
 // Err says why the stream ended: the device stream's error, or nil after
 // Close.

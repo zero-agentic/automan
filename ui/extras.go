@@ -28,6 +28,12 @@ type (
 	screenWaker interface {
 		Wake(deviceID string) error
 	}
+	usbCapturer interface {
+		SetUSBCapture(ctx context.Context, deviceID string, on bool) error
+	}
+	videoRechecker interface {
+		RecheckVideo(ctx context.Context, deviceID string) error
+	}
 	mediaPather interface {
 		MediaPath(ctx context.Context, id string) (string, error)
 	}

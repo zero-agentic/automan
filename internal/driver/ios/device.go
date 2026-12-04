@@ -102,9 +102,10 @@ type Device struct {
 	knownApp  screen.App
 	knownAt   time.Time
 	closed    bool
-	done      chan struct{} // closed by Close
-	watchers  int           // stream views open (see idle.go)
-	watchedAt time.Time     // when one last opened or closed
+	done      chan struct{}                // closed by Close
+	watchers  int                          // stream views open (see idle.go)
+	watchedAt time.Time                    // when one last opened or closed
+	heldViews map[*heldBackStream]struct{} // open views of a held-back stream
 
 	inputMu   sync.Mutex // serializes gestures and raw touches
 	restartMu sync.Mutex // one stream restart at a time; guards the two below
@@ -210,6 +211,7 @@ func (d *Device) run() {
 	d.reconnect = d.reconnectCore
 	go d.idleLoop()
 	go d.orientLoop()
+	go d.heldLoop()
 	// An agent's reads come with OCR, and a program's first recognition
 	// waits while macOS compiles the recognizer's models: 28 s of a first
 	// phone_connect's 29 on a Mac mini (2026-11-15). Load them now, in the
@@ -392,6 +394,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	if probe {
 		go d.logHIDServices()
 	}
+	d.leaveHeldViews(m)
 	return nil
 }
 
@@ -469,9 +472,10 @@ type streamDisplay struct {
 
 // try starts a stream for each display of ids in turn until one brings a
 // picture, and returns that stream and what the displays before it got
-// (nil when the first one worked). It moves on to the next display when
-// the phone refused one (otherDisplayMayStart) or streamed it without a
-// picture; any other failure, the last display's or a lost link ends it.
+// (nil when the first one worked), or the last display's held-back stream.
+// It moves on to the next display when the phone refused one
+// (otherDisplayMayStart) or streamed it without a picture; any other
+// failure, the last display's or a lost link ends it.
 // The error is then a *noVideoError when any display got that far, else
 // the start's own error.
 func (s streamDisplay) try(ctx context.Context, ids []int, ds []displayEntry) (*media, *noVideoError, error) {
@@ -492,6 +496,16 @@ func (s streamDisplay) try(ctx context.Context, ids []int, ds []displayEntry) (*
 		rcancel()
 		if err == nil {
 			return m, nv, nil
+		}
+		if errors.Is(err, errVideoHeldBack) {
+			if last || s.gone() {
+				return m, nv, nil
+			}
+			s.stop(m)
+			t := m.noVideoTry()
+			s.log.Warn("iphone: no packet from the phone's video stream", "device", s.device, "display", id, "displays", describeDisplays(ds))
+			nv = nv.with(t, err, ds)
+			continue
 		}
 		s.stop(m)
 		var e *noVideoError
@@ -668,6 +682,9 @@ func (d *Device) Stream(ctx context.Context, _ driver.StreamOptions) (driver.Str
 	if err != nil {
 		d.unwatch()
 		return nil, err
+	}
+	if m.blind.Load() {
+		return d.heldBackStream(ctx)
 	}
 	return &watchedStream{mediaStream: &mediaStream{m: m, s: m.subscribe()}, d: d}, nil
 }
@@ -1171,6 +1188,10 @@ func (d *Device) Touch(ctx context.Context, a driver.TouchAction, p screen.Point
 		return err
 	}
 	s := d.display()
+	if d.videoHeldBack() {
+		pw, ph := d.heldPicture()
+		p = fromHeldBack(p, pw, ph, s)
+	}
 	vw, vh := d.videoSize()
 	native := fromVideo(p, vw, vh, s.Width, s.Height)
 	native.X = max(0, min(native.X, s.Width-1))
@@ -1229,6 +1250,7 @@ func (d *Device) Close() error {
 		errs = append(errs, m.stop(c))
 		cancel()
 	}
+	d.endHeldViews()
 	d.svcMu.Lock()
 	for _, s := range []*cdService{d.info2, d.shot} {
 		if s != nil {

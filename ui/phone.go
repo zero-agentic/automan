@@ -34,7 +34,8 @@ func (a *app) phonesPage(c *mg.Context) {
 		})
 		return
 	}
-	name, line := locales.PhoneAllPhones(), ""
+	name, line, after := locales.PhoneAllPhones(), "", ""
+	var held *mirror // the phone's mirror while its picture is not its live video
 	if a.sel == allPhones {
 		online, offline := 0, 0
 		for _, d := range a.devices {
@@ -50,17 +51,30 @@ func (a *app) phonesPage(c *mg.Context) {
 		}
 	} else if d := a.device(a.sel); d != nil {
 		name, line = d.Info.Name, connectionLine(*d)
-		if d.Streaming {
+		if m := a.mirrors[d.Info.ID]; d.Streaming && m != nil && m.held() {
+			held = m
+			line += " ·\u00a0" // a trailing space would not show
+		} else if d.Streaming {
 			line += " · " + locales.PhoneStreaming()
 		}
 		if t := a.taskOf(d.Info.ID); a.backgroundTask(*d, t) {
-			line += " · " + locales.PhoneWorksInBackground(agentOrTheAgent(t))
+			after = "\u00a0· " + locales.PhoneWorksInBackground(agentOrTheAgent(t))
 		}
 	}
 	pageHeader(c, func() {
 		mg.Row(c).AlignItems(mg.Baseline).Gap(10).Children(func() {
 			pageTitle(c, name)
-			mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
+			if held == nil {
+				mg.Text(c, line+after).FontSize(fsSmall).TextColor(p.ink2)
+				return
+			}
+			mg.Row(c).AlignItems(mg.Center).Children(func() {
+				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
+				a.pictureSource(c, *a.device(a.sel), held)
+				if after != "" {
+					mg.Text(c, after).FontSize(fsSmall).TextColor(p.ink2)
+				}
+			})
 		})
 		if d := a.device(a.sel); d != nil && a.sel != allPhones {
 			mg.Spacer(c)

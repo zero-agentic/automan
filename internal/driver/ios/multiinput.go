@@ -186,7 +186,7 @@ func (d *Device) noteEcho(key string, moved bool) echoCount {
 // display shown and logs it. what names the input; x, y is where it
 // touched the panel (for a key, both 0).
 func (d *Device) watchEcho(what string, t time.Time, x, y uint16) {
-	if !d.multi() {
+	if !d.multi() || d.videoHeldBack() {
 		return
 	}
 	d.mu.Lock()

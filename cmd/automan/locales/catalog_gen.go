@@ -18777,6 +18777,168 @@ func (msgs Messages) MirrorNoPicture(detail string) string {
 	return Catalog.Format(msgs.locale, "mirrorNoPicture", map[string]any{"detail": detail})
 }
 
+// MirrorVideoHeldBack says "A VPN on the iPhone is blocking the live video, so you see screenshots, which update slowly. In the VPN app, turn off…"
+// in the language the app shows.
+//
+// Over the mirror while a VPN on the iPhone blocks its live video and the
+// mirror shows screenshots. Include All Networks is the option's name in
+// VPN apps such as Shadowrocket.
+func MirrorVideoHeldBack() string { return In(i18n.Locale()).MirrorVideoHeldBack() }
+
+// MirrorVideoHeldBack says "A VPN on the iPhone is blocking the live video, so you see screenshots, which update slowly. In the VPN app, turn off…"
+// in the language of msgs.
+//
+// Over the mirror while a VPN on the iPhone blocks its live video and the
+// mirror shows screenshots. Include All Networks is the option's name in
+// VPN apps such as Shadowrocket.
+func (msgs Messages) MirrorVideoHeldBack() string {
+	return Catalog.Format(msgs.locale, "mirrorVideoHeldBack", nil)
+}
+
+// MirrorUSBCaptureHint says "On a cable, Automan can show the live picture over USB. The iPhone reconnects once, and its status bar shows a full b…"
+// in the language the app shows.
+//
+// Under mirrorVideoHeldBack on a Mac with the iPhone on a cable: what
+// mirrorUSBCaptureStart does.
+func MirrorUSBCaptureHint() string { return In(i18n.Locale()).MirrorUSBCaptureHint() }
+
+// MirrorUSBCaptureHint says "On a cable, Automan can show the live picture over USB. The iPhone reconnects once, and its status bar shows a full b…"
+// in the language of msgs.
+//
+// Under mirrorVideoHeldBack on a Mac with the iPhone on a cable: what
+// mirrorUSBCaptureStart does.
+func (msgs Messages) MirrorUSBCaptureHint() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureHint", nil)
+}
+
+// MirrorUSBCaptureStart says "Show over USB"
+// in the language the app shows.
+//
+// Button that shows the iPhone over USB screen capture until Automan quits.
+func MirrorUSBCaptureStart() string { return In(i18n.Locale()).MirrorUSBCaptureStart() }
+
+// MirrorUSBCaptureStart says "Show over USB"
+// in the language of msgs.
+//
+// Button that shows the iPhone over USB screen capture until Automan quits.
+func (msgs Messages) MirrorUSBCaptureStart() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureStart", nil)
+}
+
+// MirrorUSBCaptureStop says "Back to screenshots"
+// in the language the app shows.
+//
+// Button that turns USB screen capture off.
+func MirrorUSBCaptureStop() string { return In(i18n.Locale()).MirrorUSBCaptureStop() }
+
+// MirrorUSBCaptureStop says "Back to screenshots"
+// in the language of msgs.
+//
+// Button that turns USB screen capture off.
+func (msgs Messages) MirrorUSBCaptureStop() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureStop", nil)
+}
+
+// MirrorUSBCaptureSwitching says "Switching…"
+// in the language the app shows.
+//
+// The USB screen capture button while it turns on or off.
+func MirrorUSBCaptureSwitching() string { return In(i18n.Locale()).MirrorUSBCaptureSwitching() }
+
+// MirrorUSBCaptureSwitching says "Switching…"
+// in the language of msgs.
+//
+// The USB screen capture button while it turns on or off.
+func (msgs Messages) MirrorUSBCaptureSwitching() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureSwitching", nil)
+}
+
+// MirrorUSBCaptureOn says "Showing the iPhone over USB, as a VPN on it blocks the live video. Its status bar shows a full battery meanwhile."
+// in the language the app shows.
+//
+// Over the mirror while USB screen capture shows an iPhone whose live video
+// a VPN blocks.
+func MirrorUSBCaptureOn() string { return In(i18n.Locale()).MirrorUSBCaptureOn() }
+
+// MirrorUSBCaptureOn says "Showing the iPhone over USB, as a VPN on it blocks the live video. Its status bar shows a full battery meanwhile."
+// in the language of msgs.
+//
+// Over the mirror while USB screen capture shows an iPhone whose live video
+// a VPN blocks.
+func (msgs Messages) MirrorUSBCaptureOn() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureOn", nil)
+}
+
+// MirrorUSBCaptureDenied says "USB screen capture needs camera access. Allow Automan in System Settings › Privacy & Security › Camera."
+// in the language the app shows.
+//
+// When the person did not let Automan use the camera, which macOS requires
+// for USB screen capture. Use macOS's own names for the settings.
+func MirrorUSBCaptureDenied() string { return In(i18n.Locale()).MirrorUSBCaptureDenied() }
+
+// MirrorUSBCaptureDenied says "USB screen capture needs camera access. Allow Automan in System Settings › Privacy & Security › Camera."
+// in the language of msgs.
+//
+// When the person did not let Automan use the camera, which macOS requires
+// for USB screen capture. Use macOS's own names for the settings.
+func (msgs Messages) MirrorUSBCaptureDenied() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureDenied", nil)
+}
+
+// MirrorUSBCaptureDidNotStart says "USB screen capture didn't start. Check the cable, and quit QuickTime Player if it's showing the iPhone."
+// in the language the app shows.
+//
+// In the banner over the mirror's screenshots when USB screen capture, once
+// chosen, did not start: the iPhone did not show up as a capture device, or
+// another app holds it.
+func MirrorUSBCaptureDidNotStart() string { return In(i18n.Locale()).MirrorUSBCaptureDidNotStart() }
+
+// MirrorUSBCaptureDidNotStart says "USB screen capture didn't start. Check the cable, and quit QuickTime Player if it's showing the iPhone."
+// in the language of msgs.
+//
+// In the banner over the mirror's screenshots when USB screen capture, once
+// chosen, did not start: the iPhone did not show up as a capture device, or
+// another app holds it.
+func (msgs Messages) MirrorUSBCaptureDidNotStart() string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureDidNotStart", nil)
+}
+
+// MirrorUSBCaptureFailed says "Couldn't turn on USB screen capture: {detail}"
+// in the language the app shows.
+//
+// Under the button when turning USB screen capture on failed. detail is the
+// error, in English.
+func MirrorUSBCaptureFailed(detail string) string {
+	return In(i18n.Locale()).MirrorUSBCaptureFailed(detail)
+}
+
+// MirrorUSBCaptureFailed says "Couldn't turn on USB screen capture: {detail}"
+// in the language of msgs.
+//
+// Under the button when turning USB screen capture on failed. detail is the
+// error, in English.
+func (msgs Messages) MirrorUSBCaptureFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "mirrorUSBCaptureFailed", map[string]any{"detail": detail})
+}
+
+// MirrorHeldBackClose says "Close this notice"
+// in the language the app shows.
+//
+// Label and tooltip of the × that closes the banner over the mirror while
+// its picture is not the phone's live video (mirrorVideoHeldBack). The
+// phone page header's picture source menu stays.
+func MirrorHeldBackClose() string { return In(i18n.Locale()).MirrorHeldBackClose() }
+
+// MirrorHeldBackClose says "Close this notice"
+// in the language of msgs.
+//
+// Label and tooltip of the × that closes the banner over the mirror while
+// its picture is not the phone's live video (mirrorVideoHeldBack). The
+// phone page header's picture source menu stays.
+func (msgs Messages) MirrorHeldBackClose() string {
+	return Catalog.Format(msgs.locale, "mirrorHeldBackClose", nil)
+}
+
 // MirrorOffline says "The phone went offline."
 // in the language the app shows.
 //
@@ -22155,6 +22317,182 @@ func PhoneStreaming() string { return In(i18n.Locale()).PhoneStreaming() }
 // display stream that iOS shows as screen sharing).
 func (msgs Messages) PhoneStreaming() string {
 	return Catalog.Format(msgs.locale, "phoneStreaming", nil)
+}
+
+// PhonePictureScreenshots says "showing screenshots"
+// in the language the app shows.
+//
+// In the phone page header's second line, after · , in place of
+// phoneStreaming while a VPN on the iPhone blocks its live video and the
+// mirror shows screenshots. Opens a menu of where the picture comes from.
+func PhonePictureScreenshots() string { return In(i18n.Locale()).PhonePictureScreenshots() }
+
+// PhonePictureScreenshots says "showing screenshots"
+// in the language of msgs.
+//
+// In the phone page header's second line, after · , in place of
+// phoneStreaming while a VPN on the iPhone blocks its live video and the
+// mirror shows screenshots. Opens a menu of where the picture comes from.
+func (msgs Messages) PhonePictureScreenshots() string {
+	return Catalog.Format(msgs.locale, "phonePictureScreenshots", nil)
+}
+
+// PhonePictureUSB says "showing over USB"
+// in the language the app shows.
+//
+// In the phone page header's second line, after · , in place of
+// phoneStreaming while a VPN on the iPhone blocks its live video and the
+// mirror shows it over USB screen capture. Opens a menu of where the
+// picture comes from.
+func PhonePictureUSB() string { return In(i18n.Locale()).PhonePictureUSB() }
+
+// PhonePictureUSB says "showing over USB"
+// in the language of msgs.
+//
+// In the phone page header's second line, after · , in place of
+// phoneStreaming while a VPN on the iPhone blocks its live video and the
+// mirror shows it over USB screen capture. Opens a menu of where the
+// picture comes from.
+func (msgs Messages) PhonePictureUSB() string {
+	return Catalog.Format(msgs.locale, "phonePictureUSB", nil)
+}
+
+// PhonePictureSourceLabel says "{source}. Choose where the picture comes from"
+// in the language the app shows.
+//
+// Accessibility label of the header's picture source button. source is
+// phonePictureScreenshots or phonePictureUSB.
+func PhonePictureSourceLabel(source string) string {
+	return In(i18n.Locale()).PhonePictureSourceLabel(source)
+}
+
+// PhonePictureSourceLabel says "{source}. Choose where the picture comes from"
+// in the language of msgs.
+//
+// Accessibility label of the header's picture source button. source is
+// phonePictureScreenshots or phonePictureUSB.
+func (msgs Messages) PhonePictureSourceLabel(source string) string {
+	return Catalog.Format(msgs.locale, "phonePictureSourceLabel", map[string]any{"source": source})
+}
+
+// PhonePictureUSBItem says "USB screen capture"
+// in the language the app shows.
+//
+// Item of the header's picture source menu: show the iPhone over USB screen
+// capture.
+func PhonePictureUSBItem() string { return In(i18n.Locale()).PhonePictureUSBItem() }
+
+// PhonePictureUSBItem says "USB screen capture"
+// in the language of msgs.
+//
+// Item of the header's picture source menu: show the iPhone over USB screen
+// capture.
+func (msgs Messages) PhonePictureUSBItem() string {
+	return Catalog.Format(msgs.locale, "phonePictureUSBItem", nil)
+}
+
+// PhonePictureUSBDesc says "Live, over the cable"
+// in the language the app shows.
+//
+// Under phonePictureUSBItem.
+func PhonePictureUSBDesc() string { return In(i18n.Locale()).PhonePictureUSBDesc() }
+
+// PhonePictureUSBDesc says "Live, over the cable"
+// in the language of msgs.
+//
+// Under phonePictureUSBItem.
+func (msgs Messages) PhonePictureUSBDesc() string {
+	return Catalog.Format(msgs.locale, "phonePictureUSBDesc", nil)
+}
+
+// PhonePictureScreenshotsItem says "Screenshots"
+// in the language the app shows.
+//
+// Item of the header's picture source menu: show screenshots of the iPhone.
+func PhonePictureScreenshotsItem() string { return In(i18n.Locale()).PhonePictureScreenshotsItem() }
+
+// PhonePictureScreenshotsItem says "Screenshots"
+// in the language of msgs.
+//
+// Item of the header's picture source menu: show screenshots of the iPhone.
+func (msgs Messages) PhonePictureScreenshotsItem() string {
+	return Catalog.Format(msgs.locale, "phonePictureScreenshotsItem", nil)
+}
+
+// PhonePictureScreenshotsDesc says "Update slowly"
+// in the language the app shows.
+//
+// Under phonePictureScreenshotsItem.
+func PhonePictureScreenshotsDesc() string { return In(i18n.Locale()).PhonePictureScreenshotsDesc() }
+
+// PhonePictureScreenshotsDesc says "Update slowly"
+// in the language of msgs.
+//
+// Under phonePictureScreenshotsItem.
+func (msgs Messages) PhonePictureScreenshotsDesc() string {
+	return Catalog.Format(msgs.locale, "phonePictureScreenshotsDesc", nil)
+}
+
+// PhonePictureRecheck says "Try the live video again"
+// in the language the app shows.
+//
+// Item of the header's picture source menu: start the iPhone's own live
+// video again, to see whether the VPN still blocks it.
+func PhonePictureRecheck() string { return In(i18n.Locale()).PhonePictureRecheck() }
+
+// PhonePictureRecheck says "Try the live video again"
+// in the language of msgs.
+//
+// Item of the header's picture source menu: start the iPhone's own live
+// video again, to see whether the VPN still blocks it.
+func (msgs Messages) PhonePictureRecheck() string {
+	return Catalog.Format(msgs.locale, "phonePictureRecheck", nil)
+}
+
+// PhonePictureRecheckDesc says "Automan also tries on its own every so often."
+// in the language the app shows.
+//
+// Under phonePictureRecheck.
+func PhonePictureRecheckDesc() string { return In(i18n.Locale()).PhonePictureRecheckDesc() }
+
+// PhonePictureRecheckDesc says "Automan also tries on its own every so often."
+// in the language of msgs.
+//
+// Under phonePictureRecheck.
+func (msgs Messages) PhonePictureRecheckDesc() string {
+	return Catalog.Format(msgs.locale, "phonePictureRecheckDesc", nil)
+}
+
+// PhonePictureRechecking says "Trying…"
+// in the language the app shows.
+//
+// Under phonePictureRecheck while it runs; input on the phone waits
+// meanwhile.
+func PhonePictureRechecking() string { return In(i18n.Locale()).PhonePictureRechecking() }
+
+// PhonePictureRechecking says "Trying…"
+// in the language of msgs.
+//
+// Under phonePictureRecheck while it runs; input on the phone waits
+// meanwhile.
+func (msgs Messages) PhonePictureRechecking() string {
+	return Catalog.Format(msgs.locale, "phonePictureRechecking", nil)
+}
+
+// PhonePictureStillHeld says "A VPN on the iPhone still blocks it."
+// in the language the app shows.
+//
+// Under phonePictureRecheck when trying again found the live video still
+// blocked.
+func PhonePictureStillHeld() string { return In(i18n.Locale()).PhonePictureStillHeld() }
+
+// PhonePictureStillHeld says "A VPN on the iPhone still blocks it."
+// in the language of msgs.
+//
+// Under phonePictureRecheck when trying again found the live video still
+// blocked.
+func (msgs Messages) PhonePictureStillHeld() string {
+	return Catalog.Format(msgs.locale, "phonePictureStillHeld", nil)
 }
 
 // PhoneSwitchCoreDeviceTitle says "Moving {phone} back to CoreDevice…"

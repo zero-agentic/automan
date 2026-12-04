@@ -7144,6 +7144,52 @@
       }
     }
   },
+  "mirrorVideoHeldBack": "A VPN on the iPhone is blocking the live video, so you see screenshots, which update slowly. In the VPN app, turn off Include All Networks.",
+  "@mirrorVideoHeldBack": {
+    "description": "Over the mirror while a VPN on the iPhone blocks its live video and the mirror shows screenshots. Include All Networks is the option's name in VPN apps such as Shadowrocket."
+  },
+  "mirrorUSBCaptureHint": "On a cable, Automan can show the live picture over USB. The iPhone reconnects once, and its status bar shows a full battery meanwhile.",
+  "@mirrorUSBCaptureHint": {
+    "description": "Under mirrorVideoHeldBack on a Mac with the iPhone on a cable: what mirrorUSBCaptureStart does."
+  },
+  "mirrorUSBCaptureStart": "Show over USB",
+  "@mirrorUSBCaptureStart": {
+    "description": "Button that shows the iPhone over USB screen capture until Automan quits."
+  },
+  "mirrorUSBCaptureStop": "Back to screenshots",
+  "@mirrorUSBCaptureStop": {
+    "description": "Button that turns USB screen capture off."
+  },
+  "mirrorUSBCaptureSwitching": "Switching…",
+  "@mirrorUSBCaptureSwitching": {
+    "description": "The USB screen capture button while it turns on or off."
+  },
+  "mirrorUSBCaptureOn": "Showing the iPhone over USB, as a VPN on it blocks the live video. Its status bar shows a full battery meanwhile.",
+  "@mirrorUSBCaptureOn": {
+    "description": "Over the mirror while USB screen capture shows an iPhone whose live video a VPN blocks."
+  },
+  "mirrorUSBCaptureDenied": "USB screen capture needs camera access. Allow Automan in System Settings › Privacy & Security › Camera.",
+  "@mirrorUSBCaptureDenied": {
+    "description": "When the person did not let Automan use the camera, which macOS requires for USB screen capture. Use macOS's own names for the settings."
+  },
+  "mirrorUSBCaptureDidNotStart": "USB screen capture didn't start. Check the cable, and quit QuickTime Player if it's showing the iPhone.",
+  "@mirrorUSBCaptureDidNotStart": {
+    "description": "In the banner over the mirror's screenshots when USB screen capture, once chosen, did not start: the iPhone did not show up as a capture device, or another app holds it."
+  },
+  "mirrorUSBCaptureFailed": "Couldn't turn on USB screen capture: {detail}",
+  "@mirrorUSBCaptureFailed": {
+    "description": "Under the button when turning USB screen capture on failed. detail is the error, in English.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "usbcap: allow screen capture devices: status 1852797029"
+      }
+    }
+  },
+  "mirrorHeldBackClose": "Close this notice",
+  "@mirrorHeldBackClose": {
+    "description": "Label and tooltip of the × that closes the banner over the mirror while its picture is not the phone's live video (mirrorVideoHeldBack). The phone page header's picture source menu stays."
+  },
   "mirrorOffline": "The phone went offline.",
   "@mirrorOffline": {
     "description": "Over the mirror when the phone disconnected."
@@ -8455,6 +8501,56 @@
   "phoneStreaming": "streaming its screen",
   "@phoneStreaming": {
     "description": "Added to the phone page header's second line, after · , while the phone sends its screen to Automan (the mirror, a recording, or an iPhone's display stream that iOS shows as screen sharing)."
+  },
+  "phonePictureScreenshots": "showing screenshots",
+  "@phonePictureScreenshots": {
+    "description": "In the phone page header's second line, after · , in place of phoneStreaming while a VPN on the iPhone blocks its live video and the mirror shows screenshots. Opens a menu of where the picture comes from."
+  },
+  "phonePictureUSB": "showing over USB",
+  "@phonePictureUSB": {
+    "description": "In the phone page header's second line, after · , in place of phoneStreaming while a VPN on the iPhone blocks its live video and the mirror shows it over USB screen capture. Opens a menu of where the picture comes from."
+  },
+  "phonePictureSourceLabel": "{source}. Choose where the picture comes from",
+  "@phonePictureSourceLabel": {
+    "description": "Accessibility label of the header's picture source button. source is phonePictureScreenshots or phonePictureUSB.",
+    "placeholders": {
+      "source": {
+        "type": "String",
+        "example": "showing screenshots"
+      }
+    }
+  },
+  "phonePictureUSBItem": "USB screen capture",
+  "@phonePictureUSBItem": {
+    "description": "Item of the header's picture source menu: show the iPhone over USB screen capture."
+  },
+  "phonePictureUSBDesc": "Live, over the cable",
+  "@phonePictureUSBDesc": {
+    "description": "Under phonePictureUSBItem."
+  },
+  "phonePictureScreenshotsItem": "Screenshots",
+  "@phonePictureScreenshotsItem": {
+    "description": "Item of the header's picture source menu: show screenshots of the iPhone."
+  },
+  "phonePictureScreenshotsDesc": "Update slowly",
+  "@phonePictureScreenshotsDesc": {
+    "description": "Under phonePictureScreenshotsItem."
+  },
+  "phonePictureRecheck": "Try the live video again",
+  "@phonePictureRecheck": {
+    "description": "Item of the header's picture source menu: start the iPhone's own live video again, to see whether the VPN still blocks it."
+  },
+  "phonePictureRecheckDesc": "Automan also tries on its own every so often.",
+  "@phonePictureRecheckDesc": {
+    "description": "Under phonePictureRecheck."
+  },
+  "phonePictureRechecking": "Trying…",
+  "@phonePictureRechecking": {
+    "description": "Under phonePictureRecheck while it runs; input on the phone waits meanwhile."
+  },
+  "phonePictureStillHeld": "A VPN on the iPhone still blocks it.",
+  "@phonePictureStillHeld": {
+    "description": "Under phonePictureRecheck when trying again found the live video still blocked."
   },
   "phoneSwitchCoreDeviceTitle": "Moving {phone} back to CoreDevice…",
   "@phoneSwitchCoreDeviceTitle": {
