@@ -619,9 +619,10 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 
 // What can and cannot be continued: an ended conversation, also after
 // another one ran on its phone, but not while another runs there, and never
-// one that does not exist.
+// one that does not exist. Holding more than the phone's latest takes
+// transcripts (held.go).
 func TestLoopContinueAndAnother(t *testing.T) {
-	h := newHarness(t)
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
 	h.api.turns = []turn{writes("Which phone?"), writes("I cannot tell."), finishes("Looked.")}
 	st := h.run(t, Config{Service: llm.Anthropic}, "Do the thing")
 	first := st.ID

@@ -61,3 +61,53 @@ func TestDeleteAConversation(t *testing.T) {
 		t.Error("a deleted conversation came back")
 	}
 }
+
+// The Runner holds the person's last keepOpen ended conversations; an
+// earlier one goes on from its transcript once opened.
+func TestHeldLimit(t *testing.T) {
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = t.TempDir() })
+	var ids []string
+	for range keepOpen + 1 {
+		h.api.turns = []turn{finishes("Looked.")}
+		ids = append(ids, h.run(t, Config{Service: llm.Anthropic}, "Look around").ID)
+	}
+	if _, ok := h.r.Conversation(ids[0]); ok {
+		t.Fatal("the oldest is still held")
+	}
+	for _, id := range ids[1:] {
+		if _, ok := h.r.Conversation(id); !ok {
+			t.Errorf("%s is not held", id)
+		}
+	}
+	if err := h.r.Continue(ids[0], "Again", nil); !errors.Is(err, ErrNotLoaded) {
+		t.Fatalf("continue before it opens: %v", err)
+	}
+	h.r.Open(ids[0])
+	eventually(t, "the conversation opens", func() bool { _, ok := h.r.Conversation(ids[0]); return ok })
+	h.api.turns = []turn{finishes("Again.")}
+	if err := h.r.Continue(ids[0], "Again", nil); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.ID != ids[0] || st.End != Done || len(st.Stretches) != 2 {
+		t.Errorf("status: %+v", st)
+	}
+}
+
+// Without transcripts, as on the phone cores, nothing opens an ended
+// conversation again: the Runner holds the phone's latest only.
+func TestHeldWithoutTranscripts(t *testing.T) {
+	h := newHarness(t)
+	h.api.turns = []turn{finishes("Looked.")}
+	first := h.run(t, Config{Service: llm.Anthropic}, "Look around").ID
+	h.api.turns = []turn{finishes("Looked.")}
+	second := h.run(t, Config{Service: llm.Anthropic}, "Look again").ID
+	if _, ok := h.r.Conversation(first); ok {
+		t.Error("the earlier conversation is still held")
+	}
+	if latest, _ := h.r.Latest("pixel"); latest != second {
+		t.Errorf("latest %s, want %s", latest, second)
+	}
+	if _, ok := h.r.Conversation(second); !ok {
+		t.Error("the latest is not held")
+	}
+}

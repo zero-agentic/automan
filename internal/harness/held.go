@@ -9,7 +9,9 @@ import (
 // those agents handed Automan for a while after they ended (keepFor,
 // keepEnded), and the last few the person ran or opened (keepOpen). Rows of
 // batch jobs are held while they run; their jobs hold them after. An ended
-// conversation that is let go is whole on disk, and Open reads it back.
+// conversation that is let go is whole on disk, and Open reads it back. A
+// Runner that keeps no transcripts (the phone cores) holds, of the person's
+// ended ones, only each phone's latest: nothing could open another.
 
 // keepOpen is how many ended conversations of the person's the Runner holds.
 const keepOpen = 8
@@ -51,7 +53,15 @@ func (r *Runner) trimLocked() {
 		}
 	}
 	drop(handed, keepEnded)
-	drop(person, keepOpen)
+	if r.opt.TranscriptDir == "" {
+		for _, ru := range person {
+			if latest, _ := r.latestLocked(ru.req.Device); latest != ru.st.ID {
+				delete(r.runs, ru.st.ID)
+			}
+		}
+	} else {
+		drop(person, keepOpen)
+	}
 	for device, rs := range rows {
 		if _, busy := r.active[device]; busy {
 			drop(rs, 0)
