@@ -2,8 +2,8 @@ package providers
 
 import "github.com/zero-agentic/automan/harness/ai"
 
-// Model Studio's two addresses, whose prices differ. Only Qwen 3.7 Plus
-// of its models reads images.
+// Model Studio's two addresses, whose prices differ. Of Qwen 3.7 and 3.8
+// only 3.7 Plus reads images.
 var (
 	qwenCN = Service{
 		ID: "qwen-cn", Name: "Qwen", Region: RegionChina, API: ai.APIOpenAICompletions, BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",

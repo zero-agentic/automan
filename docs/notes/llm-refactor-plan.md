@@ -279,3 +279,31 @@ Behaviour and storage:
 - Chat Completions sends `reasoning_content: ""` on an assistant turn it rebuilds (not one replayed as it came) to a reasoning model whose compat requires it, or DeepSeek's (pi's rule). No golden has such a model.
 - `llm.EventsOf` emits pi's start, one delta and end for each block, with `ContentIndex` and `Partial`; `DoneEvent` and `ErrorEvent` still carry `NoImages` and `Replace` (A6, A7).
 - `harness.Config` keeps its flat fields (`Provider`, `API`, `Model`, `BaseURL`, `Price`) rather than `Model llm.Model`; `Responses` and `Service` are gone.
+
+### A10: the catalog's data
+
+Source: pi's published catalog at the revision pi-mono pins (`nix/model-catalog.json`, `sha256-b7931392…`), which is models.dev with pi's corrections (`catalog/providers`, `catalog/families`); the live catalog of 2026-12-05 has the same values for these models. The values are copied by hand into `harness/ai/providers/<vendor>_models.go`: still no `catalog.json`, no generator and no overrides file.
+
+Filled for every model: `ContextWindow`, `MaxTokens`, `Input`, `Reasoning`, `ThinkingLevelMap` and the compat pi gives (`ThinkingFormat`, `RequiresReasoningContentOnAssistantMessages`, `SupportsReasoningEffort`, `ForceAdaptiveThinking`, `SupportsMidConvoEffort`).
+
+Automan's own, kept on purpose:
+- Anthropic, verified by the owner: Sonnet 5.5's off is `between_tools` (pi: not offered); Opus 5.5 has no off and no minimal, so off clamps to low.
+- Qwen 3.8 Max and Flash read no images (pi: they do); Model Studio lists only 3.7 Plus under visual understanding.
+- Gemini 4 Carbon and Argon keep their dated price (pi has only the price after the rise, which is ours from 2026-12-01). DeepSeek keeps its off-peak rates, which pi cannot express.
+- OpenRouter's two suggested models are in the catalog for their limits and levels, but unpriced: pi prices them, while `model-services.md` decided that their price depends on the provider OpenRouter routes to.
+- `ThinkingFormat` is left empty where pi detects it from the address (Gemini's OpenAI-compatible address, `openai`); OpenRouter's is written out.
+
+pi's data where it is not the service's own:
+- Qwen: pi has no Model Studio pay-as-you-go provider; the limits, levels and compat are those of its Qwen Token Plan entries, whose prices (zero, a plan) are not taken. 3.7 Plus's output limit there is 65,536 (models.dev's pay-as-you-go entry says 131,072).
+- `glm-cn` gets the models of pi's `zai-coding-cn`, unpriced: pi gives them Z.ai's USD rates, and BigModel's own prices are not verified. GLM-5.3-FlashX is not in pi and keeps only its price.
+
+Prices that changed:
+- Kimi is priced from pi (US dollars a million tokens, input / output / cache read; cache writes free): international K3 $3 / $15 / $0.30, K3.1 Pro $2 / $10 / $0.20, K3.1 Pro Highspeed $4 / $20 / $0.20; China K3 $3 / $15 / $0.30, K3.1 Pro $1.9437 / $10.1671 / $0.1944, K3.1 Pro Highspeed $3.8874 / $20.3342 / $0.1944. The China address now has its own list.
+- OpenAI gains pi's cache-write rates (1.25 times the input) and the tier over 272K input tokens (twice the input and cache rates, 1.5 times the output). Neither changes a cost today: Chat Completions and Responses report no cache writes, and the window is 272K.
+- Every other base rate equals pi's.
+
+Models added: `gpt-6.2-astra` (OpenAI's newest flagship), `glm-5.4` (GLM's, priced on Z.ai), `qwen4-max` (Qwen's, unpriced: pi has no price for it), and OpenRouter's two suggested models.
+
+Not filled, as the model has no field for it:
+- pi's `supportsMidConvoEffort` of the GPT-6 models on Responses: there is no Responses compat struct.
+- A reasoning field: pi's compat has none, and Chat Completions reads `reasoning_content`, `reasoning` and `reasoning_text` in turn.

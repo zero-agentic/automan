@@ -6,7 +6,7 @@ import "github.com/zero-agentic/automan/harness/ai"
 var (
 	zaiCN = Service{
 		ID: "glm-cn", Name: "Zhipu GLM", Region: RegionChina, API: ai.APIOpenAICompletions, BaseURL: "https://open.bigmodel.cn/api/paas/v4",
-		suggest: glmSuggested,
+		suggest: glmSuggested, models: zaiCNModels,
 	}
 	zai = Service{
 		ID: "glm-intl", Name: "Zhipu GLM", Region: RegionGlobal, API: ai.APIOpenAICompletions, BaseURL: "https://api.z.ai/api/paas/v4",

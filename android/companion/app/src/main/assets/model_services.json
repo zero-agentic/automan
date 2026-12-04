@@ -53,7 +53,8 @@
         "gpt-6-astra",
         "gpt-6-luna",
         "gpt-6.1-sol",
-        "gpt-6.1-terra"
+        "gpt-6.1-terra",
+        "gpt-6.2-astra"
       ]
     },
     {
@@ -109,6 +110,11 @@
         {
           "id": "kimi-k3"
         }
+      ],
+      "priced_models": [
+        "kimi-k3",
+        "kimi-k3.1-pro",
+        "kimi-k3.1-pro-highspeed"
       ]
     },
     {
@@ -127,6 +133,11 @@
         {
           "id": "kimi-k3"
         }
+      ],
+      "priced_models": [
+        "kimi-k3",
+        "kimi-k3.1-pro",
+        "kimi-k3.1-pro-highspeed"
       ]
     },
     {
@@ -234,7 +245,8 @@
       "priced_models": [
         "glm-5.3",
         "glm-5.3-flash",
-        "glm-5.3-flashx"
+        "glm-5.3-flashx",
+        "glm-5.4"
       ]
     },
     {

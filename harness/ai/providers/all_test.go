@@ -112,13 +112,6 @@ func TestNormalize(t *testing.T) {
 	if m = Normalize(ai.Model{ID: "claude-sonnet-5-5-20261001"}); m.Cost == nil || m.Name != "" {
 		t.Fatalf("%+v", m)
 	}
-	// Opus 5.5 cannot stop thinking; Sonnet 5.5 can.
-	if l := ai.SupportedThinkingLevels(Normalize(ai.Model{ID: "claude-opus-5-5"})); !slices.Equal(l, ai.ThinkingLevels[1:]) {
-		t.Fatalf("opus 5.5: %v", l)
-	}
-	if l := ai.SupportedThinkingLevels(Normalize(ai.Model{ID: "claude-sonnet-5-5"})); !slices.Equal(l, ai.ThinkingLevels) {
-		t.Fatalf("sonnet 5.5: %v", l)
-	}
 	// Normalizing twice changes nothing.
 	for _, m := range []ai.Model{{}, {Provider: "deepseek"}, {Provider: CustomOpenAI, ID: "x", BaseURL: "https://a/b/"}, {Provider: "kimi-cn"}} {
 		once := Normalize(m)
@@ -186,8 +179,26 @@ func TestCatalogPrices(t *testing.T) {
 	if got := cost(ai.Model{Provider: "glm-intl", ID: "glm-5.3-flash"}, wed, ai.Usage{Input: 1_000_000}); !near(got, 0.15) {
 		t.Errorf("GLM-5.3-Flash: %v", got)
 	}
-	if cost(ai.Model{Provider: OpenAI, ID: "gpt-5.6-terra"}, now, ai.Usage{Input: 1_000_000}) != 2 {
-		t.Error("OpenAI's model")
+	// Hand-computed costs of whole requests.
+	for _, c := range []struct {
+		m    ai.Model
+		at   time.Time
+		u    ai.Usage
+		want float64
+	}{
+		{ai.Model{ID: "claude-opus-5-5"}, now, ai.Usage{Input: 10_000, Output: 2_000, CacheRead: 100_000, CacheWrite: 5_000}, (10_000*4 + 2_000*20 + 100_000*0.20 + 5_000*5) / 1e6},
+		{ai.Model{ID: "claude-haiku-5-5"}, now, ai.Usage{Input: 50_000, Output: 1_000, CacheRead: 60_000}, (50_000*0.50 + 1_000*2.50 + 60_000*0.05) / 1e6},
+		{ai.Model{Provider: OpenAI, ID: "gpt-6.1-terra"}, now, ai.Usage{Input: 100_000, Output: 10_000, CacheRead: 50_000}, (100_000*1 + 10_000*5 + 50_000*0.05) / 1e6},
+		// Over 272K tokens: twice the input, 1.5 times the output.
+		{ai.Model{Provider: OpenAI, ID: "gpt-6.1-terra"}, now, ai.Usage{Input: 300_000, Output: 10_000}, (300_000*2 + 10_000*7.5) / 1e6},
+		{ds, wed.Add(2 * time.Hour), ai.Usage{Input: 1_000_000, Output: 100_000, CacheRead: 1_000_000}, 0.30 + 0.12 + 0.006},
+		{ds, wed.Add(5 * time.Hour), ai.Usage{Input: 1_000_000, Output: 100_000, CacheRead: 1_000_000}, 0.15 + 0.06 + 0.003},
+		{ai.Model{Provider: "kimi-intl", ID: "kimi-k3.1-pro"}, now, ai.Usage{Input: 1_000_000, Output: 1_000_000, CacheRead: 1_000_000}, 2 + 10 + 0.20},
+		{ai.Model{Provider: "kimi-cn", ID: "kimi-k3.1-pro"}, now, ai.Usage{Input: 1_000_000, Output: 1_000_000, CacheRead: 1_000_000}, 1.9437 + 10.1671 + 0.1944},
+	} {
+		if got := cost(c.m, c.at, c.u); !near(got, c.want) {
+			t.Errorf("%s on %s, %+v: %v, want %v", c.m.ID, c.m.Provider, c.u, got, c.want)
+		}
 	}
 	if cost(ai.Model{Provider: CustomAnthropic, BaseURL: "https://x"}, now, ai.Usage{Input: 1_000_000}) != 4 {
 		t.Error("a Claude model on a typed address not priced at Anthropic's prices")
@@ -199,8 +210,8 @@ func TestCatalogPrices(t *testing.T) {
 	}
 	for _, m := range []ai.Model{
 		{Provider: CustomOpenAI, ID: "gpt-5.6-terra"},
-		{Provider: "kimi-intl", ID: "kimi-k3"},
 		{Provider: "glm-cn", ID: "glm-5.3-flash"},
+		{Provider: "qwen-intl", ID: "qwen4-max"},
 		{Provider: "openrouter", ID: "anthropic/claude-sonnet-5.5"},
 		{Provider: OpenAI, ID: "claude-opus-5-5"},
 		{Provider: "custom-1", API: ai.APIAnthropicMessages, ID: "glm-5"},
@@ -208,5 +219,57 @@ func TestCatalogPrices(t *testing.T) {
 		if Normalize(m).Cost != nil {
 			t.Errorf("%s priced on %s", m.ID, m.Provider)
 		}
+	}
+}
+
+// Every suggested model has a window, an output limit and inputs, but
+// Volcengine's, which are not known.
+func TestCatalogLimits(t *testing.T) {
+	unknown := map[string]bool{"volcengine-ark": true}
+	for _, s := range Services() {
+		for _, sm := range s.Models {
+			m := Normalize(ai.Model{Provider: s.ID, ID: sm.ID})
+			known := m.ContextWindow > 0 && m.MaxTokens > 0 && len(m.Input) > 0
+			if known == unknown[s.ID] {
+				t.Errorf("%s on %s: window %d, max %d, input %v", m.ID, s.ID, m.ContextWindow, m.MaxTokens, m.Input)
+			}
+		}
+	}
+	if m := Normalize(ai.Model{ID: "claude-opus-5-5"}); m.ContextWindow != 1_000_000 || m.MaxTokens != 128_000 {
+		t.Errorf("Opus 5.5: window %d, max %d", m.ContextWindow, m.MaxTokens)
+	}
+}
+
+func TestCatalogThinking(t *testing.T) {
+	for _, c := range []struct {
+		m         ai.Model
+		level     ai.ThinkingLevel
+		want      ai.ThinkingLevel
+		wantValue string // "" is the API's default
+	}{
+		{ai.Model{Provider: "deepseek", ID: "deepseek-v4-pro"}, ai.ThinkingLow, ai.ThinkingHigh, "high"},
+		{ai.Model{Provider: "deepseek", ID: "deepseek-flash"}, ai.ThinkingLow, ai.ThinkingLow, "low"},
+		{ai.Model{ID: "claude-opus-5-5"}, ai.ThinkingOff, ai.ThinkingLow, "low"},
+		{ai.Model{ID: "claude-sonnet-5-5"}, ai.ThinkingOff, ai.ThinkingOff, "between_tools"},
+		{ai.Model{ID: "claude-haiku-5-5"}, ai.ThinkingMinimal, ai.ThinkingLow, "low"},
+		{ai.Model{Provider: OpenAI, ID: "gpt-6.1-sol"}, ai.ThinkingOff, ai.ThinkingLow, "low"},
+		{ai.Model{Provider: "kimi-intl", ID: "kimi-k3"}, ai.ThinkingMedium, ai.ThinkingHigh, "high"},
+		{ai.Model{Provider: "glm-intl", ID: "glm-5.3-flash"}, ai.ThinkingOff, ai.ThinkingLow, "low"},
+		{ai.Model{Provider: "qwen-intl", ID: "qwen3.8-max"}, ai.ThinkingHigh, ai.ThinkingXHigh, "xhigh"},
+		{ai.Model{Provider: "gemini", ID: "gemini-4-hydrogen"}, ai.ThinkingMax, ai.ThinkingXHigh, "xhigh"},
+	} {
+		m := Normalize(c.m)
+		got := ai.ClampThinkingLevel(m, c.level)
+		v := ""
+		if p := m.ThinkingLevelMap[got]; p != nil {
+			v = *p
+		}
+		if got != c.want || v != c.wantValue {
+			t.Errorf("%s at %s: %s (%q), want %s (%q)", m.ID, c.level, got, v, c.want, c.wantValue)
+		}
+	}
+	// Opus 5.5 cannot stop thinking and takes no minimal effort.
+	if l := ai.SupportedThinkingLevels(Normalize(ai.Model{ID: "claude-opus-5-5"})); !slices.Equal(l, ai.ThinkingLevels[2:]) {
+		t.Errorf("Opus 5.5: %v", l)
 	}
 }
