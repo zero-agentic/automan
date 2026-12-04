@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -111,6 +112,18 @@ func (r *Runner) Conversation(id string) (Status, bool) {
 		return Status{}, false
 	}
 	return ru.status(), true
+}
+
+// Streaming returns the model's answer in a conversation the Runner holds
+// as far as it came, while it streams in.
+func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru == nil {
+		return ai.AssistantMessage{}, false
+	}
+	return ru.s.Streaming()
 }
 
 // Open reads a conversation back from its transcript, off the caller's

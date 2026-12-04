@@ -58,6 +58,9 @@ type Options struct {
 	Model func(ref string) (ai.Model, bool)
 	// Notify is called, from any goroutine, when a task's status changes.
 	Notify func()
+	// Streamed is called, from any goroutine, as a model's answer streams
+	// in (Streaming), at most once every 50 ms; nil is not told.
+	Streamed func()
 	// Describe writes the line Automan gives a task it ends itself (a
 	// limit, an error) as the summary in Activity; nil is Describe, in
 	// English.
@@ -203,7 +206,7 @@ func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 // runtimeOptions are what the Runner's conversations share.
 func (r *Runner) runtimeOptions() runtime.Options {
 	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
-		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify}
+		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed}
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the

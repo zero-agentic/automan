@@ -172,6 +172,11 @@ func runApp(args []string) error {
 				(*f)()
 			}
 		},
+		Streamed: func() {
+			if f := redraw.Load(); f != nil {
+				(*f)()
+			}
+		},
 		Version: version,
 		Key: func(ctx context.Context, name string) (string, error) {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))

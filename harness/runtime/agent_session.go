@@ -43,6 +43,10 @@ type Options struct {
 	// Notify is called after each change of a conversation's status, never
 	// under its lock.
 	Notify func()
+	// Streamed is called as the model's answer streams in (Streaming): as
+	// it begins and ends and, between, at most once every 50 ms, never
+	// under the conversation's lock; nil is not told.
+	Streamed func()
 }
 
 // Request is a conversation to start.
@@ -160,6 +164,11 @@ type AgentSession[A any] struct {
 	session string
 	path    string
 	tr      *session.Transcript
+	// streaming is the answer that streams in, if any; streamedAt is when
+	// Streamed was last called, due the call it waits for.
+	streaming  *ai.AssistantMessage
+	streamedAt time.Time
+	due        *time.Timer
 }
 
 // base is what the status counted as a stretch began.
@@ -297,6 +306,66 @@ func (s *AgentSession[A]) Stop() {
 	cancel := s.cancel
 	s.mu.Unlock()
 	cancel()
+}
+
+// Streaming returns the model's answer as far as it came, while it streams
+// in.
+func (s *AgentSession[A]) Streaming() (ai.AssistantMessage, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.streaming == nil {
+		return ai.AssistantMessage{}, false
+	}
+	return *s.streaming, true
+}
+
+// streamEvery is the least time between two calls of Options.Streamed
+// while an answer streams.
+const streamEvery = 50 * time.Millisecond
+
+// stream makes m, nil for none, the answer that streams in, and tells
+// Options.Streamed: at once when now says so, else once streamEvery
+// passed since the last time. The status does not change.
+func (s *AgentSession[A]) stream(m *ai.AssistantMessage, now bool) {
+	s.mu.Lock()
+	if m != nil {
+		c := *m
+		c.Content = slices.Clone(m.Content)
+		m = &c
+	}
+	s.streaming = m
+	if s.o.Streamed == nil {
+		s.mu.Unlock()
+		return
+	}
+	if !now {
+		if s.due != nil {
+			s.mu.Unlock()
+			return
+		}
+		if wait := streamEvery - time.Since(s.streamedAt); wait > 0 {
+			var t *time.Timer
+			t = time.AfterFunc(wait, func() {
+				s.mu.Lock()
+				if s.due == t {
+					s.due = nil
+				}
+				s.streamedAt = time.Now()
+				s.mu.Unlock()
+				s.o.Streamed()
+			})
+			s.due = t
+			s.mu.Unlock()
+			return
+		}
+	}
+	if s.due != nil {
+		s.due.Stop()
+		s.due = nil
+	}
+	s.streamedAt = time.Now()
+	s.mu.Unlock()
+	s.o.Streamed()
 }
 
 // changedLocked counts a change of the status and wakes Wait. The caller
@@ -493,9 +562,16 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 	return a
 }
 
-// on keeps the status in step with the agent: its steps and its usage.
+// on keeps the status in step with the agent: its steps and its usage,
+// and the answer that streams in.
 func (s *AgentSession[A]) on(e agent.Event) {
 	switch e := e.(type) {
+	case agent.MessageStart:
+		s.stream(&e.Partial, true)
+	case agent.MessageUpdate:
+		s.stream(&e.Partial, false)
+	case agent.MessageEnd:
+		s.stream(nil, true)
 	case agent.ToolStart:
 		s.Update(func(st *Status[A]) { st.Steps++ })
 	case agent.TurnEnd:
