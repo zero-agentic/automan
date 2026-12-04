@@ -130,11 +130,18 @@ type Status struct {
 	Thinking ai.ThinkingLevel
 	// Context is how much of the model's window the task fills.
 	Context runtime.Context
-	Started time.Time
-	Ended   time.Time // zero while it runs
-	End     runtime.End
-	Summary string
-	Steps   int
+	// Compacting is the summary of the start of the conversation being
+	// written, nil when none is; Compactions are the summaries, oldest
+	// first; CompactFailed says why the last one failed, empty when it did
+	// not.
+	Compacting    *runtime.Compacting
+	Compactions   []runtime.Compaction
+	CompactFailed string
+	Started       time.Time
+	Ended         time.Time // zero while it runs
+	End           runtime.End
+	Summary       string
+	Steps         int
 	// Cost is in US dollars, each request priced with the model it went
 	// to; one whose prices are unknown adds nothing. Tokens counts every
 	// token sent and received.

@@ -196,7 +196,7 @@ func TestSummaryHoldsNoTypedSecret(t *testing.T) {
 		finishes("Ordered."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic, MaxCost: 50}, "Order lunch")
-	if st.End != runtime.Done {
+	if st.End != runtime.Done || len(st.Compactions) != 1 || st.Compactions[0].Reason != agent.CompactThreshold {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
