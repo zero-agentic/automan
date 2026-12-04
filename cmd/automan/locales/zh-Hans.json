@@ -2622,5 +2622,15 @@
   "composerReasonHigh": "高",
   "composerReasonXHigh": "超高",
   "composerReasonMax": "最高",
-  "composerErrReason": "无法更改推理：{detail}"
+  "composerErrReason": "无法更改推理：{detail}",
+  "composerContext": "上下文 {percent}%：{used} / {window} token",
+  "composerContextTokens": "上下文：{used} token",
+  "composerReasoningLevel": "推理：{level}",
+  "composerReasonOffShort": "关",
+  "composerReasonMinimalShort": "极低",
+  "composerReasonLowShort": "低",
+  "composerReasonMediumShort": "中",
+  "composerReasonHighShort": "高",
+  "composerReasonXHighShort": "超高",
+  "composerReasonMaxShort": "最高"
 }

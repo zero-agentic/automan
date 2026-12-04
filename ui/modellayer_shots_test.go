@@ -3,12 +3,16 @@ package ui
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// TestModelScreenshots writes the box's model and reasoning menus and a
-// model's prices in Settings › Providers, in each language and theme, to
+// TestModelScreenshots writes the box's model and reasoning menus, its
+// context meter and a model refused as too small, and a model's prices in
+// Settings › Providers, in each language and theme, to
 // the folder AUTOMAN_SCREENSHOTS names: thread-<state>-<theme>-<lang>.png.
 func TestModelScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
@@ -18,7 +22,7 @@ func TestModelScreenshots(t *testing.T) {
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
 		ps := panelShooter{t: t, dir: dir, lang: lang}
-		ta, _, id := panelApp(t)
+		ta, fp, id := panelApp(t)
 		ta.newThread(id)
 		threeProviders(t, ta)
 		ta.ask.model = true
@@ -37,12 +41,33 @@ func TestModelScreenshots(t *testing.T) {
 		ps.take(ta, "reason-none", false, false)
 		useModel(ta, providers.Anthropic, providers.DefaultModel)
 
+		// A conversation's context, then most of its window, and a smaller
+		// model it is too long for.
+		w := shotPanelWords[langShort(lang)]
+		now := time.Now()
+		done := operator.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
+			End: runtime.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
+			Context: runtime.Context{Tokens: 123_456, Window: 1_000_000}}
+		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
+		ps.take(ta, "context", false, false)
+		done.Context = runtime.Context{Tokens: 862_000, Window: 1_000_000}
+		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
+		ps.take(ta, "context-full", false, false)
+		fp.mu.Lock()
+		fp.modelErr = operator.ErrTooLong
+		fp.mu.Unlock()
+		oa := ta.prov.list[ta.prov.find("openai")]
+		sol, _ := oa.Model("gpt-6.1-sol")
+		ta.switchModel(done.ID, oa, sol)
+		ta.waitFor(t, "the refusal", func() bool { ta.drain(); return ta.draftOf(done.ID).err != "" })
+		ps.take(ta, "too-long", false, false)
+
 		// Settings › Providers: a model's capabilities, and its prices
 		// with the cache's.
 		ta.openProvider(providers.Anthropic)
 		pr := ta.prov.list[ta.prov.find(providers.Anthropic)]
-		m, _ := pr.Model("claude-sonnet-5-5")
-		ta.toggleGear(pr, m)
+		sonnet, _ := pr.Model("claude-sonnet-5-5")
+		ta.toggleGear(pr, sonnet)
 		ps.take(ta, "providers-prices", false, true)
 		ta.page = pagePhones
 	}

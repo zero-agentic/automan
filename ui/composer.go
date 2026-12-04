@@ -241,6 +241,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			a.modelChip(c, box, conv)
 			a.reasonButton(c, box, conv)
 			mg.Spacer(c)
+			contextMeter(c, conv)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, *d, th, dr)

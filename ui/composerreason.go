@@ -48,6 +48,27 @@ func levelName(l ai.ThinkingLevel) string {
 	return string(l)
 }
 
+// levelShort is a thinking level on the badge of the reasoning button.
+func levelShort(l ai.ThinkingLevel) string {
+	switch l {
+	case ai.ThinkingOff:
+		return locales.ComposerReasonOffShort()
+	case ai.ThinkingMinimal:
+		return locales.ComposerReasonMinimalShort()
+	case ai.ThinkingLow:
+		return locales.ComposerReasonLowShort()
+	case ai.ThinkingMedium:
+		return locales.ComposerReasonMediumShort()
+	case ai.ThinkingHigh:
+		return locales.ComposerReasonHighShort()
+	case ai.ThinkingXHigh:
+		return locales.ComposerReasonXHighShort()
+	case ai.ThinkingMax:
+		return locales.ComposerReasonMaxShort()
+	}
+	return string(l)
+}
+
 // reasonMenuW is the width of the reasoning menu.
 const reasonMenuW = 180
 
@@ -64,18 +85,29 @@ func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status)
 	m := cfg.LLM()
 	on := m.Reasoning
 	cur := reasonLevel(cfg)
-	b := chipButton(c, "reason", locales.ComposerReasoning(), a.ask.reason).Disabled(!on).Tooltip(locales.ComposerReasoning()).Shrink(0)
+	label, tip := locales.ComposerReasoning(), locales.ComposerReasoning()
+	if on {
+		tip = locales.ComposerReasoningLevel(levelName(cur))
+	}
+	b := mg.ButtonBase(c.Key("reason")).Height(30).MinWidth(28).Padding(0, 6).Gap(3).Radius(rControl).AlignItems(mg.Center).Justify(mg.Center).Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
+		Expanded(a.ask.reason)
+	ink := p.ink2
+	if on && (a.ask.reason || b.Hovered()) {
+		b.Background(boxFill(p))
+		ink = p.ink
+	}
 	if !on {
 		a.ask.reason = false
-		b.TextColor(p.ink3)
 	}
 	if b.Clicked() && on {
 		a.ask.reason = a.ask.closeMenus(a.ask.reason)
 	}
-	b.Children(func() {
-		mg.Icon(c, icBulb).FontSize(iconBody).Shrink(0)
+	fillFade(b).TextColor(ink).Children(func() {
+		mg.Icon(c, icBulb).FontSize(iconBody)
 		if on {
-			mg.Text(c, levelName(cur)).FontSize(fsSmall).SingleLine()
+			mg.Box(c).Padding(0, 4).Radius(5).Background(boxFill(p)).Children(func() {
+				mg.Text(c, levelShort(cur)).FontSize(9).LineHeight(1.45).FontWeight(fwMedium).TextColor(p.ink2).SingleLine().Shrink(0)
+			})
 		}
 	})
 	if !on {

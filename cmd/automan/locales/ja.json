@@ -2622,5 +2622,15 @@
   "composerReasonHigh": "高",
   "composerReasonXHigh": "超高",
   "composerReasonMax": "最大",
-  "composerErrReason": "推論を変更できませんでした：{detail}"
+  "composerErrReason": "推論を変更できませんでした：{detail}",
+  "composerContext": "コンテキスト {percent}%：{used} / {window} トークン",
+  "composerContextTokens": "コンテキスト：{used} トークン",
+  "composerReasoningLevel": "推論：{level}",
+  "composerReasonOffShort": "オフ",
+  "composerReasonMinimalShort": "最小",
+  "composerReasonLowShort": "低",
+  "composerReasonMediumShort": "中",
+  "composerReasonHighShort": "高",
+  "composerReasonXHighShort": "超高",
+  "composerReasonMaxShort": "最大"
 }

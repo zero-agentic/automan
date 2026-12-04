@@ -236,6 +236,29 @@ func rowDescription(tt *mg.Tester, name string) string {
 	return ""
 }
 
+// A model the conversation is too long for is refused with why, under the
+// box, and the conversation keeps its model.
+func TestComposerModelTooLong(t *testing.T) {
+	ta, fp, tt, id := newSchedApp(t)
+	saveTestKey(t, ta, "openai")
+	useModel(ta, "openai", "gpt-6.1-sol")
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
+		t.Fatal(err)
+	}
+	fp.mu.Lock()
+	fp.modelErr = operator.ErrTooLong
+	fp.mu.Unlock()
+	frameUntil(t, ta, tt, "Message for Automan")
+	press(t, tt, "Claude Opus 5.5")
+	frameUntil(t, ta, tt, "GPT-6.1 Sol")
+	press(t, tt, "GPT-6.1 Sol")
+	frameUntil(t, ta, tt, locales.ComposerErrModel("GPT-6.1 Sol", locales.ComposerErrTooLong()))
+	if s, _ := fp.get(id); s.Config.Model != providers.DefaultModel {
+		t.Errorf("the conversation's model is %q", s.Config.Model)
+	}
+}
+
 func TestTokenCount(t *testing.T) {
 	for n, want := range map[int64]string{900: "900", 1000: "1K", 128_000: "128K", 272_000: "272K", 999_400: "999K", 999_500: "1M",
 		1_000_000: "1M", 1_048_576: "1M", 1_500_000: "1.5M"} {

@@ -54,6 +54,7 @@ type fakePilot struct {
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
 	startErr           error // what Start and StartJob answer, when set
+	modelErr           error // what SetModel answers, when set
 	statusCalls        int   // how often Active was asked
 
 	datasets    *dataset.Store
@@ -667,8 +668,11 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 		return operator.ErrNotLoaded
 	}
 	d, s, ok := f.byID(id)
-	if !ok {
+	switch {
+	case !ok:
 		return operator.ErrNotFound
+	case f.modelErr != nil:
+		return f.modelErr
 	}
 	c := &s.Config
 	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost

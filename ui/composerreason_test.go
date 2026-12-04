@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -53,16 +54,7 @@ func TestComposerReasoning(t *testing.T) {
 		if !ok {
 			t.Fatalf("no Reasoning in %q", tt.Texts())
 		}
-		for _, s := range tt.Texts() {
-			for _, w := range []string{"Off", "Low", "Medium", "High"} {
-				if s == w {
-					if r, ok := tt.Find(s); ok && r.X >= b.Bounds.X && r.X+r.W <= b.Bounds.X+b.Bounds.W {
-						return s
-					}
-				}
-			}
-		}
-		return ""
+		return strings.TrimPrefix(b.Description, "Reasoning: ")
 	}
 	if got := level(); got != "Off" {
 		t.Errorf("Sonnet 5.5 at %q", got)
