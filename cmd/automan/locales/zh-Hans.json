@@ -2584,5 +2584,8 @@
   "composerSeeUsage": "查看用量",
   "needsFold": "收起",
   "needsView": "查看",
-  "needsUnlock": "解锁"
+  "needsUnlock": "解锁",
+  "threadHistory": "{phone} 的对话",
+  "threadRunning": "运行中",
+  "threadEarlier": "更早的任务在“活动”中查看"
 }

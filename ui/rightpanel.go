@@ -30,21 +30,21 @@ func (a *app) rightPanel(c *mg.Context) {
 			sel = d.Info.ID
 		}
 		a.othersStrip(c, sel)
-		mg.Column(c).Grow(1).MinHeight(0).Children(func() {
-			if d == nil {
-				a.phoneRows(c)
-			} else {
-				a.threadPane(c, *d, th)
-				a.sheet(c, *d)
-			}
-		})
+		if d == nil {
+			a.phoneRows(c)
+		} else {
+			a.threadPane(c, *d, th)
+		}
 		a.dock(c, d, th)
 		a.composer(c, d, th)
+		if d != nil {
+			a.sheet(c, *d)
+		}
 	})
 }
 
-// sheet is what the head opens over the thread: the phone's scheduled
-// tasks or its conversations.
+// sheet is what the head opens over the rest of the panel: the phone's
+// scheduled tasks or its conversations.
 func (a *app) sheet(c *mg.Context, d gateway.DeviceView) {
 	pp := a.right.phone(d.Info.ID)
 	if pp.sheet == sheetSchedules && !a.schedOn() {
@@ -55,7 +55,10 @@ func (a *app) sheet(c *mg.Context, d gateway.DeviceView) {
 	}
 	p := pal(c)
 	title := locales.ThreadSchedules()
-	mg.Column(c.Key("sheet-" + pp.sheet)).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(p.wing).Label(title).Children(func() {
+	if pp.sheet == sheetHistory {
+		title = locales.ThreadHistory(d.Info.Name)
+	}
+	mg.Column(c.Key("sheet-" + pp.sheet)).Absolute().Top(headerHeight).Left(0).Right(0).Bottom(0).Background(p.wing).Label(title).Children(func() {
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(10, 10, 10, 14).Children(func() {
 			mg.Text(c, title).FontSize(fsSmall).FontWeight(fwSemibold).Grow(1).MinWidth(0).SingleLine()
 			if iconButton(c, icX, locales.ActivityPanelClose(), "", false).Clicked() {
@@ -63,7 +66,11 @@ func (a *app) sheet(c *mg.Context, d gateway.DeviceView) {
 			}
 		})
 		mg.Scroll(c).Grow(1).MinHeight(0).Padding(0, sp3, sp3, sp3).Gap(6).Children(func() {
-			a.schedulesSheet(c, d)
+			if pp.sheet == sheetHistory {
+				a.conversationsSheet(c, d)
+			} else {
+				a.schedulesSheet(c, d)
+			}
 		})
 	})
 }

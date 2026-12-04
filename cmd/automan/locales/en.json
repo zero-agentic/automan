@@ -15463,5 +15463,23 @@
   "needsUnlock": "Unlock",
   "@needsUnlock": {
     "description": "A request to unlock the phone, folded into a row under the thread: what a click on it does."
+  },
+  "threadHistory": "{phone}'s conversations",
+  "@threadHistory": {
+    "description": "Right panel: the head's button for the phone's conversations and tasks, and the title of their list.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "threadRunning": "Running",
+  "@threadRunning": {
+    "description": "The phone's conversations: the task that runs there now."
+  },
+  "threadEarlier": "Earlier tasks are in Activity",
+  "@threadEarlier": {
+    "description": "The phone's conversations, under the list: opens Activity, which has the older ones."
   }
 }

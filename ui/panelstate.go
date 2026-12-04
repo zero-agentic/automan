@@ -28,6 +28,9 @@ type panelState struct {
 	// card shows.
 	needsMin  bool
 	frontNeed string
+	// history are the phones' tasks from History, by phone, for their
+	// conversations' sheet.
+	history map[string]*historyRead
 }
 
 // phonePanel is the right panel of one phone.

@@ -2584,5 +2584,8 @@
   "composerSeeUsage": "使用量を見る",
   "needsFold": "折りたたむ",
   "needsView": "表示",
-  "needsUnlock": "ロック解除"
+  "needsUnlock": "ロック解除",
+  "threadHistory": "{phone} の会話",
+  "threadRunning": "実行中",
+  "threadEarlier": "それ以前のタスクは「アクティビティ」にあります"
 }

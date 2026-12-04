@@ -44,6 +44,9 @@ func (a *app) panelHead(c *mg.Context, d *gateway.DeviceView, th thread) {
 				pp.sheet = toggleSheet(pp.sheet, sheetSchedules)
 			}
 		}
+		if headButton(c, icHistory, locales.ThreadHistory(d.Info.Name), pp.sheet == sheetHistory).Clicked() {
+			pp.sheet = toggleSheet(pp.sheet, sheetHistory)
+		}
 		if headButton(c, icPlus, locales.ThreadNew(), false).Clicked() {
 			a.newThread(d.Info.ID)
 			a.draftOf(newDraft(d.Info.ID)).focus = true

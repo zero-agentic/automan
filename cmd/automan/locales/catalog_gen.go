@@ -42138,3 +42138,49 @@ func NeedsUnlock() string { return In(i18n.Locale()).NeedsUnlock() }
 func (msgs Messages) NeedsUnlock() string {
 	return Catalog.Format(msgs.locale, "needsUnlock", nil)
 }
+
+// ThreadHistory says "{phone}'s conversations"
+// in the language the app shows.
+//
+// Right panel: the head's button for the phone's conversations and tasks,
+// and the title of their list.
+func ThreadHistory(phone string) string { return In(i18n.Locale()).ThreadHistory(phone) }
+
+// ThreadHistory says "{phone}'s conversations"
+// in the language of msgs.
+//
+// Right panel: the head's button for the phone's conversations and tasks,
+// and the title of their list.
+func (msgs Messages) ThreadHistory(phone string) string {
+	return Catalog.Format(msgs.locale, "threadHistory", map[string]any{"phone": phone})
+}
+
+// ThreadRunning says "Running"
+// in the language the app shows.
+//
+// The phone's conversations: the task that runs there now.
+func ThreadRunning() string { return In(i18n.Locale()).ThreadRunning() }
+
+// ThreadRunning says "Running"
+// in the language of msgs.
+//
+// The phone's conversations: the task that runs there now.
+func (msgs Messages) ThreadRunning() string {
+	return Catalog.Format(msgs.locale, "threadRunning", nil)
+}
+
+// ThreadEarlier says "Earlier tasks are in Activity"
+// in the language the app shows.
+//
+// The phone's conversations, under the list: opens Activity, which has the
+// older ones.
+func ThreadEarlier() string { return In(i18n.Locale()).ThreadEarlier() }
+
+// ThreadEarlier says "Earlier tasks are in Activity"
+// in the language of msgs.
+//
+// The phone's conversations, under the list: opens Activity, which has the
+// older ones.
+func (msgs Messages) ThreadEarlier() string {
+	return Catalog.Format(msgs.locale, "threadEarlier", nil)
+}

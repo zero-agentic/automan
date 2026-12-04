@@ -317,3 +317,4 @@ What the build did differently from this plan, and why.
 - Dismiss is gone: New conversation takes its place. Until B8 Activity keeps Continue on an interrupted task, which opens its conversation.
 - The bar's Stop is named "Stop {agent}'s task" for assistive technology, and shows Stop.
 - The fold and the request in front are the panel's, not each phone's: the dock lists the requests of every phone. The dock scrolls past 62% of the panel's height, as in the mockup; the first-connection card's tests use a taller window to have it whole.
+- The phone's conversations are its tasks from History (`HistoryQuery.Device`), each opening its conversation when Automan ran it, else the task; what runs there comes first. A conversation that never reached the phone (it ended before connecting, as without a key) is not listed once another started. The sheet covers the panel below its head, as in the mockup: the requests stay in the floating panel and the sidebar meanwhile.
