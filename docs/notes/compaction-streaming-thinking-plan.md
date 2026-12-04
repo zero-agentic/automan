@@ -469,3 +469,37 @@ Decided by the owner on 2026-12-04.
 1. A model the person types in may carry `models.Capabilities`: reasoning, the level map, pictures, the window and the longest answer. Nil is what Automan knows of it.
 2. Resolution reads them, not the conversation: `operator.Options.Resolve` is `models.Store.Describe`, which is `providers.Normalize` with the person's capabilities over it, for that provider's model of the ID, on or off. `Config`, the status and the transcript keep naming the model (provider, API, ID, address, price). What a model can do is a fact about the model, kept in one place the person edits, and found where the catalog's facts are; a correction applies to every conversation, also those read back from their files. The price stays with the conversation, as the cost of its history.
 3. `Runner.Check` and `TableRule` resolve through it too. A provider removed from Settings leaves its conversations with the catalog's knowledge.
+
+## Deviations (review fixes)
+
+**The wire:**
+
+1. A summary never goes out again as a message of the person's: after a stretch boundary, the unsent tail skips `KindSummary`.
+2. `agent.Snapshot` carries `Sends`, and `session.Load` fills it from the send entries, so a restored conversation's summary keeps the person's words as the live one does.
+3. After an overflow's summary, the loop checks the limits again before it asks again; a limit reached there ends the stretch with that limit.
+
+**The APIs:**
+
+1. A request without pictures after a 400 goes only when the 400 is not an overflow; an overflow teaches nothing of pictures.
+2. A mid-stream error gets its kind from the event's type or code: `context_length_exceeded` and `model_context_window_exceeded` are an overflow, a numeric code in 400–599 is that status, any other is a 500, or a 400 when its message reads as an overflow. Chat Completions' errors without a type and Responses' `response.failed` are read the same way. An event with no data, or `[DONE]`, is passed over, not read as JSON.
+3. At off on Anthropic, the turns that carried a per-message effort go without their thinking; turns at off keep theirs. Sonnet 5.5's off (`between_tools`) needs it; Haiku 5.5 and Opus 5, whose off is `disabled`, get the same; Opus 5.5 clamps off to low and is unchanged.
+4. `max_tokens` is the model's longest answer, up to 64,000 (model-migration guide, Sonnet 5.5: "64,000 is a reasonable starting point"); 16,000 when the model does not say.
+
+**The typed model:**
+
+1. `Capabilities.Images` is a `*bool`: nil leaves the catalog's or the service's answer, so saving reasoning or a window never says a model reads no pictures.
+2. A typed reasoning model on a Messages address thinks adaptively (`MessagesCompat.ForceAdaptiveThinking`) unless the person said otherwise.
+3. Minimal follows low in the level map: off when low is off.
+
+**Compaction:**
+
+1. `EstimateContextTokens(msgs)` takes the last answer whose usage counts (`ContextUsage`) and estimates the messages after it, as pi does; `LastUsage` goes (this replaces C2's deviation 2). The estimate no longer freezes on a kept turn.
+2. A threshold summary is not asked when what it keeps would still be above the threshold (a small typed window); the stretch goes on, D2 unchanged.
+3. A summary that failed keeps its usage in a `usage` entry, which `Stat` and the outline count, so a restored conversation costs what the live one did.
+
+**The log:**
+
+1. `Step.Answered` is when the answer that called the tool came; `session.Call.Asked` is the same read back. The thread puts a step's thinking under the first gateway step that began after it and by the time the log step ended, so the connection, the release and a Continue's new connection never take it.
+2. The step's words are scrubbed as its thinking is, of the row's secret values and of what the answer's calls typed into secret fields; a later call of the same answer scrubs the first step's words and thinking again, in a copy of the log. Thinking is scrubbed before it is cut.
+3. Read back, a call the loop answered itself (arguments it could not read, an unknown tool) is no step, as live.
+4. `Runner.Streaming` scrubs a copy of the content, never the session's.
