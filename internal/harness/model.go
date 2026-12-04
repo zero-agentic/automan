@@ -9,8 +9,8 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // The person may change a conversation's model at any time: the
@@ -78,7 +78,7 @@ func (ru *run) setModelLocked(cfg Config, key string) error {
 		// The transcript is being opened for a stretch, or closed after one.
 		return ErrBusy
 	}
-	e := transcript.ModelEntry(modelOf(cfg))
+	e := session.ModelEntry(modelOf(cfg))
 	e.At = time.Now()
 	switch {
 	case ru.tr != nil:
@@ -124,14 +124,14 @@ func sameModel(a, b Config) bool {
 }
 
 // modelOf is the model of cfg as a transcript keeps it.
-func modelOf(cfg Config) transcript.Model {
-	return transcript.Model{Provider: cfg.Provider, API: cfg.API, ID: cfg.Model, BaseURL: cfg.BaseURL, Price: cfg.Price}
+func modelOf(cfg Config) session.Model {
+	return session.Model{Provider: cfg.Provider, API: cfg.API, ID: cfg.Model, BaseURL: cfg.BaseURL, Price: cfg.Price}
 }
 
 // appendEntry appends e to the transcript at path, which no stretch has
 // open, and syncs it.
-func appendEntry(path string, e transcript.Entry) error {
-	tr, err := transcript.Open(path)
+func appendEntry(path string, e session.Entry) error {
+	tr, err := session.Open(path)
 	if err != nil {
 		return err
 	}

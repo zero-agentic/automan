@@ -80,7 +80,7 @@ type Options struct {
 	// built-in operator only.
 	Definitions *Definitions
 	// TranscriptDir is the folder where each task keeps a transcript of its
-	// conversation (internal/transcript, record.go); empty keeps none.
+	// conversation (harness/session, record.go); empty keeps none.
 	TranscriptDir string
 	// Tasks is the gateway, asked which of the tasks the transcripts ran as
 	// it still has (a transcript goes when all of its tasks have), and told

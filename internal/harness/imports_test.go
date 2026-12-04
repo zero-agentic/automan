@@ -15,7 +15,7 @@ func TestImports(t *testing.T) {
 	const own = "github.com/zero-agentic/automan/"
 	allowed := map[string]bool{
 		"harness/agent":        true,
-		"internal/transcript":  true,
+		"harness/session":      true,
 		"internal/dataset":     true,
 		"harness/frontmatter":  true,
 		"harness/ai":           true,

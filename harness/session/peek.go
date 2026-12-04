@@ -1,4 +1,4 @@
-package transcript
+package session
 
 import (
 	"bufio"

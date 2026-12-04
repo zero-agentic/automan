@@ -1,4 +1,4 @@
-// Package transcript keeps a conversation with a model in a file: what
+// Package session keeps a conversation with a model in a file: what
 // the model read and wrote, in the order it happened, so that a task can be
 // continued after Automan restarted. It knows the shapes of agent and ai
 // and nothing of the loop (harness/agent), the harness that records one
@@ -19,7 +19,7 @@
 // (ai.Message.Raw) as they came, compacted: Load returns them byte for
 // byte. A last line cut by a crash is dropped on reading, and cut off by
 // the next Open.
-package transcript
+package session
 
 import (
 	"github.com/zero-agentic/automan/harness/ai"

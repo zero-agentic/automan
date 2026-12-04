@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 func queries(n int) []string {
@@ -106,7 +106,7 @@ func TestJobRunsEveryRow(t *testing.T) {
 			t.Errorf("continue on %s: %v", d, err)
 		}
 	}
-	infos, err := transcript.List(dir, time.Time{})
+	infos, err := session.List(dir, time.Time{})
 	if err != nil || len(infos) != 20 {
 		t.Fatalf("transcripts: %d, %v", len(infos), err)
 	}

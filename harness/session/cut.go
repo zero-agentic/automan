@@ -1,4 +1,4 @@
-package transcript
+package session
 
 import (
 	"github.com/zero-agentic/automan/harness/agent"

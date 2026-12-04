@@ -17,9 +17,9 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // restartHarness is a harness whose gateway keeps its history in data and
@@ -174,7 +174,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	}
 	stretches := 0
 	for _, l := range transcriptLines(t, dir) {
-		if l["type"] == transcript.TypeStretch {
+		if l["type"] == session.TypeStretch {
 			stretches++
 		}
 	}
@@ -277,14 +277,14 @@ func TestRestoreEndsEveryCutStretch(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
 	mk := func(device, words, by, job string, age time.Duration, end string) string {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: device, Task: "t_" + words, Words: words, By: by, Job: job,
-			Created: now.Add(-age), Model: transcript.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: device, Task: "t_" + words, Words: words, By: by, Job: job,
+			Created: now.Add(-age), Model: session.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tr.Close()
 		if end != "" {
-			if err := tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: end, At: now.Add(-age + time.Second)}); err != nil {
+			if err := tr.Append(session.Entry{Type: session.TypeEnd, End: end, At: now.Add(-age + time.Second)}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -367,18 +367,18 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().Add(-time.Hour)
 	write := func(device string, created time.Time, ended bool, task string) string {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: device, Task: task, Words: device, Created: created})
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: device, Task: task, Words: device, Created: created})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tr.Close()
 		// A picture of the person's, which goes with the transcript.
-		if err := tr.Append(transcript.Entry{Type: transcript.TypeMessage, Kind: "task", ID: "m1", At: created.Add(2 * time.Second),
+		if err := tr.Append(session.Entry{Type: session.TypeMessage, Kind: "task", ID: "m1", At: created.Add(2 * time.Second),
 			Pictures: []ai.ImageContent{{Data: []byte{1, 2, 3}, MimeType: "image/png"}}}); err != nil {
 			t.Fatal(err)
 		}
 		if ended {
-			if err := tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: "done", At: created.Add(3 * time.Second)}); err != nil {
+			if err := tr.Append(session.Entry{Type: session.TypeEnd, End: "done", At: created.Add(3 * time.Second)}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -425,11 +425,11 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 // and deletes its transcript.
 func TestSweepLetsGoOfAHeldConversation(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: "d", Task: "t_gone", Created: time.Now().Add(-time.Hour)})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "d", Task: "t_gone", Created: time.Now().Add(-time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: "done", At: time.Now().Add(-time.Hour)})
+	tr.Append(session.Entry{Type: session.TypeEnd, End: "done", At: time.Now().Add(-time.Hour)})
 	tr.Close()
 	r := New(Options{TranscriptDir: dir})
 	t.Cleanup(r.Close)
@@ -453,7 +453,7 @@ func TestSweepLetsGoOfAHeldConversation(t *testing.T) {
 // ask never deletes.
 func TestSweepNeedsTheGateway(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: "d", Task: "t_1", Created: time.Now().Add(-time.Hour)})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "d", Task: "t_1", Created: time.Now().Add(-time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestRestartTwiceKeepsMessageIDsApart(t *testing.T) {
 		}
 	}
 	info := onlyTranscript(t, dir)
-	if _, err := transcript.Load(info.Path, nil); err != nil {
+	if _, err := session.Load(info.Path, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -597,7 +597,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 // start leaves it as it is.
 func TestRestoreSkipsATranscriptWithNoDevice(t *testing.T) {
 	dir := t.TempDir()
-	tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Task: "t_x", Words: "no phone", Created: time.Now()})
+	tr, err := session.Create(dir, session.Header{Agent: operatorName, Task: "t_x", Words: "no phone", Created: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,13 +626,13 @@ func TestSweepKeepsARowsTranscriptByItsTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	write := func(row int, task string) string {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: operatorName, Device: "pixel", Task: task, Words: "row",
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Device: "pixel", Task: task, Words: "row",
 			Created: old, Job: job.ID, Row: row})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tr.Close()
-		if err := tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: "done", At: old.Add(time.Second)}); err != nil {
+		if err := tr.Append(session.Entry{Type: session.TypeEnd, End: "done", At: old.Add(time.Second)}); err != nil {
 			t.Fatal(err)
 		}
 		return tr.Path()

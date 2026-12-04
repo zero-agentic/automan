@@ -10,16 +10,16 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // operatorName is the transcript header's agent: Automan's own.
 const operatorName = "operator"
 
-// A task of Automan's own agent keeps a transcript (internal/transcript),
+// A task of Automan's own agent keeps a transcript (harness/session),
 // so that it can be continued after Automan closed or crashed. It holds
 // what the model read and wrote, the screen text included, which the history
 // does not keep in full: the result of each call is the one Automan's own MCP
@@ -151,18 +151,18 @@ func clone(v any) any {
 // phone, as the gateway's task taskID, or that ended before it did, with
 // the messages the person sent before it. It keeps none, and says so in the
 // log, when the folder fails.
-func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled) {
+func (ru *run) createRecord(taskID, sid string, memory bool, sch *Scheduled) {
 	dir := ru.r.opt.TranscriptDir
 	if dir == "" {
 		return
 	}
 	ru.mu.Lock()
 	cfg, switches := ru.st.Config, ru.switches
-	h := transcript.Header{
+	h := session.Header{
 		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task, Created: ru.st.Started,
 		Model:    modelOf(cfg),
-		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
-		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
+		Limits:   session.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
+		NoMemory: !memory, Session: sid, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
 	}
 	if j := ru.req.job; j != nil {
@@ -175,24 +175,24 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	}
 	ru.mu.Unlock()
 	if sch != nil {
-		h.Scheduled = transcript.Scheduled{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
+		h.Scheduled = session.Scheduled{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
 	}
-	tr, err := transcript.Create(dir, h)
+	tr, err := session.Create(dir, h)
 	if err != nil {
 		log.Printf("harness: no transcript for the task on %s: %v", h.Device, err)
 		return
 	}
-	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
+	ru.r.index.put(session.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 	ru.mu.Lock()
 	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
 	if ru.switches != switches {
 		// The person chose another model while the file was created.
-		e := transcript.ModelEntry(modelOf(ru.st.Config))
+		e := session.ModelEntry(modelOf(ru.st.Config))
 		e.At = time.Now()
 		ru.writeLocked(e)
 	}
 	for _, m := range ru.early {
-		ru.writeLocked(transcript.QueuedEntry(m))
+		ru.writeLocked(session.QueuedEntry(m))
 	}
 	ru.mu.Unlock()
 }
@@ -208,9 +208,9 @@ func (ru *run) reopenRecord(by string) {
 	if rec == nil {
 		return
 	}
-	tr, err := transcript.Open(rec.path)
+	tr, err := session.Open(rec.path)
 	if err == nil {
-		if err = tr.Append(transcript.StretchEntry(by)); err != nil {
+		if err = tr.Append(session.StretchEntry(by)); err != nil {
 			tr.Close()
 		}
 	}
@@ -251,7 +251,7 @@ func (ru *run) finishRecord(end End, summary string) {
 		return
 	}
 	summary = rec.scrub(summary)
-	if err := tr.Append(transcript.EndEntry(string(end), summary, met)); err != nil {
+	if err := tr.Append(session.EndEntry(string(end), summary, met)); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		return
 	}
@@ -265,7 +265,7 @@ func (ru *run) finishRecord(end End, summary string) {
 // that an entry is on disk before the next request.
 type recorder struct {
 	rec *record
-	tr  *transcript.Transcript
+	tr  *session.Transcript
 	// shown and kept are the phone's screen the stretch's first message
 	// carries, as the model read it and as the transcript keeps it.
 	shown, kept string
@@ -283,7 +283,7 @@ type seenResult struct {
 	res  phoneResult
 }
 
-func newRecorder(rec *record, tr *transcript.Transcript, shown, kept string) *recorder {
+func newRecorder(rec *record, tr *session.Transcript, shown, kept string) *recorder {
 	return &recorder{rec: rec, tr: tr, shown: strings.TrimSpace(shown), kept: strings.TrimSpace(kept), seen: map[string]seenResult{}}
 }
 
@@ -294,13 +294,13 @@ func (c *recorder) on(e agent.Event) {
 		c.message(e.Message)
 	case agent.Cleared:
 		c.force()
-		c.append(transcript.ClearEntry(e.IDs))
+		c.append(session.ClearEntry(e.IDs))
 	case agent.TurnStart:
 		c.force()
-		c.append(transcript.SendEntry(e.ID, e.Parts))
+		c.append(session.SendEntry(e.ID, e.Parts))
 		c.sync()
 	case agent.State:
-		c.append(transcript.StateEntry(e.NoImages, e.Dropped))
+		c.append(session.StateEntry(e.NoImages, e.Dropped))
 	case agent.TurnEnd:
 		c.ended = true
 		c.maybe()
@@ -345,7 +345,7 @@ func (c *recorder) force() {
 		return
 	}
 	m := *c.held
-	e := transcript.MessageEntry(m)
+	e := session.MessageEntry(m)
 	am, _ := m.Message.(ai.AssistantMessage)
 	var changed bool
 	e.Content, changed = c.content(am.Content)
@@ -461,8 +461,8 @@ func (c *recorder) hide(args map[string]any, tool string) bool {
 
 // resultEntry is a tool result as the transcript keeps it: the result the
 // MCP session says to keep, when the model read that very result.
-func (c *recorder) resultEntry(m agent.Message) transcript.Entry {
-	e := transcript.MessageEntry(m)
+func (c *recorder) resultEntry(m agent.Message) session.Entry {
+	e := session.MessageEntry(m)
 	text := m.Text()
 	if s, ok := c.seen[m.Message.(ai.ToolResultMessage).ToolCallID]; ok && s.text == m.Text() && s.res.kept != nil {
 		text = s.res.kept.Kept
@@ -474,8 +474,8 @@ func (c *recorder) resultEntry(m agent.Message) transcript.Entry {
 // personEntry is the entry of a message that is not the model's or a tool's:
 // the person's words stay as they wrote them, the first screen is as the
 // transcript keeps it, and Automan's own text holds no secret.
-func (c *recorder) personEntry(m agent.Message) transcript.Entry {
-	e := transcript.MessageEntry(m)
+func (c *recorder) personEntry(m agent.Message) session.Entry {
+	e := session.MessageEntry(m)
 	switch m.Kind {
 	case agent.KindTask, agent.KindResume:
 		if c.shown != "" && c.kept != c.shown {
@@ -491,7 +491,7 @@ func (c *recorder) personEntry(m agent.Message) transcript.Entry {
 	return e
 }
 
-func (c *recorder) append(e transcript.Entry) {
+func (c *recorder) append(e session.Entry) {
 	if c.broken {
 		return
 	}

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // A conversation is one task and every continue of it: one transcript, one
@@ -206,7 +206,7 @@ func (r *Runner) Peek(id string) (Status, bool) {
 }
 
 // briefStatus is what Peek returns of a conversation's Brief.
-func briefStatus(b transcript.Brief) Status {
+func briefStatus(b session.Brief) Status {
 	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Task, Started: b.Created, By: b.By, Screen: b.Screen,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
@@ -483,7 +483,7 @@ func (r *Runner) Delete(id string) error {
 	}
 	r.mu.Unlock()
 	if path != "" {
-		if err := transcript.Remove(path); err != nil {
+		if err := session.Remove(path); err != nil {
 			return err
 		}
 	}

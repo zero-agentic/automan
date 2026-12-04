@@ -13,8 +13,8 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // run is one conversation.
@@ -64,7 +64,7 @@ type run struct {
 	// rec is the task's transcript, nil when it keeps none, and tr that
 	// transcript open for the stretch that runs (record.go).
 	rec *record
-	tr  *transcript.Transcript
+	tr  *session.Transcript
 	// restored is set for a conversation read back from its transcript
 	// (Open), until Continue loads it (resume.go).
 	restored *restored
@@ -166,14 +166,14 @@ func (ru *run) addLocked(text, from string, quotes []string) Message {
 		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", ru.seq), agent.KindSaid, time.Now()
 		ru.early = append(ru.early, m)
 	}
-	ru.writeLocked(transcript.QueuedEntry(m))
+	ru.writeLocked(session.QueuedEntry(m))
 	ru.changedLocked()
 	return messageOf(m)
 }
 
 // writeLocked appends e to the transcript of the stretch that runs, if any,
 // and syncs it. The caller holds ru.mu.
-func (ru *run) writeLocked(e transcript.Entry) {
+func (ru *run) writeLocked(e session.Entry) {
 	if ru.tr == nil {
 		return
 	}
@@ -244,10 +244,10 @@ func (ru *run) changePendingLocked(id, text string) error {
 		}
 	}
 	if text == "" {
-		ru.writeLocked(transcript.UnqueuedEntry(id))
+		ru.writeLocked(session.UnqueuedEntry(id))
 	} else {
 		m.Message = ai.UserText(text)
-		ru.writeLocked(transcript.QueuedEntry(m))
+		ru.writeLocked(session.QueuedEntry(m))
 	}
 	return nil
 }

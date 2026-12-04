@@ -8,7 +8,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/internal/transcript"
+	"github.com/zero-agentic/automan/harness/session"
 )
 
 // BenchmarkIndex reads a thousand conversations of forty messages each into
@@ -19,7 +19,7 @@ func BenchmarkIndex(b *testing.B) {
 	text := strings.Repeat("Tapped “Place order”. The screen shows the cart. ", 10)
 	for i := range 1000 {
 		at := start.Add(time.Duration(i) * 4 * time.Hour)
-		tr, err := transcript.Create(dir, transcript.Header{Created: at, Device: "pixel", Task: fmt.Sprintf("t%d", i), Words: "Reorder lunch"})
+		tr, err := session.Create(dir, session.Header{Created: at, Device: "pixel", Task: fmt.Sprintf("t%d", i), Words: "Reorder lunch"})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -29,17 +29,17 @@ func BenchmarkIndex(b *testing.B) {
 				kind = agent.KindAssistant
 			}
 			m := agent.Message{Kind: kind, ID: fmt.Sprintf("m%d", j), At: at.Add(time.Duration(j) * time.Second), Message: ai.UserText(text)}
-			if err := tr.Append(transcript.MessageEntry(m)); err != nil {
+			if err := tr.Append(session.MessageEntry(m)); err != nil {
 				b.Fatal(err)
 			}
 		}
-		if err := tr.Append(transcript.EndEntry(string(Done), "Ordered.", nil)); err != nil {
+		if err := tr.Append(session.EndEntry(string(Done), "Ordered.", nil)); err != nil {
 			b.Fatal(err)
 		}
 		tr.Close()
 	}
 	for b.Loop() {
-		briefs, err := transcript.List(dir, time.Time{})
+		briefs, err := session.List(dir, time.Time{})
 		if err != nil || len(briefs) != 1000 {
 			b.Fatalf("%d briefs, %v", len(briefs), err)
 		}

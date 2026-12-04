@@ -10,7 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/transcript"
+	"github.com/zero-agentic/automan/harness/session"
 )
 
 // chatCall is a turn of Chat Completions that calls one tool, with the usage
@@ -39,7 +39,7 @@ func modelEntries(t *testing.T, dir string) int {
 	t.Helper()
 	n := 0
 	for _, l := range transcriptLines(t, dir) {
-		if l["type"] == transcript.TypeModel {
+		if l["type"] == session.TypeModel {
 			n++
 		}
 	}

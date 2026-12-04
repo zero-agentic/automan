@@ -18,10 +18,10 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // transcriptHarness is a harness whose Runner keeps transcripts in dir.
@@ -49,13 +49,13 @@ func files(t *testing.T, dir string) map[string][]byte {
 }
 
 // onlyTranscript is the one transcript under dir.
-func onlyTranscript(t *testing.T, dir string) transcript.Info {
+func onlyTranscript(t *testing.T, dir string) session.Info {
 	t.Helper()
-	briefs, err := transcript.List(dir, time.Time{})
+	briefs, err := session.List(dir, time.Time{})
 	if err != nil || len(briefs) != 1 {
 		t.Fatalf("transcripts in %s: %d, %v", dir, len(briefs), err)
 	}
-	info, err := transcript.Stat(briefs[0].Path)
+	info, err := session.Stat(briefs[0].Path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 		t.Errorf("no mask in the transcript:\n%s", all)
 	}
 	// The calls are there, with the mask for the text.
-	l, err := transcript.Load(info.Path, compose)
+	l, err := session.Load(info.Path, compose)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 				t.Fatal("no picture in the requests: the test proves nothing")
 			}
 			mustNotHold(t, dir, "the shared picture", base64.StdEncoding.EncodeToString(shared))
-			l, err := transcript.Load(info.Path, compose)
+			l, err := session.Load(info.Path, compose)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -320,7 +320,7 @@ func TestTranscriptIsOnDiskBeforeTheNextRequest(t *testing.T) {
 	check := func(n int) {
 		var types []string
 		for _, m := range transcriptLines(t, dir) {
-			if m["type"] == transcript.TypeMessage {
+			if m["type"] == session.TypeMessage {
 				types = append(types, m["kind"].(string))
 			} else {
 				types = append(types, m["type"].(string))
@@ -405,7 +405,7 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 // after one, which may press a passcode keypad).
 func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	const code = "482913"
-	tr, err := transcript.Create(t.TempDir(), transcript.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 		t.Fatalf("the typed text is in the transcript:\n%s", b)
 	}
 	var typed, batch ai.ToolCall
-	l, err := transcript.Load(tr.Path(), nil)
+	l, err := session.Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +470,7 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 // person's own words stay as they wrote them.
 func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	const word = "hunter22"
-	tr, err := transcript.Create(t.TempDir(), transcript.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
+	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Device: "pixel", Task: "t_1", Words: "sign in"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -482,7 +482,7 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 	for _, k := range kinds {
 		c.on(agent.MessageAdded{Message: agent.Message{ID: "m" + string(k), Kind: k, Message: ai.UserText("the password is " + word)}})
 	}
-	l, err := transcript.Load(tr.Path(), nil)
+	l, err := session.Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

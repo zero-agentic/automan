@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // Tasks is what the Runner asks of the gateway about the tasks its
@@ -68,7 +68,7 @@ func (r *Runner) restore() {
 	if r.opt.TranscriptDir == "" {
 		return
 	}
-	briefs, err := transcript.List(r.opt.TranscriptDir, time.Time{})
+	briefs, err := session.List(r.opt.TranscriptDir, time.Time{})
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
@@ -94,7 +94,7 @@ func (r *Runner) restore() {
 // endInterrupted appends the end of a stretch that was cut off to its
 // transcript, at the time of its last entry, and reports whether it did.
 func endInterrupted(path string, at time.Time) bool {
-	e := transcript.EndEntry(string(Interrupted), "", nil)
+	e := session.EndEntry(string(Interrupted), "", nil)
 	e.At = at
 	if err := appendEntry(path, e); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
@@ -104,10 +104,10 @@ func endInterrupted(path string, at time.Time) bool {
 }
 
 // openedRun is the run of a conversation read back from its transcript, as
-// the person reads it (transcript.ReadOutline). Continue loads the model's
+// the person reads it (session.ReadOutline). Continue loads the model's
 // conversation from the file (agentFor).
-func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
-	o, err := transcript.ReadOutline(b.Path, providers.Normalize)
+func (r *Runner) openedRun(b session.Brief) (*run, error) {
+	o, err := session.ReadOutline(b.Path, providers.Normalize)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
 	}
-	briefs, err := transcript.List(r.opt.TranscriptDir, time.Time{})
+	briefs, err := session.List(r.opt.TranscriptDir, time.Time{})
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
@@ -218,7 +218,7 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 			continue
 		}
 		r.index.remove(b.ID)
-		if err := transcript.Remove(b.Path); err != nil {
+		if err := session.Remove(b.Path); err != nil {
 			log.Printf("harness: removing %s: %v", filepath.Base(b.Path), err)
 		}
 	}

@@ -4,7 +4,7 @@
 // model. It knows nothing of phones, MCP, gateways or files: what makes an
 // agent a phone operator (the system prompt, the tools, the guides) is the
 // caller's (internal/harness), and what is kept of a conversation is the
-// caller's too (internal/transcript, fed by Subscribe). It imports the
+// caller's too (harness/session, fed by Subscribe). It imports the
 // standard library and harness/ai only.
 //
 // An Agent keeps two views of one conversation. The log (Messages) is

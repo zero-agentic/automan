@@ -11,8 +11,8 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // A job with a goal is run by an orchestrator: Automan's own model, which
@@ -47,7 +47,7 @@ type orchRun struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	rec    *record
-	tr     *transcript.Transcript // guarded
+	tr     *session.Transcript // guarded
 	// changed is closed, and replaced, when a task of the job changes.
 	changed chan struct{} // guarded
 	// stopped: the person stopped the job. limit: Automan ended it, for the
@@ -111,23 +111,23 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	session := ai.NewSession()
-	var tr *transcript.Transcript
+	sid := ai.NewSession()
+	var tr *session.Transcript
 	if dir := r.opt.TranscriptDir; dir != "" {
-		h := transcript.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: session, NoMemory: true, Apps: spec.Apps,
+		h := session.Header{Agent: orchestratorName, Words: goal, Job: job.ID, Session: sid, NoMemory: true, Apps: spec.Apps,
 			Model:  modelOf(ocfg),
-			Limits: transcript.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
-		if tr, err = transcript.Create(dir, h); err != nil {
+			Limits: session.Limits{Steps: ocfg.MaxSteps, TimeMS: ocfg.MaxTime.Milliseconds(), Cost: ocfg.MaxCost}}
+		if tr, err = session.Create(dir, h); err != nil {
 			return "", err
 		}
 		jr.job.Transcript = tr.Path()
 	}
-	o := r.newOrch(jr, def, ocfg, session, nil, tr)
+	o := r.newOrch(jr, def, ocfg, sid, nil, tr)
 	drop := func() {
 		o.cancel()
 		if tr != nil {
 			tr.Close()
-			transcript.Remove(tr.Path())
+			session.Remove(tr.Path())
 		}
 	}
 	r.mu.Lock()
@@ -174,7 +174,7 @@ func goalMessage(goal string, spec JobSpec, now time.Time) string {
 
 // newOrch makes the orchestrator of jr, which runs def with cfg: it goes on
 // from snap when there is one. tr is its transcript, nil when it keeps none.
-func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, session string, snap *agent.Snapshot, tr *transcript.Transcript) *orchRun {
+func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, sid string, snap *agent.Snapshot, tr *session.Transcript) *orchRun {
 	skills := r.opt.Skills.Snapshot()
 	if def.Skills != nil {
 		skills = skills.Only(def.Skills)
@@ -189,7 +189,7 @@ func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, session string,
 		System:  systemPrompt(def, cfg, false, skillsSection(skills), nil),
 		Tools:   o.tools(def.orchestratorTools()),
 		Limits:  cfg.Limits(),
-		Session: session,
+		Session: sid,
 		Key: func(ctx context.Context) (string, error) {
 			key, err := r.opt.Key(ctx, cfg.KeyName())
 			if cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil) {
@@ -422,7 +422,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	o.tr, o.agent = nil, nil
 	jr.mu.Unlock()
 	if tr != nil {
-		if err := tr.Append(transcript.EndEntry(string(e), summary, nil)); err == nil {
+		if err := tr.Append(session.EndEntry(string(e), summary, nil)); err == nil {
 			tr.Sync()
 		}
 		tr.Close()
@@ -489,14 +489,14 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	if err != nil {
 		return err
 	}
-	loaded, err := transcript.Load(path, compose)
+	loaded, err := session.Load(path, compose)
 	if err != nil {
 		return err
 	}
 	if _, err := r.phoneNames(phones); err != nil {
 		return err
 	}
-	tr, err := transcript.Open(path)
+	tr, err := session.Open(path)
 	if err != nil {
 		return err
 	}

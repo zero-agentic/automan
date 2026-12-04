@@ -13,8 +13,8 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // firstReadRetry is how long a task waits before it reads the first
@@ -326,10 +326,10 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 	ru.mu.Lock()
 	rs := ru.restored
 	ru.mu.Unlock()
-	var loaded *transcript.Loaded
+	var loaded *session.Loaded
 	if rs != nil {
 		var err error
-		if loaded, err = transcript.Load(rs.path, compose); err != nil {
+		if loaded, err = session.Load(rs.path, compose); err != nil {
 			return nil, err
 		}
 	}

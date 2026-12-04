@@ -14,9 +14,9 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // operator is the built-in operator.
@@ -591,8 +591,8 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 		{operatorName, "a"}, {"mine", "b"}, {"gone", "c"}, {"broken", "d"},
 		{"mine", "e"}, {"gone", "e"}, // e: the newer conversation's agent is gone
 	} {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
-			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: transcript.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
+		tr, err := session.Create(dir, session.Header{Agent: c.agent, Device: c.device, Task: fmt.Sprintf("t_%d", i), Words: c.device,
+			Created: time.Now().Add(-time.Hour * time.Duration(10-i)), Model: session.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
 		}

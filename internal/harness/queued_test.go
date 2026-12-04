@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/transcript"
+	"github.com/zero-agentic/automan/harness/session"
 )
 
 // Messages the model has not read survive a restart as they were last
@@ -64,7 +64,7 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 		strings.Contains(reqs[0].raw, "Not this") || strings.Contains(reqs[0].raw, "Use the blue one") {
 		t.Fatalf("requests: %+v", reqs)
 	}
-	o, err := transcript.ReadOutline(onlyTranscript(t, dir).Path, providers.Normalize)
+	o, err := session.ReadOutline(onlyTranscript(t, dir).Path, providers.Normalize)
 	if err != nil || len(o.Pending) != 0 {
 		t.Fatalf("pending in the transcript: %+v, %v", o.Pending, err)
 	}
@@ -94,7 +94,7 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 	for _, l := range transcriptLines(t, dir) {
 		types = append(types, l["type"].(string))
 	}
-	if !slices.Equal(types[len(types)-3:], []string{transcript.TypeStretch, transcript.TypeQueued, transcript.TypeEnd}) {
+	if !slices.Equal(types[len(types)-3:], []string{session.TypeStretch, session.TypeQueued, session.TypeEnd}) {
 		t.Errorf("entries %q", types)
 	}
 }

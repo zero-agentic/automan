@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/transcript"
+	"github.com/zero-agentic/automan/harness/session"
 )
 
 // JobState is where a job stands.
@@ -352,7 +352,7 @@ func (r *Runner) removeJob(store jobStore, j Job) {
 		}
 	}
 	if j.Transcript != "" {
-		if err := transcript.Remove(j.Transcript); err != nil {
+		if err := session.Remove(j.Transcript); err != nil {
 			log.Printf("harness: removing the transcript of job %s: %v", j.ID, err)
 		}
 	}

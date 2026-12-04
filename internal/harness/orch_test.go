@@ -20,9 +20,9 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/secret"
-	"github.com/zero-agentic/automan/internal/transcript"
 )
 
 // goalRig is a jobRig whose model plays the orchestrator from a script and
@@ -250,7 +250,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 	}
 	// A row's transcript has an id of its own: the attempts of a task share
 	// the task's.
-	briefs, err := transcript.List(dir, time.Time{})
+	briefs, err := session.List(dir, time.Time{})
 	rows := 0
 	for _, b := range briefs {
 		if b.Job == id && b.Agent != orchestratorName {
@@ -857,7 +857,7 @@ func TestGoalSurvivesARestart(t *testing.T) {
 	if !ok || j.State != JobInterrupted {
 		t.Fatalf("after the restart: %v %s", ok, j.State)
 	}
-	if info, err := transcript.Stat(j.Transcript); err != nil || info.Ended {
+	if info, err := session.Stat(j.Transcript); err != nil || info.Ended {
 		t.Errorf("the transcript of an interrupted job: %+v, %v", info, err)
 	}
 	g.play(finishes("carried on"))
@@ -875,7 +875,7 @@ func TestGoalSurvivesARestart(t *testing.T) {
 			t.Errorf("the resumed conversation lacks %q", want)
 		}
 	}
-	if info, err := transcript.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(Done) {
+	if info, err := session.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(Done) {
 		t.Errorf("the transcript after the end: %+v, %v", info, err)
 	}
 	if err := g.r.DeleteJob(id); err != nil {
@@ -966,12 +966,12 @@ func TestSweepKeepsAnOrchestratorsTranscriptWithItsJob(t *testing.T) {
 	old := time.Now().Add(-48 * time.Hour)
 	job := sampleJob(newJobID(), JobDone, time.Now(), "t_x")
 	write := func(jobID string) string {
-		tr, err := transcript.Create(dir, transcript.Header{Agent: orchestratorName, Words: "goal", Created: old, Job: jobID})
+		tr, err := session.Create(dir, session.Header{Agent: orchestratorName, Words: "goal", Created: old, Job: jobID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tr.Close()
-		if err := tr.Append(transcript.Entry{Type: transcript.TypeEnd, End: "done", At: old.Add(time.Second)}); err != nil {
+		if err := tr.Append(session.Entry{Type: session.TypeEnd, End: "done", At: old.Add(time.Second)}); err != nil {
 			t.Fatal(err)
 		}
 		return tr.Path()
