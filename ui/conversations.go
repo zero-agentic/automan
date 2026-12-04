@@ -7,7 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // historyRead is a phone's tasks from History, read off the main thread
@@ -73,7 +73,7 @@ func (a *app) conversationsSheet(c *mg.Context, d gateway.DeviceView) {
 	// History's tasks and the conversations that never had one, merged
 	// newest first.
 	tasks := a.phoneHistory(id)
-	var unreached []harness.Status
+	var unreached []operator.Status
 	if a.pilotOn() {
 		unreached = a.opt.Pilot.Unreached(id)
 	}
@@ -109,7 +109,7 @@ func (a *app) conversationsSheet(c *mg.Context, d gateway.DeviceView) {
 
 // unreachedRow is a conversation of Automan's that ended before it reached
 // the phone, which History does not list.
-func (a *app) unreachedRow(c *mg.Context, d gateway.DeviceView, cur threadRef, s harness.Status) {
+func (a *app) unreachedRow(c *mg.Context, d gateway.DeviceView, cur threadRef, s operator.Status) {
 	p := pal(c)
 	when := dayLabel(s.Started, c.Now()) + " " + s.Started.Format("15:04")
 	word, _ := pilotEnd(s)

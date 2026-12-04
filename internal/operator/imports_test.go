@@ -1,0 +1,41 @@
+package operator
+
+import (
+	"go/build"
+	"strings"
+	"testing"
+)
+
+// The harness is where Automan's pieces meet: the loop (agent), the model
+// (ai, its APIs and providers), its own MCP server and the gateway's types behind it (the policy's
+// rules, an .apk for a job to install), and the notes and guides. It does not reach for the schedule, which calls it, nor
+// for the window or the drivers. What the loop and the transcripts import is
+// tested in their own packages.
+func TestImports(t *testing.T) {
+	const own = "github.com/zero-agentic/automan/"
+	allowed := map[string]bool{
+		"harness/agent":        true,
+		"harness/session":      true,
+		"internal/dataset":     true,
+		"harness/frontmatter":  true,
+		"harness/ai":           true,
+		"harness/ai/api":       true,
+		"harness/ai/providers": true,
+		"internal/mcp":         true,
+		"internal/gateway":     true,
+		"internal/policy":      true,
+		"internal/apppkg":      true,
+		"internal/screen":      true,
+		"internal/secret":      true,
+		"guides":               true,
+	}
+	pkg, err := build.ImportDir(".", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range pkg.Imports {
+		if rest, ok := strings.CutPrefix(path, own); ok && !allowed[rest] {
+			t.Errorf("imports %s", path)
+		}
+	}
+}

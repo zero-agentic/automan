@@ -2,7 +2,7 @@
 // the model read and wrote, in the order it happened, so that a task can be
 // continued after Automan restarted. It knows the shapes of agent and ai
 // and nothing of the loop (harness/agent), the harness that records one
-// (internal/harness) or the gateway.
+// (internal/operator) or the gateway.
 //
 // A transcript is <dir>/<yyyy-mm>/<id>.jsonl: one JSON object per line, the
 // header first, then the entries (Entry) in the order they were appended.

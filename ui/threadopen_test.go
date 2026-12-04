@@ -7,7 +7,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -19,11 +19,11 @@ func TestThreadOpens(t *testing.T) {
 	id := ta.devices[0].Info.ID
 	start := func(task string, screen bool) string {
 		t.Helper()
-		c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: task, Extra: harness.Extra{Screen: screen}})
+		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: task, Extra: operator.Extra{Screen: screen}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(id, harness.Done, "Opened.")
+		fp.end(id, operator.Done, "Opened.")
 		return c
 	}
 	older := start("What is on the screen?", true)
@@ -65,11 +65,11 @@ func TestThreadOpens(t *testing.T) {
 func TestContinueWaitsForTheOpen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
-	c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"})
+	c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fp.end(id, harness.Done, "Opened.")
+	fp.end(id, operator.Done, "Opened.")
 	ta.pickThread(id, threadRef{Conv: c})
 	frameUntil(t, ta, tt, "Continue")
 	th := ta.threadOf(id)
@@ -96,11 +96,11 @@ func TestContinueWaitsForTheOpen(t *testing.T) {
 func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 	ta, fp, tt := newAskApp(t, false, true)
 	d := ta.devices[0]
-	c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: d.Info.ID, Task: "Open Clock"})
+	c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: d.Info.ID, Task: "Open Clock"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fp.end(d.Info.ID, harness.Done, "Opened.")
+	fp.end(d.Info.ID, operator.Done, "Opened.")
 	s, _ := fp.Conversation(c)
 	th := thread{ref: threadRef{Conv: c}, conv: &s}
 	ta.waitFor(t, "the keychain", func() bool {
@@ -120,8 +120,8 @@ func TestUnreachedConversationListed(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	now := time.Now()
-	fp.unreached = []harness.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: harness.NoKey}}
-	fp.away = map[string]harness.Status{"c-nokey": fp.unreached[0]}
+	fp.unreached = []operator.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: operator.NoKey}}
+	fp.away = map[string]operator.Status{"c-nokey": fp.unreached[0]}
 	ta.right.phone(id).sheet = sheetHistory
 	frameUntil(t, ta, tt, "Order lunch")
 	if err := tt.Click("Order lunch"); err != nil {
@@ -144,11 +144,11 @@ func TestAllPhonesOpensNothing(t *testing.T) {
 		if ta.taskOf(d.Info.ID) != nil {
 			continue
 		}
-		c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: d.Info.ID, Task: "Open Clock on " + d.Info.Name})
+		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: d.Info.ID, Task: "Open Clock on " + d.Info.Name})
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(d.Info.ID, harness.Done, "Opened.")
+		fp.end(d.Info.ID, operator.Done, "Opened.")
 		fp.letGo(c, nil)
 	}
 	if fp.seq == 0 {

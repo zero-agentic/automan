@@ -15,15 +15,15 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // PilotModels is a Pilot that can ask a provider which models it offers,
-// as harness.Runner.ListModels does. ListModels blocks; the client calls it
+// as operator.Runner.ListModels does. ListModels blocks; the client calls it
 // off the main thread.
 type PilotModels interface {
-	ListModels(ctx context.Context, cfg harness.Config) ([]string, error)
+	ListModels(ctx context.Context, cfg operator.Config) ([]string, error)
 }
 
 // provState is Settings › Providers, and the model picker of Ask Automan.
@@ -149,9 +149,9 @@ func (a *app) saveProviders() {
 	}()
 }
 
-// modelConfig is the harness.Config of a model, without limits.
-func modelConfig(m ai.Model) harness.Config {
-	return harness.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
+// modelConfig is the operator.Config of a model, without limits.
+func modelConfig(m ai.Model) operator.Config {
+	return operator.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
 }
 
 // provName is a provider as Settings names it.

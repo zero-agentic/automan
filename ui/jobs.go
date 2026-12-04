@@ -14,7 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // Tasks lists the batch tasks Automan's own agent runs, each with a bar of
@@ -28,8 +28,8 @@ const jobsRefresh = time.Second
 
 // jobsState is Tasks: the jobs as last read, and the page of one.
 type jobsState struct {
-	list   []harness.Job
-	grants []harness.Grant // the authorizations that answer now
+	list   []operator.Job
+	grants []operator.Grant // the authorizations that answer now
 	read   time.Time
 	query  string
 	open   string // the job whose page shows; "" is the list
@@ -62,7 +62,7 @@ type jobsState struct {
 type jobsView struct {
 	seq    int
 	tasks  map[string]*gateway.TaskView
-	status map[string]harness.Status // by phone, of those with a row at work
+	status map[string]operator.Status // by phone, of those with a row at work
 }
 
 // jobsView is the view of this frame.
@@ -71,14 +71,14 @@ func (a *app) jobsView() *jobsView {
 	if v := &st.view; v.seq == a.buildSeq && v.tasks != nil {
 		return v
 	}
-	v := jobsView{seq: a.buildSeq, tasks: map[string]*gateway.TaskView{}, status: map[string]harness.Status{}}
+	v := jobsView{seq: a.buildSeq, tasks: map[string]*gateway.TaskView{}, status: map[string]operator.Status{}}
 	for i := range a.tasks {
 		v.tasks[a.tasks[i].ID] = &a.tasks[i]
 	}
 	if a.opt.Pilot != nil {
 		for _, j := range st.list {
 			for _, s := range j.Subs {
-				if _, seen := v.status[s.Device]; s.State == harness.SubRunning && !seen {
+				if _, seen := v.status[s.Device]; s.State == operator.SubRunning && !seen {
 					if status, ok := a.opt.Pilot.Active(s.Device); ok {
 						v.status[s.Device] = status
 					}
@@ -99,7 +99,7 @@ func (a *app) readJobs() {
 	st.list, st.grants, st.read = a.opt.Pilot.Jobs(), a.opt.Pilot.Grants(), time.Now()
 	st.byTask = map[string]string{}
 	for id := range st.plans {
-		if j, ok := st.job(id); !ok || j.State != harness.JobProposed {
+		if j, ok := st.job(id); !ok || j.State != operator.JobProposed {
 			delete(st.plans, id)
 		}
 	}
@@ -113,21 +113,21 @@ func (a *app) readJobs() {
 }
 
 // job returns the job as last read.
-func (st *jobsState) job(id string) (harness.Job, bool) {
+func (st *jobsState) job(id string) (operator.Job, bool) {
 	for _, j := range st.list {
 		if j.ID == id {
 			return j, true
 		}
 	}
-	return harness.Job{}, false
+	return operator.Job{}, false
 }
 
 // proposals are the batches the orchestrator of job proposed that wait for
 // the person.
-func (st *jobsState) proposals(job string) []harness.Job {
-	var out []harness.Job
+func (st *jobsState) proposals(job string) []operator.Job {
+	var out []operator.Job
 	for _, j := range st.list {
-		if j.Parent == job && j.State == harness.JobProposed {
+		if j.Parent == job && j.State == operator.JobProposed {
 			out = append(out, j)
 		}
 	}
@@ -153,7 +153,7 @@ func (a *app) runningJobs() []string {
 	a.readJobs()
 	var titles []string
 	for _, j := range a.jobs.list {
-		if j.State == harness.JobRunning {
+		if j.State == operator.JobRunning {
 			titles = append(titles, j.Spec.Heading())
 		}
 	}
@@ -191,7 +191,7 @@ const (
 type jobRow struct {
 	n    int
 	name string
-	sub  harness.SubTask
+	sub  operator.SubTask
 	kind rowKind
 	step string // where a row at work is, or how it ended
 }
@@ -270,22 +270,22 @@ func (k rowKind) label() string {
 
 // kindOfSub is how an attempt stands; waiting says a running one waits for
 // the person.
-func kindOfSub(s harness.SubTask, waiting bool) rowKind {
+func kindOfSub(s operator.SubTask, waiting bool) rowKind {
 	switch s.State {
-	case harness.SubRunning:
+	case operator.SubRunning:
 		if waiting {
 			return rowNeeds
 		}
 		return rowRunning
-	case harness.SubDone:
+	case operator.SubDone:
 		return rowDone
-	case harness.SubFailed:
+	case operator.SubFailed:
 		return rowFailed
-	case harness.SubStopped:
+	case operator.SubStopped:
 		return rowStopped
-	case harness.SubSkipped:
+	case operator.SubSkipped:
 		return rowSkipped
-	case harness.SubInterrupted:
+	case operator.SubInterrupted:
 		return rowInterrupted
 	}
 	return rowQueued
@@ -293,12 +293,12 @@ func kindOfSub(s harness.SubTask, waiting bool) rowKind {
 
 // latestSubs is the latest attempt of each row, by row, from 1; a row with
 // none is the zero SubTask.
-func latestSubs(j harness.Job) []harness.SubTask {
+func latestSubs(j operator.Job) []operator.SubTask {
 	n := len(j.Rows)
 	for _, s := range j.Subs {
 		n = max(n, s.Row)
 	}
-	out := make([]harness.SubTask, n)
+	out := make([]operator.SubTask, n)
 	for _, s := range j.Subs {
 		if s.Row >= 1 {
 			out[s.Row-1] = s
@@ -309,8 +309,8 @@ func latestSubs(j harness.Job) []harness.SubTask {
 
 // waiting reports whether the row at work on the sub's phone waits for the
 // person: its task is Automan's, and an approval or a handoff is open.
-func (v *jobsView) waiting(j harness.Job, s harness.SubTask) bool {
-	if s.State != harness.SubRunning {
+func (v *jobsView) waiting(j operator.Job, s operator.SubTask) bool {
+	if s.State != operator.SubRunning {
 		return false
 	}
 	st, ok := v.status[s.Device]
@@ -319,7 +319,7 @@ func (v *jobsView) waiting(j harness.Job, s harness.SubTask) bool {
 
 // jobRows are the job's rows as the page shows them, with the step each is
 // at: the last step of the task of a row at work, how an ended row ended.
-func (a *app) jobRows(j harness.Job) []jobRow {
+func (a *app) jobRows(j operator.Job) []jobRow {
 	v := a.jobsView()
 	var rows []jobRow
 	for i, s := range latestSubs(j) {
@@ -367,14 +367,14 @@ func countsLine(rows []jobRow) string {
 
 // jobCost is what the job's attempts cost, and its orchestrator's, in the
 // words the job's model is priced in: dollars, or tokens.
-func jobCost(j harness.Job) string {
+func jobCost(j operator.Job) string {
 	cost, tokens := jobSpent(j, time.Time{})
 	return costWords(j.Config, cost, tokens)
 }
 
 // jobSpent is what the job's attempts that started since then, and its
 // orchestrator when the job did, used; no time is all of it.
-func jobSpent(j harness.Job, since time.Time) (cost float64, tokens int64) {
+func jobSpent(j operator.Job, since time.Time) (cost float64, tokens int64) {
 	for _, s := range j.Subs {
 		if !s.Started.Before(since) {
 			cost += s.Cost
@@ -389,7 +389,7 @@ func jobSpent(j harness.Job, since time.Time) (cost float64, tokens int64) {
 }
 
 // costWords is a cost in dollars when the model is priced, else in tokens.
-func costWords(cfg harness.Config, cost float64, tokens int64) string {
+func costWords(cfg operator.Config, cost float64, tokens int64) string {
 	if cfg.Priced() {
 		return dollars(cost)
 	}
@@ -398,7 +398,7 @@ func costWords(cfg harness.Config, cost float64, tokens int64) string {
 
 // jobElapsed is how long the job has run: to its end, or to now while it
 // lives; one a restart cut off counts to its last attempt's end.
-func jobElapsed(j harness.Job, now time.Time) time.Duration {
+func jobElapsed(j operator.Job, now time.Time) time.Duration {
 	if j.Started.IsZero() {
 		return 0
 	}
@@ -460,42 +460,42 @@ func rowBar(c *mg.Context, key string, kinds []rowKind, height float32) mg.Eleme
 }
 
 // stateTone is the word's color and the fill under it, for a state chip.
-func stateTone(p *palette, state harness.JobState) (ink, fill mg.Color) {
+func stateTone(p *palette, state operator.JobState) (ink, fill mg.Color) {
 	switch state {
-	case harness.JobRunning:
+	case operator.JobRunning:
 		return p.green, p.green.Alpha(0.12)
-	case harness.JobPaused, harness.JobInterrupted, harness.JobProposed:
+	case operator.JobPaused, operator.JobInterrupted, operator.JobProposed:
 		return p.amber, p.amberTint
-	case harness.JobFailed:
+	case operator.JobFailed:
 		return p.red, p.redTint
 	}
 	return p.ink2, p.bg3
 }
 
-func jobStateLabel(s harness.JobState) string {
+func jobStateLabel(s operator.JobState) string {
 	switch s {
-	case harness.JobRunning:
+	case operator.JobRunning:
 		return locales.JobsStateRunning()
-	case harness.JobPaused:
+	case operator.JobPaused:
 		return locales.JobsStatePaused()
-	case harness.JobInterrupted:
+	case operator.JobInterrupted:
 		return locales.ActivityOutcomeInterrupted()
-	case harness.JobProposed:
+	case operator.JobProposed:
 		return locales.JobsStateProposed()
-	case harness.JobDone:
+	case operator.JobDone:
 		return locales.ActivityOutcomeDone()
-	case harness.JobFailed:
+	case operator.JobFailed:
 		return locales.ActivityOutcomeFailed()
 	}
 	return locales.ActivityOutcomeStopped()
 }
 
 // jobStateChip is a job's state in a pill.
-func jobStateChip(c *mg.Context, state harness.JobState) {
+func jobStateChip(c *mg.Context, state operator.JobState) {
 	p := pal(c)
 	ink, fill := stateTone(p, state)
 	mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(3, 9).Radius(999).Background(fill).Shrink(0).Children(func() {
-		dot(c, ink, state == harness.JobRunning)
+		dot(c, ink, state == operator.JobRunning)
 		mg.Text(c, jobStateLabel(state)).FontSize(fsCaption).FontWeight(fwMedium).TextColor(ink).SingleLine()
 	})
 }
@@ -576,13 +576,13 @@ func (a *app) jobCounters(c *mg.Context) {
 		cost += today
 		for _, s := range j.Subs {
 			switch {
-			case s.State == harness.SubRunning && v.waiting(j, s):
+			case s.State == operator.SubRunning && v.waiting(j, s):
 				needs++
-			case s.State == harness.SubRunning:
+			case s.State == operator.SubRunning:
 				running++
-			case s.State == harness.SubDone && !s.Ended.Before(midnight):
+			case s.State == operator.SubDone && !s.Ended.Before(midnight):
 				done++
-			case s.State == harness.SubFailed && !s.Ended.Before(midnight):
+			case s.State == operator.SubFailed && !s.Ended.Before(midnight):
 				failed++
 			}
 		}
@@ -655,7 +655,7 @@ func (a *app) jobListHead(c *mg.Context) {
 
 // jobListRow is a batch task in the list: its title, a bar of its rows, how
 // it stands, and when it ran. A click opens its page.
-func (a *app) jobListRow(c *mg.Context, j harness.Job, now time.Time) {
+func (a *app) jobListRow(c *mg.Context, j operator.Job, now time.Time) {
 	p := pal(c)
 	rows := a.jobRows(j)
 	title := j.Spec.Heading()
@@ -695,7 +695,7 @@ func (a *app) jobListRow(c *mg.Context, j harness.Job, now time.Time) {
 
 // jobMeta is who runs a job and over how many phones, and how many rows or,
 // for a job with a goal, tasks.
-func jobMeta(j harness.Job, rows int) string {
+func jobMeta(j operator.Job, rows int) string {
 	if j.Goal != "" {
 		return locales.JobsMetaGoal(len(j.Spec.Phones), rows)
 	}
@@ -723,7 +723,7 @@ func (a *app) openJob(id string) {
 
 // --- a job's page ---
 
-func (a *app) jobPage(c *mg.Context, j harness.Job) {
+func (a *app) jobPage(c *mg.Context, j operator.Job) {
 	p := pal(c)
 	st := &a.jobs
 	rows := a.jobRows(j)
@@ -755,9 +755,9 @@ func (a *app) jobPage(c *mg.Context, j harness.Job) {
 		mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
 			a.jobProgress(c, j, rows, counts, now)
 			switch {
-			case j.State == harness.JobProposed:
+			case j.State == operator.JobProposed:
 				a.proposedCard(c, j)
-			case j.State.Live() || j.State == harness.JobInterrupted:
+			case j.State.Live() || j.State == operator.JobInterrupted:
 				a.phoneCards(c, j, rows)
 			default:
 				a.jobTotals(c, j, counts, now)
@@ -779,16 +779,16 @@ func (a *app) jobPage(c *mg.Context, j harness.Job) {
 
 // jobButtons are the buttons at the end of a job's header: what the person
 // may do with the job as it stands.
-func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []int, now time.Time) {
+func (a *app) jobButtons(c *mg.Context, j operator.Job, retry int, retryRows []int, now time.Time) {
 	st := &a.jobs
 	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
 		mg.Text(c, usageJob(j, now)).FontSize(fsSmall).TextColor(pal(c).ink2).FontFeatures("tnum").SingleLine().Margin(0, sp2, 0, 0)
 		switch j.State {
-		case harness.JobRunning:
+		case operator.JobRunning:
 			if j.Goal == "" && button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
 				a.jobDo(locales.JobsCallPause(), func() error { return a.opt.Pilot.PauseJob(j.ID) })
 			}
-		case harness.JobPaused, harness.JobInterrupted:
+		case operator.JobPaused, operator.JobInterrupted:
 			ic := icPlay
 			if j.NeedsGrant {
 				ic = icTouchID
@@ -797,12 +797,12 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 				a.resumeJob(j.ID)
 			}
 		}
-		if j.State.Live() && j.State != harness.JobInterrupted {
+		if j.State.Live() && j.State != operator.JobInterrupted {
 			if button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, icon: icStop}).Clicked() {
 				st.stopAsk = true
 			}
 		}
-		if len(j.Rows) > 0 && j.State != harness.JobRunning {
+		if len(j.Rows) > 0 && j.State != operator.JobRunning {
 			export := button(c, locales.JobsExport(), btnOpt{small: true, icon: icExport})
 			export.PopoverMenuButton(func(m *mg.Menu) {
 				if m.Item(locales.DatasetsExport()).Chosen() {
@@ -813,7 +813,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 				}
 			})
 		}
-		if retry > 0 && j.State != harness.JobInterrupted && j.Goal == "" {
+		if retry > 0 && j.State != operator.JobInterrupted && j.Goal == "" {
 			kind := btnPrimary
 			if j.State.Live() {
 				kind = btnDefault
@@ -822,7 +822,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 				a.retryRows(j.ID, retryRows)
 			}
 		}
-		if !j.State.Live() && j.State != harness.JobProposed {
+		if !j.State.Live() && j.State != operator.JobProposed {
 			if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
 				st.del.ask(j.Spec.Heading())
 			}
@@ -832,7 +832,7 @@ func (a *app) jobButtons(c *mg.Context, j harness.Job, retry int, retryRows []in
 
 // usageJob is "12:40 · US$2.10 / US$10.00": how long the job ran and what it
 // cost, of its total when it has one.
-func usageJob(j harness.Job, now time.Time) string {
+func usageJob(j operator.Job, now time.Time) string {
 	cost := jobCost(j)
 	if j.Spec.Total > 0 && j.Config.Priced() {
 		cost += " / " + dollars(j.Spec.Total)
@@ -841,7 +841,7 @@ func usageJob(j harness.Job, now time.Time) string {
 }
 
 // jobProgress is the job's bar, with how many rows are done.
-func (a *app) jobProgress(c *mg.Context, j harness.Job, rows []jobRow, counts map[rowKind]int, now time.Time) {
+func (a *app) jobProgress(c *mg.Context, j operator.Job, rows []jobRow, counts map[rowKind]int, now time.Time) {
 	p := pal(c)
 	kinds := make([]rowKind, len(rows))
 	for i, r := range rows {
@@ -855,12 +855,12 @@ func (a *app) jobProgress(c *mg.Context, j harness.Job, rows []jobRow, counts ma
 
 // phoneCards are a card for each phone of the job: how many rows are left
 // for it, the row it works on and its step.
-func (a *app) phoneCards(c *mg.Context, j harness.Job, rows []jobRow) {
+func (a *app) phoneCards(c *mg.Context, j operator.Job, rows []jobRow) {
 	p := pal(c)
 	phones := j.Spec.Phones
 	left := make([]int, len(phones))
 	for _, r := range rows {
-		if r.kind == rowQueued && j.Spec.Assign == harness.AssignRoundRobin && len(phones) > 0 {
+		if r.kind == rowQueued && j.Spec.Assign == operator.AssignRoundRobin && len(phones) > 0 {
 			left[(r.n-1)%len(phones)]++
 		}
 	}
@@ -886,7 +886,7 @@ func (a *app) phoneCards(c *mg.Context, j harness.Job, rows []jobRow) {
 							hollowDot(c)
 						}
 						mg.Text(c, a.jobPhoneName(j, id)).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink2).SingleLine().Grow(1).MinWidth(0)
-						if j.Spec.Assign == harness.AssignRoundRobin {
+						if j.Spec.Assign == operator.AssignRoundRobin {
 							mg.Text(c, locales.JobsLeft(left[i])).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
 						}
 					})
@@ -906,7 +906,7 @@ func (a *app) phoneCards(c *mg.Context, j harness.Job, rows []jobRow) {
 
 // jobPhoneName is a phone's name for the job: as the gateway knows it, or as
 // the job's attempts did.
-func (a *app) jobPhoneName(j harness.Job, id string) string {
+func (a *app) jobPhoneName(j operator.Job, id string) string {
 	if d := a.device(id); d != nil && d.Info.Name != "" {
 		return d.Info.Name
 	}
@@ -920,7 +920,7 @@ func (a *app) jobPhoneName(j harness.Job, id string) string {
 
 // jobTotals are the numbers of a job that is not at work: what came of its
 // rows, how long it took and what it cost.
-func (a *app) jobTotals(c *mg.Context, j harness.Job, counts map[rowKind]int, now time.Time) {
+func (a *app) jobTotals(c *mg.Context, j operator.Job, counts map[rowKind]int, now time.Time) {
 	p := pal(c)
 	failed := counts[rowFailed] + counts[rowStopped] + counts[rowSkipped] + counts[rowInterrupted]
 	tile := func(label, value string, ink mg.Color) {
@@ -979,7 +979,7 @@ func (a *app) rowFilters(c *mg.Context, counts map[rowKind]int, total int) {
 }
 
 // rowsTable is the job's rows that the chosen filter shows.
-func (a *app) rowsTable(c *mg.Context, j harness.Job, rows []jobRow) {
+func (a *app) rowsTable(c *mg.Context, j operator.Job, rows []jobRow) {
 	p := pal(c)
 	st := &a.jobs
 	var shown []jobRow
@@ -1042,7 +1042,7 @@ func (a *app) rowsTable(c *mg.Context, j harness.Job, rows []jobRow) {
 }
 
 // rowElapsed is how long a row's latest attempt ran.
-func (a *app) rowElapsed(s harness.SubTask, now time.Time) string {
+func (a *app) rowElapsed(s operator.SubTask, now time.Time) string {
 	if s.Started.IsZero() {
 		return "—"
 	}
@@ -1055,7 +1055,7 @@ func (a *app) rowElapsed(s harness.SubTask, now time.Time) string {
 
 // rowActions are the buttons at the end of a row: its phone while it works,
 // the files it saved, and Retry for one that did not get done.
-func (a *app) rowActions(c *mg.Context, j harness.Job, r jobRow) {
+func (a *app) rowActions(c *mg.Context, j operator.Job, r jobRow) {
 	mg.Row(c).Gap(sp1).AlignItems(mg.Center).Justify(mg.End).Children(func() {
 		if len(r.sub.Files) > 0 {
 			if button(c, "", btnOpt{small: true, icon: icCamera, label: locales.JobsFiles()}).Width(28).Padding(0).Clicked() {
@@ -1067,7 +1067,7 @@ func (a *app) rowActions(c *mg.Context, j harness.Job, r jobRow) {
 				a.selectPhone(r.sub.Device)
 			}
 		}
-		if r.kind.retryable() && j.State != harness.JobInterrupted && j.Goal == "" {
+		if r.kind.retryable() && j.State != operator.JobInterrupted && j.Goal == "" {
 			if button(c, locales.JobsRetry(), btnOpt{small: true, icon: icRetry}).Clicked() {
 				a.retryRows(j.ID, []int{r.n})
 			}
@@ -1082,7 +1082,7 @@ func (a *app) rowActions(c *mg.Context, j harness.Job, r jobRow) {
 type phoneFiler interface{ FilesDir(device string) string }
 
 // showRowFiles shows the first file a row saved, in the folder it is in.
-func (a *app) showRowFiles(s harness.SubTask) {
+func (a *app) showRowFiles(s operator.SubTask) {
 	f, ok := a.api.(phoneFiler)
 	if !ok || len(s.Files) == 0 {
 		return
@@ -1140,7 +1140,7 @@ func (a *app) retryRows(id string, rows []int) {
 
 // exportJob saves a job's results as CSV or JSON where the person says, in
 // the system's dialog: off the main thread, which the dialog blocks.
-func (a *app) exportJob(j harness.Job, format string) {
+func (a *app) exportJob(j operator.Job, format string) {
 	save := a.saveDialog
 	if save == nil {
 		save = mygo.Dialog.Save

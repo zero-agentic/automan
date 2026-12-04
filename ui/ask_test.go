@@ -19,7 +19,7 @@ import (
 	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -30,25 +30,25 @@ type fakePilot struct {
 	mu      sync.Mutex
 	started []fakeStart
 	stopped []string
-	status  map[string]harness.Status // each phone's latest conversation
-	older   []harness.Status          // the conversations Start put behind them
+	status  map[string]operator.Status // each phone's latest conversation
+	older   []operator.Status          // the conversations Start put behind them
 	// away are conversations on disk the fake does not hold, which Open
 	// holds (settleOpens), or fails to with failing's error; opens counts
 	// the Opens.
-	away    map[string]harness.Status
+	away    map[string]operator.Status
 	failing map[string]error
 	failed  map[string]error
 	asked   []string
 	opens   int
 	// unreached are the conversations that ended before they reached
 	// their phone, newest first.
-	unreached []harness.Status
+	unreached []operator.Status
 	seq       int
 	cont      []string   // the texts Continue was given
 	quotes    [][]string // the quotes it was given with each of them
-	mem       *harness.Memories
-	skills    *harness.Skills
-	defs      *harness.Definitions
+	mem       *operator.Memories
+	skills    *operator.Skills
+	defs      *operator.Definitions
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
 	startErr           error // what Start and StartJob answer, when set
@@ -56,19 +56,19 @@ type fakePilot struct {
 
 	datasets    *dataset.Store
 	datasetsDir string
-	templates   *harness.Templates
-	keys        *accountKeys  // the keychain of the datasets' secret cells
-	jobs        []fakeJob     // the batch tasks StartJob accepted
-	jobList     []harness.Job // the runner's jobs, newest first: StartJob adds, tests set
-	jobCalls    []string      // what the person did to them: "pause j1", "retry j1 4,5"
-	resumeErr   error         // what ResumeJob answers, when set
-	confirmErr  error         // what ConfirmJob answers, when set
-	goals       []fakeGoal    // the jobs with a goal StartGoal accepted
+	templates   *operator.Templates
+	keys        *accountKeys   // the keychain of the datasets' secret cells
+	jobs        []fakeJob      // the batch tasks StartJob accepted
+	jobList     []operator.Job // the runner's jobs, newest first: StartJob adds, tests set
+	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
+	resumeErr   error          // what ResumeJob answers, when set
+	confirmErr  error          // what ConfirmJob answers, when set
+	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
 	// authorize is what the person answers to StartJob of a spec that needs
 	// the grant; nil is yes. grants are those that answer now, and revoked
 	// the jobs RevokeGrant was called for.
 	authorize func() error
-	grants    []harness.Grant
+	grants    []operator.Grant
 	revoked   []string
 	// rule and ruleRes are what TableRule answers; samples, what it was
 	// sent.
@@ -116,47 +116,47 @@ func (k *accountKeys) withPrefix(prefix string) []string {
 
 // fakeJob is a batch task StartJob accepted.
 type fakeJob struct {
-	cfg  harness.Config
-	spec harness.JobSpec
+	cfg  operator.Config
+	spec operator.JobSpec
 }
 
 // fakeGoal is a job with a goal StartGoal accepted.
 type fakeGoal struct {
-	cfg  harness.Config
-	spec harness.GoalSpec
+	cfg  operator.Config
+	spec operator.GoalSpec
 }
 
 type fakeStart struct {
-	cfg          harness.Config
+	cfg          operator.Config
 	device, task string
-	extra        harness.Extra
+	extra        operator.Extra
 }
 
 func newFakePilot(t testing.TB) *fakePilot {
-	mem, _ := harness.OpenMemories("")
+	mem, _ := operator.OpenMemories("")
 	dir := t.TempDir()
-	templates, err := harness.OpenTemplates(filepath.Join(dir, "templates.json"))
+	templates, err := operator.OpenTemplates(filepath.Join(dir, "templates.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	keys := &accountKeys{}
-	return &fakePilot{status: map[string]harness.Status{}, mem: mem,
-		skills: harness.OpenSkills(filepath.Join(dir, "skills")), defs: harness.OpenDefinitions(filepath.Join(dir, "agents")),
+	return &fakePilot{status: map[string]operator.Status{}, mem: mem,
+		skills: operator.OpenSkills(filepath.Join(dir, "skills")), defs: operator.OpenDefinitions(filepath.Join(dir, "agents")),
 		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),
 		datasets: dataset.Open(filepath.Join(dir, "datasets"), keys), datasetsDir: filepath.Join(dir, "datasets"), templates: templates, keys: keys}
 }
 
-func (f *fakePilot) Memories() *harness.Memories { return f.mem }
+func (f *fakePilot) Memories() *operator.Memories { return f.mem }
 
-func (f *fakePilot) Skills() *harness.Skills { return f.skills }
+func (f *fakePilot) Skills() *operator.Skills { return f.skills }
 
-func (f *fakePilot) Definitions() *harness.Definitions { return f.defs }
+func (f *fakePilot) Definitions() *operator.Definitions { return f.defs }
 
 func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
 
-func (f *fakePilot) Templates() *harness.Templates { return f.templates }
+func (f *fakePilot) Templates() *operator.Templates { return f.templates }
 
-func (f *fakePilot) TableRule(_ context.Context, _ harness.Config, sample string) (dataset.Rule, ai.CheckResult) {
+func (f *fakePilot) TableRule(_ context.Context, _ operator.Config, sample string) (dataset.Rule, ai.CheckResult) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.samples = append(f.samples, sample)
@@ -164,7 +164,7 @@ func (f *fakePilot) TableRule(_ context.Context, _ harness.Config, sample string
 }
 
 // StartJob accepts a spec that resolves over the datasets, as the runner does.
-func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, error) {
+func (f *fakePilot) StartJob(cfg operator.Config, spec operator.JobSpec) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -187,33 +187,33 @@ func (f *fakePilot) StartJob(cfg harness.Config, spec harness.JobSpec) (string, 
 		}
 	}
 	f.jobs = append(f.jobs, fakeJob{cfg, spec})
-	j := harness.Job{ID: fmt.Sprintf("job%d", len(f.jobs)), Spec: spec, Config: cfg, Columns: res.Columns, Rows: res.Rows,
-		State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	j := operator.Job{ID: fmt.Sprintf("job%d", len(f.jobs)), Spec: spec, Config: cfg, Columns: res.Columns, Rows: res.Rows,
+		State: operator.JobRunning, Created: time.Now(), Started: time.Now()}
 	if plan.Needed() {
 		plan.Grant.Job, plan.Grant.Expires = j.ID, time.Now().Add(24*time.Hour)
 		f.grants = append(f.grants, plan.Grant)
 	}
 	for i := range res.Rows {
-		j.Subs = append(j.Subs, harness.SubTask{Name: fmt.Sprintf("Row %d", i+1), Row: i + 1, Attempt: 1, State: harness.SubQueued})
+		j.Subs = append(j.Subs, operator.SubTask{Name: fmt.Sprintf("Row %d", i+1), Row: i + 1, Attempt: 1, State: operator.SubQueued})
 	}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
 }
 
 // PlanJob is the runner's own.
-func (f *fakePilot) PlanJob(spec harness.JobSpec) (harness.Plan, error) {
+func (f *fakePilot) PlanJob(spec operator.JobSpec) (operator.Plan, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.planLocked(spec)
 }
 
-func (f *fakePilot) planLocked(spec harness.JobSpec) (harness.Plan, error) {
-	r := harness.New(harness.Options{Datasets: f.datasets})
+func (f *fakePilot) planLocked(spec operator.JobSpec) (operator.Plan, error) {
+	r := operator.New(operator.Options{Datasets: f.datasets})
 	defer r.Close()
 	return r.PlanJob(spec)
 }
 
-func (f *fakePilot) Grants() []harness.Grant {
+func (f *fakePilot) Grants() []operator.Grant {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.grants)
@@ -223,16 +223,16 @@ func (f *fakePilot) RevokeGrant(job string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.revoked = append(f.revoked, job)
-	f.grants = slices.DeleteFunc(f.grants, func(g harness.Grant) bool { return g.Job == job })
+	f.grants = slices.DeleteFunc(f.grants, func(g operator.Grant) bool { return g.Job == job })
 }
 
-func (f *fakePilot) Jobs() []harness.Job {
+func (f *fakePilot) Jobs() []operator.Job {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.jobList)
 }
 
-func (f *fakePilot) Job(id string) (harness.Job, bool) {
+func (f *fakePilot) Job(id string) (operator.Job, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, j := range f.jobList {
@@ -240,11 +240,11 @@ func (f *fakePilot) Job(id string) (harness.Job, bool) {
 			return j, true
 		}
 	}
-	return harness.Job{}, false
+	return operator.Job{}, false
 }
 
 // setJob changes the job with that id, as the runner does on its own.
-func (f *fakePilot) setJob(id string, change func(*harness.Job)) {
+func (f *fakePilot) setJob(id string, change func(*operator.Job)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := range f.jobList {
@@ -258,7 +258,7 @@ func (f *fakePilot) PauseJob(id string) error {
 	f.mu.Lock()
 	f.jobCalls = append(f.jobCalls, "pause "+id)
 	f.mu.Unlock()
-	f.setJob(id, func(j *harness.Job) { j.State = harness.JobPaused })
+	f.setJob(id, func(j *operator.Job) { j.State = operator.JobPaused })
 	return nil
 }
 
@@ -270,7 +270,7 @@ func (f *fakePilot) ResumeJob(id string) error {
 	if err != nil {
 		return err
 	}
-	f.setJob(id, func(j *harness.Job) { j.State, j.NeedsGrant = harness.JobRunning, false })
+	f.setJob(id, func(j *operator.Job) { j.State, j.NeedsGrant = operator.JobRunning, false })
 	return nil
 }
 
@@ -278,11 +278,11 @@ func (f *fakePilot) StopJob(id string) {
 	f.mu.Lock()
 	f.jobCalls = append(f.jobCalls, "stop "+id)
 	f.mu.Unlock()
-	f.setJob(id, func(j *harness.Job) { j.State = harness.JobStopped })
+	f.setJob(id, func(j *operator.Job) { j.State = operator.JobStopped })
 }
 
 // StartGoal accepts a goal and phones, as the runner does.
-func (f *fakePilot) StartGoal(cfg harness.Config, g harness.GoalSpec) (string, error) {
+func (f *fakePilot) StartGoal(cfg operator.Config, g operator.GoalSpec) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -290,31 +290,31 @@ func (f *fakePilot) StartGoal(cfg harness.Config, g harness.GoalSpec) (string, e
 	}
 	switch {
 	case strings.TrimSpace(g.Goal) == "":
-		return "", harness.ErrNoTask
+		return "", operator.ErrNoTask
 	case len(g.Phones) == 0:
-		return "", harness.ErrNoPhones
+		return "", operator.ErrNoPhones
 	}
 	f.goals = append(f.goals, fakeGoal{cfg, g})
-	j := harness.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: harness.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total},
-		Config: cfg, Goal: g.Goal, Orch: &harness.Orchestrator{}, State: harness.JobRunning, Created: time.Now(), Started: time.Now()}
+	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: operator.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total},
+		Config: cfg, Goal: g.Goal, Orch: &operator.Orchestrator{}, State: operator.JobRunning, Created: time.Now(), Started: time.Now()}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
 }
 
 // SteerJob is the runner's: a running job with a goal reads the words, and its
 // log keeps them.
-func (f *fakePilot) SteerJob(id, text string) (harness.Message, error) {
+func (f *fakePilot) SteerJob(id, text string) (operator.Message, error) {
 	f.mu.Lock()
 	f.jobCalls = append(f.jobCalls, "steer "+id+" "+text)
 	f.mu.Unlock()
 	job, ok := f.Job(id)
-	if !ok || job.Goal == "" || job.State != harness.JobRunning {
-		return harness.Message{}, harness.ErrJobState
+	if !ok || job.Goal == "" || job.State != operator.JobRunning {
+		return operator.Message{}, operator.ErrJobState
 	}
-	f.setJob(id, func(j *harness.Job) {
-		j.Orch.Log = append(j.Orch.Log, harness.OrchLine{At: time.Now(), Kind: harness.OrchMessage, Text: text})
+	f.setJob(id, func(j *operator.Job) {
+		j.Orch.Log = append(j.Orch.Log, operator.OrchLine{At: time.Now(), Kind: operator.OrchMessage, Text: text})
 	})
-	return harness.Message{Text: text}, nil
+	return operator.Message{Text: text}, nil
 }
 
 // ConfirmJob starts the batch an orchestrator proposed.
@@ -326,7 +326,7 @@ func (f *fakePilot) ConfirmJob(id string) error {
 	if err != nil {
 		return err
 	}
-	f.setJob(id, func(j *harness.Job) { j.State, j.NeedsGrant = harness.JobRunning, false })
+	f.setJob(id, func(j *operator.Job) { j.State, j.NeedsGrant = operator.JobRunning, false })
 	return nil
 }
 
@@ -341,19 +341,19 @@ func (f *fakePilot) DeleteJob(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.jobCalls = append(f.jobCalls, "delete "+id)
-	f.jobList = slices.DeleteFunc(f.jobList, func(j harness.Job) bool { return j.ID == id })
+	f.jobList = slices.DeleteFunc(f.jobList, func(j operator.Job) bool { return j.ID == id })
 	return nil
 }
 
-func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {
-	r := harness.New(harness.Options{Skills: f.skills, Definitions: f.defs})
+func (f *fakePilot) WriteSkill(old string, e operator.SkillEdit) error {
+	r := operator.New(operator.Options{Skills: f.skills, Definitions: f.defs})
 	defer r.Close()
 	return r.WriteSkill(old, e)
 }
 
 // idOf is the id of the fake's conversation s: the one Start gave it, else
 // its phone's.
-func idOf(s harness.Status) string {
+func idOf(s operator.Status) string {
 	if s.ID != "" {
 		return s.ID
 	}
@@ -361,18 +361,18 @@ func idOf(s harness.Status) string {
 }
 
 // byID is the phone of the conversation id and the conversation, under f.mu.
-func (f *fakePilot) byID(id string) (string, harness.Status, bool) {
+func (f *fakePilot) byID(id string) (string, operator.Status, bool) {
 	for d, s := range f.status {
 		if idOf(s) == id {
 			s.ID = id
 			return d, s, true
 		}
 	}
-	return "", harness.Status{}, false
+	return "", operator.Status{}, false
 }
 
 // get is the conversation the fake holds for a phone.
-func (f *fakePilot) get(device string) (harness.Status, bool) {
+func (f *fakePilot) get(device string) (operator.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
@@ -385,14 +385,14 @@ func (f *fakePilot) Keep(id string, i int) error {
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
-		return harness.ErrMemoryGone
+		return operator.ErrMemoryGone
 	}
 	sg := s.Suggested[i]
 	m, err := f.mem.Add(sg.Kind, sg.Text, sg.App)
 	if err != nil {
 		return err
 	}
-	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
+	s.Suggested = append([]operator.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Kept = &m
 	f.status[d] = s
 	return nil
@@ -403,19 +403,19 @@ func (f *fakePilot) Drop(id string, i int) error {
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
-		return harness.ErrMemoryGone
+		return operator.ErrMemoryGone
 	}
-	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
+	s.Suggested = append([]operator.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Dropped = true
 	f.status[d] = s
 	return nil
 }
 
-func (f *fakePilot) Start(cfg harness.Config, req harness.Request) (string, error) {
+func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if strings.TrimSpace(req.Task) == "" {
-		return "", harness.ErrNoTask
+		return "", operator.ErrNoTask
 	}
 	if f.startErr != nil {
 		return "", f.startErr
@@ -428,8 +428,8 @@ func (f *fakePilot) Start(cfg harness.Config, req harness.Request) (string, erro
 		f.older = append(f.older, s)
 	}
 	now := time.Now()
-	f.status[req.Device] = harness.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
-		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []harness.Stretch{{Started: now, Opening: req.Task}}}
+	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []operator.Stretch{{Started: now, Opening: req.Task}}}
 	return id, nil
 }
 
@@ -438,7 +438,7 @@ func (f *fakePilot) Stop(device string) {
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
-		s.Ended, s.End, s.Continuable = time.Now(), harness.Stopped, true
+		s.Ended, s.End, s.Continuable = time.Now(), operator.Stopped, true
 		f.status[device] = closed(s)
 	}
 }
@@ -455,13 +455,13 @@ func (f *fakePilot) StopAll() {
 	}
 }
 
-func (f *fakePilot) Active(device string) (harness.Status, bool) {
+func (f *fakePilot) Active(device string) (operator.Status, bool) {
 	f.mu.Lock()
 	f.statusCalls++
 	f.mu.Unlock()
 	s, ok := f.get(device)
 	if !ok || !s.Running() {
-		return harness.Status{}, false
+		return operator.Status{}, false
 	}
 	return s, true
 }
@@ -472,7 +472,7 @@ func (f *fakePilot) Latest(device string) (string, bool) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var latest harness.Status
+	var latest operator.Status
 	for _, s := range f.away {
 		if s.Device == device && s.Started.After(latest.Started) {
 			latest = s
@@ -481,7 +481,7 @@ func (f *fakePilot) Latest(device string) (string, bool) {
 	return latest.ID, latest.ID != ""
 }
 
-func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
+func (f *fakePilot) Conversation(id string) (operator.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, s, ok := f.byID(id); ok {
@@ -492,7 +492,7 @@ func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
 			return s, true
 		}
 	}
-	return harness.Status{}, false
+	return operator.Status{}, false
 }
 
 // Open asks for the conversation id; settleOpens holds it then, or fails
@@ -534,7 +534,7 @@ func (f *fakePilot) OpenFailed(id string) error {
 	return f.failed[id]
 }
 
-func (f *fakePilot) Peek(id string) (harness.Status, bool) {
+func (f *fakePilot) Peek(id string) (operator.Status, bool) {
 	if s, ok := f.Conversation(id); ok {
 		return s, true
 	}
@@ -544,10 +544,10 @@ func (f *fakePilot) Peek(id string) (harness.Status, bool) {
 	return s, ok
 }
 
-func (f *fakePilot) Unreached(device string) []harness.Status {
+func (f *fakePilot) Unreached(device string) []operator.Status {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []harness.Status
+	var out []operator.Status
 	for _, s := range f.unreached {
 		if s.Device == device {
 			out = append(out, s)
@@ -562,13 +562,13 @@ func (f *fakePilot) letGo(id string, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.away == nil {
-		f.away, f.failing = map[string]harness.Status{}, map[string]error{}
+		f.away, f.failing = map[string]operator.Status{}, map[string]error{}
 	}
 	if d, s, ok := f.byID(id); ok {
 		delete(f.status, d)
 		f.away[id] = s
 	}
-	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+	if i := slices.IndexFunc(f.older, func(s operator.Status) bool { return s.ID == id }); i >= 0 {
 		f.away[id] = f.older[i]
 		f.older = slices.Delete(f.older, i, i+1)
 	}
@@ -586,21 +586,21 @@ func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	return "", false
 }
 
-func (f *fakePilot) Steer(id, text string, _ []string) (harness.Message, error) {
+func (f *fakePilot) Steer(id, text string, _ []string) (operator.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
 	if !ok || !s.Running() {
-		return harness.Message{}, harness.ErrNotRunning
+		return operator.Message{}, operator.ErrNotRunning
 	}
 	f.seq++
-	m := harness.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
+	m := operator.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
 	s.Pending = append(slices.Clone(s.Pending), m)
 	f.status[d] = s
 	return m, nil
 }
 
-func (f *fakePilot) Edit(id, msgID, text string) (harness.Message, error) {
+func (f *fakePilot) Edit(id, msgID, text string) (operator.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, _ := f.byID(id)
@@ -617,7 +617,7 @@ func (f *fakePilot) Edit(id, msgID, text string) (harness.Message, error) {
 			return m, nil
 		}
 	}
-	return harness.Message{}, harness.ErrRead
+	return operator.Message{}, operator.ErrRead
 }
 
 func (f *fakePilot) Withdraw(id, msgID string) error {
@@ -629,13 +629,13 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.away[id]; ok {
-		return harness.ErrNotLoaded
+		return operator.ErrNotLoaded
 	}
 	d, s, ok := f.byID(id)
 	if !ok {
-		i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id })
+		i := slices.IndexFunc(f.older, func(s operator.Status) bool { return s.ID == id })
 		if i < 0 {
-			return harness.ErrNotFound
+			return operator.ErrNotFound
 		}
 		// Continued, it is its phone's latest again.
 		s, d = f.older[i], f.older[i].Device
@@ -646,13 +646,13 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 		}
 	}
 	if !s.Continuable {
-		return harness.ErrCannotContinue
+		return operator.ErrCannotContinue
 	}
 	f.cont = append(f.cont, text)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
 	now := time.Now()
 	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now
-	s.Stretches = append(slices.Clone(s.Stretches), harness.Stretch{Started: now, Opening: text})
+	s.Stretches = append(slices.Clone(s.Stretches), operator.Stretch{Started: now, Opening: text})
 	s.Continues++
 	f.status[d] = s
 	return nil
@@ -662,15 +662,15 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.away[id]; ok {
-		return harness.ErrNotLoaded
+		return operator.ErrNotLoaded
 	}
 	d, s, ok := f.byID(id)
 	if !ok {
-		return harness.ErrNotFound
+		return operator.ErrNotFound
 	}
 	c := &s.Config
 	c.Provider, c.API, c.Model, c.BaseURL, c.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
-	s.Switches = append(slices.Clone(s.Switches), harness.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
+	s.Switches = append(slices.Clone(s.Switches), operator.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
 	f.status[d] = s
 	return nil
 }
@@ -678,23 +678,23 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 func (f *fakePilot) Delete(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+	if i := slices.IndexFunc(f.older, func(s operator.Status) bool { return s.ID == id }); i >= 0 {
 		f.older = slices.Delete(f.older, i, i+1)
 		return nil
 	}
 	d, s, ok := f.byID(id)
 	switch {
 	case !ok:
-		return harness.ErrNotFound
+		return operator.ErrNotFound
 	case s.Running():
-		return harness.ErrBusy
+		return operator.ErrBusy
 	}
 	delete(f.status, d)
 	return nil
 }
 
 // end ends the phone's task as the model does, with summary as its reply.
-func (f *fakePilot) end(device string, end harness.End, summary string) {
+func (f *fakePilot) end(device string, end operator.End, summary string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -703,7 +703,7 @@ func (f *fakePilot) end(device string, end harness.End, summary string) {
 }
 
 // closed is s with its last stretch ended as s did.
-func closed(s harness.Status) harness.Status {
+func closed(s operator.Status) operator.Status {
 	if n := len(s.Stretches); n > 0 {
 		s.Stretches = slices.Clone(s.Stretches)
 		x := &s.Stretches[n-1]
@@ -874,7 +874,7 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 	st := fp.started[0]
 	if st.device != id || st.task != "Check the battery level" || st.cfg.API != ai.APIAnthropicMessages ||
-		st.cfg.Model != providers.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
+		st.cfg.Model != providers.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != operator.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
 	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
@@ -947,7 +947,7 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
-	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, "Automan is working")
@@ -976,19 +976,19 @@ func TestAskAutomanOff(t *testing.T) {
 }
 
 func TestDescribePilot(t *testing.T) {
-	cfg := harness.Config{MaxSteps: 100, MaxTime: 20 * time.Minute, MaxCost: 2}
+	cfg := operator.Config{MaxSteps: 100, MaxTime: 20 * time.Minute, MaxCost: 2}
 	for _, c := range []struct {
-		s    harness.Status
+		s    operator.Status
 		want string
 	}{
-		{harness.Status{End: harness.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
-		{harness.Status{End: harness.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
-		{harness.Status{End: harness.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
-		{harness.Status{End: harness.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
-		{harness.Status{End: harness.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
-		{harness.Status{End: harness.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
-		{harness.Status{End: harness.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
-		{harness.Status{End: harness.Stopped, Config: cfg}, "Stopped"},
+		{operator.Status{End: operator.StepLimit, Config: cfg}, "Stopped. Reached the limit of 100 steps."},
+		{operator.Status{End: operator.TimeLimit, Config: cfg}, "Stopped. Reached the limit of 20 minutes."},
+		{operator.Status{End: operator.CostLimit, Config: cfg, Priced: true}, "Stopped. Reached the limit of US$2.00."},
+		{operator.Status{End: operator.CostLimit, Config: cfg}, "Stopped. Reached the limit of 2,000,000 tokens."},
+		{operator.Status{End: operator.Refused, Config: cfg}, "Couldn't finish. The model declined this task."},
+		{operator.Status{End: operator.BadKey, Config: cfg, Summary: "invalid x-api-key"}, "Couldn't start. The service didn't accept the API key. Check it in Settings › Agents."},
+		{operator.Status{End: operator.Error, Config: cfg, Summary: "overloaded"}, "Couldn't finish. overloaded"},
+		{operator.Status{End: operator.Stopped, Config: cfg}, "Stopped"},
 	} {
 		if got := DescribePilot(c.s); got != c.want {
 			t.Errorf("%s: %q, want %q", c.s.End, got, c.want)
@@ -1142,9 +1142,9 @@ func TestAskAutomanQuote(t *testing.T) {
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
 	const reply = "Battery at 82%, charging. Low Power Mode is off."
-	ended := func(end harness.End, shown string) {
+	ended := func(end operator.End, shown string) {
 		t.Helper()
-		if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the battery level"}); err != nil {
+		if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Check the battery level"}); err != nil {
 			t.Fatal(err)
 		}
 		fp.end(id, end, reply)
@@ -1186,7 +1186,7 @@ func TestAskAutomanQuote(t *testing.T) {
 		}
 		return out
 	}
-	ended(harness.Done, reply)
+	ended(operator.Done, reply)
 
 	// Without a selection, Quote is there but cannot be chosen.
 	if m := menuOn(reply); !slices.Equal(m, []string{"Quote", "-", "Copy", "-", "Select All"}) {
@@ -1264,7 +1264,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	}
 
 	// With words, Continue takes both.
-	fp.end(id, harness.Done, reply)
+	fp.end(id, operator.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	if len(quoted()) != 0 {
 		t.Fatalf("a new reply shows the last one's quotes: %q", quoted())
@@ -1291,7 +1291,7 @@ func TestAskAutomanQuote(t *testing.T) {
 			t.Fatalf("quoted %q", quoted())
 		}
 	}
-	fp.end(id, harness.Done, reply)
+	fp.end(id, operator.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	selectAndQuote()
 	if err := tt.Click("New conversation"); err != nil {
@@ -1301,12 +1301,12 @@ func TestAskAutomanQuote(t *testing.T) {
 	if len(quoted()) != 0 {
 		t.Fatalf("a new conversation shows the last one's quotes: %q", quoted())
 	}
-	ended(harness.Failed, reply)
+	ended(operator.Failed, reply)
 	selectAndQuote()
-	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the storage"}); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Check the storage"}); err != nil {
 		t.Fatal(err)
 	}
-	fp.end(id, harness.Done, reply)
+	fp.end(id, operator.Done, reply)
 	frameUntil(t, ta, tt, "Check the storage")
 	if len(quoted()) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
@@ -1314,11 +1314,11 @@ func TestAskAutomanQuote(t *testing.T) {
 
 	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {
-		end   harness.End
+		end   operator.End
 		shown string
 	}{
-		{harness.StepLimit, locales.AskLimitSteps(ta.pilotConfig().MaxSteps)},
-		{harness.Error, reply},
+		{operator.StepLimit, locales.AskLimitSteps(ta.pilotConfig().MaxSteps)},
+		{operator.Error, reply},
 	} {
 		ended(c.end, c.shown)
 		if m := menuOn(c.shown); slices.Contains(m, "Quote") {
@@ -1375,15 +1375,15 @@ func TestQuotedStep(t *testing.T) {
 }
 
 // checkingPilot is fakePilot that checks models and counts usage, as
-// harness.Runner does.
+// operator.Runner does.
 type checkingPilot struct {
 	*fakePilot
 	mu      sync.Mutex
-	checked []harness.Config
+	checked []operator.Config
 	rows    []ai.UsageRow
 }
 
-func (f *checkingPilot) Check(_ context.Context, cfg harness.Config) ai.CheckResult {
+func (f *checkingPilot) Check(_ context.Context, cfg operator.Config) ai.CheckResult {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checked = append(f.checked, cfg)
@@ -1405,10 +1405,10 @@ func (f *checkingPilot) Usage(since string) []ai.UsageRow {
 	return out
 }
 
-func (f *checkingPilot) checks() []harness.Config {
+func (f *checkingPilot) checks() []operator.Config {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]harness.Config(nil), f.checked...)
+	return append([]operator.Config(nil), f.checked...)
 }
 
 func TestAskAutomanServices(t *testing.T) {
@@ -1446,7 +1446,7 @@ func TestAskAutomanServices(t *testing.T) {
 func TestPilotConfig(t *testing.T) {
 	s := DefaultSettings()
 	l := models.Defaults()
-	if c := s.PilotConfig(l); !c.NoModel() || c.MaxSteps != harness.DefaultMaxSteps {
+	if c := s.PilotConfig(l); !c.NoModel() || c.MaxSteps != operator.DefaultMaxSteps {
 		t.Fatalf("no model: %+v", c)
 	}
 	// A model of a provider that is off is none.
@@ -1516,12 +1516,12 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	frameUntil(t, ta, tt, "Start")
 	now := time.Now()
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
-		Started: now, Ended: now, End: harness.Interrupted, Continuable: true, TaskID: "t1"}
+	fp.status[id] = operator.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
+		Started: now, Ended: now, End: operator.Interrupted, Continuable: true, TaskID: "t1"}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Interrupted")
 	mustHave(t, tt, "Next message for Automan", "Continue")
-	if title, reason := pilotEnd(harness.Status{End: harness.Interrupted}); title != "Interrupted" || reason != "" {
+	if title, reason := pilotEnd(operator.Status{End: operator.Interrupted}); title != "Interrupted" || reason != "" {
 		t.Errorf("title %q, reason %q", title, reason)
 	}
 	if err := tt.Click("New conversation"); err != nil {

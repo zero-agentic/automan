@@ -20,7 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/standalone"
@@ -221,7 +221,7 @@ func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *rig 
 		Version: "test",
 		Gateway: gateway.Options{SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
 			MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: harness.Options{HTTPClient: srv.Client()},
+		Pilot: operator.Options{HTTPClient: srv.Client()},
 		Log:   log,
 	}
 	for _, f := range tune {

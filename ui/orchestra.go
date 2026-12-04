@@ -8,7 +8,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // The page of a job with a goal: an orchestrator, Automan's own model, splits
@@ -22,7 +22,7 @@ import (
 const orchPaneW = 300
 
 // goalBody is a job with a goal, under its header.
-func (a *app) goalBody(c *mg.Context, j harness.Job, rows []jobRow, counts map[rowKind]int) {
+func (a *app) goalBody(c *mg.Context, j operator.Job, rows []jobRow, counts map[rowKind]int) {
 	props := a.jobs.proposals(j.ID)
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		a.orchPane(c, j, rows)
@@ -49,12 +49,12 @@ func (a *app) goalBody(c *mg.Context, j harness.Job, rows []jobRow, counts map[r
 }
 
 // orchPane is the orchestrator's side of the page.
-func (a *app) orchPane(c *mg.Context, j harness.Job, rows []jobRow) {
+func (a *app) orchPane(c *mg.Context, j operator.Job, rows []jobRow) {
 	p := pal(c)
 	st := &a.jobs
 	o := j.Orch
 	if o == nil {
-		o = &harness.Orchestrator{}
+		o = &operator.Orchestrator{}
 	}
 	mg.Column(c.Key("orch")).Width(orchPaneW).Shrink(0).Background(p.group).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Children(func() {
 		mg.Scroll(c.Key("orch-top")).Grow(1).Basis(0).MinHeight(0).Padding(sp4, sp4, sp2, sp4).Label(locales.JobsGoal()).Children(func() {
@@ -113,11 +113,11 @@ func planRow(c *mg.Context, r jobRow) {
 
 // logLine is a line of the orchestrator's log: the time, and what it did said
 // in the app's language, or the person's words to it.
-func logLine(c *mg.Context, l harness.OrchLine) {
+func logLine(c *mg.Context, l operator.OrchLine) {
 	p := pal(c)
 	mg.Row(c).Gap(sp2).Padding(3, sp4).AlignItems(mg.Start).Children(func() {
 		mg.Text(c, l.At.Format("15:04")).Font("monospace").FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
-		if l.Kind == harness.OrchMessage {
+		if l.Kind == operator.OrchMessage {
 			mg.Row(c).Gap(sp1).AlignItems(mg.Start).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				mg.Icon(c, icPerson).FontSize(iconSmall).TextColor(p.ink2).Margin(1, 0, 0, 0)
 				mg.Text(c, l.Text).FontSize(fsCaption).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
@@ -129,16 +129,16 @@ func logLine(c *mg.Context, l harness.OrchLine) {
 }
 
 // orchLineText is what an orchestrator's log line says, in the app's language.
-func orchLineText(l harness.OrchLine) string {
+func orchLineText(l operator.OrchLine) string {
 	ids := strings.Join(l.IDs, ", ")
 	switch l.Kind {
-	case harness.OrchPhones:
+	case operator.OrchPhones:
 		return locales.JobsLogPhones(l.Count)
-	case harness.OrchRows:
+	case operator.OrchRows:
 		return locales.JobsLogRows(l.Name, l.From, l.To)
-	case harness.OrchWait:
+	case operator.OrchWait:
 		return locales.JobsLogWait(l.Count, elapsed(time.Duration(l.Seconds)*time.Second))
-	case harness.OrchSubagent:
+	case operator.OrchSubagent:
 		switch l.Mode {
 		case "chain":
 			return locales.JobsLogChain(l.Count, ids)
@@ -146,14 +146,14 @@ func orchLineText(l harness.OrchLine) string {
 			return locales.JobsLogParallel(ids)
 		}
 		return locales.JobsLogSingle(ids)
-	case harness.OrchBatch:
+	case operator.OrchBatch:
 		return locales.JobsLogBatch(l.Name)
-	case harness.OrchCancel:
+	case operator.OrchCancel:
 		return locales.JobsLogCancel(ids)
-	case harness.OrchSteer:
+	case operator.OrchSteer:
 		return locales.JobsLogSteer(ids, l.Text)
-	case harness.OrchFinish:
-		if l.End == harness.Done {
+	case operator.OrchFinish:
+		if l.End == operator.Done {
 			return locales.JobsLogDone(l.Text)
 		}
 		return locales.JobsLogFailed(l.Text)
@@ -162,7 +162,7 @@ func orchLineText(l harness.OrchLine) string {
 }
 
 // steerField is the field that tells the orchestrator something, with Send.
-func (a *app) steerField(c *mg.Context, j harness.Job) {
+func (a *app) steerField(c *mg.Context, j operator.Job) {
 	st := &a.jobs
 	mg.Column(c).Shrink(0).Gap(sp2).Padding(sp3, sp4, sp4, sp4).Children(func() {
 		redText(c, st.steerErr)
@@ -192,7 +192,7 @@ func (a *app) steerJob(id string) {
 
 // proposedPlan is what the person would authorize for a batch the
 // orchestrator proposed, read once.
-func (a *app) proposedPlan(j harness.Job) (harness.Plan, error) {
+func (a *app) proposedPlan(j operator.Job) (operator.Plan, error) {
 	st := &a.jobs
 	if pl, ok := st.plans[j.ID]; ok {
 		return pl.plan, pl.err
@@ -207,7 +207,7 @@ func (a *app) proposedPlan(j harness.Job) (harness.Plan, error) {
 
 // proposedCard is a batch the orchestrator proposed: what it is, what it asks
 // the person to authorize, and Start or Discard.
-func (a *app) proposedCard(c *mg.Context, j harness.Job) {
+func (a *app) proposedCard(c *mg.Context, j operator.Job) {
 	p := pal(c)
 	st := &a.jobs
 	plan, err := a.proposedPlan(j)

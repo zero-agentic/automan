@@ -43,13 +43,13 @@ type AgentInfo struct {
 	Trusted bool
 	// Continue is, for Automan's own agent (Pilot), the id of a task of its
 	// that ended which the session's phone_connect continues: the person
-	// gave the task a new message (harness.Runner.Continue). The task
+	// gave the task a new message (operator.Runner.Continue). The task
 	// runs again as the same task, in Activity and the history, with its
 	// steps so far, also after a restart (reopen.go). A task the history no
 	// longer has, one that runs, or one of another phone or agent is not
 	// continued: phone_connect fails with not_found.
 	Continue string
-	// Pilot marks a session of Automan's own agent (internal/harness): one the
+	// Pilot marks a session of Automan's own agent (internal/operator): one the
 	// person started (Trusted), or one doing a task another agent handed
 	// it, under that agent's name and without Trusted. Only Automan's MCP
 	// server sets it; it lets the session continue a task (Continue) and
@@ -66,7 +66,7 @@ type AgentInfo struct {
 	// phone for it (unlockwindow.go). Only Automan's MCP server sets it.
 	Unattended bool
 	// Job and Row are, for a row of one of Automan's batch jobs
-	// (internal/harness), the job's id and the row's number from 1. A row
+	// (internal/operator), the job's id and the row's number from 1. A row
 	// is the person's own agent: Trusted and Pilot. The row's files are
 	// saved in a folder of their own (jobFolder). Only Automan's MCP server
 	// sets them (mcp.Server.ConnectJob).

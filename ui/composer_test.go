@@ -11,7 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 func TestChooseMode(t *testing.T) {
@@ -62,7 +62,7 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 		tt.Type(text)
 		tt.Frame()
 	}
-	a, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"})
+	a, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 		t.Errorf("back on Open Clock, the box holds %q", v)
 	}
 
-	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Maps"}); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Maps"}); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, "Open Maps")
@@ -207,7 +207,7 @@ func TestComposerInAConversation(t *testing.T) {
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
 	useModel(ta, providers.Anthropic, providers.DefaultModel)
-	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
 	for i, field := range []string{"Message for Automan", "Next message for Automan"} {

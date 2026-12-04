@@ -22,7 +22,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -147,7 +147,7 @@ func newHarness(t *testing.T, tune ...func(*Options)) *rig {
 		Preset:    policy.PresetCommits,
 		Gateway: gateway.Options{NoScreenshots: true, SettleMax: 200 * time.Millisecond,
 			PollInterval: 5 * time.Millisecond, MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: harness.Options{HTTPClient: srv.Client()},
+		Pilot: operator.Options{HTTPClient: srv.Client()},
 		Log:   quiet,
 	}
 	for _, f := range tune {
@@ -324,8 +324,8 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 	// The defaults, and a model whose prices Automan does not know.
-	if a := st.Agent; a.MaxSteps != harness.DefaultMaxSteps || a.MaxMinutes != int(harness.DefaultMaxTime/time.Minute) ||
-		a.MaxCost != harness.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
+	if a := st.Agent; a.MaxSteps != operator.DefaultMaxSteps || a.MaxMinutes != int(operator.DefaultMaxTime/time.Minute) ||
+		a.MaxCost != operator.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
 		t.Fatalf("limits: %+v", a)
 	}
 	if st.Task == nil || st.Task.Title != "Order lunch" {

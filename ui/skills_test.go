@@ -14,7 +14,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // newAgentsApp is Ask Automan's app on Settings › Agents, on a tab.
@@ -30,7 +30,7 @@ func newAgentsApp(t *testing.T, tab int) (*testApp, *fakePilot, *mg.Tester) {
 // writeSkill keeps a skill of the person's.
 func writeSkill(t *testing.T, fp *fakePilot, name, desc, body string, android ...string) {
 	t.Helper()
-	if err := fp.skills.Write("", harness.SkillEdit{Name: name, Description: desc, Body: body, Android: android}); err != nil {
+	if err := fp.skills.Write("", operator.SkillEdit{Name: name, Description: desc, Body: body, Android: android}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -176,7 +176,7 @@ func TestSkillForm(t *testing.T) {
 // new id on both platforms.
 func TestSkillEdit(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabSkills)
-	if err := fp.skills.Write("", harness.SkillEdit{Name: "demo", Description: "Demo", Body: "body\n",
+	if err := fp.skills.Write("", operator.SkillEdit{Name: "demo", Description: "Demo", Body: "body\n",
 		Android: []string{"com.a"}, IOS: []string{"com.i"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestSkillProblems(t *testing.T) {
 	writeSkill(t, fp, "alpha", "A", "a\n")
 	writeSkill(t, fp, "beta", "B", "b\n")
 	writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
-	writeFile(t, filepath.Join(fp.skillsDir, harness.OffFile), "{")
+	writeFile(t, filepath.Join(fp.skillsDir, operator.OffFile), "{")
 	reread(ta, tt)
 	if !hasText(tt, "Not loaded: name \"Bad Name\"") || !hasText(tt, "Not loaded: not a JSON list of names") {
 		t.Fatalf("no reasons in %q", tt.Texts())
@@ -254,7 +254,7 @@ func TestSkillProblems(t *testing.T) {
 	if got := fp.skills.Snapshot().List(); len(got) != 0 {
 		t.Fatalf("a skill is on while the file cannot be read: %v", got)
 	}
-	press(t, tt, harness.OffFile)
+	press(t, tt, operator.OffFile)
 	if _, ok := tt.Access(locales.SettingsDelete()); ok {
 		t.Error("the unreadable file offers Delete")
 	}

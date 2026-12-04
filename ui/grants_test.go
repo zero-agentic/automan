@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 
@@ -168,9 +168,9 @@ func TestSettingsSafetyGrants(t *testing.T) {
 	ocrSupported = func() bool { return true }
 	ta, fp, tt := newAskApp(t, true, true)
 	j := demoJob(ta.devices[0].Info.ID)
-	fp.jobList = []harness.Job{j}
-	fp.grants = []harness.Grant{{Job: "job1", Devices: j.Spec.Phones, Apps: []string{"app.automan.testapp"}, Columns: []string{"Password"},
-		Install: &harness.InstallSpec{App: screen.App{ID: "app.automan.testapp", Name: "Automan Test"}, Version: "1.0 (1)"}, Expires: time.Now().Add(2 * time.Hour)}}
+	fp.jobList = []operator.Job{j}
+	fp.grants = []operator.Grant{{Job: "job1", Devices: j.Spec.Phones, Apps: []string{"app.automan.testapp"}, Columns: []string{"Password"},
+		Install: &operator.InstallSpec{App: screen.App{ID: "app.automan.testapp", Name: "Automan Test"}, Version: "1.0 (1)"}, Expires: time.Now().Add(2 * time.Hour)}}
 	ta.page, ta.set.sec = pageSettings, secSafety
 	refreshJobs(ta, tt)
 	for _, want := range []string{locales.SettingsSafetyGrants(), "Check stores",

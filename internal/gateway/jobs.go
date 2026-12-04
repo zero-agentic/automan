@@ -17,7 +17,7 @@ import (
 // that may type the cells of the job's secret columns without ever having
 // them: the agent names a column (Action.Column) and the gateway types the
 // cell at the moment of typing, for the grant the person made before the
-// job started (internal/harness). Everything Automan keeps and shows of the
+// job started (internal/operator). Everything Automan keeps and shows of the
 // call holds the column's name.
 
 // Mask is a secret value of a job's table and the column it comes from.

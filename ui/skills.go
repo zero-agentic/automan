@@ -12,10 +12,10 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// Settings › Agents › Skills: the person's skills (harness.Skills) and the
+// Settings › Agents › Skills: the person's skills (operator.Skills) and the
 // guides that come with Automan, in a list beside the text of the one
 // chosen. A skill is switched on and off, written, imported from a folder
 // and deleted; a guide is read-only.
@@ -33,8 +33,8 @@ const skillsRefresh = 2 * time.Second
 
 // skillsState is the Skills tab.
 type skillsState struct {
-	list     []harness.Skill
-	problems []harness.SkillProblem
+	list     []operator.Skill
+	problems []operator.SkillProblem
 	read     time.Time
 	sel      string // the key of the row chosen
 	query    string
@@ -58,7 +58,7 @@ type skillForm struct {
 type skillImport struct {
 	open    bool
 	src     string
-	prev    harness.Preview
+	prev    operator.Preview
 	err     error // why the folder is not a skill
 	fail    string
 	keeping bool
@@ -73,12 +73,12 @@ type skillRow struct {
 	tag     string // after sub, which gives way to it
 	search  string
 	mono    bool
-	skill   *harness.Skill
-	problem *harness.SkillProblem
+	skill   *operator.Skill
+	problem *operator.SkillProblem
 	guide   *guides.Guide
 }
 
-func (st *skillsState) reload(store *harness.Skills) {
+func (st *skillsState) reload(store *operator.Skills) {
 	st.list, st.problems = store.List()
 	st.read = time.Now()
 }
@@ -188,7 +188,7 @@ func (a *app) skillsHead(c *mg.Context) {
 
 // skillRow is one row of the list: the skill, a refused folder or a guide.
 // Only a skill has the switch.
-func (a *app) skillRow(c *mg.Context, store *harness.Skills, r skillRow, on, last bool) {
+func (a *app) skillRow(c *mg.Context, store *operator.Skills, r skillRow, on, last bool) {
 	st := &a.skills
 	var trailing func()
 	if r.skill != nil {
@@ -214,7 +214,7 @@ func (a *app) skillDetail(c *mg.Context, r skillRow) {
 	case r.problem != nil:
 		paneHead(c, r.name, false, func() {
 			// A skills folder's own file is mended by switching a skill.
-			if r.problem.Name != harness.OffFile && button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
+			if r.problem.Name != operator.OffFile && button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
 				st.del.ask(r.name)
 			}
 		})
@@ -267,7 +267,7 @@ func (a *app) newSkill() {
 	*f = skillForm{open: true, gen: f.gen + 1}
 }
 
-func (a *app) editSkill(sk harness.Skill) {
+func (a *app) editSkill(sk operator.Skill) {
 	f := &a.skills.form
 	*f = skillForm{open: true, old: sk.Name, name: sk.Name, desc: sk.Description,
 		apps: strings.Join(appIDs(sk.Android, sk.IOS), ", "), body: sk.Body, gen: f.gen + 1}
@@ -275,7 +275,7 @@ func (a *app) editSkill(sk harness.Skill) {
 
 // skillApps puts each id typed under the platforms the skill had it on; a
 // new one goes under both: the ids of the two platforms do not meet.
-func skillApps(ids []string, old harness.Skill) (android, ios []string) {
+func skillApps(ids []string, old operator.Skill) (android, ios []string) {
 	for _, id := range ids {
 		a, i := slices.Contains(old.Android, id), slices.Contains(old.IOS, id)
 		if !a && !i {
@@ -293,7 +293,7 @@ func skillApps(ids []string, old harness.Skill) (android, ios []string) {
 
 // skillFormSheet is the form that writes a skill, with what the harness
 // refuses under the fields.
-func (a *app) skillFormSheet(c *mg.Context, store *harness.Skills) {
+func (a *app) skillFormSheet(c *mg.Context, store *operator.Skills) {
 	f := &a.skills.form
 	if !f.open {
 		return
@@ -327,18 +327,18 @@ func (a *app) skillFormSheet(c *mg.Context, store *harness.Skills) {
 }
 
 // saveSkill writes the form's skill.
-func (a *app) saveSkill(store *harness.Skills) {
+func (a *app) saveSkill(store *operator.Skills) {
 	st := &a.skills
 	f := &st.form
-	var old harness.Skill
-	if i := slices.IndexFunc(st.list, func(sk harness.Skill) bool { return sk.Name == f.old }); i >= 0 {
+	var old operator.Skill
+	if i := slices.IndexFunc(st.list, func(sk operator.Skill) bool { return sk.Name == f.old }); i >= 0 {
 		old = st.list[i]
 	}
 	android, ios := skillApps(idList(f.apps), old)
 	name := strings.TrimSpace(f.name)
-	err := a.opt.Pilot.WriteSkill(f.old, harness.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
+	err := a.opt.Pilot.WriteSkill(f.old, operator.SkillEdit{Name: name, Description: strings.TrimSpace(f.desc),
 		Android: android, IOS: ios, Body: f.body})
-	var notUpdated *harness.DefinitionsNotUpdated
+	var notUpdated *operator.DefinitionsNotUpdated
 	if errors.As(err, &notUpdated) {
 		a.toasts = append(a.toasts, locales.SettingsSkillsAgentsNotUpdated(notUpdated.Error()))
 	} else if err != nil {
@@ -365,7 +365,7 @@ func (a *app) importSkill() {
 	}
 	go func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.SettingsSkillsImportTitle(), Directory: true})
-		var prev harness.Preview
+		var prev operator.Preview
 		var perr error
 		if err == nil && len(paths) > 0 {
 			prev, perr = store.Preview(paths[0])
@@ -383,7 +383,7 @@ func (a *app) importSkill() {
 }
 
 // keepSkill keeps the folder the sheet shows, off the main thread.
-func (a *app) keepSkill(store *harness.Skills) {
+func (a *app) keepSkill(store *operator.Skills) {
 	st := &a.skills
 	im := &st.imp
 	im.keeping, im.fail = true, ""
@@ -406,7 +406,7 @@ func (a *app) keepSkill(store *harness.Skills) {
 // skillImportSheet shows a folder as it would be kept: the name, the whole
 // SKILL.md, the files with their sizes and those left out. Nothing is
 // written before Keep.
-func (a *app) skillImportSheet(c *mg.Context, store *harness.Skills) {
+func (a *app) skillImportSheet(c *mg.Context, store *operator.Skills) {
 	st := &a.skills
 	im := &st.imp
 	if !im.open {
@@ -483,15 +483,15 @@ func importField(c *mg.Context, label string, fn func()) {
 }
 
 // notKeptWhy says why import leaves a file out.
-func notKeptWhy(why harness.NotKeptReason) string {
+func notKeptWhy(why operator.NotKeptReason) string {
 	switch why {
-	case harness.NotKeptSymlink:
+	case operator.NotKeptSymlink:
 		return locales.SettingsSkillsWhySymlink()
-	case harness.NotKeptHidden:
+	case operator.NotKeptHidden:
 		return locales.SettingsSkillsWhyHidden()
-	case harness.NotKeptLarge:
+	case operator.NotKeptLarge:
 		return locales.SettingsSkillsWhyLarge()
-	case harness.NotKeptNotText:
+	case operator.NotKeptNotText:
 		return locales.SettingsSkillsWhyNotText()
 	}
 	return locales.SettingsSkillsWhySpecial()

@@ -9,7 +9,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // shotSkill is a skill's words in each language, for the screenshots.
@@ -68,7 +68,7 @@ func TestAgentsScreenshots(t *testing.T) {
 			words := shotSkill[langShort(lang)]
 
 			// Two skills, one switched off, and a folder that is not one.
-			if err := fp.skills.Write("", harness.SkillEdit{Name: "demo-app-sign-in", Description: words[0], Body: words[1],
+			if err := fp.skills.Write("", operator.SkillEdit{Name: "demo-app-sign-in", Description: words[0], Body: words[1],
 				Android: []string{"com.demo.app"}, IOS: []string{"com.demo.app"}}); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +121,7 @@ func TestAgentsScreenshots(t *testing.T) {
 
 			// Definitions: the built-in one, the person's, and a file refused.
 			pr := shotPrompt[langShort(lang)]
-			if err := fp.defs.Write("", harness.Definition{Name: "careful-operator", Description: pr[0], Kind: harness.KindOperator,
+			if err := fp.defs.Write("", operator.Definition{Name: "careful-operator", Description: pr[0], Kind: operator.KindOperator,
 				Tools: []string{"phone_*", "-phone_app", "-phone_device", "-phone_files", "-phone_logs", "remember", "finish"},
 				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me", "old-tips"}, Body: pr[1]}); err != nil {
 				t.Fatal(err)

@@ -14,7 +14,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // The box's toolbar and what sits on the box above its words: the menus
@@ -173,8 +173,8 @@ func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, 
 	}
 	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
 		overButton(c, panel, b, box, attachMenuW)
-		full := len(dr.pics) >= harness.MaxImages
-		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(harness.MaxImages), false, full).Clicked() && !full {
+		full := len(dr.pics) >= operator.MaxImages
+		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), false, full).Clicked() && !full {
 			a.ask.attach = false
 			a.pickPictures(dr)
 		}
@@ -275,16 +275,16 @@ func (a *app) pastePicture(dr *draft) bool {
 	return true
 }
 
-// readPictures reads files as pictures, the first harness.MaxImages of
+// readPictures reads files as pictures, the first operator.MaxImages of
 // them, and says why the first that is not one is not.
 func readPictures(paths []string) ([]picture, string) {
 	var pics []picture
 	why := ""
-	for _, path := range paths[:min(len(paths), harness.MaxImages)] {
+	for _, path := range paths[:min(len(paths), operator.MaxImages)] {
 		name := filepath.Base(path)
 		var pic picture
 		bad := locales.ComposerPictureBad(name)
-		if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() && fi.Size() <= harness.MaxImageBytes {
+		if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() && fi.Size() <= operator.MaxImageBytes {
 			if data, err := os.ReadFile(path); err == nil {
 				pic, bad = loadPicture(name, data)
 			}
@@ -297,8 +297,8 @@ func readPictures(paths []string) ([]picture, string) {
 		}
 		pics = append(pics, pic)
 	}
-	if len(paths) > harness.MaxImages && why == "" {
-		why = locales.ComposerPicturesMax(harness.MaxImages)
+	if len(paths) > operator.MaxImages && why == "" {
+		why = locales.ComposerPicturesMax(operator.MaxImages)
 	}
 	return pics, why
 }
@@ -326,7 +326,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 		p := pal(c)
 		overButton(c, panel, b, box, skillsMenuW)
 		a.readSkills()
-		var list []harness.Skill
+		var list []operator.Skill
 		for _, sk := range a.skills.list {
 			if sk.On {
 				list = append(list, sk)
@@ -342,7 +342,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 				}
 				n++
 				chosen := slices.Contains(dr.skills, sk.Name)
-				full := !chosen && len(dr.skills) >= harness.MaxAsked
+				full := !chosen && len(dr.skills) >= operator.MaxAsked
 				if skillItem(c, sk, chosen, full).Clicked() && !full {
 					dr.toggleSkill(sk.Name)
 					a.ask.skills = false
@@ -363,7 +363,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
 
 // skillItem is a skill of the menu: its name and what it is for, filled and
 // checked when the draft asks for it.
-func skillItem(c *mg.Context, sk harness.Skill, chosen, disabled bool) mg.Element {
+func skillItem(c *mg.Context, sk operator.Skill, chosen, disabled bool) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c.Key("skill-"+sk.Name)).Label(sk.Name).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).
 		Disabled(disabled).Selected(chosen)
@@ -407,7 +407,7 @@ func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 // task's limits and today's use. In a conversation (conv) it is the
 // conversation's model, and a choice is that conversation's from its next
 // request; else it is Ask Automan's, which a choice sets.
-func (a *app) modelChip(c *mg.Context, box mg.Element, conv *harness.Status) {
+func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
 	p := pal(c)
 	cfg := a.pilotConfig()
 	if conv != nil {

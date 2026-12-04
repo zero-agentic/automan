@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 func TestHistory(t *testing.T) {
@@ -91,7 +91,7 @@ func TestHistory(t *testing.T) {
 		turns(func(string, *http.Request) map[string]any { return call("t1", "phone_observe", nil) })
 		start("Count to one", map[string]any{"max_steps": 1})
 		st = sub.until("the second task's end", ended)
-		if st.Agent.End != string(harness.StepLimit) {
+		if st.Agent.End != string(operator.StepLimit) {
 			t.Fatalf("second task: %+v", st.Agent)
 		}
 		second := st.Task.ID
@@ -213,11 +213,11 @@ func TestHistoryUnended(t *testing.T) {
 }
 
 func TestOutcomeOf(t *testing.T) {
-	for end, want := range map[harness.End]string{
-		harness.Done: OutcomeDone, harness.Stopped: OutcomeStopped, harness.StepLimit: OutcomeStopped,
-		harness.TimeLimit: OutcomeStopped, harness.CostLimit: OutcomeStopped, harness.NoKey: OutcomeNotStarted,
-		harness.BadKey: OutcomeNotStarted, harness.Failed: OutcomeFailed, harness.Refused: OutcomeFailed,
-		harness.Error: OutcomeFailed,
+	for end, want := range map[operator.End]string{
+		operator.Done: OutcomeDone, operator.Stopped: OutcomeStopped, operator.StepLimit: OutcomeStopped,
+		operator.TimeLimit: OutcomeStopped, operator.CostLimit: OutcomeStopped, operator.NoKey: OutcomeNotStarted,
+		operator.BadKey: OutcomeNotStarted, operator.Failed: OutcomeFailed, operator.Refused: OutcomeFailed,
+		operator.Error: OutcomeFailed,
 	} {
 		if got := outcomeOf(end); got != want {
 			t.Errorf("%q: %q, want %q", end, got, want)
@@ -291,7 +291,7 @@ func TestTaskOfIgnoresEarlierTask(t *testing.T) {
 
 	// Before phone_connect sets TaskID, a task that started with or before the
 	// gateway task still matches it.
-	if got := h.core.taskOf(dev.Info.ID, harness.Status{Started: first.Started, Task: "Look around"}); got == nil || got.ID != firstID {
+	if got := h.core.taskOf(dev.Info.ID, operator.Status{Started: first.Started, Task: "Look around"}); got == nil || got.ID != firstID {
 		t.Fatalf("same task before TaskID: %+v", got)
 	}
 
@@ -302,11 +302,11 @@ func TestTaskOfIgnoresEarlierTask(t *testing.T) {
 	h.core.mu.Lock()
 	h.core.last = nil
 	h.core.mu.Unlock()
-	id, err := h.core.pilot.Start(harness.Config{Model: "fake"}, harness.Request{Device: dev.Info.ID, Task: "Never connected"})
+	id, err := h.core.pilot.Start(operator.Config{Model: "fake"}, operator.Request{Device: dev.Info.ID, Task: "Never connected"})
 	if err != nil {
 		t.Fatalf("second start: %v", err)
 	}
-	var second harness.Status
+	var second operator.Status
 	eventually(t, "the second run ends", func() bool {
 		s, has := h.core.pilot.Conversation(id)
 		if has && s.Task == "Never connected" && !s.Running() {

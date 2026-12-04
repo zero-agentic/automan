@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 func TestBuildThread(t *testing.T) {
@@ -20,8 +20,8 @@ func TestBuildThread(t *testing.T) {
 		return gateway.StepView{Index: i, At: at(s), Tool: gateway.PersonStep, Args: `{"text":"` + text + `"}`, Text: "You said: “" + text + "”"}
 	}
 	connect := gateway.StepView{Index: 4, At: at(100), Tool: "phone_connect", Text: "Connected to Pixel for “x”"}
-	two := []harness.Stretch{
-		{Started: at(0), Ended: at(50), Opening: "Add English", End: harness.Done, Summary: "Added."},
+	two := []operator.Stretch{
+		{Started: at(0), Ended: at(50), Opening: "Add English", End: operator.Done, Summary: "Added."},
 		{Started: at(100), Opening: "Now French"},
 	}
 	type want struct {
@@ -36,7 +36,7 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "a step at a stretch's start is that stretch's, and the continue's words open it",
 			in: threadInput{
-				Conv: &harness.Status{Task: "Add English", Started: at(0), Stretches: two},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two},
 				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), step(1, 20, "b"), said(2, 30, "and German"), step(3, 40, "c"),
 					connect, said(5, 101, "Now French"), step(6, 102, "d")}},
 				Now: at(200),
@@ -49,8 +49,8 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "a model switched to shows where it was chosen: during a run, before the next stretch's words, after the run that goes on",
 			in: threadInput{
-				Conv: &harness.Status{Task: "Add English", Started: at(0), Stretches: two,
-					Switches: []harness.Switch{{At: at(20), Model: "a"}, {At: at(70), Model: "b"}, {At: at(150), Model: "c"}}},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two,
+					Switches: []operator.Switch{{At: at(20), Model: "a"}, {At: at(70), Model: "b"}, {At: at(150), Model: "c"}}},
 				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), said(2, 30, "and German"), connect, said(5, 101, "Now French")}},
 				Now:  at(200),
 			},
@@ -68,9 +68,9 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "pending messages come last, after the reply and the notes",
 			in: threadInput{
-				Conv: &harness.Status{Task: "Add English", Started: at(0), Ended: at(50), End: harness.Done, Summary: "Added.",
-					Pending:   []harness.Message{{ID: "m1", Text: "and the region", At: at(40)}},
-					Suggested: []harness.Suggestion{{Text: "Settings first"}}},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Ended: at(50), End: operator.Done, Summary: "Added.",
+					Pending:   []operator.Message{{ID: "m1", Text: "and the region", At: at(40)}},
+					Suggested: []operator.Suggestion{{Text: "Settings first"}}},
 				Now: at(60),
 			},
 			want: want{ids: []string{"open:0", "run:0", "reply:0", "memory", "p:m1"}, steps: map[string]int{"run:0": 0}},
@@ -78,8 +78,8 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "without a task, the conversation's log places what was said, and an answer by its time",
 			in: threadInput{
-				Conv: &harness.Status{Task: "Add English", Started: at(0), Stretches: two,
-					Log: []harness.Step{{At: at(30), Tool: gateway.PersonStep, Note: "and German"}, {At: at(70), Tool: gateway.PersonStep, Note: "Now French"}}},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two,
+					Log: []operator.Step{{At: at(30), Tool: gateway.PersonStep, Note: "and German"}, {At: at(70), Tool: gateway.PersonStep, Note: "Now French"}}},
 				Receipts: []receipt{{Need: gateway.NeedView{ID: "n1"}, D: gateway.AllowOnce, At: at(120)}},
 				Now:      at(200),
 			},
@@ -91,8 +91,8 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "a conversation of an earlier day starts with its day, and a new day gets one",
 			in: threadInput{
-				Conv: &harness.Status{Task: "Add English", Started: at(0), Stretches: []harness.Stretch{
-					{Started: at(0), Ended: at(50), Opening: "Add English", End: harness.Stopped},
+				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: []operator.Stretch{
+					{Started: at(0), Ended: at(50), Opening: "Add English", End: operator.Stopped},
 					{Started: at(86400), Opening: "Go on"},
 				}},
 				Now: at(90000),
@@ -124,7 +124,7 @@ func TestBuildThread(t *testing.T) {
 // opened stays open.
 func TestThreadIDsStayAsItGoesOn(t *testing.T) {
 	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
-	conv := harness.Status{Task: "Add English", Started: t0, Version: 3}
+	conv := operator.Status{Task: "Add English", Started: t0, Version: 3}
 	task := gateway.TaskView{Started: t0, State: gateway.TaskWorking, Steps: []gateway.StepView{{Index: 0, At: t0.Add(time.Second), Text: "a"}}}
 	before := buildThread(threadInput{Conv: &conv, Task: &task, Now: t0})
 	conv.Version++

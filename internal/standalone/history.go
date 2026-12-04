@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // The history is the tasks Automan did on the phone, for the task screen's
@@ -137,7 +137,7 @@ func pastTask(v gateway.TaskView, runs map[string]runRecord, steps bool) PastTas
 	if r, ok := runs[v.ID]; ok {
 		a := r.Agent
 		p.Agent = &a
-		p.Outcome = outcomeOf(harness.End(a.End))
+		p.Outcome = outcomeOf(operator.End(a.End))
 	}
 	if steps {
 		p.Steps = stepsOf(v)
@@ -146,13 +146,13 @@ func pastTask(v gateway.TaskView, runs map[string]runRecord, steps bool) PastTas
 }
 
 // outcomeOf is the outcome of the agent's end.
-func outcomeOf(e harness.End) string {
+func outcomeOf(e operator.End) string {
 	switch e {
-	case harness.Done:
+	case operator.Done:
 		return OutcomeDone
-	case harness.Stopped, harness.StepLimit, harness.TimeLimit, harness.CostLimit:
+	case operator.Stopped, operator.StepLimit, operator.TimeLimit, operator.CostLimit:
 		return OutcomeStopped
-	case harness.NoKey, harness.BadKey:
+	case operator.NoKey, operator.BadKey:
 		return OutcomeNotStarted
 	}
 	return OutcomeFailed
@@ -174,7 +174,7 @@ func stepsOf(t gateway.TaskView) []Step {
 // newest one of the phone that started after it, never an earlier one: the
 // gateway starts the task when the agent connects, after s started. Only
 // the agent starts tasks on the phone.
-func (c *Core) taskOf(device string, s harness.Status) *gateway.TaskView {
+func (c *Core) taskOf(device string, s operator.Status) *gateway.TaskView {
 	if s.TaskID != "" {
 		for _, t := range c.G.Tasks() {
 			if t.ID == s.TaskID {
@@ -226,7 +226,7 @@ func (c *Core) loadRuns() {
 
 // record keeps how the agent ended s, its task on device, in memory and in
 // runs.json. A run that never reached the phone has no task to keep it for.
-func (c *Core) record(device string, s harness.Status) {
+func (c *Core) record(device string, s operator.Status) {
 	t := c.taskOf(device, s)
 	if t == nil {
 		return

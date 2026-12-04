@@ -23,7 +23,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -128,7 +128,7 @@ type Options struct {
 	// person's feedback carries, and the one whoever fixes a broken live
 	// picture goes on. nil writes nothing, as before.
 	Log *slog.Logger
-	// Pilot runs Ask Automan, Automan's own agent (a *harness.Runner): the box
+	// Pilot runs Ask Automan, Automan's own agent (a *operator.Runner): the box
 	// at the top of Tasks and its part of Settings › Agents. nil leaves
 	// them out.
 	Pilot Pilot
@@ -139,13 +139,13 @@ type Options struct {
 }
 
 // Pilot runs Automan's own agent, one task a phone at a time, as
-// harness.Runner does. A conversation is one task, by its id
-// (harness.Status.ID), with every time it was continued. The client calls it
+// operator.Runner does. A conversation is one task, by its id
+// (operator.Status.ID), with every time it was continued. The client calls it
 // on the main thread: each call returns at once.
 type Pilot interface {
 	// Start starts a conversation on a phone: its id, or why it did not
 	// start.
-	Start(cfg harness.Config, req harness.Request) (string, error)
+	Start(cfg operator.Config, req operator.Request) (string, error)
 	Stop(device string)
 	StopAll()
 	// Active is the conversation that runs on a phone; Latest is the id of
@@ -156,20 +156,20 @@ type Pilot interface {
 	// it. ConversationOf is the conversation that ran as a gateway task;
 	// Unreached are a phone's conversations that ended before they reached
 	// it, which have none.
-	Active(device string) (harness.Status, bool)
+	Active(device string) (operator.Status, bool)
 	Latest(device string) (string, bool)
-	Conversation(id string) (harness.Status, bool)
+	Conversation(id string) (operator.Status, bool)
 	Open(id string)
 	OpenFailed(id string) error
-	Peek(id string) (harness.Status, bool)
+	Peek(id string) (operator.Status, bool)
 	ConversationOf(taskID string) (string, bool)
-	Unreached(device string) []harness.Status
+	Unreached(device string) []operator.Status
 	// Steer, Edit and Withdraw are the person's messages to a conversation
 	// while it runs; Continue goes on with one that ended, with passages of
 	// Automan's reply the person quoted (text may be empty when quotes are
 	// not). Delete deletes one that does not run.
-	Steer(id, text string, quotes []string) (harness.Message, error)
-	Edit(id, msgID, text string) (harness.Message, error)
+	Steer(id, text string, quotes []string) (operator.Message, error)
+	Edit(id, msgID, text string) (operator.Message, error)
 	Withdraw(id, msgID string) error
 	Continue(id, text string, quotes []string) error
 	Delete(id string) error
@@ -181,20 +181,20 @@ type Pilot interface {
 	// keeps none).
 	Keep(id string, i int) error
 	Drop(id string, i int) error
-	Memories() *harness.Memories
+	Memories() *operator.Memories
 	// Skills and Definitions are the person's skills and agents (nil when
 	// the runner keeps none).
-	Skills() *harness.Skills
-	Definitions() *harness.Definitions
+	Skills() *operator.Skills
+	Definitions() *operator.Definitions
 	// WriteSkill is Skills().Write, which also renames a skill in the
 	// agents that list it.
-	WriteSkill(old string, e harness.SkillEdit) error
+	WriteSkill(old string, e operator.SkillEdit) error
 	// Datasets and Templates are the person's tables and batch task
-	// templates; StartJob starts a batch task, as harness.Runner does: a
+	// templates; StartJob starts a batch task, as operator.Runner does: a
 	// job's id, or why it did not start.
 	Datasets() *dataset.Store
-	Templates() *harness.Templates
-	StartJob(cfg harness.Config, spec harness.JobSpec) (string, error)
+	Templates() *operator.Templates
+	StartJob(cfg operator.Config, spec operator.JobSpec) (string, error)
 	// Jobs are the batch tasks, newest first; Job is one of them. Pause,
 	// Resume, Stop, RetryRows and Delete act on one; ResumeJob and RetryRows
 	// block while they ask the person to authorize the job again
@@ -202,47 +202,47 @@ type Pilot interface {
 	// SteerJob tells the orchestrator of a job with a goal something;
 	// ConfirmJob starts a batch it proposed (StopJob takes it back) and blocks
 	// as ResumeJob does.
-	Jobs() []harness.Job
-	Job(id string) (harness.Job, bool)
+	Jobs() []operator.Job
+	Job(id string) (operator.Job, bool)
 	PauseJob(id string) error
 	ResumeJob(id string) error
 	StopJob(id string)
-	SteerJob(id, text string) (harness.Message, error)
+	SteerJob(id, text string) (operator.Message, error)
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
 	// StartGoal starts a job with a goal, run by an orchestrator: a job's id
 	// at once, or why not.
-	StartGoal(cfg harness.Config, spec harness.GoalSpec) (string, error)
+	StartGoal(cfg operator.Config, spec operator.GoalSpec) (string, error)
 	// PlanJob is what the person would authorize for a spec, nothing done:
 	// the card's content. StartJob blocks while it asks the person to
 	// authorize the job (Plan.Needed), so the client calls it off the main
 	// thread. Grants are those that answer now, and RevokeGrant ends one,
 	// which pauses its job.
-	PlanJob(spec harness.JobSpec) (harness.Plan, error)
-	Grants() []harness.Grant
+	PlanJob(spec operator.JobSpec) (operator.Plan, error)
+	Grants() []operator.Grant
 	RevokeGrant(job string)
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
-// harness.Runner.Check does: one tiny request with one tool. Check blocks;
+// operator.Runner.Check does: one tiny request with one tool. Check blocks;
 // the client calls it off the main thread.
 type PilotChecker interface {
-	Check(ctx context.Context, cfg harness.Config) ai.CheckResult
+	Check(ctx context.Context, cfg operator.Config) ai.CheckResult
 }
 
 // PilotTables is a Pilot that can ask its model how to read a pasted table,
-// as harness.Runner.TableRule does: from a sample of the text, a rule the
+// as operator.Runner.TableRule does: from a sample of the text, a rule the
 // client applies to every line. TableRule blocks; the client calls it off the
 // main thread.
 type PilotTables interface {
-	TableRule(ctx context.Context, cfg harness.Config, sample string) (dataset.Rule, ai.CheckResult)
+	TableRule(ctx context.Context, cfg operator.Config, sample string) (dataset.Rule, ai.CheckResult)
 }
 
-var _ PilotTables = (*harness.Runner)(nil)
+var _ PilotTables = (*operator.Runner)(nil)
 
 // PilotUsage is a Pilot that counts the tokens its model used, as
-// harness.Runner.Usage does: by day, service and model, newest first.
+// operator.Runner.Usage does: by day, service and model, newest first.
 type PilotUsage interface {
 	Usage(since string) []ai.UsageRow
 }
@@ -326,11 +326,11 @@ type Settings struct {
 	PilotAgent string
 }
 
-// PilotConfig is the harness.Config of the settings, with the model they
-// pick of the providers l; one without a model (harness.Config.NoModel)
+// PilotConfig is the operator.Config of the settings, with the model they
+// pick of the providers l; one without a model (operator.Config.NoModel)
 // when the pick is none or off.
-func (s Settings) PilotConfig(l models.List) harness.Config {
-	cfg := harness.Config{
+func (s Settings) PilotConfig(l models.List) operator.Config {
+	cfg := operator.Config{
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
 		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
 	}
@@ -340,8 +340,8 @@ func (s Settings) PilotConfig(l models.List) harness.Config {
 	return cfg.Normalize()
 }
 
-// pilotConfig is the harness.Config of the settings shown.
-func (a *app) pilotConfig() harness.Config { return a.settings.PilotConfig(a.prov.list) }
+// pilotConfig is the operator.Config of the settings shown.
+func (a *app) pilotConfig() operator.Config { return a.settings.PilotConfig(a.prov.list) }
 
 // DefaultRemoteAddr is where Automan serves MCP over HTTP: this computer
 // only, on port 7465 (PINK on a phone keypad).
@@ -377,7 +377,7 @@ func DefaultSettings() Settings {
 		StopADBOnQuit: true,
 		ProxyMode:     string(egress.System),
 		AskAutoman:    true,
-		PilotMaxSteps: harness.DefaultMaxSteps, PilotMaxMinutes: int(harness.DefaultMaxTime / time.Minute), PilotMaxCost: harness.DefaultMaxCost,
+		PilotMaxSteps: operator.DefaultMaxSteps, PilotMaxMinutes: int(operator.DefaultMaxTime / time.Minute), PilotMaxCost: operator.DefaultMaxCost,
 	}
 }
 

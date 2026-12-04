@@ -12,7 +12,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // askState is Ask Automan's: the box under the thread that gives Automan's
@@ -22,7 +22,7 @@ type askState struct {
 	device string // the phone the box gives a task to on All phones
 
 	// keys says which services have an API key saved, by the name it is
-	// saved under (harness.Config.KeyName), once looked up off the main
+	// saved under (operator.Config.KeyName), once looked up off the main
 	// thread.
 	keys     map[string]bool
 	checking map[string]bool
@@ -133,7 +133,7 @@ func (a *app) askAgentRow(c *mg.Context) {
 // whether the person has one of their own.
 func (a *app) agentNames() (names []string, builtin string, own bool) {
 	for _, d := range a.defs.list {
-		if d.Kind != harness.KindOperator {
+		if d.Kind != operator.KindOperator {
 			continue
 		}
 		names = append(names, d.Name)
@@ -354,7 +354,7 @@ var (
 	costChoices   = []float64{0.5, 1, 2, 5, 10}
 )
 
-func (a *app) askLimitRows(c *mg.Context, cfg harness.Config) {
+func (a *app) askLimitRows(c *mg.Context, cfg operator.Config) {
 	s := &a.settings
 	limitRow(c, "ask-steps", locales.SettingsAskSteps(), locales.SettingsAskStepsDesc(), false,
 		stepChoices, cfg.MaxSteps, func(v int) string { return locales.AskSteps(v) },

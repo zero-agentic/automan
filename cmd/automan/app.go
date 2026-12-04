@@ -29,7 +29,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -145,15 +145,15 @@ func runApp(args []string) error {
 	// Ask Automan: Automan's own agent, a client of the same MCP server as
 	// any agent. Its API keys stay in the keychain until a task starts;
 	// the notes the person keeps for it are this computer's own.
-	memories, err := harness.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
+	memories, err := operator.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
 	if err != nil {
 		c.Log.Error("memory", "err", err)
-		memories, _ = harness.OpenMemories("")
+		memories, _ = operator.OpenMemories("")
 	}
-	templates, err := harness.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
+	templates, err := operator.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
 	if err != nil {
 		c.Log.Error("templates", "err", err)
-		templates, _ = harness.OpenTemplates("")
+		templates, _ = operator.OpenTemplates("")
 	}
 	// The model providers of Settings › Providers, and the ones tasks go
 	// through: those Automan knows and those the person added.
@@ -164,7 +164,7 @@ func runApp(args []string) error {
 	}
 	// The window redraws when a conversation changes, once it is there.
 	var redraw atomic.Pointer[func()]
-	ask := harness.New(harness.Options{
+	ask := operator.New(operator.Options{
 		Server: rg.MCP,
 		Notify: func() {
 			if f := redraw.Load(); f != nil {
@@ -190,8 +190,8 @@ func runApp(args []string) error {
 		Usage:    ai.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
-		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
-		Skills:      harness.OpenSkills(filepath.Join(dirs.Data, "skills")),
+		Definitions: operator.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
+		Skills:      operator.OpenSkills(filepath.Join(dirs.Data, "skills")),
 		// Batch tasks: the person's tables and templates, each job's file, and the
 		// phones they run on.
 		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets"), secret.System()),
@@ -215,7 +215,7 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.MCP.SetTasks(ask.ForAgents(func() (harness.Config, bool) {
+	rg.MCP.SetTasks(ask.ForAgents(func() (operator.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(provs.List()), s.AskAutoman
 	}))

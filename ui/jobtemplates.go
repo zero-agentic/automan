@@ -9,7 +9,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // Templates are batch tasks kept by name: Save as template in the form,
@@ -38,13 +38,13 @@ func (a *app) saveTemplate() {
 		spec.Total = 0 // what follows the rows is not the template's
 	}
 	name := spec.Heading()
-	if utf8.RuneCountInString(name) > harness.MaxTemplateName {
-		name = string([]rune(name)[:harness.MaxTemplateName])
+	if utf8.RuneCountInString(name) > operator.MaxTemplateName {
+		name = string([]rune(name)[:operator.MaxTemplateName])
 	}
 	st := &a.tpl.save
 	*st = nameForm{open: true, title: locales.JobsSaveTemplateTitle(), label: locales.SettingsName(), value: name, gen: st.gen + 1,
 		apply: func(name string, done func(error)) {
-			_, err := a.opt.Pilot.Templates().Save(harness.Template{Name: name, Spec: spec})
+			_, err := a.opt.Pilot.Templates().Save(operator.Template{Name: name, Spec: spec})
 			done(err)
 		},
 		say: func(err error) string {
@@ -54,7 +54,7 @@ func (a *app) saveTemplate() {
 }
 
 // useTemplate fills the form from a template.
-func (a *app) useTemplate(tp harness.Template) {
+func (a *app) useTemplate(tp operator.Template) {
 	s := tp.Spec
 	a.openJobForm()
 	f := &a.nj
@@ -63,7 +63,7 @@ func (a *app) useTemplate(tp harness.Template) {
 	}
 	f.focus = -1
 	f.title, f.retry, f.agent, f.readOnly, f.limits = s.Title, s.Retry, s.Agent, s.ReadOnly, s.PerRow
-	f.robin, f.one = s.Assign == harness.AssignRoundRobin, s.Concurrency == 1
+	f.robin, f.one = s.Assign == operator.AssignRoundRobin, s.Concurrency == 1
 	for _, id := range s.Phones {
 		if a.device(id) != nil {
 			f.phones = append(f.phones, id)
@@ -78,7 +78,7 @@ func (a *app) useTemplate(tp harness.Template) {
 	}
 	if s.Dataset != "" {
 		a.chooseJobDataset(s.Dataset)
-		if f.dataset != "" && (s.NameColumn == harness.NameRowNumber || slices.Contains(f.textColumns(), s.NameColumn)) {
+		if f.dataset != "" && (s.NameColumn == operator.NameRowNumber || slices.Contains(f.textColumns(), s.NameColumn)) {
 			f.nameCol = s.NameColumn
 		}
 	}
@@ -98,7 +98,7 @@ func (a *app) templateSheets(c *mg.Context) {
 		t.pick = false
 		return
 	}
-	var use *harness.Template
+	var use *operator.Template
 	sheet(c.Key("tpl-list"), &t.pick, func() {
 		mg.Text(c, locales.JobsTemplatesTitle()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
 		mg.Scroll(c.Key("tpl-rows")).Width(420).MaxHeight(320).Radius(rControl).Background(pal(c).bg).Border(1, pal(c).line).Clip().Children(func() {

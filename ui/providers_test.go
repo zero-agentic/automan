@@ -15,7 +15,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // listingPilot is a checkingPilot whose providers offer models.
@@ -24,7 +24,7 @@ type listingPilot struct {
 	models []string
 }
 
-func (f *listingPilot) ListModels(_ context.Context, cfg harness.Config) ([]string, error) {
+func (f *listingPilot) ListModels(_ context.Context, cfg operator.Config) ([]string, error) {
 	return f.models, nil
 }
 

@@ -12,7 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // Settings › Agents › Definitions: the agents a task can run (harness.
@@ -22,8 +22,8 @@ import (
 
 // defsState is the Definitions tab.
 type defsState struct {
-	list     []harness.Definition
-	problems []harness.DefProblem
+	list     []operator.Definition
+	problems []operator.DefProblem
 	read     time.Time
 	sel      string // the key of the row chosen
 	del      deleteAsk
@@ -50,7 +50,7 @@ type skillPick struct {
 	on, gone bool
 }
 
-func (st *defsState) reload(store *harness.Definitions) {
+func (st *defsState) reload(store *operator.Definitions) {
 	st.list, st.problems = store.List()
 	st.read = time.Now()
 }
@@ -65,8 +65,8 @@ func (a *app) readDefs() {
 type defRow struct {
 	key     string
 	name    string
-	def     *harness.Definition
-	problem *harness.DefProblem
+	def     *operator.Definition
+	problem *operator.DefProblem
 }
 
 func (st *defsState) rows() []defRow {
@@ -83,15 +83,15 @@ func (st *defsState) rows() []defRow {
 }
 
 // defKind is what a definition does, in words.
-func defKind(d harness.Definition) string {
-	if d.Kind == harness.KindOrchestrator {
+func defKind(d operator.Definition) string {
+	if d.Kind == operator.KindOrchestrator {
 		return locales.SettingsDefsKindOrchestrator()
 	}
 	return locales.SettingsDefsKindOperator()
 }
 
 // defModel is the model a definition sets, or Inherit.
-func defModel(d harness.Definition) string {
+func defModel(d operator.Definition) string {
 	if d.Model == "" {
 		return locales.SettingsDefsInherit()
 	}
@@ -99,7 +99,7 @@ func defModel(d harness.Definition) string {
 }
 
 // defLimits says the limits a definition sets, or Inherit.
-func defLimits(d harness.Definition) string {
+func defLimits(d operator.Definition) string {
 	var parts []string
 	if d.Steps > 0 {
 		parts = append(parts, "steps: "+strconv.Itoa(d.Steps))
@@ -117,7 +117,7 @@ func defLimits(d harness.Definition) string {
 }
 
 // defSkills says the skills a definition has.
-func defSkills(d harness.Definition) string {
+func defSkills(d operator.Definition) string {
 	switch {
 	case d.Skills == nil:
 		return locales.SettingsSkillsAll()
@@ -194,7 +194,7 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 	paneHead(c, d.Name, d.Builtin, func() {
 		if d.Builtin {
 			// A person's orchestrator is refused, so its copy would be too.
-			if d.Kind == harness.KindOperator && button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
+			if d.Kind == operator.KindOperator && button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
 				a.duplicateDefinition(d)
 			}
 			return
@@ -223,19 +223,19 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 	codeBox(c, "prompt", d.Body).Grow(1)
 }
 
-func (a *app) newDefinition() { a.openDefForm(harness.Definition{}, "") }
+func (a *app) newDefinition() { a.openDefForm(operator.Definition{}, "") }
 
-func (a *app) editDefinition(d harness.Definition) { a.openDefForm(d, d.Name) }
+func (a *app) editDefinition(d operator.Definition) { a.openDefForm(d, d.Name) }
 
 // duplicateDefinition opens the form of a new definition that starts as d.
-func (a *app) duplicateDefinition(d harness.Definition) {
+func (a *app) duplicateDefinition(d operator.Definition) {
 	d.Name += "-copy"
 	a.openDefForm(d, "")
 }
 
 // openDefForm opens the form with d's words; old is the name d is kept
 // under, "" for a new one.
-func (a *app) openDefForm(d harness.Definition, old string) {
+func (a *app) openDefForm(d operator.Definition, old string) {
 	f := &a.defs.form
 	*f = defForm{open: true, old: old, name: d.Name, desc: d.Description, tools: strings.Join(d.Tools, ", "), model: d.Model,
 		body: d.Body, all: d.Skills == nil, gen: f.gen + 1}
@@ -282,8 +282,8 @@ func (f *defForm) skillList() []string {
 
 // definition reads the form into a definition. A limit left empty is 0,
 // which keeps the person's own.
-func (f *defForm) definition() (harness.Definition, error) {
-	d := harness.Definition{Name: strings.TrimSpace(f.name), Description: f.desc, Kind: harness.KindOperator,
+func (f *defForm) definition() (operator.Definition, error) {
+	d := operator.Definition{Name: strings.TrimSpace(f.name), Description: f.desc, Kind: operator.KindOperator,
 		Tools: idList(f.tools), Model: f.model, Body: f.body, Skills: f.skillList()}
 	for _, l := range []struct {
 		label, text string
@@ -322,7 +322,7 @@ func (a *app) defModelSelect(c *mg.Context, model *string) {
 
 // defFormSheet is the form that writes a definition. The harness judges it
 // on Save, and a refusal shows under the fields.
-func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
+func (a *app) defFormSheet(c *mg.Context, store *operator.Definitions) {
 	f := &a.defs.form
 	if !f.open {
 		return
@@ -394,7 +394,7 @@ func (a *app) defFormSheet(c *mg.Context, store *harness.Definitions) {
 
 // saveDefinition writes the form's definition; a rename keeps the agent the
 // person chose for Ask Automan.
-func (a *app) saveDefinition(store *harness.Definitions) {
+func (a *app) saveDefinition(store *operator.Definitions) {
 	st := &a.defs
 	f := &st.form
 	d, err := f.definition()

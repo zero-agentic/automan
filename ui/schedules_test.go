@@ -12,8 +12,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -22,10 +22,10 @@ import (
 type schedFakePilot struct {
 	*fakePilot
 	smu       sync.Mutex
-	scheduled []harness.Scheduled
+	scheduled []operator.Scheduled
 }
 
-func (f *schedFakePilot) StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error) {
+func (f *schedFakePilot) StartScheduled(cfg operator.Config, req operator.Request, s operator.Scheduled) (string, error) {
 	id, err := f.Start(cfg, req)
 	if err != nil {
 		return "", err
@@ -42,7 +42,7 @@ func (f *schedFakePilot) StartScheduled(cfg harness.Config, req harness.Request,
 }
 
 // end ends the device's task as the agent would.
-func (f *schedFakePilot) end(device string, end harness.End, summary string, met *bool) {
+func (f *schedFakePilot) end(device string, end operator.End, summary string, met *bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.status[device]
@@ -190,7 +190,7 @@ func TestScheduleCheck(t *testing.T) {
 	if got := checkOn("gone"); got != schedule.SkipNoPhone {
 		t.Errorf("no phone: %q", got)
 	}
-	_, _ = sp.Start(harness.Config{}, harness.Request{Device: id, Task: "Open Clock"})
+	_, _ = sp.Start(operator.Config{}, operator.Request{Device: id, Task: "Open Clock"})
 	if got := check(); got != schedule.SkipBusy {
 		t.Errorf("Ask Automan busy: %q", got)
 	}
@@ -222,7 +222,7 @@ func TestScheduleRun(t *testing.T) {
 		t.Errorf("scheduled: %+v", got)
 	}
 	met := true
-	sp.end(id, harness.Done, "Rain from 3 pm.", &met)
+	sp.end(id, operator.Done, "Rain from 3 pm.", &met)
 	var r schedule.Run
 	ta.waitFor(t, "the run to end", func() bool {
 		select {
@@ -235,7 +235,7 @@ func TestScheduleRun(t *testing.T) {
 	sp.mu.Lock()
 	conv := sp.status[id].ID
 	sp.mu.Unlock()
-	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
+	if r.End != string(operator.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
 		t.Errorf("run = %+v", r)
 	}
 	title, detail := ta.runText(s, r)

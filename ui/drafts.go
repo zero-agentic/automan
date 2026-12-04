@@ -7,7 +7,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -24,7 +24,7 @@ type draft struct {
 	quotes []string
 	screen bool
 	pics   []picture
-	skills []string // names, harness.MaxAsked at most
+	skills []string // names, operator.MaxAsked at most
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule
@@ -41,7 +41,7 @@ type draft struct {
 
 // picture is a picture added to a draft, and its thumbnail.
 type picture struct {
-	img harness.Image
+	img operator.Image
 	bmp *mg.Bitmap
 }
 
@@ -85,11 +85,11 @@ func (d *draft) unquote(q string) {
 }
 
 // toggleSkill adds a skill to the draft, or takes it out when it is there;
-// past harness.MaxAsked it adds nothing.
+// past operator.MaxAsked it adds nothing.
 func (d *draft) toggleSkill(name string) {
 	if i := slices.Index(d.skills, name); i >= 0 {
 		d.skills = slices.Delete(slices.Clone(d.skills), i, i+1)
-	} else if len(d.skills) < harness.MaxAsked {
+	} else if len(d.skills) < operator.MaxAsked {
 		d.skills = append(slices.Clone(d.skills), name)
 	}
 	d.focus = true
@@ -99,8 +99,8 @@ func (d *draft) toggleSkill(name string) {
 // thread: one of a kind and size a task takes, decoded for its thumbnail.
 // It returns why not when it is not.
 func loadPicture(name string, data []byte) (picture, string) {
-	im := harness.Image{Data: data, MIME: http.DetectContentType(data)}
-	if _, err := (harness.Extra{Images: []harness.Image{im}}).Check(); err != nil {
+	im := operator.Image{Data: data, MIME: http.DetectContentType(data)}
+	if _, err := (operator.Extra{Images: []operator.Image{im}}).Check(); err != nil {
 		return picture{}, locales.ComposerPictureBad(name)
 	}
 	bmp, err := mg.DecodeBitmap(data)
@@ -110,13 +110,13 @@ func loadPicture(name string, data []byte) (picture, string) {
 	return picture{img: im, bmp: bmp}, ""
 }
 
-// addPictures adds pictures to the draft, harness.MaxImages at most, and
+// addPictures adds pictures to the draft, operator.MaxImages at most, and
 // says why one was not.
 func (d *draft) addPictures(pics []picture, why string) {
 	d.err = why
 	for _, p := range pics {
-		if len(d.pics) >= harness.MaxImages {
-			d.err = locales.ComposerPicturesMax(harness.MaxImages)
+		if len(d.pics) >= operator.MaxImages {
+			d.err = locales.ComposerPicturesMax(operator.MaxImages)
 			break
 		}
 		d.pics = append(slices.Clone(d.pics), p)
@@ -132,8 +132,8 @@ func (d *draft) removePicture(i int) {
 }
 
 // images are the draft's pictures as a task takes them.
-func (d *draft) images() []harness.Image {
-	var out []harness.Image
+func (d *draft) images() []operator.Image {
+	var out []operator.Image
 	for _, p := range d.pics {
 		out = append(out, p.img)
 	}

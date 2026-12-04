@@ -9,7 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // threadPane is a phone's thread: the phone's notices, then the items of
@@ -102,7 +102,7 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 
 // modelSwitched is the line where the person chose another model for the
 // conversation: its provider's logo and its name.
-func (a *app) modelSwitched(c *mg.Context, sw harness.Switch) {
+func (a *app) modelSwitched(c *mg.Context, sw operator.Switch) {
 	p := pal(c)
 	text := locales.ThreadModelSwitched(a.modelName(sw.Provider, sw.Model))
 	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
@@ -350,15 +350,15 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 		return runState{word: word, col: col, check: th.task.State == gateway.TaskDone && !denied(*th.task)}
 	}
 	s := it.Stretch
-	title, reason := pilotEnd(harness.Status{End: s.End, Summary: s.Summary, By: s.By, Config: th.conv.Config, Priced: th.conv.Priced})
+	title, reason := pilotEnd(operator.Status{End: s.End, Summary: s.Summary, By: s.By, Config: th.conv.Config, Priced: th.conv.Priced})
 	if replyOf(*s) {
 		reason = ""
 	}
 	r := runState{word: title, reason: reason, col: p.amberDot}
 	switch s.End {
-	case harness.Done:
+	case operator.Done:
 		r.check, r.col = true, p.green
-	case harness.Stopped:
+	case operator.Stopped:
 		r.col = p.ink3
 	}
 	return r
@@ -366,7 +366,7 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 
 // runCounts is what a conversation's last run did and used so far: the
 // conversation's counts less its earlier runs'.
-func runCounts(conv harness.Status) (steps int, cost float64, tokens int64) {
+func runCounts(conv operator.Status) (steps int, cost float64, tokens int64) {
 	steps, cost, tokens = conv.Steps, conv.Cost, conv.Tokens
 	for _, x := range conv.Stretches[:max(0, len(conv.Stretches)-1)] {
 		steps, cost, tokens = steps-x.Steps, cost-x.Cost, tokens-x.Tokens

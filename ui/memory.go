@@ -9,7 +9,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // memState is what Automan's own agent remembers, as Settings › Agents ›
@@ -29,21 +29,21 @@ const memAdd = "+"
 // memoryError is why a memory was not kept, in the person's words.
 func memoryError(err error) string {
 	switch {
-	case errors.Is(err, harness.ErrSensitive):
+	case errors.Is(err, operator.ErrSensitive):
 		return locales.MemoryErrSensitive()
-	case errors.Is(err, harness.ErrMemoryLong):
-		return locales.MemoryErrLong(harness.MaxMemoryChars)
-	case errors.Is(err, harness.ErrMemoryFull):
-		return locales.MemoryErrFull(harness.MaxMemories)
+	case errors.Is(err, operator.ErrMemoryLong):
+		return locales.MemoryErrLong(operator.MaxMemoryChars)
+	case errors.Is(err, operator.ErrMemoryFull):
+		return locales.MemoryErrFull(operator.MaxMemories)
 	}
 	return locales.MemoryErrSave(err.Error())
 }
 
 // memorySource is where a memory came from: the person, or a task in an
 // app.
-func memorySource(kind harness.MemoryKind, app string) string {
+func memorySource(kind operator.MemoryKind, app string) string {
 	switch {
-	case kind != harness.Learned:
+	case kind != operator.Learned:
 		return locales.MemoryFromYou()
 	case app != "":
 		return locales.MemoryLearnedIn(app)
@@ -52,7 +52,7 @@ func memorySource(kind harness.MemoryKind, app string) string {
 }
 
 // memoryCard asks whether to remember what the conversation suggested.
-func (a *app) memoryCard(c *mg.Context, s harness.Status) {
+func (a *app) memoryCard(c *mg.Context, s operator.Status) {
 	if len(s.Suggested) == 0 || a.opt.Pilot == nil || a.opt.Pilot.Memories() == nil {
 		return
 	}
@@ -146,12 +146,12 @@ func (a *app) memorySettings(c *mg.Context) {
 			}
 			if st.editing == memAdd {
 				a.memoryEditor(c, func(text string) error {
-					_, err := mem.Add(harness.Said, text, "")
+					_, err := mem.Add(operator.Said, text, "")
 					return err
 				})
 			}
 			groupRow(c, mg.Row(c).Gap(sp2).AlignItems(mg.Center), true).Children(func() {
-				add := button(c, locales.SettingsMemoryAdd(), btnOpt{small: true}).Disabled(len(list) >= harness.MaxMemories)
+				add := button(c, locales.SettingsMemoryAdd(), btnOpt{small: true}).Disabled(len(list) >= operator.MaxMemories)
 				if add.Clicked() {
 					st.editing, st.value, st.err = memAdd, "", ""
 					st.gen++

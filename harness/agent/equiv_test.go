@@ -11,7 +11,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// refConv is conversation.send of internal/harness (conversation.go) as it
+// refConv is conversation.send of internal/operator (conversation.go) as it
 // was when the agent core was added, with the request's destination as a
 // parameter instead of Models.Stream. The agent core must send what it sends:
 // that is what keeps the recorded requests of the harness (step 5) as they

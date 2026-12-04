@@ -13,7 +13,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // New batch task: the steps with {{column}} variables, the dataset whose
@@ -42,9 +42,9 @@ type jobForm struct {
 	title     string
 	dataset   string        // a dataset's id, "" for none
 	table     dataset.Table // the dataset as it was when chosen: the preview
-	nameCol   string        // "" is the first text column, harness.NameRowNumber
+	nameCol   string        // "" is the first text column, operator.NameRowNumber
 	phones    []string      // device ids
-	install   *harness.InstallSpec
+	install   *operator.InstallSpec
 	clearData bool // clear the installed app's data after each row
 	picking   bool // the file dialog is open
 	// starting is the wait for the person's authorization; the token tells it
@@ -55,7 +55,7 @@ type jobForm struct {
 	robin    bool
 	one      bool // one phone at a time
 	retry    int
-	limits   harness.Limits // 0 is Ask Automan's
+	limits   operator.Limits // 0 is Ask Automan's
 	total    string
 	totalSet bool // the person typed the total; else it follows the rows
 	agent    string
@@ -121,9 +121,9 @@ func (a *app) chooseJobDataset(id string) {
 
 // spec is the batch task the form describes. It fails on what only the form
 // knows: the total, and apps asked for and not chosen.
-func (a *app) jobSpec() (harness.JobSpec, error) {
+func (a *app) jobSpec() (operator.JobSpec, error) {
 	f := &a.nj
-	s := harness.JobSpec{
+	s := operator.JobSpec{
 		Title: f.title, Dataset: f.dataset, NameColumn: f.nameCol, Phones: slices.Clone(f.phones),
 		Retry: f.retry, Agent: f.agent, ReadOnly: f.readOnly, PerRow: f.limits, ClearAfterRow: f.clearData,
 	}
@@ -137,9 +137,9 @@ func (a *app) jobSpec() (harness.JobSpec, error) {
 		}
 	}
 	if f.dataset != "" {
-		s.Assign = harness.AssignQueue
+		s.Assign = operator.AssignQueue
 		if f.robin {
-			s.Assign = harness.AssignRoundRobin
+			s.Assign = operator.AssignRoundRobin
 		}
 	}
 	if f.one {
@@ -148,7 +148,7 @@ func (a *app) jobSpec() (harness.JobSpec, error) {
 	if t := strings.TrimSpace(f.total); t != "" {
 		v, err := strconv.ParseFloat(t, 64)
 		if err != nil {
-			return s, harness.ErrLimits
+			return s, operator.ErrLimits
 		}
 		s.Total = v
 	}
@@ -209,7 +209,7 @@ func (a *app) jobFailed(err error) {
 	if cancelled(err) {
 		return
 	}
-	if errors.Is(err, harness.ErrNoModel) {
+	if errors.Is(err, operator.ErrNoModel) {
 		a.openAskSettings()
 		return
 	}
@@ -422,7 +422,7 @@ func (a *app) nameChoice(c *mg.Context) {
 	choices := append(slices.Clone(columns), row)
 	cur := row
 	switch {
-	case f.nameCol == harness.NameRowNumber:
+	case f.nameCol == operator.NameRowNumber:
 	case f.nameCol != "":
 		cur = f.nameCol
 	case len(columns) > 0:
@@ -432,7 +432,7 @@ func (a *app) nameChoice(c *mg.Context) {
 		if mg.Select(c.Key("job-name"), &cur, choices).Label(locales.JobsRowName()).MinWidth(220).Changed() {
 			f.nameCol = cur
 			if cur == row {
-				f.nameCol = harness.NameRowNumber
+				f.nameCol = operator.NameRowNumber
 			}
 		}
 	})
@@ -597,7 +597,7 @@ func (a *app) suggestedTotal() string {
 	if n == 0 {
 		return ""
 	}
-	spec := harness.JobSpec{Agent: f.agent, PerRow: f.limits}
+	spec := operator.JobSpec{Agent: f.agent, PerRow: f.limits}
 	return strconv.FormatFloat(spec.SuggestedTotal(a.pilotConfig(), n), 'f', 2, 64)
 }
 

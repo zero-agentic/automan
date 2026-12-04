@@ -9,7 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // panelState is the right panel's, for each phone: which thread it shows,
@@ -155,7 +155,7 @@ func chooseThread(in threadChoice) threadRef {
 
 // lastRun is when a conversation's last run started: its start, or its
 // last continue's.
-func lastRun(s harness.Status) time.Time {
+func lastRun(s operator.Status) time.Time {
 	if s.Resumed.After(s.Started) {
 		return s.Resumed
 	}
@@ -182,7 +182,7 @@ func (a *app) newThread(device string) {
 // thread is a phone's thread as the panel draws it.
 type thread struct {
 	ref  threadRef
-	conv *harness.Status
+	conv *operator.Status
 	task *gateway.TaskView
 	// loading says the conversation or its task is being read, and failed
 	// why it could not be.
@@ -282,7 +282,7 @@ func (a *app) liveTask(id string) *gateway.TaskView {
 // runner deletes the conversation's transcript, and no phone shows them.
 func (a *app) forgetConversation(taskID, conv string) {
 	if conv != "" {
-		if err := a.opt.Pilot.Delete(conv); err != nil && !errors.Is(err, harness.ErrNotFound) {
+		if err := a.opt.Pilot.Delete(conv); err != nil && !errors.Is(err, operator.ErrNotFound) {
 			a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
 		}
 		delete(a.drafts, conv)
@@ -310,7 +310,7 @@ func (a *app) convOf(taskID string) string {
 // conversation is a conversation the runner holds; one it does not it
 // opens, once, and the panel shows it once it holds it, or why it could
 // not (retryThread opens it again).
-func (a *app) conversation(id string) (harness.Status, bool, error) {
+func (a *app) conversation(id string) (operator.Status, bool, error) {
 	st := &a.right
 	if s, ok := a.opt.Pilot.Conversation(id); ok {
 		delete(st.opening, id)
@@ -318,12 +318,12 @@ func (a *app) conversation(id string) (harness.Status, bool, error) {
 	}
 	if err := a.opt.Pilot.OpenFailed(id); err != nil {
 		delete(st.opening, id)
-		return harness.Status{}, false, err
+		return operator.Status{}, false, err
 	}
 	if !st.opening[id] {
 		a.openConv(id)
 	}
-	return harness.Status{}, false, nil
+	return operator.Status{}, false, nil
 }
 
 // openConv has the runner read a conversation it does not hold.
