@@ -1,0 +1,250 @@
+# Chat thread: implementation plan
+
+Status: plan, built on the approved proposal ([chat-thread-plan.md](chat-thread-plan.md), decisions D1–D4). UI spec: [mockups/chat-panel.html](mockups/chat-panel.html). Where this file and the proposal's sections 2–3 differ, this file wins. Lead's decisions on the planner's open questions are in section 6.
+
+## 0. Corrections to the proposal's draft
+
+- Conversation id = `Status.ID` (`"t"` + 12 hex, `internal/harness/agents.go:308`), passed to `transcript.Create` as `Header.ID`: transcript id and conversation id are the same. The proposal's `s_…` would change every id agents see over `phone_task_*`. Batch rows are the exception (2.2).
+- Under D1 a conversation has exactly one gateway task: `TypeTask` and `Info.Tasks` go. ("One task per stretch" exists only because a restored run continues as a new gateway task, `internal/harness/operator.go:57`.)
+- D1 keeps `reopenLocked`, `AgentInfo.Continue` and the mcp `continues` map; reopen moves from in-memory `g.ended` to the history store.
+- No `TasksByID`: the window needs a phone's rows and one row with its steps. Additive: `HistoryQuery.Device` and an optional `Task(ctx, id)` read.
+- No harness `Conversations(device)` list: the History sheet also lists outside agents' tasks, which have no transcript. It lists gateway rows joined with `Runner.ConversationOf(taskID)`.
+
+## 1. Facts
+
+### 1.1 Harness
+
+- `Runner.runs` keyed by device (`internal/harness/runner.go:125`), `byID` for agents' tasks (`:126`). `start` refuses a running phone (`:220–224`), `newID()` (`:228`), orchestrator sub `ru.st.ID = j.task` (`:232–234`), replaces the phone's run (`:240`) and abandons the old (`:246–248`).
+- `launch` sets `Continuable = (agent != nil || restored != nil) && TaskID != "" && job == nil` (`runner.go:265`).
+- `Steer/Edit/Withdraw/Continue/ContinueQuoting/Stop/Keep/Drop/Status/Dismiss` are device-keyed (`runner.go:278–552`).
+- `restore` keeps only each phone's newest transcript; skips ended, `By`, `Job`, missing definition; `MarkInterrupted` on the last task (`resume.go:69–105`). Restored runs get a fresh `newID()` (`resume.go:109–135`).
+- Operator sets `taskID = ""` for restored runs (`operator.go:56–58`): a continue after restart makes a new gateway row. `TestInterruptedTaskContinuesAfterARestart` (`resume_test.go:90`) pins it (new TaskID, `len(info.Tasks)==2`).
+- `createRecord` writes the header with `Task=taskID`, no ID (`record.go:153–185`); `reopenRecord` appends a `task` entry when the id is new (`record.go:191–214`); `finishRecord` writes the end.
+- `agentFor`: `transcript.Load` for restored runs, otherwise `last.Snapshot()` + pending (`operator.go:319–381`).
+- Unread messages are memory only: `addLocked` keeps them in `early`, ids `m%d` from `seq` (`run.go:104–115`); `pendingLocked`, `changePendingLocked` (`run.go:119–159`). Lost on restart.
+- Agents: `keepFor=24h`, `keepEnded=50` (`agents.go:52–55`). `SteerFor` refuses ErrCannotContinue when `r.runs[st.Device] != ru` (`agents.go:198`), message "Automan has done another task on the phone since" (`agents.go:400`).
+- Batch readiness: free when `last == nil || !Running && !(job==nil && End==Interrupted)` (`jobs.go:669–670`): an interrupted task blocks batches until dismissed.
+
+### 1.2 Gateway
+
+- `reopenLocked` (`internal/gateway/agent.go:979–1000`) searches only `g.ended` (capped 50 by `endLeaseLocked`, `record.go:349–352`, empty after restart). Needs `Trusted || Pilot`, same device and agent name; resets state/ended/outcome/summary; `continued=true`. Not found → nil → Connect silently makes a new task.
+- `continued` (`agent.go:817`, `:827`) skips the connect step: Activity cannot show where a continuation starts.
+- Read-only is set on every connect from args (`agent.go:818`); the harness sends `read_only` every stretch (`operator.go:200–201`). The history row does not store read-only or apps.
+- History row (`internal/history/history.go:352–358`); `SaveTask` (`:361–373`) keeps `session_id`, `started_at` on conflict. `SaveStep` upserts on `(task_id, idx)` (`:485`): a reopened task restarting numbering at 0 overwrites earlier steps.
+- `approveAgent`: `if g.opt.TrustNewAgents || s.agent.Trusted { g.allowAgent(s.agent); return nil }` (`agent.go:1235`) approves the name permanently. `ConnectFor` forces `Trusted=false` (`internal/mcp/server.go:156–159`). `agentLocked` sets `info.Pilot, info.Continue = true, s.continues[req.Session]` (`server.go:295`).
+- Recording: `startVideoLocked` once per lease (`video.go:122–136`); writer path `RecordingPath(v.t.id, v.t.started)` (`video.go:486`); `recording.Create` opens `O_TRUNC` (`internal/recording/writer.go:190`); recordings table one row per `task_id`. A continued task overwrites its recording: a bug today, common under D1.
+- `History` (`client.go:311–335`) has no device filter; `HistoryQuery{Search, Before, Limit}` (`api.go:299–303`). `HasTask` (`client.go:988–1001`): `g.ended` then store. `MarkInterrupted` (`client.go:1012–1029`) relabels "gateway stopped"/"disconnected".
+
+### 1.3 Transcript
+
+- `Version=1` (`transcript.go:44`). `Create` uses `h.ID` when set (pattern `^[A-Za-z0-9_-]+$`, `:115`), `<month>/<id>.jsonl` with `O_EXCL` (`:157–161`).
+- Entry types: header, message, send, clear, state, task, end (`entry.go:16–24`).
+- `List` → `Stat` per file, reading the whole file (`read.go:74–111`).
+- `Load` rejects a repeated message id (`load.go:101`): durable queued messages need their own entry type.
+- `Loaded.Unsent`, `Loaded.Lost` have no readers.
+
+### 1.4 What the window renders, and what the thread needs
+
+- `ui/ask.go`: one global `askState` (`ask.go:23–64`) per selected phone, from `Pilot.Status(device)`: running (Log messages, Pending with Edit/Withdraw, Waiting, Job/Row), ended (Summary, End, Cost, Tokens, Continuable, Met, Suggested), interrupted Dismiss (`ask.go:531–533`).
+- `ui/rightpanel.go`: gateway side: `taskCard` (`:462–524`), `stepList` (`:528–610`, last 8 + "earlier N", screenshot preview) from `gateway.TaskView`; needs cards from `NeedView`.
+- Activity: Interrupted Continue/Dismiss (`ui/activity.go:249–255`, `:372–379`) via `Pilot.Status(device)`.
+- Other device-keyed callers: `ui/schedules.go:153–197`, `ui/memory.go:56–80`, `ui/jobs.go:78–86`, `internal/standalone/core.go:339,379,389,398,412,441,456,540`, `internal/standalone/schedules.go:184,220,310`, `internal/standalone/memory.go:108,117`, `internal/standalone/state.go:166`, `internal/standalone/control.go:275–276` ("dismiss" control command), `ios/onphone/core.go:290–291`.
+- Thread items: person/agent messages (text, time, quotes, from) from `Status.Log` (`Message`, `config.go:238–251`); queued from `Status.Pending`; per-stretch steps by `StepView.At` (`api.go:165`) against stretch starts; per-stretch reply (summary, End, Met, cost, tokens) — Status keeps only the last, so `Status.Stretches` is new; memory card `Status.Suggested`; answered receipts from `panelAnswered` (`ui/panel.go:369`, UI memory); day separators computed.
+- Panel width 320 (`ui/view.go:90`); mockup 400.
+
+## 2. Target design
+
+### 2.1 Data model
+
+One conversation = one transcript = one gateway task (row). A stretch = one run of the model in it: the start, or a continue.
+
+Transcript v2 (`Version=2`; `Open` and readers refuse v1):
+
+- Remove `TypeTask`/`TaskEntry`; `Info.Tasks []string` → `Info.Task string` (header).
+- New `stretch {at, by}` written when a continue starts (`by` "" = person, else agent name). The header opens stretch 0.
+- New `queued {id, at, text, quotes, from}`; the same id again is an edit (last wins). New `unqueued {at, ids}`.
+- `end` gains `met *bool`.
+- Pending = queued ids − ids with a `message` anywhere − unqueued (set rules: order-free, so writing queued and the model reading can race). A `message` keeps its queued id.
+- New `peek.go`: `Peek(path) (Brief, error)` reads the first line and the last valid line (growing the tail chunk for long lines). `Brief{ID, Device, Task, By, Job, Row, Words, Created, Last, Ended, End, Met}`. `List(dir, since)` returns `[]Brief` via Peek.
+- New `outline.go`: `ReadOutline(path) (Outline, error)`, a scan without composing: `Stretches []Stretch{Started, By, Opening, Said, Ended, End, Summary, Met, Results, Tokens}` (Opening = text of the stretch's first send; header words for stretch 0), `Pending []Queued`, `Seq`, messages for `Status.Log`.
+- `Load` fills `Loaded.Pending` by the same rules; `Unsent`, `Lost` removed.
+
+Harness types (`config.go`): `Status.Stretches []Stretch`; `Stretch{Started, Ended time.Time; By, Opening string; End End; Summary string; Met *bool; Steps int; Cost float64; Tokens int}`; `Status.ID` is the conversation id; `Continuable = TaskID != "" && job == nil && !Running` (no live session needed); new `ErrNotLoaded`; `ErrCannotContinue` loses its "another task since" reason.
+
+### 2.2 Harness
+
+State:
+
+- `runs map[string]*run` by conversation id (the held ones); `active map[string]string` phone → running/starting id (one per phone).
+- `index.go`: `id → Brief + path`, `taskID → id`, `device → ids` newest first; built in `New` from `transcript.List(dir, time.Time{})`, updated by `createRecord`, `finishRecord`, `Delete`, sweep.
+- `held.go`: held = running; agent-handed (`StartFor` marks `handed`; `keepFor`/`keepEnded` as today); LRU of 8 ended runs the person ran or opened. Eviction is safe: an ended run's transcript is complete. A held run keeps its transcript open (removes reopenRecord's task path).
+
+API (`conversation.go`, moved out of `runner.go`):
+
+```go
+func (r *Runner) Start(cfg Config, req Request) (string, error)          // returns the id
+func (r *Runner) StartScheduled(cfg Config, req Request, s Scheduled) (string, error)
+func (r *Runner) Conversation(id string) (Status, bool)                  // held only
+func (r *Runner) Open(id string)                                         // loads off the caller's goroutine, then Notify
+func (r *Runner) Active(device string) (Status, bool)
+func (r *Runner) Latest(device string) (string, bool)                    // newest non-batch conversation of the phone
+func (r *Runner) ConversationOf(taskID string) (string, bool)
+func (r *Runner) Steer(id, text string, quotes []string) (Message, error)
+func (r *Runner) Edit(id, msgID, text string) (Message, error)
+func (r *Runner) Withdraw(id, msgID string) error
+func (r *Runner) Continue(id, text string, quotes []string) error        // merges ContinueQuoting
+func (r *Runner) Keep(id string, i int) error
+func (r *Runner) Drop(id string, i int) error
+func (r *Runner) Delete(id string) error                                 // ErrBusy while it runs
+func (r *Runner) Stop(device string)                                     // unchanged
+func (r *Runner) StopAll()                                               // unchanged
+```
+
+- Removed: `Status(device)`, `Dismiss`, `ContinueQuoting`, `abandon`/`endInterrupted` (`resume.go:142–180`), per-phone `restored` handling.
+- Restore: every v2 transcript with a Device and no end gets `end: interrupted` (whatever By/Job), then `MarkInterrupted` for its task. Synchronous in `New`, so the index never shows a conversation running that nothing runs.
+- Commit before display: `Steer/Edit/Withdraw` append `queued`/`unqueued` before `changedLocked` bumps Version and Notifies. Messages before the transcript exists are written by `createRecord` right after the header. `Continue` writes `stretch{by}` and its message's `queued` before launch. A stretch failing before connect still writes its end.
+- Two continue paths, both kept: a run held since its last stretch → `agent.Snapshot()` + Pending (today's; request goldens unchanged). A run loaded by `Open` → the restored path (`transcript.Load` in `agentFor`). `operator.work` always passes the TaskID; delete `operator.go:57`'s reset.
+- Ids: transcript `Header.ID = Status.ID` except batch rows, which keep `transcript.NewID()` (orchestrator sub attempts share `sub.ID`, `orchsub.go:210`, and `Create` is `O_EXCL`); `Status.ID` stays `j.task`; the index maps the row's task to its transcript id.
+- Agents: `SteerFor` drops the `r.runs[st.Device] != ru` check (`agents.go:198`), keeps ErrBusy; message at `agents.go:400` becomes "This task cannot be carried on: it ended before it reached the phone or the model, or it is a row of a batch job…". A stretch the agent continues has `by = agent name`, the person's `by = ""`.
+- Batch readiness: nothing active on the phone (`jobs.go:669–670`).
+- Sweep: `HasTask(brief.Task)`, one task per file; deletes file + index entry and drops a held ended run whose task is gone. `heldTranscripts` = held runs' paths.
+- Phone cores (standalone, iOS) keep no transcripts: empty index, same held rules; `Latest` = newest held run (as `c.last` today).
+
+### 2.3 Gateway
+
+New `internal/gateway/reopen.go`:
+
+```go
+// storedTask reads an ended task back from the history store.
+func (g *Gateway) storedTask(ctx context.Context, id string) (*task, error)
+// reopenLocked takes back the ended task s continues on d; error when it cannot.
+func (g *Gateway) reopenLocked(s *Session, d *device, stored *task) (*task, error)
+```
+
+- `Session.Connect` with `s.agent.Continue != ""`: before `g.mu`, `storedTask` via `store.Task` (`internal/history/prune.go:303`), `store.Steps` (`history.go:588`), `Approvals`; rebuild: last `maxTaskSteps` steps for the view, `next = max(idx)+1` (load-bearing: else `SaveStep` overwrites), `stepCount`, `approvals`, `started`, `sessionID` kept, state Working, ended/outcome/summary cleared. Under the lock: prefer the `g.ended` copy, check no live lease holds the task, same device and agent. Cannot reopen → error result (`not_found`), **no** new row.
+- Remove `task.continued`: a reopened stretch records a connect step, so Activity shows each continuation.
+- `AgentInfo.ForPerson bool` (additive): `approveAgent` = approved → nil; `ForPerson` → nil without `allowAgent`. Scope still from `scopeOfLocked`; conversation apps/read-only from connect args. Not `Trusted` (`agent.go:1235`).
+- `HistoryQuery.Device`, `history.Query.Device` (additive).
+- `func (g *Gateway) Task(ctx, id) (TaskView, bool, error)`: live, ended or stored with all steps (History mapping). UI reaches it through an optional interface; `API` unchanged.
+- Recordings: see 6.1.
+- Retention/`DeleteTasks` unchanged. Continuing a conversation whose row was deleted fails with `not_found`; the harness ends that stretch Failed.
+
+### 2.4 mcp
+
+- `ConnectFor(ctx, t, agent, task, forPerson bool)` sets `agent.ForPerson`. Operator passes `forPerson = stretch.By == ""` (false for stretch 0 of a handed task).
+- `continues`, `server.go:295` stay.
+- D2 is safe this way: the person's stretch skips only the new-agent question and never approves the name; the agent's scope, per-agent rules and the conversation's read-only/apps still apply; the agent still steers/continues over `phone_task_*` while held.
+- Batch rows read-only: `ConnectJob` on `jobSrv`, grant and secrets end with the job, `Continuable` false when `job != nil`.
+
+### 2.5 UI (`ui/`, `internal/gwtext`, `cmd/automan/locales`)
+
+Thread model `ui/thread.go`, pure, table-tested; golder's Item idea without an event hub (MyGo immediate mode; Notify + `Status.Version` suffice):
+
+```go
+type itemKind uint8 // itemDay, itemPerson, itemAgent, itemRun, itemReply, itemMemory, itemReceipt, itemPending
+type item struct {
+    ID      string // stable: "m:"+msgID, "run:"+n, "reply:"+n, "day:"+date, "rcpt:"+needID
+    Kind    itemKind
+    At      time.Time
+    Msg     *harness.Message      // person, agent, pending
+    Stretch *harness.Stretch      // run, reply
+    Steps   []gateway.StepView    // run: this stretch's steps
+    Text    string                // receipt, memory
+}
+type threadInput struct {
+    Conv     *harness.Status   // nil for a task with no conversation (outside agent)
+    Task     *gateway.TaskView
+    Receipts []receipt
+}
+func buildThread(in threadInput) []item
+```
+
+Steps grouped by `StepView.At` against `Stretch.Started`; cache by `(id, Status.Version, task.StepCount, len(receipts))`.
+
+One file per concept:
+
+- `ui/threadview.go`: items (bubbles, run line with expanded steps and read-only notes, dev toggle, reply with outcome/Met/cost/quote, memory card, receipts, day separators).
+- `ui/threadsteps.go`: one renderer per step kind (pi's `renderCall`/`renderResult`), reusing `stepDisplay` (`ui/extras.go:326`) and `gwtext`.
+- `ui/drafts.go`: per-conversation drafts keyed by id or `"new:"+device` (text, quotes, screen, editID, edit, gen, err); replaces `askState`.
+- `ui/composer.go`: `composerMode(...)` (new/steer/continue/new-only/blocked/setup) as a pure function; quote chips, model pill + popover, screen toggle, clock (schedule from the draft), ⌘↩, footer limit + today's usage. `askSetup`, `usageText`, `limitText`, `DescribePilot` move here.
+- `ui/dock.go`: needs stack (front card, collapsed rows, collapse arrow), lock card, status bar (working/waiting/locked/needs setup/paused; Take over, Hand back, Stop).
+- `ui/conversations.go`: History sheet: `History(HistoryQuery{Device})` rows joined with `ConversationOf`; dot, title, meta, footer link to Activity.
+- `ui/panelhead.go`: header (phone · title, schedules with count, history, new conversation), "N other phones have tasks" strip.
+- `ui/panelstate.go`: per-phone state: open id (Active, else Latest, else empty), open sheet, `othersOpen`, `needsMin`/`frontNeed`, expanded runs and "earlier", receipts.
+- `ui/rightpanel.go` becomes layout only; `ui/ask.go` deleted once emptied.
+
+Behaviour: a task with no transcript (outside agent) opens as a read-only, task-only thread whose composer offers only a new conversation. Not held → `Open(id)` once, empty well until Notify; `Continue` → `ErrNotLoaded` triggers `Open`. Activity: every row "Open conversation" (selects phone, opens thread); `interruptedRun`/`continueInterrupted` go; deleting a row also calls `Pilot.Delete`. Schedules: `StartScheduled` returns the id, `Run` polls `Conversation(id)`. Memory Keep/Drop by id. Jobs: running subs via `Conversation(sub.ID)`. Locales: en with `@key`, zh-Hans, ja in the same commit, then `go tool mygo generate cmd/automan`; remove unused Dismiss strings.
+
+## 3. Commits
+
+Stream A core: transcript, harness, gateway, history, mcp, standalone, ios, docs. Stream B UI: `ui/`, `internal/gwtext`, `cmd/automan/locales`. **B starts from A4** (the interface commit, which brings `ui/` to the new API mechanically, no behaviour change). After A4, A does not touch `ui/`. Every commit passes `make check`.
+
+- **A1** `test: pin continue, steer and request goldens before the conversation work`: held run's continue keeps TaskID and gateway step idx increases; request goldens `internal/harness/testdata/requests/runner-*.txt`, `testdata/operator/*.txt` byte-identical; Pending order/ids across steer/edit/withdraw; `TestNewSessionContinuesTask` (`internal/mcp/mcp_test.go:359`). Helper `h.conv(t, device)` in `loop_helpers_test.go` (Active, then Latest) so most tests survive A4 with a one-line change.
+- **A2** `feat(gateway): list one phone's history and read one task`: `api.go` (HistoryQuery.Device), `client.go` (filter, `Task`), `internal/history/history.go` (Query.Device). Tests: device filter; `Task` live/ended/stored.
+- **A3** `feat(transcript)!: version 2 with stretches and durable queued messages`: `transcript.go`, `entry.go`, `read.go`, new `peek.go`, `outline.go`, `load.go`. Tests: v1 refused; Peek on a long and on a cut last line; Pending set rules; Outline stretches; `Load` accepts a message whose id was queued.
+- **A4** `refactor(harness)!: key the Runner by conversation` (interface commit): `runner.go`, new `conversation.go`, `index.go`, `held.go`, `resume.go`, `record.go`, `operator.go`, `config.go`, `agents.go`, `jobs.go`, `scheduled.go`; callers mechanically: `ui/run.go`, `ui/ask.go`, `ui/activity.go`, `ui/schedules.go`, `ui/memory.go`, `ui/jobs.go`, `ui/ask_test.go` (fakePilot by id), `internal/standalone/*`, `ios/onphone/core.go`. Tests: 4.1.
+- **A5** `feat(harness): write queued messages before showing them`: `run.go`, `record.go`, `conversation.go`, `operator.go` (Stretches). Tests: 4.2.
+- **A6** `feat(gateway): reopen an ended task from history`: new `reopen.go`, `agent.go` (remove `continued`), `state.go`, recordings per 6.1. Tests: 4.2.
+- **A7** `feat: a conversation the person continues is the person's request`: `gateway/agent.go` (ForPerson), `mcp/server.go`, `harness/operator.go`. Tests: 4.2.
+- **A8** `fix(harness): agents can carry on their task after another one ran`: `agents.go:198,400`; extend `TestAgentTaskSteerAndContinue`.
+- **A9** `refactor(standalone): phone cores show their latest conversation`: standalone `core.go`, `state.go`, `schedules.go`, `memory.go`, `control.go`; `ios/onphone/core.go`. Dismiss becomes the core's own view flag; the "dismiss" control command stays (the Android and iOS apps send it).
+- **A10** `docs: conversations, transcript v2 and the reopened task`: `agent-harness.md` (Transcripts, Runner, The window), `client.md`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`.
+
+Stream B (from A4; rebases onto A5–A9 at the end; touches no core file):
+
+- **B1** `feat(ui): thread items from a conversation and its task`: `thread.go`, `thread_test.go`.
+- **B2** `feat(ui): one renderer per step kind`: `threadsteps.go`, `gwtext` additions.
+- **B3** `feat(ui): drafts per conversation`: `drafts.go`; `askState` removed.
+- **B4** `feat(ui): the right panel as a chat thread`: `threadview.go`, `panelstate.go`, `panelhead.go`, `rightpanel.go`, locales.
+- **B5** `feat(ui): the composer and its modes`: `composer.go`, locales.
+- **B6** `feat(ui): the dock with needs, lock and status`: `dock.go`, multi-need stack, receipts, locales.
+- **B7** `feat(ui): this phone's conversations`: `conversations.go`, locales.
+- **B8** `feat(ui): open a conversation from Activity`: `activity.go`; Interrupted Continue/Dismiss removed.
+- **B9** `feat(ui): schedules start from the composer and open their run`: `schedules.go`.
+- **B10** `test(ui): screenshots for every mockup state`: `ask_shots_test.go`, `zh_shots_test.go`, one per state in `chat-panel.html:292–410`.
+
+Then an independent review by a subagent that wrote none of the code, against this file and the mockup.
+
+## 4. Tests
+
+### 4.1 Pins that change
+
+- `TestInterruptedTaskContinuesAfterARestart` (`resume_test.go:90`): same TaskID; one task in the header; a `stretch` entry; new gateway steps idx > old.
+- `TestRestoreChoosesTheLastTaskOfEachPhone` (`resume_test.go:311`): every open transcript ends interrupted (also By and Job), each openable and continuable.
+- `TestLoopContinueAndDismiss` (`loop_test.go:622`), `TestLoopNotify`: lose Dismiss; continue part stays.
+- Deleted with Dismiss: `TestDismissInterruptedTask`, `TestDismissDoesNotWaitForTheFile`, `TestDismissAfterAFailedContinueAddsNoEnd`, `TestNewTaskEndsTheInterruptedOne`, `TestStartReplacesTheEndedTask`. Kept as a new test: a new conversation on a phone leaves the earlier one openable.
+- `TestSweepKeepsARowsTranscriptByItsTasks`, `TestSweepDeletesTranscriptsOfGoneTasks`, `TestRestartTwiceKeepsMessageIDsApart`: one task per file.
+- `agents_test.go` `TestAgentCannotContinueAStoppedTask`: now continues after another task ran.
+- `ui`: `TestActivityInterrupted` (`activity_test.go:130`), `TestAskAutomanInterrupted` (`ask_test.go:1298`), `TestAskAutomanSteerAndContinue` (`:828`); `fakePilot` (`ask_test.go:27`) by id, recording Open/Continue/Delete.
+
+### 4.2 New tests (each catches a real regression)
+
+- Steps survive a reopen from the store: after restart (`g.ended` empty) Continue reopens the row; first new step idx = old max + 1; old steps unchanged in `store.Steps`.
+- No silent new row: row deleted between stretches → Continue ends Failed, no new row in `store.Tasks`.
+- D2 approval: the person continues an unapproved agent's conversation → no new-agent need, `agentApproved` stays false, scope is the agent's plus the conversation's read-only.
+- Queued messages survive a restart: steer while the model is busy, kill the Runner, New + Open → Pending has it with the same id; Continue sends it once.
+- A stretch failing before connect still ends its transcript; the index shows it ended.
+- Phone busy: Continue X while Y runs on the phone → ErrBusy.
+- LRU eviction: an evicted conversation continues through Load with the same request shape (restored golden).
+- Batch rows: transcript id ≠ `j.task`; a retried attempt does not collide.
+- Recordings: a continued task's earlier recording is not truncated (6.1).
+- `buildThread`: steps exactly at a stretch start; task with no conversation; pending last; item ids stable across Versions.
+- `composerMode`: table over the mockup's composer modes.
+- Drafts: a draft on phone A is not on phone B nor in another conversation on A.
+
+## 5. Risks and planner's decisions
+
+- Outside agents' tasks without a transcript are read-only threads (no model context; continuing would act inside another agent's row).
+- `Latest` skips batch rows.
+- Ending every open transcript at startup replaces Dismiss: nothing "held but not ended" across a restart.
+- Index built at startup with Peek on every file, all months (the sweep, not `restoreMonths`, bounds a conversation's life). Risk: startup time; benchmark 1000 files in `index_test.go` (A4).
+- Context grows with each continue; `clear` entries cut old results; no compaction here.
+- An agent can read the person's messages in a conversation it handed over via `phone_task_status`, as with steering today.
+- If an agent's approval was removed, scope falls back to `DefaultScope`; the conversation's apps/read-only still narrow it.
+- A4 must be mechanical in `ui/`; a behaviour change there moves to B.
+
+## 6. Lead's decisions on the open questions
+
+1. **Recordings of a reopened task** — pending the owner (history schema). Default until answered: a stretch's recording must never truncate an earlier one.
+2. **Panel width**: follow the approved mockup (400); check the window's minimum width and the device column with screenshots.
+3. **Agents seeing the person's stretch**: unchanged from today: `phone_task_status` shows the whole conversation.
