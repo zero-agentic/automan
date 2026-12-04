@@ -164,7 +164,8 @@ func TestModelPrice(t *testing.T) {
 }
 
 // What the person says a model typed in can do describes it everywhere,
-// from the levels they keep; Restore Defaults gives it Automan's knowledge.
+// from the levels they keep; what they leave unsaid stays Automan's, and
+// Restore Defaults gives it Automan's knowledge.
 func TestModelCapabilities(t *testing.T) {
 	ta, _, tt := newProvidersApp(t)
 	saveTestKey(t, ta, "openrouter")
@@ -180,21 +181,43 @@ func TestModelCapabilities(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, label := range []string{locales.ProvidersCapReasoning(), locales.ProvidersModelPictures()} {
-		if err := tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
+	if !ta.prov.caps.images {
+		t.Error("pictures go to a model of unknown inputs, yet the box is clear")
 	}
+	if err := tt.Click(locales.ProvidersCapReasoning()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if m := describe(); !m.Reasoning || !ai.ReadsImages(m, nil) || len(m.Input) != 0 {
+		t.Fatalf("saying it reasons said something of its pictures: %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelPictures()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if m := describe(); ai.ReadsImages(m, nil) {
+		t.Fatalf("still reads pictures: %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelPictures()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	ta.prov.caps.levels[ai.ThinkingOff] = false
 	ta.prov.caps.window = "64000"
 	ta.setModelCaps("openrouter", "acme/plain")
 	m := describe()
-	if !m.Reasoning || !readsPictures(m) || m.ContextWindow != 64000 || m.MaxTokens != 0 {
+	if !m.Reasoning || !ai.ReadsImages(m, nil) || !readsPictures(m) || m.ContextWindow != 64000 || m.MaxTokens != 0 {
 		t.Fatalf("described as %+v", m)
 	}
 	if got, want := reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}; !slices.Equal(got, want) {
 		t.Errorf("levels %v, want %v", got, want)
+	}
+	for _, l := range reasonLevels {
+		ta.prov.caps.levels[l] = l == ai.ThinkingOff
+	}
+	ta.setModelCaps("openrouter", "acme/plain")
+	if m := describe(); !slices.Equal(reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingOff}) || reasonLevel(m, ai.ThinkingMedium) != ai.ThinkingOff {
+		t.Errorf("only off: levels %v, medium goes at %s", ai.SupportedThinkingLevels(m), reasonLevel(m, ai.ThinkingMedium))
 	}
 	ta.prov.caps.out = "many"
 	ta.setModelCaps("openrouter", "acme/plain")
@@ -206,7 +229,7 @@ func TestModelCapabilities(t *testing.T) {
 	if err := tt.Click(locales.ProvidersPriceReset()); err != nil {
 		t.Fatal(err)
 	}
-	if m := describe(); m.Reasoning || readsPictures(m) || m.ContextWindow != 0 {
+	if m := describe(); m.Reasoning || len(m.Input) != 0 || m.ContextWindow != 0 {
 		t.Fatalf("Restore Defaults kept %+v", m)
 	}
 }

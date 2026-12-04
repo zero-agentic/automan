@@ -67,8 +67,9 @@ type Capabilities struct {
 	// the API's default levels, a level with no value is not offered).
 	Reasoning bool                `json:"reasoning,omitempty"`
 	Levels    ai.ThinkingLevelMap `json:"levels,omitempty"`
-	// Images says the model reads pictures.
-	Images bool `json:"images,omitempty"`
+	// Images says whether the model reads pictures; nil is what Automan
+	// knows of it.
+	Images *bool `json:"images,omitempty"`
 	// ContextWindow and MaxTokens are the tokens the model reads and
 	// writes at most; 0 is unknown.
 	ContextWindow int `json:"context_window,omitempty"`
@@ -214,9 +215,15 @@ func (l List) Describe(m ai.Model) ai.Model {
 	}
 	c := pm.Capabilities
 	m.Reasoning, m.ThinkingLevelMap, m.ContextWindow, m.MaxTokens = c.Reasoning, maps.Clone(c.Levels), c.ContextWindow, c.MaxTokens
-	m.Input = []string{ai.InputText}
-	if c.Images {
-		m.Input = append(m.Input, ai.InputImage)
+	if c.Images != nil {
+		m.Input = []string{ai.InputText}
+		if *c.Images {
+			m.Input = append(m.Input, ai.InputImage)
+		}
+	}
+	if m.Reasoning && m.API == ai.APIAnthropicMessages && m.MessagesCompat == nil {
+		// The Messages API's thinking that Automan speaks.
+		m.MessagesCompat = &ai.AnthropicMessagesCompat{ForceAdaptiveThinking: true}
 	}
 	return m
 }
@@ -247,6 +254,10 @@ func (l List) Clone() List {
 			if m.Capabilities != nil {
 				c := *m.Capabilities
 				c.Levels = maps.Clone(c.Levels)
+				if c.Images != nil {
+					v := *c.Images
+					c.Images = &v
+				}
 				out[i].Models[j].Capabilities = &c
 			}
 		}

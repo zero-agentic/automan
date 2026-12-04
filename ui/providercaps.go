@@ -17,17 +17,18 @@ import (
 
 // capsForm is what a model typed in can do, as its gear shows it: the
 // boxes as the model is described, the token fields empty for Automan's.
+// imagesSaid is whether the person said if it reads pictures.
 type capsForm struct {
-	reasoning, images bool
-	levels            map[ai.ThinkingLevel]bool // of reasonLevels
-	window, out       string
-	err               string
+	reasoning, images, imagesSaid bool
+	levels                        map[ai.ThinkingLevel]bool // of reasonLevels
+	window, out                   string
+	err                           string
 }
 
 // capsFormOf starts the gear's fields from m as it is described.
 func capsFormOf(p models.Provider, m models.Model) capsForm {
 	info := modelInfo(p, m)
-	f := capsForm{reasoning: info.Reasoning, images: readsPictures(info), levels: map[ai.ThinkingLevel]bool{}}
+	f := capsForm{reasoning: info.Reasoning, images: ai.ReadsImages(info, nil), levels: map[ai.ThinkingLevel]bool{}}
 	have := ai.SupportedThinkingLevels(info)
 	if !info.Reasoning {
 		have = ai.SupportedThinkingLevels(ai.Model{Reasoning: true})
@@ -36,6 +37,7 @@ func capsFormOf(p models.Provider, m models.Model) capsForm {
 		f.levels[l] = slices.Contains(have, l)
 	}
 	if c := m.Capabilities; c != nil {
+		f.imagesSaid = c.Images != nil
 		if c.ContextWindow > 0 {
 			f.window = strconv.Itoa(c.ContextWindow)
 		}
@@ -81,6 +83,7 @@ func (a *app) modelCapsGear(c *mg.Context, pr models.Provider, m models.Model) {
 			save()
 		}
 		if mg.Checkbox(c.Key("cap-images-"+m.ID), &f.images, locales.ProvidersModelPictures()).Changed() {
+			f.imagesSaid = true
 			save()
 		}
 	})
@@ -142,11 +145,16 @@ func (a *app) setModelCaps(id, model string) {
 		return
 	}
 	f.err = ""
-	caps := &models.Capabilities{Reasoning: f.reasoning, Images: f.images, ContextWindow: window, MaxTokens: out}
+	caps := &models.Capabilities{Reasoning: f.reasoning, ContextWindow: window, MaxTokens: out}
+	if f.imagesSaid {
+		images := f.images
+		caps.Images = &images
+	}
 	if f.reasoning {
 		caps.Levels = levelMap(known, f.levels)
 	}
-	same := caps.Reasoning == known.Reasoning && caps.Images == readsPictures(known) && window == known.ContextWindow && out == known.MaxTokens &&
+	same := caps.Reasoning == known.Reasoning && (caps.Images == nil || len(known.Input) > 0 && *caps.Images == readsPictures(known)) &&
+		window == known.ContextWindow && out == known.MaxTokens &&
 		(!caps.Reasoning || slices.Equal(reasonChoices(known), reasonChoices(ai.Model{Reasoning: true, ThinkingLevelMap: caps.Levels})))
 	if same {
 		caps = nil
@@ -187,6 +195,7 @@ func tokenField(s string, def int) (int, bool) {
 
 // levelMap is the level map of a model that offers the levels on of
 // reasonLevels: Automan's map of it, with the levels the person changed.
+// Minimal, which the menu does not offer, goes with low.
 func levelMap(known ai.Model, on map[ai.ThinkingLevel]bool) ai.ThinkingLevelMap {
 	out := maps.Clone(known.ThinkingLevelMap)
 	if out == nil {
@@ -207,6 +216,9 @@ func levelMap(known ai.Model, on map[ai.ThinkingLevel]bool) ai.ThinkingLevelMap 
 		default:
 			delete(out, l)
 		}
+	}
+	if !on[ai.ThinkingLow] {
+		out[ai.ThinkingMinimal] = nil
 	}
 	if len(out) == 0 {
 		return nil
