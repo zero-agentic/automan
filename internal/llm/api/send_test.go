@@ -1,17 +1,19 @@
-package llm
+package api
 
 import (
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The messages of a send are the person's text, if any, after the results
 // of the calls; a send that adds nothing before it is the same request.
 
 // clearedAt are the indexes of the cleared messages.
-func clearedAt(msgs []Message) (out []int) {
+func clearedAt(msgs []llm.Message) (out []int) {
 	for i, m := range msgs {
 		if isCleared(m) {
 			out = append(out, i)
@@ -22,62 +24,62 @@ func clearedAt(msgs []Message) (out []int) {
 
 // toolRuns are n turns, each an answer, one result of the sizes given (the
 // last repeats) and the end of the send.
-func toolRuns(api API, sizes ...int) []Message {
-	var msgs []Message
+func toolRuns(api llm.API, sizes ...int) []llm.Message {
+	var msgs []llm.Message
 	for i, n := range sizes {
-		msgs = append(msgs, AssistantMessage{API: api},
-			toolMsg(string(rune('a'+i)), strings.Repeat("x", n)), UserMessage{})
+		msgs = append(msgs, llm.AssistantMessage{API: api},
+			toolMsg(string(rune('a'+i)), strings.Repeat("x", n)), llm.UserMessage{})
 	}
 	return msgs
 }
 
-// The old results go once the conversation is over keepChars, not at it,
+// The old results go once the conversation is over KeepChars, not at it,
 // and what goes stays gone.
 func TestClearOldBoundary(t *testing.T) {
-	custom := Model{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
+	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
 	for _, tc := range []struct {
 		name  string
-		model Model
-		api   API
+		model llm.Model
+		api   llm.API
 	}{
-		{"messages", custom, APIAnthropicMessages},
-		{"chat", Model{Provider: OpenAI, Name: "m"}, APIOpenAICompletions},
-		{"responses", Model{Provider: OpenAI, Name: "m"}, APIOpenAIResponses},
+		{"messages", custom, llm.APIAnthropicMessages},
+		{"chat", llm.Model{Provider: llm.OpenAI, Name: "m"}, llm.APIOpenAICompletions},
+		{"responses", llm.Model{Provider: llm.OpenAI, Name: "m"}, llm.APIOpenAIResponses},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			at := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000)
-			ClearOld(tc.model, at, false)
+			llm.ClearOld(tc.model, at, false)
 			if got := clearedAt(at); len(got) != 0 {
-				t.Fatalf("at keepChars: %v", got)
+				t.Fatalf("at KeepChars: %v", got)
 			}
 			over := toolRuns(tc.api, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_000, 20_001)
-			ClearOld(tc.model, over, false)
-			// The last keepResults stay: the results at 1, 4, 7 and 10 go.
+			llm.ClearOld(tc.model, over, false)
+			// The last KeepResults stay: the results at 1, 4, 7 and 10 go.
 			if got := clearedAt(over); !slices.Equal(got, []int{1, 4, 7}) {
-				t.Fatalf("over keepChars: %v", got)
+				t.Fatalf("over KeepChars: %v", got)
 			}
 			// Nothing is computed anew: the same call changes nothing, and
 			// with the result that made it too big gone, nothing is taken
 			// back.
 			again := slices.Clone(over)
-			ClearOld(tc.model, again, false)
-			if !slices.EqualFunc(again, over, func(a, b Message) bool { return isCleared(a) == isCleared(b) }) {
+			llm.ClearOld(tc.model, again, false)
+			if !slices.EqualFunc(again, over, func(a, b llm.Message) bool { return isCleared(a) == isCleared(b) }) {
 				t.Fatal("a second call changed the flags")
 			}
 			over[22] = toolMsg("h", "short")
-			ClearOld(tc.model, over, false)
+			llm.ClearOld(tc.model, over, false)
 			if got := clearedAt(over); !slices.Equal(got, []int{1, 4, 7}) {
 				t.Fatalf("a flag was taken back: %v", got)
 			}
 		})
 	}
 	// The services that clear old results themselves are left alone.
-	for _, m := range []Model{
-		{Provider: Anthropic, Name: "claude-opus-5-5"},
-		{Provider: Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"},
+	for _, m := range []llm.Model{
+		{Provider: llm.Anthropic, Name: "claude-opus-5-5"},
+		{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"},
 	} {
-		msgs := toolRuns(APIAnthropicMessages, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000)
-		ClearOld(m, msgs, false)
+		msgs := toolRuns(llm.APIAnthropicMessages, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000, 90_000)
+		llm.ClearOld(m, msgs, false)
 		if got := clearedAt(msgs); len(got) != 0 {
 			t.Errorf("%+v: %v", m, got)
 		}
@@ -88,11 +90,11 @@ func TestClearOldBoundary(t *testing.T) {
 // pictures, which the cleared results of the turn still have.
 func TestClearOldStraddle(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	var msgs []Message
-	add := func(results ...Message) {
-		msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions})
+	var msgs []llm.Message
+	add := func(results ...llm.Message) {
+		msgs = append(msgs, llm.AssistantMessage{API: llm.APIOpenAICompletions})
 		msgs = append(msgs, results...)
-		msgs = append(msgs, UserMessage{})
+		msgs = append(msgs, llm.UserMessage{})
 	}
 	add(toolMsg("1", big, jpg))
 	add(toolMsg("2", big, jpg), toolMsg("2b", big)) // the pair
@@ -102,13 +104,13 @@ func TestClearOldStraddle(t *testing.T) {
 	// 7 results; the cut is the 3rd, 2b: the first two results go, with the
 	// message that carried the first one's picture, and 2b stays, with the
 	// message of its turn, which still has the picture of 2.
-	ClearOld(Model{Provider: OpenAI, Name: "m"}, msgs, false)
+	llm.ClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
 	if got := clearedAt(msgs); !slices.Equal(got, []int{1, 2, 4}) {
 		t.Fatalf("cleared %v", got)
 	}
-	sent, _ := chatMessages(request{Context: Context{Messages: msgs}})
+	sent, _ := chatMessages(request{Context: llm.Context{Messages: msgs}})
 	at := func(i int) string { b, _ := json.Marshal(sent[i]); return string(b) }
-	if !strings.Contains(at(3), cleared) || strings.Contains(at(3), "image_url") {
+	if !strings.Contains(at(3), llm.ClearedText) || strings.Contains(at(3), "image_url") {
 		t.Errorf("the message of the first turn: %s", at(3))
 	}
 	if !strings.Contains(at(7), "image_url") {
@@ -119,13 +121,13 @@ func TestClearOldStraddle(t *testing.T) {
 // Pictures that no request sends again leave memory; their number stays.
 func TestClearOldForgetsPictures(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	var msgs []Message
+	var msgs []llm.Message
 	for _, id := range []string{"1", "2", "3", "4", "5", "6", "7"} {
-		msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions}, toolMsg(id, big, jpg), UserMessage{})
+		msgs = append(msgs, llm.AssistantMessage{API: llm.APIOpenAICompletions}, toolMsg(id, big, jpg), llm.UserMessage{})
 	}
-	ClearOld(Model{Provider: OpenAI, Name: "m"}, msgs, false)
+	llm.ClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
 	for i, msg := range msgs {
-		m, ok := msg.(ToolResultMessage)
+		m, ok := msg.(llm.ToolResultMessage)
 		switch {
 		case !ok:
 		case m.Cleared && (len(m.Images()) != 1 || m.Images()[0].Data != nil || m.Images()[0].MimeType != "image/jpeg"):
@@ -139,19 +141,19 @@ func TestClearOldForgetsPictures(t *testing.T) {
 // A service that refuses pictures: what was sent with them stays as text
 // with a note, and nothing after it has a note.
 func TestDropImages(t *testing.T) {
-	msgs := []Message{
-		UserText("The task", png),
-		AssistantMessage{API: APIOpenAICompletions},
-		toolMsg("1", "settled", jpg), UserMessage{},
-		AssistantMessage{API: APIOpenAICompletions},
-		toolMsg("2", "settled"), UserText("Go on."),
+	msgs := []llm.Message{
+		llm.UserText("The task", png),
+		llm.AssistantMessage{API: llm.APIOpenAICompletions},
+		toolMsg("1", "settled", jpg), llm.UserMessage{},
+		llm.AssistantMessage{API: llm.APIOpenAICompletions},
+		toolMsg("2", "settled"), llm.UserText("Go on."),
 	}
-	DropImages(msgs)
-	dropped := func(i int) bool { return msgs[i].(UserMessage).Dropped }
+	llm.DropImages(msgs)
+	dropped := func(i int) bool { return msgs[i].(llm.UserMessage).Dropped }
 	if got := []bool{dropped(0), dropped(3), dropped(6)}; !slices.Equal(got, []bool{true, true, false}) {
 		t.Fatalf("dropped %v", got)
 	}
-	sent, pictures := chatMessages(request{Context: Context{Messages: msgs}, Options: Options{NoImages: true}})
+	sent, pictures := chatMessages(request{Context: llm.Context{Messages: msgs}, Options: llm.Options{NoImages: true}})
 	if pictures {
 		t.Error("pictures after a drop")
 	}
@@ -170,9 +172,9 @@ func TestDropImages(t *testing.T) {
 // A message of the model's without the API's blocks is sent from its text
 // and calls.
 func TestAssistantWithoutRaw(t *testing.T) {
-	m := AssistantMessage{Content: []Content{TextContent{Text: "Looking."}, ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3}}}}
+	m := llm.AssistantMessage{Content: []llm.Content{llm.TextContent{Text: "Looking."}, llm.ToolCall{ID: "c1", Name: "phone_tap", Arguments: map[string]any{"ref": 3}}}}
 	for name, got := range map[string]any{"messages": anAssistant(m, false, nil), "chat": chatAssistant(m, false, nil), "responses": responsesAssistant(m, false, nil)} {
-		b, err := marshal(got)
+		b, err := llm.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +184,7 @@ func TestAssistantWithoutRaw(t *testing.T) {
 			}
 		}
 	}
-	if b, _ := marshal(chatAssistant(m, false, nil)); !strings.Contains(string(b), `\"ref\":3`) {
+	if b, _ := llm.Marshal(chatAssistant(m, false, nil)); !strings.Contains(string(b), `\"ref\":3`) {
 		t.Errorf("chat arguments: %s", b)
 	}
 }
@@ -191,8 +193,8 @@ func TestAssistantWithoutRaw(t *testing.T) {
 // and its blocks as sent.
 func TestOpenAIMessageRoundTrip(t *testing.T) {
 	raw := json.RawMessage(`{"role":"assistant","content":"a <b>","tool_calls":[{"id":"c1","type":"function","function":{"name":"x","arguments":"{}"}}]}`)
-	sent, _ := chatMessages(request{Context: Context{Messages: []Message{UserText("hi"), AssistantMessage{Raw: raw, API: APIOpenAICompletions}}}})
-	b, err := marshal(sent[2])
+	sent, _ := chatMessages(request{Context: llm.Context{Messages: []llm.Message{llm.UserText("hi"), llm.AssistantMessage{Raw: raw, API: llm.APIOpenAICompletions}}}})
+	b, err := llm.Marshal(sent[2])
 	if err != nil || string(b) != string(raw) {
 		t.Fatalf("%s, %v", b, err)
 	}

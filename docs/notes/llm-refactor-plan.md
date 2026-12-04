@@ -236,3 +236,20 @@ Interim, until the stage named:
 - `Learned` (`learned.go`) holds what `APIs` held, in `model-learned.json` in the data directory. `model-apis.json` is not read: a model that moved to Responses asks Chat Completions once more.
 - The harness still tells a bad key by `APIError.Status == 401`.
 - `docs/notes/agent-harness.md` describes the old API until A11.
+
+### A3 follow-up: pi's Models and the package split (owner's D1)
+
+The owner chose pi's current shape over the API registry A3 had built (pi `compat.ts`).
+
+Plan choices replaced by pi's:
+- No registry and nothing registered at init: `llm.ProviderStreams` (pi `types.ts`) is an API implementation, `llm.CreateProvider` makes a `*Provider` (id, name, address, models, its API), and `llm.CreateModels` a `*Models` collection (`SetProvider`, `DeleteProvider`, `GetProviders`, `GetProvider`) whose `Stream` and `Complete` send each request to the provider of its model (pi `models.ts`). A model that names no provider goes to the collection's first.
+- `internal/llm` is split as pi's `packages/ai/src` is: `llm` (types, `Models`, events, errors, learned, clear, check), `llm/api` (`anthropic_messages.go`, `openai_completions.go`, `openai_responses.go`, `transform_messages.go`, `json_request.go`, `error_body.go`, `models_list.go`, `route.go`, `provider_streams.go`) and `llm/providers`. `imports_test.go` allows llm → nothing, api → llm, providers → llm and api.
+
+Automan's own, kept on purpose:
+- `api.Routed()` is the one ProviderStreams of every provider until A4 gives models their API: it routes each request as `Stream` did (Messages API, the conversation's own API, learned or GPT-6 Responses, else Chat Completions first). The three APIs are also `api.AnthropicMessages()`, `OpenAICompletions()` and `OpenAIResponses()`.
+- `llm.EventsOf` (`event_stream.go`) makes the events of an answer that came whole, after pi's `AssistantMessageEventStream`; `llm.Answer` carries the interim `NoImages` and `Replace`.
+- The wire units that `ClearOld` and the Chat Completions and Responses builders share are exported from `clear.go` (`WireUnits`, `WireUserOf`, `ToolOutput`, `KeepChars`, `KeepResults`, `ClearedText`), and so are `OwnAPI`, `AnthropicOfficial`, `Marshal` and `Redact`, which `llm` and `api` both need. A5 and A6 change what they hold.
+- `llm.Check(ctx, models, m, key, o)` takes the collection; `api.ListModels` replaces `llm.ListModels`.
+- The providers the person adds in Settings are in the app's `Models`: `providers.Open(path, models)` sets and deletes them as the list is saved (`llm/providers.Custom`). `harness.Options.Models`, nil for the providers Automan knows.
+- `agent.Config.Stream` is a function of `Models.Stream`'s shape. The tests of `agent` and `transcript` may import `llm/providers` to reach a fake server.
+- The request goldens moved with their test to `internal/llm/api/testdata/requests`, byte for byte.

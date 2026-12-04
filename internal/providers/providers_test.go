@@ -60,7 +60,7 @@ func TestResolve(t *testing.T) {
 // provider without a name is dropped; an older save loses to a newer one.
 func TestStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "providers.json")
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	l := s.List()
 	if err != nil || len(l) != len(Defaults()) {
 		t.Fatalf("no file: %v %d", err, len(l))
@@ -78,7 +78,7 @@ func TestStore(t *testing.T) {
 	if s.List()[i].BaseURL != "https://proxy.example" {
 		t.Fatal("the older list was kept")
 	}
-	s2, err := Open(path)
+	s2, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,5 +93,20 @@ func TestStore(t *testing.T) {
 	}
 	if _, ok := got.Find("custom-x"); ok {
 		t.Fatal("a provider without a name was kept")
+	}
+}
+
+// The providers the person added are in the store's Models, as saved.
+func TestStoreModels(t *testing.T) {
+	ms := llm.CreateModels()
+	s, _ := Open("", ms)
+	l := append(s.List(), Provider{ID: "custom-a", Name: "A"})
+	s.Save(1, l)
+	if p, ok := ms.GetProvider("custom-a"); !ok || p.Name() != "A" {
+		t.Fatalf("added: %v", ok)
+	}
+	s.Save(2, l[:len(l)-1])
+	if _, ok := ms.GetProvider("custom-a"); ok {
+		t.Fatal("removed, still there")
 	}
 }

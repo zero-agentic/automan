@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"iter"
 
 	"github.com/zero-agentic/automan/internal/llm"
 )
@@ -32,12 +33,12 @@ type Config struct {
 	// gives the options APIKey, SessionID and NoImages; the caller adds the
 	// HTTP client and what is learned:
 	//
-	//	func(ctx, m, c, o) { o.HTTPClient, o.Learned = hc, learned; return llm.Stream(ctx, m, c, o) }
+	//	func(ctx, m, c, o) { o.HTTPClient, o.Learned = hc, learned; return models.Stream(ctx, m, c, o) }
 	//
 	// The agent reads the answer from its llm.DoneEvent or llm.ErrorEvent;
 	// a stream that ends without one failed. The agent never retries a
 	// failed request; a later Run may.
-	Stream llm.StreamFunction
+	Stream func(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent]
 	// Compose makes the user message of a send from its parts, which are
 	// never empty except for a send with no parts at all (then nil):
 	// KindTask, KindResume, KindSaid, KindGuide, KindNote, KindNudge and

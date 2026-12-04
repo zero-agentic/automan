@@ -19,7 +19,7 @@ func TestContentsRoundTrip(t *testing.T) {
 		ToolCall{ID: "c2", Name: "x", ArgumentsError: "not JSON"},
 		OpaqueContent{JSON: json.RawMessage(`{"type":"fallback","from":"m"}`)},
 	}
-	b, err := marshal(in)
+	b, err := Marshal(in)
 	if err != nil {
 		t.Fatal(err)
 	}

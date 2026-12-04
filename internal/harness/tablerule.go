@@ -56,7 +56,7 @@ func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (data
 		}
 		key = k
 	}
-	t, err := llm.Complete(ctx, m, llm.Context{SystemPrompt: ruleSystem, Tools: []llm.Tool{ruleTool}, Messages: []llm.Message{llm.UserText(sample)}},
+	t, err := r.opt.Models.Complete(ctx, m, llm.Context{SystemPrompt: ruleSystem, Tools: []llm.Tool{ruleTool}, Messages: []llm.Message{llm.UserText(sample)}},
 		llm.Options{APIKey: key, SessionID: llm.NewSession(), HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
 	if err != nil {
 		return dataset.Rule{}, llm.ProblemOf(err)

@@ -32,6 +32,7 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -72,6 +73,9 @@ type Options struct {
 	// Learned is what Automan learned of the services (llm.Options.Learned);
 	// nil keeps it while the Runner runs.
 	Learned *llm.Learned
+	// Models are the providers the tasks' models go through; nil is those
+	// Automan knows (providers.NewModels).
+	Models *llm.Models
 	// Definitions are the agents a task can run (Config.Agent); nil has the
 	// built-in operator only.
 	Definitions *Definitions
@@ -153,6 +157,9 @@ func New(o Options) *Runner {
 	if o.Learned == nil {
 		o.Learned = llm.OpenLearned("")
 	}
+	if o.Models == nil {
+		o.Models = providers.NewModels()
+	}
 	if o.Definitions == nil {
 		o.Definitions = OpenDefinitions("")
 	}
@@ -181,11 +188,11 @@ func New(o Options) *Runner {
 	return r
 }
 
-// stream is llm.Stream through the Runner's HTTP client, with what it
+// stream is Options.Models.Stream through the Runner's HTTP client, with what it
 // learned: the agents' Config.Stream.
 func (r *Runner) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
 	o.HTTPClient, o.Learned = r.opt.HTTPClient, r.opt.Learned
-	return llm.Stream(ctx, m, c, o)
+	return r.opt.Models.Stream(ctx, m, c, o)
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the

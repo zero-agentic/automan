@@ -1,16 +1,16 @@
-package llm
+package api
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // post sends a request's body to an API and returns the answer's body,
@@ -23,7 +23,7 @@ func post(ctx context.Context, hc *http.Client, url string, header http.Header, 
 		if err == nil || !retry || try == 2 {
 			return data, err
 		}
-		var ae *APIError
+		var ae *llm.APIError
 		if errors.As(err, &ae) && ae.RetryAfter > 0 && ae.RetryAfter <= 30*time.Second {
 			wait = ae.RetryAfter
 		}
@@ -64,7 +64,7 @@ func requestOnce(ctx context.Context, hc *http.Client, method, url string, heade
 	}
 	if resp.StatusCode/100 != 2 {
 		msg := errorMessage(data)
-		ae := &APIError{Kind: kindOf(resp.StatusCode, msg), Status: resp.StatusCode, Message: msg}
+		ae := &llm.APIError{Kind: kindOf(resp.StatusCode, msg), Status: resp.StatusCode, Message: msg}
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
 			ae.RetryAfter = time.Duration(s) * time.Second
 		}
@@ -73,57 +73,26 @@ func requestOnce(ctx context.Context, hc *http.Client, method, url string, heade
 	return data, false, nil
 }
 
-// marshal is v in JSON, with <, > and & as they are: screens are full of
-// them, and escaped they only cost tokens.
-func marshal(v any) ([]byte, error) {
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		return nil, err
-	}
-	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
-}
-
-// errorMessage is the message of an error's body: error.message, or the
-// start of the body.
-func errorMessage(data []byte) string {
-	var e struct {
-		Error json.RawMessage `json:"error"`
-	}
-	if json.Unmarshal(data, &e) == nil && len(e.Error) > 0 {
-		var m struct {
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(e.Error, &m) == nil && m.Message != "" {
-			return m.Message
-		}
-		var s string
-		if json.Unmarshal(e.Error, &s) == nil && s != "" {
-			return s
-		}
-	}
-	s := strings.TrimSpace(string(data))
-	if r := []rune(s); len(r) > 300 {
-		s = string(r[:300]) + "…"
-	}
-	return s
-}
-
 // postWithoutPictures sends a request with post; if the service refuses it
 // as it carried pictures (likely a model that takes no images: the
 // screens' text will do), it sends it again without them. noImages says
 // it did.
 func postWithoutPictures[T any](r request, post func(request) (*T, bool, error)) (resp *T, noImages bool, err error) {
 	resp, pictures, err := post(r)
-	var ae *APIError
+	var ae *llm.APIError
 	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
 		again := r
 		again.Messages = slices.Clone(r.Messages)
-		DropImages(again.Messages)
+		llm.DropImages(again.Messages)
 		again.NoImages = true
 		resp, _, err = post(again)
 		return resp, true, err
 	}
 	return resp, false, err
+}
+
+// usageOf is a Usage with its total.
+func usageOf(input, output, cacheRead, cacheWrite int64) llm.Usage {
+	return llm.Usage{Input: input, Output: output, CacheRead: cacheRead, CacheWrite: cacheWrite,
+		TotalTokens: input + output + cacheRead + cacheWrite}
 }

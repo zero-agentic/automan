@@ -1,7 +1,7 @@
 // Parts ported from pi's packages/ai/src/api/openai-responses-shared.ts (the
-// blocks of the output items, encodeTextSignatureV1). See LICENSE-pi.
+// blocks of the output items, encodeTextSignatureV1). See ../LICENSE-pi.
 
-package llm
+package api
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // The Responses API (<base>/responses), which OpenAI's newer models need
@@ -96,7 +98,7 @@ type rResponse struct {
 	} `json:"usage"`
 }
 
-func rImageParts(images []ImageContent) []rPart {
+func rImageParts(images []llm.ImageContent) []rPart {
 	var out []rPart
 	for _, im := range images {
 		mime := im.MimeType
@@ -125,10 +127,10 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 		return failed(noImages, errors.New(msg))
 	}
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	out := AssistantMessage{API: APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
+	out := llm.AssistantMessage{API: llm.APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
-	refused := result{msg: out, noImages: noImages}
-	refused.msg.StopReason = StopReasonRefused
+	refused := result{Message: out, NoImages: noImages}
+	refused.Message.StopReason = llm.StopReasonRefused
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		return refused, nil
 	}
@@ -149,9 +151,9 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 					text.WriteString(p.Text)
 				}
 			}
-			out.Content = append(out.Content, TextContent{Text: text.String(), TextSignature: encodeTextSignatureV1(o.ID, o.Phase)})
+			out.Content = append(out.Content, llm.TextContent{Text: text.String(), TextSignature: encodeTextSignatureV1(o.ID, o.Phase)})
 		case "function_call":
-			call := ToolCall{ID: o.CallID, Name: o.Name}
+			call := llm.ToolCall{ID: o.CallID, Name: o.Name}
 			args := strings.TrimSpace(o.Arguments)
 			if args == "" {
 				args = "{}"
@@ -165,7 +167,7 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 			for i, s := range o.Summary {
 				summary[i] = s.Text
 			}
-			out.Content = append(out.Content, ThinkingContent{Thinking: strings.Join(summary, "\n\n"), ThinkingSignature: string(raw)})
+			out.Content = append(out.Content, llm.ThinkingContent{Thinking: strings.Join(summary, "\n\n"), ThinkingSignature: string(raw)})
 			if o.EncryptedContent == "" {
 				continue // without it, the service could not find the item
 			}
@@ -177,20 +179,20 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 	if len(resp.Output) == 0 {
 		return failed(noImages, errors.New("the API answered with no message"))
 	}
-	out.StopReason = StopReasonStop
+	out.StopReason = llm.StopReasonStop
 	if len(out.ToolCalls()) > 0 {
-		out.StopReason = StopReasonToolUse
+		out.StopReason = llm.StopReasonToolUse
 	} else if resp.Status == "incomplete" {
-		out.StopReason = StopReasonLength
+		out.StopReason = llm.StopReasonLength
 	}
 	// A turn with no items is kept too, as an empty one: the conversation
 	// stays on this API.
-	raw, err := marshal(items)
+	raw, err := llm.Marshal(items)
 	if err != nil {
 		return failed(noImages, err)
 	}
 	out.Raw = raw
-	return result{msg: out, noImages: noImages}, nil
+	return result{Message: out, NoImages: noImages}, nil
 }
 
 // encodeTextSignatureV1 is the TextSignature of the text of a message
@@ -204,7 +206,7 @@ func encodeTextSignatureV1(id, phase string) string {
 		ID    string `json:"id"`
 		Phase string `json:"phase,omitempty"`
 	}{1, id, phase}
-	b, _ := marshal(sig)
+	b, _ := llm.Marshal(sig)
 	return string(b)
 }
 
@@ -220,7 +222,7 @@ func withoutID(raw json.RawMessage, typ string) json.RawMessage {
 		return raw
 	}
 	delete(m, "id")
-	b, err := marshal(m)
+	b, err := llm.Marshal(m)
 	if err != nil {
 		return raw
 	}
@@ -235,7 +237,7 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 	for _, t := range r.Tools {
 		tools = append(tools, rTool{Type: "function", Name: t.Name, Description: t.Description, Parameters: parameters(t.Parameters)})
 	}
-	body, err := marshal(map[string]any{
+	body, err := llm.Marshal(map[string]any{
 		"model":        r.Model.Name,
 		"instructions": r.SystemPrompt,
 		"input":        input,
@@ -248,7 +250,7 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 	}
 	base := r.Model.BaseURL
 	if base == "" {
-		base = DefaultOpenAIURL
+		base = llm.DefaultOpenAIURL
 	}
 	data, err := post(ctx, r.client(), base+"/responses", openAIHeader(r.APIKey, r.SessionID, base), body)
 	if err != nil {
@@ -261,54 +263,38 @@ func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bo
 	return &out, pictures, nil
 }
 
-// toolOutput is a tool message's output as Responses takes it: its text,
-// with the error's prefix, and "ok" for an empty one, which it needs.
-func toolOutput(m ToolResultMessage) string {
-	if m.Cleared {
-		return cleared
-	}
-	content := m.Text()
-	if m.IsError && !strings.HasPrefix(content, "error") {
-		content = "error: " + content
-	}
-	if content == "" {
-		content = "ok" // output is required
-	}
-	return content
-}
-
 // responsesInput is the input of a request; pictures says whether it sends
 // any of this send's.
 func responsesInput(r request) (out []any, pictures bool) {
 	last := lastAssistant(r.Messages)
-	ids := callIDs(r, APIOpenAIResponses)
-	for _, u := range wireUnits(r.Messages) {
-		switch u.role {
-		case roleAssistant:
-			if m := r.Messages[u.i].(AssistantMessage); !skipped(m, r, APIOpenAIResponses) {
-				out = append(out, responsesAssistant(m, replays(m, r, APIOpenAIResponses), ids)...)
+	ids := callIDs(r, llm.APIOpenAIResponses)
+	for _, u := range llm.WireUnits(r.Messages) {
+		switch u.Role {
+		case llm.RoleAssistant:
+			if m := r.Messages[u.I].(llm.AssistantMessage); !skipped(m, r, llm.APIOpenAIResponses) {
+				out = append(out, responsesAssistant(m, replays(m, r, llm.APIOpenAIResponses), ids)...)
 			}
-		case roleTool:
-			m := r.Messages[u.i].(ToolResultMessage)
-			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.ToolCallID), Output: toolOutput(m)})
+		case llm.RoleTool:
+			m := r.Messages[u.I].(llm.ToolResultMessage)
+			out = append(out, rItem{Type: "function_call_output", CallID: renamed(ids, m.ToolCallID), Output: llm.ToolOutput(m)})
 		default:
-			w, ok := wireUserOf(r.Messages, u, r.NoImages)
+			w, ok := llm.WireUserOf(r.Messages, u, r.NoImages)
 			if !ok {
 				continue
 			}
-			pictures = pictures || w.parts && u.i > last
-			if !w.parts {
-				out = append(out, rItem{Role: "user", Content: w.text})
+			pictures = pictures || w.Parts && u.I > last
+			if !w.Parts {
+				out = append(out, rItem{Role: "user", Content: w.Text})
 				continue
 			}
 			var parts []rPart
-			if len(w.run) > 0 {
+			if len(w.Run) > 0 {
 				parts = append(parts, rPart{Type: "input_text", Text: shotLabel})
-				parts = append(parts, rImageParts(w.run)...)
+				parts = append(parts, rImageParts(w.Run)...)
 			}
-			parts = append(parts, rImageParts(w.shared)...)
-			if w.text != "" {
-				parts = append(parts, rPart{Type: "input_text", Text: w.text})
+			parts = append(parts, rImageParts(w.Shared)...)
+			if w.Text != "" {
+				parts = append(parts, rPart{Type: "input_text", Text: w.Text})
 			}
 			out = append(out, rItem{Role: "user", Content: parts})
 		}
@@ -319,7 +305,7 @@ func responsesInput(r request) (out []any, pictures bool) {
 // responsesAssistant are the items of the model's turn as the request
 // sends them back: as they came (raw), or built from its text and calls,
 // with the call ids of ids.
-func responsesAssistant(m AssistantMessage, raw bool, ids map[string]string) []any {
+func responsesAssistant(m llm.AssistantMessage, raw bool, ids map[string]string) []any {
 	var items []json.RawMessage
 	if raw && json.Unmarshal(m.Raw, &items) == nil {
 		out := make([]any, len(items))
@@ -334,7 +320,7 @@ func responsesAssistant(m AssistantMessage, raw bool, ids map[string]string) []a
 			"content": []any{map[string]any{"type": "output_text", "text": text}}})
 	}
 	for _, c := range m.ToolCalls() {
-		args, _ := marshal(c.Arguments)
+		args, _ := llm.Marshal(c.Arguments)
 		if c.Arguments == nil {
 			args = []byte("{}")
 		}

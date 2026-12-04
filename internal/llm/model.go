@@ -11,7 +11,7 @@ const (
 	// speaks it at an address of the person's.
 	Anthropic = "anthropic"
 	// OpenAI is the OpenAI API family: Chat Completions, which
-	// OpenAI-compatible services speak, and the Responses API (apis.go).
+	// OpenAI-compatible services speak, and the Responses API (api/route.go).
 	OpenAI = "openai"
 )
 
@@ -104,4 +104,12 @@ func (m Model) Cost(at time.Time, u Usage) (float64, bool) {
 		return 0, false
 	}
 	return p.at(at).cost(u), true
+}
+
+// AnthropicURL is the address of Anthropic's own API; tests change it.
+var AnthropicURL = "https://api.anthropic.com"
+
+// AnthropicOfficial reports whether m is at Anthropic's own address.
+func AnthropicOfficial(m Model) bool {
+	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(AnthropicURL, "/")
 }

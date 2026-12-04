@@ -53,7 +53,7 @@ type AssistantMessage struct {
 	ErrorMessage  string
 	// Raw is the turn as the API's request takes it back, in JSON:
 	// Messages' blocks, Chat Completions' message, Responses' items. A
-	// request sends Raw only where that fits (replay.go), and Content
+	// request sends Raw only where that fits (api/transform_messages.go), and Content
 	// elsewhere. A turn the API kept has one.
 	Raw json.RawMessage
 }
@@ -133,16 +133,21 @@ type Usage struct {
 	TotalTokens int64
 }
 
-// usageOf is a Usage with its total.
-func usageOf(input, output, cacheRead, cacheWrite int64) Usage {
-	return Usage{Input: input, Output: output, CacheRead: cacheRead, CacheWrite: cacheWrite,
-		TotalTokens: input + output + cacheRead + cacheWrite}
-}
-
 // Tool is a tool the model may call, with the JSON Schema of its
 // arguments.
 type Tool struct {
 	Name        string
 	Description string
 	Parameters  map[string]any
+}
+
+// OwnAPI is the API of the last turn r's model wrote, empty when it wrote
+// none: a conversation stays on the API its model answered on.
+func OwnAPI(m Model, msgs []Message) API {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if a, ok := msgs[i].(AssistantMessage); ok && a.Provider == m.Service && a.Model == m.Name {
+			return a.API
+		}
+	}
+	return ""
 }

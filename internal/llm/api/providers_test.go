@@ -1,4 +1,4 @@
-package llm
+package api
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 func TestFallbacksOnlyWhereSupported(t *testing.T) {
@@ -21,7 +23,7 @@ func TestFallbacksOnlyWhereSupported(t *testing.T) {
 			return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 				Body: io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`))}, nil
 		})}
-		c := newTestConv(Model{Name: model}.Normalize(), "k", hc, "s", nil, nil)
+		c := newTestConv(llm.Model{Name: model}.Normalize(), "k", hc, "s", nil, nil)
 		if _, err := c.send(context.Background(), nil, "hi"); err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +76,7 @@ func TestOpenCodeSession(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))}, nil
 	})}
-	cfg := Model{Provider: OpenAI, Name: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
+	cfg := llm.Model{Provider: llm.OpenAI, Name: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
 	o := newTestConv(cfg, "k", hc, "sys", nil, nil)
 	for range 2 {
 		if _, err := o.send(context.Background(), nil, "hi"); err != nil {
@@ -88,7 +90,7 @@ func TestOpenCodeSession(t *testing.T) {
 		t.Fatal("two tasks share a session")
 	}
 	got = nil
-	o = newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
+	o = newTestConv(llm.Model{Provider: llm.OpenAI, Name: "m", BaseURL: "https://api.example.com/v1"}, "k", hc, "sys", nil, nil)
 	if _, err := o.send(context.Background(), nil, "hi"); err != nil || len(got) != 1 || got[0] != "" {
 		t.Fatalf("err %v, sessions %q", err, got)
 	}
@@ -110,12 +112,12 @@ func TestOpenAIExtraContent(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
 			Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
-	o := newTestConv(Model{Provider: OpenAI, Name: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
+	o := newTestConv(llm.Model{Provider: llm.OpenAI, Name: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
 	if err != nil || len(tn.ToolCalls()) != 1 {
 		t.Fatalf("first turn: %+v, %v", tn, err)
 	}
-	if _, err := o.send(context.Background(), []Message{toolMsg("c1", "apps")}, ""); err != nil {
+	if _, err := o.send(context.Background(), []llm.Message{toolMsg("c1", "apps")}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(posts) != 2 || !strings.Contains(posts[1], `"extra_content":`+extra) {
@@ -145,14 +147,14 @@ func TestOpenAIImages(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Model{Provider: OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c1"}}, API: APIOpenAICompletions})
-	tr, err := o.send(context.Background(), []Message{toolMsg("c1", "settled", ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/jpeg"})}, "")
+	o := newTestConv(llm.Model{Provider: llm.OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o.msgs = append(o.msgs, llm.AssistantMessage{Content: []llm.Content{llm.ToolCall{ID: "c1"}}, API: llm.APIOpenAICompletions})
+	tr, err := o.send(context.Background(), []llm.Message{toolMsg("c1", "settled", llm.ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/jpeg"})}, "")
 	if err != nil || tr.Text() != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
 		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
 	}
-	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c2"}}, API: APIOpenAICompletions})
-	if _, err := o.send(context.Background(), []Message{toolMsg("c2", "settled", ImageContent{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
+	o.msgs = append(o.msgs, llm.AssistantMessage{Content: []llm.Content{llm.ToolCall{ID: "c2"}}, API: llm.APIOpenAICompletions})
+	if _, err := o.send(context.Background(), []llm.Message{toolMsg("c2", "settled", llm.ImageContent{Data: []byte{1}})}, ""); err != nil || len(posts) != 3 {
 		t.Fatalf("err %v, posts %d", err, len(posts))
 	}
 }
@@ -170,11 +172,11 @@ func TestOpenAIRetries(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o := newTestConv(llm.Model{Provider: llm.OpenAI, Name: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
 	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Text() != "ok" || n != 2 {
 		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
 	}
-	o = newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
+	o = newTestConv(llm.Model{Provider: llm.OpenAI, Name: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		w.Write([]byte(`{"error":"no such model"}`))
@@ -186,14 +188,14 @@ func TestOpenAIRetries(t *testing.T) {
 
 func TestClearOld(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	tools := func(n int) []Message {
-		var msgs []Message
+	tools := func(n int) []llm.Message {
+		var msgs []llm.Message
 		for i := range n {
-			msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), UserMessage{})
+			msgs = append(msgs, llm.AssistantMessage{API: llm.APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), llm.UserMessage{})
 		}
 		return msgs
 	}
-	clearedOf := func(msgs []Message) (out []int) {
+	clearedOf := func(msgs []llm.Message) (out []int) {
 		for i, m := range msgs {
 			if isCleared(m) {
 				out = append(out, i)
@@ -202,29 +204,28 @@ func TestClearOld(t *testing.T) {
 		return out
 	}
 
-	custom := Model{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
-	if !anthropicTrims(custom) {
-		t.Fatal("no trimming for a model of another maker")
-	}
+	custom := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"}
 	msgs := tools(6)
-	ClearOld(custom, msgs, false)
+	llm.ClearOld(custom, msgs, false)
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
-	if claude := (Model{Provider: Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}); anthropicTrims(claude) {
-		t.Fatal("a Claude model's history edited")
+	msgs = tools(6)
+	llm.ClearOld(llm.Model{Provider: llm.Anthropic, Name: "claude-opus-5-5", BaseURL: "http://example.invalid"}, msgs, false)
+	if got := clearedOf(msgs); len(got) != 0 {
+		t.Fatalf("a Claude model's history edited: %v", got)
 	}
 
 	// Chat Completions: all but the last five results, none before the
-	// size passes keepChars.
-	chat := Model{Provider: OpenAI, Name: "m"}
+	// size passes KeepChars.
+	chat := llm.Model{Provider: llm.OpenAI, Name: "m"}
 	msgs = tools(6)
-	ClearOld(chat, msgs, false)
+	llm.ClearOld(chat, msgs, false)
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
 	msgs = tools(4)
-	ClearOld(chat, msgs, false)
+	llm.ClearOld(chat, msgs, false)
 	if got := clearedOf(msgs); len(got) != 0 {
 		t.Fatalf("cleared %v of 4 results", got)
 	}
@@ -245,8 +246,8 @@ func TestOpenAIAttach(t *testing.T) {
 		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
 	}))
 	defer srv.Close()
-	o := newTestConv(Model{Provider: OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	o.attach(ImageContent{Data: []byte{1, 2}, MimeType: "image/png"})
+	o := newTestConv(llm.Model{Provider: llm.OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
+	o.attach(llm.ImageContent{Data: []byte{1, 2}, MimeType: "image/png"})
 	if _, err := o.send(context.Background(), nil, "The task"); err != nil {
 		t.Fatal(err)
 	}
@@ -266,24 +267,24 @@ func TestOpenAIAttach(t *testing.T) {
 func TestClearOldKeepsNotes(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
 	notes := "<notes>Calculator: Clear with AC before a new sum</notes>"
-	msgs := []Message{AssistantMessage{API: APIOpenAICompletions}, toolMsg("0", big), UserText(notes)}
+	msgs := []llm.Message{llm.AssistantMessage{API: llm.APIOpenAICompletions}, toolMsg("0", big), llm.UserText(notes)}
 	for i := 1; i < 8; i++ {
-		msgs = append(msgs, AssistantMessage{API: APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), UserMessage{})
+		msgs = append(msgs, llm.AssistantMessage{API: llm.APIOpenAICompletions}, toolMsg(strconv.Itoa(i), big), llm.UserMessage{})
 	}
-	for _, m := range []Model{
-		{Provider: Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
-		{Provider: OpenAI, Name: "m"},
+	for _, m := range []llm.Model{
+		{Provider: llm.Anthropic, Name: "glm-5", BaseURL: "http://example.invalid"},
+		{Provider: llm.OpenAI, Name: "m"},
 	} {
 		msgs := slices.Clone(msgs)
-		ClearOld(m, msgs, false)
-		if !isCleared(msgs[1]) || isCleared(msgs[2]) || msgs[2].(UserMessage).Text() != notes {
+		llm.ClearOld(m, msgs, false)
+		if !isCleared(msgs[1]) || isCleared(msgs[2]) || msgs[2].(llm.UserMessage).Text() != notes {
 			t.Fatalf("%s: result 0 cleared %v, notes %+v", m.Provider, isCleared(msgs[1]), msgs[2])
 		}
 	}
 	// What the model reads: the result is cleared, the notes are there.
-	ClearOld(Model{Provider: OpenAI, Name: "m"}, msgs, false)
-	sent, _ := chatMessages(request{Context: Context{Messages: msgs}})
-	if sent[2].(oaMessage).Content != cleared || sent[3].(oaMessage).Content != notes {
+	llm.ClearOld(llm.Model{Provider: llm.OpenAI, Name: "m"}, msgs, false)
+	sent, _ := chatMessages(request{Context: llm.Context{Messages: msgs}})
+	if sent[2].(oaMessage).Content != llm.ClearedText || sent[3].(oaMessage).Content != notes {
 		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)
 	}
 }

@@ -13,7 +13,7 @@ import (
 
 // refConv is conversation.send of internal/harness (conversation.go) as it
 // was when the agent core was added, with the request's destination as a
-// parameter instead of llm.Stream. The agent core must send what it sends:
+// parameter instead of Models.Stream. The agent core must send what it sends:
 // that is what keeps the recorded requests of the harness (step 5) as they
 // are. The package cannot import the harness, so the code is copied.
 type refConv struct {

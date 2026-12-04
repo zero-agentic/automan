@@ -5,180 +5,180 @@ import (
 	"strings"
 )
 
-// Old screens leave the conversation when it grows past keepChars: the
-// results of all but the last keepResults calls become cleared, all at
+// Old screens leave the conversation when it grows past KeepChars: the
+// results of all but the last KeepResults calls become cleared, all at
 // once, so that a prompt cache keeps working until the next time. It is
 // for APIs that do not clear them themselves (Anthropic's own API does,
 // with context editing). About 4 characters make a token, so this keeps
 // a conversation near 40k tokens.
 const (
-	keepChars   = 160_000
-	keepResults = 5
-	cleared     = "[Removed to save space. Call phone_observe to see the screen again.]"
+	KeepChars   = 160_000
+	KeepResults = 5
+	ClearedText = "[Removed to save space. Call phone_observe to see the screen again.]"
 )
 
-// imageChars is what a screenshot counts as against keepChars: about the
+// imageChars is what a screenshot counts as against KeepChars: about the
 // 1,500 tokens a phone's screenshot takes.
 const imageChars = 6000
 
-// The roles of the units of wireUnits.
-type role int
+// The roles of the units of WireUnits.
+type Role int
 
 const (
-	roleUser role = iota
-	roleAssistant
-	roleTool
+	RoleUser Role = iota
+	RoleAssistant
+	RoleTool
 )
 
-// wireUnit is a message of a conversation on Chat Completions or
+// WireUnit is a message of a conversation on Chat Completions or
 // Responses, as the request has it. A tool's screenshots are not in its
 // message there: they go in a message of the person's after the run of
 // results they belong to, with the text of the UserMessage that ends the
 // send. A unit of the person's is that message, and the results before
 // it, if any.
-type wireUnit struct {
-	role role
-	i    int   // the message; for the person's unit, its UserMessage
-	run  []int // the results the unit's pictures come from
-	// none says the unit of the person's has no message: a run of results
-	// that no UserMessage ends (the send is being made up), at position i.
-	none bool
+type WireUnit struct {
+	Role Role
+	I    int   // the message; for the person's unit, its UserMessage
+	Run  []int // the results the unit's pictures come from
+	// None says the unit of the person's has no message: a run of results
+	// that no UserMessage ends (the send is being made up), at position I.
+	None bool
 }
 
-// wireUnits are the units of msgs in order.
-func wireUnits(msgs []Message) []wireUnit {
-	var out []wireUnit
+// WireUnits are the units of msgs in order.
+func WireUnits(msgs []Message) []WireUnit {
+	var out []WireUnit
 	var run []int
 	flush := func(i int) {
 		if len(run) > 0 {
-			out = append(out, wireUnit{role: roleUser, i: i, run: run, none: true})
+			out = append(out, WireUnit{Role: RoleUser, I: i, Run: run, None: true})
 			run = nil
 		}
 	}
 	for i, m := range msgs {
 		switch m.(type) {
 		case ToolResultMessage:
-			out = append(out, wireUnit{role: roleTool, i: i})
+			out = append(out, WireUnit{Role: RoleTool, I: i})
 			run = append(run, i)
 		case UserMessage:
-			out = append(out, wireUnit{role: roleUser, i: i, run: run})
+			out = append(out, WireUnit{Role: RoleUser, I: i, Run: run})
 			run = nil
 		default:
 			flush(i)
-			out = append(out, wireUnit{role: roleAssistant, i: i})
+			out = append(out, WireUnit{Role: RoleAssistant, I: i})
 		}
 	}
 	flush(len(msgs))
 	return out
 }
 
-// wireUser is what a unit of the person's says on Chat Completions and
+// WireUser is what a unit of the person's says on Chat Completions and
 // Responses: a text, or parts: the label with the pictures of the results,
 // the pictures the person shared, and the text.
-type wireUser struct {
-	text   string
-	parts  bool
-	run    []ImageContent // the results' pictures
-	shared []ImageContent // the person's
+type WireUser struct {
+	Text   string
+	Parts  bool
+	Run    []ImageContent // the results' pictures
+	Shared []ImageContent // the person's
 }
 
-// wireUserOf returns what u says, and whether it says anything.
-func wireUserOf(msgs []Message, u wireUnit, noImages bool) (w wireUser, ok bool) {
+// WireUserOf returns what u says, and whether it says anything.
+func WireUserOf(msgs []Message, u WireUnit, noImages bool) (w WireUser, ok bool) {
 	var m UserMessage
-	if !u.none {
-		m = msgs[u.i].(UserMessage)
+	if !u.None {
+		m = msgs[u.I].(UserMessage)
 	}
-	for _, i := range u.run {
-		w.run = append(w.run, msgs[i].(ToolResultMessage).Images()...)
+	for _, i := range u.Run {
+		w.Run = append(w.Run, msgs[i].(ToolResultMessage).Images()...)
 	}
-	w.shared = m.Images()
+	w.Shared = m.Images()
 	text := m.Text()
-	pictures := len(w.run)+len(w.shared) > 0
+	pictures := len(w.Run)+len(w.Shared) > 0
 	switch {
 	case m.Cleared && pictures:
-		w.run, w.shared = nil, nil
-		w.text = cleared
+		w.Run, w.Shared = nil, nil
+		w.Text = ClearedText
 		if text != "" {
-			w.text = text + "\n" + cleared
+			w.Text = text + "\n" + ClearedText
 		}
 		return w, true
 	case m.Dropped && pictures:
-		w.run, w.shared = nil, nil
-		w.text = "[The screenshot could not be sent: this model takes no images.]"
+		w.Run, w.Shared = nil, nil
+		w.Text = "[The screenshot could not be sent: this model takes no images.]"
 		if text != "" {
-			w.text = text + "\n[The pictures could not be sent: this model takes no images.]"
+			w.Text = text + "\n[The pictures could not be sent: this model takes no images.]"
 		}
 		return w, true
 	case noImages || !pictures:
-		return wireUser{text: text}, text != ""
+		return WireUser{Text: text}, text != ""
 	}
-	w.parts, w.text = true, text
+	w.Parts, w.Text = true, text
 	return w, true
 }
 
 // ClearOld clears the old results and pictures of a conversation with m
-// once it grows past keepChars, for a service that does not clear them
+// once it grows past KeepChars, for a service that does not clear them
 // itself (Anthropic's own API does, with context editing): all the
-// results but the last keepResults, all at once, so that a prompt cache
+// results but the last KeepResults, all at once, so that a prompt cache
 // keeps working until the next time. It sets Cleared on the messages, and
 // only that stays: the caller runs it before every request, it decides
 // anew whether the conversation is too big, and a flag is never taken back.
 func ClearOld(m Model, msgs []Message, noImages bool) {
 	switch {
 	case m.Provider == OpenAI:
-		clearOldWire(msgs, noImages, ownAPI(m, msgs) == APIOpenAIResponses)
+		clearOldWire(msgs, noImages, OwnAPI(m, msgs) == APIOpenAIResponses)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
 	}
 }
 
 // clearOldWire is ClearOld for Chat Completions and Responses: the
-// results before the last keepResults, and the messages with pictures
+// results before the last KeepResults, and the messages with pictures
 // among them, become cleared.
 func clearOldWire(msgs []Message, noImages, responses bool) {
-	units := wireUnits(msgs)
+	units := WireUnits(msgs)
 	var tools []int
 	size := 0
 	for _, u := range units {
-		switch u.role {
-		case roleTool:
-			tools = append(tools, u.i)
-			m := msgs[u.i].(ToolResultMessage)
+		switch u.Role {
+		case RoleTool:
+			tools = append(tools, u.I)
+			m := msgs[u.I].(ToolResultMessage)
 			if responses {
-				size += len(toolOutput(m))
+				size += len(ToolOutput(m))
 				break
 			}
 			text := m.Text()
 			switch {
 			case m.Cleared:
-				size += len(cleared)
+				size += len(ClearedText)
 			case m.IsError && !strings.HasPrefix(text, "error"):
 				size += len("error: " + text)
 			default:
 				size += len(text)
 			}
-		case roleUser:
-			if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
-				size += imageChars * (len(w.run) + len(w.shared))
+		case RoleUser:
+			if w, ok := WireUserOf(msgs, u, noImages); ok && w.Parts {
+				size += imageChars * (len(w.Run) + len(w.Shared))
 			}
 		}
 	}
-	if size > keepChars && len(tools) > keepResults {
-		keep := tools[len(tools)-keepResults]
+	if size > KeepChars && len(tools) > KeepResults {
+		keep := tools[len(tools)-KeepResults]
 		for _, u := range units {
-			if u.i >= keep {
+			if u.I >= keep {
 				break
 			}
 			switch {
-			case u.role == roleTool:
-				m := msgs[u.i].(ToolResultMessage)
+			case u.Role == RoleTool:
+				m := msgs[u.I].(ToolResultMessage)
 				m.Cleared = true
-				msgs[u.i] = m
-			case u.role == roleUser && !u.none:
-				if w, ok := wireUserOf(msgs, u, noImages); ok && w.parts {
-					m := msgs[u.i].(UserMessage)
+				msgs[u.I] = m
+			case u.Role == RoleUser && !u.None:
+				if w, ok := WireUserOf(msgs, u, noImages); ok && w.Parts {
+					m := msgs[u.I].(UserMessage)
 					m.Cleared = true
-					msgs[u.i] = m
+					msgs[u.I] = m
 				}
 			}
 		}
@@ -188,16 +188,16 @@ func clearOldWire(msgs []Message, noImages, responses bool) {
 	// the person's. Their number stays, for it decides whether the message
 	// exists.
 	for _, u := range units {
-		if u.role != roleUser || u.none {
+		if u.Role != RoleUser || u.None {
 			continue
 		}
-		m := msgs[u.i].(UserMessage)
+		m := msgs[u.I].(UserMessage)
 		if !m.Cleared {
 			continue
 		}
 		m.Content = forgetPictures(m.Content)
-		msgs[u.i] = m
-		for _, i := range u.run {
+		msgs[u.I] = m
+		for _, i := range u.Run {
 			r := msgs[i].(ToolResultMessage)
 			r.Content = forgetPictures(r.Content)
 			msgs[i] = r
@@ -223,14 +223,64 @@ func forgetPictures(content []Content) []Content {
 // service refused them (DoneEvent.NoImages): they are sent as text from now
 // on, with a note that the pictures could not be sent.
 func DropImages(msgs []Message) {
-	for _, u := range wireUnits(msgs) {
-		if u.role != roleUser || u.none {
+	for _, u := range WireUnits(msgs) {
+		if u.Role != RoleUser || u.None {
 			continue
 		}
-		if w, ok := wireUserOf(msgs, u, false); ok && w.parts {
-			m := msgs[u.i].(UserMessage)
+		if w, ok := WireUserOf(msgs, u, false); ok && w.Parts {
+			m := msgs[u.I].(UserMessage)
 			m.Dropped = true
-			msgs[u.i] = m
+			msgs[u.I] = m
 		}
 	}
+}
+
+// anthropicTrims reports whether Automan clears the old screens of a
+// conversation with m itself.
+func anthropicTrims(m Model) bool {
+	return !AnthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
+}
+
+// clearOldMessages clears the old tool results of a conversation with a
+// service that does not do it itself, once they grow past KeepChars.
+func clearOldMessages(msgs []Message) {
+	var tools []int
+	size := 0
+	for i, msg := range msgs {
+		m, ok := msg.(ToolResultMessage)
+		if !ok {
+			continue
+		}
+		tools = append(tools, i)
+		if m.Cleared {
+			size += len(ClearedText)
+		} else {
+			size += len(m.Text()) + imageChars*len(m.Images())
+		}
+	}
+	if size <= KeepChars {
+		return
+	}
+	for _, i := range tools[:max(0, len(tools)-KeepResults)] {
+		m := msgs[i].(ToolResultMessage)
+		m.Cleared = true
+		m.Content = forgetPictures(m.Content)
+		msgs[i] = m
+	}
+}
+
+// ToolOutput is a tool message's output as Responses takes it: its text,
+// with the error's prefix, and "ok" for an empty one, which it needs.
+func ToolOutput(m ToolResultMessage) string {
+	if m.Cleared {
+		return ClearedText
+	}
+	content := m.Text()
+	if m.IsError && !strings.HasPrefix(content, "error") {
+		content = "error: " + content
+	}
+	if content == "" {
+		content = "ok" // output is required
+	}
+	return content
 }

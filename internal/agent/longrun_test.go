@@ -14,11 +14,12 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // An orchestrator's conversation is long: it hands tasks out and waits for
 // their reports, turn after turn. These tests run such a conversation through
-// the real loop and llm.Stream against a server that records the size of each
+// the real loop and the providers against a server that records the size of each
 // request, which is what a long conversation costs, and pin how big it stays
 // once llm clears the old reports.
 
@@ -93,7 +94,7 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model llm.Model, 
 		Key: func(context.Context) (string, error) { return "key", nil },
 		Stream: func(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
 			o.HTTPClient = srv.Client()
-			return llm.Stream(ctx, m, c, o)
+			return providers.NewModels().Stream(ctx, m, c, o)
 		}})
 	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("Look into the three shops.")}); end.Reason != Terminated {
 		t.Fatalf("the run ended %v: %v", end.Reason, end.Err)

@@ -1,4 +1,4 @@
-package llm
+package api
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // listWait bounds ListModels.
@@ -17,7 +19,7 @@ const listWait = 30 * time.Second
 // sorted: GET /models on an OpenAI-compatible API, GET /v1/models on the
 // Messages API. It says nothing of what each model can do. key may be
 // empty for a service that needs none.
-func ListModels(ctx context.Context, hc *http.Client, m Model, key string) ([]string, error) {
+func ListModels(ctx context.Context, hc *http.Client, m llm.Model, key string) ([]string, error) {
 	m = m.Normalize()
 	key = strings.TrimSpace(key)
 	if hc == nil {
@@ -27,22 +29,22 @@ func ListModels(ctx context.Context, hc *http.Client, m Model, key string) ([]st
 	defer cancel()
 	var url string
 	var header http.Header
-	if m.Provider == OpenAI {
+	if m.Provider == llm.OpenAI {
 		base := m.BaseURL
 		if base == "" {
-			base = DefaultOpenAIURL
+			base = llm.DefaultOpenAIURL
 		}
 		url, header = base+"/models", openAIHeader(key, "", base)
 	} else {
 		base := m.BaseURL
 		if base == "" {
-			base = AnthropicURL
+			base = llm.AnthropicURL
 		}
-		url, header = strings.TrimRight(base, "/")+"/v1/models?limit=1000", anHeader(key, anthropicOfficial(m), nil)
+		url, header = strings.TrimRight(base, "/")+"/v1/models?limit=1000", anHeader(key, llm.AnthropicOfficial(m), nil)
 	}
 	data, _, err := requestOnce(ctx, hc, http.MethodGet, url, header, nil)
 	if err != nil {
-		return nil, redact(err, key)
+		return nil, llm.Redact(err, key)
 	}
 	// Both APIs answer {"data": [{"id": …}]}; Ollama's and LM Studio's
 	// OpenAI-compatible servers too.

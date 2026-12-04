@@ -82,7 +82,7 @@ const (
 // takes screenshots as images, as its documentation says; each suggested
 // model reads images and calls tools through the API Automan speaks to it:
 // the Responses API for OpenAI's GPT-6 models, Chat Completions for the
-// rest (apis.go). All of it as of 2026-11-14.
+// rest (api/route.go). All of it as of 2026-11-14.
 var services = []Service{
 	{
 		ID: Anthropic, Name: "Anthropic", API: Anthropic,

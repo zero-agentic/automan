@@ -19,6 +19,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 var png = []byte("\x89PNG\r\n\x1a\n-a picture the person shared-")
@@ -217,7 +218,7 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	model := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: srv.URL}
 	send := func(msgs []llm.Message) llm.AssistantMessage {
 		t.Helper()
-		turn, err := llm.Complete(t.Context(), model, llm.Context{SystemPrompt: "sys",
+		turn, err := providers.NewModels().Complete(t.Context(), model, llm.Context{SystemPrompt: "sys",
 			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}}}, Messages: msgs}, llm.Options{APIKey: "k", SessionID: "sess", HTTPClient: srv.Client()})
 		if err != nil {
 			t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 )
 
 // The APIs a provider the person added may speak.
@@ -275,20 +276,25 @@ type file struct {
 }
 
 // Store keeps the providers in a file, and the list as last saved for
-// whoever reads it from another goroutine (List).
+// whoever reads it from another goroutine (List). The providers the
+// person added are in its Models, as the list has them.
 type Store struct {
-	path string
+	path   string
+	models *llm.Models
 
-	mu   sync.Mutex
-	gen  int
-	list List
+	mu    sync.Mutex
+	gen   int
+	list  List
+	added []string // the ids of the providers the person added in models
 }
 
 // Open reads the providers kept in the file at path; empty keeps them in
 // memory only. It returns the store with the defaults when there is no
-// file yet, and with them and an error when it cannot be read.
-func Open(path string) (*Store, error) {
-	s := &Store{path: path, list: Defaults()}
+// file yet, and with them and an error when it cannot be read. models,
+// when not nil, gets the providers the person added.
+func Open(path string, models *llm.Models) (*Store, error) {
+	s := &Store{path: path, models: models, list: Defaults()}
+	defer func() { s.sync() }()
 	if path == "" {
 		return s, nil
 	}
@@ -305,6 +311,27 @@ func Open(path string) (*Store, error) {
 	}
 	s.list = merge(f.Providers)
 	return s, nil
+}
+
+// sync puts the providers the person added in s.models as s.list has
+// them, and takes out those it no longer has.
+func (s *Store) sync() {
+	if s.models == nil {
+		return
+	}
+	var added []string
+	for _, p := range s.list {
+		if p.Custom() {
+			s.models.SetProvider(llmproviders.Custom(p.ID, p.Name))
+			added = append(added, p.ID)
+		}
+	}
+	for _, id := range s.added {
+		if !slices.Contains(added, id) {
+			s.models.DeleteProvider(id)
+		}
+	}
+	s.added = added
 }
 
 // List is the providers as last saved.
@@ -324,6 +351,7 @@ func (s *Store) Save(gen int, l List) error {
 		return nil
 	}
 	s.gen, s.list = gen, l.Clone()
+	s.sync()
 	if s.path == "" {
 		return nil
 	}

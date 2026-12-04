@@ -102,7 +102,7 @@ func (cs Contents) MarshalJSON() ([]byte, error) {
 		default:
 			return nil, fmt.Errorf("llm: a block of type %T", c)
 		}
-		body, err := marshal(c)
+		body, err := Marshal(c)
 		if err != nil {
 			return nil, err
 		}
@@ -208,4 +208,16 @@ func textFirst(text string, images []ImageContent) []Content {
 		out = append(out, im)
 	}
 	return out
+}
+
+// Marshal is v in JSON, with <, > and & as they are: screens are full of
+// them, and escaped they only cost tokens.
+func Marshal(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
 }

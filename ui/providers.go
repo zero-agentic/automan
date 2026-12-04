@@ -118,7 +118,7 @@ var apiNames = map[string]string{
 
 func (st *provState) init(store *providers.Store) {
 	if store == nil {
-		store, _ = providers.Open("")
+		store, _ = providers.Open("", nil)
 	}
 	st.store, st.list = store, store.List()
 	st.fetching, st.checks, st.mchecks, st.checkRun = map[string]bool{}, map[string]provCheck{}, map[string]llm.CheckResult{}, map[string]string{}

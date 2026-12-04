@@ -1,4 +1,4 @@
-package llm
+package api
 
 import (
 	"context"
@@ -6,11 +6,31 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/llm"
 )
 
 // checkOf is Check, with the client that reaches the server, if any.
-func checkOf(ctx context.Context, m Model, key string, hc *http.Client) CheckResult {
-	r, _ := Check(ctx, hc, nil, m, key)
+// What llm.Check asks.
+const (
+	checkSystem = "You are being checked before you operate a phone through tools. Call the ready tool once, with the word ready."
+	checkText   = "Call the ready tool now."
+)
+
+var checkTool = llm.Tool{
+	Name:        "ready",
+	Description: "Say that you are ready.",
+	Parameters: map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"word": map[string]any{"type": "string", "description": "The word ready."},
+		},
+		"required": []string{"word"},
+	},
+}
+
+func checkOf(ctx context.Context, m llm.Model, key string, hc *http.Client) llm.CheckResult {
+	r, _ := llm.Check(ctx, testModels, m, key, llm.Options{HTTPClient: hc})
 	return r
 }
 
@@ -42,17 +62,17 @@ func TestCheck(t *testing.T) {
 		problem string
 	}{
 		{200, checkToolCall, ""},
-		{200, checkSaid, CheckNoTools},
-		{401, `{"error":{"message":"bad key ` + key + `"}}`, CheckBadKey},
-		{403, `{"error":{"message":"forbidden"}}`, CheckBadKey},
-		{402, `{"error":{"message":"Insufficient Balance"}}`, CheckNoCredit},
-		{404, `{"error":{"message":"no such model"}}`, CheckNotFound},
-		{400, `{"error":{"message":"this model does not support tools"}}`, CheckNoTools},
-		{400, `{"error":{"message":"bad request"}}`, CheckRejected},
-		{200, `<html>hello</html>`, CheckBadAnswer},
+		{200, checkSaid, llm.CheckNoTools},
+		{401, `{"error":{"message":"bad key ` + key + `"}}`, llm.CheckBadKey},
+		{403, `{"error":{"message":"forbidden"}}`, llm.CheckBadKey},
+		{402, `{"error":{"message":"Insufficient Balance"}}`, llm.CheckNoCredit},
+		{404, `{"error":{"message":"no such model"}}`, llm.CheckNotFound},
+		{400, `{"error":{"message":"this model does not support tools"}}`, llm.CheckNoTools},
+		{400, `{"error":{"message":"bad request"}}`, llm.CheckRejected},
+		{200, `<html>hello</html>`, llm.CheckBadAnswer},
 	} {
 		srv, reqs := checkServer(t, c.status, c.body)
-		r := checkOf(ctx, Model{Service: CustomOpenAI, Name: "m", BaseURL: srv.URL}, key, srv.Client())
+		r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, Name: "m", BaseURL: srv.URL}, key, srv.Client())
 		if r.Problem != c.problem || r.OK != (c.problem == "") {
 			t.Errorf("%d %s: %+v", c.status, c.body, r)
 		}
@@ -75,26 +95,26 @@ func TestCheck(t *testing.T) {
 	srv, _ := checkServer(t, 200, checkToolCall)
 	url := srv.URL
 	srv.Close()
-	if r := checkOf(ctx, Model{Service: CustomOpenAI, Name: "m", BaseURL: url}, key, nil); r.Problem != CheckUnreachable {
+	if r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, Name: "m", BaseURL: url}, key, nil); r.Problem != llm.CheckUnreachable {
 		t.Errorf("closed server: %+v", r)
 	}
 	// Nothing to send without a model or a key, and a local server
 	// needs no key: no Authorization at all.
-	if r := checkOf(ctx, Model{Service: CustomOpenAI, BaseURL: url}, key, nil); r.Problem != CheckNoModel {
+	if r := checkOf(ctx, llm.Model{Service: llm.CustomOpenAI, BaseURL: url}, key, nil); r.Problem != llm.CheckNoModel {
 		t.Errorf("no model: %+v", r)
 	}
-	if r := checkOf(ctx, Model{Service: "deepseek"}, "", nil); r.Problem != CheckNoKey {
+	if r := checkOf(ctx, llm.Model{Service: "deepseek"}, "", nil); r.Problem != llm.CheckNoKey {
 		t.Errorf("no key: %+v", r)
 	}
 	srv, reqs := checkServer(t, 200, checkToolCall)
-	if r := checkOf(ctx, Model{Service: "ollama", Name: "qwen", BaseURL: srv.URL}, "", srv.Client()); !r.OK {
+	if r := checkOf(ctx, llm.Model{Service: "ollama", Name: "qwen", BaseURL: srv.URL}, "", srv.Client()); !r.OK {
 		t.Errorf("local: %+v", r)
 	}
 	if h := (*reqs)[0].Header; h.Get("Authorization") != "" || h.Get("X-Api-Key") != "" {
 		t.Errorf("local server got %v", h)
 	}
 	for _, s := range []int{429, 500, 503} {
-		if r := ProblemOf(&APIError{Kind: kindOf(s, "later"), Status: s, Message: "later"}); r.Problem != CheckBusy {
+		if r := llm.ProblemOf(&llm.APIError{Kind: kindOf(s, "later"), Status: s, Message: "later"}); r.Problem != llm.CheckBusy {
 			t.Errorf("%d: %+v", s, r)
 		}
 	}

@@ -1,7 +1,7 @@
 // Parts ported from pi's packages/ai/src/api/anthropic-messages.ts (the blocks
-// of a turn, redacted thinking, mapStopReason). See LICENSE-pi.
+// of a turn, redacted thinking, mapStopReason). See ../LICENSE-pi.
 
-package llm
+package api
 
 import (
 	"context"
@@ -11,10 +11,9 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-)
 
-// AnthropicURL is the address of Anthropic's own API; tests change it.
-var AnthropicURL = "https://api.anthropic.com"
+	"github.com/zero-agentic/automan/internal/llm"
+)
 
 // anthropicVersion is the version of the Messages API Automan speaks.
 const anthropicVersion = "2026-10-21"
@@ -121,24 +120,13 @@ type anResponse struct {
 	} `json:"usage"`
 }
 
-// anthropicOfficial reports whether m is at Anthropic's own address.
-func anthropicOfficial(m Model) bool {
-	return m.BaseURL == "" || m.BaseURL == strings.TrimRight(AnthropicURL, "/")
-}
-
-// anthropicTrims reports whether Automan clears the old screens of a
-// conversation with m itself.
-func anthropicTrims(m Model) bool {
-	return !anthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.Name), "claude")
-}
-
 // sendMessages sends the conversation over the Messages API.
 func sendMessages(ctx context.Context, r request) (result, error) {
 	m := r.Model
-	official := anthropicOfficial(m)
+	official := llm.AnthropicOfficial(m)
 	base := m.BaseURL
 	if base == "" {
-		base = AnthropicURL
+		base = llm.AnthropicURL
 	}
 	req := anRequest{
 		Model:     m.Name,
@@ -161,9 +149,9 @@ func sendMessages(ctx context.Context, r request) (result, error) {
 		}
 		req.ContextManagement = &anContext{Edits: []anEdit{{
 			Type:         "clear_tool_uses_20250919",
-			Trigger:      anAmount{Type: "input_tokens", Value: keepChars / 4},
-			Keep:         anAmount{Type: "tool_uses", Value: keepResults},
-			ClearAtLeast: anAmount{Type: "input_tokens", Value: keepChars / 4 / 2},
+			Trigger:      anAmount{Type: "input_tokens", Value: llm.KeepChars / 4},
+			Keep:         anAmount{Type: "tool_uses", Value: llm.KeepResults},
+			ClearAtLeast: anAmount{Type: "input_tokens", Value: llm.KeepChars / 4 / 2},
 		}}}
 		betas = []string{"context-management-2025-06-27"}
 		if slices.ContainsFunc(fallbackModels, func(f string) bool { return m.Name == f || strings.HasPrefix(m.Name, f+"-2") }) {
@@ -172,7 +160,7 @@ func sendMessages(ctx context.Context, r request) (result, error) {
 		}
 	}
 	req.Messages = anMessages(r)
-	body, err := marshal(req)
+	body, err := llm.Marshal(req)
 	if err != nil {
 		return result{}, err
 	}
@@ -186,42 +174,42 @@ func sendMessages(ctx context.Context, r request) (result, error) {
 	}
 
 	content := echo(resp.Content)
-	out := AssistantMessage{API: APIAnthropicMessages, Provider: r.Model.Service, Model: r.Model.Name,
+	out := llm.AssistantMessage{API: llm.APIAnthropicMessages, Provider: r.Model.Service, Model: r.Model.Name,
 		Content: anContent(resp.Content), Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
 			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
 	if len(content) > 0 {
-		raw, err := marshal(content)
+		raw, err := llm.Marshal(content)
 		if err != nil {
 			return result{}, err
 		}
 		out.Raw = raw
 	}
 	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
-	if out.StopReason == StopReasonError {
-		return result{msg: out}, &APIError{Kind: ErrOverflow, Message: out.ErrorMessage}
+	if out.StopReason == llm.StopReasonError {
+		return result{Message: out}, &llm.APIError{Kind: llm.ErrOverflow, Message: out.ErrorMessage}
 	}
-	return result{msg: out}, nil
+	return result{Message: out}, nil
 }
 
 // mapStopReason is the StopReason of the Messages API's stop_reason.
-func mapStopReason(reason string) (StopReason, string) {
+func mapStopReason(reason string) (llm.StopReason, string) {
 	switch reason {
 	case "max_tokens":
-		return StopReasonLength, ""
+		return llm.StopReasonLength, ""
 	case "tool_use":
-		return StopReasonToolUse, ""
+		return llm.StopReasonToolUse, ""
 	case "refusal":
-		return StopReasonRefused, ""
+		return llm.StopReasonRefused, ""
 	case "model_context_window_exceeded":
-		return StopReasonError, "the task outgrew what the model can read at once"
+		return llm.StopReasonError, "the task outgrew what the model can read at once"
 	}
-	return StopReasonStop, ""
+	return llm.StopReasonStop, ""
 }
 
 // anContent are the blocks of the model's content as the turn keeps them:
 // text, thinking, redacted thinking, calls, and fallback blocks.
-func anContent(blocks []json.RawMessage) []Content {
-	var out []Content
+func anContent(blocks []json.RawMessage) []llm.Content {
+	var out []llm.Content
 	for _, raw := range blocks {
 		var b struct {
 			Type      string          `json:"type"`
@@ -238,13 +226,13 @@ func anContent(blocks []json.RawMessage) []Content {
 		}
 		switch b.Type {
 		case "text":
-			out = append(out, TextContent{Text: b.Text})
+			out = append(out, llm.TextContent{Text: b.Text})
 		case "thinking":
-			out = append(out, ThinkingContent{Thinking: b.Thinking, ThinkingSignature: b.Signature})
+			out = append(out, llm.ThinkingContent{Thinking: b.Thinking, ThinkingSignature: b.Signature})
 		case "redacted_thinking":
-			out = append(out, ThinkingContent{Thinking: "[Reasoning redacted]", ThinkingSignature: b.Data, Redacted: true})
+			out = append(out, llm.ThinkingContent{Thinking: "[Reasoning redacted]", ThinkingSignature: b.Data, Redacted: true})
 		case "tool_use":
-			tc := ToolCall{ID: b.ID, Name: b.Name}
+			tc := llm.ToolCall{ID: b.ID, Name: b.Name}
 			if len(b.Input) > 0 {
 				if err := json.Unmarshal(b.Input, &tc.Arguments); err != nil {
 					tc.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
@@ -252,7 +240,7 @@ func anContent(blocks []json.RawMessage) []Content {
 			}
 			out = append(out, tc)
 		case "fallback":
-			out = append(out, OpaqueContent{JSON: raw})
+			out = append(out, llm.OpaqueContent{JSON: raw})
 		}
 	}
 	return out
@@ -281,7 +269,7 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
 func anMessages(r request) []anMessage {
-	ids := callIDs(r, APIAnthropicMessages)
+	ids := callIDs(r, llm.APIAnthropicMessages)
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -293,16 +281,16 @@ func anMessages(r request) []anMessage {
 	}
 	for _, msg := range r.Messages {
 		switch m := msg.(type) {
-		case AssistantMessage:
-			if skipped(m, r, APIAnthropicMessages) {
+		case llm.AssistantMessage:
+			if skipped(m, r, llm.APIAnthropicMessages) {
 				continue
 			}
 			flush()
-			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, APIAnthropicMessages), ids)})
-		case ToolResultMessage:
+			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, llm.APIAnthropicMessages), ids)})
+		case llm.ToolResultMessage:
 			user = append(user, toolResult(m, renamed(ids, m.ToolCallID)))
 			inUser = true
-		case UserMessage:
+		case llm.UserMessage:
 			user = append(user, imageBlocks(m.Images())...)
 			if text := m.Text(); text != "" {
 				user = append(user, anText{Type: "text", Text: text})
@@ -317,7 +305,7 @@ func anMessages(r request) []anMessage {
 // anAssistant is the content of the model's turn: the blocks it came
 // back as (raw), or built from its text and calls, with the call ids of
 // ids.
-func anAssistant(m AssistantMessage, raw bool, ids map[string]string) []any {
+func anAssistant(m llm.AssistantMessage, raw bool, ids map[string]string) []any {
 	var blocks []json.RawMessage
 	if raw {
 		if json.Unmarshal(m.Raw, &blocks) == nil {
@@ -391,17 +379,17 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	if len(m) == n {
 		return raw
 	}
-	b, err := marshal(m)
+	b, err := llm.Marshal(m)
 	if err != nil {
 		return raw
 	}
 	return b
 }
 
-func toolResult(m ToolResultMessage, id string) *anToolResult {
+func toolResult(m llm.ToolResultMessage, id string) *anToolResult {
 	tr := &anToolResult{Type: "tool_result", ToolUseID: id, IsError: m.IsError}
 	if m.Cleared {
-		tr.Content = []any{anText{Type: "text", Text: cleared}}
+		tr.Content = []any{anText{Type: "text", Text: llm.ClearedText}}
 		return tr
 	}
 	text, images := m.Text(), m.Images()
@@ -412,7 +400,7 @@ func toolResult(m ToolResultMessage, id string) *anToolResult {
 	return tr
 }
 
-func imageBlocks(images []ImageContent) []any {
+func imageBlocks(images []llm.ImageContent) []any {
 	var out []any
 	for _, im := range images {
 		mt := im.MimeType
@@ -424,32 +412,4 @@ func imageBlocks(images []ImageContent) []any {
 		}})
 	}
 	return out
-}
-
-// clearOldMessages clears the old tool results of a conversation with a
-// service that does not do it itself, once they grow past keepChars.
-func clearOldMessages(msgs []Message) {
-	var tools []int
-	size := 0
-	for i, msg := range msgs {
-		m, ok := msg.(ToolResultMessage)
-		if !ok {
-			continue
-		}
-		tools = append(tools, i)
-		if m.Cleared {
-			size += len(cleared)
-		} else {
-			size += len(m.Text()) + imageChars*len(m.Images())
-		}
-	}
-	if size <= keepChars {
-		return
-	}
-	for _, i := range tools[:max(0, len(tools)-keepResults)] {
-		m := msgs[i].(ToolResultMessage)
-		m.Cleared = true
-		m.Content = forgetPictures(m.Content)
-		msgs[i] = m
-	}
 }

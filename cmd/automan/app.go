@@ -28,6 +28,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/llm"
+	llmproviders "github.com/zero-agentic/automan/internal/llm/providers"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -154,8 +155,10 @@ func runApp(args []string) error {
 		c.Log.Error("templates", "err", err)
 		templates, _ = harness.OpenTemplates("")
 	}
-	// The model providers of Settings › Providers.
-	provs, err := providers.Open(filepath.Join(dirs.Config, "providers.json"))
+	// The model providers of Settings › Providers, and the ones tasks go
+	// through: those Automan knows and those the person added.
+	models := llmproviders.NewModels()
+	provs, err := providers.Open(filepath.Join(dirs.Config, "providers.json"), models)
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
@@ -198,6 +201,7 @@ func runApp(args []string) error {
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
 		Learned: llm.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
+		Models:  models,
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked
