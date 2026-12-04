@@ -53,10 +53,12 @@ type phonePanel struct {
 	open, all, tech map[string]bool
 
 	scroll mg.ScrollState
-	// shown is the thread last drawn and count its items, to follow its
-	// end as it grows.
+	// shown is the thread last drawn; atEnd says it showed its end, at
+	// lastY, to keep its end in view as it grows or the dock under it
+	// does, until the person scrolls away.
 	shown string
-	count int
+	atEnd bool
+	lastY float32
 }
 
 // maxReceipts are the answers the threads keep, the newest.

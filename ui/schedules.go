@@ -328,9 +328,8 @@ func (a *app) schedulesSheet(c *mg.Context, d gateway.DeviceView) {
 // it last went. It opens the dialog.
 func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 	p := pal(c)
-	row := mg.ButtonBase(c).Padding(sp2, sp3).Radius(rControl).Border(1, p.line).Background(p.card).Gap(10).
-		AlignItems(mg.Center).Justify(mg.Start).Label(locales.SchedOpen(clipTask(s.Task)))
-	row = raised(c, row)
+	row := mg.ButtonBase(c).Padding(sp2, 10).Radius(10).Border(1, p.line).Background(p.card).Gap(10).
+		AlignItems(mg.Start).Justify(mg.Start).Label(locales.SchedOpen(clipTask(s.Task)))
 	if row.Hovered() {
 		row.Background(p.bg3)
 	}
@@ -339,25 +338,30 @@ func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 	}
 	running := len(s.Runs) > 0 && s.Runs[0].End == schedule.Running
 	row.Children(func() {
-		switch {
-		case running:
-			dot(c, p.green, true)
-		case s.Paused:
-			mg.Icon(c, icPause).FontSize(iconSmall).TextColor(p.ink3)
-		default:
-			dot(c, p.accentInk, false)
-		}
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, clipTask(s.Task)).FontSize(fsSmall).FontWeight(fwMedium).SingleLine()
+		mg.Box(c).Size(13, 18).Center().Shrink(0).Children(func() {
+			switch {
+			case running:
+				dot(c, p.green, true)
+			case s.Paused:
+				mg.Icon(c, icPause).FontSize(iconMicro).TextColor(p.ink3)
+			default:
+				dot(c, p.accentInk, false)
+			}
+		})
+		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			mg.Text(c, clipTask(s.Task)).FontSize(fsSmall).SingleLine()
 			parts := []string{a.nextText(s)}
 			if a.sel == allPhones || a.device(a.sel) == nil {
 				parts = append([]string{a.phoneName(s.Device)}, parts...)
 			}
-			if len(s.Runs) > 0 && !running {
+			switch {
+			case running:
+				parts = append(parts, locales.DockWorking("Automan"))
+			case len(s.Runs) > 0:
 				t, _ := a.runText(s, s.Runs[0])
 				parts = append(parts, t)
 			}
-			mg.Text(c, strings.Join(parts, " · ")).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			mg.Text(c, strings.Join(parts, " · ")).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
 		})
 	})
 }

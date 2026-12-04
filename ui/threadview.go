@@ -22,16 +22,12 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 	if th.conv != nil || th.task != nil {
 		items = buildThread(threadInput{Conv: th.conv, Task: th.task, Receipts: a.receiptsOf(th), Now: c.Now()})
 	}
-	size := len(items)
-	for _, it := range items {
-		size += len(it.Steps)
+	y := pp.scroll.Y
+	follow := pp.shown != key || pp.atEnd && y == pp.lastY
+	if follow {
+		pp.scroll.Y = math.MaxFloat32
 	}
-	if pp.shown != key || size != pp.count {
-		if pp.shown != key || pp.scroll.Y >= pp.scroll.MaxY-24 {
-			pp.scroll.Y = math.MaxFloat32
-		}
-		pp.shown, pp.count = key, size
-	}
+	pp.shown, pp.atEnd, pp.lastY = key, follow || y >= pp.scroll.MaxY-24, y
 	if th.loading || th.conv != nil && th.conv.Running() || th.task != nil && running(th.task.State) {
 		c.After(time.Second) // the run's time ticks, and the runner says nothing when it changes
 	}
@@ -214,10 +210,17 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 		if j, ok := a.jobs.job(s.Job); ok {
 			title = j.Spec.Heading()
 		}
-		if linkButton(c, locales.AskOfJob(s.Row, title)).AlignSelf(mg.Start).Clicked() {
+		text := locales.AskOfJob(s.Row, title)
+		p := pal(c)
+		b := mg.ButtonBase(c.Key("job")).Padding(1, 6).Radius(rSmall).Background(p.accent.Alpha(0.13)).AlignSelf(mg.Start).MinWidth(0).Label(text)
+		if b.Hovered() {
+			b.Background(p.accent.Alpha(0.22))
+		}
+		if b.Clicked() {
 			a.page = pageTasks
 			a.openJob(s.Job)
 		}
+		b.Children(func() { mg.Text(c, text).FontSize(fsCaption).TextColor(p.accentInk).SingleLine().MinWidth(0) })
 	}
 }
 

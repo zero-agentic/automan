@@ -25,14 +25,10 @@ func (a *app) rightPanel(c *mg.Context) {
 	mg.Column(c).Width(rightPanelWidth).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Background(p.wing).
 		Label(locales.NeedsAndTasksLabel()).Children(func() {
 		a.panelHead(c, d, th)
-		sel := ""
-		if d != nil {
-			sel = d.Info.ID
-		}
-		a.othersStrip(c, sel)
 		if d == nil {
 			a.phoneRows(c)
 		} else {
+			a.othersStrip(c, d.Info.ID)
 			a.threadPane(c, *d, th)
 		}
 		a.dock(c, d, th)

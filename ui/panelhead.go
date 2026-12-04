@@ -33,21 +33,14 @@ func (a *app) panelHead(c *mg.Context, d *gateway.DeviceView, th thread) {
 		}
 		pp := a.right.phone(d.Info.ID)
 		if a.schedOn() {
-			n := len(a.schedulesOf(d.Info.ID))
-			b := headButton(c, icCalendar, locales.ThreadSchedules(), pp.sheet == sheetSchedules)
-			if n > 0 {
-				mg.Box(c).Absolute().Top(2).Right(1).Padding(0, 4).Radius(7).Background(p.accent).Children(func() {
-					mg.Text(c, strconv.Itoa(n)).FontSize(9).LineHeight(1.45).TextColor(p.white).FontFeatures("tnum")
-				})
-			}
-			if b.Clicked() {
+			if headButton(c, icCalendar, locales.ThreadSchedules(), pp.sheet == sheetSchedules, len(a.schedulesOf(d.Info.ID))).Clicked() {
 				pp.sheet = toggleSheet(pp.sheet, sheetSchedules)
 			}
 		}
-		if headButton(c, icHistory, locales.ThreadHistory(d.Info.Name), pp.sheet == sheetHistory).Clicked() {
+		if headButton(c, icHistory, locales.ThreadHistory(d.Info.Name), pp.sheet == sheetHistory, 0).Clicked() {
 			pp.sheet = toggleSheet(pp.sheet, sheetHistory)
 		}
-		if headButton(c, icPlus, locales.ThreadNew(), false).Clicked() {
+		if headButton(c, icPlus, locales.ThreadNew(), false, 0).Clicked() {
 			a.newThread(d.Info.ID)
 			a.draftOf(newDraft(d.Info.ID)).focus = true
 		}
@@ -62,8 +55,8 @@ func toggleSheet(cur, s string) string {
 }
 
 // headButton is an icon button of the panel's head, filled while what it
-// opens shows.
-func headButton(c *mg.Context, ic *mg.SVG, label string, on bool) mg.Element {
+// opens shows, with a count on it when there is one.
+func headButton(c *mg.Context, ic *mg.SVG, label string, on bool, count int) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c.Key(label)).Size(28, 28).Radius(7).Center().Label(label).Tooltip(label)
 	if on {
@@ -73,6 +66,11 @@ func headButton(c *mg.Context, ic *mg.SVG, label string, on bool) mg.Element {
 	}
 	b.Children(func() {
 		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2)
+		if count > 0 {
+			mg.Box(c).Absolute().Top(-3).Right(-3).Padding(0, 4).Radius(7).Background(p.accent).Children(func() {
+				mg.Text(c, strconv.Itoa(count)).FontSize(9).LineHeight(1.45).TextColor(p.white).FontFeatures("tnum")
+			})
+		}
 	})
 	return b
 }

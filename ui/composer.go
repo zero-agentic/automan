@@ -36,8 +36,9 @@ type composerIn struct {
 	Model    bool // a model is chosen
 	KeyKnown bool // the keychain answered
 	Key      bool // the model's provider has the key it needs
-	// Thread says the thread shows a conversation or a task; Running that
-	// its conversation runs, Continuable that it ended and can go on.
+	// Thread says the thread shows a conversation of Automan's (an outside
+	// agent's task was never one to go on); Running that it runs,
+	// Continuable that it ended and can go on.
 	Thread      bool
 	Running     bool
 	Continuable bool
@@ -78,7 +79,7 @@ func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, d
 		Model:    !a.pilotConfig().NoModel(),
 		KeyKnown: known,
 		Key:      ready,
-		Thread:   th.conv != nil || th.task != nil,
+		Thread:   th.conv != nil,
 	}
 	if th.conv != nil {
 		in.Running, in.Continuable = th.conv.Running(), th.conv.Continuable
@@ -113,6 +114,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	if picker {
 		dv, ok := a.askPhone()
 		if !ok {
+			mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
 			return
 		}
 		d = &dv
@@ -122,6 +124,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	p := pal(c)
 	switch mode {
 	case modeNone:
+		mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
 		return
 	case modeSetupModel, modeSetupKey:
 		card(c, mg.Column(c.Key("composer")).Padding(sp3)).Margin(sp2, sp3, sp3, sp3).Gap(sp1).Label(locales.AskTitle()).Children(func() {
