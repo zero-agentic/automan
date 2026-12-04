@@ -370,3 +370,27 @@ Decided by the owner on 2026-12-04.
 10. The thinking entry keeps the person's choice; requests clamp it.
 11. Anthropic's off value is data (`between_tools`).
 
+## Deviations (S1, C1)
+
+**S1, the SSE decoder** (`harness/ai/api/sse.go`):
+
+1. `SSE(r)` is an `iter.Seq2[SSEEvent, error]`. An event has `Event`, `Data` and `ID`, not pi's raw lines; the event and its data are enough for an error message.
+2. `id:` sets the last event ID, which stays on later events until another, and a byte order mark at the start is dropped, both as the SSE standard says. pi reads neither.
+3. A read error ends the sequence with the error, and the event it cut off is dropped. The end of the stream ends a last event that has no blank line after it, as in pi.
+4. The fixtures are hand-written, with no `fallback` case and no real captures; S2 adds those. The test also checks that each fixture has one event per `data:` line, and that its data is JSON whose `type` is the event's name, or `[DONE]`.
+5. `chat-no-finish.sse` also ends without `[DONE]` and without a blank line, as a local server's stream can.
+
+**C1, `harness/compaction`:**
+
+1. It works on the wire. `Request` carries `Wire` and `IDs`, the log, and `Sends`: the ids of the log messages each user message of the wire was composed of, which is the agent's `sends` map. A user message starts a turn when one of its parts does (`Hooks.TurnStart`; nil is `KindSaid` and `KindSummary`). §1.2's `CompactRequest` has no `Sends`.
+2. `Request.Previous` is the latest compaction, and its summary is `Wire[0]`. The previous summary and `Details` come from it, and the cut starts after it.
+3. `Request.Usage` is given, not found. `EstimateContextTokens(msgs, usage)` adds an estimate of the messages after the last assistant message to `usage`; without usage it estimates every message. pi scans the messages for the last valid usage, which would read the stale usage of kept turns. `ContextUsage` is pi's rule for which answers count, for the caller.
+4. The model, the stream function and the options are arguments of `Compact`, not fields of the request. There is no `Reason` yet; it belongs to C2.
+5. `ShouldCompact` is false when the window is unknown (0).
+6. The summary request sets no `cacheRetention:none` and no thinking level, because `ai.Options` has neither yet. C4 adds them, or A8 does.
+7. A refusal (`StopReasonRefused`) is a failure too (`ErrRefused`). pi has no such stop reason. `ErrIncomplete` and `ErrToolCall` are the length and tool-call failures, and an error answer wraps its own error, so that `errors.Is(err, ai.ErrOverflow)` works. On a failure, `Compaction.Usage` still holds what the requests used.
+8. There are no custom instructions ("Additional focus"), since manual compaction has no UI (D7).
+9. Without a `Details` hook, the previous `Details` are kept as they are.
+10. Estimates count bytes, as `ai.ClearOld` does, not UTF-16 units. Opaque blocks count their JSON. A dropped message of the person's counts no pictures, and a cleared one counts `ClearedText` in their place. `ResultText` cuts a result at 2000 runes.
+11. A call's arguments are serialized in key order, since Go maps have none.
+12. The summary's wrapper text (pi `messages.ts:11-17`) is C2's, where the summary is applied.

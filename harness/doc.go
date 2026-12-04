@@ -8,6 +8,7 @@
 //   - models: the providers of the settings, known and added
 //   - agent: the agent loop
 //   - session: a conversation's file
+//   - compaction: summaries of what a conversation outgrew
 //
 // Each package imports the standard library and the packages
 // imports_test.go allows it.
