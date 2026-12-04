@@ -12,8 +12,8 @@ import (
 // providers.
 func TestImportsOnlyTheStandardLibraryLLMAndAgent(t *testing.T) {
 	allowed := map[string]bool{
-		"github.com/zero-agentic/automan/harness/ai":     true,
-		"github.com/zero-agentic/automan/internal/agent": true,
+		"github.com/zero-agentic/automan/harness/ai":    true,
+		"github.com/zero-agentic/automan/harness/agent": true,
 	}
 	pkg, err := build.ImportDir(".", 0)
 	if err != nil {

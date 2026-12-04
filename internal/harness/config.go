@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/agent"
 )
 
 // Defaults of a Config.

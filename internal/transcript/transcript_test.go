@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/agent"
 )
 
 var png = []byte("\x89PNG\r\n\x1a\n-a picture the person shared-")

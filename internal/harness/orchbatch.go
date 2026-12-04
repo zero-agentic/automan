@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/internal/agent"
 )
 
 // An orchestrator starts no batch task. It proposes one: the job waits in

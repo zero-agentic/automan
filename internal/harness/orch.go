@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )

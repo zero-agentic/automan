@@ -1,8 +1,8 @@
 package transcript
 
 import (
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/internal/agent"
 )
 
 // queue follows the messages sent to a conversation that the model has not

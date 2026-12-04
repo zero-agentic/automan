@@ -1,8 +1,8 @@
 package transcript
 
 import (
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/internal/agent"
 )
 
 // cutTurn finds the model's turn a crash cut in two: its last turn, when
