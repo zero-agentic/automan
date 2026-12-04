@@ -184,7 +184,6 @@
   "askByAgent": "{agent} からの依頼",
   "askOfJob": "「{title}」の {row} 行目",
   "askCancelled": "{agent} がこのタスクを取り消しました。",
-  "askDismiss": "閉じる",
   "askDollars": "{amount} ドル",
   "askEdit": "編集",
   "askEndDone": "完了",
@@ -230,7 +229,6 @@
   "askScreenTooltip": "スマホに今表示されている内容について Automan に質問します。入力欄が空なら画面を説明します。ブロックしたアプリや隠したコードは見えないままです。",
   "askScreenDefault": "スマホに表示されている内容を説明して。",
   "askSteps": "{count, plural, other {# ステップ}}",
-  "askStop": "Automan のタスクを停止",
   "askTitle": "Automan に任せる",
   "askToday": "今日: {amount}",
   "askTokens": "{count, plural, other {# トークン}}",
@@ -2578,5 +2576,10 @@
   "threadLatest": "各スマホの最新の会話",
   "dockWorking": "{agent} が作業中",
   "dockWaiting": "{agent} があなたを待っています",
-  "dockStop": "{agent} のタスクを停止"
+  "dockStop": "{agent} のタスクを停止",
+  "composerAsk": "質問",
+  "composerScreenPlaceholder": "画面について質問。空欄なら Automan が画面を説明します",
+  "composerNewOnly": "このタスクは続けられません。送信すると新しい会話が始まります。",
+  "composerChangeModel": "「設定 › エージェント」でモデルと上限を変更",
+  "composerSeeUsage": "使用量を見る"
 }

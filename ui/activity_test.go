@@ -123,10 +123,9 @@ func (refusingDelete) DeleteTasks(context.Context, []string) error {
 }
 
 // TestActivityInterrupted: a task Automan's closing cut short shows the
-// label Interrupted, whatever its state. Continue and Dismiss are on the
-// one the runner holds as its phone's last task, and Continue shows that
-// phone's Ask box with the field to go on in; older interrupted tasks show
-// the label only.
+// label Interrupted, whatever its state. Continue is on the one whose
+// conversation can go on, and shows that conversation with its box
+// focused; older interrupted tasks show the label only.
 func TestActivityInterrupted(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
@@ -160,13 +159,13 @@ func TestActivityInterrupted(t *testing.T) {
 	if n := count("Interrupted"); n != 2 {
 		t.Errorf("%d rows say Interrupted, want 2: %q", n, tt.Texts())
 	}
-	if hasText(tt, "Continue") || hasText(tt, "Dismiss") {
-		t.Errorf("an older task offers Continue or Dismiss: %q", tt.Texts())
+	if hasText(tt, "Continue") {
+		t.Errorf("an older task offers Continue: %q", tt.Texts())
 	}
 
 	ta.act.sel = latest.ID
 	tt.Frame()
-	mustHave(t, tt, "Continue", "Dismiss")
+	mustHave(t, tt, "Continue")
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
@@ -174,27 +173,11 @@ func TestActivityInterrupted(t *testing.T) {
 	if ta.page != pagePhones || ta.sel != id {
 		t.Errorf("Continue shows page %v, phone %q", ta.page, ta.sel)
 	}
-	if s, _ := ta.askConv(id); ta.draftOf(s.ID).focus {
+	tt.Frame()
+	if !tt.Focused("Next message for Automan") {
 		t.Error("the Continue field was not focused")
 	}
 	if got, _ := fp.continued(); len(got) != 0 {
 		t.Errorf("Continue ran without words: %q", got)
-	}
-
-	ta.page = pageActivity
-	tt.Frame()
-	if err := tt.Click("Dismiss"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if _, ok := ta.askConv(id); ok {
-		t.Error("Dismiss left the task")
-	}
-	tt.Frame()
-	if hasText(tt, "Continue") || hasText(tt, "Dismiss") {
-		t.Errorf("Continue or Dismiss after Dismiss: %q", tt.Texts())
-	}
-	if n := count("Interrupted"); n != 2 {
-		t.Errorf("%d rows say Interrupted after Dismiss, want 2", n)
 	}
 }

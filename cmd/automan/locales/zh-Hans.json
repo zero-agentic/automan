@@ -184,7 +184,6 @@
   "askByAgent": "由 {agent} 交给 Automan",
   "askOfJob": "“{title}”的第 {row} 行",
   "askCancelled": "{agent} 取消了这个任务。",
-  "askDismiss": "关闭",
   "askDollars": "{amount} 美元",
   "askEdit": "编辑",
   "askEndDone": "已完成",
@@ -230,7 +229,6 @@
   "askScreenTooltip": "就手机现在显示的内容提问；输入框留空则让 Automan 解释屏幕。被屏蔽的 App 和隐藏的验证码依然不可见。",
   "askScreenDefault": "解释一下手机上显示的内容。",
   "askSteps": "{count, plural, other {# 步}}",
-  "askStop": "停止 Automan 的任务",
   "askTitle": "交给 Automan",
   "askToday": "今天：{amount}",
   "askTokens": "{count, plural, other {# 个 token}}",
@@ -2578,5 +2576,10 @@
   "threadLatest": "各手机最近的对话",
   "dockWorking": "{agent} 正在处理",
   "dockWaiting": "{agent} 在等你",
-  "dockStop": "停止 {agent} 的任务"
+  "dockStop": "停止 {agent} 的任务",
+  "composerAsk": "询问",
+  "composerScreenPlaceholder": "就屏幕提问，留空则让 Automan 解释屏幕",
+  "composerNewOnly": "这个任务不能继续，发送会开始新对话。",
+  "composerChangeModel": "在“设置 › 智能体”中更改模型和上限",
+  "composerSeeUsage": "查看用量"
 }

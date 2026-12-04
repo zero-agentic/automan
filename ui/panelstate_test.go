@@ -27,6 +27,9 @@ func TestChooseThread(t *testing.T) {
 		{"new conversation", threadChoice{Fresh: true, FreshAt: at(5), Latest: "c1", LatestAt: at(0)}, threadRef{}},
 		{"new conversation over an older run", threadChoice{Fresh: true, FreshAt: at(5), Running: "t1", RunningAt: at(3)}, threadRef{}},
 		{"a run after the new conversation", threadChoice{Fresh: true, FreshAt: at(5), Active: "c2", ActiveStarted: at(6)}, threadRef{Conv: "c2"}},
+		{"a run that came and went after the new conversation", threadChoice{Fresh: true, FreshAt: at(5), Latest: "c2", LatestAt: at(6)}, threadRef{Conv: "c2"}},
+		{"an outside run that came and went after the pick", threadChoice{Pick: threadRef{Conv: "c0"}, PickAt: at(5), Latest: "c0", LatestAt: at(1), Recent: "t1", RecentAt: at(6)}, threadRef{Task: "t1"}},
+		{"the newest of two runs after the pick", threadChoice{Pick: threadRef{Conv: "c0"}, PickAt: at(5), Latest: "c2", LatestAt: at(7), Recent: "t1", RecentAt: at(6)}, threadRef{Conv: "c2"}},
 	} {
 		if got := chooseThread(tc.in); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)

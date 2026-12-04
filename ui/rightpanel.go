@@ -39,7 +39,7 @@ func (a *app) rightPanel(c *mg.Context) {
 			}
 		})
 		a.dock(c, d, th)
-		a.askBox(c)
+		a.composer(c, d, th)
 	})
 }
 

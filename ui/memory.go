@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	mg "github.com/egoist/mygo/ui"
@@ -50,29 +51,38 @@ func memorySource(kind harness.MemoryKind, app string) string {
 	return locales.MemoryLearned()
 }
 
-// askSuggestions asks, after a task, whether to remember what it
-// suggested.
-func (a *app) askSuggestions(c *mg.Context, s harness.Status) {
+// memoryCard asks whether to remember what the conversation suggested.
+func (a *app) memoryCard(c *mg.Context, s harness.Status) {
 	if len(s.Suggested) == 0 || a.opt.Pilot == nil || a.opt.Pilot.Memories() == nil {
 		return
 	}
 	p := pal(c)
 	st := &a.mem
-	mg.Column(c.Key("ask-memory")).Gap(sp2).Margin(sp2, 0, 0, 0).Label(locales.AskMemoryTitle()).Children(func() {
-		mg.Text(c, locales.AskMemoryTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
+	card(c, mg.Column(c).Padding(sp3)).Gap(sp1).Label(locales.AskMemoryTitle()).Children(func() {
+		mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
+			mg.Icon(c, icBrain).FontSize(iconSmall).TextColor(p.ink2)
+			mg.Text(c, locales.AskMemoryTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
+		})
 		for i, sg := range s.Suggested {
-			key := fmt.Sprintf("ask-memory-%d", i)
-			mg.Column(c.Key(key)).Gap(sp1).Children(func() {
+			key := "memory-" + s.ID + "-" + strconv.Itoa(i)
+			col := mg.Column(c.Key(key)).Gap(2).Padding(sp2, 0, 2, 0)
+			if i > 0 {
+				col.BorderWidth(1, 0, 0, 0).BorderColor(p.line)
+			}
+			col.Children(func() {
 				mg.Text(c, sg.Text).FontSize(fsSmall).LineHeight(1.4).Selectable()
-				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-					mg.Text(c, memorySource(sg.Kind, sg.App)).FontSize(fsCaption).TextColor(p.ink3).Grow(1).MinWidth(0)
-					switch {
-					case sg.Kept != nil:
-						mg.Text(c, locales.AskMemoryKept()).FontSize(fsCaption).TextColor(p.green)
-					case sg.Dropped:
-						mg.Text(c, locales.AskMemoryDropped()).FontSize(fsCaption).TextColor(p.ink3)
-					default:
-						if button(c, locales.AskMemoryDrop(), btnOpt{small: true}).Clicked() {
+				mg.Text(c, memorySource(sg.Kind, sg.App)).FontSize(fsCaption).TextColor(p.ink3)
+				if st.err != "" && st.errFor == key {
+					mg.Text(c, st.err).FontSize(fsCaption).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
+				}
+				switch {
+				case sg.Kept != nil:
+					mg.Text(c, locales.AskMemoryKept()).FontSize(fsCaption).TextColor(p.green)
+				case sg.Dropped:
+					mg.Text(c, locales.AskMemoryDropped()).FontSize(fsCaption).TextColor(p.ink3)
+				default:
+					mg.Row(c).Gap(sp2).Margin(sp1, 0, 0, 0).Children(func() {
+						if button(c, locales.AskMemoryDrop(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
 							_ = a.opt.Pilot.Drop(s.ID, i)
 						}
 						if button(c, locales.AskMemoryKeep(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
@@ -81,10 +91,7 @@ func (a *app) askSuggestions(c *mg.Context, s harness.Status) {
 								st.err, st.errFor = memoryError(err), key
 							}
 						}
-					}
-				})
-				if st.err != "" && st.errFor == key {
-					mg.Text(c, st.err).FontSize(fsCaption).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
+					})
 				}
 			})
 		}

@@ -1384,10 +1384,6 @@
       }
     }
   },
-  "askDismiss": "Dismiss",
-  "@askDismiss": {
-    "description": "Ask Automan: the button that hides how its last task ended."
-  },
   "askDollars": "US${amount}",
   "@askDollars": {
     "description": "An amount of money in US dollars, with two decimals: what a task of Ask Automan cost, or its limit.",
@@ -1661,10 +1657,6 @@
         "example": "12"
       }
     }
-  },
-  "askStop": "Stop Automan's task",
-  "@askStop": {
-    "description": "Ask Automan while its task runs: the accessible name of its Stop button (tasksStop)."
   },
   "askTitle": "Ask Automan",
   "@askTitle": {
@@ -15439,5 +15431,25 @@
         "example": "Claude Code"
       }
     }
+  },
+  "composerAsk": "Ask",
+  "@composerAsk": {
+    "description": "The box under the thread: its button while it asks about the screen."
+  },
+  "composerScreenPlaceholder": "Ask about the screen, or leave empty to have Automan explain it",
+  "@composerScreenPlaceholder": {
+    "description": "The box under the thread: its placeholder while it asks about the screen."
+  },
+  "composerNewOnly": "This task can't be continued. Sending starts a new conversation.",
+  "@composerNewOnly": {
+    "description": "The box under a thread that cannot go on: an outside agent's task, or a conversation that cannot be continued."
+  },
+  "composerChangeModel": "Change the model and limits in Settings › Agents",
+  "@composerChangeModel": {
+    "description": "The box's model menu: opens Ask Automan's part of Settings › Agents."
+  },
+  "composerSeeUsage": "See usage",
+  "@composerSeeUsage": {
+    "description": "The box's model menu: opens Usage in Settings › Agents."
   }
 }

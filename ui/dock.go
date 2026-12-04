@@ -107,8 +107,7 @@ func (a *app) statusBar(c *mg.Context, d gateway.DeviceView) {
 		if b.handBack && button(c, locales.PhoneHandBack(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 			a.handBack(d.Info.ID)
 		}
-		stop := button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed}).Tooltip(locales.DockStop(b.who))
-		if stop.Clicked() {
+		if button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, label: locales.DockStop(b.who)}).Tooltip(locales.DockStop(b.who)).Clicked() {
 			a.stop(d.Info.ID)
 		}
 	})

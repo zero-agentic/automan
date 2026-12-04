@@ -9,6 +9,7 @@ import "slices"
 // send failed. A conversation that has not started yet has the draft of
 // its phone's new conversation (newDraft).
 type draft struct {
+	key    string // the conversation's id, or newDraft's
 	text   string
 	quotes []string
 	screen bool
@@ -40,7 +41,7 @@ func (a *app) draftOf(key string) *draft {
 	}
 	d := a.drafts[key]
 	if d == nil {
-		d = &draft{}
+		d = &draft{key: key}
 		a.drafts[key] = d
 	}
 	return d

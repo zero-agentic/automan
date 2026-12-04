@@ -2,7 +2,6 @@ package ui
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -109,10 +108,7 @@ func (a *app) threadEmpty(c *mg.Context, d gateway.DeviceView) {
 		if noAgent && linkButton(c, locales.ConnectTitle()).Clicked() {
 			a.page, a.set.sec = pageSettings, secAgents
 		}
-		if a.opt.Pilot == nil || !a.settings.AskAutoman || a.taskOf(d.Info.ID) != nil && running(a.taskOf(d.Info.ID).State) {
-			return
-		}
-		if ready, _ := a.askReady(); !ready {
+		if mode, _, _ := a.composerFor(d, thread{}); mode != modeNew {
 			return
 		}
 		mg.Column(c).FillWidth().Gap(6).Margin(sp2, 0, 0, 0).Children(func() {
@@ -253,7 +249,7 @@ func (a *app) pendingBubble(c *mg.Context, th thread, it item) {
 					cd.editID, cd.edit = "", ""
 				}
 				if button(c, locales.AskSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() || in.Submitted() {
-					a.askEdit(*s, m.ID, cd.edit)
+					a.editPending(*s, m.ID, cd.edit)
 				}
 			})
 		})
@@ -279,7 +275,7 @@ func (a *app) pendingBubble(c *mg.Context, th thread, it item) {
 			cd.editID, cd.edit, cd.err = m.ID, m.Text, ""
 		}
 		if quietLink(c, locales.AskWithdraw()).Clicked() {
-			a.askEdit(*s, m.ID, "")
+			a.editPending(*s, m.ID, "")
 		}
 	})
 }
@@ -523,53 +519,6 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			}
 			mg.Text(c, meta).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").Margin(0, 0, 0, sp1)
 		})
-	})
-}
-
-// memoryCard asks whether to remember what the conversation suggested.
-func (a *app) memoryCard(c *mg.Context, s harness.Status) {
-	if a.opt.Pilot.Memories() == nil {
-		return
-	}
-	p := pal(c)
-	st := &a.mem
-	card(c, mg.Column(c).Padding(sp3)).Gap(sp1).Label(locales.AskMemoryTitle()).Children(func() {
-		mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icBrain).FontSize(iconSmall).TextColor(p.ink2)
-			mg.Text(c, locales.AskMemoryTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
-		})
-		for i, sg := range s.Suggested {
-			key := "memory-" + s.ID + "-" + strconv.Itoa(i)
-			col := mg.Column(c.Key(key)).Gap(2).Padding(sp2, 0, 2, 0)
-			if i > 0 {
-				col.BorderWidth(1, 0, 0, 0).BorderColor(p.line)
-			}
-			col.Children(func() {
-				mg.Text(c, sg.Text).FontSize(fsSmall).LineHeight(1.4).Selectable()
-				mg.Text(c, memorySource(sg.Kind, sg.App)).FontSize(fsCaption).TextColor(p.ink3)
-				if st.err != "" && st.errFor == key {
-					mg.Text(c, st.err).FontSize(fsCaption).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
-				}
-				switch {
-				case sg.Kept != nil:
-					mg.Text(c, locales.AskMemoryKept()).FontSize(fsCaption).TextColor(p.green)
-				case sg.Dropped:
-					mg.Text(c, locales.AskMemoryDropped()).FontSize(fsCaption).TextColor(p.ink3)
-				default:
-					mg.Row(c).Gap(sp2).Margin(sp1, 0, 0, 0).Children(func() {
-						if button(c, locales.AskMemoryDrop(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
-							_ = a.opt.Pilot.Drop(s.ID, i)
-						}
-						if button(c, locales.AskMemoryKeep(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-							st.err, st.errFor = "", ""
-							if err := a.opt.Pilot.Keep(s.ID, i); err != nil {
-								st.err, st.errFor = memoryError(err), key
-							}
-						}
-					})
-				}
-			})
-		}
 	})
 }
 

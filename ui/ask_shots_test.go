@@ -91,8 +91,8 @@ func TestAskScreenshots(t *testing.T) {
 			s.Summary, s.Continuable = words[1]+" "+words[2], true
 			fp.status[id] = s
 			fp.mu.Unlock()
-			ta.addQuote(s, words[1])
-			ta.addQuote(s, words[2])
+			ta.draftOf(idOf(s)).quote(words[1])
+			ta.draftOf(idOf(s)).quote(words[2])
 			for _, w := range []int{1280, 1040} {
 				tt.SetSize(w, 820)
 				tt.Frame()

@@ -114,7 +114,8 @@ type threadChoice struct {
 
 // chooseThread is the thread a phone shows: a run that started after the
 // person's last choice, else what they opened, else what runs there, else
-// its newest conversation or task.
+// its newest conversation or task. A run that started and ended since the
+// choice shows too: it was not there to choose.
 func chooseThread(in threadChoice) threadRef {
 	since := in.PickAt
 	if in.Fresh && in.FreshAt.After(since) {
@@ -128,6 +129,10 @@ func chooseThread(in threadChoice) threadRef {
 		return active
 	case in.Running != "" && (!chose || in.RunningAt.After(since)):
 		return run
+	case chose && newer(in.Latest, in.LatestAt, since) && !newer(in.Recent, in.RecentAt, in.LatestAt):
+		return threadRef{Conv: in.Latest}
+	case chose && newer(in.Recent, in.RecentAt, since):
+		return threadRef{Task: in.Recent}
 	case !in.Pick.empty():
 		return in.Pick
 	case in.Fresh:
@@ -138,6 +143,11 @@ func chooseThread(in threadChoice) threadRef {
 		return threadRef{Conv: in.Latest}
 	}
 	return threadRef{}
+}
+
+// newer says id names a run that started after since.
+func newer(id string, at, since time.Time) bool {
+	return id != "" && !at.IsZero() && at.After(since)
 }
 
 // pickThread opens a thread on a phone, as the person chose it.

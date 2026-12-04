@@ -310,3 +310,9 @@ What the build did differently from this plan, and why.
 - `dock.go` comes with B4, with the bar of the task on the phone (Take over, Hand back, Stop): the task card that held them goes in B4. B6 brings the needs stack.
 - The schedules sheet comes with B4: the Scheduled section under Tasks goes with the task list.
 - Receipts are the person's answers this session (the floating panel's `remember`), the newest 200; Activity keeps the rest.
+- About the screen is the box's toggle, as in the mockup: it changes the placeholder and the button to Ask, and Ask starts the question. It does not show on Continue, which asks nothing of the screen.
+- The box keeps the fields' names ("Task for Automan", "Message for Automan", "Next message for Automan") for assistive technology, with the mockup's placeholders.
+- No box while the keychain has not answered whether the model's key is saved (a frame or two), rather than one that flips to setup.
+- A conversation that started and ended after the person's last choice shows (`chooseThread`): it was not there to choose, and the thread would else fall back to an empty one when it ends.
+- Dismiss is gone: New conversation takes its place. Until B8 Activity keeps Continue on an interrupted task, which opens its conversation.
+- The bar's Stop is named "Stop {agent}'s task" for assistive technology, and shows Stop.

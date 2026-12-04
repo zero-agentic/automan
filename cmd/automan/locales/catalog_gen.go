@@ -4157,20 +4157,6 @@ func (msgs Messages) AskCancelled(agent string) string {
 	return Catalog.Format(msgs.locale, "askCancelled", map[string]any{"agent": agent})
 }
 
-// AskDismiss says "Dismiss"
-// in the language the app shows.
-//
-// Ask Automan: the button that hides how its last task ended.
-func AskDismiss() string { return In(i18n.Locale()).AskDismiss() }
-
-// AskDismiss says "Dismiss"
-// in the language of msgs.
-//
-// Ask Automan: the button that hides how its last task ended.
-func (msgs Messages) AskDismiss() string {
-	return Catalog.Format(msgs.locale, "askDismiss", nil)
-}
-
 // AskDollars says "US${amount}"
 // in the language the app shows.
 //
@@ -4861,22 +4847,6 @@ func AskSteps(count int) string { return In(i18n.Locale()).AskSteps(count) }
 // of the step limit in Settings › Agents.
 func (msgs Messages) AskSteps(count int) string {
 	return Catalog.Format(msgs.locale, "askSteps", map[string]any{"count": count})
-}
-
-// AskStop says "Stop Automan's task"
-// in the language the app shows.
-//
-// Ask Automan while its task runs: the accessible name of its Stop button
-// (tasksStop).
-func AskStop() string { return In(i18n.Locale()).AskStop() }
-
-// AskStop says "Stop Automan's task"
-// in the language of msgs.
-//
-// Ask Automan while its task runs: the accessible name of its Stop button
-// (tasksStop).
-func (msgs Messages) AskStop() string {
-	return Catalog.Format(msgs.locale, "askStop", nil)
 }
 
 // AskTitle says "Ask Automan"
@@ -42047,4 +42017,76 @@ func DockStop(agent string) string { return In(i18n.Locale()).DockStop(agent) }
 // Right panel, the bar's Stop button: its tooltip.
 func (msgs Messages) DockStop(agent string) string {
 	return Catalog.Format(msgs.locale, "dockStop", map[string]any{"agent": agent})
+}
+
+// ComposerAsk says "Ask"
+// in the language the app shows.
+//
+// The box under the thread: its button while it asks about the screen.
+func ComposerAsk() string { return In(i18n.Locale()).ComposerAsk() }
+
+// ComposerAsk says "Ask"
+// in the language of msgs.
+//
+// The box under the thread: its button while it asks about the screen.
+func (msgs Messages) ComposerAsk() string {
+	return Catalog.Format(msgs.locale, "composerAsk", nil)
+}
+
+// ComposerScreenPlaceholder says "Ask about the screen, or leave empty to have Automan explain it"
+// in the language the app shows.
+//
+// The box under the thread: its placeholder while it asks about the screen.
+func ComposerScreenPlaceholder() string { return In(i18n.Locale()).ComposerScreenPlaceholder() }
+
+// ComposerScreenPlaceholder says "Ask about the screen, or leave empty to have Automan explain it"
+// in the language of msgs.
+//
+// The box under the thread: its placeholder while it asks about the screen.
+func (msgs Messages) ComposerScreenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "composerScreenPlaceholder", nil)
+}
+
+// ComposerNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language the app shows.
+//
+// The box under a thread that cannot go on: an outside agent's task, or a
+// conversation that cannot be continued.
+func ComposerNewOnly() string { return In(i18n.Locale()).ComposerNewOnly() }
+
+// ComposerNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language of msgs.
+//
+// The box under a thread that cannot go on: an outside agent's task, or a
+// conversation that cannot be continued.
+func (msgs Messages) ComposerNewOnly() string {
+	return Catalog.Format(msgs.locale, "composerNewOnly", nil)
+}
+
+// ComposerChangeModel says "Change the model and limits in Settings › Agents"
+// in the language the app shows.
+//
+// The box's model menu: opens Ask Automan's part of Settings › Agents.
+func ComposerChangeModel() string { return In(i18n.Locale()).ComposerChangeModel() }
+
+// ComposerChangeModel says "Change the model and limits in Settings › Agents"
+// in the language of msgs.
+//
+// The box's model menu: opens Ask Automan's part of Settings › Agents.
+func (msgs Messages) ComposerChangeModel() string {
+	return Catalog.Format(msgs.locale, "composerChangeModel", nil)
+}
+
+// ComposerSeeUsage says "See usage"
+// in the language the app shows.
+//
+// The box's model menu: opens Usage in Settings › Agents.
+func ComposerSeeUsage() string { return In(i18n.Locale()).ComposerSeeUsage() }
+
+// ComposerSeeUsage says "See usage"
+// in the language of msgs.
+//
+// The box's model menu: opens Usage in Settings › Agents.
+func (msgs Messages) ComposerSeeUsage() string {
+	return Catalog.Format(msgs.locale, "composerSeeUsage", nil)
 }

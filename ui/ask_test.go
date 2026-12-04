@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,7 +29,8 @@ type fakePilot struct {
 	mu      sync.Mutex
 	started []fakeStart
 	stopped []string
-	status  map[string]harness.Status
+	status  map[string]harness.Status // each phone's latest conversation
+	older   []harness.Status          // the conversations Start put behind them
 	seq     int
 	cont    []string   // the texts Continue was given
 	quotes  [][]string // the quotes it was given with each of them
@@ -409,6 +411,10 @@ func (f *fakePilot) Start(cfg harness.Config, req harness.Request) (string, erro
 	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra})
 	f.seq++
 	id := fmt.Sprintf("c%d", f.seq)
+	if s, ok := f.status[req.Device]; ok {
+		s.ID = idOf(s)
+		f.older = append(f.older, s)
+	}
 	f.status[req.Device] = harness.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: time.Now(), Steps: 3,
 		Cost: 0.12, Priced: true}
 	return id, nil
@@ -455,8 +461,15 @@ func (f *fakePilot) Latest(device string) (string, bool) {
 func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	_, s, ok := f.byID(id)
-	return s, ok
+	if _, s, ok := f.byID(id); ok {
+		return s, true
+	}
+	for _, s := range f.older {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return harness.Status{}, false
 }
 
 func (f *fakePilot) Open(string) {}
@@ -464,7 +477,7 @@ func (f *fakePilot) Open(string) {}
 func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, s := range f.status {
+	for _, s := range append(slices.Clone(f.older), slices.Collect(maps.Values(f.status))...) {
 		if s.TaskID == taskID {
 			return idOf(s), true
 		}
@@ -529,6 +542,10 @@ func (f *fakePilot) Continue(id, text string, quotes []string) error {
 func (f *fakePilot) Delete(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+		f.older = slices.Delete(f.older, i, i+1)
+		return nil
+	}
 	d, s, ok := f.byID(id)
 	switch {
 	case !ok:
@@ -715,7 +732,7 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
 		t.Errorf("the field kept %q", nd.text)
 	}
-	for _, want := range []string{"Automan is working on it", "3 steps · US$0.12"} {
+	for _, want := range []string{"Automan is working", "3 steps · US$0.12", "Check the battery level"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -725,31 +742,38 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
 	frameUntil(t, ta, tt, "Stopped")
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if _, ok := ta.askConv(id); ok {
-		t.Errorf("Dismiss left the status")
+	frameUntil(t, ta, tt, "Task for Automan")
+	if hasText(tt, "Stopped") || !ta.threadOf(id).ref.empty() {
+		t.Errorf("New conversation left the task: %q", tt.Texts())
 	}
 }
 
-// About the screen starts a question about what the phone shows: the
-// screen explained when the field is empty, else what was typed.
+// About the screen makes the box ask about what the phone shows: the
+// screen explained when the box is empty, else what was typed.
 func TestAskAutomanAboutTheScreen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "About the screen")
 	if err := tt.Click("About the screen"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Ask"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if len(fp.started) != 1 || !fp.started[0].extra.Screen || fp.started[0].task != "Explain what the phone shows." {
 		t.Fatalf("started %+v", fp.started)
 	}
-	fp.Stop(ta.devices[0].Info.ID)
-	s, _ := fp.get(ta.devices[0].Info.ID)
-	ta.askDismiss(s)
-	frameUntil(t, ta, tt, "About the screen")
+	frameUntil(t, ta, tt, "About the screen") // the chip on the question
+	fp.Stop(id)
+	if err := tt.Click("New conversation"); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Task for Automan")
 	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
@@ -759,11 +783,15 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if err := tt.Click("Ask"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if len(fp.started) != 2 || !fp.started[1].extra.Screen || fp.started[1].task != "Which order is the cheapest?" {
 		t.Fatalf("started %+v", fp.started)
 	}
-	if nd := ta.draftOf(newDraft(ta.devices[0].Info.ID)); nd.text != "" {
-		t.Errorf("the field kept %q", nd.text)
+	if nd := ta.draftOf(newDraft(id)); nd.text != "" || nd.screen {
+		t.Errorf("the box kept %q, screen %v", nd.text, nd.screen)
 	}
 }
 
@@ -773,7 +801,7 @@ func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	ta.stopAll()
 	ta.waitFor(t, "Stop all to reach the pilot", func() bool { return len(fp.stops()) == 1 })
 }
@@ -899,7 +927,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 
 	// A message while it works waits, with Edit and Withdraw, until Automan
 	// reads it.
@@ -948,7 +976,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if len(fp.cont) != 1 || fp.cont[0] != "Now the green one" {
 		t.Fatalf("continued with %q", fp.cont)
 	}
@@ -957,8 +985,8 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 // TestAskAutomanQuote: on a task that ended, the menu of Automan's reply has
 // Quote, which needs a selection, before Copy and Select All. The passages
 // it quotes wait above Continue's field, each with a button that takes it
-// out, and go with Continue, even without words; Continue, Dismiss and
-// another task drop them. Automan's own words about a limit or an error offer
+// out, and go with Continue, even without words; they stay with their
+// conversation. Automan's own words about a limit or an error offer
 // no Quote, and neither does a runner that takes no quotes.
 func TestAskAutomanQuote(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
@@ -1078,7 +1106,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if texts, quotes := fp.continued(); !slices.Equal(texts, []string{""}) || len(quotes) != 1 || !slices.Equal(quotes[0], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
@@ -1099,12 +1127,13 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if texts, quotes := fp.continued(); len(texts) != 2 || texts[1] != "Is that enough for today?" || !slices.Equal(quotes[1], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
 
-	// Dismiss drops them, and so does another task, from wherever it starts.
+	// They stay with their conversation: a new one, and another task, show
+	// none.
 	selectAndQuote := func() {
 		t.Helper()
 		selectAll()
@@ -1116,30 +1145,23 @@ func TestAskAutomanQuote(t *testing.T) {
 	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	selectAndQuote()
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameUntil(t, ta, tt, "Task for Automan")
+	if len(quoted()) != 0 {
+		t.Fatalf("a new conversation shows the last one's quotes: %q", quoted())
+	}
 	ended(harness.Failed, reply)
 	selectAndQuote()
 	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the storage"}); err != nil {
 		t.Fatal(err)
 	}
 	fp.end(id, harness.Done, reply)
-	frameUntil(t, ta, tt, reply)
+	frameUntil(t, ta, tt, "Check the storage")
 	if len(quoted()) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
 	}
-	selectAndQuote()
-	if err := tt.Click("Task for Automan"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("Check the storage")
-	tt.Frame()
-	if err := tt.Click("Start"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
 
 	// Automan's own words about a limit or an error are no reply to quote.
 	for _, c := range []struct {
@@ -1253,9 +1275,14 @@ func TestAskAutomanServices(t *testing.T) {
 	// The box names the model and its provider, and what it used today.
 	frameUntil(t, ta, tt, "Start")
 	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
+	if err := tt.Click("deepseek-flash"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if !hasText(tt, "deepseek-flash · DeepSeek") {
 		t.Errorf("no model line: %q", tt.Texts())
 	}
+	tt.Key(0, mg.KeyEscape)
 
 	// Settings › Agents: the model picked, with its provider, and usage.
 	ta.openAskSettings()
@@ -1295,11 +1322,10 @@ func TestPilotConfig(t *testing.T) {
 	}
 }
 
-// TestAskAutomanLimitFits: the model, the limit and today's use beside the
-// box's buttons keep their lines whatever the room. In a narrow Tasks
-// panel the buttons took all of it, and "Up to 10,000,000 tokens a task"
-// was drawn a letter a line, down the side of the box; the buttons now go
-// below the lines when they do not fit beside them.
+// TestAskAutomanLimitFits: the limit under the box keeps its line whatever
+// the room, apart from the box's buttons, which stay inside the box: in a
+// narrow panel "Up to 10,000,000 tokens a task" was once drawn a letter a
+// line, and 開始 (Start) went past the box's right edge in Japanese.
 func TestAskAutomanLimitFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(langShort(lang), func(t *testing.T) {
@@ -1310,30 +1336,22 @@ func TestAskAutomanLimitFits(t *testing.T) {
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
 			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
-				frameUntil(t, ta, tt, locales.SchedButton())
-				r, ok := tt.Find(limit)
-				if !ok {
-					t.Fatalf("width %d: no %q in %q", w, limit, tt.Texts())
-				}
-				b, ok := tt.Find(locales.AskScreen())
-				if !ok {
-					t.Fatalf("width %d: no %q", w, locales.AskScreen())
-				}
+				frameUntil(t, ta, tt, limit)
+				r, _ := tt.Find(limit)
 				if r.H > 2*float32(fsCaption) || r.W < 100 {
 					t.Errorf("width %d: the limit is %v, not one line", w, r)
 				}
-				if b.Y < r.Y+r.H && b.X < r.X+r.W {
-					t.Errorf("width %d: %q %v overlaps the limit %v", w, locales.AskScreen(), b, r)
-				}
-				// The buttons stay in the box: 開始 (Start) went past its
-				// right edge, to the window's, in Japanese.
 				box, ok := tt.AccessByRole(mg.RoleGroup, locales.AskTitle())
 				if !ok {
 					t.Fatalf("width %d: no box", w)
 				}
 				for _, name := range []string{locales.AskScreen(), locales.SchedButton(), locales.AskStart()} {
-					if b, ok := tt.AccessByRole(mg.RoleButton, name); !ok || b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W {
+					b, ok := tt.AccessByRole(mg.RoleButton, name)
+					if !ok || b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W {
 						t.Errorf("width %d: %q %v is not inside the box %v", w, name, b.Bounds, box.Bounds)
+					}
+					if x := b.Bounds; x.X < r.X+r.W && r.X < x.X+x.W && x.Y < r.Y+r.H && r.Y < x.Y+x.H {
+						t.Errorf("width %d: %q %v overlaps the limit %v", w, name, b.Bounds, r)
 					}
 				}
 			}
@@ -1342,8 +1360,8 @@ func TestAskAutomanLimitFits(t *testing.T) {
 }
 
 // TestAskAutomanInterrupted: a task that Automan's closing cut short shows
-// as Interrupted, a title with no reason, and goes on with Continue or ends
-// with Dismiss.
+// as Interrupted, a title with no reason, and goes on with Continue, or a
+// new conversation takes its place.
 func TestAskAutomanInterrupted(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
@@ -1351,22 +1369,18 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	now := time.Now()
 	fp.mu.Lock()
 	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
-		Started: now.Add(-time.Hour), Ended: now.Add(-time.Hour), End: harness.Interrupted, Continuable: true, TaskID: "t1"}
+		Started: now, Ended: now, End: harness.Interrupted, Continuable: true, TaskID: "t1"}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Interrupted")
-	mustHave(t, tt, "Dismiss", "Next message for Automan", "Continue")
+	mustHave(t, tt, "Next message for Automan", "Continue")
 	if title, reason := pilotEnd(harness.Status{End: harness.Interrupted}); title != "Interrupted" || reason != "" {
 		t.Errorf("title %q, reason %q", title, reason)
 	}
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
-	}
-	tt.Frame()
-	if _, ok := ta.askConv(id); ok {
-		t.Error("Dismiss left the task")
 	}
 	frameUntil(t, ta, tt, "Start")
 	if hasText(tt, "Interrupted") {
-		t.Errorf("Interrupted after Dismiss: %q", tt.Texts())
+		t.Errorf("Interrupted in a new conversation: %q", tt.Texts())
 	}
 }

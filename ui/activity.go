@@ -242,26 +242,23 @@ func outcome(c *mg.Context, t gateway.TaskView) (string, mg.Element) {
 	return locales.ActivityOutcomeDone(), dot(c, p.green, false)
 }
 
-// interruptedRun reports whether t is the task Automan's own agent can
-// still continue on its phone: it was interrupted, the runner holds it as
-// the phone's last task, and the Ask box shows. Older interrupted tasks
-// of the phone have been superseded and show their outcome only.
+// interruptedRun reports whether t is a task of Automan's own agent that
+// was interrupted and can still be continued.
 func (a *app) interruptedRun(t gateway.TaskView) bool {
 	if a.opt.Pilot == nil || !a.settings.AskAutoman || t.Outcome != gateway.OutcomeInterrupted {
 		return false
 	}
-	s, ok := a.askConv(t.DeviceID)
-	return ok && s.End == harness.Interrupted && s.Continuable && s.TaskID == t.ID
+	s, ok := a.opt.Pilot.Conversation(a.convOf(t.ID))
+	return ok && s.End == harness.Interrupted && s.Continuable
 }
 
-// continueInterrupted shows the phone of an interrupted task with the field
-// of Continue in its Ask box focused: Continue needs the words to go on
-// with.
+// continueInterrupted shows the conversation of an interrupted task with
+// its box focused: Continue needs the words to go on with.
 func (a *app) continueInterrupted(t gateway.TaskView) {
 	a.page, a.sel = pagePhones, t.DeviceID
-	if s, ok := a.askConv(t.DeviceID); ok {
-		a.draftOf(s.ID).focus = true
-	}
+	id := a.convOf(t.ID)
+	a.pickThread(t.DeviceID, threadRef{Conv: id})
+	a.draftOf(id).focus = true
 }
 
 // answered reports whether a step is the person's answer to an approval,
@@ -373,10 +370,6 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 		})
 		mg.Row(c).Gap(sp2).Children(func() {
 			if a.interruptedRun(t) {
-				if quietButton(c, locales.AskDismiss()).Clicked() {
-					s, _ := a.askConv(t.DeviceID)
-					a.askDismiss(s)
-				}
 				if button(c, locales.AskContinue(), btnOpt{kind: btnPrimary}).Clicked() {
 					a.continueInterrupted(t)
 				}
