@@ -11,6 +11,17 @@ import (
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
+// streamWords are, by language, the model's thinking and words as they
+// stream in.
+var streamWords = map[string][2]string{
+	"en": {"Settings is open on General. Language & Region should be near the bottom of the list, so I scroll down before I tap.",
+		"General is open. I'm looking for Language & Region"},
+	"zh": {"设置已打开到“通用”。“语言与地区”应该在列表靠下的位置，所以先向下滚动再点按。",
+		"已打开“通用”，正在找“语言与地区”"},
+	"ja": {"設定は「一般」が開いています。「言語と地域」はリストの下の方にあるので、下にスクロールしてからタップします。",
+		"「一般」を開きました。「言語と地域」を探しています"},
+}
+
 // TestModelScreenshots writes the box's model and reasoning menus, its
 // context meter and a model refused as too small, and a model's prices in
 // Settings › Providers, in each language and theme, to
@@ -62,6 +73,25 @@ func TestModelScreenshots(t *testing.T) {
 		ta.switchModel(done.ID, oa, sol)
 		ta.waitFor(t, "the refusal", func() bool { ta.drain(); return ta.draftOf(done.ID).err != "" })
 		ps.take(ta, "too-long", false, false)
+
+		// A run as the model's answer streams in: folded, open, and with
+		// its thinking open.
+		sw := streamWords[langShort(lang)]
+		run := operator.Status{ID: "c-run", Device: id, Task: w.task, Started: now.Add(-40 * time.Second), Steps: 6, Cost: 0.04,
+			Priced: true, TaskID: "t-run", Version: 1}
+		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
+		fp.mu.Lock()
+		fp.streaming = map[string]ai.AssistantMessage{run.ID: {Content: []ai.Content{ai.ThinkingContent{Thinking: sw[0]}, ai.TextContent{Text: sw[1]}}}}
+		fp.mu.Unlock()
+		ps.take(ta, "streaming", false, false)
+		key := threadRef{Conv: run.ID}.key() + "/run:0"
+		ta.right.phone(id).open[key] = true
+		ps.take(ta, "streaming-open", false, false)
+		ta.right.phone(id).open[key+"/thinking"] = true
+		ps.take(ta, "thinking-open", false, false)
+		fp.mu.Lock()
+		fp.streaming = nil
+		fp.mu.Unlock()
 
 		// Settings › Providers: a model's capabilities, and its prices
 		// with the cache's.

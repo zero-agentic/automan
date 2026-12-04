@@ -1,0 +1,95 @@
+package ui
+
+import (
+	"strings"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/internal/operator"
+)
+
+// streamed is the answer the model writes now: its thinking and its
+// words, as far as they came.
+func streamed(m ai.AssistantMessage) (thinking, text string) {
+	var th, tx []string
+	for _, c := range m.Content {
+		switch b := c.(type) {
+		case ai.ThinkingContent:
+			if s := strings.TrimSpace(b.Thinking); s != "" && !b.Redacted {
+				th = append(th, s)
+			}
+		case ai.TextContent:
+			if s := strings.TrimSpace(b.Text); s != "" {
+				tx = append(tx, s)
+			}
+		}
+	}
+	return strings.Join(th, "\n\n"), strings.Join(tx, "\n\n")
+}
+
+// liveAnswer is what a conversation's model does now, beyond its steps:
+// its answer's thinking and words as they come.
+func (a *app) liveAnswer(conv *operator.Status) (thinking, text string) {
+	if conv == nil || !conv.Running() {
+		return "", ""
+	}
+	if m, ok := a.opt.Pilot.Streaming(conv.ID); ok {
+		return streamed(m)
+	}
+	return "", ""
+}
+
+// liveLine is the folded live run's line of what the model does now; ok
+// is false when it does nothing the steps do not show.
+func (a *app) liveLine(conv *operator.Status) (line string, ok bool) {
+	thinking, text := a.liveAnswer(conv)
+	switch {
+	case text != "":
+		lines := strings.Split(text, "\n")
+		return strings.TrimSpace(lines[len(lines)-1]), true
+	case thinking != "":
+		return locales.ThreadThinkingNow(), true
+	}
+	return "", false
+}
+
+// liveSteps follow a live run's steps: the answer that streams in, its
+// thinking folded (open on a click) above its words.
+func (a *app) liveSteps(c *mg.Context, conv *operator.Status, key string, open map[string]bool) {
+	p := pal(c)
+	thinking, text := a.liveAnswer(conv)
+	mark := func(fn func()) { mg.Box(c).Size(14, 18).Shrink(0).Center().Children(fn) }
+	if thinking != "" {
+		k := key + "/thinking"
+		shown := open[k]
+		b := mg.ButtonBase(c.Key("thinking")).Gap(sp2).AlignItems(mg.Start).Justify(mg.Start).Padding(2, 0).Radius(rSmall).
+			Label(locales.ThreadThinking()).Expanded(shown)
+		if b.Clicked() {
+			open[k] = !shown
+		}
+		ink := p.ink3
+		if b.Hovered() {
+			ink = p.ink
+		}
+		b.Children(func() {
+			mark(func() { mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(ink) })
+			mg.Text(c, locales.ThreadThinking()).FontSize(fsSmall).LineHeight(1.45).TextColor(ink)
+			ch := mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3).Margin(3, 0, 0, 0)
+			if shown {
+				ch.Rotate(90)
+			}
+		})
+		if shown {
+			mg.Text(c, thinking).FontSize(fsCaption).LineHeight(1.5).TextColor(p.ink3).Margin(0, 0, 0, 22).Padding(0, 0, 0, sp2).
+				BorderWidth(0, 0, 0, 1).BorderColor(p.line2).Selectable()
+		}
+	}
+	if text != "" {
+		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Children(func() {
+			mark(func() { stepMarks[stepNow](c) })
+			mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink).Grow(1).MinWidth(0).Selectable()
+		})
+	}
+}

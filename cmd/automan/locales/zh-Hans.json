@@ -2638,5 +2638,7 @@
   "providersCapWindow": "上下文窗口",
   "providersCapMaxTokens": "最长回答",
   "providersCapTokens": "token",
-  "providersCapUnknown": "未知"
+  "providersCapUnknown": "未知",
+  "threadThinking": "思考",
+  "threadThinkingNow": "正在思考…"
 }

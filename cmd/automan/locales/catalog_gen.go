@@ -43014,3 +43014,35 @@ func ProvidersCapUnknown() string { return In(i18n.Locale()).ProvidersCapUnknown
 func (msgs Messages) ProvidersCapUnknown() string {
 	return Catalog.Format(msgs.locale, "providersCapUnknown", nil)
 }
+
+// ThreadThinking says "Thinking"
+// in the language the app shows.
+//
+// In a running task's thread, the folded line of what the model thinks
+// before its next step; it opens on the thinking.
+func ThreadThinking() string { return In(i18n.Locale()).ThreadThinking() }
+
+// ThreadThinking says "Thinking"
+// in the language of msgs.
+//
+// In a running task's thread, the folded line of what the model thinks
+// before its next step; it opens on the thinking.
+func (msgs Messages) ThreadThinking() string {
+	return Catalog.Format(msgs.locale, "threadThinking", nil)
+}
+
+// ThreadThinkingNow says "Thinking…"
+// in the language the app shows.
+//
+// The line under a running task's folded line while the model thinks and
+// has written nothing yet.
+func ThreadThinkingNow() string { return In(i18n.Locale()).ThreadThinkingNow() }
+
+// ThreadThinkingNow says "Thinking…"
+// in the language of msgs.
+//
+// The line under a running task's folded line while the model thinks and
+// has written nothing yet.
+func (msgs Messages) ThreadThinkingNow() string {
+	return Catalog.Format(msgs.locale, "threadThinkingNow", nil)
+}

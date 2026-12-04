@@ -55,7 +55,9 @@ type fakePilot struct {
 	skillsDir, defsDir string
 	startErr           error // what Start and StartJob answer, when set
 	modelErr           error // what SetModel answers, when set
-	statusCalls        int   // how often Active was asked
+	// streaming is each conversation's answer as far as it came.
+	streaming   map[string]ai.AssistantMessage
+	statusCalls int // how often Active was asked
 
 	datasets    *dataset.Store
 	datasetsDir string
@@ -679,6 +681,13 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 	s.Switches = append(slices.Clone(s.Switches), runtime.Switch{At: time.Now(), Provider: m.Provider, Model: m.ID})
 	f.status[d] = s
 	return nil
+}
+
+func (f *fakePilot) Streaming(id string) (ai.AssistantMessage, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m, ok := f.streaming[id]
+	return m, ok
 }
 
 func (f *fakePilot) SetThinking(id string, l ai.ThinkingLevel) error {
@@ -1373,7 +1382,7 @@ func TestQuotedStep(t *testing.T) {
 		name string
 		view func(c *mg.Context)
 	}{
-		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all) }},
+		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all, false) }},
 		{"Activity", func(c *mg.Context) { ta.activityDetail(c, tv) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {

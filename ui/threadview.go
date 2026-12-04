@@ -446,11 +446,15 @@ func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
 			mg.Text(c, rs.reason).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2).Margin(0, 0, 0, 21).Selectable()
 		}
 		run := runTask(th, it)
-		if !open && rs.live && len(run.Steps) > 0 {
-			text, _, kind := stepDisplay(run, len(run.Steps)-1)
-			tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
-			if kind == stepWait {
-				tx.TextColor(p.amber).FontWeight(fwSemibold)
+		if !open && rs.live {
+			if line, ok := a.liveLine(th.conv); ok {
+				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+			} else if len(run.Steps) > 0 {
+				text, _, kind := stepDisplay(run, len(run.Steps)-1)
+				tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+				if kind == stepWait {
+					tx.TextColor(p.amber).FontWeight(fwSemibold)
+				}
 			}
 		}
 		if open {
@@ -496,8 +500,12 @@ func (a *app) runBody(c *mg.Context, d gateway.DeviceView, th thread, it item, r
 			techSteps(c, run)
 		} else {
 			all := pp.all[key]
-			a.runSteps(c, run, key, &all)
+			_, live := a.liveLine(th.conv)
+			a.runSteps(c, run, key, &all, it.Live && live)
 			pp.all[key] = all
+			if it.Live {
+				a.liveSteps(c, th.conv, key, pp.open)
+			}
 		}
 		if !dev {
 			return

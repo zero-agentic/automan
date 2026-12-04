@@ -2638,5 +2638,7 @@
   "providersCapWindow": "コンテキストウィンドウ",
   "providersCapMaxTokens": "最長の回答",
   "providersCapTokens": "トークン",
-  "providersCapUnknown": "不明"
+  "providersCapUnknown": "不明",
+  "threadThinking": "思考",
+  "threadThinkingNow": "考えています…"
 }

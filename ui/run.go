@@ -161,6 +161,9 @@ type Pilot interface {
 	Active(device string) (operator.Status, bool)
 	Latest(device string) (string, bool)
 	Conversation(id string) (operator.Status, bool)
+	// Streaming is the model's answer in a conversation as far as it came,
+	// while it streams in; the window redraws as it does.
+	Streaming(id string) (ai.AssistantMessage, bool)
 	Open(id string)
 	OpenFailed(id string) error
 	Peek(id string) (operator.Status, bool)

@@ -15797,5 +15797,13 @@
   "providersCapUnknown": "Unknown",
   "@providersCapUnknown": {
     "description": "The placeholder of a token field of a model's settings when Automan does not know the number."
+  },
+  "threadThinking": "Thinking",
+  "@threadThinking": {
+    "description": "In a running task's thread, the folded line of what the model thinks before its next step; it opens on the thinking."
+  },
+  "threadThinkingNow": "Thinking…",
+  "@threadThinkingNow": {
+    "description": "The line under a running task's folded line while the model thinks and has written nothing yet."
   }
 }
