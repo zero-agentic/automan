@@ -18,7 +18,7 @@ const (
 	Cost  Reason = "cost"
 	// Refused: the model declined (llm.StopReasonRefused).
 	Refused Reason = "refused"
-	// Failed: Key or Send returned an error (End.Err), or another Run was
+	// Failed: Key or the request returned an error (End.Err), or another Run was
 	// going.
 	Failed Reason = "failed"
 )
@@ -26,7 +26,7 @@ const (
 // End is how a Run ended.
 type End struct {
 	Reason Reason
-	// Err is the error behind Failed (a Send error is returned as it is,
+	// Err is the error behind Failed (a request's error is returned as it is,
 	// *llm.APIError included, so that errors.As finds it), and the
 	// context's error behind Aborted; nil for the rest.
 	Err error

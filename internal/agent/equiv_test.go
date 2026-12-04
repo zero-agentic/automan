@@ -13,7 +13,7 @@ import (
 
 // refConv is conversation.send of internal/harness (conversation.go) as it
 // was when the agent core was added, with the request's destination as a
-// parameter instead of llm.Send. The agent core must send what it sends:
+// parameter instead of llm.Stream. The agent core must send what it sends:
 // that is what keeps the recorded requests of the harness (step 5) as they
 // are. The package cannot import the harness, so the code is copied.
 type refConv struct {
@@ -24,10 +24,10 @@ type refConv struct {
 	noImages bool
 	session  string
 	pending  []llm.ImageContent
-	sendFn   func(llm.Request) (*llm.Turn, error)
+	sendFn   func(request) (*answered, error)
 }
 
-func (c *refConv) send(key string, results []llm.Message, text string) (*llm.Turn, error) {
+func (c *refConv) send(key string, results []llm.Message, text string) (*answered, error) {
 	c.msgs = append(c.msgs, results...)
 	var images []llm.ImageContent
 	if text != "" {
@@ -35,8 +35,8 @@ func (c *refConv) send(key string, results []llm.Message, text string) (*llm.Tur
 	}
 	c.msgs = append(c.msgs, llm.UserText(text, images...))
 	llm.ClearOld(c.model, c.msgs, c.noImages)
-	t, err := c.sendFn(llm.Request{Model: c.model, Key: key, System: c.system, Tools: c.tools,
-		Messages: c.msgs, Session: c.session, NoImages: c.noImages})
+	t, err := c.sendFn(request{Model: c.model, Context: llm.Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
+		Options: llm.Options{APIKey: key, SessionID: c.session, NoImages: c.noImages}})
 	if t == nil {
 		return nil, err
 	}
@@ -143,11 +143,11 @@ func (sc *scen) afterTool(_ context.Context, c llm.ToolCall, _ *Result) []Messag
 func (sc *scen) steps() []step {
 	var out []step
 	for _, rd := range sc.rounds {
-		out = append(out, func(context.Context, llm.Request) (*llm.Turn, error) {
+		out = append(out, func(context.Context, request) (*answered, error) {
 			if rd.said != "" && sc.ag != nil {
 				sc.ag.Steer(Message{From: "me", Message: llm.UserText(rd.said, rd.saidImgs...)})
 			}
-			return &llm.Turn{Message: reply("turn", rd.calls...), NoImages: rd.noImages}, nil
+			return &answered{Message: reply("turn", rd.calls...), NoImages: rd.noImages}, nil
 		})
 		if rd.failNext {
 			out = append(out, fail(errBoom))
@@ -162,7 +162,7 @@ func (sc *scen) config(model llm.Model) Config {
 }
 
 // playAgent runs the scenario on the agent core.
-func (sc *scen) playAgent(model llm.Model) []llm.Request {
+func (sc *scen) playAgent(model llm.Model) []request {
 	s := newScript(sc.steps()...)
 	a := newAgent(s, sc.config(model))
 	sc.ag = a
@@ -174,11 +174,11 @@ func (sc *scen) playAgent(model llm.Model) []llm.Request {
 }
 
 // playReference runs it on the conversation of the harness.
-func (sc *scen) playReference(model llm.Model) []llm.Request {
+func (sc *scen) playReference(model llm.Model) []request {
 	sc.ag = nil
 	s := newScript(sc.steps()...)
 	conv := &refConv{model: model, system: "sys", tools: []llm.Tool{{Name: "t"}}, session: "sess",
-		sendFn: func(r llm.Request) (*llm.Turn, error) { return s.send(context.Background(), r) }}
+		sendFn: func(r request) (*answered, error) { return s.send(context.Background(), r) }}
 	results, text := []llm.Message(nil), "task"
 	for n := 0; n < 100; n++ {
 		t, err := conv.send("k", results, text)
@@ -260,8 +260,8 @@ func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
 	answers := func() []step {
 		return []step{
 			fail(errBoom),
-			func(context.Context, llm.Request) (*llm.Turn, error) {
-				return &llm.Turn{Replace: []llm.Message{llm.UserText("merged")}, Message: reply("hi")}, nil
+			func(context.Context, request) (*answered, error) {
+				return &answered{Replace: []llm.Message{llm.UserText("merged")}, Message: reply("hi")}, nil
 			},
 			say("end"),
 		}
@@ -274,7 +274,7 @@ func TestReplaceEqualsThatOfTheHarnessConversation(t *testing.T) {
 
 	r := newScript(answers()...)
 	conv := &refConv{model: openAI, system: "sys", tools: []llm.Tool{{Name: "t"}}, session: "sess",
-		sendFn: func(req llm.Request) (*llm.Turn, error) { return r.send(context.Background(), req) }}
+		sendFn: func(req request) (*answered, error) { return r.send(context.Background(), req) }}
 	conv.send("", nil, "task")
 	conv.send("", nil, "again")
 	conv.send("", nil, "more")

@@ -13,7 +13,7 @@
 // order the APIs need: the results of the model's calls, then one user
 // message that Config.Compose makes of everything sent with them. The
 // loop owns the wire, so that llm.ClearOld, llm.DropImages and
-// llm.Turn.Replace, which change messages and never take a flag back,
+// llm.DoneEvent.Replace, which change messages and never take a flag back,
 // keep working on one slice for the life of the agent.
 //
 // Per Run (a "stretch": the first one, or each Continue of a task) the
@@ -93,10 +93,10 @@ type subscription struct {
 }
 
 // New returns an agent that starts with c.Snapshot, or an empty
-// conversation. It panics when c.Send is nil.
+// conversation. It panics when c.Stream is nil.
 func New(c Config) *Agent {
-	if c.Send == nil {
-		panic("agent: Config.Send is nil")
+	if c.Stream == nil {
+		panic("agent: Config.Stream is nil")
 	}
 	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model}
 	if s := c.Snapshot; s != nil {
@@ -143,16 +143,17 @@ func New(c Config) *Agent {
 //  4. llm.ClearOld runs on a copy of the wire; its marks (Cleared, and the
 //     freed bytes of Images) are written back to the wire, and the ids
 //     newly cleared are announced (Cleared) before TurnStart.
-//  5. Send is called with a context that ends when the time limit does.
-//  6. Turn.Replace, if set, becomes the wire (and NoImages is cleared); then
-//     Turn.Message is added to the wire when the API kept it (it has Raw;
-//     also when Send returned an error); then, if Turn.NoImages, the agent sets
-//     NoImages, runs llm.DropImages on the wire and announces it (State).
-//     In this order. TurnEnd follows when the Turn is not nil and either
-//     Send returned no error or the turn's Usage is not zero. The turn's
-//     tokens count towards Limits.Cost.
+//  5. Stream is called with a context that ends when the time limit does,
+//     and read up to its llm.DoneEvent or llm.ErrorEvent: the answer.
+//  6. The answer's Replace, if set, becomes the wire (and NoImages is
+//     cleared); then its message is added to the wire when the API kept it
+//     (it has Raw; also when the request failed); then, if its NoImages,
+//     the agent sets NoImages, runs llm.DropImages on the wire and
+//     announces it (State). In this order. TurnEnd follows when the request
+//     worked or the message's Usage is not zero. Its tokens count towards
+//     Limits.Cost.
 //  7. If the parent context is alive and the time limit is now reached, the
-//     Run ends with Time. Otherwise, an error from Send ends it with
+//     Run ends with Time. Otherwise, an error of the request ends it with
 //     Aborted (the parent context is done) or Failed. A turn that stopped
 //     with llm.StopReasonRefused ends it with Refused. Steps and Cost are not checked here, only at a call.
 //  8. A turn with no calls: if messages wait in Steer, the next turn takes

@@ -40,7 +40,7 @@ func recordRunner(t *testing.T, k runnerKind) { recordRunnerOn(t, k, newHarness(
 func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	cfg := k.cfg(llm.AnthropicURL)
 	if k.responses {
-		h.r.opt.APIs.SetResponses(cfg.LLM())
+		h.r.opt.Learned.SetResponses(cfg.LLM())
 	}
 	say := func(a answer) any { return json.RawMessage(k.reply(a)) }
 	observe := map[string]any{"screenshot": true}
@@ -134,7 +134,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 			src := runnerKindNamed(switchFrom[k.name])
 			cfg := k.cfg(llm.AnthropicURL)
 			if k.responses {
-				h.r.opt.APIs.SetResponses(cfg.LLM())
+				h.r.opt.Learned.SetResponses(cfg.LLM())
 			}
 			id := func(n int) string {
 				if src.name == "chat" {

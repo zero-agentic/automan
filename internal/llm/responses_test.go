@@ -38,7 +38,7 @@ func TestCheckErrorKinds(t *testing.T) {
 		{429, "Function tools: slow down", CheckBusy},
 		{404, "no such model", CheckNotFound},
 	} {
-		r := ProblemOf(&APIError{Status: c.status, Message: c.message})
+		r := ProblemOf(&APIError{Kind: kindOf(c.status, c.message), Status: c.status, Message: c.message})
 		if r.Problem != c.problem || r.Status != c.status || r.Detail != c.message {
 			t.Errorf("%d %q: %+v, want %s", c.status, c.message, r, c.problem)
 		}
@@ -119,10 +119,10 @@ func respondCall(map[string]any) (int, string) { return 200, respToolCall }
 func TestCheckFallsBackToResponses(t *testing.T) {
 	const key = "sk-fallback-test"
 	f := newFakeOpenAI(t, refuseTools, respondCall)
-	path := filepath.Join(t.TempDir(), "model-apis.json")
-	apis := OpenAPIs(path)
+	path := filepath.Join(t.TempDir(), "model-learned.json")
+	learned := OpenLearned(path)
 	cfg := Model{Service: CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL + "/v1"}
-	res, used := Check(context.Background(), f.srv.Client(), apis, cfg, key)
+	res, used := Check(context.Background(), f.srv.Client(), learned, cfg, key)
 	if !res.OK {
 		t.Fatalf("check: %+v", res)
 	}
@@ -160,7 +160,7 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), `"model":"gpt-6.1-terra"`) {
 		t.Fatalf("file: %s, %v", data, err)
 	}
-	apis2 := OpenAPIs(path)
+	apis2 := OpenLearned(path)
 	if res, _ := Check(context.Background(), f.srv.Client(), apis2, cfg, key); !res.OK {
 		t.Fatalf("second check: %+v", res)
 	}
@@ -183,16 +183,16 @@ func TestCheckNoResponsesAPI(t *testing.T) {
 	// person reads what Chat Completions said, never that the model
 	// answered without a tool.
 	f := newFakeOpenAI(t, refuseTools, nil)
-	apis := OpenAPIs("")
+	learned := OpenLearned("")
 	cfg := Model{Service: CustomOpenAI, Name: "gpt-6.1-terra", BaseURL: f.srv.URL}
-	res, _ := Check(context.Background(), f.srv.Client(), apis, cfg, "k")
+	res, _ := Check(context.Background(), f.srv.Client(), learned, cfg, "k")
 	if res.OK || res.Problem != CheckToolsAPI || res.Status != 400 || res.Detail != issueMessage {
 		t.Fatalf("%+v", res)
 	}
 	if got := f.paths(); len(got) != 2 || got[1] != "/responses" {
 		t.Fatalf("requests: %v", got)
 	}
-	if apis.Responses(cfg.Normalize()) {
+	if learned.Responses(cfg.Normalize()) {
 		t.Error("remembered a Responses API that is not there")
 	}
 
@@ -265,15 +265,15 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	}
 	// OpenCode's services get their session header on Responses too.
 	cfg := Model{Provider: OpenAI, Name: "m", BaseURL: "https://opencode.ai/zen/v1"}
-	apis := OpenAPIs("")
-	apis.SetResponses(cfg)
+	learned := OpenLearned("")
+	learned.SetResponses(cfg)
 	var session string
 	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		session = r.Header.Get("x-opencode-session")
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(
 			`{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`))}, nil
 	})}
-	if _, err := newTestConv(cfg, "k", hc, "s", nil, apis).send(context.Background(), nil, "hi"); err != nil {
+	if _, err := newTestConv(cfg, "k", hc, "s", nil, learned).send(context.Background(), nil, "hi"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(session, "automan-") {
@@ -305,11 +305,11 @@ func TestResponsesConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls := tr.Message.ToolCalls(); len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "ready" || calls[0].Arguments["word"] != "ready" {
+	if calls := tr.ToolCalls(); len(calls) != 1 || calls[0].ID != "call_1" || calls[0].Name != "ready" || calls[0].Arguments["word"] != "ready" {
 		t.Fatalf("calls %+v", calls)
 	}
-	if tr.Message.Usage != usageOf(600, 50, 400, 0) {
-		t.Errorf("usage %+v", tr.Message.Usage)
+	if tr.Usage != usageOf(600, 50, 400, 0) {
+		t.Errorf("usage %+v", tr.Usage)
 	}
 	req := f.last()
 	if req.path != "/v1/responses" {
@@ -333,7 +333,7 @@ func TestResponsesConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr.Message.Text() != "All done." || len(tr.Message.ToolCalls()) != 0 || tr.Message.Usage != usageOf(1000, 5, 1000, 0) {
+	if tr.Text() != "All done." || len(tr.ToolCalls()) != 0 || tr.Usage != usageOf(1000, 5, 1000, 0) {
 		t.Errorf("turn %+v", tr)
 	}
 	in = f.last().body["input"].([]any)
@@ -360,7 +360,7 @@ func TestResponsesConversation(t *testing.T) {
 
 	// The answer's message goes back without its id; the reasoning item
 	// without encrypted content does not go back at all.
-	if tr, err = r.send(ctx, nil, "Thanks."); err != nil || tr.Message.StopReason != StopReasonRefused {
+	if tr, err = r.send(ctx, nil, "Thanks."); err != nil || tr.StopReason != StopReasonRefused {
 		t.Fatalf("refusal: %+v %v", tr, err)
 	}
 	in = f.last().body["input"].([]any)
@@ -386,7 +386,7 @@ func TestResponsesErrorOutput(t *testing.T) {
 	})
 	r := responsesConv(Model{Provider: OpenAI, Name: "m", BaseURL: f.srv.URL}, f.srv.Client(), nil)
 	tr, err := r.send(context.Background(), nil, "go")
-	if err != nil || len(tr.Message.ToolCalls()) != 1 || tr.Message.ToolCalls()[0].ArgumentsError == "" {
+	if err != nil || len(tr.ToolCalls()) != 1 || tr.ToolCalls()[0].ArgumentsError == "" {
 		t.Fatalf("%+v %v", tr, err)
 	}
 	bad := toolMsg("c1", "bad arguments")
@@ -406,12 +406,12 @@ func TestChatFirstFallback(t *testing.T) {
 	// conversation stays there.
 	ctx := context.Background()
 	f := newFakeOpenAI(t, refuseTools, respondCall)
-	apis := OpenAPIs("")
+	learned := OpenLearned("")
 	cfg := Model{Service: "openrouter", Name: "openai/gpt-6.1-terra", BaseURL: f.srv.URL}.Normalize()
-	m := newTestConv(cfg, "k", f.srv.Client(), "sys", []Tool{checkTool}, apis)
+	m := newTestConv(cfg, "k", f.srv.Client(), "sys", []Tool{checkTool}, learned)
 	m.attach(ImageContent{Data: []byte{1}, MimeType: "image/png"})
 	tr, err := m.send(ctx, nil, "First words.")
-	if err != nil || len(tr.Message.ToolCalls()) != 1 {
+	if err != nil || len(tr.ToolCalls()) != 1 {
 		t.Fatalf("turn %+v, err %v", tr, err)
 	}
 	// The refusal was about tools, not pictures: Chat Completions was not
@@ -423,7 +423,7 @@ func TestChatFirstFallback(t *testing.T) {
 	if len(parts) != 2 || parts[0].(map[string]any)["type"] != "input_image" || parts[1].(map[string]any)["text"] != "First words." {
 		t.Errorf("first turn: %v", parts)
 	}
-	if !apis.Responses(cfg) {
+	if !learned.Responses(cfg) {
 		t.Error("not remembered")
 	}
 	if _, err := m.send(ctx, []Message{toolMsg("call_1", "ready")}, ""); err != nil {
@@ -432,7 +432,7 @@ func TestChatFirstFallback(t *testing.T) {
 	if got := f.paths(); len(got) != 3 || got[2] != "/responses" {
 		t.Fatalf("requests: %v", got)
 	}
-	if _, err := newTestConv(cfg, "k", f.srv.Client(), "sys", nil, apis).send(ctx, nil, "Next."); err != nil {
+	if _, err := newTestConv(cfg, "k", f.srv.Client(), "sys", nil, learned).send(ctx, nil, "Next."); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.paths(); len(got) != 4 || got[3] != "/responses" {
@@ -450,7 +450,7 @@ func TestChatFirstFallback(t *testing.T) {
 		return 200, respToolCall
 	})
 	cfg.BaseURL = f.srv.URL
-	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenAPIs(""))
+	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenLearned(""))
 	if _, err := m.send(ctx, nil, "First words."); err == nil || !strings.Contains(err.Error(), "store") {
 		t.Fatalf("err %v", err)
 	}
@@ -465,7 +465,7 @@ func TestChatFirstFallback(t *testing.T) {
 	// A refusal for another reason stays on Chat Completions.
 	f = newFakeOpenAI(t, func(map[string]any) (int, string) { return 400, `{"error":{"message":"bad request"}}` }, respondCall)
 	cfg.BaseURL = f.srv.URL
-	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenAPIs(""))
+	m = newTestConv(cfg, "k", f.srv.Client(), "sys", nil, OpenLearned(""))
 	if _, err := m.send(ctx, nil, "Hi."); err == nil {
 		t.Fatal("no error")
 	}
@@ -476,7 +476,7 @@ func TestChatFirstFallback(t *testing.T) {
 
 // responsesConv is a conversation that starts on the Responses API.
 func responsesConv(cfg Model, hc *http.Client, tools []Tool) *testConv {
-	apis := OpenAPIs("")
-	apis.SetResponses(cfg)
-	return newTestConv(cfg, "k", hc, "sys", tools, apis)
+	learned := OpenLearned("")
+	learned.SetResponses(cfg)
+	return newTestConv(cfg, "k", hc, "sys", tools, learned)
 }

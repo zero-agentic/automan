@@ -112,7 +112,7 @@ func TestOpenAIExtraContent(t *testing.T) {
 	})}
 	o := newTestConv(Model{Provider: OpenAI, Name: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
-	if err != nil || len(tn.Message.ToolCalls()) != 1 {
+	if err != nil || len(tn.ToolCalls()) != 1 {
 		t.Fatalf("first turn: %+v, %v", tn, err)
 	}
 	if _, err := o.send(context.Background(), []Message{toolMsg("c1", "apps")}, ""); err != nil {
@@ -148,7 +148,7 @@ func TestOpenAIImages(t *testing.T) {
 	o := newTestConv(Model{Provider: OpenAI, Name: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
 	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c1"}}, API: APIOpenAICompletions})
 	tr, err := o.send(context.Background(), []Message{toolMsg("c1", "settled", ImageContent{Data: []byte{1, 2, 3}, MimeType: "image/jpeg"})}, "")
-	if err != nil || tr.Message.Text() != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
+	if err != nil || tr.Text() != "ok" || !o.noImages || len(posts) != 2 || strings.Contains(posts[1], "image_url") {
 		t.Fatalf("turn %+v, err %v, posts %d", tr, err, len(posts))
 	}
 	o.msgs = append(o.msgs, AssistantMessage{Content: []Content{ToolCall{ID: "c2"}}, API: APIOpenAICompletions})
@@ -171,7 +171,7 @@ func TestOpenAIRetries(t *testing.T) {
 	}))
 	defer srv.Close()
 	o := newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
-	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Message.Text() != "ok" || n != 2 {
+	if tr, err := o.send(context.Background(), nil, "hi"); err != nil || tr.Text() != "ok" || n != 2 {
 		t.Fatalf("turn %+v, err %v, %d posts", tr, err, n)
 	}
 	o = newTestConv(Model{Provider: OpenAI, Name: "m", BaseURL: srv.URL + "/missing"}, "k", srv.Client(), "sys", nil, nil)
@@ -282,7 +282,7 @@ func TestClearOldKeepsNotes(t *testing.T) {
 	}
 	// What the model reads: the result is cleared, the notes are there.
 	ClearOld(Model{Provider: OpenAI, Name: "m"}, msgs, false)
-	sent, _ := chatMessages(Request{Messages: msgs})
+	sent, _ := chatMessages(request{Context: Context{Messages: msgs}})
 	if sent[2].(oaMessage).Content != cleared || sent[3].(oaMessage).Content != notes {
 		t.Fatalf("result 0: %.20q; notes: %.40q", sent[2].(oaMessage).Content, sent[3].(oaMessage).Content)
 	}

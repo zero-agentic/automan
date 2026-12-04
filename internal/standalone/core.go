@@ -169,8 +169,8 @@ func New(o Options) (*Core, error) {
 		}
 		popt.Usage = llm.OpenUsageLog(path)
 	}
-	if popt.APIs == nil && o.DataDir != "" {
-		popt.APIs = llm.OpenAPIs(filepath.Join(o.DataDir, "model-apis.json"))
+	if popt.Learned == nil && o.DataDir != "" {
+		popt.Learned = llm.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
 	}
 	if popt.Memories == nil {
 		path := ""

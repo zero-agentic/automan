@@ -197,7 +197,7 @@ func runApp(args []string) error {
 		Phones:    rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
-		APIs: llm.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),
+		Learned: llm.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked

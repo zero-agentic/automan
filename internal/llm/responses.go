@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 )
 
@@ -111,9 +110,9 @@ func rImageParts(images []ImageContent) []rPart {
 }
 
 // sendResponses sends the conversation over the Responses API.
-func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r Request) (*rResponse, bool, error) {
-		return postResponses(ctx, hc, r)
+func sendResponses(ctx context.Context, r request) (result, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
+		return postResponses(ctx, r)
 	})
 	if err != nil {
 		return failed(noImages, err)
@@ -128,8 +127,8 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 	cached := resp.Usage.InputTokensDetails.CachedTokens
 	out := AssistantMessage{API: APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
-	refused := &Turn{Message: out, NoImages: noImages}
-	refused.Message.StopReason = StopReasonRefused
+	refused := result{msg: out, noImages: noImages}
+	refused.msg.StopReason = StopReasonRefused
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		return refused, nil
 	}
@@ -191,7 +190,7 @@ func sendResponses(ctx context.Context, hc *http.Client, r Request) (*Turn, erro
 		return failed(noImages, err)
 	}
 	out.Raw = raw
-	return &Turn{Message: out, NoImages: noImages}, nil
+	return result{msg: out, noImages: noImages}, nil
 }
 
 // encodeTextSignatureV1 is the TextSignature of the text of a message
@@ -230,7 +229,7 @@ func withoutID(raw json.RawMessage, typ string) json.RawMessage {
 
 // postResponses sends the conversation of r; pictures says it carried
 // some.
-func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResponse, pictures bool, err error) {
+func postResponses(ctx context.Context, r request) (resp *rResponse, pictures bool, err error) {
 	input, pictures := responsesInput(r)
 	var tools []rTool
 	for _, t := range r.Tools {
@@ -238,7 +237,7 @@ func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResp
 	}
 	body, err := marshal(map[string]any{
 		"model":        r.Model.Name,
-		"instructions": r.System,
+		"instructions": r.SystemPrompt,
 		"input":        input,
 		"tools":        tools,
 		"tool_choice":  "auto",
@@ -251,7 +250,7 @@ func postResponses(ctx context.Context, hc *http.Client, r Request) (resp *rResp
 	if base == "" {
 		base = DefaultOpenAIURL
 	}
-	data, err := post(ctx, hc, base+"/responses", openAIHeader(r.Key, r.Session, base), body)
+	data, err := post(ctx, r.client(), base+"/responses", openAIHeader(r.APIKey, r.SessionID, base), body)
 	if err != nil {
 		return nil, pictures, err
 	}
@@ -280,7 +279,7 @@ func toolOutput(m ToolResultMessage) string {
 
 // responsesInput is the input of a request; pictures says whether it sends
 // any of this send's.
-func responsesInput(r Request) (out []any, pictures bool) {
+func responsesInput(r request) (out []any, pictures bool) {
 	last := lastAssistant(r.Messages)
 	ids := callIDs(r, APIOpenAIResponses)
 	for _, u := range wireUnits(r.Messages) {

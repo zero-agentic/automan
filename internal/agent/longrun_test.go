@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,7 +18,7 @@ import (
 
 // An orchestrator's conversation is long: it hands tasks out and waits for
 // their reports, turn after turn. These tests run such a conversation through
-// the real loop and llm.Send against a server that records the size of each
+// the real loop and llm.Stream against a server that records the size of each
 // request, which is what a long conversation costs, and pin how big it stays
 // once llm clears the old reports.
 
@@ -90,8 +91,9 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model llm.Model, 
 				Run: func(context.Context, llm.ToolCall) (Result, error) { return Result{Terminate: true}, nil }},
 		},
 		Key: func(context.Context) (string, error) { return "key", nil },
-		Send: func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
-			return llm.Send(ctx, srv.Client(), llm.OpenAPIs(""), r)
+		Stream: func(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+			o.HTTPClient = srv.Client()
+			return llm.Stream(ctx, m, c, o)
 		}})
 	if end := a.Run(context.Background(), Message{Kind: KindTask, Message: llm.UserText("Look into the three shops.")}); end.Reason != Terminated {
 		t.Fatalf("the run ended %v: %v", end.Reason, end.Err)

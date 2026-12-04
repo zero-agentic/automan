@@ -42,8 +42,8 @@ const (
 // Message is one message of the log.
 //
 // The embedded llm.Message is the message as the model reads it, but
-// only for the kinds the loop makes whole: KindAssistant is the Turn's
-// Message as it came, KindToolResult is the Result as sent. For the
+// only for the kinds the loop makes whole: KindAssistant is the answer
+// as it came, KindToolResult is the Result as sent. For the
 // kinds Compose turns into the user message of a send (KindTask,
 // KindResume, KindSaid, KindGuide, KindNote, KindNudge, KindSummary) it
 // is an llm.UserMessage of the text of this message alone and the

@@ -19,8 +19,8 @@ type Event interface{ event() }
 // MessageAdded fires once for every message that joins the log, when it
 // does: the first messages of a Run (and those of FinishTurn, AfterTool
 // and FollowUp) when they are added, a message of Steer when a turn takes
-// it, the model's turn when it comes (Kind KindAssistant, also when Send
-// returned an error with a turn), a tool's result when the call is
+// it, the model's turn when it comes (Kind KindAssistant, also when the
+// request failed with a turn), a tool's result when the call is
 // answered (KindToolResult, in the order of the calls, also for calls
 // with bad arguments, for unknown tools and for NotRun answers). A message
 // that was in the log before (a Snapshot's, the unsent tail of an earlier
@@ -50,14 +50,14 @@ type ToolEnd struct {
 	Result Result
 }
 
-// TurnEnd fires after a request that returned a Turn with a message or
-// tokens: Turn is never nil. Err is Send's error, nil when it worked; the
-// Turn's Message was added already (MessageAdded) and its Usage counts,
-// priced with Model, the model the request went to.
+// TurnEnd fires after a request that worked or used tokens. Err is the
+// request's error, nil when it worked; Message is the model's answer,
+// added already (MessageAdded) when it entered the conversation, and its
+// Usage counts, priced with Model, the model the request went to.
 type TurnEnd struct {
-	Turn  *llm.Turn
-	Err   error
-	Model llm.Model
+	Message llm.AssistantMessage
+	Err     error
+	Model   llm.Model
 }
 
 // Cleared fires before TurnStart when llm.ClearOld newly marked messages

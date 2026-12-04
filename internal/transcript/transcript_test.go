@@ -215,10 +215,10 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	}))
 	defer srv.Close()
 	model := llm.Model{Provider: llm.Anthropic, Name: "glm-5", BaseURL: srv.URL}
-	send := func(msgs []llm.Message) *llm.Turn {
+	send := func(msgs []llm.Message) llm.AssistantMessage {
 		t.Helper()
-		turn, err := llm.Send(t.Context(), srv.Client(), nil, llm.Request{Model: model, Key: "k", System: "sys",
-			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}}}, Messages: msgs, Session: "sess"})
+		turn, err := llm.Complete(t.Context(), model, llm.Context{SystemPrompt: "sys",
+			Tools: []llm.Tool{{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}}}, Messages: msgs}, llm.Options{APIKey: "k", SessionID: "sess", HTTPClient: srv.Client()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,14 +227,14 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 
 	first := llm.UserText("Open <Clock> & go", llm.ImageContent{Data: png, MimeType: "image/png"})
 	answer := send([]llm.Message{first})
-	live := []llm.Message{first, answer.Message,
+	live := []llm.Message{first, answer,
 		llm.ToolResult("toolu_1", "", "settled <ok> & 'q'", false),
 		llm.UserText("next")}
 	send(live)
 
 	tr, _ := create(t, testHeader())
 	taskMsg := user("m1", agent.KindTask, first.Text(), first.Images()...)
-	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: answer.Message}
+	asst := agent.Message{ID: "m2", Kind: agent.KindAssistant, Message: answer}
 	appendAll(t, tr, msgs(taskMsg)...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	appendAll(t, tr, msgs(asst, result("m3", "toolu_1", "settled <ok> & 'q'"), user("m4", agent.KindSaid, "next"))...)

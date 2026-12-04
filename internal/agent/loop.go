@@ -10,7 +10,7 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-var errNoTurn = errors.New("agent: Send returned neither a turn nor an error")
+var errNoEnd = errors.New("agent: the answer ended without its last event")
 
 const notRunText = "error: not_run\nThe task ended before this call finished, so it may not have run. " +
 	"Look at the screen before you do anything else."
@@ -99,12 +99,10 @@ func (r *run) loop(first []Message) End {
 		first = nil
 		if end := r.sendEnd(t, err); end != nil {
 			// The turn's calls, if it made any, still need an answer.
-			if t != nil {
-				r.answerRest(t.Message.ToolCalls())
-			}
+			r.answerRest(t.ToolCalls())
 			return *end
 		}
-		if calls := t.Message.ToolCalls(); len(calls) > 0 {
+		if calls := t.ToolCalls(); len(calls) > 0 {
 			if end, stopped := r.answerCalls(calls); stopped {
 				return end
 			}
@@ -116,7 +114,7 @@ func (r *run) loop(first []Message) End {
 		}
 		var d Decision
 		if a.cfg.FinishTurn != nil {
-			d = a.cfg.FinishTurn(r.ctx, t)
+			d = a.cfg.FinishTurn(r.ctx, &t)
 		}
 		if d.Stop {
 			return End{Reason: Idle}
@@ -177,7 +175,7 @@ func (r *run) addTail(ms []Message, kind Kind) {
 
 // send composes the next request, makes it and puts the model's turn in
 // the conversation (steps 2 to 6 of Run).
-func (r *run) send(first []Message) (*llm.Turn, error) {
+func (r *run) send(first []Message) (llm.AssistantMessage, error) {
 	a := r.a
 	a.mu.Lock()
 	var parts, added []Message
@@ -228,11 +226,11 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	a.sends[uid] = ids
 	model := a.model
 	cleared, _ := a.marked(func() { llm.ClearOld(model, a.wire, a.noImages) })
-	req := llm.Request{Model: model, Key: a.key, System: a.cfg.System, Messages: slices.Clone(a.wire),
-		Session: a.session, NoImages: a.noImages}
+	c := llm.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
+	o := llm.Options{APIKey: a.key, SessionID: a.session, NoImages: a.noImages}
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
-		req.Tools = append(req.Tools, t.Spec)
+		c.Tools = append(c.Tools, t.Spec)
 	}
 	if len(cleared) > 0 {
 		a.emit(Cleared{IDs: cleared})
@@ -240,41 +238,59 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	a.emit(TurnStart{ID: uid, Parts: ids})
 
 	ctx, cancel := r.budget()
-	t, err := a.cfg.Send(ctx, req)
+	e := r.stream(ctx, model, c, o)
 	cancel()
-	if t == nil {
-		return nil, err
-	}
 
 	a.mu.Lock()
-	if t.Replace != nil {
-		a.replace(t.Replace)
+	if e.replace != nil {
+		a.replace(e.replace)
 	}
 	var turn Message
-	hasTurn := t.Message.Raw != nil
+	hasTurn := e.msg.Raw != nil
 	if hasTurn {
-		turn = a.record(Message{Kind: KindAssistant, Message: t.Message})
+		turn = a.record(Message{Kind: KindAssistant, Message: e.msg})
 	}
 	var dropped []string
-	if t.NoImages {
+	if e.noImages {
 		a.noImages = true
 		_, dropped = a.marked(func() { llm.DropImages(a.wire) })
 	}
 	a.mu.Unlock()
-	used := t.Message.Usage != (llm.Usage{})
-	if used || err == nil {
-		r.count(model, t.Message.Usage)
+	used := e.msg.Usage != (llm.Usage{})
+	if used || e.err == nil {
+		r.count(model, e.msg.Usage)
 	}
 	if hasTurn {
 		a.emit(MessageAdded{Message: turn})
 	}
-	if t.NoImages {
+	if e.noImages {
 		a.emit(State{NoImages: true, Dropped: dropped})
 	}
-	if err == nil || used {
-		a.emit(TurnEnd{Turn: t, Err: err, Model: model})
+	if e.err == nil || used {
+		a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: model})
 	}
-	return t, err
+	return e.msg, e.err
+}
+
+// outcome is what the last event of an answer says.
+type outcome struct {
+	msg      llm.AssistantMessage
+	err      error
+	noImages bool
+	replace  []llm.Message
+}
+
+// stream makes the request and reads its answer from its last event.
+func (r *run) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) outcome {
+	for ev := range r.a.cfg.Stream(ctx, m, c, o) {
+		switch ev := ev.(type) {
+		case llm.DoneEvent:
+			return outcome{msg: ev.Message, noImages: ev.NoImages, replace: ev.Replace}
+		case llm.ErrorEvent:
+			return outcome{msg: ev.Error, err: ev.Err, noImages: ev.NoImages, replace: ev.Replace}
+		}
+	}
+	return outcome{err: errNoEnd}
 }
 
 // replace makes ms the wire, after a conversation moved to another API,
@@ -293,7 +309,7 @@ func (a *Agent) replace(ms []llm.Message) {
 }
 
 // sendEnd says how the Run ends after a send (step 7), nil to go on.
-func (r *run) sendEnd(t *llm.Turn, err error) *End {
+func (r *run) sendEnd(t llm.AssistantMessage, err error) *End {
 	switch {
 	case r.ctx.Err() == nil && r.limit() == Time:
 		return &End{Reason: Time}
@@ -301,9 +317,7 @@ func (r *run) sendEnd(t *llm.Turn, err error) *End {
 		return &End{Reason: Aborted, Err: r.ctx.Err()}
 	case err != nil:
 		return &End{Reason: Failed, Err: err}
-	case t == nil:
-		return &End{Reason: Failed, Err: errNoTurn}
-	case t.Message.StopReason == llm.StopReasonRefused:
+	case t.StopReason == llm.StopReasonRefused:
 		return &End{Reason: Refused}
 	}
 	return nil

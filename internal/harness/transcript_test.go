@@ -414,7 +414,7 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 
 	turn := func(id string, calls ...llm.ToolCall) {
 		c.on(agent.MessageAdded{Message: agent.Message{ID: "a" + id, Kind: agent.KindAssistant, Message: llm.AssistantMessage{Content: contentOf(calls)}}})
-		c.on(agent.TurnEnd{Turn: &llm.Turn{}})
+		c.on(agent.TurnEnd{})
 		for _, call := range calls {
 			c.on(agent.MessageAdded{Message: agent.Message{ID: "r" + call.ID, Kind: agent.KindToolResult,
 				Message: llm.ToolResult(call.ID, call.Name, "error: internal\ncontext canceled", true)}})

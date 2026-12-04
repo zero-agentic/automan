@@ -216,3 +216,23 @@ Interim, until the stage named:
 - The usage store is `UsageLog` now (`usagelog.go`, plan 2.3), as pi's `Usage` takes the name.
 - agent: `Config.Compose` returns `llm.UserMessage`; `Message` has `Text()`, `Images()`, `Cleared()`, `Dropped()`; a tool's result carries the tool's name. `Config.Send`, `FinishTurn(*llm.Turn)` and `TurnEnd{Turn}` change in A3.
 - transcript (v2 in place, no migration): an assistant entry has `content` (the blocks), `raw`, `api` (pi's ids), `model`, `stop` and `usage`, taken from the message; `text` and `calls` go from it, and the `Call` type with them. A tool result has `tool`. The recorder masks per block: text and thinking scrubbed, calls masked as before, a fallback block holding a secret left out; any change drops `raw`.
+
+### A3
+
+Plan choices replaced by pi's:
+- The registry is pi's: `APIProvider{API, Stream}` with `RegisterAPIProvider` and `GetAPIProvider` (`api.go`), a `StreamFunction` per API, not an `API` interface. `Stream` and `Complete` are pi's `stream` and `complete`.
+- `Context{SystemPrompt, Messages, Tools}` and `Options{APIKey, SessionID, HTTPClient, Learned, NoImages}` carry pi's field names (`systemPrompt`, `apiKey`, `sessionId`); `Thinking` waits for A8.
+- Events are pi's `AssistantMessageEvent`: `StartEvent{Partial}`, `TextEndEvent`, `ThinkingEndEvent`, `ToolCallEndEvent{ContentIndex, …, Partial}`, `DoneEvent{Reason, Message}`, `ErrorEvent{Reason, Error, Err}`. The plan's `BlockEnd` is pi's three end events. The start and delta events of each block come with streaming. A failure is the last event, with `StopReason` `error`, or `aborted` when the context ended, and `ErrorMessage` set.
+- agent: `Config.Stream llm.StreamFunction` (pi's `streamFn`) in place of the plan's `Send … (llm.Assistant, error)`. The agent reads the answer from the last event; a stream without one fails the Run.
+
+Automan's own, kept on purpose:
+- Chat Completions first, then Responses (`sendChatFirst`), is routing, not an API: `Stream` uses it when `route` finds no API, outside the registry.
+- `ErrorKind` is a string type that is an `error`, so `errors.Is(err, ErrAuth)` works through `APIError.Is`. The kinds cannot be `CheckResult.Problem` as they stand, as rate limits and server errors are both `busy`: one table (`checkProblems`) maps them. `ErrUnreachable` and `ErrBadAnswer` are not kinds. An error without an HTTP answer stays a plain error, and `ProblemOf` tells the two apart as before. `ErrImages` comes with A6.
+- Anthropic's `model_context_window_exceeded` is `&APIError{Kind: ErrOverflow}`, with no status; `Error()` is its message then.
+- `TurnEnd` keeps `Model` (`0d9407ca`); `TurnEnd{Message, Err, Model}` and `FinishTurn(ctx, *llm.AssistantMessage)`.
+
+Interim, until the stage named:
+- `DoneEvent` and `ErrorEvent` carry `NoImages` and `Replace` (A6, A7), and agent `State`, `Snapshot.NoImages` and `replace` stay.
+- `Learned` (`learned.go`) holds what `APIs` held, in `model-learned.json` in the data directory. `model-apis.json` is not read: a model that moved to Responses asks Chat Completions once more.
+- The harness still tells a bad key by `APIError.Status == 401`.
+- `docs/notes/agent-harness.md` describes the old API until A11.

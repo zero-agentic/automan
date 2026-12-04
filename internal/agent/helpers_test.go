@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"runtime"
 	"slices"
 	"strings"
@@ -15,22 +16,54 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// step is the model's answer to one request, as a test scripts it.
-type step func(ctx context.Context, r llm.Request) (*llm.Turn, error)
+// request is what the agent asks of the model.
+type request struct {
+	Model llm.Model
+	llm.Context
+	llm.Options
+}
+
+// answered is the last event of a scripted answer: its message, and what
+// the request found out on the way.
+type answered struct {
+	Message  llm.AssistantMessage
+	NoImages bool
+	Replace  []llm.Message
+}
+
+// step is the model's answer to one request, as a test scripts it: a nil
+// answer with an error fails before the model answered, nil with none ends
+// the stream without its last event.
+type step func(ctx context.Context, r request) (*answered, error)
 
 // script is a fake model: its requests are recorded (as they were when
 // sent), and each answers with the next step.
 type script struct {
 	mu    sync.Mutex
-	reqs  []llm.Request
+	reqs  []request
 	steps []step
-	// goroutine is the goroutine Send ran on, by its first call.
+	// goroutine is the goroutine Stream ran on, by its first call.
 	goroutine uint64
 }
 
 func newScript(steps ...step) *script { return &script{steps: steps} }
 
-func (s *script) send(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+// stream is the script as Config.Stream.
+func (s *script) stream(ctx context.Context, m llm.Model, c llm.Context, o llm.Options) iter.Seq[llm.AssistantMessageEvent] {
+	return func(yield func(llm.AssistantMessageEvent) bool) {
+		a, err := s.send(ctx, request{Model: m, Context: c, Options: o})
+		switch {
+		case err != nil && a == nil:
+			yield(llm.ErrorEvent{Reason: llm.StopReasonError, Err: err})
+		case err != nil:
+			yield(llm.ErrorEvent{Reason: llm.StopReasonError, Error: a.Message, Err: err, NoImages: a.NoImages, Replace: a.Replace})
+		case a != nil:
+			yield(llm.DoneEvent{Reason: a.Message.StopReason, Message: a.Message, NoImages: a.NoImages, Replace: a.Replace})
+		}
+	}
+}
+
+func (s *script) send(ctx context.Context, r request) (*answered, error) {
 	s.mu.Lock()
 	r.Messages = slices.Clone(r.Messages)
 	s.reqs = append(s.reqs, r)
@@ -48,7 +81,7 @@ func (s *script) send(ctx context.Context, r llm.Request) (*llm.Turn, error) {
 	return next(ctx, r)
 }
 
-func (s *script) requests() []llm.Request {
+func (s *script) requests() []request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.reqs)
@@ -63,14 +96,14 @@ func goroutineID() uint64 {
 }
 
 func say(text string) step {
-	return func(context.Context, llm.Request) (*llm.Turn, error) {
-		return &llm.Turn{Message: reply(text)}, nil
+	return func(context.Context, request) (*answered, error) {
+		return &answered{Message: reply(text)}, nil
 	}
 }
 
 func call(calls ...llm.ToolCall) step {
-	return func(context.Context, llm.Request) (*llm.Turn, error) {
-		return &llm.Turn{Message: reply("", calls...)}, nil
+	return func(context.Context, request) (*answered, error) {
+		return &answered{Message: reply("", calls...)}, nil
 	}
 }
 
@@ -102,12 +135,12 @@ func withUsage(m llm.AssistantMessage, u llm.Usage) llm.AssistantMessage {
 }
 
 func fail(err error) step {
-	return func(context.Context, llm.Request) (*llm.Turn, error) { return nil, err }
+	return func(context.Context, request) (*answered, error) { return nil, err }
 }
 
 // with runs f in the step before the turn is answered.
 func (s step) with(f func()) step {
-	return func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+	return func(ctx context.Context, r request) (*answered, error) {
 		f()
 		return s(ctx, r)
 	}
@@ -115,7 +148,7 @@ func (s step) with(f func()) step {
 
 // tokens makes the step's turn use n tokens.
 func (s step) tokens(n int64) step {
-	return func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+	return func(ctx context.Context, r request) (*answered, error) {
 		t, err := s(ctx, r)
 		if t != nil {
 			t.Message.Usage = llm.Usage{Input: n}
@@ -139,7 +172,7 @@ func task(text string) Message { return Message{Kind: KindTask, Message: llm.Use
 
 // newAgent makes an agent over s.
 func newAgent(s *script, cfg Config) *Agent {
-	cfg.Send = s.send
+	cfg.Stream = s.stream
 	return New(cfg)
 }
 

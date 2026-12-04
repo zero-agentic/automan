@@ -20,11 +20,11 @@ type testConv struct {
 	// words, before its text.
 	pending []ImageContent
 	hc      *http.Client
-	apis    *APIs
+	learned *Learned
 }
 
-func newTestConv(m Model, key string, hc *http.Client, system string, tools []Tool, apis *APIs) *testConv {
-	return &testConv{model: m, key: key, hc: hc, system: system, tools: tools, apis: apis, session: NewSession()}
+func newTestConv(m Model, key string, hc *http.Client, system string, tools []Tool, learned *Learned) *testConv {
+	return &testConv{model: m, key: key, hc: hc, system: system, tools: tools, learned: learned, session: NewSession()}
 }
 
 // send adds the results of the model's calls (ToolResultMessage), then the
@@ -32,7 +32,7 @@ func newTestConv(m Model, key string, hc *http.Client, system string, tools []To
 // sends the messages and adds the model's turn. A send after one that
 // failed adds to the same conversation: the model never answered that
 // turn.
-func (c *testConv) send(ctx context.Context, results []Message, text string) (*Turn, error) {
+func (c *testConv) send(ctx context.Context, results []Message, text string) (AssistantMessage, error) {
 	c.msgs = append(c.msgs, results...)
 	var images []ImageContent
 	if text != "" {
@@ -40,22 +40,32 @@ func (c *testConv) send(ctx context.Context, results []Message, text string) (*T
 	}
 	c.msgs = append(c.msgs, UserText(text, images...))
 	ClearOld(c.model, c.msgs, c.noImages)
-	t, err := Send(ctx, c.hc, c.apis, Request{Model: c.model, Key: c.key, System: c.system, Tools: c.tools,
-		Messages: c.msgs, Session: c.session, NoImages: c.noImages})
-	if t == nil {
-		return nil, err
+	var (
+		msg      AssistantMessage
+		err      error
+		noImages bool
+		replace  []Message
+	)
+	for ev := range Stream(ctx, c.model, Context{SystemPrompt: c.system, Tools: c.tools, Messages: c.msgs},
+		Options{APIKey: c.key, SessionID: c.session, HTTPClient: c.hc, Learned: c.learned, NoImages: c.noImages}) {
+		switch ev := ev.(type) {
+		case DoneEvent:
+			msg, noImages, replace = ev.Message, ev.NoImages, ev.Replace
+		case ErrorEvent:
+			msg, err, noImages, replace = ev.Error, ev.Err, ev.NoImages, ev.Replace
+		}
 	}
-	if t.Replace != nil {
-		c.msgs, c.noImages = t.Replace, false
+	if replace != nil {
+		c.msgs, c.noImages = replace, false
 	}
-	if t.Message.Raw != nil {
-		c.msgs = append(c.msgs, t.Message)
+	if msg.Raw != nil {
+		c.msgs = append(c.msgs, msg)
 	}
-	if t.NoImages {
+	if noImages {
 		c.noImages = true
 		DropImages(c.msgs)
 	}
-	return t, err
+	return msg, err
 }
 
 // isCleared reports whether m is a message ClearOld cleared.

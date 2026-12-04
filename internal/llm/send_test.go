@@ -106,7 +106,7 @@ func TestClearOldStraddle(t *testing.T) {
 	if got := clearedAt(msgs); !slices.Equal(got, []int{1, 2, 4}) {
 		t.Fatalf("cleared %v", got)
 	}
-	sent, _ := chatMessages(Request{Messages: msgs})
+	sent, _ := chatMessages(request{Context: Context{Messages: msgs}})
 	at := func(i int) string { b, _ := json.Marshal(sent[i]); return string(b) }
 	if !strings.Contains(at(3), cleared) || strings.Contains(at(3), "image_url") {
 		t.Errorf("the message of the first turn: %s", at(3))
@@ -151,7 +151,7 @@ func TestDropImages(t *testing.T) {
 	if got := []bool{dropped(0), dropped(3), dropped(6)}; !slices.Equal(got, []bool{true, true, false}) {
 		t.Fatalf("dropped %v", got)
 	}
-	sent, pictures := chatMessages(Request{Messages: msgs, NoImages: true})
+	sent, pictures := chatMessages(request{Context: Context{Messages: msgs}, Options: Options{NoImages: true}})
 	if pictures {
 		t.Error("pictures after a drop")
 	}
@@ -191,7 +191,7 @@ func TestAssistantWithoutRaw(t *testing.T) {
 // and its blocks as sent.
 func TestOpenAIMessageRoundTrip(t *testing.T) {
 	raw := json.RawMessage(`{"role":"assistant","content":"a <b>","tool_calls":[{"id":"c1","type":"function","function":{"name":"x","arguments":"{}"}}]}`)
-	sent, _ := chatMessages(Request{Messages: []Message{UserText("hi"), AssistantMessage{Raw: raw, API: APIOpenAICompletions}}})
+	sent, _ := chatMessages(request{Context: Context{Messages: []Message{UserText("hi"), AssistantMessage{Raw: raw, API: APIOpenAICompletions}}}})
 	b, err := marshal(sent[2])
 	if err != nil || string(b) != string(raw) {
 		t.Fatalf("%s, %v", b, err)

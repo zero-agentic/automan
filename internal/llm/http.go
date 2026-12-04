@@ -7,26 +7,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
-
-// Old screens leave the conversation when it grows past keepChars: the
-// results of all but the last keepResults calls become cleared, all at
-// once, so that a prompt cache keeps working until the next time. It is
-// for APIs that do not clear them themselves (Anthropic's own API does,
-// with context editing). About 4 characters make a token, so this keeps
-// a conversation near 40k tokens.
-const (
-	keepChars   = 160_000
-	keepResults = 5
-	cleared     = "[Removed to save space. Call phone_observe to see the screen again.]"
-)
-
-// imageChars is what a screenshot counts as against keepChars: about the
-// 1,500 tokens a phone's screenshot takes.
-const imageChars = 6000
 
 // post sends a request's body to an API and returns the answer's body,
 // trying twice more after a rate limit, a server's error or a dropped
@@ -78,7 +63,8 @@ func requestOnce(ctx context.Context, hc *http.Client, method, url string, heade
 		return nil, true, err
 	}
 	if resp.StatusCode/100 != 2 {
-		ae := &APIError{Status: resp.StatusCode, Message: errorMessage(data)}
+		msg := errorMessage(data)
+		ae := &APIError{Kind: kindOf(resp.StatusCode, msg), Status: resp.StatusCode, Message: msg}
 		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
 			ae.RetryAfter = time.Duration(s) * time.Second
 		}
@@ -122,4 +108,22 @@ func errorMessage(data []byte) string {
 		s = string(r[:300]) + "…"
 	}
 	return s
+}
+
+// postWithoutPictures sends a request with post; if the service refuses it
+// as it carried pictures (likely a model that takes no images: the
+// screens' text will do), it sends it again without them. noImages says
+// it did.
+func postWithoutPictures[T any](r request, post func(request) (*T, bool, error)) (resp *T, noImages bool, err error) {
+	resp, pictures, err := post(r)
+	var ae *APIError
+	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
+		again := r
+		again.Messages = slices.Clone(r.Messages)
+		DropImages(again.Messages)
+		again.NoImages = true
+		resp, _, err = post(again)
+		return resp, true, err
+	}
+	return resp, false, err
 }

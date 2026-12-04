@@ -8,8 +8,8 @@ import (
 )
 
 // The shapes of a conversation with a model, which the caller keeps: every
-// request carries the messages so far (Request), and the model's turn
-// comes back to be added to them (Turn).
+// request carries the messages so far (Context), and the model's turn
+// comes back to be added to them (Stream).
 
 // Message is a message of the conversation: UserMessage, AssistantMessage
 // or ToolResultMessage.
@@ -139,50 +139,10 @@ func usageOf(input, output, cacheRead, cacheWrite int64) Usage {
 		TotalTokens: input + output + cacheRead + cacheWrite}
 }
 
-// API is the API a model is reached through.
-type API string
-
-const (
-	APIAnthropicMessages API = "anthropic-messages"
-	APIOpenAICompletions API = "openai-completions"
-	APIOpenAIResponses   API = "openai-responses"
-)
-
 // Tool is a tool the model may call, with the JSON Schema of its
 // arguments.
 type Tool struct {
 	Name        string
 	Description string
 	Parameters  map[string]any
-}
-
-// Request is what Send sends: the conversation, and what it needs to
-// reach the model.
-type Request struct {
-	Model    Model
-	Key      string
-	System   string
-	Tools    []Tool
-	Messages []Message
-	// Session names the conversation to a service that asks for it
-	// (x-opencode-session).
-	Session string
-	// NoImages says the service refused images earlier in this
-	// conversation: pictures are not sent.
-	NoImages bool
-}
-
-// Turn is the model's answer to a request.
-type Turn struct {
-	// Message is the model's turn, to add to the conversation when the
-	// API kept it (it has Raw), also when Send returned an error.
-	Message AssistantMessage
-	// NoImages says the service refused images in this request, which
-	// went again without them: send none from now on, and DropImages the
-	// conversation. It is set also when Send returned an error.
-	NoImages bool
-	// Replace is set when a conversation on Chat Completions moved to the
-	// Responses API: it is the conversation from now on, instead of the
-	// messages that were sent, and Message follows it.
-	Replace []Message
 }

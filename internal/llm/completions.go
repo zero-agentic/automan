@@ -141,9 +141,9 @@ func imageParts(images []ImageContent) []oaPart {
 }
 
 // sendChat sends the conversation over Chat Completions.
-func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
-	resp, noImages, err := postWithoutPictures(r, func(r Request) (*oaResponse, bool, error) {
-		return postChat(ctx, hc, r)
+func sendChat(ctx context.Context, r request) (result, error) {
+	resp, noImages, err := postWithoutPictures(r, func(r request) (*oaResponse, bool, error) {
+		return postChat(ctx, r)
 	})
 	if err != nil {
 		return failed(noImages, err)
@@ -157,7 +157,7 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
 		out.StopReason = StopReasonRefused
-		return &Turn{Message: out, NoImages: noImages}, nil
+		return result{msg: out, noImages: noImages}, nil
 	}
 	out.StopReason = mapFinishReason(ch.FinishReason)
 	var content string
@@ -203,7 +203,7 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 		return failed(noImages, err)
 	}
 	out.Raw = raw
-	return &Turn{Message: out, NoImages: noImages}, nil
+	return result{msg: out, noImages: noImages}, nil
 }
 
 // mapFinishReason is the StopReason of Chat Completions' finish_reason,
@@ -219,7 +219,7 @@ func mapFinishReason(reason string) StopReason {
 }
 
 // postChat sends the conversation of r; pictures says it carried some.
-func postChat(ctx context.Context, hc *http.Client, r Request) (resp *oaResponse, pictures bool, err error) {
+func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, err error) {
 	msgs, pictures := chatMessages(r)
 	var tools []oaTool
 	for _, t := range r.Tools {
@@ -241,7 +241,7 @@ func postChat(ctx context.Context, hc *http.Client, r Request) (resp *oaResponse
 	if base == "" {
 		base = DefaultOpenAIURL
 	}
-	data, err := post(ctx, hc, base+"/chat/completions", openAIHeader(r.Key, r.Session, base), body)
+	data, err := post(ctx, r.client(), base+"/chat/completions", openAIHeader(r.APIKey, r.SessionID, base), body)
 	if err != nil {
 		return nil, pictures, err
 	}
@@ -268,8 +268,8 @@ func openAIHeader(key, session, base string) http.Header {
 
 // chatMessages are the messages of a request, the system prompt first;
 // pictures says whether the request sends any of this send's.
-func chatMessages(r Request) (out []any, pictures bool) {
-	out = []any{oaMessage{Role: "system", Content: r.System}}
+func chatMessages(r request) (out []any, pictures bool) {
+	out = []any{oaMessage{Role: "system", Content: r.SystemPrompt}}
 	last := lastAssistant(r.Messages)
 	ids := callIDs(r, APIOpenAICompletions)
 	for _, u := range wireUnits(r.Messages) {

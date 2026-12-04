@@ -96,7 +96,7 @@ func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
 		return Result{Text: "shot", Images: []llm.ImageContent{png("pixels")}}, nil
 	})
 	refused := call(cl("r3", "shot"))
-	s := newScript(call(cl("r1", "shot")), call(cl("r2", "shot")), func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+	s := newScript(call(cl("r1", "shot")), call(cl("r2", "shot")), func(ctx context.Context, r request) (*answered, error) {
 		turn, _ := refused(ctx, r)
 		turn.NoImages = true
 		return turn, nil
@@ -138,8 +138,8 @@ func TestDroppedIsWrittenBackAndAnnounced(t *testing.T) {
 // pictures are dropped: in this order.
 func TestReplaceThenTheMessageThenDropImages(t *testing.T) {
 	replaced := func(noImages bool) step {
-		return func(context.Context, llm.Request) (*llm.Turn, error) {
-			return &llm.Turn{
+		return func(context.Context, request) (*answered, error) {
+			return &answered{
 				Replace:  []llm.Message{llm.UserText("merged", png("p"))},
 				Message:  reply("hi"),
 				NoImages: noImages,
@@ -192,8 +192,8 @@ func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 func TestAFailedSendWithATurn(t *testing.T) {
 	apiErr := errors.New("cut off")
 	partial := func(tokens llm.Usage) step {
-		return func(context.Context, llm.Request) (*llm.Turn, error) {
-			return &llm.Turn{Message: withUsage(reply("partial", cl("1", "a")), tokens)}, apiErr
+		return func(context.Context, request) (*answered, error) {
+			return &answered{Message: withUsage(reply("partial", cl("1", "a")), tokens)}, apiErr
 		}
 	}
 	t.Run("with tokens", func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestAFailedSendWithATurn(t *testing.T) {
 				te = x
 			}
 		}
-		if te.Err != apiErr || te.Turn == nil {
+		if te.Err != apiErr || te.Message.Text() != "partial" {
 			t.Errorf("TurnEnd = %+v", te)
 		}
 		// The turn is in the conversation, and its call is answered.
@@ -246,7 +246,7 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 			return join(ps)
 		},
 		AfterTool:  func(context.Context, llm.ToolCall, *Result) []Message { note("after"); return nil },
-		FinishTurn: func(context.Context, *llm.Turn) Decision { note("finish"); return Decision{} },
+		FinishTurn: func(context.Context, *llm.AssistantMessage) Decision { note("finish"); return Decision{} },
 	})
 	var order []string
 	all := watch(a)
@@ -317,7 +317,7 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 			}
 			snap := a.Snapshot()
 			// Both go on the same way; the other knows only the snapshot.
-			cont := func(a *Agent, s *script) []llm.Request {
+			cont := func(a *Agent, s *script) []request {
 				a.Steer(Message{Message: llm.UserText("and this", png("q"))})
 				a.Run(context.Background(), Message{Kind: KindResume, Message: llm.UserText("continue")})
 				return s.requests()

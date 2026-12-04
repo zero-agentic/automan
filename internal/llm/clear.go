@@ -1,141 +1,25 @@
 package llm
 
 import (
-	"context"
-	"errors"
-	"net/http"
 	"slices"
 	"strings"
 )
 
-// Send sends the conversation of r and returns the model's turn. The
-// conversation stays with the caller, who adds r's messages and the turn
-// to it (Turn): a request is the same whatever happened before it, so
-// the conversation can go on after a failure, be kept, and be sent again.
-//
-// Which API a conversation uses is decided by the model's service and
-// address, and by apis for the OpenAI-compatible ones that need the
-// Responses API; once the model has answered, by the API of its answer.
-// apis may be nil, and learns what a conversation on Chat Completions finds
-// out (Turn.Replace). The API key is in no error returned.
-//
-// It sends r's fields as given: a model that is not normalized is sent as
-// it stands.
-func Send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
-	t, err := send(ctx, hc, apis, r)
-	if err != nil {
-		err = redact(err, r.Key)
-	}
-	return t, err
-}
+// Old screens leave the conversation when it grows past keepChars: the
+// results of all but the last keepResults calls become cleared, all at
+// once, so that a prompt cache keeps working until the next time. It is
+// for APIs that do not clear them themselves (Anthropic's own API does,
+// with context editing). About 4 characters make a token, so this keeps
+// a conversation near 40k tokens.
+const (
+	keepChars   = 160_000
+	keepResults = 5
+	cleared     = "[Removed to save space. Call phone_observe to see the screen again.]"
+)
 
-func send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
-	if r.Model.Provider != OpenAI {
-		return sendMessages(ctx, hc, r)
-	}
-	switch ownAPI(r.Model, r.Messages) {
-	case APIOpenAIResponses:
-		return sendResponses(ctx, hc, r)
-	case APIOpenAICompletions:
-		return sendChat(ctx, hc, r)
-	}
-	// The model has answered nothing yet in this conversation.
-	if usesResponses(r.Model) || apis.Responses(r.Model) {
-		return sendResponses(ctx, hc, r)
-	}
-	return sendChatFirst(ctx, hc, apis, r)
-}
-
-// sendChatFirst sends the first request of a model in a conversation over
-// Chat Completions, which moves to the Responses API when Chat Completions
-// refuses the model's tools and points there. A conversation no model
-// answered yet gets the person's turns whole there, as one message, and goes
-// on there (Turn.Replace); one another model began goes as it is.
-func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
-	t, err := sendChat(ctx, hc, r)
-	if err == nil || !needsResponses(err) {
-		return t, err
-	}
-	if lastAssistant(r.Messages) >= 0 {
-		rt, rerr := sendResponses(ctx, hc, r)
-		switch {
-		case rerr == nil:
-			apis.SetResponses(r.Model)
-			return rt, nil
-		case noEndpoint(rerr):
-			return t, err
-		}
-		return rt, rerr
-	}
-	var texts []string
-	var images []ImageContent
-	for _, msg := range r.Messages {
-		var text string
-		switch m := msg.(type) {
-		case UserMessage:
-			text, images = m.Text(), append(images, m.Images()...)
-		case ToolResultMessage:
-			text, images = m.Text(), append(images, m.Images()...)
-		}
-		if text != "" {
-			texts = append(texts, text)
-		}
-	}
-	first := UserText(strings.Join(texts, "\n\n"), images...)
-	rr := r
-	rr.Messages, rr.NoImages = []Message{first}, false
-	rt, rerr := sendResponses(ctx, hc, rr)
-	switch {
-	case rerr == nil:
-		apis.SetResponses(r.Model)
-		rt.Replace = rr.Messages
-		return rt, nil
-	case noEndpoint(rerr):
-		// No Responses API at this address: what Chat Completions said
-		// is what the person can act on.
-		return t, err
-	}
-	return t, rerr
-}
-
-// lastAssistant is the index of the model's last turn, -1 when it has
-// none.
-func lastAssistant(msgs []Message) int {
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if _, ok := msgs[i].(AssistantMessage); ok {
-			return i
-		}
-	}
-	return -1
-}
-
-// failed is the result of a request that failed after a retry without
-// pictures happened: the turn says so, as the conversation is to send none
-// from now on.
-func failed(noImages bool, err error) (*Turn, error) {
-	if noImages {
-		return &Turn{NoImages: true}, err
-	}
-	return nil, err
-}
-
-// postWithoutPictures sends a request with post; if the service refuses it
-// as it carried pictures (likely a model that takes no images: the
-// screens' text will do), it sends it again without them. noImages says
-// it did.
-func postWithoutPictures[T any](r Request, post func(Request) (*T, bool, error)) (resp *T, noImages bool, err error) {
-	resp, pictures, err := post(r)
-	var ae *APIError
-	if pictures && errors.As(err, &ae) && ae.Status == http.StatusBadRequest && !toolsRefused(ae.Message) {
-		again := r
-		again.Messages = slices.Clone(r.Messages)
-		DropImages(again.Messages)
-		again.NoImages = true
-		resp, _, err = post(again)
-		return resp, true, err
-	}
-	return resp, false, err
-}
+// imageChars is what a screenshot counts as against keepChars: about the
+// 1,500 tokens a phone's screenshot takes.
+const imageChars = 6000
 
 // The roles of the units of wireUnits.
 type role int
@@ -336,7 +220,7 @@ func forgetPictures(content []Content) []Content {
 }
 
 // DropImages marks the messages that have pictures as dropped, after a
-// service refused them (Turn.NoImages): they are sent as text from now
+// service refused them (DoneEvent.NoImages): they are sent as text from now
 // on, with a note that the pictures could not be sent.
 func DropImages(msgs []Message) {
 	for _, u := range wireUnits(msgs) {
@@ -349,18 +233,4 @@ func DropImages(msgs []Message) {
 			msgs[u.i] = m
 		}
 	}
-}
-
-// redact keeps the API key out of an error, should the API repeat it.
-func redact(err error, key string) error {
-	if key == "" || !strings.Contains(err.Error(), key) {
-		return err
-	}
-	var ae *APIError
-	if errors.As(err, &ae) {
-		c := *ae
-		c.Message = strings.ReplaceAll(c.Message, key, "…")
-		return &c
-	}
-	return errors.New(strings.ReplaceAll(err.Error(), key, "…"))
 }

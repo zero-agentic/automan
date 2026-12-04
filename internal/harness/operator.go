@@ -341,14 +341,12 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 		limits.Time = max(limits.Time-(time.Since(ru.st.Resumed)-ru.waited), time.Nanosecond)
 	}
 	c := agent.Config{
-		Model:  cfg.LLM(),
-		System: ru.system,
-		Tools:  s.tools(ru.specs),
-		Limits: limits,
-		Key:    func(context.Context) (string, error) { return key, nil },
-		Send: func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
-			return llm.Send(ctx, ru.r.opt.HTTPClient, ru.r.opt.APIs, r)
-		},
+		Model:      cfg.LLM(),
+		System:     ru.system,
+		Tools:      s.tools(ru.specs),
+		Limits:     limits,
+		Key:        func(context.Context) (string, error) { return key, nil },
+		Stream:     ru.r.stream,
 		Compose:    compose,
 		AfterTool:  s.after,
 		FinishTurn: s.finishTurn,
@@ -418,9 +416,9 @@ func compose(parts []agent.Message) llm.UserMessage {
 // finishTurn is what happens when the model wrote to the person, who cannot
 // answer: once, it is asked to go on or finish; after the second time, the
 // task fails with its words.
-func (s *stretch) finishTurn(_ context.Context, t *llm.Turn) agent.Decision {
+func (s *stretch) finishTurn(_ context.Context, m *llm.AssistantMessage) agent.Decision {
 	if s.nudged {
-		s.idle = strings.TrimSpace(t.Message.Text())
+		s.idle = strings.TrimSpace(m.Text())
 		return agent.Decision{Stop: true}
 	}
 	s.nudged = true
@@ -443,9 +441,9 @@ func (s *stretch) on(e agent.Event) {
 		res, _ := e.Result.Details.(phoneResult)
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
-		ru.count(e.Turn.Message.Usage, e.Model)
+		ru.count(e.Message.Usage, e.Model)
 		if e.Err == nil {
-			note := ru.scrub(noteOf(e.Turn.Message.Text()))
+			note := ru.scrub(noteOf(e.Message.Text()))
 			ru.mu.Lock()
 			ru.note = note
 			ru.mu.Unlock()

@@ -18,7 +18,7 @@ import (
 
 // replays reports whether m, a turn of the model's, goes back as it came
 // (Raw) in a request of r over api.
-func replays(m AssistantMessage, r Request, api API) bool {
+func replays(m AssistantMessage, r request, api API) bool {
 	if len(m.Raw) == 0 || m.API != api {
 		return false
 	}
@@ -27,7 +27,7 @@ func replays(m AssistantMessage, r Request, api API) bool {
 
 // foreign reports whether another model than r's wrote m, a turn of the
 // model's.
-func foreign(m AssistantMessage, r Request) bool {
+func foreign(m AssistantMessage, r request) bool {
 	return m.Provider != r.Model.Service || m.Model != r.Model.Name
 }
 
@@ -49,7 +49,7 @@ var callIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,40}$`)
 // callIDs are the ids a request of r over api gives the calls of the turns
 // it does not send as they came, where an id is not one every API takes:
 // the old id to the new, which the results of those calls take too.
-func callIDs(r Request, api API) map[string]string {
+func callIDs(r request, api API) map[string]string {
 	var out map[string]string
 	for _, msg := range r.Messages {
 		m, ok := msg.(AssistantMessage)
@@ -81,6 +81,6 @@ func renamed(ids map[string]string, id string) string {
 // skipped reports whether a request of r over api leaves m, a turn of the
 // model's, out: another model's turn with neither text nor calls, which an
 // API may refuse as empty and which says nothing.
-func skipped(m AssistantMessage, r Request, api API) bool {
+func skipped(m AssistantMessage, r request, api API) bool {
 	return m.Text() == "" && len(m.ToolCalls()) == 0 && foreign(m, r) && !replays(m, r, api)
 }

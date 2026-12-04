@@ -26,7 +26,7 @@ func (r *Runner) Check(ctx context.Context, cfg Config) llm.CheckResult {
 // CheckWith is Check with a key of the caller's, which it does not keep.
 func (r *Runner) CheckWith(ctx context.Context, cfg Config, key string) llm.CheckResult {
 	cfg = cfg.Normalize()
-	res, u := llm.Check(ctx, r.opt.HTTPClient, r.opt.APIs, cfg.LLM(), key)
+	res, u := llm.Check(ctx, r.opt.HTTPClient, r.opt.Learned, cfg.LLM(), key)
 	r.opt.Usage.Add(time.Now(), cfg.LLM(), u)
 	return res
 }

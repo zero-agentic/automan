@@ -222,13 +222,13 @@ var kinds = []kind{
 // env is a fake server, the model's configuration for one kind of API,
 // and the recording of what the server received.
 type env struct {
-	t    *testing.T
-	kind kind
-	key  string
-	cfg  Model
-	hc   *http.Client
-	apis *APIs
-	srv  *httptest.Server
+	t       *testing.T
+	kind    kind
+	key     string
+	cfg     Model
+	hc      *http.Client
+	learned *Learned
+	srv     *httptest.Server
 	// tools are the conversation's tools; recTools unless a scenario says
 	// otherwise.
 	tools []Tool
@@ -261,15 +261,15 @@ func (e *env) setBase(base string, hc *http.Client) {
 
 // resetAPIs forgets which services use the Responses API.
 func (e *env) resetAPIs() {
-	e.apis = OpenAPIs("")
+	e.learned = OpenLearned("")
 	if e.kind.responses {
-		e.apis.SetResponses(e.cfg)
+		e.learned.SetResponses(e.cfg)
 	}
 }
 
 // newModel builds a conversation as the Runner does.
 func (e *env) newModel() *testConv {
-	return newTestConv(e.cfg, e.key, e.hc, recSystem, e.tools, e.apis)
+	return newTestConv(e.cfg, e.key, e.hc, recSystem, e.tools, e.learned)
 }
 
 func (e *env) ans(a answer) reply { return e.kind.reply(a) }
@@ -277,7 +277,7 @@ func (e *env) ans(a answer) reply { return e.kind.reply(a) }
 // send sends a request of the conversation and records what the server
 // gets; the server answers each request it receives with the next of
 // replies, so a send that makes two requests gets two.
-func (e *env) send(m *testConv, label string, results []Message, text string, replies ...reply) (*Turn, error) {
+func (e *env) send(m *testConv, label string, results []Message, text string, replies ...reply) (AssistantMessage, error) {
 	e.t.Helper()
 	e.mu.Lock()
 	e.queue = append(e.queue, replies...)
@@ -294,7 +294,7 @@ func (e *env) send(m *testConv, label string, results []Message, text string, re
 	return tr, err
 }
 
-func (e *env) ok(m *testConv, label string, results []Message, text string, replies ...reply) *Turn {
+func (e *env) ok(m *testConv, label string, results []Message, text string, replies ...reply) AssistantMessage {
 	e.t.Helper()
 	tr, err := e.send(m, label, results, text, replies...)
 	if err != nil {
@@ -716,7 +716,7 @@ func scenarioRefusal(e *env) {
 	m := e.newModel()
 	e.ok(m, "1 the task", nil, recTask, e.ans(answer{calls: callsOf(1)}))
 	tr := e.ok(m, "2 a result; the model declines", []Message{res("call_1", "settled", jpg)}, "", e.ans(answer{refuse: true, text: "I can't help with that."}))
-	if tr.Message.StopReason != StopReasonRefused {
+	if tr.StopReason != StopReasonRefused {
 		e.t.Error("the turn is not refused")
 	}
 	e.ok(m, "3 continued", nil, "<task>Continue.</task>", e.ans(answer{calls: callsOf(2)}))
@@ -776,7 +776,7 @@ func scenarioChatFirstAfter(e *env) {
 	e.resetAPIs()
 	m = e.newModel()
 	e.ok(m, "6 a conversation that starts on Chat Completions", nil, "Third task.", chatReply(answer{calls: callsOf(1)}))
-	e.apis.SetResponses(e.cfg)
+	e.learned.SetResponses(e.cfg)
 	e.ok(m, "7 the service learned Responses meanwhile: this conversation stays", []Message{res("call_1", "ready", jpg)}, "",
 		chatReply(answer{calls: callsOf(2)}))
 	e.ok(m, "8 a result", []Message{res("call_2", "ready")}, "", chatReply(answer{text: "Done."}))
@@ -857,7 +857,7 @@ func scenarioSwitch(e *env) {
 		src.ans(answer{think: "Tap it.", calls: []acall{{id: id(2), name: "phone_tap", args: `{"ref":1}`}}}))
 	e.out.WriteString(src.out.String())
 	e.n = src.n
-	m.model, m.key, m.hc, m.apis = e.cfg, e.key, e.hc, e.apis
+	m.model, m.key, m.hc, m.learned = e.cfg, e.key, e.hc, e.learned
 	e.ok(m, "3 switched to "+e.kind.name+": the result of the other model's call", []Message{res(id(2), "settled\n[1] About")}, "",
 		e.ans(answer{think: "Now me.", text: "Going on.", calls: callsOf(3)}))
 	e.ok(m, "4 a result: this model's turn goes back as it came", []Message{res("call_3", "settled")}, "",
@@ -879,11 +879,11 @@ func scenarioSwitchResponses(e *env) {
 		src.ans(answer{think: "Look first.", text: "Starting.", calls: []acall{{id: "toolu_01", name: "phone_observe"}}}))
 	e.out.WriteString(src.out.String())
 	e.n = src.n
-	m.model, m.key, m.hc, m.apis = e.cfg, e.key, e.hc, e.apis
+	m.model, m.key, m.hc, m.learned = e.cfg, e.key, e.hc, e.learned
 	e.ok(m, "2 switched: Chat Completions refuses the tools, Responses answers with the whole conversation",
 		[]Message{res("toolu_01", "settled")}, "", errReply(http.StatusBadRequest, issueMessage), responsesReply(answer{calls: callsOf(2)}))
 	e.ok(m, "3 a result, on Responses", []Message{res("call_2", "settled")}, "", responsesReply(answer{text: "Done."}))
-	if !e.apis.Responses(e.cfg) {
+	if !e.learned.Responses(e.cfg) {
 		e.t.Error("APIs did not learn Responses")
 	}
 	e.golden("switchresponses")

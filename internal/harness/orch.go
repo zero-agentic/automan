@@ -203,9 +203,7 @@ func (r *Runner) newOrch(jr *jobRun, def Definition, cfg Config, session string,
 			}
 			return strings.TrimSpace(key), nil
 		},
-		Send: func(ctx context.Context, req llm.Request) (*llm.Turn, error) {
-			return llm.Send(ctx, r.opt.HTTPClient, r.opt.APIs, req)
-		},
+		Stream:     r.stream,
 		Compose:    compose,
 		FinishTurn: o.finishTurn,
 		Snapshot:   snap,
@@ -233,9 +231,9 @@ func (r *Runner) startOrch(jr *jobRun, o *orchRun, first agent.Message) {
 // finishTurn is what happens when the orchestrator wrote and called nothing:
 // once it is asked to go on or finish; after the second time the job fails
 // with its words.
-func (o *orchRun) finishTurn(_ context.Context, t *llm.Turn) agent.Decision {
+func (o *orchRun) finishTurn(_ context.Context, m *llm.AssistantMessage) agent.Decision {
 	if o.nudged {
-		o.idle = strings.TrimSpace(t.Message.Text())
+		o.idle = strings.TrimSpace(m.Text())
 		return agent.Decision{Stop: true}
 	}
 	o.nudged = true
@@ -258,7 +256,7 @@ func (o *orchRun) on(e agent.Event) {
 		jr.progress = true
 		jr.mu.Unlock()
 	case agent.TurnEnd:
-		o.count(e.Model, e.Turn.Message.Usage)
+		o.count(e.Model, e.Message.Usage)
 	}
 }
 

@@ -70,8 +70,8 @@ const (
 // Check sends the model m one tiny request with one tool and reports
 // whether it answered and called the tool: what a task needs of it, and
 // the tokens it used. It costs a few hundred tokens. key may be empty for
-// a service that needs none (Model.KeyOptional). apis is as Send's.
-func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string) (CheckResult, Usage) {
+// a service that needs none (Model.KeyOptional). learned is Options'.
+func Check(ctx context.Context, hc *http.Client, learned *Learned, m Model, key string) (CheckResult, Usage) {
 	start := time.Now()
 	m = m.Normalize()
 	key = strings.TrimSpace(key)
@@ -86,20 +86,30 @@ func Check(ctx context.Context, hc *http.Client, apis *APIs, m Model, key string
 	case key == "" && !m.KeyOptional():
 		return done(CheckResult{Problem: CheckNoKey}), Usage{}
 	}
-	if hc == nil {
-		hc = http.DefaultClient
-	}
 	ctx, cancel := context.WithTimeout(ctx, checkWait)
 	defer cancel()
-	t, err := Send(ctx, hc, apis, Request{Model: m, Key: key, System: checkSystem, Tools: []Tool{checkTool},
-		Messages: []Message{UserText(checkText)}, Session: NewSession()})
+	msg, err := Complete(ctx, m, Context{SystemPrompt: checkSystem, Tools: []Tool{checkTool}, Messages: []Message{UserText(checkText)}},
+		Options{APIKey: key, SessionID: NewSession(), HTTPClient: hc, Learned: learned})
 	if err != nil {
 		return done(ProblemOf(err)), Usage{}
 	}
-	if len(t.Message.ToolCalls()) == 0 {
-		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(t.Message.Text()))}), t.Message.Usage
+	if len(msg.ToolCalls()) == 0 {
+		return done(CheckResult{Problem: CheckNoTools, Detail: short(strings.TrimSpace(msg.Text()))}), msg.Usage
 	}
-	return done(CheckResult{}), t.Message.Usage
+	return done(CheckResult{}), msg.Usage
+}
+
+// checkProblems are the problems of the kinds of APIError.
+var checkProblems = map[ErrorKind]string{
+	ErrAuth:     CheckBadKey,
+	ErrCredit:   CheckNoCredit,
+	ErrToolsAPI: CheckToolsAPI, // the address had no Responses API to ask instead (sendChatFirst)
+	ErrNotFound: CheckNotFound,
+	ErrRate:     CheckBusy,
+	ErrServer:   CheckBusy,
+	ErrNoTools:  CheckNoTools,
+	ErrOverflow: CheckRejected,
+	ErrRejected: CheckRejected,
 }
 
 // ProblemOf is the problem of a failed request to a model, as a check
@@ -115,27 +125,11 @@ func ProblemOf(err error) CheckResult {
 	}
 	// A request the service refused is never a model that answered
 	// without a tool: Detail keeps what the service said.
-	r := CheckResult{Status: ae.Status, Detail: short(ae.Message)}
-	switch {
-	case ae.Status == http.StatusUnauthorized || ae.Status == http.StatusForbidden:
-		r.Problem = CheckBadKey
-	case ae.Status == http.StatusPaymentRequired:
-		r.Problem = CheckNoCredit
-	case needsResponses(ae):
-		// Chat Completions pointed at the Responses API, which the
-		// address did not have (sendChatFirst).
-		r.Problem = CheckToolsAPI
-	case ae.Status == http.StatusNotFound:
-		r.Problem = CheckNotFound
-	case ae.Status == http.StatusTooManyRequests || ae.Status >= 500:
-		r.Problem = CheckBusy
-	case toolsUnsupported(ae.Message):
-		// "does not support tools", "function calling is not enabled"
-		r.Problem = CheckNoTools
-	default:
-		r.Problem = CheckRejected
+	problem, ok := checkProblems[ae.Kind]
+	if !ok {
+		problem = CheckRejected
 	}
-	return r
+	return CheckResult{Problem: problem, Status: ae.Status, Detail: short(ae.Message)}
 }
 
 // short is s cut to a line's worth.

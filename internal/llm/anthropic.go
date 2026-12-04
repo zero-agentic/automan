@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -134,7 +133,7 @@ func anthropicTrims(m Model) bool {
 }
 
 // sendMessages sends the conversation over the Messages API.
-func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
+func sendMessages(ctx context.Context, r request) (result, error) {
 	m := r.Model
 	official := anthropicOfficial(m)
 	base := m.BaseURL
@@ -144,7 +143,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 	req := anRequest{
 		Model:     m.Name,
 		MaxTokens: 16000,
-		System:    []anText{{Type: "text", Text: r.System, CacheControl: ephemeral}},
+		System:    []anText{{Type: "text", Text: r.SystemPrompt, CacheControl: ephemeral}},
 	}
 	for i, t := range r.Tools {
 		at := anTool{Name: t.Name, Description: t.Description, InputSchema: parameters(t.Parameters)}
@@ -175,15 +174,15 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 	req.Messages = anMessages(r)
 	body, err := marshal(req)
 	if err != nil {
-		return nil, err
+		return result{}, err
 	}
-	data, err := post(ctx, hc, strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.Key, official, betas), body)
+	data, err := post(ctx, r.client(), strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.APIKey, official, betas), body)
 	if err != nil {
-		return nil, err
+		return result{}, err
 	}
 	var resp anResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
-		return nil, fmt.Errorf("the API's answer is not JSON: %w", err)
+		return result{}, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
 	content := echo(resp.Content)
@@ -193,16 +192,15 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 	if len(content) > 0 {
 		raw, err := marshal(content)
 		if err != nil {
-			return nil, err
+			return result{}, err
 		}
 		out.Raw = raw
 	}
 	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
-	t := &Turn{Message: out}
 	if out.StopReason == StopReasonError {
-		return t, errors.New(out.ErrorMessage)
+		return result{msg: out}, &APIError{Kind: ErrOverflow, Message: out.ErrorMessage}
 	}
-	return t, nil
+	return result{msg: out}, nil
 }
 
 // mapStopReason is the StopReason of the Messages API's stop_reason.
@@ -282,7 +280,7 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // anMessages are the messages of a request: the results of the calls and
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
-func anMessages(r Request) []anMessage {
+func anMessages(r request) []anMessage {
 	ids := callIDs(r, APIAnthropicMessages)
 	var out []anMessage
 	var user []any

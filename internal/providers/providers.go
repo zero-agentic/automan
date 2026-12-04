@@ -102,7 +102,7 @@ func (p Provider) URL() string {
 
 // APIOf is the API the provider speaks: its own for one the person added;
 // APIAnthropic or APIChat (which moves to Responses where the service
-// needs it, llm.APIs) for one Automan knows.
+// needs it, llm.Learned) for one Automan knows.
 func (p Provider) APIOf() string {
 	if s, ok := p.Service(); ok {
 		if s.API == llm.Anthropic {

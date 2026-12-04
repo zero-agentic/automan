@@ -19,7 +19,7 @@ func TestIdleAfterAPlainAnswer(t *testing.T) {
 		t.Fatalf("end = %+v", end)
 	}
 	r := s.requests()[0]
-	if r.System != "sys" || r.Session != "sess" || len(r.Tools) != 1 || r.Tools[0].Name != "a" {
+	if r.SystemPrompt != "sys" || r.SessionID != "sess" || len(r.Tools) != 1 || r.Tools[0].Name != "a" {
 		t.Errorf("request = %+v", r)
 	}
 	equal(t, "wire", render(r.Messages), []string{"user: do it"})
@@ -42,8 +42,8 @@ func TestKeyIsReadOncePerRun(t *testing.T) {
 		t.Errorf("Key called %d times", keys.Load())
 	}
 	reqs := s.requests()
-	if reqs[0].Key != "key1" || reqs[1].Key != "key1" || reqs[2].Key != "key2" {
-		t.Errorf("keys = %q %q %q", reqs[0].Key, reqs[1].Key, reqs[2].Key)
+	if reqs[0].APIKey != "key1" || reqs[1].APIKey != "key1" || reqs[2].APIKey != "key2" {
+		t.Errorf("keys = %q %q %q", reqs[0].APIKey, reqs[1].APIKey, reqs[2].APIKey)
 	}
 
 	boom := errors.New("no key")
@@ -254,7 +254,7 @@ func TestWaitedIsLeftOutOfTheTimeLimit(t *testing.T) {
 
 func TestTheTimeLimitCutsASend(t *testing.T) {
 	var deadline time.Time
-	s := newScript(func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+	s := newScript(func(ctx context.Context, r request) (*answered, error) {
 		deadline, _ = ctx.Deadline()
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -275,9 +275,9 @@ func TestTheTimeLimitCutsASend(t *testing.T) {
 // answer" documents what happened when it did.
 func TestALimitAfterTheAnswerAnswersTheCalls(t *testing.T) {
 	var ran atomic.Bool
-	slowSend := func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
+	slowSend := func(ctx context.Context, r request) (*answered, error) {
 		time.Sleep(80 * time.Millisecond) // does not look at ctx
-		return &llm.Turn{Message: reply("", cl("1", "a"), cl("2", "b"))}, nil
+		return &answered{Message: reply("", cl("1", "a"), cl("2", "b"))}, nil
 	}
 	ta := tool("a", func(context.Context, llm.ToolCall) (Result, error) { ran.Store(true); return Result{}, nil })
 	tb := tool("b", nil)
@@ -382,7 +382,7 @@ func TestAbortMidTool(t *testing.T) {
 
 func TestAbortedSend(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := newScript(func(ctx context.Context, _ llm.Request) (*llm.Turn, error) {
+	s := newScript(func(ctx context.Context, _ request) (*answered, error) {
 		cancel()
 		return nil, ctx.Err()
 	})
@@ -395,9 +395,17 @@ func TestAbortedSend(t *testing.T) {
 	}
 }
 
+func TestAStreamWithoutItsEndFails(t *testing.T) {
+	s := newScript(func(context.Context, request) (*answered, error) { return nil, nil })
+	a := newAgent(s, Config{})
+	if end := a.Run(context.Background(), task("go")); end.Reason != Failed || end.Err != errNoEnd {
+		t.Errorf("end = %+v", end)
+	}
+}
+
 func TestRefused(t *testing.T) {
-	s := newScript(func(context.Context, llm.Request) (*llm.Turn, error) {
-		return &llm.Turn{Message: refused(reply("", cl("1", "a")))}, nil
+	s := newScript(func(context.Context, request) (*answered, error) {
+		return &answered{Message: refused(reply("", cl("1", "a")))}, nil
 	})
 	a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
 	if end := a.Run(context.Background(), task("go")); end.Reason != Refused {
@@ -561,7 +569,7 @@ func TestSteeringAnswersATextTurn(t *testing.T) {
 	var a *Agent
 	var asked atomic.Int32
 	s := newScript(say("question?").with(func() { a.Steer(Message{Message: llm.UserText("the answer")}) }), say("thanks"))
-	a = newAgent(s, Config{FinishTurn: func(context.Context, *llm.Turn) Decision {
+	a = newAgent(s, Config{FinishTurn: func(context.Context, *llm.AssistantMessage) Decision {
 		asked.Add(1)
 		return Decision{Stop: true}
 	}})
@@ -577,7 +585,7 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 	t.Run("a nudge, then stop", func(t *testing.T) {
 		var asked int
 		s := newScript(say("one"), say("two"), say("never"))
-		a := newAgent(s, Config{FinishTurn: func(_ context.Context, tn *llm.Turn) Decision {
+		a := newAgent(s, Config{FinishTurn: func(_ context.Context, tn *llm.AssistantMessage) Decision {
 			asked++
 			if asked == 1 {
 				return Decision{FollowUp: []Message{{Kind: KindNudge, Message: llm.UserText("go on or finish")}}}
@@ -610,7 +618,7 @@ func TestFinishTurnAndFollowUps(t *testing.T) {
 	})
 	t.Run("nothing to say ends the run", func(t *testing.T) {
 		s := newScript(say("bye"))
-		a := newAgent(s, Config{FinishTurn: func(context.Context, *llm.Turn) Decision { return Decision{} }})
+		a := newAgent(s, Config{FinishTurn: func(context.Context, *llm.AssistantMessage) Decision { return Decision{} }})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
 			t.Errorf("end = %+v", end)
 		}
@@ -693,10 +701,10 @@ func TestSteerFromManyGoroutinesWhileAToolRuns(t *testing.T) {
 
 func TestOneRunAtATime(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
-	s := newScript(func(context.Context, llm.Request) (*llm.Turn, error) {
+	s := newScript(func(context.Context, request) (*answered, error) {
 		close(entered)
 		<-release
-		return &llm.Turn{Message: reply("done")}, nil
+		return &answered{Message: reply("done")}, nil
 	})
 	a := newAgent(s, Config{})
 	ev := watch(a)

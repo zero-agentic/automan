@@ -56,13 +56,13 @@ func (r *Runner) TableRule(ctx context.Context, cfg Config, sample string) (data
 		}
 		key = k
 	}
-	t, err := llm.Send(ctx, r.opt.HTTPClient, r.opt.APIs, llm.Request{Model: m, Key: key, System: ruleSystem, Tools: []llm.Tool{ruleTool},
-		Messages: []llm.Message{llm.UserText(sample)}, Session: llm.NewSession()})
+	t, err := llm.Complete(ctx, m, llm.Context{SystemPrompt: ruleSystem, Tools: []llm.Tool{ruleTool}, Messages: []llm.Message{llm.UserText(sample)}},
+		llm.Options{APIKey: key, SessionID: llm.NewSession(), HTTPClient: r.opt.HTTPClient, Learned: r.opt.Learned})
 	if err != nil {
 		return dataset.Rule{}, llm.ProblemOf(err)
 	}
-	r.opt.Usage.Add(time.Now(), m, t.Message.Usage)
-	for _, c := range t.Message.ToolCalls() {
+	r.opt.Usage.Add(time.Now(), m, t.Usage)
+	for _, c := range t.ToolCalls() {
 		if c.Name == ruleTool.Name {
 			return ruleOf(c.Arguments), llm.CheckResult{OK: true}
 		}
