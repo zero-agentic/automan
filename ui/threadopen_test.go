@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"testing"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -110,6 +111,25 @@ func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 	mode, dr, why := ta.composerFor(d, th)
 	if mode != modeBlocked || dr.key != c || why == "" {
 		t.Errorf("mode %v, draft %q, why %q", mode, dr.key, why)
+	}
+}
+
+// A conversation that ended before it reached the phone, which History
+// does not list, is among the phone's conversations and opens from there.
+func TestUnreachedConversationListed(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	now := time.Now()
+	fp.unreached = []harness.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: harness.NoKey}}
+	fp.away = map[string]harness.Status{"c-nokey": fp.unreached[0]}
+	ta.right.phone(id).sheet = sheetHistory
+	frameUntil(t, ta, tt, "Order lunch")
+	if err := tt.Click("Order lunch"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := ta.threadOf(id).ref; got != (threadRef{Conv: "c-nokey"}) {
+		t.Errorf("the thread shows %+v", got)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 // historyRead is a phone's tasks from History, read off the main thread
@@ -69,7 +70,21 @@ func (a *app) conversationsSheet(c *mg.Context, d gateway.DeviceView) {
 		meta := locales.ThreadRunning() + " · Automan"
 		a.historyRow(c, d, threadRef{Conv: s.ID}, cur, firstLine(s.Task), live, func(string) string { return meta })
 	}
-	for _, t := range a.phoneHistory(id) {
+	// History's tasks and the conversations that never had one, merged
+	// newest first.
+	tasks := a.phoneHistory(id)
+	var unreached []harness.Status
+	if a.pilotOn() {
+		unreached = a.opt.Pilot.Unreached(id)
+	}
+	for len(tasks) > 0 || len(unreached) > 0 {
+		if len(unreached) > 0 && (len(tasks) == 0 || unreached[0].Started.After(tasks[0].Started)) {
+			a.unreachedRow(c, d, cur, unreached[0])
+			unreached = unreached[1:]
+			continue
+		}
+		t := tasks[0]
+		tasks = tasks[1:]
 		if seen[t.ID] {
 			continue
 		}
@@ -90,6 +105,16 @@ func (a *app) conversationsSheet(c *mg.Context, d gateway.DeviceView) {
 			a.page = pageActivity
 		}
 	})
+}
+
+// unreachedRow is a conversation of Automan's that ended before it reached
+// the phone, which History does not list.
+func (a *app) unreachedRow(c *mg.Context, d gateway.DeviceView, cur threadRef, s harness.Status) {
+	p := pal(c)
+	when := dayLabel(s.Started, c.Now()) + " " + s.Started.Format("15:04")
+	word, _ := pilotEnd(s)
+	a.historyRow(c, d, threadRef{Conv: s.ID}, cur, firstLine(s.Task), func() string { dot(c, p.ink3, false); return word },
+		func(word string) string { return when + " · Automan · " + word })
 }
 
 // historyRow is a conversation or task of the phone in the sheet: its mark,
