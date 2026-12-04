@@ -8,6 +8,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -45,6 +46,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -108,6 +110,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -205,6 +208,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -342,6 +346,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -489,6 +494,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -640,6 +646,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [

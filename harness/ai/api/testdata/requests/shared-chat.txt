@@ -18,6 +18,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -96,6 +98,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -189,6 +193,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -297,6 +303,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -420,6 +428,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {

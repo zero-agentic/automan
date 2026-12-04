@@ -11,6 +11,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -83,6 +85,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -164,6 +168,8 @@ Content-Type: application/json
     {"role": "tool", "content": "settled\n[1] About", "tool_call_id": "call_2"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -261,6 +267,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -381,6 +389,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -510,6 +520,8 @@ Content-Type: application/json
     {"role": "user", "content": "Steer: use the dark theme."}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -656,6 +668,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -810,6 +824,8 @@ Content-Type: application/json
     {"role": "tool", "content": "settled", "tool_call_id": "call_7"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -966,6 +982,8 @@ Content-Type: application/json
     {"role": "user", "content": "Go on or finish."}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -1137,6 +1155,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {

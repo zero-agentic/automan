@@ -2,24 +2,28 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/automan/harness/golden"
 )
 
 // anthropicServer answers every request with status and body.
 func anthropicServer(t *testing.T, status int, body string) ai.Model {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		fmt.Fprint(w, body)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		apitest.Write(w, r, status, body)
 	}))
 	t.Cleanup(srv.Close)
 	return ai.Model{API: ai.APIAnthropicMessages, Provider: "anthropic-compatible", ID: "glm-5", BaseURL: srv.URL}
@@ -63,20 +67,20 @@ func names(evs iter.Seq[ai.AssistantMessageEvent]) ([]string, []ai.AssistantMess
 
 func TestStreamEvents(t *testing.T) {
 	m := anthropicServer(t, 200, `{"content":[{"type":"thinking","thinking":"hm","signature":"s"},`+
-		`{"type":"text","text":"Tapping."},{"type":"tool_use","id":"toolu_1","name":"tap","input":{}}],`+
+		`{"type":"text","text":"Tapping."},{"type":"tool_use","id":"toolu_1","name":"tap","input":{"ref":3}}],`+
 		`"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":7}}`)
 	c := ai.Context{Messages: []ai.Message{ai.UserText("go")}}
 	got, all := names(testModels.Stream(context.Background(), m, c, ai.Options{APIKey: "k"}))
 	want := []string{"start",
-		"thinking_start 0 1", "thinking_delta 0 hm", "thinking 0",
-		"text_start 1 2", "text_delta 1 Tapping.", "text 1",
-		"toolcall_start 2 3", "toolcall_delta 2 {}", "toolcall 2 tap",
+		"thinking_start 0 1", "thinking_delta 0 h", "thinking_delta 0 m", "thinking 0",
+		"text_start 1 2", "text_delta 1 Tapp", "text_delta 1 ing.", "text 1",
+		"toolcall_start 2 3", "toolcall_delta 2 {\"re", "toolcall_delta 2 f\":3}", "toolcall 2 tap",
 		"done toolUse"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("events %q, want %q", got, want)
 	}
 	done := all[len(all)-1].(ai.DoneEvent).Message
-	if done.API != ai.APIAnthropicMessages || done.Model != "glm-5" || len(all[6].(ai.TextEndEvent).Partial.Content) != 2 {
+	if done.API != ai.APIAnthropicMessages || done.Model != "glm-5" || len(all[8].(ai.TextEndEvent).Partial.Content) != 2 {
 		t.Errorf("done %+v", done)
 	}
 	msg, err := testModels.Complete(context.Background(), m, c, ai.Options{APIKey: "k"})
@@ -109,5 +113,63 @@ func TestStreamAborted(t *testing.T) {
 	got, _ := names(testModels.Stream(ctx, m, ai.Context{Messages: []ai.Message{ai.UserText("go")}}, ai.Options{}))
 	if !reflect.DeepEqual(got, []string{"error aborted"}) {
 		t.Errorf("events %q", got)
+	}
+}
+
+// TestStreamFixtures reads each recorded stream at every split into the
+// same events and message, the ones in its .txt file.
+func TestStreamFixtures(t *testing.T) {
+	readers := map[string]func(io.Reader, *out) error{"anthropic": readMessages, "chat": readChat, "responses": readResponses}
+	files, err := filepath.Glob("testdata/sse/*.sse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".sse")
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			api, _, _ := strings.Cut(name, "-")
+			rd := readers[api]
+			if rd == nil {
+				t.Fatalf("no API %q", api)
+			}
+			text := func(b []byte, n int) string {
+				s := streamOf("", func(_ context.Context, _ request, o *out) error {
+					return read(o, io.NopCloser(&chunks{b, n}), rd)
+				})
+				evs, all := names(s.Stream(context.Background(), ai.Model{ID: "m"}, ai.Context{}, ai.Options{}))
+				var msg ai.AssistantMessage
+				switch ev := all[len(all)-1].(type) {
+				case ai.DoneEvent:
+					msg = ev.Message
+				case ai.ErrorEvent:
+					msg = ev.Error
+				}
+				js, err := json.MarshalIndent(struct {
+					ai.AssistantMessage
+					Content ai.Contents
+				}{msg, msg.Content}, "", "  ")
+				if err != nil {
+					t.Fatal(err)
+				}
+				return strings.Join(evs, "\n") + "\n\n" + string(js) + "\n"
+			}
+			want := text(b, len(b))
+			for n := 1; n < len(b); n++ {
+				if got := text(b, n); got != want {
+					t.Fatalf("chunks of %d:\n%s\nwant\n%s", n, got, want)
+				}
+			}
+			for _, sep := range []string{"\r\n", "\r"} {
+				if got := text([]byte(strings.ReplaceAll(string(b), "\n", sep)), len(b)); got != want {
+					t.Fatalf("line end %q:\n%s\nwant\n%s", sep, got, want)
+				}
+			}
+			golden.Compare(t, filepath.Join("testdata/sse", name+".txt"), want)
+		})
 	}
 }

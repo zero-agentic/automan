@@ -8,6 +8,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -60,6 +61,7 @@ Content-Type: application/json
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",

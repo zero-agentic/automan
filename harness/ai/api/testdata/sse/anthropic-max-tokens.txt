@@ -1,0 +1,29 @@
+start
+text_start 0 1
+text_delta 0 Here are the 40 photos from March: 1. IMG_0412,
+text_delta 0  2. IMG_0413, 3. IMG_04
+text 0
+done length
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 1200,
+    "Output": 32,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 1232
+  },
+  "StopReason": "length",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Here are the 40 photos from March: 1. IMG_0412, 2. IMG_0413, 3. IMG_04"
+    }
+  ]
+}

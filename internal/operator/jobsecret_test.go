@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -155,8 +157,7 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if thinks != "" && out["stop_reason"] == "tool_use" {
 		out["content"] = append([]map[string]any{say(thinks)}, out["content"].([]map[string]any)...)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	apitest.JSON(w, r, out)
 }
 
 // setHold makes the second request of every row wait for ch to close; nil lets

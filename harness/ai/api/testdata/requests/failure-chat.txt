@@ -11,6 +11,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -80,6 +82,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -165,6 +169,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -251,6 +257,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Continue.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -345,6 +353,8 @@ Content-Type: application/json
     {"role": "tool", "content": "settled", "tool_call_id": "call_3"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -399,6 +409,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -454,6 +466,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Continue.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -510,6 +524,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Once more.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -574,6 +590,8 @@ Content-Type: application/json
     {"role": "tool", "content": "settled", "tool_call_id": "call_1"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {

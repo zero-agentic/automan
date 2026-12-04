@@ -9,6 +9,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -81,6 +82,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",

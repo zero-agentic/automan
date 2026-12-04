@@ -12,24 +12,26 @@ import (
 
 // layers are the packages under harness and the ones of them each imports.
 var layers = map[string][]string{
-	".":            nil,
-	"golden":       nil,
-	"frontmatter":  nil,
-	"ai":           nil,
-	"ai/api":       {"ai"},
-	"ai/providers": {"ai", "ai/api"},
-	"models":       {"ai", "ai/providers"},
-	"agent":        {"ai"},
-	"session":      {"ai", "agent"},
-	"compaction":   {"ai", "agent"},
-	"skills":       {"frontmatter", "ai"},
-	"runtime":      {"ai", "agent", "session", "compaction"},
+	".":              nil,
+	"golden":         nil,
+	"frontmatter":    nil,
+	"ai":             nil,
+	"ai/api":         {"ai"},
+	"ai/api/apitest": nil,
+	"ai/providers":   {"ai", "ai/api"},
+	"models":         {"ai", "ai/providers"},
+	"agent":          {"ai"},
+	"session":        {"ai", "agent"},
+	"compaction":     {"ai", "agent"},
+	"skills":         {"frontmatter", "ai"},
+	"runtime":        {"ai", "agent", "session", "compaction"},
 }
 
 // testLayers are what a package's tests import besides its layers and golden.
 var testLayers = map[string][]string{
-	"agent":   {"ai/providers"},
-	"session": {"ai/providers"},
+	"ai/api":  {"ai/api/apitest"},
+	"agent":   {"ai/providers", "ai/api/apitest"},
+	"session": {"ai/providers", "ai/api/apitest"},
 }
 
 // thirdParty are the imports from outside the standard library and harness.

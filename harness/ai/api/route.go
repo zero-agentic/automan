@@ -46,22 +46,22 @@ func route(m ai.Model, msgs []ai.Message, l *ai.Learned) ai.API {
 // Chat Completions, and the same conversation over the Responses API when
 // Chat Completions refuses the model's tools and points there
 // (ErrToolsAPI); the conversation goes on there.
-func sendChatFirst(ctx context.Context, r request) (ai.Answer, error) {
-	t, err := sendChat(ctx, r)
-	if err == nil || !errors.Is(err, ai.ErrToolsAPI) {
-		return t, err
+func sendChatFirst(ctx context.Context, r request, o *out) error {
+	err := sendChat(ctx, r, o)
+	if err == nil || !errors.Is(err, ai.ErrToolsAPI) || o.started {
+		return err
 	}
-	rt, rerr := sendResponses(ctx, r)
+	rerr := sendResponses(ctx, r, o)
 	switch {
 	case rerr == nil:
 		r.Learned.SetResponses(r.Model)
-		return rt, nil
-	case noEndpoint(rerr):
+		return nil
+	case noEndpoint(rerr) && !o.started:
 		// No Responses API at this address: what Chat Completions said
 		// is what the person can act on.
-		return t, err
+		return err
 	}
-	return rt, rerr
+	return rerr
 }
 
 // lastAssistant is the index of the model's last turn, -1 when it has

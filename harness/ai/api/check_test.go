@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 )
 
 // checkOf is Check, with the client that reaches the server, if any.
@@ -41,8 +42,7 @@ func checkServer(t *testing.T, status int, body string) (*httptest.Server, *[]*h
 	var reqs []*http.Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reqs = append(reqs, r)
-		w.WriteHeader(status)
-		w.Write([]byte(body))
+		apitest.Write(w, r, status, body)
 	}))
 	t.Cleanup(srv.Close)
 	return srv, &reqs

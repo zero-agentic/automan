@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -82,8 +84,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(e.body))
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	apitest.JSON(w, r, out)
 }
 
 func (f *fakeAPI) requests() []request {

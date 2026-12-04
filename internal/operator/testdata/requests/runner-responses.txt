@@ -19,6 +19,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -61,6 +62,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -135,6 +137,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -243,6 +246,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -361,6 +365,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -483,6 +488,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -651,6 +657,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }

@@ -2,7 +2,6 @@ package operator
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
@@ -86,8 +87,7 @@ func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		out = message("tool_use", 100, use("c2", finishName, map[string]any{"outcome": "done", "summary": "Searched " + query}))
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	apitest.JSON(w, r, out)
 }
 
 // setHold makes the second request of every row wait for ch to close; nil

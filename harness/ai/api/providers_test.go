@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 )
 
 func TestFallbacksOnlyWhereSupported(t *testing.T) {
@@ -20,8 +20,7 @@ func TestFallbacksOnlyWhereSupported(t *testing.T) {
 		var betas string
 		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 			betas = r.Header.Get("Anthropic-Beta")
-			return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-				Body: io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`))}, nil
+			return apitest.Response(r, 200, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`), nil
 		})}
 		c := newTestConv(ai.Model{Provider: "anthropic", API: ai.APIAnthropicMessages, ID: model, Cost: claudeCost}, "k", hc, "s", nil, nil)
 		if _, err := c.send(context.Background(), nil, "hi"); err != nil {
@@ -34,49 +33,13 @@ func TestFallbacksOnlyWhereSupported(t *testing.T) {
 	}
 }
 
-// The model's blocks go back as the API takes them, fallback blocks less
-// their null fields; before the last fallback block, only text and the
-// fallback blocks stay: the declining model's calls are not the turn's.
-func TestFallbackBlocks(t *testing.T) {
-	var in []json.RawMessage
-	for _, b := range []string{
-		`{"type":"thinking","thinking":"a","signature":"s1"}`,
-		`{"type":"text","text":"first","citations":null}`,
-		`{"type":"tool_use","id":"t1","name":"phone_observe","input":{}}`,
-		`{"type":"fallback","model":"claude-opus-5","note":null}`,
-		`{"type":"thinking","thinking":"b","signature":"s2"}`,
-		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
-	} {
-		in = append(in, json.RawMessage(b))
-	}
-	var got []string
-	for _, b := range anAssistant(ai.AssistantMessage{Content: anContent(in)}) {
-		s, _ := ai.Marshal(b)
-		got = append(got, string(s))
-	}
-	want := []string{
-		`{"type":"text","text":"first"}`,
-		`{"model":"claude-opus-5","type":"fallback"}`,
-		`{"type":"thinking","thinking":"b","signature":"s2"}`,
-		`{"type":"tool_use","id":"t2","name":"phone_tap","input":{"ref":3}}`,
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("blocks:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	// Without a fallback, every block stays.
-	if n := len(anContent(in[:3])); n != 3 {
-		t.Errorf("without a fallback %d of 3 blocks stay", n)
-	}
-}
-
 func TestOpenCodeSession(t *testing.T) {
 	// OpenCode Go refuses a request without x-opencode-session, which must
 	// stay the same through a task's conversation; other services get none.
 	var got []string
 	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		got = append(got, r.Header.Get("x-opencode-session"))
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-			Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))}, nil
+		return apitest.Response(r, 200, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`), nil
 	})}
 	cfg := ai.Model{API: ai.APIOpenAICompletions, ID: "glm-5.3", BaseURL: "https://opencode.ai/inference/go/openai/v1"}
 	o := newTestConv(cfg, "k", hc, "sys", nil, nil)
@@ -111,8 +74,7 @@ func TestOpenAIExtraContent(t *testing.T) {
 			body = `{"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"c1","type":"function",` +
 				`"function":{"name":"phone_apps","arguments":"{}"},"extra_content":` + extra + `}]},"finish_reason":"tool_calls"}]}`
 		}
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r,
-			Body: io.NopCloser(strings.NewReader(body))}, nil
+		return apitest.Response(r, 200, body), nil
 	})}
 	o := newTestConv(ai.Model{API: ai.APIOpenAICompletions, ID: "gemini", BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai"}, "k", hc, "sys", nil, nil)
 	tn, err := o.send(context.Background(), nil, "open the apps")
@@ -146,7 +108,7 @@ func TestOpenAIImages(t *testing.T) {
 			w.Write([]byte(`{"error":{"message":"image input is not supported"}}`))
 			return
 		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
+		apitest.Write(w, r, 200, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`)
 	}))
 	defer srv.Close()
 	learned := ai.OpenLearned("")
@@ -186,7 +148,7 @@ func TestOpenAIRetries(t *testing.T) {
 			w.Write([]byte(`{"error":{"message":"slow down"}}`))
 			return
 		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
+		apitest.Write(w, r, 200, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
 	}))
 	defer srv.Close()
 	o := newTestConv(ai.Model{API: ai.APIOpenAICompletions, ID: "m", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)
@@ -260,7 +222,7 @@ func TestOpenAIAttach(t *testing.T) {
 			w.Write([]byte(`{"error":{"message":"image input is not supported"}}`))
 			return
 		}
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`))
+		apitest.Write(w, r, 200, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":1}}`)
 	}))
 	defer srv.Close()
 	o := newTestConv(ai.Model{API: ai.APIOpenAICompletions, ID: "text-only", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil, nil)

@@ -1,0 +1,41 @@
+start
+text_start 0 1
+text_delta 0 Opening Messages.
+text 0
+toolcall_start 1 2
+toolcall_delta 1 {"action": "op
+toolcall_delta 1 en", "app": "Messages"}
+toolcall 1 phone
+done toolUse
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 512,
+    "Output": 58,
+    "CacheRead": 20480,
+    "CacheWrite": 0,
+    "TotalTokens": 21050
+  },
+  "StopReason": "toolUse",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Opening Messages."
+    },
+    {
+      "type": "toolCall",
+      "id": "toolu_01AbcdEfghIjklMnopQrstUv",
+      "name": "phone",
+      "arguments": {
+        "action": "open",
+        "app": "Messages"
+      }
+    }
+  ]
+}

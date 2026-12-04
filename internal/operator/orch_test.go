@@ -3,7 +3,6 @@ package operator
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +15,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
@@ -76,8 +77,7 @@ func (g *goalRig) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if out == nil {
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	apitest.JSON(w, r, out)
 }
 
 // play sets the orchestrator's turns; the last repeats.

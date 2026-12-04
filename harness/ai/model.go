@@ -61,6 +61,9 @@ type OpenAICompletionsCompat struct {
 	RequiresReasoningContentOnAssistantMessages *bool
 	// SupportsReasoningEffort: the request may carry reasoning_effort.
 	SupportsReasoningEffort *bool
+	// SupportsUsageInStreaming: the request may ask for the usage at the
+	// end of the stream (stream_options.include_usage).
+	SupportsUsageInStreaming *bool
 	// ThinkingFormat is how a request sets the thinking level: "openai"
 	// (reasoning_effort), "deepseek" (thinking.type), "zai", "qwen",
 	// "openrouter" (reasoning.effort).

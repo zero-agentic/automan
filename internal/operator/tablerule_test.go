@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -21,7 +23,7 @@ func TestTableRuleReadsTheToolCall(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		sent = string(b)
-		w.Write([]byte(answer))
+		apitest.Write(w, r, http.StatusOK, answer)
 	}))
 	t.Cleanup(srv.Close)
 	r := New(Options{HTTPClient: srv.Client(), Usage: runtime.OpenUsageLog("", nil),
@@ -45,7 +47,7 @@ func TestTableRuleReadsTheToolCall(t *testing.T) {
 
 func TestTableRuleWithoutAToolCall(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Sure!"},"finish_reason":"stop"}]}`))
+		apitest.Write(w, r, http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"Sure!"},"finish_reason":"stop"}]}`)
 	}))
 	t.Cleanup(srv.Close)
 	r := New(Options{HTTPClient: srv.Client(), Key: func(context.Context, string) (string, error) { return "k", nil }})

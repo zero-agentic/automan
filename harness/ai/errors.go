@@ -54,4 +54,10 @@ const (
 	// ErrOverflow: the conversation outgrew what the model can read.
 	ErrOverflow ErrorKind = "overflow"
 	ErrRejected ErrorKind = "rejected" // any other refusal of the request
+	// ErrUnreachable: the service could not be reached, or its answer
+	// broke off or stopped coming.
+	ErrUnreachable ErrorKind = "unreachable"
+	// ErrBadAnswer: the service answered with something that is not an
+	// answer of its API.
+	ErrBadAnswer ErrorKind = "bad_answer"
 )

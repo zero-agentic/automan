@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
@@ -169,7 +171,7 @@ func TestLoadedRequestEqualsLive(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		bodies = append(bodies, b)
-		fmt.Fprint(w, `{"content":[{"type":"thinking","thinking":"hm <b> & c","signature":"EqQBCkYI+/=="},`+
+		apitest.Write(w, r, http.StatusOK, `{"content":[{"type":"thinking","thinking":"hm <b> & c","signature":"EqQBCkYI+/=="},`+
 			`{"type":"text","text":"a < b & c > d   😀"},`+
 			`{"type":"tool_use","id":"toolu_1","name":"phone_tap","input":{"x":1,"label":"<ok> & more"}}],`+
 			`"stop_reason":"tool_use","usage":{"input_tokens":5,"output_tokens":7}}`)

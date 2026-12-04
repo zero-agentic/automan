@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 )
 
 // issueMessage is what OpenAI's API answers on Chat Completions to a
@@ -99,8 +100,7 @@ func newFakeOpenAI(t *testing.T, chat, resp func(body map[string]any) (int, stri
 			return
 		}
 		status, out := answer(body)
-		w.WriteHeader(status)
-		w.Write([]byte(out))
+		apitest.Write(w, r, status, out)
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -231,9 +231,9 @@ func firstPath(t *testing.T, cfg ai.Model) (path, session string) {
 	t.Helper()
 	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		path, session = r.URL.Path, r.Header.Get("x-opencode-session")
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(
-			`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],` +
-				`"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`))}, nil
+		return apitest.Response(r, 200,
+			`{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],`+
+				`"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`), nil
 	})}
 	c := newTestConv(cfg, "k", hc, "s", nil, nil)
 	if _, err := c.send(context.Background(), nil, "hi"); err != nil {
@@ -256,8 +256,8 @@ func TestOpenAIOwnAPIUsesResponses(t *testing.T) {
 	var session string
 	hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		session = r.Header.Get("x-opencode-session")
-		return &http.Response{StatusCode: 200, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(
-			`{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`))}, nil
+		return apitest.Response(r, 200,
+			`{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}`), nil
 	})}
 	if _, err := newTestConv(cfg, "k", hc, "s", nil, learned).send(context.Background(), nil, "hi"); err != nil {
 		t.Fatal(err)

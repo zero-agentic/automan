@@ -16,6 +16,7 @@ X-Opencode-Session: <session 1>
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -86,6 +87,7 @@ X-Opencode-Session: <session 1>
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -164,6 +166,7 @@ X-Opencode-Session: <session 1>
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -219,6 +222,7 @@ X-Opencode-Session: <session 2>
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {

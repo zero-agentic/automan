@@ -1,0 +1,46 @@
+start
+toolcall_start 0 1
+toolcall_delta 0 {"action":"tap",
+toolcall_start 1 2
+toolcall_delta 0 "x":120,"y":640}
+toolcall_delta 1 {"text":"Tapped Send"}
+toolcall 0 phone
+toolcall 1 note
+done toolUse
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 0,
+    "Output": 0,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 0
+  },
+  "StopReason": "toolUse",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "toolCall",
+      "id": "call_AbcDefGhiJkl0001",
+      "name": "phone",
+      "arguments": {
+        "action": "tap",
+        "x": 120,
+        "y": 640
+      }
+    },
+    {
+      "type": "toolCall",
+      "id": "call_AbcDefGhiJkl0002",
+      "name": "note",
+      "arguments": {
+        "text": "Tapped Send"
+      }
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 	"github.com/zero-agentic/automan/harness/golden"
 )
 
@@ -369,9 +370,7 @@ func (e *env) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	rp := e.queue[0]
 	e.queue = e.queue[1:]
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(rp.status)
-	w.Write([]byte(rp.body))
+	apitest.Write(w, r, rp.status, rp.body)
 }
 
 // golden compares the recording with the scenario's file, or writes it.

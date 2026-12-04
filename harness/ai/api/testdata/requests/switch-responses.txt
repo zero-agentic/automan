@@ -11,6 +11,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -85,6 +87,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -173,6 +177,7 @@ Content-Type: application/json
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -272,6 +277,7 @@ Content-Type: application/json
   "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {

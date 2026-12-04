@@ -4,8 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -68,27 +67,6 @@ type oaToolCall struct {
 	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
 }
 
-type oaResponse struct {
-	Choices []struct {
-		Message struct {
-			Content          json.RawMessage `json:"content"`
-			Refusal          string          `json:"refusal"`
-			ReasoningContent string          `json:"reasoning_content"`
-			Reasoning        string          `json:"reasoning"`
-			ReasoningText    string          `json:"reasoning_text"`
-			ToolCalls        []oaToolCall    `json:"tool_calls"`
-		} `json:"message"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage struct {
-		PromptTokens        int64 `json:"prompt_tokens"`
-		CompletionTokens    int64 `json:"completion_tokens"`
-		PromptTokensDetails struct {
-			CachedTokens int64 `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-	} `json:"usage"`
-}
-
 // isOpenCode reports whether base is one of OpenCode's services, which
 // want every request of a conversation to carry the same
 // x-opencode-session.
@@ -132,56 +110,181 @@ func imageParts(images []ai.ImageContent) []oaPart {
 	return out
 }
 
-// sendChat sends the conversation over Chat Completions.
-func sendChat(ctx context.Context, r request) (ai.Answer, error) {
-	resp, err := postWithoutPictures(r, func(r request) (*oaResponse, bool, error) {
-		return postChat(ctx, r)
+// sendChat sends the conversation over Chat Completions and reads its
+// answer.
+func sendChat(ctx context.Context, r request, o *out) error {
+	rc, err := openWithoutPictures(r, func(r request) (io.ReadCloser, bool, error) {
+		return openChat(ctx, r)
 	})
 	if err != nil {
-		return ai.Answer{}, err
+		return err
 	}
-	if len(resp.Choices) == 0 {
-		return ai.Answer{}, errors.New("the API answered with no message")
-	}
-	ch := resp.Choices[0]
-	cached := resp.Usage.PromptTokensDetails.CachedTokens
-	out := ai.AssistantMessage{API: ai.APIOpenAICompletions, Provider: r.Model.Provider, Model: r.Model.ID,
-		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
-	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
-		out.StopReason = ai.StopReasonRefused
-		return ai.Answer{Message: out}, nil
-	}
-	out.StopReason = mapFinishReason(ch.FinishReason)
-	var content string
-	if len(ch.Message.Content) > 0 {
-		json.Unmarshal(ch.Message.Content, &content) // a string; anything else is left out
-	}
-	// The reasoning, with the name of the field it came in.
-	for _, f := range []struct{ name, text string }{
-		{"reasoning_content", ch.Message.ReasoningContent},
-		{"reasoning", ch.Message.Reasoning},
-		{"reasoning_text", ch.Message.ReasoningText},
-	} {
-		if f.text != "" {
-			out.Content = append(out.Content, ai.ThinkingContent{Thinking: f.text, ThinkingSignature: f.name})
+	o.msg.API = ai.APIOpenAICompletions
+	return read(o, rc, readChat)
+}
+
+// chatChunk is the part of a chunk of Chat Completions' stream Automan
+// reads.
+type chatChunk struct {
+	Choices []struct {
+		Delta struct {
+			Content          *string `json:"content"`
+			Refusal          *string `json:"refusal"`
+			ReasoningContent *string `json:"reasoning_content"`
+			Reasoning        *string `json:"reasoning"`
+			ReasoningText    *string `json:"reasoning_text"`
+			ToolCalls        []struct {
+				Index    *int   `json:"index"`
+				ID       string `json:"id"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+				ExtraContent json.RawMessage `json:"extra_content"`
+			} `json:"tool_calls"`
+		} `json:"delta"`
+		FinishReason *string    `json:"finish_reason"`
+		Usage        *chatUsage `json:"usage"`
+	} `json:"choices"`
+	Usage *chatUsage `json:"usage"`
+	Error *struct {
+		Message string `json:"message"`
+		Type    string `json:"type"`
+	} `json:"error"`
+}
+
+type chatUsage struct {
+	PromptTokens        int64 `json:"prompt_tokens"`
+	CompletionTokens    int64 `json:"completion_tokens"`
+	PromptTokensDetails struct {
+		CachedTokens int64 `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
+}
+
+// readChat reads the chunks of Chat Completions into o: the reasoning, in
+// the field it came in, before the text, then the calls by their index. A
+// stream may end without [DONE] and without a finish reason, as a local
+// server's can; its blocks end with it.
+func readChat(body io.Reader, o *out) error {
+	thinking, text := -1, -1
+	calls := map[int]int{}   // the call's index in the stream, to its index in o
+	byID := map[string]int{} // a call's id, for a service that gives no index
+	var finish string
+	refused := false
+	for ev, err := range SSE(body) {
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(ev.Data) == "[DONE]" {
 			break
 		}
-	}
-	if content != "" {
-		out.Content = append(out.Content, ai.TextContent{Text: content})
-	}
-	for _, tc := range ch.Message.ToolCalls {
-		call := ai.ToolCall{ID: tc.ID, Name: tc.Function.Name, ThoughtSignature: string(tc.ExtraContent)}
-		args := strings.TrimSpace(tc.Function.Arguments)
-		if args == "" {
-			args = "{}"
+		var c chatChunk
+		if err := json.Unmarshal([]byte(ev.Data), &c); err != nil {
+			return badJSON(err)
 		}
-		if err := json.Unmarshal([]byte(args), &call.Arguments); err != nil {
-			call.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
+		if c.Error != nil {
+			return streamError(c.Error.Type, c.Error.Message)
 		}
-		out.Content = append(out.Content, call)
+		if c.Usage != nil {
+			o.msg.Usage = c.Usage.of()
+		}
+		if len(c.Choices) == 0 {
+			continue
+		}
+		ch := c.Choices[0]
+		if c.Usage == nil && ch.Usage != nil {
+			o.msg.Usage = ch.Usage.of()
+		}
+		if ch.FinishReason != nil && *ch.FinishReason != "" {
+			finish = *ch.FinishReason
+		}
+		d := ch.Delta
+		for _, f := range []struct {
+			name string
+			text *string
+		}{{"reasoning_content", d.ReasoningContent}, {"reasoning", d.Reasoning}, {"reasoning_text", d.ReasoningText}} {
+			if f.text == nil || *f.text == "" {
+				continue
+			}
+			if thinking < 0 {
+				var err error
+				if thinking, err = o.begin(ai.ThinkingContent{ThinkingSignature: f.name}); err != nil {
+					return err
+				}
+			}
+			if err := o.delta(thinking, *f.text); err != nil {
+				return err
+			}
+			break
+		}
+		if d.Refusal != nil && *d.Refusal != "" {
+			refused = true
+		}
+		if d.Content != nil && *d.Content != "" {
+			if text < 0 {
+				var err error
+				if text, err = o.begin(ai.TextContent{}); err != nil {
+					return err
+				}
+			}
+			if err := o.delta(text, *d.Content); err != nil {
+				return err
+			}
+		}
+		for _, tc := range d.ToolCalls {
+			i, ok := -1, false
+			if tc.Index != nil {
+				i, ok = calls[*tc.Index]
+			}
+			if !ok && tc.ID != "" {
+				i, ok = byID[tc.ID]
+			}
+			if !ok {
+				var err error
+				if i, err = o.begin(ai.ToolCall{ID: tc.ID, Name: tc.Function.Name}); err != nil {
+					return err
+				}
+				if tc.Index != nil {
+					calls[*tc.Index] = i
+				}
+			}
+			if tc.ID != "" {
+				byID[tc.ID] = i
+			}
+			call := o.msg.Content[i].(ai.ToolCall)
+			if call.ID == "" {
+				call.ID = tc.ID
+			}
+			if call.Name == "" {
+				call.Name = tc.Function.Name
+			}
+			if len(tc.ExtraContent) > 0 && string(tc.ExtraContent) != "null" {
+				call.ThoughtSignature = string(tc.ExtraContent)
+			}
+			o.msg.Content[i] = call
+			if err := o.delta(i, tc.Function.Arguments); err != nil {
+				return err
+			}
+		}
 	}
-	return ai.Answer{Message: out}, nil
+	if err := o.endAll(); err != nil {
+		return err
+	}
+	if refused || finish == "content_filter" {
+		o.clear()
+		o.msg.StopReason = ai.StopReasonRefused
+		return nil
+	}
+	o.msg.StopReason = mapFinishReason(finish)
+	if finish == "" && o.hasCalls() {
+		o.msg.StopReason = ai.StopReasonToolUse
+	}
+	return nil
+}
+
+func (u chatUsage) of() ai.Usage {
+	cached := u.PromptTokensDetails.CachedTokens
+	return usageOf(max(0, u.PromptTokens-cached), u.CompletionTokens, cached, 0)
 }
 
 // mapFinishReason is the StopReason of Chat Completions' finish_reason.
@@ -195,8 +298,9 @@ func mapFinishReason(reason string) ai.StopReason {
 	return ai.StopReasonStop
 }
 
-// postChat sends the conversation of r; pictures says it carried some.
-func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, err error) {
+// openChat opens the stream of the conversation of r; pictures says it
+// carried some.
+func openChat(ctx context.Context, r request) (rc io.ReadCloser, pictures bool, err error) {
 	msgs, pictures := chatMessages(r)
 	var tools []oaTool
 	for _, t := range r.Tools {
@@ -210,6 +314,10 @@ func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, 
 		"messages":    msgs,
 		"tools":       tools,
 		"tool_choice": "auto",
+		"stream":      true,
+	}
+	if supportsUsageInStreaming(r.Model) {
+		req["stream_options"] = map[string]any{"include_usage": true}
 	}
 	for k, v := range chatThinking(r) {
 		req[k] = v
@@ -219,15 +327,18 @@ func postChat(ctx context.Context, r request) (resp *oaResponse, pictures bool, 
 		return nil, pictures, err
 	}
 	base := r.Model.BaseURL
-	data, err := post(ctx, r.client(), base+"/chat/completions", openAIHeader(r.APIKey, r.SessionID, base), body)
-	if err != nil {
-		return nil, pictures, err
+	rc, err = openStream(ctx, r.client(), base+"/chat/completions", openAIHeader(r.APIKey, r.SessionID, base), body)
+	return rc, pictures, err
+}
+
+// supportsUsageInStreaming reports whether a request to m may ask for the
+// usage at the end of the stream: m's CompletionsCompat says so, else
+// every service may.
+func supportsUsageInStreaming(m ai.Model) bool {
+	if m.CompletionsCompat != nil && m.CompletionsCompat.SupportsUsageInStreaming != nil {
+		return *m.CompletionsCompat.SupportsUsageInStreaming
 	}
-	var out oaResponse
-	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, pictures, fmt.Errorf("the API's answer is not JSON: %w", err)
-	}
-	return &out, pictures, nil
+	return true
 }
 
 // openAIHeader is what a request to an OpenAI-compatible service carries

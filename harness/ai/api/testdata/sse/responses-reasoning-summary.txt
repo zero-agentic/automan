@@ -1,0 +1,40 @@
+start
+thinking_start 0 1
+thinking_delta 0 **Finding the alarm**
+
+The Clock app
+thinking_delta 0  lists alarms on its first tab.
+thinking 0
+text_start 1 2
+text_delta 1 Opening Clock.
+text 1
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 194,
+    "Output": 120,
+    "CacheRead": 2816,
+    "CacheWrite": 0,
+    "TotalTokens": 3130
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "thinking",
+      "thinking": "**Finding the alarm**\n\nThe Clock app lists alarms on its first tab.",
+      "thinkingSignature": "{\"id\":\"rs_0001\",\"type\":\"reasoning\",\"encrypted_content\":\"gAAAAABpXq3kLm0nOpQrStUvWxYz0123456789abcdefABCDEF==\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"**Finding the alarm**\\n\\nThe Clock app lists alarms on its first tab.\"}]}"
+    },
+    {
+      "type": "text",
+      "text": "Opening Clock.",
+      "textSignature": "{\"v\":1,\"id\":\"msg_0001\"}"
+    }
+  ]
+}

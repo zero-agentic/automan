@@ -12,6 +12,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -51,6 +53,8 @@ Content-Type: application/json
     }
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -97,6 +101,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }
@@ -162,6 +167,7 @@ Content-Type: application/json
   "instructions": "<system prompt>",
   "model": "gpt-6.1-terra",
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": "<17 tools>"
 }

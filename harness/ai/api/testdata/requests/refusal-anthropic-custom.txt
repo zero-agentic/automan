@@ -10,6 +10,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -64,6 +65,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -135,6 +137,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -208,6 +211,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -289,6 +293,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -343,6 +348,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",
@@ -399,6 +405,7 @@ X-Api-Key: <KEY 1>
 {
   "model": "glm-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": [
     {
       "type": "text",

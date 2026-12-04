@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 )
@@ -66,8 +68,7 @@ func serveLongRun(t *testing.T, provider string, turns int) (*httptest.Server, *
 				"content": []any{map[string]any{"type": "tool_use", "id": fmt.Sprintf("c%d", n), "name": name, "input": args}},
 				"usage":   map[string]any{"input_tokens": 1, "output_tokens": 1}}
 		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(out)
+		apitest.JSON(w, r, out)
 	}))
 	t.Cleanup(srv.Close)
 	return srv, run

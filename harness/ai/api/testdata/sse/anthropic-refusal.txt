@@ -1,0 +1,28 @@
+start
+text_start 0 1
+text_delta 0 I can
+text 0
+done refused
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 640,
+    "Output": 3,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 643
+  },
+  "StopReason": "refused",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "I can"
+    }
+  ]
+}

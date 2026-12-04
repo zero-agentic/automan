@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -46,6 +46,7 @@ type (
 	anRequest struct {
 		Model             string      `json:"model"`
 		MaxTokens         int         `json:"max_tokens"`
+		Stream            bool        `json:"stream"`
 		System            []anText    `json:"system"`
 		Tools             []anTool    `json:"tools,omitempty"`
 		Messages          []anMessage `json:"messages"`
@@ -122,20 +123,9 @@ type (
 
 var ephemeral = &anCache{Type: "ephemeral"}
 
-// anResponse is the part of the API's answer Automan reads.
-type anResponse struct {
-	Content    []json.RawMessage `json:"content"`
-	StopReason string            `json:"stop_reason"`
-	Usage      struct {
-		InputTokens              int64 `json:"input_tokens"`
-		OutputTokens             int64 `json:"output_tokens"`
-		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
-		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-	} `json:"usage"`
-}
-
-// sendMessages sends the conversation over the Messages API.
-func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
+// sendMessages sends the conversation over the Messages API and reads its
+// answer.
+func sendMessages(ctx context.Context, r request, o *out) error {
 	m := r.Model
 	official := ai.AnthropicOfficial(m)
 	base := m.BaseURL
@@ -145,6 +135,7 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 	req := anRequest{
 		Model:     m.ID,
 		MaxTokens: 16000,
+		Stream:    true,
 		System:    []anText{{Type: "text", Text: r.SystemPrompt, CacheControl: ephemeral}},
 	}
 	for i, t := range r.Tools {
@@ -177,25 +168,181 @@ func sendMessages(ctx context.Context, r request) (ai.Answer, error) {
 	req.Messages = anMessages(r, effort)
 	body, err := ai.Marshal(req)
 	if err != nil {
-		return ai.Answer{}, err
+		return err
 	}
-	data, err := post(ctx, r.client(), strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.APIKey, official, betas), body)
+	rc, err := openStream(ctx, r.client(), strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.APIKey, official, betas), body)
 	if err != nil {
-		return ai.Answer{}, err
+		return err
 	}
-	var resp anResponse
-	if err := json.Unmarshal(data, &resp); err != nil {
-		return ai.Answer{}, fmt.Errorf("the API's answer is not JSON: %w", err)
-	}
+	o.msg.Effort = effort
+	return read(o, rc, readMessages)
+}
 
-	out := ai.AssistantMessage{API: ai.APIAnthropicMessages, Provider: r.Model.Provider, Model: r.Model.ID,
-		Content: anContent(resp.Content), Effort: effort, Usage: usageOf(resp.Usage.InputTokens, resp.Usage.OutputTokens,
-			resp.Usage.CacheReadInputTokens, resp.Usage.CacheCreationInputTokens)}
-	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
-	if out.StopReason == ai.StopReasonError {
-		return ai.Answer{Message: out}, &ai.APIError{Kind: ai.ErrOverflow, Message: out.ErrorMessage}
+// anEvent is the part of an event of the Messages API's stream Automan
+// reads.
+type anEvent struct {
+	Type    string `json:"type"`
+	Index   int    `json:"index"`
+	Message struct {
+		Usage anUsage `json:"usage"`
+	} `json:"message"`
+	ContentBlock json.RawMessage `json:"content_block"`
+	Delta        struct {
+		Type        string `json:"type"`
+		Text        string `json:"text"`
+		Thinking    string `json:"thinking"`
+		Signature   string `json:"signature"`
+		PartialJSON string `json:"partial_json"`
+		StopReason  string `json:"stop_reason"`
+	} `json:"delta"`
+	Usage *anUsage `json:"usage"`
+	Error struct {
+		Type    string `json:"type"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// anUsage is a usage of the stream; a field it leaves out stays as it was.
+type anUsage struct {
+	InputTokens              *int64 `json:"input_tokens"`
+	OutputTokens             *int64 `json:"output_tokens"`
+	CacheReadInputTokens     *int64 `json:"cache_read_input_tokens"`
+	CacheCreationInputTokens *int64 `json:"cache_creation_input_tokens"`
+}
+
+func (u anUsage) apply(to *ai.Usage) {
+	for _, f := range []struct{ v, to *int64 }{
+		{u.InputTokens, &to.Input}, {u.OutputTokens, &to.Output},
+		{u.CacheReadInputTokens, &to.CacheRead}, {u.CacheCreationInputTokens, &to.CacheWrite},
+	} {
+		if f.v != nil {
+			*f.to = *f.v
+		}
 	}
-	return ai.Answer{Message: out}, nil
+	*to = usageOf(to.Input, to.Output, to.CacheRead, to.CacheWrite)
+}
+
+// readMessages reads the events of the Messages API into o: the blocks of
+// the model's turn (text, thinking, redacted thinking, calls, fallback
+// blocks), its stop reason and its usage. A fallback block marks where
+// another model took over: the blocks before it but text and earlier
+// fallback blocks are the declining model's, and go.
+func readMessages(body io.Reader, o *out) error {
+	at := map[int]int{} // the API's index of an open block, to its index in o
+	var stop string
+	for ev, err := range SSE(body) {
+		if err != nil {
+			return err
+		}
+		var e anEvent
+		if err := json.Unmarshal([]byte(ev.Data), &e); err != nil {
+			return badJSON(err)
+		}
+		switch e.Type {
+		case "message_start":
+			e.Message.Usage.apply(&o.msg.Usage)
+		case "content_block_start":
+			var b struct {
+				Type      string          `json:"type"`
+				Text      string          `json:"text"`
+				Thinking  string          `json:"thinking"`
+				Signature string          `json:"signature"`
+				Data      string          `json:"data"`
+				ID        string          `json:"id"`
+				Name      string          `json:"name"`
+				Input     json.RawMessage `json:"input"`
+			}
+			if json.Unmarshal(e.ContentBlock, &b) != nil {
+				continue
+			}
+			var c ai.Content
+			switch b.Type {
+			case "text":
+				c = ai.TextContent{Text: b.Text}
+			case "thinking":
+				c = ai.ThinkingContent{Thinking: b.Thinking, ThinkingSignature: b.Signature}
+			case "redacted_thinking":
+				c = ai.ThinkingContent{Thinking: "[Reasoning redacted]", ThinkingSignature: b.Data, Redacted: true}
+			case "tool_use":
+				c = ai.ToolCall{ID: b.ID, Name: b.Name}
+			case "fallback":
+				moved := o.keep(func(c ai.Content) bool {
+					switch c.(type) {
+					case ai.TextContent, ai.OpaqueContent:
+						return true
+					}
+					return false
+				})
+				for k, i := range at {
+					if moved[i] < 0 {
+						delete(at, k)
+					} else {
+						at[k] = moved[i]
+					}
+				}
+				c = ai.OpaqueContent{JSON: withoutNulls(e.ContentBlock)}
+			default:
+				continue
+			}
+			i, err := o.begin(c)
+			if err != nil {
+				return err
+			}
+			if b.Type == "tool_use" && len(b.Input) > 0 {
+				o.blocks[i].input = string(b.Input)
+			}
+			at[e.Index] = i
+		case "content_block_delta":
+			i, ok := at[e.Index]
+			if !ok {
+				continue
+			}
+			var err error
+			switch e.Delta.Type {
+			case "text_delta":
+				err = o.delta(i, e.Delta.Text)
+			case "thinking_delta":
+				err = o.delta(i, e.Delta.Thinking)
+			case "input_json_delta":
+				err = o.delta(i, e.Delta.PartialJSON)
+			case "signature_delta":
+				if t, ok := o.msg.Content[i].(ai.ThinkingContent); ok {
+					t.ThinkingSignature += e.Delta.Signature
+					o.msg.Content[i] = t
+				}
+			}
+			if err != nil {
+				return err
+			}
+		case "content_block_stop":
+			if i, ok := at[e.Index]; ok {
+				delete(at, e.Index)
+				if err := o.end(i); err != nil {
+					return err
+				}
+			}
+		case "message_delta":
+			if e.Delta.StopReason != "" {
+				stop = e.Delta.StopReason
+			}
+			if e.Usage != nil {
+				e.Usage.apply(&o.msg.Usage)
+			}
+		case "error":
+			return streamError(e.Error.Type, e.Error.Message)
+		}
+	}
+	if stop == "" {
+		return &ai.APIError{Kind: ai.ErrUnreachable, Message: "the API's answer ended before its stop reason"}
+	}
+	if err := o.endAll(); err != nil {
+		return err
+	}
+	o.msg.StopReason, o.msg.ErrorMessage = mapStopReason(stop)
+	if o.msg.StopReason == ai.StopReasonError {
+		return &ai.APIError{Kind: ai.ErrOverflow, Message: o.msg.ErrorMessage}
+	}
+	return nil
 }
 
 // setThinking sets the thinking of req for a model that thinks adaptively
@@ -256,57 +403,6 @@ func mapStopReason(reason string) (ai.StopReason, string) {
 		return ai.StopReasonError, "the task outgrew what the model can read at once"
 	}
 	return ai.StopReasonStop, ""
-}
-
-// anContent are the blocks of the model's content as the turn keeps them:
-// text, thinking, redacted thinking, calls, and fallback blocks. Before the
-// last fallback block the blocks are the declining model's, and only their
-// text stays, with the fallback blocks where they were.
-func anContent(blocks []json.RawMessage) []ai.Content {
-	last := -1
-	for i, raw := range blocks {
-		if anType(raw) == "fallback" {
-			last = i
-		}
-	}
-	var out []ai.Content
-	for i, raw := range blocks {
-		if t := anType(raw); i < last && t != "text" && t != "fallback" {
-			continue
-		}
-		var b struct {
-			Type      string          `json:"type"`
-			Text      string          `json:"text"`
-			Thinking  string          `json:"thinking"`
-			Signature string          `json:"signature"`
-			Data      string          `json:"data"`
-			ID        string          `json:"id"`
-			Name      string          `json:"name"`
-			Input     json.RawMessage `json:"input"`
-		}
-		if json.Unmarshal(raw, &b) != nil {
-			continue
-		}
-		switch b.Type {
-		case "text":
-			out = append(out, ai.TextContent{Text: b.Text})
-		case "thinking":
-			out = append(out, ai.ThinkingContent{Thinking: b.Thinking, ThinkingSignature: b.Signature})
-		case "redacted_thinking":
-			out = append(out, ai.ThinkingContent{Thinking: "[Reasoning redacted]", ThinkingSignature: b.Data, Redacted: true})
-		case "tool_use":
-			tc := ai.ToolCall{ID: b.ID, Name: b.Name}
-			if len(b.Input) > 0 {
-				if err := json.Unmarshal(b.Input, &tc.Arguments); err != nil {
-					tc.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
-				}
-			}
-			out = append(out, tc)
-		case "fallback":
-			out = append(out, ai.OpaqueContent{JSON: withoutNulls(raw)})
-		}
-	}
-	return out
 }
 
 // anHeader is what each request carries besides its body. The key goes as
@@ -431,15 +527,6 @@ func anAssistant(m ai.AssistantMessage) []any {
 		}
 	}
 	return out
-}
-
-// anType is the type of a block of the API's.
-func anType(raw json.RawMessage) string {
-	var b struct {
-		Type string `json:"type"`
-	}
-	json.Unmarshal(raw, &b)
-	return b.Type
 }
 
 // withoutNulls is a block without its fields whose value is null, which

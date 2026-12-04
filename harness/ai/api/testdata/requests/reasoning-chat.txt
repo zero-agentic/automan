@@ -11,6 +11,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "glm-5",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "thinking": {"clear_thinking": false, "type": "enabled"},
   "tool_choice": "auto",
   "tools": [
@@ -68,6 +70,8 @@ Content-Type: application/json
     {"role": "user", "content": "And?"}
   ],
   "model": "glm-5",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "thinking": {"type": "disabled"},
   "tool_choice": "auto",
   "tools": [
@@ -125,6 +129,8 @@ Content-Type: application/json
   ],
   "model": "qwen3.6-plus",
   "reasoning_effort": "medium",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -182,6 +188,8 @@ Content-Type: application/json
     {"role": "user", "content": "And?"}
   ],
   "model": "qwen3.6-plus",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -237,6 +245,8 @@ Content-Type: application/json
   ],
   "model": "deepseek-v4",
   "reasoning_effort": "high",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "thinking": {"type": "enabled"},
   "tool_choice": "auto",
   "tools": [
@@ -294,6 +304,8 @@ Content-Type: application/json
     {"role": "user", "content": "And?"}
   ],
   "model": "deepseek-v4",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "thinking": {"type": "disabled"},
   "tool_choice": "auto",
   "tools": [
@@ -350,6 +362,8 @@ Content-Type: application/json
   ],
   "model": "moonshotai/kimi-k3",
   "reasoning": {"effort": "low"},
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -407,6 +421,8 @@ Content-Type: application/json
   ],
   "model": "moonshotai/kimi-k3",
   "reasoning": {"effort": "none"},
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -462,6 +478,8 @@ Content-Type: application/json
   ],
   "model": "kimi-k2",
   "reasoning_effort": "high",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {
@@ -519,6 +537,8 @@ Content-Type: application/json
   ],
   "model": "kimi-k2",
   "reasoning_effort": "none",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": [
     {

@@ -96,15 +96,17 @@ func Check(ctx context.Context, ms *Models, m Model, key string, o Options) (Che
 
 // checkProblems are the problems of the kinds of APIError.
 var checkProblems = map[ErrorKind]string{
-	ErrAuth:     CheckBadKey,
-	ErrCredit:   CheckNoCredit,
-	ErrToolsAPI: CheckToolsAPI, // the address had no Responses API to ask instead (sendChatFirst)
-	ErrNotFound: CheckNotFound,
-	ErrRate:     CheckBusy,
-	ErrServer:   CheckBusy,
-	ErrNoTools:  CheckNoTools,
-	ErrOverflow: CheckRejected,
-	ErrRejected: CheckRejected,
+	ErrAuth:        CheckBadKey,
+	ErrCredit:      CheckNoCredit,
+	ErrToolsAPI:    CheckToolsAPI, // the address had no Responses API to ask instead (sendChatFirst)
+	ErrNotFound:    CheckNotFound,
+	ErrRate:        CheckBusy,
+	ErrServer:      CheckBusy,
+	ErrNoTools:     CheckNoTools,
+	ErrOverflow:    CheckRejected,
+	ErrRejected:    CheckRejected,
+	ErrUnreachable: CheckUnreachable,
+	ErrBadAnswer:   CheckBadAnswer,
 }
 
 // ProblemOf is the problem of a failed request to a model, as a check

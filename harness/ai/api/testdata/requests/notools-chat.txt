@@ -11,6 +11,8 @@ Content-Type: application/json
     {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": null
 }
@@ -30,6 +32,8 @@ Content-Type: application/json
     {"role": "user", "content": "And?"}
   ],
   "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
   "tool_choice": "auto",
   "tools": null
 }

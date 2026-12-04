@@ -8,6 +8,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -53,6 +54,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -125,6 +127,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -232,6 +235,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -380,6 +384,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -539,6 +544,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [
@@ -702,6 +708,7 @@ Content-Type: application/json
 {
   "model": "claude-opus-5-5",
   "max_tokens": 16000,
+  "stream": true,
   "system": "<system prompt>",
   "tools": "<17 tools>",
   "messages": [

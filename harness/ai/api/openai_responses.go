@@ -1,11 +1,12 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"io"
 	"strings"
 
 	"github.com/zero-agentic/automan/harness/ai"
@@ -62,14 +63,52 @@ type rPart struct {
 	ImageURL string `json:"image_url,omitempty"`
 }
 
+func rImageParts(images []ai.ImageContent) []rPart {
+	var out []rPart
+	for _, im := range images {
+		mime := im.MimeType
+		if mime == "" {
+			mime = "image/jpeg"
+		}
+		out = append(out, rPart{Type: "input_image",
+			ImageURL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.Data)})
+	}
+	return out
+}
+
+// sendResponses sends the conversation over the Responses API and reads
+// its answer.
+func sendResponses(ctx context.Context, r request, o *out) error {
+	reasoning, effort := responsesReasoning(r)
+	rc, err := openWithoutPictures(r, func(r request) (io.ReadCloser, bool, error) {
+		return openResponses(ctx, r, reasoning, effort)
+	})
+	if err != nil {
+		return err
+	}
+	o.msg.API, o.msg.Effort = ai.APIOpenAIResponses, effort
+	return read(o, rc, readResponses)
+}
+
+// rEvent is the part of an event of the Responses API's stream Automan
+// reads.
+type rEvent struct {
+	Type        string          `json:"type"`
+	OutputIndex int             `json:"output_index"`
+	Delta       string          `json:"delta"`
+	Arguments   string          `json:"arguments"`
+	Item        json.RawMessage `json:"item"`
+	Response    json.RawMessage `json:"response"`
+	Code        string          `json:"code"`
+	Message     string          `json:"message"`
+}
+
 // rOutput is what Automan reads of an item of the model's output.
 type rOutput struct {
 	Type    string `json:"type"`
-	Role    string `json:"role"`
 	Content []struct {
-		Type    string `json:"type"`
-		Text    string `json:"text"`
-		Refusal string `json:"refusal"`
+		Type string `json:"type"`
+		Text string `json:"text"`
 	} `json:"content"`
 	ID               string `json:"id"`
 	Phase            string `json:"phase"`
@@ -89,6 +128,7 @@ type rResponse struct {
 		Reason string `json:"reason"`
 	} `json:"incomplete_details"`
 	Error *struct {
+		Code    string `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
 	Usage struct {
@@ -100,88 +140,197 @@ type rResponse struct {
 	} `json:"usage"`
 }
 
-func rImageParts(images []ai.ImageContent) []rPart {
-	var out []rPart
-	for _, im := range images {
-		mime := im.MimeType
-		if mime == "" {
-			mime = "image/jpeg"
+// readResponses reads the events of the Responses API into o: a block for
+// each reasoning item, message and call, by its output index, which ends
+// when its item is done and holds the item as it was then; the stop
+// reason and usage come with the response's last event. A refusal leaves
+// no blocks.
+func readResponses(body io.Reader, o *out) error {
+	slots := map[int]int{} // an item's output index, to its block in o
+	var resp *rResponse
+	refused := false
+	slot := func(index int, raw json.RawMessage) (int, error) {
+		if i, ok := slots[index]; ok {
+			return i, nil
 		}
-		out = append(out, rPart{Type: "input_image",
-			ImageURL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(im.Data)})
+		var it rOutput
+		if json.Unmarshal(raw, &it) != nil {
+			return -1, nil
+		}
+		var c ai.Content
+		switch it.Type {
+		case "reasoning":
+			c = ai.ThinkingContent{}
+		case "message":
+			c = ai.TextContent{}
+		case "function_call":
+			c = ai.ToolCall{ID: it.CallID, Name: it.Name}
+		default:
+			return -1, nil
+		}
+		i, err := o.begin(c)
+		if err != nil {
+			return -1, err
+		}
+		o.blocks[i].input = it.Arguments
+		slots[index] = i
+		return i, nil
 	}
-	return out
-}
-
-// sendResponses sends the conversation over the Responses API.
-func sendResponses(ctx context.Context, r request) (ai.Answer, error) {
-	reasoning, effort := responsesReasoning(r)
-	resp, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
-		return postResponses(ctx, r, reasoning, effort)
-	})
-	if err != nil {
-		return ai.Answer{}, err
+	for ev, err := range SSE(body) {
+		if err != nil {
+			return err
+		}
+		var e rEvent
+		if err := json.Unmarshal([]byte(ev.Data), &e); err != nil {
+			return badJSON(err)
+		}
+		i, open := slots[e.OutputIndex]
+		if !open {
+			i = -1
+		}
+		var err error
+		switch e.Type {
+		case "response.output_item.added":
+			_, err = slot(e.OutputIndex, e.Item)
+		case "response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.output_text.delta":
+			err = o.delta(i, e.Delta)
+		case "response.reasoning_summary_part.added":
+			if i >= 0 && o.blocks[i].text.Len() > 0 {
+				err = o.delta(i, "\n\n")
+			}
+		case "response.refusal.delta":
+			refused = true
+		case "response.function_call_arguments.done":
+			if i >= 0 {
+				o.blocks[i].text.Reset()
+				o.blocks[i].text.WriteString(e.Arguments)
+			}
+		case "response.function_call_arguments.delta":
+			err = o.delta(i, e.Delta)
+		case "response.output_item.done":
+			if i, err = slot(e.OutputIndex, e.Item); err != nil || i < 0 {
+				break
+			}
+			delete(slots, e.OutputIndex)
+			refused = itemDone(o, i, e.Item) || refused
+			err = o.end(i)
+		case "response.completed", "response.incomplete", "response.failed":
+			resp = &rResponse{}
+			if err := json.Unmarshal(e.Response, resp); err != nil {
+				return badJSON(err)
+			}
+		case "error":
+			return streamError(e.Code, e.Message)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if resp == nil {
+		return &ai.APIError{Kind: ai.ErrUnreachable, Message: "the API's answer ended before the response did"}
 	}
 	if resp.Status == "failed" {
 		msg := "the API could not answer"
-		if resp.Error != nil && resp.Error.Message != "" {
-			msg += ": " + resp.Error.Message
+		code := ""
+		if resp.Error != nil {
+			code = resp.Error.Code
+			if resp.Error.Message != "" {
+				msg += ": " + resp.Error.Message
+			}
 		}
-		return ai.Answer{}, errors.New(msg)
+		return streamError(code, msg)
 	}
+	if len(slots) > 0 && o.hasCalls() {
+		return &ai.APIError{Kind: ai.ErrUnreachable, Message: "the API's answer ended before its calls did"}
+	}
+	if err := o.endAll(); err != nil {
+		return err
+	}
+	backfill(o, resp.Output)
 	cached := resp.Usage.InputTokensDetails.CachedTokens
-	out := ai.AssistantMessage{API: ai.APIOpenAIResponses, Provider: r.Model.Provider, Model: r.Model.ID, Effort: effort,
-		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
-	refused := ai.Answer{Message: out}
-	refused.Message.StopReason = ai.StopReasonRefused
-	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
-		return refused, nil
-	}
-	for _, raw := range resp.Output {
-		var o rOutput
-		if json.Unmarshal(raw, &o) != nil {
-			continue
-		}
-		switch o.Type {
-		case "message":
-			var text strings.Builder
-			for _, p := range o.Content {
-				switch p.Type {
-				case "refusal":
-					return refused, nil
-				case "output_text":
-					text.WriteString(p.Text)
-				}
-			}
-			out.Content = append(out.Content, ai.TextContent{Text: text.String(), TextSignature: encodeTextSignatureV1(o.ID, o.Phase)})
-		case "function_call":
-			call := ai.ToolCall{ID: o.CallID, Name: o.Name}
-			args := strings.TrimSpace(o.Arguments)
-			if args == "" {
-				args = "{}"
-			}
-			if err := json.Unmarshal([]byte(args), &call.Arguments); err != nil {
-				call.ArgumentsError = "The arguments are not a JSON object: " + err.Error()
-			}
-			out.Content = append(out.Content, call)
-		case "reasoning":
-			summary := make([]string, len(o.Summary))
-			for i, s := range o.Summary {
-				summary[i] = s.Text
-			}
-			out.Content = append(out.Content, ai.ThinkingContent{Thinking: strings.Join(summary, "\n\n"), ThinkingSignature: string(raw)})
-		}
+	o.msg.Usage = usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)
+	if refused || resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
+		o.clear()
+		o.msg.StopReason = ai.StopReasonRefused
+		return nil
 	}
 	if len(resp.Output) == 0 {
-		return ai.Answer{}, errors.New("the API answered with no message")
+		return errors.New("the API answered with no message")
 	}
-	out.StopReason = ai.StopReasonStop
-	if len(out.ToolCalls()) > 0 {
-		out.StopReason = ai.StopReasonToolUse
+	o.msg.StopReason = ai.StopReasonStop
+	if o.hasCalls() {
+		o.msg.StopReason = ai.StopReasonToolUse
 	} else if resp.Status == "incomplete" {
-		out.StopReason = ai.StopReasonLength
+		o.msg.StopReason = ai.StopReasonLength
 	}
-	return ai.Answer{Message: out}, nil
+	return nil
+}
+
+// itemDone makes the block i what its item came to: a reasoning item's
+// summary, kept whole as the block's signature; a message's text, with its
+// id and phase; a call's arguments. It reports whether the item is a
+// refusal.
+func itemDone(o *out, i int, raw json.RawMessage) (refused bool) {
+	var it rOutput
+	if json.Unmarshal(raw, &it) != nil {
+		return false
+	}
+	switch c := o.msg.Content[i].(type) {
+	case ai.ThinkingContent:
+		var summary, content []string
+		for _, s := range it.Summary {
+			summary = append(summary, s.Text)
+		}
+		for _, p := range it.Content {
+			content = append(content, p.Text)
+		}
+		o.replace(i, cmp.Or(strings.Join(summary, "\n\n"), strings.Join(content, "\n\n"), c.Thinking))
+		c = o.msg.Content[i].(ai.ThinkingContent)
+		c.ThinkingSignature = string(raw)
+		o.msg.Content[i] = c
+	case ai.TextContent:
+		var text strings.Builder
+		for _, p := range it.Content {
+			switch p.Type {
+			case "refusal":
+				refused = true
+			case "output_text":
+				text.WriteString(p.Text)
+			}
+		}
+		o.replace(i, text.String())
+		c = o.msg.Content[i].(ai.TextContent)
+		c.TextSignature = encodeTextSignatureV1(it.ID, it.Phase)
+		o.msg.Content[i] = c
+	case ai.ToolCall:
+		if it.Arguments != "" {
+			o.blocks[i].text.Reset()
+			o.blocks[i].text.WriteString(it.Arguments)
+		}
+	}
+	return refused
+}
+
+// backfill gives a reasoning block whose item came without its
+// encrypted_content the item of the response's output that has it.
+func backfill(o *out, output []json.RawMessage) {
+	for _, raw := range output {
+		var it rOutput
+		if json.Unmarshal(raw, &it) != nil || it.Type != "reasoning" || it.EncryptedContent == "" {
+			continue
+		}
+		for i, c := range o.msg.Content {
+			t, ok := c.(ai.ThinkingContent)
+			if !ok {
+				continue
+			}
+			var had rOutput
+			if json.Unmarshal([]byte(t.ThinkingSignature), &had) == nil && had.ID == it.ID && had.EncryptedContent == "" {
+				t.ThinkingSignature = string(raw)
+				o.msg.Content[i] = t
+			}
+		}
+	}
 }
 
 // encodeTextSignatureV1 is the TextSignature of the text of a message
@@ -252,9 +401,9 @@ type rConfigurationUpdate struct {
 	Reasoning rReasoning `json:"reasoning"`
 }
 
-// postResponses sends the conversation of r with its reasoning and the
-// effort set within it; pictures says it carried some.
-func postResponses(ctx context.Context, r request, reasoning *rReasoning, effort string) (resp *rResponse, pictures bool, err error) {
+// openResponses opens the stream of the conversation of r with its
+// reasoning and the effort set within it; pictures says it carried some.
+func openResponses(ctx context.Context, r request, reasoning *rReasoning, effort string) (rc io.ReadCloser, pictures bool, err error) {
 	input, pictures := responsesInput(r, effort)
 	var tools []rTool
 	for _, t := range r.Tools {
@@ -267,6 +416,7 @@ func postResponses(ctx context.Context, r request, reasoning *rReasoning, effort
 		"tools":        tools,
 		"tool_choice":  "auto",
 		"store":        false,
+		"stream":       true,
 	}
 	if reasoning != nil {
 		req["reasoning"] = reasoning
@@ -279,15 +429,8 @@ func postResponses(ctx context.Context, r request, reasoning *rReasoning, effort
 		return nil, pictures, err
 	}
 	base := r.Model.BaseURL
-	data, err := post(ctx, r.client(), base+"/responses", openAIHeader(r.APIKey, r.SessionID, base), body)
-	if err != nil {
-		return nil, pictures, err
-	}
-	var out rResponse
-	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, pictures, fmt.Errorf("the API's answer is not JSON: %w", err)
-	}
-	return &out, pictures, nil
+	rc, err = openStream(ctx, r.client(), base+"/responses", openAIHeader(r.APIKey, r.SessionID, base), body)
+	return rc, pictures, err
 }
 
 // responsesInput is the input of a request; pictures says whether it sends

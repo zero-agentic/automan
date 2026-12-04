@@ -18,6 +18,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "reasoning": {"effort": "medium", "summary": "auto"},
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -85,6 +86,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "reasoning": {"effort": "medium", "summary": "auto"},
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -158,6 +160,7 @@ Content-Type: application/json
   "model": "gpt-6.1-terra",
   "reasoning": {"effort": "none"},
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {
@@ -224,6 +227,7 @@ Content-Type: application/json
   "model": "gpt-6",
   "reasoning": {"effort": "low", "summary": "auto"},
   "store": false,
+  "stream": true,
   "tool_choice": "auto",
   "tools": [
     {

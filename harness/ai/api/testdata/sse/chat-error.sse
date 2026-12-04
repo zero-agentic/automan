@@ -1,0 +1,8 @@
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1764835200-Err","provider":"Moonshot","model":"moonshotai/kimi-k3","object":"chat.completion.chunk","created":1764835200,"choices":[{"index":0,"delta":{"role":"assistant","content":"Scrolling"},"finish_reason":null,"native_finish_reason":null,"logprobs":null}]}
+
+data: {"id":"gen-1764835200-Err","provider":"Moonshot","model":"moonshotai/kimi-k3","object":"chat.completion.chunk","created":1764835200,"choices":[{"index":0,"delta":{"role":"assistant","content":" down"},"finish_reason":null,"native_finish_reason":null,"logprobs":null}]}
+
+data: {"id":"gen-1764835200-Err","provider":"Moonshot","model":"moonshotai/kimi-k3","object":"chat.completion.chunk","created":1764835200,"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"error","native_finish_reason":"error","logprobs":null}],"error":{"code":502,"message":"Provider disconnected"}}
+

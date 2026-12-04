@@ -1,0 +1,29 @@
+start
+text_start 0 1
+text_delta 0 Wi-Fi
+text_delta 0  is on.
+text 0
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 0,
+    "Output": 0,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 0
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Wi-Fi is on."
+    }
+  ]
+}

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -18,7 +20,7 @@ const checkToolCall = `{"choices":[{"message":{"role":"assistant","tool_calls":[
 
 func TestCheckCountsUsage(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(checkToolCall))
+		apitest.Write(w, r, http.StatusOK, checkToolCall)
 	}))
 	t.Cleanup(srv.Close)
 	u := runtime.OpenUsageLog("", nil)
