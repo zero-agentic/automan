@@ -2606,5 +2606,10 @@
   "threadOpenFailed": "この会話を開けませんでした",
   "threadTryAgain": "再試行",
   "threadModelSwitched": "{model} に切り替えました",
-  "recordingStretch": "録画 {number} · {when}"
+  "recordingStretch": "録画 {number} · {when}",
+  "providersModelPictures": "画像を読めます",
+  "providersModelReasoning": "推論",
+  "providersModelWindow": "コンテキスト {size}",
+  "providersCacheRead": "キャッシュ読み取り {price}",
+  "providersCacheWrite": "キャッシュ書き込み {price}"
 }

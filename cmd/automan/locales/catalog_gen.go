@@ -42500,3 +42500,83 @@ func RecordingStretch(number int, when string) string {
 func (msgs Messages) RecordingStretch(number int, when string) string {
 	return Catalog.Format(msgs.locale, "recordingStretch", map[string]any{"number": number, "when": when})
 }
+
+// ProvidersModelPictures says "Reads pictures"
+// in the language the app shows.
+//
+// The accessible name of the picture icon under a model's name (the box's
+// model menu, Settings › Providers): the model reads pictures.
+func ProvidersModelPictures() string { return In(i18n.Locale()).ProvidersModelPictures() }
+
+// ProvidersModelPictures says "Reads pictures"
+// in the language of msgs.
+//
+// The accessible name of the picture icon under a model's name (the box's
+// model menu, Settings › Providers): the model reads pictures.
+func (msgs Messages) ProvidersModelPictures() string {
+	return Catalog.Format(msgs.locale, "providersModelPictures", nil)
+}
+
+// ProvidersModelReasoning says "Reasoning"
+// in the language the app shows.
+//
+// The accessible name of the bulb icon under a model's name (the box's
+// model menu, Settings › Providers): the model reasons before it answers.
+func ProvidersModelReasoning() string { return In(i18n.Locale()).ProvidersModelReasoning() }
+
+// ProvidersModelReasoning says "Reasoning"
+// in the language of msgs.
+//
+// The accessible name of the bulb icon under a model's name (the box's
+// model menu, Settings › Providers): the model reasons before it answers.
+func (msgs Messages) ProvidersModelReasoning() string {
+	return Catalog.Format(msgs.locale, "providersModelReasoning", nil)
+}
+
+// ProvidersModelWindow says "{size} context window"
+// in the language the app shows.
+//
+// The accessible name of the size under a model's name (the box's model
+// menu, Settings › Providers): how many tokens it reads at most.
+func ProvidersModelWindow(size string) string { return In(i18n.Locale()).ProvidersModelWindow(size) }
+
+// ProvidersModelWindow says "{size} context window"
+// in the language of msgs.
+//
+// The accessible name of the size under a model's name (the box's model
+// menu, Settings › Providers): how many tokens it reads at most.
+func (msgs Messages) ProvidersModelWindow(size string) string {
+	return Catalog.Format(msgs.locale, "providersModelWindow", map[string]any{"size": size})
+}
+
+// ProvidersCacheRead says "Cache read {price}"
+// in the language the app shows.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// read from the cache cost.
+func ProvidersCacheRead(price string) string { return In(i18n.Locale()).ProvidersCacheRead(price) }
+
+// ProvidersCacheRead says "Cache read {price}"
+// in the language of msgs.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// read from the cache cost.
+func (msgs Messages) ProvidersCacheRead(price string) string {
+	return Catalog.Format(msgs.locale, "providersCacheRead", map[string]any{"price": price})
+}
+
+// ProvidersCacheWrite says "Cache write {price}"
+// in the language the app shows.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// written to the cache cost.
+func ProvidersCacheWrite(price string) string { return In(i18n.Locale()).ProvidersCacheWrite(price) }
+
+// ProvidersCacheWrite says "Cache write {price}"
+// in the language of msgs.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// written to the cache cost.
+func (msgs Messages) ProvidersCacheWrite(price string) string {
+	return Catalog.Format(msgs.locale, "providersCacheWrite", map[string]any{"price": price})
+}

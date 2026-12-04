@@ -198,6 +198,53 @@ func TestComposerModelMenu(t *testing.T) {
 	frameUntil(t, ta, tt, "Switched to GPT-6.1 Sol")
 }
 
+// A model of the box's menu says whether it reads pictures and reasons,
+// and its window; its price is a short request's, not the tier of a long
+// one (Haiku 5.5 costs five times as much over 100K tokens in).
+func TestComposerModelRow(t *testing.T) {
+	ta, _, tt := newAskApp(t, true, true)
+	useModel(ta, "deepseek", "deepseek-v4-pro")
+	useModel(ta, providers.Anthropic, "claude-haiku-5-5")
+	saveTestKey(t, ta, "deepseek")
+	frameUntil(t, ta, tt, "Claude Haiku 5.5")
+	press(t, tt, "Claude Haiku 5.5")
+	frameUntil(t, ta, tt, "US$0.1 / US$0.5")
+	if !hasText(tt, "1M") {
+		t.Errorf("no window: %q", tt.Texts())
+	}
+	ta.ask.mq = "deepseek"
+	frameUntil(t, ta, tt, "deepseek-v4-pro")
+	ta.ask.mq = ""
+	tt.Frame()
+	for name, want := range map[string]string{
+		"Claude Haiku 5.5": "Cache read US$0.01 · Cache write US$0.125\nReads pictures · Reasoning · 1M context window",
+		"deepseek-v4-pro":  "Cache read US$0.022\nReasoning · 1M context window",
+	} {
+		if got := rowDescription(tt, name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// rowDescription is the description of the button of a name that has one.
+func rowDescription(tt *mg.Tester, name string) string {
+	for _, x := range tt.AccessAll() {
+		if x.Role == mg.RoleButton && x.Name == name && x.Description != "" {
+			return x.Description
+		}
+	}
+	return ""
+}
+
+func TestTokenCount(t *testing.T) {
+	for n, want := range map[int64]string{900: "900", 1000: "1K", 128_000: "128K", 272_000: "272K", 999_400: "999K", 999_500: "1M",
+		1_000_000: "1M", 1_048_576: "1M", 1_500_000: "1.5M"} {
+		if got := tokenCount(n); got != want {
+			t.Errorf("tokenCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
 // A conversation that goes on takes words and quotes only: Attach and
 // Skills are off, and there is no Schedule. Its model is its own: a model
 // chosen there is the conversation's, shown in its thread, and Ask

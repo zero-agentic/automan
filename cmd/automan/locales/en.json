@@ -15619,5 +15619,43 @@
         "example": "Today 14:05"
       }
     }
+  },
+  "providersModelPictures": "Reads pictures",
+  "@providersModelPictures": {
+    "description": "The accessible name of the picture icon under a model's name (the box's model menu, Settings › Providers): the model reads pictures."
+  },
+  "providersModelReasoning": "Reasoning",
+  "@providersModelReasoning": {
+    "description": "The accessible name of the bulb icon under a model's name (the box's model menu, Settings › Providers): the model reasons before it answers."
+  },
+  "providersModelWindow": "{size} context window",
+  "@providersModelWindow": {
+    "description": "The accessible name of the size under a model's name (the box's model menu, Settings › Providers): how many tokens it reads at most.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1M"
+      }
+    }
+  },
+  "providersCacheRead": "Cache read {price}",
+  "@providersCacheRead": {
+    "description": "The tooltip of a model in the box's model menu: what a million tokens read from the cache cost.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "US$0.30"
+      }
+    }
+  },
+  "providersCacheWrite": "Cache write {price}",
+  "@providersCacheWrite": {
+    "description": "The tooltip of a model in the box's model menu: what a million tokens written to the cache cost.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "US$3.75"
+      }
+    }
   }
 }

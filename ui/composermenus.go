@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -487,12 +489,22 @@ func (a *app) switchModel(id string, g models.Provider, m models.Model) {
 	}()
 }
 
-// modelRow is a model of the box's menu: its name and price a million
-// tokens in and out, its ID, and a check and a fill on the current one.
+// modelRow is a model of the box's menu: its name; whether it reads
+// pictures and reasons, its context window and its price a million tokens
+// in and out, the cache's in its tooltip; its ID, and a check and a fill on
+// the current one.
 func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.Element {
 	p := pal(c)
+	info := modelInfo(g, m)
+	r, priced := ratesOf(info)
 	b := mg.ButtonBase(c.Key("model-"+g.ID+"/"+m.ID)).Label(m.Label()).Padding(6, 10, 6, sp1).Radius(rSmall).Gap(sp1).AlignItems(mg.Start).
 		Justify(mg.Start).Selected(chosen)
+	if tip := cacheTip(r); priced && tip != "" {
+		b.Tooltip(tip)
+	}
+	if d := capsText(info); d != "" {
+		b.Description(d)
+	}
 	switch {
 	case b.Pressed():
 		b.Background(p.sel)
@@ -506,15 +518,76 @@ func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.
 			}
 		})
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
-			if in, out, ok := modelPrice(g, m); ok {
-				mg.Text(c, usd(in)+" / "+usd(out)).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine()
-			}
+			mg.Row(c).Gap(sp2).AlignItems(mg.Center).MinWidth(0).Children(func() {
+				mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine().MinWidth(0)
+				if m.Name != "" {
+					mg.Spacer(c)
+					mg.Text(c, m.ID).Font("monospace").FontSize(fsMicro).TextColor(p.ink3).SingleLine().TruncateMiddle().MaxWidth(150).Shrink(3).MinWidth(0)
+				}
+			})
+			mg.Row(c).Gap(6).AlignItems(mg.Center).MinWidth(0).Children(func() {
+				modelCaps(c, info, fsMicro)
+				if priced {
+					mg.Text(c, usd(r.Input)+" / "+usd(r.Output)).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
+				}
+			})
 		})
-		if m.Name != "" {
-			mg.Text(c, m.ID).Font("monospace").FontSize(fsMicro).TextColor(p.ink3).SingleLine().TruncateMiddle().MaxWidth(150).Shrink(1).MinWidth(0).
-				Margin(1, 0, 0, 0)
-		}
 	})
 	return b
+}
+
+// modelCaps are, on the line under a model's name, whether it reads
+// pictures and reasons, and its context window; capsText says them.
+func modelCaps(c *mg.Context, info ai.Model, size float32) {
+	p := pal(c)
+	if readsPictures(info) {
+		mg.Icon(c, icPicture).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+	}
+	if info.Reasoning {
+		mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+	}
+	if info.ContextWindow > 0 {
+		mg.Text(c, tokenCount(int64(info.ContextWindow))).FontSize(size).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
+	}
+}
+
+// capsText is what modelCaps shows, in words.
+func capsText(info ai.Model) string {
+	var parts []string
+	if readsPictures(info) {
+		parts = append(parts, locales.ProvidersModelPictures())
+	}
+	if info.Reasoning {
+		parts = append(parts, locales.ProvidersModelReasoning())
+	}
+	if info.ContextWindow > 0 {
+		parts = append(parts, locales.ProvidersModelWindow(tokenCount(int64(info.ContextWindow))))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func readsPictures(m ai.Model) bool { return slices.Contains(m.Input, ai.InputImage) }
+
+// cacheTip is what a model's cache costs a million tokens, read and
+// written; empty when it costs nothing.
+func cacheTip(r ai.ModelCostRates) string {
+	var parts []string
+	if r.CacheRead > 0 {
+		parts = append(parts, locales.ProvidersCacheRead(usd(r.CacheRead)))
+	}
+	if r.CacheWrite > 0 {
+		parts = append(parts, locales.ProvidersCacheWrite(usd(r.CacheWrite)))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// tokenCount is a number of tokens, short: 1M, 1.5M, 272K, 900.
+func tokenCount(n int64) string {
+	switch {
+	case n >= 999_500:
+		return strconv.FormatFloat(math.Round(float64(n)/1e5)/10, 'f', -1, 64) + "M"
+	case n >= 1000:
+		return strconv.FormatInt((n+500)/1000, 10) + "K"
+	}
+	return strconv.FormatInt(n, 10)
 }

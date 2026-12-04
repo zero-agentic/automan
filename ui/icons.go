@@ -112,6 +112,7 @@ var (
 	icSkill     = mingcute("flash_line")
 	icSendUp    = mingcute("arrow_up_line")
 	icPicture   = mingcute("pic_line")
+	icBulb      = mingcute("bulb_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")

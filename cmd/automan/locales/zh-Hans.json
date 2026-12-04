@@ -2606,5 +2606,10 @@
   "threadOpenFailed": "无法打开这段对话",
   "threadTryAgain": "重试",
   "threadModelSwitched": "已切换为 {model}",
-  "recordingStretch": "录屏 {number} · {when}"
+  "recordingStretch": "录屏 {number} · {when}",
+  "providersModelPictures": "能看图",
+  "providersModelReasoning": "推理",
+  "providersModelWindow": "{size} 上下文",
+  "providersCacheRead": "缓存读取 {price}",
+  "providersCacheWrite": "缓存写入 {price}"
 }

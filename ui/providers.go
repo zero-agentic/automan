@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -295,31 +296,42 @@ func (a *app) pickable() []models.Provider {
 	return out
 }
 
-// defaultPrice is what Automan knows a model costs, a million tokens in and
-// out.
-func defaultPrice(m ai.Model) (in, out float64, ok bool) {
-	m.Cost = nil
-	m = providers.Normalize(m)
+// ratesOf is what m costs a million tokens of each kind now, at the rates
+// of a short request; ok is false when its prices are unknown.
+func ratesOf(m ai.Model) (r ai.ModelCostRates, ok bool) {
 	at := time.Now()
-	in, ok = ai.CalculateCost(m, at, ai.Usage{Input: 1_000_000})
-	out, _ = ai.CalculateCost(m, at, ai.Usage{Output: 1_000_000})
-	return in, out, ok
+	if _, ok = ai.CalculateCost(m, at, ai.Usage{}); !ok {
+		return r, false
+	}
+	per := func(u ai.Usage) float64 {
+		v, _ := ai.CalculateCost(m, at, u)
+		return math.Round(v*1e12) / 1e6
+	}
+	return ai.ModelCostRates{Input: per(ai.Usage{Input: 1}), Output: per(ai.Usage{Output: 1}),
+		CacheRead: per(ai.Usage{CacheRead: 1}), CacheWrite: per(ai.Usage{CacheWrite: 1})}, true
 }
 
-// modelPrice is what a model costs, a million tokens in and out: what the
-// person said, or what Automan knows.
-func modelPrice(p models.Provider, m models.Model) (in, out float64, ok bool) {
-	if m.Price != nil {
-		return m.Price.Input, m.Price.Output, true
-	}
-	return defaultPrice(p.LLM(m))
+// defaultRates is what Automan knows a model costs.
+func defaultRates(m ai.Model) (ai.ModelCostRates, bool) {
+	m.Cost = nil
+	return ratesOf(providers.Normalize(m))
+}
+
+// modelInfo is a provider's model with what the catalog knows of it, and
+// the person's price.
+func modelInfo(p models.Provider, m models.Model) ai.Model { return providers.Normalize(p.LLM(m)) }
+
+// modelRates is what a model costs: what the person said, or what Automan
+// knows.
+func modelRates(p models.Provider, m models.Model) (ai.ModelCostRates, bool) {
+	return ratesOf(modelInfo(p, m))
 }
 
 // priceText is a model's prices, or that they are unknown; empty for a
 // model on the person's computer.
 func priceText(p models.Provider, m models.Model) string {
-	if in, out, ok := modelPrice(p, m); ok {
-		return locales.ProvidersPriceLine(usd(in), usd(out))
+	if r, ok := modelRates(p, m); ok {
+		return locales.ProvidersPriceLine(usd(r.Input), usd(r.Output))
 	}
 	if provLocal(p) {
 		return ""
@@ -1243,7 +1255,7 @@ func (a *app) providerModelRow(c *mg.Context, pr models.Provider, m models.Model
 	if !m.On {
 		bg = mg.Color{}
 	}
-	mg.Column(c.Key("prov-model-"+m.ID)).Radius(9).Background(bg).Border(1, p.line).Label(m.Label()).Children(func() {
+	mg.Column(c.Key("prov-model-"+m.ID)).Radius(9).Background(bg).Border(1, p.line).Label(m.Label()).Description(capsText(modelInfo(pr, m))).Children(func() {
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(9, 10, 9, sp3).Children(func() {
 			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
@@ -1263,12 +1275,15 @@ func (a *app) providerModelRow(c *mg.Context, pr models.Provider, m models.Model
 					}
 					a.modelCheckMark(c, pr, m)
 				})
-				if s := priceText(pr, m); s != "" {
-					t := mg.Text(c, s).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum")
-					if m.Price != nil {
-						t.TextColor(p.accentInk)
+				mg.Row(c).Gap(6).AlignItems(mg.Center).MinWidth(0).Children(func() {
+					modelCaps(c, modelInfo(pr, m), fsCaption)
+					if s := priceText(pr, m); s != "" {
+						t := mg.Text(c, s).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().MinWidth(0)
+						if m.Price != nil {
+							t.TextColor(p.accentInk)
+						}
 					}
-				}
+				})
 			})
 			if m.Hand {
 				rm := mg.ButtonBase(c.Key("rm-"+m.ID)).Size(26, 26).Center().Radius(7).Label(locales.ProvidersModelRemove(m.ID)).Tooltip(locales.ProvidersModelRemove(m.ID))
@@ -1349,7 +1364,8 @@ func (a *app) toggleGear(pr models.Provider, m models.Model) {
 func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
 	p := pal(c)
 	st := &a.prov
-	in, out, known := defaultPrice(pr.LLM(m))
+	def, known := defaultRates(pr.LLM(m))
+	in, out := def.Input, def.Output
 	ph := func(v float64) string {
 		if !known {
 			return locales.ProvidersPriceUnknown()
@@ -1742,8 +1758,8 @@ func (a *app) pickItem(c *mg.Context, g models.Provider, m models.Model, chosen 
 			t.Font("monospace").FontSize(fsSmall)
 		}
 		mg.Spacer(c)
-		if in, out, ok := modelPrice(g, m); ok {
-			mg.Text(c, usd(in)+" / "+usd(out)).FontSize(fsCaption).TextColor(fg2).FontFeatures("tnum").Shrink(0)
+		if r, ok := modelRates(g, m); ok {
+			mg.Text(c, usd(r.Input)+" / "+usd(r.Output)).FontSize(fsCaption).TextColor(fg2).FontFeatures("tnum").Shrink(0)
 		}
 	})
 }
