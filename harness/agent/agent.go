@@ -86,6 +86,8 @@ type Agent struct {
 	follow []Message
 	tail   []Message
 	subs   []*subscription
+	// compaction is the latest compaction, whose summary is wire[0].
+	compaction *Compaction
 }
 
 type subscription struct {
@@ -116,6 +118,7 @@ func New(c Config) *Agent {
 			a.seen(id)
 		}
 		a.seq = max(a.seq, s.Seq)
+		a.compaction = s.Compaction
 		if s.Session != "" {
 			a.session = s.Session
 		}
@@ -129,7 +132,9 @@ func New(c Config) *Agent {
 //
 //  1. Limits are checked against this Run's own counters: steps, cost, and
 //     time from Run's start minus Result.Waited. A limit reached ends the
-//     Run with Steps, Time or Cost.
+//     Run with Steps, Time or Cost. Then Config.Compact may compact the
+//     conversation (CompactThreshold), and after a compaction the limits
+//     are checked again.
 //  2. The messages of Steer are taken, in arrival order, each with a
 //     MessageAdded, before the request.
 //  3. The send is composed: the results of the last turn's calls (one
@@ -144,7 +149,10 @@ func New(c Config) *Agent {
 //     freed bytes of Images) are written back to the wire, and the ids
 //     newly cleared are announced (Cleared) before TurnStart.
 //  5. Stream is called with a context that ends when the time limit does,
-//     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer.
+//     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer. When
+//     the model could not read the conversation for its length,
+//     Config.Compact may compact it (CompactOverflow), and the request
+//     goes again, once.
 //  6. The answer's message is added to the log and the wire when the
 //     request worked, unless the model declined without a word. TurnEnd follows when the request
 //     worked or the message's Usage is not zero. Its tokens count towards
@@ -304,7 +312,7 @@ func (a *Agent) Snapshot() Snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
-		Session: a.session, Seq: a.seq}
+		Session: a.session, Seq: a.seq, Compaction: a.compaction}
 }
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,

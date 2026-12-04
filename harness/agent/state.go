@@ -117,9 +117,12 @@ func (a *Agent) writeBack() {
 			continue
 		}
 		m := &a.log[li]
+		if r, ok := w.(ai.ToolResultMessage); ok {
+			m.Message = r
+			continue
+		}
 		w, user := w.(ai.UserMessage)
 		if !user {
-			m.Message = a.wire[i]
 			continue
 		}
 		if u, ok := m.Message.(ai.UserMessage); ok {

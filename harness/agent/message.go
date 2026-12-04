@@ -19,9 +19,8 @@ const (
 	KindAssistant Kind = "assistant"
 	// KindToolResult is the answer to one call: an ai.ToolResultMessage.
 	KindToolResult Kind = "tool_result"
-	// KindSummary stands for earlier messages that were left out. The loop
-	// never makes one (nothing compacts a conversation yet); a transcript
-	// may hold one that a later phase wrote.
+	// KindSummary stands for earlier messages a compaction summarized: its
+	// text is the summary (Compacted).
 	KindSummary Kind = "summary"
 	// KindCustom is the app's own text for the model, the kind of a
 	// FollowUp or of what AfterTool returns when they name none. An app may
@@ -120,4 +119,7 @@ type Snapshot struct {
 	// messages taken back unread: a New agent numbers on from it, so that no
 	// id comes twice.
 	Seq int
+	// Compaction is the latest compaction, whose summary is Wire[0]; nil
+	// is none.
+	Compaction *Compaction
 }

@@ -43,8 +43,10 @@ type Config struct {
 	//	func(ctx, m, c, o) { o.HTTPClient = hc; return models.Stream(ctx, m, c, o) }
 	//
 	// The agent reads the answer from its ai.DoneEvent or ai.ErrorEvent;
-	// a stream that ends without one failed. The agent never retries a
-	// failed request; a later Run may.
+	// a stream that ends without one failed. An answer that broke off
+	// after it began, with an error that may pass, is asked for again,
+	// twice at most; no other failed request is, but the one Compact made
+	// room for.
 	Stream func(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent]
 	// Compose makes the user message of a send from its parts, which are
 	// never empty except for a send with no parts at all (then nil): the
@@ -67,6 +69,15 @@ type Config struct {
 	// FinishTurn runs when the model's turn has no calls and nothing waits
 	// in Steer. See Run, step 8. Nil is Decision{}.
 	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) Decision
+	// Compact may compact the conversation: before each request
+	// (CompactThreshold), and once after a request the model could not
+	// read for its length (CompactOverflow), which then goes again. It
+	// returns the compaction to apply (ApplyCompaction), nil for none. A
+	// Compaction returned with an error is not applied, but its Usage
+	// counts against Limits.Cost as an applied one's does. Before a
+	// request an error is passed over, unless it is ai.ErrOverflow, which
+	// ends the Run Failed. Nil never compacts.
+	Compact func(ctx context.Context, r CompactRequest) (*Compaction, error)
 }
 
 // Decision is what FinishTurn says to do after a turn without calls.

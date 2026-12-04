@@ -191,7 +191,7 @@ func TestSerialize(t *testing.T) {
 
 // conv builds a conversation: its wire, ids, log and sends.
 type conv struct {
-	r Request
+	r agent.CompactRequest
 	n int
 }
 
@@ -294,7 +294,7 @@ func answer(text string, u ai.Usage) ai.AssistantMessage {
 }
 
 // twoSteps is a conversation of two turns whose cut falls between them.
-func twoSteps() Request {
+func twoSteps() agent.CompactRequest {
 	var c conv
 	c.send(10, agent.KindSaid)
 	c.step(100, true)
@@ -306,7 +306,7 @@ func twoSteps() Request {
 
 func TestCompactUpdatesThePreviousSummary(t *testing.T) {
 	r := twoSteps()
-	r.Previous = &Compaction{Summary: "## Goal\nText Ana", Details: json.RawMessage(`{"n":1}`)}
+	r.Previous = &agent.Compaction{Summary: "## Goal\nText Ana", Details: json.RawMessage(`{"n":1}`)}
 	r.Wire[0] = ai.UserText("WRAPPED SUMMARY")
 	var gotPrev json.RawMessage
 	var gotSummarized []agent.Message
@@ -336,7 +336,7 @@ func TestCompactUpdatesThePreviousSummary(t *testing.T) {
 	if string(gotPrev) != `{"n":1}` || len(gotSummarized) != 2 || gotSummarized[1].Kind != agent.KindToolResult {
 		t.Errorf("Details got %s and %d messages", gotPrev, len(gotSummarized))
 	}
-	want := Compaction{
+	want := agent.Compaction{
 		Summary:      "## Goal\nText Ana, then Ben\n\n## The person's words\n- Text Ana",
 		FirstKept:    r.IDs[3],
 		TokensBefore: p.TokensBefore,

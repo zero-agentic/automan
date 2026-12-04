@@ -46,39 +46,6 @@ type Hooks struct {
 	Details func(prev json.RawMessage, summarized []agent.Message) (json.RawMessage, string)
 }
 
-// Request is the conversation to compact.
-type Request struct {
-	// Wire is the conversation as the next request sends it, and IDs names
-	// each of its messages (agent.Snapshot).
-	Wire []ai.Message
-	IDs  []string
-	// Messages is the log, and Sends the ids of the log messages each user
-	// message of Wire was composed of, by its id. A user message missing
-	// from Sends was composed of the log message of its own id.
-	Messages []agent.Message
-	Sends    map[string][]string
-	// Usage is the usage of the last answer since the latest summary; nil
-	// estimates the whole context.
-	Usage *ai.Usage
-	// Previous is the latest compaction, whose summary is Wire[0]; nil is
-	// none.
-	Previous *Compaction
-}
-
-// Compaction is a summary of the start of a conversation.
-type Compaction struct {
-	// Summary is the model's text and the appendix of Hooks.Details.
-	Summary string
-	// FirstKept is the id of the first message of the wire kept after the
-	// summary.
-	FirstKept    string
-	TokensBefore int64
-	// Model wrote the summary, and Usage is what its requests used.
-	Model   ai.Model
-	Usage   ai.Usage
-	Details json.RawMessage
-}
-
 // StreamFunc makes a request: ai.Models.Stream, or what stands in for it.
 type StreamFunc func(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent]
 
@@ -145,6 +112,21 @@ func ContextTokens(u ai.Usage) int64 {
 func ContextUsage(m ai.AssistantMessage) (ai.Usage, bool) {
 	ok := m.StopReason != ai.StopReasonError && m.StopReason != ai.StopReasonAborted && ContextTokens(m.Usage) > 0
 	return m.Usage, ok
+}
+
+// LastUsage is the usage of the last answer of wire that tells the
+// context's size, nil when none does. The turns a compaction kept have no
+// usage (agent.ApplyCompaction), so it is never one from before the
+// latest summary.
+func LastUsage(wire []ai.Message) *ai.Usage {
+	for _, m := range slices.Backward(wire) {
+		if a, ok := m.(ai.AssistantMessage); ok {
+			if u, ok := ContextUsage(a); ok {
+				return &u
+			}
+		}
+	}
+	return nil
 }
 
 // EstimateContextTokens is the size of msgs in tokens: usage, the last
@@ -272,12 +254,12 @@ type Preparation struct {
 	// Summarized are the log messages of History and TurnPrefix.
 	Summarized   []agent.Message
 	TokensBefore int64
-	Previous     *Compaction
+	Previous     *agent.Compaction
 }
 
 // Prepare finds what to summarize of r. It reports false when there is
 // nothing.
-func Prepare(r Request, s Settings, h Hooks) (*Preparation, bool) {
+func Prepare(r agent.CompactRequest, s Settings, h Hooks) (*Preparation, bool) {
 	start := 0
 	if r.Previous != nil {
 		start = min(1, len(r.Wire))
@@ -306,7 +288,7 @@ func Prepare(r Request, s Settings, h Hooks) (*Preparation, bool) {
 		History:      r.Wire[start:historyEnd],
 		Split:        cut.Split,
 		Summarized:   slices.Concat(parts[start:cut.FirstKept]...),
-		TokensBefore: EstimateContextTokens(r.Wire, r.Usage),
+		TokensBefore: EstimateContextTokens(r.Wire, LastUsage(r.Wire)),
 		Previous:     r.Previous,
 	}
 	if cut.Split {
@@ -316,7 +298,7 @@ func Prepare(r Request, s Settings, h Hooks) (*Preparation, bool) {
 }
 
 // partsOf are the log messages of each message of r.Wire.
-func partsOf(r Request) [][]agent.Message {
+func partsOf(r agent.CompactRequest) [][]agent.Message {
 	byID := make(map[string]int, len(r.Messages))
 	for i, m := range r.Messages {
 		byID[m.ID] = i
@@ -347,9 +329,9 @@ func idAt(ids []string, i int) string {
 // Compact summarizes what p prepared with the model m. A split turn's
 // start is summarized apart and appended. On an error, the Compaction's
 // Usage is what the requests used.
-func Compact(ctx context.Context, p *Preparation, m ai.Model, stream StreamFunc, o ai.Options, h Hooks) (Compaction, error) {
+func Compact(ctx context.Context, p *Preparation, m ai.Model, stream StreamFunc, o ai.Options, h Hooks) (agent.Compaction, error) {
 	pr := h.Prompts.or(DefaultPrompts)
-	c := Compaction{FirstKept: p.FirstKeptID, TokensBefore: p.TokensBefore, Model: m}
+	c := agent.Compaction{FirstKept: p.FirstKeptID, TokensBefore: p.TokensBefore, Model: m}
 	var prev string
 	if p.Previous != nil {
 		prev, c.Details = p.Previous.Summary, p.Previous.Details

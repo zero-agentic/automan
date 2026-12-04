@@ -270,7 +270,8 @@
       }
     ],
     "Session": "automan-e742cbf4ed75e8d1f5e2092635b8e1de",
-    "Seq": 6
+    "Seq": 6,
+    "Compaction": null
   },
   "Pending": null
 }

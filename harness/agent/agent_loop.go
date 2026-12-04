@@ -72,28 +72,57 @@ func (r *run) tool(name string) *Tool {
 	return nil
 }
 
-func (r *run) loop(first []Message) End {
-	a := r.a
+// keyFor asks Config.Key for the API key, until SetModel gave one.
+func (a *Agent) keyFor(ctx context.Context) error {
 	a.mu.Lock()
 	keyed := a.keyed
 	a.mu.Unlock()
-	if a.cfg.Key != nil && !keyed {
-		key, err := a.cfg.Key(r.ctx)
-		if err != nil {
-			return End{Reason: Failed, Err: err}
-		}
-		a.mu.Lock()
-		if !a.keyed {
-			a.key = key
-		}
-		a.mu.Unlock()
+	if a.cfg.Key == nil || keyed {
+		return nil
+	}
+	key, err := a.cfg.Key(ctx)
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	if !a.keyed {
+		a.key = key
+	}
+	a.mu.Unlock()
+	return nil
+}
+
+// options are the options of the next request. The caller holds a.mu.
+func (a *Agent) options() ai.Options {
+	return ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned, Thinking: a.thinking}
+}
+
+// check says how the Run ends before a request, nil to go on.
+func (r *run) check() *End {
+	if err := r.ctx.Err(); err != nil {
+		return &End{Reason: Aborted, Err: err}
+	}
+	if reason := r.limit(); reason != "" {
+		return &End{Reason: reason}
+	}
+	return nil
+}
+
+func (r *run) loop(first []Message) End {
+	a := r.a
+	if err := a.keyFor(r.ctx); err != nil {
+		return End{Reason: Failed, Err: err}
 	}
 	for {
-		if err := r.ctx.Err(); err != nil {
-			return End{Reason: Aborted, Err: err}
+		if end := r.check(); end != nil {
+			return *end
 		}
-		if reason := r.limit(); reason != "" {
-			return End{Reason: reason}
+		compacted, err := r.compact(CompactThreshold)
+		if errors.Is(err, ai.ErrOverflow) {
+			return End{Reason: Failed, Err: err}
+		}
+		if end := r.check(); compacted && end != nil {
+			return *end
 		}
 		t, joined, err := r.send(first)
 		first = nil
@@ -229,7 +258,7 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	model := a.model
 	cleared := a.marked(func() { ai.ClearOld(model, a.wire, a.cfg.Learned) })
 	c := ai.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
-	o := ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned, Thinking: a.thinking}
+	o := a.options()
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
 		c.Tools = append(c.Tools, t.Spec)
@@ -242,6 +271,19 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	ctx, cancel := r.budget()
 	e := r.stream(ctx, model, c, o)
 	cancel()
+	if overflowed(e, model) && r.ctx.Err() == nil {
+		// Once: the summary makes room, and the request goes again.
+		r.spent(model, e)
+		e.counted = true
+		if compacted, _ := r.compact(CompactOverflow); compacted {
+			a.mu.Lock()
+			c.Messages = slices.Clone(a.wire)
+			a.mu.Unlock()
+			ctx, cancel := r.budget()
+			e = r.stream(ctx, model, c, o)
+			cancel()
+		}
+	}
 
 	a.mu.Lock()
 	var turn Message
@@ -250,23 +292,39 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 		turn = a.record(Message{Kind: KindAssistant, Message: e.msg})
 	}
 	a.mu.Unlock()
-	used := e.msg.Usage != (ai.Usage{})
-	if used || e.err == nil {
-		r.count(model, e.msg.Usage)
-	}
 	if hasTurn {
 		a.emit(MessageAdded{Message: turn})
 	}
-	if e.err == nil || used {
-		a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: model})
+	if !e.counted {
+		r.spent(model, e)
 	}
 	return e.msg, hasTurn, e.err
 }
 
-// outcome is what the last event of an answer says.
+// spent counts what a request to m used and says it ended (TurnEnd), when
+// it worked or used tokens.
+func (r *run) spent(m ai.Model, e outcome) {
+	if e.err != nil && e.msg.Usage == (ai.Usage{}) {
+		return
+	}
+	r.count(m, e.msg.Usage)
+	r.a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: m})
+}
+
+// overflowed reports whether the answer says the model could not read the
+// conversation: an error that says so, or an answer of nothing that its
+// input filled.
+func overflowed(e outcome, m ai.Model) bool {
+	return errors.Is(e.err, ai.ErrOverflow) ||
+		ai.IsContextOverflow(e.msg, m.ContextWindow) && (e.err != nil || len(e.msg.Content) == 0)
+}
+
+// outcome is what the last event of an answer says; counted says spent
+// was told of it.
 type outcome struct {
-	msg ai.AssistantMessage
-	err error
+	msg     ai.AssistantMessage
+	err     error
+	counted bool
 }
 
 // joins reports whether the model's answer joins the conversation: an

@@ -418,7 +418,8 @@
       }
     ],
     "Session": "automan-17c1031f9193ce702e7a72b5b19d41af",
-    "Seq": 12
+    "Seq": 12,
+    "Compaction": null
   },
   "Pending": [
     {

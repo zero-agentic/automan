@@ -265,7 +265,8 @@
       }
     ],
     "Session": "automan-90a88abd4febb860823fc38c2d454a4a",
-    "Seq": 6
+    "Seq": 6,
+    "Compaction": null
   },
   "Pending": null
 }

@@ -5,7 +5,8 @@ import "github.com/zero-agentic/automan/harness/ai"
 // Event is what Subscribe delivers: one of the types below, by value.
 // Events fire in the order described here, on the goroutine of Run.
 //
-// In one turn: MessageAdded for each message taken for the send and for
+// In one turn: Compacted when Config.Compact compacted the conversation;
+// MessageAdded for each message taken for the send and for
 // each message of the first parts that is new; Cleared when ClearOld
 // marked something; TurnStart; the request, with MessageStart, its
 // MessageUpdates and MessageEnd for each answer; MessageAdded (the model's
@@ -84,6 +85,16 @@ type TurnEnd struct {
 // Clearing happens before the request, so that is when it is announced.
 type Cleared struct{ IDs []string }
 
+// Compacted fires when a compaction was applied: before a request (its
+// Reason CompactThreshold), before a request goes again (CompactOverflow),
+// or at Agent.Compact (CompactManual). Message is the summary's log
+// message (KindSummary, its text the summary), which fires no MessageAdded.
+type Compacted struct {
+	Message    Message
+	Compaction Compaction
+	Reason     CompactReason
+}
+
 // RunEnd is the last event of a Run.
 type RunEnd struct{ End End }
 
@@ -96,4 +107,5 @@ func (ToolStart) event()     {}
 func (ToolEnd) event()       {}
 func (TurnEnd) event()       {}
 func (Cleared) event()       {}
+func (Compacted) event()     {}
 func (RunEnd) event()        {}
