@@ -16,8 +16,6 @@ import (
 // what the person opened and folded there, and what it read for it.
 type panelState struct {
 	phones map[string]*phonePanel
-	// screen are the conversations the person started about the screen.
-	screen map[string]bool
 	// receipts are the person's answers to needs, which the threads of
 	// their tasks keep while Automan runs.
 	receipts []receipt
@@ -106,15 +104,16 @@ type threadChoice struct {
 	PickAt  time.Time
 	Fresh   bool
 	FreshAt time.Time
-	// Active is the conversation that runs on the phone, and Running a
-	// task of the gateway's that runs there without one.
+	// Active is the conversation that runs on the phone, whose run started
+	// at ActiveStarted, and Running a task of the gateway's that runs there
+	// without one.
 	Active        string
 	ActiveStarted time.Time
 	Running       string
 	RunningAt     time.Time
-	// Latest is the phone's newest conversation, started at LatestAt
-	// (zero when the runner does not hold it), and Recent its newest task
-	// without one that ended a short while ago.
+	// Latest is the phone's newest conversation, whose last run started at
+	// LatestAt (zero when the runner does not know it), and Recent its
+	// newest task without one that ended a short while ago.
 	Latest   string
 	LatestAt time.Time
 	Recent   string
@@ -154,6 +153,15 @@ func chooseThread(in threadChoice) threadRef {
 	return threadRef{}
 }
 
+// lastRun is when a conversation's last run started: its start, or its
+// last continue's.
+func lastRun(s harness.Status) time.Time {
+	if s.Resumed.After(s.Started) {
+		return s.Resumed
+	}
+	return s.Started
+}
+
 // newer says id names a run that started after since.
 func newer(id string, at, since time.Time) bool {
 	return id != "" && !at.IsZero() && at.After(since)
@@ -176,23 +184,25 @@ type thread struct {
 	ref  threadRef
 	conv *harness.Status
 	task *gateway.TaskView
-	// loading says the conversation or its task is being read.
+	// loading says the conversation or its task is being read, and failed
+	// why it could not be.
 	loading bool
+	failed  error
 }
 
-// threadOf is the thread a phone shows.
-func (a *app) threadOf(device string) thread {
+// threadRefOf names the thread a phone shows.
+func (a *app) threadRefOf(device string) threadRef {
 	pp := a.right.phone(device)
 	in := threadChoice{Pick: pp.pick, PickAt: pp.pickAt, Fresh: pp.fresh, FreshAt: pp.freshAt}
-	pilot := a.opt.Pilot != nil && a.settings.AskAutoman
+	pilot := a.pilotOn()
 	if pilot {
 		if s, ok := a.opt.Pilot.Active(device); ok {
-			in.Active, in.ActiveStarted = s.ID, s.Started
+			in.Active, in.ActiveStarted = s.ID, lastRun(s)
 		}
 		if id, ok := a.opt.Pilot.Latest(device); ok {
 			in.Latest = id
-			if s, ok := a.opt.Pilot.Conversation(id); ok {
-				in.LatestAt = s.Started
+			if s, ok := a.opt.Pilot.Peek(id); ok {
+				in.LatestAt = lastRun(s)
 			}
 		}
 	}
@@ -211,23 +221,61 @@ func (a *app) threadOf(device string) thread {
 	if !pilot && ref.Conv != "" {
 		ref = threadRef{}
 	}
-	th := thread{ref: ref}
-	switch {
+	return ref
+}
+
+// pilotOn says Ask Automan is there and on.
+func (a *app) pilotOn() bool { return a.opt.Pilot != nil && a.settings.AskAutoman }
+
+// threadOf is the thread a phone shows, read for the panel: a conversation
+// the runner does not hold is opened, a task the gateway does not show is
+// read.
+func (a *app) threadOf(device string) thread {
+	th := thread{ref: a.threadRefOf(device)}
+	switch ref := th.ref; {
 	case ref.Conv != "":
-		s, ok := a.conversation(ref.Conv)
-		if !ok {
+		s, ok, err := a.conversation(ref.Conv)
+		switch {
+		case err != nil:
+			th.failed = err
+		case !ok:
 			th.loading = true
-			return th
-		}
-		th.conv = &s
-		if s.TaskID != "" {
-			th.task = a.taskView(s.TaskID, s.Version)
+		default:
+			th.conv = &s
+			if s.TaskID != "" {
+				th.task, th.failed = a.taskView(s.TaskID, s.Version)
+			}
 		}
 	case ref.Task != "":
-		th.task = a.taskView(ref.Task, 0)
-		th.loading = th.task == nil
+		th.task, th.failed = a.taskView(ref.Task, 0)
+		th.loading = th.task == nil && th.failed == nil
 	}
 	return th
+}
+
+// glanceThread is the thread a phone shows as far as the runner and the
+// gateway know it without reading anything, for All phones' rows.
+func (a *app) glanceThread(device string) thread {
+	th := thread{ref: a.threadRefOf(device)}
+	if ref := th.ref; ref.Conv != "" {
+		if s, ok := a.opt.Pilot.Peek(ref.Conv); ok {
+			th.conv = &s
+			th.task = a.liveTask(s.TaskID)
+		}
+	} else if ref.Task != "" {
+		th.task = a.liveTask(ref.Task)
+	}
+	return th
+}
+
+// liveTask is a task the gateway shows now, nil for one it does not.
+func (a *app) liveTask(id string) *gateway.TaskView {
+	for i := range a.tasks {
+		if id != "" && a.tasks[i].ID == id {
+			return &a.tasks[i]
+		}
+	}
+	return nil
 }
 
 // forgetConversation drops a deleted task and its conversation: the
@@ -260,21 +308,53 @@ func (a *app) convOf(taskID string) string {
 }
 
 // conversation is a conversation the runner holds; one it does not it
-// opens, once, and the panel shows it once it holds it.
-func (a *app) conversation(id string) (harness.Status, bool) {
+// opens, once, and the panel shows it once it holds it, or why it could
+// not (retryThread opens it again).
+func (a *app) conversation(id string) (harness.Status, bool, error) {
 	st := &a.right
 	if s, ok := a.opt.Pilot.Conversation(id); ok {
 		delete(st.opening, id)
-		return s, true
+		return s, true, nil
+	}
+	if err := a.opt.Pilot.OpenFailed(id); err != nil {
+		delete(st.opening, id)
+		return harness.Status{}, false, err
 	}
 	if !st.opening[id] {
-		if st.opening == nil {
-			st.opening = map[string]bool{}
-		}
-		st.opening[id] = true
-		a.opt.Pilot.Open(id)
+		a.openConv(id)
 	}
-	return harness.Status{}, false
+	return harness.Status{}, false, nil
+}
+
+// openConv has the runner read a conversation it does not hold.
+func (a *app) openConv(id string) {
+	st := &a.right
+	if st.opening == nil {
+		st.opening = map[string]bool{}
+	}
+	st.opening[id] = true
+	a.opt.Pilot.Open(id)
+}
+
+// retryThread reads a thread that failed to open again.
+func (a *app) retryThread(th thread) {
+	st := &a.right
+	if th.ref.Conv != "" {
+		a.openConv(th.ref.Conv)
+	}
+	for _, id := range []string{th.ref.Task, taskIDOf(th)} {
+		if r := st.tasks[id]; r != nil && r.err != nil {
+			r.err, r.version = nil, -1
+		}
+	}
+}
+
+// taskIDOf is the task of a thread's conversation, "" for none.
+func taskIDOf(th thread) string {
+	if th.conv != nil {
+		return th.conv.TaskID
+	}
+	return ""
 }
 
 // taskReader reads one task of the gateway's with all its steps
@@ -284,26 +364,26 @@ type taskReader interface {
 }
 
 // taskRead is a task read for a thread: as read, and for which version of
-// its conversation.
+// its conversation, or why it could not be.
 type taskRead struct {
 	view    gateway.TaskView
 	ok      bool
+	err     error
 	version int
 	busy    bool
 }
 
 // taskView is a task of the gateway's for a thread: the one the gateway
 // shows now, else one read off the main thread, again when its
-// conversation changed (version). nil until it is read.
-func (a *app) taskView(id string, version int) *gateway.TaskView {
-	for i := range a.tasks {
-		if a.tasks[i].ID == id {
-			return &a.tasks[i]
-		}
+// conversation changed (version). nil until it is read; a read that failed
+// is not tried again until retryThread.
+func (a *app) taskView(id string, version int) (*gateway.TaskView, error) {
+	if t := a.liveTask(id); t != nil {
+		return t, nil
 	}
 	tr, ok := a.api.(taskReader)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	st := &a.right
 	if st.tasks == nil {
@@ -314,20 +394,23 @@ func (a *app) taskView(id string, version int) *gateway.TaskView {
 		r = &taskRead{version: -1}
 		st.tasks[id] = r
 	}
-	if !r.busy && r.version != version {
+	if !r.busy && r.err == nil && r.version != version {
 		r.busy = true
 		go func() {
 			v, found, err := tr.Task(a.ctx, id)
 			a.post(func() {
-				r.busy, r.version = false, version
+				r.busy, r.version, r.err = false, version, err
 				if err == nil {
 					r.view, r.ok = v, found
 				}
 			})
 		}()
 	}
-	if !r.ok {
-		return nil
+	switch {
+	case r.err != nil && !r.ok:
+		return nil, r.err
+	case !r.ok:
+		return nil, nil
 	}
-	return &r.view
+	return &r.view, nil
 }

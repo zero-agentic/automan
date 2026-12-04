@@ -53,6 +53,9 @@ type Options struct {
 	// the menu bar or tray. It may be called from any goroutine, also
 	// before the window exists.
 	BindShow func(show func())
+	// BindRedraw receives, at start, a function that redraws the windows,
+	// as when Pilot's conversations change. Any goroutine may call it.
+	BindRedraw func(redraw func())
 	// Settings are the Safety, Privacy and Advanced choices to start with;
 	// nil is the defaults. gateway.API has no settings methods yet, so the
 	// client keeps them and reports each change through OnSettings, with
@@ -148,13 +151,19 @@ type Pilot interface {
 	// Active is the conversation that runs on a phone; Latest is the id of
 	// the phone's newest one. Conversation is one the runner holds; Open
 	// reads one that it does not from its transcript, off the main thread,
-	// and Notify fires once it holds it. ConversationOf is the conversation
-	// that ran as a gateway task.
+	// and the window redraws once it holds it, or once OpenFailed says why
+	// it could not. Peek is what the runner knows of one without reading
+	// it. ConversationOf is the conversation that ran as a gateway task;
+	// Unreached are a phone's conversations that ended before they reached
+	// it, which have none.
 	Active(device string) (harness.Status, bool)
 	Latest(device string) (string, bool)
 	Conversation(id string) (harness.Status, bool)
 	Open(id string)
+	OpenFailed(id string) error
+	Peek(id string) (harness.Status, bool)
 	ConversationOf(taskID string) (string, bool)
+	Unreached(device string) []harness.Status
 	// Steer, Edit and Withdraw are the person's messages to a conversation
 	// while it runs; Continue goes on with one that ended, with passages of
 	// Automan's reply the person quoted (text may be empty when quotes are
@@ -509,7 +518,7 @@ type app struct {
 	upd       updateState       // new versions of Automan and the companion app
 	tn        tailnetState      // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
-	ask       askState          // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
+	ask       askState          // Ask Automan: the box under the thread, and its settings (asksettings.go)
 	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
 	right     panelState        // the right panel: each phone's thread (panelstate.go)
 	prov      provState         // Settings › Providers (providers.go)
@@ -543,6 +552,9 @@ func Run(api gateway.API, opt Options) error {
 	a := newApp(api, opt)
 	if opt.BindShow != nil {
 		opt.BindShow(func() { a.post(a.showMain) })
+	}
+	if opt.BindRedraw != nil {
+		opt.BindRedraw(func() { a.post(func() {}) })
 	}
 	if !mygo.App.IsPackaged() {
 		// A packaged app keeps the name its bundle was built with.

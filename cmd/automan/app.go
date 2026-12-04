@@ -159,8 +159,15 @@ func runApp(args []string) error {
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
+	// The window redraws when a conversation changes, once it is there.
+	var redraw atomic.Pointer[func()]
 	ask := harness.New(harness.Options{
-		Server:  rg.MCP,
+		Server: rg.MCP,
+		Notify: func() {
+			if f := redraw.Load(); f != nil {
+				(*f)()
+			}
+		},
 		Version: version,
 		Key: func(ctx context.Context, name string) (string, error) {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
@@ -239,12 +246,13 @@ func runApp(args []string) error {
 	defer signal.Stop(signals)
 	ready := false
 	err = ui.Run(clientAPI(rg, tel, c.Fake), ui.Options{
-		Providers: provs,
-		BindShow:  func(f func()) { show.Store(&f) },
-		Version:   version,
-		Theme:     *theme,
-		Hidden:    *background,
-		Settings:  &settings,
+		Providers:  provs,
+		BindShow:   func(f func()) { show.Store(&f) },
+		BindRedraw: func(f func()) { redraw.Store(&f) },
+		Version:    version,
+		Theme:      *theme,
+		Hidden:     *background,
+		Settings:   &settings,
 		// The client's own lines, as the app's log: what the person's
 		// feedback carries.
 		Log:       c.Log,

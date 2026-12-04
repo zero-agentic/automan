@@ -181,7 +181,7 @@ func (a *app) phoneRows(c *mg.Context) {
 	mg.Scroll(c.Key("rows")).Grow(1).MinHeight(0).Padding(sp4, sp4, sp3, sp4).Gap(sp2).Children(func() {
 		mg.Text(c, locales.ThreadLatest()).FontSize(fsCaption).TextColor(p.ink3)
 		for _, d := range a.devices {
-			th := a.threadOf(d.Info.ID)
+			th := a.glanceThread(d.Info.ID)
 			title, word, wait := threadTitle(th), "", false
 			switch {
 			case th.task != nil:

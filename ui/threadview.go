@@ -28,8 +28,8 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 		pp.scroll.Y = math.MaxFloat32
 	}
 	pp.shown, pp.atEnd, pp.lastY = key, follow || y >= pp.scroll.MaxY-24, y
-	if th.loading || th.conv != nil && th.conv.Running() || th.task != nil && running(th.task.State) {
-		c.After(time.Second) // the run's time ticks, and the runner says nothing when it changes
+	if th.conv != nil && th.conv.Running() || th.task != nil && running(th.task.State) {
+		c.After(time.Second) // the run's time ticks
 	}
 	mg.Scroll(c.Key("thread-"+d.Info.ID)).Grow(1).MinHeight(0).TrackScroll(&pp.scroll).Padding(sp4, sp4, sp3, sp4).Gap(sp3).
 		Label(locales.ThreadLabel()).Children(func() {
@@ -38,6 +38,8 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 		}
 		a.phoneTasksCard(c, d)
 		switch {
+		case th.failed != nil:
+			a.threadFailed(c, th)
 		case th.loading:
 			mg.Box(c).Grow(1).Center().Padding(sp6).Children(func() { spinner(c) })
 		case len(items) == 0:
@@ -45,6 +47,18 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 		}
 		for _, it := range items {
 			a.threadItem(c.Key(key+"/"+it.ID), d, th, it)
+		}
+	})
+}
+
+// threadFailed is a thread that could not be read, with Try again.
+func (a *app) threadFailed(c *mg.Context, th thread) {
+	p := pal(c)
+	mg.Column(c).Grow(1).Justify(mg.Center).AlignItems(mg.Center).Gap(sp3).Padding(sp5, sp4).Role(mg.RoleStatus).Children(func() {
+		mg.Icon(c, icAlert).FontSize(iconLarge).TextColor(p.ink3)
+		mg.Text(c, locales.ThreadOpenFailed()).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
+		if button(c, locales.ThreadTryAgain(), btnOpt{small: true}).Clicked() {
+			a.retryThread(th)
 		}
 	})
 }
@@ -198,7 +212,7 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 	if from != "" {
 		threadChip(c, icRobot, locales.AskByAgent(from), false)
 	}
-	if a.right.screen[s.ID] {
+	if s.Screen {
 		threadChip(c, icEye, locales.AskScreen(), true)
 	}
 	if s.Scheduled != nil {
@@ -335,6 +349,16 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 	return r
 }
 
+// runCounts is what a conversation's last run did and used so far: the
+// conversation's counts less its earlier runs'.
+func runCounts(conv harness.Status) (steps int, cost float64, tokens int64) {
+	steps, cost, tokens = conv.Steps, conv.Cost, conv.Tokens
+	for _, x := range conv.Stretches[:max(0, len(conv.Stretches)-1)] {
+		steps, cost, tokens = steps-x.Steps, cost-x.Cost, tokens-x.Tokens
+	}
+	return steps, cost, tokens
+}
+
 // runMeta is how much a run did and used: "12 steps · US$0.18 · 2 min".
 func runMeta(th thread, it item, now time.Time) string {
 	if th.conv == nil {
@@ -342,11 +366,7 @@ func runMeta(th thread, it item, now time.Time) string {
 	}
 	s := *it.Stretch
 	if it.Live {
-		// The run's own count, from the conversation's, as it goes.
-		s.Steps, s.Cost, s.Tokens = th.conv.Steps, th.conv.Cost, th.conv.Tokens
-		for _, x := range th.conv.Stretches[:max(0, len(th.conv.Stretches)-1)] {
-			s.Steps, s.Cost, s.Tokens = s.Steps-x.Steps, s.Cost-x.Cost, s.Tokens-x.Tokens
-		}
+		s.Steps, s.Cost, s.Tokens = runCounts(*th.conv)
 	}
 	parts := []string{locales.AskSteps(s.Steps)}
 	switch {

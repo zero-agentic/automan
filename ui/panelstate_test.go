@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/harness"
 )
 
 func TestChooseThread(t *testing.T) {
@@ -34,5 +36,35 @@ func TestChooseThread(t *testing.T) {
 		if got := chooseThread(tc.in); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A conversation the person did not choose shows once it is continued after
+// their choice, while it runs and after: its run is newer than the choice,
+// though the conversation is older.
+func TestContinuedConversationShows(t *testing.T) {
+	ta, fp, _ := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	start := func(task string) string {
+		t.Helper()
+		c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: task})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fp.end(id, harness.Done, "Opened.")
+		return c
+	}
+	older, newer := start("Open Clock"), start("Open Maps")
+	ta.pickThread(id, threadRef{Conv: newer})
+	time.Sleep(2 * time.Millisecond)
+	if err := fp.Continue(older, "Again", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
+		t.Errorf("while it runs: %+v", got)
+	}
+	fp.end(id, harness.Done, "Opened again.")
+	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
+		t.Errorf("once it ended: %+v", got)
 	}
 }

@@ -31,12 +31,23 @@ type fakePilot struct {
 	stopped []string
 	status  map[string]harness.Status // each phone's latest conversation
 	older   []harness.Status          // the conversations Start put behind them
-	seq     int
-	cont    []string   // the texts Continue was given
-	quotes  [][]string // the quotes it was given with each of them
-	mem     *harness.Memories
-	skills  *harness.Skills
-	defs    *harness.Definitions
+	// away are conversations on disk the fake does not hold, which Open
+	// holds (settleOpens), or fails to with failing's error; opens counts
+	// the Opens.
+	away    map[string]harness.Status
+	failing map[string]error
+	failed  map[string]error
+	asked   []string
+	opens   int
+	// unreached are the conversations that ended before they reached
+	// their phone, newest first.
+	unreached []harness.Status
+	seq       int
+	cont      []string   // the texts Continue was given
+	quotes    [][]string // the quotes it was given with each of them
+	mem       *harness.Memories
+	skills    *harness.Skills
+	defs      *harness.Definitions
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
 	startErr           error // what Start and StartJob answer, when set
@@ -415,8 +426,9 @@ func (f *fakePilot) Start(cfg harness.Config, req harness.Request) (string, erro
 		s.ID = idOf(s)
 		f.older = append(f.older, s)
 	}
-	f.status[req.Device] = harness.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: time.Now(), Steps: 3,
-		Cost: 0.12, Priced: true}
+	now := time.Now()
+	f.status[req.Device] = harness.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []harness.Stretch{{Started: now, Opening: req.Task}}}
 	return id, nil
 }
 
@@ -426,7 +438,7 @@ func (f *fakePilot) Stop(device string) {
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
 		s.Ended, s.End, s.Continuable = time.Now(), harness.Stopped, true
-		f.status[device] = s
+		f.status[device] = closed(s)
 	}
 }
 
@@ -454,8 +466,18 @@ func (f *fakePilot) Active(device string) (harness.Status, bool) {
 }
 
 func (f *fakePilot) Latest(device string) (string, bool) {
-	s, ok := f.get(device)
-	return s.ID, ok
+	if s, ok := f.get(device); ok {
+		return s.ID, true
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var latest harness.Status
+	for _, s := range f.away {
+		if s.Device == device && s.Started.After(latest.Started) {
+			latest = s
+		}
+	}
+	return latest.ID, latest.ID != ""
 }
 
 func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
@@ -472,7 +494,85 @@ func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
 	return harness.Status{}, false
 }
 
-func (f *fakePilot) Open(string) {}
+// Open asks for the conversation id; settleOpens holds it then, or fails
+// with failing's error, as the runner does off the main thread.
+func (f *fakePilot) Open(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opens++
+	delete(f.failed, id)
+	if _, ok := f.away[id]; ok {
+		f.asked = append(f.asked, id)
+	}
+}
+
+// settleOpens ends the Opens asked for.
+func (f *fakePilot) settleOpens() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, id := range f.asked {
+		s, ok := f.away[id]
+		switch {
+		case !ok:
+		case f.failing[id] != nil:
+			if f.failed == nil {
+				f.failed = map[string]error{}
+			}
+			f.failed[id] = f.failing[id]
+		default:
+			delete(f.away, id)
+			f.older = append(f.older, s)
+		}
+	}
+	f.asked = nil
+}
+
+func (f *fakePilot) OpenFailed(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.failed[id]
+}
+
+func (f *fakePilot) Peek(id string) (harness.Status, bool) {
+	if s, ok := f.Conversation(id); ok {
+		return s, true
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.away[id]
+	return s, ok
+}
+
+func (f *fakePilot) Unreached(device string) []harness.Status {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []harness.Status
+	for _, s := range f.unreached {
+		if s.Device == device {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// letGo has the fake hold the conversation id no more, as the runner lets
+// go of an ended one: Open holds it again, or fails with err.
+func (f *fakePilot) letGo(id string, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.away == nil {
+		f.away, f.failing = map[string]harness.Status{}, map[string]error{}
+	}
+	if d, s, ok := f.byID(id); ok {
+		delete(f.status, d)
+		f.away[id] = s
+	}
+	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+		f.away[id] = f.older[i]
+		f.older = slices.Delete(f.older, i, i+1)
+	}
+	f.failing[id] = err
+}
 
 func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	f.mu.Lock()
@@ -527,13 +627,31 @@ func (f *fakePilot) Withdraw(id, msgID string) error {
 func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if _, ok := f.away[id]; ok {
+		return harness.ErrNotLoaded
+	}
 	d, s, ok := f.byID(id)
-	if !ok || !s.Continuable {
+	if !ok {
+		i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id })
+		if i < 0 {
+			return harness.ErrNotFound
+		}
+		// Continued, it is its phone's latest again.
+		s, d = f.older[i], f.older[i].Device
+		f.older = slices.Delete(f.older, i, i+1)
+		if cur, ok := f.status[d]; ok {
+			cur.ID = idOf(cur)
+			f.older = append(f.older, cur)
+		}
+	}
+	if !s.Continuable {
 		return harness.ErrCannotContinue
 	}
 	f.cont = append(f.cont, text)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
-	s.Ended, s.End, s.Continuable, s.Pending = time.Time{}, "", false, nil
+	now := time.Now()
+	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now
+	s.Stretches = append(slices.Clone(s.Stretches), harness.Stretch{Started: now, Opening: text})
 	s.Continues++
 	f.status[d] = s
 	return nil
@@ -563,7 +681,18 @@ func (f *fakePilot) end(device string, end harness.End, summary string) {
 	defer f.mu.Unlock()
 	s := f.status[device]
 	s.Ended, s.End, s.Continuable, s.Summary = time.Now(), end, true, summary
-	f.status[device] = s
+	f.status[device] = closed(s)
+}
+
+// closed is s with its last stretch ended as s did.
+func closed(s harness.Status) harness.Status {
+	if n := len(s.Stretches); n > 0 {
+		s.Stretches = slices.Clone(s.Stretches)
+		x := &s.Stretches[n-1]
+		x.Steps, x.Cost, x.Tokens = runCounts(s)
+		x.Ended, x.End, x.Summary = s.Ended, s.End, s.Summary
+	}
+	return s
 }
 
 // continued are the texts Continue was given and the quotes with each.

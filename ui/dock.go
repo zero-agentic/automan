@@ -129,7 +129,8 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	case t != nil:
 		b.meta = locales.AskSteps(len(t.Steps)) + " · " + elapsed(taskDuration(*t, c.Now()))
 	default:
-		b.meta = locales.AskSteps(conv.Steps) + " · " + elapsed(c.Now().Sub(conv.Started))
+		steps, _, _ := runCounts(*conv)
+		b.meta = locales.AskSteps(steps) + " · " + elapsed(c.Now().Sub(lastRun(*conv)))
 	}
 	switch {
 	case t != nil && t.State == gateway.TaskPaused || d.Status == gateway.DeviceInControl:

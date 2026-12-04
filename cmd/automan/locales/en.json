@@ -15485,5 +15485,13 @@
   "activityOpenConversation": "Open conversation",
   "@activityOpenConversation": {
     "description": "Activity, a task's detail: shows its phone with the task's conversation in the thread beside it."
+  },
+  "threadOpenFailed": "Couldn't open this conversation",
+  "@threadOpenFailed": {
+    "description": "A phone's thread, when its conversation or task could not be read back."
+  },
+  "threadTryAgain": "Try again",
+  "@threadTryAgain": {
+    "description": "A phone's thread that could not be read back: reads it again."
   }
 }

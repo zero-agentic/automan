@@ -20,19 +20,12 @@ type draft struct {
 	gen   int
 	focus bool
 	err   string
+	// again says Continue waits for the conversation to open.
+	again bool
 }
 
 // newDraft is the key of a phone's new conversation's draft.
 func newDraft(device string) string { return "new:" + device }
-
-// draftKey is the key of the draft of a conversation, or of the phone's new
-// conversation when conv is empty.
-func draftKey(conv, device string) string {
-	if conv == "" {
-		return newDraft(device)
-	}
-	return conv
-}
 
 // draftOf is the draft under key, made when there is none.
 func (a *app) draftOf(key string) *draft {

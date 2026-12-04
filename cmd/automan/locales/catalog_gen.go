@@ -42200,3 +42200,31 @@ func ActivityOpenConversation() string { return In(i18n.Locale()).ActivityOpenCo
 func (msgs Messages) ActivityOpenConversation() string {
 	return Catalog.Format(msgs.locale, "activityOpenConversation", nil)
 }
+
+// ThreadOpenFailed says "Couldn't open this conversation"
+// in the language the app shows.
+//
+// A phone's thread, when its conversation or task could not be read back.
+func ThreadOpenFailed() string { return In(i18n.Locale()).ThreadOpenFailed() }
+
+// ThreadOpenFailed says "Couldn't open this conversation"
+// in the language of msgs.
+//
+// A phone's thread, when its conversation or task could not be read back.
+func (msgs Messages) ThreadOpenFailed() string {
+	return Catalog.Format(msgs.locale, "threadOpenFailed", nil)
+}
+
+// ThreadTryAgain says "Try again"
+// in the language the app shows.
+//
+// A phone's thread that could not be read back: reads it again.
+func ThreadTryAgain() string { return In(i18n.Locale()).ThreadTryAgain() }
+
+// ThreadTryAgain says "Try again"
+// in the language of msgs.
+//
+// A phone's thread that could not be read back: reads it again.
+func (msgs Messages) ThreadTryAgain() string {
+	return Catalog.Format(msgs.locale, "threadTryAgain", nil)
+}

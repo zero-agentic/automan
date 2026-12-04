@@ -53,7 +53,7 @@ func (a *app) phoneHistory(device string) []gateway.TaskView {
 func (a *app) conversationsSheet(c *mg.Context, d gateway.DeviceView) {
 	p := pal(c)
 	id := d.Info.ID
-	cur := a.threadOf(id).ref
+	cur := a.threadRefOf(id)
 	live := func() string { dot(c, p.green, true); return "" }
 	seen := map[string]bool{}
 	if t := a.taskOf(id); t != nil && running(t.State) {

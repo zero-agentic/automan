@@ -93,8 +93,11 @@ func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, d
 	}
 	in.Busy = why != ""
 	mode = chooseMode(in)
-	if mode == modeSteer || mode == modeContinue {
+	switch {
+	case mode == modeSteer || mode == modeContinue:
 		return mode, a.draftOf(th.conv.ID), ""
+	case mode == modeBlocked && in.Continuable:
+		return mode, a.draftOf(th.conv.ID), why
 	}
 	return mode, a.draftOf(newDraft(d.Info.ID)), why
 }
@@ -121,6 +124,15 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	}
 	a.recheckKey(th)
 	mode, dr, why := a.composerFor(*d, th)
+	if th.conv != nil {
+		// A Continue that waited for its conversation to open goes on.
+		if cd := a.drafts[th.conv.ID]; cd != nil && cd.again {
+			cd.again = false
+			if mode == modeContinue {
+				a.send(mode, *d, th, cd)
+			}
+		}
+	}
 	p := pal(c)
 	switch mode {
 	case modeNone:
@@ -142,6 +154,8 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	}
 	id := d.Info.ID
 	blocked := mode == modeBlocked
+	// cont: the box is for the next message of the thread's conversation.
+	cont := mode == modeContinue || blocked && th.conv != nil && th.conv.Continuable
 	note := func(ic *mg.SVG, text string, col mg.Color) {
 		mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(sp2, 14, 0, 14).Role(mg.RoleStatus).Children(func() {
 			if ic != nil {
@@ -163,7 +177,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	switch {
 	case mode == modeSteer:
 		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
-	case mode == modeContinue:
+	case cont:
 		label, placeholder, action = locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
 	case dr.screen:
 		placeholder, action = locales.ComposerScreenPlaceholder(), locales.ComposerAsk()
@@ -204,7 +218,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 					a.phonePill(c, *d)
 				}
 				a.modelPill(c)
-				if mode != modeContinue {
+				if !cont {
 					eye := pill(c, icEye, locales.AskScreen(), !picker, dr.screen).Tooltip(locales.AskScreenTooltip()).Disabled(blocked)
 					if eye.Clicked() && !blocked {
 						dr.screen = !dr.screen
@@ -384,7 +398,8 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 		case err == nil:
 			dr.sent()
 		case errors.Is(err, harness.ErrNotLoaded):
-			a.opt.Pilot.Open(th.conv.ID)
+			dr.again = true
+			a.openConv(th.conv.ID)
 		default:
 			dr.err = locales.AskErrSend(err.Error())
 		}
@@ -406,12 +421,6 @@ func (a *app) askStart(device string) {
 	switch {
 	case err == nil:
 		nd.sent()
-		if screen {
-			if a.right.screen == nil {
-				a.right.screen = map[string]bool{}
-			}
-			a.right.screen[id] = true
-		}
 		a.pickThread(device, threadRef{Conv: id})
 	case errors.Is(err, harness.ErrNoTask):
 	case errors.Is(err, harness.ErrNoModel):
@@ -547,18 +556,6 @@ func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
 		t.MaxLines(lines)
 	}
 	return t
-}
-
-// usageText is how much a task did and used: "12 steps · US$0.18 · 2 min".
-func usageText(s harness.Status, now time.Time) string {
-	parts := []string{locales.AskSteps(s.Steps)}
-	switch {
-	case s.Priced:
-		parts = append(parts, dollars(s.Cost))
-	case s.Tokens > 0:
-		parts = append(parts, locales.AskTokens(int(s.Tokens)))
-	}
-	return strings.Join(append(parts, elapsed(s.Elapsed(now))), " · ")
 }
 
 // limitText is a task's cost limit: in dollars, or in tokens for a model
