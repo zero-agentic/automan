@@ -42612,3 +42612,141 @@ func ProvidersPriceCacheWrite() string { return In(i18n.Locale()).ProvidersPrice
 func (msgs Messages) ProvidersPriceCacheWrite() string {
 	return Catalog.Format(msgs.locale, "providersPriceCacheWrite", nil)
 }
+
+// ComposerReasoning says "Reasoning"
+// in the language the app shows.
+//
+// The box under the thread: the name and tooltip of the button beside the
+// model that shows and sets how much the model thinks before it answers.
+func ComposerReasoning() string { return In(i18n.Locale()).ComposerReasoning() }
+
+// ComposerReasoning says "Reasoning"
+// in the language of msgs.
+//
+// The box under the thread: the name and tooltip of the button beside the
+// model that shows and sets how much the model thinks before it answers.
+func (msgs Messages) ComposerReasoning() string {
+	return Catalog.Format(msgs.locale, "composerReasoning", nil)
+}
+
+// ComposerReasonOff says "Off"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model does not think before it answers.
+func ComposerReasonOff() string { return In(i18n.Locale()).ComposerReasonOff() }
+
+// ComposerReasonOff says "Off"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model does not think before it answers.
+func (msgs Messages) ComposerReasonOff() string {
+	return Catalog.Format(msgs.locale, "composerReasonOff", nil)
+}
+
+// ComposerReasonMinimal says "Minimal"
+// in the language the app shows.
+//
+// The box's reasoning button: the model thinks very little before it
+// answers.
+func ComposerReasonMinimal() string { return In(i18n.Locale()).ComposerReasonMinimal() }
+
+// ComposerReasonMinimal says "Minimal"
+// in the language of msgs.
+//
+// The box's reasoning button: the model thinks very little before it
+// answers.
+func (msgs Messages) ComposerReasonMinimal() string {
+	return Catalog.Format(msgs.locale, "composerReasonMinimal", nil)
+}
+
+// ComposerReasonLow says "Low"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a little before it answers.
+func ComposerReasonLow() string { return In(i18n.Locale()).ComposerReasonLow() }
+
+// ComposerReasonLow says "Low"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a little before it answers.
+func (msgs Messages) ComposerReasonLow() string {
+	return Catalog.Format(msgs.locale, "composerReasonLow", nil)
+}
+
+// ComposerReasonMedium says "Medium"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a moderate amount before it
+// answers (the default).
+func ComposerReasonMedium() string { return In(i18n.Locale()).ComposerReasonMedium() }
+
+// ComposerReasonMedium says "Medium"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a moderate amount before it
+// answers (the default).
+func (msgs Messages) ComposerReasonMedium() string {
+	return Catalog.Format(msgs.locale, "composerReasonMedium", nil)
+}
+
+// ComposerReasonHigh says "High"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a lot before it answers.
+func ComposerReasonHigh() string { return In(i18n.Locale()).ComposerReasonHigh() }
+
+// ComposerReasonHigh says "High"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a lot before it answers.
+func (msgs Messages) ComposerReasonHigh() string {
+	return Catalog.Format(msgs.locale, "composerReasonHigh", nil)
+}
+
+// ComposerReasonXHigh says "Extra high"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks more than High before it
+// answers, where it can.
+func ComposerReasonXHigh() string { return In(i18n.Locale()).ComposerReasonXHigh() }
+
+// ComposerReasonXHigh says "Extra high"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks more than High before it
+// answers, where it can.
+func (msgs Messages) ComposerReasonXHigh() string {
+	return Catalog.Format(msgs.locale, "composerReasonXHigh", nil)
+}
+
+// ComposerReasonMax says "Max"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks as much as it can before it
+// answers.
+func ComposerReasonMax() string { return In(i18n.Locale()).ComposerReasonMax() }
+
+// ComposerReasonMax says "Max"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks as much as it can before it
+// answers.
+func (msgs Messages) ComposerReasonMax() string {
+	return Catalog.Format(msgs.locale, "composerReasonMax", nil)
+}
+
+// ComposerErrReason says "Couldn't change the reasoning: {detail}"
+// in the language the app shows.
+//
+// The box under a conversation, in red: the level chosen in its reasoning
+// menu could not become the conversation's.
+func ComposerErrReason(detail string) string { return In(i18n.Locale()).ComposerErrReason(detail) }
+
+// ComposerErrReason says "Couldn't change the reasoning: {detail}"
+// in the language of msgs.
+//
+// The box under a conversation, in red: the level chosen in its reasoning
+// menu could not become the conversation's.
+func (msgs Messages) ComposerErrReason(detail string) string {
+	return Catalog.Format(msgs.locale, "composerErrReason", map[string]any{"detail": detail})
+}

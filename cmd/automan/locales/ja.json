@@ -2613,5 +2613,14 @@
   "providersCacheRead": "キャッシュ読み取り {price}",
   "providersCacheWrite": "キャッシュ書き込み {price}",
   "providersPriceCacheRead": "キャッシュ読み取りの価格",
-  "providersPriceCacheWrite": "キャッシュ書き込みの価格"
+  "providersPriceCacheWrite": "キャッシュ書き込みの価格",
+  "composerReasoning": "推論",
+  "composerReasonOff": "オフ",
+  "composerReasonMinimal": "最小",
+  "composerReasonLow": "低",
+  "composerReasonMedium": "中",
+  "composerReasonHigh": "高",
+  "composerReasonXHigh": "超高",
+  "composerReasonMax": "最大",
+  "composerErrReason": "推論を変更できませんでした：{detail}"
 }

@@ -216,7 +216,7 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 // closeMenus closes the box's menus, and returns the state that toggles
 // the one that was open, for its button.
 func (st *askState) closeMenus(open bool) bool {
-	st.model, st.skills, st.attach = false, false, false
+	st.model, st.reason, st.skills, st.attach = false, false, false, false
 	return !open
 }
 

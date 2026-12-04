@@ -15665,5 +15665,47 @@
   "providersPriceCacheWrite": "Cache write price",
   "@providersPriceCacheWrite": {
     "description": "Settings › Providers, a model's settings: the field of what a million tokens written to the cache cost."
+  },
+  "composerReasoning": "Reasoning",
+  "@composerReasoning": {
+    "description": "The box under the thread: the name and tooltip of the button beside the model that shows and sets how much the model thinks before it answers."
+  },
+  "composerReasonOff": "Off",
+  "@composerReasonOff": {
+    "description": "The box's reasoning menu: the model does not think before it answers."
+  },
+  "composerReasonMinimal": "Minimal",
+  "@composerReasonMinimal": {
+    "description": "The box's reasoning button: the model thinks very little before it answers."
+  },
+  "composerReasonLow": "Low",
+  "@composerReasonLow": {
+    "description": "The box's reasoning menu: the model thinks a little before it answers."
+  },
+  "composerReasonMedium": "Medium",
+  "@composerReasonMedium": {
+    "description": "The box's reasoning menu: the model thinks a moderate amount before it answers (the default)."
+  },
+  "composerReasonHigh": "High",
+  "@composerReasonHigh": {
+    "description": "The box's reasoning menu: the model thinks a lot before it answers."
+  },
+  "composerReasonXHigh": "Extra high",
+  "@composerReasonXHigh": {
+    "description": "The box's reasoning menu: the model thinks more than High before it answers, where it can."
+  },
+  "composerReasonMax": "Max",
+  "@composerReasonMax": {
+    "description": "The box's reasoning menu: the model thinks as much as it can before it answers."
+  },
+  "composerErrReason": "Couldn't change the reasoning: {detail}",
+  "@composerErrReason": {
+    "description": "The box under a conversation, in red: the level chosen in its reasoning menu could not become the conversation's.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "the conversation was deleted"
+      }
+    }
   }
 }

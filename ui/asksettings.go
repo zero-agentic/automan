@@ -41,11 +41,11 @@ type askState struct {
 	usageAt   time.Time
 	usageBusy bool
 
-	// The box's menus: its model, its skills, what can go with the
-	// message, and on All phones its phone; mq and sq are the searches of
-	// the models and the skills.
-	model, skills, attach, phones bool
-	mq, sq                        string
+	// The box's menus: its model, its reasoning, its skills, what can go
+	// with the message, and on All phones its phone; mq and sq are the
+	// searches of the models and the skills.
+	model, reason, skills, attach, phones bool
+	mq, sq                                string
 	// picking says the system's picker of pictures shows.
 	picking bool
 }

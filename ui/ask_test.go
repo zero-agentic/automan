@@ -677,6 +677,18 @@ func (f *fakePilot) SetModel(id string, m ai.Model) error {
 	return nil
 }
 
+func (f *fakePilot) SetThinking(id string, l ai.ThinkingLevel) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
+	if !ok {
+		return operator.ErrNotFound
+	}
+	s.Config.Thinking = l
+	f.status[d] = s
+	return nil
+}
+
 func (f *fakePilot) Delete(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

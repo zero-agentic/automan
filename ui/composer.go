@@ -192,7 +192,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	attach := first && !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.skills || a.ask.attach {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -234,11 +234,12 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			if picker {
 				a.phonePill(c, *d)
 			}
+			conv := th.conv
 			if first {
-				a.modelChip(c, box, nil)
-			} else {
-				a.modelChip(c, box, th.conv)
+				conv = nil
 			}
+			a.modelChip(c, box, conv)
+			a.reasonButton(c, box, conv)
 			mg.Spacer(c)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {

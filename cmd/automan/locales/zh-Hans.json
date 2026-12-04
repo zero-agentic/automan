@@ -2613,5 +2613,14 @@
   "providersCacheRead": "缓存读取 {price}",
   "providersCacheWrite": "缓存写入 {price}",
   "providersPriceCacheRead": "缓存读取价格",
-  "providersPriceCacheWrite": "缓存写入价格"
+  "providersPriceCacheWrite": "缓存写入价格",
+  "composerReasoning": "推理",
+  "composerReasonOff": "关闭",
+  "composerReasonMinimal": "极低",
+  "composerReasonLow": "低",
+  "composerReasonMedium": "中",
+  "composerReasonHigh": "高",
+  "composerReasonXHigh": "超高",
+  "composerReasonMax": "最高",
+  "composerErrReason": "无法更改推理：{detail}"
 }

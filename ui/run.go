@@ -175,9 +175,10 @@ type Pilot interface {
 	Withdraw(id, msgID string) error
 	Continue(id, text string, quotes []string) error
 	Delete(id string) error
-	// SetModel makes m the model of a conversation the runner holds, from
-	// its next request.
+	// SetModel makes m the model of a conversation the runner holds, and
+	// SetThinking l its thinking level, from its next request.
 	SetModel(id string, m ai.Model) error
+	SetThinking(id string, l ai.ThinkingLevel) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).
@@ -314,6 +315,9 @@ type Settings struct {
 	// (models.Ref): one of a provider of Settings › Providers. Empty, or
 	// one that is off, is none, and tasks do not start.
 	PilotModel string `json:",omitempty"`
+	// PilotThinking is how much the model thinks in a new conversation
+	// (operator.Config.Thinking), clamped to the model per request.
+	PilotThinking ai.ThinkingLevel `json:",omitempty"`
 	// The limits of each task: steps, minutes (time spent waiting for the
 	// person aside) and US dollars.
 	PilotMaxSteps   int
@@ -334,7 +338,7 @@ type Settings struct {
 func (s Settings) PilotConfig(l models.List) operator.Config {
 	cfg := operator.Config{
 		MaxSteps: s.PilotMaxSteps, MaxTime: time.Duration(s.PilotMaxMinutes) * time.Minute, MaxCost: s.PilotMaxCost,
-		NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
+		Thinking: s.PilotThinking, NoMemory: s.PilotNoMemory, Agent: s.PilotAgent,
 	}
 	if m, ok := l.Resolve(models.ParseRef(s.PilotModel)); ok {
 		cfg.Provider, cfg.API, cfg.Model, cfg.BaseURL, cfg.Price = m.Provider, m.API, m.ID, m.BaseURL, m.Cost
@@ -379,6 +383,7 @@ func DefaultSettings() Settings {
 		StopADBOnQuit: true,
 		ProxyMode:     string(egress.System),
 		AskAutoman:    true,
+		PilotThinking: operator.DefaultThinking,
 		PilotMaxSteps: operator.DefaultMaxSteps, PilotMaxMinutes: int(operator.DefaultMaxTime / time.Minute), PilotMaxCost: operator.DefaultMaxCost,
 	}
 }
