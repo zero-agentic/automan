@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -387,19 +388,20 @@ func TestRevokedJobStartsNoRow(t *testing.T) {
 	}
 }
 
-// stopGate holds the phones' Stop, which the end of a grant calls before it
-// stops the rows, until the test lets it go.
+// stopGate holds the phones' first Stop once it is armed, which the end of
+// a grant calls before it stops the rows: it closes reached, and waits until
+// the test closes release.
 type stopGate struct {
 	Phones
+	armed   atomic.Bool
 	reached chan struct{}
 	release chan struct{}
 }
 
 func (g *stopGate) Stop(device string) error {
-	select {
-	case g.reached <- struct{}{}:
+	if g.armed.CompareAndSwap(true, false) {
+		close(g.reached)
 		<-g.release
-	default:
 	}
 	return g.Phones.Stop(device)
 }
@@ -417,6 +419,7 @@ func TestResumeWhileARevokeStillStopsARow(t *testing.T) {
 	}
 	eventually(t, "a row runs", func() bool { j, _ := sr.r.Job(id); return running(j) == 1 })
 	revoked := make(chan struct{})
+	gate.armed.Store(true)
 	go func() {
 		sr.r.RevokeGrant(id)
 		close(revoked)
