@@ -146,8 +146,9 @@ func clone(v any) any {
 }
 
 // createRecord starts the transcript of a task that has connected to its
-// phone, as the gateway's task taskID, with the messages the person sent
-// before it. It keeps none, and says so in the log, when the folder fails.
+// phone, as the gateway's task taskID, or that ended before it did, with
+// the messages the person sent before it. It keeps none, and says so in the
+// log, when the folder fails.
 func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled) {
 	dir := ru.r.opt.TranscriptDir
 	if dir == "" {
@@ -156,7 +157,7 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 	ru.mu.Lock()
 	cfg := ru.st.Config
 	h := transcript.Header{
-		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
+		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task, Created: ru.st.Started,
 		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL, Responses: cfg.Responses, Price: cfg.Price},
 		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
 		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
@@ -219,8 +220,17 @@ func (ru *run) reopenRecord(by string) {
 // finishRecord writes the end of a stretch, when it ended the task, and
 // closes the transcript. Closing Automan ends the stretch with no end of
 // its own: the person did not stop the task, and the next start shows it as
-// interrupted.
+// interrupted. A conversation that ended before it reached the phone gets
+// its transcript now, with no task, so that the phone's conversations still
+// list it (Runner.Unreached).
 func (ru *run) finishRecord(end End, summary string) {
+	ru.mu.Lock()
+	unreached := ru.rec == nil && ru.st.TaskID == "" && ru.req.job == nil && len(ru.st.Stretches) == 1
+	memory, sch := !ru.st.Config.NoMemory && ru.r.opt.Memories != nil, ru.st.Scheduled
+	ru.mu.Unlock()
+	if unreached {
+		ru.createRecord("", "", memory, sch)
+	}
 	ru.mu.Lock()
 	tr, rec, stopped, met := ru.tr, ru.rec, ru.stopped, ru.st.Met
 	ru.tr = nil

@@ -387,8 +387,10 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	alive := write("alive", old, true, "t_alive")
 	unknown := write("unknown", old, true, "t_fail")
 	recent := write("recent", time.Now(), true, "t_gone4")
+	// With no task, as one that ended before it reached the phone, or open
+	// with no phone, which no start ends: one of more than a day goes.
 	none := write("none", old, true, "")
-	// Open with no phone, which no start ends: one of more than a day goes.
+	noneOld := write("none", time.Now().Add(-26*time.Hour), true, "")
 	stale := write("", time.Now().Add(-26*time.Hour), false, "")
 	young := write("", time.Now().Add(-2*time.Hour), false, "")
 
@@ -400,12 +402,12 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	r.sweep(context.Background())
 
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
-	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "young": young} {
+	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "none": none, "young": young} {
 		if !exists(path) {
 			t.Errorf("%s was deleted", name)
 		}
 	}
-	for name, path := range map[string]string{"none": none, "stale": stale} {
+	for name, path := range map[string]string{"none old": noneOld, "stale": stale} {
 		if exists(path) {
 			t.Errorf("%s was kept", name)
 		}

@@ -95,6 +95,20 @@ func (x *index) latest(device string) (transcript.Brief, bool) {
 	return out, found
 }
 
+// unreached returns a phone's conversations with no task of the gateway's,
+// rows of batch jobs left out.
+func (x *index) unreached(device string) []transcript.Brief {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	var out []transcript.Brief
+	for _, b := range x.byID {
+		if b.Device == device && b.Task == "" && b.Job == "" {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 // all returns every conversation.
 func (x *index) all() []transcript.Brief {
 	x.mu.Lock()

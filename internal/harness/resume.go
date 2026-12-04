@@ -42,7 +42,8 @@ const (
 	// gone.
 	sweepAfter = time.Minute
 	// noTaskAfter is how long a transcript with no task, which the gateway
-	// cannot say is gone, may lie open before the sweep deletes it.
+	// cannot say is gone, stays before the sweep deletes it: one that ended
+	// before it reached the phone, or that lies open.
 	noTaskAfter = 24 * time.Hour
 )
 
@@ -190,9 +191,8 @@ func (r *Runner) sweep(ctx context.Context) {
 // sweepTranscripts deletes the transcripts, with their pictures, whose task
 // the gateway let go (Tasks.HasTask), and lets go of a conversation it holds
 // that ended. It keeps one that runs, one written in the last minute and one
-// whose task it cannot ask about. A transcript with no task goes when it has
-// ended or lain open for a day; an orchestrator's goes with its job
-// (removeJob).
+// whose task it cannot ask about. A transcript with no task goes a day
+// after its last entry; an orchestrator's goes with its job (removeJob).
 func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
@@ -213,7 +213,7 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 		if b.Agent == orchestratorName && b.Job != "" && r.findJob(b.Job) != nil {
 			continue
 		}
-		if b.Task == "" && !b.Ended && time.Since(b.Last) < noTaskAfter {
+		if b.Task == "" && time.Since(b.Last) < noTaskAfter {
 			continue
 		}
 		if b.Task != "" && !r.tasksGone(ctx, []string{b.Task}) {

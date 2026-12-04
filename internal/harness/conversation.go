@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -210,6 +211,22 @@ func (r *Runner) latestLocked(device string) (string, bool) {
 		}
 	}
 	return id, id != ""
+}
+
+// Unreached returns a phone's conversations that ended before they reached
+// it, newest first, as their transcripts have them: no task of the gateway's
+// lists them. Open reads one back.
+func (r *Runner) Unreached(device string) []Status {
+	var out []Status
+	for _, b := range r.index.unreached(device) {
+		if !b.Ended {
+			continue
+		}
+		out = append(out, Status{ID: b.ID, Device: b.Device, Task: b.Words, Started: b.Created, Ended: b.Last, End: End(b.End),
+			Summary: b.Summary, By: b.By, Screen: b.Screen})
+	}
+	slices.SortFunc(out, func(a, b Status) int { return b.Started.Compare(a.Started) })
+	return out
 }
 
 // ConversationOf returns the conversation that runs as a task of the

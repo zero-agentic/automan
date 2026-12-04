@@ -111,3 +111,27 @@ func TestHeldWithoutTranscripts(t *testing.T) {
 		t.Error("the latest is not held")
 	}
 }
+
+// A conversation that ended before it reached the phone keeps a transcript
+// with no task, which lists it among the phone's, also after a restart.
+func TestUnreachedConversation(t *testing.T) {
+	data, dir := t.TempDir(), t.TempDir()
+	h := restartHarness(t, data, dir)
+	h.keys[llm.Anthropic] = ""
+	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	if st.End != NoKey || st.TaskID != "" {
+		t.Fatalf("status: %+v", st)
+	}
+	h.r.Close()
+
+	h2 := restartHarness(t, data, dir)
+	got := h2.r.Unreached("pixel")
+	if len(got) != 1 || got[0].ID != st.ID || got[0].Task != "Look around" || got[0].End != NoKey {
+		t.Fatalf("unreached: %+v", got)
+	}
+	h2.r.Open(st.ID)
+	eventually(t, "the conversation opens", func() bool { _, ok := h2.r.Conversation(st.ID); return ok })
+	if again, _ := h2.r.Conversation(st.ID); again.Continuable || again.End != NoKey {
+		t.Errorf("opened: %+v", again)
+	}
+}
