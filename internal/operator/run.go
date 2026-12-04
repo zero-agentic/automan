@@ -37,10 +37,11 @@ type run struct {
 	// cancelled it: it ends as Cancelled, released as cancelled.
 	cancelled bool
 	// note and thinking are what the model wrote and thought before its
-	// next call (Step.Note, Step.Thinking); thought is the step of the
-	// turn's thinking, from 1, 0 before the turn's first call.
+	// calls (Step.Note, Step.Thinking), answered when the answer came;
+	// first is the step of the answer's first call, from 1, 0 before it.
 	note, thinking string
-	thought        int
+	answered       time.Time
+	first          int
 	// file is the id of the conversation's transcript, once it has one.
 	file string
 	// attended is what the model is told when the person continues a

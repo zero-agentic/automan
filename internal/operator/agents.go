@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -215,39 +216,40 @@ func waitOf(tool string) string {
 	return WaitApproval
 }
 
-// logStep adds a phone tool the model called to the task's log. The turn's
-// thinking goes with its first call, and loses what each of its calls
-// typed in a secret field.
+// logStep adds a phone tool the model called to the task's log. The
+// answer's words and thinking go with its first call, and lose what each
+// of its calls typed in a secret field.
 func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	intent, _ := c.Arguments["intent"].(string)
 	ru.mu.Lock()
-	note, thinking, thought := ru.note, ru.thinking, ru.thought
-	ru.note = ""
+	note, thinking, answered, first := ru.note, ru.thinking, ru.answered, ru.first
 	ru.mu.Unlock()
-	thinking = ru.scrub(ru.red.scrub(thinking))
+	note, thinking = noteOf(ru.scrub(ru.red.scrub(note))), thinkingCut(ru.scrub(ru.red.scrub(thinking)))
 	ru.update(func(st *runtime.Status[taskState]) {
-		s := Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note}
-		if thought == 0 {
-			s.Thinking = thinking
-		} else if i := thought - st.App.LogFirst; i >= 0 && i < len(st.App.Log) {
-			st.App.Log[i].Thinking = thinking
+		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: res.status}
+		if first == 0 {
+			s.Note, s.Thinking = note, thinking
+		} else if i := first - st.App.LogFirst; i >= 0 && i < len(st.App.Log) && (st.App.Log[i].Note != note || st.App.Log[i].Thinking != thinking) {
+			// Status hands out copies that share the log: change a copy.
+			st.App.Log = slices.Clone(st.App.Log)
+			st.App.Log[i].Note, st.App.Log[i].Thinking = note, thinking
 		}
 		st.App.Log = append(st.App.Log, s)
 		trimLog(&st.App)
-		if thought == 0 && thinking != "" {
-			thought = st.App.LogFirst + len(st.App.Log) - 1
+		if first == 0 {
+			first = st.App.LogFirst + len(st.App.Log) - 1
 		}
 	})
 	ru.mu.Lock()
-	ru.thought = thought
+	ru.first = first
 	ru.mu.Unlock()
 }
 
 // thinkingMax is how much of the model's thinking a step keeps.
 const thinkingMax = 4000
 
-// thinkingOf is the thinking of an answer that shows its text, cut to
-// thinkingMax characters; thinking that is hidden or encrypted is left out.
+// thinkingOf is the thinking of an answer that shows its text; thinking
+// that is hidden or encrypted is left out.
 func thinkingOf(content []ai.Content) string {
 	var parts []string
 	for _, b := range content {
@@ -257,7 +259,11 @@ func thinkingOf(content []ai.Content) string {
 			}
 		}
 	}
-	text := strings.Join(parts, "\n\n")
+	return strings.Join(parts, "\n\n")
+}
+
+// thinkingCut is thinking as a step keeps it: thinkingMax characters.
+func thinkingCut(text string) string {
 	if r := []rune(text); len(r) > thinkingMax {
 		text = string(r[:thinkingMax-1]) + "…"
 	}

@@ -1,14 +1,18 @@
 package operator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -241,6 +245,64 @@ func TestSecretsAreScrubbedFromTheThinkingOfTheLog(t *testing.T) {
 		t.Errorf("%s: thinking %q", j.State, thoughts)
 	}
 	sr.noLeaks(t, sr.sources(t, dir, j))
+}
+
+// The answer that streams in loses the secret values for those who follow
+// it, and the session keeps it as it came.
+func TestSecretsAreScrubbedFromTheStreamingAnswer(t *testing.T) {
+	sr := newSecretRig(t, 1, 1)
+	pw := sr.accounts.passwords[0]
+	release := make(chan struct{})
+	var once sync.Once
+	sr.jobRig.serve = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		first := false
+		once.Do(func() { first = true })
+		if !first {
+			sr.smodel.ServeHTTP(w, r)
+			return
+		}
+		b, _ := json.Marshal(message("tool_use", 100, say("Typing "+pw+" next."), use("c0", "phone_launch", map[string]any{"app": demo.DemoApp})))
+		sse, err := apitest.Stream(r.URL.Path, b)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		stop := []byte("event: content_block_stop")
+		head, tail, _ := bytes.Cut(sse, stop)
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Write(head)
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		w.Write(append(stop, tail...))
+	})
+	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row string
+	eventually(t, "the answer streams in", func() bool {
+		st, ok := rowOn(sr.r, "p1")
+		m, streams := sr.r.Streaming(st.ID)
+		row = st.ID
+		return ok && streams && m.Text() != ""
+	})
+	if m, _ := sr.r.Streaming(row); m.Text() != "Typing 🔒Password next." {
+		t.Errorf("streaming %q", m.Text())
+	}
+	sr.r.mu.Lock()
+	ru := sr.r.runs[row]
+	sr.r.mu.Unlock()
+	if m, _ := ru.s.Streaming(); !strings.Contains(m.Text(), pw) {
+		t.Errorf("the session's answer changed: %q", m.Text())
+	}
+	close(release)
+	if j := sr.settled(id); j.State != JobDone {
+		t.Fatalf("%s", j.State)
+	}
 }
 
 // A row whose model writes twice and calls nothing fails with its words, which

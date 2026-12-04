@@ -240,6 +240,9 @@ type Step struct {
 	// first call of its answer, cut to thinkingMax characters; empty when
 	// it showed none.
 	Thinking string
+	// Answered is, for a tool's step, when the answer that called the tool
+	// came.
+	Answered time.Time
 	// From is, for a message, the agent that sent it; empty for the
 	// person's (Message.From).
 	From string

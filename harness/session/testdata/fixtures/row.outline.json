@@ -92,7 +92,8 @@
       "Head": "settled · Phone 1",
       "Error": false,
       "First": true,
-      "Answer": null
+      "Answer": null,
+      "Asked": "2026-12-05T00:03:15.641946+08:00"
     },
     {
       "At": "2026-12-05T00:03:15.673782+08:00",
@@ -107,7 +108,8 @@
       "Head": "settled · Phone 1",
       "Error": false,
       "First": true,
-      "Answer": null
+      "Answer": null,
+      "Asked": "2026-12-05T00:03:15.657879+08:00"
     },
     {
       "At": "2026-12-05T00:03:15.679109+08:00",
@@ -122,7 +124,8 @@
       "Head": "settled",
       "Error": false,
       "First": true,
-      "Answer": null
+      "Answer": null,
+      "Asked": "2026-12-05T00:03:15.678991+08:00"
     }
   ]
 }

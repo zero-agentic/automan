@@ -128,6 +128,7 @@ func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
 	if !ok || ru.req.job == nil {
 		return m, ok
 	}
+	m.Content = slices.Clone(m.Content)
 	for i, b := range m.Content {
 		switch b := b.(type) {
 		case ai.TextContent:

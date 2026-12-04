@@ -398,9 +398,8 @@ func (s *stretch) on(e agent.Event) {
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
 		if e.Err == nil {
-			note := ru.scrub(noteOf(e.Message.Text()))
 			ru.mu.Lock()
-			ru.note, ru.thinking, ru.thought = note, thinkingOf(e.Message.Content), 0
+			ru.note, ru.thinking, ru.answered, ru.first = e.Message.Text(), thinkingOf(e.Message.Content), time.Now(), 0
 			ru.mu.Unlock()
 		}
 	}

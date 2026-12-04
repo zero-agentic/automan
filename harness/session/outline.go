@@ -45,9 +45,11 @@ type Call struct {
 	Head  string
 	Error bool
 	// First is the first call of its answer, and Answer the rest of that
-	// answer, its words and thinking, on the first call only.
+	// answer, its words and thinking, on the first call only. Asked is
+	// when the answer came.
 	First  bool
 	Answer []ai.Content
+	Asked  time.Time
 }
 
 // Compaction is a summary of the start of a conversation, as the outline
@@ -170,7 +172,7 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 				first := true
 				for _, b := range e.Content {
 					if c, ok := b.(ai.ToolCall); ok {
-						asked[c.ID] = askedCall{Call: Call{Call: c, First: first, Answer: answer}, msg: len(ids) - 1}
+						asked[c.ID] = askedCall{Call: Call{Call: c, First: first, Answer: answer, Asked: e.At}, msg: len(ids) - 1}
 						first, answer = false, nil
 					}
 				}
