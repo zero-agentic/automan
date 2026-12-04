@@ -135,8 +135,8 @@ func (r *Runner) Conversation(id string) (Status, bool) {
 }
 
 // Open reads a conversation back from its transcript, off the caller's
-// goroutine, and holds it; Notify says when Conversation has it. One the
-// Runner holds is not read again.
+// goroutine, and holds it; Notify says when Conversation has it, or when
+// OpenFailed says why it could not. One the Runner holds is not read again.
 func (r *Runner) Open(id string) {
 	r.mu.Lock()
 	if ru := r.runs[id]; ru != nil {
@@ -145,10 +145,17 @@ func (r *Runner) Open(id string) {
 		return
 	}
 	b, ok := r.index.get(id)
-	if !ok || r.closed || r.opening[id] {
+	switch {
+	case r.closed || r.opening[id]:
 		r.mu.Unlock()
 		return
+	case !ok:
+		r.openFailed[id] = ErrNotFound
+		r.mu.Unlock()
+		r.notify()
+		return
 	}
+	delete(r.openFailed, id)
 	r.opening[id] = true
 	r.wg.Add(1)
 	r.mu.Unlock()
@@ -160,13 +167,52 @@ func (r *Runner) Open(id string) {
 		}
 		r.mu.Lock()
 		delete(r.opening, id)
-		// Not one Delete took away meanwhile.
-		if _, there := r.index.get(id); err == nil && there && r.runs[id] == nil && !r.closed {
+		if _, there := r.index.get(id); err == nil && !there {
+			// Deleted meanwhile.
+			err = ErrNotFound
+		}
+		switch {
+		case err != nil:
+			r.openFailed[id] = err
+		case r.runs[id] == nil && !r.closed:
 			r.holdLocked(ru)
 		}
 		r.mu.Unlock()
 		r.notify()
 	}()
+}
+
+// OpenFailed returns why the last Open of a conversation failed: ErrNotFound
+// when there is no such conversation, else what reading it back met. nil
+// before an Open, while it reads, and once it held the conversation.
+func (r *Runner) OpenFailed(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.openFailed[id]
+}
+
+// Peek returns a conversation as far as the index knows it, without
+// reading it back: its id, phone, words, task, start and end, and Ended at
+// its last change. It returns the status of one the Runner holds.
+func (r *Runner) Peek(id string) (Status, bool) {
+	if s, ok := r.Conversation(id); ok {
+		return s, true
+	}
+	b, ok := r.index.get(id)
+	if !ok {
+		return Status{}, false
+	}
+	return briefStatus(b), true
+}
+
+// briefStatus is what Peek returns of a conversation's Brief.
+func briefStatus(b transcript.Brief) Status {
+	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Task, Started: b.Created, By: b.By, Screen: b.Screen,
+		Job: b.Job, Row: b.Row}
+	if b.Ended {
+		s.Ended, s.End, s.Summary, s.Met = b.Last, End(b.End), b.Summary, b.Met
+	}
+	return s
 }
 
 // Active returns the conversation that runs on a phone.
@@ -219,11 +265,9 @@ func (r *Runner) latestLocked(device string) (string, bool) {
 func (r *Runner) Unreached(device string) []Status {
 	var out []Status
 	for _, b := range r.index.unreached(device) {
-		if !b.Ended {
-			continue
+		if b.Ended {
+			out = append(out, briefStatus(b))
 		}
-		out = append(out, Status{ID: b.ID, Device: b.Device, Task: b.Words, Started: b.Created, Ended: b.Last, End: End(b.End),
-			Summary: b.Summary, By: b.By, Screen: b.Screen})
 	}
 	slices.SortFunc(out, func(a, b Status) int { return b.Started.Compare(a.Started) })
 	return out

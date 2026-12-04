@@ -126,11 +126,12 @@ type Runner struct {
 	// active is, for each phone, the one that runs or starts on it.
 	runs   map[string]*run
 	active map[string]string
-	// index is every conversation on disk (index.go), and opening those Open
-	// reads back now.
-	index   *index
-	opening map[string]bool
-	closed  bool
+	// index is every conversation on disk (index.go), opening those Open
+	// reads back now, and openFailed why it could not read others.
+	index      *index
+	opening    map[string]bool
+	openFailed map[string]error
+	closed     bool
 
 	// jmu guards jobs, the batch tasks (jobs.go). It is taken before a job's
 	// own lock and never while holding mu.
@@ -165,7 +166,7 @@ func New(o Options) *Runner {
 		o.Templates, _ = OpenTemplates("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, index: newIndex(), opening: map[string]bool{},
+	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, index: newIndex(), opening: map[string]bool{}, openFailed: map[string]error{},
 		jobs: map[string]*jobRun{}}
 	r.restore()
 	r.loadJobs()

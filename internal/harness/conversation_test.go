@@ -60,6 +60,32 @@ func TestDeleteAConversation(t *testing.T) {
 	if _, ok := h.r.Conversation(id); ok {
 		t.Error("a deleted conversation came back")
 	}
+	if err := h.r.OpenFailed(id); !errors.Is(err, ErrNotFound) {
+		t.Errorf("open failed: %v", err)
+	}
+}
+
+// An Open that cannot read the conversation back says why.
+func TestOpenFails(t *testing.T) {
+	dir := t.TempDir()
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir })
+	h.api.turns = []turn{finishes("Looked.")}
+	st := h.run(t, Config{Service: llm.Anthropic}, "Look around")
+	h.r.mu.Lock()
+	delete(h.r.runs, st.ID)
+	h.r.mu.Unlock()
+	if err := os.WriteFile(onlyTranscript(t, dir).Path, []byte("not a transcript\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.r.Open(st.ID)
+	eventually(t, "the open fails", func() bool { return h.r.OpenFailed(st.ID) != nil })
+	if _, ok := h.r.Conversation(st.ID); ok {
+		t.Error("held")
+	}
+	h.r.Open("t000000000000")
+	if err := h.r.OpenFailed("t000000000000"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an unknown conversation: %v", err)
+	}
 }
 
 // The Runner holds the person's last keepOpen ended conversations; an
@@ -78,6 +104,9 @@ func TestHeldLimit(t *testing.T) {
 		if _, ok := h.r.Conversation(id); !ok {
 			t.Errorf("%s is not held", id)
 		}
+	}
+	if p, ok := h.r.Peek(ids[0]); !ok || p.Task != "Look around" || p.End != Done || p.Ended.IsZero() {
+		t.Errorf("peek: %+v", p)
 	}
 	if err := h.r.Continue(ids[0], "Again", nil); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("continue before it opens: %v", err)
