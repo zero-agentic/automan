@@ -1,6 +1,3 @@
-// Ported from pi's packages/ai/src/types.ts (UserMessage, AssistantMessage,
-// ToolResultMessage, Usage, StopReason). See LICENSE-pi.
-
 package llm
 
 import (

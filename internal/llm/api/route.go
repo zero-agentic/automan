@@ -10,19 +10,6 @@ import (
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// The OpenAI API family has two ways to talk to a model: Chat
-// Completions, which every OpenAI-compatible service speaks, and the
-// Responses API, which OpenAI's own newer models need to call tools.
-// Automan uses Responses for the models of OpenAI's own address that call
-// tools only through it, and Chat Completions for everything else, until
-// a service refuses a model's tools on Chat Completions and points at
-// Responses (or at the model's reasoning, which Responses allows with
-// tools): Automan then asks Responses at the same address, and when that
-// answers, keeps to it for that service and model (Learned).
-//
-// Responses has not been run against a live key yet, so a model that
-// works on Chat Completions stays there.
-
 // Routed streams each request on the API route picks for it.
 func Routed() llm.ProviderStreams { return routed{} }
 
@@ -80,7 +67,7 @@ func usesResponses(m llm.Model) bool {
 // no model answered yet gets the person's turns whole there, as one message,
 // and goes on there (result.Replace); one another model began goes as it
 // is.
-func sendChatFirst(ctx context.Context, r request) (result, error) {
+func sendChatFirst(ctx context.Context, r request) (llm.Answer, error) {
 	t, err := sendChat(ctx, r)
 	if err == nil || !errors.Is(err, llm.ErrToolsAPI) {
 		return t, err

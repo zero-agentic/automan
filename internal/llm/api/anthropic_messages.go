@@ -1,6 +1,3 @@
-// Parts ported from pi's packages/ai/src/api/anthropic-messages.ts (the blocks
-// of a turn, redacted thinking, mapStopReason). See ../LICENSE-pi.
-
 package api
 
 import (
@@ -121,7 +118,7 @@ type anResponse struct {
 }
 
 // sendMessages sends the conversation over the Messages API.
-func sendMessages(ctx context.Context, r request) (result, error) {
+func sendMessages(ctx context.Context, r request) (llm.Answer, error) {
 	m := r.Model
 	official := llm.AnthropicOfficial(m)
 	base := m.BaseURL
@@ -162,15 +159,15 @@ func sendMessages(ctx context.Context, r request) (result, error) {
 	req.Messages = anMessages(r)
 	body, err := llm.Marshal(req)
 	if err != nil {
-		return result{}, err
+		return llm.Answer{}, err
 	}
 	data, err := post(ctx, r.client(), strings.TrimRight(base, "/")+"/v1/messages", anHeader(r.APIKey, official, betas), body)
 	if err != nil {
-		return result{}, err
+		return llm.Answer{}, err
 	}
 	var resp anResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
-		return result{}, fmt.Errorf("the API's answer is not JSON: %w", err)
+		return llm.Answer{}, fmt.Errorf("the API's answer is not JSON: %w", err)
 	}
 
 	content := echo(resp.Content)
@@ -180,15 +177,15 @@ func sendMessages(ctx context.Context, r request) (result, error) {
 	if len(content) > 0 {
 		raw, err := llm.Marshal(content)
 		if err != nil {
-			return result{}, err
+			return llm.Answer{}, err
 		}
 		out.Raw = raw
 	}
 	out.StopReason, out.ErrorMessage = mapStopReason(resp.StopReason)
 	if out.StopReason == llm.StopReasonError {
-		return result{Message: out}, &llm.APIError{Kind: llm.ErrOverflow, Message: out.ErrorMessage}
+		return llm.Answer{Message: out}, &llm.APIError{Kind: llm.ErrOverflow, Message: out.ErrorMessage}
 	}
-	return result{Message: out}, nil
+	return llm.Answer{Message: out}, nil
 }
 
 // mapStopReason is the StopReason of the Messages API's stop_reason.

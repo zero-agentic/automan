@@ -29,7 +29,7 @@ type Config struct {
 	// request, until Agent.SetModel gives a key; its error ends the Run with
 	// Failed. Nil is no key (a server that wants none).
 	Key func(ctx context.Context) (string, error)
-	// Stream makes one request and is required: pi's streamFn. The agent
+	// Stream makes one request and is required. The agent
 	// gives the options APIKey, SessionID and NoImages; the caller adds the
 	// HTTP client and what is learned:
 	//

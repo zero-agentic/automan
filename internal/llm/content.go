@@ -1,7 +1,3 @@
-// Ported from pi's packages/ai/src/types.ts (TextContent, ThinkingContent,
-// ImageContent, ToolCall), with the JSON dispatch on "type" of golder's
-// internal/agentcore/content.go. See LICENSE-pi and LICENSE-golder.
-
 package llm
 
 import (

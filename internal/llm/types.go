@@ -1,6 +1,3 @@
-// Context and Options are pi's Context and StreamOptions
-// (packages/ai/src/types.ts), and API its Api. See LICENSE-pi.
-
 package llm
 
 import (

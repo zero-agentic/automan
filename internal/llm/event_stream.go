@@ -1,6 +1,3 @@
-// The events of an answer, after pi's AssistantMessageEventStream
-// (packages/ai/src/utils/event-stream.ts). See LICENSE-pi.
-
 package llm
 
 import (

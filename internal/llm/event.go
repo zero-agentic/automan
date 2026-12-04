@@ -1,6 +1,3 @@
-// Ported from pi's packages/ai/src/types.ts (AssistantMessageEvent). See
-// LICENSE-pi.
-
 package llm
 
 // AssistantMessageEvent is an event of the model's answer: a StartEvent,

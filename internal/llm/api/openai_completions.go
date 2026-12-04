@@ -1,6 +1,3 @@
-// Parts ported from pi's packages/ai/src/api/openai-completions.ts (the
-// reasoning fields, mapStopReason). See ../LICENSE-pi.
-
 package api
 
 import (
@@ -133,7 +130,7 @@ func imageParts(images []llm.ImageContent) []oaPart {
 }
 
 // sendChat sends the conversation over Chat Completions.
-func sendChat(ctx context.Context, r request) (result, error) {
+func sendChat(ctx context.Context, r request) (llm.Answer, error) {
 	resp, noImages, err := postWithoutPictures(r, func(r request) (*oaResponse, bool, error) {
 		return postChat(ctx, r)
 	})
@@ -149,7 +146,7 @@ func sendChat(ctx context.Context, r request) (result, error) {
 		Usage: usageOf(max(0, resp.Usage.PromptTokens-cached), resp.Usage.CompletionTokens, cached, 0)}
 	if ch.Message.Refusal != "" || ch.FinishReason == "content_filter" {
 		out.StopReason = llm.StopReasonRefused
-		return result{Message: out, NoImages: noImages}, nil
+		return llm.Answer{Message: out, NoImages: noImages}, nil
 	}
 	out.StopReason = mapFinishReason(ch.FinishReason)
 	var content string
@@ -160,8 +157,7 @@ func sendChat(ctx context.Context, r request) (result, error) {
 	if content != "" {
 		m.Content = content
 	}
-	// The reasoning, with the name of the field it came in, after pi's
-	// OPENAI_COMPLETIONS_REASONING_FIELDS.
+	// The reasoning, with the name of the field it came in.
 	for _, f := range []struct{ name, text string }{
 		{"reasoning_content", ch.Message.ReasoningContent},
 		{"reasoning", ch.Message.Reasoning},
@@ -195,11 +191,10 @@ func sendChat(ctx context.Context, r request) (result, error) {
 		return failed(noImages, err)
 	}
 	out.Raw = raw
-	return result{Message: out, NoImages: noImages}, nil
+	return llm.Answer{Message: out, NoImages: noImages}, nil
 }
 
-// mapFinishReason is the StopReason of Chat Completions' finish_reason,
-// after pi's mapStopReason.
+// mapFinishReason is the StopReason of Chat Completions' finish_reason.
 func mapFinishReason(reason string) llm.StopReason {
 	switch reason {
 	case "length":

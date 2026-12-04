@@ -11,7 +11,7 @@ import (
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
-// The person may change a conversation's model at any time, as pi does: the
+// The person may change a conversation's model at any time: the
 // stretch that runs sends its next request to the new model, and an ended
 // conversation goes on with it at its next Continue. The change is in the
 // transcript (a model entry) before the status shows it. The conversation's

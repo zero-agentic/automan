@@ -192,7 +192,7 @@ Lead's decisions: Raw removed in favour of blocks with signatures and Opaque; `i
 
 ## 8. Deviations
 
-Owner, 2026-12-04: port pi's code where pi has it (`/tmp/ref/pi-mono`, `packages/ai` 1.8.0, MIT; golder, MIT), with Go idioms only where TypeScript does not translate; Automan's constraints (goldens, no SDK, recorder masking) still win. `internal/llm/README.md` and `LICENSE-pi`, `LICENSE-golder` name the sources; each file with ported code says so in its first comment.
+Owner, 2026-12-04: port pi's code where pi has it (`/tmp/ref/pi-mono`, `packages/ai` 1.8.0, MIT; golder, MIT), with Go idioms only where TypeScript does not translate; Automan's constraints (goldens, no SDK, recorder masking) still win. Owner, later the same day: the code carries no attribution and no license files; pi is named in these notes only. No compatibility code, no interim shims, and comments say what a thing is, not its history.
 
 ### A2
 

@@ -1,7 +1,3 @@
-// Ported from pi's packages/ai/src/models.ts (Provider, createProvider,
-// Models, createModels, stream, complete) and types.ts (ProviderStreams).
-// See LICENSE-pi.
-
 package llm
 
 import (

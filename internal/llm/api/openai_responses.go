@@ -1,6 +1,3 @@
-// Parts ported from pi's packages/ai/src/api/openai-responses-shared.ts (the
-// blocks of the output items, encodeTextSignatureV1). See ../LICENSE-pi.
-
 package api
 
 import (
@@ -112,7 +109,7 @@ func rImageParts(images []llm.ImageContent) []rPart {
 }
 
 // sendResponses sends the conversation over the Responses API.
-func sendResponses(ctx context.Context, r request) (result, error) {
+func sendResponses(ctx context.Context, r request) (llm.Answer, error) {
 	resp, noImages, err := postWithoutPictures(r, func(r request) (*rResponse, bool, error) {
 		return postResponses(ctx, r)
 	})
@@ -129,7 +126,7 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 	cached := resp.Usage.InputTokensDetails.CachedTokens
 	out := llm.AssistantMessage{API: llm.APIOpenAIResponses, Provider: r.Model.Service, Model: r.Model.Name,
 		Usage: usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)}
-	refused := result{Message: out, NoImages: noImages}
+	refused := llm.Answer{Message: out, NoImages: noImages}
 	refused.Message.StopReason = llm.StopReasonRefused
 	if resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		return refused, nil
@@ -192,11 +189,11 @@ func sendResponses(ctx context.Context, r request) (result, error) {
 		return failed(noImages, err)
 	}
 	out.Raw = raw
-	return result{Message: out, NoImages: noImages}, nil
+	return llm.Answer{Message: out, NoImages: noImages}, nil
 }
 
 // encodeTextSignatureV1 is the TextSignature of the text of a message
-// item: its id and phase, after pi's encodeTextSignatureV1.
+// item: its id and phase.
 func encodeTextSignatureV1(id, phase string) string {
 	if id == "" {
 		return ""

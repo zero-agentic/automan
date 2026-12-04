@@ -29,20 +29,14 @@ type request struct {
 
 func (r request) client() *http.Client { return r.Client() }
 
-// result is what a request came to: the model's turn, empty when it
-// failed before one, and what the request found out on the way
-// (llm.DoneEvent.NoImages, Replace).
-type result = llm.Answer
-
-// failed is the result of a request that failed after a retry without
-// pictures happened: it says so, as the conversation is to send none from
-// now on.
-func failed(noImages bool, err error) (result, error) {
-	return result{NoImages: noImages}, err
+// failed is the answer of a request that failed after a retry without
+// pictures.
+func failed(noImages bool, err error) (llm.Answer, error) {
+	return llm.Answer{NoImages: noImages}, err
 }
 
 // sendFunc makes a request of an API.
-type sendFunc func(context.Context, request) (result, error)
+type sendFunc func(context.Context, request) (llm.Answer, error)
 
 // apiStreams are the ProviderStreams of an API whose requests send makes.
 type apiStreams struct {
