@@ -52,10 +52,12 @@ type ToolEnd struct {
 
 // TurnEnd fires after a request that returned a Turn with a message or
 // tokens: Turn is never nil. Err is Send's error, nil when it worked; the
-// Turn's Message was added already (MessageAdded) and its Tokens count.
+// Turn's Message was added already (MessageAdded) and its Tokens count,
+// priced with Model, the model the request went to.
 type TurnEnd struct {
-	Turn *llm.Turn
-	Err  error
+	Turn  *llm.Turn
+	Err   error
+	Model llm.Model
 }
 
 // Cleared fires before TurnStart when llm.ClearOld newly marked messages

@@ -12,7 +12,8 @@ type Config struct {
 	// Model, System and Tools are what every request carries
 	// (llm.Request.Model, System, Tools: the Spec of each Tool, in order).
 	// Model also decides how old results are cleared (llm.ClearOld) and
-	// whether Limits.Cost is dollars or tokens.
+	// whether Limits.Cost is dollars or tokens. It is the model the agent
+	// starts with: Agent.SetModel changes it.
 	Model  llm.Model
 	System string
 	Tools  []Tool
@@ -24,8 +25,8 @@ type Config struct {
 	Snapshot *Snapshot
 
 	// Key returns the API key. It is called once per Run, before the first
-	// request; its error ends the Run with Failed. Nil is no key (a server
-	// that wants none).
+	// request, until Agent.SetModel gives a key; its error ends the Run with
+	// Failed. Nil is no key (a server that wants none).
 	Key func(ctx context.Context) (string, error)
 	// Send makes one request and is required. The caller binds the HTTP
 	// client and the APIs: func(ctx, r) { return llm.Send(ctx, hc, apis, r) }.

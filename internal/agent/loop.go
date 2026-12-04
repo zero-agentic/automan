@@ -20,7 +20,6 @@ type run struct {
 	a      *Agent
 	ctx    context.Context
 	start  time.Time
-	key    string
 	steps  int
 	tokens int64
 	// dollars is the cost of the turns for a priced model.
@@ -30,16 +29,18 @@ type run struct {
 
 func (r *run) elapsed() time.Duration { return time.Since(r.start) - r.waited }
 
-// limit returns the limit the Run has reached, if any.
+// limit returns the limit the Run has reached, if any. Whether the cost
+// is dollars or tokens is the model's now.
 func (r *run) limit() Reason {
 	l := r.a.cfg.Limits
+	priced := r.a.Model().Priced()
 	switch {
 	case l.Steps > 0 && r.steps >= l.Steps:
 		return Steps
 	case l.Time > 0 && r.elapsed() >= l.Time:
 		return Time
-	case l.Cost > 0 && r.a.cfg.Model.Priced() && r.dollars >= l.Cost,
-		l.Cost > 0 && !r.a.cfg.Model.Priced() && float64(r.tokens) >= l.Cost*TokensPerDollar:
+	case l.Cost > 0 && priced && r.dollars >= l.Cost,
+		l.Cost > 0 && !priced && float64(r.tokens) >= l.Cost*TokensPerDollar:
 		return Cost
 	}
 	return ""
@@ -53,9 +54,10 @@ func (r *run) budget() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(r.ctx, r.a.cfg.Limits.Time-r.elapsed())
 }
 
-func (r *run) count(u llm.Tokens) {
+// count counts what a request to m used.
+func (r *run) count(m llm.Model, u llm.Tokens) {
 	r.tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-	if cost, ok := r.a.cfg.Model.Cost(time.Now(), u); ok {
+	if cost, ok := m.Cost(time.Now(), u); ok {
 		r.dollars += cost
 	}
 }
@@ -72,12 +74,19 @@ func (r *run) tool(name string) *Tool {
 
 func (r *run) loop(first []Message) End {
 	a := r.a
-	if a.cfg.Key != nil {
+	a.mu.Lock()
+	keyed := a.keyed
+	a.mu.Unlock()
+	if a.cfg.Key != nil && !keyed {
 		key, err := a.cfg.Key(r.ctx)
 		if err != nil {
 			return End{Reason: Failed, Err: err}
 		}
-		r.key = key
+		a.mu.Lock()
+		if !a.keyed {
+			a.key = key
+		}
+		a.mu.Unlock()
 	}
 	for {
 		if err := r.ctx.Err(); err != nil {
@@ -220,8 +229,9 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	a.wire = append(a.wire, user)
 	a.ids = append(a.ids, uid)
 	a.sends[uid] = ids
-	cleared, _ := a.marked(func() { llm.ClearOld(a.cfg.Model, a.wire, a.noImages) })
-	req := llm.Request{Model: a.cfg.Model, Key: r.key, System: a.cfg.System, Messages: slices.Clone(a.wire),
+	model := a.model
+	cleared, _ := a.marked(func() { llm.ClearOld(model, a.wire, a.noImages) })
+	req := llm.Request{Model: model, Key: a.key, System: a.cfg.System, Messages: slices.Clone(a.wire),
 		Session: a.session, NoImages: a.noImages}
 	a.mu.Unlock()
 	for _, t := range a.cfg.Tools {
@@ -255,7 +265,7 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 	}
 	a.mu.Unlock()
 	if t.Tokens != (llm.Tokens{}) || err == nil {
-		r.count(t.Tokens)
+		r.count(model, t.Tokens)
 	}
 	if hasTurn {
 		a.emit(MessageAdded{Message: turn})
@@ -264,7 +274,7 @@ func (r *run) send(first []Message) (*llm.Turn, error) {
 		a.emit(State{NoImages: true, Dropped: dropped})
 	}
 	if err == nil || t.Tokens != (llm.Tokens{}) {
-		a.emit(TurnEnd{Turn: t, Err: err})
+		a.emit(TurnEnd{Turn: t, Err: err, Model: model})
 	}
 	return t, err
 }
