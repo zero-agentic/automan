@@ -19,7 +19,17 @@
       "time_ms": 1200000,
       "cost": 2
     },
-    "session": "automan-17c1031f9193ce702e7a72b5b19d41af"
+    "session": "automan-17c1031f9193ce702e7a72b5b19d41af",
+    "meta": {
+      "device": "pixel",
+      "no_memory": true,
+      "apps": [],
+      "read_only": false,
+      "scheduled": {
+        "unattended": false,
+        "condition": ""
+      }
+    }
   },
   "Ended": true,
   "End": "done",

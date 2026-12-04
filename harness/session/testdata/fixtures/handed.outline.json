@@ -19,7 +19,19 @@
       "time_ms": 1200000,
       "cost": 2
     },
-    "session": "automan-90a88abd4febb860823fc38c2d454a4a"
+    "session": "automan-90a88abd4febb860823fc38c2d454a4a",
+    "meta": {
+      "device": "pixel",
+      "no_memory": true,
+      "apps": [
+        "Dinely"
+      ],
+      "read_only": true,
+      "scheduled": {
+        "unattended": false,
+        "condition": ""
+      }
+    }
   },
   "Ended": true,
   "End": "done",
