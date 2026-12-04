@@ -6,11 +6,11 @@ import (
 	"testing"
 )
 
-// The harness is where Automan's pieces meet: the loop (agent), the model
+// The operator is where Automan's pieces meet: the loop (agent), the model
 // (ai, its APIs and providers), its own MCP server and the gateway's types behind it (the policy's
 // rules, an .apk for a job to install), and the notes and guides. It does not reach for the schedule, which calls it, nor
-// for the window or the drivers. What the loop and the transcripts import is
-// tested in their own packages.
+// for the window or the drivers. What the packages under harness import is
+// tested in harness/imports_test.go.
 func TestImports(t *testing.T) {
 	const own = "github.com/zero-agentic/automan/"
 	allowed := map[string]bool{
