@@ -160,21 +160,22 @@ func (c *Core) State() State {
 			st.Computer = &ComputerState{Task: task, Stoppable: stoppable}
 		}
 	}
-	// The agent's task, never an earlier one or a dismissed one.
+	// The conversation's gateway task, never another conversation's.
 	var task *gateway.TaskView
 	if ok {
 		if s, has := c.conv(); has {
 			st.Agent = agentState(s)
 			task = c.taskOf(d.Info.ID, s)
+			c.mu.Lock()
+			switch {
+			case task != nil:
+				c.last = task
+			case c.last != nil && s.TaskID != "" && c.last.ID == s.TaskID:
+				task = c.last // ended more than ten minutes ago: keep its steps
+			}
+			c.mu.Unlock()
 		}
 	}
-	c.mu.Lock()
-	if task != nil {
-		c.last = task
-	} else if st.Agent != nil {
-		task = c.last // ended more than ten minutes ago: keep its steps until dismissed
-	}
-	c.mu.Unlock()
 	if task != nil {
 		st.Task = &TaskState{ID: task.ID, Title: task.Title, State: string(task.State), Steps: stepsOf(*task)}
 	}

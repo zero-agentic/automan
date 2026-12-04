@@ -294,3 +294,8 @@ What the build did differently from this plan, and why.
 - `ForPerson` counts only on a session of Automan's own agent (`Pilot`), which only Automan's MCP server opens.
 - The test is the gateway's: a handed conversation whose agent the person never approved does not come about through the harness, which needs the approval for the agent's own first stretch.
 - This commit also removes `Gateway.Recording`, which A6 kept while `ui/` moved to `Recordings`.
+
+### A9
+
+- The phone cores' view (Active, else `Latest` behind the core's own `dismissed`) came in A4; this commit keys the core's cached gateway task (`Core.last`) to the shown conversation's task, so that Start and Dismiss no longer clear it by hand. No test: no path reaches another conversation's cached task today.
+- `ios/onphone` needed no change: it sends `dismiss` to the standalone core as before.

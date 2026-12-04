@@ -87,11 +87,14 @@ type Core struct {
 
 	startMu sync.Mutex // a task starts or ends one at a time (Start, ended)
 
-	mu   sync.Mutex
-	key  string // the API key of the running task, in memory only
-	run  int    // counts the tasks started, so that an earlier one's end leaves a later one alone
+	mu  sync.Mutex
+	key string // the API key of the running task, in memory only
+	run int    // counts the tasks started, so that an earlier one's end leaves a later one alone
+	// last is the gateway task of the conversation shown, kept for its steps
+	// once the gateway lets it go, ten minutes after it ended.
 	last *gateway.TaskView
-	// dismissed is the conversation the person put away (Dismiss).
+	// dismissed is the conversation the person put away (Dismiss): the
+	// core's own view, the phone's latest conversation stays the runner's.
 	dismissed string
 	subs      map[chan struct{}]struct{}
 
@@ -357,7 +360,7 @@ func (c *Core) start(r StartRequest, sched *harness.Scheduled) (string, error) {
 		}
 	}
 	c.mu.Lock()
-	c.key, c.last = key, nil
+	c.key = key
 	c.run++
 	run := c.run
 	c.mu.Unlock()
@@ -573,7 +576,6 @@ func (c *Core) Dismiss() {
 	if ok && !s.Running() {
 		c.dismissed = s.ID
 	}
-	c.last = nil
 	c.mu.Unlock()
 	c.changed()
 }
