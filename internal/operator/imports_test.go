@@ -17,6 +17,7 @@ func TestImports(t *testing.T) {
 		"harness/agent":        true,
 		"harness/session":      true,
 		"harness/runtime":      true,
+		"harness/compaction":   true,
 		"internal/dataset":     true,
 		"harness/frontmatter":  true,
 		"harness/skills":       true,

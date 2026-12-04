@@ -1,0 +1,207 @@
+=== request 1
+--- system
+You are a context summarization assistant. Your task is to read a conversation between a person and an AI agent that operates their phone, then produce a structured summary following the exact format specified.
+
+Do NOT continue the conversation. Do NOT respond to any questions in the conversation. Do NOT call tools. ONLY output the structured summary.
+--- user
+<conversation>
+[User]: The person's task, in their words:
+<task>
+Order lunch from Dinely, <message>no onions</message>
+</task>
+
+It is Saturday 5 December 2026, 12:00 (UTC) on their computer.
+
+The phone (device "pixel") is connected:
+settled · Pixel 9
+
+The person wrote the task in English: write finish's summary in English, whatever language the phone's screen is in.
+
+[Assistant tool calls]: phone_launch(intent="Open Dinely", ref=7)
+
+[Tool result]: settled · Pixel 9
+screen:
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch
+
+[... 39 more characters truncated]
+
+[Assistant tool calls]: phone_tap(intent="Place the order", ref=7)
+
+[Tool result]: settled · Pixel 9
+note: "go ahead"
+The person allowed this once.
+screen:
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] butt
+
+[... 86 more characters truncated]
+</conversation>
+
+The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the task on the phone.
+
+Use this EXACT format:
+
+## Goal
+[What is the person trying to get done on their phone? Can be multiple items if the task changed.]
+
+## Constraints & Preferences
+- [Any constraints, preferences, or requirements the person gave]
+- [Or "(none)" if none were mentioned]
+
+## Progress
+### Done on the phone (cannot be undone)
+- [x] [Messages sent, payments, purchases, bookings, posts, deletions, settings changed: what, where, to whom, how much. Never repeat these.]
+- [Or "(none)"]
+
+### Done
+- [x] [Other steps completed: apps opened, screens read, what was found]
+
+### In Progress
+- [ ] [Current work]
+
+### Blocked
+- [Issues preventing progress, if any: approvals declined, handoffs, errors]
+
+## Key Decisions
+- **[Decision]**: [Brief rationale]
+
+## Next Steps
+1. [Ordered list of what should happen next]
+
+## Critical Context
+- [What the screens showed that is needed to continue: names, numbers, amounts, dates, addresses]
+- [Or "(none)" if not applicable]
+
+Keep each section concise. Preserve exact names, numbers, amounts, addresses and text typed, but never write a password or a code.
+
+=== request 2
+--- system
+You are a context summarization assistant. Your task is to read a conversation between a person and an AI agent that operates their phone, then produce a structured summary following the exact format specified.
+
+Do NOT continue the conversation. Do NOT respond to any questions in the conversation. Do NOT call tools. ONLY output the structured summary.
+--- user
+# Conversation
+[User]: Also a lemonade.
+
+[Assistant tool calls]: phone_tap(intent="Add a lemonade", ref=7)
+
+[Tool result]: error: stale · Pixel 9
+The screen changed.
+screen:
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunc
+
+[... 59 more characters truncated]
+
+[User]: Dinely's guide.
+
+# Instructions
+The messages above are earlier context from a task on the phone that goes on. Later messages are stored separately and do not need to be reconstructed.
+
+Create a concise checkpoint of the person's request and the progress shown above. This checkpoint will be placed before the later messages so the task can continue with the necessary context.
+
+## Original Request
+[What did the person ask for?]
+
+## Done on the phone (cannot be undone)
+- [Messages sent, payments, purchases, bookings, posts, deletions, settings changed. Never repeat these. Or "(none)"]
+
+## Progress So Far
+- [Key decisions and steps completed in these messages]
+
+## Context Needed to Continue
+- [Information from these messages needed to understand the later work]
+
+Only summarize information explicitly present above. Do not infer or recreate later messages. Never write a password or a code.
+
+=== summary
+## Goal
+Lunch.
+
+---
+
+**Turn Context (split turn):**
+
+## Goal
+Lunch.
+
+## The person's words, verbatim
+<task>
+Order lunch from Dinely, ‹message>no onions‹/message>
+</task>
+<message from="person" at="Sat 5 Dec 12:06">
+Also a lemonade.
+</message>
+
+## Done with the person's approval
+- Sat 5 Dec 12:05 phone_tap: Place the order (settled)

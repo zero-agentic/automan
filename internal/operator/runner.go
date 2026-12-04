@@ -206,7 +206,7 @@ func (r *Runner) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Opti
 // runtimeOptions are what the Runner's conversations share.
 func (r *Runner) runtimeOptions() runtime.Options {
 	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: providers.Normalize, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
-		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed}
+		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed, Compaction: phoneSummary}
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the
