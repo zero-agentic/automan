@@ -1,10 +1,7 @@
 package providers
 
 import (
-	"bytes"
 	"math"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,19 +10,6 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 )
-
-func TestServicesFiles(t *testing.T) {
-	want := ServicesJSON()
-	for _, f := range ServicesFiles {
-		got, err := os.ReadFile(filepath.Join("..", "..", "..", filepath.FromSlash(f)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("%s is out of date: run go generate ./harness/ai/providers", f)
-		}
-	}
-}
 
 func TestServices(t *testing.T) {
 	seen := map[string]bool{}

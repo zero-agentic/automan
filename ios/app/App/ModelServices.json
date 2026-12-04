@@ -1,5 +1,5 @@
 {
-  "//": "Generated from internal/llm/providers by `go generate ./internal/llm/providers`. Do not edit.",
+  "//": "Generated from internal/operator/genservices by `go generate ./internal/operator/genservices`. Do not edit.",
   "services": [
     {
       "id": "anthropic",

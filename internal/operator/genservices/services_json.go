@@ -1,13 +1,12 @@
-package providers
+package main
 
 import (
 	"bytes"
 	"encoding/json"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
-
-//go:generate go run ./genservices
 
 // ServicesFiles are the files, from the repository's root, that hold
 // ServicesJSON for the phone apps.
@@ -16,8 +15,8 @@ var ServicesFiles = []string{
 	"ios/app/App/ModelServices.json",
 }
 
-// phoneService is a Service as the phone apps read it. API is the name
-// the custom entries' keys are saved under: anthropic or openai.
+// phoneService is a providers.Service as the phone apps read it. API is
+// the name the custom entries' keys are saved under: anthropic or openai.
 type phoneService struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
@@ -41,15 +40,15 @@ type servicesFile struct {
 	Services []phoneService `json:"services"`
 }
 
-// ServicesJSON is Services as the phone apps read it, in the files `go
-// generate` writes.
+// ServicesJSON is providers.Services as the phone apps read it, in the
+// files `go generate` writes.
 func ServicesJSON() []byte {
-	f := servicesFile{Comment: "Generated from internal/llm/providers by `go generate ./internal/llm/providers`. Do not edit."}
-	for _, s := range Services() {
-		p := phoneService{ID: s.ID, Name: s.Name, Region: s.Region, API: OpenAI, BaseURL: s.BaseURL,
+	f := servicesFile{Comment: "Generated from internal/operator/genservices by `go generate ./internal/operator/genservices`. Do not edit."}
+	for _, s := range providers.Services() {
+		p := phoneService{ID: s.ID, Name: s.Name, Region: s.Region, API: providers.OpenAI, BaseURL: s.BaseURL,
 			KeyOptional: s.KeyOptional, Custom: s.Custom, Local: s.Local, PricedModels: s.PricedModels}
 		if s.API == ai.APIAnthropicMessages {
-			p.API = Anthropic
+			p.API = providers.Anthropic
 		}
 		for _, m := range s.Models {
 			p.Models = append(p.Models, phoneModel{ID: m.ID, Name: m.Name})
