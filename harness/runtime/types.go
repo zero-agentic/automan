@@ -9,15 +9,12 @@ import (
 )
 
 // Config is how a conversation runs: its model and the limits of each
-// stretch.
+// stretch. Model is as the app names it, its Cost the price the person
+// gave (nil for the catalog's); Options.Resolve completes it.
 type Config struct {
 	Model  ai.Model
 	Limits agent.Limits
 }
-
-// Priced reports whether the model's prices are known, so that the cost
-// limit is in dollars; otherwise it is a budget of tokens.
-func (c Config) Priced() bool { return c.Model.Cost != nil }
 
 // End is how a stretch of a conversation ended.
 type End string
