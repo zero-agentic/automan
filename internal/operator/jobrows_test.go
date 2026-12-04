@@ -221,6 +221,28 @@ func TestSecretsAreScrubbedFromTheNotesOfTheLog(t *testing.T) {
 	sr.noLeaks(t, sr.sources(t, dir, j))
 }
 
+// The thinking of the steps of the log loses the secret values as it comes
+// in, as their notes do.
+func TestSecretsAreScrubbedFromTheThinkingOfTheLog(t *testing.T) {
+	dir := t.TempDir()
+	sr := newSecretRig(t, 1, 1, func(o *Options) { o.TranscriptDir = dir })
+	sr.smodel.reasons = "The password is " + sr.accounts.passwords[0] + ", the token " + sr.accounts.tokens[0] + "."
+	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, sr.signIn("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := sr.settled(id)
+	st, _ := rowOn(sr.r, "p1")
+	var thoughts []string
+	for _, step := range st.Log {
+		thoughts = append(thoughts, step.Thinking)
+	}
+	if j.State != JobDone || !slices.Contains(thoughts, "The password is 🔒Password, the token 🔒API Token.") {
+		t.Errorf("%s: thinking %q", j.State, thoughts)
+	}
+	sr.noLeaks(t, sr.sources(t, dir, j))
+}
+
 // A row whose model writes twice and calls nothing fails with its words, which
 // lose the secret values: in the status, in the line the history keeps for
 // the task and in the transcript.

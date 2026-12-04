@@ -39,8 +39,9 @@ type secretModel struct {
 	// says is added to every summary: what a model that knew a value would say.
 	says string
 	// thinks is what it writes before each call, and idle, when set, is all it
-	// writes: no call, so that the row goes idle.
-	thinks, idle string
+	// writes: no call, so that the row goes idle. reasons is what it thinks
+	// before each call.
+	thinks, idle, reasons string
 }
 
 var (
@@ -106,7 +107,7 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fail := attempt <= m.fails[email]
-	hold, says, thinks, idle := m.hold, m.says, m.thinks, m.idle
+	hold, says, thinks, idle, reasons := m.hold, m.says, m.thinks, m.idle, m.reasons
 	m.mu.Unlock()
 	if assistant == 1 && hold != nil {
 		select {
@@ -156,6 +157,9 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if thinks != "" && out["stop_reason"] == "tool_use" {
 		out["content"] = append([]map[string]any{say(thinks)}, out["content"].([]map[string]any)...)
+	}
+	if reasons != "" && out["stop_reason"] == "tool_use" {
+		out["content"] = append([]map[string]any{thinking(reasons)}, out["content"].([]map[string]any)...)
 	}
 	apitest.JSON(w, r, out)
 }

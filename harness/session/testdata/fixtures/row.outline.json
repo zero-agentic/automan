@@ -78,5 +78,51 @@
   "Pending": null,
   "Switches": null,
   "Context": 2150,
-  "Compactions": null
+  "Compactions": null,
+  "Calls": [
+    {
+      "At": "2026-12-05T00:03:15.652269+08:00",
+      "Call": {
+        "id": "c0",
+        "name": "phone_launch",
+        "arguments": {
+          "app": "Dinely"
+        }
+      },
+      "Head": "settled · Phone 1",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    },
+    {
+      "At": "2026-12-05T00:03:15.673782+08:00",
+      "Call": {
+        "id": "c1",
+        "name": "phone_type",
+        "arguments": {
+          "ref": 9,
+          "text": "pizza"
+        }
+      },
+      "Head": "settled · Phone 1",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    },
+    {
+      "At": "2026-12-05T00:03:15.679109+08:00",
+      "Call": {
+        "id": "c2",
+        "name": "finish",
+        "arguments": {
+          "outcome": "done",
+          "summary": "Searched pizza"
+        }
+      },
+      "Head": "settled",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    }
+  ]
 }

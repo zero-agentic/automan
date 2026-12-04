@@ -458,6 +458,12 @@ Decided by the owner on 2026-12-04.
 5. The details keep the task (from the first message's `<task>`), the newest 20 messages of the person or their agent, each cut at 2,000 characters, and the newest 50 approved steps (time, tool, intent, status), each list with a count of the earlier ones. The appendix defangs tags in them.
 6. Every conversation of the Runner gets the phone summary, the orchestrator's too.
 
+**Thinking per step** (`feat(operator)`):
+
+1. `Step.Thinking` is the thinking of the answer that made the step, on its first step as `Note` is: hidden or encrypted thinking shows nothing, and it is cut at 4,000 characters. Live it loses a row's secret values (`run.scrub`) and what the calls typed into secret fields so far (the transcript's redactor, taught each call's secret at its `ToolEnd`, before the file is).
+2. Read back, `Status.Log` has the tool steps as well as the messages: `Outline.Calls` are the calls with a result, each with its result's first line and, on an answer's first call, the answer's words and thinking. The file's thinking is already without the turns that typed a secret. No entry changed.
+3. `Runner.Streaming` takes a row's secret values out of the words and thinking as they stream.
+
 **The typed model** (`feat(models)`):
 
 1. A model the person types in may carry `models.Capabilities`: reasoning, the level map, pictures, the window and the longest answer. Nil is what Automan knows of it.

@@ -154,5 +154,51 @@
     }
   ],
   "Context": 1020,
-  "Compactions": null
+  "Compactions": null,
+  "Calls": [
+    {
+      "At": "2026-12-05T00:03:15.435412+08:00",
+      "Call": {
+        "id": "t1",
+        "name": "phone_launch",
+        "arguments": {
+          "app": "Dinely"
+        }
+      },
+      "Head": "settled · Pixel 9",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    },
+    {
+      "At": "2026-12-05T00:03:15.44146+08:00",
+      "Call": {
+        "id": "c2",
+        "name": "finish",
+        "arguments": {
+          "outcome": "done",
+          "summary": "Opened Dinely."
+        }
+      },
+      "Head": "settled",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    },
+    {
+      "At": "2026-12-05T00:03:15.473234+08:00",
+      "Call": {
+        "id": "c3",
+        "name": "finish",
+        "arguments": {
+          "outcome": "done",
+          "summary": "Ordered."
+        }
+      },
+      "Head": "settled",
+      "Error": false,
+      "First": true,
+      "Answer": null
+    }
+  ]
 }

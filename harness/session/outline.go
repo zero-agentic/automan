@@ -31,6 +31,23 @@ type Outline struct {
 	Context int64
 	// Compactions are the summaries of the conversation, in order.
 	Compactions []Compaction
+	// Calls are the model's tool calls that have a result, in the order of
+	// their results.
+	Calls []Call
+}
+
+// Call is a tool call of the model's and its result.
+type Call struct {
+	// At is when the result came, Head its first line, and Error whether
+	// the call failed.
+	At    time.Time
+	Call  ai.ToolCall
+	Head  string
+	Error bool
+	// First is the first call of its answer, and Answer the rest of that
+	// answer, its words and thinking, on the first call only.
+	First  bool
+	Answer []ai.Content
 }
 
 // Compaction is a summary of the start of a conversation, as the outline
@@ -94,6 +111,10 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 		// models are the conversation's models, by service and name, for
 		// the price of each turn.
 		models = map[[2]string]Model{}
+		// asked are the calls that wait for their result, by id, with the
+		// message of the answer that made them.
+		asked = map[string]askedCall{}
+		calls []askedCall
 	)
 	_, err = scan(f, func(line []byte) error {
 		n++
@@ -132,7 +153,27 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 				said[e.ID] = e.Text
 			case agent.KindToolResult:
 				cur.Results++
+				if a, ok := asked[e.CallID]; ok {
+					delete(asked, e.CallID)
+					head, _, _ := strings.Cut(e.Text, "\n")
+					a.At, a.Head, a.Error = e.At, head, e.Error
+					calls = append(calls, a)
+				}
 			case agent.KindAssistant:
+				var answer []ai.Content
+				for _, b := range e.Content {
+					switch b.(type) {
+					case ai.TextContent, ai.ThinkingContent:
+						answer = append(answer, b)
+					}
+				}
+				first := true
+				for _, b := range e.Content {
+					if c, ok := b.(ai.ToolCall); ok {
+						asked[c.ID] = askedCall{Call: Call{Call: c, First: first, Answer: answer}, msg: len(ids) - 1}
+						first, answer = false, nil
+					}
+				}
 				if e.Usage != nil {
 					if e.Stop != ai.StopReasonError && e.Stop != ai.StopReasonAborted {
 						o.Context = e.Usage.Input + e.Usage.Output + e.Usage.CacheRead + e.Usage.CacheWrite
@@ -187,8 +228,20 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 	k := cut.kept()
 	queue.done(ids[:k]...)
 	o.Said = slices.DeleteFunc(o.Said, func(m agent.Message) bool { return slices.Contains(ids[k:], m.ID) })
+	for _, c := range calls {
+		if c.msg < k {
+			o.Calls = append(o.Calls, c.Call)
+		}
+	}
 	o.Path, o.Pending = path, queue.pending()
 	return o, nil
+}
+
+// askedCall is a call of the outline and the index of its answer among the
+// messages.
+type askedCall struct {
+	Call
+	msg int
 }
 
 // fullModel is the model an entry names, as the conversation's models

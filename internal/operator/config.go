@@ -236,6 +236,10 @@ type Step struct {
 	// anything, cut to a line or two; for a message (gateway.PersonStep),
 	// its words.
 	Note string
+	// Thinking is what the model thought before it called the tool, on the
+	// first call of its answer, cut to thinkingMax characters; empty when
+	// it showed none.
+	Thinking string
 	// From is, for a message, the agent that sent it; empty for the
 	// person's (Message.From).
 	From string

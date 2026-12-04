@@ -374,7 +374,7 @@ func (t *Transcript) Sync() error                // makes what was appended surv
 func (t *Transcript) Close() error
 
 func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, error) // Snapshot (with Seq), Pending
-func ReadOutline(path string) (Outline, error)   // the stretches, the messages read and those pending, for the window
+func ReadOutline(path string) (Outline, error)   // the stretches, the messages read and those pending, the calls with their results, for the window
 func Stat(path string) (Info, error)             // Ended, End, Met, Seq, Turns, Results, Tokens: without the conversation
 func Peek(path string) (Brief, error)            // the header and the last line
 func List(dir string, since time.Time) ([]Brief, error) // newest first
@@ -846,7 +846,7 @@ Tests to add, beyond moving today's:
   - **A transcript holds more than people may expect.** It holds the task's own words, the model's words and the screen text the model read (every screen and the lines of a list it read, but for password and code fields and blocked apps), of which the history holds the first two only. A password the person put in the task, or the model wrote before it typed it, is in the file ([the limits](#transcripts-internaltranscript)). Files are readable by the user only, and go when the history lets their task go. Nothing else keeps them; a person who deletes the data folder's `transcripts` loses only the ability to continue.
   - **Only the newest cut-off task of each phone comes back.** An older one on the same phone keeps its transcript (swept when its task goes) and its gateway outcome stays `gateway stopped` or `disconnected`; Activity shows it without Continue.
   - **The outcome `interrupted` depends on the order at start.** The gateway ends unfinished tasks in `New`; the Runner then relabels those whose transcript has no `end`. A Runner without the gateway (`Options.Tasks` nil) restores tasks and marks none.
-  - **A restored task's totals are estimates.** Steps are the count of results in the file, cost is recomputed from the model's prices at the last entry's time, and the step list is empty until the task goes on.
+  - **A restored task's totals are estimates.** Steps are the count of results in the file, cost is recomputed from the model's prices at the last entry's time, and the steps of the log are read from the calls and results in the file (`Outline.Calls`).
 - **A secret typed in the wrong place.** Within the grant's apps the model chooses the field. Text on a screen could talk it into typing the password into a search box or a web page the app shows. The grant keeps this inside the app; it cannot tell one field of the app from another.
 - **Phase 4 is large and was reviewed in two rounds**, with the security core (masking, the grant, the datasets' store) read against the leak check. What is still unseen: a batch task or a goal run with a real model on `--fake` phones, the phone-core builds, and the scenario on the owner's own phones or emulators ([handoff.md](handoff.md#left-from-phase-4)).
 - **Android and iOS cores** run the harness on the phone and keep no transcripts in phase 2 (`TranscriptDir` is empty there; a task that Automan on the phone loses is lost, as before). When they do, the files go in the core's data folder, and the iPhone's core in a network extension with little memory should read them for Continue and not keep them in memory between tasks.

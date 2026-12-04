@@ -4,8 +4,10 @@ import (
 	"context"
 	"log"
 	"path/filepath"
+	"slices"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -119,6 +121,23 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text()), From: m.From,
 				Quoted: len(m.Quotes)})
 		}
+		// As live: the calls of remember, skill and finish are no steps,
+		// and the answer's words and thinking go with its first step.
+		var answer ai.AssistantMessage
+		for _, c := range o.Calls {
+			if c.First {
+				answer = ai.AssistantMessage{Content: c.Answer}
+			}
+			switch c.Call.Name {
+			case finishName, rememberName, skillName:
+				continue
+			}
+			intent, _ := c.Call.Arguments["intent"].(string)
+			st.App.Log = append(st.App.Log, Step{At: c.At, Tool: c.Call.Name, Intent: oneLine(intent), Status: resultStatus(c.Head),
+				Note: noteOf(answer.Text()), Thinking: thinkingOf(answer.Content)})
+			answer = ai.AssistantMessage{}
+		}
+		slices.SortStableFunc(st.App.Log, func(a, b Step) int { return a.At.Compare(b.At) })
 		trimLog(&st.App)
 		return ru.hooks(), nil
 	})

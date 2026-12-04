@@ -393,12 +393,14 @@ func (s *stretch) on(e agent.Event) {
 		}
 	case agent.ToolEnd:
 		res, _ := e.Result.Details.(phoneResult)
+		// What the call typed is a secret from now on, as in the file.
+		ru.red.hidden(e.Call, map[string]agent.Result{e.Call.ID: e.Result})
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
 		if e.Err == nil {
 			note := ru.scrub(noteOf(e.Message.Text()))
 			ru.mu.Lock()
-			ru.note = note
+			ru.note, ru.thinking, ru.thought = note, thinkingOf(e.Message.Content), 0
 			ru.mu.Unlock()
 		}
 	}

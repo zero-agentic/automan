@@ -215,17 +215,53 @@ func waitOf(tool string) string {
 	return WaitApproval
 }
 
-// logStep adds a phone tool the model called to the task's log.
+// logStep adds a phone tool the model called to the task's log. The turn's
+// thinking goes with its first call, and loses what each of its calls
+// typed in a secret field.
 func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	intent, _ := c.Arguments["intent"].(string)
 	ru.mu.Lock()
-	note := ru.note
+	note, thinking, thought := ru.note, ru.thinking, ru.thought
 	ru.note = ""
 	ru.mu.Unlock()
+	thinking = ru.scrub(ru.red.scrub(thinking))
 	ru.update(func(st *runtime.Status[taskState]) {
-		st.App.Log = append(st.App.Log, Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note})
+		s := Step{At: time.Now(), Tool: c.Name, Intent: oneLine(intent), Status: res.status, Note: note}
+		if thought == 0 {
+			s.Thinking = thinking
+		} else if i := thought - st.App.LogFirst; i >= 0 && i < len(st.App.Log) {
+			st.App.Log[i].Thinking = thinking
+		}
+		st.App.Log = append(st.App.Log, s)
 		trimLog(&st.App)
+		if thought == 0 && thinking != "" {
+			thought = st.App.LogFirst + len(st.App.Log) - 1
+		}
 	})
+	ru.mu.Lock()
+	ru.thought = thought
+	ru.mu.Unlock()
+}
+
+// thinkingMax is how much of the model's thinking a step keeps.
+const thinkingMax = 4000
+
+// thinkingOf is the thinking of an answer that shows its text, cut to
+// thinkingMax characters; thinking that is hidden or encrypted is left out.
+func thinkingOf(content []ai.Content) string {
+	var parts []string
+	for _, b := range content {
+		if t, ok := b.(ai.ThinkingContent); ok && !t.Redacted {
+			if s := strings.TrimSpace(t.Thinking); s != "" {
+				parts = append(parts, s)
+			}
+		}
+	}
+	text := strings.Join(parts, "\n\n")
+	if r := []rune(text); len(r) > thinkingMax {
+		text = string(r[:thinkingMax-1]) + "…"
+	}
+	return text
 }
 
 // trimLog keeps the newest maxLog steps of s.Log.

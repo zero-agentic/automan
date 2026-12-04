@@ -115,7 +115,8 @@ func (r *Runner) Conversation(id string) (Status, bool) {
 }
 
 // Streaming returns the model's answer in a conversation the Runner holds
-// as far as it came, while it streams in.
+// as far as it came, while it streams in, without a row's secret values in
+// its words and thinking.
 func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
 	r.mu.Lock()
 	ru := r.runs[id]
@@ -123,7 +124,21 @@ func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
 	if ru == nil {
 		return ai.AssistantMessage{}, false
 	}
-	return ru.s.Streaming()
+	m, ok := ru.s.Streaming()
+	if !ok || ru.req.job == nil {
+		return m, ok
+	}
+	for i, b := range m.Content {
+		switch b := b.(type) {
+		case ai.TextContent:
+			b.Text = ru.scrub(b.Text)
+			m.Content[i] = b
+		case ai.ThinkingContent:
+			b.Thinking = ru.scrub(b.Thinking)
+			m.Content[i] = b
+		}
+	}
+	return m, true
 }
 
 // Open reads a conversation back from its transcript, off the caller's
