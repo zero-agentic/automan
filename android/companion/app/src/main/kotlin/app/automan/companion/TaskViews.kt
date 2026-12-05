@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -156,7 +157,7 @@ class StepList(private val activity: Activity, private val look: Look) {
         var chevron: ImageView? = null
         var markView: View = mark
         when (kind) {
-            Kind.STEP -> person = look.icon(R.drawable.ic_person, look.ink2, 16)
+            Kind.STEP -> person = look.icon(R.drawable.ic_said, look.accent, 16)
             Kind.SUMMARY -> {
                 mark.setCompoundDrawablesRelative(look.icon(R.drawable.ic_layers, look.ink3, 16), null, null, null)
                 text.setTextSize(TypedValue.COMPLEX_UNIT_SP, Look.SMALL)
@@ -290,7 +291,7 @@ class ContextRing(context: Context, private val strokePx: Float) : View(context)
  * (PastTaskActivity) has none. The caller adds view to its screen and shows
  * or hides it.
  */
-class EndCard(private val activity: Activity, private val look: Look, onDismiss: (() -> Unit)? = null) {
+class EndCard(private val activity: Activity, private val look: Look, private val onDismiss: (() -> Unit)? = null) {
 
     val view: LinearLayout = look.card()
 
@@ -299,6 +300,13 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
     private val reason = look.text("", Look.BODY, look.ink2).apply {
         setPadding(0, look.dp(6), 0, 0)
         setTextIsSelectable(true)
+    }
+    // The task, on the task screen's card (a past task's page has it as its title).
+    private val task = look.text("", 14f, look.ink2).apply {
+        setPadding(0, look.dp(4), 0, 0)
+        maxLines = 3
+        ellipsize = TextUtils.TruncateAt.END
+        say("")
     }
     private val usage = look.text("", Look.SMALL, look.ink3).apply { setPadding(0, look.dp(4), 0, 0) }
 
@@ -312,6 +320,7 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
         if (onDismiss != null) top.addView(look.button(activity.getString(R.string.phone_dismiss), Look.Kind.PLAIN) { onDismiss() })
         view.addView(top, look.matchWrap())
         view.addView(reason, look.matchWrap())
+        view.addView(task, look.matchWrap())
         view.addView(usage, look.matchWrap())
     }
 
@@ -320,6 +329,7 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
         val res = activity.resources
         val (t, why) = Words.end(res, agent)
         show(agent.optString("end"), t, why, Words.usage(res, agent))
+        task.say(if (onDismiss != null) agent.optString("task") else "")
     }
 
     /** Shows an end (a harness.End, or a past task's outcome) with its title, why it ended and what the task used. */

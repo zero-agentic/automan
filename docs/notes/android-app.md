@@ -257,7 +257,7 @@ Since 2026-12-05 the task screen has one box, pinned to its bottom above the key
 Deviations:
 
 - Reasoning is a popup menu over the box, as desktop's; the model sheet no longer has a Reasoning section.
-- The buttons' faces are desktop's (28 × 30, the chip and meter 30 tall, Send 32); the paper clip and the bulb are 30 dp wide and 48 tall to touch, so their faces sit side by side as on desktop and the iPhone. Messages waiting look as on the iPhone: a bubble, the words, their tags, then "Automan reads this at its next step" with Edit in the accent and Withdraw in red, in a card framed like the box.
+- The buttons' faces are desktop's (28 × 30, the chip and meter 30 tall, Send 32); the paper clip and the bulb are 30 dp wide and 48 tall to touch, so their faces sit side by side as on desktop and the iPhone. Messages waiting look as on the iPhone: a bubble, the words, their tags, then "Automan reads this at its next step" with Edit in the accent and Withdraw in red, in a card framed like the box. As there, the ended card shows the task under why it ended, and a step of the person's words has a speech bubble in the accent.
 - The chip has no provider logo, and its name shortens with an ellipsis instead of desktop's fitting of the toolbar.
 - The meter shows before a task's first answer at 0 % of the model's window from `model_services.json`, and is hidden when nobody knows the window (desktop shows a token count then). The "about N %" label is gone: the details say "Estimated after summarizing".
 - The model sheet ends with the context, a new task's limits ("Up to 100 steps · 20 minutes · US$10.00 a task", as desktop's menu foot) and today's use.
