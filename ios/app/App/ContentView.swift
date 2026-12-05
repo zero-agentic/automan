@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var shared = ""
     /// The box's text when the mic started: what is heard goes after it.
     @State private var beforeVoice = ""
+    /// The answer's thinking, folded until tapped.
+    @State private var thinkingOpen = false
 
     var body: some View {
         NavigationStack {
@@ -43,9 +45,10 @@ struct ContentView: View {
                 if let p = m.problem {
                     Section { Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                 }
-                if let steps = m.state?.task?.steps, !steps.isEmpty {
+                if let t = m.state?.task, !(t.steps ?? []).isEmpty || streams {
                     Section("Steps") {
-                        ForEach(Array(steps.enumerated()), id: \.offset) { _, s in StepRow(step: s) }
+                        ForEach(Array((t.steps ?? []).enumerated()), id: \.offset) { _, s in StepRow(step: s) }
+                        if let a = m.state?.agent { StreamRows(agent: a, thinkingOpen: $thinkingOpen) }
                     }
                 }
                 if !m.recent.isEmpty { activity }
@@ -63,6 +66,10 @@ struct ContentView: View {
             .onAppear {
                 readKey()
                 Task { await m.loadUsage() }
+                #if DEBUG
+                if Demo.open == "settings" { showSettings = true }
+                if Demo.open == "thinking" { thinkingOpen = true }
+                #endif
             }
             .onAppear(perform: takeDraft)
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
@@ -77,6 +84,13 @@ struct ContentView: View {
     private var ready: Bool { m.vpn == .on && m.state?.device.ready == true }
     private var setUp: Bool { hasKey && !TaskSettings.model.isEmpty }
     private var vpnOn: Bool { m.vpn == .on }
+
+    /// Whether the task shows more than its steps: summaries, or the answer
+    /// being written.
+    private var streams: Bool {
+        guard let a = m.state?.agent else { return false }
+        return a.compacting != nil || a.live != nil || a.compact_failed == true || !(a.compactions ?? []).isEmpty
+    }
 
     /// The task the person can send messages to: the running one under its
     /// card, or the one that ended and can go on under the ended card.

@@ -513,17 +513,44 @@ final class AppModel: ObservableObject {
         problem = nil
         // The key of the service the task runs on, which Settings may have
         // changed since.
-        let name = state?.agent?.key_name ?? TaskSettings.service.keyName
-        var key = Keychain.get(Keychain.keyAccount(name)) ?? ""
-        #if DEBUG
-        // A task a debug build started from launch arguments has its key there.
-        if key.isEmpty { key = ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"] ?? "" }
-        #endif
+        let key = taskKey(state?.agent?.key_name ?? TaskSettings.service.keyName)
         startActivity(state?.agent?.task ?? text)
         let r = await call(["cmd": "continue", "text": text, "key": key])
         if r.ok { return nil }
         endActivities(nil)
         return L.continueRefused(r.code, r.error)
+    }
+
+    /// The key saved under a service's key name, for the task.
+    private func taskKey(_ name: String) -> String {
+        let key = Keychain.get(Keychain.keyAccount(name)) ?? ""
+        #if DEBUG
+        // A task a debug build started from launch arguments has its key there.
+        if key.isEmpty { return ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"] ?? "" }
+        #endif
+        return key
+    }
+
+    /// Makes a service's model the task's, while it runs or before it
+    /// continues, with that service's key and address. nil when the core
+    /// took it, else why not.
+    func setTaskModel(_ svc: ModelService, _ model: String) async -> String? {
+        let req: [String: Any] = ["cmd": "model", "service": svc.id, "model": model,
+                                  "base_url": TaskSettings.savedURL(svc), "key": taskKey(svc.keyName)]
+        let r = await call(req)
+        #if DEBUG
+        if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }
+        #endif
+        return r.ok ? nil : L.modelRefused(svc.modelName(model), r.code, r.error)
+    }
+
+    func setTaskThinking(_ level: String) async -> String? {
+        let req: [String: Any] = ["cmd": "thinking", "level": level]
+        let r = await call(req)
+        #if DEBUG
+        if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }
+        #endif
+        return r.ok ? nil : L.thinkingRefused(r.code, r.error)
     }
 
     func stop() async {

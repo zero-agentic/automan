@@ -13,6 +13,9 @@ struct SettingsView: View {
     @AppStorage("maxSteps") private var maxSteps = TaskSettings.defaultSteps
     @AppStorage("maxMinutes") private var maxMinutes = TaskSettings.defaultMinutes
     @AppStorage("maxCost") private var maxCost = TaskSettings.defaultCost
+    /// The reasoning level chosen for new tasks, kept across models; each
+    /// model shows it clamped to its levels, as the core clamps it.
+    @AppStorage("thinking") private var thinking = Reasoning.standard
     @State private var key = ""
     @State private var hasKey = false
     /// The service's model as saved, and the one being typed.
@@ -119,6 +122,12 @@ struct SettingsView: View {
                         .multilineTextAlignment(.trailing)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .onSubmit { saveModelText(check: true) }
+                }
+            }
+            let lv = Reasoning.choices(s.levels(model))
+            if !lv.isEmpty {
+                Picker("Reasoning", selection: Binding(get: { Reasoning.clamp(thinking, to: lv) }, set: { thinking = $0 })) {
+                    ForEach(lv, id: \.self) { Text(verbatim: L.level($0)).tag($0) }
                 }
             }
             LabeledContent("API address") {

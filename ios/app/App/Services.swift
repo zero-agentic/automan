@@ -9,6 +9,11 @@ struct ModelService: Decodable, Identifiable, Hashable {
     struct Model: Decodable, Hashable {
         var id: String
         var name: String?
+        /// The reasoning levels it offers, from none to the most; absent
+        /// when it does not reason.
+        var levels: [String]?
+        /// Its window in tokens; absent when unknown.
+        var context_window: Int?
         /// The model as the person reads it.
         var label: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? id }
     }
@@ -76,6 +81,12 @@ struct ModelService: Decodable, Identifiable, Hashable {
     /// its id.
     func modelName(_ model: String) -> String {
         suggested.first { $0.id == model }?.label ?? model
+    }
+
+    /// The reasoning levels of one of its models; empty when it does not
+    /// reason or is not listed.
+    func levels(_ model: String) -> [String] {
+        suggested.first { $0.id == model }?.levels ?? []
     }
 
     static let customOpenAI = "openai-compatible"

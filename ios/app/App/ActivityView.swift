@@ -139,6 +139,7 @@ struct PastTaskView: View {
             } else if let steps = full?.steps, !steps.isEmpty {
                 Section("Steps") {
                     ForEach(Array(steps.enumerated()), id: \.offset) { _, s in StepRow(step: s) }
+                    if let a = full?.agent { StreamRows(agent: a, thinkingOpen: .constant(false)) }
                 }
             } else if full == nil {
                 Section { ProgressView().frame(maxWidth: .infinity) }

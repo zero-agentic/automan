@@ -101,18 +101,33 @@ enum TaskSettings {
     /// (standalone.StartRequest), without the key.
     static var request: [String: Any] {
         let s = service
-        return ["service": s.id, "model": model, "base_url": baseURL, "no_memory": !useMemory]
+        return ["service": s.id, "model": model, "base_url": baseURL, "no_memory": !useMemory, "thinking": thinking]
     }
+
+    // MARK: Reasoning
+
+    /// The reasoning level the person chose for new tasks; the core clamps
+    /// it to each model.
+    static var thinking: String {
+        if let l = d.string(forKey: "thinking"), Reasoning.all.contains(l) { return l }
+        return Reasoning.standard
+    }
+
+    /// The levels Settings offers for the task's model; empty offers none.
+    static var levels: [String] { Reasoning.choices(service.levels(model)) }
 
     // MARK: What the task box says
 
     /// The model as the person reads it, with its service unless that is
-    /// Anthropic or one the person typed (ui/ask.go, modelLine).
+    /// Anthropic or one the person typed (ui/ask.go, modelLine), and the
+    /// reasoning level when it has levels.
     static var modelLabel: String {
         let s = service, m = model
-        let name = s.modelName(m)
-        if s.isCustom || s.id == anthropic || m.isEmpty { return name }
-        return name + " · " + s.label
+        var parts = [s.modelName(m)]
+        if !s.isCustom && s.id != anthropic && !m.isEmpty { parts.append(s.label) }
+        let lv = levels
+        if !lv.isEmpty { parts.append(L.level(Reasoning.clamp(thinking, to: lv))) }
+        return parts.joined(separator: " · ")
     }
 
     /// Whether Automan knows the model's prices, and so counts the cost
@@ -150,6 +165,31 @@ enum TaskSettings {
     static var useMemory: Bool { d.object(forKey: "useMemory") as? Bool ?? true }
 
     private static func positive(_ n: Int) -> Int? { n > 0 ? n : nil }
+}
+
+/// Reasoning levels (harness/ai.ThinkingLevel), as desktop Automan's
+/// reasoning menu offers them (ui/composerreason.go).
+enum Reasoning {
+    /// From none to the most (ai.ThinkingLevels).
+    static let all = ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
+    static let standard = "medium"
+
+    /// The levels a menu offers of a model's: the desktop's menu leaves
+    /// out minimal.
+    static func choices(_ levels: [String]) -> [String] {
+        all.filter { $0 != "minimal" && levels.contains($0) }
+    }
+
+    /// The level requests go at when the person chose level and the model
+    /// has these (ai.ClampThinkingLevel): the level, else the next above
+    /// it the model has, else the next below; off for none.
+    static func clamp(_ level: String, to have: [String]) -> String {
+        if have.contains(level) { return level }
+        guard let i = all.firstIndex(of: level) else { return have.first ?? "off" }
+        if let up = all[i...].first(where: have.contains) { return up }
+        if let down = all[..<i].last(where: have.contains) { return down }
+        return have.first ?? "off"
+    }
 }
 
 extension L {

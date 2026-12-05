@@ -73,6 +73,48 @@ struct AgentState: Decodable, Equatable {
     var continues: Int?
     /// Notes the task suggested, for the person to keep or drop.
     var suggested: [Suggestion]?
+    /// The reasoning level the person chose, the one requests go at (the
+    /// choice clamped to the model), and the levels the model offers,
+    /// absent when it does not reason.
+    var thinking: String?
+    var thinking_used: String?
+    var levels: [String]?
+    var context: ContextState?
+    /// While the model summarizes the earlier steps.
+    var compacting: CompactingState?
+    /// The summaries written so far, oldest first.
+    var compactions: [CompactionState]?
+    var compact_failed: Bool?
+    /// The answer being written, while it streams in.
+    var live: LiveState?
+}
+
+/// How much of the model's window the task fills; window 0 is unknown,
+/// estimated is true after a summary until the next answer.
+struct ContextState: Decodable, Equatable {
+    var tokens: Int
+    var window: Int
+    var estimated: Bool
+}
+
+struct CompactingState: Decodable, Equatable {
+    /// threshold, overflow or manual.
+    var reason: String
+    var started_ms: Int64
+}
+
+struct CompactionState: Decodable, Equatable, Hashable {
+    var ms: Int64
+    var reason: String
+    var tokens_before: Int
+    /// US dollars when the agent is priced, else 0.
+    var cost: Double
+    var tokens: Int
+}
+
+struct LiveState: Decodable, Equatable {
+    var text: String?
+    var thinking: String?
 }
 
 /// A message of the person's to Automan that the model has not read yet

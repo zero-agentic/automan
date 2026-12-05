@@ -33,6 +33,7 @@ struct MessagesSection: View {
             }
             ForEach(pending) { row($0) }
             field
+            TaskModelChip(agent: agent)
             if let p = problem {
                 Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
