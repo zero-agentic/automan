@@ -42063,14 +42063,16 @@ func (msgs Messages) ComposerAttach() string {
 // in the language the app shows.
 //
 // The box under the thread: the name and tooltip of its button that opens
-// the menu of the person's skills, to add one to the message.
+// the menu of the skills the conversation may use, and the title of that
+// menu.
 func ComposerSkills() string { return In(i18n.Locale()).ComposerSkills() }
 
 // ComposerSkills says "Skills"
 // in the language of msgs.
 //
 // The box under the thread: the name and tooltip of its button that opens
-// the menu of the person's skills, to add one to the message.
+// the menu of the skills the conversation may use, and the title of that
+// menu.
 func (msgs Messages) ComposerSkills() string {
 	return Catalog.Format(msgs.locale, "composerSkills", nil)
 }
@@ -42286,13 +42288,15 @@ func (msgs Messages) ComposerScheduled() string {
 // ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
 // in the language the app shows.
 //
-// The foot of the box's Skills menu: how many skills the person has.
+// The foot of the box's Skills menu: how many skills the conversation may
+// use, the person's that are checked and the built-in ones.
 func ComposerSkillsCount(count int) string { return In(i18n.Locale()).ComposerSkillsCount(count) }
 
 // ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
 // in the language of msgs.
 //
-// The foot of the box's Skills menu: how many skills the person has.
+// The foot of the box's Skills menu: how many skills the conversation may
+// use, the person's that are checked and the built-in ones.
 func (msgs Messages) ComposerSkillsCount(count int) string {
 	return Catalog.Format(msgs.locale, "composerSkillsCount", map[string]any{"count": count})
 }
@@ -42325,6 +42329,88 @@ func ComposerNoMatchSkills() string { return In(i18n.Locale()).ComposerNoMatchSk
 // The box's Skills menu: its search finds nothing.
 func (msgs Messages) ComposerNoMatchSkills() string {
 	return Catalog.Format(msgs.locale, "composerNoMatchSkills", nil)
+}
+
+// ComposerSkillsAll says "Select all"
+// in the language the app shows.
+//
+// The head of the box's Skills menu: the link that checks every one of the
+// person's skills, so the conversation may use them all.
+func ComposerSkillsAll() string { return In(i18n.Locale()).ComposerSkillsAll() }
+
+// ComposerSkillsAll says "Select all"
+// in the language of msgs.
+//
+// The head of the box's Skills menu: the link that checks every one of the
+// person's skills, so the conversation may use them all.
+func (msgs Messages) ComposerSkillsAll() string {
+	return Catalog.Format(msgs.locale, "composerSkillsAll", nil)
+}
+
+// ComposerSkillsClear says "Clear"
+// in the language the app shows.
+//
+// The head of the box's Skills menu: the link that unchecks the person's
+// skills; the built-in ones stay.
+func ComposerSkillsClear() string { return In(i18n.Locale()).ComposerSkillsClear() }
+
+// ComposerSkillsClear says "Clear"
+// in the language of msgs.
+//
+// The head of the box's Skills menu: the link that unchecks the person's
+// skills; the built-in ones stay.
+func (msgs Messages) ComposerSkillsClear() string {
+	return Catalog.Format(msgs.locale, "composerSkillsClear", nil)
+}
+
+// ComposerSkillsPersonal says "Personal skills"
+// in the language the app shows.
+//
+// The box's Skills menu: the label over the person's own skills, each with
+// a check box.
+func ComposerSkillsPersonal() string { return In(i18n.Locale()).ComposerSkillsPersonal() }
+
+// ComposerSkillsPersonal says "Personal skills"
+// in the language of msgs.
+//
+// The box's Skills menu: the label over the person's own skills, each with
+// a check box.
+func (msgs Messages) ComposerSkillsPersonal() string {
+	return Catalog.Format(msgs.locale, "composerSkillsPersonal", nil)
+}
+
+// ComposerSkillsBuiltIn says "Built-in skills"
+// in the language the app shows.
+//
+// The box's Skills menu: the label over the app guides that come with
+// Automan, which every conversation may use; their check boxes cannot be
+// unchecked.
+func ComposerSkillsBuiltIn() string { return In(i18n.Locale()).ComposerSkillsBuiltIn() }
+
+// ComposerSkillsBuiltIn says "Built-in skills"
+// in the language of msgs.
+//
+// The box's Skills menu: the label over the app guides that come with
+// Automan, which every conversation may use; their check boxes cannot be
+// unchecked.
+func (msgs Messages) ComposerSkillsBuiltIn() string {
+	return Catalog.Format(msgs.locale, "composerSkillsBuiltIn", nil)
+}
+
+// ComposerCallSkills says "change the skills"
+// in the language the app shows.
+//
+// A verb phrase in toastCouldNot: the skills checked in the box's Skills
+// menu could not become the conversation's.
+func ComposerCallSkills() string { return In(i18n.Locale()).ComposerCallSkills() }
+
+// ComposerCallSkills says "change the skills"
+// in the language of msgs.
+//
+// A verb phrase in toastCouldNot: the skills checked in the box's Skills
+// menu could not become the conversation's.
+func (msgs Messages) ComposerCallSkills() string {
+	return Catalog.Format(msgs.locale, "composerCallSkills", nil)
 }
 
 // NeedsFold says "Fold"

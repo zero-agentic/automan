@@ -110,6 +110,7 @@ var (
 	icClock     = mingcute("time_line")
 	icAttach    = mingcute("attachment_line")
 	icSkill     = mingcute("flash_line")
+	icGuide     = mingcute("book_2_line")
 	icSendUp    = mingcute("arrow_up_line")
 	icPicture   = mingcute("pic_line")
 	icBulb      = mingcute("bulb_line")

@@ -15442,7 +15442,7 @@
   },
   "composerSkills": "Skills",
   "@composerSkills": {
-    "description": "The box under the thread: the name and tooltip of its button that opens the menu of the person's skills, to add one to the message."
+    "description": "The box under the thread: the name and tooltip of its button that opens the menu of the skills the conversation may use, and the title of that menu."
   },
   "composerPictures": "Pictures",
   "@composerPictures": {
@@ -15538,7 +15538,7 @@
   },
   "composerSkillsCount": "{count, plural, one {# skill} other {# skills}}",
   "@composerSkillsCount": {
-    "description": "The foot of the box's Skills menu: how many skills the person has.",
+    "description": "The foot of the box's Skills menu: how many skills the conversation may use, the person's that are checked and the built-in ones.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -15553,6 +15553,26 @@
   "composerNoMatchSkills": "No matching skills",
   "@composerNoMatchSkills": {
     "description": "The box's Skills menu: its search finds nothing."
+  },
+  "composerSkillsAll": "Select all",
+  "@composerSkillsAll": {
+    "description": "The head of the box's Skills menu: the link that checks every one of the person's skills, so the conversation may use them all."
+  },
+  "composerSkillsClear": "Clear",
+  "@composerSkillsClear": {
+    "description": "The head of the box's Skills menu: the link that unchecks the person's skills; the built-in ones stay."
+  },
+  "composerSkillsPersonal": "Personal skills",
+  "@composerSkillsPersonal": {
+    "description": "The box's Skills menu: the label over the person's own skills, each with a check box."
+  },
+  "composerSkillsBuiltIn": "Built-in skills",
+  "@composerSkillsBuiltIn": {
+    "description": "The box's Skills menu: the label over the app guides that come with Automan, which every conversation may use; their check boxes cannot be unchecked."
+  },
+  "composerCallSkills": "change the skills",
+  "@composerCallSkills": {
+    "description": "A verb phrase in toastCouldNot: the skills checked in the box's Skills menu could not become the conversation's."
   },
   "needsFold": "Fold",
   "@needsFold": {

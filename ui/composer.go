@@ -12,7 +12,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -219,7 +218,13 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 		}
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
 			a.attachButton(c, box, *d, dr, attach)
-			a.skillsButton(c, box, dr, first && !blocked)
+			// The skills a new conversation's draft starts with, or those of
+			// the conversation the box goes on with.
+			var skillsConv *operator.Status
+			if !first {
+				skillsConv = th.conv
+			}
+			a.skillsButton(c, box, dr, skillsConv, attach || skillsConv != nil)
 			if first && a.schedOn() {
 				on := dr.sched != nil
 				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
@@ -396,7 +401,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 }
 
 // askStart starts the task typed in the phone's new conversation, with
-// what goes with it: the skills it asks for, and the screen or pictures it
+// what goes with it: the skills it may use, and the screen or pictures it
 // asks about, explained when the box is empty.
 func (a *app) askStart(device string) {
 	nd := a.draftOf(newDraft(device))
@@ -408,10 +413,8 @@ func (a *app) askStart(device string) {
 	case len(nd.pics) > 0:
 		task = locales.ComposerPicturesDefault()
 	}
-	if task != "" {
-		task = skills.Ask(nd.skills, task)
-	}
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Skills: nd.skills,
+		Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
 	var noSkill *operator.NoSkillError
 	switch {
 	case err == nil:

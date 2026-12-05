@@ -135,6 +135,7 @@ type fakeStart struct {
 	cfg          operator.Config
 	device, task string
 	extra        operator.Extra
+	skills       []string
 }
 
 func newFakePilot(t testing.TB) *fakePilot {
@@ -425,7 +426,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra})
+	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra, req.Skills})
 	f.seq++
 	id := fmt.Sprintf("c%d", f.seq)
 	if s, ok := f.status[req.Device]; ok {
@@ -433,7 +434,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 		f.older = append(f.older, s)
 	}
 	now := time.Now()
-	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
+	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3, Skills: req.Skills,
 		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}}}
 	return id, nil
 }
@@ -698,6 +699,19 @@ func (f *fakePilot) SetThinking(id string, l ai.ThinkingLevel) error {
 		return operator.ErrNotFound
 	}
 	s.Config.Thinking = l
+	f.status[d] = s
+	return nil
+}
+
+func (f *fakePilot) SetSkills(id string, names []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
+	if !ok {
+		return operator.ErrNotFound
+	}
+	s.Skills = slices.Clone(names)
+	s.Version++
 	f.status[d] = s
 	return nil
 }

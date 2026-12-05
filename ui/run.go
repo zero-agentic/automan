@@ -179,9 +179,11 @@ type Pilot interface {
 	Continue(id, text string, quotes []string) error
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, and
-	// SetThinking l its thinking level, from its next request.
+	// SetThinking l its thinking level, from its next request; SetSkills
+	// makes names the person's skills it may use.
 	SetModel(id string, m ai.Model) error
 	SetThinking(id string, l ai.ThinkingLevel) error
+	SetSkills(id string, names []string) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).

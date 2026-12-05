@@ -76,14 +76,14 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 }
 
 // The box's clock sets when its task runs, in the dialog without the
-// task's field; the send button, now Schedule, saves the task with the
-// skills it asks for as a schedule, which shows under the phone's
-// Schedules with its next time.
+// task's field; the send button, now Schedule, saves the task as a
+// schedule, which shows under the phone's Schedules with its next time. A
+// schedule's run gets the skills that are on as it starts, whatever the
+// draft's menu chose.
 func TestScheduleDialog(t *testing.T) {
-	ta, sp, tt, id := newSchedApp(t)
-	writeSkill(t, sp.fakePilot, "weather-tips", "Weather tips", "Look at the hourly forecast.\n")
+	ta, _, tt, id := newSchedApp(t)
 	dr := ta.draftOf(newDraft(id))
-	dr.text, dr.skills = "Check the weather", []string{"weather-tips"}
+	dr.text, dr.skills = "Check the weather", []string{}
 	frameUntil(t, ta, tt, locales.SchedButton())
 	if err := tt.Click(locales.SchedButton()); err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestScheduleDialog(t *testing.T) {
 		t.Fatalf("not saved: %d schedules, err %q", len(list), dr.err)
 	}
 	s := list[0]
-	if s.Task != "/skill:weather-tips Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
+	if s.Task != "Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
 		t.Errorf("saved %+v", s)
 	}
 	if dr.text != "" || dr.sched != nil || dr.skills != nil {

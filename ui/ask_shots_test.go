@@ -585,7 +585,7 @@ func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr
 	ta.ask.attach = true
 	ps.take(ta, "attach-menu", false, false)
 	ta.ask.attach = false
-	dr.text, dr.screen, dr.skills = w.task, true, []string{w.skills[0][0]}
+	dr.text, dr.screen = w.task, true
 	for i, from := range [][2]color.RGBA{{{255, 210, 122, 255}, {255, 122, 154, 255}}, {{122, 215, 255, 255}, {122, 140, 255, 255}}} {
 		pic, why := loadPicture("pic"+itoa(int64(i)), gradientPNG(t, from[0], from[1]))
 		if why != "" {

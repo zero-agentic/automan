@@ -15,21 +15,20 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // The box's toolbar and what sits on the box above its words: the menus
 // of what goes with a new conversation's first message (pictures, the
-// current screen), of the person's skills and of the model, and the chips
-// of what was chosen, each with a × that takes it out.
+// current screen) and of the model, and the chips of what was chosen, each
+// with a × that takes it out. The skills menu is composerskills.go.
 
 // composerChips are the draft's pictures, as thumbnails, then the chips of
-// the current screen, its skills, its schedule and its quotes. Only a new
-// conversation's draft (first) has the first four.
+// the current screen, its schedule and its quotes. Only a new
+// conversation's draft (first) has the first three.
 func (a *app) composerChips(c *mg.Context, dr *draft, first bool) {
-	if !first && len(dr.quotes) == 0 || first && len(dr.pics) == 0 && !dr.screen && len(dr.skills) == 0 && dr.sched == nil && len(dr.quotes) == 0 {
+	if !first && len(dr.quotes) == 0 || first && len(dr.pics) == 0 && !dr.screen && dr.sched == nil && len(dr.quotes) == 0 {
 		return
 	}
 	mg.Row(c).Wrap().Gap(6).AlignItems(mg.Center).Margin(sp1, sp1, sp2, sp1).Children(func() {
@@ -41,11 +40,6 @@ func (a *app) composerChips(c *mg.Context, dr *draft, first bool) {
 			}
 			if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
 				dr.screen = false
-			}
-			for _, s := range dr.skills {
-				if draftChip(c, "skill-"+s, icSkill, s, true) {
-					dr.toggleSkill(s)
-				}
 			}
 			if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
 				dr.sched = nil
@@ -136,7 +130,7 @@ func overButton(c *mg.Context, panel, anchor, box mg.Element, w float32) mg.Elem
 // The widths of the box's menus.
 const (
 	attachMenuW = 240
-	skillsMenuW = 280
+	skillsMenuW = 320
 	modelMenuW  = 300
 )
 
@@ -304,91 +298,6 @@ func readPictures(paths []string) ([]picture, string) {
 		why = locales.ComposerPicturesMax(operator.MaxImages)
 	}
 	return pics, why
-}
-
-// skillsButton is the box's skills and their menu, with how many the
-// draft asks for. It shows where the runner keeps skills, disabled where
-// the box takes none.
-func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
-	if a.opt.Pilot.Skills() == nil {
-		return
-	}
-	n := 0
-	if on {
-		n = len(dr.skills)
-	}
-	b := toolButton(c, "skills", icSkill, locales.ComposerSkills(), a.ask.skills, !on, n).Expanded(a.ask.skills)
-	if b.Clicked() && on {
-		a.ask.skills, a.ask.sq = a.ask.closeMenus(a.ask.skills), ""
-	}
-	if !on {
-		a.ask.skills = false
-		return
-	}
-	mg.PopoverBase(c, b, &a.ask.skills, func(panel mg.Element) {
-		p := pal(c)
-		overButton(c, panel, b, box, skillsMenuW)
-		a.readSkills()
-		var list []skills.Skill
-		for _, sk := range a.skills.list {
-			if sk.On {
-				list = append(list, sk)
-			}
-		}
-		menuSearch(c, "skills-q", &a.ask.sq, locales.SettingsSkillsSearch())
-		q := strings.ToLower(strings.TrimSpace(a.ask.sq))
-		mg.Scroll(c).MaxHeight(280).Children(func() {
-			n := 0
-			for _, sk := range list {
-				if q != "" && !strings.Contains(strings.ToLower(sk.Name+" "+sk.Description), q) {
-					continue
-				}
-				n++
-				chosen := slices.Contains(dr.skills, sk.Name)
-				full := !chosen && len(dr.skills) >= skills.MaxAsked
-				if skillItem(c, sk, chosen, full).Clicked() && !full {
-					dr.toggleSkill(sk.Name)
-					a.ask.skills = false
-				}
-			}
-			if n == 0 && q != "" {
-				mg.Text(c, locales.ComposerNoMatchSkills()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
-			}
-		})
-		menuFoot(c, func() {
-			if menuFootRow(c, locales.ComposerSkillsCount(len(list)), locales.ComposerManage()) {
-				a.ask.skills = false
-				a.page, a.set.sec, a.agents.tab = pageSettings, secAgents, tabSkills
-			}
-		})
-	})
-}
-
-// skillItem is a skill of the menu: its name and what it is for, filled and
-// checked when the draft asks for it.
-func skillItem(c *mg.Context, sk skills.Skill, chosen, disabled bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c.Key("skill-"+sk.Name)).Label(sk.Name).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).
-		Disabled(disabled).Selected(chosen)
-	switch {
-	case disabled:
-	case b.Pressed():
-		b.Background(p.sel)
-	case chosen || b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, sk.Name).Font("monospace").FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
-			if sk.Description != "" {
-				mg.Text(c, sk.Description).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
-			}
-		})
-		if chosen {
-			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
-		}
-	})
-	return b
 }
 
 // chipButton is a button of the box's toolbar with words: the model, and
