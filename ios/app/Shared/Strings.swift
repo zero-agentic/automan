@@ -71,6 +71,83 @@ enum L {
         String(localized: "\(n.formatted()) tokens", comment: "A number of tokens a model read and wrote")
     }
 
+    /// A number of tokens, short: 1M, 1.5M, 272K, 900 (ui.tokenCount).
+    static func tokenCount(_ n: Int) -> String {
+        if n >= 999_500 {
+            let m = (Double(n) / 100_000).rounded() / 10
+            return (m == m.rounded() ? String(Int(m)) : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), m)) + "M"
+        }
+        if n >= 1000 { return "\((n + 500) / 1000)K" }
+        return String(n)
+    }
+
+    // MARK: Reasoning, context and summaries
+
+    /// A reasoning level as the menus name it.
+    static func level(_ l: String) -> String {
+        switch l {
+        case "off": String(localized: "reasoning.off", defaultValue: "Off", comment: "Reasoning level: the model does not think before it answers")
+        case "minimal": String(localized: "reasoning.minimal", defaultValue: "Minimal", comment: "Reasoning level: the model thinks very little")
+        case "low": String(localized: "reasoning.low", defaultValue: "Low", comment: "Reasoning level: the model thinks a little")
+        case "medium": String(localized: "reasoning.medium", defaultValue: "Medium", comment: "Reasoning level: the model thinks a moderate amount (the default)")
+        case "high": String(localized: "reasoning.high", defaultValue: "High", comment: "Reasoning level: the model thinks a lot")
+        case "xhigh": String(localized: "reasoning.xhigh", defaultValue: "Extra high", comment: "Reasoning level: more than High")
+        case "max": String(localized: "reasoning.max", defaultValue: "Max", comment: "Reasoning level: the model thinks as much as it can")
+        default: l
+        }
+    }
+
+    /// The share of the model's window the task fills, beside the ring.
+    static func contextShort(_ percent: Int, about: Bool) -> String {
+        about ? String(localized: "about \(percent)%", comment: "Beside the context ring after a summary: an estimate of how much of the model's window the task fills")
+            : "\(percent)%"
+    }
+
+    /// The ring's numbers in full.
+    static func context(_ percent: Int, used: Int, window: Int, about: Bool) -> String {
+        let u = used.formatted(), w = window.formatted()
+        return about
+            ? String(localized: "Context about \(percent)%: about \(u) of \(w) tokens", comment: "The context ring after a summary, when the numbers are an estimate until the next answer")
+            : String(localized: "Context \(percent)%: \(u) of \(w) tokens", comment: "The context ring: how much of the model's window the task fills")
+    }
+
+    /// The line where the model summarized the earlier steps: from how
+    /// many tokens, and what it cost (ui.compactionItem).
+    static func compaction(_ c: CompactionState, priced: Bool) -> String {
+        var parts = [String(localized: "Earlier steps summarized", comment: "A line in a task's steps where the model summarized its earlier steps")]
+        if c.tokens_before > 0 {
+            parts.append(String(localized: "from \(tokenCount(c.tokens_before)) tokens", comment: "After 'Earlier steps summarized': how long the task was before, such as 182K"))
+        }
+        if priced {
+            parts.append(dollars(c.cost))
+        } else if c.tokens > 0 {
+            parts.append(tokens(c.tokens))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// A model or reasoning change the core refused, by its code.
+    static func modelRefused(_ name: String, _ code: String?, _ error: String?) -> String {
+        switch code {
+        case "too_long":
+            String(localized: "Couldn't switch to \(name): the task is too long for it to read, even to summarize", comment: "The task screen's model sheet: the chosen model's window is too small for the task")
+        case "no_key", "no_model": refused(code, error)
+        case "cannot_continue": cannotChange
+        default:
+            String(localized: "Couldn't switch to \(name): \(error ?? String(localized: "Something went wrong.", comment: "Unknown error"))", comment: "The task screen's model sheet: the model could not change; the reason")
+        }
+    }
+
+    static func thinkingRefused(_ code: String?, _ error: String?) -> String {
+        if code == "cannot_continue" { return cannotChange }
+        let why = error ?? String(localized: "Something went wrong.", comment: "Unknown error")
+        return String(localized: "Couldn't change the reasoning: \(why)", comment: "The task screen's model sheet: the reasoning level could not change; the reason")
+    }
+
+    private static var cannotChange: String {
+        String(localized: "This task has ended and can't go on.", comment: "The task screen's model sheet: the task can no longer change")
+    }
+
     /// A task's cost limit: in dollars for a model whose prices Automan
     /// knows, else in tokens.
     static func costLimit(priced: Bool, maxCost: Double) -> String {

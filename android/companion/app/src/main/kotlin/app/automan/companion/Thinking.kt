@@ -1,0 +1,60 @@
+package app.automan.companion
+
+import android.content.res.Resources
+
+/**
+ * How much the model thinks before it answers (ai.ThinkingLevel): the
+ * person's choice, and the level a model takes of it, as desktop Automan's
+ * reasoning menu has them (ui/composerreason.go).
+ */
+object Thinking {
+
+    /** ai.ThinkingLevels, from none to the most. */
+    val LEVELS = listOf("off", "minimal", "low", "medium", "high", "xhigh", "max")
+
+    /** The levels the menu offers where the model has them (reasonLevels). */
+    private val MENU = listOf("off", "low", "medium", "high", "xhigh", "max")
+
+    /** operator.DefaultThinking. */
+    const val DEFAULT = "medium"
+
+    /** The menu's levels of a model that offers levels; none for one that does not reason. */
+    fun choices(levels: List<String>): List<String> = MENU.filter { it in levels }
+
+    /**
+     * The level a model that offers levels goes at when the person chose
+     * level (ai.ClampThinkingLevel): the next above it the model offers,
+     * else the next below; off for a model that does not reason.
+     */
+    fun clamp(levels: List<String>, level: String): String {
+        if (level in levels) return level
+        val i = LEVELS.indexOf(level)
+        if (i < 0) return levels.firstOrNull() ?: "off"
+        LEVELS.drop(i).firstOrNull { it in levels }?.let { return it }
+        LEVELS.take(i).lastOrNull { it in levels }?.let { return it }
+        return levels.firstOrNull() ?: "off"
+    }
+
+    fun name(res: Resources, level: String): String = when (level) {
+        "off" -> res.getString(R.string.phone_reason_off)
+        "minimal" -> res.getString(R.string.phone_reason_minimal)
+        "low" -> res.getString(R.string.phone_reason_low)
+        "medium" -> res.getString(R.string.phone_reason_medium)
+        "high" -> res.getString(R.string.phone_reason_high)
+        "xhigh" -> res.getString(R.string.phone_reason_xhigh)
+        "max" -> res.getString(R.string.phone_reason_max)
+        else -> level
+    }
+
+    /** A level on the task's model chip. */
+    fun short(res: Resources, level: String): String = when (level) {
+        "off" -> res.getString(R.string.phone_reason_off_short)
+        "minimal" -> res.getString(R.string.phone_reason_minimal_short)
+        "low" -> res.getString(R.string.phone_reason_low_short)
+        "medium" -> res.getString(R.string.phone_reason_medium_short)
+        "high" -> res.getString(R.string.phone_reason_high_short)
+        "xhigh" -> res.getString(R.string.phone_reason_xhigh_short)
+        "max" -> res.getString(R.string.phone_reason_max_short)
+        else -> level
+    }
+}

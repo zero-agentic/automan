@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -340,6 +341,52 @@ func TestSetModel(t *testing.T) {
 	s.o.Key = o.Key
 	if err := s.SetModel(ai.Model{Provider: "test", ID: "three"}); !errors.Is(err, ErrNoKey) {
 		t.Fatalf("no key: %v", err)
+	}
+}
+
+// The key lasts as long as the stretch it was asked for: once it ended, the
+// conversation holds none, a model chosen then keeps none, and the next
+// stretch asks for it again.
+func TestKeyEndsWithTheStretch(t *testing.T) {
+	m := newModel(call("c1", "finish"), call("c2", "finish"))
+	o := options(t, m)
+	var mu sync.Mutex
+	asked := 0
+	o.Key = func(_ context.Context, md ai.Model) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked++
+		return fmt.Sprintf("key-%s-%d", md.ID, asked), nil
+	}
+	s := start(t, o, &fake{ref: "r1"})
+	ended(t, s)
+	held := func() string {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.key
+	}
+	if k := held(); k != "" {
+		t.Fatalf("after the stretch: %q", k)
+	}
+	if err := s.SetModel(ai.Model{Provider: "test", ID: "two"}); err != nil {
+		t.Fatal(err)
+	}
+	if k := held(); k != "" {
+		t.Fatalf("after a switch once ended: %q", k)
+	}
+	if err := s.Continue("", "more", nil); err != nil {
+		t.Fatal(err)
+	}
+	ended(t, s)
+	if k := held(); k != "" {
+		t.Fatalf("after the second stretch: %q", k)
+	}
+	var keys []string
+	for _, r := range m.sent() {
+		keys = append(keys, r.Key)
+	}
+	if !slices.Equal(keys, []string{"key-one-1", "key-two-3"}) {
+		t.Fatalf("keys sent = %v", keys)
 	}
 }
 

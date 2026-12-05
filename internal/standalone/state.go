@@ -1,8 +1,12 @@
 package standalone
 
 import (
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -56,7 +60,10 @@ type AgentState struct {
 	// Service is the task's model service (providers.Services), and KeyName
 	// the name its key is saved under (providers.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
+	// BaseURL is the address the task's requests go to; empty is the
+	// service's own.
 	Service     string  `json:"service,omitempty"`
+	BaseURL     string  `json:"base_url,omitempty"`
 	KeyName     string  `json:"key_name,omitempty"`
 	KeyOptional bool    `json:"key_optional,omitempty"`
 	Running     bool    `json:"running"`
@@ -90,6 +97,85 @@ type AgentState struct {
 	// Suggested are the notes the task suggested keeping, which the
 	// person keeps or drops by index (memory.go).
 	Suggested []SuggestionState `json:"suggested,omitempty"`
+	// Thinking is the level the person chose (the thinking command), and
+	// ThinkingUsed the one requests go at, clamped to the model. Levels
+	// are those the model offers, from none to the most; empty when it
+	// does not reason.
+	Thinking     ai.ThinkingLevel   `json:"thinking"`
+	ThinkingUsed ai.ThinkingLevel   `json:"thinking_used"`
+	Levels       []ai.ThinkingLevel `json:"levels,omitempty"`
+	// Context is how much of the model's window the task fills.
+	Context ContextState `json:"context"`
+	// Compacting is the summary of the earlier steps being written;
+	// Compactions are the summaries written, oldest first. CompactFailed
+	// is the last one when it failed and the task went on without it.
+	Compacting    *CompactingState    `json:"compacting,omitempty"`
+	Compactions   []CompactionState   `json:"compactions,omitempty"`
+	CompactFailed *CompactFailedState `json:"compact_failed,omitempty"`
+	// Live is the answer the model is writing, while it writes one.
+	Live *LiveState `json:"live,omitempty"`
+}
+
+// ContextState is runtime.Context: Window 0 is unknown, and Estimated
+// says no answer told Tokens yet (right after a summary).
+type ContextState struct {
+	Tokens    int64 `json:"tokens"`
+	Window    int64 `json:"window"`
+	Estimated bool  `json:"estimated"`
+}
+
+// CompactingState is a summary being written; Reason is threshold,
+// overflow or manual (agent.CompactReason).
+type CompactingState struct {
+	Reason    string `json:"reason"`
+	StartedMS int64  `json:"started_ms"`
+}
+
+// CompactionState is a summary written: when, where among the task's
+// steps (Step), why (as CompactingState), the context it summarized, and
+// what its requests cost (US dollars when AgentState.Priced) and used.
+type CompactionState struct {
+	MS           int64   `json:"ms"`
+	Step         int     `json:"step"`
+	Reason       string  `json:"reason"`
+	TokensBefore int64   `json:"tokens_before"`
+	Cost         float64 `json:"cost"`
+	Tokens       int64   `json:"tokens"`
+}
+
+// CompactFailedState is a summary that failed: when, and where among the
+// task's steps (Step).
+type CompactFailedState struct {
+	MS   int64 `json:"ms"`
+	Step int   `json:"step"`
+}
+
+// placeSummaries sets each summary's Step: the index in steps of the first
+// step that started once it was written, len(steps) when none did.
+func placeSummaries(a *AgentState, steps []gateway.StepView) {
+	at := func(ms int64) int {
+		for i, s := range steps {
+			if s.At.UnixMilli() >= ms {
+				return i
+			}
+		}
+		return len(steps)
+	}
+	a.Compactions = slices.Clone(a.Compactions)
+	for i := range a.Compactions {
+		a.Compactions[i].Step = at(a.Compactions[i].MS)
+	}
+	if f := a.CompactFailed; f != nil {
+		a.CompactFailed = &CompactFailedState{MS: f.MS, Step: at(f.MS)}
+	}
+}
+
+// LiveState is the answer being written, as far as it came: its words and
+// its thinking, each part trimmed and parts apart by a blank line, without
+// a row's secret values (operator.Runner.Streaming).
+type LiveState struct {
+	Text     string `json:"text,omitempty"`
+	Thinking string `json:"thinking,omitempty"`
 }
 
 // Message is a message of the person's to the agent.
@@ -164,7 +250,7 @@ func (c *Core) State() State {
 	var task *gateway.TaskView
 	if ok {
 		if s, has := c.conv(); has {
-			st.Agent = agentState(s)
+			st.Agent = c.agentState(s)
 			task = c.taskOf(d.Info.ID, s)
 			c.mu.Lock()
 			switch {
@@ -177,6 +263,7 @@ func (c *Core) State() State {
 		}
 	}
 	if task != nil {
+		placeSummaries(st.Agent, task.Steps)
 		st.Task = &TaskState{ID: task.ID, Title: task.Title, State: string(task.State), Steps: stepsOf(*task)}
 	}
 	st.Needs = []Need{}
@@ -196,9 +283,9 @@ func (c *Core) State() State {
 	return st
 }
 
-func agentState(s operator.Status) *AgentState {
+func (c *Core) agentState(s operator.Status) *AgentState {
 	cfg := s.Config.Normalize()
-	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, KeyName: cfg.KeyName(),
+	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, BaseURL: s.Config.BaseURL, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
 		Summary: s.Summary, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens,
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,
@@ -214,5 +301,58 @@ func agentState(s operator.Status) *AgentState {
 	if !s.Running() && a.Summary == "" {
 		a.Summary = operator.Describe(s)
 	}
+	a.Thinking, a.ThinkingUsed = cfg.Thinking, s.Thinking
+	if m := c.resolve(s.Config); m.Reasoning {
+		a.Levels = ai.SupportedThinkingLevels(m)
+	}
+	a.Context = ContextState{Tokens: s.Context.Tokens, Window: s.Context.Window, Estimated: s.Context.Estimated}
+	if x := s.Compacting; x != nil {
+		a.Compacting = &CompactingState{Reason: string(x.Reason), StartedMS: x.Started.UnixMilli()}
+	}
+	for _, x := range s.Compactions {
+		a.Compactions = append(a.Compactions, CompactionState{MS: x.At.UnixMilli(), Reason: string(x.Reason),
+			TokensBefore: x.TokensBefore, Cost: x.Cost, Tokens: x.Tokens})
+	}
+	if s.CompactFailed != "" {
+		a.CompactFailed = &CompactFailedState{MS: s.CompactFailedAt.UnixMilli()}
+	}
+	if s.Running() && s.Compacting == nil {
+		a.Live = c.live(s.ID)
+	}
 	return a
+}
+
+// resolve is what is known of cfg's model, as the agent resolves it.
+func (c *Core) resolve(cfg operator.Config) ai.Model {
+	m := ai.Model{Provider: cfg.Provider, API: cfg.API, ID: cfg.Model, BaseURL: cfg.BaseURL, Cost: cfg.Price}
+	if r := c.opt.Pilot.Resolve; r != nil {
+		return r(m)
+	}
+	return providers.Normalize(m)
+}
+
+// live is the answer the model writes in the conversation id; nil when it
+// writes none, or no words or thinking of it came yet.
+func (c *Core) live(id string) *LiveState {
+	m, ok := c.pilot.Streaming(id)
+	if !ok {
+		return nil
+	}
+	var text, thinking []string
+	for _, b := range m.Content {
+		switch b := b.(type) {
+		case ai.TextContent:
+			if t := strings.TrimSpace(b.Text); t != "" {
+				text = append(text, t)
+			}
+		case ai.ThinkingContent:
+			if t := strings.TrimSpace(b.Thinking); t != "" && !b.Redacted {
+				thinking = append(thinking, t)
+			}
+		}
+	}
+	if len(text) == 0 && len(thinking) == 0 {
+		return nil
+	}
+	return &LiveState{Text: strings.Join(text, "\n\n"), Thinking: strings.Join(thinking, "\n\n")}
 }

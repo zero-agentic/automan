@@ -85,9 +85,9 @@ class PastTaskActivity : Activity() {
         }
         end.view.shown(true)
         val s = t.optJSONArray("steps") ?: JSONArray()
-        steps.show(s, t.optString("state"))
-        stepsHeading.shown(s.length() > 0)
-        steps.group.shown(s.length() > 0)
+        steps.show(s, t.optString("state"), agent)
+        stepsHeading.shown(!steps.empty)
+        steps.group.shown(!steps.empty)
     }
 
     private fun failed(e: Throwable) {

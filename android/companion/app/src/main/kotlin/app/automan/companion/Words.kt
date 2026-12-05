@@ -39,6 +39,21 @@ object Words {
 
     fun tokens(res: Resources, n: Long): String = res.getQuantityString(R.plurals.phone_tokens, count(n), number(n))
 
+    /** Tokens in short, as desktop Automan counts a context (ui/composermenus.go, tokenCount): 950, 182K, 1.2M. */
+    fun tokenCount(n: Long): String = when {
+        n >= 999_500 -> Math.round(n / 1e5).let { if (it % 10 == 0L) "${it / 10}M" else "${it / 10}.${it % 10}M" }
+        n >= 1000 -> "${(n + 500) / 1000}K"
+        else -> n.toString()
+    }
+
+    /** A summary of the task's earlier steps: from how many tokens, and what it cost (or used, without prices). */
+    fun compaction(res: Resources, c: AgentState.Compaction, priced: Boolean): String {
+        val parts = mutableListOf(res.getString(R.string.phone_compacted))
+        if (c.tokensBefore > 0) parts += res.getString(R.string.phone_compacted_from, tokenCount(c.tokensBefore))
+        if (priced) parts += dollars(res, c.cost) else if (c.tokens > 0) parts += tokens(res, c.tokens)
+        return parts.joinToString(" · ")
+    }
+
     /** A task's cost limit: in dollars for a model whose prices Automan knows, else in tokens. */
     fun limit(res: Resources, priced: Boolean, maxCost: Double, tokenLimit: Long): String =
         if (priced) dollars(res, maxCost) else tokens(res, tokenLimit)

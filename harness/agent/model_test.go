@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -54,4 +55,20 @@ func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
 	if !reflect.DeepEqual(a.Model(), kimi) {
 		t.Errorf("Model = %v", a.Model())
 	}
+}
+
+// A dropped key, SetModel's too, is asked for again at the next Run.
+func TestDropKey(t *testing.T) {
+	opus := ai.Model{Provider: providers.Anthropic, API: ai.APIAnthropicMessages, ID: "claude-opus-5-5"}
+	var keys atomic.Int32
+	s := newScript(say("x"), say("y"))
+	a := newAgent(s, Config{Model: opus, Key: func(context.Context) (string, error) {
+		return fmt.Sprintf("key-%d", keys.Add(1)), nil
+	}})
+	a.Run(context.Background(), task("t"))
+	a.SetModel(opus, "key-set")
+	a.DropKey()
+	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("again")})
+	reqs := s.requests()
+	equal(t, "keys", []string{reqs[0].APIKey, reqs[1].APIKey}, []string{"key-1", "key-2"})
 }

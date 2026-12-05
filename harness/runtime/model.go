@@ -157,6 +157,9 @@ func (s *AgentSession[A]) setModelLocked(m ai.Model, key string) error {
 	if err := s.writeChangeLocked(e); err != nil {
 		return err
 	}
+	if !s.st.Running() {
+		key = ""
+	}
 	resolved := s.resolve(m)
 	s.st.Config.Model, s.st.Priced, s.key = m, resolved.Cost != nil, key
 	s.st.Switches = append(s.st.Switches[:len(s.st.Switches):len(s.st.Switches)], Switch{At: e.At, Provider: m.Provider, Model: m.ID})

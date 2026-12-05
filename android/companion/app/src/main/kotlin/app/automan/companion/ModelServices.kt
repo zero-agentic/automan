@@ -13,8 +13,11 @@ import org.json.JSONObject
  */
 object ModelServices {
 
-    /** A model a service runs: its ID, and its name when it has one. */
-    data class Model(val id: String, val name: String) {
+    /**
+     * A model a service runs: its ID, its name when it has one, and the
+     * thinking levels it offers, none when it does not reason.
+     */
+    data class Model(val id: String, val name: String, val levels: List<String>) {
         val label: String get() = name.ifEmpty { id }
     }
 
@@ -43,6 +46,9 @@ object ModelServices {
 
         /** A model as the person reads it: its name, or its ID. */
         fun modelLabel(model: String): String = models.firstOrNull { it.id == model }?.label ?: model
+
+        /** The thinking levels of model here; none when it does not reason or the service does not list it. */
+        fun levels(model: String): List<String> = models.firstOrNull { it.id == model }?.levels.orEmpty()
     }
 
     const val REGION_CHINA = "china"
@@ -76,7 +82,10 @@ object ModelServices {
                 api = api,
                 baseUrl = o.optString("base_url"),
                 models = (0 until models.length()).map { j ->
-                    models.getJSONObject(j).let { Model(it.getString("id"), it.optString("name")) }
+                    models.getJSONObject(j).let { m ->
+                        val levels = m.optJSONArray("levels") ?: JSONArray()
+                        Model(m.getString("id"), m.optString("name"), (0 until levels.length()).map { levels.getString(it) })
+                    }
                 },
                 keyOptional = o.optBoolean("key_optional"),
                 custom = o.optBoolean("custom"),

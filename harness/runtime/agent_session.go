@@ -508,6 +508,13 @@ func (s *AgentSession[A]) keyFor(ctx context.Context, m ai.Model) (string, error
 	return s.o.Key(ctx, m)
 }
 
+// stretchKey is the agent's Config.Key: the key of the stretch that runs.
+func (s *AgentSession[A]) stretchKey(context.Context) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.key, nil
+}
+
 // agentFor makes the agent of a stretch, and the conversation's from now
 // on. The first stretch's starts with an empty conversation; a later one goes
 // on from the last one's, or from the file's after Restore, with the
@@ -521,7 +528,6 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 	if limits.Time > 0 {
 		limits.Time = max(limits.Time-(time.Since(s.st.Resumed)-(s.st.Waited-s.base.waited)), time.Nanosecond)
 	}
-	key := s.key
 	c := agent.Config{
 		Model:      s.resolve(s.st.Config.Model),
 		System:     reached.System,
@@ -529,7 +535,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		Limits:     limits,
 		Thinking:   s.st.Config.Thinking,
 		Learned:    s.o.Learned,
-		Key:        func(context.Context) (string, error) { return key, nil },
+		Key:        s.stretchKey,
 		Stream:     s.o.Stream,
 		Compose:    s.o.Compose,
 		AfterTool:  sh.AfterTool,
@@ -653,6 +659,11 @@ func (s *AgentSession[A]) endStretchLocked(end End, summary string) {
 		x.Steps, x.Cost, x.Tokens = s.st.Steps-s.base.steps, s.st.Cost-s.base.cost, s.st.Tokens-s.base.tokens
 	}
 	s.st.Stretches = ss
+	// The key is asked for again as the conversation goes on.
+	s.key = ""
+	if s.agent != nil {
+		s.agent.DropKey()
+	}
 	s.changedLocked()
 }
 

@@ -101,18 +101,33 @@ enum TaskSettings {
     /// (standalone.StartRequest), without the key.
     static var request: [String: Any] {
         let s = service
-        return ["service": s.id, "model": model, "base_url": baseURL, "no_memory": !useMemory]
+        return ["service": s.id, "model": model, "base_url": baseURL, "no_memory": !useMemory, "thinking": thinking]
     }
+
+    // MARK: Reasoning
+
+    /// The reasoning level the person chose for new tasks; the core clamps
+    /// it to each model.
+    static var thinking: String {
+        if let l = d.string(forKey: "thinking"), Reasoning.all.contains(l) { return l }
+        return Reasoning.standard
+    }
+
+    /// The levels Settings offers for the task's model; empty offers none.
+    static var levels: [String] { Reasoning.choices(service.levels(model)) }
 
     // MARK: What the task box says
 
     /// The model as the person reads it, with its service unless that is
-    /// Anthropic or one the person typed (ui/ask.go, modelLine).
+    /// Anthropic or one the person typed (ui/ask.go, modelLine), and the
+    /// reasoning level when it has levels.
     static var modelLabel: String {
         let s = service, m = model
-        let name = s.modelName(m)
-        if s.isCustom || s.id == anthropic || m.isEmpty { return name }
-        return name + " · " + s.label
+        var parts = [s.modelName(m)]
+        if !s.isCustom && s.id != anthropic && !m.isEmpty { parts.append(s.label) }
+        let lv = levels
+        if !lv.isEmpty { parts.append(L.level(Reasoning.clamp(thinking, to: lv))) }
+        return parts.joined(separator: " · ")
     }
 
     /// Whether Automan knows the model's prices, and so counts the cost

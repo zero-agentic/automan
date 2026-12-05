@@ -198,6 +198,30 @@ Since 2026-11-13, after Mika's pill (github.com/wangzan101/Mika, its docs only),
 - **Checked** on an Android 17 emulator (debug build, a fake Messages API that logs each task's first message): the button hidden over Automan's screens and shown over Settings, the launcher, Files and the share sheet; a double tap, Ask, and a first message carrying Settings' screen (not the panel, and without the button); a tap opening Automan; a long press opening the panel and Google's speech recognizer (cancelled: the emulator has no microphone, so a recognized result was not tried); a picture shared from Files reaching the model as an image block before the text, and text and a link from `am start`; both tiles through `cmd statusbar`; the Settings row; the panel in Chinese.
 - **Not done:** the button can sit over the keyboard (over its mic key) and could move clear of the IME. The pill's Done line cuts a long answer short; the whole answer is on Automan's end card, and a card over the app for answers would suit "ask about this screen" better.
 
+### Model, reasoning, context and the answer being written
+
+Since 2026-12-05 the phone shows what [compaction-streaming-thinking-plan.md](compaction-streaming-thinking-plan.md) gave the core, after the phone contract in [standalone-phone.md](standalone-phone.md) and desktop Automan's composer and thread (`ui/composerreason.go`, `ui/contextmeter.go`, `ui/threadstream.go`).
+
+- **Reasoning in Settings:** a Reasoning row under Model, for a model with `levels` in `model_services.json` only. It keeps the person's choice (`thinking` in `TaskSettings`, Medium by default) and shows it clamped to the model (`Thinking.clamp`, as `ai.ClampThinkingLevel`). `start`, `check` and schedules send `thinking`.
+- **The task screen:** under the box to steer a running task, and under Continue while an ended task is `continuable`, a chip with the model and its level (`ModelBar`), and the context ring at the right. The chip opens a sheet (`ModelSheet`, `Look.sheet`): the model's levels (`thinking`), then a section per service with a key, its suggested models and the one Settings has for it (`model`, with that service's key and address). The task's own model is always there, its key or not.
+- **Errors** go under the box: `too_long` (desktop's words), `no_key`, `no_model`, a key that cannot be read, and the core's own words for the rest. Continue after a switch sends the key for `agent.key_name`, as before.
+- **The ring:** `context.tokens` of `context.window`, with the percent beside it, amber from 80 %, "about" when `estimated`; nothing before the first answer or for a window nobody knows.
+- **Steps:** "Summarizing earlier steps…" while `compacting`; a line per `compactions` entry and one for `compact_failed`, each before the step its `step` names (`AgentState.lines`), with the tokens before and the cost (tokens for a model without prices); then the answer being written (`live.text`), its thinking folded above it, opened by a tap. The task screen only: the floating window and the overlays are as they were. Activity's tasks show the summary lines too.
+- **Tests:** `ThinkingTest` (clamping, the menu, the services file), `AgentStateTest` (the state's new fields, `base_url` and `compact_failed` among them, the ring, where the summaries and the failed one go, token counts), `ModelSheetTest` (which services and models the sheet offers).
+
+Deviations:
+
+- The level menus leave out `minimal`, as desktop's does (Qwen offers it).
+- The sheet closes on a pick, and a failed switch says so under the box, not in the sheet. A sheet open when the screen is remade (a turn, a change of theme or language) is not shown again.
+- The sheet offers a custom address only with both a key and an address, and a local server only with a model set.
+- A switch to another model of the task's own service sends the task's `base_url`, not the address Settings has for the service now; another service's goes to Settings' address.
+- `cannot_continue` from `model`, `thinking` and `continue` reads "This task has ended and can't go on.", as on the iPhone.
+- `ModelServicesTest` expected Kimi K3 to have no prices; the services file now has them, so the test uses GLM-5.3 Flash.
+
+Checked on the Android 17 emulator (arm64, debug build) with a scratch Messages API that streamed thinking and words, held the summary and failed it: the Reasoning row and its menu, `start` sending the level, the chip, the sheet, a change of level and of model while running, the ring (85 % and 98 % amber, "about 2 %" after a summary), Summarizing, the summarized line, the failed line, the live words with the thinking folded and open, an ended task's chip and ring, and `too_long` on a switch to GPT-6.1 Sol (272K), each in light and dark and in English, Chinese and Japanese. On this Mac the emulator's traffic to the host's address went into the proxy's TUN: `adb reverse tcp:8788 tcp:8788` and the base URL `http://127.0.0.1:8788` reached the fake. The fake reported most input as cache reads, to stay under the cost limit at 98 % of a 1M window. Not checked then: a switch after a task ended, and the summary lines in Activity.
+
+Since the review (2026-12-05), with a scratch Messages API that filled Claude Opus 5.5's window after Opened Settings and Opened Clock, then summarized (or failed to) before a third step: the summarized line and the failed line between Opened Clock and the next Opened Settings, on the task screen and in Activity; and, on the ended task, a switch to Claude Sonnet 5.5 with Settings' Anthropic address changed to a port nobody served, then Continue, whose request reached the fake at the task's address as `claude-sonnet-5-5`. Not checked: a real model and a real phone, `no_key`, `no_model` and `cannot_continue` on a switch (the sheet offers no service without a key, and a task that cannot go on shows no chip).
+
 ## Next
 
 ### Milestone 2: tasks on the phone, complete

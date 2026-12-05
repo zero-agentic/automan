@@ -463,4 +463,34 @@
     <string name="phone_memory_drop">不用</string>
     <string name="phone_memory_kept">已记住</string>
     <string name="phone_memory_dropped">未记住</string>
+
+    <string name="phone_reasoning">推理</string>
+    <string name="phone_reasoning_level">推理：%1$s</string>
+    <string name="phone_reason_off">关闭</string>
+    <string name="phone_reason_minimal">极低</string>
+    <string name="phone_reason_low">低</string>
+    <string name="phone_reason_medium">中</string>
+    <string name="phone_reason_high">高</string>
+    <string name="phone_reason_xhigh">超高</string>
+    <string name="phone_reason_max">最高</string>
+    <string name="phone_reason_off_short">关</string>
+    <string name="phone_reason_minimal_short">极低</string>
+    <string name="phone_reason_low_short">低</string>
+    <string name="phone_reason_medium_short">中</string>
+    <string name="phone_reason_high_short">高</string>
+    <string name="phone_reason_xhigh_short">超高</string>
+    <string name="phone_reason_max_short">最高</string>
+    <string name="phone_switch_failed">无法切换为 %1$s：%2$s</string>
+    <string name="phone_switch_too_long">任务太长，它读不下，也无法总结</string>
+    <string name="phone_reason_failed">无法更改推理：%1$s</string>
+    <string name="phone_context">上下文 %1$d%%：%2$s / %3$s token</string>
+    <string name="phone_context_about">上下文约 %1$d%%：约 %2$s / %3$s token</string>
+    <string name="phone_context_percent">%1$d%%</string>
+    <string name="phone_context_percent_about">约 %1$d%%</string>
+    <string name="phone_thinking">思考</string>
+    <string name="phone_compacting">正在总结之前的步骤…</string>
+    <string name="phone_compacted">之前的步骤已总结</string>
+    <string name="phone_compacted_from">原 %1$s token</string>
+    <string name="phone_compact_failed">无法总结之前的步骤</string>
+    <string name="phone_cannot_continue">这个任务已结束，无法继续。</string>
 </resources>

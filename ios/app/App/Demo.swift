@@ -9,9 +9,17 @@ import Foundation
 /// it on with another Tunnel IP), model (the last setup step), ready,
 /// running, asks, ended, computer, steer (running, with a message the model
 /// read and one it has not), continue (stopped at a limit with a message
-/// left unread, so it can go on).
+/// left unread, so it can go on), live (the answer being written, its
+/// thinking folded), summarizing, summarized and summaryfailed (the
+/// summaries of the earlier steps).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
+    /// For screenshots without taps: -automanDemoOpen settings, model,
+    /// thinking or past opens Settings, the model sheet, the answer's
+    /// thinking or the latest past task at launch; -automanDemoPick
+    /// <service>/<model> picks a model in the model sheet.
+    static let open = UserDefaults.standard.string(forKey: "automanDemoOpen")
+    static let pick = UserDefaults.standard.string(forKey: "automanDemoPick")
 
     /// Whether the scenario has the model's key: all but the setup ones.
     static var hasKey: Bool { !["setup", "vpn", "model"].contains(scenario ?? "") }
@@ -43,9 +51,13 @@ enum Demo {
             Step(text: w("Tap “4”, “6”", "点按“4”“6”"), status: "settled", ms: 800),
             Step(text: w("Tap “=”", "点按“=”"), status: s == "ended" ? "settled" : "running", ms: 0),
         ]
-        var agent = AgentState(task: task, model: "claude-opus-5-5", running: true, end: nil, summary: nil,
+        var agent = AgentState(task: task, model: "claude-opus-5-5", service: "anthropic", key_name: "anthropic",
+                               running: true, end: nil, summary: nil,
                                steps: 5, cost: 0.06, tokens: 41_000, seconds: 23, priced: true,
-                               max_steps: 100, max_minutes: 20, max_cost: 2, token_limit: 0)
+                               max_steps: 100, max_minutes: 20, max_cost: 2, token_limit: 0,
+                               thinking: "medium", thinking_used: "medium",
+                               levels: ["low", "medium", "high", "xhigh", "max"],
+                               context: ContextState(tokens: 182_000, window: 1_000_000, estimated: false))
         let said = Step(text: w("You said: “Use the calculator's history too”", "You said: “也看看计算器的历史记录”"),
                         status: "settled", ms: 0)
         let unread = PendingMessage(id: "m2", text: w("Then copy the result", "然后把结果复制下来"), ms: now - 5000)
@@ -53,6 +65,28 @@ enum Demo {
         case "running":
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: steps)
+        case "live":
+            agent.live = LiveState(
+                text: w("“=” is next. Then I read the result on the display.", "接下来点按“=”，然后读出显示的结果。"),
+                thinking: w("The display shows 46 after ×, so the second number is in. Tapping = gives the product; I should check it reads 5,888.",
+                            "按 × 之后显示 46，说明第二个数已输入。点按 = 得到乘积，应确认显示 5888。"))
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
+        case "summarizing":
+            agent.compacting = CompactingState(reason: "threshold", started_ms: now - 4000)
+            agent.context = ContextState(tokens: 860_000, window: 1_000_000, estimated: false)
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
+        case "summarized":
+            agent.compactions = [CompactionState(ms: now - 60_000, step: 2, reason: "threshold", tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
+            agent.context = ContextState(tokens: 210_000, window: 1_000_000, estimated: true)
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
+        case "summaryfailed":
+            agent.compact_failed = CompactFailedState(ms: now - 20_000, step: 3)
+            agent.context = ContextState(tokens: 920_000, window: 1_000_000, estimated: false)
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
         case "steer":
             agent.pending = [unread]
             st.agent = agent
@@ -109,6 +143,8 @@ enum Demo {
                     Step(text: w("Open Calculator", "打开计算器"), status: "settled", ms: 900),
                     Step(text: w("Tap “=”", "点按“=”"), status: "settled", ms: 500),
                 ]
+                t.agent?.compactions = [CompactionState(ms: t.started_ms + 30_000, step: 1, reason: "threshold",
+                                                        tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
                 return CoreReply(ok: true, history: [t])
             }
             let before = req["before_ms"] as? Int64 ?? 0
@@ -118,6 +154,14 @@ enum Demo {
         case "steer" where req["id"] == nil:
             // The canned state does not change: the message shows nowhere.
             return CoreReply(ok: true, id: "demo-m")
+        case "model":
+            // A model whose window the task outgrew, as the core refuses it.
+            let svc = ModelService.byID(req["service"] as? String ?? "")
+            let window = svc?.suggested.first { $0.id == req["model"] as? String }?.context_window ?? 0
+            if window > 0, window < state?.agent?.context?.tokens ?? 0 {
+                return CoreReply(ok: false, error: "harness: the task is too long for this model", code: "too_long")
+            }
+            return CoreReply(ok: true)
         case "memories":
             return CoreReply(ok: true, memories: [
                 Memory(id: "1", kind: "said", text: w("Prefers window seats", "喜欢靠窗的座位")),
@@ -126,6 +170,35 @@ enum Demo {
         default:
             return CoreReply(ok: true)
         }
+    }
+
+    /// The services whose keys the demo has: the task's model may switch
+    /// to theirs.
+    static let keyed: Set<String> = ["anthropic", "openai", "deepseek"]
+
+    /// The state after a model or thinking command the canned core took,
+    /// as the core would show it.
+    static func applied(_ req: [String: Any], to st: CoreState) -> CoreState {
+        guard var a = st.agent else { return st }
+        switch req["cmd"] as? String {
+        case "thinking":
+            a.thinking = req["level"] as? String
+        case "model":
+            guard let svc = ModelService.byID(req["service"] as? String ?? ""), let model = req["model"] as? String else { return st }
+            a.service = svc.id
+            a.base_url = (req["base_url"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            a.key_name = svc.keyName
+            a.model = model
+            let lv = svc.levels(model)
+            a.levels = lv.isEmpty ? nil : lv
+            a.context?.window = svc.suggested.first { $0.id == model }?.context_window ?? 0
+        default:
+            return st
+        }
+        a.thinking_used = Reasoning.clamp(a.thinking ?? Reasoning.standard, to: a.levels ?? [])
+        var out = st
+        out.agent = a
+        return out
     }
 
     /// What the model used: today, yesterday and five days ago.

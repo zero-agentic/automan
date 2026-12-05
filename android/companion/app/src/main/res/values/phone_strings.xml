@@ -510,4 +510,38 @@
     <string name="phone_memory_drop">Don\'t</string>
     <string name="phone_memory_kept">Remembered</string>
     <string name="phone_memory_dropped">Not remembered</string>
+
+    <!-- The task's model and reasoning, its context, and the answer being
+         written (desktop: ui/composerreason.go, ui/contextmeter.go and
+         ui/threadstream.go). -->
+    <string name="phone_reasoning">Reasoning</string>
+    <string name="phone_reasoning_level">Reasoning: %1$s</string>
+    <string name="phone_reason_off">Off</string>
+    <string name="phone_reason_minimal">Minimal</string>
+    <string name="phone_reason_low">Low</string>
+    <string name="phone_reason_medium">Medium</string>
+    <string name="phone_reason_high">High</string>
+    <string name="phone_reason_xhigh">Extra high</string>
+    <string name="phone_reason_max">Max</string>
+    <!-- Short, on the task's model chip. -->
+    <string name="phone_reason_off_short">Off</string>
+    <string name="phone_reason_minimal_short">Min</string>
+    <string name="phone_reason_low_short">Low</string>
+    <string name="phone_reason_medium_short">Med</string>
+    <string name="phone_reason_high_short">High</string>
+    <string name="phone_reason_xhigh_short">XHigh</string>
+    <string name="phone_reason_max_short">Max</string>
+    <string name="phone_switch_failed">Couldn\'t switch to %1$s: %2$s</string>
+    <string name="phone_switch_too_long">the task is too long for it to read, even to summarize</string>
+    <string name="phone_reason_failed">Couldn\'t change the reasoning: %1$s</string>
+    <string name="phone_context">Context %1$d%%: %2$s of %3$s tokens</string>
+    <string name="phone_context_about">Context about %1$d%%: about %2$s of %3$s tokens</string>
+    <string name="phone_context_percent">%1$d%%</string>
+    <string name="phone_context_percent_about">about %1$d%%</string>
+    <string name="phone_thinking">Thinking</string>
+    <string name="phone_compacting">Summarizing earlier steps…</string>
+    <string name="phone_compacted">Earlier steps summarized</string>
+    <string name="phone_compacted_from">from %1$s tokens</string>
+    <string name="phone_compact_failed">Couldn\'t summarize the earlier steps</string>
+    <string name="phone_cannot_continue">This task has ended and can\'t go on.</string>
 </resources>

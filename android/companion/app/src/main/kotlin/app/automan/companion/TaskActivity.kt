@@ -95,6 +95,10 @@ class TaskActivity : Activity() {
     private lateinit var continueInput: EditText
     private lateinit var continueButton: TextView
     private lateinit var continueError: TextView
+    // The task's model, its thinking and its context, under each box.
+    private lateinit var steerBar: ModelBar
+    private lateinit var continueBar: ModelBar
+    private lateinit var modelSheet: ModelSheet
     private var sending = false // a steer on its way
     private var continuing = false // a continue on its way
     private var pendingShown: List<Steering.Message>? = null // what steerPending lists
@@ -125,6 +129,7 @@ class TaskActivity : Activity() {
         settings = TaskSettings(this)
         secrets = Secrets(this)
         hasCore = Core.available(this)
+        modelSheet = ModelSheet(this, look, settings, secrets)
         val col = look.column()
         val header = look.header(getString(R.string.app_name), mark = true)
         header.addView(
@@ -193,6 +198,7 @@ class TaskActivity : Activity() {
     }
 
     override fun onDestroy() {
+        look.dismissDialog()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -302,8 +308,9 @@ class TaskActivity : Activity() {
         // a field for another.
         val pending = Steering.pending(agent)
         steerBox.shown(running)
-        if (running) {
+        if (agent != null && running) {
             showPending(steerPending, pending, editable = true)
+            steerBar.show(agent, enabled = true)
         } else {
             steerError.say("")
         }
@@ -319,10 +326,11 @@ class TaskActivity : Activity() {
         // and a new one.
         val continuable = ready && setUp && Steering.continuable(agent)
         continueBox.shown(continuable)
-        if (continuable) {
+        if (agent != null && continuable) {
             continueUnread.shown(pending.isNotEmpty())
             continuePending.shown(pending.isNotEmpty())
             showPending(continuePending, pending, editable = false)
+            continueBar.show(agent, enabled = !continuing)
         } else {
             continueError.say("")
         }
@@ -339,9 +347,9 @@ class TaskActivity : Activity() {
         updateStart()
         val task = st?.optJSONObject("task")
         val taskSteps = task?.optJSONArray("steps") ?: JSONArray()
-        stepsHeading.shown(taskSteps.length() > 0)
-        steps.group.shown(taskSteps.length() > 0)
-        steps.show(taskSteps, task?.optString("state").orEmpty())
+        steps.show(taskSteps, task?.optString("state").orEmpty(), agent)
+        stepsHeading.shown(!steps.empty)
+        steps.group.shown(!steps.empty)
         renderHistory(st, running)
     }
 
@@ -580,6 +588,7 @@ class TaskActivity : Activity() {
         // As Start says them.
         "no_device", "no_key", "no_model", "busy", "computer" -> startError(e)
         "empty" -> "" // Continue waits for a message; nothing to say.
+        "cannot_continue" -> getString(R.string.phone_cannot_continue)
         else -> {
             Log.w(TAG, "the core refused to continue [${e.code}]: ${e.message}")
             getString(R.string.phone_steer_failed, e.message.orEmpty())
@@ -620,6 +629,75 @@ class TaskActivity : Activity() {
             )
         }
         return v
+    }
+
+    // The task's model and how much it thinks (ModelSheet): while it runs
+    // from its next request, once it ended for Continue.
+
+    private fun openModels() {
+        val agent = state?.optJSONObject("agent") ?: return
+        modelSheet.open(agent, ::setLevel, ::switchModel)
+    }
+
+    private fun setLevel(level: String) {
+        modelError("")
+        CoreClient.send(CoreClient.cmd("thinking", "level" to level)) { err ->
+            if (err == null) return@send
+            Log.w(TAG, "could not change the thinking", err)
+            val why = if ((err as? CoreClient.Refused)?.code == "cannot_continue") {
+                getString(R.string.phone_cannot_continue)
+            } else {
+                getString(R.string.phone_reason_failed, err.message.orEmpty())
+            }
+            main.post { modelError(why) }
+        }
+    }
+
+    /**
+     * Switches the task to o, with its service's key (which may be another
+     * than the task's), at the task's address when o is of its service.
+     */
+    private fun switchModel(o: ModelSheet.Offer) {
+        modelError("")
+        val name = settings.keyName(o.service)
+        val optional = settings.keyOptional(o.service)
+        val task = state?.optJSONObject("agent")?.let { AgentState.model(it) }
+        val url = if (task?.service == o.service) task.baseUrl else settings.baseUrl(o.service)
+        val req = CoreClient.cmd("model", "service" to o.service, "model" to o.model, "base_url" to url)
+        CoreClient.background {
+            val why = try {
+                val key = secrets.load(name)
+                when {
+                    key != null || optional && !secrets.has(name) -> {
+                        CoreClient.call(req.put("key", key.orEmpty()))
+                        null
+                    }
+                    secrets.has(name) -> getString(R.string.phone_err_key_lost)
+                    else -> getString(R.string.phone_no_key)
+                }
+            } catch (e: CoreClient.Refused) {
+                when (e.code) {
+                    "too_long" -> getString(R.string.phone_switch_failed, o.label, getString(R.string.phone_switch_too_long))
+                    "no_key" -> getString(R.string.phone_no_key)
+                    "no_model" -> getString(R.string.phone_err_no_model)
+                    "cannot_continue" -> getString(R.string.phone_cannot_continue)
+                    else -> {
+                        Log.w(TAG, "the core refused the model [${e.code}]: ${e.message}")
+                        getString(R.string.phone_switch_failed, o.label, e.message.orEmpty())
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "could not switch the model", e)
+                getString(R.string.phone_switch_failed, o.label, e.message ?: e.toString())
+            }
+            main.post { if (why != null) modelError(why) }
+        }
+    }
+
+    /** Says why the model or its thinking did not change, under the box the task shows. */
+    private fun modelError(why: String) {
+        val running = state?.optJSONObject("agent")?.optBoolean("running") == true
+        (if (running) steerError else continueError).say(why)
     }
 
     private fun stop() {
@@ -910,9 +988,11 @@ class TaskActivity : Activity() {
         steerSend = look.button(getString(R.string.phone_steer_send), Look.Kind.PRIMARY) { sendSteer() }
         steerError = look.text("", Look.SMALL, look.red).apply { setPadding(look.dp(4), look.dp(8), look.dp(4), 0) }
         steerError.say("")
+        steerBar = ModelBar(this, look) { openModels() }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(steerPending, look.matchWrap())
         box.addView(fieldRow(steerInput, steerSend), look.below(8))
+        box.addView(steerBar.view, look.matchWrap())
         box.addView(steerError, look.matchWrap())
         steerBox = box
         return box
@@ -937,10 +1017,12 @@ class TaskActivity : Activity() {
         continueButton = look.button(getString(R.string.phone_continue), Look.Kind.PRIMARY) { continueTask() }
         continueError = look.text("", Look.SMALL, look.red).apply { setPadding(look.dp(4), look.dp(8), look.dp(4), 0) }
         continueError.say("")
+        continueBar = ModelBar(this, look) { openModels() }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(continueUnread, look.matchWrap())
         box.addView(continuePending, look.matchWrap())
         box.addView(fieldRow(continueInput, continueButton), look.below(8))
+        box.addView(continueBar.view, look.matchWrap())
         box.addView(continueError, look.matchWrap())
         continueBox = box
         return box
