@@ -60,30 +60,30 @@ func TestHandEditedRules(t *testing.T) {
 	})
 	before := g.Rules().File
 
-	// No preset: only placing an order asks, under a rule of the person's.
-	edit := "preset: 0\nrules:\n" +
+	// A tap on the note asks, under a rule of the person's.
+	edit := "mode: rules\nrules:\n" +
 		"  - name: Finance apps\n    match: { category: finance }\n    decision: deny\n" +
-		"  - name: Orders ask\n    match: { label: place order }\n    decision: ask\n"
+		"  - name: Notes ask\n    match: { label: note for the restaurant }\n    decision: ask\n"
 	handEdit(t, rules, edit)
 	eventually(t, "the edit to take effect", func() bool {
 		r := g.policy.FileRules() // the engine's, without the refresh Rules does
-		return len(r) == 2 && r[1].Name == "Orders ask"
+		return len(r) == 2 && r[1].Name == "Notes ask"
 	})
 	s, _ := connect(t, g, "Lunch")
-	place := ref(t, toCart(t, s), "Place order · $12.80")
-	res := tap(s, place)
+	note := ref(t, toCart(t, s), "Note for the restaurant")
+	res := tap(s, note)
 	mustStatus(t, res, StatusPending)
-	if n := g.Needs()[0]; n.Rule != "Orders ask" || !n.AlwaysAllow {
+	if n := g.Needs()[0]; n.Rule != "Notes ask" || !n.AlwaysAllow {
 		t.Fatalf("need %+v", n)
 	}
 	if err := g.Decide(res.ApprovalID, Deny, ""); err != nil {
 		t.Fatal(err)
 	}
-	mustStatus(t, s.Act(ctx, Call{ApprovalID: res.ApprovalID}, Action{Tool: "tap", Ref: place}), StatusDenied)
+	mustStatus(t, s.Act(ctx, Call{ApprovalID: res.ApprovalID}, Action{Tool: "tap", Ref: note}), StatusDenied)
 
 	// Settings lists the file's rules, and refuses a change made from the
 	// rules before the edit.
-	if got := g.Rules().File; len(got) != 2 || got[1].Name != "Orders ask" || got[1].Decision != "ask" {
+	if got := g.Rules().File; len(got) != 2 || got[1].Name != "Notes ask" || got[1].Decision != "ask" {
 		t.Fatalf("Rules after the edit: %+v", got)
 	}
 	if err := g.SetRules(before, before[:1]); !errors.Is(err, ErrRulesChanged) {
@@ -94,25 +94,25 @@ func TestHandEditedRules(t *testing.T) {
 	}
 
 	// An edit that does not parse changes nothing, and is listed.
-	broken := edit + "  - name: [Orders\n"
+	broken := edit + "  - name: [Notes\n"
 	handEdit(t, rules, broken)
 	eventually(t, "the problem", func() bool { return len(g.policy.Problems()) == 1 })
 	probs := g.FileProblems()
 	if len(probs) != 1 || probs[0].File != "rules.yaml" || probs[0].Path != rules || !strings.Contains(probs[0].Error, "yaml:") {
 		t.Fatalf("FileProblems %+v", probs)
 	}
-	// The order still asks, but Always allow cannot be kept: offered no
+	// The note still asks, but Always allow cannot be kept: offered no
 	// more, and when given all the same, it allows the task and says so.
-	res = tap(s, place)
+	res = tap(s, note)
 	mustStatus(t, res, StatusPending)
-	if n := g.Needs()[0]; n.Rule != "Orders ask" || n.AlwaysAllow {
+	if n := g.Needs()[0]; n.Rule != "Notes ask" || n.AlwaysAllow {
 		t.Fatalf("need with a broken rules.yaml: %+v", n)
 	}
 	err := g.Decide(res.ApprovalID, AllowAlways, "")
 	if err == nil || !strings.Contains(err.Error(), "rules.yaml cannot be used") {
 		t.Fatalf("Always allow with a broken rules.yaml: %v", err)
 	}
-	res = s.Act(ctx, Call{ApprovalID: res.ApprovalID}, Action{Tool: "tap", Ref: place})
+	res = s.Act(ctx, Call{ApprovalID: res.ApprovalID}, Action{Tool: "tap", Ref: note})
 	mustStatus(t, res, StatusSettled)
 	if !strings.Contains(res.Message, "for the rest of the task") {
 		t.Fatalf("message: %s", res.Message)

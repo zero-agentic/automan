@@ -15,6 +15,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -23,9 +24,8 @@ import (
 // <data>/files/<phone id>/, copied either way on request. Agents use their
 // own file tools on the local folder. An agent that cannot reach that
 // folder (one on another computer, over HTTP) uploads a file into it
-// instead. Read-only and watch-only agents may only list and pull; copying
-// to the phone asks the person (rule "Files"), and read-only mode refuses
-// it and the uploads made for it.
+// instead. Copying to the phone asks the person (rule "Files") as the
+// task's mode says, and Read only refuses it and the uploads made for it.
 
 // FilesRequest is phone_files.
 type FilesRequest struct {
@@ -253,14 +253,9 @@ func (g *Gateway) listLocalOnly(l *lease, dir string, args string, start time.Ti
 }
 
 func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsys driver.Files, dir string, paths []string, args string, start time.Time) *Result {
-	d := l.dev
-	switch g.scopeOf(l.session).Mode {
-	case ScopeReadOnly, ScopeWatchOnly:
-		return errResult(ErrScopeDenied, "This agent may only list and copy from the phone: the person gave it %s access.", strings.ReplaceAll(string(g.scopeOf(l.session).Mode), "_", "-"))
-	}
-	if g.policy.ReadOnly(d.id) {
-		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone."}
-		g.recordFiles(l, args, "Blocked by “Read-only”: copy to the phone", res, start)
+	if v, _ := g.ownAsk(l, "", filesRule, "", policy.AskFixed, policy.Grant{}); v.Decision == policy.Deny {
+		res := refusal(v)
+		g.recordFiles(l, args, fmt.Sprintf("Blocked by “%s”: copy to the phone", v.Rule), res, start)
 		return res
 	}
 	phone, err := fsys.ListFiles(ctx)
@@ -309,7 +304,8 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 	if len(want) == 0 {
 		return &Result{Status: StatusSettled, Folder: dir, Message: "The phone already has these files; nothing was copied."}
 	}
-	if res := g.askToPush(ctx, l, req, want, args); res != nil {
+	asked, res := g.askToPush(ctx, l, req, want, args)
+	if res != nil {
 		return res
 	}
 	var copied []FileView
@@ -323,21 +319,34 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 		f.Where = FileBoth
 		copied = append(copied, f)
 	}
-	res := &Result{Status: StatusSettled, Files: copied, Folder: dir,
+	res = &Result{Status: StatusSettled, Files: copied, Folder: dir,
 		Message: fmt.Sprintf("Copied %s to the phone's Automan folder.", count(len(copied), "file"))}
-	g.recordFiles(l, args, fmt.Sprintf("Copied %s to the phone%s", count(len(copied), "file"), names(copied)), res, start)
+	g.recordFiles(l, args, withLifted(fmt.Sprintf("Copied %s to the phone%s", count(len(copied), "file"), names(copied)), asked), res, start)
 	return res
 }
 
-// askToPush asks the person before files go to the phone, unless they
-// allowed it for the task. It returns nil once allowed.
-func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, want []FileView, args string) *Result {
+// askToPush asks the person before files go to the phone, unless the
+// lease's mode lets them go or the person allowed it for the task. It
+// returns the settled verdict, and a result instead while not allowed.
+func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, want []FileView, args string) (policy.Verdict, *Result) {
+	v, raw := g.ownAsk(l, req.ApprovalID, filesRule, "", policy.AskFixed, policy.Grant{})
+	switch v.Decision {
+	case policy.Deny:
+		return v, refusal(v)
+	case policy.Allow:
+		return v, nil
+	}
 	g.mu.Lock()
 	granted := l.filesGranted
 	g.mu.Unlock()
 	if granted {
-		return nil
+		return policy.Verdict{}, nil
 	}
+	return v, g.askToPushOf(ctx, l, req, want, args, raw)
+}
+
+// askToPushOf asks the person; nil once they allowed it.
+func (g *Gateway) askToPushOf(ctx context.Context, l *lease, req FilesRequest, want []FileView, args string, raw openAsk) *Result {
 	s := l.session
 	var key strings.Builder
 	for _, f := range want {
@@ -368,7 +377,7 @@ func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, wan
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
-		g.openStep(l, info, "phone_files", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_files", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}

@@ -27,6 +27,7 @@ var shownElsewhere = map[string]string{
 
 	"operator.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
 	"operator.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
+	"operator.ErrLooserMode":         "an agent's message over MCP (phone_task_steer), never the person's",
 	"operator.ErrClosed":             "the runner is closed when Automan quits",
 	"operator.ErrNotFound":           "a conversation deleted already (panelstate.go)",
 	"operator.ErrEmpty":              "Send is off while a message is empty (composer.go, orchestra.go)",
@@ -51,6 +52,7 @@ var shownElsewhere = map[string]string{
 	"operator.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
 	"operator.ErrAssign":             "the form offers Queue and Round robin",
 	"operator.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
+	"operator.ErrBadMode":            "the mode menus offer only the modes there are",
 
 	"skills.ErrInvalid":      "Settings › Skills (skills.go)",
 	"skills.ErrFull":         "read as operator.ErrSkillFull",

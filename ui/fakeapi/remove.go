@@ -27,7 +27,6 @@ func (a *API) RemoveDevice(ctx context.Context, deviceID string, opt gateway.Rem
 	}
 	a.stopLocked(d)
 	a.devices = slices.DeleteFunc(a.devices, func(x *device) bool { return x == d })
-	delete(a.readOnly, deviceID)
 	if opt.History {
 		a.history = slices.DeleteFunc(a.history, func(t gateway.TaskView) bool { return t.DeviceID == deviceID })
 		for _, t := range a.tasks {

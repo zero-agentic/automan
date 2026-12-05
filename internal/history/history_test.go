@@ -24,11 +24,11 @@ func TestStoreRoundTrip(t *testing.T) {
 	if err := s.SaveDevice(ctx, Device{ID: "d1", Platform: "android", Name: "Pixel 9", LastSeen: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveAgent(ctx, Agent{Name: "Claude Code", Scope: "everything", CreatedAt: now, ApprovedAt: now}); err != nil {
+	if err := s.SaveAgent(ctx, Agent{Name: "Claude Code", Scope: "everything", Mode: "full", CreatedAt: now, ApprovedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	a, ok, err := s.Agent(ctx, "Claude Code")
-	if err != nil || !ok || a.Scope != "everything" || !a.ApprovedAt.Equal(now) {
+	if err != nil || !ok || a.Scope != "everything" || a.Mode != "full" || !a.ApprovedAt.Equal(now) {
 		t.Fatalf("agent: %+v %v %v", a, ok, err)
 	}
 	if _, ok, _ := s.Agent(ctx, "nobody"); ok {
@@ -38,7 +38,7 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := Task{ID: "t1", SessionID: "s1", DeviceID: "d1", DeviceName: "Pixel 9", Agent: "Claude Code",
-		Title: "Reorder last week's lunch", State: "working", Started: now}
+		Title: "Reorder last week's lunch", State: "working", Mode: "read_only", Started: now}
 	if err := s.SaveTask(ctx, task); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if got, _ := s.Tasks(ctx, Query{}); len(got) != 1 || got[0].Title != task.Title {
+	if got, _ := s.Tasks(ctx, Query{}); len(got) != 1 || got[0].Title != task.Title || got[0].Mode != task.Mode {
 		t.Fatalf("after reopen: %+v", got)
 	}
 

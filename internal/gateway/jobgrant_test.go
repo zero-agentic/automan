@@ -25,7 +25,7 @@ func TestJobGrantAnswersCredentials(t *testing.T) {
 		name     string
 		app      string
 		column   string // typed as a column, else text
-		preset   policy.Preset
+		every    bool   // a rule asks before every action
 		covers   bool
 		card     bool // the person is asked
 		asked    bool // the grant is asked
@@ -35,7 +35,7 @@ func TestJobGrantAnswersCredentials(t *testing.T) {
 		{name: "the grant does not", app: "Dinely", column: "Password", card: true, asked: true, wantRule: policy.RuleCredentials},
 		{name: "text, not a column", app: "Dinely", covers: true, card: true},
 		{name: "a messaging app", app: "Chatter", column: "Password", covers: true, card: true},
-		{name: "every action asks", app: "Dinely", column: "Password", preset: policy.PresetEvery, covers: true, card: true, asked: true, wantRule: policy.RuleCredentials},
+		{name: "every action asks", app: "Dinely", column: "Password", every: true, covers: true, card: true, asked: true, wantRule: policy.RuleCredentials},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g, hd, f, _ := jobGateway(t)
@@ -49,10 +49,8 @@ func TestJobGrantAnswersCredentials(t *testing.T) {
 			s := jobSession(t, g, 1)
 			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: c.app}), StatusSettled)
 			pw := ref(t, s.Observe(ctx, ObserveRequest{}), "Password")
-			if c.preset != 0 {
-				if err := g.policy.SetPreset(c.preset); err != nil {
-					t.Fatal(err)
-				}
+			if c.every {
+				askEvery(t, g.policy)
 			}
 			a := Action{Tool: "type", Ref: pw, Column: c.column}
 			if c.column == "" {
@@ -167,9 +165,8 @@ func TestJobGrantAnswersInstallAndClear(t *testing.T) {
 			var opts []func(*Options)
 			if c.rule {
 				opts = append(opts, func(o *Options) {
-					one := int(policy.PresetCommits)
-					o.Policy = policy.New(policy.File{Preset: &one, Rules: []policy.Rule{
-						{Name: "Ask about Tool", Match: policy.Match{App: policy.StringList{"com.example.tool"}}, Decision: policy.Ask}}}, nil)
+					o.Policy = policy.New(policy.File{Mode: policy.ModeRules, Rules: append(policy.Templates(),
+						policy.Rule{Name: "Ask about Tool", Match: policy.Match{App: policy.StringList{"com.example.tool"}}, Decision: policy.Ask})}, nil)
 					for cat, e := range demo.PolicyApps() {
 						o.Policy.AddApps(cat, e)
 					}

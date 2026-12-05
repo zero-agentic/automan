@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,13 +24,42 @@ import (
 func testPolicy(t testing.TB) *policy.Engine {
 	t.Helper()
 	pol := policy.Default()
-	if err := pol.SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
+	askAll(t, pol)
 	for cat, e := range demo.PolicyApps() {
 		pol.AddApps(cat, e)
 	}
 	return pol
+}
+
+// askAll adds the rule templates to pol and sets it to Rules, so that
+// messages and commits ask.
+func askAll(t testing.TB, pol *policy.Engine) {
+	t.Helper()
+	var add []policy.Rule
+	for _, r := range policy.Templates() {
+		if !slices.ContainsFunc(pol.FileRules(), func(f policy.Rule) bool { return f.Name == r.Name }) {
+			add = append(add, r)
+		}
+	}
+	if err := pol.SetFileRules(pol.FileRules(), append(add, pol.FileRules()...)); err != nil {
+		t.Fatal(err)
+	}
+	if err := pol.SetMode(policy.ModeRules); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// askEvery adds a rule that asks before every action to pol, as askAll
+// does the templates.
+func askEvery(t testing.TB, pol *policy.Engine) {
+	t.Helper()
+	every := policy.Rule{Name: "Every action", Decision: policy.Ask, Match: policy.Match{Action: policy.StringList{"tap", "type", "swipe", "key", "launch"}}}
+	if err := pol.SetFileRules(pol.FileRules(), append([]policy.Rule{every}, pol.FileRules()...)); err != nil {
+		t.Fatal(err)
+	}
+	if err := pol.SetMode(policy.ModeRules); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func newTestGateway(t *testing.T, opts ...func(*Options)) (*Gateway, *demo.Device) {
@@ -439,7 +469,9 @@ func TestCancelWithdrawsApproval(t *testing.T) {
 
 func TestReadOnly(t *testing.T) {
 	g, dev := newTestGateway(t)
-	g.SetReadOnly("pixel", true)
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s, _ := connect(t, g, "Look around")
 	cart := toCart(t, s)
 	res := tap(s, ref(t, cart, "Place order · $12.80"))
@@ -570,8 +602,8 @@ func TestBatchStopsAtApproval(t *testing.T) {
 func TestBatchStopsAtUnchangedSwitch(t *testing.T) {
 	ctx := context.Background()
 	g, dev := newTestGateway(t, func(o *Options) {
-		// The default preset, payments only: the switch's tap does not ask.
-		if err := o.Policy.SetPreset(policy.PresetPayments); err != nil {
+		// The default mode: the switch's tap does not ask.
+		if err := o.Policy.SetMode(policy.ModeAuto); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -892,17 +924,6 @@ func TestSettlerIsUsed(t *testing.T) {
 	}
 }
 
-func TestScopeWatchOnly(t *testing.T) {
-	g, _ := newTestGateway(t)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	s, first := connect(t, g, "Watch")
-	res := tap(s, ref(t, first, "Dinely"))
-	if res.Error != ErrScopeDenied {
-		t.Fatalf("watch-only tap: %+v", res)
-	}
-	mustStatus(t, s.Observe(context.Background(), ObserveRequest{}), StatusSettled)
-}
-
 func TestTaskAppList(t *testing.T) {
 	g, _ := newTestGateway(t)
 	s := g.OpenSession(agent)
@@ -1218,8 +1239,8 @@ func TestIdleWiFiPhoneLockSlower(t *testing.T) {
 	}
 }
 
-// TestDefaultAsksBeforePaymentsOnly runs the bundled policy as it ships:
-// a message goes out without asking, a payment still asks.
+// TestDefaultAsksBeforePaymentsOnly runs the bundled policy as it ships, in
+// Auto: a message goes out without asking, a payment still asks.
 func TestDefaultAsksBeforePaymentsOnly(t *testing.T) {
 	g, dev := newTestGateway(t, func(o *Options) {
 		pol := policy.Default()
@@ -1228,8 +1249,8 @@ func TestDefaultAsksBeforePaymentsOnly(t *testing.T) {
 		}
 		o.Policy, o.MaxBlock = pol, 50*time.Millisecond
 	})
-	if p := g.Policy().Preset(); p != policy.PresetPayments {
-		t.Fatalf("default preset %d", p)
+	if m := g.DefaultMode(); m != policy.ModeAuto {
+		t.Fatalf("default mode %q", m)
 	}
 	ctx := context.Background()
 	s, _ := connect(t, g, "Chat")

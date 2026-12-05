@@ -14,8 +14,9 @@ These rules are for everyone working on the code, people and agents alike. Sever
 | `internal/gateway/` (but `api.go`), `internal/policy/`, `internal/approval/`, `internal/history/`, `internal/mcp/`, `cmd/automan/` | Main session | Integrates everything |
 | `internal/update/`, `ui/update.go`, `cmd/automan/update.go`, `cmd/automan/shimconn.go` | Auto-update session | The feed contract with the release pipeline is in `docs/notes/updates.md` |
 | `harness/` | Agent harness session | The generic AI foundation; it imports only the standard library, itself and yaml (`harness/imports_test.go`). See `docs/notes/harness.md` |
-| `internal/operator/` | Agent harness session | Ask Automan on `harness/`: conversations, phone tools, jobs, the orchestrator |
-| `docs/` | Anyone | Keep DESIGN.md as the reference; add notes under `docs/notes/<area>.md` |
+| `internal/operator/` | Agent harness session | Ask Automan on `harness/`: conversations, phone tools, jobs, the orchestrator. See `docs/notes/builtin-agent.md` |
+| `internal/standalone/`, `ios/` | Phone apps session | The Go core both phone apps run, and the iPhone app. See `docs/notes/standalone-phone.md`, `iphone-app.md`, `android-app.md`, `phone-apps-ux.md` |
+| `docs/` | Anyone | Keep DESIGN.md as the reference. One note per area under `docs/notes/<area>.md`, saying what is; a plan that was carried out is folded into its area's note and deleted |
 
 Do not edit files another session owns. If you need a change in a shared contract, make it additive and describe it in your final report.
 

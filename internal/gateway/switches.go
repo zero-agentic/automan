@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"strings"
@@ -18,11 +19,10 @@ import (
 // phone_device and phone_launch's language (docs/notes/device-switches.md):
 // the switches a developer flips while testing an app. Each changes a
 // setting of the phone, so the person is asked under the rule "Phone
-// settings" (always on a real phone, on an emulator or Simulator only
-// under the stricter presets), read-only agents and read-only mode never
-// change one, every change is a step of the task, and when the task ends,
-// however it ends, Automan puts back what it changed, unless the person
-// changed it since.
+// settings" (on an emulator or Simulator only in Rules mode), Read only
+// never changes one, every change is a step of the task, and when the task
+// ends, however it ends, Automan puts back what it changed, unless the
+// person changed it since.
 
 // settingsRule is the rule changing the phone's settings asks under.
 const settingsRule = policy.RulePhoneSettings
@@ -133,26 +133,18 @@ func (s *Session) Device(ctx context.Context, req DeviceRequest) *Result {
 	return g.finish(l, withNote(g.setSwitches(ctx, l, req, sw, want, resets), note))
 }
 
-// switchRefusal refuses changing switches to a read-only or watch-only
-// agent, a read-only task and a phone in read-only mode, recording the
-// last two as a step; nil when the change may go on. Device calls it before
-// anything moves the phone to the helper for the change (helperneed.go).
+// switchRefusal refuses changing switches where the lease's mode refuses
+// it, recording a step; nil when the change may go on. Device calls it
+// before anything moves the phone to the helper for the change
+// (helperneed.go).
 func (g *Gateway) switchRefusal(l *lease, want []switchSet, args string, start time.Time) *Result {
-	d := l.dev
-	switch g.scopeOf(l.session).Mode {
-	case ScopeReadOnly, ScopeWatchOnly:
-		return errResult(ErrScopeDenied, "This agent may not change the phone's settings: the person gave it %s access. Nothing was done.",
-			strings.ReplaceAll(string(g.scopeOf(l.session).Mode), "_", "-"))
+	v, _ := g.ownAsk(l, "", settingsRule, "", g.settingsClass(l), g.settingsGrant(l))
+	if v.Decision != policy.Deny {
+		return nil
 	}
-	g.mu.Lock()
-	readOnly := l.readOnly
-	g.mu.Unlock()
-	if readOnly || g.policy.ReadOnly(d.id) {
-		res := &Result{Status: StatusBlocked, Rule: policy.RuleReadOnly, Message: "Read-only mode is on, so the phone's settings stay as they are. Nothing was done."}
-		g.recordSwitch(l, args, fmt.Sprintf("Blocked by “%s”: %s", policy.RuleReadOnly, lower(switchSteps(want))), res, start)
-		return res
-	}
-	return nil
+	res := refusal(v)
+	g.recordSwitch(l, args, fmt.Sprintf("Blocked by “%s”: %s", v.Rule, lower(switchSteps(want))), res, start)
+	return res
 }
 
 // check validates the request and returns the switches to set, in
@@ -256,8 +248,10 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 		}
 		sets = append(sets, w)
 	}
+	var asked policy.Verdict
 	if len(sets) > 0 {
-		if res := g.askSettings(ctx, l, req, sets, args); res != nil {
+		var res *Result
+		if asked, res = g.askSettings(ctx, l, req, sets, args); res != nil {
 			return res
 		}
 	}
@@ -287,7 +281,7 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 		g.noteSwitchLocked(l, w.name, w.was, w.value)
 		g.mu.Unlock()
 		text := switchStep(w)
-		g.recordSwitch(l, args, text, &Result{Status: StatusSettled}, start)
+		g.recordSwitch(l, args, withLifted(text, asked), &Result{Status: StatusSettled}, start)
 		done = append(done, text)
 		views = append(views, SwitchView{Name: w.name, Value: w.value, Was: w.was, Changed: true})
 		changedScreen = changedScreen || w.name != driver.SwitchLocation
@@ -356,12 +350,27 @@ func (g *Gateway) leaveForRotation(ctx context.Context, l *lease) *Result {
 }
 
 // askSettings asks the person before the phone's settings change, unless
-// asking does not apply or they allowed it for the task. It returns nil
-// once allowed.
-func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, sets []switchSet, args string) *Result {
-	if !g.settingsAsk(l) {
-		return nil
+// the lease's mode or the person's answers let it go on. It returns the
+// settled verdict, and a result instead while not allowed.
+func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, sets []switchSet, args string) (policy.Verdict, *Result) {
+	v, raw := g.ownAsk(l, req.ApprovalID, settingsRule, "", g.settingsClass(l), g.settingsGrant(l))
+	switch {
+	case v.Decision == policy.Deny:
+		return v, refusal(v)
+	case v.Decision == policy.Allow:
+		return v, nil
 	}
+	g.mu.Lock()
+	granted := settingsGrantedLocked(l)
+	g.mu.Unlock()
+	if granted {
+		return policy.Verdict{}, nil
+	}
+	return v, g.askSettingsOf(ctx, l, req, sets, args, raw)
+}
+
+// askSettingsOf asks the person; nil once they allowed it.
+func (g *Gateway) askSettingsOf(ctx context.Context, l *lease, req DeviceRequest, sets []switchSet, args string, raw openAsk) *Result {
 	s := l.session
 	var key strings.Builder
 	for _, w := range sets {
@@ -390,7 +399,7 @@ func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, 
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
-		g.openStep(l, info, "phone_device", args, "Waiting for you: "+switchSteps(sets), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_device", args, "Waiting for you: "+switchSteps(sets), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}
@@ -423,29 +432,23 @@ func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, 
 	return nil
 }
 
-// settingsAsk reports whether changing the phone's settings asks the
-// person now: always on a real phone, whose settings are the person's
-// own; on an emulator or a Simulator only when they asked to approve more
-// than payments. Allow for this task, here or for a launch in another
-// language, ends the asking for the task; Always allow ends it for the
-// agent on this phone (standing.go).
-func (g *Gateway) settingsAsk(l *lease) bool {
-	if g.standingAllowed(l, settingsRule, screen.App{}) {
-		return false
-	}
+// settingsClass is the class of the ask about changing the phone's
+// settings: Automan's own on a phone, whose settings are the person's;
+// on an emulator or a Simulator one that Auto lifts, as the person's own
+// ask rules.
+func (g *Gateway) settingsClass(l *lease) policy.AskClass {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if settingsGrantedLocked(l) {
-		return false
+	if l.dev.info.Virtual {
+		return policy.AskPerson
 	}
-	if !l.dev.info.Virtual {
-		return true
-	}
-	switch g.policy.Preset() {
-	case policy.PresetCommits, policy.PresetEvery:
-		return true
-	}
-	return false
+	return policy.AskFixed
+}
+
+// settingsGrant is the person's standing answer about the phone's
+// settings for the lease's agent on its phone.
+func (g *Gateway) settingsGrant(l *lease) policy.Grant {
+	return policy.Grant{Rule: settingsRule, Agent: l.session.agent.Name, Device: l.dev.id}
 }
 
 // settingsGrantedLocked reports whether the person allowed changing the
@@ -462,26 +465,23 @@ func settingsGrantedLocked(l *lease) bool {
 	return false
 }
 
-// settingsVerdict applies "Phone settings" to phone_launch with a
-// language or region: read-only agents and read-only mode refuse it, and
-// it asks where changing the phone's settings asks.
+// settingsVerdict adds the ask about the phone's settings to the verdict
+// on a phone_launch with a language or region, which changes them.
 func (g *Gateway) settingsVerdict(l *lease, a Action, p *prep, v policy.Verdict) policy.Verdict {
 	if a.Tool != "launch" || !a.localized() || v.Decision == policy.Deny {
 		return v
 	}
-	if p.input.ReadOnly || g.policy.ReadOnly(l.dev.id) {
-		mode := g.scopeOf(l.session).Mode
-		return policy.Verdict{Decision: policy.Deny, Rule: policy.RuleReadOnly, Scope: mode == ScopeReadOnly || mode == ScopeWatchOnly,
-			Reason: "Read-only mode is on, and opening an app in another language changes the phone's settings."}
+	classes := maps.Clone(v.AskClasses)
+	if classes == nil {
+		classes = map[string]policy.AskClass{}
 	}
-	if !g.settingsAsk(l) {
-		return v
-	}
+	classes[settingsRule] = g.settingsClass(l)
 	if v.Decision == policy.Ask {
 		v.Asks = append(append([]string(nil), v.Asks...), settingsRule)
+		v.AskClasses = classes
 		return v
 	}
-	return policy.Verdict{Decision: policy.Ask, Rule: settingsRule, Asks: []string{settingsRule}, Exempted: v.Exempted,
+	return policy.Verdict{Decision: policy.Ask, Rule: settingsRule, Asks: []string{settingsRule}, AskClasses: classes, Kinds: v.Kinds,
 		Reason: "Opening an app in another language changes the phone's settings until the task ends."}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/history"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -72,6 +73,11 @@ type AgentInfo struct {
 	// sets them (mcp.Server.ConnectJob).
 	Job string
 	Row int
+	// ModeOf returns the permission mode the person chose for this
+	// session's conversation, "" when they chose none; in an outside
+	// agent's stretch it only narrows (modeOf). Only Automan's MCP server
+	// sets it, for its own agent.
+	ModeOf func() policy.Mode
 }
 
 // Status is the outcome of a call, from DESIGN.md's Results table.
@@ -801,27 +807,33 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 		if len(req.Apps) > 0 {
 			l.apps = append([]string(nil), req.Apps...)
 		}
+		narrowed := req.ReadOnly && !l.readOnly
 		if req.ReadOnly {
-			l.readOnly, l.task.readOnly = true, true
+			l.readOnly = true
 		}
 		l.inflight++
-		ro := l.readOnly
 		shared := s.shared
 		g.mu.Unlock()
 		defer s.done(l)
+		if narrowed {
+			g.modeChanged(l)
+		}
 		var unknown []unknownApp
 		if len(req.Apps) > 0 {
 			unknown = g.resolveTaskApps(ctx, l)
 		}
 		if req.OwnScreen && g.useOwnScreen(l) {
 			// The person sees the task change screens, and why.
-			g.addStep(l, connectStep(d.name(), title, req, true))
+			g.mu.Lock()
+			mode := l.task.mode
+			g.mu.Unlock()
+			g.addStep(l, connectStep(d.name(), title, req, true, mode))
 			g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
 		}
 		if res, note := g.taskConnection(ctx, l, way); res != nil {
 			return res
 		} else {
-			return sharedNote(withNote(readOnlyNote(withUnknownApps(g.firstScreen(ctx, l), unknown), ro), note), shared)
+			return sharedNote(withNote(g.modeNote(l, withUnknownApps(g.firstScreen(ctx, l), unknown)), note), shared)
 		}
 	}
 	t, err := g.reopenLocked(s, d, stored)
@@ -830,23 +842,30 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 		return errResult(ErrNotFound, "%v. End the task.", err)
 	}
 	l := g.newLeaseLocked(s, d, title, req.Apps, t)
-	l.readOnly, l.task.readOnly = req.ReadOnly, req.ReadOnly
+	l.readOnly = req.ReadOnly
 	l.inflight++
 	shared := g.noteSharedLocked(s)
 	g.mu.Unlock()
 	defer s.done(l)
 
+	mode, from := g.modeOf(l)
+	g.mu.Lock()
+	l.task.mode, l.task.modeFrom = mode, from
+	if l.task.startMode == "" {
+		l.task.startMode = mode
+	}
+	g.mu.Unlock()
 	unknown := g.resolveTaskApps(ctx, l)
 	g.recordSession(s)
 	own := req.OwnScreen && g.useOwnScreen(l)
-	g.addStep(l, connectStep(d.name(), title, req, own))
+	g.addStep(l, connectStep(d.name(), title, req, own, mode))
 	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	res, note := g.taskConnection(ctx, l, way)
 	if res != nil {
 		return res
 	}
-	return sharedNote(withNote(readOnlyNote(withUnknownApps(g.firstScreen(ctx, l), unknown), req.ReadOnly), note), shared)
+	return sharedNote(withNote(g.modeNote(l, withUnknownApps(g.firstScreen(ctx, l), unknown)), note), shared)
 }
 
 // waitingLocked reports whether a phone is connected but not open because
@@ -916,18 +935,17 @@ const ownHotspotHelp = "This computer is on the phone's own Personal Hotspot, wh
 	"or to put the computer and the phone on the same other Wi-Fi network, saying why; the handoff ends by itself once the phone is ready. " +
 	"If nobody is at the computer, as in a scheduled or unattended run, do not wait for it: release it with phone_release and use another phone, or end the task."
 
-// connectStep is the history step of phone_connect. own says the task
-// left the background display the person chose for the phone's own
-// screen, as the agent asked.
-func connectStep(device, title string, req ConnectRequest, own bool) StepView {
+// connectStep is the history step of phone_connect, which names the mode
+// the task starts in. own says the task left the background display the
+// person chose for the phone's own screen, as the agent asked.
+func connectStep(device, title string, req ConnectRequest, own bool, mode policy.Mode) StepView {
 	args := map[string]any{"task": title}
 	if len(req.Apps) > 0 {
 		args["apps"] = req.Apps
 	}
-	text := fmt.Sprintf("Connected to %s for “%s”", device, title)
+	text := fmt.Sprintf("Connected to %s for “%s” in %s", device, title, mode.Name())
 	if req.ReadOnly {
 		args["read_only"] = true
-		text += ", read only"
 	}
 	if own {
 		args["own_screen"] = true
@@ -937,15 +955,6 @@ func connectStep(device, title string, req ConnectRequest, own bool) StepView {
 		args["connection"] = c
 	}
 	return StepView{Tool: "phone_connect", Args: argsJSON(args), Text: text, Status: string(StatusSettled), At: time.Now()}
-}
-
-// readOnlyNote tells an agent that asked for read-only what that means.
-func readOnlyNote(res *Result, readOnly bool) *Result {
-	if readOnly && !res.IsError() {
-		res.Message = strings.TrimSpace(res.Message + " This task is read-only: anything the person's rules would ask about " +
-			"is refused, and you can type only into search fields.")
-	}
-	return res
 }
 
 // newLeaseLocked gives s the phone d for its task title: t, a task taken
@@ -959,13 +968,7 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 	l := &lease{id: history.NewID("l_"), session: s, dev: d, task: t, created: now, lastUsed: now,
 		apps: append([]string(nil), apps...), grants: map[string]bool{}}
 	l.ctx, l.cancel = context.WithCancel(g.ctx)
-	// A watch-only agent watches the phone's own screen; a background
-	// display would show it nothing.
-	scope := g.opt.DefaultScope
-	if st, ok := g.agents[s.agent.Name]; ok {
-		scope = st.scope
-	}
-	l.bgWanted = g.backgroundLocked(d) && scope.Mode != ScopeWatchOnly
+	l.bgWanted = g.backgroundLocked(d)
 	d.lease = l
 	d.job = s.agent.Job
 	d.leaseGen++
@@ -1270,14 +1273,10 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 		}
 	}
 	if id == "" {
-		mode := g.opt.DefaultScope.Mode
-		if readOnly {
-			mode = ScopeReadOnly
-		}
 		info := g.approvals.Open(approval.Request{
 			Kind: approval.KindAgent, Binding: b, Rule: "New agent", Agent: s.agent.Name,
 			Title:  fmt.Sprintf("Let %s use your phones?", s.agent.Name),
-			Detail: fmt.Sprintf("%s wants to connect for “%s”. Allowing gives it %s access.", s.agent.Name, title, mode),
+			Detail: fmt.Sprintf("%s wants to connect for “%s”.", s.agent.Name, title),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
 		})
 		id = info.ID
@@ -1326,6 +1325,9 @@ func (g *Gateway) agentState(ctx context.Context, a AgentInfo) *agentState {
 		if rec, found, err := g.store.Agent(ctx, a.Name); err == nil && found {
 			st.approved = !rec.ApprovedAt.IsZero()
 			st.scope = ParseScope(rec.Scope)
+			if m, ok := policy.ParseMode(rec.Mode); ok {
+				st.mode = m
+			}
 		} else if err == nil {
 			now := time.Now()
 			_ = g.store.SaveAgent(ctx, history.Agent{Name: a.Name, Client: a.Client, Scope: st.scope.String(), CreatedAt: now, LastSeen: now})
@@ -1485,12 +1487,13 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 	// an answer still pending leaves it running for the agent to repeat
 	// the call with approval_id.
 	var answer approval.Outcome
+	var lifted policy.Verdict
 	if len(asked) > 0 {
-		out, res := g.askRecordings(ctx, s, asked, req, outcome)
+		out, v, res := g.askRecordings(ctx, s, asked, req, outcome)
 		if res != nil {
 			return res
 		}
-		answer = out
+		answer, lifted = out, v
 	}
 	give := answer.Decision.Allows()
 	g.mu.Lock()
@@ -1507,7 +1510,7 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 			e := taskExport{task: l.task.id, device: l.dev.name(), dir: g.FilesDir(l.dev.id), video: give && videos[l] != nil}
 			text := exportStepText
 			if e.video {
-				text = exportVideoStepText
+				text = withLifted(exportVideoStepText, lifted)
 			}
 			g.addStepLocked(l.task, StepView{Tool: "phone_release", Args: argsJSON(map[string]any{"export": true}),
 				Text: text, Status: string(StatusSettled), At: time.Now()}, "", "")
@@ -2054,7 +2057,7 @@ func (s *Session) RequestApproval(ctx context.Context, req ApprovalRequest) *Res
 		if res := g.afterOpen(l, info); res != nil {
 			return g.finish(l, res)
 		}
-		g.openStep(l, info, "phone_request_approval", argsJSON(map[string]any{"summary": summary, "details": req.Details}),
+		g.openStep(l, info, nil, "phone_request_approval", argsJSON(map[string]any{"summary": summary, "details": req.Details}),
 			fmt.Sprintf("Asked you: “%s”", summary), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
@@ -2181,7 +2184,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		if res := g.afterOpen(l, info); res != nil {
 			return g.finish(l, res)
 		}
-		g.openStep(l, info, "phone_handoff", argsJSON(map[string]any{"reason": reason}),
+		g.openStep(l, info, nil, "phone_handoff", argsJSON(map[string]any{"reason": reason}),
 			fmt.Sprintf("Asked you to take over: %s", reason), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)

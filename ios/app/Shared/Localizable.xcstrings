@@ -614,22 +614,6 @@
         }
       }
     },
-    "Also asks before calls, account changes and installing apps." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支払いのほか、送信・注文・削除・通話・インストールなどの確認も行います。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在打电话、更改账户和安装应用前也会询问。"
-          }
-        }
-      }
-    },
     "Answers without extended thinking" : {
       "comment" : "Reasoning menu: what Off does",
       "localizations" : {
@@ -659,54 +643,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anthropic 兼容 API"
-          }
-        }
-      }
-    },
-    "Ask before every action" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべての操作を確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在每个操作前都询问"
-          }
-        }
-      }
-    },
-    "Ask before payments only" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支払いのみ確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅在付款前询问"
-          }
-        }
-      }
-    },
-    "Ask before payments, messages and deletions" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信・削除なども確認"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在付款、发送消息和删除前询问"
           }
         }
       }
@@ -1686,22 +1622,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "给 Automan 的消息"
-          }
-        }
-      }
-    },
-    "Messages and deletions go through without asking." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支払いや送金など、お金に関わる確定操作の際だけ確認を行います。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送消息和删除会直接进行，不会询问。"
           }
         }
       }
@@ -3055,22 +2975,6 @@
         }
       }
     },
-    "Slower, but you see every tap first." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan の操作のたびに確認を行います。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "速度较慢，但每次点按都会先让你过目。"
-          }
-        }
-      }
-    },
     "Something went wrong." : {
       "comment" : "Unknown error",
       "localizations" : {
@@ -4237,22 +4141,6 @@
       },
       "comment" : "Shortcuts asks for the task"
     },
-    "When should Automan ask you?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認が必要な操作"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan 应在何时询问你？"
-          }
-        }
-      }
-    },
     "Who runs the model. Each service keeps its own API key, model and address." : {
       "localizations" : {
         "ja" : {
@@ -4868,6 +4756,396 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先输入消息。"
+          }
+        }
+      }
+    },
+    "mode.read_only" : {
+      "comment" : "Permission mode: Automan only browses and searches",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read only"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り専用"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只读"
+          }
+        }
+      }
+    },
+    "mode.rules" : {
+      "comment" : "Permission mode: payments and the person's ask rules ask",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "规则"
+          }
+        }
+      }
+    },
+    "mode.auto" : {
+      "comment" : "Permission mode: payments, installs and settings ask (the default)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "mode.full" : {
+      "comment" : "Permission mode: nothing asks",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full access"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルアクセス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全访问"
+          }
+        }
+      }
+    },
+    "Browse and search only" : {
+      "comment" : "Permission mode menu and Settings: what Read only does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閲覧と検索のみ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只能浏览和搜索"
+          }
+        }
+      }
+    },
+    "Payments, installs and settings ask" : {
+      "comment" : "Permission mode menu and Settings: what Auto does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支払い、インストール、設定は確認します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款、安装和设置需询问"
+          }
+        }
+      }
+    },
+    "Nothing asks; blocked apps stay blocked" : {
+      "comment" : "Permission mode menu and Settings: what Full access does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も確認しません。ブロックしたアプリはブロックされたままです"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "什么都不询问；被阻止的 App 仍被阻止"
+          }
+        }
+      }
+    },
+    "Following · %@" : {
+      "comment" : "Permission mode menu: the checked mode's line while the task follows the default mode; what the mode does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定どおり · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随默认 · %@"
+          }
+        }
+      }
+    },
+    "Default: %@ · Settings" : {
+      "comment" : "Permission mode menu: the default mode, which Settings sets",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定：%@ ·「設定」"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认：%@ ·「设置」"
+          }
+        }
+      }
+    },
+    "Couldn't change the mode: %@" : {
+      "comment" : "The task screen: the permission mode could not change; the reason",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モードを変更できませんでした：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更改模式：%@"
+          }
+        }
+      }
+    },
+    "Permission mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "権限モード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "权限模式"
+          }
+        }
+      }
+    },
+    "Permission mode: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "権限モード：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "权限模式：%@"
+          }
+        }
+      }
+    },
+    "Follow the default" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定に従う"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随默认模式"
+          }
+        }
+      }
+    },
+    "Default mode" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定のモード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认模式"
+          }
+        }
+      }
+    },
+    "Full access is the default: Automan doesn't ask before it acts." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定のモードはフルアクセスです：Automan は操作の前に確認しません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认模式是完全访问：Automan 操作前不会询问你。"
+          }
+        }
+      }
+    },
+    "Make Full access the default?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルアクセスを既定にしますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将「完全访问」设为默认？"
+          }
+        }
+      }
+    },
+    "Use Full access" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルアクセスにする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用完全访问"
+          }
+        }
+      }
+    },
+    "Tasks without a mode of their own won't ask you before anything, payments included. Blocked apps stay blocked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モードを個別に選んでいないタスクは、支払いも含めて何も確認しなくなります。ブロックしたアプリはブロックされたままです。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有单独选择模式的任务将不再询问你，付款也不例外。被屏蔽的 App 仍然被屏蔽。"
+          }
+        }
+      }
+    },
+    "Payments ask" : {
+      "comment" : "Permission mode menu and Settings: what Rules does when the person has no ask rules",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支払いは確認します"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款需询问"
+          }
+        }
+      }
+    },
+    "Payments and your %lld rules ask" : {
+      "comment" : "Permission mode menu and Settings: what Rules does; how many ask rules the person has",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Payments and your rule ask"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Payments and your %lld rules ask"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "支払いとあなたのルール %lld 件は確認します"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "付款和你的 %lld 条规则需询问"
+                }
+              }
+            }
           }
         }
       }

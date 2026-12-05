@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -31,6 +32,9 @@ type draft struct {
 	// list is a change on its way to it (skillsSeq counts them).
 	skills    []string
 	skillsSeq int
+	// mode is the permission mode the person chose for a new conversation,
+	// "" to follow Automan's or the default.
+	mode policy.Mode
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule
@@ -70,7 +74,7 @@ func (a *app) draftOf(key string) *draft {
 // sent empties a draft whose message went: its words, what went with them
 // and its error.
 func (d *draft) sent() {
-	d.text, d.quotes, d.screen, d.pics, d.skills, d.sched, d.err = "", nil, false, nil, nil, nil, ""
+	d.text, d.quotes, d.screen, d.pics, d.skills, d.mode, d.sched, d.err = "", nil, false, nil, nil, "", nil, ""
 	d.gen++
 }
 

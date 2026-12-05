@@ -44,7 +44,7 @@ const removeTimeout = time.Minute
 // RemoveDevice removes a phone from Automan. Its task, if one runs, stops as
 // with Stop; the phone's connection closes, and its connections over the
 // network that the driver can drop go too (driver.Forgetter); its record
-// and settings (background displays, its read-only switch, how Automan
+// and settings (background displays, its Always allow answers, how Automan
 // connects to it) are deleted. A phone the providers list over the network
 // stays off the list until the person pairs it again or plugs it in. It
 // returns ErrUnknownDevice for a phone the gateway does not list, and an
@@ -108,7 +108,7 @@ func (g *Gateway) RemoveDevice(ctx context.Context, deviceID string, opt RemoveO
 		go dev.Close()
 	}
 	if err := g.policy.ForgetDevice(id); err != nil {
-		g.log.Warn("remove device: read-only switch", "device", id, "err", err)
+		g.log.Warn("remove device: always allow", "device", id, "err", err)
 	}
 	// How the person chose to connect it (connection.go): the provider
 	// drops the choice and what it started for it, such as an iPhone's
@@ -157,7 +157,7 @@ func (g *Gateway) dropSettingsLocked(id string) {
 
 // forgetSettings deletes what is saved about a phone that left the list
 // without the person removing it (an emulator that went away, discover):
-// its record and settings, its read-only switch, how Automan connects to it,
+// its record and settings, its Always allow answers, how Automan connects to it,
 // and approvals about it that no task holds. Its history stays, and it is
 // not kept off the list.
 func (g *Gateway) forgetSettings(p driver.Provider, id string) {
@@ -168,7 +168,7 @@ func (g *Gateway) forgetSettings(p driver.Provider, id string) {
 	g.closePendingSteps(gone, OutcomeStopped)
 	g.stopHubs(id)
 	if err := g.policy.ForgetDevice(id); err != nil {
-		g.log.Warn("forget device: read-only switch", "device", id, "err", err)
+		g.log.Warn("forget device: always allow", "device", id, "err", err)
 	}
 	if cc, ok := p.(driver.ConnectionChooser); ok {
 		if err := cc.SetConnection(id, driver.ConnectionAuto); err != nil {

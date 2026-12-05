@@ -1,6 +1,6 @@
-# Platform notes (round three)
+# Platform
 
-The platform session's work in round three: PINs in the system keychain on macOS, Windows and Linux; FFmpeg inside Automan.app; the companion APK in the `.dmg`; CI on Linux, Windows and macOS. Branch `claude/platform-5568b2`.
+PINs in the system keychain on macOS, Windows and Linux; FFmpeg inside Automan.app; the companion APK in the `.dmg`; CI on Linux, Windows and macOS.
 
 ## Secrets (`internal/secret`)
 
@@ -66,7 +66,7 @@ Not checked: domain accounts and Microsoft accounts (the policy is about local a
 
 Tests: `TestPasswordVerdict` covers the decision on every system. On Windows, `TestInDomain` and `TestSignedInUser` run everywhere without signing in (on GitHub's runners `TestSignedInUser` also checks that the runner's account is found local by its account domain); on GitHub's runners only (`GITHUB_ACTIONS` and `RUNNER_ENVIRONMENT=github-hosted`), `TestBlankPasswordAccount` creates a blank-password account (`net user automanblank /add`: an empty password argument is checked against the password policy, which refuses it on the runner; PowerShell drops an empty argument, which is how `net user X "" /add` worked in the earlier runs), signs it in with the policy off, turns the policy back on and, while impersonating it, runs `checkPassword` on buffers packed with `CredPackAuthenticationBufferW` for every form of its name; it then checks the runner's account and a disabled blank account, and deletes the account and restores the policy. The runner's checks make 4 failed sign-ins for its account. An earlier version made 6, and a CI job that ran the tests twice (once on their own, once in `go test ./...`) went past 10 and locked the account out (1909), so keep that count low and run these tests once per job.
 
-#### The third fix: the dialog's password comes protected (2026-11-10)
+#### The third fix: the dialog's password comes protected
 
 Kutius's diagnostics from 2026.1110.12 showed `empty=false` and 1327 for the dialog's own `IZUKI\<user>`, on a local account found local by its account domain: the empty password did not count as empty, so the blank-password path never ran. The cause: `CredUIPromptForWindowsCredentials` may hand back the password protected with `CredProtect`, a string starting `@@D`, and `CredUnPackAuthenticationBufferW` with flags 0 unpacks it as it is. On the runner (run 42775282099), an empty password protected by `CredProtectW` or packed with `CRED_PACK_PROTECTED_CREDENTIALS` unpacks as 36 characters (`@@D…`, `CredIsProtectedW` type 1, `CredUserProtection`); `LogonUserW` reads protected passwords itself: for the blank-password account a protected empty password got 1327 and a protected `x` 1326, and for an account with a password its protected password signed in. That is why accounts with a password always worked, why a blank one got 1327 although "something" was typed, and why the earlier CI runs, which packed plain buffers, passed. A plain non-empty password for a blank-password account is 1326, never 1327, so the log line can only be a protected empty password.
 

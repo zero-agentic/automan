@@ -68,7 +68,7 @@ func seedHistory(now time.Time) []gateway.TaskView {
 		task("h-gate", "Check boarding pass gate", "iPhone 17", at(yesterday, 18, 20), 24*time.Second, gateway.TaskDone,
 			agent("Read the open boarding pass", "phone_observe", `{}`, 0.9),
 			agent("Opened trip details", "phone_tap", `{"ref":5}`, 0.7),
-			agent("Found gate B14, boarding 19:05", "phone_release", summary("Found gate B14 and boarding at 19:05 on your boarding pass. Read-only mode was on."), 0.4),
+			agent("Found gate B14, boarding 19:05", "phone_release", summary("Found gate B14 and boarding at 19:05 on your boarding pass, in Read only."), 0.4),
 		),
 		task("h-table", "Book a table for Friday", "Pixel 9", at(yesterday, 13, 10), 40*time.Second, gateway.TaskStopped,
 			agent("Opened Dinely", "phone_launch", `{"app":"Dinely"}`, 1.1),

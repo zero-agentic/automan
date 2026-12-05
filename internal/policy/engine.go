@@ -16,9 +16,6 @@ type Engine struct {
 	// overrides is apps.yaml; extra holds apps added at run time.
 	overrides AppOverrides
 	extra     map[string]CategoryEntries
-	// Runtime read-only switches from the client, on top of the file's.
-	readOnlyAll     *bool
-	readOnlyDevices map[string]bool
 
 	// rules.yaml and apps.yaml as the engine last read or wrote them, what
 	// Refresh has to report, and the files' version (disk.go).
@@ -33,13 +30,13 @@ func New(f File, apps *Apps) *Engine {
 	if apps == nil {
 		apps = BundledApps()
 	}
-	return &Engine{file: f, apps: apps, readOnlyDevices: map[string]bool{}, extra: map[string]CategoryEntries{}}
+	return &Engine{file: f, apps: apps, extra: map[string]CategoryEntries{}}
 }
 
 // Default returns an engine with the bundled rules and app table.
 func Default() *Engine { return New(DefaultFile(), nil) }
 
-// Rules returns every rule in evaluation order: the preset's, the rules
+// Rules returns every rule in evaluation order: Payments, the rules
 // file's, then the built-in ones.
 func (e *Engine) Rules() []Rule {
 	e.mu.RLock()
@@ -71,53 +68,20 @@ func (e *Engine) IsSystem(app screen.App) bool {
 	return contains(e.Categories(app), CatSystem)
 }
 
-// SetReadOnly turns read-only mode on or off. With an empty deviceID it
-// applies to every device and is saved in the rules file (Settings); for
-// one device it lasts until the gateway restarts (the device card).
-func (e *Engine) SetReadOnly(deviceID string, on bool) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if deviceID == "" {
-		if err := e.syncLocked(&e.rulesDisk); err != nil {
-			return err
-		}
-		e.readOnlyAll = nil
-		if e.file.ReadOnly == on {
-			return nil
-		}
-		e.file.ReadOnly = on
-		return e.saveRulesLocked()
-	}
-	e.readOnlyDevices[deviceID] = on
-	return nil
-}
-
-// ForgetDevice drops what the rules keep about one phone, which the person
-// removed from Automan: its read-only switch, and its entry in the rules
-// file's read_only_devices and its Always allow answers, which is then
-// saved. Read-only mode for every
-// device stays as it is.
+// ForgetDevice drops the Always allow answers about one phone, which the
+// person removed from Automan, and saves the rules file.
 func (e *Engine) ForgetDevice(deviceID string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	delete(e.readOnlyDevices, deviceID)
-	if deviceID == "" || (!contains(e.file.ReadOnlyDevices, deviceID) && !e.standsForLocked(deviceID)) {
+	if deviceID == "" || !e.standsForLocked(deviceID) {
 		return nil
 	}
 	if err := e.syncLocked(&e.rulesDisk); err != nil {
 		return err
 	}
-	if !contains(e.file.ReadOnlyDevices, deviceID) && !e.standsForLocked(deviceID) {
+	if !e.standsForLocked(deviceID) {
 		return nil // a hand edit took it out meanwhile
 	}
-	var keep []string
-	for _, id := range e.file.ReadOnlyDevices {
-		if id != deviceID {
-			keep = append(keep, id)
-		}
-	}
-	e.file.ReadOnlyDevices = keep
-	// The phone's Always allow answers (standing.go) go with it.
 	xs := e.file.AlwaysAllow[:0:0]
 	for _, x := range e.file.AlwaysAllow {
 		if x.Device != deviceID {
@@ -141,27 +105,6 @@ func (e *Engine) standsForLocked(deviceID string) bool {
 	return false
 }
 
-// ReadOnly reports whether read-only mode applies to the device.
-func (e *Engine) ReadOnly(deviceID string) bool {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.readOnlyLocked(deviceID)
-}
-
-func (e *Engine) readOnlyLocked(deviceID string) bool {
-	all := e.file.ReadOnly
-	if e.readOnlyAll != nil {
-		all = *e.readOnlyAll
-	}
-	if all {
-		return true
-	}
-	if on, ok := e.readOnlyDevices[deviceID]; ok {
-		return on
-	}
-	return contains(e.file.ReadOnlyDevices, deviceID)
-}
-
 // Blocked reports whether a deny rule blocks the whole app, and names the
 // rule. The agent gets neither the screen nor the notifications of a blocked
 // app, and its steps are not recorded.
@@ -174,7 +117,9 @@ func (e *Engine) Blocked(app screen.App) (rule string, blocked bool) {
 	return e.blockedLocked(app)
 }
 
-// Evaluate decides one action.
+// Evaluate decides one action by the deny floor, the scopes and every
+// rule, without its mode or the person's answers: an Ask verdict goes
+// through Settle.
 func (e *Engine) Evaluate(in Input) Verdict {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
@@ -236,6 +181,7 @@ func (e *Engine) Evaluate(in Input) Verdict {
 
 	v := Verdict{Decision: Allow, Kinds: kinds}
 	var asks []string
+	classes := map[string]AskClass{}
 	lift := in.AllowBlocked && !contains(cats, CatPasswords)
 	for _, r := range e.rulesLocked() {
 		if !r.matches(app, cats, kinds, in) {
@@ -246,6 +192,7 @@ func (e *Engine) Evaluate(in Input) Verdict {
 		}
 		if r.Decision == Ask {
 			asks = append(asks, r.Name)
+			classes[r.Name] = ruleClass(r.Name)
 		}
 		if r.Decision > v.Decision || (v.Rule == "" && r.Decision == v.Decision && r.Decision != Allow) {
 			v.Decision, v.Rule = r.Decision, r.Name
@@ -256,6 +203,7 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	}
 	if taskAsk {
 		asks = append(asks, RuleTaskApps)
+		classes[RuleTaskApps] = AskFixed
 		if v.Decision < Ask {
 			v.Decision, v.Rule = Ask, RuleTaskApps
 			v.Reason = askReason(v, app)
@@ -264,59 +212,33 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	if credAsk && v.Decision <= Ask {
 		// The credentials rule asks first, so the approval names it.
 		asks = append([]string{RuleCredentials}, asks...)
+		classes[RuleCredentials] = AskFixed
 		v.Decision, v.Rule = Ask, RuleCredentials
 		v.Reason = askReason(v, app)
 	}
 	if v.Decision == Ask {
-		v.Asks = asks
+		v.Asks, v.AskClasses = asks, classes
 	}
-
-	if global := e.readOnlyLocked(in.Device); in.ReadOnly || global {
-		why, fix := readOnlyWhy(in, global)
-		switch {
-		case v.Decision == Ask && onlyEvery(v.Asks):
-			// Read-only still lets the agent look around; with "every
-			// action asks" those steps keep asking.
-		case v.Decision == Ask:
-			v.Decision = Deny
-			v.Reason = fmt.Sprintf("%s, and this would need approval (%s). %s", why, v.Rule, fix)
-			v.Rule = RuleReadOnly
-		case v.Decision == Allow && in.Op == OpType && !IsSearchBox(in.Target, in.Screen):
-			v.Decision, v.Rule = Deny, RuleReadOnly
-			v.Reason = why + ": the agent may type only into search fields. " + fix
-		}
-	}
-	// The person's "Always allow" answers come last: they lift asks, never
-	// a deny or read-only mode.
-	return e.liftLocked(v, app)
+	return v
 }
 
-// readOnlyWhy says why an action runs read-only, for a refusal: Read-only
-// mode in Settings › Safety (global), the read-only access the person
-// gave the agent (Input.ReadOnlyAccess), or the agent's own request for a
-// read-only task; and what changes it. phone_request_approval changes
-// none of them (GitHub issue #156).
-func readOnlyWhy(in Input, global bool) (why, fix string) {
-	var whys, fixes []string
-	if in.ReadOnly && in.ReadOnlyAccess {
-		whys = append(whys, "this agent has read-only access, which the person gave it when it first connected")
-		fixes = append(fixes, "The person can change what it may do in Automan's Settings › Agents (Change).")
-	} else if in.ReadOnly {
-		whys = append(whys, "this task is read-only, as the agent asked in phone_connect")
-		fixes = append(fixes, "To do more, connect again for a new task without read_only.")
+// ruleClass is the class of a rule's ask: Payments, or the person's own.
+func ruleClass(name string) AskClass {
+	if name == RulePayments {
+		return AskPayment
 	}
-	if global {
-		whys = append(whys, "Read-only mode is on in Automan's Settings › Safety, for every agent")
-		fixes = append(fixes, "The person can turn it off there.")
-	}
-	fixes = append(fixes, "Asking with phone_request_approval does not lift it.")
-	why = strings.Join(whys, ", and ")
-	return strings.ToUpper(why[:1]) + why[1:], strings.Join(fixes, " ")
+	return AskPerson
 }
 
 // askReason explains an Ask verdict.
 func askReason(v Verdict, app screen.App) string {
 	switch v.Rule {
+	case RuleInstall:
+		return "Installing or updating an app from the computer needs the person's approval."
+	case RuleUninstall:
+		return "Uninstalling an app deletes its data on the phone and needs the person's approval."
+	case RuleClear:
+		return "Clearing an app's data deletes it on the phone and needs the person's approval."
 	case RuleTaskApps:
 		return fmt.Sprintf("Typing into %s, which is not in this task's app list.", appName(app))
 	case RuleCredentials:
@@ -325,22 +247,12 @@ func askReason(v Verdict, app screen.App) string {
 	return reason(v, app)
 }
 
-// onlyEvery reports whether PresetEvery's catch-all is the only rule that
-// asked.
-func onlyEvery(asks []string) bool {
-	return len(asks) == 1 && asks[0] == RuleEvery
-}
-
 func reason(v Verdict, app screen.App) string {
 	switch {
 	case v.Decision == Deny && len(v.Kinds) == 0:
 		return fmt.Sprintf("%s is blocked by the rule %q.", appName(app), v.Rule)
 	case len(v.Kinds) > 0:
-		ks := make([]string, len(v.Kinds))
-		for i, k := range v.Kinds {
-			ks[i] = string(k)
-		}
-		return fmt.Sprintf("The rule %q matched this action (%s).", v.Rule, strings.Join(ks, ", "))
+		return fmt.Sprintf("The rule %q matched this action (%s).", v.Rule, kindList(v.Kinds))
 	}
 	return fmt.Sprintf("The rule %q matched this action.", v.Rule)
 }
@@ -513,4 +425,13 @@ func clonePackage(id string) string {
 		return id
 	}
 	return pkg
+}
+
+// kindList joins kinds for a reason: "commit, payment".
+func kindList(kinds []Kind) string {
+	ks := make([]string, len(kinds))
+	for i, k := range kinds {
+		ks[i] = string(k)
+	}
+	return strings.Join(ks, ", ")
 }

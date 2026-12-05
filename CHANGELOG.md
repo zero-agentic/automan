@@ -25,9 +25,16 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Settings › Advanced › Network proxy: system proxy, no proxy, or your own HTTP or SOCKS5 proxy with optional sign-in.
 - iPhone behind a VPN with Include All Networks on: screenshots replace the live video and input keeps working; Try the live video again rechecks at once. On a Mac with the iPhone on a cable, Show over USB shows it live through USB screen capture.
 - Tasks running when Automan closed or crashed show as Interrupted and can be continued.
+- Permission modes: Read only, Rules, Auto or Full access. Choose one per chat in the message box, per agent in Settings › Agents, and the default in Settings › Safety › Default mode. Auto is the default.
+- Settings › Safety › Default mode replaces "When should agents ask you?" and Read-only mode; Add common rule adds ask rules for messages, deletions, installs and links, calls and settings changes, which apply in Rules.
+- Steps that ran without asking because of the mode say so in the thread, Activity, the task card and exports.
+- A task an agent hands to Automan never runs looser than that agent's mode.
+- New task and batch tasks have a Mode.
+- Watch-only access is gone: you set an agent's apps and its mode.
 
 #### Automan on the phone
 
+- Permission mode in the message box and Default mode in Settings, with the number of your ask rules.
 - One message box above the keyboard to start, steer and continue tasks, with pictures (and the current screen on Android), reasoning level, model and context usage.
 - The task screen shows the task's model and reasoning level; tap to switch, also to another service.
 - The task screen and Activity show context usage and where earlier steps were summarized.
@@ -63,6 +70,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 #### Fixed
 
+- Read only no longer lets Send, Delete and similar buttons through when no rule asks about them, including ones shown only as text on web pages.
 - iPhone apps in landscape on a phone that reports portrait: the screen is read as the app shows it, and taps and swipes are refused until the phone is upright.
 - Colors on some Android phones, including the Xiaomi Mi 10 Pro.
 - Screenshots taken from the video stream being slightly darker.

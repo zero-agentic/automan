@@ -13403,24 +13403,6 @@ func (msgs Messages) GuideXiaomiTap() string {
 	return Catalog.Format(msgs.locale, "guideXiaomiTap", nil)
 }
 
-// GwAgentGives says " Allowing gives it {scope} access."
-// in the language the app shows.
-//
-// Follows gwAgentWants: what the agent may do if allowed; scope is
-// scopeLineEverything and the like. Shown only in other languages; in
-// English the gateway's own words show.
-func GwAgentGives(scope string) string { return In(i18n.Locale()).GwAgentGives(scope) }
-
-// GwAgentGives says " Allowing gives it {scope} access."
-// in the language of msgs.
-//
-// Follows gwAgentWants: what the agent may do if allowed; scope is
-// scopeLineEverything and the like. Shown only in other languages; in
-// English the gateway's own words show.
-func (msgs Messages) GwAgentGives(scope string) string {
-	return Catalog.Format(msgs.locale, "gwAgentGives", map[string]any{"scope": scope})
-}
-
 // GwAgentWants says "{agent} wants to connect for “{task}”."
 // in the language the app shows.
 //
@@ -16298,9 +16280,8 @@ func (msgs Messages) GwStepConnected(phone string, task string) string {
 //
 // A task's first step when the agent asked to work on the phone's own
 // screen although the person has agents work in the background (the
-// background display has no home screen); step is gwStepConnected or
-// gwStepConnectedReadOnly. Shown only in other languages; in English the
-// gateway's own words show.
+// background display has no home screen); step is gwStepConnectedIn. Shown
+// only in other languages; in English the gateway's own words show.
 func GwStepConnectedOwnScreen(step string) string {
 	return In(i18n.Locale()).GwStepConnectedOwnScreen(step)
 }
@@ -16310,31 +16291,10 @@ func GwStepConnectedOwnScreen(step string) string {
 //
 // A task's first step when the agent asked to work on the phone's own
 // screen although the person has agents work in the background (the
-// background display has no home screen); step is gwStepConnected or
-// gwStepConnectedReadOnly. Shown only in other languages; in English the
-// gateway's own words show.
+// background display has no home screen); step is gwStepConnectedIn. Shown
+// only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwStepConnectedOwnScreen(step string) string {
 	return Catalog.Format(msgs.locale, "gwStepConnectedOwnScreen", map[string]any{"step": step})
-}
-
-// GwStepConnectedReadOnly says "{step}, read only"
-// in the language the app shows.
-//
-// A task's first step when the agent asked to run the task read-only; step
-// is gwStepConnected. Shown only in other languages; in English the
-// gateway's own words show.
-func GwStepConnectedReadOnly(step string) string {
-	return In(i18n.Locale()).GwStepConnectedReadOnly(step)
-}
-
-// GwStepConnectedReadOnly says "{step}, read only"
-// in the language of msgs.
-//
-// A task's first step when the agent asked to run the task read-only; step
-// is gwStepConnected. Shown only in other languages; in English the
-// gateway's own words show.
-func (msgs Messages) GwStepConnectedReadOnly(step string) string {
-	return Catalog.Format(msgs.locale, "gwStepConnectedReadOnly", map[string]any{"step": step})
 }
 
 // GwStepCopiedFrom says "Copied {count} files from the phone{names}"
@@ -19012,7 +18972,7 @@ func (msgs Messages) NeedsAddNote() string {
 //
 // On an agent's first-connection card, above the menu of what it may do,
 // when the agent asked to only browse and read (phone_connect read_only).
-// The menu then starts on scopeReadOnly.
+// The mode menu then starts on modeReadOnly.
 func NeedsAgentAskedReadOnly(agent string) string {
 	return In(i18n.Locale()).NeedsAgentAskedReadOnly(agent)
 }
@@ -19022,7 +18982,7 @@ func NeedsAgentAskedReadOnly(agent string) string {
 //
 // On an agent's first-connection card, above the menu of what it may do,
 // when the agent asked to only browse and read (phone_connect read_only).
-// The menu then starts on scopeReadOnly.
+// The mode menu then starts on modeReadOnly.
 func (msgs Messages) NeedsAgentAskedReadOnly(agent string) string {
 	return Catalog.Format(msgs.locale, "needsAgentAskedReadOnly", map[string]any{"agent": agent})
 }
@@ -19471,20 +19431,18 @@ func (msgs Messages) NeedsHandoffSetup(agent string) string {
 // in the language the app shows.
 //
 // On an agent's first-connection card: the label above (and the
-// accessibility label of) the menu of what the agent may do. In English it
-// reads on into the choice: "Let Claude Code" + "All apps except blocked
-// ones", "Only the apps I choose", "Read only: browse, never commit" or
-// "Watch only: no taps or typing".
+// accessibility label of) the menu of the apps the agent may use. In
+// English it reads on into the choice: "Let Claude Code" + "All apps except
+// blocked ones" or "Only the apps I choose".
 func NeedsLetAgent(agent string) string { return In(i18n.Locale()).NeedsLetAgent(agent) }
 
 // NeedsLetAgent says "Let {agent}"
 // in the language of msgs.
 //
 // On an agent's first-connection card: the label above (and the
-// accessibility label of) the menu of what the agent may do. In English it
-// reads on into the choice: "Let Claude Code" + "All apps except blocked
-// ones", "Only the apps I choose", "Read only: browse, never commit" or
-// "Watch only: no taps or typing".
+// accessibility label of) the menu of the apps the agent may use. In
+// English it reads on into the choice: "Let Claude Code" + "All apps except
+// blocked ones" or "Only the apps I choose".
 func (msgs Messages) NeedsLetAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "needsLetAgent", map[string]any{"agent": agent})
 }
@@ -24421,22 +24379,6 @@ func (msgs Messages) RuleActionCredentials() string {
 	return Catalog.Format(msgs.locale, "ruleActionCredentials", nil)
 }
 
-// RuleActionEveryAction says "every action"
-// in the language the app shows.
-//
-// What the Every action rule covers, inside "Always allow every action in
-// Dinely".
-func RuleActionEveryAction() string { return In(i18n.Locale()).RuleActionEveryAction() }
-
-// RuleActionEveryAction says "every action"
-// in the language of msgs.
-//
-// What the Every action rule covers, inside "Always allow every action in
-// Dinely".
-func (msgs Messages) RuleActionEveryAction() string {
-	return Catalog.Format(msgs.locale, "ruleActionEveryAction", nil)
-}
-
 // RuleActionInstallOf says "installing {app}"
 // in the language the app shows.
 //
@@ -24683,20 +24625,6 @@ func (msgs Messages) RuleCredentials() string {
 	return Catalog.Format(msgs.locale, "ruleCredentials", nil)
 }
 
-// RuleEveryAction says "Every action"
-// in the language the app shows.
-//
-// The name of the policy rule that asks before every action.
-func RuleEveryAction() string { return In(i18n.Locale()).RuleEveryAction() }
-
-// RuleEveryAction says "Every action"
-// in the language of msgs.
-//
-// The name of the policy rule that asks before every action.
-func (msgs Messages) RuleEveryAction() string {
-	return Catalog.Format(msgs.locale, "ruleEveryAction", nil)
-}
-
 // RuleFiles says "Files"
 // in the language the app shows.
 //
@@ -24715,16 +24643,16 @@ func (msgs Messages) RuleFiles() string {
 // in the language the app shows.
 //
 // The name of the rule that asks before an agent gets a task's screen
-// recording with its report. It asks every time: no preset or Always allow
-// skips it.
+// recording with its report. It asks every time but under Full access: no
+// Always allow skips it.
 func RuleRecordings() string { return In(i18n.Locale()).RuleRecordings() }
 
 // RuleRecordings says "Recordings"
 // in the language of msgs.
 //
 // The name of the rule that asks before an agent gets a task's screen
-// recording with its report. It asks every time: no preset or Always allow
-// skips it.
+// recording with its report. It asks every time but under Full access: no
+// Always allow skips it.
 func (msgs Messages) RuleRecordings() string {
 	return Catalog.Format(msgs.locale, "ruleRecordings", nil)
 }
@@ -24886,13 +24814,15 @@ func (msgs Messages) RulePayments() string {
 // RuleReadOnly says "Read-only"
 // in the language the app shows.
 //
-// The name of the rule of Read-only mode.
+// The name of the rule that refuses what Read only (modeReadOnly) does not
+// allow.
 func RuleReadOnly() string { return In(i18n.Locale()).RuleReadOnly() }
 
 // RuleReadOnly says "Read-only"
 // in the language of msgs.
 //
-// The name of the rule of Read-only mode.
+// The name of the rule that refuses what Read only (modeReadOnly) does not
+// allow.
 func (msgs Messages) RuleReadOnly() string {
 	return Catalog.Format(msgs.locale, "ruleReadOnly", nil)
 }
@@ -24973,60 +24903,34 @@ func (msgs Messages) ScopeEverything() string {
 	return Catalog.Format(msgs.locale, "scopeEverything", nil)
 }
 
-// ScopeHintApps says "It can open only the apps you list. What Settings › Safety asks about still asks you."
+// ScopeHintApps says "It can open only the apps you list."
 // in the language the app shows.
 //
-// Under the menu of what an agent may do, while scopeApps is chosen.
+// Under the menu of the apps an agent may use, while scopeApps is chosen.
 func ScopeHintApps() string { return In(i18n.Locale()).ScopeHintApps() }
 
-// ScopeHintApps says "It can open only the apps you list. What Settings › Safety asks about still asks you."
+// ScopeHintApps says "It can open only the apps you list."
 // in the language of msgs.
 //
-// Under the menu of what an agent may do, while scopeApps is chosen.
+// Under the menu of the apps an agent may use, while scopeApps is chosen.
 func (msgs Messages) ScopeHintApps() string {
 	return Catalog.Format(msgs.locale, "scopeHintApps", nil)
 }
 
-// ScopeHintEverything says "It can open any app except blocked ones. What Settings › Safety asks about still asks you."
+// ScopeHintEverything says "It can open any app except blocked ones."
 // in the language the app shows.
 //
-// Under the menu of what an agent may do, while scopeEverything is chosen.
+// Under the menu of the apps an agent may use, while scopeEverything is
+// chosen.
 func ScopeHintEverything() string { return In(i18n.Locale()).ScopeHintEverything() }
 
-// ScopeHintEverything says "It can open any app except blocked ones. What Settings › Safety asks about still asks you."
+// ScopeHintEverything says "It can open any app except blocked ones."
 // in the language of msgs.
 //
-// Under the menu of what an agent may do, while scopeEverything is chosen.
+// Under the menu of the apps an agent may use, while scopeEverything is
+// chosen.
 func (msgs Messages) ScopeHintEverything() string {
 	return Catalog.Format(msgs.locale, "scopeHintEverything", nil)
-}
-
-// ScopeHintReadOnly says "It can open apps, look around and search. Anything that would ask you is refused, and it types only into search fields."
-// in the language the app shows.
-//
-// Under the menu of what an agent may do, while scopeReadOnly is chosen.
-func ScopeHintReadOnly() string { return In(i18n.Locale()).ScopeHintReadOnly() }
-
-// ScopeHintReadOnly says "It can open apps, look around and search. Anything that would ask you is refused, and it types only into search fields."
-// in the language of msgs.
-//
-// Under the menu of what an agent may do, while scopeReadOnly is chosen.
-func (msgs Messages) ScopeHintReadOnly() string {
-	return Catalog.Format(msgs.locale, "scopeHintReadOnly", nil)
-}
-
-// ScopeHintWatchOnly says "It sees the screen and touches nothing: no taps, typing or swipes."
-// in the language the app shows.
-//
-// Under the menu of what an agent may do, while scopeWatchOnly is chosen.
-func ScopeHintWatchOnly() string { return In(i18n.Locale()).ScopeHintWatchOnly() }
-
-// ScopeHintWatchOnly says "It sees the screen and touches nothing: no taps, typing or swipes."
-// in the language of msgs.
-//
-// Under the menu of what an agent may do, while scopeWatchOnly is chosen.
-func (msgs Messages) ScopeHintWatchOnly() string {
-	return Catalog.Format(msgs.locale, "scopeHintWatchOnly", nil)
 }
 
 // ScopeLineApps says "Can use {apps}"
@@ -25071,64 +24975,6 @@ func ScopeLineNoApp() string { return In(i18n.Locale()).ScopeLineNoApp() }
 // chosen.
 func (msgs Messages) ScopeLineNoApp() string {
 	return Catalog.Format(msgs.locale, "scopeLineNoApp", nil)
-}
-
-// ScopeLineReadOnly says "Can browse and read, never commit"
-// in the language the app shows.
-//
-// Settings › Agents: an agent that may only look and read.
-func ScopeLineReadOnly() string { return In(i18n.Locale()).ScopeLineReadOnly() }
-
-// ScopeLineReadOnly says "Can browse and read, never commit"
-// in the language of msgs.
-//
-// Settings › Agents: an agent that may only look and read.
-func (msgs Messages) ScopeLineReadOnly() string {
-	return Catalog.Format(msgs.locale, "scopeLineReadOnly", nil)
-}
-
-// ScopeLineWatchOnly says "Can only watch"
-// in the language the app shows.
-//
-// Settings › Agents: an agent that may only see the screen.
-func ScopeLineWatchOnly() string { return In(i18n.Locale()).ScopeLineWatchOnly() }
-
-// ScopeLineWatchOnly says "Can only watch"
-// in the language of msgs.
-//
-// Settings › Agents: an agent that may only see the screen.
-func (msgs Messages) ScopeLineWatchOnly() string {
-	return Catalog.Format(msgs.locale, "scopeLineWatchOnly", nil)
-}
-
-// ScopeReadOnly says "Read only: browse, never commit"
-// in the language the app shows.
-//
-// A choice of what an agent may do: look and read, but never pay, send,
-// delete or change anything.
-func ScopeReadOnly() string { return In(i18n.Locale()).ScopeReadOnly() }
-
-// ScopeReadOnly says "Read only: browse, never commit"
-// in the language of msgs.
-//
-// A choice of what an agent may do: look and read, but never pay, send,
-// delete or change anything.
-func (msgs Messages) ScopeReadOnly() string {
-	return Catalog.Format(msgs.locale, "scopeReadOnly", nil)
-}
-
-// ScopeWatchOnly says "Watch only: no taps or typing"
-// in the language the app shows.
-//
-// A choice of what an agent may do: see the screen, touch nothing.
-func ScopeWatchOnly() string { return In(i18n.Locale()).ScopeWatchOnly() }
-
-// ScopeWatchOnly says "Watch only: no taps or typing"
-// in the language of msgs.
-//
-// A choice of what an agent may do: see the screen, touch nothing.
-func (msgs Messages) ScopeWatchOnly() string {
-	return Catalog.Format(msgs.locale, "scopeWatchOnly", nil)
 }
 
 // SentencePair says "{first} {second}"
@@ -25706,17 +25552,17 @@ func (msgs Messages) SettingsAgentsApprove() string {
 // SettingsAgentsApps says "Apps"
 // in the language the app shows.
 //
-// The accessibility label of the field of the apps an agent may use, under
-// the select of what it may do (Settings › Agents, and a first-connection
-// card).
+// Settings › Agents and the batch task form: the label over the select of
+// the apps an agent may use, and the accessibility label of the field of
+// those apps.
 func SettingsAgentsApps() string { return In(i18n.Locale()).SettingsAgentsApps() }
 
 // SettingsAgentsApps says "Apps"
 // in the language of msgs.
 //
-// The accessibility label of the field of the apps an agent may use, under
-// the select of what it may do (Settings › Agents, and a first-connection
-// card).
+// Settings › Agents and the batch task form: the label over the select of
+// the apps an agent may use, and the accessibility label of the field of
+// those apps.
 func (msgs Messages) SettingsAgentsApps() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsApps", nil)
 }
@@ -26129,22 +25975,6 @@ func (msgs Messages) SettingsAskAgent() string {
 	return Catalog.Format(msgs.locale, "settingsAskAgent", nil)
 }
 
-// SettingsAskCheck says "Check"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the title of the row that checks the
-// model.
-func SettingsAskCheck() string { return In(i18n.Locale()).SettingsAskCheck() }
-
-// SettingsAskCheck says "Check"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the title of the row that checks the
-// model.
-func (msgs Messages) SettingsAskCheck() string {
-	return Catalog.Format(msgs.locale, "settingsAskCheck", nil)
-}
-
 // SettingsAskCheckDetail says "The service said: {detail}"
 // in the language the app shows.
 //
@@ -26529,22 +26359,6 @@ func SettingsAskRegionGlobal() string { return In(i18n.Locale()).SettingsAskRegi
 // mainland China.
 func (msgs Messages) SettingsAskRegionGlobal() string {
 	return Catalog.Format(msgs.locale, "settingsAskRegionGlobal", nil)
-}
-
-// SettingsAskService says "Service"
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan: the title of the setting that
-// chooses the API the model is reached through.
-func SettingsAskService() string { return In(i18n.Locale()).SettingsAskService() }
-
-// SettingsAskService says "Service"
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan: the title of the setting that
-// chooses the API the model is reached through.
-func (msgs Messages) SettingsAskService() string {
-	return Catalog.Format(msgs.locale, "settingsAskService", nil)
 }
 
 // SettingsAskServiceAnthropic says "Anthropic-compatible API"
@@ -27209,18 +27023,16 @@ func (msgs Messages) SettingsErrSave(error string) string {
 // in the language the app shows.
 //
 // Under settingsFileProblemTitle: what that means. The settings kept in the
-// file are the ones Safety dims meanwhile: for rules.yaml the preset,
-// Always allowed, Read-only mode, Hide codes and the rules; for apps.yaml
-// the blocked apps.
+// file are the ones Safety dims meanwhile: for rules.yaml the default mode,
+// Always allowed, Hide codes and the rules; for apps.yaml the blocked apps.
 func SettingsFileProblemDesc() string { return In(i18n.Locale()).SettingsFileProblemDesc() }
 
 // SettingsFileProblemDesc says "It was edited outside Settings and can't be read. Automan keeps the rules it had; fix the file to change these settin…"
 // in the language of msgs.
 //
 // Under settingsFileProblemTitle: what that means. The settings kept in the
-// file are the ones Safety dims meanwhile: for rules.yaml the preset,
-// Always allowed, Read-only mode, Hide codes and the rules; for apps.yaml
-// the blocked apps.
+// file are the ones Safety dims meanwhile: for rules.yaml the default mode,
+// Always allowed, Hide codes and the rules; for apps.yaml the blocked apps.
 func (msgs Messages) SettingsFileProblemDesc() string {
 	return Catalog.Format(msgs.locale, "settingsFileProblemDesc", nil)
 }
@@ -28649,14 +28461,14 @@ func (msgs Messages) SettingsRulesBuiltIn() string {
 	return Catalog.Format(msgs.locale, "settingsRulesBuiltIn", nil)
 }
 
-// SettingsRulesBuiltInDesc says "From the ask choice and Blocked apps above; change them there."
+// SettingsRulesBuiltInDesc says "Payments ask in every mode but Full access. Blocked apps are set above."
 // in the language the app shows.
 //
 // Settings › Safety › Rules: the line under Built in: where those rules
 // come from.
 func SettingsRulesBuiltInDesc() string { return In(i18n.Locale()).SettingsRulesBuiltInDesc() }
 
-// SettingsRulesBuiltInDesc says "From the ask choice and Blocked apps above; change them there."
+// SettingsRulesBuiltInDesc says "Payments ask in every mode but Full access. Blocked apps are set above."
 // in the language of msgs.
 //
 // Settings › Safety › Rules: the line under Built in: where those rules
@@ -29279,22 +29091,6 @@ func (msgs Messages) SettingsSafetyAlwaysAgentOnSigner(agent string, device stri
 	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysAgentOnSigner", map[string]any{"agent": agent, "device": device, "signer": signer})
 }
 
-// SettingsSafetyAlwaysEvery says "While agents ask before every action, these ask too."
-// in the language the app shows.
-//
-// Settings › Safety › Always allowed: a note shown while Ask before
-// every action is chosen, which suspends the Always allow answers.
-func SettingsSafetyAlwaysEvery() string { return In(i18n.Locale()).SettingsSafetyAlwaysEvery() }
-
-// SettingsSafetyAlwaysEvery says "While agents ask before every action, these ask too."
-// in the language of msgs.
-//
-// Settings › Safety › Always allowed: a note shown while Ask before
-// every action is chosen, which suspends the Always allow answers.
-func (msgs Messages) SettingsSafetyAlwaysEvery() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysEvery", nil)
-}
-
 // SettingsSafetyAlwaysIntro says "Set with Always allow on an approval. Agents do these in that app without asking."
 // in the language the app shows.
 //
@@ -29571,38 +29367,6 @@ func SettingsSafetyAppsOnPhones() string { return In(i18n.Locale()).SettingsSafe
 // phones that match what is typed, which the person can click to block.
 func (msgs Messages) SettingsSafetyAppsOnPhones() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAppsOnPhones", nil)
-}
-
-// SettingsSafetyAskGroup says "When agents ask"
-// in the language the app shows.
-//
-// Settings › Safety: the accessibility label of the part with the three
-// choices of when agents ask for approval.
-func SettingsSafetyAskGroup() string { return In(i18n.Locale()).SettingsSafetyAskGroup() }
-
-// SettingsSafetyAskGroup says "When agents ask"
-// in the language of msgs.
-//
-// Settings › Safety: the accessibility label of the part with the three
-// choices of when agents ask for approval.
-func (msgs Messages) SettingsSafetyAskGroup() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyAskGroup", nil)
-}
-
-// SettingsSafetyAskTitle says "When should agents ask you?"
-// in the language the app shows.
-//
-// Settings › Safety: the heading above the three choices of when agents
-// ask for approval, and the label of their radio group.
-func SettingsSafetyAskTitle() string { return In(i18n.Locale()).SettingsSafetyAskTitle() }
-
-// SettingsSafetyAskTitle says "When should agents ask you?"
-// in the language of msgs.
-//
-// Settings › Safety: the heading above the three choices of when agents
-// ask for approval, and the label of their radio group.
-func (msgs Messages) SettingsSafetyAskTitle() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyAskTitle", nil)
 }
 
 // SettingsSafetyBlock says "Block"
@@ -29971,148 +29735,20 @@ func (msgs Messages) SettingsSafetyKindWallet() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyKindWallet", nil)
 }
 
-// SettingsSafetyPresetCommits says "Ask before payments, messages and deletions"
-// in the language the app shows.
-//
-// Settings › Safety: the choice where agents ask for approval before
-// paying, sending messages and deleting.
-func SettingsSafetyPresetCommits() string { return In(i18n.Locale()).SettingsSafetyPresetCommits() }
-
-// SettingsSafetyPresetCommits says "Ask before payments, messages and deletions"
-// in the language of msgs.
-//
-// Settings › Safety: the choice where agents ask for approval before
-// paying, sending messages and deleting.
-func (msgs Messages) SettingsSafetyPresetCommits() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetCommits", nil)
-}
-
-// SettingsSafetyPresetCommitsDesc says "Also calls, account changes and app installs."
-// in the language the app shows.
-//
-// Settings › Safety: the line under Ask before payments, messages and
-// deletions.
-func SettingsSafetyPresetCommitsDesc() string {
-	return In(i18n.Locale()).SettingsSafetyPresetCommitsDesc()
-}
-
-// SettingsSafetyPresetCommitsDesc says "Also calls, account changes and app installs."
-// in the language of msgs.
-//
-// Settings › Safety: the line under Ask before payments, messages and
-// deletions.
-func (msgs Messages) SettingsSafetyPresetCommitsDesc() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetCommitsDesc", nil)
-}
-
-// SettingsSafetyPresetEvery says "Ask before every action"
-// in the language the app shows.
-//
-// Settings › Safety: the choice where agents ask for approval before each
-// step.
-func SettingsSafetyPresetEvery() string { return In(i18n.Locale()).SettingsSafetyPresetEvery() }
-
-// SettingsSafetyPresetEvery says "Ask before every action"
-// in the language of msgs.
-//
-// Settings › Safety: the choice where agents ask for approval before each
-// step.
-func (msgs Messages) SettingsSafetyPresetEvery() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetEvery", nil)
-}
-
-// SettingsSafetyPresetEveryDesc says "Slower, but you see every tap first."
-// in the language the app shows.
-//
-// Settings › Safety: the line under Ask before every action.
-func SettingsSafetyPresetEveryDesc() string { return In(i18n.Locale()).SettingsSafetyPresetEveryDesc() }
-
-// SettingsSafetyPresetEveryDesc says "Slower, but you see every tap first."
-// in the language of msgs.
-//
-// Settings › Safety: the line under Ask before every action.
-func (msgs Messages) SettingsSafetyPresetEveryDesc() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetEveryDesc", nil)
-}
-
-// SettingsSafetyPresetPayments says "Ask before payments only (Recommended)"
-// in the language the app shows.
-//
-// Settings › Safety: the default and recommended choice, where agents ask
-// for approval before payments and nothing else.
-func SettingsSafetyPresetPayments() string { return In(i18n.Locale()).SettingsSafetyPresetPayments() }
-
-// SettingsSafetyPresetPayments says "Ask before payments only (Recommended)"
-// in the language of msgs.
-//
-// Settings › Safety: the default and recommended choice, where agents ask
-// for approval before payments and nothing else.
-func (msgs Messages) SettingsSafetyPresetPayments() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetPayments", nil)
-}
-
-// SettingsSafetyPresetPaymentsDesc says "Messages and deletions go through without asking."
-// in the language the app shows.
-//
-// Settings › Safety: the line under Ask before payments only.
-func SettingsSafetyPresetPaymentsDesc() string {
-	return In(i18n.Locale()).SettingsSafetyPresetPaymentsDesc()
-}
-
-// SettingsSafetyPresetPaymentsDesc says "Messages and deletions go through without asking."
-// in the language of msgs.
-//
-// Settings › Safety: the line under Ask before payments only.
-func (msgs Messages) SettingsSafetyPresetPaymentsDesc() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyPresetPaymentsDesc", nil)
-}
-
 // SettingsSafetyProtections says "Protections"
 // in the language the app shows.
 //
 // Settings › Safety: the accessibility label of the switches below the
-// blocked apps (Read-only mode, Unlock from this computer, Hide codes from
-// agents).
+// blocked apps (Unlock from this computer, Hide codes from agents).
 func SettingsSafetyProtections() string { return In(i18n.Locale()).SettingsSafetyProtections() }
 
 // SettingsSafetyProtections says "Protections"
 // in the language of msgs.
 //
 // Settings › Safety: the accessibility label of the switches below the
-// blocked apps (Read-only mode, Unlock from this computer, Hide codes from
-// agents).
+// blocked apps (Unlock from this computer, Hide codes from agents).
 func (msgs Messages) SettingsSafetyProtections() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyProtections", nil)
-}
-
-// SettingsSafetyReadOnly says "Read-only mode"
-// in the language the app shows.
-//
-// Settings › Safety: the switch that lets agents look and read on every
-// phone, but never pay, send, delete or change anything.
-func SettingsSafetyReadOnly() string { return In(i18n.Locale()).SettingsSafetyReadOnly() }
-
-// SettingsSafetyReadOnly says "Read-only mode"
-// in the language of msgs.
-//
-// Settings › Safety: the switch that lets agents look and read on every
-// phone, but never pay, send, delete or change anything.
-func (msgs Messages) SettingsSafetyReadOnly() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyReadOnly", nil)
-}
-
-// SettingsSafetyReadOnlyDesc says "Agents can browse, not commit"
-// in the language the app shows.
-//
-// Settings › Safety: the line under Read-only mode.
-func SettingsSafetyReadOnlyDesc() string { return In(i18n.Locale()).SettingsSafetyReadOnlyDesc() }
-
-// SettingsSafetyReadOnlyDesc says "Agents can browse, not commit"
-// in the language of msgs.
-//
-// Settings › Safety: the line under Read-only mode.
-func (msgs Messages) SettingsSafetyReadOnlyDesc() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyReadOnlyDesc", nil)
 }
 
 // SettingsSafetyUnblock says "Unblock"
@@ -31947,56 +31583,40 @@ func (msgs Messages) TasksNone() string {
 	return Catalog.Format(msgs.locale, "tasksNone", nil)
 }
 
-// TasksReadOnly says "Read only"
-// in the language the app shows.
-//
-// On a task card's line with the agent, the phone and the time, for a task
-// the agent asked to run read-only.
-func TasksReadOnly() string { return In(i18n.Locale()).TasksReadOnly() }
-
-// TasksReadOnly says "Read only"
-// in the language of msgs.
-//
-// On a task card's line with the agent, the phone and the time, for a task
-// the agent asked to run read-only.
-func (msgs Messages) TasksReadOnly() string {
-	return Catalog.Format(msgs.locale, "tasksReadOnly", nil)
-}
-
-// TasksReadOnlyAgent says "{agent} has read-only access: it browses and searches, and types only into search fields. Change what it may do in Se…"
+// TasksReadOnlyAgent says "{agent} is set to Read only: it browses and searches, and types only into search fields. Change its mode in Settings …"
 // in the language the app shows.
 //
 // Under a running task's line with the agent and the phone, when the person
-// gave the agent read-only access on its first-connection card
-// (scopeReadOnly). Settings › Agents is where its Change button changes
-// that; asking the person for approval does not.
+// set the agent's mode to Read only (modeReadOnly) in Settings › Agents
+// or on its first-connection card. Asking the person for approval does not
+// change it.
 func TasksReadOnlyAgent(agent string) string { return In(i18n.Locale()).TasksReadOnlyAgent(agent) }
 
-// TasksReadOnlyAgent says "{agent} has read-only access: it browses and searches, and types only into search fields. Change what it may do in Se…"
+// TasksReadOnlyAgent says "{agent} is set to Read only: it browses and searches, and types only into search fields. Change its mode in Settings …"
 // in the language of msgs.
 //
 // Under a running task's line with the agent and the phone, when the person
-// gave the agent read-only access on its first-connection card
-// (scopeReadOnly). Settings › Agents is where its Change button changes
-// that; asking the person for approval does not.
+// set the agent's mode to Read only (modeReadOnly) in Settings › Agents
+// or on its first-connection card. Asking the person for approval does not
+// change it.
 func (msgs Messages) TasksReadOnlyAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "tasksReadOnlyAgent", map[string]any{"agent": agent})
 }
 
-// TasksReadOnlyMode says "Read-only mode is on for every agent: they type only into search fields. Turn it off in Settings › Safety."
+// TasksReadOnlyMode says "Read only is the default mode: agents without a mode of their own type only into search fields. Change it in Settings…"
 // in the language the app shows.
 //
-// Under a running task's line with the agent and the phone, while Read-only
-// mode (settingsSafetyReadOnly) is on in Settings › Safety. It applies to
-// every agent, whatever access each has.
+// Under a running task's line with the agent and the phone, while Read only
+// (modeReadOnly) is the default mode in Settings › Safety and the agent
+// has no mode of its own.
 func TasksReadOnlyMode() string { return In(i18n.Locale()).TasksReadOnlyMode() }
 
-// TasksReadOnlyMode says "Read-only mode is on for every agent: they type only into search fields. Turn it off in Settings › Safety."
+// TasksReadOnlyMode says "Read only is the default mode: agents without a mode of their own type only into search fields. Change it in Settings…"
 // in the language of msgs.
 //
-// Under a running task's line with the agent and the phone, while Read-only
-// mode (settingsSafetyReadOnly) is on in Settings › Safety. It applies to
-// every agent, whatever access each has.
+// Under a running task's line with the agent and the phone, while Read only
+// (modeReadOnly) is the default mode in Settings › Safety and the agent
+// has no mode of its own.
 func (msgs Messages) TasksReadOnlyMode() string {
 	return Catalog.Format(msgs.locale, "tasksReadOnlyMode", nil)
 }
@@ -43269,4 +42889,570 @@ func ThreadCompactFailed() string { return In(i18n.Locale()).ThreadCompactFailed
 // task's earlier steps and the task went on without the summary.
 func (msgs Messages) ThreadCompactFailed() string {
 	return Catalog.Format(msgs.locale, "threadCompactFailed", nil)
+}
+
+// ModeReadOnly says "Read only"
+// in the language the app shows.
+//
+// The permission mode in which an agent may open apps, read and search, and
+// anything that would ask the person or commit is refused.
+func ModeReadOnly() string { return In(i18n.Locale()).ModeReadOnly() }
+
+// ModeReadOnly says "Read only"
+// in the language of msgs.
+//
+// The permission mode in which an agent may open apps, read and search, and
+// anything that would ask the person or commit is refused.
+func (msgs Messages) ModeReadOnly() string {
+	return Catalog.Format(msgs.locale, "modeReadOnly", nil)
+}
+
+// ModeRules says "Rules"
+// in the language the app shows.
+//
+// The permission mode in which payments and the person's own ask rules
+// (Settings › Safety › Rules) ask before an agent acts.
+func ModeRules() string { return In(i18n.Locale()).ModeRules() }
+
+// ModeRules says "Rules"
+// in the language of msgs.
+//
+// The permission mode in which payments and the person's own ask rules
+// (Settings › Safety › Rules) ask before an agent acts.
+func (msgs Messages) ModeRules() string {
+	return Catalog.Format(msgs.locale, "modeRules", nil)
+}
+
+// ModeAuto says "Auto"
+// in the language the app shows.
+//
+// The permission mode in which payments, installs and phone settings ask,
+// and the person's own ask rules do not. The default.
+func ModeAuto() string { return In(i18n.Locale()).ModeAuto() }
+
+// ModeAuto says "Auto"
+// in the language of msgs.
+//
+// The permission mode in which payments, installs and phone settings ask,
+// and the person's own ask rules do not. The default.
+func (msgs Messages) ModeAuto() string {
+	return Catalog.Format(msgs.locale, "modeAuto", nil)
+}
+
+// ModeFull says "Full access"
+// in the language the app shows.
+//
+// The permission mode in which nothing asks the person; blocked apps and
+// deny rules still hold.
+func ModeFull() string { return In(i18n.Locale()).ModeFull() }
+
+// ModeFull says "Full access"
+// in the language of msgs.
+//
+// The permission mode in which nothing asks the person; blocked apps and
+// deny rules still hold.
+func (msgs Messages) ModeFull() string {
+	return Catalog.Format(msgs.locale, "modeFull", nil)
+}
+
+// ModeReadOnlyDesc says "Browse and search only"
+// in the language the app shows.
+//
+// Under or beside modeReadOnly in a list of the four permission modes: what
+// it lets an agent do.
+func ModeReadOnlyDesc() string { return In(i18n.Locale()).ModeReadOnlyDesc() }
+
+// ModeReadOnlyDesc says "Browse and search only"
+// in the language of msgs.
+//
+// Under or beside modeReadOnly in a list of the four permission modes: what
+// it lets an agent do.
+func (msgs Messages) ModeReadOnlyDesc() string {
+	return Catalog.Format(msgs.locale, "modeReadOnlyDesc", nil)
+}
+
+// ModeRulesDesc says "{count, plural, =0 {Payments ask} one {Payments and your rule ask} other {Payments and your # rules ask}}"
+// in the language the app shows.
+//
+// Beside modeRules in a list of the four permission modes: what asks the
+// person in it; count is how many ask rules the person has in Settings ›
+// Safety › Rules.
+func ModeRulesDesc(count int) string { return In(i18n.Locale()).ModeRulesDesc(count) }
+
+// ModeRulesDesc says "{count, plural, =0 {Payments ask} one {Payments and your rule ask} other {Payments and your # rules ask}}"
+// in the language of msgs.
+//
+// Beside modeRules in a list of the four permission modes: what asks the
+// person in it; count is how many ask rules the person has in Settings ›
+// Safety › Rules.
+func (msgs Messages) ModeRulesDesc(count int) string {
+	return Catalog.Format(msgs.locale, "modeRulesDesc", map[string]any{"count": count})
+}
+
+// ModeAutoDesc says "Payments, installs and settings ask"
+// in the language the app shows.
+//
+// Beside modeAuto in a list of the four permission modes: what asks the
+// person in it.
+func ModeAutoDesc() string { return In(i18n.Locale()).ModeAutoDesc() }
+
+// ModeAutoDesc says "Payments, installs and settings ask"
+// in the language of msgs.
+//
+// Beside modeAuto in a list of the four permission modes: what asks the
+// person in it.
+func (msgs Messages) ModeAutoDesc() string {
+	return Catalog.Format(msgs.locale, "modeAutoDesc", nil)
+}
+
+// ModeFullDesc says "Nothing asks; blocked apps stay blocked"
+// in the language the app shows.
+//
+// Beside modeFull in a list of the four permission modes: what it does.
+func ModeFullDesc() string { return In(i18n.Locale()).ModeFullDesc() }
+
+// ModeFullDesc says "Nothing asks; blocked apps stay blocked"
+// in the language of msgs.
+//
+// Beside modeFull in a list of the four permission modes: what it does.
+func (msgs Messages) ModeFullDesc() string {
+	return Catalog.Format(msgs.locale, "modeFullDesc", nil)
+}
+
+// ModeFollowDefault says "Follow the default ({mode})"
+// in the language the app shows.
+//
+// Settings › Agents and an agent's first-connection card: the choice that
+// gives the agent no mode of its own, so it follows the default mode in
+// Settings › Safety; mode is that default, such as modeAuto.
+func ModeFollowDefault(mode string) string { return In(i18n.Locale()).ModeFollowDefault(mode) }
+
+// ModeFollowDefault says "Follow the default ({mode})"
+// in the language of msgs.
+//
+// Settings › Agents and an agent's first-connection card: the choice that
+// gives the agent no mode of its own, so it follows the default mode in
+// Settings › Safety; mode is that default, such as modeAuto.
+func (msgs Messages) ModeFollowDefault(mode string) string {
+	return Catalog.Format(msgs.locale, "modeFollowDefault", map[string]any{"mode": mode})
+}
+
+// SettingsSafetyDefaultMode says "Default mode"
+// in the language the app shows.
+//
+// Settings › Safety: the heading of the four permission modes, of which
+// the person picks the one for chats and agents without a mode of their
+// own.
+func SettingsSafetyDefaultMode() string { return In(i18n.Locale()).SettingsSafetyDefaultMode() }
+
+// SettingsSafetyDefaultMode says "Default mode"
+// in the language of msgs.
+//
+// Settings › Safety: the heading of the four permission modes, of which
+// the person picks the one for chats and agents without a mode of their
+// own.
+func (msgs Messages) SettingsSafetyDefaultMode() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyDefaultMode", nil)
+}
+
+// SettingsSafetyDefaultModeDesc says "Only chats and agents without a mode of their own."
+// in the language the app shows.
+//
+// Settings › Safety: under settingsSafetyDefaultMode.
+func SettingsSafetyDefaultModeDesc() string { return In(i18n.Locale()).SettingsSafetyDefaultModeDesc() }
+
+// SettingsSafetyDefaultModeDesc says "Only chats and agents without a mode of their own."
+// in the language of msgs.
+//
+// Settings › Safety: under settingsSafetyDefaultMode.
+func (msgs Messages) SettingsSafetyDefaultModeDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyDefaultModeDesc", nil)
+}
+
+// SettingsAgentsMode says "Mode"
+// in the language the app shows.
+//
+// Settings › Agents and an agent's first-connection card: the label of
+// the menu of the agent's permission mode (modeFollowDefault or one of the
+// four modes).
+func SettingsAgentsMode() string { return In(i18n.Locale()).SettingsAgentsMode() }
+
+// SettingsAgentsMode says "Mode"
+// in the language of msgs.
+//
+// Settings › Agents and an agent's first-connection card: the label of
+// the menu of the agent's permission mode (modeFollowDefault or one of the
+// four modes).
+func (msgs Messages) SettingsAgentsMode() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsMode", nil)
+}
+
+// GwStepConnectedIn says "{step} in {mode}"
+// in the language the app shows.
+//
+// A task's first step with the permission mode it starts in; step is
+// gwStepConnected, mode one of modeReadOnly, modeRules, modeAuto or
+// modeFull. Shown only in other languages; in English the gateway's own
+// words show.
+func GwStepConnectedIn(step string, mode string) string {
+	return In(i18n.Locale()).GwStepConnectedIn(step, mode)
+}
+
+// GwStepConnectedIn says "{step} in {mode}"
+// in the language of msgs.
+//
+// A task's first step with the permission mode it starts in; step is
+// gwStepConnected, mode one of modeReadOnly, modeRules, modeAuto or
+// modeFull. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwStepConnectedIn(step string, mode string) string {
+	return Catalog.Format(msgs.locale, "gwStepConnectedIn", map[string]any{"step": step, "mode": mode})
+}
+
+// GwStepModeChanged says "Changed the mode to {mode}"
+// in the language the app shows.
+//
+// A task's step when the person changed its permission mode; mode is one of
+// modeReadOnly, modeRules, modeAuto or modeFull. Shown only in other
+// languages; in English the gateway's own words show.
+func GwStepModeChanged(mode string) string { return In(i18n.Locale()).GwStepModeChanged(mode) }
+
+// GwStepModeChanged says "Changed the mode to {mode}"
+// in the language of msgs.
+//
+// A task's step when the person changed its permission mode; mode is one of
+// modeReadOnly, modeRules, modeAuto or modeFull. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwStepModeChanged(mode string) string {
+	return Catalog.Format(msgs.locale, "gwStepModeChanged", map[string]any{"mode": mode})
+}
+
+// GwStepLifted says "{mode}: “{rule}” not asked"
+// in the language the app shows.
+//
+// Second line of a step that ran without asking the person because the
+// task's permission mode lifts what the rule asks about; mode is modeAuto
+// or modeFull, rule a rule's name. Shown only in other languages; in
+// English the gateway's own words show.
+func GwStepLifted(mode string, rule string) string { return In(i18n.Locale()).GwStepLifted(mode, rule) }
+
+// GwStepLifted says "{mode}: “{rule}” not asked"
+// in the language of msgs.
+//
+// Second line of a step that ran without asking the person because the
+// task's permission mode lifts what the rule asks about; mode is modeAuto
+// or modeFull, rule a rule's name. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwStepLifted(mode string, rule string) string {
+	return Catalog.Format(msgs.locale, "gwStepLifted", map[string]any{"mode": mode, "rule": rule})
+}
+
+// GwStepModeWithdrawn says "The person changed the mode to {mode}."
+// in the language the app shows.
+//
+// Second line of a step whose approval was withdrawn because the person
+// changed the task's permission mode to one that refuses it; mode is
+// modeReadOnly. Shown only in other languages; in English the gateway's own
+// words show.
+func GwStepModeWithdrawn(mode string) string { return In(i18n.Locale()).GwStepModeWithdrawn(mode) }
+
+// GwStepModeWithdrawn says "The person changed the mode to {mode}."
+// in the language of msgs.
+//
+// Second line of a step whose approval was withdrawn because the person
+// changed the task's permission mode to one that refuses it; mode is
+// modeReadOnly. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwStepModeWithdrawn(mode string) string {
+	return Catalog.Format(msgs.locale, "gwStepModeWithdrawn", map[string]any{"mode": mode})
+}
+
+// ComposerMode says "Permission mode"
+// in the language the app shows.
+//
+// The box's toolbar: the name of the button of the conversation's
+// permission mode, and the title of its menu of modeReadOnly, modeRules,
+// modeAuto and modeFull.
+func ComposerMode() string { return In(i18n.Locale()).ComposerMode() }
+
+// ComposerMode says "Permission mode"
+// in the language of msgs.
+//
+// The box's toolbar: the name of the button of the conversation's
+// permission mode, and the title of its menu of modeReadOnly, modeRules,
+// modeAuto and modeFull.
+func (msgs Messages) ComposerMode() string {
+	return Catalog.Format(msgs.locale, "composerMode", nil)
+}
+
+// ComposerModeAbout says "When Automan asks you first in this chat"
+// in the language the app shows.
+//
+// Under composerMode at the head of the menu of permission modes.
+func ComposerModeAbout() string { return In(i18n.Locale()).ComposerModeAbout() }
+
+// ComposerModeAbout says "When Automan asks you first in this chat"
+// in the language of msgs.
+//
+// Under composerMode at the head of the menu of permission modes.
+func (msgs Messages) ComposerModeAbout() string {
+	return Catalog.Format(msgs.locale, "composerModeAbout", nil)
+}
+
+// ComposerModeLevel says "Permission mode: {mode}"
+// in the language the app shows.
+//
+// The tooltip and accessibility name of the box's permission mode button;
+// mode is the mode the conversation runs in, such as modeAuto.
+func ComposerModeLevel(mode string) string { return In(i18n.Locale()).ComposerModeLevel(mode) }
+
+// ComposerModeLevel says "Permission mode: {mode}"
+// in the language of msgs.
+//
+// The tooltip and accessibility name of the box's permission mode button;
+// mode is the mode the conversation runs in, such as modeAuto.
+func (msgs Messages) ComposerModeLevel(mode string) string {
+	return Catalog.Format(msgs.locale, "composerModeLevel", map[string]any{"mode": mode})
+}
+
+// ComposerModeFollowing says "Following"
+// in the language the app shows.
+//
+// In the menu of permission modes, beside the checked mode when the person
+// chose none for the conversation: it follows the default or the agent's
+// mode.
+func ComposerModeFollowing() string { return In(i18n.Locale()).ComposerModeFollowing() }
+
+// ComposerModeFollowing says "Following"
+// in the language of msgs.
+//
+// In the menu of permission modes, beside the checked mode when the person
+// chose none for the conversation: it follows the default or the agent's
+// mode.
+func (msgs Messages) ComposerModeFollowing() string {
+	return Catalog.Format(msgs.locale, "composerModeFollowing", nil)
+}
+
+// ComposerModeChosen says "Chosen for this chat"
+// in the language the app shows.
+//
+// The foot of the menu of permission modes, when the person chose the
+// conversation's mode; composerModeFollow or composerModeFollowAgent
+// follows it as a link.
+func ComposerModeChosen() string { return In(i18n.Locale()).ComposerModeChosen() }
+
+// ComposerModeChosen says "Chosen for this chat"
+// in the language of msgs.
+//
+// The foot of the menu of permission modes, when the person chose the
+// conversation's mode; composerModeFollow or composerModeFollowAgent
+// follows it as a link.
+func (msgs Messages) ComposerModeChosen() string {
+	return Catalog.Format(msgs.locale, "composerModeChosen", nil)
+}
+
+// ComposerModeFollow says "Follow the default"
+// in the language the app shows.
+//
+// Link in the foot of the menu of permission modes: the conversation drops
+// its own mode and follows the default in Settings › Safety again.
+func ComposerModeFollow() string { return In(i18n.Locale()).ComposerModeFollow() }
+
+// ComposerModeFollow says "Follow the default"
+// in the language of msgs.
+//
+// Link in the foot of the menu of permission modes: the conversation drops
+// its own mode and follows the default in Settings › Safety again.
+func (msgs Messages) ComposerModeFollow() string {
+	return Catalog.Format(msgs.locale, "composerModeFollow", nil)
+}
+
+// ComposerModeFollowAgent says "Follow {agent}'s mode"
+// in the language the app shows.
+//
+// Link in the foot of the menu of permission modes: the conversation drops
+// its own mode and follows the mode the person set for the agent in
+// Settings › Agents again; agent is its name, such as Automan.
+func ComposerModeFollowAgent(agent string) string {
+	return In(i18n.Locale()).ComposerModeFollowAgent(agent)
+}
+
+// ComposerModeFollowAgent says "Follow {agent}'s mode"
+// in the language of msgs.
+//
+// Link in the foot of the menu of permission modes: the conversation drops
+// its own mode and follows the mode the person set for the agent in
+// Settings › Agents again; agent is its name, such as Automan.
+func (msgs Messages) ComposerModeFollowAgent(agent string) string {
+	return Catalog.Format(msgs.locale, "composerModeFollowAgent", map[string]any{"agent": agent})
+}
+
+// ComposerModeDefault says "Default: {mode}"
+// in the language the app shows.
+//
+// The foot of the menu of permission modes: the default mode in Settings
+// › Safety, which a conversation without a mode of its own follows;
+// settingsChange beside it opens Settings › Safety.
+func ComposerModeDefault(mode string) string { return In(i18n.Locale()).ComposerModeDefault(mode) }
+
+// ComposerModeDefault says "Default: {mode}"
+// in the language of msgs.
+//
+// The foot of the menu of permission modes: the default mode in Settings
+// › Safety, which a conversation without a mode of its own follows;
+// settingsChange beside it opens Settings › Safety.
+func (msgs Messages) ComposerModeDefault(mode string) string {
+	return Catalog.Format(msgs.locale, "composerModeDefault", map[string]any{"mode": mode})
+}
+
+// ComposerModeAgent says "{agent}'s mode: {mode}"
+// in the language the app shows.
+//
+// The foot of the menu of permission modes: the mode the person set for the
+// agent in Settings › Agents, which a conversation without a mode of its
+// own follows; settingsChange beside it opens Settings › Agents.
+func ComposerModeAgent(agent string, mode string) string {
+	return In(i18n.Locale()).ComposerModeAgent(agent, mode)
+}
+
+// ComposerModeAgent says "{agent}'s mode: {mode}"
+// in the language of msgs.
+//
+// The foot of the menu of permission modes: the mode the person set for the
+// agent in Settings › Agents, which a conversation without a mode of its
+// own follows; settingsChange beside it opens Settings › Agents.
+func (msgs Messages) ComposerModeAgent(agent string, mode string) string {
+	return Catalog.Format(msgs.locale, "composerModeAgent", map[string]any{"agent": agent, "mode": mode})
+}
+
+// ComposerErrMode says "Couldn't change the mode: {detail}"
+// in the language the app shows.
+//
+// The box under a conversation, in red: the mode chosen in its menu of
+// permission modes could not become the conversation's.
+func ComposerErrMode(detail string) string { return In(i18n.Locale()).ComposerErrMode(detail) }
+
+// ComposerErrMode says "Couldn't change the mode: {detail}"
+// in the language of msgs.
+//
+// The box under a conversation, in red: the mode chosen in its menu of
+// permission modes could not become the conversation's.
+func (msgs Messages) ComposerErrMode(detail string) string {
+	return Catalog.Format(msgs.locale, "composerErrMode", map[string]any{"detail": detail})
+}
+
+// SettingsSafetyFullTitle says "Make Full access the default?"
+// in the language the app shows.
+//
+// Settings › Safety: the title of the alert when the person picks
+// modeFull as the default mode.
+func SettingsSafetyFullTitle() string { return In(i18n.Locale()).SettingsSafetyFullTitle() }
+
+// SettingsSafetyFullTitle says "Make Full access the default?"
+// in the language of msgs.
+//
+// Settings › Safety: the title of the alert when the person picks
+// modeFull as the default mode.
+func (msgs Messages) SettingsSafetyFullTitle() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullTitle", nil)
+}
+
+// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. Blocked apps and Block r…"
+// in the language the app shows.
+//
+// Settings › Safety: the message of the alert of settingsSafetyFullTitle.
+func SettingsSafetyFullMessage() string { return In(i18n.Locale()).SettingsSafetyFullMessage() }
+
+// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. Blocked apps and Block r…"
+// in the language of msgs.
+//
+// Settings › Safety: the message of the alert of settingsSafetyFullTitle.
+func (msgs Messages) SettingsSafetyFullMessage() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullMessage", nil)
+}
+
+// SettingsSafetyFullConfirm says "Use Full access"
+// in the language the app shows.
+//
+// Settings › Safety: the button of the alert of settingsSafetyFullTitle
+// that makes modeFull the default mode.
+func SettingsSafetyFullConfirm() string { return In(i18n.Locale()).SettingsSafetyFullConfirm() }
+
+// SettingsSafetyFullConfirm says "Use Full access"
+// in the language of msgs.
+//
+// Settings › Safety: the button of the alert of settingsSafetyFullTitle
+// that makes modeFull the default mode.
+func (msgs Messages) SettingsSafetyFullConfirm() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullConfirm", nil)
+}
+
+// SettingsSafetyFullOn says "Full access is the default: chats and agents without a mode of their own ask you nothing."
+// in the language the app shows.
+//
+// Settings › Safety, in amber under the default mode while it is
+// modeFull.
+func SettingsSafetyFullOn() string { return In(i18n.Locale()).SettingsSafetyFullOn() }
+
+// SettingsSafetyFullOn says "Full access is the default: chats and agents without a mode of their own ask you nothing."
+// in the language of msgs.
+//
+// Settings › Safety, in amber under the default mode while it is
+// modeFull.
+func (msgs Messages) SettingsSafetyFullOn() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullOn", nil)
+}
+
+// SettingsRulesAddCommon says "Add common rule"
+// in the language the app shows.
+//
+// Settings › Safety › Rules: the button of a menu of common ask rules
+// to add (ruleMessages, ruleCommits, ruleInstallsLinks, ruleCalls,
+// ruleSettingsChanges).
+func SettingsRulesAddCommon() string { return In(i18n.Locale()).SettingsRulesAddCommon() }
+
+// SettingsRulesAddCommon says "Add common rule"
+// in the language of msgs.
+//
+// Settings › Safety › Rules: the button of a menu of common ask rules
+// to add (ruleMessages, ruleCommits, ruleInstallsLinks, ruleCalls,
+// ruleSettingsChanges).
+func (msgs Messages) SettingsRulesAddCommon() string {
+	return Catalog.Format(msgs.locale, "settingsRulesAddCommon", nil)
+}
+
+// SettingsRulesAskInRules says "Ask rules apply in Rules mode."
+// in the language the app shows.
+//
+// Settings › Safety › Rules: under settingsRulesYours. A rule whose
+// decision is settingsRulesAsk asks only in modeRules; Block rules apply in
+// every mode.
+func SettingsRulesAskInRules() string { return In(i18n.Locale()).SettingsRulesAskInRules() }
+
+// SettingsRulesAskInRules says "Ask rules apply in Rules mode."
+// in the language of msgs.
+//
+// Settings › Safety › Rules: under settingsRulesYours. A rule whose
+// decision is settingsRulesAsk asks only in modeRules; Block rules apply in
+// every mode.
+func (msgs Messages) SettingsRulesAskInRules() string {
+	return Catalog.Format(msgs.locale, "settingsRulesAskInRules", nil)
+}
+
+// SettingsAgentsFullNote says "Agents name themselves: another app on this computer could use this name."
+// in the language the app shows.
+//
+// Settings › Agents and an agent's first-connection card, in amber under
+// settingsAgentsMode when modeFull is chosen for an agent other than
+// Automan.
+func SettingsAgentsFullNote() string { return In(i18n.Locale()).SettingsAgentsFullNote() }
+
+// SettingsAgentsFullNote says "Agents name themselves: another app on this computer could use this name."
+// in the language of msgs.
+//
+// Settings › Agents and an agent's first-connection card, in amber under
+// settingsAgentsMode when modeFull is chosen for an agent other than
+// Automan.
+func (msgs Messages) SettingsAgentsFullNote() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsFullNote", nil)
 }

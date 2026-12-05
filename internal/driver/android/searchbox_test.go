@@ -39,11 +39,8 @@ func TestPinduoduoSearchBox(t *testing.T) {
 		t.Errorf("Pinduoduo's search box is not a search box:\n%s", strings.Join(lines(s.Elements), "\n"))
 	}
 	e := policy.Default()
-	if err := e.SetPreset(policy.PresetPayments); err != nil {
-		t.Fatal(err)
-	}
-	in := policy.Input{Op: policy.OpType, App: s.App, Text: "保温杯", Target: box, Screen: s, ReadOnly: true, ReadOnlyAccess: true}
-	if v := e.Evaluate(in); v.Decision != policy.Allow {
+	in := policy.Input{Op: policy.OpType, App: s.App, Text: "保温杯", Target: box, Screen: s, Mode: policy.ModeReadOnly}
+	if v := e.Settle(e.Evaluate(in), in, policy.Grant{}); v.Decision != policy.Allow {
 		t.Errorf("read-only typing into Pinduoduo's search box: %+v", v)
 	}
 

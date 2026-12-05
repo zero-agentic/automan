@@ -208,14 +208,12 @@
     <string name="phone_cost_limit_desc">按服务报告的用量和它公布的价格计算。</string>
     <string name="phone_cost_limit_desc_tokens">Automan 不知道这个模型的价格，所以按每百万 token 1 美元计算。</string>
 
-    <string name="phone_section_ask">Automan 应在何时询问你？</string>
-    <string name="phone_preset_commits">在付款、发送消息和删除前询问</string>
-    <string name="phone_preset_commits_desc">在打电话、更改账户和安装应用前也会询问。</string>
-    <string name="phone_preset_payments">仅在付款前询问</string>
-    <string name="phone_preset_payments_desc">发送消息和删除会直接进行，不会询问。</string>
-    <string name="phone_preset_every">在每个操作前都询问</string>
-    <string name="phone_preset_every_desc">速度较慢，但每次点按都会先让你过目。</string>
-    <string name="phone_preset_core_down">开启 Automan 后才能更改。</string>
+    <string name="phone_section_mode">默认模式</string>
+    <string name="phone_mode_core_down">开启 Automan 后才能更改。</string>
+    <string name="phone_mode_full_title">将「完全访问」设为默认？</string>
+    <string name="phone_mode_full_body">没有单独选择模式的任务将不再询问你，付款也不例外。被屏蔽的 App 仍然被屏蔽。</string>
+    <string name="phone_mode_full_ok">使用完全访问</string>
+    <string name="phone_mode_full_on">默认模式是完全访问：Automan 操作前不会询问你。</string>
 
     <string name="phone_section_phone">这台手机</string>
     <string name="phone_accessibility">无障碍服务</string>
@@ -515,4 +513,23 @@
     <string name="phone_context_used">%1$s / %2$s token</string>
     <string name="phone_context_last">基于上一次请求</string>
     <string name="phone_context_estimated">总结之后的估算值</string>
+
+    <string name="phone_mode">权限模式</string>
+    <string name="phone_mode_level">权限模式：%1$s</string>
+    <string name="phone_mode_about">这个任务中 Automan 何时先询问你</string>
+    <string name="phone_mode_read_only">只读</string>
+    <string name="phone_mode_rules">规则</string>
+    <string name="phone_mode_auto">自动</string>
+    <string name="phone_mode_full">完全访问</string>
+    <string name="phone_mode_read_only_about">只能浏览和搜索</string>
+    <string name="phone_mode_rules_about_none">付款需询问</string>
+    <plurals name="phone_mode_rules_about">
+        <item quantity="other">付款和你的 %1$d 条规则需询问</item>
+    </plurals>
+    <string name="phone_mode_auto_about">付款、安装和设置需询问</string>
+    <string name="phone_mode_full_about">什么都不询问；被阻止的 App 仍被阻止</string>
+    <string name="phone_mode_following">跟随默认</string>
+    <string name="phone_mode_default">默认：%1$s ·「设置」</string>
+    <string name="phone_mode_follow">跟随默认模式</string>
+    <string name="phone_mode_failed">无法更改模式：%1$s</string>
 </resources>

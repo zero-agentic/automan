@@ -43,10 +43,13 @@ The orange stays inside the logo. The client's own colors (the watermelon select
 
 ## README images (`readme/`)
 
+Each picture with words has a Chinese copy, `-zh` before the extension. All of them show demo data on fake phones, never a real device.
+
 | File | Contents |
 | --- | --- |
-| `readme/hero.png` | Automan's window (1760 × 1100) during a real Claude Code run on an Android 16 emulator: the Send tap waits for approval. On the old lemon field of Pinky; to be retaken. |
-| `readme/demo.gif` | The same run, about 12 s: the reply is typed, the Send waits, it is allowed and sent. |
+| `readme/demo.gif` | Automan's window (760 wide, about 22 s) during a scripted run on a fake phone: the agent reorders lunch and the Place order tap waits until Allow is clicked. |
+| `readme/card-*.jpg` | Cards (1270 × 760): a peach gradient, a bold title, a subtitle and a framed crop of Automan's window. approval, modes, second-screen, take-over, recording and ask-automan. |
+| `readme/add-android.png`, `checkup.png`, `agents.png` | Automan's own screens at 2×: Add phone › Android, a phone's Checkup, Settings › Agents. |
 | `readme/social-preview.png` | The repository's social preview (1280 × 640). GitHub reads it only from Settings › General › Social preview, so upload it there. |
 
-They were made from captures of the e2e build taken through MyGo's automation socket, with the launch materials' scripts (kept outside the repository).
+They were drawn by MyGo's test renderer at scale 2 from the fake scenarios in `ui/fakeapi`, with the phone screens drawn in HTML, and the cards composed in HTML and rendered with headless Chrome (scripts kept outside the repository).

@@ -13,8 +13,9 @@ import UIKit
 /// written, its thinking folded), summarizing, summarized and summaryfailed
 /// (the summaries of the earlier steps), pictures (running, with pictures
 /// on a message read, on one waiting and in the box), continuepictures
-/// (continue, with a picture in the box) and startpictures (ready, with
-/// pictures and a shortcut's link in the box).
+/// (continue, with a picture in the box), startpictures (ready, with
+/// pictures and a shortcut's link in the box) and fullaccess (running in
+/// Full access, the default too).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
     /// For screenshots without taps: -automanDemoOpen settings, model,
@@ -45,7 +46,8 @@ enum Demo {
 
     static var state: CoreState? {
         guard let s = scenario, vpnOn else { return nil }
-        var st = CoreState(device: DeviceState(ready: true, name: "iPhone"), preset: 1, computer: nil, agent: nil,
+        let mode = s == "fullaccess" ? PermissionMode.full : PermissionMode.standard
+        var st = CoreState(device: DeviceState(ready: true, name: "iPhone"), mode: mode, computer: nil, agent: nil,
                            task: nil, needs: [])
         let task = w("Work out 128 × 46 in Calculator and tell me the result",
                      "用计算器算一下 128 × 46，告诉我结果")
@@ -62,7 +64,8 @@ enum Demo {
                                max_steps: 100, max_minutes: 20, max_cost: 2, token_limit: 0,
                                thinking: "medium", thinking_used: "medium",
                                levels: ["low", "medium", "high", "xhigh", "max"],
-                               context: ContextState(tokens: 182_000, window: 1_000_000, estimated: false))
+                               context: ContextState(tokens: 182_000, window: 1_000_000, estimated: false),
+                               mode: mode, mode_set: false)
         let said = Step(text: w("You said: “Use the calculator's history too”", "You said: “也看看计算器的历史记录”"),
                         status: "settled", ms: 0)
         let unread = PendingMessage(id: "m2", text: w("Then copy the result", "然后把结果复制下来"), ms: now - 5000)
@@ -72,6 +75,10 @@ enum Demo {
                                    images: 1)
         switch s {
         case "running":
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: steps)
+        case "fullaccess":
+            agent.mode_set = true
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: steps)
         case "live":
@@ -230,11 +237,24 @@ enum Demo {
     /// to theirs.
     static let keyed: Set<String> = ["anthropic", "openai", "deepseek"]
 
-    /// The state after a model or thinking command the canned core took,
-    /// as the core would show it.
+    /// The state after a model, thinking or mode command the canned core
+    /// took, as the core would show it.
     static func applied(_ req: [String: Any], to st: CoreState) -> CoreState {
+        if req["cmd"] as? String == "mode" {
+            var out = st
+            out.mode = req["mode"] as? String
+            if var a = out.agent, a.mode_set != true {
+                a.mode = out.mode
+                out.agent = a
+            }
+            return out
+        }
         guard var a = st.agent else { return st }
         switch req["cmd"] as? String {
+        case "task_mode":
+            let m = req["mode"] as? String ?? ""
+            a.mode = m.isEmpty ? st.mode : m
+            a.mode_set = !m.isEmpty
         case "thinking":
             a.thinking = req["level"] as? String
         case "model":

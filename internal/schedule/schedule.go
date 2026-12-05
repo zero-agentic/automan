@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // How a schedule repeats.
@@ -68,6 +70,9 @@ type Schedule struct {
 	// the person ("at most once a day"); 0 tells them every time it holds.
 	Cooldown int  `json:"cooldown,omitempty"`
 	Paused   bool `json:"paused,omitempty"`
+	// Mode is the permission mode its runs have, the conversation's as
+	// the person saved it; "" follows Automan's or the default.
+	Mode policy.Mode `json:"mode,omitempty"`
 
 	Created time.Time `json:"created"`
 	// Cursor is the last time handled: the schedule is next due at the
@@ -149,6 +154,7 @@ var (
 	ErrZone     = errors.New("schedule: unknown time zone")
 	ErrCooldown = errors.New("schedule: bad cooldown")
 	ErrNoPhone  = errors.New("schedule: no phone")
+	ErrMode     = errors.New("schedule: unknown permission mode")
 	ErrNotFound = errors.New("schedule: no such schedule")
 	ErrRunning  = errors.New("schedule: a scheduled task is already running")
 )
@@ -239,6 +245,9 @@ func (s Schedule) Validate(now time.Time, local *time.Location) error {
 	}
 	if _, err := s.Location(local); err != nil {
 		return err
+	}
+	if s.Mode != "" && !s.Mode.Valid() {
+		return ErrMode
 	}
 	for _, t := range s.Times {
 		if _, err := parseTime(t); err != nil {

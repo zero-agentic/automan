@@ -11,8 +11,8 @@ import (
 
 // Hand edits of the rules files. The gateway takes in edits of rules.yaml
 // and apps.yaml made while Automan runs, and Settings shows what they hold:
-// the lists of Safety read the gateway every few seconds, and the preset,
-// Read-only mode, Hide codes and the blocked apps come again from
+// the lists of Safety read the gateway every few seconds, and the default
+// mode, Hide codes and the blocked apps come again from
 // Options.GatewaySettings once the policy changed. An edit the gateway
 // cannot use changes nothing, and Settings says what is wrong, at the top
 // of Safety and under Advanced › Rules file, until the person fixes the
@@ -102,7 +102,7 @@ func (a *app) watchGatewaySettings(c *mg.Context) {
 // replaced.
 func (a *app) takeGatewaySettings(g Settings) {
 	for _, s := range []*Settings{&a.settings, &a.reported} {
-		s.Preset, s.HideCodes, s.VirtualCredentials, s.PhoneCredentials, s.ReadOnly = g.Preset, g.HideCodes, g.VirtualCredentials, g.PhoneCredentials, g.ReadOnly
+		s.Mode, s.HideCodes, s.VirtualCredentials, s.PhoneCredentials = g.Mode, g.HideCodes, g.VirtualCredentials, g.PhoneCredentials
 		s.BlockedApps = append([]BlockedApp(nil), g.BlockedApps...)
 	}
 }

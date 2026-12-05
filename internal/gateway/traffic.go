@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/traffic"
 )
@@ -20,8 +21,7 @@ import (
 //   - Off for every phone until the person turns on Read network traffic
 //     for it in Settings › Phones (SetTraffic). Only then does the proxy
 //     listen for the phone, and only while its task runs.
-//   - Never for watch-only agents. Read-only agents may read: reading
-//     changes nothing.
+//   - Read only may read: reading changes nothing.
 //   - The first read in a task asks the person (rule "Network traffic");
 //     "Allow for this task" covers the rest of the task. The first read of
 //     a request's bodies asks once more (or the first ask covers bodies
@@ -195,10 +195,6 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 		g.addStep(l, StepView{Tool: "phone_traffic", Args: args, Text: text, Status: status, At: start, Elapsed: time.Since(start)})
 		return g.finish(l, res)
 	}
-	if g.scopeOf(s).Mode == ScopeWatchOnly {
-		return record("Outside the scope: "+what, errResult(ErrScopeDenied,
-			"This agent may only watch the screen: the person gave it watch-only access, and network traffic shows more than the screen."))
-	}
 	if !on {
 		return record("Blocked by “"+RuleTraffic+"”: "+what, &Result{Status: StatusBlocked, Rule: RuleTraffic,
 			Message: fmt.Sprintf("The person has not let agents read the network traffic of %s. Only they can turn it on, in Automan's Settings › Phones; ask them with phone_request_approval if the task needs it, and go on without it otherwise.", phone)})
@@ -229,7 +225,11 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 	if len(listening) == 0 && !routed && len(g.cap.store.Requests(traffic.Query{Device: d.id, From: from, To: now})) == 0 {
 		return record("Failed: "+what, errResult(ErrUnsupported, "%s", notListening(phone, problem, failAt)))
 	}
-	if res := g.askForTraffic(ctx, l, req.Call, phone, args, strings.TrimSpace(req.ID) != "" && req.Bodies); res != nil {
+	asked, res := g.askForTraffic(ctx, l, req.Call, phone, args, strings.TrimSpace(req.ID) != "" && req.Bodies)
+	if res != nil && res.Status == StatusBlocked {
+		return record(fmt.Sprintf("Blocked by “%s”: %s", res.Rule, what), res)
+	}
+	if res != nil {
 		return g.finish(l, res)
 	}
 	reqs := g.cap.store.Requests(traffic.Query{Device: d.id, From: from, To: now})
@@ -251,7 +251,7 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 		for _, r := range reqs {
 			if r.ID == id {
 				res := g.trafficDetail(r, steps, req.Bodies, now)
-				return record(fmt.Sprintf("Read network request %s of %s", id, phone), res)
+				return record(withLifted(fmt.Sprintf("Read network request %s of %s", id, phone), asked), res)
 			}
 		}
 		return record("Failed: "+what, errResult(ErrNotFound,
@@ -269,20 +269,34 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 	if res.Log != "" {
 		n++
 	}
-	return record(fmt.Sprintf("Read %s of %s", count(n, "network request"), phone), res)
+	return record(withLifted(fmt.Sprintf("Read %s of %s", count(n, "network request"), phone), asked), res)
 }
 
 // askForTraffic asks the person before an agent reads the phone's network
 // traffic, once per task, and once more before it reads bodies (a
 // request's bodies hold what the person typed and what apps show them).
 // It returns nil once allowed.
-func (g *Gateway) askForTraffic(ctx context.Context, l *lease, c Call, phone, args string, bodies bool) *Result {
+// The lease's mode may let it read without asking: it returns the settled
+// verdict, and a result instead while not allowed.
+func (g *Gateway) askForTraffic(ctx context.Context, l *lease, c Call, phone, args string, bodies bool) (policy.Verdict, *Result) {
+	v, raw := g.ownAsk(l, c.ApprovalID, RuleTraffic, policy.OpRead, policy.AskFixed, policy.Grant{})
+	switch v.Decision {
+	case policy.Deny:
+		return v, refusal(v)
+	case policy.Allow:
+		return v, nil
+	}
 	g.mu.Lock()
 	granted, bodiesGranted := l.trafficGranted, l.trafficBodiesGranted
 	g.mu.Unlock()
 	if granted && (!bodies || bodiesGranted) {
-		return nil
+		return policy.Verdict{}, nil
 	}
+	return v, g.askForTrafficOf(ctx, l, c, phone, args, bodies, granted, raw)
+}
+
+// askForTrafficOf asks the person; nil once they allowed it.
+func (g *Gateway) askForTrafficOf(ctx context.Context, l *lease, c Call, phone, args string, bodies, granted bool, raw openAsk) *Result {
 	s := l.session
 	key := l.dev.id
 	title := fmt.Sprintf("Read the network traffic of %s?", phone)
@@ -315,7 +329,7 @@ func (g *Gateway) askForTraffic(ctx context.Context, l *lease, c Call, phone, ar
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
-		g.openStep(l, info, "phone_traffic", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_traffic", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}

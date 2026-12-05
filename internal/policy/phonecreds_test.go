@@ -90,17 +90,17 @@ func TestPhoneCredentials(t *testing.T) {
 	if _, err := e.Exempt([]string{RuleCredentials}, app); err != nil {
 		t.Fatal(err)
 	}
-	if v := e.Evaluate(pw); v.Decision != Allow {
+	if v := settled(e, pw); v.Decision != Allow {
 		t.Fatalf("always allowed: %+v", v)
 	}
 	other := pw
 	other.App = screen.App{ID: "com.example.other", Name: "Other"}
-	if v := e.Evaluate(other); v.Decision != Ask {
+	if v := settled(e, other); v.Decision != Ask {
 		t.Fatalf("another app: %+v", v)
 	}
 	for name, in := range lock {
 		if in.App == app {
-			if v := e.Evaluate(in); v.Decision != Deny {
+			if v := settled(e, in); v.Decision != Deny {
 				t.Errorf("%s, always allowed: %+v", name, v)
 			}
 		}
@@ -108,8 +108,8 @@ func TestPhoneCredentials(t *testing.T) {
 
 	// Read-only mode refuses it, as any typing outside search fields.
 	ro := pw
-	ro.ReadOnly = true
-	if v := e.Evaluate(ro); v.Decision != Deny || v.Rule != RuleReadOnly {
+	ro.Mode = ModeReadOnly
+	if v := settled(e, ro); v.Decision != Deny || v.Rule != RuleReadOnly {
 		t.Fatalf("read-only: %+v", v)
 	}
 
@@ -137,7 +137,7 @@ func TestPhoneCredentials(t *testing.T) {
 	if err := e2.SetPhoneCredentials(false); err != nil {
 		t.Fatal(err)
 	}
-	if v := e2.Evaluate(pw); v.Decision != Deny || v.Rule != RuleCredentials {
+	if v := settled(e2, pw); v.Decision != Deny || v.Rule != RuleCredentials {
 		t.Fatalf("off again, always allowed: %+v", v)
 	}
 	if b, _ := os.ReadFile(rules); strings.Contains(string(b), "\nphone_credentials:") {

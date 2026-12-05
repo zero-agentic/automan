@@ -27,10 +27,11 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 		return fail("limit", "The job's total is reached: no more batches."), nil
 	}
 	jr.mu.Lock()
-	cfg, parent, perRow, total, phones, apps := jr.job.Config, jr.job.ID, jr.job.Spec.PerRow, jr.job.Spec.Total, slices.Clone(jr.job.Spec.Phones), slices.Clone(jr.job.Spec.Apps)
+	cfg, parent, perRow, total, mode := jr.job.Config, jr.job.ID, jr.job.Spec.PerRow, jr.job.Spec.Total, jr.job.Spec.Mode
+	phones, apps := slices.Clone(jr.job.Spec.Phones), slices.Clone(jr.job.Spec.Apps)
 	jr.mu.Unlock()
 	spec := JobSpec{Title: argString(c.Arguments, "title"), Steps: argStrings(c.Arguments, "steps"), Phones: argStrings(c.Arguments, "phones"),
-		Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0), Apps: argStrings(c.Arguments, "apps"), PerRow: perRow}
+		Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0), Apps: argStrings(c.Arguments, "apps"), PerRow: perRow, Mode: mode}
 	if b, _ := c.Arguments["clear_after_row"].(bool); b {
 		spec.ClearAfterRow = true
 	}

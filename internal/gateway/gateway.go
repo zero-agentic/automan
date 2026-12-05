@@ -566,7 +566,7 @@ func emulator(info driver.Info) bool {
 // all the same: Automan started its AVD in this run, which runs again on the
 // same port and so as the same phone (Add phone's Start), or the person
 // gave it settings of its own (agents on a background display or not, a
-// connection, read-only). Its saved PIN is the client's, which forgetting
+// connection). Its saved PIN is the client's, which forgetting
 // does not delete. The caller holds g.mu.
 func (g *Gateway) keepEmulatorLocked(d *device) bool {
 	if d.info.VirtualID != "" && g.started[virtualKey(d.info.Platform, d.info.VirtualID)] {
@@ -574,7 +574,7 @@ func (g *Gateway) keepEmulatorLocked(d *device) bool {
 	}
 	_, background := g.background[d.id]
 	_, chosen := g.chosen[d.id]
-	return background || chosen || g.policy.ReadOnly(d.id)
+	return background || chosen
 }
 
 // unlisted marks a phone its provider no longer lists, and that the

@@ -542,7 +542,8 @@ var (
 	reBlocked   = re(`^Blocked by “(.*?)”: (.*)$`)
 	reOutside   = re(`^Outside the scope: (.*)$`)
 	reFailed    = re(`^Failed: (.*)$`)
-	reConnected = re(`^Connected to (.*) for “(.*)”(, read only)?(, on the phone's own screen)?$`)
+	reConnected = re(`^Connected to (.*) for “(.*)” in (Read only|Rules|Auto|Full access)(, on the phone's own screen)?$`)
+	reModeSet   = re(`^Changed the mode to (Read only|Rules|Auto|Full access)$`)
 	reFinished  = re(`^Finished: (.*)$`)
 	reWaited    = re(`^Waited for “(.*)”$`)
 	// Unlock without asking (gateway/unlockwindow.go); its failures are
@@ -572,6 +573,8 @@ var (
 	reYourNote    = re(`^Your note: (.*)$`)
 	reAlways      = re(`^Always allowed: “(.*?)” in (.+)$`)
 	reJobAllowed  = re(`^Allowed by the job's authorization: “(.*?)” in (.+)$`)
+	reLifted      = re(`^(Read only|Rules|Auto|Full access): “(.*?)” not asked$`)
+	reModeOut     = re(`^The person changed the mode to (Read only|Rules|Auto|Full access)\.$`)
 )
 
 var outcomes = map[string]func() string{
@@ -640,14 +643,14 @@ func stepText(s string) string {
 		return locales.GwStepFailed(asked(m[1]))
 	}
 	if m := reConnected.FindStringSubmatch(s); m != nil {
-		t := locales.GwStepConnected(m[1], m[2])
-		if m[3] != "" {
-			t = locales.GwStepConnectedReadOnly(t)
-		}
+		t := locales.GwStepConnectedIn(locales.GwStepConnected(m[1], m[2]), modeName(m[3]))
 		if m[4] != "" {
 			t = locales.GwStepConnectedOwnScreen(t)
 		}
 		return t
+	}
+	if m := reModeSet.FindStringSubmatch(s); m != nil {
+		return locales.GwStepModeChanged(modeName(m[1]))
 	}
 	if m := reFinished.FindStringSubmatch(s); m != nil {
 		if f := outcomes[m[1]]; f != nil {
@@ -771,7 +774,9 @@ func putBackText(s string) (string, bool) {
 // it: "Your note: “…”", "Always allowed: “Payments” in Dinely" under a
 // step that ran without asking because of the person's Always allow, or
 // "Allowed by the job's authorization: “credentials” in Dinely" under one the
-// job's grant allowed.
+// job's grant allowed, "Full access: “Payments” not asked" under one its
+// mode let run without asking, and "The person changed the mode to Read
+// only." under an approval a mode change withdrew.
 func stepSub(s string) string {
 	if !translated() || s == "" {
 		return s
@@ -783,6 +788,10 @@ func stepSub(s string) string {
 		first = locales.GwStepAlwaysAllowed(ruleName(m[1]), m[2])
 	} else if m := reJobAllowed.FindStringSubmatch(first); m != nil {
 		first = locales.GwStepJobAllowed(ruleName(m[1]), m[2])
+	} else if m := reLifted.FindStringSubmatch(first); m != nil {
+		first = locales.GwStepLifted(modeName(m[1]), ruleName(m[2]))
+	} else if m := reModeOut.FindStringSubmatch(first); m != nil {
+		first = locales.GwStepModeWithdrawn(modeName(m[1]))
 	}
 	if more {
 		return first + "\n" + stepSub(rest)
@@ -981,7 +990,7 @@ var (
 	reUnlockDetail = re(`^(.+) is waiting for the phone to unlock · (.*)$`)
 	reSetupDetail  = re(`^iOS asks for it on the phone before Automan on the iPhone can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
 	reLostDetail   = re(`^This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it\. (.+) is waiting · (.*)$`)
-	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: Allowing gives it (\S+) access\.)?$`)
+	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.$`)
 	reFilesDetail  = re(`^(.+) · into the phone's Automan folder(: .*)?$`)
 	reSettingsBack = re(`^(.+) · Automan puts it back when the task ends$`)
 )
@@ -1001,11 +1010,7 @@ func needDetail(n gateway.NeedView) string {
 		return locales.GwSetupLostDetail(m[1], m[2])
 	}
 	if m := reAgentWants.FindStringSubmatch(n.Detail); m != nil && newAgentNeed(n) {
-		d := locales.GwAgentWants(m[1], m[2])
-		if m[3] != "" {
-			d += locales.GwAgentGives(scopeLine(gateway.Scope{Mode: gateway.ScopeMode(m[3])}))
-		}
-		return d
+		return locales.GwAgentWants(m[1], m[2])
 	}
 	if m := reFilesDetail.FindStringSubmatch(n.Detail); m != nil {
 		return locales.GwFilesDetail(m[1], fileNames(m[2]))

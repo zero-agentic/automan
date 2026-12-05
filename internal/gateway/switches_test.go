@@ -69,7 +69,7 @@ func TestPhoneDeviceAsksOnPhoneAndPutsBack(t *testing.T) {
 	ctx := context.Background()
 	x := newExtraDev("pixel", "Pixel 9")
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := connect(t, g, "Test dark mode")
@@ -144,7 +144,7 @@ func TestPhoneDeviceVirtual(t *testing.T) {
 	x := newExtraDev("emulator-5554", "Pixel 9 emulator")
 	x.SetVirtual(true)
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := connect(t, g, "Test landscape")
@@ -153,9 +153,7 @@ func TestPhoneDeviceVirtual(t *testing.T) {
 		t.Fatal("did not turn")
 	}
 
-	if err := g.Policy().SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
+	askAll(t, g.Policy())
 	done := make(chan *Result, 1)
 	go func() { done <- s.Device(ctx, DeviceRequest{Appearance: "dark"}) }()
 	n := waitNeedKind(t, g, NeedApproval)
@@ -184,31 +182,18 @@ func TestPhoneDeviceReadOnly(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	x.SetVirtual(true)
 	g := newExtraGateway(t, x)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeReadOnly})
-	s, _ := connect(t, g, "Look around")
-	mustStatus(t, s.Device(ctx, DeviceRequest{}), StatusSettled)
-	if res := s.Device(ctx, DeviceRequest{Appearance: "dark"}); res.Error != ErrScopeDenied {
-		t.Fatalf("read-only agent: %+v", res)
-	}
-	res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Settings", Language: "ja"})
-	if res.Error != ErrScopeDenied && res.Status != StatusBlocked {
-		t.Fatalf("read-only agent's launch in Japanese: %+v", res)
-	}
-	if x.AppLocale("com.android.settings") != "" {
-		t.Fatal("the language changed")
-	}
-
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeEverything})
-	if err := g.SetReadOnly("pixel", true); err != nil {
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
-	res = s.Device(ctx, DeviceRequest{Rotation: "landscape"})
+	s, _ := connect(t, g, "Look around")
+	mustStatus(t, s.Device(ctx, DeviceRequest{}), StatusSettled)
+	res := s.Device(ctx, DeviceRequest{Rotation: "landscape"})
 	if res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
-		t.Fatalf("read-only mode: %+v", res)
+		t.Fatalf("Read only: %+v", res)
 	}
 	res = s.Act(ctx, Call{}, Action{Tool: "launch", App: "Settings", Language: "ja"})
 	if res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
-		t.Fatalf("read-only mode's launch in Japanese: %+v", res)
+		t.Fatalf("Read only's launch in Japanese: %+v", res)
 	}
 	// Putting back is no change of the person's settings: it stays allowed.
 	mustStatus(t, s.Device(ctx, DeviceRequest{Reset: []string{"all"}}), StatusSettled)
@@ -227,7 +212,7 @@ func TestPhoneDeviceLeavesPersonsChange(t *testing.T) {
 	x.SetVirtual(true)
 	g := newExtraGateway(t, x, func(o *Options) {
 		pol := testPolicy(t)
-		if err := pol.SetPreset(policy.PresetPayments); err != nil {
+		if err := pol.SetMode(policy.ModeAuto); err != nil {
 			t.Fatal(err)
 		}
 		o.Policy = pol
@@ -253,7 +238,7 @@ func TestPhoneDeviceLeavesPersonsChange(t *testing.T) {
 	if x.SwitchValue(driver.SwitchRotation) != "upside_down" || x.SwitchValue(driver.SwitchAppearance) != "light" {
 		t.Fatal("put back over the person's change")
 	}
-	want := []string{"Set the screen's rotation to landscape", "Set the appearance to dark",
+	want := []string{"Set the screen's rotation to landscape\nAuto: “Phone settings” not asked", "Set the appearance to dark\nAuto: “Phone settings” not asked",
 		"Left the screen's rotation as the person set it", "Left the appearance as the person set it"}
 	if got := deviceSteps(g, s); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("steps %q", got)
@@ -270,7 +255,7 @@ func TestPhoneDevicePutsBackWhenAgentLeaves(t *testing.T) {
 		x.SetVirtual(true)
 		g := newExtraGateway(t, x, func(o *Options) {
 			pol := testPolicy(t)
-			if err := pol.SetPreset(policy.PresetPayments); err != nil {
+			if err := pol.SetMode(policy.ModeAuto); err != nil {
 				t.Fatal(err)
 			}
 			o.Policy = pol
@@ -286,7 +271,7 @@ func TestPhoneDevicePutsBackWhenAgentLeaves(t *testing.T) {
 	if x.SwitchValue(driver.SwitchAppearance) != "light" || x.SwitchValue(driver.SwitchLocation) != "" {
 		t.Fatal("not put back after the agent left")
 	}
-	want := []string{"Set the appearance to dark", "Set the location to 1.3521, 103.8198", "Stopped the simulated location", "Put the appearance back to light"}
+	want := []string{"Set the appearance to dark\nAuto: “Phone settings” not asked", "Set the location to 1.3521, 103.8198\nAuto: “Phone settings” not asked", "Stopped the simulated location", "Put the appearance back to light"}
 	if got := deviceSteps(g, s); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("steps %q", got)
 	}
@@ -316,7 +301,7 @@ func TestPhoneDeviceReset(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	x.SetVirtual(true)
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := connect(t, g, "Test a store finder")
@@ -333,7 +318,7 @@ func TestPhoneDeviceReset(t *testing.T) {
 		t.Fatalf("second reset: %+v", res)
 	}
 	release(t, g, s)
-	want := []string{"Set the location to 48.8584, 2.2945", "Set the location to 51.5007, -0.1246", "Stopped the simulated location"}
+	want := []string{"Set the location to 48.8584, 2.2945\nAuto: “Phone settings” not asked", "Set the location to 51.5007, -0.1246\nAuto: “Phone settings” not asked", "Stopped the simulated location"}
 	if got := deviceSteps(g, s); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("steps %q", got)
 	}
@@ -389,7 +374,7 @@ func TestLaunchInLanguage(t *testing.T) {
 	ctx := context.Background()
 	x := newExtraDev("pixel", "Pixel 9")
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := connect(t, g, "Check the Japanese strings")
@@ -444,7 +429,7 @@ func TestLaunchInLanguageLeavesPersonsChoice(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	x.SetVirtual(true)
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := connect(t, g, "Check the German strings")
@@ -506,7 +491,7 @@ func TestPersonSetsSwitch(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	x.SetVirtual(true) // the agent's own change asks nobody under the default preset
 	g := newExtraGateway(t, x)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	if !g.Devices()[0].Features.Rotate {

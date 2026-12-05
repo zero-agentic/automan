@@ -1,6 +1,6 @@
 # Phone vitals: battery, storage, system
 
-Branch `claude/eager-bell-15c8f8` (2026-11-11). A phone's page showed its name and how it is connected, and nothing about the phone itself. This note says what Automan now shows, where, how each phone is read, and how the reads stay out of the person's way.
+A phone's battery, storage and system: what Automan shows, where, how each phone is read, and how the reads stay out of the person's way.
 
 ## What shows where
 

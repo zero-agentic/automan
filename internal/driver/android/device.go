@@ -208,7 +208,7 @@ func (d *Device) baseOptionsLocked() scrcpy.Options {
 		// frames a second, in H.265 when a hardware encoder is present,
 		// which keeps more picture in it. The resolution stays: the mirror
 		// and the agent's coordinates are in the phone's pixels.
-		// Measurements: docs/notes/integration.md.
+		// Measurements: docs/notes/android.md, "Streaming over Wi-Fi".
 		if o.VideoBitRate == 0 {
 			o.VideoBitRate = wifiBitRate
 		}

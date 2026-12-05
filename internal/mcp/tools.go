@@ -73,7 +73,7 @@ type connectIn struct {
 	Task   string   `json:"task" jsonschema:"One line naming the task, shown to the person, e.g. Reorder last week's lunch."`
 	Apps   []string `json:"apps,omitempty" jsonschema:"Optional: the only apps this task needs, by name or id, as a list of strings: [\"Settings\", \"com.apple.mobilecal\"]. Automan then refuses to launch other apps and asks the person before typing into them."`
 	// ReadOnly lets an agent ask for less than the person gave it.
-	ReadOnly   bool   `json:"read_only,omitempty" jsonschema:"Run this task read-only, for tasks that only look: you may open apps, read and search, but anything the person's rules would ask about is refused, and typing works only in search fields. A new agent's approval card then offers read-only access."`
+	ReadOnly   bool   `json:"read_only,omitempty" jsonschema:"Run this task read-only, for tasks that only look: you may open apps, read and search, but anything that would ask the person is refused, and typing works only in search fields. It narrows the mode the person chose and never widens it. A new agent's approval card then offers Read only."`
 	OwnScreen  bool   `json:"own_screen,omitempty" jsonschema:"Work on the phone's own screen even when the person has Automan work on a background display, which has no home screen. Only for work on the home screen itself: moving app icons, making folders, widgets. If the person used the phone in the last minute, the task starts paused until they hand it over; if it is locked, they unlock it."`
 	Connection string `json:"connection,omitempty" jsonschema:"iPhone only: how Automan connects to the phone for this task. auto (default): Automan chooses, and moves the task to Automan on the iPhone when phone_launch opens an app known to refuse screen sharing (DBS digibank, China Merchants Bank) or the Camera, which shows black while the screen is shared, once the launch may run. helper: Automan on the iPhone (WebDriverAgent), which shares no screen, for apps that refuse screen sharing; slower. coredevice: back to the faster CoreDevice. The phone returns to the person's choice after the task; a connection the person fixed in Settings is kept, and nothing moves while the person is in control, the phone is locked or an approval is open."`
 	ApprovalID string `json:"approval_id,omitempty" jsonschema:"From an approval_pending result: repeat the same call with the same arguments and this id to keep waiting for the person's answer."`
@@ -481,7 +481,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			"The task name shows in Automan, so the person knows what you are doing. The first connection of a new agent waits for the person's approval (approval_pending; repeat with approval_id). " +
 			"Another session's phone returns lease_held, and so does a phone that runs another task of yours: end that task with phone_release first. A phone that waits for the person to do a step before Automan can use it (trust this computer, allow USB debugging, Developer Mode) " +
 			"returns device_needs_setup with the step: ask the person with phone_handoff. A phone the person paused in Automan returns device_paused: " +
-			"ask them to resume it, or use another phone. Call phone_release when done.",
+			"ask them to resume it, or use another phone. The result names the task's permission mode, which only the person sets: Read only, Rules, Auto or Full access. Call phone_release when done.",
 		InputSchema: schema[connectIn](func(p map[string]*jsonschema.Schema) { enum(p["connection"], "auto", "helper", "coredevice") }),
 		Annotations: &sdk.ToolAnnotations{OpenWorldHint: boolp(false)}},
 		func(ctx context.Context, req *sdk.CallToolRequest, in connectIn) (*sdk.CallToolResult, any, error) {
@@ -658,7 +658,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			"(up to 45 s, then approval_pending with an approval_id to repeat the call with). " +
 			"upload sends Automan a file for that folder when you cannot write there yourself, as from another computer: its name in paths and its bytes in content (base64), " +
 			"or over HTTP no content, for a one-time link to send the file to with curl; then push it. " +
-			"Read-only and watch-only agents may only list and pull. An iPhone has no Automan folder: list and upload work on its folder on the computer, for phone_app to install from.",
+			"Read only allows only list and pull. An iPhone has no Automan folder: list and upload work on its folder on the computer, for phone_app to install from.",
 		InputSchema: schema[filesIn](func(p map[string]*jsonschema.Schema) {
 			enum(p["action"], "list", "pull", "push", "upload")
 			nonNull(p, "content")
@@ -673,9 +673,9 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			"(from another computer, phone_files upload them first): an .apk or the split APKs of one app for Android; an .ipa or .app folder, development-signed for this iPhone, for an iPhone. " +
 			"Installing over an installed app updates it and keeps its data. clear deletes one app's data and leaves it installed, signed out and as new: Android clears it in place; " +
 			"an iPhone cannot, so pass the app's .ipa or .app folder in paths and Automan uninstalls the app and installs it again. " +
-			"install, uninstall and clear always ask the person (up to 45 s, then approval_pending with an approval_id to repeat the call with); stop does not. " +
+			"install, uninstall and clear ask the person unless the task's mode is Full access (up to 45 s, then approval_pending with an approval_id to repeat the call with); stop does not. " +
 			"Automan's own apps, system apps, finance apps, password managers and blocked apps return blocked_by_policy. " +
-			"Read-only refuses install, uninstall and clear, and stop of anything but a development build (debuggable on Android, signed with get-task-allow on an iPhone).",
+			"Read only refuses install, uninstall and clear, and stop of anything but a development build (debuggable on Android, signed with get-task-allow on an iPhone).",
 		InputSchema: schema[appIn](func(p map[string]*jsonschema.Schema) { enum(p["action"], "install", "uninstall", "clear", "stop") }),
 		Annotations: &sdk.ToolAnnotations{DestructiveHint: boolp(true), OpenWorldHint: boolp(false)}},
 		func(ctx context.Context, req *sdk.CallToolRequest, in appIn) (*sdk.CallToolResult, any, error) {
@@ -729,9 +729,9 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_device", Title: "Phone settings for testing",
 		Description: "Turn the screen, switch light or dark appearance, or simulate a location, as developers do to test an app; without arguments, read them, with the phone's model, system, battery and storage. " +
-			"Automan puts back everything a task changed when it ends, and reset puts it back sooner. These change the phone's settings: on a real phone they always ask the person " +
-			"(rule Phone settings; up to 45 s, then approval_pending with an approval_id to repeat the call with), on emulators and Simulators only when the person chose to approve more. " +
-			"Read-only and watch-only agents may only read. What a phone cannot do returns unsupported with why: location works on Android emulators, iOS Simulators and iPhones with Automan on the iPhone, not on Android phones. " +
+			"Automan puts back everything a task changed when it ends, and reset puts it back sooner. These change the phone's settings: on a real phone they ask the person unless the task's mode is Full access " +
+			"(rule Phone settings; up to 45 s, then approval_pending with an approval_id to repeat the call with), on emulators and Simulators only in Rules. " +
+			"Read only allows only reading them. What a phone cannot do returns unsupported with why: location works on Android emulators, iOS Simulators and iPhones with Automan on the iPhone, not on Android phones. " +
 			"An iPhone or iPad on CoreDevice moves the task to Automan on the iPhone for a change, when it is installed.",
 		InputSchema: schema[deviceIn](func(p map[string]*jsonschema.Schema) {
 			enum(p["rotation"], "portrait", "landscape", "upside_down", "reverse_landscape", "auto")

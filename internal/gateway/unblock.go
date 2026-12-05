@@ -15,8 +15,8 @@ import (
 // agent opens a finance app, or one the person blocked, the launch asks the
 // person instead of being refused: "Allow for this task" lets the agent
 // open that app and read its screen until the task ends, and Settings stay
-// as they are. Everything the rules ask about still asks there, read-only
-// mode and scopes still hold, and Automan keeps no pictures, recording or
+// as they are. It asks in every mode. Everything the rules and the task's
+// mode ask about still asks there, scopes still hold, and Automan keeps no pictures, recording or
 // screen text of it: history has the steps only. Its text that only the
 // pixels show is read by OCR from a picture the driver keeps in memory
 // and drops (mayCapture); the agent gets the text, never a screenshot. A

@@ -853,7 +853,7 @@ func TestGatewayScreenshots(t *testing.T) {
 	ga.page, ga.set.sec = pageSettings, secAgents
 	shoot(ga.view, 1280, 820, "settings-agent-request")
 	ga.page = pagePhones
-	ga.approveAgent(n, gateway.Scope{Mode: gateway.ScopeEverything})
+	ga.approveAgent(n, gateway.Scope{Mode: gateway.ScopeEverything}, "")
 
 	ga.waitFor(t, "the payment approval", func() bool { _, ok := ga.need(isPayment); return ok })
 	shoot(ga.view, 1280, 820, "gateway-payment")

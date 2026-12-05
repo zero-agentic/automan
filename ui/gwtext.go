@@ -18,6 +18,7 @@ var (
 	ruleName     = gwtext.RuleName
 	joinAnd      = gwtext.JoinAnd
 	scopeLine    = gwtext.ScopeLine
+	modeLabel    = gwtext.ModeName
 	newAgentNeed = gwtext.NewAgentNeed
 	translated   = gwtext.Translated
 	keyName      = gwtext.KeyName

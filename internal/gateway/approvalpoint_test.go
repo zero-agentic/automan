@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -14,9 +13,7 @@ import (
 func TestApprovalPoint(t *testing.T) {
 	ctx := context.Background()
 	g, dev := newTestGateway(t)
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, g.Policy())
 	s, _ := connect(t, g, "Calculator")
 	dev.Show("calc")
 	obs := s.Observe(ctx, ObserveRequest{})

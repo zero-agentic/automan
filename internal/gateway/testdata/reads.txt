@@ -118,7 +118,7 @@ Token, tok_live_9f2c1d77ab
 Verification code, ••••••
 Password
 === history step 0 phone_connect
-text Connected to Pixel 9 for “Sign in to the test account”
+text Connected to Pixel 9 for “Sign in to the test account” in Rules
 args {"task":"Sign in to the test account"}
 intent 
 status settled

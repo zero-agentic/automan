@@ -1,6 +1,6 @@
 # iOS driver notes
 
-Status of `internal/driver/ios`, the CoreDevice backend, and what step 0 found on a real iPhone. Measured on 2026-11-07 with an iPhone 13 mini (iPhone14,4) on iOS 27.0.1 (24A446), connected by USB to a Mac with macOS 27.2 and Xcode 27.2; the developer disk image was mounted and Developer Mode on. A second pass the same night added element frames through `remoteAXService`, the provider's inspection cache, and touches in video pixels. The third (round three, the next morning) added typing by paste, `Waker` and `Unlocker`, measured the phone over Wi-Fi, and read Calculator's display as its value. The fourth (the evening of 2026-11-07) added iPhones below iOS 27; see "iPhones below iOS 27". The fifth (the night of 2026-11-07) fixed what the field test of 2026.1107.1 found (`docs/notes/field-test-iphone.md`): refs, app ids, pickers, covered rows, SpringBoard's alerts, unlocking, the stream while nobody watches. The sixth (2026-11-08) made Automan prepare a phone itself, without Xcode; see "Preparing a phone without Xcode".
+`internal/driver/ios`: the CoreDevice backend (iOS 27), WebDriverAgent through Automan on the iPhone or Automan Helper (iOS 17.4–26, "iPhones below iOS 27"), preparing a phone without Xcode ("Preparing a phone without Xcode"), and Simulators. The reference phone is an iPhone 13 mini (iPhone14,4) on iOS 27.0.1 (24A446), on a Mac with macOS 27.2 and Xcode 27.2. Sections with a date record what was measured then.
 
 ## Step 0 results
 
@@ -11,7 +11,7 @@ Status of `internal/driver/ios`, the CoreDevice backend, and what step 0 found o
 | Touch | **Works.** Tap, swipe, long press and raw touches through the universal HID service, on one long-lived session. Raw touches take video pixels; the video is the screen at 1:1 plus black padding | Touch-down to the first changed video frame: 100–131 ms, median 109 ms (still Settings page) |
 | Keys | Home **works** (Indigo button event); Back is a left-edge swipe and **works**; Recents returns `unsupported` | |
 | Text | **Works for any text**, pasted: the pasteboard is saved, set to the text, Command-V goes through the virtual keyboard, and once the field shows the text the pasteboard is put back. Checked in Settings' search with the Pinyin keyboard active: English, Chinese, emoji, appending, and the pasteboard byte for byte the same afterwards. Without the pasteboard service, or when it does not answer, keys: printable ASCII on a U.S. hardware keyboard layout only, switching a composing keyboard (Pinyin) to the Latin one with Control-Space and back. The field is read back after typing, and text that reads otherwise is an error | Paste: 0.26–0.46 s per call (the save 2–70 ms, the paste confirmed in the field 0.1–0.36 s, the restore 25–50 ms), about 1 s for the first call in a session. Keys: 4–5 s for "clock" with the switch |
-| Element tree (pass/fail) | **Pass.** Through `remoteAXService`, the service Xcode 27's Device Hub uses: label, role, value and frame for every element on screen, nothing installed on the phone. (The inspector API, the first attempt, gives no frames on iOS 27, as go-ios found on 18.4.1.) | Act, settle, `Observe` in one session: Settings 33–261 ms (12 elements, all with frames), Calculator 340–481 ms (23; it waits for the push that carries the display's number), once 1.07 s, over 18 launches in round three (the second pass had seen 2.2 s and 3.0 s in 2 of 9; they did not come back). Without settling, right after a launch: 0.8–1.6 s, which the phone sets. A walk alone: 0.19 s (Settings), 0.29–0.31 s (Calculator), 0.32 s (home screen). Before, inspector and OCR: 1.35 s for Settings with 13 of 38 elements placed, 0.65–0.70 s for Calculator with 8 of 23, and 13.5 s for the first OCR in a process |
+| Element tree (pass/fail) | **Pass.** Through `remoteAXService`, the service Xcode 27's Device Hub uses: label, role, value and frame for every element on screen, nothing installed on the phone. (The inspector API, the first attempt, gives no frames on iOS 27, as go-ios found on 18.4.1.) | Act, settle, `Observe` in one session: Settings 33–261 ms (12 elements, all with frames), Calculator 340–481 ms (23; it waits for the push that carries the display's number), once 1.07 s, over 18 launches (an earlier pass had seen 2.2 s and 3.0 s in 2 of 9; they did not come back). Without settling, right after a launch: 0.8–1.6 s, which the phone sets. A walk alone: 0.19 s (Settings), 0.29–0.31 s (Calculator), 0.32 s (home screen). Before, inspector and OCR: 1.35 s for Settings with 13 of 38 elements placed, 0.65–0.70 s for Calculator with 8 of 23, and 13.5 s for the first OCR in a process |
 | OCR placement | **Fallback only.** macOS Vision through purego places elements by label when `remoteAXService` fails, and adds text the tree lacks when asked | Vision 0.1–0.4 s per screenshot (13.5 s the first time in a process); 9 of 10, 12 of 13, 18 of 26 elements placed on Settings, Clock, home screen |
 | Screenshot | **Works**, two services with fallback | 1125x2436 PNG, 0.35 s (Settings) to 0.6–0.75 s (home screen, 5–7 MB) over USB |
 | Wake, lock state, unlock | **Works.** On iOS 27 the device is a `Waker` (the screen's state from CoreDevice's backlight state; `Wake` presses Home only on a dark screen, so it leaves the app in front alone) and an `Unlocker`. Below iOS 27 `WDADevice` is an `Unlocker` but no `Waker` (its `Unlock` wakes the screen with Home itself), and `AXDevice` is neither. The lock state read right on the awake, unlocked phone. `Unlock` unlocked the locked iPhone 13 mini on 2026-11-08 through both paths, the owner typing the passcode, and woke its dark screen by itself; `Wake` on its own on a dark screen was not tried. See "What the owner should try" | Screen state 12 ms |
@@ -292,7 +292,7 @@ Unit-tested: `TestVideoFrame`, `TestShotFromFrameFirst` (gateway), `TestWiFiRead
 | Type (paste) | 1.56 s | 2.07 s |
 | Video | 2033 frames in 55 s (55 to 66 a second while the screen moved, none on a still screen), 3 key frames, 44 of 17999 packets lost (0.24 %), all in one burst after the screenshots, 3 key frame requests, 2.9 Mbit/s | 2024 frames in 43 s, 0 lost, 1 key frame request, 3.6 Mbit/s |
 
-Far better than the iPhone's Wi-Fi run of round three (below): 0.24 % lost instead of 1.5–10 %, with the RTCP receiver reports now carrying the loss (merged ios-wifi work), and reads in seconds rather than walks of 1.7–2.3 s. Screenshots are the cost: about 5 s, so a read with OCR (every `phone_observe`) takes 5 to 7 s over Wi-Fi against about 1 s on the cable. Taking OCR's picture from the live video instead removes most of it (done the same day: see "OCR from the live video").
+Far better than the iPhone 13 mini's Wi-Fi run (below): 0.24 % lost instead of 1.5–10 %, with the RTCP receiver reports now carrying the loss (merged ios-wifi work), and reads in seconds rather than walks of 1.7–2.3 s. Screenshots are the cost: about 5 s, so a read with OCR (every `phone_observe`) takes 5 to 7 s over Wi-Fi against about 1 s on the cable. Taking OCR's picture from the live video instead removes most of it (done the same day: see "OCR from the live video").
 
 **Moving with a task running** (a read-only agent task reading the screen every 1.5 s, through the gateway, `cmd/wifitry` scratch harness):
 
@@ -315,7 +315,7 @@ AUTOMAN_DEVICE=<udid> scripts/devlock.sh <udid> go test -tags device -count=1 -v
 
 The device tests that build a provider (`deviceProvider`) limit it to the phone under test (`Provider.Only`, which `AUTOMAN_DEVICES` now sets too, so other phones are not even read) and use it over Wi-Fi when usbmuxd lists it only there.
 
-#### Round three (2026-11-07, iPhone 13 mini)
+#### Wi-Fi against USB (iPhone 13 mini)
 
 With Finder's "Show this iPhone when on Wi-Fi", usbmuxd lists the phone twice (USB and Network). Opening the Network entry runs everything Automan uses: the tunnel (CoreDeviceProxy through usbmuxd's network connection), video, HID, `remoteAXService`, screenshots and the pasteboard. The same session measured over each (`TestDeviceConnection`, two Wi-Fi runs):
 
@@ -356,7 +356,7 @@ The protocol, as iOS 27.0.1 speaks it:
 - What is listed: the elements on screen, in reading order (12–14 on Settings' first page, where the inspector walk found 38 rows including those scrolled out of view; 23–25 on Calculator; 26 on the home screen). Elements behind a sheet can be listed too (Settings' rows under its search suggestions).
 - Other processes: the keyboard's keys (another process) come as children of the app, with frames relative to a host view listed just before them, which has traits bit 34 (`0x400000000`) and the keyboard's frame; the keys are `StaticText` labelled with one character. A home screen widget (Photos, another process) came with a frame relative to itself and no host; `Observe` leaves such elements out rather than place them wrongly. Attributes 66 and 69 stayed empty in both cases.
 - Calculator's display has no label or value; its identifier carries the number (`StandardInputView;value:7`), which `Observe` shows as a text element with that value (`text "7"`, identifier `StandardInputView`). The identifier is not in a first push (that element has only its frame, traits and role there), so `Observe` waits up to 1.2 s for the second when a first push leaves an element unnamed; requests wait while the phone builds that push, so asking for the identifier would not be sooner. Calculator's keys are `Key` (20) with the keyboard-key trait, so the keyboard is recognized by its process (many one-character labels), not by that trait alone (keys in the app's own process: GitHub issue #269, below).
-- The first read after an app opens, measured again in round three (18 launches): act, settle, `Observe` (what the gateway does) took 33–261 ms on Settings and 340–481 ms on Calculator (the wait for the push with the display's number), once 1.07 s; the 2–3 s seen in the second pass did not come back. `Observe` right after `Launch`, without settling, took 0.8–1.6 s: the phone's first answer (the frontmost app) alone took 0.73–0.83 s while the app started, and its push came 1.1–1.6 s after the launch.
+- The first read after an app opens, measured over 18 launches: act, settle, `Observe` (what the gateway does) took 33–261 ms on Settings and 340–481 ms on Calculator (the wait for the push with the display's number), once 1.07 s; the 2–3 s seen in the second pass did not come back. `Observe` right after `Launch`, without settling, took 0.8–1.6 s: the phone's first answer (the frontmost app) alone took 0.73–0.83 s while the app started, and its push came 1.1–1.6 s after the launch.
 - An app that has just launched can show its screen before it lists any element (a walk found only the app element once); `Observe` then waits up to 1.5 s for the push and walks again.
 - Request types are the cases of `-[AXPTranslator processTranslatorRequest:]`, which macOS 27 ships with the iOS translator (`AXPTranslator_iOS`): 1 `processApplicationObject:` (parameters `{pid}`: that app's element, in front or not), 2 one attribute, 3 can set, 4 frontmost app, 5 several attributes, 6 `processHitTest:` (parameters `point`, `displayId`, `contextId`), 7 action, 8 set attribute, 9 supported actions, 10 supports attributes, 11 tree dump. Found with lldb on a process that loaded the framework.
 - Request type 1 answers for SpringBoard (its element's ID was the same in every session and run) but not for a process without a user interface: asking for a daemon's or the widget renderer's element got no answer within 2 s, which drops the session.
@@ -562,7 +562,7 @@ WDA on a simulator listens on every interface of the computer while it runs; sto
 
 ### Installing Automan on the iPhone
 
-(Called "Installing Automan on the iPhone (WebDriverAgent)" before 2026-11-12, and "Installing Automan for iPhone" until 2026-11-13, when Automan on the iPhone, Automan's iPhone app, took the place of Automan Helper as WebDriverAgent's host; "the helper" below is either.) Once per phone, on a Mac with Xcode, with the iPhone plugged in (or paired over Wi-Fi): **Install Automan on the iPhone** in Automan's window (below, "From Automan's window"), or in Terminal:
+(Automan on the iPhone, Automan's iPhone app, hosts WebDriverAgent in place of Automan Helper; "the helper" below is either.) Once per phone, on a Mac with Xcode, with the iPhone plugged in (or paired over Wi-Fi): **Install Automan on the iPhone** in Automan's window (below, "From Automan's window"), or in Terminal:
 
 ```sh
 automanctl helper install
@@ -725,9 +725,9 @@ To look again: `TestWDAStopDevice` (tag `device`, `AUTOMAN_WDASTOP=1`, `AUTOMAN_
 
 ### Task connection
 
-(2026-11-10) A phone left on Automatic with the helper installed uses both ways without the person changing the setting: CoreDevice for everyday tasks, the helper for a task that needs an app refusing screen sharing (the owner's weekly bookkeeping reads DBS digibank and China Merchants Bank). `internal/gateway/taskconn.go`:
+(2026-11-10) A phone left on Automatic with the helper installed uses both ways without the person changing the setting: CoreDevice for everyday tasks, the helper for a task that needs an app refusing screen sharing (the owner's weekly bookkeeping reads DBS digibank and China Merchants Bank). While CoreDevice streams the screen, DBS digibank blocks itself ("anti-malware tool detected active screen-sharing … digibank access is temporarily blocked") and 招商银行 refuses to go on ("检测到您正在共享/录制屏幕 … 请您关闭上述功能后继续使用招商银行APP"); 掌上生活 only warns. `internal/gateway/taskconn.go`:
 
-- **Who asks.** The agent, with `phone_connect`'s `connection` (`helper`, `coredevice`, `auto`), or Automan, when `phone_launch` opens an app in `sharingRefusers` (`com.dbs.sg.dbsmbanking`, `com.cmbchina.MPBBank` on iOS and `cmb.pb` on Android for 招商银行, and the names people use for them), judged by the app the launch resolved (`prep.launch`, and the app a clone copies) as well as the agent's words: the field run of 2026.1110.27 opened 招商银行 by its iOS id and stayed on CoreDevice. `com.cmbchina.*` is 掌上生活, which is left out until it is seen to refuse. The launch hook sits in `execute`, which runs only once the gate (takeover, lock, open approval, watch-only scope) and the rules let the launch through, so a refused or still-pending launch never reconnects; `phone_batch`, `launchUnread` and approved launches (`runApproved`) go through it too, and tapping an app's icon does not. The app list moves nothing: the person may still refuse the app. `phone_connect`'s `connection` checks the same things first (`mayMove`).
+- **Who asks.** The agent, with `phone_connect`'s `connection` (`helper`, `coredevice`, `auto`), or Automan, when `phone_launch` opens an app in `sharingRefusers` (`com.dbs.sg.dbsmbanking`, `com.cmbchina.MPBBank` on iOS and `cmb.pb` on Android for 招商银行, and the names people use for them), judged by the app the launch resolved (`prep.launch`, and the app a clone copies) as well as the agent's words: the field run of 2026.1110.27 opened 招商银行 by its iOS id and stayed on CoreDevice. `com.cmbchina.*` is 掌上生活, which is left out until it is seen to refuse. The launch hook sits in `execute`, which runs only once the gate (takeover, lock, open approval) and the rules let the launch through, so a refused or still-pending launch never reconnects; `phone_batch`, `launchUnread` and approved launches (`runApproved`) go through it too, and tapping an app's icon does not. The app list moves nothing: the person may still refuse the app. `phone_connect`'s `connection` checks the same things first (`mayMove`).
 - **The move is the reconnect of a change in Settings › Phones** (`SetConnection`, `setOffline`, a discovery pass), not saved. Closing the CoreDevice session stops its media stream (`Device.Close` stops it), so no stream runs on the helper and every input goes through WDA; the mirror shows WDA's MJPEG. Calls wait for the phone (`d.moving`, `switchWait` 60 s); the phone's status reads "Switching to the helper".
 - **The passcode.** When the runner waits for it, `openWDA` returns `driver.SetupError` (`passcode`, wrapping `errAutomation`) and List reports `needs_setup` `passcode` from then on (`wdaState`). The gateway's `open` takes the step from the error at once: before, the failed open woke the switch before the next List, which read "the helper did not start" and fell back to CoreDevice while the prompt timed out on the phone unseen (field run, 2026.1110.27). The call returns `device_needs_setup` (`setupResultLocked`), the agent hands off, and Automan shows a Needs you card of its own (`NeedSetup`, "Enter the passcode on …", with a notification) while a task waits for that step; the card hides behind the agent's handoff card and goes once the phone opens. The agent never types it.
 - **Failure.** A helper that is not installed (per `Connections`) is not tried: the message tells the agent to tell the person. One that does not start puts the phone back on the person's choice; the task goes on over CoreDevice and the message gives the open's error (`d.openErr`).
@@ -736,20 +736,20 @@ To look again: `TestWDAStopDevice` (tag `device`, `AUTOMAN_WDASTOP=1`, `AUTOMAN_
 - **Back.** `switchBackAfter` (30 s) after the last lease ends, unless a task holds the phone again, so a round of tasks stays on the helper. A choice in Settings › Phones forgets the task's way; a restart forgets it too, as the provider starts from the saved choice.
 - **The person's choice wins.** A way chosen by hand (`g.chosen`, from `device_connections`) is kept for every task, and the agent is told.
 
-Unit-tested with a fake two-way provider (`taskconn_test.go`): asking, launching (allowed and denied), the app list moving nothing, a chosen way kept, no move while taken over or for a watch-only agent, a missing, failing or slow helper (longer than the grace), the passcode, a choice in Settings during and after a switch, Android. Not yet run on a phone: the switch's timing on the iPhone 13 mini, the stream really stopping (no screen-sharing indicator), DBS and China Merchants Bank opening after the switch, the passcode prompt in the middle of a switch, the switch back, and the mirror while it switches. Not done: the person marking their own apps as refusing screen sharing; telling the agent when Face ID's system prompt covers an app (the tree of that prompt on each path has not been recorded on a phone yet).
+Unit-tested with a fake two-way provider (`taskconn_test.go`): asking, launching (allowed and denied), the app list moving nothing, a chosen way kept, no move while taken over, a missing, failing or slow helper (longer than the grace), the passcode, a choice in Settings during and after a switch, Android. Not yet run on a phone: the switch's timing on the iPhone 13 mini, the stream really stopping (no screen-sharing indicator), DBS and China Merchants Bank opening after the switch, the passcode prompt in the middle of a switch, the switch back, and the mirror while it switches. Not done: the person marking their own apps as refusing screen sharing; telling the agent when Face ID's system prompt covers an app (the tree of that prompt on each path has not been recorded on a phone yet).
 
 ### The helper on demand
 
 (2026-11-10) CoreDevice has no switches (`driver.Switcher`: rotation, appearance, location) and no second finger (`driver.Pincher`, `driver.MultiToucher`); only the helper does. Rather than drive a phone on iOS 27 through the helper all the time, which is slower for everything (the table above) and asks for the passcode now and then, Automatic stays on CoreDevice and moves to the helper when something needs it, as for an app that refuses screen sharing (`internal/gateway/helperneed.go`):
 
-- **`phone_device` changing a switch** moves the task (`helperFor`, `useConnection` with a `helperNeed`) and goes on through the helper; reading the switches moves nothing. A change the agent's scope, a read-only task or read-only mode refuses is refused first (`switchRefusal`), so it never moves the phone. On a real phone the move comes before the "Phone settings" approval, which shows the switch's current value, read through the helper; a denied approval leaves the task there until it ends. The note says "Automan moved this task to Automan on the iPhone (WebDriverAgent) for turning the screen".
+- **`phone_device` changing a switch** moves the task (`helperFor`, `useConnection` with a `helperNeed`) and goes on through the helper; reading the switches moves nothing. A change the agent's scope or Read only refuses is refused first (`switchRefusal`), so it never moves the phone. On a real phone the move comes before the "Phone settings" approval, which shows the switch's current value, read through the helper; a denied approval leaves the task there until it ends. The note says "Automan moved this task to Automan on the iPhone (WebDriverAgent) for turning the screen".
 - **`phone_pinch`** moves the task (`pinchHelper`, under the action lock, before the screen is read) and returns `stale` with the screen read through the helper: the agent's refs and points came from CoreDevice's tree.
 - **A task that changed a switch stays on the helper** until it ends (`useConnection`'s `keep`), so `putBackLocked` puts it back through the helper; `connection: "coredevice"` is refused meanwhile, with a note. Seen on the iPhone Air before this: a task moved back to CoreDevice after a turn left Calculator in landscape when it ended.
 - **The person's pinch on the mirror.** `Features.Pinch` is true over CoreDevice the same way, and the first `Touch2` (a touch down) starts the move in the background (`personPinchHelper`): that gesture is lost, and so is every touch while the phone moves (`d.switching`), quietly, though the phone is offline meanwhile. The next gesture reaches the phone through the helper.
 - **Staying while the person uses it.** While the phone waits to go back (`switchBack` set, no lease), each of the person's inputs on the mirror starts `switchBackAfter` again (`personInput`), so it does not go back under them; this holds after a task's move too.
 - **The person's Rotate.** When an iPhone or iPad comes online, `checkHelper` asks the provider's `Connections` whether the helper is installed (`device.helper`); with it, and the connection on Automatic, `Features.Rotate` is true over CoreDevice too (`helperReadyLocked`). `SetDeviceSwitch` then moves the phone (`personHelper`, `switchTo`), even while the person is in control, and turns it; without a task the phone goes back to CoreDevice `switchBackAfter` later, with one when the task ends. When the helper waits for the passcode first, the turn returns a `driver.SetupError` (`passcode`), which the client words for the person ("Enter the passcode on …", `phoneHelperPasscode`), and the move back is armed all the same, so the phone does not stay on the helper once the passcode is in (found in review: it stayed until the next task ended). `DeviceSwitch` reads nothing over CoreDevice. A turn made through the helper stays when the helper goes: on the iPhone Air (iOS 27.3) Calculator stayed landscape after the phone moved back to CoreDevice, read again 8 s later.
 
-Unit-tested with `twoWayPhone`'s `bareCore` (`helperneed_test.go`): a change and a read, the put-back on the helper, no helper, the pinch, the person's Rotate and a chosen CoreDevice turning it off, the person's pinch (the lost gesture, touches while moving, staying while used, no helper), a read-only task and read-only mode moving nothing, the person's turn waiting for the passcode.
+Unit-tested with `twoWayPhone`'s `bareCore` (`helperneed_test.go`): a change and a read, the put-back on the helper, no helper, the pinch, the person's Rotate and a chosen CoreDevice turning it off, the person's pinch (the lost gesture, touches while moving, staying while used, no helper), Read only moving nothing, the person's turn waiting for the passcode.
 
 Tried on the iPhone Air (iOS 27.3, Automatic, the helper installed, Wi-Fi), 2026-11-10: Rotate showed over CoreDevice; Portrait moved the phone to the helper in 6 s, turned it, and the phone went back to CoreDevice 30 s later. An agent's `phone_device` landscape in Calculator moved its task and turned it in one call; `connection: "coredevice"` was then refused with the note; at release the turn was put back through the helper (Calculator portrait in the next task) before the phone went back. In that next task, `phone_pinch` returned `stale` with the screen read through the helper, its refs all new (the reason not to pinch by the old ones), and the next pinch settled. The owner's pinch on the trackpad over CoreDevice moved the phone (online on the helper 5 s later); its touches while it moved were refused as `device offline`, two error toasts, which `Touch2` now drops quietly (`TestPersonPinchWhileMoving` failed the same way before); the second pinch reached the gateway after the move and put off the move back by 2 s, which then came.
 
@@ -806,7 +806,7 @@ Clients reach it through `driver.DiskImageDownloader` (the iOS provider) and the
   3. The upload stalled after the first full-size packets with the tunnel's 16000 MTU (see "Tunnel"). The mount's tunnel asks for 1280 (`uploadMTU`).
   With all three, Automan's provider mounted Xcode's 27B52 in 1.4 s after the image had been taken off, and the phone was online again 2.3 s after the take-off.
 
-### Something in the image's place (GitHub issue #272, 2026-12-04)
+### Something in the image's place (GitHub issue #272)
 
 Field report: a person on Windows stopped at Add phone's last step, after the image had downloaded, with `MountImage: installCryptex: 'install' failed: map[cferr_code:17 cferr_domain:com.apple.security.cryptex.posix cferr_userinfo:map[NSLocalizedDescription:com.apple.MobileAsset.DDI: mkdir custom mount path: /System/Developer [17: File exists]]]` (put back together from a copy made by hand). In a follow-up the reporter gave the phone, an iPhone 14 Pro on iOS 27.2, and the latest Automan, said 3uTools was installed on that computer, and found that restarting the iPhone cleared the error: Automan then mounted the image. cryptexd makes the cryptex's mount point, `/System/Developer`, and something was there already (EEXIST). Automan had looked only at cryptexd's list, found no developer disk image there and installed. The error counted as an "other" error: Automan tried again every 30 s, each time with Apple signing the image and 17 MB sent to the phone (the reply comes after the upload), and showed cryptexd's error as it was.
 
@@ -914,7 +914,7 @@ Why this source: Appium's WDA is what Automan's iPhone helper already is (`autom
 
 `xcodebuild build-for-testing -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS=<the Mac's>`, in a folder of its own, builds it, leaving out the files of the Simulator platform that the runner embeds and the Xcode lacks ("Files the Xcode lacks" below); the Products folder moves to `<data>/WebDriverAgent/builds/<version>-xcode<build>-<arch>` (`16.15.3-xcode27B52-arm64`), and builds for other keys are removed. A new Xcode build, a new WDA release or another CPU builds again. On this Mac (M-series, Xcode 27.2, 27B52) the build took 20 s; the first build after an Xcode update, when Xcode compiles its Simulator modules too, can take minutes, so the build may run 15. The archive (0.6 MB), the build (25 MB) and the last build's log (3.4 MB) are about 30 MB together. Before a build's first run Automan gives it the helper's name and icon (`brandBuild`, "The helper's name and icon"), in about half a second.
 
-### Files the Xcode lacks (GitHub issue #245, 2026-11-27)
+### Files the Xcode lacks (GitHub issue #245)
 
 WDA's runner embeds files of the Simulator platform in Simulator builds: its "Embed XCTest dependencies" copy phase ([appium/WebDriverAgent#1271](https://github.com/appium/WebDriverAgent/pull/1271), "embed simulator XCTest dependencies with native copy phase") holds the project's ten references with `sourceTree = PLATFORM_DIR`, the XCTest, XCUIAutomation and Swift Testing frameworks and libraries under `iPhoneSimulator.platform/Developer` (`Library/Frameworks`, `Library/PrivateFrameworks`, `usr/lib`). Which of them the runner leaves out goes by Xcode's major version, `EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*] = "$(inherited) $(WDA_XCTEST_EXCLUDED_$(XCODE_VERSION_MAJOR))"`. `WDA_XCTEST_EXCLUDED_2600` lists eight, so with any Xcode 26 it embeds `lib_TestingInterop.dylib` and `_Testing_Foundation.framework`; `_1600`, which device builds always use, lists all ten, so the iPhone helper embeds none; there is no `_2700`, so with Xcode 27 it embeds all ten.
 
@@ -974,7 +974,7 @@ AUTOMAN_E2E_AVD=<name> go test -tags e2e -run TestVirtualEmulatorInTheApp -timeo
   - An Android 10 AVD passed every step but the recording: that emulator's video encoder fails (android.md), so the task had no video. The test wants Android 11 or later.
 - **Killed, not quit.** When the app was killed (a failed test's cleanup), its xcodebuild run outlived it in its own process group and kept the run's folder; a normal quit left neither. Each run's guard now ends it and removes the folder (see **Running it** above).
 
-## GitHub issue #7: WeChat through WebDriverAgent (2026-11-08)
+## GitHub issue #7: WeChat through WebDriverAgent
 
 A person drove WeChat on an iPhone 16 Pro (iOS 26.7.1, the WDA path, over Wi-Fi) from ChatGPT, on 2026.1108.14. Four reports; what came of them:
 
@@ -983,7 +983,7 @@ A person drove WeChat on an iPhone 16 Pro (iOS 26.7.1, the WDA path, over Wi-Fi)
 3. **Taps of 20 s in WeChat.** Not confirmed. Each action reads the tree twice (before and after), and the read after also takes a screenshot for OCR; a big tree like WeChat's chat list takes WDA seconds, and over Wi-Fi the screenshot too. A read of 3 s or more now logs its parts (`iphone: slow screen read through WebDriverAgent`: source, nodes, lock, screenshot, OCR) so that a report with logs says which.
 4. **Rows repeated, and rows under the navigation bar.** WDA lists a row that is one accessibility element and, again, the texts inside it, and counts rows scrolled under the bars as visible. Now a text its element already says is left out, and elements under the navigation bar, a tab bar, a toolbar, the status bar or the keyboard go as on the iOS 27 path (`unoccluded`, a covered element keeps a part that shows when it is big enough). Unit-tested on a made-up tree; WeChat's own tree not seen. Since GitHub issue #267 (2026-12-04) elements in scroll areas also keep only what the areas show, and what the app lists after them covers them, as on the iOS 27 path ("Scroll areas cut their elements" above), as do the strip above the navigation bar, where the status bar is, and the reach of a floating search field.
 
-### Apps named in the phone's language (2026-11-12)
+### Apps named in the phone's language
 
 The issue's last comment: agents given Chinese tasks still saw `WeChat · 微信`, the bundle's English name first. Now every iPhone path names an app as its home screen does and keeps the bundle's name as the alias (`appNames` in `apps.go`): `phone_apps` lists `微信 · WeChat (com.tencent.xin)`.
 
@@ -991,14 +991,14 @@ The issue's last comment: agents given Chinese tasks still saw `WeChat · 微信
 - **A Simulator.** `simctl listapps` gives the bundle's names and its path on the Mac, so `localizedAppName` (`simnames.go`) reads the bundle's localization for the Simulator's languages (AppleLanguages in the device's `.GlobalPreferences.plist`): the first language the app has, as iOS chooses (`zh-Hans-SG` takes `zh_CN.lproj` or `zh-Hans.lproj`), from `<lang>.lproj/InfoPlist.strings` (binary, XML or text, UTF-8 or UTF-16) or `InfoPlist.loctable`. On the booted iOS 26.5 Simulator in Chinese it named 24 of 37 apps (文件, 地图, 信息…); the rest have no Chinese in that runtime (Fitness has 18 localizations, none Chinese).
 - **The gateway.** `phone_apps`' `query` matches aliases too. Agent scopes typed by name in Settings › Agents still match the app's name only (`appListed`, the policy's `ScopeApps`): a scope that says "WeChat" no longer covers WeChat on a Chinese iPhone, one that says 微信 now does. Ids always match.
 
-## Slow reads through WebDriverAgent over Wi-Fi (2026-11-10)
+## Slow reads through WebDriverAgent over Wi-Fi
 
 A read-only task on an iPhone 13 mini (iOS 27.0.1, the WDA path over Wi-Fi, Claude Desktop, Automan 2026.1110.27) took 20 to 36 s per step, and calls that ran past a minute made Claude Desktop drop the session. The slow-read log said where: the screenshot for OCR took 3 to 25 s and the page source 1 to 23 s, both at once over the same tunnel.
 
 - **The screenshot.** WDA's `GET /screenshot` is the screen at full size as a lossless PNG in base64 whatever `screenshotQuality` says (`FBScreenshot` encodes it to PNG again): 4.6 MB for a photo on the iPhone 17 Simulator, 0.6 MB for a mostly white web page, at about 1 MB/s through the tunnel. Over Wi-Fi, OCR now reads one frame of WDA's MJPEG server instead (`wda_ocr.go`): the screen at half size, JPEG at quality 50, 20 to 300 KB. A new connection's first frame is taken after it connects (the server keeps none). OCR found the same text in it: a Wikipedia page in Safari gave 35 lines from the frame and 39 from the screenshot, the difference a few words of the page under Safari's tip, mangled in both; a read with OCR had 27 OCR elements with the frame and 26 with the screenshot. A frame that does not come within 2.5 s makes OCR use screenshots for a minute. Over a cable the screenshot stays. Unit-tested with a fake WDA; on the Simulator through `OpenWDAURL` with the connection set to Wi-Fi. Not run on a phone.
 - **The page source.** WDA pretty-prints its JSON: Safari's tree of a Wikipedia page, 667 nodes, was 1.76 MB, about 150 KB of it values and the rest indentation; `?format=xml` gave the same tree in 205 KB and answered sooner (2.1 s against 2.6 s on the Simulator). XML lacks `isFocused` and `rawIdentifier` (its `name` is the identifier, else the label), which the elements use, so the source stays JSON for now. `excluded_attributes` saves little: the time is XCTest's snapshot, not the attributes, and `isVisible` and `isAccessible`, the ones that cost, are needed.
 
-## Trees that do not come through WebDriverAgent (2026-11-22)
+## Trees that do not come through WebDriverAgent
 
 A field report from an iPhone 13 mini (iOS 27.0.1, the helper over Wi-Fi, banking and finance apps):
 
@@ -1019,7 +1019,7 @@ A field report from an iPhone 13 mini (iOS 27.0.1, the helper over Wi-Fi, bankin
 
 Unit-tested with a fake WDA that holds `/source` (`TestWDAStalledTree`, `TestWDASlowTreeReadsShallow`, `TestWDATreeJoinsOnlyAfterInput`, `TestWDABackWithoutTree`, `TestTreeBy`) and in the gateway (`TestTreeTooSlow`, `TestSlowSwitchAnswersInTime`, `TestSlowFailingSwitchGoesBack`, `TestCallOnMovingPhoneAnswersInTime`). **Not tried on a phone.** Open questions for the next field test: whether WDA serves `/wda/activeAppInfo` and `/wda/locked` while a snapshot runs (if it runs routes one at a time on the main thread, a stalled tree holds them too and a read without the tree may not name the app, so it takes no picture); whether depth 30 is shallow enough to make Ethena's list fast, and deep enough to keep its rows; whether `customSnapshotTimeout` would end XCTest's snapshot sooner on the phone; and the slow-read log's new `tree` and `tree_timed_out` fields on the 20 to 40 s reads of item 2.
 
-## App switches that turn an iPad (2026-11-26)
+## App switches that turn an iPad
 
 A field report from an iPad (iPadOS 26, WebDriverAgent over Wi-Fi, Automan 2026.1126.2): four rounds of switching between Settings and a game that runs only in landscape (`com.tencent.smoba`), the iPad standing upright, turning Bluetooth off and on.
 
@@ -1105,13 +1105,13 @@ If the pad does not come up after the swipe (the phone may want Home instead wit
 - `WaitSettled` returns no sooner than 500 ms after the call, once the last 250 ms brought frames of one size or a cycle of a few sizes and dropped none, or no frames for 1 s with an RTCP report after the last; a fling in a list takes 2–3 s to stop, and animated widgets never stop. `driver.LiveSettler` is new and optional (additive): `WaitSettle` also ends a wait as `driver.SettleLive` on a screen that changes all the time, which the gateway asks only after a tap or typing (see "Live screens").
 - During testing `iosctl devices` probed every phone usbmuxd listed, which included the owner's iPad (iPad13,4, over Wi-Fi): one tunnel and one RSD handshake, nothing else.
 - The phone was left on its home screen; Settings was only browsed (back navigation, scrolling, searches for "wallpaper" and "clock" that were cancelled, and closed again through the close button). Once a test's cleanup tap landed on a search result and opened Settings > Apps > Clock; nothing there was touched (its Mobile Data switch stayed on), and the test no longer taps after typing. Calculator was left cleared.
-- Round three: the phone's pasteboard held a Universal Clipboard item, which the phone does not let anyone read, so it could not be kept; the typing tests set their own pasteboard contents and leave it empty. The keyboard was switched to English (UK) and back to Pinyin by the keys test; it was left on Pinyin. The phone stayed unlocked and awake throughout; nothing was locked, no passcode typed, no setting changed.
+- Once the phone's pasteboard held a Universal Clipboard item, which the phone does not let anyone read, so it could not be kept; the typing tests set their own pasteboard contents and leave it empty. The keyboard was switched to English (UK) and back to Pinyin by the keys test; it was left on Pinyin. The phone stayed unlocked and awake throughout; nothing was locked, no passcode typed, no setting changed.
 - The on-screen keyboard check from OCR needs single letters spread across the screen: a list's alphabetical section index (Settings > Apps) fooled the first version.
 - `driver.Packet.Turn` is new (additive, shared contract): quarter turns clockwise that put a packet's picture upright; the iOS 27 driver sets it, everything else leaves 0. `video.Frame.Turn` carries it to the mirror, which turns the picture and maps touches back (`ui/mirror.go`), and recordings keep it (`internal/recording/turn.go`): the first picture's turn in the track header's matrix (FFmpeg reads it as rotation -90 for a quarter turn), later turns in a `uuid` box of Automan's before their fragment; the recording player turns the picture as the mirror does.
 - `driver.ConnectionChooser` is new and optional (additive): the iOS provider implements it, and the gateway's `Connections` and `SetConnection` serve Settings › Phones. The choice lives in the history store's `device_connections` table.
 - With the helper, Automan sees the phone's passcode request for automation in the runner's log and lists the phone as needing setup until it is answered (see "Choosing the connection"); an agent gets that detail when it opens the phone meanwhile.
 
-## Typing on a non-U.S. hardware layout (GitHub issue #29, 2026-11-09)
+## Typing on a non-U.S. hardware layout (GitHub issue #29)
 
 Reported by theniceboy: iPhone 17, iOS 27.0.1, USB, Device Hub, the hardware keyboard layout Colemak. `phone_type` "Display" into Settings' search entered `Sur;iaj` and settled. `iosctl type` showed why: the pasteboard read timed out twice (`pbQuick` 3 s, and once more), so `Type` typed by keys, which went out as U.S. key codes; the same read answers in well under 300 ms at other times. The single probe letter "a" sits where it is on Colemak and Dvorak, so the keys path took the keyboard for a U.S. one, and nothing read the field back.
 
@@ -1122,7 +1122,7 @@ Reported by theniceboy: iPhone 17, iOS 27.0.1, USB, Device Hub, the hardware key
 - Other things the phone test turned up: right after `Open` (iosctl's case) remoteAXService is not connected yet, and the keys path skipped its probes and typed blind; one such call put Pinyin's composition of the letters into the field, which the read-back reported. The keys path now waits up to 8 s for the service (`raxDialWait`). And a replaced value that reads as before (typing the same wrong text again, as an agent trying once more would) is an error, not the "could not check" note, which is kept for appended text that did not appear and for an empty value.
 - Tests: `TestSavePasteboardTimeoutNotRetried`, `TestArrived`, `TestOtherLatin`, `TestTypedAs` (Colemak's `Sur;iaj` and "Onetwo three" are errors), `TestTypedAsWithoutPrior`, `TestSpaceProbe`, `TestHiddenText`, `TestLayoutError`; the gateway's `TestTypeNote`.
 
-## Phones with several displays, and no video (GitHub issue #32, 2026-11-09)
+## Phones with several displays, and no video (GitHub issue #32)
 
 Reported on an iPhone Duo (iPhone19,4, the foldable) with iOS 27.3, from an Apple Silicon Mac with macOS 27.2, Automan 2026.1109.13 and .14: the image mounted as a cryptex (the mirror's 27A5228h), then the phone stayed at Connecting with `open device: no video from the device: context deadline exceeded`, and `phone_connect` said `device_offline`. The stream start was answered; no key frame came within the wait. Automan asked for display 1, always, as Xcode and go-ios do for a phone with one screen.
 
@@ -1184,7 +1184,7 @@ Tests: `TestMovedAfter`, `TestPictureMovedSince`, `TestInputUnseen` (two still t
 
 Tests: `TestParseDisplayInfoFoldable`, `TestParseDisplayInfoBacklightPerDisplay`, `TestParseDisplaysActiveWins`, `TestParseDisplayInfoKeepsWhileDark`, `TestParseDisplayInfoTopLevelBacklight`, `TestChooseDisplayExternalLast`, `TestStreamDisplayNotOwn`, `TestStreamDisplays`, `TestParseDisplayInfoSingleUnchanged` (made-up replies with CoreDevice's keys); `TestNoteDisplaysFollowsFold`, `TestNoteDisplaysFallback`, `TestNoteDisplaysSingle`, `TestFoldWithoutIDs` (both displays listed without ids: display 1 ends its stream unfolded, 2 shows the inner one, the next unfold goes to 2 at once), `TestFoldOneListed` (one display listed, always id 1), `TestStreamShowsByPicture` (display 1 streams the outer display though the reply calls the inner one 1), `TestPictureOf`, `TestDisplayUniqueID`, `TestTwoScreens`; `TestStreamDisplayFallsBack`, `TestStreamDisplayNoVideoAnywhere`, `TestStreamDisplaySingle` (the message names display 1), `TestStreamDisplayStartFails`, `TestStreamDisplayLinkGone`, `TestStreamDisplayEnded` (fake streams); `TestNoVideo*`, `TestWireSummary`, `TestAnswerSummary` (RTP and RTCP fed by hand); `TestTunnelSummary` (the tunnel's sentence, and the error's message unchanged), `TestNoVideoTunnel` (a stream's wait counts what came after its start only, through the real stack), `TestTunnelStatsCounts` (IPv6 packets made by hand into gVisor's own stack from `newStack`, as `newTunnel` builds it: one to the bound port, which the socket then reads, one each to a port without a socket, with a bad checksum, with a bad length, to another address and with a truncated extension header, and one with a zero checksum to a port without a socket; each moves its own counters, so dropping any counter from `Stats` fails it), `TestCarriesUDP`; `TestProviderOpenChecks`; the gateway's `TestCheckupOpenFailed`; the client's `TestCheckupOfIPhoneNoLivePicture`. Not tried on a phone: none of the owner's phones has two displays, and the single-display path is unchanged but for the display info's `type`.
 
-## Pinching through WebDriverAgent (2026-11-09)
+## Pinching through WebDriverAgent
 
 `pinch.go`. `WDADevice.Pinch` sends W3C actions with two touch pointers (`POST /actions`), which XCTest performs as one multi-touch event: both pointers move to their start, go down, move together every 40 ms along `driver.Pinch.At` (at most 60 moves; a turning pinch needs a point every few degrees, as W3C moves are straight lines), and lift. The mirror's `Touch2` records both fingers while they are down (`pinchRecorder`, like `touchRecorder` for one finger) and plays the pinch back when they lift, with its timing, as `Touch` does for drags.
 
@@ -1203,7 +1203,7 @@ Tests: `TestParseDisplayInfoFoldable`, `TestParseDisplayInfoBacklightPerDisplay`
 
 The last row looks like how that test app combined the two gestures rather than the touches (the same touches work in the other two apps); worth a look on a real iPhone with an app that zooms and turns.
 
-## A pairing record Apple's service cannot replace (Windows, 2026-11-10)
+## A pairing record Apple's service cannot replace (Windows)
 
 **The report.** An iPhone 15 Plus (iPhone15,5) on iOS 27.2, plugged into Windows 10, never got past the trust step: `automan devices` listed it as unauthorized with "Unlock the iPhone and tap Trust…", and every session failed with lockdown's `InvalidHostID` however often the person tapped Trust. go-ios reached the phone (`goios.ListDevices`, `goios.ReadPairRecord`), so the cable, Apple Mobile Device Service and the driver were fine.
 
@@ -1217,7 +1217,7 @@ The last row looks like how that test app combined the two gestures rather than 
 
 Tests: `TestAskTrustAsksAgainWhenPhoneRefusesRecord` (a refused record is replaced by a pairing), `TestAskTrustKeepsAGoodRecord` (a phone that takes its record and refuses for another reason is not paired again), `TestAskTrustReportsARecordItCannotReplace` (the record does not change: `recordStuckError`, `driver.SetupTrustRecord`, the command in Detail, no second pairing past the 4 s window, and a pairing again once the record changes), `TestAskTrustLeavesStuckWhenReplugged` (a new attach pairs again), `TestTrustState`. Not reproduced in a test: the ACL itself — no pairing was made with a record written under SYSTEM on this machine after the repair.
 
-## Dragging (`driver.Dragger`, `drag.go`, 2026-11-10)
+## Dragging (`driver.Dragger`, `drag.go`)
 
 `phone_drag` (docs/notes/gateway.md, "Dragging") hands the driver a `driver.Drag`: press, hold, move through stops resting at each, let go.
 
@@ -1237,7 +1237,7 @@ Tests: `TestAskTrustAsksAgainWhenPhoneRefusesRecord` (a refused record is replac
 
 The home screen stays in edit mode after a drag; Done (or the home key) ends it, which SKILL.md tells agents. The first run on a fresh Simulator lost WDA about 43 s in ("Test crashed with signal kill"; the cause was not found); a second run with logging went through.
 
-## Settings › Developer › Enable UI Automation (2026-11-09)
+## Settings › Developer › Enable UI Automation
 
 Device MCP's setup says taps and typing on iOS 27 need this switch on. Automan does not ask for it, and nothing found on the Mac or in iOS 27.0.1's libraries reads it:
 
@@ -1251,7 +1251,7 @@ Not tried on a phone with the switch off: the owner decided the evidence above i
 
 So Automan has no setup step, Checkup line or agent error for the switch, and the README does not mention it.
 
-## The on-screen keyboard while Automan is attached (GitHub issue #65, 2026-11-10)
+## The on-screen keyboard while Automan is attached (GitHub issue #65)
 
 Reported by oceandull: iPhone 12, iOS 27.2, USB, Device Hub, Automan 2026.1110.5 to .15. In Xianyu (闲鱼) the search field showed no on-screen keyboard while Automan was attached, also when the person tapped it by hand, and `phone_type` returned `settled` with nothing written.
 
@@ -1272,7 +1272,7 @@ Reported by oceandull: iPhone 12, iOS 27.2, USB, Device Hub, Automan 2026.1110.5
 - In Calculator, which has no text field, `Type` returned the "no field has focus" error (`Checked` "unfocused") in about 5 s.
 - Not checked: Xianyu itself, and USB.
 
-## An app using the camera or microphone (iOS 27, 2026-11-11)
+## An app using the camera or microphone (iOS 27)
 
 While an app on the iPhone uses the camera or microphone (a call or FaceTime, Camera, Voice Memos, a screen recording with the microphone, dictation, a Mac using it as Continuity Camera), the display service refuses the media stream with CoreDeviceError 9022, "The device microphone or camera is currently in use." (`errMediaInUse`; in the owner's log, from a new iPhone 15 Plus on iOS 27 on a cable). No other display helps (`otherDisplayMayStart`). Before, `Open` failed with that error, which was no `driver.SetupError`, so the gateway kept the phone as the provider listed it, online, and opened it again about every 2 s: a new tunnel and a warning in the log each time, and nothing that told the person why or what to do.
 
@@ -1312,7 +1312,7 @@ Since 2026-11-27 Automan leaves such files out (issue
 [#245](https://github.com/zero-agentic/automan/issues/245), "Files the Xcode lacks" under
 "iOS Simulators").
 
-## Resting an idle phone (GitHub issue #96, 2026-11-12)
+## Resting an idle phone (GitHub issue #96)
 
 An iPhone 16 Pro on iOS 27.0.1 over Wi-Fi (Windows, remote agents over Tailscale) turned sluggish once an agent released it, and stayed so until the person paused Automan's connection to it. The log showed the lease kept for the agent's next session (`ResumeGrace`, 2 min), then nothing.
 
@@ -1335,7 +1335,7 @@ Tests: `TestDeviceRestsAndWakes`, `TestDeviceWakeFails` (a fake tunnel and redia
 
 **A phone must still confirm:** that resting removes the stutter the reporter saw on iOS 27; how long the first call after a rest takes over Wi-Fi; that the mirror opening on a resting phone shows a picture; and that a resting phone still locks by itself and pauses and resumes. Whether the helper's runner alone slows a phone below iOS 27 is not known; if it does, Pause connection is the way out.
 
-## Typing through the helper (GitHub issue #101, 2026-11-13)
+## Typing through the helper (GitHub issue #101)
 
 Text typed through WebDriverAgent appeared one character at a time: XCTest types keys at `maxTypingFrequency`, 60 a second by default. Automan's session now sets it to 600 (`wdaTypingFrequency` in `wda.go`, sent with the other `wdaSettings`). `/element/:id/clear` deletes at the same speed.
 
@@ -1365,7 +1365,7 @@ AUTOMAN_PASTEPROBE=1 AUTOMAN_FREQS=0,600,1000 AUTOMAN_LONG=1 AUTOMAN_DEVICE=<udi
 
 `AUTOMAN_WDA_URL` runs it against a Simulator's WDA instead; `AUTOMAN_NOPASTE=1` skips the paste part. It saves the pasteboard (plain text) first and puts it back last, and logs only lengths and timings.
 
-## A mirror that stops moving (GitHub issues #203 and #204, 2026-11-24)
+## A mirror that stops moving (GitHub issues #203 and #204)
 
 On Windows (10.0.26300, libavcodec 63) the mirror of an iPhone 11 on iOS 27.2.1 (and on iOS 26.3) over USB, connection `coredevice`, stopped showing new pictures while the phone went on changing, with nothing in the log: in #204 the stream opened at 10:40:24 and the next mirror line was its hold at 10:43:34, in #203 09:38:15 and 09:39:41. The holds come from `sweepMirrors` when the person leaves the phone's page, so the picture froze earlier, while the mirror played. The stream's silence watchdog (`videoSilence`) never fired: it needs RTP and RTCP both quiet, and the phone sends sender reports every second whatever its screen does.
 
@@ -1413,7 +1413,7 @@ Same reporter and setup, on 2026.1124.5: the mirror froze at 14:19 when the pers
 
 **Hang watch.** With `PlayerOptions.StallAfter` (the mirror's 3 s), a goroutine of the player's own (`Player.watch`) checks how long the work on the current packet has taken, from its arrival to the next wait for a packet (`busy`). Past `StallAfter` it ends the player with `video.ErrHung` (an `ErrStalled`), naming the stage it was stuck in (`stuck sending a packet to the decoder for 3s (decoder: d3d11va)`), without waiting for the stuck call: the goroutine and its decoder go when the call returns, and the goroutine then stops at the next packet. Waiting for packets, as on a still screen, is no hang. The mirror logs `automan: mirror <id>: the picture stalled; opening the stream again` with that error, opens the stream at once and decodes in software from then on (a hardware decoder stuck in the GPU's driver may take the next one down with it). `TestPlayerHangs`, `TestPlayerWaitIsNoHang`.
 
-## Accessibility that stops answering (GitHub issue #248, 2026-11-27)
+## Accessibility that stops answering (GitHub issue #248)
 
 An iPhone 18 Pro on iOS 27.2, driven over Wi-Fi through CoreDevice without the helper (Automan 2026.1127.5, macOS 27.2.1), had been read through remoteAXService for 19 days. One evening, while it was locked and idle, it dropped off Wi-Fi and came back many times for almost three hours; after that, none of over 280 screen reads in more than two hours got a tree, each with the same errors:
 
@@ -1494,7 +1494,7 @@ With **Include All Networks** (`NEVPNProtocol.includeAllNetworks`) on in a VPN a
 
 **Not done.** The USB choice is not saved across restarts. Windows and Linux have no USB screen capture (libusb and the protocol by hand, as quicktime_video_hack does).
 
-## The on-screen keyboard without a Keyboard element (GitHub issue #269, 2026-12-04)
+## The on-screen keyboard without a Keyboard element (GitHub issue #269)
 
 Reported with WeChat's global search on an iPhone whose screen is 1179x2556 pixels, iOS's own 26-key keyboard up (the reporter: the built-in QWERTY layout, not a third-party keyboard nor the 9-key one; its return key read 搜索, so most likely Pinyin). Automan listed the focused, nameless search field and the placeholder drawn over it (the read-only half of the issue, fixed in 2026.1204.2) as [54] and [55], and as [97] `button "搜索" @1027,2292`, the keyboard's return key. The 41 elements between fit the page's items and the 31 keys before the return key: the keys were listed as the app's own buttons, the keyboard did not count as shown, and what it covers stayed listed.
 
@@ -1514,7 +1514,7 @@ Tests: `TestSystemKeysFirstPush` (the issue's page as a first push, before and a
 
 **Not checked:** WeChat, and any phone: the iPhone 13 mini was not used, since the owner's Automan.app was running and measurements on a phone want it quit. What would settle it: the reporter's iOS version and connection, and the process and traits of the keys in WeChat's search with the keyboard up, read on an iOS 27 phone (`iosctl observe` shows what Automan makes of them; a walk shows the rest).
 
-## Settling sooner, and screens that never settle (GitHub issue #266, 2026-12-04)
+## Settling sooner, and screens that never settle (GitHub issue #266)
 
 Reported on an iPhone SE 3 with iOS 27.2.1 over USB, Automan 2026.1203.5: a tap took 2.0–2.4 s from call to result with `settle_ms` 500, about 2.5 s with 1000 and 3.3–3.5 s with the default 3000, and on video and live pages every action returned `settle: timeout`. The reporter suggested settling by the accessibility tree, a result for a screen that keeps changing that ends the wait early, and recommended `settle_ms` values. Another session saw on the iPhone 13 mini over Wi-Fi (Automan 2026.1204.3, Settings): a 300 ms swipe up returned `timeout`; so did a drag of 200 px over 1 s, whose OCR still showed the picture from before it; and a drag of 80 px over 800 ms flung the list on by about 445 px and returned settled while the list still moved.
 
@@ -1626,7 +1626,7 @@ The encoder's refinement looks like motion by size, so a new page waits 0.5–1.
 
 A read 1000 ms after a tap came after its motion in every trace of run 1 and after run 2's first tap on Back, so about 1000 is the lowest limit worth recommending: below it a read can come in the middle of what the tap did (one tap's picture started to move only 432 ms after it went out and moved until 777 ms). A tap that scrolls a list to its top moves longer (until 1492 ms in run 2). The next action still waits out the rest of the 3 s, or until the screen settles, before it reads the screen, so a lower `settle_ms` saves time only between calls made seconds apart. That probably explains much of the report's 2.0–2.4 s at 500: a call that comes soon after the one before waits for it first. After a tap or typing on a screen that changes all the time, `settle: live` now ends the wait from 1.5 s without lowering it.
 
-## Settling by the picture (GitHub issue #266, 2026-12-05)
+## Settling by the picture (GitHub issue #266)
 
 By sizes, a page's wait ends 0.5–1.4 s after its picture stopped (above): the encoder refines the still picture for that long, in frames whose sizes change as those of motion do. While an agent works, the iOS 27 driver now decodes the frames as they come, compares their pictures, and ends a wait once the pictures held still for 0.6 s; whenever they cannot tell, the sizes decide as before. In the replays of runs 1 and 2 the waits took 1452 ms on average instead of 1795 ms, and none ended before the picture stopped.
 

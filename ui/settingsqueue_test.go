@@ -114,19 +114,3 @@ func TestRecordSwitchKeepsItsOrder(t *testing.T) {
 		t.Error("the gateway records nothing after Record was turned back on")
 	}
 }
-
-// TestReadOnlySwitchKeepsItsOrder: Read-only mode takes the same way.
-func TestReadOnlySwitchKeepsItsOrder(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page, ta.set.sec = pageSettings, secSafety
-	tt := mg.NewTester(ta.view, 1280, 820)
-	for range 5 {
-		if err := tt.Click("Read-only mode"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ta.setq.wait()
-	if !ta.settings.ReadOnly || !ta.api.ReadOnly("") {
-		t.Errorf("after five changes: the switch is %v, the gateway %v; want both on", ta.settings.ReadOnly, ta.api.ReadOnly(""))
-	}
-}

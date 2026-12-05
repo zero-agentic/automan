@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -34,9 +35,13 @@ type Request struct {
 	// the person starts it in Automan's window.
 	Agent gateway.AgentInfo
 	// Apps and ReadOnly are phone_connect's: the only apps the task
-	// needs, and a task that only looks.
+	// needs, and a task that only looks, whatever its mode.
 	Apps     []string
 	ReadOnly bool
+	// Mode is the permission mode the person chose for the conversation,
+	// "" to follow its agent's or the default (mode.go). Only the person's
+	// own choices set it: Automan's window, a job's form and schedules.
+	Mode policy.Mode
 	// Extra is what the person gave besides the task's words (StartWith):
 	// it goes with the first message, and stays in the conversation for
 	// Continue. Agents' tasks have none.
@@ -124,7 +129,7 @@ func (r *Runner) Wait(ctx context.Context, agent, id string, version int) (Statu
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	return statusOf(ru.s.Wait(ctx, version)), nil
+	return ru.withMode(statusOf(ru.s.Wait(ctx, version))), nil
 }
 
 // Cancel ends the task with the ID that agent handed Automan, as Cancelled.
@@ -148,8 +153,9 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 // also after other tasks ran on the phone, unless the person stopped it
 // (ErrStoppedByPerson) or another task runs there now (ErrBusy). A stretch
 // the person continued takes the agent's messages only while the person
-// approves the agent (ErrAgentNotApproved): that stretch never asked. Like
-// the person's, the message approves nothing.
+// approves the agent (ErrAgentNotApproved), as that stretch never asked,
+// and while its mode is not looser than the agent's own (ErrLooserMode).
+// Like the person's, the message approves nothing.
 func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -159,16 +165,31 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	if s := ru.status(); s.Running() && s.Stretches[len(s.Stretches)-1].By == "" &&
-		!r.opt.Server.AgentApproved(r.ctx, agent) {
-		return s, ErrAgentNotApproved
-	}
-	_, err := ru.s.Steer(runtime.Message{From: agent, Text: text})
-	if errors.Is(err, runtime.ErrNotRunning) {
-		if ru.status().End == runtime.Stopped {
-			return ru.status(), ErrStoppedByPerson
+	m := runtime.Message{From: agent, Text: text}
+	ru.setting.Lock()
+	s := ru.status()
+	if !s.Running() {
+		ru.setting.Unlock()
+		if s.End == runtime.Stopped {
+			return s, ErrStoppedByPerson
 		}
-		return ru.status(), r.continueRun(ru, runtime.Message{From: agent, Text: text})
+		return ru.status(), r.continueRun(ru, m)
+	}
+	if s.Stretches[len(s.Stretches)-1].By == "" {
+		theirs, _ := ru.followed()
+		switch now, _ := ru.modeNow(false); {
+		case !r.opt.Server.AgentApproved(r.ctx, agent):
+			ru.setting.Unlock()
+			return s, ErrAgentNotApproved
+		case theirs.StricterThan(now):
+			ru.setting.Unlock()
+			return s, ErrLooserMode
+		}
+	}
+	_, err := ru.s.Steer(m)
+	ru.setting.Unlock()
+	if errors.Is(err, runtime.ErrNotRunning) {
+		return ru.status(), r.continueRun(ru, m)
 	}
 	return ru.status(), own(err)
 }
@@ -180,6 +201,10 @@ var ErrStoppedByPerson = errors.New("harness: the person stopped this task")
 // ErrAgentNotApproved: the person continued the task themselves, and does
 // not approve the agent that handed it now.
 var ErrAgentNotApproved = errors.New("harness: the person does not approve this agent")
+
+// ErrLooserMode: the person continued the task themselves in a mode looser
+// than that of the agent that handed it.
+var ErrLooserMode = errors.New("harness: the person's stretch runs in a mode looser than the agent's")
 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.
@@ -400,6 +425,9 @@ func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
 	case errors.Is(err, ErrAgentNotApproved):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrScopeDenied,
 			Message: "The person carries this task on themselves now, and has not allowed you to use their phones, so Automan's agent takes no message from you in it."}
+	case errors.Is(err, ErrLooserMode):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrScopeDenied,
+			Message: "The person carries this task on themselves now in a mode looser than yours, so Automan's agent takes no message from you in it."}
 	case errors.Is(err, ErrStoppedByPerson):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "The person stopped this task in Automan, so it cannot be carried on. Do not start it again unless they ask you to."}

@@ -65,11 +65,11 @@ Each counter counts within the report's period. `<platform>` is `android`, `ios`
 | `runs.agent.<agent>` | agent tasks by agent product: `claude_code`, `claude`, `codex`, `cursor`, `windsurf`, `vs_code`, `gemini_cli`, `goose`, `cline`, `zed`, `opencode`, `continue`, `mcp_inspector`, `agent` (no name given) or `other` |
 | `runs.remote`, `runs.background` | agent tasks over HTTP (remote agents), and on a background display |
 | `agents.connected.<agent>` | MCP sessions, by agent product as above |
-| `agents.scope.<mode>` | scopes the person gave agents: `everything`, `read_only`, `watch_only`, `apps` |
+| `agents.scope.<mode>` | scopes the person gave agents: `everything`, `apps` |
 | `tools.<tool>` | tool calls, by tool: `phone_connect`, `phone_tap`, … (Automan's own tool names; anything else is `other`) |
 | `results.<status>` | tool results, by status: `settled`, `uncertain`, `blocked_by_policy`, `approval_denied`, `approval_pending`, `stale`, `user_took_over`, `paused`, `stopped`, `device_locked`, `device_needs_setup`, `ok` (a result without a status); by error code: `error.device_offline`, `error.device_paused`, `error.lease_held`, `error.scope_denied`, `error.not_found`, `error.unsupported`, `error.invalid_argument`, `error.internal`, `error.other` |
 | `needs.<kind>.asked` | what Automan asked the person: `approval`, `new_agent` (an agent's first connection), `handoff`, `unlock` |
-| `needs.approval.rule.<rule>` | approvals by the rule that asked, for Automan's built-in rules (`payments`, `messages`, `commits`, `installs_and_links`, `calls`, `settings_changes`, `phone_settings`, `every_action`, …); the person's own rules count as `custom` |
+| `needs.approval.rule.<rule>` | approvals by the rule that asked, for Automan's built-in rules (`payments`, `messages`, `commits`, `installs_and_links`, `calls`, `settings_changes`, `phone_settings`, …); the person's own rules count as `custom` |
 | `needs.<kind>.<answer>` | how the person answered: `allow_once`, `allow_task`, `allow_always`, `deny`, `take_over`, or `error` |
 | `needs.<kind>.unanswered` | needs that went away without an answer (timed out, or the agent left) |
 | `unlock.<result>` | unlocking a phone from the computer: `ok`, `wrong_pin`, `no_pin`, `cancelled`, `no_keychain`, `unavailable`, `locked`, `offline`, `not_found`, `timeout`, `unsupported`, `failed` |
@@ -105,7 +105,7 @@ The home folder, the user's name, e-mail and IP addresses, long hex strings (tok
 Diagnostics hold:
 
 - Automan's version, the computer's system, whether usage statistics are on, and the last crash's reason when there is one;
-- the settings that change how Automan behaves (the approval preset, read-only mode, unlocking from the computer, hiding codes, recording, how long activity is kept, remote agents, developer mode) and the video decoder;
+- the settings that change how Automan behaves (the default mode, the agents with a mode of their own and the running tasks' modes, unlocking from the computer, hiding codes, recording, how long activity is kept, remote agents, developer mode) and the video decoder;
 - each connected phone's platform, system version, model, connection, backend and state;
 - Tailscale's state on the computer, the Android devices on its tailnet (online or not, which are Automan's phones, by model, and whether Automan reaches them), and each Android phone's **Use away from home** (on or off, and what keeps it from being set up); the tailnet's name and the devices' names are left out;
 - the end of `automan.log` and `daemon.log`, as much as fits in the issue's address (the last 300 lines at most).

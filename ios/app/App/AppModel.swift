@@ -446,9 +446,10 @@ final class AppModel: ObservableObject {
     // MARK: Tasks
 
     /// Starts a task; `shared` is text or a link to go with it (a
-    /// shortcut's, NewTaskIntent), x its pictures. nil when the core took
-    /// it, else why not.
-    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), key: String? = nil) async -> String? {
+    /// shortcut's, NewTaskIntent), x its pictures, mode its permission
+    /// mode ("" follows the default). nil when the core took it, else why
+    /// not.
+    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), mode: String = "", key: String? = nil) async -> String? {
         problem = nil
         let text = x.words(text)
         let key = key ?? TaskSettings.key(TaskSettings.service) ?? ""
@@ -462,6 +463,7 @@ final class AppModel: ObservableObject {
         req["max_steps"] = TaskSettings.maxSteps
         req["max_minutes"] = TaskSettings.maxMinutes
         req["max_cost"] = TaskSettings.maxCost
+        req["mode"] = mode
         if !shared.isEmpty { req["shared"] = shared }
         let r = await call(req)
         if r.ok { return nil }
@@ -565,6 +567,17 @@ final class AppModel: ObservableObject {
         return r.ok ? nil : L.thinkingRefused(r.code, r.error)
     }
 
+    /// Changes the task's permission mode from its next action; "" follows
+    /// the default. nil when the core took it, else why not.
+    func setTaskMode(_ mode: String) async -> String? {
+        let req: [String: Any] = ["cmd": "task_mode", "mode": mode]
+        let r = await call(req)
+        #if DEBUG
+        if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }
+        #endif
+        return r.ok ? nil : L.modeRefused(r.code, r.error)
+    }
+
     func stop() async {
         DarwinNote.post(Automan.stopNote)
         _ = await call(["cmd": "stop"])
@@ -589,8 +602,13 @@ final class AppModel: ObservableObject {
         if !r.ok { problem = L.refused(r.code, r.error) }
     }
 
-    func setPreset(_ p: Preset) async {
-        let r = await call(["cmd": "preset", "preset": p.rawValue])
+    /// Sets the default permission mode, for tasks without one of their own.
+    func setMode(_ mode: String) async {
+        let req: [String: Any] = ["cmd": "mode", "mode": mode]
+        let r = await call(req)
+        #if DEBUG
+        if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }
+        #endif
         if !r.ok { problem = L.refused(r.code, r.error) }
     }
 

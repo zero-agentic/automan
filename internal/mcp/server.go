@@ -17,6 +17,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Instructions are sent to clients at initialization.
@@ -52,8 +53,8 @@ type Server struct {
 
 	mu       sync.Mutex
 	sessions map[*sdk.ServerSession]*gateway.Session
-	// builtin are the sessions of Automan's own agent: nil for Automan, or
-	// the agent it works for (ConnectFor).
+	// builtin are the sessions of Automan's own agent, with the agent it
+	// works as: Automan, or the agent it works for (ConnectFor).
 	builtin map[*sdk.ServerSession]*gateway.AgentInfo
 	// continues are the tasks sessions of Automan's own agent continue
 	// (ConnectBuiltinTask, ConnectFor), by session.
@@ -139,15 +140,19 @@ const BuiltinName = "Automan"
 // gateway session is Trusted and named BuiltinName; it gets the same tools
 // as every agent. The session ends when the client closes it or ctx ends.
 func (s *Server) ConnectBuiltin(ctx context.Context, t sdk.Transport) error {
-	return s.ConnectBuiltinTask(ctx, t, "")
+	return s.ConnectBuiltinTask(ctx, t, "", nil)
 }
 
 // ConnectBuiltinTask is ConnectBuiltin for a session that continues an
 // ended task of Automan's own agent, by its id: the session's phone_connect
 // takes the task back rather than starting another
-// (gateway.AgentInfo.Continue). An empty id is ConnectBuiltin.
-func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task string) error {
-	return s.connectBuiltin(ctx, s.srv, t, nil, task)
+// (gateway.AgentInfo.Continue). An empty id is ConnectBuiltin. modeOf is
+// the mode the person chose for the conversation (gateway.AgentInfo.ModeOf),
+// and may be nil.
+func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task string, modeOf func() policy.Mode) error {
+	agent := s.builtinAgent()
+	agent.ModeOf = modeOf
+	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
 
 // ConnectFor starts an MCP session of Automan's own agent doing a task that
@@ -156,11 +161,29 @@ func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task s
 // scope and everything else are the agent's, as if it made the calls
 // itself. task continues an ended task of it, as in ConnectBuiltinTask;
 // forPerson says the person continued it, which needs no approval of the
-// agent (gateway.AgentInfo.ForPerson).
+// agent (gateway.AgentInfo.ForPerson). The mode the person chose for the
+// conversation (agent.ModeOf) only narrows the agent's own stretches.
 func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string, forPerson bool) error {
 	agent.Trusted, agent.ForPerson = false, forPerson
 	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
+
+// ModeFollowed is the mode of an agent's sessions that chose none, and
+// where it comes from: the agent's own (Settings › Agents), else the
+// default. An empty name is Automan's own agent.
+func (s *Server) ModeFollowed(agent string) (policy.Mode, policy.ModeFrom) {
+	if agent == "" {
+		agent = BuiltinName
+	}
+	if m := s.g.AgentMode(context.Background(), agent); m.Valid() {
+		return m, policy.ModeFromAgent
+	}
+	return s.g.DefaultMode(), policy.ModeFromDefault
+}
+
+// ModeChanged tells the gateway that the mode of its task may have
+// changed (gateway.Gateway.ModeChanged).
+func (s *Server) ModeChanged(task string) { s.g.ModeChanged(task) }
 
 // AgentApproved reports whether the person approves the agent now.
 func (s *Server) AgentApproved(ctx context.Context, name string) bool {
@@ -170,9 +193,9 @@ func (s *Server) AgentApproved(ctx context.Context, name string) bool {
 // ConnectUnattended is ConnectBuiltinTask for a run of a scheduled task
 // that nobody started: an unlock window never unlocks the phone for it
 // (gateway.AgentInfo.Unattended).
-func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task string) error {
+func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task string, modeOf func() policy.Mode) error {
 	agent := s.builtinAgent()
-	agent.Unattended = true
+	agent.Unattended, agent.ModeOf = true, modeOf
 	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
 }
 
@@ -180,12 +203,12 @@ func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task st
 // session carries the job's id and the row's number from 1
 // (gateway.AgentInfo.Job), and the session's phone_type and phone_batch
 // take a column (jobtools.go). Nothing else sets them.
-func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int) error {
+func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int, modeOf func() policy.Mode) error {
 	if job == "" || row < 1 {
 		return errors.New("mcp: a job's session needs the job's id and a row from 1")
 	}
 	agent := s.builtinAgent()
-	agent.Job, agent.Row = job, row
+	agent.Job, agent.Row, agent.ModeOf = job, row, modeOf
 	return s.connectBuiltin(ctx, s.jobSrv, t, &agent, "")
 }
 
@@ -295,12 +318,7 @@ func (s *Server) agentLocked(req *sdk.CallToolRequest, remote bool) gateway.Agen
 	if a, ok := s.builtin[req.Session]; ok {
 		// Each task of Automan's own agent is a session of its own, which
 		// ends with the task: there is nothing to reconnect to.
-		info := s.builtinAgent()
-		if a != nil {
-			// Automan's own agent, doing a task another agent handed it, or a
-			// scheduled run nobody started (ConnectUnattended).
-			info = *a
-		}
+		info := *a
 		info.Pilot, info.Continue = true, s.continues[req.Session]
 		return info
 	}

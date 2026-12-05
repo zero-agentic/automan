@@ -49,15 +49,36 @@ func TestGatewayRules(t *testing.T) {
 			t.Errorf("no %q in Settings › Safety: %q", want, tt.Texts())
 		}
 	}
-	// The default asks before payments only; preset 1 adds its rules.
+	// The default asks before payments only; Add common rule adds a
+	// template, once.
 	if hasText(tt, "Installing apps, Opening links") {
-		t.Errorf("preset 1's rules show with the default: %q", tt.Texts())
+		t.Errorf("the templates show with the default: %q", tt.Texts())
 	}
-	if err := g.Policy().SetPreset(policy.PresetCommits); err != nil {
+	base := g.Policy().FileRules()
+	if err := tt.Click("Add common rule"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Installs and links"); err != nil {
+		t.Fatal(err)
+	}
+	ga.waitFor(t, "the template", func() bool {
+		tt.Frame()
+		return !ga.rules.saving && hasText(tt, "Installing apps, Opening links") && g.Policy().AskRules() == 1
+	})
+	if err := tt.Click("Add common rule"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if b, ok := tt.AccessByRole(mg.RoleButton, "Installs and links"); !ok || !b.Disabled {
+		t.Errorf("a template the rules have is offered again: %+v", b)
+	}
+	ga.rules.common = false
+	if err := g.Policy().SetFileRules(g.Policy().FileRules(), base); err != nil {
 		t.Fatal(err)
 	}
 	ga.rules.lastLoad = time.Time{}
-	ga.waitFor(t, "preset 1's rules", func() bool { tt.Frame(); return hasText(tt, "Installing apps, Opening links") })
+	ga.waitFor(t, "the template to go", func() bool { tt.Frame(); return !hasText(tt, "Installing apps, Opening links") })
 	file := func() []string {
 		var out []string
 		for _, r := range g.Rules().File {

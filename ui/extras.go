@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Methods the gateway has beyond gateway.API. The client checks for them
@@ -43,8 +44,10 @@ type (
 	agentScoper interface {
 		SetAgentScope(name string, scope gateway.Scope)
 	}
-	readOnlySetter interface {
-		SetReadOnly(deviceID string, on bool) error
+	// agentModer sets an agent's permission mode, "" to follow the
+	// default.
+	agentModer interface {
+		SetAgentMode(name string, m policy.Mode) error
 	}
 	historyWiper interface {
 		WipeHistory(ctx context.Context) error
@@ -442,8 +445,6 @@ var scopeChoices = []struct {
 }{
 	{gateway.ScopeEverything, locales.ScopeEverything},
 	{gateway.ScopeApps, locales.ScopeApps},
-	{gateway.ScopeReadOnly, locales.ScopeReadOnly},
-	{gateway.ScopeWatchOnly, locales.ScopeWatchOnly},
 }
 
 // scopeHint says what a scope lets an agent do, under the menu.
@@ -451,10 +452,6 @@ func scopeHint(m gateway.ScopeMode) string {
 	switch m {
 	case gateway.ScopeApps:
 		return locales.ScopeHintApps()
-	case gateway.ScopeReadOnly:
-		return locales.ScopeHintReadOnly()
-	case gateway.ScopeWatchOnly:
-		return locales.ScopeHintWatchOnly()
 	}
 	return locales.ScopeHintEverything()
 }
@@ -475,6 +472,31 @@ func scopeOf(label string) gateway.ScopeMode {
 		}
 	}
 	return gateway.ScopeEverything
+}
+
+// modeDesc says what asks in a permission mode; askRules is how many ask
+// rules the person has.
+func modeDesc(m policy.Mode, askRules int) string {
+	switch m {
+	case policy.ModeReadOnly:
+		return locales.ModeReadOnlyDesc()
+	case policy.ModeRules:
+		return locales.ModeRulesDesc(askRules)
+	case policy.ModeAuto:
+		return locales.ModeAutoDesc()
+	}
+	return locales.ModeFullDesc()
+}
+
+// askRules counts the person's ask rules in Settings › Safety › Rules.
+func (a *app) askRules() int {
+	n := 0
+	for _, r := range a.rules.view.File {
+		if r.Decision == "ask" {
+			n++
+		}
+	}
+	return n
 }
 
 // isLocked reports whether a phone shows its lock screen: the gateway says

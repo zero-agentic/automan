@@ -30,14 +30,25 @@ func (e *Engine) FileRules() []Rule {
 	return cloneRules(e.file.Rules)
 }
 
-// BuiltInRules returns the rules Automan adds to the file's, in evaluation
-// order: the preset's, which come before the file's, then the built-in
-// ones after it (the apps blocked in Settings). Settings shows them
-// read-only.
-func (e *Engine) BuiltInRules() []Rule {
+// AskRules counts the rules file's ask rules: what Rules mode asks about
+// besides payments and Automan's own asks.
+func (e *Engine) AskRules() int {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return cloneRules(append(append([]Rule(nil), presetRules(e.presetLocked())...), builtinRules...))
+	n := 0
+	for _, r := range e.file.Rules {
+		if r.Decision == Ask {
+			n++
+		}
+	}
+	return n
+}
+
+// BuiltInRules returns the rules Automan adds to the file's, in evaluation
+// order: Payments, which comes before the file's, then the built-in ones
+// after it (the apps blocked in Settings). Settings shows them read-only.
+func BuiltInRules() []Rule {
+	return cloneRules(append([]Rule{paymentRule}, builtinRules...))
 }
 
 // Errors from SetFileRules, besides the checks ParseFile makes.
@@ -90,7 +101,7 @@ func (e *Engine) SetFileRules(base, rules []Rule) error {
 		}
 		seen[k] = true
 		// A rule the file already has keeps its name, even one a hand
-		// edit gave the name of a preset's rule.
+		// edit gave the name of a built-in rule.
 		if reservedName(r.Name) && !old[r.Name] {
 			return fmt.Errorf("%w: %q", ErrRuleNameReserved, r.Name)
 		}
@@ -121,16 +132,9 @@ func sameRules(a, b []Rule) bool {
 }
 
 // reservedName reports whether a name belongs to one of Automan's own
-// rules: any preset's, or a built-in one.
+// rules.
 func reservedName(name string) bool {
-	for _, p := range []Preset{PresetCommits, PresetPayments, PresetEvery} {
-		for _, r := range presetRules(p) {
-			if strings.EqualFold(r.Name, name) {
-				return true
-			}
-		}
-	}
-	for _, n := range []string{RuleBlocked, RuleCredentials, RuleReadOnly, RuleTaskApps, RuleAgentScope,
+	for _, n := range []string{RulePayments, RulePhoneSettings, RuleAppLogs, RuleBlocked, RuleCredentials, RuleReadOnly, RuleTaskApps, RuleAgentScope,
 		RuleInstall, RuleUninstall, RuleClear, RuleAutomanApps, RuleSystemApps} {
 		if strings.EqualFold(n, name) {
 			return true

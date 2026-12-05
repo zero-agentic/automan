@@ -10,6 +10,7 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -25,13 +26,15 @@ func newTaskApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 }
 
 // Start hands the runner what the dialog holds: the goal, the phone ticked,
-// the apps, a limit chosen and the typed total. The job's page opens.
+// the apps, the mode, a limit chosen and the typed total. The job's page
+// opens.
 func TestNewTaskStartsGoal(t *testing.T) {
 	ta, fp, tt := newTaskApp(t)
 	typeIn(t, tt, locales.JobsGoal(), "Compare lunch prices")
 	tick(t, tt, ta.devices[0].Info.Name)
 	tick(t, tt, locales.ScopeApps())
 	ta.agents.apps[goalAppsKey] = "Dinely, Chatter"
+	chooseOption(t, tt, locales.SettingsAgentsMode(), modeLabel(policy.ModeReadOnly))
 	chooseOption(t, tt, locales.JobsTaskSteps(), locales.AskSteps(50))
 	typeIn(t, tt, locales.JobsTotal(), "3.5")
 	press(t, tt, locales.AskStart())
@@ -41,7 +44,7 @@ func TestNewTaskStartsGoal(t *testing.T) {
 	}
 	g := fp.goals[0]
 	if g := g.spec; g.Goal != "Compare lunch prices" || !slices.Equal(g.Phones, []string{ta.devices[0].Info.ID}) || !slices.Equal(g.Apps, []string{"Dinely", "Chatter"}) ||
-		g.PerRow.Steps != 50 || g.Total != 3.5 {
+		g.PerRow.Steps != 50 || g.Total != 3.5 || g.Mode != policy.ModeReadOnly {
 		t.Errorf("goal: %+v", g)
 	}
 	if ta.goal.open || ta.jobs.open != "goal1" {
@@ -105,13 +108,14 @@ func TestNewTaskSameOnEveryPhone(t *testing.T) {
 	tick(t, tt, ta.devices[0].Info.Name)
 	segment(t, tt, locales.JobsSplitSame())
 	segment(t, tt, locales.JobsOneAtATime())
+	chooseOption(t, tt, locales.SettingsAgentsMode(), modeLabel(policy.ModeRules))
 	press(t, tt, locales.AskStart())
 
 	if len(fp.jobs) != 1 || len(fp.goals) != 0 {
 		t.Fatalf("started %d batch tasks and %d goals", len(fp.jobs), len(fp.goals))
 	}
 	s := fp.jobs[0].spec
-	if !slices.Equal(s.Steps, []string{"Open Settings and read the version"}) || s.Concurrency != 1 || s.Dataset != "" ||
+	if !slices.Equal(s.Steps, []string{"Open Settings and read the version"}) || s.Concurrency != 1 || s.Dataset != "" || s.Mode != policy.ModeRules ||
 		!slices.Equal(s.Phones, []string{ta.devices[0].Info.ID}) {
 		t.Errorf("spec: %+v", s)
 	}

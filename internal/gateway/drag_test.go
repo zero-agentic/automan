@@ -8,7 +8,6 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -81,9 +80,7 @@ func TestDrag(t *testing.T) {
 
 	// Every action asks: the card has the whole route, and its title
 	// says the drag.
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, g.Policy())
 	asked := make(chan NeedView, 1)
 	answer(t, g, Deny, func(n NeedView) { asked <- n })
 	res = s.Act(ctx, Call{}, Action{Tool: "drag", Ref: calc.Ref, To: &to, Via: []Waypoint{{Point: edge}}})
@@ -220,9 +217,7 @@ func TestDragUnsupported(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, g.Policy())
 	s, res := connect(t, g, "Home screen")
 	to := screen.Point{X: 540, Y: 1700}
 	res = s.Act(context.Background(), Call{}, Action{Tool: "drag", Ref: ref(t, res, "Calculator"), To: &to})

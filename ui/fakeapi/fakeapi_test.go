@@ -252,10 +252,6 @@ func TestMediaAndWipe(t *testing.T) {
 	if _, err := a.MediaPath(ctx, "nope"); err == nil {
 		t.Error("MediaPath of an unknown id worked")
 	}
-	a.SetReadOnly("", true)
-	if !a.ReadOnly("") {
-		t.Error("read-only not set")
-	}
 	if err := a.WipeHistory(ctx); err != nil {
 		t.Fatal(err)
 	}

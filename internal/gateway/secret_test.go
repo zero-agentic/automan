@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/demo"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -346,9 +345,7 @@ func TestKeypadTapCardSaysNoKey(t *testing.T) {
 	if res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}); res.IsError() {
 		t.Fatalf("launch: %+v", res)
 	}
-	if err := pol.SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, pol)
 	var card atomic.Value
 	answer(t, g, AllowOnce, func(n NeedView) { card.Store(n) })
 	obs := s.Observe(ctx, ObserveRequest{})
@@ -649,9 +646,7 @@ func TestTypedCodeFieldIsNamedMasked(t *testing.T) {
 		t.Errorf("the agent's result lost the field's text:\n%s", res.Screen.Render())
 	}
 	// With every action asking, the card names the field too.
-	if err := pol.SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, pol)
 	var card atomic.Value
 	answer(t, g, AllowOnce, func(n NeedView) { card.Store(n) })
 	obs = s.Observe(ctx, ObserveRequest{})

@@ -176,7 +176,7 @@ func (a *app) attachButton(c *mg.Context, d gateway.DeviceView, dr *draft, on bo
 }
 
 // menuRow is a row of a menu of the box: an icon, a name and a line under
-// it, and a check when on.
+// it when there is one, and a check when on.
 func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disabled bool) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c.Key("row-"+key)).Label(name).Padding(sp2, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Center).Justify(mg.Start).Disabled(disabled)
@@ -191,7 +191,9 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2).Shrink(0)
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
-			mg.Text(c, desc).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+			if desc != "" {
+				mg.Text(c, desc).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+			}
 		})
 		if on {
 			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
@@ -203,7 +205,7 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 // closeMenus closes the box's menus, and returns the state that toggles
 // the one that was open, for its button.
 func (st *askState) closeMenus(open bool) bool {
-	st.model, st.reason, st.skills, st.attach, st.meter = false, false, false, false, false
+	st.model, st.reason, st.mode, st.skills, st.attach, st.meter = false, false, false, false, false, false
 	return !open
 }
 

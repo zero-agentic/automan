@@ -7,13 +7,14 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Helpers the gateway's words share with desktop Automan's own: the rules'
 // names, scopes, lists and the cases of a sentence's first letter.
 
-// ruleNames are the rules of the policy presets and the built-in ones, as
-// approvals and steps name them.
+// ruleNames are the built-in rules, the rule templates and the gateway's
+// own, as approvals and steps name them.
 var ruleNames = map[string]func() string{
 	"Payments":           locales.RulePayments,
 	"Messages":           locales.RuleMessages,
@@ -22,7 +23,6 @@ var ruleNames = map[string]func() string{
 	"Calls":              locales.RuleCalls,
 	"Settings changes":   locales.RuleSettingsChanges,
 	"Phone settings":     locales.RuleSettingsPhone,
-	"Every action":       locales.RuleEveryAction,
 	"Blocked by you":     locales.RuleBlockedByYou,
 	"credentials":        locales.RuleCredentials,
 	"Read-only":          locales.RuleReadOnly,
@@ -89,12 +89,25 @@ func scopeLine(s gateway.Scope) string {
 			return locales.ScopeLineNoApp()
 		}
 		return locales.ScopeLineApps(joinAnd(s.Apps))
-	case gateway.ScopeReadOnly:
-		return locales.ScopeLineReadOnly()
-	case gateway.ScopeWatchOnly:
-		return locales.ScopeLineWatchOnly()
 	}
 	return locales.ScopeLineEverything()
+}
+
+// modeNames are the permission modes as the gateway names them
+// (policy.Mode.Name).
+var modeNames = map[string]func() string{
+	policy.ModeReadOnly.Name(): locales.ModeReadOnly,
+	policy.ModeRules.Name():    locales.ModeRules,
+	policy.ModeAuto.Name():     locales.ModeAuto,
+	policy.ModeFull.Name():     locales.ModeFull,
+}
+
+// modeName says a mode the gateway names in the app's language.
+func modeName(name string) string {
+	if f := modeNames[name]; f != nil {
+		return f()
+	}
+	return name
 }
 
 // newAgentNeed reports an agent's first-connection approval.

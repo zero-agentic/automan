@@ -18,13 +18,13 @@ import java.io.IOException
  * Settings for Automan on the phone, in the task screen's process (":ui"),
  * as desktop Automan has them in Settings › Ask Automan and Settings ›
  * Approvals (ui/ask.go): the AI model, its key and its address; a task's
- * limits; when Automan asks; Automan's settings in Android; its version and
- * updates.
+ * limits; the default permission mode; Automan's settings in Android; its
+ * version and updates.
  *
  * The model, its address and the limits are kept here (TaskSettings), the
  * keys in Secrets, each per service. The model's check and what it used
- * come from the core (the control socket's check and usage commands). When Automan asks belongs to the core
- * (policy.Preset), so it changes only while the core runs. Like the task
+ * come from the core (the control socket's check and usage commands). The default mode belongs to the core
+ * (policy.Mode), so it changes only while the core runs. Like the task
  * screen, this one is closed to agents (Look).
  */
 class SettingsActivity : Activity() {
@@ -35,10 +35,11 @@ class SettingsActivity : Activity() {
     private lateinit var secrets: Secrets
     private var sub: Closeable? = null
 
-    private var coreUp = false // the core answers, so when Automan asks can change
+    private var coreUp = false // the core answers, so the default mode can change
     private var backgroundOn = false // the core's state.shell.on
     private var known = false // the core answered, or could not be reached, at least once
-    private var preset = 0 // the core's policy.Preset; 0 until it says
+    private var mode = "" // the core's default mode (policy.Mode); "" until it says
+    private var askRules = 0 // the person's ask rules, which Rules asks about
     private var checking = false
     private var updateFound: UpdateCheck.Update? = null
     private var updateNote = ""
@@ -60,8 +61,9 @@ class SettingsActivity : Activity() {
     private lateinit var stepsRow: Look.Row
     private lateinit var timeRow: Look.Row
     private lateinit var costRow: Look.Row
-    private val presets = ArrayList<Pair<Int, Look.Choice>>()
-    private lateinit var presetNote: TextView
+    private val modes = ArrayList<Pair<String, Look.Choice>>()
+    private lateinit var modeNote: TextView
+    private lateinit var fullNote: TextView
     private lateinit var accessibilityRow: Look.Row
     private lateinit var batteryRow: Look.Row
     private lateinit var backgroundRow: Look.Row
@@ -104,12 +106,14 @@ class SettingsActivity : Activity() {
         usageDays = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(usageDays, look.matchWrap())
 
-        for ((id, title, desc) in PRESETS) {
-            presets += id to look.choice(getString(title), getString(desc)) { setPreset(id) }
+        for (m in PermissionMode.ALL) {
+            modes += m to look.choice(PermissionMode.name(resources, m), PermissionMode.about(resources, m, 0)) { chooseMode(m) }
         }
-        addGroup(col, R.string.phone_section_ask, *presets.map { it.second.view }.toTypedArray())
-        presetNote = look.note(getString(R.string.phone_preset_core_down))
-        col.addView(presetNote, look.matchWrap())
+        addGroup(col, R.string.phone_section_mode, *modes.map { it.second.view }.toTypedArray())
+        fullNote = look.note(getString(R.string.phone_mode_full_on)).apply { setTextColor(look.amber) }
+        col.addView(fullNote, look.matchWrap())
+        modeNote = look.note(getString(R.string.phone_mode_core_down))
+        col.addView(modeNote, look.matchWrap())
 
         accessibilityRow = look.row(getString(R.string.phone_accessibility), desc = getString(R.string.phone_accessibility_desc)) {
             look.openAccessibility()
@@ -177,6 +181,7 @@ class SettingsActivity : Activity() {
             Open.STEPS -> chooseSteps()
             Open.TIME -> chooseTime()
             Open.COST -> chooseCost()
+            Open.FULL -> confirmFull()
             null -> {}
         }
     }
@@ -200,12 +205,14 @@ class SettingsActivity : Activity() {
     }
 
     private fun onState(st: JSONObject) {
-        val p = st.optInt("preset", 0)
+        val m = PermissionMode.default(st)
+        val rules = PermissionMode.askRules(st)
         val bg = st.optJSONObject("shell")?.optBoolean("on") == true
-        if (coreUp && p == preset && bg == backgroundOn) return
+        if (coreUp && m == mode && rules == askRules && bg == backgroundOn) return
         coreUp = true
         known = true
-        preset = p
+        mode = m
+        askRules = rules
         backgroundOn = bg
         render()
     }
@@ -252,11 +259,13 @@ class SettingsActivity : Activity() {
             getString(if (settings.priced(id)) R.string.phone_cost_limit_desc else R.string.phone_cost_limit_desc_tokens),
         )
 
-        for ((id, c) in presets) {
-            c.radio.isChecked = id == preset
+        for ((m, c) in modes) {
+            c.radio.isChecked = m == mode
+            c.desc.say(PermissionMode.about(resources, m, askRules))
             look.enable(c.view, coreUp)
         }
-        presetNote.shown(known && !coreUp)
+        fullNote.shown(coreUp && mode == PermissionMode.FULL)
+        modeNote.shown(known && !coreUp)
 
         accessibilityRow.value.say(getString(if (look.serviceOn()) R.string.phone_on else R.string.phone_off))
         floatingRow.value.say(getString(if (QuickAccess.bubbleOn(this)) R.string.phone_on else R.string.phone_off))
@@ -590,18 +599,30 @@ class SettingsActivity : Activity() {
     /** The cost limit as the person reads it: dollars, or tokens for a model without prices (harness.Config.TokenLimit). */
     private fun costLabel(v: Double): String = Words.limit(resources, settings.priced(), v, (v * 1_000_000).toLong())
 
-    // When Automan asks.
+    // The default mode: Full access once confirmed (P8).
 
-    private fun setPreset(id: Int) {
-        if (!coreUp || id == preset) return
-        val was = preset
-        preset = id
+    private fun chooseMode(m: String) {
+        if (!coreUp || m == mode) return
+        if (m == PermissionMode.FULL) confirmFull() else setMode(m)
+    }
+
+    private fun confirmFull() {
+        open = Open.FULL
+        look.confirm(getString(R.string.phone_mode_full_title), getString(R.string.phone_mode_full_body), getString(R.string.phone_mode_full_ok)) {
+            setMode(PermissionMode.FULL)
+        }
+    }
+
+    private fun setMode(m: String) {
+        if (!coreUp || m == mode) return
+        val was = mode
+        mode = m
         render()
-        CoreClient.send(CoreClient.cmd("preset", "preset" to id)) { err ->
+        CoreClient.send(CoreClient.cmd("mode", "mode" to m)) { err ->
             // The core's next state says what holds; until then, the old choice.
             if (err != null) {
                 main.post {
-                    preset = was
+                    mode = was
                     render()
                 }
             }
@@ -654,19 +675,12 @@ class SettingsActivity : Activity() {
     }
 
     // The dialogs, as the screen keeps the one open when it is made anew.
-    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, REASONING, URL, STEPS, TIME, COST }
+    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, REASONING, URL, STEPS, TIME, COST, FULL }
 
     companion object {
         private const val TAG = "AutomanScreens"
         private const val STATE_OPEN = "open_dialog"
         private const val STATE_TEXT = "open_dialog_text"
         private const val USAGE_DAYS = 7 // how many days Usage lists one by one (ui/ask.go, usageDays)
-
-        // policy.Preset's values, as desktop Automan lists them.
-        private val PRESETS = listOf(
-            Triple(1, R.string.phone_preset_commits, R.string.phone_preset_commits_desc), // PresetCommits
-            Triple(2, R.string.phone_preset_payments, R.string.phone_preset_payments_desc), // PresetPayments
-            Triple(3, R.string.phone_preset_every, R.string.phone_preset_every_desc), // PresetEvery
-        )
     }
 }

@@ -14,14 +14,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/apppkg"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // phone_files upload: a file an agent sends Automan, saved in the phone's
 // local folder for a push or a phone_app install after it. Agents on this
 // computer can write the folder with their own file tools; one on another
 // computer, over HTTP, cannot. An upload is the first half of a push and
-// follows its rules: read-only and watch-only agents and read-only mode
-// refuse it. It leaves the phone alone, so it asks nothing; the push or
+// follows its rules: Read only refuses it. It leaves the phone alone, so it asks nothing; the push or
 // install that follows asks the person.
 
 // maxUploadPath bounds an uploaded file's name, folders included.
@@ -100,13 +100,12 @@ func partProblem(part string) string {
 // the phone has an Automan folder to copy it to.
 func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, rel, args string, canPush bool, start time.Time) *Result {
 	d := l.dev
-	if m := g.scopeOf(l.session).Mode; m == ScopeReadOnly || m == ScopeWatchOnly {
-		return errResult(ErrScopeDenied, "This agent may only list and copy from the phone: the person gave it %s access.", strings.ReplaceAll(string(m), "_", "-"))
-	}
-	if g.policy.ReadOnly(d.id) {
-		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone, and Automan takes no files for it."}
+	// Read only takes no files; any other mode saves them on the computer
+	// without asking, and copying them to the phone asks (askToPush).
+	if v, _ := g.ownAsk(l, "", filesRule, "", policy.AskFixed, policy.Grant{}); v.Decision == policy.Deny {
+		res := refusal(v)
 		if !req.Check {
-			g.recordFiles(l, args, "Blocked by “Read-only”: "+receiveText(rel), res, start)
+			g.recordFiles(l, args, fmt.Sprintf("Blocked by “%s”: %s", v.Rule, receiveText(rel)), res, start)
 		}
 		return res
 	}

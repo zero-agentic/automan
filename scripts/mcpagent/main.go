@@ -2,8 +2,7 @@
 // keeps a single MCP session to `automan mcp` (one lease, one task, refs that
 // carry over) and serves tool calls on a local HTTP port, so a person or a
 // model can decide each step from the last result. scripts/mcpcall runs a
-// fixed list of calls instead. Used for the field test in
-// docs/notes/field-test-iphone.md.
+// fixed list of calls instead.
 //
 //	go run ./scripts/mcpagent serve -port 7701 -name claude-field-test -dir /tmp/automan-field
 //	go run ./scripts/mcpagent call -port 7701 phone_connect '{"task":"Check the weather"}'

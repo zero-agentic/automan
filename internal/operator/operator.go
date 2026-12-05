@@ -16,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // firstReadRetry is how long a task waits before it reads the first
@@ -71,6 +72,9 @@ type stretch struct {
 	sent     bool
 	screened map[string]bool
 	owed     bool
+	// modeTold is the mode the model was last told of in the stretch
+	// (modeNote).
+	modeTold policy.Mode
 }
 
 // hooks are Automan's part of the conversation.
@@ -145,14 +149,14 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	unattended := s.sch != nil && s.sch.Unattended
 	connect := func(ctx context.Context, t sdk.Transport) error {
 		if unattended {
-			return ru.r.opt.Server.ConnectUnattended(ctx, t, taskID)
+			return ru.r.opt.Server.ConnectUnattended(ctx, t, taskID, ru.chosen)
 		}
-		return ru.r.opt.Server.ConnectBuiltinTask(ctx, t, taskID)
+		return ru.r.opt.Server.ConnectBuiltinTask(ctx, t, taskID, ru.chosen)
 	}
 	if j := ru.req.job; j != nil {
 		// A row is the person's own, in a session that carries its job.
 		connect = func(ctx context.Context, t sdk.Transport) error {
-			return ru.r.opt.Server.ConnectJob(ctx, t, j.id, j.row)
+			return ru.r.opt.Server.ConnectJob(ctx, t, j.id, j.row, ru.chosen)
 		}
 	}
 	if ru.req.Agent.Name != "" {
@@ -162,7 +166,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		// gives.
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
-			from.Unattended = unattended
+			from.Unattended, from.ModeOf = unattended, ru.chosen
 			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, s.by == "")
 		}
 	}
@@ -460,7 +464,7 @@ func (ru *run) hear(m agent.Message) {
 // beforeSend gives the request about to go what changed in the skills, and
 // the screen the person's messages it reads ask about.
 func (s *stretch) beforeSend(ctx context.Context) []agent.Message {
-	return append(s.skillsNote(), s.screenNote(ctx)...)
+	return append(append(s.modeNote(), s.skillsNote()...), s.screenNote(ctx)...)
 }
 
 // screenAsked reports whether a message of the person's that waits asks
@@ -513,7 +517,7 @@ func (s *stretch) screenNote(ctx context.Context) []agent.Message {
 func (ru *run) meta() json.RawMessage {
 	st := ru.s.Status()
 	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
-		Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images)}
+		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images)}
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
 	}

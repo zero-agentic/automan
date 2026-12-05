@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,7 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -138,6 +140,7 @@ type fakeStart struct {
 	device, task string
 	extra        operator.Extra
 	skills       []string
+	mode         policy.Mode
 }
 
 func newFakePilot(t testing.TB) *fakePilot {
@@ -303,7 +306,7 @@ func (f *fakePilot) StartGoal(cfg operator.Config, g operator.GoalSpec) (string,
 		return "", operator.ErrNoPhones
 	}
 	f.goals = append(f.goals, fakeGoal{cfg, g})
-	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: operator.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total},
+	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: operator.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total, Mode: g.Mode},
 		Config: cfg, Goal: g.Goal, Orch: &operator.Orchestrator{}, State: operator.JobRunning, Created: time.Now(), Started: time.Now()}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
@@ -428,7 +431,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra, req.Skills})
+	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra, req.Skills, req.Mode})
 	f.seq++
 	id := fmt.Sprintf("c%d", f.seq)
 	if s, ok := f.status[req.Device]; ok {
@@ -437,7 +440,8 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	}
 	now := time.Now()
 	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3, Skills: req.Skills,
-		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}}}
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}},
+		Mode: cmp.Or(req.Mode, policy.ModeAuto), ModeSet: req.Mode != "", ReadOnly: req.ReadOnly}
 	return id, nil
 }
 
@@ -709,6 +713,22 @@ func (f *fakePilot) SetThinking(id string, l ai.ThinkingLevel) error {
 		return operator.ErrNotFound
 	}
 	s.Config.Thinking = l
+	f.status[d] = s
+	return nil
+}
+
+func (f *fakePilot) SetMode(id string, m policy.Mode) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
+	if !ok {
+		return operator.ErrNotFound
+	}
+	s.Mode, s.ModeSet = m, m != ""
+	if m == "" {
+		s.Mode = policy.ModeAuto
+	}
+	s.Version++
 	f.status[d] = s
 	return nil
 }

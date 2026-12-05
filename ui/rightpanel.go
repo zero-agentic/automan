@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // rightPanel is the phone's thread with Automan and the agents, beside
@@ -266,14 +267,15 @@ func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 	})
 }
 
-// agentRequestControls answer an agent's first connection: what it may do,
-// then Deny or Approve. An agent that asked to only browse and read is
-// offered that first.
+// agentRequestControls answer an agent's first connection: the apps it
+// may use and its mode, then Deny or Approve. An agent that asked to only
+// browse and read is offered Read only first.
 func (a *app) agentRequestControls(c *mg.Context, n gateway.NeedView) {
 	p := pal(c)
 	scope := gateway.Scope{Mode: gateway.ScopeEverything}
+	var mode policy.Mode
 	if n.ReadOnly {
-		scope.Mode = gateway.ScopeReadOnly
+		mode = policy.ModeReadOnly
 	}
 	if _, ok := a.api.(agentScoper); ok {
 		if n.ReadOnly {
@@ -286,6 +288,8 @@ func (a *app) agentRequestControls(c *mg.Context, n gateway.NeedView) {
 		opens.Apps = n.Apps
 		a.agents.askedFor(n.ID, n.Apps)
 		scope = a.scopePicker(c, n.ID, locales.NeedsLetAgent(agentOf(n)), opens)
+		mg.Text(c, locales.SettingsAgentsMode()).FontSize(fsSmall).FontWeight(fwSemibold).Margin(8, 0, 2, 0)
+		mode = a.modePicker(c, n.ID, locales.SettingsAgentsMode(), mode, a.settings.Mode, true)
 	}
 	noApps := scope.Mode == gateway.ScopeApps && len(scope.Apps) == 0
 	mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
@@ -297,7 +301,7 @@ func (a *app) agentRequestControls(c *mg.Context, n gateway.NeedView) {
 			ok.Tooltip(locales.NeedsApproveNoApps())
 		}
 		if ok.Clicked() {
-			a.approveAgent(n, scope)
+			a.approveAgent(n, scope, mode)
 		}
 	})
 	_ = p
@@ -354,7 +358,7 @@ func (a *app) approvalControls(c *mg.Context, n gateway.NeedView) {
 			a.decide(n, gateway.AllowTask, "")
 		}
 		// Only where the gateway can keep it: not the agent's own questions,
-		// files, opening apps or links, or while every action asks.
+		// files, opening apps or links.
 		if n.AlwaysAllow && m.Item(alwaysAllowLabel(n)).Chosen() {
 			a.decide(n, gateway.AllowAlways, "")
 		}
@@ -376,28 +380,29 @@ func agentOf(n gateway.NeedView) string {
 	return locales.AgentGeneric()
 }
 
-// readOnlyNotes say, under a running task's card line, why the agent types
-// only into search fields and where that changes: the access the person
-// gave the agent (Settings › Agents), the agent's own request for a
-// read-only task, or Read-only mode (Settings › Safety), which mode says
-// is on. Approving a request from the agent changes none of them (GitHub
-// issue #156).
-func readOnlyNotes(t gateway.TaskView, mode bool) []string {
+// readOnlyNote says, under a running task's card line, why the agent
+// types only into search fields and where that changes: the agent's mode
+// in Settings › Agents, its own request for a read-only task, or the
+// default mode in Settings › Safety. Approving a request from the agent
+// changes none of them (GitHub issue #156). The conversation's own mode
+// shows in its message box.
+func readOnlyNote(t gateway.TaskView) string {
+	if t.Mode != policy.ModeReadOnly {
+		return ""
+	}
 	agent := t.Agent
 	if agent == "" {
 		agent = locales.AgentGeneric()
 	}
-	var out []string
-	switch {
-	case t.AgentReadOnly:
-		out = append(out, locales.TasksReadOnlyAgent(agent))
-	case t.ReadOnly:
-		out = append(out, locales.TasksReadOnlyTask(agent))
+	switch t.ModeFrom {
+	case policy.ModeFromAgent:
+		return locales.TasksReadOnlyAgent(agent)
+	case policy.ModeFromTask:
+		return locales.TasksReadOnlyTask(agent)
+	case policy.ModeFromDefault:
+		return locales.TasksReadOnlyMode()
 	}
-	if mode {
-		out = append(out, locales.TasksReadOnlyMode())
-	}
-	return out
+	return ""
 }
 
 // taskStatus words a task's state for its card.

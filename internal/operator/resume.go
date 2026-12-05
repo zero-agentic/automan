@@ -112,8 +112,9 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 			ru.req.Scheduled = &Scheduled{Unattended: sch.Unattended, Condition: sch.Condition}
 		}
 		ru.restored = &restored{sched: sch, skills: m.Skills}
+		ru.req.Mode, ru.mode = m.Mode, lastMode(m.Mode, o.App)
 		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
-			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App)}
+			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App), Mode: ru.mode}
 		// The definition may have changed or gone since: a conversation whose
 		// agent cannot run it is read only.
 		def, err := r.opt.Definitions.load(h.Agent)

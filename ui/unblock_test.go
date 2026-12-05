@@ -7,6 +7,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -45,38 +46,33 @@ func TestUnblockCard(t *testing.T) {
 	}
 }
 
-// TestNewAgentCardScopes: the first-connection card offers read-only first
+// TestNewAgentCardScopes: the first-connection card offers Read only first
 // to an agent that asked for it, and says under the menu what the chosen
 // scope lets the agent do (field test #19, #28).
 func TestNewAgentCardScopes(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	asked := gateway.NeedView{ID: "ap-agent-1", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Bookkeeper",
 		Title: "Let Bookkeeper use your phones?", ReadOnly: true,
-		Detail: "Bookkeeper wants to connect for “Read the balances”. Allowing gives it read_only access."}
+		Detail: "Bookkeeper wants to connect for “Read the balances”."}
 	tt := mg.NewTester(func(c *mg.Context) { ta.needCard(c, asked, false) }, 420, 640)
 	tt.Frame()
-	for _, want := range []string{"Bookkeeper asked to only browse and read.", "Read only: browse, never commit",
-		"It can open apps, look around and search. Anything that would ask you is refused, and it types only into search fields."} {
+	for _, want := range []string{"Bookkeeper asked to only browse and read.", modeLabel(policy.ModeReadOnly)} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
 	plain := gateway.NeedView{ID: "ap-agent-2", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Shopper",
-		Title: "Let Shopper use your phones?", Detail: "Shopper wants to connect for “Lunch”. Allowing gives it everything access."}
+		Title: "Let Shopper use your phones?", Detail: "Shopper wants to connect for “Lunch”."}
 	tt = mg.NewTester(func(c *mg.Context) { ta.needCard(c, plain, false) }, 420, 640)
 	tt.Frame()
-	if hasText(tt, "asked to only browse") || !hasText(tt, "All apps except blocked ones") ||
-		!hasText(tt, "It can open any app except blocked ones. What Settings › Safety asks about still asks you.") {
+	if hasText(tt, "asked to only browse") || hasText(tt, modeLabel(policy.ModeReadOnly)) || !hasText(tt, "All apps except blocked ones") ||
+		!hasText(tt, "It can open any app except blocked ones.") {
 		t.Errorf("an agent that did not ask: %q", tt.Texts())
 	}
 	for _, c := range scopeChoices {
 		if scopeHint(c.mode) == "" {
 			t.Errorf("no hint for %s", c.mode)
 		}
-	}
-	inLanguage(t, "zh-Hans")
-	if got := scopeLabel(gateway.ScopeReadOnly); got != "只读：可以浏览，不能提交" {
-		t.Errorf("zh-Hans read-only label %q", got)
 	}
 }
 
@@ -85,7 +81,7 @@ func TestNewAgentCardScopes(t *testing.T) {
 func TestReadOnlyTaskRun(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	task := gateway.TaskView{ID: "t1", DeviceID: "pixel-9", DeviceName: "Pixel 9", Agent: "Claude Code",
-		Title: "Read the balances", State: gateway.TaskWorking, Started: time.Now(), ReadOnly: true}
+		Title: "Read the balances", State: gateway.TaskWorking, Started: time.Now(), Mode: policy.ModeReadOnly, ModeFrom: policy.ModeFromTask}
 	th := thread{ref: threadRef{Task: task.ID}, task: &task}
 	ta.right.phone(task.DeviceID).open[th.ref.key()+"/run:0"] = true
 	ta.sync()

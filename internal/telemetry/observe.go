@@ -239,7 +239,7 @@ func agentName(name string) string {
 // count as "custom".
 var knownRules = map[string]bool{
 	"Payments": true, "Messages": true, "Commits": true, "Installs and links": true, "Calls": true,
-	"Settings changes": true, "Every action": true, "Agent request": true, "Handoff": true, "Read-only": true,
+	"Settings changes": true, "Agent request": true, "Handoff": true, "Read-only": true,
 	"Blocked by you": true, "credentials": true, "Finance apps": true, "Password managers": true,
 	"Task apps": true, "Agent scope": true, "New agent": true, "Files": true, "Recordings": true, "App logs": true,
 	"Installing from the computer": true, "Uninstalling apps": true, "Automan's own apps": true, "System apps": true,

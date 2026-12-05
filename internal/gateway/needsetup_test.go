@@ -429,7 +429,7 @@ func (avdProvider) StartVirtual(context.Context, string) error { return nil }
 func (avdProvider) StopVirtual(context.Context, string) error  { return nil }
 
 // TestEmulatorKept: a gone emulator that has something to keep stays,
-// offline: one with a setting of its own (read-only), and one whose AVD
+// offline: one with a setting of its own (background), and one whose AVD
 // Automan started in this run, which runs again as the same phone.
 func TestEmulatorKept(t *testing.T) {
 	saved := emulatorGrace
@@ -439,8 +439,8 @@ func TestEmulatorKept(t *testing.T) {
 		name  string
 		setup func(t *testing.T, g *Gateway)
 	}{
-		{"read-only", func(t *testing.T, g *Gateway) {
-			if err := g.Policy().SetReadOnly("emulator-5554", true); err != nil {
+		{"background", func(t *testing.T, g *Gateway) {
+			if err := g.SetBackground("emulator-5554", true); err != nil {
 				t.Fatal(err)
 			}
 		}},

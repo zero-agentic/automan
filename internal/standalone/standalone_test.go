@@ -145,7 +145,6 @@ func newHarness(t *testing.T, tune ...func(*Options)) *rig {
 		Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)},
 		Device:    "pixel",
 		Version:   "test",
-		Preset:    policy.PresetCommits,
 		Gateway: gateway.Options{NoScreenshots: true, SettleMax: 200 * time.Millisecond,
 			PollInterval: 5 * time.Millisecond, MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
 		Pilot: operator.Options{HTTPClient: srv.Client()},
@@ -293,7 +292,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		},
 	}
 	ctl := h.dial(t)
-	if st := ctl.do(map[string]any{"cmd": "state"}).State; st == nil || st.Preset != int(policy.PresetCommits) ||
+	if st := ctl.do(map[string]any{"cmd": "state"}).State; st == nil || st.Mode != string(policy.ModeAuto) ||
 		!st.Device.Ready || st.Agent != nil {
 		t.Fatalf("state: %+v", st)
 	}
@@ -384,44 +383,63 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 	}
 }
 
-func TestPreset(t *testing.T) {
+// mode sets the default; start's mode and task_mode set the task's, which
+// state shows under agent, and "" follows the default again.
+func TestMode(t *testing.T) {
 	h := newHarness(t)
+	h.api.turns = []func(string, *http.Request) map[string]any{
+		func(string, *http.Request) map[string]any {
+			return call("t1", "finish", map[string]any{"outcome": "done", "summary": "Looked."})
+		},
+	}
 	ctl := h.dial(t)
-	if r := ctl.do(map[string]any{"cmd": "preset", "preset": 3}); !r.OK {
-		t.Fatalf("preset: %+v", r)
+	if r := ctl.do(map[string]any{"cmd": "mode", "mode": "rules"}); !r.OK {
+		t.Fatalf("mode: %+v", r)
 	}
-	if st := ctl.do(map[string]any{"cmd": "state"}).State; st.Preset != 3 {
-		t.Fatalf("preset: %d", st.Preset)
+	pol := h.core.G.Policy()
+	ask := policy.Rule{Name: "Notes ask", Match: policy.Match{Label: policy.StringList{"Save"}}, Decision: policy.Ask}
+	if err := pol.SetFileRules(pol.FileRules(), append(pol.FileRules(), ask)); err != nil {
+		t.Fatal(err)
 	}
-	if r := ctl.do(map[string]any{"cmd": "preset", "preset": 9}); r.OK {
-		t.Fatal("an unknown preset was taken")
+	if st := ctl.do(map[string]any{"cmd": "state"}).State; st.Mode != "rules" || st.AskRules != 1 {
+		t.Fatalf("state: mode %q, %d ask rules", st.Mode, st.AskRules)
+	}
+	for _, m := range []string{"", "every"} {
+		if r := ctl.do(map[string]any{"cmd": "mode", "mode": m}); r.OK {
+			t.Fatalf("mode %q was taken", m)
+		}
+	}
+	if r := ctl.do(map[string]any{"cmd": "task_mode", "mode": "full"}); r.OK || r.Code != CodeCannotContinue {
+		t.Fatalf("task_mode with no task: %+v", r)
+	}
+	sub := h.dial(t)
+	sub.send(map[string]any{"cmd": "subscribe"})
+	sub.read()
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Look", "key": "sk-test", "base_url": h.url, "model": "fake", "mode": "full"}); !r.OK {
+		t.Fatalf("start: %+v", r)
+	}
+	st := sub.until("the end", func(s State) bool { return s.Agent != nil && !s.Agent.Running })
+	if a := st.Agent; a.Mode != "full" || !a.ModeSet || st.Mode != "rules" {
+		t.Fatalf("started in full: %q set %v, default %q", a.Mode, a.ModeSet, st.Mode)
+	}
+	for _, c := range []struct {
+		mode, want string
+		set        bool
+	}{
+		{"read_only", "read_only", true},
+		{"", "rules", false},
+	} {
+		if r := ctl.do(map[string]any{"cmd": "task_mode", "mode": c.mode}); !r.OK {
+			t.Fatalf("task_mode %q: %+v", c.mode, r)
+		}
+		if a := ctl.do(map[string]any{"cmd": "state"}).State.Agent; a.Mode != c.want || a.ModeSet != c.set {
+			t.Errorf("task_mode %q: %q set %v", c.mode, a.Mode, a.ModeSet)
+		}
+	}
+	if r := ctl.do(map[string]any{"cmd": "task_mode", "mode": "every"}); r.OK {
+		t.Fatalf("task_mode every was taken")
 	}
 	if r := ctl.do(map[string]any{"cmd": "nope"}); r.OK || !strings.Contains(r.Error, "unknown command") {
 		t.Fatalf("unknown command: %+v", r)
-	}
-}
-
-func TestFirstRunPreset(t *testing.T) {
-	dir := t.TempDir()
-	open := func() *Core {
-		c, err := New(Options{DataDir: dir, Preset: policy.PresetCommits, Version: "test", Log: quiet})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
-	}
-	c := open()
-	if p := c.G.Policy().Preset(); p != policy.PresetCommits {
-		t.Fatalf("first run: preset %d", p)
-	}
-	if err := c.SetPreset(policy.PresetPayments); err != nil {
-		t.Fatal(err)
-	}
-	c.Close()
-	// The person's choice stays.
-	c = open()
-	defer c.Close()
-	if p := c.G.Policy().Preset(); p != policy.PresetPayments {
-		t.Fatalf("second run: preset %d", p)
 	}
 }

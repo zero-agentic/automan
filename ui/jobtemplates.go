@@ -62,7 +62,8 @@ func (a *app) useTemplate(tp operator.Template) {
 		f.steps = slices.Clone(s.Steps)
 	}
 	f.focus = -1
-	f.title, f.retry, f.agent, f.readOnly, f.limits = s.Title, s.Retry, s.Agent, s.ReadOnly, s.PerRow
+	f.title, f.retry, f.agent, f.limits = s.Title, s.Retry, s.Agent, s.PerRow
+	a.agents.modes[appsKey] = s.Mode
 	f.robin, f.one = s.Assign == operator.AssignRoundRobin, s.Concurrency == 1
 	for _, id := range s.Phones {
 		if a.device(id) != nil {

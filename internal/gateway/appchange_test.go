@@ -263,27 +263,11 @@ func TestPhoneAppUninstallAndStop(t *testing.T) {
 		t.Fatalf("uninstall of an app not installed: %+v", res)
 	}
 
-	// Under "Every action" a stop asks too.
-	if err := g.policy.SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	go func() { done <- s.App(ctx, AppRequest{Action: "stop", App: "Chatter"}) }()
-	n = waitNeedKind(t, g, NeedApproval)
-	if n.Title != "Stop “Chatter” on Pixel 9?" || n.Detail != "Claude Code · com.chatter.app" {
-		t.Fatalf("stop approval %+v", n)
-	}
-	if err := g.Decide(n.ID, AllowOnce, ""); err != nil {
-		t.Fatal(err)
-	}
-	mustStatus(t, <-done, StatusSettled)
-
 	want := []string{
 		"Stopped “Dinely” [settled]",
 		"Waiting for you: Uninstall “Dinely” from Pixel 9 [allowed]",
 		"Uninstalled “Dinely” [settled]",
 		"Failed: uninstall “Dinely” [not_found]",
-		"Waiting for you: Stop “Chatter” on Pixel 9 [allowed]",
-		"Stopped “Chatter” [settled]",
 	}
 	if got := appSteps(g, s); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("steps:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -331,9 +315,9 @@ func TestPhoneAppRefuses(t *testing.T) {
 		t.Fatalf("steps %q", steps)
 	}
 
-	// Read-only mode refuses all three (but a stop of a development build,
-	// TestPhoneAppReadOnlyDevBuild); a watch-only agent may do none.
-	if err := g.SetReadOnly("pixel", true); err != nil {
+	// Read only refuses all three (but a stop of a development build,
+	// TestPhoneAppReadOnlyDevBuild).
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
 	if res := s.App(ctx, AppRequest{Action: "stop", App: "Dinely"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
@@ -342,7 +326,7 @@ func TestPhoneAppRefuses(t *testing.T) {
 	if res := s.App(ctx, AppRequest{Action: "clear", App: "Dinely"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
 		t.Fatalf("read-only clear: %+v", res)
 	}
-	if err := g.SetReadOnly("pixel", false); err != nil {
+	if err := g.SetAgentMode(agent.Name, ""); err != nil {
 		t.Fatal(err)
 	}
 	g.SetAgentScope(agent.Name, Scope{Mode: ScopeApps, Apps: []string{"Chatter"}})
@@ -350,10 +334,6 @@ func TestPhoneAppRefuses(t *testing.T) {
 		t.Fatalf("stop outside the agent's scope: %+v", res)
 	}
 	mustStatus(t, s.App(ctx, AppRequest{Action: "stop", App: "Chatter"}), StatusSettled)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	if res := s.App(ctx, AppRequest{Action: "stop", App: "Chatter"}); res.Error != ErrScopeDenied {
-		t.Fatalf("watch-only stop: %+v", res)
-	}
 }
 
 // Read-only lets an agent stop a development build, so it can restart a
@@ -373,7 +353,7 @@ func TestPhoneAppReadOnlyDevBuild(t *testing.T) {
 		t.Fatalf("asked the driver outside read-only: %v", x.devAsked)
 	}
 
-	if err := g.SetReadOnly("pixel", true); err != nil {
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
@@ -414,8 +394,8 @@ func TestPhoneAppReadOnlyDevBuild(t *testing.T) {
 		t.Fatalf("asked %v, installed %v", g.Needs(), x.installed)
 	}
 
-	// A read-only task, and an agent with read-only access, alike.
-	if err := g.SetReadOnly("pixel", false); err != nil {
+	// A read-only task, and an agent in Read only, alike.
+	if err := g.SetAgentMode(agent.Name, ""); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -427,7 +407,9 @@ func TestPhoneAppReadOnlyDevBuild(t *testing.T) {
 		t.Fatalf("read-only task, stop of another build: %+v", res)
 	}
 	s2.Close()
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeReadOnly})
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s3, _ := connect(t, g, "Look again")
 	mustStatus(t, s3.App(ctx, AppRequest{Action: "stop", App: "Dinely"}), StatusSettled)
 	if res := s3.App(ctx, AppRequest{Action: "uninstall", App: "Dinely"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {

@@ -126,16 +126,14 @@ func (o *orchRun) subSpecs(args map[string]any) ([]subSpec, string) {
 	}
 	jr := o.jr
 	jr.mu.Lock()
-	apps, readOnly, phones := slices.Clone(jr.job.Spec.Apps), jr.job.Spec.ReadOnly, slices.Clone(jr.job.Spec.Phones)
+	apps, phones := slices.Clone(jr.job.Spec.Apps), slices.Clone(jr.job.Spec.Phones)
 	jr.mu.Unlock()
 	var out []subSpec
 	for i, v := range raw {
 		m, _ := v.(map[string]any)
 		s := subSpec{device: argString(m, "phone"), task: strings.TrimSpace(argString(m, "task")), agent: argString(m, "agent"),
-			apps: argStrings(m, "apps"), readOnly: readOnly}
-		if b, ok := m["read_only"].(bool); ok && b {
-			s.readOnly = true
-		}
+			apps: argStrings(m, "apps")}
+		s.readOnly, _ = m["read_only"].(bool)
 		n := i + 1
 		switch {
 		case !slices.Contains(phones, s.device):
@@ -201,7 +199,7 @@ func (jr *jobRun) launchSub(i int, s subSpec, previous string) error {
 		jr.mu.Unlock()
 		return errors.New("the job was stopped")
 	}
-	cfg, limits, job := jr.job.Config, jr.job.Spec.PerRow, jr.job.ID
+	cfg, limits, job, mode := jr.job.Config, jr.job.Spec.PerRow, jr.job.ID, jr.job.Spec.Mode
 	jr.mu.Unlock()
 	cfg.Agent = s.agent
 	if previous == "" {
@@ -209,7 +207,7 @@ func (jr *jobRun) launchSub(i int, s subSpec, previous string) error {
 	}
 	words := strings.ReplaceAll(s.task, previousMark, previous)
 	ref := &jobRef{id: job, row: sub.Row, name: sub.Name, limits: limits, intro: fromAgent(orchestratorName), task: sub.ID}
-	req := Request{Device: sub.Device, Task: words, Apps: s.apps, ReadOnly: s.readOnly, job: ref}
+	req := Request{Device: sub.Device, Task: words, Apps: s.apps, ReadOnly: s.readOnly, Mode: mode, job: ref}
 	err := jr.startAttempt(i, cfg, req, sub.DeviceName, func() bool { return jr.stopping || !jr.job.State.Live() })
 	if errors.Is(err, ErrBusy) {
 		err = errors.New("the phone took a task of its own")

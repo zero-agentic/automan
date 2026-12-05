@@ -226,9 +226,6 @@ func TestRemoveDevice(t *testing.T) {
 	if err := g.SetBackground("mi", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.SetReadOnly("mi", true); err != nil {
-		t.Fatal(err)
-	}
 	s := g.OpenSession(agent)
 	defer s.Close()
 	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: "mi"}, Task: "Look at the menu"})
@@ -257,7 +254,7 @@ func TestRemoveDevice(t *testing.T) {
 	if task == nil || task.State != TaskStopped {
 		t.Fatalf("the Mi's task: %+v", task)
 	}
-	if g.Background("mi") || g.Policy().ReadOnly("mi") {
+	if g.Background("mi") {
 		t.Error("the Mi's settings stayed")
 	}
 	hist, err := g.History(ctx, HistoryQuery{})
@@ -295,9 +292,6 @@ func TestRemoveDevice(t *testing.T) {
 	}
 	waitIDs(t, g, "mi", "pixel")
 	waitOpen(t, g, "mi")
-	if g.Policy().ReadOnly("mi") {
-		t.Error("the Mi came back read-only")
-	}
 	if got := p2.callLog(); !slices.Equal(got, []string{"forget mi", "remember mi"}) {
 		t.Errorf("the provider heard %q", got)
 	}

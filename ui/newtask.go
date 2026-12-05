@@ -19,7 +19,8 @@ import (
 // step of a batch task with a row for each phone (Runner.StartJob). Each task
 // gets the limits chosen; the total is the whole job's.
 
-// goalAppsKey is the key of the apps chosen in the dialog, for appsPicker.
+// goalAppsKey is the key of the apps and the mode chosen in the dialog, for
+// appsPicker and modePicker.
 const goalAppsKey = "goal"
 
 // The ways to split a goal.
@@ -80,17 +81,17 @@ func (a *app) startGoal() {
 			return
 		}
 	}
-	cfg := a.pilotConfig()
+	cfg, mode := a.pilotConfig(), a.agents.modes[goalAppsKey]
 	var id string
 	var err error
 	if f.split == splitSame {
-		spec := operator.JobSpec{Steps: []string{f.text}, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total}
+		spec := operator.JobSpec{Steps: []string{f.text}, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total, Mode: mode}
 		if f.one {
 			spec.Concurrency = 1
 		}
 		id, err = a.opt.Pilot.StartJob(cfg, spec)
 	} else {
-		id, err = a.opt.Pilot.StartGoal(cfg, operator.GoalSpec{Goal: f.text, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total})
+		id, err = a.opt.Pilot.StartGoal(cfg, operator.GoalSpec{Goal: f.text, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total, Mode: mode})
 	}
 	switch {
 	case err == nil:
@@ -151,6 +152,10 @@ func (a *app) goalSheet(c *mg.Context) {
 						a.appsPicker(c, goalAppsKey)
 					}
 				})
+			})
+			field(c, locales.SettingsAgentsMode(), func() {
+				follows, _ := a.followedMode("")
+				a.modePicker(c, goalAppsKey, locales.SettingsAgentsMode(), "", follows, false)
 			})
 			mg.Row(c).Gap(sp3).Children(func() {
 				limit := func(label string, fn func()) {

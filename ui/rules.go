@@ -115,6 +115,7 @@ type rulesState struct {
 	form     ruleForm
 	formErr  string
 	saving   bool
+	common   bool // Add common rule's menu shows
 
 	// confirm holds a change that removes or changes a rule that blocks,
 	// until the person confirms it, with the rules it was made from.
@@ -214,6 +215,16 @@ func (s *rulesState) open(i int, r gateway.RuleView) {
 	}
 }
 
+// readRules reads the rules again when it has not in the last five
+// seconds, unless the form or a save holds them.
+func (a *app) readRules() {
+	ed, ok := a.api.(rulesEditor)
+	st := &a.rules
+	if ok && time.Since(st.lastLoad) > 5*time.Second && (!st.loaded || !st.editing && !st.saving) {
+		st.load(a, ed)
+	}
+}
+
 // rulesSection is Settings › Safety › Rules.
 func (a *app) rulesSection(c *mg.Context) {
 	ed, ok := a.api.(rulesEditor)
@@ -222,20 +233,20 @@ func (a *app) rulesSection(c *mg.Context) {
 	}
 	p := pal(c)
 	st := &a.rules
-	if !st.loaded || (!st.editing && !st.saving && time.Since(st.lastLoad) > 5*time.Second) {
-		st.load(a, ed)
-	}
+	a.readRules()
 	c.After(5 * time.Second)
 	broken := a.fileBroken(rulesYAML)
 	mg.Column(c).Gap(10).Label(locales.SettingsRules()).Children(func() {
 		mg.Row(c).Gap(sp3).AlignItems(mg.End).Children(func() {
 			settingsHeading(c, locales.SettingsRules(), locales.SettingsRulesIntro()).Grow(1).MinWidth(0)
-			add := button(c, locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(!st.loaded || st.editing || st.saving || broken)
+			busy := !st.loaded || st.editing || st.saving || broken
+			a.commonRules(c, ed, busy)
+			add := button(c, locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(busy)
 			if add.Clicked() {
 				st.open(len(st.view.File), gateway.RuleView{Decision: "ask"})
 			}
 		})
-		subHeading(c, locales.SettingsRulesYours(), "")
+		subHeading(c, locales.SettingsRulesYours(), locales.SettingsRulesAskInRules())
 		group(c).Children(func() {
 			if st.loaded && len(st.view.File) == 0 && !st.editing {
 				groupRow(c, mg.Row(c).AlignItems(mg.Center), true).Children(func() {
@@ -289,6 +300,33 @@ func (a *app) rulesSection(c *mg.Context) {
 	}
 }
 
+// commonRules is Add common rule and its menu of the rule templates
+// (policy.Templates); one the rules have by its name is checked.
+func (a *app) commonRules(c *mg.Context, ed rulesEditor, busy bool) {
+	st := &a.rules
+	b := button(c, locales.SettingsRulesAddCommon(), btnOpt{small: true, icon: icPlus}).Disabled(busy).Expanded(st.common)
+	if b.Clicked() {
+		st.common = !st.common
+	}
+	if busy {
+		st.common = false
+	}
+	mg.PopoverBase(c, b, &st.common, func(panel mg.Element) {
+		menuPanel(c, panel).AttachTo(b, mg.AnchorBottomEnd, mg.AnchorTopEnd).Margin(sp1, 0, 0, 0).Width(300)
+		for _, r := range st.view.Templates {
+			have := slices.ContainsFunc(st.view.File, func(f gateway.RuleView) bool { return strings.EqualFold(f.Name, r.Name) })
+			name, desc := ruleName(r.Name), ruleSummary(r)
+			if desc == name {
+				desc = ""
+			}
+			if menuRow(c, "tpl-"+r.Name, icPlus, name, desc, have, have).Clicked() && !have {
+				st.common = false
+				a.saveRules(ed, st.view.File, append(slices.Clone(st.view.File), r), false)
+			}
+		}
+	})
+}
+
 // ruleLine is a rule's row: its name, what it matches, what it does, and
 // controls at the end.
 func ruleLine(c *mg.Context, key, name, summary, decision string, last bool, controls func()) {
@@ -336,7 +374,7 @@ func iconButton(c *mg.Context, ic *mg.SVG, label, tip string, disabled bool) mg.
 func (a *app) ruleRow(c *mg.Context, ed rulesEditor, i int, r gateway.RuleView, last bool) {
 	st := &a.rules
 	busy := st.editing || st.saving || a.fileBroken(rulesYAML)
-	ruleLine(c, "rule-"+r.Name, r.Name, ruleSummary(r), r.Decision, last, func() {
+	ruleLine(c, "rule-"+r.Name, ruleName(r.Name), ruleSummary(r), r.Decision, last, func() {
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Shrink(0).Children(func() {
 			change := button(c, locales.SettingsChange(), btnOpt{small: true}).Label(locales.SettingsRulesChangeLabel(r.Name)).Disabled(busy)
 			if change.Clicked() {

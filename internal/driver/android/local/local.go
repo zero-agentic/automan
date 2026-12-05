@@ -6,7 +6,7 @@
 //
 // Automan's Go core on the phone (internal/standalone/libcore) uses it; see
 // docs/notes/android-app.md and docs/notes/standalone-phone.md,
-// "Prototype results (Android)".
+// "Safety on the same phone".
 package local
 
 import (

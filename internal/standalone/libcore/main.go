@@ -25,7 +25,6 @@ import (
 	"github.com/zero-agentic/automan/internal/driver/android/local"
 	"github.com/zero-agentic/automan/internal/driver/android/wadb"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/standalone"
 )
 
@@ -71,9 +70,6 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 		// Desktop Automan's default (Settings › Privacy).
 		KeepDays: 30,
 		Version:  version,
-		// On the phone it drives, ask before commits, messages and
-		// settings changes too, not only payments.
-		Preset: policy.PresetCommits,
 		Gateway: gateway.Options{
 			// Activity on the phone shows the steps' words only, and
 			// each picture would cost a capture on the phone.

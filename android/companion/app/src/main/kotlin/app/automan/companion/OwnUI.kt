@@ -11,8 +11,8 @@ import android.view.accessibility.AccessibilityWindowInfo
  * the Working pill drawn over other apps, and the prototype's own screen.
  * The agent can never approve itself or press Stop for the person.
  *
- * This is one of several walls (docs/notes/standalone-phone.md, "Prototype
- * results"): the gateway refuses every action while Automan's screen is in
+ * This is one of several walls (docs/notes/standalone-phone.md, "Safety on
+ * the same phone"): the gateway refuses every action while Automan's screen is in
  * front, and the controls are marked accessibilityDataSensitive, so they
  * are hidden from this service and, on Android 15 and later, drop the
  * touches it injects.

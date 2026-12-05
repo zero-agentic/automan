@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -184,18 +185,17 @@ type touchState struct {
 	at   time.Time
 }
 
-// ScopeMode is what an agent may do.
+// ScopeMode says which apps an agent may use.
 type ScopeMode string
 
 // Scope modes.
 const (
 	ScopeEverything ScopeMode = "everything"
-	ScopeReadOnly   ScopeMode = "read_only"
-	ScopeWatchOnly  ScopeMode = "watch_only"
 	ScopeApps       ScopeMode = "apps" // only the listed apps
 )
 
-// Scope is the person's grant to an agent at its first connection.
+// Scope is the apps the person lets an agent use. What it may do there is
+// its mode (agentState.mode).
 type Scope struct {
 	Mode ScopeMode
 	Apps []string // for ScopeApps: ids or names
@@ -209,16 +209,12 @@ func (s Scope) String() string {
 	return string(s.Mode)
 }
 
-// ParseScope decodes a stored scope. Unknown values become read-only, the
+// ParseScope decodes a stored scope. Unknown values become no apps, the
 // safe side.
 func ParseScope(v string) Scope {
 	switch {
 	case v == "" || v == string(ScopeEverything):
 		return Scope{Mode: ScopeEverything}
-	case v == string(ScopeReadOnly):
-		return Scope{Mode: ScopeReadOnly}
-	case v == string(ScopeWatchOnly):
-		return Scope{Mode: ScopeWatchOnly}
 	case strings.HasPrefix(v, "apps:"):
 		var apps []string
 		for _, a := range strings.Split(strings.TrimPrefix(v, "apps:"), ",") {
@@ -228,13 +224,16 @@ func ParseScope(v string) Scope {
 		}
 		return Scope{Mode: ScopeApps, Apps: apps}
 	}
-	return Scope{Mode: ScopeReadOnly}
+	return Scope{Mode: ScopeApps}
 }
 
 type agentState struct {
 	name     string
 	approved bool
 	scope    Scope
+	// mode is the person's choice in Settings › Agents, "" to follow the
+	// default.
+	mode policy.Mode
 }
 
 // lease ties a device to a session for one task. Guarded by Gateway.mu,
@@ -267,7 +266,7 @@ type lease struct {
 	// (unblock.go).
 	unblocked, kept []screen.App
 	// readOnly is set when the agent asked for read-only at phone_connect:
-	// the task runs read-only whatever the agent's scope.
+	// the task runs in Read only whatever else its mode would be.
 	readOnly bool
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
@@ -353,8 +352,11 @@ type task struct {
 	steps      []StepView
 	stepCount  int
 	approvals  int
-	next       int  // the next step index
-	readOnly   bool // the agent asked for read-only (TaskView.ReadOnly)
+	next       int // the next step index
+	// mode is the permission mode the thread names now and modeFrom where
+	// it comes from (ModeChanged); startMode the one the task started in.
+	mode, startMode policy.Mode
+	modeFrom        policy.ModeFrom
 }
 
 // maxTaskSteps bounds the steps a running task keeps in memory; history
@@ -369,6 +371,9 @@ type stepRef struct {
 	tool  string
 	args  string
 	start time.Time
+	// ask is the action an approval asks about, which ModeChanged settles
+	// again; nil for an approval no mode decides.
+	ask *openAsk
 }
 
 // Outcomes record how a task ended.

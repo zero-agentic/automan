@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func TestShotName(t *testing.T) {
@@ -138,12 +140,14 @@ func TestObserveSave(t *testing.T) {
 	}
 }
 
-// Saving touches nothing on the phone, so read-only and watch-only agents
-// and read-only mode may.
+// Saving touches nothing on the phone, so a read-only task in Read only
+// may.
 func TestObserveSaveReadOnly(t *testing.T) {
 	ctx := context.Background()
 	g, dev := newTestGateway(t, func(o *Options) { o.DataDir = t.TempDir() })
-	g.SetReadOnly("pixel", true)
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s := g.OpenSession(agent)
 	t.Cleanup(s.Close)
 	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Look around", ReadOnly: true}), StatusSettled)
@@ -153,15 +157,6 @@ func TestObserveSaveReadOnly(t *testing.T) {
 	}
 	if res := s.Release(ctx, ReleaseRequest{Export: true}); len(res.Saved) != 2 {
 		t.Fatalf("read-only export: %+v", res)
-	}
-
-	g.SetReadOnly("pixel", false)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	s2 := g.OpenSession(agent)
-	t.Cleanup(s2.Close)
-	mustStatus(t, s2.Connect(ctx, ConnectRequest{Task: "Watch"}), StatusSettled)
-	if res := s2.Observe(ctx, ObserveRequest{Save: "watch.png"}); len(res.Saved) != 1 {
-		t.Fatalf("watch-only save: %+v", res)
 	}
 }
 

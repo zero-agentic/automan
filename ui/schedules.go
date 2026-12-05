@@ -18,6 +18,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -53,6 +54,7 @@ type schedState struct {
 	cooldown int
 	zone     string
 	paused   bool
+	mode     policy.Mode // the mode its runs have, kept as it was saved
 	err      string
 	gen      int
 	// draft is the key of the box's draft whose time the dialog sets, for
@@ -160,7 +162,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	if m := s.LastMet; m != nil {
 		ps.LastMet = &operator.Earlier{At: m.Due, Summary: m.Summary}
 	}
-	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, operator.Request{Device: s.Device, Task: s.Task}, ps)
+	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, operator.Request{Device: s.Device, Task: s.Task, Mode: s.Mode}, ps)
 	if err != nil {
 		switch {
 		case errors.Is(err, operator.ErrBusy):
@@ -438,7 +440,7 @@ func (a *app) setDraftSchedule() {
 // the time its draft has.
 func (a *app) saveDraftSchedule(device string, dr *draft) {
 	s := *dr.sched
-	s.Task, s.Device = strings.TrimSpace(dr.text), device
+	s.Task, s.Device, s.Mode = strings.TrimSpace(dr.text), device, dr.mode
 	if _, err := a.opt.Schedules.Save(s, time.Now()); err != nil {
 		dr.err = schedErr(err)
 		return
@@ -472,7 +474,7 @@ func (a *app) openSchedule(id string) {
 	st := &a.sched
 	*st = schedState{sc: st.sc, list: st.list, gen: st.gen + 1, open: true, id: s.ID,
 		task: s.Task, device: s.Device, repeat: s.Repeat, date: s.Date, times: strings.Join(s.Times, ", "),
-		days: slices.Clone(s.Days), every: s.Every, cond: s.Condition, cooldown: s.Cooldown, zone: s.Zone, paused: s.Paused}
+		days: slices.Clone(s.Days), every: s.Every, cond: s.Condition, cooldown: s.Cooldown, zone: s.Zone, paused: s.Paused, mode: s.Mode}
 	if st.every == 0 {
 		st.every = 4
 	}
@@ -489,7 +491,7 @@ func (a *app) schedDraft() schedule.Schedule {
 	st := &a.sched
 	return schedule.Schedule{ID: st.id, Task: st.task, Device: st.device, Repeat: st.repeat, Date: strings.TrimSpace(st.date),
 		Times: []string{st.times}, Days: st.days, Every: st.every, Zone: st.zone, Condition: st.cond,
-		Cooldown: st.cooldown, Paused: st.paused}.Normalize()
+		Cooldown: st.cooldown, Paused: st.paused, Mode: st.mode}.Normalize()
 }
 
 // schedErr says why a schedule cannot be saved.

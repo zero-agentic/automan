@@ -251,8 +251,7 @@ func TestNoScreenshotOfALockedPhone(t *testing.T) {
 	}
 }
 
-// Turning background on applies from the next task; a watch-only agent
-// watches the phone's own screen.
+// Turning background on applies from the next task.
 func TestBackgroundFromTheNextTask(t *testing.T) {
 	ctx := context.Background()
 	x := newExtraDev("pixel", "Pixel 9")
@@ -267,13 +266,10 @@ func TestBackgroundFromTheNextTask(t *testing.T) {
 	}
 	s.Release(ctx, ReleaseRequest{})
 
-	g.SetAgentScope("Watcher", Scope{Mode: ScopeWatchOnly})
-	w := g.OpenSession(AgentInfo{Name: "Watcher"})
-	defer w.Close()
-	mustStatus(t, w.Connect(ctx, ConnectRequest{Task: "Watch"}), StatusSettled)
-	mustStatus(t, w.Observe(ctx, ObserveRequest{}), StatusSettled)
-	if len(x.backgrounds()) != 0 {
-		t.Fatal("a watch-only agent got a background display")
+	s2, _ := connect(t, g, "Lunch again")
+	mustStatus(t, s2.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	if len(x.backgrounds()) != 1 {
+		t.Fatalf("the next task: %d displays", len(x.backgrounds()))
 	}
 }
 
@@ -473,7 +469,7 @@ func TestBackgroundOwnScreen(t *testing.T) {
 	if err != nil || len(tasks) != 1 {
 		t.Fatalf("history: %v %v", tasks, err)
 	}
-	if st := tasks[0].Steps[0]; st.Text != "Connected to Pixel 9 for “Tidy the home screen”, on the phone's own screen" ||
+	if st := tasks[0].Steps[0]; st.Text != "Connected to Pixel 9 for “Tidy the home screen” in Rules, on the phone's own screen" ||
 		!strings.Contains(string(st.Args), `"own_screen":true`) {
 		t.Fatalf("connect step %q %s", st.Text, st.Args)
 	}

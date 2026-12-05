@@ -28,7 +28,7 @@ func helperPhoneBack(t *testing.T, installed bool, back time.Duration) (*demo.De
 	dev.SetVirtual(true) // no Phone settings approval
 	p.bareCore, p.noHelper = true, !installed
 	g := twoWayGateway(t, p)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
+	if err := g.Policy().SetMode(policy.ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	return dev, g
@@ -251,7 +251,7 @@ func TestPersonPinchWhileMoving(t *testing.T) {
 	}
 }
 
-// A change a read-only task or read-only mode refuses moves nothing: the
+// A change a read-only task or Read only refuses moves nothing: the
 // refusal comes first.
 func TestReadOnlyKeepsCoreDevice(t *testing.T) {
 	ctx := context.Background()
@@ -268,16 +268,16 @@ func TestReadOnlyKeepsCoreDevice(t *testing.T) {
 	}
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 
-	if err := g.SetReadOnly("iphone", true); err != nil {
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
 	s2, _ := connect(t, g, "Test the landscape layout")
 	res = s2.Device(ctx, DeviceRequest{Rotation: driver.RotationLandscape})
 	if res.Status != StatusBlocked || strings.Contains(res.Message, "moved") {
-		t.Fatalf("read-only mode: %+v", res)
+		t.Fatalf("Read only: %+v", res)
 	}
 	if b := backendOf(g); b != wayCoreDevice {
-		t.Fatalf("read-only mode moved the phone to %q", b)
+		t.Fatalf("Read only moved the phone to %q", b)
 	}
 }
 

@@ -20,7 +20,7 @@ func TestTypeIntoSearchPlaceholder(t *testing.T) {
 	dev.SetOverlay([]screen.Element{
 		{Role: screen.RoleText, Label: "搜索宝贝/帖子/用户", Source: screen.SourceTree, Bounds: screen.Rect{X: 120, Y: 160, W: 700, H: 80}},
 	})
-	if err := g.SetReadOnly("pixel", true); err != nil {
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
 	obs := s.Observe(ctx, ObserveRequest{})
@@ -36,22 +36,24 @@ func TestTypeIntoSearchPlaceholder(t *testing.T) {
 	}
 }
 
-// An agent the person gave read-only access types into a search box that
-// only its place names, as Pinduoduo's (GitHub issue #156), and nowhere
-// else; the refusal and the task card say the read-only is the agent's
-// access, which Settings › Agents changes.
+// An agent the person set to Read only types into a search box that only
+// its place names, as Pinduoduo's (GitHub issue #156), and nowhere else;
+// the refusal and the task card say the mode is the agent's, which
+// Settings › Agents changes.
 func TestAgentReadOnlySearchBox(t *testing.T) {
 	g, dev := newTestGateway(t)
 	ctx := context.Background()
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeReadOnly})
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s, _ := connect(t, g, "Find a thermos")
-	if ts := g.Tasks(); len(ts) != 1 || !ts[0].AgentReadOnly || ts[0].ReadOnly {
+	if ts := g.Tasks(); len(ts) != 1 || ts[0].Mode != policy.ModeReadOnly || ts[0].ModeFrom != policy.ModeFromAgent {
 		t.Fatalf("tasks %+v", ts)
 	}
 	cart := toCart(t, s)
 	res := s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, cart, "Note for the restaurant"), Text: "hi"})
 	mustStatus(t, res, StatusBlocked)
-	if res.Rule != policy.RuleReadOnly || !strings.Contains(res.Message, "read-only access") ||
+	if res.Rule != policy.RuleReadOnly || !strings.Contains(res.Message, "set this agent to Read only") ||
 		!strings.Contains(res.Message, "Settings › Agents") || strings.Contains(res.Message, "Settings › Safety") {
 		t.Fatalf("refusal %+v", res)
 	}
@@ -65,8 +67,10 @@ func TestAgentReadOnlySearchBox(t *testing.T) {
 	obs := s.Observe(ctx, ObserveRequest{})
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, obs, "羽绒服女冬季"), Text: "保温杯"}), StatusSettled)
 
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeEverything})
-	if ts := g.Tasks(); len(ts) != 1 || ts[0].AgentReadOnly {
+	if err := g.SetAgentMode(agent.Name, ""); err != nil {
+		t.Fatal(err)
+	}
+	if ts := g.Tasks(); len(ts) != 1 || ts[0].Mode != policy.ModeRules || ts[0].ModeFrom != policy.ModeFromDefault {
 		t.Fatalf("tasks after the change %+v", ts)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 
 	mg "github.com/egoist/mygo/ui"
 )
@@ -74,7 +75,7 @@ func TestNewJobStarts(t *testing.T) {
 }
 
 // What the choices set reaches the spec: Round robin, one phone at a time, a
-// retry, a limit, the typed total, read only.
+// retry, a limit, the typed total, a mode.
 func TestNewJobOptions(t *testing.T) {
 	ta, fp, tt, _ := newJobApp(t)
 	typeIn(t, tt, locales.JobsStepField(1), "Open {{Name}}")
@@ -86,7 +87,7 @@ func TestNewJobOptions(t *testing.T) {
 	chooseOption(t, tt, locales.JobsLimitSteps(), locales.AskSteps(50))
 	typeIn(t, tt, locales.JobsTotal(), "7.5")
 	typeIn(t, tt, locales.JobsTitleField(), "Stores run")
-	pickRole(t, tt, mg.RoleSwitch, locales.TasksReadOnly())
+	chooseOption(t, tt, locales.SettingsAgentsMode(), locales.ModeReadOnly())
 	press(t, tt, locales.AskStart())
 
 	if len(fp.jobs) != 1 {
@@ -94,7 +95,7 @@ func TestNewJobOptions(t *testing.T) {
 	}
 	s := fp.jobs[0].spec
 	if s.Assign != operator.AssignRoundRobin || s.Concurrency != 1 || s.Retry != 2 || s.PerRow.Steps != 50 ||
-		s.Total != 7.5 || s.Title != "Stores run" || !s.ReadOnly {
+		s.Total != 7.5 || s.Title != "Stores run" || s.Mode != policy.ModeReadOnly {
 		t.Errorf("spec: %+v", s)
 	}
 }

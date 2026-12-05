@@ -16,8 +16,8 @@ import (
 // takes it back in Settings › Safety. It also allows the rest of the task,
 // as Allow for this task does, which covers what an exemption may not
 // lift: a task's app list. Approvals it cannot be kept for (the agent's
-// own questions, copying files, opening apps and links, every action
-// asking) count as Allow for this task, or as Allow once where that keeps
+// own questions, copying files, opening apps and links) count as Allow
+// for this task, or as Allow once where that keeps
 // nothing either (Gateway.Decide), and NeedView.AlwaysAllow tells the
 // client not to offer it there.
 
@@ -74,8 +74,7 @@ func (g *Gateway) RemoveExemption(x Exemption) error {
 // not the one the panel names), with a rule an exemption may lift, or a
 // change of the phone's settings, a read of an app's logs or an install
 // (standingAsk);
-// not while every action asks, and not while rules.yaml has a hand edit
-// that cannot be used.
+// not while rules.yaml has a hand edit that cannot be used.
 func (g *Gateway) canAlwaysAllow(info approval.Info) bool {
 	if st, ok := standingOf(info); ok {
 		return g.policy.CanKeepStanding(st.grant())
@@ -108,6 +107,14 @@ func (st *standingAsk) grant() policy.Grant {
 		App: st.app, Signer: st.signer, SignerName: st.signerName}
 }
 
+// grantOrZero is st's grant, none for a nil st.
+func (st *standingAsk) grantOrZero() policy.Grant {
+	if st == nil {
+		return policy.Grant{}
+	}
+	return st.grant()
+}
+
 // standingOf returns an approval's standingAsk.
 func standingOf(info approval.Info) (*standingAsk, bool) {
 	if info.Kind != approval.KindAction {
@@ -120,12 +127,6 @@ func standingOf(info approval.Info) (*standingAsk, bool) {
 		return d.standing, d.standing != nil
 	}
 	return nil, false
-}
-
-// standingAllowed reports whether the person always allows the lease's
-// agent what rule asks about on its phone (in app, for logs).
-func (g *Gateway) standingAllowed(l *lease, rule string, app screen.App) bool {
-	return g.policy.Standing(policy.Grant{Rule: rule, Agent: l.session.agent.Name, Device: l.dev.id, App: app})
 }
 
 // actionSnapshot returns an approval's action, unless it is a launch.

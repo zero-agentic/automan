@@ -57,10 +57,6 @@ func alwaysRow(x gateway.Exemption) (name, sub, remove string) {
 	return device, x.Agent, locales.SettingsSafetyAlwaysRemoveAgentItem(locales.RuleActionPhoneSettings(), x.Agent, device)
 }
 
-// presetEvery is Settings.Preset for "Ask before every action"
-// (policy.PresetEvery), while which Always allow answers do not apply.
-const presetEvery = 3
-
 // alwaysAllowLabel is the More options item: "Always allow payments in
 // Dinely".
 func alwaysAllowLabel(n gateway.NeedView) string {
@@ -118,9 +114,6 @@ func (a *app) alwaysAllowed(c *mg.Context) {
 	c.After(5 * time.Second)
 	mg.Column(c).Gap(10).Label(locales.SettingsSafetyAlways()).Children(func() {
 		settingsHeading(c, locales.SettingsSafetyAlways(), locales.SettingsSafetyAlwaysIntro())
-		if a.settings.Preset == presetEvery && len(st.list) > 0 {
-			mg.Text(c, locales.SettingsSafetyAlwaysEvery()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.amber)
-		}
 		if !st.loaded {
 			return
 		}

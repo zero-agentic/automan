@@ -120,7 +120,6 @@ type API struct {
 	shotCache map[string]image.Image
 
 	agents     map[string]*agent
-	readOnly   map[string]bool
 	mediaDir   string            // where MediaPath writes screenshots
 	mediaFiles map[string]string // media id → file
 

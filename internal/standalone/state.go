@@ -14,8 +14,11 @@ import (
 // State is what Automan's screens show: the phone, the agent's task with its
 // steps, and what waits for the person.
 type State struct {
-	Device   DeviceState    `json:"device"`
-	Preset   int            `json:"preset"` // when agents ask: policy.Preset
+	Device DeviceState `json:"device"`
+	// Mode is the default permission mode (policy.Mode), and AskRules
+	// how many ask rules the person has, which Rules mode asks about.
+	Mode     string         `json:"mode"`
+	AskRules int            `json:"ask_rules"`
 	Computer *ComputerState `json:"computer,omitempty"`
 	Agent    *AgentState    `json:"agent,omitempty"`
 	Task     *TaskState     `json:"task,omitempty"`
@@ -57,6 +60,10 @@ type DeviceState struct {
 type AgentState struct {
 	Task  string `json:"task"`
 	Model string `json:"model"`
+	// Mode is the permission mode the task runs in (policy.Mode), and
+	// ModeSet says the person chose it; otherwise it follows the default.
+	Mode    string `json:"mode"`
+	ModeSet bool   `json:"mode_set"`
 	// Service is the task's model service (providers.Services), and KeyName
 	// the name its key is saved under (providers.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
@@ -236,7 +243,7 @@ type Need struct {
 
 // State reads the current state.
 func (c *Core) State() State {
-	st := State{Preset: int(c.G.Policy().Preset())}
+	st := State{Mode: string(c.G.DefaultMode()), AskRules: c.G.Policy().AskRules()}
 	d, ok := c.device()
 	if ok {
 		st.Device = DeviceState{Ready: d.Info.State == "online", Name: d.Info.Name, Status: string(d.Status),
@@ -299,7 +306,7 @@ func (c *Core) agentState(s operator.Status) *AgentState {
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,
 		MaxSteps: s.Config.MaxSteps, MaxMinutes: int(s.Config.MaxTime / time.Minute), MaxCost: s.Config.MaxCost,
 		TokenLimit: s.Config.TokenLimit(), Continuable: s.Continuable, Continues: s.Continues,
-		Suggested: suggestionStates(s.Suggested)}
+		Suggested: suggestionStates(s.Suggested), Mode: string(s.Mode), ModeSet: s.ModeSet}
 	for _, m := range s.Pending {
 		a.Pending = append(a.Pending, Message{ID: m.ID, Text: m.Text, MS: m.At.UnixMilli(), Images: len(m.Images), Screen: operator.AsksScreen(m)})
 	}

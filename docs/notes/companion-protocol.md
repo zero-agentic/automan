@@ -8,11 +8,11 @@ Changes since the first version, all additive:
 
 | When | Change | Feature |
 | --- | --- | --- |
-| 2026-11-07, round 3 | `display` on `set_text`, `events` and `wait_idle`; `display` on every event; `features` in `ping`; `tree` fails clearly for a display it cannot read | `displays` (Android 11+) |
-| 2026-11-07, round 3 | `config` values are kept until the service is turned off, across restarts | none: an older app forgets them when its service restarts; `ping` shows the current values |
-| 2026-11-07, round 3 | `region` on windows; `tree` walks an input method window that covers the screen like a sheet even without `ime` | none: an older app leaves `region` out, and a client that reads it treats its absence as "the bounds" |
+| 2026-11-07 | `display` on `set_text`, `events` and `wait_idle`; `display` on every event; `features` in `ping`; `tree` fails clearly for a display it cannot read | `displays` (Android 11+) |
+| 2026-11-07 | `config` values are kept until the service is turned off, across restarts | none: an older app forgets them when its service restarts; `ping` shows the current values |
+| 2026-11-07 | `region` on windows; `tree` walks an input method window that covers the screen like a sheet even without `ime` | none: an older app leaves `region` out, and a client that reads it treats its absence as "the bounds" |
 | 2026-11-09 | `set_text` writes through the field's input connection or pastes when the app refuses `ACTION_SET_TEXT` (GitHub issue #31), waits until the field shows the text, reports `method` and `password`, and runs `submit` only when the text landed | `set_text_fallback` (the input connection from Android 13; before, the paste only) |
-| 2026-11-11 | `on_phone` in `ping`; the `on_phone` command; in builds that run tasks on the phone (debug builds for now, [android-app.md](android-app.md)), the commands that act: `gesture`, `global`, `screenshot`, `launch` and `apps` | `gesture`, `global`, `screenshot`, `launch`, `apps`, `own_ui` and `on_phone`, only in those builds |
+| 2026-11-11 | `on_phone` in `ping`; the `on_phone` command; the commands that act ([android-app.md](android-app.md)): `gesture`, `global`, `screenshot`, `launch` and `apps` | `gesture`, `global`, `screenshot`, `launch`, `apps`, `own_ui` and `on_phone` |
 | 2026-11-11, GitHub issue #48 | `gesture` and `global` in every build, for Xiaomi phones that drop adb's input on a background display; `gesture` takes `segments` of one finger that `hold` and `continue` across calls; `global` takes `display` (`back` and `enter`) | `gesture`, `global` and `own_ui` in every build; `display_input` (Android 11+) |
 | 2026-11-12 | `claim`: one client at a time holds the phone, Automan on a computer or Automan on the phone, and the others get `busy` with the holder; `claim` events; `claim` in `ping` | `claim`, in every build |
 
@@ -121,7 +121,7 @@ Node:
 | `state` | State description, such as "On" or "50%" (Android 11+) |
 | `role` | Role description the app set (Compose, `AccessibilityNodeInfoCompat`), such as "Tab"; may be localized |
 | `bounds` | Rectangle on the screen, as Android reports it: clipped to the node's ancestors (a row partly scrolled out of its list reports the part inside it), but not by what else the window draws over it, such as the app's own bottom bar or a floating button |
-| `drawing_order` | The node's place in the order its accessibility parent draws its children (`getDrawingOrder`, Android 7+), from 1: of two siblings that overlap, the higher lies on top. Android sorts by elevation first and counts the views of parents that are not in the tree. Not sent when 0: for the root, a node without bounds, and the virtual nodes of Compose and web views. Absent in apps built before 2026-12-04. Automan uses it to cut what the app draws over its own lists ([android.md](android.md#what-the-app-draws-over-its-own-lists-github-issue-267-2026-12-04)). |
+| `drawing_order` | The node's place in the order its accessibility parent draws its children (`getDrawingOrder`, Android 7+), from 1: of two siblings that overlap, the higher lies on top. Android sorts by elevation first and counts the views of parents that are not in the tree. Not sent when 0: for the root, a node without bounds, and the virtual nodes of Compose and web views. Absent in apps built before 2026-12-04. Automan uses it to cut what the app draws over its own lists ([android.md](android.md#what-the-app-draws-over-its-own-lists-github-issue-267)). |
 | `clickable`, `long_clickable`, `checkable`, `checked`, `editable`, `scrollable`, `focusable`, `focused`, `selected`, `password`, `heading`, `disabled` | States |
 | `node` | A handle for `set_text`: stable while the view lives (it is `AccessibilityNodeInfo.hashCode()`, built from the view and window ids) |
 | `children` | Child nodes in order |
@@ -254,7 +254,7 @@ A `gesture` with a point on Automan's pill, card or one of its windows, a `launc
 
 ### Commands for Automan on the phone
 
-Only builds that run tasks on the phone serve these ([android-app.md](android-app.md#what-is-in-which-build)); `ping` lists each in `features`. Elsewhere `screenshot`, `launch` and `apps` give `unknown_command`, and `on_phone` gives `unsupported`. Automan on a computer does not use them.
+Builds with `on_phone_ui` (every build; [android-app.md](android-app.md#what-is-in-which-build)) serve these; `ping` lists each in `features`. Elsewhere `screenshot`, `launch` and `apps` give `unknown_command`, and `on_phone` gives `unsupported`. Automan on a computer does not use them.
 
 - `screenshot` (Android 11+): `display`, `format` (`jpeg` or `png`, default `jpeg`), `quality` (1–100, default 80). Result: `width`, `height`, `format`, `capture_ms`, `encode_ms`, `bytes` and `data` (base64). `secure` when an app on the screen forbids screenshots, `busy` when Android kept refusing them as too frequent.
 - `launch`: `package`. Starts the app's launcher activity. Result: `package`, `took_ms`.

@@ -264,9 +264,6 @@ func (g *Gateway) windowOpenForLocked(l *lease) *unlockWindow {
 	if _, ok := d.dev.(driver.Unlocker); !ok {
 		return nil
 	}
-	if g.scopeOfLocked(l.session).Mode == ScopeWatchOnly {
-		return nil
-	}
 	return w
 }
 

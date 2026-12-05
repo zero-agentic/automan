@@ -87,11 +87,14 @@ func (x Exemption) grantFor(g Grant) bool {
 
 // Standing reports whether the person always allows an agent what a
 // grant's rule asks about on a device: for RuleAppLogs in the app, for
-// RuleInstall builds of the app by the signer. It does not while every
-// action asks (PresetEvery).
+// RuleInstall builds of the app by the signer.
 func (e *Engine) Standing(g Grant) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	return e.heldLocked(g)
+}
+
+func (e *Engine) heldLocked(g Grant) bool {
 	if _, ok := e.standingLocked(g); !ok {
 		return false
 	}
@@ -104,8 +107,7 @@ func (e *Engine) Standing(g Grant) bool {
 }
 
 // CanKeepStanding reports whether KeepStanding would keep an answer: not
-// while every action asks, nor while rules.yaml has an edit that cannot
-// be used (FileError).
+// while rules.yaml has an edit that cannot be used (FileError).
 func (e *Engine) CanKeepStanding(g Grant) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
@@ -157,7 +159,7 @@ func (e *Engine) KeepStanding(g Grant) (Exemption, error) {
 // standingLocked is the answer KeepStanding would keep.
 func (e *Engine) standingLocked(g Grant) (Exemption, bool) {
 	agent, device := strings.TrimSpace(g.Agent), strings.TrimSpace(g.Device)
-	if !standingRule(g.Rule) || agent == "" || device == "" || e.presetLocked() == PresetEvery {
+	if !standingRule(g.Rule) || agent == "" || device == "" {
 		return Exemption{}, false
 	}
 	x := Exemption{Rule: g.Rule, Agent: agent, Device: device, DeviceName: strings.TrimSpace(g.DeviceName)}

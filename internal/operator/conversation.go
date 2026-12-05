@@ -45,6 +45,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	if task == "" || req.Device == "" {
 		return nil, ErrNoTask
 	}
+	if req.Mode != "" && !req.Mode.Valid() {
+		return nil, ErrBadMode
+	}
 	x, err := req.Extra.Check()
 	if err != nil {
 		return nil, err
@@ -80,7 +83,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	id := newID()
 	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
-		Skills: skillNames(set)}
+		Skills: skillNames(set), Mode: req.Mode}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
 		a.Job, a.Row, a.Name = j.id, j.row, j.name
@@ -91,7 +94,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		// own under its task's id.
 		rr.ID, rr.FileID, rr.Once = id, session.NewID(), true
 	}
-	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, red: newRedactor()}
+	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor()}
 	ru.s = runtime.New(r.ctx, r.runtimeOptions(), rr, ru.hooks(), a)
 	for _, key := range read {
 		ru.firstTime(key)

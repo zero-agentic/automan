@@ -20,15 +20,13 @@ func TestEditRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Commits ask only with preset 1.
-	if err := e.SetPreset(PresetCommits); err != nil {
-		t.Fatal(err)
-	}
 	rules := e.FileRules()
 	if len(rules) != 2 || rules[0].Name != "Finance apps" || rules[1].Name != "Password managers" {
 		t.Fatalf("default rules %+v", rules)
 	}
-	rules = append(rules,
+	// The templates first, so that Commits asks.
+	tmpl := len(Templates())
+	rules = append(append(Templates(), rules...),
 		Rule{Name: " Send in Chatter ", Match: Match{App: StringList{"com.chatter.app", " "}, Action: StringList{"commit", "send_message"}}, Decision: Ask},
 		Rule{Name: "No deleting", Match: Match{Label: StringList{"delete"}}, Decision: Deny},
 		Rule{Name: "Dinely is fine", Match: Match{App: StringList{"Dinely"}}, Decision: Allow},
@@ -37,14 +35,14 @@ func TestEditRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := e.FileRules()
-	if got[2].Name != "Send in Chatter" || !reflect.DeepEqual(got[2].Match.App, StringList{"com.chatter.app"}) {
-		t.Fatalf("not tidied: %+v", got[2])
+	if got[tmpl+2].Name != "Send in Chatter" || !reflect.DeepEqual(got[tmpl+2].Match.App, StringList{"com.chatter.app"}) {
+		t.Fatalf("not tidied: %+v", got[tmpl+2])
 	}
-	// The preset's rules come first; the new rule asks too.
+	// The templates come first; the new rule asks too.
 	if v := e.Evaluate(tap(chatter, "Send")); v.Decision != Ask || v.Rule != "Commits" || !reflect.DeepEqual(v.Asks, []string{"Commits", "Send in Chatter"}) {
 		t.Fatalf("send in Chatter: %+v", v)
 	}
-	// The strictest still wins: a deny over the preset's ask, an ask over
+	// The strictest still wins: a deny over the templates' ask, an ask over
 	// an allow.
 	if v := e.Evaluate(tap(chatter, "Delete chat")); v.Decision != Deny || v.Rule != "No deleting" {
 		t.Fatalf("delete in Chatter: %+v", v)
@@ -67,11 +65,8 @@ func TestEditRules(t *testing.T) {
 	}
 
 	// Order names the result among rules that ask alike.
-	rules = e.FileRules()
+	rules = e.FileRules()[tmpl:]
 	rules = append(rules, Rule{Name: "Chatter commits", Match: Match{App: StringList{"Chatter"}, Action: StringList{"commit"}}, Decision: Ask})
-	if err := e.SetPreset(PresetNone); err != nil {
-		t.Fatal(err)
-	}
 	if err := e.SetFileRules(e.FileRules(), rules); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +94,7 @@ func TestEditRulesChecks(t *testing.T) {
 		"unknown action": {{Name: "Fly", Match: Match{Action: StringList{"fly"}}, Decision: Ask}},
 		"bad decision":   {{Name: "Odd", Match: Match{App: StringList{"Chatter"}}, Decision: Decision(7)}},
 		"same name":      {ok, {Name: "chatter", Match: Match{Label: StringList{"x"}}, Decision: Deny}},
-		"preset's name":  {{Name: "payments", Match: Match{App: StringList{"Dinely"}}, Decision: Ask}},
+		"Payments' name": {{Name: "payments", Match: Match{App: StringList{"Dinely"}}, Decision: Ask}},
 		"built-in name":  {{Name: RuleCredentials, Match: Match{Action: StringList{"type"}}, Decision: Deny}},
 	}
 	for name, rules := range bad {
@@ -110,14 +105,14 @@ func TestEditRulesChecks(t *testing.T) {
 	if err := e.SetFileRules(e.FileRules(), bad["same name"]); !errors.Is(err, ErrRuleNameTaken) {
 		t.Errorf("same name: %v", err)
 	}
-	if err := e.SetFileRules(e.FileRules(), bad["preset's name"]); !errors.Is(err, ErrRuleNameReserved) {
-		t.Errorf("preset's name: %v", err)
+	if err := e.SetFileRules(e.FileRules(), bad["Payments' name"]); !errors.Is(err, ErrRuleNameReserved) {
+		t.Errorf("Payments' name: %v", err)
 	}
 	if got := e.FileRules(); !reflect.DeepEqual(got, before) {
 		t.Fatalf("a refused change changed the rules: %+v", got)
 	}
 
-	// A hand-edited file may keep a rule named like a preset's.
+	// A hand-edited file may keep a rule named like a built-in one.
 	f, err := ParseFile([]byte("rules:\n  - name: Payments\n    match: { action: payment }\n    decision: deny\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -131,19 +126,19 @@ func TestEditRulesChecks(t *testing.T) {
 }
 
 func TestEditRulesDropsTheirAlwaysAllow(t *testing.T) {
-	one := int(PresetCommits)
 	big := Rule{Name: "Big orders", Match: Match{Label: StringList{"place order"}}, Decision: Ask}
-	e := New(File{Preset: &one, Rules: []Rule{big}, AlwaysAllow: []Exemption{
+	e := New(File{Rules: append(Templates(), big), AlwaysAllow: []Exemption{
 		{Rule: "Big orders", App: dinely.ID},
 		{Rule: "Payments", With: StringList{"Commits", "Big orders"}, App: dinely.ID},
 		{Rule: "Messages", App: chatter.ID},
 	}}, nil)
-	if v := e.Evaluate(tap(dinely, pay)); v.Decision != Allow {
+	order := tap(dinely, pay)
+	if v := settled(e, order); v.Decision != Allow {
 		t.Fatalf("payment before: %+v", v)
 	}
 	// Renamed, the rule is another one: its answers go.
 	big.Name = "Large orders"
-	if err := e.SetFileRules(e.FileRules(), []Rule{big}); err != nil {
+	if err := e.SetFileRules(e.FileRules(), append(Templates(), big)); err != nil {
 		t.Fatal(err)
 	}
 	want := []Exemption{
@@ -153,40 +148,23 @@ func TestEditRulesDropsTheirAlwaysAllow(t *testing.T) {
 	if got := e.Exemptions(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("exemptions %+v, want %+v", got, want)
 	}
-	if v := e.Evaluate(tap(dinely, pay)); v.Decision != Ask || v.Rule != "Large orders" {
+	if v := settled(e, order); v.Decision != Ask || v.Rule != "Large orders" {
 		t.Fatalf("payment after: %+v", v)
 	}
 }
 
 func TestBuiltInRules(t *testing.T) {
-	e := Default()
-	names := func() []string {
-		var out []string
-		for _, r := range e.BuiltInRules() {
-			out = append(out, r.Name)
-		}
-		return out
+	var names []string
+	for _, r := range BuiltInRules() {
+		names = append(names, r.Name)
 	}
-	if got := names(); !reflect.DeepEqual(got, []string{"Payments", RuleBlocked}) {
-		t.Fatalf("built in with the default, preset 2: %q", got)
-	}
-	if err := e.SetPreset(PresetCommits); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"Payments", "Messages", "Commits", "Installs and links", "Calls", "Settings changes", RuleBlocked}
-	if got := names(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("built in with preset 1: %q", got)
-	}
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if got := names(); len(got) != 8 || got[6] != RuleEvery {
-		t.Fatalf("built in with preset 3: %q", got)
+	if !reflect.DeepEqual(names, []string{RulePayments, RuleBlocked}) {
+		t.Fatalf("built in: %q", names)
 	}
 	// Copies: changing them changes nothing.
-	r := e.BuiltInRules()
+	r := BuiltInRules()
 	r[0].Match.Action[0] = "tap"
-	if e.BuiltInRules()[0].Match.Action[0] != string(Payment) {
+	if BuiltInRules()[0].Match.Action[0] != string(Payment) {
 		t.Fatal("BuiltInRules shares its slices")
 	}
 }

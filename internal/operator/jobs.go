@@ -788,7 +788,7 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	}
 	ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, secrets: len(typed) > 0,
 		intro: jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt, typed)}
-	req := Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, ReadOnly: j.Spec.ReadOnly, job: ref}
+	req := Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, Mode: j.Spec.Mode, job: ref}
 	// The phone may have taken a task of its own since the look: the row waits.
 	err = jr.startAttempt(i, j.Config, req, device, func() bool { return jr.stopping || jr.revoked })
 	return !errors.Is(err, ErrClosed)

@@ -11,6 +11,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // threadPane is a phone's thread: the phone's notices, then the items of
@@ -489,7 +490,7 @@ func runTask(th thread, it item) gateway.TaskView {
 	t := gateway.TaskView{State: gateway.TaskDone, Steps: it.Steps}
 	if th.task != nil {
 		t.ID, t.DeviceID, t.DeviceName, t.Agent, t.Title = th.task.ID, th.task.DeviceID, th.task.DeviceName, th.task.Agent, th.task.Title
-		t.ReadOnly, t.AgentReadOnly = th.task.ReadOnly, th.task.AgentReadOnly
+		t.Mode, t.ModeFrom = th.task.Mode, th.task.ModeFrom
 		if it.Live {
 			t.State = th.task.State
 		}
@@ -504,13 +505,13 @@ func (a *app) runBody(c *mg.Context, d gateway.DeviceView, th thread, it item, r
 	pp := a.right.phone(d.Info.ID)
 	mg.Column(c).Gap(sp1).Margin(sp1, 0, 0, 6).Padding(0, 0, 0, 13).BorderWidth(0, 0, 0, 1.5).BorderColor(p.line2).Children(func() {
 		meta := []string{agent}
-		if run.ReadOnly || run.AgentReadOnly {
-			meta = append(meta, locales.TasksReadOnly())
+		if run.Mode == policy.ModeReadOnly {
+			meta = append(meta, modeLabel(run.Mode))
 		}
 		meta = append(meta, d.Info.Name)
 		mg.Text(c, strings.Join(meta, " · ")).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, sp1, 0)
 		if it.Live && th.task != nil {
-			for _, note := range readOnlyNotes(run, a.settings.ReadOnly) {
+			if note := readOnlyNote(run); note != "" {
 				mg.Text(c, note).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Padding(6, sp2).Radius(rControl).
 					Background(p.card).Border(1, p.line).Margin(0, 0, sp1, 0)
 			}

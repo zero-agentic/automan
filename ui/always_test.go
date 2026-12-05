@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +10,6 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/ui/demogw"
 )
@@ -169,61 +167,6 @@ func TestGatewayAlwaysAllowedStep(t *testing.T) {
 	ga.page = pagePhones
 	tt.Frame()
 	check("the task's run in Chinese", cn, "Always allowed")
-}
-
-// TestGatewayAlwaysAllowNotOffered: while every action asks, More options
-// has no Always allow, and Settings says the answers wait.
-func TestGatewayAlwaysAllowNotOffered(t *testing.T) {
-	ga := newGatewayApp(t, true)
-	g := ga.w.Gateway
-	// An answer from before, in another app.
-	if _, err := g.Policy().Exempt([]string{"Messages"}, screen.App{Name: "Chatter", ID: demo.Chatter}); err != nil {
-		t.Fatal(err)
-	}
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	ga.settings.Preset = presetEvery
-	tt := mg.NewTester(ga.view, 1280, 820)
-	done := ga.agent(t, "Claude Code", pixel, func(ag *demogw.Agent, ctx context.Context) error {
-		if err := ag.Connect(ctx, "Open Dinely"); err != nil {
-			return err
-		}
-		return ag.Act(ctx, "Open Dinely", gateway.Action{Tool: "launch", App: "Dinely"})
-	})
-	var n gateway.NeedView
-	ga.waitFor(t, "the launch approval", func() (ok bool) { n, ok = ga.need(isPayment); return })
-	if n.AlwaysAllow || n.Rule != policy.RuleEvery {
-		t.Fatalf("approval %+v", n)
-	}
-	tt.Frame()
-	if err := tt.Click("More options"); err != nil {
-		t.Fatal(err)
-	}
-	texts := tt.Texts()
-	if !slices.Contains(texts, "Allow for this task") {
-		t.Fatalf("More options: %q", texts)
-	}
-	for _, s := range texts {
-		if strings.HasPrefix(s, "Always allow") {
-			t.Fatalf("More options offers %q while every action asks", s)
-		}
-	}
-	if err := tt.Click("Allow for this task"); err != nil {
-		t.Fatal(err)
-	}
-	if err := wait(t, done, "the agent"); err != nil {
-		t.Fatalf("agent: %v", err)
-	}
-
-	ga.page, ga.set.sec = pageSettings, secSafety
-	ga.waitFor(t, "Always allowed", func() bool { tt.Frame(); return ga.always.loaded })
-	tt.Frame()
-	for _, want := range []string{"Chatter", "Messages", "While agents ask before every action, these ask too."} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q in Settings › Safety: %q", want, tt.Texts())
-		}
-	}
 }
 
 // Always allow on changing the phone's settings, reading an app's logs or

@@ -250,10 +250,12 @@ func askedSkills(set skills.Set, words string) (text string, keys []string, err 
 // file keeps it, and the skills a message told the model of
 // (agent.Message.Details).
 type skillsRecord struct {
+	Kind   string   `json:"kind"`
 	Skills []string `json:"skills"`
 }
 
 func (r skillsRecord) raw() json.RawMessage {
+	r.Kind = entrySkills
 	data, _ := json.Marshal(r)
 	return data
 }
@@ -272,7 +274,7 @@ func skillNames(set skills.Set) []string {
 func lastSkills(began []string, changes []json.RawMessage) []string {
 	for i := len(changes) - 1; i >= 0; i-- {
 		var rec skillsRecord
-		if json.Unmarshal(changes[i], &rec) == nil {
+		if json.Unmarshal(changes[i], &rec) == nil && rec.Kind == entrySkills {
 			return rec.Skills
 		}
 	}

@@ -184,7 +184,7 @@ var settingVerbs = words(
 	"turn", "clear", "restore", "factory",
 )
 
-// searchWords mark search fields, which read-only mode may still type into
+// searchWords mark search fields, which Read only may still type into
 // and whose Enter sends nothing: as the first word of a field's name
 // ("Search messages") or as a word of its resource id ("search_src_text").
 // See namesSearch and idNamesSearch.

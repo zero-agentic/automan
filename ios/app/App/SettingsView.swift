@@ -3,7 +3,7 @@ import SwiftUI
 /// Settings, in the sections and words the Android app has too: the AI
 /// model (the service, its key, model and address, as desktop Automan's Ask
 /// Automan has them, ui/ask.go), its check, the limits of a task, usage,
-/// when Automan asks, this iPhone, and about.
+/// the default permission mode, this iPhone, and about.
 struct SettingsView: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -25,6 +25,8 @@ struct SettingsView: View {
     /// The address set for the service (empty follows its own), as typed.
     @State private var address = ""
     @State private var check: Check?
+    /// Full access waits for the person to confirm it as the default (P8).
+    @State private var confirmFull = false
 
     /// The last check: of which model, and how it went (nil while it runs).
     private struct Check: Equatable {
@@ -44,7 +46,7 @@ struct SettingsView: View {
                     Text("What Automan remembers between tasks")
                 }
                 usageSection
-                askSection
+                modeSection
                 phoneSection
                 Section("About") {
                     LabeledContent("Version", value: version)
@@ -342,19 +344,26 @@ struct SettingsView: View {
         return Array(days.prefix(7))
     }
 
-    // MARK: When Automan asks
+    // MARK: The default mode
 
-    private var askSection: some View {
+    private var modeSection: some View {
         Section {
-            ForEach(Preset.ordered, id: \.self) { p in
-                Button { Task { await m.setPreset(p) } } label: {
+            ForEach(PermissionMode.all, id: \.self) { mode in
+                Button {
+                    if mode == standardMode { return }
+                    if mode == PermissionMode.full {
+                        confirmFull = true
+                    } else {
+                        Task { await m.setMode(mode) }
+                    }
+                } label: {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(p.title).foregroundStyle(.primary)
-                            Text(p.detail).font(.footnote).foregroundStyle(.secondary)
+                            Text(verbatim: L.mode(mode)).foregroundStyle(.primary)
+                            Text(verbatim: L.modeAbout(mode, rules: m.state?.ask_rules ?? 0)).font(.footnote).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if preset == p {
+                        if standardMode == mode {
                             Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.automanAccent)
                         }
                     }
@@ -362,13 +371,23 @@ struct SettingsView: View {
                 .disabled(m.state == nil)
             }
         } header: {
-            Text("When should Automan ask you?")
+            Text("Default mode")
         } footer: {
-            if m.state == nil { Text(m.inApp ? LocalizedStringKey("Turn on LocalDevVPN to change this.") : "Turn on Automan's VPN to change this.") }
+            if m.state == nil {
+                Text(m.inApp ? LocalizedStringKey("Turn on LocalDevVPN to change this.") : "Turn on Automan's VPN to change this.")
+            } else if standardMode == PermissionMode.full {
+                Text("Full access is the default: Automan doesn't ask before it acts.").foregroundStyle(Color.automanAmber)
+            }
+        }
+        .alert("Make Full access the default?", isPresented: $confirmFull) {
+            Button("Use Full access") { Task { await m.setMode(PermissionMode.full) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Tasks without a mode of their own won't ask you before anything, payments included. Blocked apps stay blocked.")
         }
     }
 
-    private var preset: Preset? { m.state.flatMap { Preset(rawValue: $0.preset) } }
+    private var standardMode: String? { PermissionMode.standard(of: m.state) }
 
     // MARK: This iPhone
 
@@ -444,26 +463,5 @@ struct SettingsView: View {
         TaskSettings.setURL(s, address)
         address = TaskSettings.savedURL(s)
         if check && address != before { runCheck() }
-    }
-}
-
-extension Preset {
-    /// The choices in the order Settings lists them: the default first.
-    static let ordered: [Preset] = [.commits, .payments, .every]
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .commits: "Ask before payments, messages and deletions"
-        case .payments: "Ask before payments only"
-        case .every: "Ask before every action"
-        }
-    }
-
-    var detail: LocalizedStringKey {
-        switch self {
-        case .commits: "Also asks before calls, account changes and installing apps."
-        case .payments: "Messages and deletions go through without asking."
-        case .every: "Slower, but you see every tap first."
-        }
     }
 }

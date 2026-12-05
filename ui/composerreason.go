@@ -161,12 +161,21 @@ func (a *app) setThinking(id string, l ai.ThinkingLevel) {
 	}()
 }
 
-// levelRow is a level of the reasoning menu: its icon, its name in bold
-// and what it does, checked when its requests go at it.
+// levelRow is a level of the reasoning menu (pickRow).
 func levelRow(c *mg.Context, l ai.ThinkingLevel, chosen bool) mg.Element {
+	ic := icBulb
+	if l == ai.ThinkingOff {
+		ic = icForbid
+	}
+	return pickRow(c, "level-"+string(l), ic, pal(c).ink2, levelName(l), levelAbout(l), "", chosen)
+}
+
+// pickRow is a row of a menu of the box that picks one of several: its
+// icon in ink, its name in bold and what it does, and when chosen a
+// check, after note when there is one.
+func pickRow(c *mg.Context, key string, ic *mg.SVG, ink mg.Color, name, about, note string, chosen bool) mg.Element {
 	p := pal(c)
-	name := levelName(l)
-	b := mg.ButtonBase(c.Key("level-"+string(l))).Label(name).Padding(6, 10).Radius(rSmall).Gap(10).AlignItems(mg.Center).
+	b := mg.ButtonBase(c.Key(key)).Label(name).Padding(6, 10).Radius(rSmall).Gap(10).AlignItems(mg.Center).
 		Justify(mg.Start).Selected(chosen)
 	switch {
 	case b.Pressed():
@@ -174,16 +183,15 @@ func levelRow(c *mg.Context, l ai.ThinkingLevel, chosen bool) mg.Element {
 	case chosen || b.Hovered() || b.Focused():
 		b.Background(p.bg3)
 	}
-	ic := icBulb
-	if l == ai.ThinkingOff {
-		ic = icForbid
-	}
 	fillFade(b).Children(func() {
-		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2).Shrink(0)
+		mg.Icon(c, ic).FontSize(iconBody).TextColor(ink).Shrink(0)
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
-			mg.Text(c, levelAbout(l)).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+			mg.Text(c, about).FontSize(fsMicro).LineHeight(1.35).TextColor(p.ink3).MaxLines(2)
 		})
+		if note != "" {
+			mg.Text(c, note).FontSize(fsMicro).TextColor(p.ink3).SingleLine().Shrink(0)
+		}
 		if chosen {
 			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
 		}

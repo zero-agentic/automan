@@ -104,9 +104,9 @@ class TaskSettings(private val context: Context) {
     /** The model as the person reads it: its name on the service, or its ID. */
     fun modelLabel(id: String = service): String = svc(id).modelLabel(model(id))
 
-    /** The core's start command for a task on a service, with its key ("" for none). */
-    fun startRequest(task: String, key: String, id: String = service): JSONObject =
-        modelRequest("start", key, id).put("task", task)
+    /** The core's start command for a task on a service, with its key ("" for none) and its permission mode ("" follows the default). */
+    fun startRequest(task: String, key: String, id: String = service, mode: String = ""): JSONObject =
+        modelRequest("start", key, id).put("task", task).put("mode", mode)
 
     /** The core's check command for the model of a service, with its key ("" for none). */
     fun checkRequest(key: String, id: String = service): JSONObject = modelRequest("check", key, id)

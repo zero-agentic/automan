@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func withData(t *testing.T) func(*gateway.Options) {
@@ -328,8 +329,7 @@ func TestUploadContentOverHTTP(t *testing.T) {
 	}
 }
 
-// Read-only and watch-only agents get no link, and neither does an
-// iPhone.
+// An agent in Read only gets no link.
 func TestUploadLinkRules(t *testing.T) {
 	h := newHarness(t, withData(t))
 	ts := httptest.NewServer(h.srv.HTTP("tok"))
@@ -337,11 +337,13 @@ func TestUploadLinkRules(t *testing.T) {
 	cs := httpClient(t, ts.URL, "tok", "codex")
 	defer cs.Close()
 	callText(t, cs, "phone_connect", map[string]any{"task": "Send a picture"})
-	h.g.SetAgentScope("Codex (remote)", gateway.Scope{Mode: gateway.ScopeReadOnly})
-	if text := callText(t, cs, "phone_files", map[string]any{"action": "upload", "paths": []string{"cat.png"}}); !strings.HasPrefix(text, "error: scope_denied") {
+	if err := h.g.SetAgentMode("Codex (remote)", policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
+	if text := callText(t, cs, "phone_files", map[string]any{"action": "upload", "paths": []string{"cat.png"}}); !strings.Contains(text, "Read only") {
 		t.Fatalf("read-only agent:\n%s", text)
 	}
-	if text := callText(t, cs, "phone_files", map[string]any{"action": "upload", "paths": []string{"cat.png"}, "content": "bWVvdw=="}); !strings.HasPrefix(text, "error: scope_denied") {
+	if text := callText(t, cs, "phone_files", map[string]any{"action": "upload", "paths": []string{"cat.png"}, "content": "bWVvdw=="}); !strings.Contains(text, "Read only") {
 		t.Fatalf("read-only agent with content:\n%s", text)
 	}
 	h.srv.mu.Lock()

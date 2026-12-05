@@ -244,15 +244,13 @@
     <string name="phone_cost_limit_desc">Counted from what the service reports, at the prices it publishes.</string>
     <string name="phone_cost_limit_desc_tokens">Automan doesn\'t know this model\'s prices, so it counts a million tokens as US$1.</string>
 
-    <!-- Settings: when Automan asks (policy.Preset). -->
-    <string name="phone_section_ask">When should Automan ask you?</string>
-    <string name="phone_preset_commits">Ask before payments, messages and deletions</string>
-    <string name="phone_preset_commits_desc">Also asks before calls, account changes and installing apps.</string>
-    <string name="phone_preset_payments">Ask before payments only</string>
-    <string name="phone_preset_payments_desc">Messages and deletions go through without asking.</string>
-    <string name="phone_preset_every">Ask before every action</string>
-    <string name="phone_preset_every_desc">Slower, but you see every tap first.</string>
-    <string name="phone_preset_core_down">Turn on Automan to change this.</string>
+    <!-- Settings: the default permission mode (policy.Mode). -->
+    <string name="phone_section_mode">Default mode</string>
+    <string name="phone_mode_core_down">Turn on Automan to change this.</string>
+    <string name="phone_mode_full_title">Make Full access the default?</string>
+    <string name="phone_mode_full_body">Tasks without a mode of their own won\'t ask you before anything, payments included. Blocked apps stay blocked.</string>
+    <string name="phone_mode_full_ok">Use Full access</string>
+    <string name="phone_mode_full_on">Full access is the default: Automan doesn\'t ask before it acts.</string>
 
     <!-- Settings: this phone, and about Automan. -->
     <string name="phone_section_phone">This phone</string>
@@ -570,4 +568,25 @@
     <string name="phone_context_used">%1$s / %2$s tokens</string>
     <string name="phone_context_last">Based on the last request</string>
     <string name="phone_context_estimated">Estimated after summarizing</string>
+
+    <!-- The permission mode in the message box (desktop: ui/composermode.go). -->
+    <string name="phone_mode">Permission mode</string>
+    <string name="phone_mode_level">Permission mode: %1$s</string>
+    <string name="phone_mode_about">When Automan asks you first in this task</string>
+    <string name="phone_mode_read_only">Read only</string>
+    <string name="phone_mode_rules">Rules</string>
+    <string name="phone_mode_auto">Auto</string>
+    <string name="phone_mode_full">Full access</string>
+    <string name="phone_mode_read_only_about">Browse and search only</string>
+    <string name="phone_mode_rules_about_none">Payments ask</string>
+    <plurals name="phone_mode_rules_about">
+        <item quantity="one">Payments and your rule ask</item>
+        <item quantity="other">Payments and your %1$d rules ask</item>
+    </plurals>
+    <string name="phone_mode_auto_about">Payments, installs and settings ask</string>
+    <string name="phone_mode_full_about">Nothing asks; blocked apps stay blocked</string>
+    <string name="phone_mode_following">Following</string>
+    <string name="phone_mode_default">Default: %1$s · Settings</string>
+    <string name="phone_mode_follow">Follow the default</string>
+    <string name="phone_mode_failed">Couldn\'t change the mode: %1$s</string>
 </resources>

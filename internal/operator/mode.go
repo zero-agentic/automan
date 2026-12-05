@@ -1,0 +1,199 @@
+package operator
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/zero-agentic/automan/harness/agent"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/policy"
+)
+
+// A conversation runs in a permission mode (policy.Mode): the one the
+// person chose for it (Request.Mode, SetMode), else the one it follows,
+// its agent's in Settings › Agents (Automan's, or that of the agent that
+// handed it the task), else the default. In the stretches of an agent that
+// handed it the task, the person's choice only narrows the agent's mode.
+// The gateway asks the run for the chosen one before each action
+// (gateway.AgentInfo.ModeOf). The file keeps the mode it began with in its
+// header and each change as an app entry (modeRecord); the model hears the
+// mode in a note of its own before a stretch's first request and after a
+// change (modeNote).
+
+// kindMode is Automan's note to the model of the conversation's mode.
+const kindMode agent.Kind = "mode"
+
+// ErrBadMode: the mode is none of policy.Modes.
+var ErrBadMode = errors.New("harness: unknown permission mode")
+
+// Kinds of the app entries of a conversation's file.
+const (
+	entrySkills = "skills"
+	entryMode   = "mode"
+)
+
+// modeRecord is a change of the mode the person chose for a conversation,
+// as its file keeps it ("" follows again), and the mode a note told the
+// model of (agent.Message.Details).
+type modeRecord struct {
+	Kind string      `json:"kind"`
+	Mode policy.Mode `json:"mode"`
+}
+
+func (r modeRecord) raw() json.RawMessage {
+	r.Kind = entryMode
+	data, _ := json.Marshal(r)
+	return data
+}
+
+// lastMode is the mode a conversation read back from its file was chosen
+// in: that of its last change, else the one its header names.
+func lastMode(began policy.Mode, changes []json.RawMessage) policy.Mode {
+	for i := len(changes) - 1; i >= 0; i-- {
+		var rec modeRecord
+		if json.Unmarshal(changes[i], &rec) == nil && rec.Kind == entryMode {
+			return rec.Mode
+		}
+	}
+	return began
+}
+
+// chosen is the mode the person chose for the conversation, "" when it
+// follows. The gateway reads it before each action.
+func (ru *run) chosen() policy.Mode {
+	ru.modeMu.Lock()
+	defer ru.modeMu.Unlock()
+	return ru.mode
+}
+
+// followed is the mode the conversation follows while the person chose
+// none, and where it comes from.
+func (ru *run) followed() (policy.Mode, policy.ModeFrom) {
+	if ru.r.opt.Server == nil {
+		return policy.ModeAuto, policy.ModeFromDefault
+	}
+	return ru.r.opt.Server.ModeFollowed(ru.req.Agent.Name)
+}
+
+// modeNow is the mode the conversation's actions run in, and where it
+// comes from: a read-only task's, the person's choice, or the one it
+// follows. byAgent says the agent that handed it the task drives it: the
+// person's choice then only narrows (gateway's modeOf).
+func (ru *run) modeNow(byAgent bool) (policy.Mode, policy.ModeFrom) {
+	return ru.modeWith(ru.chosen(), byAgent)
+}
+
+// modeWith is modeNow with chosen as the person's choice.
+func (ru *run) modeWith(chosen policy.Mode, byAgent bool) (policy.Mode, policy.ModeFrom) {
+	if ru.req.ReadOnly {
+		return policy.ModeReadOnly, policy.ModeFromTask
+	}
+	own, from := ru.followed()
+	if chosen != "" && (!byAgent || chosen.StricterThan(own)) {
+		return chosen, policy.ModeFromSession
+	}
+	return own, from
+}
+
+// byAgent reports whether the agent that handed the conversation the task
+// drives the stretch that runs in s.
+func (ru *run) byAgent(s Status) bool {
+	return ru.req.Agent.Name != "" && s.Running() && s.Stretches[len(s.Stretches)-1].By != ""
+}
+
+// withMode fills in the mode a status of the conversation runs in now.
+func (ru *run) withMode(s Status) Status {
+	s.ReadOnly = ru.req.ReadOnly
+	m, from := ru.modeWith(s.Mode, ru.byAgent(s))
+	s.Mode, s.ModeSet = m, from == policy.ModeFromSession
+	return s
+}
+
+// SetMode makes m the mode of the conversation id, "" to follow its
+// agent's or the default again. A stricter mode holds for the next action
+// before the file has it, and an open approval it refuses is withdrawn; a
+// looser one holds once the file has it. The model is told with its next
+// request. A conversation on disk that the Runner does not hold is
+// ErrNotLoaded: Open it first.
+func (r *Runner) SetMode(id string, m policy.Mode) error {
+	if m != "" && !m.Valid() {
+		return ErrBadMode
+	}
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru == nil {
+		if _, ok := r.index.get(id); ok {
+			return ErrNotLoaded
+		}
+		return ErrNotFound
+	}
+	ru.setting.Lock()
+	defer ru.setting.Unlock()
+	old := ru.chosen()
+	if m == old {
+		return nil
+	}
+	before, _ := ru.modeWith(old, false)
+	after, _ := ru.modeWith(m, false)
+	stricter := after.StricterThan(before)
+	if !stricter {
+		if err := ru.s.Record(modeRecord{Mode: m}.raw()); err != nil {
+			return own(err)
+		}
+	}
+	ru.modeMu.Lock()
+	ru.mode = m
+	ru.modeMu.Unlock()
+	ru.update(func(st *runtime.Status[taskState]) { st.App.Mode = m })
+	if r.opt.Server != nil {
+		if task := ru.s.Status().Ref; task != "" {
+			r.opt.Server.ModeChanged(task)
+		}
+	}
+	if stricter {
+		if err := ru.s.Record(modeRecord{Mode: m}.raw()); err != nil {
+			return own(err)
+		}
+	}
+	return nil
+}
+
+// modeNote tells the model, with the request about to go, the mode its
+// actions run in: on the stretch's first request, and after a change.
+func (s *stretch) modeNote() []agent.Message {
+	m, from := s.ru.modeNow(s.ru.req.Agent.Name != "" && s.by != "")
+	if s.modeTold == m {
+		return nil
+	}
+	s.modeTold = m
+	return []agent.Message{{Kind: kindMode, Message: ai.UserText(modeText(m, from)), Details: modeRecord{Mode: m}.raw()}}
+}
+
+// modeText is a mode note: the mode, where it comes from, and what asks.
+func modeText(m policy.Mode, from policy.ModeFrom) string {
+	var whose, what string
+	switch from {
+	case policy.ModeFromTask:
+		whose = "this task was started read-only"
+	case policy.ModeFromSession:
+		whose = "the person chose it for this conversation"
+	case policy.ModeFromAgent:
+		whose = "the person's choice for this agent"
+	default:
+		whose = "the person's default"
+	}
+	switch m {
+	case policy.ModeReadOnly:
+		what = "Anything that would ask the person is refused, and so is every commit; type only into search fields."
+	case policy.ModeRules:
+		what = "Payments, the person's ask rules and Automan's own checks ask the person."
+	case policy.ModeAuto:
+		what = "Payments and Automan's own checks ask the person; their ask rules do not."
+	case policy.ModeFull:
+		what = "Nothing asks the person; blocked apps and deny rules still refuse."
+	}
+	return fmt.Sprintf("Permission mode: %s (%s). %s Only the person changes it.", m.Name(), whose, what)
+}

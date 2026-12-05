@@ -145,6 +145,7 @@ class TaskActivity : Activity() {
             override fun listen() = this@TaskActivity.listen()
             override fun openModels(onClose: () -> Unit) = this@TaskActivity.openModels(onClose)
             override fun setLevel(level: String) = this@TaskActivity.setLevel(level)
+            override fun setMode(mode: String) = this@TaskActivity.setMode(mode)
             override fun newTask() = dismiss()
             override fun editMessage(m: Steering.Message) = this@TaskActivity.editMessage(m)
             override fun withdrawMessage(m: Steering.Message) = this@TaskActivity.withdrawMessage(m)
@@ -323,6 +324,7 @@ class TaskActivity : Activity() {
     private fun boxState(agent: JSONObject?): Composer.State {
         val computer = state?.optJSONObject("computer") != null
         if (mode == Steering.Mode.NONE) return Composer.State()
+        val def = PermissionMode.default(state).ifEmpty { PermissionMode.DEFAULT }
         if (mode == Steering.Mode.NEW || agent == null) {
             val levels = settings.levels()
             return Composer.State(
@@ -330,6 +332,8 @@ class TaskActivity : Activity() {
                 model = settings.modelLabel(),
                 levels = levels,
                 level = Thinking.clamp(levels, settings.thinking),
+                defaultMode = def,
+                askRules = PermissionMode.askRules(state),
                 ring = AgentState.ring(null, settings.svc().window(settings.model())),
                 busy = sending,
                 computer = computer,
@@ -344,6 +348,9 @@ class TaskActivity : Activity() {
             model = svc?.modelLabel(m.model) ?: m.model,
             levels = m.levels,
             level = m.used,
+            permission = PermissionMode.of(agent, def),
+            defaultMode = def,
+            askRules = PermissionMode.askRules(state),
             ring = AgentState.ring(agent, svc?.window(m.model) ?: 0),
             busy = sending,
             computer = computer,
@@ -394,7 +401,7 @@ class TaskActivity : Activity() {
                 when {
                     key != null || optional && !secrets.has(name) -> {
                         if (x.screen) leaveFirst()
-                        CoreClient.call(Steering.attach(settings.startRequest(task, key.orEmpty(), id), x))
+                        CoreClient.call(Steering.attach(settings.startRequest(task, key.orEmpty(), id, d.mode), x))
                         null
                     }
                     secrets.has(name) -> getString(R.string.phone_err_key_lost)
@@ -671,6 +678,21 @@ class TaskActivity : Activity() {
                 getString(R.string.phone_cannot_continue)
             } else {
                 getString(R.string.phone_reason_failed, err.message.orEmpty())
+            }
+            main.post { composer.error(why) }
+        }
+    }
+
+    /** Changes the task's permission mode from its next action; "" follows the default. */
+    private fun setMode(m: String) {
+        composer.error("")
+        CoreClient.send(CoreClient.cmd("task_mode", "mode" to m)) { err ->
+            if (err == null) return@send
+            Log.w(TAG, "could not change the mode", err)
+            val why = if ((err as? CoreClient.Refused)?.code == "cannot_continue") {
+                getString(R.string.phone_cannot_continue)
+            } else {
+                getString(R.string.phone_mode_failed, err.message.orEmpty())
             }
             main.post { composer.error(why) }
         }

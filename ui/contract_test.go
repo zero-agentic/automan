@@ -6,14 +6,14 @@ import (
 )
 
 // The client finds the gateway's extras with type assertions, which fail
-// without a word when a signature drifts: SetReadOnly gained an error
-// result once and read-only mode silently stopped reaching the gateway.
+// without a word when a signature drifts: a setter that gained an error
+// result once silently stopped reaching the gateway.
 // These assignments fail to compile instead.
 var (
 	_ mediaPather            = (*gateway.Gateway)(nil)
 	_ agentLister            = (*gateway.Gateway)(nil)
 	_ agentScoper            = (*gateway.Gateway)(nil)
-	_ readOnlySetter         = (*gateway.Gateway)(nil)
+	_ agentModer             = (*gateway.Gateway)(nil)
 	_ historyWiper           = (*gateway.Gateway)(nil)
 	_ taskDeleter            = (*gateway.Gateway)(nil)
 	_ exemptionKeeper        = (*gateway.Gateway)(nil)
@@ -41,7 +41,7 @@ var (
 	_ mediaPather            = (*fakeapi.API)(nil)
 	_ agentLister            = (*fakeapi.API)(nil)
 	_ agentScoper            = (*fakeapi.API)(nil)
-	_ readOnlySetter         = (*fakeapi.API)(nil)
+	_ agentModer             = (*fakeapi.API)(nil)
 	_ historyWiper           = (*fakeapi.API)(nil)
 	_ taskDeleter            = (*fakeapi.API)(nil)
 	_ exemptionKeeper        = (*fakeapi.API)(nil)

@@ -18,7 +18,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -64,7 +64,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -137,7 +137,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -246,7 +246,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -396,7 +396,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -557,7 +557,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -676,7 +676,7 @@ Content-Type: application/json
         },
         {
           "type": "text",
-          "text": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
+          "text": "The task had ended. The person has continued it with the me…<1394 bytes, sha256 6e1d2fb44568>"
         }
       ]
     },
@@ -722,7 +722,7 @@ Content-Type: application/json
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwQF"}},
         {
           "type": "text",
-          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1035 bytes, sha256 b119834f9eff>"
+          "text": "The person's task, in their words:\n<task>\nOpen Calculator…<1186 bytes, sha256 aaeadd87f500>"
         }
       ]
     },
@@ -841,7 +841,7 @@ Content-Type: application/json
         },
         {
           "type": "text",
-          "text": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
+          "text": "The task had ended. The person has continued it with the me…<1394 bytes, sha256 6e1d2fb44568>"
         }
       ]
     },
@@ -898,7 +898,7 @@ Content-Type: application/json
         },
         {
           "type": "text",
-          "text": "The task had ended. The person has continued it with the me…<814 bytes, sha256 425685f43080>"
+          "text": "The task had ended. The person has continued it with the me…<965 bytes, sha256 31537efa7e67>"
         }
       ]
     },

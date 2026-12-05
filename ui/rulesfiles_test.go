@@ -105,16 +105,15 @@ func TestGatewayHandEditedRules(t *testing.T) {
 	if _, ok := tt.Find(locales.SettingsNeedsYou()); !ok {
 		t.Error("the Safety tab does not say it needs the person")
 	}
-	preset := ga.settings.Preset
-	for _, label := range []string{locales.SettingsSafetyPresetPayments(), "Add rule", "Change Chatter asks", locales.SettingsSafetyReadOnly()} {
+	mode := ga.settings.Mode
+	for _, label := range []string{modeLabel(policy.ModeFull), "Add rule", "Change Chatter asks"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 	}
-	if ga.settings.Preset != preset || ga.rules.editing || ga.settings.ReadOnly {
-		t.Fatalf("Settings changed rules.yaml's settings: preset %d, form open %v, read-only %v",
-			ga.settings.Preset, ga.rules.editing, ga.settings.ReadOnly)
+	if ga.settings.Mode != mode || ga.rules.editing {
+		t.Fatalf("Settings changed rules.yaml's settings: mode %q, form open %v", ga.settings.Mode, ga.rules.editing)
 	}
 	// Blocked apps are in apps.yaml, which still works.
 	if err := tt.Click("Add app"); err != nil {
@@ -168,18 +167,18 @@ func TestAppsFileProblem(t *testing.T) {
 	if ta.set.adding {
 		t.Error("Add app works while apps.yaml is broken")
 	}
-	if err := tt.Click(locales.SettingsSafetyPresetPayments()); err != nil {
+	if err := tt.Click(modeLabel(policy.ModeRules)); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.settings.Preset != 2 {
-		t.Errorf("the preset did not change while only apps.yaml is broken: %d", ta.settings.Preset)
+	if ta.settings.Mode != policy.ModeRules {
+		t.Errorf("the mode did not change while only apps.yaml is broken: %q", ta.settings.Mode)
 	}
 }
 
 // TestGatewaySettingsFollowHandEdits edits rules.yaml and apps.yaml by hand
-// while Settings › Safety shows, against the real gateway: the preset,
-// Read-only mode, Hide codes and the blocked apps show the edits; the next
+// while Settings › Safety shows, against the real gateway: the default
+// mode, Hide codes and the blocked apps show the edits; the next
 // change reports them as the edits left them, so that it passes on only
 // what the person changed; and a read that a change overtakes is dropped.
 func TestGatewaySettingsFollowHandEdits(t *testing.T) {
@@ -193,7 +192,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 		if v == since {
 			return Settings{}, v, false
 		}
-		s := Settings{Preset: int(pol.Preset()), HideCodes: pol.HideCodes(), ReadOnly: pol.ReadOnly("")}
+		s := Settings{Mode: pol.Mode(), HideCodes: pol.HideCodes()}
 		for _, b := range pol.BlockedApps(nil) {
 			s.BlockedApps = append(s.BlockedApps, BlockedApp{Name: nonEmpty(b.Name, b.ID), Kind: "Blocked by you"})
 		}
@@ -204,14 +203,11 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	ga.opt.OnSettings = func(old, s Settings) {
 		reported = append(reported, [2]Settings{old, s})
 		// As cmd/automan's applySettings: what differs, nothing else.
-		if s.Preset != old.Preset && s.Preset >= 1 && s.Preset <= 3 {
-			pol.SetPreset(policy.Preset(s.Preset))
+		if s.Mode != old.Mode {
+			pol.SetMode(s.Mode)
 		}
 		if s.HideCodes != old.HideCodes {
 			pol.SetHideCodes(s.HideCodes)
-		}
-		if s.ReadOnly != old.ReadOnly {
-			pol.SetReadOnly("", s.ReadOnly)
 		}
 	}
 	ga.page, ga.set.sec = pageSettings, secSafety
@@ -219,7 +215,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	// Settings reads again at once rather than in a few seconds.
 	now := func() { ga.files.lastLoad, ga.gwSet.lastLoad = time.Time{}, time.Time{} }
 	ga.waitFor(t, "the first read", func() bool { now(); tt.Frame(); return ga.gwSet.version >= 0 })
-	if s := ga.settings; s.Preset != 2 || !s.HideCodes || s.ReadOnly || len(s.BlockedApps) != 0 {
+	if s := ga.settings; s.Mode != policy.ModeAuto || !s.HideCodes || len(s.BlockedApps) != 0 {
 		t.Fatalf("settings at first: %+v", s)
 	}
 
@@ -227,14 +223,13 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handEdit(t, rules, strings.NewReplacer("\npreset: 2\n", "\npreset: 3\n", "\nmask_codes: true\n", "\nmask_codes: false\n",
-		"\nread_only: false\n", "\nread_only: true\n").Replace(string(data)))
+	handEdit(t, rules, strings.NewReplacer("\nmode: auto\n", "\nmode: full\n", "\nmask_codes: true\n", "\nmask_codes: false\n").Replace(string(data)))
 	handEdit(t, apps, "add:\n  blocked:\n    names: [Chatter]\n")
 	ga.waitFor(t, "the hand edits", func() bool {
 		now()
 		tt.Frame()
 		s := ga.settings
-		return s.Preset == 3 && !s.HideCodes && s.ReadOnly && len(s.BlockedApps) == 1
+		return s.Mode == policy.ModeFull && !s.HideCodes && len(s.BlockedApps) == 1
 	})
 	if !hasText(tt, "Chatter") {
 		t.Errorf("the app blocked by hand is not listed: %q", tt.Texts())
@@ -248,16 +243,15 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	if len(reported) != 1 {
 		t.Fatalf("changes reported: %+v", reported)
 	}
-	if old, s := reported[0][0], reported[0][1]; old.Preset != 3 || !old.ReadOnly || old.HideCodes || len(old.BlockedApps) != 1 ||
-		s.Preset != 3 || !s.ReadOnly || !s.HideCodes || len(s.BlockedApps) != 1 {
+	if old, s := reported[0][0], reported[0][1]; old.Mode != policy.ModeFull || old.HideCodes || len(old.BlockedApps) != 1 ||
+		s.Mode != policy.ModeFull || !s.HideCodes || len(s.BlockedApps) != 1 {
 		t.Fatalf("the change: from %+v to %+v", old, s)
 	}
 	// It lands on top of the hand edits.
-	if pol.Preset() != policy.PresetEvery || !pol.ReadOnly("") || !pol.HideCodes() {
-		t.Fatalf("policy after the change: preset %d, read-only %v, hide codes %v", pol.Preset(), pol.ReadOnly(""), pol.HideCodes())
+	if pol.Mode() != policy.ModeFull || !pol.HideCodes() {
+		t.Fatalf("policy after the change: mode %q, hide codes %v", pol.Mode(), pol.HideCodes())
 	}
-	if data, _ := os.ReadFile(rules); !strings.Contains(string(data), "preset: 3") || !strings.Contains(string(data), "read_only: true") ||
-		!strings.Contains(string(data), "mask_codes: true") {
+	if data, _ := os.ReadFile(rules); !strings.Contains(string(data), "mode: full") || !strings.Contains(string(data), "mask_codes: true") {
 		t.Fatalf("rules.yaml after the change:\n%s", data)
 	}
 	if _, ok := pol.Blocked(screen.App{Name: "Chatter"}); !ok {
@@ -266,7 +260,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 
 	// A read that a change overtakes is dropped, and made again.
 	release := make(chan struct{})
-	ga.opt.GatewaySettings = func(int) (Settings, int, bool) { <-release; return Settings{Preset: 1}, 999, true }
+	ga.opt.GatewaySettings = func(int) (Settings, int, bool) { <-release; return Settings{Mode: policy.ModeRules}, 999, true }
 	ga.gwSet.lastLoad = time.Time{}
 	tt.Frame() // starts the read
 	if err := tt.Click(locales.SettingsSafetyHideCodes()); err != nil {
@@ -275,7 +269,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 	tt.Frame()
 	close(release)
 	ga.waitFor(t, "the read to end", func() bool { return !ga.gwSet.reading })
-	if ga.gwSet.version == 999 || ga.settings.Preset != 3 {
-		t.Fatalf("an overtaken read was taken in: version %d, preset %d", ga.gwSet.version, ga.settings.Preset)
+	if ga.gwSet.version == 999 || ga.settings.Mode != policy.ModeFull {
+		t.Fatalf("an overtaken read was taken in: version %d, mode %q", ga.gwSet.version, ga.settings.Mode)
 	}
 }

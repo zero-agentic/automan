@@ -1,6 +1,6 @@
 # Connecting a phone: Android steps by brand, and checkups
 
-Status as of 2026-11-08, branch `claude/onboarding-doctor-b2be1e`. The goal: someone who has never turned on USB debugging connects their phone alone, and when a step is stuck, Automan says why and where to tap.
+The goal: someone who has never turned on USB debugging connects their phone alone, and when a step is stuck, Automan says why and where to tap.
 
 ## What is built
 

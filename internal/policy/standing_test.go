@@ -20,9 +20,6 @@ func TestStandingAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
-	}
 	app := screen.App{ID: "dev.automan.crashtest", Name: "Crash Test"}
 	if !e.CanKeepStanding(Grant{Rule: RulePhoneSettings, Agent: "Claude Code", Device: "pixel"}) ||
 		e.CanKeepStanding(Grant{Rule: "Payments", Agent: "Claude Code", Device: "pixel", App: app}) || e.CanKeepStanding(Grant{Rule: RulePhoneSettings, Agent: "", Device: "pixel"}) ||
@@ -81,23 +78,12 @@ func TestStandingAnswers(t *testing.T) {
 	}
 	check(e, "loaded")
 
-	// Not while every action asks.
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if e.Standing(Grant{Rule: RulePhoneSettings, Agent: "Claude Code", Device: "pixel"}) || e.CanKeepStanding(Grant{Rule: RulePhoneSettings, Agent: "Claude Code", Device: "pixel"}) {
-		t.Fatal("applies while every action asks")
-	}
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
-	}
-
-	// A rule of the person's own, even one with the same name, is not
-	// lifted by them, and changing the rules keeps them.
-	if err := e.SetFileRules(e.FileRules(), []Rule{{Name: RuleAppLogs, Decision: Ask, Match: Match{App: StringList{"Crash Test"}, Action: StringList{"tap"}}}}); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(Input{Op: OpTap, App: app, Target: &screen.Element{Label: "Crash"}}); v.Decision != Ask || len(v.Exempted) != 0 {
+	// A rule of the person's own, even one a hand edit gave the same
+	// name, is not lifted by them, and changing the rules keeps them.
+	e.mu.Lock()
+	e.file.Rules = []Rule{{Name: RuleAppLogs, Decision: Ask, Match: Match{App: StringList{"Crash Test"}, Action: StringList{"tap"}}}}
+	e.mu.Unlock()
+	if v := settled(e, Input{Op: OpTap, App: app, Target: &screen.Element{Label: "Crash"}}); v.Decision != Ask || len(v.Exempted) != 0 {
 		t.Fatalf("verdict %+v", v)
 	}
 	if err := e.SetFileRules(e.FileRules(), nil); err != nil {
@@ -244,19 +230,8 @@ func TestStandingInstall(t *testing.T) {
 	check(e, "loaded")
 
 	// The engine still asks: the answer is the gateway's to use.
-	if v := e.Evaluate(Input{Op: OpInstall, Device: "pixel", Launch: tool}); v.Decision != Ask || v.Rule != RuleInstall {
+	if v := e.Evaluate(Input{Op: OpInstall, Launch: tool}); v.Decision != Ask || v.Rule != RuleInstall {
 		t.Fatalf("verdict %+v", v)
-	}
-
-	// Not while every action asks.
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if e.Standing(grant) || e.CanKeepStanding(grant) {
-		t.Fatal("applies while every action asks")
-	}
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
 	}
 
 	// Another signer's answer is its own, and taking one back leaves the

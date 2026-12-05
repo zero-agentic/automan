@@ -13,7 +13,8 @@
 //	{"cmd":"wait","rev":7,"timeout_ms":25000} → the same, once the state is no longer rev 7, or at the timeout
 //	{"cmd":"start","task":"...","key":"...",...} → {"ok":true}  (standalone.StartRequest); leaves Automan's app first
 //	{"cmd":"decide","need":"...","decision":"allow_once"} → {"ok":true}; back to the task's app first
-//	{"cmd":"preset","preset":1} / {"cmd":"stop"} / {"cmd":"dismiss"} → {"ok":true}
+//	{"cmd":"mode","mode":"rules"} / {"cmd":"stop"} / {"cmd":"dismiss"} → {"ok":true}  (mode: the default policy.Mode)
+//	{"cmd":"task_mode","mode":"full"}        → {"ok":true}  (the task's mode, "" to follow the default: standalone.Core.SetTaskMode)
 //	{"cmd":"ui","on":true}                  → {"ok":true}  (Automan's app came to the front or left)
 //	{"cmd":"history","before_ms":0,"limit":20} → {"ok":true,"history":[...],"more":true}  (standalone.PastTask, newest first)
 //	{"cmd":"history","id":"..."}             → {"ok":true,"history":[{...,"steps":[...]}]}, or the code gone
@@ -143,14 +144,11 @@ func New(o Options) (*Core, error) {
 		Providers: []driver.Provider{prov},
 		Device:    o.ID,
 		DataDir:   o.DataDir,
-		// On the phone it drives, ask before commits, messages and
-		// settings changes too, not only payments.
-		Preset:  policy.PresetCommits,
-		Version: o.Version,
-		Gateway: gopt,
-		Pilot:   o.Pilot,
-		Claims:  claims,
-		Log:     o.Log,
+		Version:   o.Version,
+		Gateway:   gopt,
+		Pilot:     o.Pilot,
+		Claims:    claims,
+		Log:       o.Log,
 	})
 	if err != nil {
 		return nil, err
@@ -223,7 +221,6 @@ type request struct {
 	Need      string `json:"need"`
 	Decision  string `json:"decision"`
 	Note      string `json:"note"`
-	Preset    int    `json:"preset"`
 	ID        string `json:"id"`
 	BeforeMS  int64  `json:"before_ms"`
 	Limit     int    `json:"limit"`
@@ -290,9 +287,13 @@ func (c *Core) handle(r request) reply {
 		return c.start(ctx, r.StartRequest)
 	case "decide":
 		return c.decide(ctx, r.Need, gateway.Decision(r.Decision), r.Note)
-	case "preset":
-		if err := c.sc.SetPreset(policy.Preset(r.Preset)); err != nil {
+	case "mode":
+		if err := c.sc.SetDefaultMode(r.Mode); err != nil {
 			return fail("", err)
+		}
+	case "task_mode":
+		if err := c.sc.SetTaskMode(r.Mode); err != nil {
+			return fail(standalone.Code(err), err)
 		}
 	case "stop":
 		c.sc.Stop()

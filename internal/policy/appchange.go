@@ -119,9 +119,7 @@ func IsAutomanApp(app screen.App) bool {
 // appChangeLocked decides an install, uninstall, clear or stop. Unlike the
 // screen steps, the agent cannot be watched doing them: the apps that hold
 // money, passwords or Automan itself are refused outright, a task's unblock
-// lifts nothing, read-only refuses installs, uninstalls, clears and stops of
-// anything but a development build (Input.DevBuild), and an install,
-// uninstall or clear always asks.
+// lifts nothing, and an install, uninstall or clear asks (AskFixed).
 func (e *Engine) appChangeLocked(in Input) Verdict {
 	app := in.Launch
 	cats := e.apps.Categories(app)
@@ -148,6 +146,7 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 			Reason: fmt.Sprintf("%s is not in this task's app list (%s).", appName(app), strings.Join(in.TaskApps, ", "))}
 	}
 	var asks []string
+	classes := map[string]AskClass{}
 	switch in.Op {
 	case OpInstall:
 		asks = append(asks, RuleInstall)
@@ -155,6 +154,9 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 		asks = append(asks, RuleUninstall)
 	case OpClear:
 		asks = append(asks, RuleClear)
+	}
+	for _, r := range asks {
+		classes[r] = AskFixed
 	}
 	// The person's own rules about the app apply as to any action: a deny
 	// refuses, an ask asks too.
@@ -168,46 +170,14 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 		case Ask:
 			if !contains(asks, r.Name) {
 				asks = append(asks, r.Name)
+				classes[r.Name] = ruleClass(r.Name)
 			}
-		}
-	}
-	if global := e.readOnlyLocked(in.Device); in.ReadOnly || global {
-		why, fix := readOnlyWhy(in, global)
-		switch {
-		case in.Op == OpStop && !in.DevBuild:
-			return Verdict{Decision: Deny, Rule: RuleReadOnly,
-				Reason: fmt.Sprintf("%s: agents can stop only development builds of apps, and %s is not one. %s", why, appName(app), fix)}
-		case in.Op != OpStop:
-			what := "install or uninstall apps"
-			if in.Op == OpClear {
-				what = "clear an app's data"
-			}
-			return Verdict{Decision: Deny, Rule: RuleReadOnly,
-				Reason: why + ": agents cannot " + what + ". " + fix}
-		case len(asks) > 0 && !onlyEvery(asks):
-			// A development build's stop runs as a step on the screen
-			// would: what the person's own rules ask about is refused,
-			// and "Every action" keeps asking.
-			return Verdict{Decision: Deny, Rule: RuleReadOnly,
-				Reason: fmt.Sprintf("%s, and this would need approval (%s). %s", why, asks[0], fix)}
 		}
 	}
 	if len(asks) == 0 {
 		return Verdict{Decision: Allow}
 	}
-	v := Verdict{Decision: Ask, Rule: asks[0], Asks: asks}
-	switch v.Rule {
-	case RuleInstall:
-		v.Reason = "Installing or updating an app from the computer needs the person's approval."
-	case RuleUninstall:
-		v.Reason = "Uninstalling an app deletes its data on the phone and always needs the person's approval."
-	case RuleClear:
-		v.Reason = "Clearing an app's data deletes it on the phone and always needs the person's approval."
-	default:
-		v.Reason = reason(v, app)
-	}
-	// Always allow answers lift the person's own asks, never the two above:
-	// the gateway keeps an install's Always allow per agent, phone and
-	// signer (standing.go), and an uninstall or a clear asks every time.
-	return e.liftLocked(v, app)
+	v := Verdict{Decision: Ask, Rule: asks[0], Asks: asks, AskClasses: classes}
+	v.Reason = askReason(v, app)
+	return v
 }

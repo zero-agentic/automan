@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func writeLocal(t *testing.T, dir, rel, data string, mtime time.Time) {
@@ -224,19 +225,14 @@ func TestPhoneFilesReadOnly(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	x.files["a.txt"] = memFile{data: []byte("a"), mtime: time.Now()}
 	g := newExtraGateway(t, x)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeReadOnly})
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s, _ := connect(t, g, "Read files")
 	writeLocal(t, g.FilesDir("pixel"), "b.txt", "b", time.Now())
 	mustStatus(t, s.Files(ctx, FilesRequest{Action: "pull"}), StatusSettled)
-	if res := s.Files(ctx, FilesRequest{Action: "push"}); res.Error != ErrScopeDenied {
-		t.Fatalf("read-only agent push: %+v", res)
-	}
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeEverything})
-	if err := g.SetReadOnly("pixel", true); err != nil {
-		t.Fatal(err)
-	}
-	if res := s.Files(ctx, FilesRequest{Action: "push"}); res.Status != StatusBlocked || res.Rule != "Read-only" {
-		t.Fatalf("push in read-only mode: %+v", res)
+	if res := s.Files(ctx, FilesRequest{Action: "push"}); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
+		t.Fatalf("push in Read only: %+v", res)
 	}
 	if len(x.files) != 1 {
 		t.Fatalf("phone files %v", x.files)

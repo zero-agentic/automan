@@ -199,7 +199,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		ps.LastMet = &operator.Earlier{At: m.Due, Summary: m.Summary}
 	}
 	req := h.req
-	req.Task = s.Task
+	req.Task, req.Mode = s.Task, s.Mode
 	id, err := c.start(req, &ps)
 	if err != nil {
 		switch {

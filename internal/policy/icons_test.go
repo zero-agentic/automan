@@ -137,14 +137,8 @@ func TestIconButtonsKeepDenies(t *testing.T) {
 	}
 	send := el(screen.RoleButton, "btn_send", "com.example.chat:id/btn_send")
 	chat := screen.App{Name: "Example Chat", ID: "com.example.chat"}
-	if v := e.Evaluate(Input{Op: OpTap, App: chat, Target: &send, ReadOnly: true}); v.Decision != Deny || v.Rule != RuleReadOnly {
+	if v := settled(e, Input{Op: OpTap, App: chat, Target: &send, Mode: ModeReadOnly}); v.Decision != Deny || v.Rule != RuleReadOnly {
 		t.Fatalf("send icon by a read-only agent: %+v", v)
-	}
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(Input{Op: OpTap, App: chat, Target: &send}); v.Decision != Ask || v.Rule != "Commits" {
-		t.Fatalf("send icon while every action asks: %+v", v)
 	}
 	// The icon's words never reach a field: typing into a password still
 	// is refused, whatever the field is called.

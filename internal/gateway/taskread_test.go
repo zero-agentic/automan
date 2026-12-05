@@ -6,10 +6,12 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // History lists one phone's tasks, and Task reads one task with its steps
-// while it runs, once it ended and from the history after a restart.
+// while it runs, once it ended and from the history after a restart, with
+// the mode it started in.
 func TestHistoryOfAPhoneAndOneTask(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -20,7 +22,7 @@ func TestHistoryOfAPhoneAndOneTask(t *testing.T) {
 	g, _ := newTestGateway(t, second)
 	s := g.OpenSession(agent)
 	t.Cleanup(s.Close)
-	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: "pixel"}, Task: "On the Pixel"})
+	res := s.Connect(ctx, ConnectRequest{Call: Call{Device: "pixel"}, Task: "On the Pixel", ReadOnly: true})
 	if res.IsError() {
 		t.Fatalf("connect: %+v", res)
 	}
@@ -54,7 +56,8 @@ func TestHistoryOfAPhoneAndOneTask(t *testing.T) {
 
 	g2, _ := newTestGateway(t, second)
 	stored, ok, err := g2.Task(ctx, res.Task)
-	if err != nil || !ok || stored.Title != "On the Pixel" || len(stored.Steps) != 2 || stored.Steps[1].Tool != "phone_release" {
+	if err != nil || !ok || stored.Title != "On the Pixel" || len(stored.Steps) != 2 || stored.Steps[1].Tool != "phone_release" ||
+		stored.Mode != policy.ModeReadOnly {
 		t.Fatalf("stored: %+v, %v, %v", stored, ok, err)
 	}
 	if _, ok, err := g2.Task(ctx, "t_unknown"); ok || err != nil {

@@ -21,7 +21,7 @@ import (
 func (h *harness) connectJob(t *testing.T, job string, row int) (*sdk.ClientSession, error) {
 	t.Helper()
 	st, ct := sdk.NewInMemoryTransports()
-	if err := h.srv.ConnectJob(context.Background(), st, job, row); err != nil {
+	if err := h.srv.ConnectJob(context.Background(), st, job, row, nil); err != nil {
 		return nil, err
 	}
 	cs, err := sdk.NewClient(&sdk.Implementation{Name: "automan", Version: "1.0"}, nil).Connect(context.Background(), ct, nil)

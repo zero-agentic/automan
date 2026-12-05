@@ -54,7 +54,7 @@ func linkInput(link string, app screen.App) Input {
 }
 
 // TestUnsafeLinksAreRefused checks the links Automan never opens: whatever
-// the preset, whatever app would open them, and also when the person
+// the rules, whatever app would open them, and also when the person
 // allowed that app for the task.
 func TestUnsafeLinksAreRefused(t *testing.T) {
 	links := []string{
@@ -70,13 +70,13 @@ func TestUnsafeLinksAreRefused(t *testing.T) {
 		"itms-services://?action=download-manifest&url=https://x/m.plist",
 	}
 	browser := screen.App{ID: "com.android.chrome", Name: "Chrome"}
-	for _, e := range []*Engine{commitsEngine(t), Default()} {
+	for name, e := range map[string]*Engine{"templates": commitsEngine(t), "bundled": Default()} {
 		for _, link := range links {
 			in := linkInput(link, browser)
 			in.AllowBlocked = true
 			v := e.Evaluate(in)
 			if v.Decision != Deny || v.Rule != RuleUnsafeLinks || v.Scope {
-				t.Errorf("preset %d, %s: got %v %q, want deny %q", e.Preset(), link, v.Decision, v.Rule, RuleUnsafeLinks)
+				t.Errorf("%s, %s: got %v %q, want deny %q", name, link, v.Decision, v.Rule, RuleUnsafeLinks)
 			}
 			if !strings.Contains(v.Reason, LinkScheme(link)+":") {
 				t.Errorf("%s: reason %q does not name the scheme", link, v.Reason)
@@ -113,7 +113,7 @@ func TestLinksMeetTheRulesOfATap(t *testing.T) {
 	cases := []struct {
 		name string
 		in   Input
-		// preset 1, and the default preset 2
+		// with the templates, and the bundled rules alone
 		want1, want2 Decision
 		rule1, rule2 string
 		kind         Kind
@@ -136,18 +136,18 @@ func TestLinksMeetTheRulesOfATap(t *testing.T) {
 		}(), Ask, Ask, "Payments", "Payments", Payment},
 		{"opened by a bank", linkInput("https://chase.com/pay", chase), Deny, Deny, "Finance apps", "Finance apps", OpenURL},
 	}
-	for _, e := range []*Engine{commitsEngine(t), Default()} {
+	for name, e := range map[string]*Engine{"templates": commitsEngine(t), "bundled": Default()} {
 		for _, c := range cases {
 			want, rule := c.want1, c.rule1
-			if e.Preset() == PresetPayments {
+			if name == "bundled" {
 				want, rule = c.want2, c.rule2
 			}
 			v := e.Evaluate(c.in)
 			if v.Decision != want || v.Rule != rule {
-				t.Errorf("preset %d, %s: got %v %q (kinds %v), want %v %q", e.Preset(), c.name, v.Decision, v.Rule, v.Kinds, want, rule)
+				t.Errorf("%s, %s: got %v %q (kinds %v), want %v %q", name, c.name, v.Decision, v.Rule, v.Kinds, want, rule)
 			}
 			if !v.Has(c.kind) || !v.Has(OpenURL) {
-				t.Errorf("preset %d, %s: kinds %v miss %s or %s", e.Preset(), c.name, v.Kinds, c.kind, OpenURL)
+				t.Errorf("%s, %s: kinds %v miss %s or %s", name, c.name, v.Kinds, c.kind, OpenURL)
 			}
 		}
 	}

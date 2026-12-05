@@ -127,9 +127,6 @@ func TestReadOnlySearchBoxByPlace(t *testing.T) {
 
 	box := pddBox()
 	e := Default()
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name   string
 		target screen.Element
@@ -151,11 +148,11 @@ func TestReadOnlySearchBoxByPlace(t *testing.T) {
 		{"a field halfway down", mid, midScreen, Deny},
 	} {
 		target := tc.target
-		in := Input{Op: OpType, App: tc.s.App, Text: "保温杯", Target: &target, Screen: tc.s, ReadOnly: true, ReadOnlyAccess: true}
+		in := Input{Op: OpType, App: tc.s.App, Text: "保温杯", Target: &target, Screen: tc.s, Mode: ModeReadOnly, ModeFrom: ModeFromAgent}
 		if got := IsSearchBox(&target, tc.s); got != (tc.want == Allow) {
 			t.Errorf("%s: IsSearchBox %v", tc.name, got)
 		}
-		v := e.Evaluate(in)
+		v := settled(e, in)
 		// A code field is refused before read-only mode is asked.
 		if v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly && v.Rule != RuleCredentials) {
 			t.Errorf("%s: %+v, want %v", tc.name, v, tc.want)
@@ -216,9 +213,6 @@ func TestReadOnlySearchPlaceholder(t *testing.T) {
 	}}
 
 	e := Default()
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name   string
 		target screen.Element
@@ -232,18 +226,18 @@ func TestReadOnlySearchPlaceholder(t *testing.T) {
 		{"an address form whose first field draws its placeholder", street, form, Deny},
 	} {
 		target := tc.target
-		in := Input{Op: OpType, App: tc.s.App, Text: "周报", Target: &target, Screen: tc.s, ReadOnly: true, ReadOnlyAccess: true}
+		in := Input{Op: OpType, App: tc.s.App, Text: "周报", Target: &target, Screen: tc.s, Mode: ModeReadOnly, ModeFrom: ModeFromAgent}
 		if got := IsSearchBox(&target, tc.s); got != (tc.want == Allow) {
 			t.Errorf("%s: IsSearchBox %v", tc.name, got)
 		}
-		if v := e.Evaluate(in); v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
+		if v := settled(e, in); v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
 			t.Errorf("%s: %+v, want %v", tc.name, v, tc.want)
 		}
 	}
 
 	// Enter in that box still sends: only a field that names itself a
 	// search box sends nothing, lest a chat's compose field with a text
-	// that names search over it send without asking. With preset 1 it asks
+	// that names search over it send without asking. With the templates it asks
 	// "Messages", and read-only, where it would ask, refuses it.
 	commits := commitsEngine(t)
 	for _, tc := range []struct {
@@ -255,44 +249,40 @@ func TestReadOnlySearchPlaceholder(t *testing.T) {
 		{"submit", Input{Op: OpType, App: wechat, Text: "周报", Submit: true, Target: &box, Screen: known}},
 	} {
 		if v := commits.Evaluate(tc.in); v.Decision != Ask || v.Rule != "Messages" || !v.Has(SendMessage) {
-			t.Errorf("%s in WeChat's search box with preset 1: %+v, want to ask Messages", tc.name, v)
+			t.Errorf("%s in WeChat's search box with the templates: %+v, want to ask Messages", tc.name, v)
 		}
 		in := tc.in
-		in.ReadOnly = true
-		if v := commits.Evaluate(in); v.Decision != Deny || v.Rule != RuleReadOnly {
-			t.Errorf("%s in WeChat's search box read-only with preset 1: %+v, want deny", tc.name, v)
+		in.Mode = ModeReadOnly
+		if v := settled(commits, in); v.Decision != Deny || v.Rule != RuleReadOnly {
+			t.Errorf("%s in WeChat's search box read-only with the templates: %+v, want deny", tc.name, v)
 		}
 	}
 }
 
-// A read-only refusal says where read-only comes from and where it
-// changes: the agent's access (Settings › Agents), the agent's own
-// request, or Read-only mode (Settings › Safety). Asking the person
-// through phone_request_approval lifts none (GitHub issue #156).
+// A read-only refusal says where Read only comes from and where it
+// changes: the agent's mode (Settings › Agents), the agent's own request,
+// or the default mode (Settings › Safety). Asking the person through
+// phone_request_approval lifts none (GitHub issue #156).
 func TestReadOnlyReason(t *testing.T) {
 	e := Default()
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatal(err)
-	}
 	chat := screen.App{Name: "Chatter", ID: "com.example.chatter"}
 	field := screen.Element{Role: screen.RoleInput, Label: "Message", Bounds: rect(36, 1380, 800, 100), States: []string{screen.StateFocused}}
-	in := Input{Device: "pixel", Op: OpType, App: chat, Text: "hi", Target: &field,
+	in := Input{Op: OpType, App: chat, Text: "hi", Target: &field, Mode: ModeReadOnly,
 		Screen: &screen.Screen{App: chat, Width: issueW, Height: issueH, Elements: []screen.Element{field}}}
 
-	access := in
-	access.ReadOnly, access.ReadOnlyAccess = true, true
-	asked := in
-	asked.ReadOnly = true
 	for _, tc := range []struct {
 		name string
-		in   Input
+		from ModeFrom
 		has  []string
 		not  []string
 	}{
-		{"access", access, []string{"this agent has read-only access", "Settings › Agents", "phone_request_approval"}, []string{"Settings › Safety", "read_only"}},
-		{"asked", asked, []string{"this task is read-only", "read_only", "phone_request_approval"}, []string{"Settings › Agents", "Settings › Safety"}},
+		{"agent", ModeFromAgent, []string{"set this agent to Read only", "Settings › Agents", "phone_request_approval"}, []string{"Settings › Safety", "read_only"}},
+		{"task", ModeFromTask, []string{"this task is read-only", "read_only", "phone_request_approval"}, []string{"Settings › Agents", "Settings › Safety"}},
+		{"default", ModeFromDefault, []string{"Read only is the default mode in Automan's Settings › Safety", "Settings › Agents", "phone_request_approval"}, []string{"read_only"}},
 	} {
-		v := e.Evaluate(tc.in)
+		in := in
+		in.ModeFrom = tc.from
+		v := settled(e, in)
 		if v.Decision != Deny || v.Rule != RuleReadOnly {
 			t.Fatalf("%s: %+v", tc.name, v)
 		}
@@ -306,18 +296,5 @@ func TestReadOnlyReason(t *testing.T) {
 				t.Errorf("%s: %q has %q", tc.name, v.Reason, s)
 			}
 		}
-	}
-
-	if err := e.SetReadOnly("", true); err != nil {
-		t.Fatal(err)
-	}
-	v := e.Evaluate(in)
-	if v.Decision != Deny || !strings.Contains(v.Reason, "Read-only mode is on in Automan's Settings › Safety") ||
-		strings.Contains(v.Reason, "Settings › Agents") {
-		t.Errorf("global: %+v", v)
-	}
-	v = e.Evaluate(access)
-	if !strings.Contains(v.Reason, "Settings › Agents") || !strings.Contains(v.Reason, "Settings › Safety") {
-		t.Errorf("both: %+v", v)
 	}
 }

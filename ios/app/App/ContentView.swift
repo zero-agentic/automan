@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var attachments = Attachments()
     /// What a shortcut passed along with the task (NewTaskIntent).
     @State private var shared = ""
+    /// A new task's permission mode; "" follows the default.
+    @State private var draftMode = ""
     @State private var boxProblem: String?
     @State private var showSettings = false
     @State private var showActivity = false
@@ -222,7 +224,7 @@ struct ContentView: View {
                 PendingCard(agent: a, most: third, problem: $boxProblem)
             }
             if mode == .continue, let a = m.state?.agent { ContinueStrip(task: a.task) }
-            MessageBox(mode: mode, text: $text, x: $attachments, shared: $shared, problem: $boxProblem,
+            MessageBox(mode: mode, text: $text, x: $attachments, shared: $shared, draftMode: $draftMode, problem: $boxProblem,
                        typing: $typing, dictation: dictation, settingsRev: settingsRev)
         }
         .padding(.horizontal, 12)

@@ -26,6 +26,7 @@ import (
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -65,8 +66,8 @@ type Options struct {
 	Settings   *Settings
 	OnSettings func(old, s Settings)
 	// GatewaySettings reads again what the gateway keeps of Settings ›
-	// Safety (Preset, HideCodes, VirtualCredentials, PhoneCredentials,
-	// ReadOnly and BlockedApps), which hand edits of rules.yaml and
+	// Safety (Mode, HideCodes, VirtualCredentials, PhoneCredentials and
+	// BlockedApps), which hand edits of rules.yaml and
 	// apps.yaml change while Automan runs. since is
 	// the version of the policy it returned last, -1 at first; ok is false
 	// while the policy is still at it. The client calls it off the main
@@ -180,10 +181,12 @@ type Pilot interface {
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, and
 	// SetThinking l its thinking level, from its next request; SetSkills
-	// makes names the person's skills it may use.
+	// makes names the person's skills it may use, and SetMode m its
+	// permission mode ("" follows again).
 	SetModel(id string, m ai.Model) error
 	SetThinking(id string, l ai.ThinkingLevel) error
 	SetSkills(id string, names []string) error
+	SetMode(id string, m policy.Mode) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).
@@ -257,9 +260,9 @@ type PilotUsage interface {
 
 // Settings are what the Settings screen changes.
 type Settings struct {
-	Preset             int // 1: payments, messages and deletions; 2: payments only (the default, recommended); 3: every action
+	// Mode is the default permission mode.
+	Mode               policy.Mode
 	BlockedApps        []BlockedApp
-	ReadOnly           bool
 	UnlockFromComputer bool
 	HideCodes          bool
 	// VirtualCredentials lets agents type passwords and one-time codes on
@@ -376,7 +379,7 @@ type AgentInfo struct {
 // DefaultSettings are the design's defaults.
 func DefaultSettings() Settings {
 	return Settings{
-		Preset: 2,
+		Mode: policy.ModeAuto,
 		BlockedApps: []BlockedApp{
 			{Name: "Northbank", Kind: "Banking"}, {Name: "Vaultly", Kind: "Passwords"}, {Name: "Coinpouch", Kind: "Wallet"},
 		},
@@ -913,7 +916,7 @@ func (a *app) applySettings() {
 	a.applyRetention(a.settings.KeepDays)
 }
 
-// applyRecording, applyRetention and applyReadOnly pass a setting the
+// applyRecording and applyRetention pass a setting the
 // gateway keeps to a gateway that takes it. The gateway may stop
 // recordings or delete old tasks then, so the change goes through
 // settingsQueue, off the main thread.
@@ -932,12 +935,6 @@ func (a *app) applyRecordingSize(smaller bool) {
 func (a *app) applyRetention(days int) {
 	if rs, ok := a.api.(retentionSetter); ok {
 		a.setq.push("keep", func() { rs.SetRetention(days) })
-	}
-}
-
-func (a *app) applyReadOnly(on bool) {
-	if ro, ok := a.api.(readOnlySetter); ok {
-		a.setq.push("read-only", func() { _ = ro.SetReadOnly("", on) }) // every phone
 	}
 }
 

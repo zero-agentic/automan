@@ -16,7 +16,7 @@ const crashTest = "dev.automan.crashtest"
 
 // newLogsGateway runs a gateway on a fake Android phone with the test app
 // Crash Test, a finance app, Automan (Automan on the phone) and Settings installed.
-func newLogsGateway(t *testing.T) (*Gateway, *fake.Device) {
+func newLogsGateway(t *testing.T, opts ...func(*Options)) (*Gateway, *fake.Device) {
 	t.Helper()
 	dev := fake.NewDevice("pixel", "Pixel 9")
 	dev.AddApp(driver.App{ID: crashTest, Name: "Crash Test"})
@@ -25,11 +25,15 @@ func newLogsGateway(t *testing.T) (*Gateway, *fake.Device) {
 	dev.AddApp(driver.App{ID: "com.example.notes", Name: "Notes Two"})
 	pol := testPolicy(t)
 	pol.AddApps(policy.CatFinance, policy.CategoryEntries{IDs: []string{"com.example.mybank"}})
-	g, err := newGateway(Options{
+	o := Options{
 		Providers: []driver.Provider{fake.NewProvider(dev)}, Policy: pol, TrustNewAgents: true, DataDir: t.TempDir(),
 		ApprovalTimeout: 3 * time.Second, MaxBlock: 2 * time.Second, SettleMax: 200 * time.Millisecond,
 		PollInterval: 5 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond, NoScreenshots: true,
-	})
+	}
+	for _, f := range opts {
+		f(&o)
+	}
+	g, err := newGateway(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,11 +143,14 @@ func TestPhoneLogsAsks(t *testing.T) {
 	mustStatus(t, <-done, StatusDenied)
 }
 
-// A development build is the app the agent is testing: no question.
+// A development build is the app the agent is testing: no question, in
+// Read only too.
 func TestPhoneLogsDevBuild(t *testing.T) {
 	g, dev := newLogsGateway(t)
 	dev.SetDevBuild(crashTest, true)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeReadOnly})
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	s, _ := connect(t, g, "Test Crash Test")
 	dev.AddLogs(crashTest, fake.LogLineAt(time.Now(), driver.LevelDebug, "CrashTest", "hello"))
 	res := s.Logs(context.Background(), LogsRequest{App: "Crash Test", Since: "1m"})
@@ -200,12 +207,6 @@ func TestPhoneLogsRefused(t *testing.T) {
 	s, _ = connect(t, g, "Notes")
 	if res := s.Logs(ctx, LogsRequest{App: "Crash Test"}); res.Error != ErrScopeDenied {
 		t.Errorf("outside the agent's scope: %+v", res)
-	}
-	s.Release(ctx, ReleaseRequest{Outcome: "done"})
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	s, _ = connect(t, g, "Watch")
-	if res := s.Logs(ctx, LogsRequest{App: "Crash Test"}); res.Error != ErrScopeDenied {
-		t.Errorf("watch-only: %+v", res)
 	}
 }
 

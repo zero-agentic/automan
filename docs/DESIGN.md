@@ -11,7 +11,7 @@ Automan lets any AI agent operate a real iPhone or Android phone while a person 
 Key decisions:
 
 - **Bring your own agent.** Automan ships no model. Claude Code, Codex, Cursor or a script connects through MCP, a CLI or an SDK.
-- **Safety lives in the gateway.** Policies, approvals, blocked apps and read-only mode apply to everything an agent does through Automan, and only the person can approve. An agent that can run shell commands as the same user could still reach the phone through adb; the threat model covers how to isolate it.
+- **Safety lives in the gateway.** Policies, permission modes, approvals and blocked apps apply to everything an agent does through Automan, and only the person can approve. An agent that can run shell commands as the same user could still reach the phone through adb; the threat model covers how to isolate it.
 - **One Go program.** The gateway, the MCP shim and the desktop client ship as one Go binary; the client uses MyGo's native UI.
 - **iOS with nothing installed on the phone.** On iOS 27+, Automan speaks the CoreDevice protocol behind Xcode's Device Hub (screen stream and touch) through go-ios. WebDriverAgent covers older iOS.
 - **Android through adb and scrcpy**, plus a small companion app for a fast accessibility tree, events and text input.
@@ -76,7 +76,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Devices | USB discovery and Android wireless debugging by QR code | M1 |
 | Devices | Setup checks with fixes: Developer Mode, USB debugging, vendor notes (Xiaomi, Huawei) | M1 |
 | Devices | Device card: connection, battery, lock state, foreground app, controlling agent | M1 |
-| Devices | Keep the phone awake while plugged in, with its screen off | M1 |
+| Devices | Wake the phone before an agent's step; never keep it awake (owner: burn-in and heat) | M1 |
 | Devices | Unlock from the computer: the PIN is saved in the OS keychain and entered after Touch ID or Windows Hello; agents never see it | M1 |
 | Devices | iPhone pairing over USB, then over Wi-Fi with a PIN where possible | M3 |
 | Devices | iOS setup checks: Developer Mode, trust, developer disk image, tunnel prerequisites | M3 |
@@ -87,12 +87,12 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Mirroring | Android background mode on a virtual display (M1 if step 0 confirms it works while the phone is locked) | M2 |
 | Mirroring | Device grid, drag-and-drop of files and APKs, audio forwarding, element inspector | M2 |
 | Agent access | MCP server (stdio shim) and local HTTP API; one-click setup for Claude Code, Codex and Cursor; skill file | M1 |
-| Agent access | First connection needs approval and a scope: read-only, chosen apps, or everything | M1 |
+| Agent access | First connection needs approval, a scope (chosen apps or everything) and a mode | M1 |
 | Agent access | Leases: release, idle expiry, revoke from the device card | M1 |
 | Agent access | CLI and SDK for code mode (one script, many steps) | M4 |
 | Agent access | Live screen inside MCP hosts that support MCP Apps | M4 |
 | Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies | M1 |
-| Safety | Emergency stop (global shortcut and Stop all); read-only mode; per-task app allow-list | M1 |
+| Safety | Emergency stop (global shortcut and Stop all); a permission mode per chat and agent; per-task app allow-list | M1 |
 | Safety | Typing into password and code fields refused; one-time codes masked on the screen and in notifications, and covered in screenshots; notifications from blocked apps hidden | M1 |
 | Safety | Rules editor, per-app rules, "Allow for this task" and "Always allow this kind" | M2 |
 | Safety | Credentials filled from the OS keychain; wider redaction | M2 |
@@ -101,7 +101,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | History | Continuous recording with step markers; search; HTML report and JSON export; retention limits | M2 |
 | History | Turn a successful task into a flow that replays without a model and hands back to the agent on a mismatch | M4 |
 | History | History as an MCP resource; optional encryption at rest | M4 |
-| Scale | Watch-only access, per-agent device permissions, queueing | M4 |
+| Scale | Per-agent device permissions, queueing | M4 |
 | Scale | Run one flow on many devices at once | Later |
 | Scale | HarmonyOS driver (hdc) | Later |
 
@@ -141,7 +141,7 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 | Approval panel | The same Needs you card, floating when the window is not in front, plus the screenshot, since the mirror is out of view: the whole screen with the target marked, beside the part around the target large enough to read, and larger on a click |
 | Menu bar flyout | The same sections as the right panel, plus Stop all |
 | Activity | Review past tasks by day, with the phone on each row |
-| Settings | Phones, Agents, Safety presets, Privacy, Advanced |
+| Settings | Phones, Agents, Safety (default mode, rules), Privacy, Advanced |
 | Add phone | Connect a phone one step at a time; opens by itself when none is connected |
 
 First run, in order:
@@ -266,21 +266,42 @@ Approvals are decided in the client and enforced in the gateway; the agent only 
 
 ### Policy terms
 
-- **Read-only:** the agent may observe, launch apps, tap, scroll and type into search fields. A search field is one whose label or placeholder says that search is what it is for: it starts with a search word ("Search messages", "Find in conversation", "搜索本地或网络结果"), ends with one in Japanese and Korean ("YouTube を検索", "채팅방 검색"), or, in Chinese, starts with 在 and ends with one ("在微信中搜索") or starts with a prompt to type and has one after it ("请输入搜索内容"); or one whose resource id names search (`search_src_text`). A search word elsewhere makes none: in the text typed into a field (a chat's compose field that holds "Did you find it?"), in the channel or person a compose field names (Slack's "Message #find-a-job", "Message Findlay Smith"), or in a field that does more than search ("Ask Meta AI or Search"). An app's own search box that reads only as its placeholder at the top of the screen, with the keyboard up and no other field, is one too, and so is a field that names nothing but is the only one on the screen, one line high in its top quarter, with a "Search" button on its row, a search page's heading such as "历史搜索" (Pinduoduo's), or a placeholder that names search that way drawn in it as a text of its own (WeChat's on iPhone); Enter in a box known only so still counts as `send_message`. Anything that would be Ask becomes Deny. Read-only comes from the agent's access (chosen on its first-connection card, changed in Settings › Agents), from the agent asking for a read-only task, or from Read-only mode in Settings › Safety; refusals and the task card say which, and approving a `phone_request_approval` lifts none.
-- **Watch-only:** observe only.
+- **Mode:** what asks the person: Read only, Rules, Auto or Full access ([Permission modes](#permission-modes)). An action's mode is its task's when the agent asked for a read-only one (`phone_connect` or `phone_task_run` with `read_only`), else the chat's own (chosen in its message box), else the agent's (Settings › Agents, where Automan is one), else the default (Settings › Safety › Default mode, Auto). Only the person sets a mode, in Automan's UI or the phone apps'; agents and models only narrow a task to Read only. A handed task runs in the handing agent's mode, which the person's choice in the box only narrows; the person's own stretches of it run in their choice, and the agent cannot steer one looser than its own mode; orchestrator subtasks run in their parent's; a job runs in the mode chosen on its form, a schedule in the box's when saved. A change applies from the next action, also while a task runs: an open approval the new mode refuses ends denied, others stay open. The change is a step, and the connect step names the mode. Refusals say where the mode comes from and where it changes; approving a `phone_request_approval` changes none of it.
+- **Read only:** the agent may observe, launch apps, tap, scroll and type into search fields. A search field is one whose label or placeholder says that search is what it is for: it starts with a search word ("Search messages", "Find in conversation", "搜索本地或网络结果"), ends with one in Japanese and Korean ("YouTube を検索", "채팅방 검색"), or, in Chinese, starts with 在 and ends with one ("在微信中搜索") or starts with a prompt to type and has one after it ("请输入搜索内容"); or one whose resource id names search (`search_src_text`). A search word elsewhere makes none: in the text typed into a field (a chat's compose field that holds "Did you find it?"), in the channel or person a compose field names (Slack's "Message #find-a-job", "Message Findlay Smith"), or in a field that does more than search ("Ask Meta AI or Search"). An app's own search box that reads only as its placeholder at the top of the screen, with the keyboard up and no other field, is one too, and so is a field that names nothing but is the only one on the screen, one line high in its top quarter, with a "Search" button on its row, a search page's heading such as "历史搜索" (Pinduoduo's), or a placeholder that names search that way drawn in it as a text of its own (WeChat's on iPhone); Enter in a box known only so still counts as `send_message`. Anything that would be Ask becomes Deny (reading logs, traffic and recordings still asks), and so does any detected kind ([below](#detecting-a-commit)) and stopping an app that is not a development build.
+- **Scope:** the apps an agent may use, everything but blocked apps or the apps the person lists, chosen on its first-connection card and changed in Settings › Agents. What it may do in them is its mode.
 - **Kind:** the rule an approval matched, such as "Payments"; "Always allow payments in Dinely" keeps an exemption for that kind in that app (see [Always allow](#always-allow)).
 - An app outside the agent's scope or the task's allow-list returns `scope_denied`; a blocked app or a Deny rule returns `blocked_by_policy`.
 
-### Risk tiers
+### Permission modes
 
-Defaults; the person can change each one. Settings › Safety › "When should agents ask you?" picks what asks: payments only (the default, recommended), payments, messages and deletions (the second Ask row too), or every action.
+Each Ask Automan chat and each outside agent has a mode; one without its own follows the default. The mode button in the message box (amber in Full access) and Settings › Agents set them; Settings › Safety › Default mode sets the default, and choosing Full access there confirms once and then shows an amber line.
 
-| Tier | Actions |
-| --- | --- |
-| Allow | Observe, navigate, scroll, search, type into search fields; by default also what the second Ask row lists |
-| Ask | Pay: a commit on a screen that shows an amount (Pay, Place order · $12.80, a price in a store); write files to the phone |
-| Ask, with "Ask before payments, messages and deletions" | Send a message or post; order, book or transfer; delete; change account or security settings; place a call; install or uninstall an app; open a link that leaves the app; read the clipboard |
-| Deny | Anything in a blocked app (banking, wallets and password managers by default), where the agent does not even get the screen; typing into password and one-time-code fields (unless the person allows it: then Allow on virtual phones and Ask on phones) |
+| Action | Read only | Rules | Auto | Full access |
+| --- | --- | --- | --- | --- |
+| Observe, launch apps, navigate, scroll, type into search fields | Allow | Allow | Allow | Allow |
+| Type into other fields | Deny | Allow | Allow | Allow |
+| A detected commit, message, install, link, call or settings change | Deny | Ask when an ask rule matches | Allow | Allow |
+| A payment: a commit that moves money, or one on a screen that shows an amount | Deny | Ask | Ask | Allow |
+| Type in an app outside the task's apps; type a password on a phone (when allowed); install from the computer, uninstall, clear an app's data; change a phone's settings; copy files to the phone | Deny | Ask | Ask | Allow |
+| Change a virtual phone's settings | Deny | Ask | Allow | Allow |
+| Stop an app | Development builds only | Allow | Allow | Allow |
+| Read an app's logs, the network traffic or a recording | Ask | Ask | Ask | Allow |
+| `phone_request_approval`, unblocking an app, a new agent | Ask | Ask | Ask | Ask |
+| Anything in a blocked app (banking, wallets and password managers by default), where the agent does not even get the screen; what a Deny rule matches; typing into password and one-time-code fields unless the person allows it; Automan's own apps | Deny | Deny | Deny | Deny |
+
+- Ask rules are the person's: none by default. Settings › Safety › Rules › Add common rule adds Messages, Commits, Installs and links, Calls or Settings changes. They ask only in Rules; Deny rules hold in every mode.
+- Allow for this task and Always allow apply to the asks the mode leaves.
+- A step that ran on an ask its mode lifted says so on its second line, `Full access: “Payments” not asked` or `Auto: “Send in Chatter” not asked`, in Activity, on the task card and in the history export.
+- Full access has no exceptions: recordings and unattended runs included.
+
+Decisions (owner):
+
+- One mode per session (each chat, each outside agent), plus the default; no global preset, no global or per-phone read-only, no watch-only scope. An agent's scope is its apps; what it may do there is its mode.
+- A chat or agent may be looser than the default. Only the person sets a mode; agents and models only narrow a task to Read only.
+- Full access may be the default; choosing it confirms once.
+- The phone apps' cores default to Auto, as the desktop does.
+
+How the gateway applies modes: [notes/gateway.md](notes/gateway.md#permission-modes).
 
 ### Detecting a commit
 
@@ -290,7 +311,7 @@ Policy actions are tool calls in context:
 | --- | --- |
 | `commit` | A tap whose label matches the commit words (Send, Pay, Order, Place order, Checkout, Buy, Sell, Swap, Trade, Repay, Borrow, Stake, Book, Reserve, Confirm, Submit, Delete, Remove, Bin, Transfer, Post), in every supported UI language; text that only OCR reads (a web view) by the whole line and by its pieces; never a tab, which only moves between pages; for a button with no words of its own (an icon), what the app calls it: the resource id on Android, the accessibility identifier or SF Symbol name on iOS (`btn_send`, `sendButton`, `paperplane.fill`, `trash`), minus ids that name a state or a place (`send_status`, `payment_methods`) |
 | `payment` | A commit that moves money by itself (Pay, Buy, Sell, Swap, Trade, Repay, Borrow, Stake, Withdraw, Transfer, Deposit, 还款, 分期, 买入, 卖出, 赎回, 申购, 闪兑 and the like), or any commit on a screen that shows an amount, coins included (`0.5 ETH`, `1,200 USDC`). Convert, Exchange, Redeem and Claim count only next to an amount. A chat's send button (a label of only Send, 发送, 送信 and the like) on the row of the screen's one text field stays a commit when the amount is only in static text, as prices in the chat's history; an amount in its label or in any text field, a finance or store app, or no such composer keeps it a payment |
-| `send_message` | Enter, or `submit: true`, in an input of a messaging app other than a search field, whose label or placeholder says that search is what it is for or whose resource id names search (see [Read-only](#policy-terms)): a search word elsewhere does not make a field one, neither in the message ("Did you find it?") nor in the channel or person the field names (Slack's "Message #find-a-job", "Message Findlay Smith"). Nor does where a field sits or a placeholder drawn over it (WeChat's search on iPhone): read-only may type into such a box, but Enter there counts as sending, so that a compose field with a text that names search lying over it never sends without asking |
+| `send_message` | Enter, or `submit: true`, in an input of a messaging app other than a search field, whose label or placeholder says that search is what it is for or whose resource id names search (see [Read only](#policy-terms)): a search word elsewhere does not make a field one, neither in the message ("Did you find it?") nor in the channel or person the field names (Slack's "Message #find-a-job", "Message Findlay Smith"). Nor does where a field sits or a placeholder drawn over it (WeChat's search on iPhone): Read only may type into such a box, but Enter there counts as sending, so that a compose field with a text that names search lying over it never sends without asking |
 | `install_app` | Install, Get or Uninstall in an app store or the system's package dialog |
 | `open_url` | A tap on a link element that leaves the current app |
 | `call` | A tap on a call button, or a dialer showing a number |
@@ -298,10 +319,8 @@ Policy actions are tool calls in context:
 App categories (finance, messaging, stores) come from a bundled, editable list of package names and bundle ids; an app the list does not know whose name says bank, wallet, securities, remittance or pay (in Latin script, Chinese, Japanese or Korean) counts as finance. `apps.yaml` can exclude an id or a name, which then beats a prefix entry and the name (Settings › Safety unblocks one app that way). The rules file is the only source of truth, and Settings › Safety edits it:
 
 ```yaml
+mode: auto
 rules:
-  - name: Payments
-    match: { action: payment }
-    decision: ask
   - name: Send in Chatter
     match: { app: [com.chatter.app], action: [commit, send_message] }
     decision: ask
@@ -315,7 +334,7 @@ rules:
 
 When several rules match, the strictest wins: Deny, then Ask, then Allow; among rules with the same decision, the first one names the result. An Allow rule therefore never cancels another rule's Ask or Deny (Always allow does that for asks, below).
 
-Settings › Safety › Rules lists the file's rules to add, change, move and remove, each with its name, what it matches (apps, categories, actions, words of the element's label) and what it does (Block, Ask, Allow). The rules Automan adds show there read-only: the preset's, which come before the file's, the apps blocked in Settings, and the credentials rule. Before saving, Automan checks a rule: a name no other rule has (the built-in ones included), something to match, known actions. Removing a rule that blocks, or changing what it matches or does, asks the person first; removing or renaming a rule drops the Always allow answers about it.
+Settings › Safety › Rules lists the file's rules to add, change, move and remove, each with its name, what it matches (apps, categories, actions, words of the element's label) and what it does (Block, Ask, Allow). The rules Automan adds show there read-only: Payments, which comes before the file's, the apps blocked in Settings, and the credentials rule. Before saving, Automan checks a rule: a name no other rule has (the built-in ones included), something to match, known actions. Removing a rule that blocks, or changing what it matches or does, asks the person first; removing or renaming a rule drops the Always allow answers about it.
 
 Edits of `rules.yaml` and `apps.yaml` made by hand while Automan runs take effect without a restart (Settings › Advanced › Edit rules file opens `rules.yaml` in Automan's own editor, with YAML highlighting; a file problem's Edit opens the broken file there too). The editor saves only a text the gateway can use, saying why not and underlining the line the parser names, and only while the file still holds what it opened; a file changed elsewhere meanwhile is not written over until the person reloads it. Saved, it applies at once. The gateway looks at both files every two seconds, and again before Settings shows the rules or changes either file, and reads a file again when it changed since Automan last read or wrote it, once it has stayed the same for a moment, so that an editor's save half done is never taken for rules. Settings › Safety then shows what the files hold, its switches and blocked apps included, and a change in Settings passes on only what the person changed. A change from Settings is made on top of the edit, so it never undoes one, though Settings writes the file in its own layout, without the person's comments. Settings › Safety › Rules saves a change only while the file's rules are still the ones the change was made from; after a hand edit of the rules it saves nothing, says so, and shows the file's rules, and the person makes the change again. An edit that does not parse, or that has a rule or an Always allow answer Automan cannot use (a rule without a name or anything to match, an unknown action), changes nothing: Automan keeps the rules it had, and Settings › Safety and Advanced say what is wrong. Until the person fixes the file, the controls that would change it are off (and, for `rules.yaml`, approvals do not offer Always allow), so Settings never writes over the edit. A file that is removed starts again from the one Automan ships, as at the first start.
 
@@ -331,7 +350,7 @@ Edits of `rules.yaml` and `apps.yaml` made by hand while Automan runs take effec
 
 ### Always allow
 
-"Always allow payments in Dinely" keeps the person's answer in the rules file, under `always_allow`, as an exemption: in that app, the rule the approval named (Payments) and the rules that asked with it (Commits, with "Ask before payments, messages and deletions", since a payment is a commit) no longer ask about the steps that rule asks about, in later tasks and after a restart. Another commit in Dinely, such as Delete, still asks, as do a payment in another app and a step that a further rule asks about.
+"Always allow payments in Dinely" keeps the person's answer in the rules file, under `always_allow`, as an exemption: in that app, the rule the approval named (Payments) and the rules that asked with it (the person's Commits rule in Rules, since a payment is a commit) no longer ask about the steps that rule asks about, in later tasks and after a restart. Another commit in Dinely, such as Delete, still asks, as do a payment in another app and a step that a further rule asks about.
 
 ```yaml
 always_allow:
@@ -341,26 +360,24 @@ always_allow:
     app_name: Dinely
 ```
 
-- The strictest verdict wins, so an allow rule could not cancel an ask. An exemption instead takes asks out of the verdict, after everything that denies: it never lifts a deny (blocked apps, finance and password apps, credential fields, the person's own deny rules), read-only mode, an agent's scope or a task's app list.
+- The strictest verdict wins, so an allow rule could not cancel an ask. An exemption instead takes asks out of the verdict, after everything that denies: it never lifts a deny (blocked apps, finance and password apps, credential fields, the person's own deny rules), Read only, an agent's scope or a task's app list.
 - It also allows the rest of the task, as Allow for this task does; that is what covers a task's app list, for that task only.
 - It matches the app by package name or bundle id, and by name when the phone reports no id.
-- While "Ask before every action" is on, exemptions do not apply and the panel does not offer Always allow; they apply again with another preset.
 - The panel offers it only for actions the policy asked about in an app: not for the agent's own questions (`phone_request_approval`), copying files, uninstalling apps, or opening apps and links (installing has its own, below). Where it cannot be kept it counts as Allow for this task, and on the agent's own questions as Allow once.
 - The answer is kept when the person gives it, even when the agent's call is no longer waiting for it.
 - Settings › Safety › Always allowed lists the exemptions; removing one makes its rules ask again.
-- Changing a phone's settings (rule "Phone settings"), reading an app's logs (rule "App logs") and installing an app from the computer (rule "Installing from the computer") are asked by the gateway, not by a rule, so their Always allow is kept per agent and phone (per app for logs, per app id and signer for installs) instead: another agent, or the same agent on another phone, still asks, and so does a build of the same id signed by someone else. An install offers it only when no rule of the person's own asks about the app too. It is listed and taken back in Settings › Safety like the others, dropped when the phone is removed, and suspended while every action asks; settings changed under it are still put back when the task ends. Recordings and copying files keep asking.
+- Changing a phone's settings (rule "Phone settings"), reading an app's logs (rule "App logs") and installing an app from the computer (rule "Installing from the computer") are asked by the gateway, not by a rule, so their Always allow is kept per agent and phone (per app for logs, per app id and signer for installs) instead: another agent, or the same agent on another phone, still asks, and so does a build of the same id signed by someone else. An install offers it only when no rule of the person's own asks about the app too. It is listed and taken back in Settings › Safety like the others, dropped when the phone is removed; settings changed under it are still put back when the task ends. Recordings and copying files keep asking.
 - The agent learns of it: the approved call says the rule no longer asks in that app, and a later action that runs because of it says `No approval needed: the person always allows "Payments" in Dinely.`
 - So does whoever reviews the task: the step of an action that ran, or may have, because of it says `Always allowed: “Payments” in Dinely` on its second line, in Activity, on the task card and in the history export, so a payment on a standing answer does not read like one the person allowed just then. The step the person answered with Always allow has no such line.
 
 ### Other controls
 
-- Read-only mode, per device or for everything.
 - A per-task app allow-list (M1), such as "this task may only use Dinely"; typing into any other app is Ask.
 - Emergency stop: a global shortcut (Option-Command-Period on macOS, Ctrl+Alt+Period elsewhere) and Stop all in the menu bar. It ends every lease and cancels every pending action.
 - Credentials never reach the model unless the person gives them. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). For signing in with test accounts whose passwords and codes the person puts in the task, they may allow it: on virtual phones (Settings › Safety › Allow passwords on virtual phones) such typing goes through; on phones (Allow passwords on phones) each one asks under the credentials rule, and Always allow keeps it for one app. Both are off by default. On a phone, Automan never types where the field may take the phone's own passcode (a locked phone, the lock screen and system apps, Settings, the system's passcode prompts, an app it cannot name, or a screen that names the phone's passcode), never taps an app's hidden passcode keypad, and never types without `ref` beside a password field. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
 - Notifications from blocked apps are never listed, matched by the app's id or name. Where another screen shows a blocked app (its notification in the shade, on the lock screen or as a heads-up banner, its card in recent apps), the agent gets one hidden element in its place, covered in screenshots. One-time codes are masked by default, on the screen (elements and OCR lines) and in notifications, and covered in the screenshots agents get and history keeps; recordings are not covered, so an agent gets one only when the person allows it on a card each time it exports a task's report.
-- `phone_files` reaches only the phone's `Automan/` folder. Writing to the phone is Ask, and read-only mode turns it off.
-- `phone_app` installs only from the phone's folder on the computer, and installing, uninstalling and clearing data ask, whatever the preset; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling and clearing data have no Always allow, and clearing has no Allow for this task. It never touches Automan's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
+- `phone_files` reaches only the phone's `Automan/` folder. Writing to the phone is Ask, and Read only turns it off.
+- `phone_app` installs only from the phone's folder on the computer, and installing, uninstalling and clearing data ask in every mode but Full access; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling and clearing data have no Always allow, and clearing has no Allow for this task. It never touches Automan's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
 - `phone_logs` reads one app's own lines and crash reports, never another process's, and only of apps in the agent's scope and the task's list; never of blocked, finance, password-manager, system or Automan's own apps. The first read of an app in a task is Ask (rule `App logs`) unless the app is a development build; history keeps the count, not the text.
 - `phone_traffic` (prototype) reads a phone's web requests only when the person turned on Read network traffic for that phone (off by default) and set the phone's proxy to Automan's proxy setup link (a PAC file that falls back to direct connections). The proxy listens only on the address the phone reaches, accepts only that phone and runs only during its tasks; outside them only the PAC file and the certificate are served. Its CA is made per install, lasts a year and is renewed a month before it ends; its key is in the macOS keychain (a file only the user reads on Linux and Windows). Banking, payment, brokerage and password-manager hosts, and the hosts the person blocks, are never decrypted. The first read in a task is Ask (rule `Network traffic`, no Always allow), and the first read of bodies asks again; credentials are redacted; nothing is recorded while the person holds the phone; captures stay in memory, bounded, and are dropped when the task ends. Automan never installs certificates on the phone, and changes an Android phone's proxy only behind a switch the person turns on, restoring it after each task and at every start ([notes/traffic-capture.md](notes/traffic-capture.md)).
 - An agent's first connection needs approval and a scope.
@@ -374,11 +391,13 @@ always_allow:
 | An agent with shell access as the same user, calling adb or the gateway socket | Approval and policy methods accept only the in-process UI, or a client that proves user presence (Touch ID, Windows Hello). Against adb, run the agent in its own sandbox without access to adb or Automan's socket, or attach the phones to another machine and use the remote API |
 | Exfiltration through actions that are not commits (search boxes, autosaved drafts, links) | The per-task app allow-list; typing outside it is Ask |
 | A reused approval or a changed screen | Single-use ids bound to the arguments; re-check before acting; `stale` |
-| Another local process or a web page calling the gateway | User-only Unix socket or named pipe; Streamable HTTP only on 127.0.0.1, with the `Origin` check the MCP spec requires; per-agent tokens |
+| Another local process or a web page calling the gateway | User-only Unix socket or named pipe; Streamable HTTP only on 127.0.0.1, with the `Origin` check the MCP spec requires; an agent token only the user can read |
 | Exposure through remote access | Off by default; Tailscale or mutual TLS with keys bound to each client |
 | Sensitive data in history | Local storage, redaction, retention limits, wipe, optional encryption |
-| Approval fatigue | "Allow for this task", "Always allow" per rule and app, clear intent text, fewer prompts for known flows |
-| A standing Always allow used by a prompt-injected agent | Exemptions hold for one rule in one app and never lift a deny, read-only mode, an agent's scope or a task's app list; Settings › Safety lists them and takes them back; "Ask before every action" suspends them |
+| Approval fatigue | Auto by default and Full access per chat or agent; "Allow for this task", "Always allow" per rule and app, clear intent text, fewer prompts for known flows |
+| An agent widening its own mode | Only the person sets a mode, in Automan's UI; MCP and the CLI only narrow a task to Read only; a model's subtasks and batches run in their parent's or job's mode |
+| Agent names are self-reported | Scope and mode are looked up by the name from MCP's client info, and local agents share one token, so a local process with the token can take the name of an agent in Full access; Settings › Agents says so when Full access is chosen for one. Per-agent tokens are later work |
+| A standing Always allow used by a prompt-injected agent | Exemptions hold for one rule in one app and never lift a deny, Read only, an agent's scope or a task's app list; Settings › Safety lists them and takes them back |
 
 ## Architecture
 
@@ -420,7 +439,7 @@ The driver's accessibility tree is normalized into the screen format, refs are a
 
 - **Local:** a user-only Unix socket (a named pipe on Windows) carries JSON-RPC for control and a binary stream for video and events.
 - **Remote:** the same protocol over WebSocket, behind Tailscale or mutual TLS.
-- **MCP:** stdio through the shim, or Streamable HTTP on 127.0.0.1, each with a per-agent token. Agent tokens reach tool methods only; approval, policy and lease methods accept the in-process UI or a client that proves user presence.
+- **MCP:** stdio through the shim, or Streamable HTTP on 127.0.0.1, each with the agent token. Agent tokens reach tool methods only; approval, policy and lease methods accept the in-process UI or a client that proves user presence.
 
 ## Device drivers
 
@@ -459,13 +478,13 @@ A phone that locks mid-task stops the agent, so Automan avoids the lock where it
 | Approach | Platform | Phone stays untouched | Notes |
 | --- | --- | --- | --- |
 | Work on a virtual display | Android 13+ | Yes | scrcpy creates its displays with the always-unlocked flag ([source](https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/video/NewDisplayCapture.java)), so apps there should keep running while the phone itself stays locked. Step 0 verifies it; if it holds, background mode moves to M1 |
-| Stay awake while plugged in, screen off | Android | Yes | scrcpy's stay-awake and screen-off options ([docs](https://github.com/Genymobile/scrcpy/blob/master/doc/device.md)); the phone never reaches the lock screen while connected and charging |
+| Stay awake while plugged in, screen off | Android | Yes | Not used: phones keep their own timeout and lock (owner decision). Automan wakes a phone before a step (`driver.Waker`), and on Android 13 and later works on a background display by default (`driver.BackgroundDefaulter`) |
 | iPhone Mirroring backend | iOS 18+ with macOS 15+ | Yes | Apple keeps the iPhone locked during mirroring, and the person authenticates on the Mac ([Apple](https://support.apple.com/120421)) |
 | Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, and only the person can allow an unlock: they confirm each unlock, or confirm once to open an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked. Every unlock is logged |
 | Extend Unlock with the computer as a trusted Bluetooth device | Android | After one unlock | Keeps the phone unlocked for up to 4 hours at a time ([Google](https://support.google.com/android/answer/9075927)) |
 | No lock screen | Any | Yes | Only for a spare phone used just for automation |
 
-When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen. During an unlock window the gateway unlocks the phone and goes on with the action instead, and answers a `phone_handoff` that asks only for the unlock at once; the agent gets `device_locked` only when that unlock failed, which ends the window, or where the window does not apply, such as while an approval waits on the phone, for a watch-only agent or for a scheduled run.
+When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen. During an unlock window the gateway unlocks the phone and goes on with the action instead, and answers a `phone_handoff` that asks only for the unlock at once; the agent gets `device_locked` only when that unlock failed, which ends the window, or where the window does not apply, such as while an approval waits on the phone or for a scheduled run.
 
 ### Screen model and OCR
 

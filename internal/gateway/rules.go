@@ -30,16 +30,18 @@ type RulesView struct {
 	// File holds the rules file's rules, in order: the ones the person
 	// edits.
 	File []RuleView
-	// BuiltIn holds the rules Automan adds, read-only: the preset's, which
-	// come before File, then the apps blocked in Settings.
+	// BuiltIn holds the rules Automan adds, read-only: Payments, which
+	// comes before File, then the apps blocked in Settings.
 	BuiltIn []RuleView
+	// Templates are common ask rules to add to File (policy.Templates).
+	Templates []RuleView
 }
 
 // Rules returns the policy rules for Settings › Safety, after taking in
 // hand edits of the rules files.
 func (g *Gateway) Rules() RulesView {
 	g.refreshRules()
-	return RulesView{File: ruleViews(g.policy.FileRules()), BuiltIn: ruleViews(g.policy.BuiltInRules())}
+	return RulesView{File: ruleViews(g.policy.FileRules()), BuiltIn: ruleViews(policy.BuiltInRules()), Templates: ruleViews(policy.Templates())}
 }
 
 // ErrRulesChanged means the rules a change was made from are no longer the

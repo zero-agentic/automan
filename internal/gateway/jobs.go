@@ -63,8 +63,8 @@ func jobAllowedLine(rule string, app screen.App) string {
 
 // grantable are the rules a job's grant may answer: typing a column into a
 // password field, installing the job's file and clearing an app's data.
-// Every other rule, "Every action" and uninstalling among them, is the
-// person's, and a question where one of them asks too goes to the person.
+// Every other rule, uninstalling among them, is the person's, and a
+// question where one of them asks too goes to the person.
 var grantable = []string{policy.RuleCredentials, policy.RuleInstall, policy.RuleClear}
 
 // grantNever are the categories of the apps whose questions no grant

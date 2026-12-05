@@ -1,10 +1,8 @@
 # Android companion
 
-The companion, Automan for Android (it shows on the phone as Automan), is a small Kotlin app with an accessibility service, plus its Go client. It gives the Android driver a fast element tree, events (window changes, toasts, notifications, content changes), text input with `ACTION_SET_TEXT` and a settle signal. The wire protocol is in [companion-protocol.md](companion-protocol.md).
+The companion is the accessibility service of Automan's Android app, plus its Go client. For Automan on a computer (desktop mode) it gives the Android driver a fast element tree, events (window changes, toasts, notifications, content changes), text input with `ACTION_SET_TEXT` and a settle signal, on the main display and on background displays (Android 11 and later). The wire protocol is in [companion-protocol.md](companion-protocol.md); the app's own screens and tasks on the phone are in [android-app.md](android-app.md).
 
-Status, 2026-11-07, round 3: background displays work (tree, `set_text`, window and toast events and `wait_idle` for a given display, Android 11 and later), every build is signed with a committed key, and the versions come from the build, so the driver can tell an outdated app. Checked on the Android 16 emulator (`automan-api36`, `emulator-5560`) and the Android 10 emulator (`automan-api29`, `emulator-5562`), plus a temporary AVD with `automan-api29`'s system image while `automan-api29` was locked with a PIN this session did not know yet. Round 2 results on the Pixel and the Mi 10 Pro are below, unchanged: nothing was installed on the Mi 10 Pro this round, and its 01:43 build is signed with another key (see [Versions and signing](#versions-and-signing)). The Go client in `internal/driver/android/companion` belongs to the Android driver session from round 3 on; this session owns the app and these notes.
-
-2026-11-08: the service is on only while an agent works on the phone, and releases are signed with a private key. Banking apps refuse to sign in while an app from outside an app store has an accessibility service on (Malaysia's banks since 2024, Singapore's since 2023), and until then Install kept the service on for good. And every build, releases included, was signed with a key committed here, public since the repository is (2026-11-07), so anyone could sign an APK that installs as an update of a released Companion and keeps its service. See [Only while an agent works](#only-while-an-agent-works) and [Versions and signing](#versions-and-signing).
+The service is on only while an agent works on the phone ([Only while an agent works](#only-while-an-agent-works)): banking apps refuse to sign in while an app from outside an app store has an accessibility service on (Malaysia's banks since 2024, Singapore's since 2023). Releases are signed with Automan's private key, and the version comes from the build, so the driver can tell an outdated app ([Versions and signing](#versions-and-signing)).
 
 ## What is where
 
@@ -120,7 +118,7 @@ Found after the Android driver session reported a nearly empty Settings search t
 - **Settings search came back nearly empty on the Android 16 emulator** (reported by the Android driver session). Gboard had opened its "Try out your stylus" introduction: a sheet over a scrim that covered everything below the status bar (its window and touchable region `[0,128,1080,2400]`). It came up after the Android driver session injected touches through the emulator console, whose virtio touch device reports a stylus button (`BTN_STYLUS`); that session dismissed it afterwards. Android marks the nodes of a window that a higher window's touchable region covers as not visible to the user, so the app's search field and results were left out, and the input method window, not walked by default, held the only visible content. `uiautomator dump` still listed the app's nodes, most likely because it runs while no service tracks windows (it unbinds the others), so Android has nothing to tell it what covers them; taps there would have reached Gboard's sheet, whose touchable region they were in. The tree now walks an input method window that covers the screen like a sheet (see the `ime` parameter). The sheet did not come back on its own in later runs (Gboard switched to its stylus toolbar), but the toolbar's menu opens it again: tap a text field through the emulator console, then More stylus options › Try handwriting demo. Checked that way with release 2026.1107.1 (2026-11-07): the tree walks the sheet and the menu, sends none of the app's nodes under them, and the client lists exactly what the person can tap; the trees are fixtures in `internal/driver/android/companion/testdata`. The Android driver also reads the tree again with `ime` when it comes back empty while a keyboard shows, which covers older builds of the app.
 - **Gboard's stylus toolbar has a touchable region much smaller than its bounds:** a strip on the left and one at the bottom (`[[21,896,169,1586],[0,2337,1080,2400]]`) inside bounds of `[0,896,1080,2400]`. The app's nodes in between are visible and receive taps, but a client that cuts elements by the input method's bounds drops them (the search results below y 896). Windows now carry `region` on Android 13+ when it differs from the bounds.
 
-## Fields that refuse `set_text` (GitHub issue #31, 2026-11-09)
+## Fields that refuse `set_text` (GitHub issue #31)
 
 A Redmi K70 (HyperOS, Android 16) with Gboard's Chinese keyboard could not type into WeChat's chat input on a background display: `phone_type` reported nothing wrong and nothing appeared. The chat input refuses `ACTION_SET_TEXT`, so the driver fell back to keys and a scrcpy paste, and Gboard's Pinyin composes keys (ASCII showed up only in its suggestion strip) and ignores the paste key and Ctrl+A. Nothing checked the field afterwards.
 
@@ -144,7 +142,7 @@ The phone in the issue was not available. On HyperOS, check that the input conne
 
 ## Turning the service on and off
 
-- `Enable` reads `enabled_accessibility_services`, appends only `app.automan.companion/.AutomanAccessibilityService` and keeps every other entry, reads the setting back, then pings until the service answers (up to 10 s). If the setting read back lacks Automan's entry, Enable stops at once with a `driver.CompanionStartError` whose reason is `setting_ignored` ([below](#when-the-phone-ignores-the-change-github-issue-94-2026-11-12)); `TurnOn` does the same. If the service never answers, Enable restores the setting itself.
+- `Enable` reads `enabled_accessibility_services`, appends only `app.automan.companion/.AutomanAccessibilityService` and keeps every other entry, reads the setting back, then pings until the service answers (up to 10 s). If the setting read back lacks Automan's entry, Enable stops at once with a `driver.CompanionStartError` whose reason is `setting_ignored` ([below](#when-the-phone-ignores-the-change-github-issue-94)); `TurnOn` does the same. If the service never answers, Enable restores the setting itself.
 - `Disable` removes the entry again. When nothing else changed, it writes back exactly the original text (or deletes the key if it did not exist), even if Android rewrote the list in its own order or short form meanwhile. When the person changed something else during the task (say, turned TalkBack on), only Automan's entry goes and their change stays.
 - If Automan's service was already listed when Enable ran (the person turned it on, or an earlier run crashed), Enable leaves the setting alone and Disable does not turn it off; the Android driver then removes Automan's entry with `ForceDisable` when it is done, which removes it whoever added it. The service's own idle watchdog covers the crash case: after a minute without any connection it calls `disableSelf()`.
 - **`idle_disable_ms: 0` lasts.** A `config` with `idle_disable_ms: 0` (the driver sends it on a phone where only the person can turn the service on) is kept until the service is turned off, so the service stays on across reboots, app updates and `uiautomator dump`s, and its watchdog never fires. When the person turns it off in Android Settings (or Automan's `ForceDisable` does), the app forgets it, and the next on-demand `Enable` gets the backstop again. Checked on the Android 16 emulator: kept across a `uiautomator dump` (the log shows the service reconnecting in the same process) and a reinstall; forgotten after `ForceDisable` and after the watchdog turned the service off (with 12 s).
@@ -152,7 +150,7 @@ The phone in the issue was not available. On HyperOS, check that the input conne
 - `accessibility_enabled` is never written. On the Pixel, Android set it from 0 to 1 when the service started and back to 0 when it stopped.
 - This setting is the only one Automan changes, and only its own entry, as docs/WORKING.md requires.
 
-## When the service does not come on (GitHub issue #56, 2026-11-10)
+## When the service does not come on (GitHub issue #56)
 
 An Android 10 phone over Wi-Fi kept showing the Turn on Automan Companion card, and Turn on said the install had not finished, asking the person to tap Allow on the phone, where nothing happened. The app was installed; its service did not answer within `Enable`'s 10 s. The wait's error wrapped `context.DeadlineExceeded` (over Wi-Fi the last ping often runs into the deadline), and the client took that for its own 5-minute wait for the phone's install prompt running out.
 
@@ -168,7 +166,7 @@ Now the client says the install did not finish only when its own wait ran out. W
 
 **UI automation keeps every accessibility service off.** While a UiAutomation is connected, Android unbinds all accessibility services and binds none, unless the tool asked for `FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES`. `uiautomator events`, a `uiautomator dump` that hangs, uiautomator2 (ATX), Appium's UiAutomator2 driver and Maestro all hold one; people who try Automan often have one of them around. Reproduced on the Android 10 emulator over a TCP transport (`adb connect`, as over Wi-Fi) with `uiautomator events` running: the service stayed unbound, and the error now reads `no answer within 10s; Android lists it as enabled but has not bound it; another tool holds Android's UI automation; its app is running; its socket is not listening; its last log line: "I/AutomanServer: socket closed"`. Without it the service came on in 176 ms. On the Android 17 emulator, which has a PIN and had not been unlocked since it started, both runs reported `not_unlocked`, and `Ui Automation[…]` shows on a line of its own there.
 
-Ruled out for the issue: Android 10 over Wi-Fi as such (the emulator over TCP came on in under 200 ms, and the Pixel on Android 10 works over Wi-Fi); a settings write refused without an error (Automan's adb uses shell protocol v2, which keeps the exit status, so a refusal would show `WRITE_SECURE_SETTINGS`; but a phone can also take the write and keep nothing of it, which no exit status shows: [issue #94](#when-the-phone-ignores-the-change-github-issue-94-2026-11-12)); a port blocked on the network (the forward runs inside adbd's connection). Not reproduced, and what the probe should now tell apart: a phone maker's autostart or battery manager that keeps the app from starting (MIUI, ColorOS, EMUI, and HarmonyOS, which reports Android 10), a crash when the service starts, and something removing the setting again.
+Ruled out for the issue: Android 10 over Wi-Fi as such (the emulator over TCP came on in under 200 ms, and the Pixel on Android 10 works over Wi-Fi); a settings write refused without an error (Automan's adb uses shell protocol v2, which keeps the exit status, so a refusal would show `WRITE_SECURE_SETTINGS`; but a phone can also take the write and keep nothing of it, which no exit status shows: [issue #94](#when-the-phone-ignores-the-change-github-issue-94)); a port blocked on the network (the forward runs inside adbd's connection). Not reproduced, and what the probe should now tell apart: a phone maker's autostart or battery manager that keeps the app from starting (MIUI, ColorOS, EMUI, and HarmonyOS, which reports Android 10), a crash when the service starts, and something removing the setting again.
 
 ### The Huawei Mate 10 (EMUI, Android 10), second round
 
@@ -194,7 +192,7 @@ With 2026.1110.21 the reporter's phone answered `Android is still binding it; it
 
 The `SPMN` line published the person's other accessibility service in a public issue. The probe now leaves out every line that mentions `enabled_accessibility_services`, as it did `SettingsShellCmd`, and `HwUidTcpMonitor`.
 
-## When the phone ignores the change (GitHub issue #94, 2026-11-12)
+## When the phone ignores the change (GitHub issue #94)
 
 A vivo phone with OriginOS 6 (Android 16), over wireless debugging: `settings put secure enabled_accessibility_services …` returns without an error and writes nothing, and `settings get` reads `null` right after. Its Developer options have no switch like Xiaomi's USB debugging (Security settings) or ColorOS's Disable permission monitoring. Automan then waited `Enable`'s 10 s for a service that could not come on, and the probe blamed the service. The reporter also turned the service on by hand, and it went off again as soon as they took over.
 
@@ -202,7 +200,7 @@ What Automan does now:
 
 - `Enable` and `TurnOn` read the setting back after writing it. Without Automan's entry there, they stop at once with `driver.CompanionStartError{Reason: "setting_ignored"}` (`driver.CompanionStartSettingIgnored`), whose detail says the phone took the change without an error and did not keep Automan's entry, and that the person can turn on Automan in the phone's accessibility settings by hand. `Enable` still restores the setting as it found it, which on such a phone changes nothing; a phone that stores the list without Automan's entry (the tests' `rewrite`) gets its text back. The detail never quotes the setting's value: it names the person's other accessibility services.
 - The Android driver remembers it for the phone (`companionLink.manual`, and across Automan's restarts in `companion-manual-phones.json` in Automan's config folder, `Config.CompanionManualFile`; see below): `CompanionState` says `manual` (`driver.CompanionManual`) instead of `ready` or `off`, also after the person turned the service on by hand and it went off again, until a change of Automan's is kept. Another failure after it (UI automation, say) shows as `off`, with its own words.
-- The checkup's item fails with `turn_on_companion_by_hand` (`driver.FixTurnOnCompanionByHand`) and no Turn on button; the Automan for Android card says the same without Turn on, and Settings › Phones says to turn it on by hand on the phone. Where the switch is: on vivo phones, Accessibility in the section of Settings for shortcuts and accessibility, described rather than quoted because OriginOS 6's menus could not be checked; elsewhere, Settings › Accessibility, where Automan is among the downloaded or installed apps. Both say to search Settings when it is not there.
+- The checkup's item fails with `turn_on_companion_by_hand` (`driver.FixTurnOnCompanionByHand`) and no Turn on button; the Automan on the phone card says the same without Turn on, and Settings › Phones says to turn it on by hand on the phone. Where the switch is: on vivo phones, Accessibility in the section of Settings for shortcuts and accessibility, described rather than quoted because OriginOS 6's menus could not be checked; elsewhere, Settings › Accessibility, where Automan is among the downloaded or installed apps. Both say to search Settings when it is not there.
 - Install and Turn on fail at once with `companionErrSettingIgnored`, and an agent whose background display cannot be read is told that the phone does not let Automan turn the service on over USB debugging and that the person can turn it on by hand. Before, a task's first read on such a phone waited about 10 s for the warm-up's `Enable` and its probe, and every retry two minutes later did again.
 
 Part 2 (the owner decided on 2026-11-12 that a service the person turned on on such a phone stays on): on a phone the driver knows as manual, a service the person turned on stays on until they turn it off on the phone. Nothing changes for other phones.
@@ -219,11 +217,9 @@ Tests: `TestEnableOnAPhoneThatIgnoresTheChange`, `TestEnableWhenThePhoneDropsThe
 
 ## Results
 
-### Round 3: the two emulators
+### The two emulators (Android 16 and 10)
 
-Main display, with the current build (versionCode 68), each run through the emulator's device lock: `companionctl install`, the device test suite (`AUTOMAN_DEVICE=… go test -tags device ./internal/driver/android/companion/`), then a raw protocol script for event displays and notifications. `enabled_accessibility_services` was `null` before and after every run.
-
-Both emulators have a test PIN that the Android driver session set for its unlock tests and asked to keep. `emulator-5562` was locked with it at first, and the device suite skipped there ("the phone is locked"), so the Android 10 checks first ran on a temporary AVD with the same system image (`system-images;android-29;default;arm64-v8a`, `emulator-5564`, deleted afterwards). Once that session shared the PIN, they ran on `emulator-5562` too, unlocked under its device lock and locked again afterwards.
+Main display, each run through the emulator's device lock: `companionctl install`, the device test suite (`AUTOMAN_DEVICE=… go test -tags device ./internal/driver/android/companion/`), then a raw protocol script for event displays and notifications. `enabled_accessibility_services` was `null` before and after every run.
 
 | Check | Android 16 (`emulator-5560`, Google APIs) | Android 10 (`emulator-5562`; the temporary AVD) |
 | --- | --- | --- |
@@ -245,7 +241,7 @@ Both emulators have a test PIN that the Android driver session set for its unloc
 
 ### Mi 10 Pro (3e8be48e), LineageOS, Android 17
 
-Checked with `companionctl` against the build installed at 01:43, without reinstalling.
+Checked with `companionctl`.
 
 | Check | Result |
 | --- | --- |
@@ -256,9 +252,7 @@ Checked with `companionctl` against the build installed at 01:43, without reinst
 | Toast event | Arrives, but this build reports "Toast 测试 ✓ Automan Companion": SystemUI adds the app's name, which the current build drops (fixed and tested on the emulator) |
 | Other accessibility services | Mika's floating button is an accessibility overlay window and shows up as `button "Mika"` above the app, as on screen |
 
-### Android 16 emulator, round 2 (API 36, Google Play image, arm64 on the Mac)
-
-The Pixel went offline before the final test run, and a new build cannot go onto the Mi 10 Pro without Play Protect asking, so the full device test suite ran on a temporary emulator (created for this, then deleted).
+### Android 16 emulator (API 36, Google Play image, arm64 on the Mac)
 
 | Check | Result |
 | --- | --- |
@@ -305,23 +299,19 @@ Round trip from the computer: the companion's time includes adb forwarding and J
 - **Android 10 gets a clear `unsupported`** for other displays rather than an empty tree: its accessibility services see only the main display's windows, and its events do not say which display they came from.
 - **versionCode counts commits up to the last companion change.** It grows only when the companion changes, never goes down, needs no state anywhere, and any machine with the history computes the same number. With the plain count every Automan release had a new companion, which a phone that refuses installs over USB had to install by hand each time (zero-agentic/automan#54). A shallow clone fails the build rather than produce versionCode 1, which every newer app would refuse to downgrade to.
 - **The version also sits in the APK as `assets/automan-companion.json`,** so Automan reads a bundled APK's version with `archive/zip` instead of the Android SDK's `aapt2` or a binary manifest parser.
-- **The debug build ships.** `make companion` builds it and `make app` copies it into Automan.app. It is debuggable, which adds nothing to what adb already allows. The release build (`./gradlew assembleRelease`, minified: 90 KB against 2.7 MB) is signed with the same key and has the same version file, should the packaging prefer it; it was built but not run on a phone this round.
+- **Which build ships.** Releases carry the release build (`scripts/dist.sh companion`), signed with Automan's private key; `make app` carries the development build, signed with the machine's debug key ([Versions and signing](#versions-and-signing)).
 - **Runner interface.** The client needs only `Shell`, `Forward`, `RemoveForward` and `Install`. `ExecRunner` uses the adb command line (the SDK's adb first, as the design says); the Android driver can pass its own adb implementation when the main session integrates the two.
 
 ## What does not work yet
 
-- **Play Protect on the Mi 10 Pro.** The first `adb install -r` there, at about 01:43, opened Google Play Protect's "Send app for a security check?" dialog (always send / send this time / don't send), and the install waited for it. Per the safety rules nobody answered it and the companion session stopped using the phone. At about 01:54 the Android driver session's tests began with a Home key press, which hid the dialog, and the install completed; at 02:08 the phone showed the launcher with nothing unusual in the activity stack. The owner may want to check Play Protect's settings. A newer build would ask again, so the Mi 10 Pro still runs the 01:43 build; install the current one (`companionctl install`) while the owner is around, then run the device test there.
-- **The Pixel went offline** at about 01:45, during the Android driver session's tests, and macOS no longer sees it on USB. The cause is unknown: its old battery may have browned out with the screen on (Settings showed it discharging while plugged in, 21% and seven minutes later 17%), or a reboot did not finish, or the cable. Someone has to look at it. The APK changes made after that ran on the emulator only.
-- **Play Protect on other phones.** Any phone with Google Play and "verify apps over USB" may ask the person about an unknown APK, as on the Mi 10 Pro. Setup should explain it. Every build is now signed with the same key, so Play at least sees the same app each time.
-- **The Mi 10 Pro's build must be uninstalled before the current one goes on**: it is signed with another key (see [Versions and signing](#versions-and-signing)), and it predates `features`, so the driver must not send it `display`.
+- **Play Protect.** Any phone with Google Play and "verify apps over USB" may ask the person about an unknown APK ("Send app for a security check?"), and the install waits for the answer. Setup should explain it.
 - **`uiautomator dump` turns the companion off while it runs** (Android unbinds every other accessibility service for a UiAutomation), so a driver must not mix the two; the client reconnects once by itself afterwards.
 - **Screen off.** With the screen off, Android lists only the status bar window, so the tree is empty. The driver should check the power state itself.
-- **Background displays on Android 10** are not supported by the companion (`unsupported`), so the driver's background mode there has no element tree. Android 11 and 12 had no emulator this round: their event displays come from the window list and are untested.
-- **Not tested:** background displays on a real phone (the Mi 10 Pro runs the 01:43 build, which ignores `display` for `set_text` and events), background displays while the phone is locked (the Android driver session's check), WebView, Compose and Flutter apps, landscape on a real phone, toasts and notifications with the companion running for hours, and `include_not_important` on Android below 13 (it cannot clear the node cache there).
-- **Shipping:** decided in round 3: the APK goes into Automan.app and the `.dmg` (`make app`), and Automan installs it when the person clicks Install. A CI build of the APK needs the whole git history for its version code.
+- **Background displays on Android 10** are not supported by the companion (`unsupported`), so the driver's background mode there has no element tree. Android 11 and 12 event displays come from the window list and are untested.
+- **Not tested:** WebView, Compose and Flutter apps, landscape on a real phone, toasts and notifications with the companion running for hours, and `include_not_important` on Android below 13 (it cannot clear the node cache there).
 - **Possible speedups:** non-active windows (dialogs, the shade) still pay a cache-bypassing root fetch per tree; a client could also keep one subscription and request trees only after `content` events.
 
-## Integration notes for the driver
+## How the driver uses it
 
 1. When a task starts: `InstallIfChanged(apk)`, then `Enable`. When it ends, or after about a minute idle: `Disable`.
 2. `Observe`: `Tree` gives a `screen.Screen` without refs; add `ScreenEvent()` results from an `Events` subscription to `Screen.Events`, filtered by the gateway's policy.

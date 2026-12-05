@@ -321,8 +321,8 @@ func TestRefusedLaunchKeepsConnection(t *testing.T) {
 	}
 }
 
-// Nothing moves while the person is in control or the agent may only
-// watch: a move would cut the person's session for nothing.
+// Nothing moves while the person is in control: a move would cut the
+// person's session for nothing.
 func TestNoMoveWhilePersonHoldsIt(t *testing.T) {
 	p, _ := newTwoWayPhone()
 	g := twoWayGateway(t, p)
@@ -344,20 +344,6 @@ func TestNoMoveWhilePersonHoldsIt(t *testing.T) {
 	s.Close()
 	if err := g.HandBack("iphone", ""); err != nil {
 		t.Fatal(err)
-	}
-
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	w := g.OpenSession(agent)
-	defer w.Close()
-	res = w.Connect(context.Background(), ConnectRequest{Task: "Look", Connection: "helper"})
-	if !strings.Contains(res.Message, "may only watch") {
-		t.Fatalf("connect watch-only: %+v", res)
-	}
-	if res := w.Act(context.Background(), Call{}, Action{Tool: "launch", App: "digibank"}); res.Error != ErrScopeDenied {
-		t.Fatalf("launch watch-only: %+v", res)
-	}
-	if _, opens := p.state(); len(opens) != 1 {
-		t.Fatalf("moved for a watch-only agent: %v", opens)
 	}
 }
 

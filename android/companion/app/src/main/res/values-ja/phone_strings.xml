@@ -209,14 +209,12 @@
     <string name="phone_cost_limit_desc">サービスが報告する使用量と、公開されている料金から計算します。</string>
     <string name="phone_cost_limit_desc_tokens">Automan はこのモデルの料金を知らないため、100 万トークンを 1 ドルとして数えます。</string>
 
-    <string name="phone_section_ask">確認が必要な操作</string>
-    <string name="phone_preset_commits">送信・削除なども確認</string>
-    <string name="phone_preset_commits_desc">支払いのほか、送信・注文・削除・通話・インストールなどの確認も行います。</string>
-    <string name="phone_preset_payments">支払いのみ確認</string>
-    <string name="phone_preset_payments_desc">支払いや送金など、お金に関わる確定操作の際だけ確認を行います。</string>
-    <string name="phone_preset_every">すべての操作を確認</string>
-    <string name="phone_preset_every_desc">Automan の操作のたびに確認を行います。</string>
-    <string name="phone_preset_core_down">Automan をオンにすると変更できます。</string>
+    <string name="phone_section_mode">既定のモード</string>
+    <string name="phone_mode_core_down">Automan をオンにすると変更できます。</string>
+    <string name="phone_mode_full_title">フルアクセスを既定にしますか？</string>
+    <string name="phone_mode_full_body">モードを個別に選んでいないタスクは、支払いも含めて何も確認しなくなります。ブロックしたアプリはブロックされたままです。</string>
+    <string name="phone_mode_full_ok">フルアクセスにする</string>
+    <string name="phone_mode_full_on">既定のモードはフルアクセスです：Automan は操作の前に確認しません。</string>
 
     <string name="phone_section_phone">このスマホ</string>
     <string name="phone_accessibility">ユーザー補助サービス</string>
@@ -516,4 +514,23 @@
     <string name="phone_context_used">%1$s / %2$s トークン</string>
     <string name="phone_context_last">直前のリクエストに基づく</string>
     <string name="phone_context_estimated">要約後の推定値</string>
+
+    <string name="phone_mode">権限モード</string>
+    <string name="phone_mode_level">権限モード：%1$s</string>
+    <string name="phone_mode_about">このタスクで Automan が先に確認するとき</string>
+    <string name="phone_mode_read_only">読み取り専用</string>
+    <string name="phone_mode_rules">ルール</string>
+    <string name="phone_mode_auto">自動</string>
+    <string name="phone_mode_full">フルアクセス</string>
+    <string name="phone_mode_read_only_about">閲覧と検索のみ</string>
+    <string name="phone_mode_rules_about_none">支払いは確認します</string>
+    <plurals name="phone_mode_rules_about">
+        <item quantity="other">支払いとあなたのルール %1$d 件は確認します</item>
+    </plurals>
+    <string name="phone_mode_auto_about">支払い、インストール、設定は確認します</string>
+    <string name="phone_mode_full_about">何も確認しません。ブロックしたアプリはブロックされたままです</string>
+    <string name="phone_mode_following">既定どおり</string>
+    <string name="phone_mode_default">既定：%1$s ·「設定」</string>
+    <string name="phone_mode_follow">既定に従う</string>
+    <string name="phone_mode_failed">モードを変更できませんでした：%1$s</string>
 </resources>

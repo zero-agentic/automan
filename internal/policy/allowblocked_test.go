@@ -35,8 +35,8 @@ func TestAllowBlocked(t *testing.T) {
 	if v := e.Evaluate(tap); v.Decision != Ask || !v.Has(Payment) {
 		t.Fatalf("a payment in an allowed app: %+v", v)
 	}
-	tap.ReadOnly = true
-	if v := e.Evaluate(tap); v.Decision != Deny || v.Rule != RuleReadOnly {
+	tap.Mode = ModeReadOnly
+	if v := settled(e, tap); v.Decision != Deny || v.Rule != RuleReadOnly {
 		t.Fatalf("a payment in an allowed app, read-only: %+v", v)
 	}
 

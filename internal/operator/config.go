@@ -9,6 +9,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Defaults of a Config.
@@ -218,6 +219,15 @@ type Status struct {
 	// Skills are the person's skills the conversation may use, by name
 	// (Request.Skills, Runner.SetSkills); the app guides it always may.
 	Skills []string
+	// Mode is the permission mode the conversation runs in now, and
+	// ModeSet says it is the one the person chose (Request.Mode,
+	// Runner.SetMode); otherwise it is the one it follows, its agent's or
+	// the default.
+	Mode    policy.Mode
+	ModeSet bool
+	// ReadOnly says the task only looks whatever its mode, as the agent
+	// that handed it over asked (Request.ReadOnly).
+	ReadOnly bool
 	// Suggested are the notes the model suggested keeping, which the
 	// person keeps (Runner.Keep) or not (Runner.Drop). They are the whole
 	// task's: a continued task keeps those of its earlier stretches, and

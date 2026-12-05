@@ -20,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -297,6 +298,17 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.right.phone(id).tech[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
 		ps.take(ta, "devmode", false, false)
 		ta.settings.DeveloperMode = false
+		// In Full access, changed while it runs: the mode's step and a
+		// step that ran without asking.
+		full := run
+		full.ID, full.TaskID, full.Mode, full.ModeSet = "c-full", "t-full", policy.ModeFull, true
+		fullSteps := convSteps(w, run.Started, "", "")[:4]
+		fullSteps = append(fullSteps, gateway.StepView{Index: 4, Text: "Changed the mode to Full access", Status: "settled", At: now.Add(-9 * time.Second)},
+			gateway.StepView{Index: 5, Text: "Tapped “Pay”\nFull access: “Payments” not asked", Tool: "phone_tap", Args: `{"x":540,"y":1600}`, Status: "settled",
+				At: now.Add(-4 * time.Second), Elapsed: time.Second})
+		showConv(ta, fp, full, fullSteps)
+		ta.right.phone(id).open[threadRef{Conv: "c-full"}.key()+"/run:0"] = true
+		ps.take(ta, "perm-thread", false, false)
 		run.Version, run.Pending = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
 		ps.take(ta, "steer", false, false)
@@ -452,7 +464,8 @@ func TestThreadScreenshots(t *testing.T) {
 		openRuns(ta.app, id)
 		ps.take(ta, "ext-failed", false, false)
 		ro := ext
-		ro.ID, ro.State, ro.Ended, ro.ReadOnly, ro.Steps = "t-ro", gateway.TaskWorking, time.Time{}, true, ext.Steps[:2]
+		ro.ID, ro.State, ro.Ended, ro.Steps = "t-ro", gateway.TaskWorking, time.Time{}, ext.Steps[:2]
+		ro.Mode, ro.ModeFrom = policy.ModeReadOnly, policy.ModeFromTask
 		ta.tasks = append(ta.tasks, ro)
 		ta.pickThread(id, threadRef{Task: ro.ID})
 		openRuns(ta.app, id)
@@ -627,6 +640,24 @@ func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr
 	ta.ask.attach = true
 	ps.take(ta, "attach-menu", false, false)
 	ta.ask.attach = false
+	// The permission mode: its menu while the draft follows the default,
+	// the button in each mode, and the menu with Full access chosen and
+	// two ask rules.
+	ta.ask.mode = true
+	ps.take(ta, "perm", false, false)
+	ta.ask.mode = false
+	for _, m := range policy.Modes {
+		dr.mode = m
+		ps.take(ta, "perm-"+string(m), false, false)
+	}
+	base := ta.api.Rules().File
+	if err := ta.api.SetRules(base, append(slices.Clone(base), ta.api.Rules().Templates[:2]...)); err != nil {
+		t.Fatal(err)
+	}
+	ta.rules.lastLoad = time.Time{}
+	ta.ask.mode = true
+	ps.take(ta, "perm-full", false, false)
+	ta.ask.mode, dr.mode = false, ""
 	dr.text, dr.screen, dr.pics = w.task, true, shotPictures(t)
 	ps.take(ta, "typing", false, false)
 	dr.sent()

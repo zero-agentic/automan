@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS agents (
 	client      TEXT NOT NULL DEFAULT '',
 	token_hash  TEXT NOT NULL DEFAULT '',
 	scope       TEXT NOT NULL DEFAULT '',
+	mode        TEXT NOT NULL DEFAULT '',
 	approved_at INTEGER NOT NULL DEFAULT 0,
 	created_at  INTEGER NOT NULL DEFAULT 0,
 	last_seen   INTEGER NOT NULL DEFAULT 0
@@ -72,6 +73,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 	state          TEXT NOT NULL DEFAULT '',
 	outcome        TEXT NOT NULL DEFAULT '',
 	summary        TEXT NOT NULL DEFAULT '',
+	mode           TEXT NOT NULL DEFAULT '',
 	started_at     INTEGER NOT NULL,
 	ended_at       INTEGER NOT NULL DEFAULT 0,
 	step_count     INTEGER NOT NULL DEFAULT 0,
@@ -267,8 +269,11 @@ func (s *Store) SaveDevice(ctx context.Context, d Device) error {
 // Agent is an agent that connected, and what the person allowed it.
 type Agent struct {
 	Name, Client, TokenHash string
-	// Scope is "everything", "read_only", "watch_only" or "apps:<id>,<id>".
-	Scope      string
+	// Scope is "everything" or "apps:<id>,<id>".
+	Scope string
+	// Mode is the agent's permission mode (policy.Mode), "" when it
+	// follows the default.
+	Mode       string
 	ApprovedAt time.Time // zero until the person approves the agent
 	CreatedAt  time.Time
 	LastSeen   time.Time
@@ -280,8 +285,8 @@ func (s *Store) Agent(ctx context.Context, name string) (Agent, bool, error) {
 	defer s.mu.RUnlock()
 	var a Agent
 	var approved, created, seen int64
-	err := s.db.QueryRowContext(ctx, `SELECT name, client, token_hash, scope, approved_at, created_at, last_seen FROM agents WHERE name = ?`, name).
-		Scan(&a.Name, &a.Client, &a.TokenHash, &a.Scope, &approved, &created, &seen)
+	err := s.db.QueryRowContext(ctx, `SELECT name, client, token_hash, scope, mode, approved_at, created_at, last_seen FROM agents WHERE name = ?`, name).
+		Scan(&a.Name, &a.Client, &a.TokenHash, &a.Scope, &a.Mode, &approved, &created, &seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Agent{}, false, nil
 	}
@@ -296,7 +301,7 @@ func (s *Store) Agent(ctx context.Context, name string) (Agent, bool, error) {
 func (s *Store) Agents(ctx context.Context) ([]Agent, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	rows, err := s.db.QueryContext(ctx, `SELECT name, client, token_hash, scope, approved_at, created_at, last_seen FROM agents ORDER BY name`)
+	rows, err := s.db.QueryContext(ctx, `SELECT name, client, token_hash, scope, mode, approved_at, created_at, last_seen FROM agents ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +310,7 @@ func (s *Store) Agents(ctx context.Context) ([]Agent, error) {
 	for rows.Next() {
 		var a Agent
 		var approved, created, seen int64
-		if err := rows.Scan(&a.Name, &a.Client, &a.TokenHash, &a.Scope, &approved, &created, &seen); err != nil {
+		if err := rows.Scan(&a.Name, &a.Client, &a.TokenHash, &a.Scope, &a.Mode, &approved, &created, &seen); err != nil {
 			return nil, err
 		}
 		a.ApprovedAt, a.CreatedAt, a.LastSeen = fromMS(approved), fromMS(created), fromMS(seen)
@@ -318,11 +323,11 @@ func (s *Store) Agents(ctx context.Context) ([]Agent, error) {
 func (s *Store) SaveAgent(ctx context.Context, a Agent) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO agents (name, client, token_hash, scope, approved_at, created_at, last_seen)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO agents (name, client, token_hash, scope, mode, approved_at, created_at, last_seen)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET client=excluded.client, token_hash=excluded.token_hash, scope=excluded.scope,
-			approved_at=excluded.approved_at, last_seen=excluded.last_seen`,
-		a.Name, a.Client, a.TokenHash, a.Scope, ms(a.ApprovedAt), ms(a.CreatedAt), ms(a.LastSeen))
+			mode=excluded.mode, approved_at=excluded.approved_at, last_seen=excluded.last_seen`,
+		a.Name, a.Client, a.TokenHash, a.Scope, a.Mode, ms(a.ApprovedAt), ms(a.CreatedAt), ms(a.LastSeen))
 	return err
 }
 
@@ -355,8 +360,10 @@ type Task struct {
 	ID, SessionID, DeviceID, DeviceName, Agent, Title string
 	State                                             string // gateway.TaskState
 	Outcome, Summary                                  string
-	Started, Ended                                    time.Time
-	StepCount, ApprovalCount                          int
+	// Mode is the permission mode the task started in (policy.Mode).
+	Mode                     string
+	Started, Ended           time.Time
+	StepCount, ApprovalCount int
 }
 
 // SaveTask inserts or updates a task.
@@ -364,13 +371,14 @@ func (s *Store) SaveTask(ctx context.Context, t Task) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	_, err := s.db.ExecContext(ctx, `INSERT INTO tasks (id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			mode, started_at, ended_at, step_count, approval_count)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET device_name=excluded.device_name, title=excluded.title, state=excluded.state,
+			mode=CASE WHEN tasks.mode = '' THEN excluded.mode ELSE tasks.mode END,
 			outcome=excluded.outcome, summary=excluded.summary, ended_at=excluded.ended_at,
 			step_count=excluded.step_count, approval_count=excluded.approval_count`,
 		t.ID, t.SessionID, t.DeviceID, t.DeviceName, t.Agent, t.Title, t.State, t.Outcome, t.Summary,
-		ms(t.Started), ms(t.Ended), t.StepCount, t.ApprovalCount)
+		t.Mode, ms(t.Started), ms(t.Ended), t.StepCount, t.ApprovalCount)
 	return err
 }
 
@@ -567,7 +575,7 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 	}
 	args = append(args, q.Limit)
 	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count FROM tasks WHERE `+where+` ORDER BY started_at DESC LIMIT ?`, args...)
+			mode, started_at, ended_at, step_count, approval_count FROM tasks WHERE `+where+` ORDER BY started_at DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -577,7 +585,7 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 		var t Task
 		var started, ended int64
 		if err := rows.Scan(&t.ID, &t.SessionID, &t.DeviceID, &t.DeviceName, &t.Agent, &t.Title, &t.State, &t.Outcome, &t.Summary,
-			&started, &ended, &t.StepCount, &t.ApprovalCount); err != nil {
+			&t.Mode, &started, &ended, &t.StepCount, &t.ApprovalCount); err != nil {
 			return nil, err
 		}
 		t.Started, t.Ended = fromMS(started), fromMS(ended)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -446,9 +447,6 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 	}
 	l.handedBack, l.handBackNote = false, ""
 	g.mu.Unlock()
-	if g.scopeOf(l.session).Mode == ScopeWatchOnly {
-		return errResult(ErrScopeDenied, "This agent may only watch: the person gave it watch-only access.")
-	}
 	return nil
 }
 
@@ -501,6 +499,12 @@ type prep struct {
 	// let the action run without asking (policy.Verdict.Exempted); its
 	// step says so (exemptedLine).
 	exempted []string
+	// lifted is the settled verdict of an action that ran without asking
+	// because its mode lifted an ask (policy.Verdict.Lifted); its step
+	// says so (liftedLine).
+	lifted policy.Verdict
+	// raw is the verdict before the mode, for ModeChanged.
+	raw openAsk
 	// jobRule is the rule a job's grant answered in place of the person; its
 	// step says so (jobAllowedLine).
 	jobRule string
@@ -627,9 +631,12 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 		return res
 	}
 	g.ocrForVerdict(ctx, d, p, cur)
-	v := g.evaluate(p, cur)
-	v, _ = g.unblockAsk(l, p, v)
-	v = g.settingsVerdict(l, a, p, v)
+	v, refused := g.verdictFor(l, a, p, g.evaluate(p, cur))
+	if refused != nil {
+		d.act.Unlock()
+		g.recordRefusal(l, c, a, p, refused)
+		return refused
+	}
 	switch v.Decision {
 	case policy.Deny:
 		d.act.Unlock()
@@ -652,11 +659,36 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 			return g.awaitApproval(ctx, l, c, a, info)
 		}
 	}
-	p.exempted = v.Exempted
+	p.exempted, p.lifted = v.Exempted, v
 	p.settleFull = personAllowed(v)
 	res = g.execute(ctx, l, c, a, p, cur, -1)
 	d.act.Unlock()
 	return exemptedNote(res, v, p)
+}
+
+// verdictFor settles the rules' verdict v on an action under the lease's mode
+// (keeping the verdict before it in p.raw, for ModeChanged), after the
+// gateway's own ask about a launch in another language, and turns the
+// refusal of a launch of a blocked app into the person's question. A
+// result refuses the action outright.
+func (g *Gateway) verdictFor(l *lease, a Action, p *prep, v policy.Verdict) (policy.Verdict, *Result) {
+	v = g.settingsVerdict(l, a, p, v)
+	p.raw = openAsk{v: v, in: p.input, grant: g.settingsGrant(l)}
+	v = g.settleAsk(l, p.raw)
+	v, unblock := g.unblockAsk(l, p, v)
+	if !unblock {
+		return v, nil
+	}
+	// The question about the blocked app asks in every mode; a launch in
+	// another language asks about the phone's settings as well.
+	w := g.settleAsk(l, openAsk{v: g.settingsVerdict(l, a, p, policy.Verdict{Decision: policy.Allow}), in: p.input, grant: g.settingsGrant(l)})
+	switch w.Decision {
+	case policy.Deny:
+		return w, refusal(w)
+	case policy.Ask:
+		v.Asks = append(v.Asks, w.Asks...)
+	}
+	return v, nil
 }
 
 // startScreen reads the screen an action starts from. A phone_batch step
@@ -736,11 +768,14 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 		g.recordRefusal(l, c, a, p, res)
 		return res
 	}
-	v, ask := g.unblockAsk(l, p, g.evaluate(p, nil))
-	if ask {
+	v, res := g.verdictFor(l, a, p, g.evaluate(p, nil))
+	if p.unblock {
 		return nil // the person may allow the blocked app: ask with the screen read
 	}
-	v = g.settingsVerdict(l, a, p, v)
+	if res != nil {
+		g.recordRefusal(l, c, a, p, res)
+		return res
+	}
 	switch {
 	case v.Decision == policy.Deny:
 		res := refusal(v)
@@ -749,7 +784,7 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 	case v.Decision == policy.Ask && !g.granted(l, v, p):
 		return nil
 	}
-	p.exempted = v.Exempted
+	p.exempted, p.lifted = v.Exempted, v
 	p.settleFull = personAllowed(v)
 	return exemptedNote(g.execute(ctx, l, c, a, p, nil, -1), v, p)
 }
@@ -758,8 +793,9 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 // against every element under the finger (both fingers of a pinch), not
 // only the smallest one, so a price label inside a Pay button still counts
 // as tapping Pay, and against the text only OCR reads there (p.ocr), so
-// "Pay" on a web page without accessibility elements counts too. The strictest verdict wins;
-// p.decider records which element decided.
+// "Pay" on a web page without accessibility elements counts too. The
+// verdicts join (policy.Verdict.Join); p.decider records which element
+// decided.
 func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	v := g.policy.Evaluate(p.input)
 	p.decider = p.target
@@ -782,15 +818,11 @@ func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 		e := under[i]
 		in := p.input
 		in.Target = &e
-		switch w := g.policy.Evaluate(in); {
-		case w.Decision > v.Decision:
-			v = w
+		w := g.policy.Evaluate(in)
+		if w.Decision > v.Decision {
 			p.decider = &e
-		case w.Decision == policy.Allow && v.Decision == policy.Allow && len(v.Exempted) == 0 && len(w.Exempted) > 0:
-			// The Pay button around the price label: what lets the tap
-			// through is the person's Always allow for it.
-			v.Exempted = w.Exempted
 		}
+		v = v.Join(w)
 	}
 	return v
 }
@@ -908,7 +940,7 @@ func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	g.mu.Lock()
 	var rest []string
 	for _, r := range v.Asks {
-		if !l.grants[grantKey(r, app)] {
+		if !l.grants[grantKey(r, app)] && !(r == settingsRule && settingsGrantedLocked(l)) {
 			rest = append(rest, r)
 		}
 	}
@@ -946,13 +978,11 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	g.mu.Lock()
 	apps := append([]string(nil), l.apps...)
 	seen := l.baseline
-	readOnly := l.readOnly
 	fgAllowed := allowsLocked(l, fg)
 	prov := d.provider // discovery sets it again under g.mu
 	virtual := d.info.Virtual
 	g.mu.Unlock()
-	p.input = policy.Input{Device: d.id, App: fg, Screen: cur, TaskApps: apps, LongPress: a.LongPress,
-		ReadOnly: scope.Mode == ScopeReadOnly || readOnly, ReadOnlyAccess: scope.Mode == ScopeReadOnly,
+	p.input = policy.Input{App: fg, Screen: cur, TaskApps: apps, LongPress: a.LongPress,
 		AllowBlocked: fgAllowed, Virtual: virtual}
 	if scope.Mode == ScopeApps {
 		p.input.Scoped, p.input.ScopeApps = true, scope.Apps
@@ -1527,12 +1557,17 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	if res := g.afterOpen(l, info); res != nil {
 		return info, res
 	}
+	var ask *openAsk
+	if !p.unblock {
+		raw := p.raw
+		ask = &raw
+	}
 	before := g.shotID(g.keepImage(l.dev, cur, shot, false))
 	point = p.point
 	if p.secret && a.Tool == "tap" {
 		target, point = screen.Rect{}, screen.Point{} // which key of the passcode
 	}
-	g.openStep(l, info, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
+	g.openStep(l, info, ask, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
 	return info, nil
 }
 
@@ -1819,6 +1854,9 @@ func (g *Gateway) withdrawnResult(l *lease, out approval.Outcome) *Result {
 		g.mu.Unlock()
 		return g.withCurrentScreen(l, statusResult(StatusTookOver, "The person took over the phone. Nothing was done. Call phone_handoff to wait for control and their note."))
 	}
+	if isModeWithdrawn(out.Reason) {
+		return &Result{Status: StatusDenied, Rule: policy.RuleReadOnly, Message: out.Reason + " Nothing was done."}
+	}
 	return &Result{Status: StatusDenied, Note: denyNote(out), Message: "The approval was withdrawn (" + out.Reason + "). Nothing was done."}
 }
 
@@ -1909,9 +1947,11 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 		return g.attachScreen(l, statusResult(StatusStale,
 			"The screen changed while the approval waited, so nothing was done. Observe and decide again."), cur)
 	}
-	v := g.settingsVerdict(l, a, p, g.evaluate(p, cur))
-	if v.Decision == policy.Deny {
-		res := refusal(v)
+	v, res := g.verdictFor(l, a, p, g.evaluate(p, cur))
+	if res == nil && v.Decision == policy.Deny {
+		res = refusal(v)
+	}
+	if res != nil {
 		g.closeStep(info.ID, notRunStatus(res), out.Waited)
 		return res
 	}
@@ -1925,6 +1965,10 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 	}
 	g.setTaskState(l, TaskWorking)
 	p.settleFull = true
+	// The step names the asks the mode lifted that the person was not
+	// asked about.
+	p.lifted = v
+	p.lifted.Lifted = slices.DeleteFunc(slices.Clone(v.Lifted), func(r string) bool { return slices.Contains(snap.asks, r) })
 	res = g.execute(ctx, l, c, a, p, cur, idx)
 	res.Note = out.Note
 	msg := "The person allowed this once."

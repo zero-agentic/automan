@@ -19,9 +19,8 @@ import (
 // reports (driver.AppLogger), for an agent that tests the app. Logs show
 // more than the screen, so:
 //
-//   - Only apps inside the agent's scope and the task's app list; never for
-//     watch-only agents. Read-only agents and read-only mode may read them:
-//     reading changes nothing on the phone.
+//   - Only apps inside the agent's scope and the task's app list. Read only
+//     may read them: reading changes nothing on the phone.
 //   - Never blocked apps, finance apps, password managers, the phone's own
 //     system apps or Automan's own apps on the phone (policy.LogsRefused).
 //   - The first read of an app in a task asks the person (rule "App logs");
@@ -126,9 +125,6 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 		return g.finish(l, errResult(ErrUnsupported, "Automan cannot read app logs on %s.", d.name()))
 	}
 	scope := g.scopeOf(s)
-	if scope.Mode == ScopeWatchOnly {
-		return g.finish(l, errResult(ErrScopeDenied, "This agent may only watch the screen: the person gave it watch-only access, and logs show more than the screen."))
-	}
 	apps, err := dev.Apps(ctx)
 	if err != nil {
 		return g.finish(l, g.filesError(l, err))
@@ -169,8 +165,13 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 		return refuse(&Result{Status: StatusBlocked, Rule: rule,
 			Message: fmt.Sprintf("Automan never gives agents the logs of %s: no logs of blocked apps, finance apps, password managers, the phone's own apps or Automan's own apps.", label)})
 	}
+	var asked policy.Verdict
 	if dev, err := lg.DevBuild(ctx, app); err != nil || !dev {
-		if res := g.askForLogs(ctx, l, req.Call, app, label, args); res != nil {
+		var res *Result
+		if asked, res = g.askForLogs(ctx, l, req.Call, app, label, args); res != nil {
+			if res.Status == StatusBlocked {
+				return refuse(res)
+			}
 			return g.finish(l, res)
 		}
 	}
@@ -183,7 +184,7 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 			return g.finish(l, res)
 		}
 		res := crashesResult(reports, label, since, now)
-		g.recordLogs(l, args, fmt.Sprintf("Read %s of %s", count(len(reports), "crash report"), label), res, start)
+		g.recordLogs(l, args, withLifted(fmt.Sprintf("Read %s of %s", count(len(reports), "crash report"), label), asked), res, start)
 		return g.finish(l, res)
 	}
 	q.Filter, q.Level = req.Filter, level
@@ -198,7 +199,7 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 	}
 	_, listens := dev.(driver.LogListener)
 	res = linesResult(lr, label, since, now, listens)
-	g.recordLogs(l, args, fmt.Sprintf("Read %s of %s", count(len(lr.Lines), "log line"), label), res, start)
+	g.recordLogs(l, args, withLifted(fmt.Sprintf("Read %s of %s", count(len(lr.Lines), "log line"), label), asked), res, start)
 	return g.finish(l, res)
 }
 
@@ -223,16 +224,30 @@ func automanApp(id string) bool {
 }
 
 // askForLogs asks the person before an agent reads an app's logs, unless
-// they allowed it for the task, or always allow it for the agent on this
-// phone (standing.go). It returns nil once allowed.
-func (g *Gateway) askForLogs(ctx context.Context, l *lease, c Call, app driver.App, label, args string) *Result {
+// the lease's mode or the person's answers let it read them. It returns
+// the settled verdict, and a result instead while not allowed.
+func (g *Gateway) askForLogs(ctx context.Context, l *lease, c Call, app driver.App, label, args string) (policy.Verdict, *Result) {
+	sa := screen.App{ID: app.ID, Name: app.Name}
+	v, raw := g.ownAsk(l, c.ApprovalID, policy.RuleAppLogs, policy.OpRead, policy.AskFixed,
+		policy.Grant{Rule: policy.RuleAppLogs, Agent: l.session.agent.Name, Device: l.dev.id, App: sa})
+	switch v.Decision {
+	case policy.Deny:
+		return v, refusal(v)
+	case policy.Allow:
+		return v, nil
+	}
 	g.mu.Lock()
 	granted := l.logsGranted[app.ID]
 	g.mu.Unlock()
-	sa := screen.App{ID: app.ID, Name: app.Name}
-	if granted || g.standingAllowed(l, policy.RuleAppLogs, sa) {
-		return nil
+	if granted {
+		return policy.Verdict{}, nil
 	}
+	return v, g.askForLogsOf(ctx, l, c, app, label, args, raw)
+}
+
+// askForLogsOf asks the person; nil once they allowed it.
+func (g *Gateway) askForLogsOf(ctx context.Context, l *lease, c Call, app driver.App, label, args string, raw openAsk) *Result {
+	sa := screen.App{ID: app.ID, Name: app.Name}
 	s := l.session
 	b := approval.Binding{Session: s.id, Device: l.dev.id, Lease: l.id, Tool: "phone_logs", Args: digest(app.ID)}
 	id := c.ApprovalID
@@ -257,7 +272,7 @@ func (g *Gateway) askForLogs(ctx context.Context, l *lease, c Call, app driver.A
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
-		g.openStep(l, info, "phone_logs", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_logs", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}

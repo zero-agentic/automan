@@ -48,12 +48,12 @@ func TestMoneyMovingButtonsAskByDefault(t *testing.T) {
 	}
 
 	// A tab moves between pages: "Trade" or "交易" in a tab bar asks
-	// nothing, whatever the preset.
+	// nothing, whatever the rules.
 	for _, l := range []string{"Trade", "Swap", "Buy", "Sell"} {
 		tab := screen.Element{Role: screen.RoleTab, Label: l}
-		for _, e := range []*Engine{Default(), commitsEngine(t)} {
+		for name, e := range map[string]*Engine{"templates": commitsEngine(t), "bundled": Default()} {
 			if v := e.Evaluate(tapOn(dex, tab)); v.Decision != Allow || len(v.Kinds) != 0 {
-				t.Errorf("tab %q, preset %d: %+v", l, e.Preset(), v)
+				t.Errorf("tab %q, %s: %+v", l, name, v)
 			}
 		}
 	}
@@ -80,13 +80,13 @@ func TestCoinAmounts(t *testing.T) {
 }
 
 // TestDeleteWords: British iPhones label the delete icon "bin"; "Remove"
-// and "移除" delete too (field test bug 3). They are commits, which preset 1
-// asks about; the default asks before payments only.
+// and "移除" delete too (field test bug 3). They are commits, which the
+// Commits template asks about; the bundled rules ask before payments only.
 func TestDeleteWords(t *testing.T) {
 	commits := commitsEngine(t)
 	for _, l := range []string{"bin", "Bin", "trash", "Trash", "Remove", "移除", "Move to Bin", "Move to Trash", "Entfernen"} {
 		if v := commits.Evaluate(tapOn(dex, *button(l))); v.Decision != Ask || v.Rule != "Commits" {
-			t.Errorf("%q with preset 1: %+v", l, v)
+			t.Errorf("%q with the templates: %+v", l, v)
 		}
 		if v := Default().Evaluate(tapOn(dex, *button(l))); v.Decision != Allow || !v.Has(Commit) {
 			t.Errorf("%q by default: %+v", l, v)

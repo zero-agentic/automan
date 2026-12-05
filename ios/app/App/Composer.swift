@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The message box at the bottom of the task screen, as desktop Automan's
 /// (ui/composer.go): what goes with the message, the field, and the
-/// toolbar with Attach, Reasoning, the model, the context meter and Send
-/// (or the mic). One box for a new task, a message while the task runs,
-/// and Continue (BoxMode).
+/// toolbar with Attach, Reasoning, the permission mode, the model, the
+/// context meter and Send (or the mic). One box for a new task, a message
+/// while the task runs, and Continue (BoxMode).
 struct MessageBox: View {
     @EnvironmentObject var m: AppModel
     let mode: BoxMode
@@ -12,6 +12,8 @@ struct MessageBox: View {
     @Binding var x: Attachments
     /// What a shortcut passed along with a new task (NewTaskIntent).
     @Binding var shared: String
+    /// A new task's permission mode; "" follows the default.
+    @Binding var draftMode: String
     @Binding var problem: String?
     var typing: FocusState<Bool>.Binding
     @ObservedObject var dictation: Dictation
@@ -127,6 +129,7 @@ struct MessageBox: View {
         HStack(spacing: 0) {
             AttachButton(x: $x, problem: $problem).fixedSize()
             ReasoningButton(levels: levels, current: level) { setLevel($0) }.fixedSize()
+            ModeButton(choice: modeChoice, standard: standardMode, rules: m.state?.ask_rules ?? 0) { setMode($0) }.fixedSize()
             Rectangle().fill(Color.boxLine).frame(width: 1, height: 16).padding(.horizontal, 6)
             ModelChip(name: modelName, forTask: agent != nil) { picked += 1 }
             ContextMeter(used: context.used, window: context.window, estimated: context.estimated).fixedSize()
@@ -168,6 +171,23 @@ struct MessageBox: View {
         guard l != level else { return }
         problem = nil
         Task { problem = await m.setTaskThinking(l) }
+    }
+
+    /// The default permission mode, as the core says it.
+    private var standardMode: String { PermissionMode.standard(of: m.state) ?? PermissionMode.standard }
+
+    private var modeChoice: PermissionMode.Choice {
+        PermissionMode.choice(agent, draft: draftMode, standard: standardMode)
+    }
+
+    /// A new task's mode goes with its draft; a task's to the core.
+    private func setMode(_ mode: String) {
+        guard agent != nil else {
+            draftMode = mode
+            return
+        }
+        problem = nil
+        Task { problem = await m.setTaskMode(mode) }
     }
 
     /// How much of its model's window the task fills; before a task,
@@ -216,19 +236,24 @@ struct MessageBox: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let x = x
         let s = mode == .start ? shared : ""
+        let dm = mode == .start ? draftMode : ""
         let mode = mode
         problem = nil
         sending = true
         text = ""
         self.x = Attachments()
-        if mode == .start { shared = "" }
+        if mode == .start {
+            shared = ""
+            draftMode = ""
+        }
         if mode != .send { typing.wrappedValue = false }
         Task {
             defer { sending = false }
             switch mode {
             case .start:
-                if let why = await m.startTask(t, shared: s, x) {
+                if let why = await m.startTask(t, shared: s, x, mode: dm) {
                     restore(t, x, s)
+                    if draftMode.isEmpty { draftMode = dm }
                     problem = why
                 }
             case .send:
@@ -388,6 +413,52 @@ struct ReasoningButton: View {
         }
         .disabled(levels.isEmpty)
         .accessibilityLabel(current.map { Text("Reasoning: \(L.level($0))") } ?? Text("Reasoning"))
+    }
+}
+
+/// The permission mode: its icon, Full access in amber, which opens the
+/// four modes, each with what asks in it, the one the task goes at checked
+/// and marked Following while nobody chose it; once one is chosen, Follow
+/// the default with the default (ui/composermode.go).
+struct ModeButton: View {
+    let choice: PermissionMode.Choice
+    /// The default mode.
+    let standard: String
+    /// The person's ask rules, which Rules asks about.
+    let rules: Int
+    /// A mode, or "" to follow the default.
+    let choose: (String) -> Void
+
+    var body: some View {
+        Menu {
+            Section("Permission mode") {
+                ForEach(PermissionMode.all, id: \.self) { m in
+                    let on = m == choice.mode
+                    Toggle(isOn: Binding(get: { on }, set: { _ in if !(on && choice.chosen) { choose(m) } })) {
+                        Text(verbatim: L.mode(m))
+                        Text(verbatim: on && !choice.chosen ? L.following(L.modeAbout(m, rules: rules)) : L.modeAbout(m, rules: rules))
+                    }
+                }
+            }
+            if choice.chosen {
+                Section {
+                    Button { choose("") } label: {
+                        Text("Follow the default")
+                        Text(verbatim: L.modeDefault(standard))
+                    }
+                }
+            }
+        } label: {
+            if choice.mode == PermissionMode.full {
+                Image(systemName: PermissionMode.symbol(choice.mode)).foregroundStyle(Color.automanAmber)
+            } else {
+                Image(systemName: PermissionMode.symbol(choice.mode))
+            }
+        }
+        .menuStyle(.button)
+        .menuOrder(.fixed)
+        .buttonStyle(ToolStyle())
+        .accessibilityLabel(Text("Permission mode: \(L.mode(choice.mode))"))
     }
 }
 

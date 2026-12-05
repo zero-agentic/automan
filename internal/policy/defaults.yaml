@@ -1,16 +1,19 @@
 # Automan policy rules.
 #
-# Every action an agent takes through Automan is checked against the preset
-# below and these rules. When several rules match, the strictest wins: deny,
+# Every action an agent takes through Automan is checked against these rules
+# under a permission mode. When several rules match, the strictest wins: deny,
 # then ask, then allow. Among rules with the same decision, the first one
 # names the result, so list specific rules before general ones.
 #
-# preset (Settings > Safety > "When should agents ask you?"):
-#   1  payments, messages, deletions and other commits ask; so do calls,
-#      installs, links that leave the app and settings changes
-#   2  only payments ask (the default, recommended)
-#   3  every action asks
-#   0  no preset: only the rules below
+# mode (Settings > Safety > Default mode), for chats and agents without a mode
+# of their own:
+#   read_only  open apps, read and search; anything that would ask or commit
+#              is refused
+#   rules      payments and the ask rules below ask
+#   auto       payments, installs and phone settings ask; the ask rules below
+#              do not (the default)
+#   full       nothing asks
+# Deny rules, blocked apps and Automan's own limits apply in every mode.
 #
 # match fields (all that are set must match; within a field, any value does):
 #   app:      package names, bundle ids or display names
@@ -24,10 +27,11 @@
 # A deny rule that names only apps or categories blocks those apps: the agent
 # does not even get their screen, and their notifications are hidden.
 #
-# Built in and not editable here: typing into password and one-time-code
-# fields is denied (rule: credentials) unless virtual_credentials or
-# phone_credentials below allow it, and apps you block in Settings (the
-# "blocked" category in apps.yaml) are denied (rule: Blocked by you).
+# Built in and not editable here: payments ask (rule: Payments), typing into
+# password and one-time-code fields is denied (rule: credentials) unless
+# virtual_credentials or phone_credentials below allow it, and apps you block
+# in Settings (the "blocked" category in apps.yaml) are denied (rule: Blocked
+# by you).
 #
 # always_allow (at the end of the file once there is one) keeps your "Always
 # allow" answers to approvals. Each entry lifts, in one app, the rule the
@@ -36,21 +40,15 @@
 #
 #   always_allow:
 #     - rule: Payments          # payments in Dinely no longer ask
-#       with: [Commits]         # nor does Commits (preset 1) about them
+#       with: [Commits]         # nor does your Commits rule about them
 #       app: com.dinely.app     # package name or bundle id
 #       app_name: Dinely        # matched when the phone reports no id
 #
-# With preset 1, other commits in Dinely still ask. An entry never lifts a
-# deny, read-only mode, an agent's scope or a task's app list, and none
-# applies with preset 3.
+# Other commits in Dinely still ask in rules mode. An entry never lifts a
+# deny, an agent's scope or a task's app list.
 # Settings > Safety lists them and takes them back.
 
-preset: 2
-
-# Read-only mode: the agent may observe, launch apps, tap, scroll and type into
-# search fields; anything that would ask is denied.
-read_only: false
-read_only_devices: []
+mode: auto
 
 # Mask digit codes (such as one-time codes) in notifications.
 mask_codes: true

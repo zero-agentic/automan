@@ -4,7 +4,7 @@ Issue #125: a person's activity history took 14 GB in a month, almost all of it 
 
 ## What a recording costs now
 
-The recorder remuxes the phone's own stream into a fragmented MP4 without decoding it (gateway.md, "Screen recordings"). What a minute costs is what the phone's encoder spends on it.
+The recorder remuxes the phone's own stream into a fragmented MP4 without decoding it ([gateway.md](gateway.md#recordings)). What a minute costs is what the phone's encoder spends on it.
 
 - **iPhone 13 mini (iOS 27, HEVC at 1136×2464, up to 60 fps):** 20 recordings of real tasks in the owner's history, 175 minutes and 2027 MB in all: **11.6 MB a minute** (1.54 Mbit/s) on average. The median recording is 10.6 MB a minute; they range from 0.3 to 30.1 by how much the screen moved. Only the sizes in the history database were read.
 - Others in the same history: an iPad Pro (HEVC 2400×1680) 6.0 MB a minute; an iPhone on iOS 26 (H.264 562×1218, encoded by Automan from WDA's MJPEG) 2.5 MB a minute.

@@ -106,6 +106,9 @@ func TestStatusAfterARestart(t *testing.T) {
 			eventually(t, "the approval", func() bool { return len(h.g.Needs()) == 1 })
 			h.g.Decide(h.g.Needs()[0].ID, gateway.AllowOnce, "")
 			h.wait(t)
+			if s, _ := h.r.Conversation(st.ID); !s.ReadOnly {
+				t.Error("a read-only task's status is not read-only")
+			}
 			return st.ID
 		},
 		"limit": func(t *testing.T, h *harness) string {

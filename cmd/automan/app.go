@@ -371,8 +371,8 @@ func openLog(path string) (*os.File, error) {
 }
 
 // loadSettings reads the client's settings, or starts from the defaults.
-// What the gateway keeps (the preset, hiding codes, read-only mode and
-// blocked apps) comes from the gateway instead; see gatewaySettings.
+// What the gateway keeps (the default mode, hiding codes and blocked
+// apps) comes from the gateway instead; see gatewaySettings.
 func loadSettings(path string, log *slog.Logger) ui.Settings {
 	s := ui.DefaultSettings()
 	if data, err := os.ReadFile(path); err == nil {
@@ -398,16 +398,12 @@ func saveSettings(path string, s ui.Settings) error {
 }
 
 // gatewaySettings fills in what the policy keeps in rules.yaml and
-// apps.yaml, which are the source of truth for it. A file without a preset
-// shows none of the three.
+// apps.yaml, which are the source of truth for it.
 func gatewaySettings(s *ui.Settings, rg *runningGateway) {
-	if p := rg.Policy.Preset(); p >= policy.PresetNone && p <= policy.PresetEvery {
-		s.Preset = int(p)
-	}
+	s.Mode = rg.Policy.Mode()
 	s.HideCodes = rg.Policy.HideCodes()
 	s.VirtualCredentials = rg.Policy.VirtualCredentials()
 	s.PhoneCredentials = rg.Policy.PhoneCredentials()
-	s.ReadOnly = rg.Policy.ReadOnly("")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	s.BlockedApps = nil
@@ -618,8 +614,8 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 		// Off, with the switch or the mirror, forgets every phone added.
 		rg.Mirror.Approvals.Set(s.WebMirror && s.WebApprovals)
 	}
-	if s.Preset != old.Preset && s.Preset >= int(policy.PresetCommits) && s.Preset <= int(policy.PresetEvery) {
-		warn("preset", rg.Policy.SetPreset(policy.Preset(s.Preset)))
+	if s.Mode != old.Mode && s.Mode.Valid() {
+		warn("mode", rg.G.SetDefaultMode(s.Mode))
 	}
 	if s.HideCodes != old.HideCodes {
 		warn("hide codes", rg.Policy.SetHideCodes(s.HideCodes))
@@ -629,9 +625,6 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	}
 	if s.PhoneCredentials != old.PhoneCredentials {
 		warn("phone credentials", rg.Policy.SetPhoneCredentials(s.PhoneCredentials))
-	}
-	if s.ReadOnly != old.ReadOnly {
-		warn("read-only", rg.G.SetReadOnly("", s.ReadOnly))
 	}
 	// Rows by id and name: two apps may share a name (Trust Bank's iPhone
 	// app and Trust Wallet's Android app), and unblocking one is not

@@ -64,9 +64,10 @@ func fileHas(t *testing.T, path, what string, want ...string) {
 }
 
 // handRules is a rules file a person wrote, with a rule that blocks
-// deleting and an Always allow for messages in WhatsApp.
+// deleting, one that asks before messages and an Always allow for them in
+// WhatsApp.
 const handRules = `# My rules.
-preset: 1
+mode: rules
 mask_codes: false
 rules:
   - name: Finance apps
@@ -75,6 +76,9 @@ rules:
   - name: No deleting
     match: { label: delete }
     decision: deny
+  - name: Messages
+    match: { action: send_message }
+    decision: ask
 always_allow:
   - rule: Messages
     app: com.whatsapp
@@ -103,7 +107,9 @@ func TestHandEditTakesEffect(t *testing.T) {
 	if e.HideCodes() {
 		t.Error("mask_codes: false is not in force")
 	}
-	if v := e.Evaluate(message(whatsapp, "hi")); v.Decision != Allow || !slices.Equal(v.Exempted, []string{"Messages"}) {
+	msg := message(whatsapp, "hi")
+	msg.Mode = e.Mode()
+	if v := settled(e, msg); v.Decision != Allow || !slices.Equal(v.Exempted, []string{"Messages"}) {
 		t.Errorf("a message in WhatsApp: %+v", v)
 	}
 	if got := e.Refresh(); len(got) != 0 {
@@ -119,7 +125,7 @@ func TestHandEditTakesEffect(t *testing.T) {
 		t.Fatalf("changes after a touch: %+v", got)
 	}
 	// Automan's own writes are no hand edits.
-	if err := e.SetPreset(PresetPayments); err != nil {
+	if err := e.SetMode(ModeAuto); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.Refresh(); len(got) != 0 {
@@ -143,24 +149,24 @@ func TestHandEditSurvivesSettings(t *testing.T) {
 	e, rules, apps := loadIn(t)
 
 	handEdit(t, rules, handRules)
-	if err := e.SetPreset(PresetPayments); err != nil {
+	if err := e.SetMode(ModeAuto); err != nil {
 		t.Fatal(err)
 	}
-	fileHas(t, rules, "SetPreset", "preset: 2", "mask_codes: false", "name: No deleting", "rule: Messages")
+	fileHas(t, rules, "SetMode", "mode: auto", "mask_codes: false", "name: No deleting", "rule: Messages")
 	if v := e.Evaluate(deleteChat); v.Decision != Deny || v.Rule != "No deleting" {
-		t.Fatalf("delete after SetPreset: %+v", v)
+		t.Fatalf("delete after SetMode: %+v", v)
 	}
 
 	// A rule added by hand, then Hide codes.
-	handEdit(t, rules, "preset: 2\nmask_codes: false\nrules:\n"+financeRule+noDeleting+chatterAsks+
+	handEdit(t, rules, "mode: auto\nmask_codes: false\nrules:\n"+financeRule+noDeleting+chatterAsks+
 		"always_allow:\n"+messagesInWhatsApp)
 	if err := e.SetHideCodes(true); err != nil {
 		t.Fatal(err)
 	}
-	fileHas(t, rules, "SetHideCodes", "mask_codes: true", "preset: 2", "name: Chatter asks", "rule: Messages")
+	fileHas(t, rules, "SetHideCodes", "mask_codes: true", "mode: auto", "name: Chatter asks", "rule: Messages")
 
 	// The Always allow taken out by hand, then one from an approval.
-	handEdit(t, rules, "preset: 2\nmask_codes: true\nrules:\n"+financeRule+noDeleting+chatterAsks)
+	handEdit(t, rules, "mode: auto\nmask_codes: true\nrules:\n"+financeRule+noDeleting+chatterAsks)
 	v := e.Evaluate(tap(dinely, pay))
 	if v.Decision != Ask || v.Rule != "Payments" {
 		t.Fatalf("payment: %+v", v)
@@ -174,7 +180,7 @@ func TestHandEditSurvivesSettings(t *testing.T) {
 	}
 
 	// One put back by hand, then the other taken back in Settings.
-	handEdit(t, rules, "preset: 2\nmask_codes: true\nrules:\n"+financeRule+noDeleting+chatterAsks+
+	handEdit(t, rules, "mode: auto\nmask_codes: true\nrules:\n"+financeRule+noDeleting+chatterAsks+
 		"always_allow:\n"+paymentsInDinely+messagesInWhatsApp)
 	if err := e.Unexempt(Exemption{Rule: "Payments", App: dinely.ID, AppName: dinely.Name}); err != nil {
 		t.Fatal(err)
@@ -184,19 +190,10 @@ func TestHandEditSurvivesSettings(t *testing.T) {
 		t.Fatalf("exemptions after Unexempt: %+v", got)
 	}
 
-	// A phone made read-only by hand, then read-only mode for every phone.
-	withPhone := "preset: 2\nmask_codes: true\nread_only_devices: [phone-9]\nrules:\n" + financeRule + noDeleting + chatterAsks +
-		"always_allow:\n" + messagesInWhatsApp
-	handEdit(t, rules, withPhone)
-	if err := e.SetReadOnly("", true); err != nil {
-		t.Fatal(err)
-	}
-	fileHas(t, rules, "SetReadOnly", "read_only: true", "- phone-9", "rule: Messages", "name: Chatter asks")
-
 	// The rules editor: a change made from rules that a hand edit changed
 	// since is refused, and leaves the file alone.
 	base := e.FileRules()
-	edited := "preset: 2\nmask_codes: true\nread_only: true\nrules:\n" + financeRule + noDeleting +
+	edited := "mode: full\nmask_codes: true\nrules:\n" + financeRule + noDeleting +
 		strings.Replace(chatterAsks, "Chatter asks", "Chatter commits ask", 1) + "always_allow:\n" + messagesInWhatsApp
 	handEdit(t, rules, edited)
 	if err := e.SetFileRules(base, base[:1]); !errors.Is(err, ErrRulesChanged) {
@@ -222,7 +219,7 @@ func TestHandEditSurvivesSettings(t *testing.T) {
 	if got := names(); !slices.Equal(got, []string{"Finance apps", "No deleting"}) {
 		t.Fatalf("rules after the change: %q", got)
 	}
-	fileHas(t, rules, "SetFileRules", "preset: 2", "mask_codes: true", "read_only: true", "rule: Messages")
+	fileHas(t, rules, "SetFileRules", "mode: full", "mask_codes: true", "rule: Messages")
 
 	// apps.yaml: an app blocked by hand, then one in Settings.
 	handEdit(t, apps, "add:\n  blocked:\n    ids: [com.other.app]\n")
@@ -260,9 +257,8 @@ func TestInvalidHandEdit(t *testing.T) {
 	// Settings neither changes them nor writes the file.
 	_, exemptErr := e.Exempt([]string{"Payments", "Commits"}, dinely)
 	for what, err := range map[string]error{
-		"SetPreset":    e.SetPreset(PresetEvery),
+		"SetMode":      e.SetMode(ModeFull),
 		"SetHideCodes": e.SetHideCodes(true),
-		"SetReadOnly":  e.SetReadOnly("", true),
 		"SetFileRules": e.SetFileRules(e.FileRules(), nil),
 		"Unexempt":     e.Unexempt(e.Exemptions()[0]),
 		"Exempt":       exemptErr,
@@ -274,9 +270,9 @@ func TestInvalidHandEdit(t *testing.T) {
 	if e.CanExempt([]string{"Payments", "Commits"}, dinely) {
 		t.Error("CanExempt with a broken file")
 	}
-	if e.Preset() != PresetCommits || e.HideCodes() || e.ReadOnly("") || len(e.FileRules()) != 2 || len(e.Exemptions()) != 1 {
-		t.Errorf("Settings changed the rules in force: preset %d, codes %v, read-only %v, rules %+v, exemptions %+v",
-			e.Preset(), e.HideCodes(), e.ReadOnly(""), e.FileRules(), e.Exemptions())
+	if e.Mode() != ModeRules || e.HideCodes() || len(e.FileRules()) != 3 || len(e.Exemptions()) != 1 {
+		t.Errorf("Settings changed the rules in force: mode %q, codes %v, rules %+v, exemptions %+v",
+			e.Mode(), e.HideCodes(), e.FileRules(), e.Exemptions())
 	}
 	if readFile(t, rules) != broken {
 		t.Fatalf("Settings wrote over the broken file:\n%s", readFile(t, rules))
@@ -298,23 +294,23 @@ func TestInvalidHandEdit(t *testing.T) {
 	}
 
 	// Fixed, it takes effect, and Settings works again.
-	handEdit(t, rules, strings.Replace(handRules, "preset: 1", "preset: 3", 1))
+	handEdit(t, rules, strings.Replace(handRules, "mode: rules", "mode: full", 1))
 	got = e.Refresh()
 	if len(got) != 1 || got[0].Err != nil {
 		t.Fatalf("changes after the fix: %+v", got)
 	}
-	if e.Preset() != PresetEvery || len(e.Problems()) != 0 {
-		t.Fatalf("after the fix: preset %d, problems %v", e.Preset(), e.Problems())
+	if e.Mode() != ModeFull || len(e.Problems()) != 0 {
+		t.Fatalf("after the fix: mode %q, problems %v", e.Mode(), e.Problems())
 	}
 	if err := e.SetHideCodes(true); err != nil {
 		t.Fatal(err)
 	}
-	fileHas(t, rules, "after the fix", "preset: 3", "mask_codes: true", "name: No deleting")
+	fileHas(t, rules, "after the fix", "mode: full", "mask_codes: true", "name: No deleting")
 
 	// Breaking it and putting back the version in force clears the
 	// problem too.
 	in := readFile(t, rules)
-	handEdit(t, rules, "preset: [\n")
+	handEdit(t, rules, "mode: [\n")
 	e.Refresh()
 	handEdit(t, rules, in)
 	if got := e.Refresh(); len(got) != 1 || got[0].Err != nil || len(e.Problems()) != 0 {
@@ -346,10 +342,10 @@ func TestInvalidAppsEdit(t *testing.T) {
 		t.Fatalf("Settings wrote over the broken file:\n%s", readFile(t, apps))
 	}
 	// rules.yaml is a file of its own.
-	if err := e.SetPreset(PresetPayments); err != nil {
-		t.Fatalf("SetPreset with a broken apps.yaml: %v", err)
+	if err := e.SetMode(ModeRules); err != nil {
+		t.Fatalf("SetMode with a broken apps.yaml: %v", err)
 	}
-	fileHas(t, rules, "SetPreset", "preset: 2")
+	fileHas(t, rules, "SetMode", "mode: rules")
 
 	handEdit(t, apps, "add:\n  blocked:\n    names: [Dinely]\n")
 	if got := e.Refresh(); len(got) != 1 || got[0].Err != nil {
@@ -364,28 +360,21 @@ func TestInvalidAppsEdit(t *testing.T) {
 }
 
 // TestRefreshKeepsRuntimeSwitches checks that hand edits, and Reload, keep
-// what the files do not hold: read-only mode for one phone and apps added
-// at run time.
+// what the files do not hold: apps added at run time.
 func TestRefreshKeepsRuntimeSwitches(t *testing.T) {
 	e, rules, apps := loadIn(t)
-	if err := e.SetReadOnly("phone-1", true); err != nil {
-		t.Fatal(err)
-	}
 	bank := screen.App{ID: "com.example.fakebank", Name: "Fake Bank"}
 	e.AddApps(CatFinance, CategoryEntries{IDs: []string{bank.ID}})
 
-	handEdit(t, rules, strings.Replace(string(DefaultRulesYAML()), "preset: 2", "preset: 3", 1))
+	handEdit(t, rules, strings.Replace(string(DefaultRulesYAML()), "mode: auto", "mode: full", 1))
 	handEdit(t, apps, "add:\n  blocked:\n    ids: [com.chatter.app]\n")
 	check := func(when string) {
 		t.Helper()
-		if e.Preset() != PresetEvery {
-			t.Errorf("%s: preset %d", when, e.Preset())
+		if e.Mode() != ModeFull {
+			t.Errorf("%s: mode %q", when, e.Mode())
 		}
 		if _, ok := e.Blocked(chatter); !ok {
 			t.Errorf("%s: the app blocked by hand is not blocked", when)
-		}
-		if !e.ReadOnly("phone-1") || e.ReadOnly("phone-2") {
-			t.Errorf("%s: read-only for phone-1 %v, phone-2 %v", when, e.ReadOnly("phone-1"), e.ReadOnly("phone-2"))
 		}
 		if rule, ok := e.Blocked(bank); !ok || rule != "Finance apps" {
 			t.Errorf("%s: the app added at run time: %q %v", when, rule, ok)
@@ -405,7 +394,7 @@ func TestRefreshKeepsRuntimeSwitches(t *testing.T) {
 // what Automan ships, as at start.
 func TestRemovedFilesStartOver(t *testing.T) {
 	e, rules, apps := loadIn(t)
-	if err := e.SetPreset(PresetEvery); err != nil {
+	if err := e.SetMode(ModeFull); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.SetAppBlocked(chatter, true); err != nil {
@@ -419,8 +408,8 @@ func TestRemovedFilesStartOver(t *testing.T) {
 	if got := e.Refresh(); len(got) != 2 || got[0].Err != nil || got[1].Err != nil {
 		t.Fatalf("changes: %+v", got)
 	}
-	if e.Preset() != PresetPayments {
-		t.Errorf("preset %d", e.Preset())
+	if e.Mode() != ModeAuto {
+		t.Errorf("mode %q", e.Mode())
 	}
 	if _, ok := e.Blocked(chatter); ok {
 		t.Error("an app blocked in the removed apps.yaml is still blocked")
@@ -451,13 +440,13 @@ func TestSaveWhileRulesAreOpen(t *testing.T) {
 		hold.Stop()
 		f.Close() // before the folder is removed: Windows keeps an open file
 	})
-	if err := e.SetPreset(PresetEvery); err != nil {
+	if err := e.SetMode(ModeFull); err != nil {
 		t.Fatalf("saving while rules.yaml is open: %v", err)
 	}
-	if e.Preset() != PresetEvery {
-		t.Errorf("preset %d", e.Preset())
+	if e.Mode() != ModeFull {
+		t.Errorf("mode %q", e.Mode())
 	}
-	fileHas(t, rules, "saved", "preset: 3")
+	fileHas(t, rules, "saved", "mode: full")
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(rules), ".rules.yaml.*")); len(left) != 0 {
 		t.Errorf("left behind: %v", left)
 	}
@@ -509,8 +498,8 @@ func TestVersion(t *testing.T) {
 	}
 	step("a hand edit", true, func() { handEdit(t, rules, handRules); e.Refresh() })
 	step("nothing new", false, func() { e.Refresh() })
-	step("a change from Settings", true, func() { e.SetPreset(PresetEvery) })
-	step("a change from Settings that changes nothing", false, func() { e.SetPreset(PresetEvery) })
+	step("a change from Settings", true, func() { e.SetMode(ModeFull) })
+	step("a change from Settings that changes nothing", false, func() { e.SetMode(ModeFull) })
 	step("an edit that cannot be used", true, func() { handEdit(t, apps, "add: [\n"); e.Refresh() })
 	step("the same problem", false, func() { e.Refresh() })
 	step("the fix", true, func() { handEdit(t, apps, "add: {}\n"); e.Refresh() })

@@ -14,7 +14,8 @@ import (
 // internal/gwtext says the gateway's English steps, approvals and status lines
 // in it.
 
-// ruleActions are what the presets' rules cover, for "Always allow …".
+// ruleActions are what the built-in rules and the rule templates cover,
+// for "Always allow …".
 var ruleActions = map[string]func() string{
 	"Payments":           locales.RuleActionPayments,
 	"Messages":           locales.RuleActionMessages,
@@ -23,7 +24,6 @@ var ruleActions = map[string]func() string{
 	"Installs and links": locales.RuleActionInstallsLinks,
 	"Calls":              locales.RuleActionCalls,
 	"Settings changes":   locales.RuleActionSettingsChanges,
-	"Every action":       locales.RuleActionEveryAction,
 	"Agent request":      locales.RuleActionAgentRequest,
 }
 

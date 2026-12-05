@@ -1,7 +1,8 @@
 // Package policy decides whether an agent's action may run (Allow), needs the
 // person's approval (Ask) or is refused (Deny). It detects commits such as
-// Pay or Send from the tool call in context, matches the rules file, and
-// applies read-only mode, app scopes and the credential rule.
+// Pay or Send from the tool call in context, matches the rules file,
+// applies app scopes and the credential rule (Evaluate), then the action's
+// permission mode (Settle).
 //
 // The rules file is the only source of truth for rules. When several rules
 // match, the strictest wins: Deny, then Ask, then Allow. The person's
@@ -11,6 +12,8 @@ package policy
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/zero-agentic/automan/internal/screen"
@@ -89,8 +92,7 @@ const (
 
 // Input is one action in context.
 type Input struct {
-	Op     Op
-	Device string // device id, for per-device read-only mode
+	Op Op
 	// App is the foreground app. For OpLaunch, Launch is the app being
 	// opened and App is ignored; for OpInstall, OpUninstall, OpClear and OpStop
 	// (appchange.go), Launch is the app acted on.
@@ -118,19 +120,14 @@ type Input struct {
 	// the list is empty: an agent limited to the apps the person chooses,
 	// with none chosen, can use no app.
 	Scoped bool
-	// ReadOnly forces read-only mode for the agent's session: the agent's
-	// access is read-only (ReadOnlyAccess), or it asked to run the task
-	// read-only. Read-only mode in Settings › Safety applies without it.
-	ReadOnly bool
-	// ReadOnlyAccess is set with ReadOnly when the person gave the agent
-	// read-only access (its scope, chosen on its first-connection card
-	// and changed in Settings › Agents), so refusals say where it comes
-	// from. Without it, ReadOnly comes from the agent's own request.
-	ReadOnlyAccess bool
+	// Mode is the action's permission mode, and ModeFrom where it comes
+	// from, for refusals (Settle).
+	Mode     Mode
+	ModeFrom ModeFrom
 	// DevBuild is set for OpStop when the driver says the app acted on is
 	// a development build: debuggable on Android, signed with
-	// get-task-allow on an iPhone. Read-only lets an agent stop such an
-	// app (appchange.go), so it can restart a build it installed itself.
+	// get-task-allow on an iPhone. Read only lets an agent stop such an
+	// app, so it can restart a build it installed itself.
 	DevBuild bool
 	// Virtual is set for a virtual phone, an emulator or a Simulator on this
 	// computer (File.VirtualCredentials).
@@ -152,6 +149,13 @@ type Verdict struct {
 	// Asks lists every rule that asked, Rule first, when the decision is
 	// Ask. Skipping the question (Allow for this task) needs all of them.
 	Asks []string
+	// AskClasses holds the class of each rule that asked; a rule without
+	// one is AskFixed.
+	AskClasses map[string]AskClass
+	// Lifted lists the rules that asked but that the mode LiftedBy lifted
+	// (Settle).
+	Lifted   []string
+	LiftedBy Mode
 	// Exempted lists the rules that would have asked but that the person
 	// always allows in this app (Exemption). They are not in Asks; when
 	// nothing else asks, the decision is Allow.
@@ -171,6 +175,35 @@ func (v Verdict) Has(k Kind) bool {
 		}
 	}
 	return false
+}
+
+// Join is the verdict on one action that both v and w judge, such as a tap
+// on a button and on the label inside it: the stricter decides, every
+// detected kind counts, and when both ask, every ask does.
+func (v Verdict) Join(w Verdict) Verdict {
+	out := v
+	if w.Decision > v.Decision {
+		out = w
+	} else if w.Decision == Ask && v.Decision == Ask {
+		out.Asks = slices.Clone(v.Asks)
+		out.AskClasses = maps.Clone(v.AskClasses)
+		if out.AskClasses == nil {
+			out.AskClasses = map[string]AskClass{}
+		}
+		for _, r := range w.Asks {
+			if !slices.Contains(out.Asks, r) {
+				out.Asks = append(out.Asks, r)
+				out.AskClasses[r] = w.AskClasses[r]
+			}
+		}
+	}
+	out.Kinds = slices.Clone(v.Kinds)
+	for _, k := range w.Kinds {
+		if !slices.Contains(out.Kinds, k) {
+			out.Kinds = append(out.Kinds, k)
+		}
+	}
+	return out
 }
 
 // Rule is one entry of the rules file.

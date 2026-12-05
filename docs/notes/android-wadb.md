@@ -1,8 +1,6 @@
 # On-phone tasks on a background screen, over Wireless debugging
 
-Automan on an Android phone can run its own tasks on a hidden second screen (a virtual display) and show it in a small floating window, so the person keeps using the phone meanwhile. An ordinary app cannot start other apps on a display of its own ([android-virtual-display.md](android-virtual-display.md)), so Automan gets the shell user's privileges the way Automan on a computer has them: it pairs with the phone's own Wireless debugging and runs the scrcpy server's background display from that connection. The feature is off by default, works on Android 13 and later, and is turned on in Settings › Background screen. Without it, or when it cannot connect, tasks run on the main screen through the accessibility service as before.
-
-Branch `claude/android-wadb-display-02fd70`, 2026-11-13.
+Automan on an Android phone can run its own tasks on a hidden second screen (a virtual display) and show it in a small floating window, so the person keeps using the phone meanwhile. An ordinary app cannot start other apps on a display of its own ([below](#why-the-shell-user)), so Automan gets the shell user's privileges the way Automan on a computer has them: it pairs with the phone's own Wireless debugging and runs the scrcpy server's background display from that connection. The feature is off by default, works on Android 13 and later, and is turned on in Settings › Background screen. Without it, or when it cannot connect, tasks run on the main screen through the accessibility service.
 
 ## Parts
 
@@ -10,11 +8,12 @@ Branch `claude/android-wadb-display-02fd70`, 2026-11-13.
 | --- | --- | --- |
 | adb client | `internal/driver/android/wadb` | Pairing (TLS 1.3 + SPAKE2 over edwards25519, then the PeerInfo exchange under HKDF/AES-GCM), and the adb transport over TLS (CNXN, STLS, TLS, CNXN; streams with OPEN/OKAY/WRTE/CLSE). `adb.Client.Direct` gives the existing adb code (push, shell, forward) a connection to it. The RSA key lives in the app's private files (`files/…/wadb/adbkey.pem`, 0600) |
 | Manager | `wadb/manager.go` | The setting (`wadb.json`): on/off, paired, the port. Status off, unpaired, no_port, ready, connected, refused, failed. Connects only while on and a task needs it; `SetOn(false)` closes the connection at once |
-| Background display | `internal/driver/android/local/background.go` | With a shell and SDK ≥ 33 and a companion that knows displays, `OpenBackground` starts the scrcpy server's virtual display (1280 max, 30 fps, 4 Mbps, no system decorations, IME on the display) with the task's app. Reads, taps and SetText go through the accessibility service with the display id; keys and the person's touches through scrcpy's injection |
+| Background display | `internal/driver/android/local/background.go` | With a shell and SDK ≥ 33 and a companion that knows displays, `OpenBackground` starts the scrcpy server's virtual display (1280 max, 30 fps, 4 Mbps, no system decorations, IME on the display) with the task's app. Reads, taps and SetText go through the accessibility service with the display id; keys and the person's touches through scrcpy's injection. For 10 s after a launch (`launchGrace`) a read the service cannot answer yet counts as an empty display, nudged with a no-op key and a second start of the app, as desktop Automan does |
 | Core | `internal/standalone/display.go` | Control commands `shell` (on, off, port, pair, forget), `video`, `takeover`, `handback`, `touch`; `state.shell` and `state.background` |
 | Setup screen | `BackgroundActivity`, `Pairing`, `AdbServices` | Explains the feature, asks for the person's yes, links to Developer options and Wireless debugging, takes the pairing code from a notification's reply box or its own field, shows the status |
-| Port | `Overlays` + `AdbServices` | While the feature is on, the service process looks for this phone's `_adb-tls-connect._tcp` record (DNS-SD) and tells the core its port, or 0 when none is found in 5 s. A record counts only when its host is one of the phone's addresses and adbd answers on that port on loopback (below) |
+| Port | `Overlays` + `AdbServices` | While the feature is on, the service process looks for this phone's `_adb-tls-connect._tcp` record (DNS-SD) and tells the core its port, or 0 when none is found in 5 s. A record counts only when its host is one of the phone's addresses and adbd answers on that port on loopback (checked off NSD's thread): emulators sharing netsim's Wi-Fi share an address, and a record can outlive Wireless debugging. The pairing port is not probed, since a stray connection could use up the pairing dialog's one attempt |
 | Floating window | `AgentWindow` | The display's live picture (MediaCodec on a SurfaceView); small: Larger and Stop; large: Smaller, Take over/Hand back, Stop |
+| Check | `internal/driver/android/local/cmd/bgcheck` | Runs the whole path on a phone from the shell user, with a key already paired. On an emulator SELinux stops the shell user from opening the app's companion socket, so it needs `setenforce 0` there; inside the app this does not apply |
 
 ## The person's steps
 
@@ -24,8 +23,6 @@ Branch `claude/android-wadb-display-02fd70`, 2026-11-13.
 4. Pair Automan: Automan asks for the notification permission (Android 13), starts looking for `_adb-tls-pairing._tcp`, posts a notification with a reply box, and opens Wireless debugging. The person taps Pair device with pairing code and types the six digits into the notification without leaving the dialog. Without notifications the code goes into the screen's own field, in split screen. The core pairs (`shell op pair`), and the notification says how it went.
 
 From then on the status reads Ready or Connected. When Wireless debugging goes off (reboot, another Wi-Fi), the port disappears, the status reads "Wireless debugging is off", and tasks run on the main screen until the person turns it on again; nothing is turned on for them. Forget pairing deletes Automan's key (the phone's own list of paired devices is the person's to clear).
-
-Mika's flow was the model for the steps (pair once on the phone, a small live view); no code of it is used.
 
 ## During a task
 
@@ -37,30 +34,24 @@ Approvals and handoffs show on the card as on the main screen. Tapping the pictu
 
 | Android | Result |
 | --- | --- |
-| 16 (API 36), emulator `sdk_gphone64_arm64` | End to end in the app (below), and with `bgcheck`: pairing, connection, display opened with Settings in 1.3 s, observe (12 elements) on it while the main screen showed the launcher, tap 54 ms, Back 435 ms, H.264 576×1280 at ~40 packets/s, close 12 ms |
+| 16 (API 36), emulator | End to end in the app (setup, pairing from the notification, a task on the hidden display, take over, hand back, Stop, turning it off) and with `bgcheck`: display opened with Settings in 1.3 s, tap 54 ms, Back 435 ms, H.264 576×1280 at ~40 packets/s |
 | 13–15 | Not run. Virtual displays with `new_display` and the companion's display reads need 13 (`MIN_SDK`); 14 gives a display its own focus, which keeps the person's keyboard on the main screen |
 | 11–12 | Wireless debugging exists, but scrcpy's `new_display` and the accessibility reads per display don't: the setting says it needs 13 |
-| Real phones | Not run: no real phone's settings were changed for this work. Xiaomi's HyperOS drops injected input on background displays (desktop issue #48); taps go through the accessibility service, but the person's touches on the window go through scrcpy injection and may not work there |
+| 17 | Stops a background display while the screen is off; desktop Automan keeps the phone awake with its screen dark for it. Not checked for the phone's own core |
+| Real phones | Not run. Xiaomi's HyperOS drops injected input on background displays (desktop issue #48); taps go through the accessibility service, but the person's touches on the window go through scrcpy injection and may not work there |
 
-`bgcheck` (`internal/driver/android/local/cmd/bgcheck`) runs the whole path on a phone from the shell user, with a key that is already paired. On an emulator SELinux stops the shell user from opening the app's companion socket (`connectto` on an `untrusted_app` socket), so it needs `setenforce 0` there; inside the app the core is that app and this does not apply.
+## Why the shell user
 
-### In the app, API 36 emulator, 2026-11-13
+An ordinary app cannot run other apps on a display of its own. From AOSP (`ActivityTaskSupervisor.isCallerAllowedToLaunchOnDisplay`), a start with `ActivityOptions.setLaunchDisplayId` is allowed only when the caller holds `INTERNAL_SYSTEM_WINDOW`, or, on an untrusted display, the activity declares `allowEmbedded` and the caller holds `ACTIVITY_EMBEDDING` or already has a window there. A trusted display needs `ADD_TRUSTED_DISPLAY`. All three are signature permissions the shell user has and apps do not.
 
-Debug build, `fakemodel -script loop` as the model, `corectl start` for the task:
+Measured with a probe app on the Android 16 emulator:
 
-| Check | Result |
-| --- | --- |
-| Setup | Settings › Background screen, the consent dialog, Pair Automan asked for notifications and opened Developer options; the code typed into the notification's reply box paired (`AdbDebuggingManager: Pairing succeeded`); the status read Ready |
-| Wireless debugging off and on | Off: the status stayed "Wireless debugging is off" for 30 s; on: Ready within 5 s with adbd's new port |
-| A task | Settings opened and browsed on the background display while the home screen stayed the person's; the floating window played it |
-| Take over | A tap on the picture paused the task (`state.task.state` "paused"), the window grew; taps and swipes on it opened and scrolled Settings › Apps › All apps on the hidden display |
-| Hand back, Stop | Hand back resumed the task and the window shrank back; Stop in the window ended it, the display and the scrcpy server went away |
-| Turning it off | `state.shell.status` went `off` and the TCP connection to adbd disappeared at once (`ss -tn`) |
+- `createVirtualDisplay` gives a private, untrusted display (`canHostTasks false`); `VIRTUAL_DISPLAY_FLAG_PUBLIC`, or a MediaProjection display after Share entire screen, is public and still untrusted; `VIRTUAL_DISPLAY_FLAG_TRUSTED` throws `Requires ADD_TRUSTED_DISPLAY`.
+- Starting Settings, or the app's own `allowEmbedded` activity, on any of them: `Permission Denial`.
+- Accessibility leaves private displays out: not in `getWindowsOnAllDisplays`, `takeScreenshot` fails (invalid display), gestures are cancelled. Public displays are read and touched like the main one.
+- `adb shell am start --display <id>` from the shell puts Settings on the app's private display, and the app reads it from its own `ImageReader`.
 
-Two faults turned up and were fixed:
-
-- **The first read after a launch failed**: accessibility did not track the new display yet (the companion answers `unsupported`), and the gateway moved the task to the main screen for good two seconds in. The phone's driver now does what desktop Automan does (`launchGrace`): such reads count as an empty display for 10 s after a launch, nudging the display with a key that does nothing and then a second start of the app.
-- **A stale or foreign port**: both emulators share netsim's Wi-Fi and have the same address (10.0.2.16), so the other emulator's `_adb-tls-connect._tcp` record looked like this phone's, and a record can outlive Wireless debugging being turned off. A port now counts only once adbd answers on it on loopback (checked off NSD's thread). The pairing port is not probed: a stray connection could use up the pairing dialog's one attempt.
+Ruled out: `ActivityView`/`TaskView` (system only), `VirtualDeviceManager` (`CREATE_VIRTUAL_DEVICE`), and Android 17's Computer Control (`ACCESS_COMPUTER_CONTROL`, OEM-preloaded assistants only). Products that run a second display on the phone (Mika, ClosePaw, DroidOS) all get the shell user first, through Wireless debugging, Shizuku or root.
 
 ## Security
 
@@ -71,7 +62,7 @@ While the feature is on, Automan can hold a connection with the shell user's rig
 
 Nothing else goes over the connection, and the setup screen and the consent dialog say so. The connection is opened when a task needs the display and closed when the feature is turned off (`Manager.SetOn(false)`, tested in `TestManagerPairConnectAndOff`). The key stays in the app's private storage and never leaves the phone; Forget pairing deletes it. Pairing only accepts records whose host is one of the phone's own addresses, so another phone's pairing dialog on the same Wi-Fi is never used. The pairing notification's reply goes to an explicit, unexported receiver.
 
-Automan does not grant itself `WRITE_SECURE_SETTINGS` to turn Wireless debugging back on after a reboot, as Mika presumably does: turning a system setting on is the person's to do.
+Decision: Automan does not grant itself `WRITE_SECURE_SETTINGS` to turn Wireless debugging back on after a reboot. Turning a system setting on is the person's to do.
 
 ## Left
 

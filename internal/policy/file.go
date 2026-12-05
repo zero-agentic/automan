@@ -12,13 +12,8 @@ var defaultRulesYAML []byte
 
 // File is the rules file, rules.yaml in the config directory.
 type File struct {
-	// Preset adds a ready-made set of Ask rules (see Preset). Nil is
-	// PresetNone.
-	Preset *int `yaml:"preset,omitempty"`
-	// ReadOnly turns on read-only mode for every device.
-	ReadOnly bool `yaml:"read_only"`
-	// ReadOnlyDevices turns on read-only mode for these device ids.
-	ReadOnlyDevices []string `yaml:"read_only_devices"`
+	// Mode is the default permission mode (Mode); empty is ModeAuto.
+	Mode Mode `yaml:"mode"`
 	// MaskCodes masks one-time codes on the screen and in events, and
 	// covers them in screenshots (codes.go). Default true.
 	MaskCodes *bool `yaml:"mask_codes"`
@@ -66,6 +61,9 @@ func ParseFile(data []byte) (File, error) {
 	}
 	if err := checkExemptions(&f); err != nil {
 		return File{}, err
+	}
+	if f.Mode != "" && !f.Mode.Valid() {
+		return File{}, fmt.Errorf("unknown mode %q (want read_only, rules, auto or full)", f.Mode)
 	}
 	return f, nil
 }
@@ -122,8 +120,8 @@ func Load(rulesPath, appsPath string) (*Engine, error) {
 	return e, nil
 }
 
-// Reload reads the files again, as Load does, keeping runtime read-only
-// switches and apps added with AddApps. A file that cannot be used leaves
+// Reload reads the files again, as Load does, keeping apps added with
+// AddApps. A file that cannot be used leaves
 // the rules in force as they were, and is returned as a *FileError.
 func (e *Engine) Reload() error {
 	e.mu.Lock()

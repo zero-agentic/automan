@@ -217,19 +217,11 @@ func (g *Gateway) Tasks() []TaskView {
 	return out
 }
 
-// taskViewLocked is t as a card, with the access its agent has now while
-// it runs. The caller holds g.mu.
+// taskViewLocked is t as a card. The caller holds g.mu.
 func (g *Gateway) taskViewLocked(t *task) TaskView {
-	v := TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
-		State: t.state, Started: t.started, Ended: t.ended, Outcome: t.outcome, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly}
-	if t.ended.IsZero() && t.agent != "" {
-		scope := g.opt.DefaultScope
-		if st, ok := g.agents[t.agent]; ok {
-			scope = st.scope
-		}
-		v.AgentReadOnly = scope.Mode == ScopeReadOnly
-	}
-	return v
+	return TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
+		State: t.state, Started: t.started, Ended: t.ended, Outcome: t.outcome, Steps: append([]StepView(nil), t.steps...),
+		Mode: t.mode, ModeFrom: t.modeFrom}
 }
 
 // Needs implements API.
@@ -360,7 +352,7 @@ func (g *Gateway) storedView(ctx context.Context, t history.Task) (TaskView, err
 		return TaskView{}, err
 	}
 	v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
-		State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
+		State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome, Mode: policy.Mode(t.Mode)}
 	for _, st := range steps {
 		v.Steps = append(v.Steps, stepViewOf(st))
 	}
@@ -810,15 +802,6 @@ func (g *Gateway) personInput(deviceID string) (*device, driver.Device, error) {
 // The methods below are for the client but not part of API yet: settings,
 // history files and agents.
 
-// SetReadOnly turns read-only mode on or off: for every device when
-// deviceID is empty (saved in the rules file), else for one device until
-// the gateway restarts.
-func (g *Gateway) SetReadOnly(deviceID string, on bool) error {
-	err := g.policy.SetReadOnly(deviceID, on)
-	g.emit(Event{Kind: EventDevices, DeviceID: deviceID})
-	return err
-}
-
 // BlockedApps lists the apps agents may not use, for Settings › Safety: the
 // apps the person blocked, and the apps on the connected phones that a rule
 // blocks (banking, wallets, password managers). Phones that cannot list
@@ -1085,6 +1068,8 @@ type AgentView struct {
 	Name     string
 	Approved bool
 	Scope    Scope
+	// Mode is the agent's permission mode, "" when it follows the default.
+	Mode policy.Mode
 }
 
 // Agents lists the agents that connected.
@@ -1098,19 +1083,23 @@ func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 		}
 		for _, r := range recs {
 			seen[r.Name] = true
-			out = append(out, AgentView{Name: r.Name, Approved: !r.ApprovedAt.IsZero(), Scope: ParseScope(r.Scope)})
+			m, ok := policy.ParseMode(r.Mode)
+			if !ok {
+				m = ""
+			}
+			out = append(out, AgentView{Name: r.Name, Approved: !r.ApprovedAt.IsZero(), Scope: ParseScope(r.Scope), Mode: m})
 		}
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for i, a := range out {
 		if st, ok := g.agents[a.Name]; ok {
-			out[i].Approved, out[i].Scope = st.approved, st.scope
+			out[i].Approved, out[i].Scope, out[i].Mode = st.approved, st.scope, st.mode
 		}
 	}
 	for name, st := range g.agents {
 		if !seen[name] {
-			out = append(out, AgentView{Name: name, Approved: st.approved, Scope: st.scope})
+			out = append(out, AgentView{Name: name, Approved: st.approved, Scope: st.scope, Mode: st.mode})
 		}
 	}
 	return out, nil

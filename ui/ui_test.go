@@ -261,7 +261,7 @@ func TestPagesRender(t *testing.T) {
 	if err := tt.Click("Settings"); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"When should agents ask you?", "Blocked apps", "Northbank", "Read-only mode"} {
+	for _, want := range []string{"Default mode", "Full access", "Blocked apps", "Northbank"} {
 		if !hasText(tt, want) {
 			t.Errorf("Safety lacks %q", want)
 		}

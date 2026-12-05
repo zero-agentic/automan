@@ -7,7 +7,7 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-func appIn3(op Op, app screen.App) Input { return Input{Op: op, Launch: app, Device: "pixel"} }
+func appIn3(op Op, app screen.App) Input { return Input{Op: op, Launch: app} }
 
 func TestAppChangeAsks(t *testing.T) {
 	e := Default()
@@ -27,23 +27,6 @@ func TestAppChangeAsks(t *testing.T) {
 		}
 		if c.want == Ask && (len(v.Asks) != 1 || v.Asks[0] != c.rule || v.Reason == "") {
 			t.Errorf("%s: asks %v reason %q", c.op, v.Asks, v.Reason)
-		}
-	}
-	// Every preset asks before an install; "Every action" also before a stop.
-	for _, p := range []Preset{PresetNone, PresetCommits, PresetPayments, PresetEvery} {
-		if err := e.SetPreset(p); err != nil {
-			t.Fatal(err)
-		}
-		if v := e.Evaluate(appIn3(OpInstall, dinely)); v.Decision != Ask || v.Rule != RuleInstall {
-			t.Errorf("preset %d, install: %+v", p, v)
-		}
-		v := e.Evaluate(appIn3(OpStop, dinely))
-		if p == PresetEvery {
-			if v.Decision != Ask || v.Rule != RuleEvery {
-				t.Errorf("every action, stop: %+v", v)
-			}
-		} else if v.Decision != Allow {
-			t.Errorf("preset %d, stop: %+v", p, v)
 		}
 	}
 }
@@ -116,27 +99,10 @@ func TestAppChangeReadOnly(t *testing.T) {
 	e := Default()
 	for _, op := range []Op{OpInstall, OpUninstall, OpClear, OpStop} {
 		in := appIn3(op, dinely)
-		in.ReadOnly = true
-		if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleReadOnly {
+		in.Mode = ModeReadOnly
+		if v := settled(e, in); v.Decision != Deny || v.Rule != RuleReadOnly {
 			t.Errorf("%s by a read-only agent: %+v", op, v)
 		}
-	}
-	if err := e.SetReadOnly("pixel", true); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(appIn3(OpStop, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly {
-		t.Errorf("stop on a read-only phone: %+v", v)
-	}
-	if v := e.Evaluate(Input{Op: OpStop, Launch: dinely, Device: "other"}); v.Decision != Allow {
-		t.Errorf("stop on another phone: %+v", v)
-	}
-	// "Every action" keeps asking about looking around in read-only mode,
-	// but not about stopping an app.
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(appIn3(OpStop, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly {
-		t.Errorf("stop on a read-only phone, every action: %+v", v)
 	}
 }
 
@@ -147,20 +113,20 @@ func TestAppChangeReadOnlyDevBuild(t *testing.T) {
 	e.AddApps(CatBlocked, CategoryEntries{IDs: []string{"com.example.diary"}})
 	dev := func(op Op, app screen.App) Input {
 		in := appIn3(op, app)
-		in.ReadOnly, in.DevBuild = true, true
+		in.Mode, in.DevBuild = ModeReadOnly, true
 		return in
 	}
-	if v := e.Evaluate(dev(OpStop, dinely)); v.Decision != Allow {
+	if v := settled(e, dev(OpStop, dinely)); v.Decision != Allow {
 		t.Errorf("read-only stop of a development build: %+v", v)
 	}
 	in := dev(OpStop, dinely)
 	in.DevBuild = false
-	if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, "only development builds") ||
+	if v := settled(e, in); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, "only development builds") ||
 		!strings.Contains(v.Reason, "Dinely is not one") {
 		t.Errorf("read-only stop of another build: %+v", v)
 	}
-	for op, what := range map[Op]string{OpInstall: "cannot install or uninstall", OpUninstall: "cannot install or uninstall", OpClear: "cannot clear an app's data"} {
-		if v := e.Evaluate(dev(op, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, what) {
+	for op, what := range map[Op]string{OpInstall: "would need approval (" + RuleInstall + ")", OpUninstall: "would need approval (" + RuleUninstall + ")", OpClear: "would need approval (" + RuleClear + ")"} {
+		if v := settled(e, dev(op, dinely)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, what) {
 			t.Errorf("read-only %s of a development build: %+v", op, v)
 		}
 	}
@@ -176,55 +142,36 @@ func TestAppChangeReadOnlyDevBuild(t *testing.T) {
 		{screen.App{ID: "com.example.vault", Name: "Vault"}, RulePasswords},
 		{screen.App{ID: "com.example.diary", Name: "Diary"}, RuleBlocked},
 	} {
-		if v := e.Evaluate(dev(OpStop, c.app)); v.Decision != Deny || v.Rule != c.rule {
+		if v := settled(e, dev(OpStop, c.app)); v.Decision != Deny || v.Rule != c.rule {
 			t.Errorf("read-only stop of development build %s: %+v, want deny by %q", c.app.ID, v, c.rule)
 		}
 	}
 	in = dev(OpStop, whatsapp)
 	in.TaskApps = []string{"Dinely"}
-	if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleTaskApps {
+	if v := settled(e, in); v.Decision != Deny || v.Rule != RuleTaskApps {
 		t.Errorf("read-only stop outside the task's apps: %+v", v)
 	}
 	in = dev(OpStop, whatsapp)
 	in.Scoped, in.ScopeApps = true, []string{"Dinely"}
-	if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleAgentScope {
+	if v := settled(e, in); v.Decision != Deny || v.Rule != RuleAgentScope {
 		t.Errorf("read-only stop outside the agent's scope: %+v", v)
 	}
-	// Read-only mode on the phone lets it through too.
-	if err := e.SetReadOnly("pixel", true); err != nil {
-		t.Fatal(err)
-	}
-	in = appIn3(OpStop, dinely)
-	in.DevBuild = true
-	if v := e.Evaluate(in); v.Decision != Allow {
-		t.Errorf("stop of a development build on a read-only phone: %+v", v)
-	}
-	// "Every action" keeps asking, as for looking around.
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(in); v.Decision != Ask || v.Rule != RuleEvery {
-		t.Errorf("stop of a development build on a read-only phone, every action: %+v", v)
-	}
-
 	// The person's own rules: a deny refuses, an ask is refused in
 	// read-only mode as any question is.
-	two := int(PresetPayments)
-	e = New(File{Preset: &two, Rules: []Rule{
+	e = New(File{Rules: []Rule{
 		{Name: "No Dinely", Match: Match{App: StringList{"com.dinely.app"}}, Decision: Deny},
 		{Name: "Chats", Match: Match{Category: StringList{CatMessaging}}, Decision: Ask},
 	}}, nil)
-	if v := e.Evaluate(dev(OpStop, dinely)); v.Decision != Deny || v.Rule != "No Dinely" {
+	if v := settled(e, dev(OpStop, dinely)); v.Decision != Deny || v.Rule != "No Dinely" {
 		t.Errorf("read-only stop of a development build under a deny rule: %+v", v)
 	}
-	if v := e.Evaluate(dev(OpStop, whatsapp)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, "would need approval (Chats)") {
+	if v := settled(e, dev(OpStop, whatsapp)); v.Decision != Deny || v.Rule != RuleReadOnly || !strings.Contains(v.Reason, "would need approval (Chats)") {
 		t.Errorf("read-only stop of a development build under an ask rule: %+v", v)
 	}
 }
 
 func TestAppChangeRulesAndAlwaysAllow(t *testing.T) {
-	two := int(PresetPayments)
-	f := File{Preset: &two, Rules: []Rule{
+	f := File{Rules: []Rule{
 		{Name: "No Dinely", Match: Match{App: StringList{"com.dinely.app"}}, Decision: Deny},
 		{Name: "Chats", Match: Match{Category: StringList{CatMessaging}}, Decision: Ask},
 	}, AlwaysAllow: []Exemption{
@@ -233,29 +180,29 @@ func TestAppChangeRulesAndAlwaysAllow(t *testing.T) {
 		{Rule: RuleClear, App: "com.whatsapp"},
 	}}
 	e := New(f, nil)
-	if v := e.Evaluate(appIn3(OpInstall, dinely)); v.Decision != Deny || v.Rule != "No Dinely" {
+	if v := settled(e, appIn3(OpInstall, dinely)); v.Decision != Deny || v.Rule != "No Dinely" {
 		t.Errorf("the person's deny rule: %+v", v)
 	}
 	// Always allow never lifts the install or uninstall question.
-	if v := e.Evaluate(appIn3(OpInstall, whatsapp)); v.Decision != Ask || v.Rule != RuleInstall || len(v.Asks) != 2 || v.Asks[1] != "Chats" {
+	if v := settled(e, appIn3(OpInstall, whatsapp)); v.Decision != Ask || v.Rule != RuleInstall || len(v.Asks) != 2 || v.Asks[1] != "Chats" {
 		t.Errorf("install with an always allow: %+v", v)
 	}
-	if v := e.Evaluate(appIn3(OpUninstall, whatsapp)); v.Decision != Ask || v.Rule != RuleUninstall {
+	if v := settled(e, appIn3(OpUninstall, whatsapp)); v.Decision != Ask || v.Rule != RuleUninstall {
 		t.Errorf("uninstall with an always allow: %+v", v)
 	}
-	if v := e.Evaluate(appIn3(OpClear, whatsapp)); v.Decision != Ask || v.Rule != RuleClear {
+	if v := settled(e, appIn3(OpClear, whatsapp)); v.Decision != Ask || v.Rule != RuleClear {
 		t.Errorf("clear with an always allow: %+v", v)
 	}
-	if v := e.Evaluate(appIn3(OpStop, whatsapp)); v.Decision != Ask || v.Rule != "Chats" {
+	if v := settled(e, appIn3(OpStop, whatsapp)); v.Decision != Ask || v.Rule != "Chats" {
 		t.Errorf("stop under the person's ask rule: %+v", v)
 	}
 	// It lifts the person's own rules as for any action.
 	f.AlwaysAllow = []Exemption{{Rule: "Chats", App: "com.whatsapp"}}
 	e = New(f, nil)
-	if v := e.Evaluate(appIn3(OpStop, whatsapp)); v.Decision != Allow {
+	if v := settled(e, appIn3(OpStop, whatsapp)); v.Decision != Allow {
 		t.Errorf("stop with an always allow for the person's rule: %+v", v)
 	}
-	if v := e.Evaluate(appIn3(OpInstall, whatsapp)); v.Decision != Ask || v.Rule != RuleInstall || len(v.Asks) != 1 {
+	if v := settled(e, appIn3(OpInstall, whatsapp)); v.Decision != Ask || v.Rule != RuleInstall || len(v.Asks) != 1 {
 		t.Errorf("install with an always allow for the person's rule: %+v", v)
 	}
 }

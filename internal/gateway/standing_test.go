@@ -63,14 +63,14 @@ func needCh(g *Gateway, stop <-chan struct{}) <-chan NeedView {
 
 // Always allow on changing the phone's settings: the agent no longer asks
 // on that phone, in later tasks and after a restart, while another agent
-// still asks; the settings still go back when each task ends; asking
-// every action, and taking it back in Settings, make it ask again.
+// still asks; the settings still go back when each task ends; taking it
+// back in Settings makes it ask again.
 func TestAlwaysAllowPhoneSettings(t *testing.T) {
 	dir := t.TempDir()
 	x := newExtraDev("pixel", "Pixel 9")
 	open := func() *Gateway {
 		pol := loadPolicy(t, dir)
-		if err := pol.SetPreset(policy.PresetPayments); err != nil {
+		if err := pol.SetMode(policy.ModeAuto); err != nil {
 			t.Fatal(err)
 		}
 		return newExtraGateway(t, x, func(o *Options) { o.Policy = pol })
@@ -117,23 +117,6 @@ func TestAlwaysAllowPhoneSettings(t *testing.T) {
 		t.Fatal("another agent did not ask")
 	}
 	release(t, g, other)
-
-	// While every action asks, it asks, and offers no Always allow.
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	s, _ = connect(t, g, "Every action")
-	if !changeAppearance(t, g, s, "dark", Deny, func(n NeedView) {
-		if n.AlwaysAllow {
-			t.Errorf("Always allow offered while every action asks: %+v", n)
-		}
-	}) {
-		t.Fatal("did not ask while every action asks")
-	}
-	release(t, g, s)
-	if err := g.Policy().SetPreset(policy.PresetPayments); err != nil {
-		t.Fatal(err)
-	}
 
 	// Taken back in Settings: it asks again.
 	if err := g.RemoveExemption(g.Exemptions()[0]); err != nil {
@@ -299,19 +282,8 @@ func TestAlwaysAllowInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// While every action asks, it asks, and offers no Always allow.
-	if err := pol.SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	s, _ = connect(t, g, "Every action")
-	mustAsk(s, "v2.apk", false)
-	release(t, g, s)
-	if err := pol.SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
-
-	// Read-only refuses it.
-	if err := pol.SetReadOnly("pixel", true); err != nil {
+	// Read only refuses it.
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
 	s, _ = connect(t, g, "Read-only")
@@ -320,7 +292,7 @@ func TestAlwaysAllowInstall(t *testing.T) {
 		t.Fatalf("read-only: asked %v, %+v", asked, res)
 	}
 	release(t, g, s)
-	if err := pol.SetReadOnly("pixel", false); err != nil {
+	if err := g.SetAgentMode(agent.Name, ""); err != nil {
 		t.Fatal(err)
 	}
 

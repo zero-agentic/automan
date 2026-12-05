@@ -538,8 +538,8 @@ func TestUnlockWindowRunsOut(t *testing.T) {
 }
 
 // The window is not used while no task runs, for the person's own use of
-// the phone, while an approval waits, for an agent that may only watch,
-// on a background display, or for a run nobody started.
+// the phone, while an approval waits, on a background display, or for a
+// run nobody started.
 func TestUnlockWindowNotUsed(t *testing.T) {
 	ctx := context.Background()
 	open := func(t *testing.T, g *Gateway) {
@@ -596,18 +596,6 @@ func TestUnlockWindowNotUsed(t *testing.T) {
 		if res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}); res.Status == StatusSettled {
 			t.Fatalf("acted on a paused phone: %+v", res)
 		}
-		none(t, x)
-	})
-
-	t.Run("watch only", func(t *testing.T) {
-		g, x := windowGateway(t, fakePIN)
-		g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-		s, _ := connect(t, g, "Watch")
-		open(t, g)
-		lockPhone(t, g, x)
-		mustStatus(t, s.Observe(ctx, ObserveRequest{}), StatusLocked)
-		go s.Handoff(ctx, HandoffRequest{Reason: "Please unlock the phone"})
-		time.Sleep(100 * time.Millisecond)
 		none(t, x)
 	})
 

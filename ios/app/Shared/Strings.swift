@@ -180,6 +180,49 @@ enum L {
         return parts.joined(separator: " · ")
     }
 
+    // MARK: Permission modes
+
+    /// A permission mode as the mode menu and Settings name it.
+    static func mode(_ m: String) -> String {
+        switch m {
+        case "read_only": String(localized: "mode.read_only", defaultValue: "Read only", comment: "Permission mode: Automan only browses and searches")
+        case "rules": String(localized: "mode.rules", defaultValue: "Rules", comment: "Permission mode: payments and the person's ask rules ask")
+        case "auto": String(localized: "mode.auto", defaultValue: "Auto", comment: "Permission mode: payments, installs and settings ask (the default)")
+        case "full": String(localized: "mode.full", defaultValue: "Full access", comment: "Permission mode: nothing asks")
+        default: m
+        }
+    }
+
+    /// What asks in a permission mode, in the mode menu and Settings, the
+    /// person's ask rules counted in Rules (desktop: modeRulesDesc).
+    static func modeAbout(_ m: String, rules: Int) -> String {
+        switch m {
+        case "read_only": String(localized: "Browse and search only", comment: "Permission mode menu and Settings: what Read only does")
+        case "rules" where rules == 0: String(localized: "Payments ask", comment: "Permission mode menu and Settings: what Rules does when the person has no ask rules")
+        case "rules": String(localized: "Payments and your \(rules) rules ask", comment: "Permission mode menu and Settings: what Rules does; how many ask rules the person has")
+        case "auto": String(localized: "Payments, installs and settings ask", comment: "Permission mode menu and Settings: what Auto does")
+        case "full": String(localized: "Nothing asks; blocked apps stay blocked", comment: "Permission mode menu and Settings: what Full access does")
+        default: ""
+        }
+    }
+
+    /// The checked mode's line while the task follows the default.
+    static func following(_ about: String) -> String {
+        String(localized: "Following · \(about)", comment: "Permission mode menu: the checked mode's line while the task follows the default mode; what the mode does")
+    }
+
+    /// The default mode, under Follow the default.
+    static func modeDefault(_ m: String) -> String {
+        let name = mode(m)
+        return String(localized: "Default: \(name) · Settings", comment: "Permission mode menu: the default mode, which Settings sets")
+    }
+
+    static func modeRefused(_ code: String?, _ error: String?) -> String {
+        if code == "cannot_continue" { return cannotChange }
+        let why = error ?? String(localized: "Something went wrong.", comment: "Unknown error")
+        return String(localized: "Couldn't change the mode: \(why)", comment: "The task screen: the permission mode could not change; the reason")
+    }
+
     // MARK: How a task ended
 
     /// How an ended task reads: green, grey or amber.

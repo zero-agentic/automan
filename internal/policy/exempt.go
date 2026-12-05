@@ -14,11 +14,11 @@ import (
 // payments in Dinely" lifts Payments, and Commits with it, for payments in
 // Dinely; another commit there, such as Delete, still asks.
 //
-// An exemption only lifts asks. It never lifts a deny (blocked apps,
-// finance and password apps, credential fields where they are refused),
-// read-only mode, an agent's scope or a task's app list, and it does not
-// apply while every action asks (PresetEvery). The rules file keeps exemptions under
-// always_allow; Settings › Safety lists them.
+// An exemption only lifts asks the mode left (Engine.Settle). It never
+// lifts a deny (blocked apps, finance and password apps, credential fields
+// where they are refused, Read only), an agent's scope or a task's app
+// list. The rules file keeps exemptions under always_allow; Settings ›
+// Safety lists them.
 type Exemption struct {
 	// Rule is the rule the approval named, such as "Payments". The
 	// exemption applies to an action only when this rule asks about it.
@@ -69,14 +69,13 @@ func (x Exemption) sameApp(y Exemption) bool {
 }
 
 // exemptable reports whether "Always allow" may lift a rule: any rule that
-// asks, but not a task's app list, nor PresetEvery's catch-all, nor the
-// built-in rules that deny. The credentials rule asks only on a phone
+// asks, but not a task's app list, nor the built-in rules that deny. The credentials rule asks only on a phone
 // where the person allows it (File.PhoneCredentials); where it denies, an
 // exemption has nothing to lift, so turning the switch off takes them all
 // back.
 func exemptable(rule string) bool {
 	switch rule {
-	case "", RuleTaskApps, RuleEvery, RuleReadOnly, RuleAgentScope, RuleBlocked,
+	case "", RuleTaskApps, RuleReadOnly, RuleAgentScope, RuleBlocked,
 		RuleInstall, RuleUninstall, RuleClear, RuleAutomanApps, RuleSystemApps:
 		return false
 	}
@@ -84,8 +83,8 @@ func exemptable(rule string) bool {
 }
 
 // ErrNotExemptable means an "Always allow" cannot be kept for an action:
-// every action asks (PresetEvery), the app is unknown, or no rule that
-// asked can be lifted, as with a task's app list.
+// the app is unknown, or no rule that asked can be lifted, as with a
+// task's app list.
 var ErrNotExemptable = errors.New("always allow cannot be kept for this action")
 
 // checkExemptions checks and tidies a rules file's always_allow entries.
@@ -147,8 +146,8 @@ func (e *Engine) CanExempt(asks []string, app screen.App) bool {
 
 // Exempt keeps an "Always allow" for the rules that asked about an action
 // (Verdict.Asks, the first naming it) in an app, and saves the rules file.
-// Rules it cannot lift are left out; ErrNotExemptable means none is left,
-// the app is unknown or every action asks. An exemption for the same rule
+// Rules it cannot lift are left out; ErrNotExemptable means none is left
+// or the app is unknown. An exemption for the same rule
 // and app takes the new rules in. The engine applies it even when saving
 // fails, but not while rules.yaml has an edit that cannot be used, which
 // it returns (FileError).
@@ -220,7 +219,7 @@ func (e *Engine) Unexempt(x Exemption) error {
 // exemptionLocked is the exemption Exempt would keep.
 func (e *Engine) exemptionLocked(asks []string, app screen.App) (Exemption, bool) {
 	id, name := clonePackage(strings.TrimSpace(app.ID)), strings.TrimSpace(app.Name)
-	if e.presetLocked() == PresetEvery || (id == "" && name == "") {
+	if id == "" && name == "" {
 		return Exemption{}, false
 	}
 	var rules []string
@@ -241,9 +240,9 @@ func (e *Engine) exemptionLocked(asks []string, app screen.App) (Exemption, bool
 
 // liftLocked takes the asks the person always allows in the app out of an
 // Ask verdict, and lets the action through when no rule is left asking.
-// It runs after everything that denies, read-only mode included.
+// It runs after everything that denies and after the mode (Settle).
 func (e *Engine) liftLocked(v Verdict, app screen.App) Verdict {
-	if v.Decision != Ask || len(e.file.AlwaysAllow) == 0 || e.presetLocked() == PresetEvery {
+	if v.Decision != Ask || len(e.file.AlwaysAllow) == 0 {
 		return v
 	}
 	// Which exemptions apply depends on the rules that asked, not on what

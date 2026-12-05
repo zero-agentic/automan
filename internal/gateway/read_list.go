@@ -155,8 +155,8 @@ type readState struct {
 func (g *Gateway) readList(ctx context.Context, l *lease, req ReadListRequest) *Result {
 	start := time.Now()
 	deadline := start.Add(time.Duration(req.MaxMS) * time.Millisecond)
-	// A read swipes: an agent that may only watch, a phone in the
-	// person's hands, an open approval or a locked phone end it here.
+	// A read swipes: a phone in the person's hands, an open approval or a
+	// locked phone end it here.
 	if res := g.gate(l, "", true); res != nil {
 		return res
 	}
@@ -1297,10 +1297,6 @@ func plural(n int) string {
 // noAskMessage answers a phone_read_list swipe the rules would ask the
 // person about (Call.noAsk).
 func noAskMessage(v policy.Verdict) string {
-	if v.Rule == policy.RuleEvery {
-		return "The person asks to approve every action, and phone_read_list does not ask, so the read stopped before its next swipe. " +
-			"Scroll with phone_swipe instead, which asks them each time."
-	}
 	return fmt.Sprintf("The next swipe would start where the rule %q asks the person first, and phone_read_list does not ask, so the read stopped before it. "+
 		"Swipe with phone_swipe (it asks them, or start it elsewhere with from and to), then call phone_read_list again.", v.Rule)
 }

@@ -116,6 +116,10 @@ var (
 	icBulb      = mingcute("bulb_line")
 	icForbid    = mingcute("forbid_circle_line")
 	icGauge     = mingcute("dashboard_2_line")
+	// The permission modes Rules, Auto and Full access (Read only: icEye).
+	icModeRules = mingcute("safety_certificate_line")
+	icModeAuto  = mingcute("flash_line")
+	icModeFull  = mingcute("safe_alert_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")

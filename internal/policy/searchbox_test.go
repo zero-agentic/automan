@@ -46,8 +46,8 @@ func TestReadOnlyImpliedSearchBox(t *testing.T) {
 		{"an ordinary field", &screen.Element{Role: screen.RoleInput, Label: "留言", States: []string{screen.StateFocused}}, search(), Deny},
 		{"no screen", nil, nil, Deny},
 	} {
-		in := Input{Op: OpType, App: xianyu, Text: "奥特曼", Target: tc.target, Screen: tc.s, ReadOnly: true}
-		v := e.Evaluate(in)
+		in := Input{Op: OpType, App: xianyu, Text: "奥特曼", Target: tc.target, Screen: tc.s, Mode: ModeReadOnly}
+		v := settled(e, in)
 		if v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
 			t.Errorf("%s: %+v, want %v", tc.name, v, tc.want)
 		}
@@ -95,7 +95,7 @@ func TestSearchFieldByName(t *testing.T) {
 		{"a composer whose message names search", screen.Element{Role: screen.RoleInput, Label: "帮我搜索一下", Content: "帮我搜索一下", Hint: "发消息", States: focused}, Deny},
 	} {
 		el := tc.el
-		v := e.Evaluate(Input{Op: OpType, App: chat, Text: "杯", Target: &el, ReadOnly: true})
+		v := settled(e, Input{Op: OpType, App: chat, Text: "杯", Target: &el, Mode: ModeReadOnly})
 		if v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
 			t.Errorf("read-only, %s: %+v, want %v", tc.name, v, tc.want)
 		}
@@ -160,7 +160,7 @@ func TestSearchFieldByPurpose(t *testing.T) {
 		{"the channel's compose field", findAJob(""), Deny},
 		{"the channel's compose field that holds text", findAJob("Any leads?"), Deny},
 	} {
-		v := e.Evaluate(Input{Op: OpType, App: slack, Text: "remote", Target: tc.el, ReadOnly: true})
+		v := settled(e, Input{Op: OpType, App: slack, Text: "remote", Target: tc.el, Mode: ModeReadOnly})
 		if v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
 			t.Errorf("read-only, %s: %+v, want %v", tc.name, v, tc.want)
 		}

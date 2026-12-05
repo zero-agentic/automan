@@ -23,10 +23,7 @@ func loadPolicy(t *testing.T, dir string) *policy.Engine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Preset 1, as testPolicy: these tests check that Commits asks too.
-	if err := pol.SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
+	askAll(t, pol)
 	for cat, e := range demo.PolicyApps() {
 		pol.AddApps(cat, e)
 	}
@@ -269,28 +266,6 @@ func TestAlwaysAllowKeptWithoutAWaitingCall(t *testing.T) {
 // kept: there it counts as Allow for this task, and nothing is saved.
 func TestAlwaysAllowNotOffered(t *testing.T) {
 	ctx := context.Background()
-
-	t.Run("every action asks", func(t *testing.T) {
-		g, dev := newTestGateway(t)
-		if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-			t.Fatal(err)
-		}
-		s, _ := connect(t, g, "Calculator")
-		dev.Show("calc")
-		obs := s.Observe(ctx, ObserveRequest{})
-		answer(t, g, AllowAlways, func(n NeedView) {
-			if n.Rule != policy.RuleEvery || n.AlwaysAllow {
-				t.Errorf("need %+v", n)
-			}
-		})
-		res := tap(s, ref(t, obs, "7"))
-		mustStatus(t, res, StatusSettled)
-		if !strings.Contains(res.Message, "for the rest of the task") || len(g.Exemptions()) != 0 {
-			t.Fatalf("message %q, exemptions %+v", res.Message, g.Exemptions())
-		}
-		// Allowed for the task: the next tap does not ask.
-		mustStatus(t, tap(s, ref(t, res, "8")), StatusSettled)
-	})
 
 	t.Run("task apps", func(t *testing.T) {
 		g, dev := newTestGateway(t)

@@ -121,6 +121,22 @@ func TestGatewayWordsInEnglish(t *testing.T) {
 	}
 }
 
+// A step that ran because its mode lifted an ask, and an approval a mode
+// change withdrew, say so on their second line in the app's language.
+func TestGatewayModeLinesInChinese(t *testing.T) {
+	inLanguage(t, "zh-Hans")
+	zh := locales.In("zh-Hans")
+	for in, want := range map[string]string{
+		"Full access: “Payments” not asked":     zh.GwStepLifted(zh.ModeFull(), ruleName("Payments")),
+		"The person changed the mode to Rules.": zh.GwStepModeWithdrawn(zh.ModeRules()),
+	} {
+		task := gateway.TaskView{State: gateway.TaskDone, Steps: []gateway.StepView{{Text: "Tapped “Pay”\n" + in, Status: "settled", Tool: "phone_tap"}}}
+		if _, sub, _ := stepDisplay(task, 0); sub != want {
+			t.Errorf("sub line of %q = %q, want %q", in, sub, want)
+		}
+	}
+}
+
 // A step that a batch task's authorization allowed says so in the app's
 // language.
 func TestGatewayJobAllowedInChinese(t *testing.T) {
@@ -193,22 +209,23 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Outside the scope: Opened Northbank":                        zh.GwStepOutside(zh.GwDoOpen("Northbank")),
 		"Failed: Tapped “Pay”":                                       zh.GwStepFailed(zh.GwDoTap("Pay")),
 		// Passwords and the keys of a hidden passcode keypad, masked.
-		"Typed “••••••” into “Password”":                                             zh.GwDidTypeInto("••••••", "Password"),
-		"Blocked by “credentials”: Typed “••••••” into “Password”":                   zh.GwStepBlocked(zh.RuleCredentials(), zh.GwDoTypeInto("••••••", "Password")),
-		"Waiting for you: Typed “••••••” into “Verification code”":                   zh.GwStepWaiting(zh.GwDoTypeInto("••••••", "Verification code")),
-		"Blocked by “credentials”: Tapped “•”":                                       zh.GwStepBlocked(zh.RuleCredentials(), zh.GwDoTap("•")),
-		"Connected to Pixel 9 for “Reorder lunch”":                                   zh.GwStepConnected("Pixel 9", "Reorder lunch"),
-		"Connected to Pixel 9 for “Check the balance”, read only":                    zh.GwStepConnectedReadOnly(zh.GwStepConnected("Pixel 9", "Check the balance")),
-		"Connected to Pixel 9 for “Tidy the home screen”, on the phone's own screen": zh.GwStepConnectedOwnScreen(zh.GwStepConnected("Pixel 9", "Tidy the home screen")),
-		"Finished: done":                                   zh.GwStepFinished(zh.GwOutcomeDone()),
-		"Finished: interrupted":                            zh.GwStepFinished(zh.GwOutcomeInterrupted()),
-		"Waited for “Order placed”":                        zh.GwStepWaited("Order placed"),
-		"Asked you: “Is 3pm fine?”":                        zh.GwStepAskedYou("“Is 3pm fine?”"),
-		"Asked you to take over: Sign in to Dinely":        zh.GwStepAskedTakeOver("Sign in to Dinely"),
-		"Unlocked from the computer":                       zh.GwStepUnlocked(),
-		"Unlocked without asking (until 18:30)":            zh.GwStepUnlockedWindow("18:30"),
-		"Unlocked without asking (until 2026-11-27 09:30)": zh.GwStepUnlockedWindow("2026-11-27 09:30"),
-		"Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended":                           zh.GwStepUnlockWindowWrongPIN(),
+		"Typed “••••••” into “Password”":                                                                           zh.GwDidTypeInto("••••••", "Password"),
+		"Blocked by “credentials”: Typed “••••••” into “Password”":                                                 zh.GwStepBlocked(zh.RuleCredentials(), zh.GwDoTypeInto("••••••", "Password")),
+		"Waiting for you: Typed “••••••” into “Verification code”":                                                 zh.GwStepWaiting(zh.GwDoTypeInto("••••••", "Verification code")),
+		"Blocked by “credentials”: Tapped “•”":                                                                     zh.GwStepBlocked(zh.RuleCredentials(), zh.GwDoTap("•")),
+		"Connected to Pixel 9 for “Reorder lunch” in Auto":                                                         zh.GwStepConnectedIn(zh.GwStepConnected("Pixel 9", "Reorder lunch"), zh.ModeAuto()),
+		"Connected to Pixel 9 for “Check the balance” in Read only":                                                zh.GwStepConnectedIn(zh.GwStepConnected("Pixel 9", "Check the balance"), zh.ModeReadOnly()),
+		"Connected to Pixel 9 for “Tidy the home screen” in Rules, on the phone's own screen":                      zh.GwStepConnectedOwnScreen(zh.GwStepConnectedIn(zh.GwStepConnected("Pixel 9", "Tidy the home screen"), zh.ModeRules())),
+		"Changed the mode to Full access":                                                                          zh.GwStepModeChanged(zh.ModeFull()),
+		"Finished: done":                                                                                           zh.GwStepFinished(zh.GwOutcomeDone()),
+		"Finished: interrupted":                                                                                    zh.GwStepFinished(zh.GwOutcomeInterrupted()),
+		"Waited for “Order placed”":                                                                                zh.GwStepWaited("Order placed"),
+		"Asked you: “Is 3pm fine?”":                                                                                zh.GwStepAskedYou("“Is 3pm fine?”"),
+		"Asked you to take over: Sign in to Dinely":                                                                zh.GwStepAskedTakeOver("Sign in to Dinely"),
+		"Unlocked from the computer":                                                                               zh.GwStepUnlocked(),
+		"Unlocked without asking (until 18:30)":                                                                    zh.GwStepUnlockedWindow("18:30"),
+		"Unlocked without asking (until 2026-11-27 09:30)":                                                         zh.GwStepUnlockedWindow("2026-11-27 09:30"),
+		"Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended": zh.GwStepUnlockWindowWrongPIN(),
 		"Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended": zh.GwStepUnlockWindowNoPad(),
 		"Unlocking without asking failed. Unlock without asking has ended":                                                                   zh.GwStepUnlockWindowFailed(),
 		"Listed the phone's Automan folder (3 files)":                                                                                        zh.GwStepListedFolder("3"),
@@ -353,10 +370,10 @@ func TestGatewayWordsInChinese(t *testing.T) {
 	if got, want := needTitle(unlock)+" / "+needDetail(unlock), zh.GwUnlockTitle("Pixel 9")+" / "+zh.GwUnlockDetail("Claude Code", "Reorder lunch"); got != want {
 		t.Errorf("unlock need: %q, want %q", got, want)
 	}
-	agent := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "New agent", Detail: "Codex wants to connect for “Book a table”. Allowing gives it everything access.",
+	agent := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "New agent", Detail: "Codex wants to connect for “Book a table”.",
 		Created: time.Date(2026, 11, 7, 3, 51, 0, 0, time.Local)}
 	wants := zh.GwAgentWants("Codex", "Book a table")
-	if got, want := needDetail(agent), wants+zh.GwAgentGives(zh.ScopeLineEverything()); got != want {
+	if got, want := needDetail(agent), wants; got != want {
 		t.Errorf("new agent detail: %q, want %q", got, want)
 	}
 	if got, want := agentRequestDetail(agent, true), zh.SentencePair(wants, zh.AgentRequestAskedAt("03:51")); got != want {

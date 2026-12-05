@@ -43,9 +43,6 @@ func newGateway(t *testing.T, timeout time.Duration) *gateway.Gateway {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	pol := policy.Default()
-	if err := pol.SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
 	g, err := gateway.New(gateway.Options{
 		Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, Policy: pol, TrustNewAgents: true,
 		ApprovalTimeout: timeout, MaxBlock: 200 * time.Millisecond, SettleMax: 200 * time.Millisecond,

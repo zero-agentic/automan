@@ -8,7 +8,6 @@ import (
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -92,18 +91,6 @@ func TestReadListWaitsForAnOpenApproval(t *testing.T) {
 	}
 }
 
-func TestReadListWatchOnly(t *testing.T) {
-	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
-	dev := &readListDevice{Device: base, pages: threePages()}
-	g := newDevGateway(t, base, dev)
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeWatchOnly})
-	s, _ := connect(t, g, "Read a list")
-	res := s.ReadList(context.Background(), ReadListRequest{MaxScreens: 3, MaxMS: 5000, OCR: "off"})
-	if res.Error != ErrScopeDenied || dev.swipes != 0 {
-		t.Fatalf("watch-only read: %+v, %d swipes", res, dev.swipes)
-	}
-}
-
 func TestReadListReadOnly(t *testing.T) {
 	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	dev := &readListDevice{Device: base, pages: threePages()}
@@ -158,17 +145,17 @@ func TestReadListOutsideTheAgentsApps(t *testing.T) {
 	}
 }
 
-func TestReadListAsksNobodyUnderEveryAction(t *testing.T) {
+func TestReadListAsksNobody(t *testing.T) {
 	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	dev := &readListDevice{Device: base, pages: threePages()}
 	g := newDevGateway(t, base, dev)
-	g.Policy().SetPreset(policy.PresetEvery)
+	askEvery(t, g.Policy())
 	s, _ := connect(t, g, "Read a list")
 	res := s.ReadList(context.Background(), ReadListRequest{MaxScreens: 3, MaxMS: 5000, OCR: "off"})
-	if res.Status != StatusBlocked || res.Rule != policy.RuleEvery || res.Scan == nil || res.Scan.Stop != "blocked" {
+	if res.Status != StatusBlocked || res.Rule != "Every action" || res.Scan == nil || res.Scan.Stop != "blocked" {
 		t.Fatalf("every-action read: %+v", res)
 	}
-	if !strings.Contains(res.Message, "approve every action") || strings.Contains(res.Message, "protected") {
+	if !strings.Contains(res.Message, "asks the person first") || strings.Contains(res.Message, "protected") {
 		t.Fatalf("every-action message: %q", res.Message)
 	}
 	if res.Scan.Pages != 1 || dev.swipes != 0 || len(g.Needs()) != 0 {

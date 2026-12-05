@@ -324,13 +324,14 @@ class Look(private val activity: Activity) {
     }
 
     /** One of a group's choices: a title, a description and a radio mark. */
-    class Choice(val view: View, val radio: RadioButton)
+    class Choice(val view: View, val radio: RadioButton, val desc: TextView)
 
     fun choice(title: String, desc: String, onClick: () -> Unit): Choice {
+        val about = text(desc, SMALL, ink3).apply { setPadding(0, dp(3), 0, 0) }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(text(title, BODY, ink))
-            addView(text(desc, SMALL, ink3).apply { setPadding(0, dp(3), 0, 0) })
+            addView(about)
         }
         val radio = RadioButton(activity).apply {
             isClickable = false
@@ -350,7 +351,7 @@ class Look(private val activity: Activity) {
             addView(radio)
         }
         clickable(box, onClick)
-        return Choice(box, radio)
+        return Choice(box, radio, about)
     }
 
     /** A card for a message, with buttons added below it. */

@@ -166,7 +166,8 @@ func TestNewJobCardStates(t *testing.T) {
 func TestSettingsSafetyGrants(t *testing.T) {
 	defer func(f func() bool) { ocrSupported = f }(ocrSupported)
 	ocrSupported = func() bool { return true }
-	ta, fp, tt := newAskApp(t, true, true)
+	ta, fp, _ := newAskApp(t, true, true)
+	tt := mg.NewTester(ta.view, 1280, 1600)
 	j := demoJob(ta.devices[0].Info.ID)
 	fp.jobList = []operator.Job{j}
 	fp.grants = []operator.Grant{{Job: "job1", Devices: j.Spec.Phones, Apps: []string{"app.automan.testapp"}, Columns: []string{"Password"},

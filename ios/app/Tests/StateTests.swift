@@ -60,6 +60,27 @@ final class StateTests: XCTestCase {
         XCTAssertEqual(a.lines(steps: 0), [.summary(c(5, 10))])
     }
 
+    // The default mode in the state, the task's in its agent; a new task's in its draft.
+    func testReadsThePermissionModes() throws {
+        let st = try JSONDecoder().decode(CoreState.self, from: Data("""
+        {"device":{"ready":true},"mode":"full","ask_rules":3,"needs":[],
+         "agent":{"task":"t","model":"m","running":true,"steps":1,"cost":0,"tokens":0,"seconds":1,"mode":"read_only","mode_set":true}}
+        """.utf8))
+        XCTAssertEqual(PermissionMode.standard(of: st), "full")
+        XCTAssertEqual(st.ask_rules, 3)
+        XCTAssertEqual(PermissionMode.choice(st.agent, draft: "", standard: "full"), PermissionMode.Choice(mode: "read_only", chosen: true))
+
+        let following = try agent(#"{"task":"t","model":"m","running":true,"steps":1,"cost":0,"tokens":0,"seconds":1,"mode":"rules","mode_set":false}"#)
+        XCTAssertEqual(PermissionMode.choice(following, draft: "full", standard: "rules"), PermissionMode.Choice(mode: "rules", chosen: false))
+        // A past task's record without a mode follows the default.
+        let past = try agent(#"{"task":"t","model":"m","running":false,"steps":1,"cost":0,"tokens":0,"seconds":1}"#)
+        XCTAssertEqual(PermissionMode.choice(past, draft: "", standard: "auto"), PermissionMode.Choice(mode: "auto", chosen: false))
+
+        XCTAssertEqual(PermissionMode.choice(nil, draft: "", standard: "auto"), PermissionMode.Choice(mode: "auto", chosen: false))
+        XCTAssertEqual(PermissionMode.choice(nil, draft: "full", standard: "auto"), PermissionMode.Choice(mode: "full", chosen: true))
+        XCTAssertNil(PermissionMode.standard(of: nil))
+    }
+
     // As ai.ClampThinkingLevel: the level, else the next above, else the next below.
     func testClampsLikeTheCore() {
         let opus = ["low", "medium", "high", "xhigh", "max"]

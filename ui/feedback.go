@@ -12,7 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
-	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/telemetry"
 )
 
@@ -96,13 +96,13 @@ func (a *app) diagnosticLines() []string {
 		}
 		return "off"
 	}
-	lines := []string{fmt.Sprintf("Settings: preset %d · read-only mode %s · unlock from computer %s · hide codes %s · record %s · recordings %s · keep %s · remote agents %s · developer mode %s",
-		s.Preset, onOff(s.ReadOnly), onOff(s.UnlockFromComputer), onOff(s.HideCodes), onOff(s.Record), recordingSize(s.SmallerRecordings), keepLabelIn(locales.In("en"), s.KeepDays),
+	lines := []string{fmt.Sprintf("Settings: default mode %s · unlock from computer %s · hide codes %s · record %s · recordings %s · keep %s · remote agents %s · developer mode %s",
+		s.Mode, onOff(s.UnlockFromComputer), onOff(s.HideCodes), onOff(s.Record), recordingSize(s.SmallerRecordings), keepLabelIn(locales.In("en"), s.KeepDays),
 		onOff(s.RemoteAgents), onOff(s.DeveloperMode))}
 	if v := videoLineIn(locales.In("en"), a); v != "" {
 		lines = append(lines, "Video: "+v)
 	}
-	lines = append(lines, a.readOnlyDiagnostics()...)
+	lines = append(lines, a.modeDiagnostics()...)
 	// Why the companion's service did not come on, as the phone showed it
 	// (issue #56), for the phones connected now: telemetry puts their
 	// tags in place of their ids.
@@ -114,31 +114,27 @@ func (a *app) diagnosticLines() []string {
 	return lines
 }
 
-// readOnlyDiagnostics say which read-only is not Read-only mode in
-// Settings › Safety (GitHub issue #156): the agents the person gave
-// read-only access, and the running tasks that are read-only, with why.
-// Telemetry puts the phones' tags in place of their ids.
-func (a *app) readOnlyDiagnostics() []string {
+// modeDiagnostics say which modes are not the default (GitHub issue
+// #156): the agents with a mode of their own, and the running tasks' modes
+// with where each comes from. Telemetry puts the phones' tags in place of
+// their ids.
+func (a *app) modeDiagnostics() []string {
 	var lines, names []string
 	if a.agents.loaded {
 		for _, ag := range a.agents.list {
-			if ag.Approved && ag.Scope.Mode == gateway.ScopeReadOnly {
-				names = append(names, ag.Name)
+			if ag.Approved && ag.Mode != "" {
+				names = append(names, ag.Name+" "+string(ag.Mode))
 			}
 		}
 	}
 	if len(names) > 0 {
-		lines = append(lines, "Agents with read-only access (Settings › Agents): "+strings.Join(names, ", "))
+		lines = append(lines, "Agents with a mode of their own (Settings › Agents): "+strings.Join(names, ", "))
 	}
+	from := map[policy.ModeFrom]string{policy.ModeFromDefault: "the default", policy.ModeFromAgent: "the agent's",
+		policy.ModeFromSession: "the conversation's", policy.ModeFromTask: "the agent asked for read-only"}
 	for _, t := range a.tasks {
-		if !running(t.State) {
-			continue
-		}
-		switch {
-		case t.AgentReadOnly:
-			lines = append(lines, fmt.Sprintf("Task on %s: read-only, the agent's access", t.DeviceID))
-		case t.ReadOnly:
-			lines = append(lines, fmt.Sprintf("Task on %s: read-only, as the agent asked", t.DeviceID))
+		if running(t.State) && t.Mode != "" {
+			lines = append(lines, fmt.Sprintf("Task on %s: %s, %s", t.DeviceID, t.Mode, from[t.ModeFrom]))
 		}
 	}
 	return lines

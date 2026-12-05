@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -94,8 +95,10 @@ type JobSpec struct {
 	Retry       int      `json:"retry,omitempty"`       // more attempts for a row that fails, 0 to MaxRetry
 	Agent       string   `json:"agent,omitempty"`       // a definition; empty is operator
 	Apps        []string `json:"apps,omitempty"`        // phone_connect's app list
-	ReadOnly    bool     `json:"read_only,omitempty"`
-	PerRow      Limits   `json:"per_row"`
+	// Mode is the permission mode of every task of the job, which the
+	// person chooses on its form; "" follows Automan's or the default.
+	Mode   policy.Mode `json:"mode,omitempty"`
+	PerRow Limits      `json:"per_row"`
 	// Total is the most the whole job may cost, in US dollars; 0 is none. The
 	// form pre-fills SuggestedTotal.
 	Total float64 `json:"total,omitempty"`
@@ -186,6 +189,9 @@ func (s JobSpec) checkRun(needPhones bool) error {
 	case "", AssignQueue, AssignRoundRobin:
 	default:
 		return ErrAssign
+	}
+	if s.Mode != "" && !s.Mode.Valid() {
+		return ErrBadMode
 	}
 	switch {
 	case s.Retry < 0 || s.Retry > MaxRetry:

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // A task of Automan's own agent that ended runs again when the person, or
@@ -37,7 +39,7 @@ func (g *Gateway) storedTask(ctx context.Context, s *Session) (*task, error) {
 	}
 	t := &task{id: h.ID, sessionID: h.SessionID, title: h.Title, agent: h.Agent, deviceID: h.DeviceID, deviceName: h.DeviceName,
 		state: TaskState(h.State), started: h.Started, ended: h.Ended, outcome: h.Outcome, summary: h.Summary,
-		stepCount: h.StepCount, approvals: h.ApprovalCount}
+		stepCount: h.StepCount, approvals: h.ApprovalCount, startMode: policy.Mode(h.Mode), mode: policy.Mode(h.Mode)}
 	for _, st := range steps {
 		// The next step goes after the last: one numbered as an old one
 		// would take its row.

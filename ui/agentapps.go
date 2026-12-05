@@ -13,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // "Only the apps I choose", on a first-connection card and under an agent
@@ -60,6 +61,9 @@ func (s *agentsState) makeMaps() {
 	if s.apps == nil {
 		s.apps = map[string]string{}
 	}
+	if s.modes == nil {
+		s.modes = map[string]policy.Mode{}
+	}
 	if s.find == nil {
 		s.find, s.first, s.missing, s.asked = map[string]string{}, map[string]string{}, map[string]string{}, map[string]string{}
 		s.only, s.done, s.left = map[string]bool{}, map[string]bool{}, map[string]leftCard{}
@@ -77,6 +81,7 @@ func (s *agentsState) reopen(key string) {
 // forget drops what was chosen for key.
 func (s *agentsState) forget(key string) {
 	delete(s.choice, key)
+	delete(s.modes, key)
 	delete(s.apps, key)
 	delete(s.asked, key)
 	delete(s.done, key)
@@ -133,6 +138,9 @@ func (s *agentsState) cardsChanged(old, now []gateway.NeedView) {
 		delete(s.left, n.Agent)
 		if _, shown := s.choice[n.ID]; !shown && time.Since(prev.at) < cardKept {
 			s.choice[n.ID] = s.choice[prev.id]
+			if m, ok := s.modes[prev.id]; ok {
+				s.modes[n.ID] = m
+			}
 			for _, m := range []map[string]string{s.apps, s.find, s.first, s.missing} {
 				if v, ok := m[prev.id]; ok {
 					m[n.ID] = v

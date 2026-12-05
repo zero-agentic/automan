@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -146,13 +147,12 @@ type TaskView struct {
 	// history has no outcome.
 	Outcome string
 	Steps   []StepView
-	// ReadOnly is set when the agent asked to run the task read-only
-	// (phone_connect read_only), whatever its scope.
-	ReadOnly bool
-	// AgentReadOnly is set, while the task runs, when the person gave its
-	// agent read-only access (ScopeReadOnly, changed in Settings ›
-	// Agents), whatever the agent asked.
-	AgentReadOnly bool
+	// Mode is the task's permission mode as its thread names it, and
+	// ModeFrom where it comes from: policy.ModeFromTask when the agent
+	// asked to run it read-only (phone_connect read_only). A task read
+	// back from the history has the mode it started in, and no ModeFrom.
+	Mode     policy.Mode
+	ModeFrom policy.ModeFrom
 }
 
 // StepView is one step of a task.
@@ -234,9 +234,8 @@ type NeedView struct {
 	// no longer asks about such steps in App, until the person takes it
 	// back in Settings; for changing the phone's settings or reading an
 	// app's logs, for this agent on this phone (Exemption.Agent). Unset for
-	// the agent's own questions, copying files, screen recordings, opening
-	// apps and links, and while every action asks; there AllowAlways
-	// counts as AllowTask.
+	// the agent's own questions, copying files, screen recordings, and
+	// opening apps and links; there AllowAlways counts as AllowTask.
 	AlwaysAllow bool
 	// AllowTask is set when the approval can be answered with AllowTask:
 	// for the rest of the task, Rule (and the rules that asked with it)
@@ -257,7 +256,7 @@ type NeedView struct {
 	Unblock bool
 	// ReadOnly is set on an agent's first-connection card when the agent
 	// asked to only browse and read (phone_connect read_only): the client
-	// offers that scope first.
+	// offers Read only first.
 	ReadOnly bool
 	// Apps is set on an agent's first-connection card when the agent named
 	// the apps of its task (phone_connect apps), ids or names as it gave

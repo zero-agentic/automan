@@ -18,6 +18,7 @@
 //	                           computer, as Stop on the pill does
 //	dismiss
 //	decide NEED DECISION
+//	mode M                     set the default mode (read_only, rules, auto, full)
 //	history [-before MS] [-limit N]   list the tasks that ended, newest first
 //	history ID                 print one task with its steps
 //	model [-service S] [-base-url U] [-model M]   set the
@@ -37,7 +38,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -89,7 +89,7 @@ type reply struct {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: corectl state|start|watch|stop|dismiss|decide|preset|history|model|check|usage")
+		fmt.Fprintln(os.Stderr, "usage: corectl state|start|watch|stop|dismiss|decide|mode|history|model|check|usage")
 		os.Exit(2)
 	}
 	cmd, args := os.Args[1], os.Args[2:]
@@ -150,15 +150,12 @@ func main() {
 			break
 		}
 		_, err = call(map[string]any{"cmd": "decide", "need": args[0], "decision": args[1]})
-	case "preset":
-		var n int
+	case "mode":
 		if len(args) != 1 {
-			err = fmt.Errorf("preset 0|1|2|3")
+			err = fmt.Errorf("mode read_only|rules|auto|full")
 			break
 		}
-		if n, err = strconv.Atoi(args[0]); err == nil {
-			_, err = call(map[string]any{"cmd": "preset", "preset": n})
-		}
+		_, err = call(map[string]any{"cmd": "mode", "mode": args[0]})
 	case "watch":
 		fs := flag.NewFlagSet("watch", flag.ExitOnError)
 		decide := fs.String("decide", "allow_once", "answer to each need: allow_once, allow_task, deny, or none")

@@ -193,7 +193,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	attach := !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach || a.ask.meter {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -228,6 +228,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			}
 			a.skillsButton(c, dr, conv, attach || conv != nil)
 			a.reasonButton(c, conv)
+			a.modeButton(c, dr, conv)
 			if first && a.schedOn() {
 				on := dr.sched != nil
 				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
@@ -399,11 +400,11 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 }
 
 // askStart starts the task typed in the phone's new conversation, with
-// what goes with it: the skills it may use, and the screen or pictures it
-// asks about.
+// what goes with it: the skills it may use, its mode, and the screen or
+// pictures it asks about.
 func (a *app) askStart(device string) {
 	nd := a.draftOf(newDraft(device))
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: strings.TrimSpace(nd.words()), Skills: nd.skills, Extra: nd.extra()})
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: strings.TrimSpace(nd.words()), Skills: nd.skills, Mode: nd.mode, Extra: nd.extra()})
 	var noSkill *operator.NoSkillError
 	switch {
 	case err == nil:

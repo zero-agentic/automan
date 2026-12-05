@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func TestUploadName(t *testing.T) {
@@ -229,27 +231,19 @@ func TestPhoneFilesUploadLinks(t *testing.T) {
 	}
 }
 
-// Uploading follows push's rules: read-only and watch-only agents and
-// read-only mode refuse it; iPhones have no Automan folder.
+// Read only refuses an upload; iPhones have no Automan folder.
 func TestPhoneFilesUploadRules(t *testing.T) {
 	x := newExtraDev("pixel", "Pixel 9")
 	g := newExtraGateway(t, x)
 	s, _ := connect(t, g, "Send a picture")
-	for _, mode := range []ScopeMode{ScopeReadOnly, ScopeWatchOnly} {
-		g.SetAgentScope(agent.Name, Scope{Mode: mode})
-		if res := upload(s, "cat.png", "meow", false); res.Error != ErrScopeDenied {
-			t.Fatalf("%s agent: %+v", mode, res)
-		}
-	}
-	g.SetAgentScope(agent.Name, Scope{Mode: ScopeEverything})
-	if err := g.SetReadOnly("pixel", true); err != nil {
+	if err := g.SetAgentMode(agent.Name, policy.ModeReadOnly); err != nil {
 		t.Fatal(err)
 	}
-	if res := upload(s, "cat.png", "meow", false); res.Status != StatusBlocked || res.Rule != "Read-only" {
-		t.Fatalf("read-only mode: %+v", res)
+	if res := upload(s, "cat.png", "meow", false); res.Status != StatusBlocked || res.Rule != policy.RuleReadOnly {
+		t.Fatalf("Read only: %+v", res)
 	}
 	if _, err := os.Stat(filepath.Join(g.FilesDir("pixel"), "cat.png")); !os.IsNotExist(err) {
-		t.Fatalf("saved in read-only mode: %v", err)
+		t.Fatalf("saved in Read only: %v", err)
 	}
 	steps := taskSteps(g, s)
 	if last := steps[len(steps)-1]; last.Text != "Blocked by “Read-only”: receive “cat.png” from the agent" {

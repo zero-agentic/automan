@@ -23,8 +23,8 @@ import (
 //     run (execute).
 //
 // A move never starts while the person is in control, the phone is
-// locked, an approval is open or the agent may only watch (mayMove): it
-// would cut the person's session and stream for nothing.
+// locked or an approval is open (mayMove): it would cut the person's
+// session and stream for nothing.
 //
 // The move is the same reconnect as a change in Settings › Phones
 // (SetConnection), but nothing is saved: the phone goes back to the
@@ -87,8 +87,8 @@ var (
 // sharingRefusers are apps that do not work while the screen is shared
 // (UIScreen.isCaptured), by bundle id (iOS's, and Android's where it
 // differs) and by the names people and the phone use for them, lowercased.
-// The banks were seen in the field (docs/notes/field-test-iphone.md item
-// 5); the system Camera shows black (#184).
+// The banks were seen in the field (docs/notes/ios.md, "Task connection");
+// the system Camera shows black (#184).
 var sharingRefusers = map[string]sharingApp{
 	"com.dbs.sg.dbsmbanking": digibank, // the same id on iOS and Android
 	"digibank":               digibank,
@@ -413,7 +413,7 @@ func (g *Gateway) endSwitchLocked(d *device, way, target string) *Result {
 // mayMove says why a task may not move its phone to another connection
 // now, "" when it may: a move closes the phone's session and stream, so it
 // waits until the person handed the phone back, it is unlocked and no
-// approval is open, and an agent that may only watch never moves it.
+// approval is open.
 func (g *Gateway) mayMove(l *lease) string {
 	d := l.dev
 	g.mu.Lock()
@@ -427,8 +427,6 @@ func (g *Gateway) mayMove(l *lease) string {
 		return "the phone is locked"
 	case busy:
 		return "an approval is open on the phone"
-	case g.scopeOf(l.session).Mode == ScopeWatchOnly:
-		return "this agent may only watch"
 	}
 	return ""
 }

@@ -20,7 +20,7 @@ import (
 )
 
 // The gateway's methods beyond gateway.API, which the client looks for:
-// step screenshots, agents and their scopes, read-only mode and deleting
+// step screenshots, agents and their scopes and modes, and deleting
 // history. The signatures are internal/gateway's.
 
 // agent is one agent the fake knows.
@@ -28,6 +28,7 @@ type agent struct {
 	name     string
 	approved bool
 	scope    gateway.Scope
+	mode     policy.Mode
 }
 
 func defaultAgents() map[string]*agent {
@@ -132,7 +133,7 @@ func (a *API) Agents(ctx context.Context) ([]gateway.AgentView, error) {
 	defer a.mu.Unlock()
 	out := make([]gateway.AgentView, 0, len(a.agents))
 	for _, ag := range a.agents {
-		out = append(out, gateway.AgentView{Name: ag.name, Approved: ag.approved, Scope: cloneScope(ag.scope)})
+		out = append(out, gateway.AgentView{Name: ag.name, Approved: ag.approved, Scope: cloneScope(ag.scope), Mode: ag.mode})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -156,23 +157,19 @@ func cloneScope(s gateway.Scope) gateway.Scope {
 	return s
 }
 
-// SetReadOnly turns read-only mode on or off, for one phone or ("") all.
-// The fake's agents do not change what they do; ReadOnly reports it.
-func (a *API) SetReadOnly(deviceID string, on bool) error {
+// SetAgentMode changes an agent's permission mode, "" to follow the
+// default, as the gateway's does. The fake's agents do not change what
+// they do.
+func (a *API) SetAgentMode(name string, m policy.Mode) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.readOnly == nil {
-		a.readOnly = map[string]bool{}
+	ag := a.agents[name]
+	if ag == nil {
+		ag = &agent{name: name}
+		a.agents[name] = ag
 	}
-	a.readOnly[deviceID] = on
+	ag.mode = m
 	return nil
-}
-
-// ReadOnly reports what SetReadOnly set for a phone, or ("") all.
-func (a *API) ReadOnly(deviceID string) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.readOnly[deviceID]
 }
 
 // WipeHistory deletes the finished tasks.
@@ -261,11 +258,20 @@ func (a *API) keepAlwaysLocked(x gateway.Exemption) {
 	a.always = append(a.always, x)
 }
 
-// fakeBuiltIn are the rules the default preset (payments only) and the
-// blocked apps add, as the gateway lists them.
+// fakeBuiltIn are Payments and the blocked apps' rule, as the gateway
+// lists them.
 var fakeBuiltIn = []gateway.RuleView{
 	{Name: "Payments", Actions: []string{"payment"}, Decision: "ask"},
 	{Name: "Blocked by you", Categories: []string{"blocked"}, Decision: "deny"},
+}
+
+// fakeTemplates are the common ask rules, as the gateway lists them.
+var fakeTemplates = []gateway.RuleView{
+	{Name: "Messages", Actions: []string{"send_message"}, Decision: "ask"},
+	{Name: "Commits", Actions: []string{"commit"}, Decision: "ask"},
+	{Name: "Installs and links", Actions: []string{"install_app", "open_url"}, Decision: "ask"},
+	{Name: "Calls", Actions: []string{"call"}, Decision: "ask"},
+	{Name: "Settings changes", Actions: []string{"change_setting"}, Decision: "ask"},
 }
 
 // Rules returns the rules, starting from the bundled defaults' two.
@@ -279,7 +285,7 @@ func (a *API) Rules() gateway.RulesView {
 		}
 		a.rulesSet = true
 	}
-	return gateway.RulesView{File: cloneRules(a.rules), BuiltIn: cloneRules(fakeBuiltIn)}
+	return gateway.RulesView{File: cloneRules(a.rules), BuiltIn: cloneRules(fakeBuiltIn), Templates: cloneRules(fakeTemplates)}
 }
 
 // SetRules replaces the rules, refusing a rule without a name or a match,

@@ -1,6 +1,6 @@
 # Automan on the phone: one experience on iPhone and Android
 
-Started on 2026-11-13. Automan's iPhone app (`ios/app`, [iphone-app.md](iphone-app.md)) and its Android app (`android/companion`, [android-app.md](android-app.md)) grew apart: different screens, words and states for the same things. This note is the design both now follow, and what was built for it. Each app keeps its platform's conventions (SwiftUI lists and sheets on the iPhone, Material-style cards drawn by `Look` on Android); the structure, the states and the words are the same.
+The design Automan's iPhone app (`ios/app`, [iphone-app.md](iphone-app.md)) and its Android app (`android/companion`, [android-app.md](android-app.md)) both follow. Each app keeps its platform's conventions (SwiftUI lists and sheets on the iPhone, Material-style cards drawn by `Look` on Android); the structure, the states and the words are the same.
 
 ## Names
 
@@ -8,11 +8,10 @@ Started on 2026-11-13. Automan's iPhone app (`ios/app`, [iphone-app.md](iphone-a
 | --- | --- |
 | Home screen, the app's title, Android's settings and dialogs | **Automan** on both (Automan (dev) for Android's debug build) |
 | Desktop Automan, when it speaks of the app | **Automan on the phone**; **Automan on the iPhone** or **Automan on {phone}** where it must say which (「手机上的 Automan」「iPhone 上的 Automan」, 「スマホの Automan」「iPhone の Automan」) |
-| Before | Automan for iPhone, Automan for Android (「iPhone 版 Automan」「Android 版 Automan」), and Android's second launcher entry, Automan tasks |
 
-Bundle and package ids, `automanctl helper install`, `connection: helper` and the Go names do not change. Automan Helper stays the name of the older iOS runner where desktop Automan means that one.
+Bundle and package ids, `automanctl helper install`, `connection: helper` and the Go names keep their old names. Automan Helper stays the name of the older iOS runner where desktop Automan means that one.
 
-Android had two launcher entries in debug builds (the debug page and Automan tasks) and only the debug page in releases. Now both builds have one, Automan, which opens the task screen, and the service's settings link in Android's Accessibility settings opens the task screen too; the debug page is reached with `am start -n <package>/app.automan.companion.MainActivity`.
+Android has one launcher entry, Automan, which opens the task screen, as does the service's settings link in Android's Accessibility settings; the debug page is reached with `am start -n <package>/app.automan.companion.MainActivity`.
 
 ## One structure
 
@@ -51,7 +50,7 @@ One set of states, in this order of precedence; the card shows the first that ho
 | Set up | A setup step is left | Set up Automan | The steps, numbered, done ones ticked, the next one with its button | The next step's button |
 | Not ready | Set up, but the phone cannot be reached | Starting Automan… / Automan can't reach this phone | What to do | (iPhone: Turn on, when the VPN is off) |
 | Computer | Automan on a computer holds the phone | Automan on your computer is using this phone | Its task; "You can start a task here when it's done." (iPhone adds Pause connection) | Stop, when the computer's claim can be stopped |
-| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time; "Waiting for you: …" in amber while an approval waits | Stop. The message box sends the task a message ("Add or change instructions…", Send); the messages Automan has not read yet wait above it, each with Edit and Withdraw ([The message box](#the-message-box-2026-12-05)) |
+| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time; "Waiting for you: …" in amber while an approval waits | Stop. The message box sends the task a message ("Add or change instructions…", Send); the messages Automan has not read yet wait above it, each with Edit and Withdraw ([The message box](#the-message-box)) |
 | Ended | The last task ended and was not dismissed | Done / Stopped / Couldn't finish / Couldn't start, with the end's color | The model's summary or why; the task; what it used | Dismiss. When it can go on (`continuable`), the message box continues it ("Tell Automan what to do next…", Continue: the same task carries on, its limits counted anew), with the messages Automan never read above it and New task beside "Continue: <task>"; else the box is a new task's |
 
 ### Setup steps
@@ -65,74 +64,68 @@ One set of states, in this order of precedence; the card shows the first that ho
 
 ### Words
 
-Both apps use desktop Automan's words (`cmd/automan/locales`: `ask*`, `needs*`, `activity*`), which the Android app had already. The iPhone app's own words changed to them:
+Both apps use desktop Automan's words (`cmd/automan/locales`: `ask*`, `needs*`, `activity*`):
 
-| Was (iPhone) | Now (both) |
+| Thing | Words |
 | --- | --- |
-| History | Activity |
-| Working · 3 steps · 12 s · $0.01 | Automan is working on it · 3 steps · US$0.01 · 12 s |
-| Automan finished / Automan stopped / Automan could not do it / Automan reached its limit | Done / Stopped / Couldn't finish (+ the limit it reached) |
-| Allow once / Allow for task / Deny | Allow / Allow for this task / Deny |
-| Done, hand back / Decline | Done / Decline |
-| Automan waits for you / Automan is working (Live Activity) | Waiting for you / Automan is working on it |
-| Provider / Address | Service / API address |
-| Ask me before | When should Automan ask you? |
-| Connection | This iPhone (Android: This phone) |
+| Tasks that ended | Activity |
+| A running task | Automan is working on it · 3 steps · US$0.01 · 12 s |
+| How a task ended | Done / Stopped / Couldn't finish (+ the limit it reached) |
+| An approval | Allow / Allow for this task / Deny |
+| A handoff | Done / Decline |
+| Live Activity | Waiting for you / Automan is working on it |
+| The model's settings | Service / API address |
+| The permission mode | Default mode |
+| The phone's section | This iPhone (Android: This phone) |
 
 ### Settings
 
-The same sections in the same order: **AI model** (Service, API key, Model, API address) · **Limits** (steps, time, cost per task) · **When should Automan ask you?** (three choices, each with what it means) · **This phone** (iPhone: the VPN and where the core runs; Android: the accessibility service, battery, autostart, App info) · **About** (the version; Android: Check for updates).
+The same sections in the same order: **AI model** (Service, API key, Model, API address) · **Limits** (steps, time, cost per task) · **Default mode** (the four permission modes, each with what asks in it; [Permission modes](#permission-modes)) · **This phone** (iPhone: the VPN and where the core runs; Android: the accessibility service, battery, autostart, App info) · **About** (the version; Android: Check for updates).
 
 ### Activity
 
-The tasks that ended, newest first, grouped by day (Today, Yesterday, then the date), 20 at a time with Show more. A row: the task (two lines), how it ended in a word in its color (Done green, Stopped grey, the rest amber), its time and what it used. A task opens with its words, the end card and its steps. Both cores answer the same `history` command (standalone's `PastTask`): the iPhone's core used the gateway's history without the agent's end; it now answers as Android's does. The iPhone's search went with it (neither app has search now).
+The tasks that ended, newest first, grouped by day (Today, Yesterday, then the date), 20 at a time with Show more. A row: the task (two lines), how it ended in a word in its color (Done green, Stopped grey, the rest amber), its time and what it used. A task opens with its words, the end card and its steps. Both cores answer the same `history` command (standalone's `PastTask`). Neither app has search.
 
 ### Look
 
 Desktop Automan's palette on both: the accent `#5450D6` (dark `#9895FF`), green for done and running, amber for what waits for the person, red only for Stop and errors. The status card is the one tinted card on the screen; the rest is grouped rows. On the iPhone, an inset-grouped list with the status card as its first section; on Android, `Look`'s cards and groups.
 
-Automan's mark, the app icon's artwork (`assets/icon/automan-ios-1024.png`, Android's launcher layers), stands before the title Automan on the task screen, in a rounded square, on both apps; the other screens keep a plain title. On the iPhone it sits in the large title from iOS 26 (`TitleWithMark`, the `largeTitle` toolbar placement); once the list scrolls, the inline title is the word alone. Before iOS 26 the mark leads the bar above the large title. On Android `Look.header(…, mark = true)` draws the launcher icon's two layers (`Look.mark`) in the same shape whatever mask the launcher uses. The iPhone app had no icon of its own before 2026-11-13, so the home screen, its notifications and its Live Activity showed a blank one; `App/Assets.xcassets` now holds it (`AppIcon`) and the mark (`AutomanMark`), and the kit desktop Automan builds from carries them. Android's launcher and notification icons were already Automan's. The Live Activity, the Dynamic Island and Android's pill keep their state icons (a hand, amber while Automan waits); the word Automan and the app's icon say whose they are.
+Automan's mark, the app icon's artwork (`assets/icon/automan-ios-1024.png`, Android's launcher layers), stands before the title Automan on the task screen, in a rounded square, on both apps; the other screens keep a plain title. On the iPhone it sits in the large title from iOS 26 (`TitleWithMark`, the `largeTitle` toolbar placement); once the list scrolls, the inline title is the word alone. Before iOS 26 the mark leads the bar above the large title. On Android `Look.header(…, mark = true)` draws the launcher icon's two layers (`Look.mark`) in the same shape whatever mask the launcher uses. The iPhone app's icon (`AppIcon`) and mark (`AutomanMark`) are in `App/Assets.xcassets`, which the kit desktop Automan builds from carries. The Live Activity, the Dynamic Island and Android's pill keep their state icons (a hand, amber while Automan waits); the word Automan and the app's icon say whose they are.
 
 On Android the pill (Working · …, Waiting for you) floats over other apps only: while Automan's own screen is in front it hides, so that it never covers the title or Stop (`Overlays.windowsChanged`, from the service's window events). The iPhone has no pill; the Live Activity and the Dynamic Island show the same, with Stop.
 
+On the iPhone the Simulator runs no packet tunnel, so a debug build launched with `-automanDemo <scenario>` shows canned states and talks to no core (`App/Demo.swift`; the scenarios are in [ios/README.md](../../ios/README.md)). Add `-AppleLanguages "(zh-Hans)"` for Chinese; the canned tasks follow the language.
+
 ## Desktop Automan
 
-Desktop Automan names the apps as the Names table says, in its three languages, and the gateway's words that the person reads (the passcode step, Switching to Automan on the iPhone) changed with them; the UI still matches the older words from a gateway that says them. Words only agents and logs read (the drivers' errors, MCP tool descriptions and results, `automanctl`, the docs in `docs/mcp.md` and `docs/notes/ios.md`) say Automan on the iPhone and Automan on the phone too, with WebDriverAgent named where it matters; `docs/notes/ios.md` keeps its old anchors (`#installing-automan-for-iphone`, `#when-automan-for-iphones-signature-runs-out`, `#through-the-webdriveragent-helper`) for the links that use them. The connection value `helper` in `phone_connect` and the setup step `install_helper` keep their names.
+Desktop Automan names the apps as the Names table says, in its three languages, in the words the person reads (the passcode step, Switching to Automan on the iPhone) and in the words only agents and logs read (the drivers' errors, MCP tool descriptions and results, `automanctl`, [mcp.md](../mcp.md), [ios.md](ios.md)), with WebDriverAgent named where it matters. `ios.md` keeps its old anchors (`#installing-automan-for-iphone`, `#when-automan-for-iphones-signature-runs-out`, `#through-the-webdriveragent-helper`) for the links that use them. The connection value `helper` in `phone_connect` and the setup step `install_helper` keep their names.
 
 It tells people that the app can do tasks by itself, where they look, without nagging (`ui/phonetasks.go`):
 
 - **The phone's sidebar**: a card, Automan on the phone can work by itself, with what to do on the phone, How to set it up (the README's [Automan on the phone](../../README.md#automan-on-the-phone), or the Chinese README's) and Got it. It shows for a real phone that is connected and free: on Android once Automan's app is installed and the companion card has nothing to say, on an iPhone always, with Install Automan on the iPhone on a Mac with Xcode. Got it puts it away for every phone, for good (`phone_tasks_seen` in `update.json`). Since the card waits for a connected phone, a new person sees it after their first connection.
 - **Settings › Phones**: each real phone has a row, Tasks on the phone, with the same words and links (an Android phone once Automan's app is on it).
-- **An iPhone without the app**, such as the iPhone 13 mini after its lite build was uninstalled on 2026-11-12: on iOS 27 left on Automatic it still connects through CoreDevice, and the card and the row offer Install Automan on the iPhone; on a phone set to Automan on the iPhone, or below iOS 27, the phone needs setup and its page and checkup offer the same install, as before.
+- **An iPhone without the app**: on iOS 27 left on Automatic it connects through CoreDevice, and the card and the row offer Install Automan on the iPhone; on a phone set to Automan on the iPhone, or below iOS 27, the phone needs setup and its page and checkup offer the same install.
 
-## What was built (2026-11-13)
+## Messages and Continue
 
-- **Android** (`claude/platform-phone-apps`): one launcher entry in every build, on-phone mode in release builds too (`on_phone_ui` true everywhere), the setup card with numbered steps, icon buttons for Activity and Settings, the tinted running and computer cards, the footer under the task box, and the pill hidden over Automan's own screen.
-- **iPhone**: the screens rewritten to this note: `ContentView` (the status card, Automan asks, the task box with the model and the limit, Steps, Activity), `ActivityView` (by day, 20 at a time, a past task with its steps), `SettingsView` (the five sections), `TaskSettings` (the model's choices and the limits, sent with each start as Android sends them) and `Look`/`Palette` (desktop Automan's colors, shared with the Live Activity). The string catalog has every new word in English, Chinese and Japanese, with the Android app's translations.
-- **Desktop Automan**: the names in its three locales and the gateway's words, the card and the row above, and the README's section on Automan on the phone (English and Chinese).
-- **Looking at the iPhone's screens**: the Simulator runs no packet tunnel, so a debug build launched with `-automanDemo <scenario>` (`setup`, `model`, `ready`, `running`, `asks`, `ended`, `computer`, `steer`, `continue`) shows canned states and talks to no core (`App/Demo.swift`). Add `-AppleLanguages "(zh-Hans)"` for Chinese; the canned tasks follow the language.
+Both apps, on the core's `steer`, `withdraw` and `continue` commands ([builtin-agent.md](builtin-agent.md#messages-and-continue)), through the message box (below):
 
-## Messages and Continue (2026-11-13)
+- **While Automan works**, the person's messages Automan has not read yet wait above the box, oldest first, each with "Automan reads this at its next step", Edit and Withdraw. Edit is a dialog on Android and inline on the iPhone; saving it empty withdraws. A message Automan read meanwhile says "Automan has already read it."; one the task ended under moves to Continue.
+- **Once it ended and can go on** (`agent.continuable`; not while Automan on a computer holds the phone): the unread messages under "Automan didn't read these before the task ended. Continue to send them.", and the box continues the task. Continue reads the key of the service the task runs on (`agent.key_name`), not the one Settings shows now, and leaves Automan's screen as Start does.
+- Once read, a message is a step, "You said: “…”" (marked with a speech bubble in the accent color).
+- While Automan's own screen is in front, the gateway refuses the agent's steps on it: a message sent from the task screen is read at the next request, and the agent acts once the person leaves.
 
-Both apps, on the core's `steer`, `withdraw` and `continue` commands ([builtin-agent.md](builtin-agent.md#messages-and-continue)):
-
-- **While Automan works**, under the status card: the person's messages Automan has not read yet, oldest first, each with "Automan reads this at its next step", Edit and Withdraw; then a one-line field "Add or change instructions…" with Send (Return sends). Edit is a dialog on Android and inline on the iPhone; saving it empty withdraws. A message Automan read meanwhile says "Automan has already read it."; one the task ended under moves to Continue's field.
-- **Once it ended and can go on** (`agent.continuable`; not while Automan on a computer holds the phone): the unread messages under "Automan didn't read these before the task ended. Continue to send them.", then "Tell Automan what to do next…" with Continue, enabled with text or with messages waiting. Continue reads the key of the service the task runs on (`agent.key_name`), not the one Settings shows now, and leaves Automan's screen as Start does. The task box for a new task stays below (since 2026-12-05 one box does both: [The message box](#the-message-box-2026-12-05)).
-- Once read, a message is a step, "You said: “…”" (the iPhone marks it with a speech bubble in the accent color).
-- While Automan's own screen is in front, the gateway refuses the agent's steps on it, as before: a message sent from the task screen is read at the next request, and the agent acts once the person leaves.
-- Checked: Android's unit tests (`SteeringTest`) and debug build; the iPhone's simulator build and its `steer` and `continue` demo scenarios in English, Chinese and Japanese. Not yet tried on a phone or with a real core end to end.
-
-## Quick entries (2026-11-13)
+## Quick entries
 
 Reaching Automan's own agent without opening Automan first, after Mika's pill:
 
-- **Android**: an optional floating button (double tap: ask about this screen; long press: the same by voice; tap: open Automan), Share to Automan for text, links and pictures, two Quick Settings tiles (New task, Floating button), and a mic in the task box. See android-app.md, "Quick entries".
-- **iPhone**: a mic in the task box (Apple's speech recognition, on the phone where it can) and New Task in Automan for Shortcuts and Siri, which can carry the share sheet's text or link. No Share extension and no "this screen"; iphone-app.md, "Quick entries", says why.
+- **Android**: an optional floating button (double tap: ask about this screen; long press: the same by voice; tap: open Automan), Share to Automan for text, links and pictures, two Quick Settings tiles (New task, Floating button), the phone's digital assistant app, and a mic in the box ([android-app.md](android-app.md#quick-entries-the-floating-button-share-to-automan-the-tiles-and-the-assistant)).
+- **iPhone**: a mic in the box (Apple's speech recognition, on the phone where it can) and New Task in Automan for Shortcuts and Siri, which can carry the share sheet's text or link. No Share extension and no "this screen" ([iphone-app.md](iphone-app.md#quick-entries) says why).
 - **Desktop Automan**: About the screen in Ask Automan starts a task about what the phone shows now (with an empty box: "Explain what the phone shows."). No voice button: MyGo has no speech API, and the OS has its own dictation (the Fn key, or Edit › Start Dictation), which types into text fields that take the system's text input; whether Ask Automan's box takes it was not checked.
 
-## The message box (2026-12-05)
+## The message box
 
-The owner chose option A of [mockups/mobile-composer.html](mockups/mobile-composer.html): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`ui/composer.go`).
+Decision (owner): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`ui/composer.go`).
 
 - **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, Automan asks, Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
 - **One box, three modes**: a new task ("What should Automan do on this phone?", Start), a message while the task runs ("Add or change instructions…", Send), and Continue ("Tell Automan what to do next…", Continue). The old task box under an ended task is gone: there is never more than one box.
@@ -144,4 +137,14 @@ The owner chose option A of [mockups/mobile-composer.html](mockups/mobile-compos
 - **Messages waiting** for Automan's next step sit in a card right above the box, each with "Automan reads this at its next step", Edit and Withdraw; with more than fit, the card scrolls (at most about a third of the screen). Messages left unread when a task ended sit there too, under "Automan didn't read these before the task ended. Continue to send them."
 - **Errors** of the box (a refused message, dictation's problems) show right under the field, inside the box.
 - **Stop** stays on the running card, as on the desktop the box has none.
-- **Built** on the iPhone on 2026-12-05, with its deviations: [iphone-app.md](iphone-app.md#the-message-box).
+- **Built** on both apps, with their deviations: [iphone-app.md](iphone-app.md#the-message-box), [android-app.md](android-app.md#the-message-box).
+
+## Permission modes
+
+Both apps, as desktop Automan's mode button ([DESIGN.md](../DESIGN.md#permission-modes)); the cores default to Auto:
+
+- **The mode button** sits in the box's toolbar after Reasoning: an eye (Read only), a shield with a check (Rules), a bolt (Auto), a shield with a warning (Full access, in amber). Its menu lists the four modes, each with what asks in it; the checked one says Following while nobody chose a mode for the task, and once one is chosen, Follow the default goes back to the default (its name at the menu's foot).
+- **A new task's** mode belongs to the box's draft: `start` carries it (`mode`, empty to follow the default) and the draft follows the default again once the task started. **A running or ended task's** changes through `task_mode`, from its next action; `task_mode` with an empty mode follows the default again.
+- **Settings › Default mode** sends `mode`; Full access asks to confirm first and then shows an amber line under the choices.
+- The state's `mode` is the default and `ask_rules` the number of ask rules; the agent's `mode` and `mode_set` the task's. The Rules line counts the ask rules.
+

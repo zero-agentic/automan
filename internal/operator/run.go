@@ -8,6 +8,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -52,9 +53,14 @@ type run struct {
 	// only (nil is all).
 	skills skills.Set
 	only   []string
-	// setting makes SetSkills one at a time, and a stretch's renewSkills
-	// wait for it.
+	// setting makes SetSkills and SetMode one at a time, and a stretch's
+	// renewSkills wait for it.
 	setting sync.Mutex
+	// mode is the mode the person chose for the conversation, "" when it
+	// follows (mode.go); modeMu guards it alone, as the gateway reads it
+	// before each action.
+	modeMu sync.Mutex
+	mode   policy.Mode
 
 	// Of the stretches' goroutine alone, which one stretch at a time runs:
 	// the tools and the system prompt, the task's own as it started; the
@@ -100,6 +106,7 @@ type taskState struct {
 	NoMemory  bool
 	Agent     string
 	Skills    []string
+	Mode      policy.Mode
 }
 
 // runtimeConfig is c as the runtime takes it.
@@ -127,13 +134,13 @@ func statusOf(st runtime.Status[taskState]) Status {
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
 		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen, Pictures: a.Pictures,
-		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills,
+		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills, Mode: a.Mode,
 		// Appends to the run's log never show in a copy.
 		Log: a.Log[:len(a.Log):len(a.Log)], LogFirst: a.LogFirst, Version: st.Version,
 		Scheduled: a.Scheduled, Met: st.Met, Job: a.Job, Row: a.Row, Name: a.Name, Suggested: a.Suggested}
 }
 
-func (ru *run) status() Status { return statusOf(ru.s.Status()) }
+func (ru *run) status() Status { return ru.withMode(statusOf(ru.s.Status())) }
 
 // update changes the status with f.
 func (ru *run) update(f func(st *runtime.Status[taskState])) { ru.s.Update(f) }

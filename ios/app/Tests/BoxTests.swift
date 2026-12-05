@@ -3,7 +3,7 @@ import XCTest
 final class BoxTests: XCTestCase {
     private func state(_ agent: String?, ready: Bool = true, computer: Bool = false) throws -> CoreState {
         let json = """
-        {"device":{"ready":\(ready)},"preset":1,"needs":[]\(computer ? #","computer":{"stoppable":false}"# : "")\(agent.map { ",\"agent\":" + $0 } ?? "")}
+        {"device":{"ready":\(ready)},"mode":"auto","needs":[]\(computer ? #","computer":{"stoppable":false}"# : "")\(agent.map { ",\"agent\":" + $0 } ?? "")}
         """
         return try JSONDecoder().decode(CoreState.self, from: Data(json.utf8))
     }

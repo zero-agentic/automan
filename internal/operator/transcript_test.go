@@ -334,10 +334,10 @@ func TestTranscriptIsOnDiskBeforeTheNextRequest(t *testing.T) {
 				types = append(types, m["type"].(string))
 			}
 		}
-		// transcript, then per request: the first message or the results
-		// and a send; each earlier turn has its assistant message and its
-		// result.
-		want := []string{"transcript", "task", "send"}
+		// transcript, then per request: the first message and the mode
+		// note, or the results, and a send; each earlier turn has its
+		// assistant message and its result.
+		want := []string{"transcript", "task", "mode", "send"}
 		for i := 1; i <= n; i++ {
 			want = append(want, "assistant", "tool_result", "send")
 		}

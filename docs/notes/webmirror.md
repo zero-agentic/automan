@@ -45,7 +45,7 @@ Pictures from the fake phones (`automan daemon --fake`) and the UI demo; never f
 
 Automan never runs `tailscale serve`. While Tailscale is connected and does not forward to the mirror yet, Settings shows the command, such as `tailscale serve --bg --https=8443 7466`, with an HTTPS port the person's `tailscale serve` does not use yet (8443, else 10000, 9443, 7443, 4443): taking one in use would replace what is served there. Once it runs, Settings shows the tailnet link, `https://<computer>.<tailnet>.ts.net:<port>/#<token>`. `tailscale serve --https=<port> off` stops it.
 
-## Tested (2026-11-11, macOS, ego lite / Chromium)
+## Tested (macOS, ego lite / Chromium)
 
 - Fake phones (`automan daemon --fake --mirror`): H.264 picture, switching phones, wrong and missing key. With `--mirror-control`: a tap opened a row of the fake Pixel, Back went back, the view link showed no controls.
 - iPhone 13 Pro, iOS, over USB: HEVC, live. Pixel 8 Pro, scrcpy H.264, live.

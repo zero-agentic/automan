@@ -14,7 +14,6 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -28,7 +27,8 @@ import (
 //	{"cmd":"subscribe"}                                 → the state now and after each change, one a line
 //	{"cmd":"start","task":"...","key":"...",...}        → {"ok":true}  (StartRequest)
 //	{"cmd":"decide","need":"...","decision":"allow_once"} → {"ok":true}
-//	{"cmd":"preset","preset":1}                         → {"ok":true}  (policy.Preset)
+//	{"cmd":"mode","mode":"rules"}                       → {"ok":true}  (the default policy.Mode)
+//	{"cmd":"task_mode","mode":"full"}                   → {"ok":true}  (the conversation's; "" follows the default)
 //	{"cmd":"stop"} / {"cmd":"dismiss"}                  → {"ok":true}
 //	{"cmd":"stop","computer":true}                      → {"ok":true}  (StopComputer)
 //	{"cmd":"history","before":<ms>,"limit":20}          → {"ok":true,"history":[...],"more":true}
@@ -54,8 +54,10 @@ import (
 // steer with its id or withdraw then fail with the code read. Once a task
 // ended, agent.continuable says continue may go on with it; text may be
 // empty when messages wait. model and thinking change the task's model and
-// level while it runs, or once it ended and before continue
-// (agent.continuable); else they fail with the code cannot_continue.
+// level, and task_mode its permission mode, while it runs, or once it
+// ended and before continue (agent.continuable); else they fail with the
+// code cannot_continue. start takes the conversation's mode as "mode", ""
+// to follow the default.
 //
 // subscribe sends the state again after each change, and while the model
 // writes its answer (agent.live) at most every LiveEvery; a state without
@@ -78,7 +80,6 @@ type request struct {
 	Need     string `json:"need"`
 	Decision string `json:"decision"`
 	Note     string `json:"note"`
-	Preset   int    `json:"preset"`
 	Computer bool   `json:"computer"` // stop: Automan on a computer, not the task
 	// history: one task, or the tasks that started before Before (Unix
 	// milliseconds), Limit of them.
@@ -278,8 +279,10 @@ func (c *Core) handle(r request) reply {
 		err = c.Start(r.StartRequest)
 	case "decide":
 		err = c.Decide(r.Need, gateway.Decision(r.Decision), r.Note)
-	case "preset":
-		err = c.SetPreset(policy.Preset(r.Preset))
+	case "mode":
+		err = c.SetDefaultMode(r.Mode)
+	case "task_mode":
+		err = c.SetTaskMode(r.Mode)
 	case "stop":
 		if r.Computer {
 			err = c.StopComputer()

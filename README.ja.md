@@ -17,7 +17,7 @@ Automan を使うと、どんなエージェント（Claude Code、Claude Deskto
 <table>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-approval.jpg" width="100%" alt="何を待たせるかはあなたが決めます：Automan のウィンドウは、「許可」をクリックするまでエージェントの送信のタップを保留します"><br><b>危険な操作はあなたが承認します。</b> 支払い、取引、送金は、あなたのクリックを待ちます。「設定 › 安全」では、送信、注文、削除、通話、インストール、アプリの外に出るリンク、設定の変更、あるいはすべての操作を待たせることもできます。Automan はこれらのボタンを 10 の言語で見分けます。ルールは Automan のゲートウェイで動くので、画面上の文章がエージェントをそそのかそうとしても、エージェントが自分で承認することはできません。</td>
-<td width="50%" valign="top"><img src="assets/readme/card-off-limits.jpg" width="100%" alt="デフォルトで立ち入り禁止：エージェントがいつ確認するかと、ブロックしたアプリを示す「設定 › 安全」"><br><b>デフォルトで立ち入り禁止。</b> 銀行、ウォレット、パスワードマネージャーのアプリはエージェントから見えず、エージェントはパスワードやワンタイムコードの欄に入力できません。タスクで銀行やウォレットのアプリが必要になると、エージェントは確認を求め、あなたはそのタスクに限ってそのアプリを許可できます。新しいエージェントはどれもあなたの承認が必要で、あなたが与えた範囲しか使えません。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-modes.jpg" width="100%" alt="デフォルトで立ち入り禁止：エージェントがいつ確認するかと、ブロックしたアプリを示す「設定 › 安全」"><br><b>デフォルトで立ち入り禁止。</b> 銀行、ウォレット、パスワードマネージャーのアプリはエージェントから見えず、エージェントはパスワードやワンタイムコードの欄に入力できません。タスクで銀行やウォレットのアプリが必要になると、エージェントは確認を求め、あなたはそのタスクに限ってそのアプリを許可できます。新しいエージェントはどれもあなたの承認が必要で、あなたが与えた範囲しか使えません。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-second-screen.jpg" width="100%" alt="エージェント用の隠れた 2 つ目の画面：スマートフォン自身のホーム画面の横にあるエージェントの画面"><br><b>スマートフォンはあなたのもののままです。</b> Android 13 以降では、エージェントは隠れた 2 つ目の画面で作業するので、スマートフォン自身の画面はあなたが使えるまま、あるいは消灯してロックしたままにできます。それより古い Android スマートフォンや iPhone では、メインの画面を使います。</td>
@@ -25,7 +25,7 @@ Automan を使うと、どんなエージェント（Claude Code、Claude Deskto
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-recording.jpg" width="100%" alt="すべての実行が記録に残ります：完了したタスクの手順と、その画面録画"><br><b>すべての実行が記録に残ります。</b> 各手順をわかりやすい言葉で、スクリーンショットと、手順ごとに印の付いた画面録画とともに残し、HTML のレポートとして書き出せます。すべてあなたのコンピューターにとどまります。</td>
-<td width="50%" valign="top"><img src="assets/readme/card-iphone.jpg" width="100%" alt="iPhone でも：Automan は「許可」をクリックするまで写真アプリの削除のタップを保留します"><br><b>iPhone でも。</b> 同じゲートウェイ、承認、記録が iOS 17.4 以降で使えます（<a href="#スマートフォン">何ができるか</a>）。ここでは iOS シミュレーターで、削除を確認するように設定しています。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-ask-automan.jpg" width="100%" alt="iPhone でも：Automan は「許可」をクリックするまで写真アプリの削除のタップを保留します"><br><b>iPhone でも。</b> 同じゲートウェイ、承認、記録が iOS 17.4 以降で使えます（<a href="#スマートフォン">何ができるか</a>）。ここでは iOS シミュレーターで、削除を確認するように設定しています。</td>
 </tr>
 </table>
 
@@ -180,7 +180,7 @@ Linux のパッケージは `automanctl` コマンドをインストールしま
 
   ヘルパーは Appium の WebDriverAgent で、あなた自身の Apple ID で署名します。署名の期限は、無料の Apple ID では 7 日、有料の開発者アカウントでは 1 年です。Automan は期限が切れる時期を iPhone の上で読み取ります：その 2 日前になると、スマートフォンのページと「チェック」が、Xcode からヘルパーをインストールし直すよう知らせます。期限が切れると、ヘルパーの起動に失敗するのではなく、スマートフォンはセットアップが必要と表示され、その理由が示されます（[方法](docs/notes/ios.md#when-the-signature-of-automan-on-the-iphone-runs-out)）。
 - **iPhone での画面共有：** Automan が iPhone の画面をストリーミングしている間、iOS はアプリに画面が共有されていることを伝え、一部の銀行アプリ（DBS digibank や招商銀行など）は起動を拒むか警告します。その間 iOS はアプリにカメラとマイクも使わせないので、カメラは真っ暗になり、コードを読み取れません。Automan がストリーミングするのは、Automan でスマートフォンのページかタイルが開いている間、エージェントがそのスマートフォンで作業している間、そしてそのあとの 30 秒間です。それが終われば、そのようなアプリはまた動きます。CoreDevice 経由では、エージェントはそれらのアプリを使えません。代わりに、その iPhone を WebDriverAgent ヘルパー経由で接続してください（「設定 › スマホ」）：そうするとスマートフォンは画面を共有しないので、エージェントもそれらのアプリを使えます。
-- **ロックされたスマートフォン：** Automan がスマートフォンを起こしたままにすることはありません。手順の前に画面を点灯します。スマートフォンの PIN を「設定 › スマホ」に保存すると、Touch ID でコンピューターからロックを解除できます。エージェントが PIN を見ることはありません。Android では、AOSP 風のロック画面（Mi 10 Pro の LineageOS、Android 10、16、17 のエミュレーター）で確認しています。Xiaomi、Samsung、OPPO、OnePlus、vivo、Honor、Huawei のロック画面は、それらについてわかっていることから作ったテストでしかカバーしておらず、Automan が PIN パッドを確信をもって読み取れない場合は何も入力しません（[詳細](docs/notes/integration.md#unlocking-other-android-phones)）。
+- **ロックされたスマートフォン：** Automan がスマートフォンを起こしたままにすることはありません。手順の前に画面を点灯します。スマートフォンの PIN を「設定 › スマホ」に保存すると、Touch ID でコンピューターからロックを解除できます。エージェントが PIN を見ることはありません。Android では、AOSP 風のロック画面（Mi 10 Pro の LineageOS、Android 10、16、17 のエミュレーター）で確認しています。Xiaomi、Samsung、OPPO、OnePlus、vivo、Honor、Huawei のロック画面は、それらについてわかっていることから作ったテストでしかカバーしておらず、Automan が PIN パッドを確信をもって読み取れない場合は何も入力しません（[詳細](docs/notes/android.md#lock-screens-checked)）。
 - **ファイル：** Android では、エージェントはスマートフォンの Automan フォルダー（`/sdcard/Automan`。スマートフォン上でエージェントが届く唯一の場所です）とコンピューター上のフォルダーの間でファイルをコピーします。スマートフォンへのコピーは先にあなたに確認します。そこにコピーした画像はスマートフォンのギャラリーや写真の選択画面に表示されるので、エージェントはそれをチャットアプリで添付できます。別のコンピューターのエージェントはそのフォルダーに届かないので、まず Automan にファイルを送ります：小さなファイルは呼び出しの中で、大きなファイルは Automan が渡す 1 回限りのリンクに送ります。そのあと、ファイルをスマートフォンにコピーするときは、いつもどおりあなたに確認します（[詳細](docs/mcp.md#uploading-a-file)）。iPhone では使えません。
 - **スマートフォンの削除：** スマートフォンの ⋯ メニュー（オフラインのときはそのページ、「すべてのスマホ」のタイル、サイドバーの右クリックメニュー、「設定 › スマホ」にもあります）の **このスマホを削除…** で、スマートフォンを一覧から外し、保存した PIN と設定を削除します。そのタスク、スクリーンショット、録画は、それらも削除するチェックを入れない限り「アクティビティ」に残り、そのスマートフォンで実行中のタスクは止まります。ケーブルでつないだスマートフォンは、抜くまで、新しいスマートフォンとしてすぐに戻ってきます。Wi-Fi のスマートフォンは切断され、adb が自分でまた接続しても一覧から外れたままです。追加し直すには、「スマホを追加」でもう一度ペアリングするか、つないでください。Wi-Fi の iPhone や iPad は、つなぐまで一覧から外れたままです。Automan はスマートフォンとコンピューターのペアリングを解除しません：USB デバッグやワイヤレスデバッグのペアリング、あるいは iPhone の信頼は、ほかのアプリのために残ります（[詳細](docs/notes/gateway.md#removing-a-phone)）。
 
@@ -367,7 +367,7 @@ docs/                         design, agent guide, MCP reference and notes
 - [外出先のスマートフォン](docs/away-from-home.md)
 - [Automan の開発](docs/WORKING.md)
 - [利用統計、クラッシュレポート、フィードバック](docs/TELEMETRY.md)
-- ノート：[integration](docs/notes/integration.md)、[gateway](docs/notes/gateway.md)、[Android](docs/notes/android.md)、[companion](docs/notes/companion.md)、[iOS](docs/notes/ios.md)、[client](docs/notes/client.md)、[updates](docs/notes/updates.md)、[telemetry](docs/notes/telemetry.md)
+- ノート：[gateway](docs/notes/gateway.md)、[Android](docs/notes/android.md)、[companion](docs/notes/companion.md)、[iOS](docs/notes/ios.md)、[client](docs/notes/client.md)、[updates](docs/notes/updates.md)、[telemetry](docs/notes/telemetry.md)
 - [変更履歴](CHANGELOG.md)
 
 ## コミュニティ

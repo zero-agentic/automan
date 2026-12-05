@@ -16,6 +16,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/pngsrgb"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -27,8 +28,7 @@ import (
 // what the agent may see: a screenshot is taken and covered as for
 // phone_observe { screenshot: true }, and the report's screenshots are
 // those of the task's history, covered alike. Saving them asks nothing,
-// also for read-only agents and in read-only mode: the phone is not
-// touched. The task's screen recording is different: it does not cover
+// also in Read only: the phone is not touched. The task's screen recording is different: it does not cover
 // one-time codes or blocked apps' notifications, and catches a blocked app
 // only when a read sees it. So it goes with the report only when the person
 // allows it on a card of its own (recordingsRule), asked at every export.
@@ -149,9 +149,9 @@ const (
 
 // recordingsRule is the card that asks the person whether an agent gets
 // the screen recordings of the tasks it releases with export. It asks at
-// every export: it carries no policy snapshot, so no preset, Always allow
-// or Allow for this task lets it through (canAlwaysAllow, canAllowTask).
-// Read-only agents get the same card. A takeover leaves it open, as
+// every export but under Full access: it carries no policy snapshot, so
+// no Always allow or Allow for this task lets it through (canAlwaysAllow,
+// canAllowTask). Read only gets the same card. A takeover leaves it open, as
 // nothing on the phone waits on it.
 const recordingsRule = "Recordings"
 
@@ -164,7 +164,18 @@ const recordingsDetail = "Unlike screenshots, recordings do not cover one-time c
 // reports. It returns their answer, or a result to return instead: the
 // answer is still pending, the call was cancelled, or the person stopped
 // the task.
-func (g *Gateway) askRecordings(ctx context.Context, s *Session, ls []*lease, req ReleaseRequest, outcome string) (approval.Outcome, *Result) {
+func (g *Gateway) askRecordings(ctx context.Context, s *Session, ls []*lease, req ReleaseRequest, outcome string) (approval.Outcome, policy.Verdict, *Result) {
+	l := ls[0]
+	v, raw := g.ownAsk(l, req.ApprovalID, recordingsRule, policy.OpRead, policy.AskFixed, policy.Grant{})
+	if v.Decision == policy.Allow {
+		return approval.Outcome{State: approval.Used, Decision: approval.AllowOnce}, v, nil
+	}
+	out, res := g.askRecordingsOf(ctx, s, ls, req, outcome, raw)
+	return out, policy.Verdict{}, res
+}
+
+// askRecordingsOf asks the person.
+func (g *Gateway) askRecordingsOf(ctx context.Context, s *Session, ls []*lease, req ReleaseRequest, outcome string, raw openAsk) (approval.Outcome, *Result) {
 	l := ls[0]
 	var key strings.Builder
 	fmt.Fprintf(&key, "%s\x00%s\x00%s", req.Device, outcome, req.Summary)
@@ -205,7 +216,7 @@ func (g *Gateway) askRecordings(ctx context.Context, s *Session, ls []*lease, re
 			return approval.Outcome{}, statusResult(StatusStopped, "The lease ended (%s). Nothing was saved.", by)
 		}
 		args := argsJSON(map[string]any{"outcome": outcome, "summary": req.Summary, "export": true})
-		g.openStep(l, info, "phone_release", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_release", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}

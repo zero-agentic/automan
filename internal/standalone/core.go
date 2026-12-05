@@ -17,9 +17,7 @@ package standalone
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -52,9 +50,6 @@ type Options struct {
 	// KeepDays is how many days the history keeps a task that ended
 	// (gateway.SetRetention); 0 keeps every task.
 	KeepDays int
-	// Preset is when agents ask the person (policy.Preset) on a first run,
-	// before there is a rules file; zero keeps the bundled default.
-	Preset policy.Preset
 	// Version is the prototype's version, for the MCP client's name.
 	Version string
 	// Gateway tunes the gateway; Providers, DataDir, Policy and Logger
@@ -125,25 +120,13 @@ func New(o Options) (*Core, error) {
 	}
 	var pol *policy.Engine
 	if o.DataDir != "" {
-		rules := filepath.Join(o.DataDir, "rules.yaml")
-		_, statErr := os.Stat(rules)
-		p, err := policy.Load(rules, filepath.Join(o.DataDir, "apps.yaml"))
+		p, err := policy.Load(filepath.Join(o.DataDir, "rules.yaml"), filepath.Join(o.DataDir, "apps.yaml"))
 		if err != nil {
 			return nil, err
-		}
-		if errors.Is(statErr, fs.ErrNotExist) && o.Preset != policy.PresetNone {
-			if err := p.SetPreset(o.Preset); err != nil {
-				return nil, err
-			}
 		}
 		pol = p
 	} else {
 		pol = policy.Default()
-		if o.Preset != policy.PresetNone {
-			if err := pol.SetPreset(o.Preset); err != nil {
-				return nil, err
-			}
-		}
 	}
 	gopt := o.Gateway
 	gopt.Providers, gopt.DataDir, gopt.Policy, gopt.Logger = o.Providers, o.DataDir, pol, o.Log
@@ -312,6 +295,9 @@ type StartRequest struct {
 	// Thinking is how much the model thinks (ai.ThinkingLevel); empty is
 	// operator.DefaultThinking.
 	Thinking ai.ThinkingLevel `json:"thinking,omitempty"`
+	// Mode is the permission mode the person chose for the conversation
+	// (operator.Request.Mode); empty follows the default.
+	Mode policy.Mode `json:"mode,omitempty"`
 }
 
 // StartImage is a picture the person shared with a task: "image/jpeg",
@@ -406,9 +392,9 @@ func (c *Core) start(r StartRequest, sched *operator.Scheduled) (string, error) 
 	var id string
 	var err error
 	if sched != nil {
-		id, err = c.pilot.StartScheduled(cfg, operator.Request{Device: d.Info.ID, Task: task}, *sched)
+		id, err = c.pilot.StartScheduled(cfg, operator.Request{Device: d.Info.ID, Task: task, Mode: r.Mode}, *sched)
 	} else {
-		id, err = c.pilot.Start(cfg, operator.Request{Device: d.Info.ID, Task: task, Extra: r.extra()})
+		id, err = c.pilot.Start(cfg, operator.Request{Device: d.Info.ID, Task: task, Extra: r.extra(), Mode: r.Mode})
 	}
 	if err != nil {
 		c.endedLocked(run)
@@ -642,10 +628,24 @@ func (c *Core) Decide(need string, d gateway.Decision, note string) error {
 	return c.G.Decide(need, d, note)
 }
 
-// SetPreset changes when agents ask the person, as Settings › Safety does
-// on the computer.
-func (c *Core) SetPreset(p policy.Preset) error {
-	if err := c.G.Policy().SetPreset(p); err != nil {
+// SetTaskMode makes m the permission mode of the task, "" to follow the
+// default again (operator.Runner.SetMode), while it runs or once it ended.
+func (c *Core) SetTaskMode(m policy.Mode) error {
+	s, err := c.changeable()
+	if err != nil {
+		return err
+	}
+	if err := c.pilot.SetMode(s.ID, m); err != nil {
+		return err
+	}
+	c.changed()
+	return nil
+}
+
+// SetDefaultMode changes the default permission mode, as Settings ›
+// Safety does on the computer.
+func (c *Core) SetDefaultMode(m policy.Mode) error {
+	if err := c.G.SetDefaultMode(m); err != nil {
 		return err
 	}
 	c.changed()

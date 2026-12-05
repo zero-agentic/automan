@@ -306,9 +306,9 @@ func (s *Store) Task(ctx context.Context, id string) (Task, bool, error) {
 	var t Task
 	var started, ended int64
 	err := s.db.QueryRowContext(ctx, `SELECT id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count FROM tasks WHERE id = ?`, id).
+			mode, started_at, ended_at, step_count, approval_count FROM tasks WHERE id = ?`, id).
 		Scan(&t.ID, &t.SessionID, &t.DeviceID, &t.DeviceName, &t.Agent, &t.Title, &t.State, &t.Outcome, &t.Summary,
-			&started, &ended, &t.StepCount, &t.ApprovalCount)
+			&t.Mode, &started, &ended, &t.StepCount, &t.ApprovalCount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, false, nil
 	}

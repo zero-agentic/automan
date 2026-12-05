@@ -18,6 +18,8 @@ import (
 	"github.com/zero-agentic/automan/internal/agents"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 type settingsSection int
@@ -36,6 +38,9 @@ type settingsState struct {
 	adding  bool
 	newApp  string
 	confirm bool
+	// fullAccess asks the person before Full access becomes the default
+	// mode.
+	fullAccess bool
 	// recDir is whether the chosen recordings folder is there, as last
 	// seen; picking is while its folder picker is open.
 	recDir  folderCheck
@@ -239,24 +244,23 @@ func (a *app) settingsSafety(c *mg.Context) {
 	st := &a.settings
 	settingsTitle(c, locales.SettingsSectionSafety(), locales.SettingsSafetyIntro())
 	a.fileProblemNotes(c)
-	a.offWhile(c, rulesYAML).Gap(10).Label(locales.SettingsSafetyAskGroup()).Children(func() {
-		settingsHeading(c, locales.SettingsSafetyAskTitle(), "")
-		presets := []struct{ title, desc string }{
-			{locales.SettingsSafetyPresetCommits(), locales.SettingsSafetyPresetCommitsDesc()},
-			{locales.SettingsSafetyPresetPayments(), locales.SettingsSafetyPresetPaymentsDesc()},
-			{locales.SettingsSafetyPresetEvery(), locales.SettingsSafetyPresetEveryDesc()},
-		}
-		group(c).Role(mg.RoleRadioGroup).Label(locales.SettingsSafetyAskTitle()).Children(func() {
-			for i, pr := range presets {
-				v := i + 1
-				opt := mg.RadioBase(c.Key(v), &st.Preset, v).Gap(sp3).AlignItems(mg.Start).FillWidth()
-				opt = groupRow(c, opt, v == len(presets))
-				on := st.Preset == v
+	a.offWhile(c, rulesYAML).Gap(10).Label(locales.SettingsSafetyDefaultMode()).Children(func() {
+		settingsHeading(c, locales.SettingsSafetyDefaultMode(), locales.SettingsSafetyDefaultModeDesc())
+		was := st.Mode
+		group(c).Role(mg.RoleRadioGroup).Label(locales.SettingsSafetyDefaultMode()).Children(func() {
+			for i, v := range policy.Modes {
+				opt := mg.RadioBase(c.Key(string(v)), &st.Mode, v).Gap(sp3).AlignItems(mg.Start).FillWidth()
+				opt = groupRow(c, opt, i == len(policy.Modes)-1)
+				if opt.Changed() {
+					if v == policy.ModeFull {
+						st.Mode, a.set.fullAccess = was, true
+					} else {
+						a.changed()
+					}
+				}
+				on := st.Mode == v
 				if opt.Hovered() && !on {
 					opt.Background(p.bg3.Alpha(0.5))
-				}
-				if opt.Changed() {
-					a.changed()
 				}
 				opt.Children(func() {
 					rb := mg.Box(c).Size(18, 18).Radius(9).Margin(1, 0, 0, 0).Shrink(0).Background(p.panel)
@@ -265,11 +269,24 @@ func (a *app) settingsSafety(c *mg.Context) {
 					} else {
 						rb.Border(1.5, p.line2)
 					}
-					rowWords(c, mg.Column(c), pr.title, pr.desc)
+					rowWords(c, mg.Column(c), modeLabel(v), modeDesc(v, a.askRules()))
 				})
 			}
 		})
+		if st.Mode == policy.ModeFull {
+			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Role(mg.RoleStatus).Children(func() {
+				mg.Icon(c, icModeFull).FontSize(iconSmall).TextColor(p.amber).Shrink(0)
+				mg.Text(c, locales.SettingsSafetyFullOn()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.amber).Grow(1).MinWidth(0)
+			})
+		}
 	})
+	if a.set.fullAccess {
+		if mg.AlertDialog(c, &a.set.fullAccess, locales.SettingsSafetyFullTitle(), locales.SettingsSafetyFullMessage(),
+			locales.SettingsCancel(), locales.SettingsSafetyFullConfirm()) == 1 {
+			st.Mode = policy.ModeFull
+			a.changed()
+		}
+	}
 	a.offWhile(c, appsYAML).Gap(10).Label(locales.SettingsSafetyBlockedApps()).Children(func() {
 		mg.Row(c).Gap(sp3).AlignItems(mg.End).Children(func() {
 			settingsHeading(c, locales.SettingsSafetyBlockedApps(), locales.SettingsSafetyBlockedIntro()).Grow(1).MinWidth(0)
@@ -309,11 +326,6 @@ func (a *app) settingsSafety(c *mg.Context) {
 	a.alwaysAllowed(c)
 	a.grantsGroup(c)
 	group(c).Label(locales.SettingsSafetyProtections()).Children(func() {
-		a.offWhile(c, rulesYAML).Children(func() {
-			if a.toggleRow(c, "ro", locales.SettingsSafetyReadOnly(), locales.SettingsSafetyReadOnlyDesc(), false, &st.ReadOnly) {
-				a.applyReadOnly(st.ReadOnly)
-			}
-		})
 		desc := locales.SettingsSafetyUnlockDescOther()
 		switch runtime.GOOS {
 		case "darwin":
@@ -514,11 +526,12 @@ type agentsState struct {
 	err      error
 	seq      int
 	lastLoad time.Time
-	tab      int               // the tab shown: tabConnected, tabDefs or tabSkills
-	asks     int               // open first-connection requests, when last read
-	editing  string            // the agent whose scope is being changed
-	choice   map[string]string // scope mode being chosen, by agent or need id
-	apps     map[string]string // apps chosen for "Use only the apps I choose", as names with commas between
+	tab      int                    // the tab shown: tabConnected, tabDefs or tabSkills
+	asks     int                    // open first-connection requests, when last read
+	editing  string                 // the agent whose scope is being changed
+	choice   map[string]string      // scope mode being chosen, by agent or need id
+	modes    map[string]policy.Mode // permission mode being chosen, "" to follow the default, by agent or need id
+	apps     map[string]string      // apps chosen for "Use only the apps I choose", as names with commas between
 	// The list of apps to tick (agentapps.go), by agent or need id as
 	// choice and apps are.
 	find    map[string]string   // what narrows the list down
@@ -596,17 +609,74 @@ func (a *app) scopePicker(c *mg.Context, key, label string, initial gateway.Scop
 	return scope
 }
 
-// approveAgent allows an agent's first connection with the chosen scope:
-// SetAgentScope, which also approves the agent, then Decide, so the
-// gateway keeps the person's choice when the agent picks up the answer.
-func (a *app) approveAgent(n gateway.NeedView, scope gateway.Scope) {
+// modePicker is the select of a permission mode: one of the four, or
+// none, to follow the mode follows. It returns the mode chosen, "" to
+// follow. Full access for an outside agent says that agents name
+// themselves.
+func (a *app) modePicker(c *mg.Context, key, label string, initial, follows policy.Mode, outside bool) policy.Mode {
+	st := &a.agents
+	st.makeMaps()
+	mode, ok := st.modes[key]
+	if !ok {
+		mode = initial
+	}
+	follow := locales.ModeFollowDefault(modeLabel(follows))
+	labels := []string{follow}
+	for _, m := range policy.Modes {
+		labels = append(labels, modeLabel(m))
+	}
+	choice := follow
+	if mode != "" {
+		choice = modeLabel(mode)
+	}
+	mg.Select(c.Key("mode-"+key), &choice, labels).Label(label).MaxWidth(360)
+	mode = ""
+	for _, m := range policy.Modes {
+		if modeLabel(m) == choice {
+			mode = m
+		}
+	}
+	st.modes[key] = mode
+	if mode == policy.ModeFull && outside {
+		mg.Text(c, locales.SettingsAgentsFullNote()).FontSize(fsSmall).TextColor(pal(c).amber).MaxWidth(360).Margin(4, 0, 0, 0)
+	}
+	return mode
+}
+
+// agentRowLine is an agent's row in Settings › Agents: its apps, and its
+// mode when it has one of its own.
+func agentRowLine(ag gateway.AgentView) string {
+	line := scopeLine(ag.Scope)
+	if ag.Mode != "" {
+		line += " · " + modeLabel(ag.Mode)
+	}
+	return line
+}
+
+// setAgent saves what the person chose for an agent: its apps, which also
+// approves it, and its mode.
+func (a *app) setAgent(name string, scope gateway.Scope, mode policy.Mode) error {
+	if sc, ok := a.api.(agentScoper); ok {
+		sc.SetAgentScope(name, scope)
+	}
+	if md, ok := a.api.(agentModer); ok {
+		return md.SetAgentMode(name, mode)
+	}
+	return nil
+}
+
+// approveAgent allows an agent's first connection with the chosen scope
+// and mode (setAgent), then Decide, so the gateway keeps the person's
+// choice when the agent picks up the answer.
+func (a *app) approveAgent(n gateway.NeedView, scope gateway.Scope, mode policy.Mode) {
 	a.agents.answered(n)
 	a.remember(n, gateway.AllowOnce, "")
-	scoper, ok := a.api.(agentScoper)
 	name := n.Agent
 	a.call(n.DeviceID, locales.SettingsAgentsApprove(), func() error {
-		if ok && name != "" {
-			scoper.SetAgentScope(name, scope)
+		if name != "" {
+			if err := a.setAgent(name, scope, mode); err != nil {
+				return err
+			}
 		}
 		return a.api.Decide(n.ID, gateway.AllowOnce, "")
 	})
@@ -650,6 +720,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 		name, line string
 		state      string // "working", "allowed", "waiting"
 		scope      gateway.Scope
+		mode       policy.Mode
 		known      bool
 	}
 	var rows []row
@@ -662,7 +733,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 	switch {
 	case canList && st.loaded:
 		for _, ag := range st.list {
-			r := row{name: ag.Name, line: scopeLine(ag.Scope), scope: ag.Scope, known: true, state: "allowed"}
+			r := row{name: ag.Name, line: agentRowLine(ag), scope: ag.Scope, mode: ag.Mode, known: true, state: "allowed"}
 			if !ag.Approved {
 				r.line, r.state = locales.SettingsAgentsNotAllowed(), "waiting"
 			}
@@ -740,13 +811,17 @@ func (a *app) settingsAgents(c *mg.Context) {
 							} else {
 								st.editing = r.name
 								delete(st.choice, r.name)
+								delete(st.modes, r.name)
 							}
 						}
 					}
 				})
 				if st.editing == r.name && canScope {
 					mg.Column(c).Gap(8).Padding(0, 0, 0, 44).Children(func() {
+						mg.Text(c, locales.SettingsAgentsApps()).FontSize(fsSmall).FontWeight(fwSemibold)
 						scope := a.scopePicker(c, r.name, locales.SettingsAgentsScopeLabel(r.name), r.scope)
+						mg.Text(c, locales.SettingsAgentsMode()).FontSize(fsSmall).FontWeight(fwSemibold).Margin(4, 0, 0, 0)
+						mode := a.modePicker(c, r.name, locales.SettingsAgentsMode(), r.mode, a.settings.Mode, r.name != mcp.BuiltinName)
 						// As on the first-connection card: a list of apps
 						// with no app in it is not saved.
 						noApps := scope.Mode == gateway.ScopeApps && len(scope.Apps) == 0
@@ -755,13 +830,11 @@ func (a *app) settingsAgents(c *mg.Context) {
 							save.Tooltip(locales.NeedsApproveNoApps())
 						}
 						if save.Clicked() {
-							if sc, ok := a.api.(agentScoper); ok {
-								name := r.name
-								go func() {
-									sc.SetAgentScope(name, scope)
-									a.post(func() { a.agents.load(a) })
-								}()
-							}
+							name := r.name
+							go func() {
+								_ = a.setAgent(name, scope, mode)
+								a.post(func() { a.agents.load(a) })
+							}()
 							st.editing = ""
 						}
 					})

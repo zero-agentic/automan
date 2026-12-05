@@ -330,9 +330,7 @@ func TestLaunchReadsOnlyWhenNeeded(t *testing.T) {
 	t.Run("policy asks", func(t *testing.T) {
 		cd := &countingDevice{Device: demo.NewDevice("pixel", "Pixel 9", driver.Android)}
 		pol := policy.Default()
-		if err := pol.SetPreset(policy.PresetEvery); err != nil {
-			t.Fatal(err)
-		}
+		askEvery(t, pol)
 		g := newGateway(t, cd, countingProvider{demo.NewProvider(driver.Android, cd.Device), cd}, pol)
 		s, _ := connect(t, g, "Lunch")
 		reads(cd)

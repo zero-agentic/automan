@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -136,9 +135,7 @@ func TestPinch(t *testing.T) {
 
 	// Every action asks: the card has both fingers, and its title says
 	// the pinch.
-	if err := g.Policy().SetPreset(policy.PresetEvery); err != nil {
-		t.Fatal(err)
-	}
+	askEvery(t, g.Policy())
 	asked := make(chan NeedView, 1)
 	answer(t, g, Deny, func(n NeedView) { asked <- n })
 	res = s.Act(ctx, Call{}, Action{Tool: "pinch", Scale: 3})

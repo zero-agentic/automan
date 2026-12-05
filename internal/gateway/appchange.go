@@ -62,6 +62,9 @@ type appTarget struct {
 	// jobRule is the rule a job's grant answered for it in place of the
 	// person (askApp); its step says so (jobAllowedLine).
 	jobRule string
+	// lifted is the settled verdict when its mode lifted the ask
+	// (liftedLine).
+	lifted policy.Verdict
 }
 
 // update reports whether an install replaces an installed app.
@@ -134,28 +137,29 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 	}
 	g.mu.Lock()
 	taskApps := append([]string(nil), l.apps...)
-	readOnly := l.readOnly
 	g.mu.Unlock()
 	scope := g.scopeOf(s)
-	in := policy.Input{Op: op, Device: d.id, Launch: t.app, TaskApps: taskApps,
-		ReadOnly: scope.Mode == ScopeReadOnly || readOnly, ReadOnlyAccess: scope.Mode == ScopeReadOnly}
+	in := policy.Input{Op: op, Launch: t.app, TaskApps: taskApps}
 	if scope.Mode == ScopeApps {
 		in.Scoped, in.ScopeApps = true, scope.Apps
 	}
-	if op == policy.OpStop && (in.ReadOnly || g.policy.ReadOnly(d.id)) {
+	if m, _ := g.modeOf(l); op == policy.OpStop && m == policy.ModeReadOnly {
 		in.DevBuild = devBuild(ctx, dev, t)
 	}
-	v := g.policy.Evaluate(in)
+	raw := openAsk{v: g.policy.Evaluate(in), in: in}
+	raw.grant = installStanding(l, t, raw.v).grantOrZero()
+	v := g.settleCall(l, raw, req.ApprovalID)
 	switch v.Decision {
 	case policy.Deny:
 		res := refusal(v)
 		g.recordApp(l, args, appRefused(t, res), res, start)
 		return g.finish(l, res)
 	case policy.Ask:
-		if res := g.askApp(ctx, l, req, t, v, args, &t.jobRule); res != nil {
+		if res := g.askApp(ctx, l, req, t, v, raw, args, &t.jobRule); res != nil {
 			return g.finish(l, res)
 		}
 	}
+	t.lifted = v
 	return g.finish(l, g.runApp(ctx, l, am, t, args, start))
 }
 
@@ -380,6 +384,9 @@ func appDetail(agent, intent string, t appTarget) string {
 // rule of the person's asks too (it would keep asking), or when the
 // package names no app id or signer.
 func installStanding(l *lease, t appTarget, v policy.Verdict) *standingAsk {
+	if v.Decision != policy.Ask {
+		return nil
+	}
 	if t.op != policy.OpInstall || len(v.Asks) != 1 || v.Asks[0] != policy.RuleInstall ||
 		t.pkg.ID == "" || t.pkg.SignerKey == "" {
 		return nil
@@ -388,11 +395,11 @@ func installStanding(l *lease, t appTarget, v policy.Verdict) *standingAsk {
 		app: t.app, signer: t.pkg.SignerKey, signerName: t.pkg.Signer}
 }
 
-// askApp asks the person, unless they allowed the same for the task, or
-// always allow the agent to install the app by this signer on the phone.
+// askApp asks the person about v, settled from raw, unless they allowed
+// the same for the task.
 // It returns nil once allowed, and then sets byJob to the rule the job's grant
 // answered when it, not the person, allowed it.
-func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, args string, byJob *string) *Result {
+func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, raw openAsk, args string, byJob *string) *Result {
 	key := appGrantKey(t)
 	g.mu.Lock()
 	granted := l.appGrants[key]
@@ -401,9 +408,6 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 		return nil
 	}
 	st := installStanding(l, t, v)
-	if st != nil && g.policy.Standing(st.grant()) {
-		return nil
-	}
 	// A job's grant answers an install of its file and a clear of its app.
 	if g.jobCoversAll(l, v.Asks, Ask{Op: t.op, App: t.app, Signer: t.pkg.SignerKey, FileHash: t.hash}) {
 		*byJob = v.Asks[0]
@@ -430,7 +434,7 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
-		g.openStep(l, info, "phone_app", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
+		g.openStep(l, info, &raw, "phone_app", args, "Waiting for you: "+strings.TrimSuffix(title, "?"), screen.Rect{}, screen.Point{}, "")
 	} else {
 		info, _ = g.approvals.Get(id)
 	}
@@ -536,6 +540,7 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 		res.Message = fmt.Sprintf("Stopped “%s”.", t.name)
 	}
 	done := appDone(t)
+	done = withLifted(done, t.lifted)
 	if t.jobRule != "" {
 		done += "\n" + jobAllowedLine(t.jobRule, t.app)
 	}

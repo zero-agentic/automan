@@ -46,17 +46,20 @@ func findAJob(text string) *screen.Element {
 	return &screen.Element{Role: screen.RoleInput, Label: text, Content: text, Hint: "Message #find-a-job"}
 }
 
-// commitsEngine is the bundled policy with "Ask before payments, messages
-// and deletions" (preset 1), whose rules ask about every kind detect finds,
-// so the tests of detection read its verdicts. The default, preset 2, asks
-// before payments only.
+// commitsEngine is the bundled policy with the Templates added to its
+// rules, which ask about every kind detect finds, so the tests of
+// detection read its verdicts. The bundled rules ask before payments only.
 func commitsEngine(t testing.TB) *Engine {
 	t.Helper()
 	e := Default()
-	if err := e.SetPreset(PresetCommits); err != nil {
-		t.Fatal(err)
-	}
+	e.file.Rules = append(Templates(), e.file.Rules...)
 	return e
+}
+
+// settled decides an action as the gateway does, with no standing grant.
+// An Input without a Mode keeps every ask, as Rules mode does.
+func settled(e *Engine, in Input) Verdict {
+	return e.Settle(e.Evaluate(in), in, Grant{})
 }
 
 func TestCommitDetection(t *testing.T) {
@@ -85,12 +88,12 @@ func TestCommitDetection(t *testing.T) {
 	}
 }
 
-// TestDefaultRules checks the bundled rules under preset 1, where every
-// kind asks, and under the default, preset 2, where only payments do; the
-// kinds are detected all the same.
+// TestDefaultRules checks the bundled rules with the Templates, where every
+// kind asks, and alone, where only payments do; the kinds are detected all
+// the same.
 func TestDefaultRules(t *testing.T) {
-	if p := Default().Preset(); p != PresetPayments {
-		t.Fatalf("the default preset is %d, want %d (payments only)", p, PresetPayments)
+	if m := Default().Mode(); m != ModeAuto {
+		t.Fatalf("the default mode is %q, want %q", m, ModeAuto)
 	}
 	cases := []struct {
 		name string
@@ -136,18 +139,18 @@ func TestDefaultRules(t *testing.T) {
 		{"dialog ok", Input{Op: OpTap, App: dinely, Target: button("OK"), Screen: &screen.Screen{Elements: []screen.Element{{Role: screen.RoleText, Label: "Delete this message?"}, *button("OK")}}}, Ask, "Commits", Commit},
 		{"plain ok", Input{Op: OpTap, App: dinely, Target: button("OK"), Screen: &screen.Screen{Elements: []screen.Element{{Role: screen.RoleText, Label: "Saved"}}}}, Allow, "", ""},
 	}
-	for _, e := range []*Engine{commitsEngine(t), Default()} {
+	for name, e := range map[string]*Engine{"templates": commitsEngine(t), "bundled": Default()} {
 		for _, c := range cases {
 			want, rule := c.want, c.rule
-			if e.Preset() == PresetPayments && want == Ask && rule != "Payments" {
+			if name == "bundled" && want == Ask && rule != RulePayments {
 				want, rule = Allow, ""
 			}
 			v := e.Evaluate(c.in)
 			if v.Decision != want || v.Rule != rule {
-				t.Errorf("preset %d, %s: got %v %q (kinds %v), want %v %q", e.Preset(), c.name, v.Decision, v.Rule, v.Kinds, want, rule)
+				t.Errorf("%s, %s: got %v %q (kinds %v), want %v %q", name, c.name, v.Decision, v.Rule, v.Kinds, want, rule)
 			}
 			if c.kind != "" && !v.Has(c.kind) {
-				t.Errorf("preset %d, %s: kinds %v miss %s", e.Preset(), c.name, v.Kinds, c.kind)
+				t.Errorf("%s, %s: kinds %v miss %s", name, c.name, v.Kinds, c.kind)
 			}
 		}
 	}
@@ -171,26 +174,49 @@ func TestBlockedApps(t *testing.T) {
 
 func TestReadOnly(t *testing.T) {
 	e := Default()
-	e.SetReadOnly("dev1", true)
-	v := e.Evaluate(Input{Op: OpTap, Device: "dev1", App: dinely, Target: button("Pay $3")})
+	v := settled(e, Input{Op: OpTap, Mode: ModeReadOnly, App: dinely, Target: button("Pay $3")})
 	if v.Decision != Deny || v.Rule != RuleReadOnly {
 		t.Fatalf("read-only commit: %v %q", v.Decision, v.Rule)
 	}
-	v = e.Evaluate(Input{Op: OpType, Device: "dev1", App: dinely, Text: "x", Target: &screen.Element{Role: screen.RoleInput, Label: "Note"}})
+	v = settled(e, Input{Op: OpType, Mode: ModeReadOnly, App: dinely, Text: "x", Target: &screen.Element{Role: screen.RoleInput, Label: "Note"}})
 	if v.Decision != Deny || v.Rule != RuleReadOnly {
 		t.Fatalf("read-only typing: %v %q", v.Decision, v.Rule)
 	}
-	v = e.Evaluate(Input{Op: OpType, Device: "dev1", App: dinely, Text: "rice", Target: &screen.Element{Role: screen.RoleInput, Label: "Search dishes"}})
+	v = settled(e, Input{Op: OpType, Mode: ModeReadOnly, App: dinely, Text: "rice", Target: &screen.Element{Role: screen.RoleInput, Label: "Search dishes"}})
 	if v.Decision != Allow {
 		t.Fatalf("read-only search typing: %v %q", v.Decision, v.Rule)
 	}
-	v = e.Evaluate(Input{Op: OpTap, Device: "dev2", App: dinely, Target: button("Pay $3")})
+	v = settled(e, Input{Op: OpTap, Mode: ModeRules, App: dinely, Target: button("Pay $3")})
 	if v.Decision != Ask {
-		t.Fatalf("other device should not be read-only: %v", v.Decision)
+		t.Fatalf("a payment in Rules mode: %v", v.Decision)
 	}
-	v = e.Evaluate(Input{Op: OpTap, Device: "dev2", App: dinely, Target: button("Pay $3"), ReadOnly: true})
-	if v.Decision != Deny {
-		t.Fatalf("read-only scope: %v", v.Decision)
+}
+
+// TestReadOnlyRefusesCommits: with only payments asking, read-only still
+// refuses what the detector calls a commit.
+func TestReadOnlyRefusesCommits(t *testing.T) {
+	e := Default()
+	msg := &screen.Element{Role: screen.RoleInput, Label: "Message"}
+	cases := map[string]Input{
+		"send":    {Op: OpType, App: whatsapp, Text: "hi", Submit: true, Target: msg},
+		"enter":   {Op: OpKey, Key: "enter", App: whatsapp, Target: msg},
+		"delete":  tap(dinely, "Delete"),
+		"call":    tap(dinely, "Call restaurant"),
+		"install": tap(play, "Install"),
+		"link":    {Op: OpTap, App: dinely, Target: &screen.Element{Role: screen.RoleLink, Label: "https://example.com/offer"}},
+		"setting": {Op: OpTap, App: settings, Target: &screen.Element{Role: screen.RoleSwitch, Label: "Wi-Fi"}},
+	}
+	for name, in := range cases {
+		if v := e.Evaluate(in); v.Decision != Allow {
+			t.Fatalf("%s asks with payments only: %+v", name, v)
+		}
+		in.Mode = ModeReadOnly
+		if v := settled(e, in); v.Decision != Deny || v.Rule != RuleReadOnly {
+			t.Errorf("read-only %s: %v %q", name, v.Decision, v.Rule)
+		}
+	}
+	if v := settled(e, Input{Op: OpTap, App: dinely, Target: button("Orders"), Mode: ModeReadOnly}); v.Decision != Allow {
+		t.Errorf("read-only navigation: %+v", v)
 	}
 }
 
@@ -227,7 +253,7 @@ func TestAgentScopeWithNoApps(t *testing.T) {
 	for name, in := range map[string]Input{
 		"launch": {Op: OpLaunch, Launch: dinely, Scoped: true},
 		"tap":    {Op: OpTap, App: whatsapp, Scoped: true, Target: button("Chats")},
-		"stop":   {Op: OpStop, Launch: dinely, Device: "pixel", Scoped: true},
+		"stop":   {Op: OpStop, Launch: dinely, Scoped: true},
 	} {
 		if v := e.Evaluate(in); v.Decision != Deny || !v.Scope || v.Rule != RuleAgentScope {
 			t.Errorf("%s with no app in the scope: %+v", name, v)
@@ -368,80 +394,36 @@ func TestThirdPartyLaunchersAreSystem(t *testing.T) {
 	}
 }
 
-func TestPresets(t *testing.T) {
+// TestSettingsSurviveRestart: the default mode and code masking set in
+// Settings are saved in a private rules file.
+func TestSettingsSurviveRestart(t *testing.T) {
 	dir := t.TempDir()
 	rules, apps := filepath.Join(dir, "rules.yaml"), filepath.Join(dir, "apps.yaml")
 	e, err := Load(rules, apps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.Preset() != PresetPayments {
-		t.Fatalf("default preset %d", e.Preset())
-	}
-	send := Input{Op: OpType, App: whatsapp, Text: "hi", Submit: true, Target: &screen.Element{Role: screen.RoleInput, Label: "Message"}}
-
-	// Payments only, the default.
-	if v := e.Evaluate(tap(dinely, "Place order · $12.80")); v.Decision != Ask || v.Rule != "Payments" {
-		t.Fatalf("payments only, payment: %+v", v)
-	}
-	for name, in := range map[string]Input{"delete": tap(dinely, "Delete"), "send": send} {
-		if v := e.Evaluate(in); v.Decision != Allow {
-			t.Fatalf("payments only, %s: %+v", name, v)
-		}
-	}
-	if v := e.Evaluate(tap(chase, "Accounts")); v.Decision != Deny {
-		t.Fatalf("payments only still blocks finance apps: %+v", v)
-	}
-
-	if err := e.SetPreset(PresetCommits); err != nil {
+	if err := e.SetMode(ModeRules); err != nil {
 		t.Fatal(err)
 	}
-	for name, in := range map[string]Input{"delete": tap(dinely, "Delete"), "send": send} {
-		if v := e.Evaluate(in); v.Decision != Ask {
-			t.Fatalf("payments, messages and deletions, %s: %+v", name, v)
-		}
-	}
-
-	if err := e.SetPreset(PresetEvery); err != nil {
-		t.Fatal(err)
-	}
-	if v := e.Evaluate(tap(dinely, "Orders")); v.Decision != Ask || v.Rule != RuleEvery {
-		t.Fatalf("every action, navigation: %+v", v)
-	}
-	if v := e.Evaluate(tap(dinely, "Pay $3")); v.Rule != "Payments" {
-		t.Fatalf("every action names the specific rule first: %+v", v)
-	}
-	e.SetReadOnly("", true)
-	if v := e.Evaluate(tap(dinely, "Orders")); v.Decision != Ask {
-		t.Fatalf("read-only with every action: navigation should still ask: %+v", v)
-	}
-	if v := e.Evaluate(tap(dinely, "Pay $3")); v.Decision != Deny || v.Rule != RuleReadOnly {
-		t.Fatalf("read-only with every action: a payment is denied: %+v", v)
-	}
-	e.SetReadOnly("", false)
-
 	if err := e.SetHideCodes(false); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.FilterEvents([]screen.Event{{Kind: screen.EventNotification, Text: "Your code is 556677"}}); got[0].Text != "Your code is 556677" {
 		t.Fatalf("codes masked with HideCodes off: %q", got[0].Text)
 	}
-	if err := e.SetReadOnly("", true); err != nil {
-		t.Fatal(err)
-	}
-	// The settings survive a restart.
 	e2, err := Load(rules, apps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e2.Preset() != PresetEvery || e2.HideCodes() || !e2.ReadOnly("") || !e2.ReadOnly("any device") {
-		t.Fatalf("after reload: preset %d hide codes %v read-only %v", e2.Preset(), e2.HideCodes(), e2.ReadOnly(""))
+	if e2.Mode() != ModeRules || e2.HideCodes() {
+		t.Fatalf("after reload: mode %q hide codes %v", e2.Mode(), e2.HideCodes())
 	}
 	if st, _ := os.Stat(rules); !private(st) {
 		t.Fatalf("rules file mode %v", st.Mode().Perm())
 	}
-	if err := e.SetPreset(Preset(7)); err == nil {
-		t.Fatal("unknown preset accepted")
+	if err := e.SetMode("ask"); err == nil {
+		t.Fatal("unknown mode accepted")
 	}
 }
 
@@ -517,7 +499,7 @@ func TestBlockAndUnblockApps(t *testing.T) {
 	}
 
 	// An app named by a deny rule in rules.yaml cannot be unblocked here.
-	f, _ := ParseFile([]byte("preset: 1\nrules:\n  - { name: No Dinely, match: { app: com.dinely.app }, decision: deny }\n"))
+	f, _ := ParseFile([]byte("rules:\n  - { name: No Dinely, match: { app: com.dinely.app }, decision: deny }\n"))
 	e3 := New(f, nil)
 	if err := e3.SetAppBlocked(dinely, false); !errors.Is(err, ErrBlockedByRule) {
 		t.Fatalf("unblock an app a rule names: %v", err)

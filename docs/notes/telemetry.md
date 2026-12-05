@@ -2,7 +2,7 @@
 
 What people get and how to turn it off is in [docs/TELEMETRY.md](../TELEMETRY.md); the backend is in [worker/README.md](../../worker/README.md). These notes are for working on it.
 
-## Decisions (the owner, 2026-11-07)
+## Decisions (owner)
 
 - Usage statistics and crash reports go to a Cloudflare Worker with D1 in the RSS3 account, https://automan-telemetry.rss3.workers.dev (`telemetry.Endpoint`). Stored in D1 only; `worker/report.sh` reads them.
 - Usage statistics are on by default and the first run shows no note about them. Crash reports go out by themselves while they are on: Settings › Privacy has one switch, and `DO_NOT_TRACK` stops both.
@@ -28,16 +28,6 @@ AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWork
 Development builds (version `0.0.0-dev`) never send; set `AUTOMAN_TELEMETRY_URL` to a local Worker to try sending, or `-` to send nothing from any build. `AUTOMAN_E2E_URLS` (e2e builds only) logs the addresses the app would open in the browser.
 
 What was checked where: everything above on macOS 27.2 (arm64), including a SIGQUIT crash of the real app sent at the next start and the deployed Worker answering `smoke.sh`. Windows and Linux build and vet; the Windows file lock and the Linux `os_version` are untested on those systems.
-
-## New strings in the client
-
-For the zh-Hans catalogs (`cmd/automan/locales`); the issue's contents (the version line and diagnostics) stay English, for whoever reads the issue.
-
-- Menus: `Help` (Windows and Linux; macOS's Help role names itself), `Send Feedback…` (Help menu and the menu bar icon's menu).
-- Settings › Privacy: `Helping Automan get better`; `Share anonymous usage statistics and crash reports`; `Counts such as tasks run, tools used and phones connected, about once a day, and where Automan's code stopped after a crash. Never your screens, what's typed, apps, phone names or PINs.`; `Off: DO_NOT_TRACK is set on this computer.`; `What's shared`; `The usage report as it would go out now`; `Show…` (label `Show what's shared`); `This build of Automan sends nothing: it has no address to send to.`; group label `Usage statistics and crash reports`.
-- Under Settings' sections: `Send feedback…` (label `Send feedback`).
-- What Automan shares: `What Automan shares`; `About once a day, Automan sends counts like these, with a random install ID, its version and your computer's system, and after a crash, where in Automan's code it stopped. They never include what is on your phones' screens, what is typed, app names, phone names or IDs, PINs or file names. Turn this off in Settings › Privacy, or set DO_NOT_TRACK=1.`; `Nothing has been counted since the last report.`; `Close`.
-- Send feedback: `Send feedback`; `What happened, or what would make Automan better? If something went wrong, say what you were doing.`; `Title` with placeholder `Title (optional): a few words`; `Message` with placeholder `Your message`; `Attach diagnostics: versions, settings, phone models and Automan's recent logs`; `Phone names and IDs, your user name, e-mail and IP addresses, app and task names are taken out.`; `Review` / `Hide` (labels `Review diagnostics` / `Hide diagnostics`); `Automan opens a new issue on GitHub with this filled in; read it there and submit it with your GitHub account. Issues are public.`; `Not all of the logs fit in the link: Copy puts everything on the clipboard to paste into the issue.`; `Copy` (label `Copy feedback`, tooltip `Copy the message and diagnostics`); `Cancel`; `Open on GitHub`; toasts `Copied` and `Finish your feedback on GitHub. Thanks!`; error `Couldn't open the browser: <error>. Copy the feedback and send it another way.`
 
 ## Open
 

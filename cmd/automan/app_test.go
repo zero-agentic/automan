@@ -42,7 +42,7 @@ func TestSettingsReachTheGateway(t *testing.T) {
 
 	s := ui.DefaultSettings()
 	gatewaySettings(&s, rg)
-	if s.Preset != int(policy.PresetPayments) || !s.HideCodes || s.ReadOnly {
+	if s.Mode != policy.ModeAuto || !s.HideCodes {
 		t.Fatalf("defaults from the gateway: %+v", s)
 	}
 	for _, b := range s.BlockedApps {
@@ -52,11 +52,11 @@ func TestSettingsReachTheGateway(t *testing.T) {
 	}
 
 	next := s
-	next.Preset, next.HideCodes, next.ReadOnly = int(policy.PresetCommits), false, true
+	next.Mode, next.HideCodes = policy.ModeRules, false
 	next.BlockedApps = append(append([]ui.BlockedApp(nil), s.BlockedApps...), ui.BlockedApp{Name: "Chatter"})
 	applySettings(rg, s, next, log)
-	if pol.Preset() != policy.PresetCommits || pol.HideCodes() || !pol.ReadOnly("") {
-		t.Fatalf("after applying: preset %d, hide codes %v, read-only %v", pol.Preset(), pol.HideCodes(), pol.ReadOnly(""))
+	if pol.Mode() != policy.ModeRules || pol.HideCodes() {
+		t.Fatalf("after applying: mode %q, hide codes %v", pol.Mode(), pol.HideCodes())
 	}
 	var again ui.Settings
 	gatewaySettings(&again, rg)
@@ -167,21 +167,19 @@ func TestSettingsFollowHandEdits(t *testing.T) {
 	}
 
 	s, v, ok := policySettings(rg, -1)
-	if !ok || s.Preset != int(policy.PresetPayments) || !s.HideCodes || s.ReadOnly || blocked(s, "Chatter") {
+	if !ok || s.Mode != policy.ModeAuto || !s.HideCodes || blocked(s, "Chatter") {
 		t.Fatalf("first read: %v %+v", ok, s)
 	}
 	if _, _, ok := policySettings(rg, v); ok {
 		t.Fatal("read again with the policy as it was")
 	}
 
-	// By hand: every action asks, codes show, read-only for every phone,
-	// Chatter blocked.
+	// By hand: Full access, codes show, Chatter blocked.
 	data, err := os.ReadFile(rules)
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.NewReplacer("\npreset: 2\n", "\npreset: 3\n", "\nmask_codes: true\n", "\nmask_codes: false\n",
-		"\nread_only: false\n", "\nread_only: true\n").Replace(string(data))
+	edited := strings.NewReplacer("\nmode: auto\n", "\nmode: full\n", "\nmask_codes: true\n", "\nmask_codes: false\n").Replace(string(data))
 	for path, text := range map[string]string{rules: edited, apps: "add:\n  blocked:\n    names: [Chatter]\n"} {
 		if err := os.WriteFile(path+".edit", []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -192,7 +190,7 @@ func TestSettingsFollowHandEdits(t *testing.T) {
 	}
 	pol.Refresh() // as the gateway does every two seconds
 	s2, v2, ok := policySettings(rg, v)
-	if !ok || v2 == v || s2.Preset != 3 || s2.HideCodes || !s2.ReadOnly || !blocked(s2, "Chatter") {
+	if !ok || v2 == v || s2.Mode != policy.ModeFull || s2.HideCodes || !blocked(s2, "Chatter") {
 		t.Fatalf("after the hand edits: %v, version %d to %d, %+v", ok, v, v2, s2)
 	}
 
@@ -201,13 +199,13 @@ func TestSettingsFollowHandEdits(t *testing.T) {
 	next.BlockedApps = append([]ui.BlockedApp(nil), s2.BlockedApps...)
 	next.HideCodes = true
 	applySettings(rg, s2, next, log)
-	if pol.Preset() != policy.PresetEvery || !pol.HideCodes() || !pol.ReadOnly("") {
-		t.Fatalf("after Hide codes: preset %d, hide codes %v, read-only %v", pol.Preset(), pol.HideCodes(), pol.ReadOnly(""))
+	if pol.Mode() != policy.ModeFull || !pol.HideCodes() {
+		t.Fatalf("after Hide codes: mode %q, hide codes %v", pol.Mode(), pol.HideCodes())
 	}
 	if _, ok := pol.Blocked(screen.App{Name: "Chatter"}); !ok {
 		t.Fatal("Chatter is no longer blocked")
 	}
-	if data, _ := os.ReadFile(rules); !strings.Contains(string(data), "preset: 3") {
+	if data, _ := os.ReadFile(rules); !strings.Contains(string(data), "mode: full") {
 		t.Fatalf("rules.yaml:\n%s", data)
 	}
 }

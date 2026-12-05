@@ -114,7 +114,7 @@ func TestReadOnlyTask(t *testing.T) {
 	if !strings.Contains(res.Message, "This task is read-only") {
 		t.Fatalf("connect: %s", res.Message)
 	}
-	if ts := g.Tasks(); len(ts) != 1 || !ts[0].ReadOnly {
+	if ts := g.Tasks(); len(ts) != 1 || ts[0].Mode != policy.ModeReadOnly || ts[0].ModeFrom != policy.ModeFromTask {
 		t.Fatalf("tasks: %+v", ts)
 	}
 	go func() {
@@ -130,13 +130,13 @@ func TestReadOnlyTask(t *testing.T) {
 	}
 	// Connecting again for the same task never widens it.
 	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Read the balances"}), StatusSettled)
-	if ts := g.Tasks(); len(ts) != 1 || !ts[0].ReadOnly {
+	if ts := g.Tasks(); len(ts) != 1 || ts[0].Mode != policy.ModeReadOnly || ts[0].ModeFrom != policy.ModeFromTask {
 		t.Fatalf("tasks after connecting again: %+v", ts)
 	}
 }
 
 // An agent that asks for read-only on its first connection gets a card
-// that says so, and the scope offered with it.
+// that says so.
 func TestNewAgentAsksForReadOnly(t *testing.T) {
 	g, _ := newTestGateway(t, func(o *Options) { o.TrustNewAgents = false })
 	s := g.OpenSession(AgentInfo{Name: "Bookkeeper", Client: "test"})
@@ -146,7 +146,7 @@ func TestNewAgentAsksForReadOnly(t *testing.T) {
 		done <- s.Connect(context.Background(), ConnectRequest{Task: "Read the balances", ReadOnly: true})
 	}()
 	n := waitNeedKind(t, g, NeedApproval)
-	if !newAgentNeedView(n) || !n.ReadOnly || !strings.Contains(n.Detail, "read_only access") {
+	if !newAgentNeedView(n) || !n.ReadOnly {
 		t.Fatalf("first connection: %+v", n)
 	}
 	g.Decide(n.ID, Deny, "")

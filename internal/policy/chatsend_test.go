@@ -62,7 +62,7 @@ func TestChatSendIsNoPayment(t *testing.T) {
 			t.Errorf("%s by default: %v %q (kinds %v), want a commit that is no payment", c.name, v.Decision, v.Rule, v.Kinds)
 		}
 		if v := commitsEngine(t).Evaluate(c.in); v.Decision != Ask || v.Rule != "Commits" || v.Has(Payment) {
-			t.Errorf("%s with preset 1: %v %q (kinds %v), want the commits rule", c.name, v.Decision, v.Rule, v.Kinds)
+			t.Errorf("%s with the templates: %v %q (kinds %v), want the commits rule", c.name, v.Decision, v.Rule, v.Kinds)
 		}
 	}
 }

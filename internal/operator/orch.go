@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // A job with a goal is run by an orchestrator: Automan's own model, which
@@ -70,6 +71,8 @@ type GoalSpec struct {
 	// for none) the whole job, orchestrator included.
 	PerRow Limits
 	Total  float64
+	// Mode is the permission mode of the tasks it hands out (JobSpec.Mode).
+	Mode policy.Mode
 }
 
 // StartGoal starts a job with a goal: an orchestrator works towards it on
@@ -85,7 +88,7 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 		return "", ErrNoModel
 	}
 	cfg.Agent = ""
-	spec := JobSpec{Title: oneLine(goal), Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total}
+	spec := JobSpec{Title: oneLine(goal), Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total, Mode: g.Mode}
 	if err := spec.checkRun(true); err != nil {
 		return "", err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // operatorName is the transcript header's agent: Automan's own.
@@ -15,6 +16,10 @@ type meta struct {
 	NoMemory bool     `json:"no_memory"`
 	Apps     []string `json:"apps"`
 	ReadOnly bool     `json:"read_only"`
+	// Mode is the mode the person chose for the conversation as its file
+	// is made, "" when it followed; a change since is an app entry
+	// (modeRecord).
+	Mode policy.Mode `json:"mode,omitempty"`
 	// Screen says the task is about the screen the phone showed as it
 	// started (the task's own screen, not a background display), and
 	// Pictures how many pictures went with it.

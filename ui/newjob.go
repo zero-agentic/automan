@@ -59,7 +59,6 @@ type jobForm struct {
 	total    string
 	totalSet bool // the person typed the total; else it follows the rows
 	agent    string
-	readOnly bool
 	appsOnly bool
 
 	errs jobErrs
@@ -125,7 +124,7 @@ func (a *app) jobSpec() (operator.JobSpec, error) {
 	f := &a.nj
 	s := operator.JobSpec{
 		Title: f.title, Dataset: f.dataset, NameColumn: f.nameCol, Phones: slices.Clone(f.phones),
-		Retry: f.retry, Agent: f.agent, ReadOnly: f.readOnly, PerRow: f.limits, ClearAfterRow: f.clearData,
+		Retry: f.retry, Agent: f.agent, Mode: a.agents.modes[appsKey], PerRow: f.limits, ClearAfterRow: f.clearData,
 	}
 	if f.install != nil {
 		in := *f.install
@@ -622,7 +621,10 @@ func (a *app) jobAgentCard(c *mg.Context) {
 				})
 			}
 		}
-		jobField(c, locales.TasksReadOnly(), func() { toggle(c, &f.readOnly, locales.TasksReadOnly()) })
+		jobField(c, locales.SettingsAgentsMode(), func() {
+			follows, _ := a.followedMode("")
+			a.modePicker(c, appsKey, locales.SettingsAgentsMode(), "", follows, false)
+		})
 		jobField(c, locales.SettingsAgentsApps(), func() {
 			mg.Column(c).Gap(sp2).Grow(1).MinWidth(0).Children(func() {
 				mg.Checkbox(c, &f.appsOnly, locales.ScopeApps())

@@ -31,17 +31,19 @@ import android.widget.TextView
  * The task screen's message box, pinned to its bottom above the keyboard
  * (phone-apps-ux.md, "The message box"), drawn to desktop Automan's sizes
  * and colors (ui/composer.go, ui/composermenus.go, ui/composerreason.go,
- * ui/contextmeter.go): one box to start a task, to message the running
- * task and to go on with the one that ended (Steering.Mode). Above it the
- * messages waiting for Automan and, while an ended task can go on, a strip
- * that says so, with New task; in it what goes with the message
- * (Attachments), the field, its error, and the toolbar: Attach,
- * Reasoning, the model chip, the context meter, and the mic or Send.
+ * ui/composermode.go, ui/contextmeter.go): one box to start a task, to
+ * message the running task and to go on with the one that ended
+ * (Steering.Mode). Above it the messages waiting for Automan and, while an
+ * ended task can go on, a strip that says so, with New task; in it what
+ * goes with the message (Attachments), the field, its error, and the
+ * toolbar: Attach, Reasoning, the permission mode, the model chip, the
+ * context meter, and the mic or Send.
  *
  * It keeps two drafts, a new task's and the task's (its messages and
  * Continue share one, so that a message the task ended under stays for
  * Continue), and shows the one its mode is for. Once the box is a new
  * task's again, what was left for the task moves to the new task's draft.
+ * A new task's permission mode belongs to its draft.
  */
 class Composer(private val activity: Activity, private val look: Look, request: Int, private val host: Host) {
 
@@ -51,6 +53,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         fun listen()
         fun openModels(onClose: () -> Unit)
         fun setLevel(level: String)
+        fun setMode(mode: String) // the task's permission mode; "" follows the default
         fun newTask()
         fun editMessage(m: Steering.Message)
         fun withdrawMessage(m: Steering.Message)
@@ -64,6 +67,9 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val model: String = "", // the model's name
         val levels: List<String> = emptyList(), // its thinking levels, none when it does not reason
         val level: String = "", // the level its requests go at
+        val permission: PermissionMode.Choice? = null, // the task's mode; null for a new task, whose draft has it
+        val defaultMode: String = PermissionMode.DEFAULT,
+        val askRules: Int = 0, // the person's ask rules, which Rules asks about
         val ring: AgentState.Ring? = null,
         val busy: Boolean = false, // a send on its way
         val computer: Boolean = false, // Automan on a computer uses the phone
@@ -74,6 +80,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     class Draft {
         var text = ""
         var extra = Attachments.Saved()
+        var mode = "" // a new task's permission mode; "" follows the default
         val empty: Boolean get() = text.isBlank() && extra.empty
     }
 
@@ -192,6 +199,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             },
         )
     }
+    private val modeButton = toolButton(PermissionMode.icon(PermissionMode.DEFAULT), res.getString(R.string.phone_mode)) { modeMenu() }
+    private val modeIcon = face(modeButton) as ImageView
     private val modelName = TextView(activity).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, Look.SMALL)
         setTextColor(toolInk)
@@ -260,6 +269,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             clipChildren = false
             addView(clip, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)).apply { marginStart = -look.dp((TOOL_W - 28) / 2) })
             addView(reason, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)))
+            addView(modeButton, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)))
             addView(
                 View(activity).apply { setBackgroundColor(look.line) },
                 LinearLayout.LayoutParams(look.dp(1), look.dp(16)).apply {
@@ -366,6 +376,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         }
         reason.tooltipText = reason.contentDescription
         look.enable(reason, reasons && s.modelEnabled)
+        showMode()
         modelName.text = s.model
         chip.contentDescription = res.getString(R.string.phone_model) + ", " + s.model
         look.enable(chip, s.modelEnabled)
@@ -396,11 +407,13 @@ class Composer(private val activity: Activity, private val look: Look, request: 
 
     /** Empties d once what it held went; the keyboard goes with the screen. */
     fun clear(d: Draft) {
+        d.mode = ""
         if (d === shown) {
             input.setText("")
             attach.clear()
             input.clearFocus()
             activity.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
+            showMode()
         } else {
             d.text = ""
             d.extra = Attachments.Saved()
@@ -415,6 +428,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         keep()
         out.putString(SAVED_NEW, newDraft.text)
         out.putString(SAVED_TASK, taskDraft.text)
+        out.putString(SAVED_MODE, newDraft.mode)
     }
 
     fun retained(): Any {
@@ -425,6 +439,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     fun restore(saved: Bundle?, retained: Any?) {
         newDraft.text = saved?.getString(SAVED_NEW).orEmpty()
         taskDraft.text = saved?.getString(SAVED_TASK).orEmpty()
+        newDraft.mode = saved?.getString(SAVED_MODE).orEmpty()
         val x = (retained as? List<*>)?.filterIsInstance<Attachments.Saved>()
         if (x != null && x.size == 2) {
             newDraft.extra = x[0]
@@ -536,6 +551,92 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     // requests go at checked (desktop: reasonButton's menu, levelRow).
     private fun reasonMenu() {
         val s = state
+        val col = menu(R.drawable.ic_bulb, R.string.phone_reasoning, R.string.phone_reasoning_about)
+        for (l in Thinking.choices(s.levels)) {
+            val symbol = if (l == "off") R.drawable.ic_block else R.drawable.ic_bulb
+            col.addView(menuRow(symbol, look.ink2, Thinking.name(res, l), Thinking.about(res, l), l == s.level) {
+                look.dismissDialog()
+                if (l != s.level) host.setLevel(l)
+            }, look.matchWrap())
+        }
+        reason.isActivated = true
+        look.popup(face(reason), col, widthDp = MENU_W) { reason.isActivated = false }
+    }
+
+    // The mode a new task's draft has, else the task's.
+    private fun modeNow(): PermissionMode.Choice =
+        state.permission ?: PermissionMode.Choice(newDraft.mode.ifEmpty { state.defaultMode }, newDraft.mode.isNotEmpty())
+
+    private fun showMode() {
+        val c = modeNow()
+        val full = c.mode == PermissionMode.FULL
+        modeIcon.setImageDrawable(activity.getDrawable(PermissionMode.icon(c.mode))?.mutate())
+        modeIcon.imageTintList = if (full) ColorStateList.valueOf(look.amber) else toolInk
+        modeButton.contentDescription = res.getString(R.string.phone_mode_level, PermissionMode.name(res, c.mode))
+        modeButton.tooltipText = modeButton.contentDescription
+        look.enable(modeButton, state.modelEnabled)
+    }
+
+    // The four modes, each with what asks in it, the one the task goes at
+    // checked and marked Following while nobody chose it; at the foot the
+    // default, and Follow the default once one is chosen (desktop:
+    // ui/composermode.go).
+    private fun modeMenu() {
+        val c = modeNow()
+        val col = menu(R.drawable.ic_mode_rules, R.string.phone_mode, R.string.phone_mode_about)
+        for (m in PermissionMode.ALL) {
+            val on = m == c.mode
+            val color = if (m == PermissionMode.FULL) look.amber else look.ink2
+            val mark = if (on && !c.chosen) res.getString(R.string.phone_mode_following) else ""
+            col.addView(menuRow(PermissionMode.icon(m), color, PermissionMode.name(res, m), PermissionMode.about(res, m, state.askRules), on, mark) {
+                look.dismissDialog()
+                if (!(on && c.chosen)) chooseMode(m)
+            }, look.matchWrap())
+        }
+        col.addView(rule(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+            setMargins(-look.dp(6), look.dp(4), -look.dp(6), 0)
+        })
+        val foot = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = look.dp(40)
+            setPadding(look.dp(10), 0, 0, 0)
+            addView(
+                look.text(res.getString(R.string.phone_mode_default, PermissionMode.name(res, state.defaultMode)), 11f, look.ink3).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            if (c.chosen) {
+                addView(look.text(res.getString(R.string.phone_mode_follow), Look.SMALL, look.accent, 600).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = look.dp(40)
+                    setPadding(look.dp(10), 0, look.dp(10), 0)
+                    look.tappable(this, Color.TRANSPARENT, 8) {
+                        look.dismissDialog()
+                        chooseMode("")
+                    }
+                })
+            }
+        }
+        col.addView(foot, look.matchWrap())
+        modeButton.isActivated = true
+        look.popup(face(modeButton), col, widthDp = MENU_W) { modeButton.isActivated = false }
+    }
+
+    // A new task's mode goes with its draft; a task's to the core.
+    private fun chooseMode(m: String) {
+        if (state.permission != null) {
+            host.setMode(m)
+            return
+        }
+        newDraft.mode = m
+        showMode()
+    }
+
+    // A menu of the toolbar: its icon, title and what it does, over a rule.
+    private fun menu(symbol: Int, title: Int, about: Int): LinearLayout {
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(look.dp(6), look.dp(6), look.dp(6), look.dp(6))
@@ -543,15 +644,15 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val head = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(look.dp(10), look.dp(4), look.dp(10), look.dp(8))
-            addView(icon(R.drawable.ic_bulb, look.ink), LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply {
+            addView(icon(symbol, look.ink), LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply {
                 topMargin = look.dp(1)
                 marginEnd = look.dp(10)
             })
             addView(
                 LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
-                    addView(look.text(res.getString(R.string.phone_reasoning), Look.SMALL, look.ink, 600))
-                    addView(look.text(res.getString(R.string.phone_reasoning_about), 11f, look.ink3).apply {
+                    addView(look.text(res.getString(title), Look.SMALL, look.ink, 600))
+                    addView(look.text(res.getString(about), 11f, look.ink3).apply {
                         setLineSpacing(0f, 1.4f)
                         setPadding(0, look.dp(2), 0, 0)
                     })
@@ -560,23 +661,17 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             )
         }
         col.addView(head, look.matchWrap())
-        col.addView(
-            View(activity).apply { setBackgroundColor(look.line) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
-                setMargins(-look.dp(6), 0, -look.dp(6), look.dp(4))
-            },
-        )
-        for (l in Thinking.choices(s.levels)) {
-            col.addView(levelRow(l, l == s.level) {
-                look.dismissDialog()
-                if (l != s.level) host.setLevel(l)
-            }, look.matchWrap())
-        }
-        reason.isActivated = true
-        look.popup(face(reason), col, widthDp = REASON_MENU_W) { reason.isActivated = false }
+        col.addView(rule(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+            setMargins(-look.dp(6), 0, -look.dp(6), look.dp(4))
+        })
+        return col
     }
 
-    private fun levelRow(l: String, chosen: Boolean, onClick: () -> Unit): View {
+    private fun rule(): View = View(activity).apply { setBackgroundColor(look.line) }
+
+    // A row of a menu (desktop: levelRow): its icon, name and what it
+    // does, and a check when chosen, after mark.
+    private fun menuRow(symbol: Int, symbolColor: Int, title: String, about: String, chosen: Boolean, mark: String = "", onClick: () -> Unit): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -584,14 +679,14 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             setPadding(look.dp(10), look.dp(6), look.dp(10), look.dp(6))
             isSelected = chosen
         }
-        row.addView(icon(if (l == "off") R.drawable.ic_block else R.drawable.ic_bulb, look.ink2), LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply {
+        row.addView(icon(symbol, symbolColor), LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply {
             marginEnd = look.dp(10)
         })
         row.addView(
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.text(Thinking.name(res, l), Look.SMALL, look.ink, 600).apply { maxLines = 1 })
-                addView(look.text(Thinking.about(res, l), 11f, look.ink3).apply {
+                addView(look.text(title, Look.SMALL, look.ink, 600).apply { maxLines = 1 })
+                addView(look.text(about, 11f, look.ink3).apply {
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     setPadding(0, look.dp(1), 0, 0)
@@ -599,6 +694,12 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
+        if (mark.isNotEmpty()) {
+            row.addView(look.text(mark, 11f, look.ink3).apply {
+                maxLines = 1
+                setPadding(look.dp(8), 0, 0, 0)
+            })
+        }
         if (chosen) {
             row.addView(look.text("✓", Look.SMALL, look.accent, 600).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -691,10 +792,11 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     companion object {
         private const val SAVED_NEW = "composer_new"
         private const val SAVED_TASK = "composer_task"
+        private const val SAVED_MODE = "composer_mode"
         private const val FIELD_SP = 14f
         private const val TOUCH = 48 // the height a button takes to touch, in dp
         private const val TOOL_W = 30 // and a tool button's width, its face 28, so faces sit side by side as on desktop
         private const val RING = 3 // the focus ring around the box
-        private const val REASON_MENU_W = 300
+        private const val MENU_W = 300 // the width of the toolbar's menus
     }
 }

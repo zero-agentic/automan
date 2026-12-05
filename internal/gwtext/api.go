@@ -5,7 +5,10 @@
 // read. What goes to agents and logs stays the gateway's English.
 package gwtext
 
-import "github.com/zero-agentic/automan/internal/gateway"
+import (
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+)
 
 // Step says a step's first line.
 func Step(s string) string { return stepText(s) }
@@ -44,6 +47,9 @@ func RuleName(rule string) string { return ruleName(rule) }
 
 // JoinAnd joins a list in the language the app shows: "a, b and c".
 func JoinAnd(s []string) string { return joinAnd(s) }
+
+// ModeName says a permission mode in the app's language.
+func ModeName(m policy.Mode) string { return modeName(m.Name()) }
 
 // ScopeLine describes what an agent's scope lets it do.
 func ScopeLine(s gateway.Scope) string { return scopeLine(s) }

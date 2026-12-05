@@ -90,8 +90,9 @@ func (g *Gateway) saveStepLocked(t *task, st StepView, intent, screenText string
 // recordStep records an executed (or failed) action and returns its index.
 // step is the index of a step an approval opened, or -1 for a new one. An
 // action that ran, or may have, without asking because of the person's
-// Always allow says so on a second line (exemptedLine), and so does one that
-// a job's grant allowed (jobAllowedLine).
+// Always allow says so on a second line (exemptedLine), and so do one
+// that its mode let run without asking (liftedLine) and one that a job's
+// grant allowed (jobAllowedLine).
 func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res *Result, start time.Time, before, after, screenText string) int {
 	status := string(res.Status)
 	if res.Error != "" {
@@ -112,6 +113,9 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 		}
 	}
 	if p != nil {
+		if res.Status == StatusSettled || res.Status == StatusUncertain {
+			st.Text = withLifted(st.Text, p.lifted)
+		}
 		if len(p.exempted) > 0 && (res.Status == StatusSettled || res.Status == StatusUncertain) {
 			st.Text += "\n" + exemptedLine(p)
 		}
@@ -165,9 +169,10 @@ func (g *Gateway) recordRefusal(l *lease, c Call, a Action, p *prep, res *Result
 	g.addStepLocked(l.task, st, c.Intent, "")
 }
 
-// openStep records the step an approval holds and remembers it, so the call
-// that picks up the decision finishes the same step.
-func (g *Gateway) openStep(l *lease, info approval.Info, tool, args, text string, target screen.Rect, point screen.Point, before string) {
+// openStep records the step an approval holds and remembers it, with ask,
+// what it asks about when its mode decides it, so the call that picks up
+// the decision finishes the same step.
+func (g *Gateway) openStep(l *lease, info approval.Info, ask *openAsk, tool, args, text string, target screen.Rect, point screen.Point, before string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	t := l.task
@@ -177,7 +182,7 @@ func (g *Gateway) openStep(l *lease, info approval.Info, tool, args, text string
 	if t.ended.IsZero() && t.state == TaskWorking {
 		t.state = TaskWaiting
 	}
-	g.apSteps[info.ID] = stepRef{task: t, index: idx, tool: tool, args: args, start: info.Created}
+	g.apSteps[info.ID] = stepRef{task: t, index: idx, tool: tool, args: args, start: info.Created, ask: ask}
 	g.recordTaskLocked(t)
 	if g.store != nil {
 		rec := history.Approval{ID: info.ID, TaskID: t.id, StepIndex: idx, Kind: string(info.Kind), Rule: info.Rule,
@@ -209,6 +214,25 @@ func (g *Gateway) closeStep(apID, status string, waited time.Duration) {
 	if t.state == TaskWaiting && t.ended.IsZero() {
 		t.state = TaskWorking
 		g.recordTaskLocked(t)
+	}
+}
+
+// noteStep adds a line to the step an approval holds.
+func (g *Gateway) noteStep(apID, line string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	ref, ok := g.apSteps[apID]
+	if !ok {
+		return
+	}
+	t := ref.task
+	for i := len(t.steps) - 1; i >= 0; i-- {
+		if t.steps[i].Index == ref.index {
+			st := t.steps[i]
+			st.Text += "\n" + line
+			g.updateStepLocked(t, st, "", "")
+			return
+		}
 	}
 }
 
@@ -276,7 +300,7 @@ func (g *Gateway) recordTaskLocked(t *task) {
 	}
 	rec := history.Task{ID: t.id, SessionID: t.sessionID, DeviceID: t.deviceID, DeviceName: t.deviceName,
 		Agent: t.agent, Title: t.title, State: string(t.state), Outcome: t.outcome, Summary: t.summary,
-		Started: t.started, Ended: t.ended, StepCount: t.stepCount, ApprovalCount: t.approvals}
+		Mode: string(t.startMode), Started: t.started, Ended: t.ended, StepCount: t.stepCount, ApprovalCount: t.approvals}
 	g.rec.do(func(ctx context.Context) error { return g.store.SaveTask(ctx, rec) })
 }
 

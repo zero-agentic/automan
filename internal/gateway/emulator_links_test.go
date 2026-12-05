@@ -26,9 +26,7 @@ func TestEmulatorLinks(t *testing.T) {
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	e := policy.Default()
-	if err := e.SetPreset(policy.PresetCommits); err != nil {
-		t.Fatal(err)
-	}
+	askAll(t, e)
 	g, err := newGateway(Options{Providers: []driver.Provider{&oneDevice{Provider: android.NewProvider(android.Config{}), id: id}},
 		TrustNewAgents: true, Logger: log, NoScreenshots: true, PIN: testPIN, Policy: e})
 	if err != nil {

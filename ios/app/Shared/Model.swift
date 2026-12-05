@@ -19,7 +19,10 @@ struct CoreReply: Decodable {
 /// What Automan's screens show (internal/standalone.State).
 struct CoreState: Decodable, Equatable {
     var device: DeviceState
-    var preset: Int
+    /// The default permission mode (policy.Mode), and how many ask rules
+    /// the person has, which Rules asks about.
+    var mode: String?
+    var ask_rules: Int?
     var computer: ComputerState?
     var agent: AgentState?
     var task: TaskState?
@@ -90,6 +93,10 @@ struct AgentState: Decodable, Equatable {
     var compact_failed: CompactFailedState?
     /// The answer being written, while it streams in.
     var live: LiveState?
+    /// The task's permission mode (policy.Mode), and whether the person
+    /// chose it; else it follows the default.
+    var mode: String?
+    var mode_set: Bool?
 
     /// A line among the task's steps.
     enum Line: Hashable {
@@ -235,10 +242,4 @@ struct PastTask: Decodable, Equatable, Identifiable {
     var steps: [Step]?
 
     var started: Date { Date(timeIntervalSince1970: Double(started_ms) / 1000) }
-}
-
-/// When agents ask the person first (policy.Preset).
-enum Preset: Int, CaseIterable, Identifiable {
-    case commits = 1, payments = 2, every = 3
-    var id: Int { rawValue }
 }
