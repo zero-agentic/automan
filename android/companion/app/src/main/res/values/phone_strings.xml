@@ -543,4 +543,5 @@
     <string name="phone_compacted">Earlier steps summarized</string>
     <string name="phone_compacted_from">from %1$s tokens</string>
     <string name="phone_compact_failed">Couldn\'t summarize the earlier steps</string>
+    <string name="phone_cannot_continue">This task has ended and can\'t go on.</string>
 </resources>

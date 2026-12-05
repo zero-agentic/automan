@@ -588,6 +588,7 @@ class TaskActivity : Activity() {
         // As Start says them.
         "no_device", "no_key", "no_model", "busy", "computer" -> startError(e)
         "empty" -> "" // Continue waits for a message; nothing to say.
+        "cannot_continue" -> getString(R.string.phone_cannot_continue)
         else -> {
             Log.w(TAG, "the core refused to continue [${e.code}]: ${e.message}")
             getString(R.string.phone_steer_failed, e.message.orEmpty())
@@ -643,16 +644,26 @@ class TaskActivity : Activity() {
         CoreClient.send(CoreClient.cmd("thinking", "level" to level)) { err ->
             if (err == null) return@send
             Log.w(TAG, "could not change the thinking", err)
-            main.post { modelError(getString(R.string.phone_reason_failed, err.message.orEmpty())) }
+            val why = if ((err as? CoreClient.Refused)?.code == "cannot_continue") {
+                getString(R.string.phone_cannot_continue)
+            } else {
+                getString(R.string.phone_reason_failed, err.message.orEmpty())
+            }
+            main.post { modelError(why) }
         }
     }
 
-    /** Switches the task to o, with its service's key (which may be another than the task's). */
+    /**
+     * Switches the task to o, with its service's key (which may be another
+     * than the task's), at the task's address when o is of its service.
+     */
     private fun switchModel(o: ModelSheet.Offer) {
         modelError("")
         val name = settings.keyName(o.service)
         val optional = settings.keyOptional(o.service)
-        val req = CoreClient.cmd("model", "service" to o.service, "model" to o.model, "base_url" to settings.baseUrl(o.service))
+        val task = state?.optJSONObject("agent")?.let { AgentState.model(it) }
+        val url = if (task?.service == o.service) task.baseUrl else settings.baseUrl(o.service)
+        val req = CoreClient.cmd("model", "service" to o.service, "model" to o.model, "base_url" to url)
         CoreClient.background {
             val why = try {
                 val key = secrets.load(name)
@@ -669,6 +680,7 @@ class TaskActivity : Activity() {
                     "too_long" -> getString(R.string.phone_switch_failed, o.label, getString(R.string.phone_switch_too_long))
                     "no_key" -> getString(R.string.phone_no_key)
                     "no_model" -> getString(R.string.phone_err_no_model)
+                    "cannot_continue" -> getString(R.string.phone_cannot_continue)
                     else -> {
                         Log.w(TAG, "the core refused the model [${e.code}]: ${e.message}")
                         getString(R.string.phone_switch_failed, o.label, e.message.orEmpty())

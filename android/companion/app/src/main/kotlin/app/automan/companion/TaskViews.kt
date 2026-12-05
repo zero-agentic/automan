@@ -61,15 +61,17 @@ class StepList(private val activity: Activity, private val look: Look) {
     fun show(steps: JSONArray, taskState: String, agent: JSONObject? = null) {
         val n = steps.length()
         val summaries = AgentState.compactions(agent)
-        val order = AgentState.order((0 until n).map { steps.optJSONObject(it)?.optLong("ms") ?: 0L }, summaries)
+        val lines = AgentState.lines(n, summaries, AgentState.compactFailed(agent))
         val live = AgentState.live(agent)
         thinking = live?.thinking.orEmpty()
-        val kinds = order.map { if (it >= 0) Kind.STEP else Kind.SUMMARY }.toMutableList()
-        if (AgentState.compacting(agent)) {
-            kinds += Kind.SUMMARIZING
-        } else if (AgentState.compactFailed(agent)) {
-            kinds += Kind.FAILED
-        }
+        val kinds = lines.map {
+            when (it) {
+                is AgentState.Line.Step -> Kind.STEP
+                is AgentState.Line.Summary -> Kind.SUMMARY
+                AgentState.Line.Failed -> Kind.FAILED
+            }
+        }.toMutableList()
+        if (AgentState.compacting(agent)) kinds += Kind.SUMMARIZING
         if (!live?.thinking.isNullOrEmpty()) kinds += Kind.THINKING
         if (!live?.text.isNullOrEmpty()) kinds += Kind.LIVE
 
@@ -83,16 +85,17 @@ class StepList(private val activity: Activity, private val look: Look) {
                 rows += it
                 look.addRow(group, it.view)
             }
-            when (kind) {
-                Kind.STEP -> {
-                    val at = order[i]
-                    val s = steps.optJSONObject(at) ?: JSONObject()
-                    step(row, Words.step(activity.resources, s, at == n - 1, taskState), s.optString("status"))
+            when (val line = lines.getOrNull(i)) {
+                is AgentState.Line.Step -> {
+                    val s = steps.optJSONObject(line.index) ?: JSONObject()
+                    step(row, Words.step(activity.resources, s, line.index == n - 1, taskState), s.optString("status"))
                 }
-                Kind.SUMMARY -> row.text.say(Words.compaction(activity.resources, summaries[-1 - order[i]], priced))
-                Kind.THINKING -> fold(row)
-                Kind.LIVE -> row.text.say(live?.text)
-                Kind.SUMMARIZING, Kind.FAILED -> {}
+                is AgentState.Line.Summary -> row.text.say(Words.compaction(activity.resources, summaries[line.index], priced))
+                else -> when (kind) {
+                    Kind.THINKING -> fold(row)
+                    Kind.LIVE -> row.text.say(live?.text)
+                    else -> {}
+                }
             }
         }
     }

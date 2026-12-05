@@ -492,4 +492,5 @@
     <string name="phone_compacted">之前的步骤已总结</string>
     <string name="phone_compacted_from">原 %1$s token</string>
     <string name="phone_compact_failed">无法总结之前的步骤</string>
+    <string name="phone_cannot_continue">这个任务已结束，无法继续。</string>
 </resources>

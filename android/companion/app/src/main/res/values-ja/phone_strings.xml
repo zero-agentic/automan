@@ -493,4 +493,5 @@
     <string name="phone_compacted">これまでのステップを要約しました</string>
     <string name="phone_compacted_from">元は %1$s トークン</string>
     <string name="phone_compact_failed">これまでのステップを要約できませんでした</string>
+    <string name="phone_cannot_continue">このタスクは終了したため、続けられません。</string>
 </resources>

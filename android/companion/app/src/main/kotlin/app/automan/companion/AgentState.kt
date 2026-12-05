@@ -12,12 +12,17 @@ import org.json.JSONObject
  */
 object AgentState {
 
-    /** The task's model, and the thinking level its requests go at among those it offers (none: it does not reason). */
-    data class Model(val service: String, val model: String, val used: String, val levels: List<String>)
+    /**
+     * The task's model, the address its requests go to ("" for the service's
+     * own), and the thinking level they go at among those it offers (none:
+     * it does not reason).
+     */
+    data class Model(val service: String, val model: String, val baseUrl: String, val used: String, val levels: List<String>)
 
     fun model(agent: JSONObject): Model = Model(
         agent.optString("service"),
         agent.optString("model"),
+        agent.optString("base_url"),
         agent.optString("thinking_used"),
         strings(agent.optJSONArray("levels")),
     )
@@ -37,21 +42,26 @@ object AgentState {
         return Ring((minOf(100L, tokens * 100 / window)).toInt(), tokens, window, c.optBoolean("estimated"))
     }
 
-    /** A summary of the task's earlier steps (CompactionState). */
-    data class Compaction(val ms: Long, val tokensBefore: Long, val cost: Double, val tokens: Long)
+    /** A summary of the task's earlier steps (CompactionState): it goes before the step at index step. */
+    data class Compaction(val ms: Long, val step: Int, val tokensBefore: Long, val cost: Double, val tokens: Long)
 
     fun compactions(agent: JSONObject?): List<Compaction> {
         val a = agent?.optJSONArray("compactions") ?: return emptyList()
         return (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { Compaction(it.optLong("ms"), it.optLong("tokens_before"), it.optDouble("cost", 0.0), it.optLong("tokens")) }
+            a.optJSONObject(i)?.let {
+                Compaction(it.optLong("ms"), it.optInt("step"), it.optLong("tokens_before"), it.optDouble("cost", 0.0), it.optLong("tokens"))
+            }
         }
     }
 
     /** Whether a summary of the earlier steps is being written. */
     fun compacting(agent: JSONObject?): Boolean = agent?.optJSONObject("compacting") != null
 
-    /** Whether the last summary failed, the task going on without it. */
-    fun compactFailed(agent: JSONObject?): Boolean = agent?.optBoolean("compact_failed") == true
+    /** The last summary when it failed and the task went on without it (CompactFailedState). */
+    data class Failed(val ms: Long, val step: Int)
+
+    fun compactFailed(agent: JSONObject?): Failed? =
+        agent?.optJSONObject("compact_failed")?.let { Failed(it.optLong("ms"), it.optInt("step")) }
 
     /** The answer being written, as far as it came. */
     data class Live(val text: String, val thinking: String)
@@ -62,21 +72,32 @@ object AgentState {
         return live.takeIf { it.text.isNotEmpty() || it.thinking.isNotEmpty() }
     }
 
+    /** A line among a task's steps: a step, a summary, or the summary that failed. */
+    sealed interface Line {
+        data class Step(val index: Int) : Line
+        data class Summary(val index: Int) : Line
+        data object Failed : Line
+    }
+
     /**
-     * Where the summaries go among steps written at stepMs: each before the
-     * first step written after it, the rest at the end. Each entry is a
-     * step's index, or -1 - i for the i-th summary.
+     * steps steps with the summaries and the failed one before the step
+     * their step names, oldest first; past the last step, after them all.
      */
-    fun order(stepMs: List<Long>, summaries: List<Compaction>): List<Int> {
-        val out = ArrayList<Int>(stepMs.size + summaries.size)
+    fun lines(steps: Int, summaries: List<Compaction>, failed: Failed?): List<Line> {
+        val extra = (summaries.mapIndexed { i, c -> Placed(c.step, c.ms, Line.Summary(i)) } +
+            listOfNotNull(failed?.let { Placed(it.step, it.ms, Line.Failed) }))
+            .map { it.copy(step = it.step.coerceIn(0, steps)) }
+            .sortedWith(compareBy({ it.step }, { it.ms }))
+        val out = ArrayList<Line>(steps + extra.size)
         var j = 0
-        for ((i, ms) in stepMs.withIndex()) {
-            while (j < summaries.size && summaries[j].ms < ms) out += -1 - j++
-            out += i
+        for (i in 0..steps) {
+            while (j < extra.size && extra[j].step == i) out += extra[j++].line
+            if (i < steps) out += Line.Step(i)
         }
-        while (j < summaries.size) out += -1 - j++
         return out
     }
+
+    private data class Placed(val step: Int, val ms: Long, val line: Line)
 
     private fun strings(a: JSONArray?): List<String> =
         if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
