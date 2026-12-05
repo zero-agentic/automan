@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -29,17 +30,15 @@ const operatorName = "operator"
 // themselves, the task's words and their messages, stays as they wrote it,
 // as it does in the history's title for the task.
 
-// record is the transcript of one task, across its stretches.
+// record is the transcript of one conversation, across its stretches.
 type record struct {
-	// path is the transcript's file.
-	path string
+	// id and path are the transcript's id and file.
+	id, path string
 	// secrets are the texts the task's calls typed into password and code
 	// fields, which no later entry may hold. They are not kept: a task
 	// that Automan restarted begins with none, and what was written
 	// before holds only the mask.
 	secrets []secret.Value
-	// tasks are the gateway tasks the transcript ran as.
-	tasks []string
 }
 
 // addSecret keeps a copy of v, trimmed, unless it is too short to tell from
@@ -148,7 +147,8 @@ func clone(v any) any {
 }
 
 // createRecord starts the transcript of a task that has connected to its
-// phone, as the gateway's task taskID. It keeps none, and says so in the
+// phone, as the gateway's task taskID, or that ended before it did, with
+// the messages the person sent before it. It keeps none, and says so in the
 // log, when the folder fails.
 func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled) {
 	dir := ru.r.opt.TranscriptDir
@@ -156,16 +156,18 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		return
 	}
 	ru.mu.Lock()
-	cfg := ru.st.Config
+	cfg, switches := ru.st.Config, ru.switches
 	h := transcript.Header{
-		Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task,
-		Model:    transcript.Model{Service: cfg.Service, Provider: cfg.Provider, Name: cfg.Model, BaseURL: cfg.BaseURL, Responses: cfg.Responses, Price: cfg.Price},
+		ID: ru.st.ID, Agent: cfg.agentName(), Device: ru.st.Device, Task: taskID, Words: ru.st.Task, Created: ru.st.Started,
+		Model:    modelOf(cfg),
 		Limits:   transcript.Limits{Steps: cfg.MaxSteps, TimeMS: cfg.MaxTime.Milliseconds(), Cost: cfg.MaxCost},
 		NoMemory: !memory, Session: session, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Screen: ru.req.Extra.Screen, By: ru.req.Agent.Name,
 	}
 	if j := ru.req.job; j != nil {
-		h.Job, h.Row = j.id, j.row
+		// Attempts of a row share its task's id: each has a transcript of
+		// its own.
+		h.ID, h.Job, h.Row = "", j.id, j.row
 	}
 	for _, sk := range ru.skills.List() {
 		h.Skills = append(h.Skills, sk.Name)
@@ -179,16 +181,26 @@ func (ru *run) createRecord(taskID, session string, memory bool, sch *Scheduled)
 		log.Printf("harness: no transcript for the task on %s: %v", h.Device, err)
 		return
 	}
+	ru.r.index.put(transcript.Brief{Header: tr.Header(), Path: tr.Path(), Last: tr.Header().Created})
 	ru.mu.Lock()
-	ru.tr, ru.rec = tr, &record{path: tr.Path(), tasks: []string{taskID}}
+	ru.tr, ru.rec = tr, &record{id: tr.Header().ID, path: tr.Path()}
+	if ru.switches != switches {
+		// The person chose another model while the file was created.
+		e := transcript.ModelEntry(modelOf(ru.st.Config))
+		e.At = time.Now()
+		ru.writeLocked(e)
+	}
+	for _, m := range ru.early {
+		ru.writeLocked(transcript.QueuedEntry(m))
+	}
 	ru.mu.Unlock()
 }
 
-// reopenRecord opens the transcript of a task that goes on (Continue) to
-// append to it, as the gateway's task taskID: a task that differs from
-// those it ran as is a new entry. A transcript that cannot be opened is
-// kept no more.
-func (ru *run) reopenRecord(taskID string) {
+// reopenRecord opens the transcript of a conversation that goes on
+// (Continue) to append to it, and writes who continued it: by itself, the
+// file read whole, while Continue holds the conversation (claimed). A
+// transcript that cannot be opened is kept no more.
+func (ru *run) reopenRecord(by string) {
 	ru.mu.Lock()
 	rec := ru.rec
 	ru.mu.Unlock()
@@ -196,10 +208,8 @@ func (ru *run) reopenRecord(taskID string) {
 		return
 	}
 	tr, err := transcript.Open(rec.path)
-	if err == nil && taskID != "" && !slices.Contains(rec.tasks, taskID) {
-		if err = tr.Append(transcript.TaskEntry(taskID)); err == nil {
-			rec.tasks = append(rec.tasks, taskID)
-		} else {
+	if err == nil {
+		if err = tr.Append(transcript.StretchEntry(by)); err != nil {
 			tr.Close()
 		}
 	}
@@ -211,15 +221,25 @@ func (ru *run) reopenRecord(taskID string) {
 		return
 	}
 	ru.tr = tr
+	ru.r.index.continued(rec.id)
 }
 
 // finishRecord writes the end of a stretch, when it ended the task, and
 // closes the transcript. Closing Automan ends the stretch with no end of
 // its own: the person did not stop the task, and the next start shows it as
-// interrupted.
+// interrupted. A conversation that ended before it reached the phone gets
+// its transcript now, with no task, so that the phone's conversations still
+// list it (Runner.Unreached).
 func (ru *run) finishRecord(end End, summary string) {
 	ru.mu.Lock()
-	tr, rec, stopped := ru.tr, ru.rec, ru.stopped
+	unreached := ru.rec == nil && ru.st.TaskID == "" && ru.req.job == nil && len(ru.st.Stretches) == 1
+	memory, sch := !ru.st.Config.NoMemory && ru.r.opt.Memories != nil, ru.st.Scheduled
+	ru.mu.Unlock()
+	if unreached {
+		ru.createRecord("", "", memory, sch)
+	}
+	ru.mu.Lock()
+	tr, rec, stopped, met := ru.tr, ru.rec, ru.stopped, ru.st.Met
 	ru.tr = nil
 	ru.mu.Unlock()
 	if tr == nil {
@@ -229,11 +249,13 @@ func (ru *run) finishRecord(end End, summary string) {
 	if end == Stopped && !stopped && ru.r.ctx.Err() != nil {
 		return
 	}
-	if err := tr.Append(transcript.EndEntry(string(end), rec.scrub(summary))); err != nil {
+	summary = rec.scrub(summary)
+	if err := tr.Append(transcript.EndEntry(string(end), summary, met)); err != nil {
 		log.Printf("harness: transcript %s: %v", filepath.Base(rec.path), err)
 		return
 	}
 	tr.Sync()
+	ru.r.index.ended(rec.id, end, summary, met)
 }
 
 // recorder writes the events of a stretch's agent to the transcript. It

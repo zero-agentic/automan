@@ -133,8 +133,8 @@ func TestDeleteTasks(t *testing.T) {
 	if aps, err := s.Approvals(ctx, "gone"); err != nil || len(aps) != 0 {
 		t.Fatalf("deleted task's approvals: %v %v", aps, err)
 	}
-	if _, err := s.Recording(ctx, "gone"); !errors.Is(err, ErrNoRecording) {
-		t.Fatalf("deleted task's recording: %v", err)
+	if recs, err := s.Recordings(ctx, "gone"); err != nil || len(recs) != 0 {
+		t.Fatalf("deleted task's recordings: %v, %v", recs, err)
 	}
 	if _, err := os.Stat(recPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("deleted task's recording file: %v", err)

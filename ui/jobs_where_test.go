@@ -44,21 +44,19 @@ func TestJobInActivityAndUpdate(t *testing.T) {
 }
 
 // The phone's card for a row names its row and batch task, links to it, and
-// offers neither Continue nor Dismiss.
+// does not offer Continue.
 func TestJobRowCardOnThePhone(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
 	device := j.Spec.Phones[0]
-	fp.status[device] = harness.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now().Add(-time.Minute),
+	fp.status[device] = harness.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now(),
 		Ended: time.Now(), End: harness.Failed, Summary: "Token rejected"}
 	ta.page, ta.sel = pagePhones, device
 	tt.Frame()
 	if !hasText(tt, "Token rejected") {
 		t.Fatalf("no card: %q", tt.Texts())
 	}
-	for _, gone := range []string{locales.AskDismiss(), locales.AskContinue()} {
-		if hasText(tt, gone) {
-			t.Errorf("a row's card offers %q", gone)
-		}
+	if _, ok := tt.AccessByRole(mg.RoleButton, locales.AskContinue()); ok {
+		t.Errorf("a row offers Continue: %q", tt.Texts())
 	}
 	press(t, tt, locales.AskOfJob(3, "Check stores"))
 	if ta.page != pageTasks || ta.jobs.open != "job1" {

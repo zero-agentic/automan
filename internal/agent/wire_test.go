@@ -363,4 +363,13 @@ func TestSnapshotIsACopy(t *testing.T) {
 	if m := b.Steer(Message{}); m.ID != "m42" {
 		t.Errorf("id = %s", m.ID)
 	}
+	// And after a message taken back unread, which no snapshot holds.
+	gone := b.Steer(Message{})
+	if err := b.Withdraw(gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	snap = b.Snapshot()
+	if m := newAgent(newScript(), Config{Snapshot: &snap}).Steer(Message{}); m.ID == gone.ID {
+		t.Errorf("the id %s of a message taken back came again", m.ID)
+	}
 }

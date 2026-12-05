@@ -103,6 +103,15 @@ var (
 	icWindow    = mingcute("external_link_line")
 	icPin       = mingcute("pin_line")
 	icPinOn     = mingcute("pin_fill")
+	icRobot     = mingcute("robot_line")
+	icBrain     = mingcute("brain_line")
+	icQuote     = mingcute("quote_left_line")
+	icCalendar  = mingcute("calendar_line")
+	icClock     = mingcute("time_line")
+	icAttach    = mingcute("attachment_line")
+	icSkill     = mingcute("flash_line")
+	icSendUp    = mingcute("arrow_up_line")
+	icPicture   = mingcute("pic_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")

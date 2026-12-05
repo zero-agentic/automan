@@ -80,15 +80,19 @@ func TestNewAgentCardScopes(t *testing.T) {
 	}
 }
 
-// TestReadOnlyTaskCard says on the task card that the agent asked to run
-// it read-only.
-func TestReadOnlyTaskCard(t *testing.T) {
+// TestReadOnlyTaskRun says in the task's run that the agent asked to run it
+// read-only.
+func TestReadOnlyTaskRun(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	task := gateway.TaskView{ID: "t1", DeviceID: "pixel-9", DeviceName: "Pixel 9", Agent: "Claude Code",
 		Title: "Read the balances", State: gateway.TaskWorking, Started: time.Now(), ReadOnly: true}
-	tt := mg.NewTester(func(c *mg.Context) { ta.taskCard(c, task) }, 420, 400)
+	th := thread{ref: threadRef{Task: task.ID}, task: &task}
+	ta.right.phone(task.DeviceID).open[th.ref.key()+"/run:0"] = true
+	ta.sync()
+	d := ta.devices[0]
+	tt := mg.NewTester(func(c *mg.Context) { ta.threadPane(c, d, th) }, 400, 500)
 	tt.Frame()
 	if !hasText(tt, "Claude Code · Read only · Pixel 9") {
-		t.Errorf("the task card reads %q", tt.Texts())
+		t.Errorf("the run reads %q", tt.Texts())
 	}
 }

@@ -72,6 +72,12 @@ type Agent struct {
 	sends    map[string][]string
 	noImages bool
 	session  string
+	// model and key are what the requests go to (Config.Model, the key
+	// of Config.Key), until SetModel changes them; keyed says SetModel
+	// gave the key.
+	model llm.Model
+	key   string
+	keyed bool
 	// queue holds the messages of Steer, follow those of FollowUp, and tail
 	// the parts that wait for the next send: guides, notes and follow-ups
 	// that no send has carried yet.
@@ -92,7 +98,7 @@ func New(c Config) *Agent {
 	if c.Send == nil {
 		panic("agent: Config.Send is nil")
 	}
-	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session}
+	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model}
 	if s := c.Snapshot; s != nil {
 		a.wire = slices.Clone(s.Wire)
 		a.ids = slices.Clone(s.IDs)
@@ -108,6 +114,7 @@ func New(c Config) *Agent {
 		for _, id := range a.ids {
 			a.seen(id)
 		}
+		a.seq = max(a.seq, s.Seq)
 		a.noImages = s.NoImages
 		if s.Session != "" {
 			a.session = s.Session
@@ -256,6 +263,23 @@ func (a *Agent) Withdraw(id string) error {
 	return nil
 }
 
+// SetModel makes m, with its API key, the model of the requests from the
+// next one on: a request in flight goes on with the model it went to. The
+// key stays for the agent's later Runs, which ask Config.Key no more. It
+// may be called from any goroutine, while a Run goes or not.
+func (a *Agent) SetModel(m llm.Model, key string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.model, a.key, a.keyed = m, key, true
+}
+
+// Model returns the model of the next request.
+func (a *Agent) Model() llm.Model {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.model
+}
+
 // Messages returns a copy of the log: every message that joined the
 // conversation (those of a Snapshot's Messages first), in the order of
 // their MessageAdded.
@@ -273,7 +297,7 @@ func (a *Agent) Snapshot() Snapshot {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return Snapshot{Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids), Messages: slices.Clone(a.log),
-		NoImages: a.noImages, Session: a.session}
+		NoImages: a.noImages, Session: a.session, Seq: a.seq}
 }
 
 // Subscribe calls f with every Event, in order, on the goroutine of Run,
@@ -303,7 +327,8 @@ type Limits struct {
 	// time its tools report as Result.Waited.
 	Time time.Duration
 	// Cost is the budget for the tokens the model's turns used: US dollars
-	// when Config.Model is priced (llm.Model.Cost), else tokens at
-	// TokensPerDollar to the dollar.
+	// when the model is priced (llm.Model.Cost), else tokens at
+	// TokensPerDollar to the dollar. Each turn is priced with the model it
+	// went to.
 	Cost float64
 }

@@ -760,7 +760,7 @@ func TestUnlockWindowEntersThePINAsUnlockDoes(t *testing.T) {
 			t.Fatal(err)
 		}
 		g.Flush()
-		rec, err := g.Recording(ctx, id)
+		rec, err := lastRecording(g, ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}

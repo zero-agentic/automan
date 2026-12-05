@@ -14,13 +14,16 @@ import (
 // The types of a line. The first line of a file is a TypeHeader; every other
 // line is one of the rest.
 const (
-	TypeHeader  = "transcript"
-	TypeMessage = "message"
-	TypeSend    = "send"
-	TypeClear   = "clear"
-	TypeState   = "state"
-	TypeTask    = "task"
-	TypeEnd     = "end"
+	TypeHeader   = "transcript"
+	TypeMessage  = "message"
+	TypeSend     = "send"
+	TypeClear    = "clear"
+	TypeState    = "state"
+	TypeStretch  = "stretch"
+	TypeQueued   = "queued"
+	TypeUnqueued = "unqueued"
+	TypeEnd      = "end"
+	TypeModel    = "model"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -68,15 +71,15 @@ func (u Usage) Tokens() llm.Tokens {
 type Entry struct {
 	Type string     `json:"type"`
 	Kind agent.Kind `json:"kind,omitempty"`
-	// ID is the id of the message (TypeMessage), or of the wire message a
-	// TypeSend makes (agent.TurnStart.ID). Other entries have none.
+	// ID is the id of the message (TypeMessage, TypeQueued), or of the wire
+	// message a TypeSend makes (agent.TurnStart.ID). Other entries have none.
 	ID string    `json:"id,omitempty"`
 	At time.Time `json:"at"`
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Text, Calls, Raw, API and Usage; a tool result
-	// Text, CallID, Error and Screens.
+	// assistant message Text, Calls, Raw, API, Model and Usage; a tool result
+	// Text, CallID, Error and Screens. TypeQueued has From, Text and Quotes.
 	From   string    `json:"from,omitempty"`
 	Text   string    `json:"text,omitempty"`
 	Quotes []string  `json:"quotes,omitempty"`
@@ -87,25 +90,32 @@ type Entry struct {
 	Calls   []Call          `json:"calls,omitempty"`
 	Raw     json.RawMessage `json:"raw,omitempty"`
 	API     string          `json:"api,omitempty"`
-	CallID  string          `json:"call,omitempty"`
-	Error   bool            `json:"error,omitempty"`
-	Usage   *Usage          `json:"usage,omitempty"`
+	// Model is, for an assistant message, the model that wrote it (its
+	// service and name); for TypeModel, the model the conversation goes on
+	// with from then on.
+	Model  *Model `json:"model,omitempty"`
+	CallID string `json:"call,omitempty"`
+	Error  bool   `json:"error,omitempty"`
+	Usage  *Usage `json:"usage,omitempty"`
 
 	// TypeSend: the ids of the messages composed into the user message
 	// of one request. The results before it are the tool_result messages
 	// since the last send.
 	Parts []string `json:"parts,omitempty"`
-	// TypeClear: the ids newly marked Cleared.
+	// TypeClear: the ids newly marked Cleared. TypeUnqueued: the queued
+	// messages taken back.
 	// TypeState: Dropped are the ids newly marked Dropped.
 	IDs      []string `json:"ids,omitempty"`
 	NoImages bool     `json:"no_images,omitempty"`
 	Dropped  []string `json:"dropped,omitempty"`
-	// TypeTask: the gateway task a later stretch of the transcript runs
-	// as.
-	Task string `json:"task,omitempty"`
-	// TypeEnd: how the task ended (the harness's value) and its summary.
+	// TypeStretch: who continued the conversation, the agent's name or
+	// empty for the person.
+	By string `json:"by,omitempty"`
+	// TypeEnd: how the stretch ended (the harness's value), its summary,
+	// and whether a scheduled task's condition held.
 	End     string `json:"end,omitempty"`
 	Summary string `json:"summary,omitempty"`
+	Met     *bool  `json:"met,omitempty"`
 
 	// Pictures are the pictures of a message of the person's, which Append
 	// saves as files and names in Images. They are never encoded.
@@ -124,6 +134,9 @@ func MessageEntry(m agent.Message) Entry {
 			e.Calls = append(e.Calls, Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
 		}
 		e.Raw, e.API = m.Raw, m.API
+		if m.Service != "" || m.Model != "" {
+			e.Model = &Model{Service: m.Service, Name: m.Model}
+		}
 	case agent.KindToolResult:
 		e.CallID, e.Error, e.Screens = m.CallID, m.IsError, len(m.Images)
 	default:
@@ -150,11 +163,27 @@ func StateEntry(noImages bool, dropped []string) Entry {
 	return Entry{Type: TypeState, NoImages: noImages, Dropped: dropped}
 }
 
-// TaskEntry says the transcript goes on as the gateway task id.
-func TaskEntry(id string) Entry { return Entry{Type: TypeTask, Task: id} }
+// StretchEntry says the conversation goes on, continued by an agent (by)
+// or the person (empty).
+func StretchEntry(by string) Entry { return Entry{Type: TypeStretch, By: by} }
 
-// EndEntry says the task ended.
-func EndEntry(end, summary string) Entry { return Entry{Type: TypeEnd, End: end, Summary: summary} }
+// QueuedEntry is a message sent to the conversation that the model has not
+// read yet. The same id again is an edit: the last one counts.
+func QueuedEntry(m agent.Message) Entry {
+	return Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text, Quotes: m.Quotes, From: m.From}
+}
+
+// UnqueuedEntry takes queued messages back.
+func UnqueuedEntry(ids ...string) Entry { return Entry{Type: TypeUnqueued, IDs: ids} }
+
+// EndEntry says the stretch ended; met is nil unless a scheduled task's
+// condition was answered.
+func EndEntry(end, summary string, met *bool) Entry {
+	return Entry{Type: TypeEnd, End: end, Summary: summary, Met: met}
+}
+
+// ModelEntry says the conversation goes on with m.
+func ModelEntry(m Model) Entry { return Entry{Type: TypeModel, Model: &m} }
 
 // kinds are the kinds a message may have.
 var kinds = []agent.Kind{agent.KindTask, agent.KindResume, agent.KindSaid, agent.KindGuide, agent.KindNote,
@@ -177,14 +206,22 @@ func (e Entry) check() error {
 		if len(e.IDs) == 0 {
 			return errors.New("transcript: a clear needs ids")
 		}
-	case TypeState:
-	case TypeTask:
-		if e.Task == "" {
-			return errors.New("transcript: a task entry needs a task id")
+	case TypeState, TypeStretch:
+	case TypeQueued:
+		if e.ID == "" {
+			return errors.New("transcript: a queued message needs an id")
+		}
+	case TypeUnqueued:
+		if len(e.IDs) == 0 {
+			return errors.New("transcript: an unqueued entry needs ids")
 		}
 	case TypeEnd:
 		if e.End == "" {
 			return errors.New("transcript: an end entry needs its end")
+		}
+	case TypeModel:
+		if e.Model == nil || e.Model.Name == "" {
+			return errors.New("transcript: a model entry needs its model")
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

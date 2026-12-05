@@ -33,28 +33,39 @@ func send(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, e
 	if r.Model.Provider != OpenAI {
 		return sendMessages(ctx, hc, r)
 	}
-	switch lastAPI(r.Messages) {
+	switch ownAPI(r.Model, r.Messages) {
 	case apiResponses:
 		return sendResponses(ctx, hc, r)
 	case apiChat:
 		return sendChat(ctx, hc, r)
 	}
-	// The model has answered nothing yet.
+	// The model has answered nothing yet in this conversation.
 	if usesResponses(r.Model) || apis.Responses(r.Model) {
 		return sendResponses(ctx, hc, r)
 	}
 	return sendChatFirst(ctx, hc, apis, r)
 }
 
-// sendChatFirst sends the first request of a conversation over Chat
-// Completions, which moves to the Responses API when Chat Completions
-// refuses the model's tools and points there, before the model answered
-// any turn. Responses then gets the person's turns whole, as one message,
-// and the conversation goes on there (Turn.Replace).
+// sendChatFirst sends the first request of a model in a conversation over
+// Chat Completions, which moves to the Responses API when Chat Completions
+// refuses the model's tools and points there. A conversation no model
+// answered yet gets the person's turns whole there, as one message, and goes
+// on there (Turn.Replace); one another model began goes as it is.
 func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) (*Turn, error) {
 	t, err := sendChat(ctx, hc, r)
-	if err == nil || !needsResponses(err) || slices.ContainsFunc(r.Messages, func(m Message) bool { return m.Role == RoleTool }) {
+	if err == nil || !needsResponses(err) {
 		return t, err
+	}
+	if lastAssistant(r.Messages) >= 0 {
+		rt, rerr := sendResponses(ctx, hc, r)
+		switch {
+		case rerr == nil:
+			apis.SetResponses(r.Model)
+			return rt, nil
+		case noEndpoint(rerr):
+			return t, err
+		}
+		return rt, rerr
 	}
 	var texts []string
 	var images []Image
@@ -79,14 +90,6 @@ func sendChatFirst(ctx context.Context, hc *http.Client, apis *APIs, r Request) 
 		return t, err
 	}
 	return t, rerr
-}
-
-// lastAPI is the API of the model's last turn, empty when it has none.
-func lastAPI(msgs []Message) string {
-	if i := lastAssistant(msgs); i >= 0 {
-		return msgs[i].API
-	}
-	return ""
 }
 
 // lastAssistant is the index of the model's last turn, -1 when it has
@@ -224,7 +227,7 @@ func wireUserOf(msgs []Message, u wireUnit, noImages bool) (w wireUser, ok bool)
 func ClearOld(m Model, msgs []Message, noImages bool) {
 	switch {
 	case m.Provider == OpenAI:
-		clearOldWire(msgs, noImages)
+		clearOldWire(msgs, noImages, ownAPI(m, msgs) == apiResponses)
 	case anthropicTrims(m):
 		clearOldMessages(msgs)
 	}
@@ -233,8 +236,7 @@ func ClearOld(m Model, msgs []Message, noImages bool) {
 // clearOldWire is ClearOld for Chat Completions and Responses: the
 // results before the last keepResults, and the messages with pictures
 // among them, become cleared.
-func clearOldWire(msgs []Message, noImages bool) {
-	responses := lastAPI(msgs) == apiResponses
+func clearOldWire(msgs []Message, noImages, responses bool) {
 	units := wireUnits(msgs)
 	var tools []int
 	size := 0

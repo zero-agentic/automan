@@ -168,7 +168,7 @@ func TestDropImages(t *testing.T) {
 // and calls.
 func TestAssistantWithoutRaw(t *testing.T) {
 	m := Message{Role: RoleAssistant, Text: "Looking.", Calls: []Call{{ID: "c1", Name: "phone_tap", Args: map[string]any{"ref": 3}}}}
-	for name, got := range map[string]any{"messages": anAssistant(m), "chat": chatAssistant(m), "responses": responsesAssistant(m)} {
+	for name, got := range map[string]any{"messages": anAssistant(m, false, nil), "chat": chatAssistant(m, false, nil), "responses": responsesAssistant(m, false, nil)} {
 		b, err := marshal(got)
 		if err != nil {
 			t.Fatal(err)
@@ -179,7 +179,7 @@ func TestAssistantWithoutRaw(t *testing.T) {
 			}
 		}
 	}
-	if b, _ := marshal(chatAssistant(m)); !strings.Contains(string(b), `\"ref\":3`) {
+	if b, _ := marshal(chatAssistant(m, false, nil)); !strings.Contains(string(b), `\"ref\":3`) {
 		t.Errorf("chat arguments: %s", b)
 	}
 }

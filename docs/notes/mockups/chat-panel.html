@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>Automan · 右侧面板对话版（方案 A · 全部状态）</title>
+<style>
+:root{--acc:#5450d8;--accSoft:#ecebfd;--accInk:#3d38b8;--bg:#f3f3f5;--card:#fff;--ink:#1c1c1f;--ink2:#5d5d66;--ink3:#9a9aa3;--line:#e6e6ea;--line2:#d5d5db;--ok:#2f9e4f;--amber:#b25e09;--amberDot:#e8890c;--amberTint:#fff7ec;--amberLine:#f2d3a8;--danger:#c4302b;--dangerLine:#f1c9c6}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 -apple-system,"PingFang SC",system-ui,sans-serif;background:#e4e4e1;color:var(--ink)}
+.page{display:flex;gap:18px;padding:16px 18px;align-items:flex-start}
+nav{width:200px;flex:none;font-size:12.5px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+nav h1{font-size:14px;margin:0 0 2px}nav .lead{color:#666;font-size:11.5px;margin:0 0 10px}
+nav .g{font-size:11px;color:#777;font-weight:600;margin:10px 0 3px}
+nav a{display:block;padding:3px 8px;border-radius:6px;color:#333;cursor:pointer;text-decoration:none}
+nav a:hover{background:#d8d8d4}nav a.on{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+aside{width:330px;flex:none;font-size:12.5px;color:#333;line-height:1.65;position:sticky;top:16px}
+aside .box{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+aside h3{margin:0 0 4px;font-size:14px}aside .k{font-size:11px;color:#888;font-weight:600;margin-top:6px}
+aside code{font-size:11px;background:#f0f0f3;border-radius:4px;padding:0 3px}
+aside ul{margin:4px 0;padding-left:16px}
+aside .tag{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:4px;background:#ecebfd;color:var(--accInk);margin-left:4px}
+
+.win{display:flex;width:820px;height:860px;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.1);position:relative;flex:none}
+.mid{flex:1;display:flex;flex-direction:column;background:#fafafa;border-right:1px solid var(--line);position:relative;min-width:0}
+.mid .top{height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 16px;gap:8px;font-weight:600;flex:none}
+.mid .top small{font-weight:400;color:var(--ink3)}
+.mid .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+.banner{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;max-width:340px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.phone{width:214px;height:450px;border-radius:34px;background:#111;padding:8px;position:relative;flex:none}
+.scr{width:100%;height:100%;border-radius:27px;overflow:hidden;background:#f2f2f7;position:relative;font-size:11px}
+.scr .ttl{font-weight:700;font-size:19px;margin:38px 14px 8px}
+.scr .grp{background:#fff;border-radius:10px;margin:0 10px 12px}
+.scr .grp div{padding:8px 10px;border-top:1px solid #eee}.scr .grp div:first-child{border:0}
+.scr .tgt{position:absolute;left:8px;right:8px;height:34px;border-radius:9px;box-shadow:0 0 0 2.5px var(--acc),0 0 0 5px #fff}
+.lockov{position:absolute;inset:0;background:linear-gradient(160deg,#2a3350,#0f1320);color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:60px}
+.lockov b{font-size:44px;font-weight:200}
+.lockov .pill{margin-top:auto;margin-bottom:60px;background:rgba(255,255,255,.18);border-radius:20px;padding:6px 12px;font-size:11.5px;display:flex;gap:5px;align-items:center}
+.offov{position:absolute;inset:0;background:#f2f2f2;display:grid;place-items:center;color:#999}
+
+.panel{width:400px;flex:none;background:var(--bg);display:flex;flex-direction:column;position:relative;min-height:0}
+.ph{height:52px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);background:#fafafb}
+.ph .t{font-weight:600;font-size:13.5px;white-space:nowrap}
+.ph .sub{color:var(--ink3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.icb{all:unset;cursor:pointer;min-width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:3px;color:var(--ink2);position:relative;font-size:11px}
+.icb:hover{background:#e9e9ee}
+.badge{position:absolute;top:2px;right:1px;background:var(--acc);color:#fff;font-size:9px;border-radius:7px;padding:0 4px;line-height:13px}
+.ico{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.others{flex:none;border-bottom:1px solid var(--line);background:#f7f7f9;font-size:12px}
+.others .h{display:flex;align-items:center;gap:6px;padding:6px 14px;cursor:pointer;color:var(--ink2)}
+.trow{display:flex;align-items:center;gap:8px;margin:0 10px 6px;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:12.5px}
+.trow:hover{background:#f6f6f8}.trow .w{margin-left:auto;color:var(--ink3);font-size:11.5px;white-space:nowrap}
+.trow .x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+.thread{flex:1;overflow-y:auto;padding:14px 14px 10px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.u{align-self:flex-end;max-width:84%;background:var(--accSoft);color:#22205c;padding:8px 12px;border-radius:14px 14px 4px 14px;white-space:pre-wrap;word-break:break-word}
+.u.ext{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.u.pend{background:#fff;border:1px dashed #b9b7ee;color:var(--ink)}
+.u .q{border-left:2px solid #b9b7ee;padding-left:7px;color:var(--ink2);font-size:12px;margin-bottom:5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.umeta{align-self:flex-end;font-size:11.5px;color:var(--ink3);display:flex;gap:10px;margin-top:-8px;align-items:center}
+.lnk{all:unset;cursor:pointer;color:var(--acc);font-size:inherit}
+.lnk:hover{text-decoration:underline}
+.lnk.m{color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:0 6px;border-radius:5px;background:rgba(84,80,216,.13);color:var(--accInk);margin:0 0 4px}
+.chip.gray{background:#efeff2;color:var(--ink2)}
+.am{align-self:flex-start;max-width:84%;background:#fff;border:1px solid var(--line);padding:7px 11px;border-radius:14px 14px 14px 4px}
+.who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);font-weight:600;margin-bottom:3px}
+.a{line-height:1.6}.a p{margin:0 0 6px}
+.a.quotable ::selection{background:#d9d7ff}
+.amet{display:flex;gap:2px;align-items:center;color:var(--ink3);font-size:11.5px}
+.amet .icb{min-width:24px;height:24px}
+.sys{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.sys .ico{margin-top:1px;width:14px;height:14px}
+.sys.ok .ico{color:var(--ok)}.sys.no .ico{color:var(--danger)}
+.day{display:flex;align-items:center;gap:8px;color:var(--ink3);font-size:11px}
+.day:before,.day:after{content:"";flex:1;height:1px;background:var(--line)}
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 12px;border-radius:8px;font-weight:600;font-size:12.5px;white-space:nowrap;background:#fff;border:1px solid var(--line2);color:var(--ink);box-sizing:border-box}
+.btn:hover{background:#f6f6f8}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:#4642c4}
+.btn.d{color:var(--danger);border-color:var(--dangerLine)}
+.btn.q{border-color:transparent;background:transparent;color:var(--ink2)}
+.btn.sm{height:24px;padding:0 9px;font-size:12px;border-radius:7px}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ink3);flex:none;display:inline-block}
+.dot.live,.dot.ok{background:var(--ok)}.dot.live{animation:pulse 1.6s infinite}
+.dot.amber{background:var(--amberDot)}.dot.red{background:var(--danger)}.dot.acc{background:var(--acc)}
+.dot.ring{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink3)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,158,79,.5)}70%{box-shadow:0 0 0 6px rgba(47,158,79,0)}100%{box-shadow:0 0 0 0 rgba(47,158,79,0)}}
+.spin{width:12px;height:12px;border-radius:50%;border:1.6px solid #cfcff7;border-top-color:var(--acc);animation:sp .8s linear infinite;flex:none;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.shim{background:linear-gradient(90deg,var(--ink2) 0%,var(--ink2) 40%,#c3c3cc 50%,var(--ink2) 60%,var(--ink2) 100%);background-size:220% 100%;-webkit-background-clip:text;color:transparent;animation:sh 2s linear infinite}
+@keyframes sh{from{background-position:120% 0}to{background-position:-120% 0}}
+
+.run .hd{display:flex;align-items:center;gap:7px;cursor:pointer;color:var(--ink2);font-size:12.5px;padding:2px 0;user-select:none}
+.run .hd:hover{color:var(--ink)}
+.run .hd b{color:var(--ink);font-weight:600}
+.run .hd .ico.ok{color:var(--ok)}
+.run .chev{transition:transform .15s;display:inline-flex}
+.run.open .chev{transform:rotate(90deg)}
+.run .live{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:3px 0 0 1px}
+.run .live.amber{color:var(--amber);font-weight:600}
+.run .reason{font-size:12.5px;color:var(--ink2);margin:3px 0 0 20px}
+.run .body{margin:6px 0 0 5px;padding-left:13px;border-left:1.5px solid var(--line2)}
+.rmeta{font-size:11.5px;color:var(--ink3);margin-bottom:4px}
+.ronote{font-size:12px;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0 6px}
+.st{display:flex;gap:8px;align-items:flex-start;padding:3px 0;color:var(--ink2);font-size:12.5px}
+.st .mk{width:14px;height:18px;display:flex;align-items:center;justify-content:center;flex:none}
+.st .mk .ico{width:13px;height:13px;color:var(--ink3)}
+.st.you .mk .ico{color:var(--acc)}
+.st.now{color:var(--ink);font-weight:600}
+.st.wait{color:var(--amber);font-weight:600}
+.st small{display:block;color:var(--ink3);font-size:11.5px;font-weight:400}
+.st.shot{cursor:pointer}.st.shot:hover{color:var(--ink)}
+.st .cam{opacity:0;margin-left:4px;vertical-align:-2px}.st.shot:hover .cam{opacity:1}
+.more{font-size:12px;color:var(--ink3);padding:2px 0 4px 22px;cursor:pointer}
+.more:hover{color:var(--acc)}
+.inshot{margin:2px 0 6px 22px}
+.tech{font:11px/1.5 ui-monospace,Menlo,monospace;color:var(--ink2);border-bottom:1px solid var(--line);padding:4px 0;word-break:break-all}
+.devbar{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink3);margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.tg{width:28px;height:16px;border-radius:8px;background:var(--line2);position:relative;cursor:pointer;flex:none}
+.tg i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.tg.on{background:var(--acc)}.tg.on i{left:14px}
+
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.card .h{display:flex;gap:7px;align-items:center;font-weight:600;font-size:13px;margin-bottom:4px}
+.card p{margin:0 0 6px;color:var(--ink2);font-size:12.5px}
+.card .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.cap{font-size:11.5px;color:var(--ink3)}
+.err{color:var(--danger);font-size:12px}
+.mem{border-top:1px solid var(--line);padding:8px 0 2px}
+.mem:first-of-type{border:0}
+.bar{height:4px;border-radius:2px;background:#eceef3;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:35%;background:var(--acc);animation:ind 1.4s ease-in-out infinite}
+@keyframes ind{from{margin-left:-35%}to{margin-left:100%}}
+
+.dock{flex:none;padding:0 12px;display:flex;flex-direction:column;gap:8px;max-height:62%;overflow:auto}
+.dock:not(:empty){padding-top:8px}
+.nh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ink3)}
+.need{background:var(--amberTint);border:1px solid var(--amberLine);border-radius:12px;padding:12px 13px;box-shadow:0 2px 10px rgba(178,94,9,.08)}
+.need .eb{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;color:var(--amber)}
+.need .eb .icb{margin-left:auto;height:20px;min-width:20px;color:var(--amber)}
+.need .ti{font-size:14.5px;font-weight:600;line-height:1.35;margin-top:6px}
+.need .de{font-size:12.5px;color:var(--ink2);line-height:1.4}
+.need .tx{font-size:12.5px;color:var(--ink2);margin-top:8px;line-height:1.45}
+.need .links{display:flex;gap:16px;margin-top:10px;font-size:12.5px}
+.need textarea,.fld textarea,.fld input,.fld select,.need select,.need input[type=password],.card input{width:100%;font:inherit;font-size:12.5px;border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:#fff;color:var(--ink)}
+.need textarea{min-height:50px;resize:none}
+.need label.l{display:block;font-size:12.5px;font-weight:600;margin:10px 0 5px}
+.nrow{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--amberTint);border:1px solid var(--amberLine);border-radius:10px;font-size:12.5px;cursor:pointer}
+.nrow .x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.nrow .w{color:var(--acc);font-weight:600;font-size:12px}
+.fig{display:flex;gap:8px;margin-top:10px;position:relative;cursor:zoom-in}
+.fig .whole,.fig .lens{border-radius:8px;border:1px solid var(--line2);background:#f2f2f7;position:relative;overflow:hidden}
+.fig .whole{width:72px;height:150px}.fig .lens{flex:1;height:150px;background:#ddd8cf}
+.fig .r{height:9px;background:#fff;margin:4px 5px}
+.fig .lens .r{height:22px;margin:7px 9px;background:#c8c3ba}
+.fig .t1{position:absolute;left:4px;right:4px;top:96px;height:12px;border-radius:5px;background:#f6b51c;box-shadow:0 0 0 1.5px #fff,0 0 0 3px var(--acc)}
+.fig .t2{position:absolute;left:8px;right:8px;top:86px;height:30px;border-radius:9px;background:#f6b51c;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
+.fig .enl{position:absolute;right:6px;bottom:6px;width:24px;height:24px;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+.menu{position:absolute;background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);padding:5px;z-index:20;font-size:12.5px;min-width:220px}
+.menu .it{padding:6px 9px;border-radius:6px;cursor:pointer}
+.menu .it:hover{background:var(--acc);color:#fff}
+.menu .sep{height:1px;background:var(--line);margin:4px 0}
+.menu .it.dis{opacity:.4;pointer-events:none}
+.apps{max-height:150px;overflow:auto;border:1px solid var(--line2);border-radius:8px;background:#fff;margin-top:6px}
+.apps label{display:flex;gap:8px;align-items:center;padding:5px 8px;border-top:1px solid #f0f0f0;font-size:12.5px}
+.apps label:first-child{border:0}.apps label.dis{opacity:.45}
+.apps .c{margin-left:auto;font-size:11px;color:var(--ink3)}
+.ctl{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.ctl .x{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.comp{flex:none;margin:8px 12px 4px;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:8px 8px 6px 12px}
+.comp:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(84,80,216,.15)}
+.comp.dis{background:#f6f6f8}
+.comp textarea{all:unset;display:block;width:100%;min-height:38px;max-height:120px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;color:var(--ink)}
+.comp textarea::placeholder{color:var(--ink3)}
+.comp .tb{display:flex;align-items:center;gap:2px;margin-top:4px}
+.pill{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 7px;border-radius:7px;font-size:12px;color:var(--ink2);white-space:nowrap}
+.pill:hover{background:#efeff3}.pill.on{background:var(--accSoft);color:var(--accInk)}
+.pill[disabled]{opacity:.45;pointer-events:none}
+.qchips{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.qchip{display:flex;gap:6px;align-items:flex-start;background:#f4f4f8;border-radius:8px;padding:5px 6px 5px 8px;font-size:12px;color:var(--ink2)}
+.qchip span{border-left:2px solid #b9b7ee;padding-left:7px;flex:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.why{margin:8px 14px 0;font-size:12px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+.why.err{color:var(--danger)}
+.cfoot{display:flex;justify-content:space-between;gap:8px;color:var(--ink3);font-size:11px;margin:0 16px 10px;white-space:nowrap}
+.kbd{font:10.5px ui-monospace,monospace;color:var(--ink3);margin-right:4px}
+
+.sheet{position:absolute;inset:52px 0 0 0;background:var(--bg);z-index:15;display:flex;flex-direction:column}
+.sheet .sh{display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:600}
+.sheet .sb{flex:1;overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:6px}
+.srow{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.srow:hover{background:#f8f8fa}.srow .m{font-size:11.5px;color:var(--ink3)}
+.modal{position:absolute;inset:0;background:rgba(20,20,30,.32);z-index:30;display:flex;align-items:center;justify-content:center}
+.dlg{background:#fff;border-radius:14px;width:520px;max-height:92%;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg h2{font-size:16px;margin:0 0 12px}
+.fld{margin-bottom:11px}.fld>label{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px}
+.fld .hint{font-size:11.5px;color:var(--ink3);margin-top:3px}
+.days{display:flex;gap:4px}.days .btn{padding:0 8px}
+.runs .r{background:#f4f4f6;border-radius:8px;padding:6px 9px;margin-bottom:5px;font-size:12px}
+.dlg .acts{display:flex;gap:8px;margin-top:14px;align-items:center}
+.alert{width:380px}
+.bigshot{width:auto;padding:14px}
+</style></head><body>
+<div class="page">
+ <nav id="nav"></nav>
+ <div class="win" id="win"></div>
+ <aside id="notes"></aside>
+</div>
+<div id="ctx"></div>
+<script>
+/* ---------- icons ---------- */
+const I={
+ plus:'<path d="M8 3v10M3 8h10"/>',hist:'<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.8v2.6h2.6"/><path d="M8 5v3l2 1.3"/>',
+ cal:'<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+ clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+ eye:'<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+ chev:'<path d="M6 3.5 10.5 8 6 12.5"/>',down:'<path d="M4 6l4 4 4-4"/>',
+ check:'<path d="M3.5 8.5 6.5 11.5 12.5 4.5"/>',x:'<path d="M4 4l8 8M12 4l-8 8"/>',
+ user:'<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+ hand:'<path d="M5.5 8V3.5a1 1 0 0 1 2 0V7M7.5 7V2.5a1 1 0 0 1 2 0V7M9.5 7V3.5a1 1 0 0 1 2 0v5.5a4.5 4.5 0 0 1-9 .5L2 8a1 1 0 0 1 1.7-1l1.8 2"/>',
+ lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+ finger:'<path d="M5 13.5c.5-1.3.8-2.8.8-4.5a2.2 2.2 0 0 1 4.4 0c0 1.2-.1 2.3-.4 3.4M3.4 11.5c.3-.8.4-1.6.4-2.5a4.2 4.2 0 0 1 7.3-2.8M12.2 8.3c.1.9 0 2-.2 3M8 9c0 1.8-.3 3.4-.9 4.8"/>',
+ copy:'<rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5"/>',
+ quote:'<path d="M3 9.5h3v3H3zM3 9.5C3 6.5 4 5 6 4.5M9.5 9.5h3v3h-3zM9.5 9.5c0-3 1-4.5 3-5"/>',
+ brain:'<path d="M8 3v10M5.5 3.5A2.5 2.5 0 0 0 3 6c0 .8.3 1.4.8 1.9A2.5 2.5 0 0 0 5.5 12.5M10.5 3.5A2.5 2.5 0 0 1 13 6c0 .8-.3 1.4-.8 1.9a2.5 2.5 0 0 1-1.7 4.6"/>',
+ bot:'<rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01"/>',
+ cam:'<rect x="2" y="4.5" width="12" height="9" rx="2"/><circle cx="8" cy="9" r="2.3"/><path d="M6 4.5 7 3h2l1 1.5"/>',
+ expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
+ plug:'<path d="M6 2v3M10 2v3M4.5 5h7v3a3.5 3.5 0 0 1-7 0zM8 11.5V14"/>',
+ inbox:'<path d="M2 9h3.5l1 2h3l1-2H14M2 9l2-5.5h8L14 9v4H2z"/>',
+ android:'<path d="M4 7h8v5.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 7a4 4 0 0 1 8 0M6 4.2 5 2.5M10 4.2l1-1.7"/>',
+ iphone:'<rect x="4.5" y="1.5" width="7" height="13" rx="1.8"/><path d="M7 3h2"/>',
+ pause:'<path d="M5.5 3.5v9M10.5 3.5v9"/>',
+ alert:'<path d="M8 2 14.5 13.5h-13z"/><path d="M8 6.5v3M8 11.5h.01"/>',
+};
+const ic=(n,cls='',s)=>`<svg class="ico ${cls}" viewBox="0 0 16 16"${s?` style="width:${s}px;height:${s}px"`:''}>${I[n]}</svg>`;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const A=(a,extra='')=>`data-a="${a}" ${extra}`;
+
+/* ---------- fake data ---------- */
+const IPH='telan的iPhone', PIX='Pixel 9', CC='Claude Code';
+const STEPS_IPH=[
+ {t:'为“添加英文语言”连接了 telan的iPhone',tool:'phone_connect {"task":"添加英文语言"}',res:'settled · 1.2 s'},
+ {t:'你交还了手机',sub:'请求：“请解锁手机，以便我为手机添加英文语言。”',k:'you',tool:'phone_handoff {"reason":"请解锁手机…"}',res:'settled · 38.4 s'},
+ {t:'打开了 设置',tool:'phone_launch {"app":"设置"}',res:'settled · 0.9 s'},
+ {t:'点按了“通用”',shot:1,tool:'phone_tap {"ref":"e14"}',res:'settled · 0.6 s · target 16,412 358x44'},
+ {t:'点按了“语言与地区”',shot:1,tool:'phone_tap {"ref":"e31"}',res:'settled · 0.7 s · target 16,298 358x44'},
+ {t:'点按了“添加语言…”',tool:'phone_tap {"ref":"e8"}',res:'settled · 0.5 s'},
+ {t:'点按了“English, 英语”',tool:'phone_tap {"ref":"e2"}',res:'settled · 0.8 s'},
+ {t:'点按了“使用简体中文”',tool:'phone_tap {"ref":"e40"}',res:'settled · 0.6 s'},
+ {t:'按了返回键',tool:'phone_key {"key":"back"}',res:'settled · 0.4 s'},
+ {t:'点按屏幕',sub:'失败：没有找到',tool:'phone_tap {"ref":"e77"}',res:'not_found · 0.2 s'},
+ {t:'向上滑动了',tool:'phone_swipe {"direction":"up"}',res:'settled · 0.7 s'},
+ {t:'点按了“首选语言”',tool:'phone_tap {"ref":"e5"}',res:'settled · 0.5 s'},
+];
+const S=n=>STEPS_IPH.slice(0,n).map(x=>({...x}));
+const STEPS_PIX=[
+ {t:'为“重新订上周的午饭”连接了 Pixel 9'},{t:'打开了 Dinely'},{t:'点按了“订单”'},{t:'点按了“再来一单”'},{t:'点按了“去结算”',shot:1},
+ {t:'等你确认：付款：“提交订单 · ¥12.80”',k:'wait'},
+];
+const P=n=>STEPS_PIX.slice(0,n).map(x=>({...x}));
+const REPLY='<p>已在 iPhone 的“设置 › 通用 › 语言与地区 › 首选语言”中添加了 English（英语），与简体中文并列。</p><p>按“添加”的含义保留了简体中文作为 iPhone 主语言。如需把系统语言整体切换为英文，告诉我即可再调整顺序。</p>';
+const SCHED=[
+ {task:'看看明天会不会下雨，会下雨就提醒我带伞',mark:'acc',next:'下次：12月5日 周六 08:00',last:'已完成 · 条件未成立'},
+ {task:'查看快递到哪了',mark:'live',next:'下次：今天 18:00',last:''},
+ {task:'清理相册里的截图',mark:'pause',next:'已暂停',last:'已跳过'},
+];
+
+/* ---------- state ---------- */
+let st=null, cur='running', timers=[];
+function base(o={}){
+ const c=Object.assign({mode:'new',quotes:[],err:'',screen:false,why:''},o.composer||{});
+ return Object.assign({sel:'iphone',locked:false,paused:false,offline:false,target:false,title:'',others:[],othersOpen:false,
+  thread:[],needs:[],frontNeed:0,needsMin:false,status:null,lockCard:null,lockLater:false,lockCardObj:{id:'lc'},
+  sched:SCHED.map(x=>({...x})),sheet:null,modal:null,dev:false,menu:null},o,{composer:c});
+}
+const run=o=>Object.assign({type:'run',id:'r1',agent:'Automan',phone:IPH,status:'working',meta:'4 步 · 0.00 美元 · 24 秒',elapsed:'24 秒',steps:S(4),open:false},o);
+let uid=0;const user=(text,o={})=>Object.assign({type:'user',id:'u'+(++uid),text},o);
+const working=(meta='4 步 · 0.00 美元 · 24 秒',who='Automan')=>({who,kind:'working',meta});
+const OTHER_PIX={phone:PIX,title:'重新订上周的午饭',word:'等你处理',dot:'amber'};
+const doneRun=(o={})=>run(Object.assign({status:'done',endTitle:'已完成',endTone:'ok',meta:'23 步 · 0.01 美元 · 1 分 57 秒',elapsed:'1 分 57 秒',steps:S(12)},o));
+const reply=(o={})=>Object.assign({type:'reply',html:REPLY,quotable:true,meta:'23 步 · 0.01 美元 · 1 分 57 秒'},o);
+const nApprovalPix=(o={})=>Object.assign({id:'n1',kind:'approval',phone:PIX,app:'Dinely',agent:CC,title:'付款：“提交订单 · ¥12.80”？',detail:'Claude Code · 1 份鸡肉饭，不要香菜',shot:true,allowTask:true,always:'始终允许在 Dinely 中付款',takeover:true,action:'付款：“提交订单 · ¥12.80”',rule:'付款'},o);
+const nApprovalIph=(o={})=>Object.assign({id:'n2',kind:'approval',phone:IPH,app:'设置',agent:'Automan',title:'更改“iPhone 语言”？',detail:'Automan · 把 English 设为 iPhone 主语言',shot:false,allowTask:true,always:'始终允许 Automan 更改 telan的iPhone 的设置',takeover:true,action:'更改“iPhone 语言”',rule:'更改设置'},o);
+const nHandoff=(v,o={})=>Object.assign({id:'n3',kind:'handoff',v,phone:IPH,app:'设置',agent:'Automan',title:'请登录 Apple 账户，以便我下载英文键盘。',detail:'Automan · 添加英文语言'},o);
+const waitStatus=(meta,kind='waiting',who='Automan')=>({who,kind,meta});
+const BUSY=p=>({mode:'blocked',why:`Claude Code 正在使用 ${p}，等它的任务结束后再开始。`});
+
+/* ---------- scenarios ---------- */
+const SC={},G=[];
+function sc(group,key,name,build,note){SC[key]={name,build,note};let g=G.find(x=>x.n===group);if(!g)G.push(g={n:group,k:[]});g.k.push(key)}
+
+sc('输入框','idle','空闲',()=>base({thread:[{type:'empty'}]}),
+ {now:'askBox 的输入框，下面是“没有正在运行的任务”空状态。',chat:'空对话里放 3 个示例；模型、上限、今天用量放在输入框下方一行。<span class="tag">示例为新增</span>',src:'ui/ask.go:217 · ui/rightpanel.go:72'});
+sc('输入框','noagent','还没有智能体接入',()=>base({thread:[{type:'empty',noAgent:true}]}),
+ {now:'tasksNoAgent，加“接入智能体”链接到「设置 › 智能体」。',chat:'同一句话和链接放进空对话。输入框照常可用：Automan 自己做任务不需要外部智能体。',src:'ui/rightpanel.go:73'});
+sc('输入框','nomodel','未选择模型',()=>base({thread:[{type:'empty'}],composer:{mode:'setup-model'}}),
+ {now:'askSetup：标题“交给 Automan”、说明、“在“设置 › 智能体”中选择模型”。',chat:'输入框的位置换成同样的设置卡片。',src:'ui/ask.go:679'});
+sc('输入框','nokey','未添加 API 密钥',()=>base({thread:[{type:'empty'}],composer:{mode:'setup-key'}}),
+ {now:'askSetup 的另一种：“在“设置 › 提供商”中添加 API 密钥”。',chat:'同上。',src:'ui/ask.go:679'});
+sc('输入框','allphones','全部手机',()=>base({sel:'all',thread:[{type:'rows'}],needs:[nApprovalPix()],composer:{mode:'new',picker:true}}),
+ {now:'选中“全部手机”时，任务区每台手机一行（taskRow），输入框上方多一个“手机”选择。',chat:'对话区换成各手机最近对话的列表，点一行进入那台手机；输入框左下角是手机选择。',src:'ui/rightpanel.go:53,639 · ui/ask.go:276'});
+sc('输入框','offline','手机离线',()=>base({offline:true,thread:[{type:'empty'}],composer:{mode:'blocked',why:'telan的iPhone 已离线'}}),
+ {now:'phoneOffline 写在输入框下，“开始”和“询问屏幕”都不能点。',chat:'原因放在输入框上方，输入框变灰。',src:'ui/ask.go:223'});
+sc('输入框','busy','被其他智能体占用',()=>base({title:'看看 Sam 有没有回消息',thread:[user('看看 Sam 有没有回消息',{ext:CC}),run({agent:CC,steps:[{t:'为“看看 Sam 有没有回消息”连接了 telan的iPhone'},{t:'打开了 微信'}],meta:'2 步 · 9 秒',elapsed:'9 秒'})],status:working('2 步 · 9 秒',CC),composer:BUSY(IPH)}),
+ {now:'askBusy 写在输入框下；任务卡另画在下面。',chat:'外部智能体的任务也进对话，输入框写明为什么不能开始。',src:'ui/ask.go:223'});
+sc('输入框','askscreen','询问屏幕',()=>base({title:'这一页有哪些语言？',thread:[user('这一页有哪些语言？',{chip:'询问屏幕'}),run({status:'done',endTitle:'已完成',endTone:'ok',meta:'1 步 · 0.00 美元 · 6 秒',steps:[{t:'为“这一页有哪些语言？”连接了 telan的iPhone'}]}),reply({html:'<p>这是「语言与地区」页面。“首选语言”下依次是 <b>简体中文</b>（iPhone 语言）和 <b>English</b>，下面是“地区：中国大陆”。</p>',meta:'1 步 · 0.00 美元 · 6 秒'})],composer:{mode:'cont',screen:true}}),
+ {now:'“询问屏幕”是“开始”旁边的按钮；输入框空着时发送“解释一下手机上显示的内容。”',chat:'变成输入框里的开关，打开后发送键写“询问”，提示语改成就屏幕提问；这条消息带“询问屏幕”标记。',src:'ui/ask.go:303'});
+sc('输入框','starterr','无法开始',()=>base({thread:[{type:'empty'}],composer:{mode:'new',err:'无法开始：网络连接已断开'}}),
+ {now:'askErrStart 红字写在输入框下。',chat:'红字放在输入框上方，输入的内容保留。',src:'ui/ask.go:232,322'});
+
+sc('运行中','running','运行中（可试“开始”）',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({})],status:working(),composer:{mode:'steer'}}),
+ {now:'askRunning 写“Automan 正在处理 · 停止”和用量；下面任务卡又写一遍（工作中 · 接管 · 停止 · 最近 8 步）。两处重复。',chat:'只留一处：对话里一行“Automan 工作中”，收起时显示最新一步，点开是完整步骤；接管和停止固定在输入框上方。试试“新对话”后输入任务点“开始”，能看到实时过程。',src:'ui/ask.go:327 · ui/rightpanel.go:462'});
+sc('运行中','steer','补充要求（待读消息）',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({}),user('顺便把地区改成美国',{pending:'next'}),user('这里改成英文为主',{pending:'next',quotes:['按“添加”的含义保留了简体中文作为 iPhone 主语言。']})],status:working(),composer:{mode:'steer'}}),
+ {now:'askPending：灰块，下面“Automan 会在下一步读到 · 编辑 · 撤回”；读到后灰块消失，任务卡多一步“你说：“…””。',chat:'就是聊天气泡：没读到时是虚线框，带同样三个操作；读到后变成普通气泡，步骤里多一条“你说”。在输入框发一条试试。',src:'ui/ask.go:370,470'});
+sc('运行中','byagent','由 Claude Code 交给 Automan',()=>base({title:'整理今天的未读通知',thread:[user('整理今天的未读通知，列出需要回复的',{by:CC}),run({steps:[{t:'为“整理今天的未读通知”连接了 telan的iPhone'},{t:'下拉打开了通知中心'},{t:'Claude Code 说：“只看微信和邮件”',k:'you'}],meta:'3 步 · 0.00 美元 · 12 秒',elapsed:'12 秒'}),{type:'agentsay',who:CC,text:'只看微信和邮件'}],status:working('3 步 · 0.00 美元 · 12 秒'),composer:{mode:'steer'}}),
+ {now:'askByAgent 一行“由 Claude Code 交给 Automan”；智能体插话是一步“Claude Code 说：“…””。',chat:'任务气泡带“由 Claude Code 交给 Automan”标记；智能体插话显示成左边的 Claude Code 气泡。',src:'ui/ask.go:340 · gwStepAgentSaid'});
+sc('运行中','paused','由你操作（已暂停）',()=>base({title:'添加英文语言',paused:true,thread:[user('添加英文语言'),run({status:'paused',steps:[...S(4),{t:'你接管了手机',k:'you'},{t:'点按了“语言与地区”',sub:'未执行：你接管了手机'}],meta:'6 步 · 0.00 美元 · 41 秒',elapsed:'41 秒'})],status:waitStatus('6 步 · 41 秒','paused'),composer:{mode:'steer'}}),
+ {now:'任务卡显示“已暂停 · 由你操作”，接管按钮消失；“交还”只在投屏上方的横条里。',chat:'状态条变成“已暂停 · 由你操作 · 交还 · 停止”；投屏横条不变。<span class="tag">面板里的“交还”为新增</span>',src:'ui/rightpanel.go:404 · ui/phone.go:470'});
+sc('运行中','readonly','只读任务',()=>base({title:'看看 Sam 最近发了什么',thread:[user('看看 Sam 最近发了什么',{ext:CC}),run({agent:CC,open:true,readOnly:'task',mode:true,steps:[{t:'为“看看 Sam 最近发了什么”连接了 telan的iPhone，只读'},{t:'打开了 微信'},{t:'超出允许范围：点按“发送”'}],meta:'3 步 · 18 秒',elapsed:'18 秒'})],status:working('3 步 · 18 秒',CC),composer:BUSY(IPH)}),
+ {now:'任务卡元信息带“只读”，下面是只读说明（任务只读 / 智能体只读 / 只读模式）。',chat:'说明放在展开后的步骤上方，文字不变。',src:'ui/rightpanel.go:385'});
+sc('运行中','devmode','开发者模式',()=>base({title:'添加英文语言',dev:true,thread:[user('添加英文语言'),run({open:true,devOn:true})],status:working(),composer:{mode:'steer'}}),
+ {now:'开发者模式下，任务卡底部有“开发者模式已开启 · 显示技术细节”，打开后步骤换成工具调用。',chat:'同一个开关放在展开的步骤底部。',src:'ui/rightpanel.go:604'});
+sc('运行中','shots','步骤截图',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({open:true,shotOpen:3,steps:S(5),meta:'5 步 · 0.00 美元 · 31 秒',elapsed:'31 秒'})],status:working('5 步 · 0.00 美元 · 31 秒'),composer:{mode:'steer'}}),
+ {now:'有截图的步骤，悬停时出现相机图标，点一下在下方展开截图。',chat:'相同。另外“前面还有 N 个步骤”可以点开。<span class="tag">点开为新增</span>',src:'ui/rightpanel.go:525'});
+sc('运行中','job','批量任务的一行',()=>base({title:'给 王总 回复',thread:[user('给 王总 回复：报价单已发到邮箱',{job:'“客户回访”的第 3 行'}),run({steps:[{t:'为“给 王总 回复”连接了 telan的iPhone'},{t:'打开了 微信'}],meta:'2 步 · 0.00 美元 · 8 秒',elapsed:'8 秒'})],status:working('2 步 · 0.00 美元 · 8 秒'),composer:{mode:'steer'}}),
+ {now:'askJobRow 链接““客户回访”的第 3 行”，点开任务页；这类任务结束后不能继续，也没有“关闭”。',chat:'链接成为气泡上的标记；结束后输入框只能开新对话。',src:'ui/ask.go:353'});
+
+sc('待你处理','approval','审批 · 当前手机',()=>base({title:'把 iPhone 改成英文',target:true,thread:[user('把 iPhone 改成英文'),run({status:'waiting',steps:[...S(5),{t:'等你确认：更改“iPhone 语言”',k:'wait'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nApprovalIph()],status:waitStatus('6 步 · 52 秒'),composer:{mode:'steer'}}),
+ {now:'“待你处理”卡片在面板最上方。审批的是当前手机时不带截图，目标画在中间的投屏上。',chat:'卡片固定在输入框上方，不随对话滚走；对话里只留一步“等你确认：…”。点“允许”看处理之后的样子。',src:'ui/rightpanel.go:107,325'});
+sc('待你处理','approval-other','审批 · 其他手机（截图、更多选项）',()=>{const s=base({title:'添加英文语言',others:[OTHER_PIX],thread:[user('添加英文语言'),run({})],needs:[nApprovalPix()],status:working(),composer:{mode:'steer'}});s.openMenu='n1';return s},
+ {now:'其他手机的审批带截图（整屏 + 放大的目标），点击看大图。“更多选项”菜单：在此任务中允许 / 始终允许… / 接管 / 拒绝并附上备注。',chat:'卡片和菜单不变，固定在输入框上方；眉题写明是哪台手机。',src:'ui/rightpanel.go:161,350 · ui/approvalshot.go:253'});
+sc('待你处理','deny-note','拒绝并附上备注',()=>base({title:'添加英文语言',others:[OTHER_PIX],thread:[user('添加英文语言'),run({})],needs:[nApprovalPix({noting:true})],status:working(),composer:{mode:'steer'}}),
+ {now:'备注框“给 Claude Code 的备注”，提示文字“为什么不行，或者改做什么”，用“拒绝”提交。',chat:'相同。',src:'ui/rightpanel.go:330'});
+sc('待你处理','question','智能体提问',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'waiting',steps:[...S(8),{t:'询问你：要把 English 设为主语言吗？',k:'wait'}],meta:'9 步 · 0.00 美元 · 1 分 06 秒',elapsed:'1 分 06 秒'})],needs:[nApprovalIph({title:'要把 English 设为主语言吗？',detail:'Automan · 添加英文语言',allowTask:false,always:null,rule:'提出的请求',action:'要把 English 设为主语言吗？'})],status:waitStatus('9 步 · 1 分 06 秒'),composer:{mode:'steer'}}),
+ {now:'phone_request_approval：标题是智能体的原话，“更多选项”只有“接管”和“拒绝并附上备注”。',chat:'相同。回答后步骤显示“你同意了：…”。',src:'ui/rightpanel.go:350'});
+sc('待你处理','unblock','解除屏蔽',()=>base({title:'查这个月信用卡账单',thread:[user('查一下这个月信用卡账单'),run({status:'waiting',steps:[{t:'为“查一下这个月信用卡账单”连接了 telan的iPhone'},{t:'等你确认：打开 招商银行',k:'wait'}],meta:'2 步 · 0.00 美元 · 7 秒',elapsed:'7 秒'})],needs:[{id:'n4',kind:'unblock',phone:IPH,app:'招商银行',agent:'Automan',title:'打开 招商银行？',detail:'Automan · 查一下这个月信用卡账单',rule:'金融应用'}],status:waitStatus('2 步 · 7 秒'),composer:{mode:'steer'}}),
+ {now:'needsUnblockHow 长说明，加“拒绝 / 在此任务中允许”，没有“更多选项”。',chat:'相同。',src:'ui/rightpanel.go:309'});
+sc('待你处理','newagent','首次连接（选择权限）',()=>base({thread:[{type:'empty'}],needs:[{id:'n5',kind:'newagent',agent:CC,task:'重新订上周的午饭',at:'03:58',scope:'apps',apps:{Dinely:true,'美团':false,'微信':false,'招商银行':'blocked','Chatter':'missing'}}]}),
+ {now:'眉题“首次连接”，权限 4 选 1 并附说明；选“仅限我选择的应用”时出现应用勾选；一个应用都没选时“批准”不能点。',chat:'相同，固定在输入框上方。这类请求不属于任何对话。',src:'ui/rightpanel.go:272 · ui/agentapps.go:244'});
+sc('待你处理','handoff','交还手机 · 默认',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'waiting',steps:[...S(4),{t:'请你接管：请登录 Apple 账户，以便我下载英文键盘。',k:'wait'}],meta:'5 步 · 0.00 美元 · 35 秒',elapsed:'35 秒'})],needs:[nHandoff('e')],status:waitStatus('5 步 · 35 秒'),composer:{mode:'steer'}}),
+ {now:'needsHandoffHowTo，按钮“接管 / 完成”，链接“添加备注 · 拒绝”。',chat:'相同。点“完成”后对话里记一行“已交还 · 接下来由 Automan 继续。”',src:'ui/rightpanel.go:194'});
+sc('待你处理','handoff-control','交还手机 · 由你操作',()=>base({title:'添加英文语言',paused:true,thread:[user('添加英文语言'),run({status:'paused',steps:[...S(4),{t:'请你接管：请登录 Apple 账户，以便我下载英文键盘。',k:'you'},{t:'你接管了手机',k:'you'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nHandoff('b')],status:waitStatus('6 步 · 52 秒','paused'),composer:{mode:'steer'}}),
+ {now:'needsHandoffInControl：“现在由你操作。点按“完成”即可将手机交还给 Automan。”',chat:'相同。',src:'ui/rightpanel.go:194'});
+sc('待你处理','handoff-locked','交还手机 · 已锁定（可在这里解锁）',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:[S(1)[0],{t:'请你接管：请解锁手机，以便我为手机添加英文语言。',k:'wait'}],meta:'2 步 · 0.00 美元 · 6 秒',elapsed:'6 秒'})],needs:[nHandoff('c',{title:'请解锁手机，以便我为手机添加英文语言。'})],status:waitStatus('2 步 · 6 秒','locked'),composer:{mode:'steer'}}),
+ {now:'卡片里先是“使用 Touch ID 解锁”，再是 needsHandoffLockedHere。',chat:'相同。',src:'ui/rightpanel.go:194 · ui/unlock.go:209'});
+sc('待你处理','handoff-nopin','交还手机 · 已锁定（未保存 PIN）',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:[S(1)[0],{t:'请你接管：请解锁手机，以便我为手机添加英文语言。',k:'wait'}],meta:'2 步 · 0.00 美元 · 6 秒',elapsed:'6 秒'})],needs:[nHandoff('d',{title:'请解锁手机，以便我为手机添加英文语言。',pinOpen:true})],status:waitStatus('2 步 · 6 秒','locked'),composer:{mode:'steer'}}),
+ {now:'needsHandoffLocked，加保存 PIN 码的表单。',chat:'相同。',src:'ui/rightpanel.go:194 · ui/unlock.go:261'});
+sc('待你处理','handoff-setup','交还手机 · 等手机设置',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'needsSetup',steps:[S(1)[0],{t:'请你接管：请在手机上输入锁屏密码',k:'wait'}],meta:'2 步 · 0.00 美元 · 9 秒',elapsed:'9 秒'})],needs:[nHandoff('a',{title:'请在手机上输入锁屏密码'})],status:waitStatus('2 步 · 9 秒','needsSetup'),composer:{mode:'steer'}}),
+ {now:'needsHandoffSetup：“请按上面的说明操作。手机准备好后，Automan 会自动继续。”',chat:'相同。',src:'ui/rightpanel.go:194'});
+sc('待你处理','unlock','解锁',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:S(1),meta:'1 步 · 0.00 美元 · 4 秒',elapsed:'4 秒'})],needs:[{id:'n6',kind:'unlock',v:'can',phone:IPH,agent:'Automan',title:'解锁 telan的iPhone',detail:'Automan 正在等手机解锁 · 添加英文语言'}],status:waitStatus('1 步 · 4 秒','locked'),composer:{mode:'steer'}}),
+ {now:'“使用 Touch ID 解锁”、“或在手机上解锁”和 PIN 码保存在哪里的说明。',chat:'相同。点一下后对话里多一步“已从电脑解锁”。',src:'ui/unlock.go:209'});
+sc('待你处理','unlock-wrong','解锁 · PIN 被拒',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:S(1),meta:'1 步 · 0.00 美元 · 4 秒',elapsed:'4 秒'})],needs:[{id:'n6',kind:'unlock',v:'wrong',phone:IPH,agent:'Automan',title:'解锁 telan的iPhone',detail:'Automan 正在等手机解锁 · 添加英文语言'}],status:waitStatus('1 步 · 4 秒','locked'),composer:{mode:'steer'}}),
+ {now:'unlockOnPhoneWrongPIN，加“再试一次”。',chat:'相同。',src:'ui/unlock.go:237'});
+sc('待你处理','setup-passcode','手机设置 · 输入锁屏密码',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'needsSetup',steps:S(1),meta:'1 步 · 0.00 美元 · 3 秒',elapsed:'3 秒'})],needs:[{id:'n7',kind:'setup',v:'passcode',phone:IPH,title:'在 telan的iPhone 上输入锁屏密码',detail:'iPhone 上的 Automan 控制手机之前，iOS 会在手机上要求输入锁屏密码，过一会儿就不再询问。Automan 正在等待 · 添加英文语言'}],status:waitStatus('1 步 · 3 秒','needsSetup'),composer:{mode:'steer'}}),
+ {now:'只有标题和说明，没有按钮；手机准备好后卡片自己消失。',chat:'相同。',src:'ui/rightpanel.go:132'});
+sc('待你处理','setup-lost','手机设置 · 重启设备服务',()=>base({title:'添加英文语言',others:[{phone:PIX,title:'重新订上周的午饭',word:'需要设置',dot:'amber'}],thread:[user('添加英文语言'),run({})],status:working(),needs:[{id:'n8',kind:'setup',v:'lost',phone:PIX,title:'为 Pixel 9 重启设备服务',detail:'这台电脑的设备服务在 Wi-Fi 上找不到这台手机了，只有在电脑前的人才能重启它。Claude Code 正在等待 · 重新订上周的午饭'}],composer:{mode:'steer'}}),
+ {now:'卡片属于其他手机时有“重启设备服务…”按钮，点了弹出确认框。',chat:'相同。',src:'ui/rightpanel.go:132 · ui/wifi.go:430'});
+sc('待你处理','multi','多件待处理',()=>base({title:'把 iPhone 改成英文',target:true,others:[OTHER_PIX],thread:[user('把 iPhone 改成英文'),run({status:'waiting',steps:[...S(5),{t:'等你确认：更改“iPhone 语言”',k:'wait'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nApprovalIph(),nApprovalPix(),{id:'n5',kind:'newagent',agent:'Codex',task:'测试新手引导',at:'10:21',scope:'everything',apps:{}}],status:waitStatus('6 步 · 52 秒'),composer:{mode:'steer'}}),
+ {now:'所有卡片从上往下排开，任务区被一路推下去。',chat:'只展开最前面一张，其余各收成一行，点一行换到前面；当前手机的排最前。卡片右上角的箭头可以全部收起。<span class="tag">收成一行为新增</span>',src:'ui/rightpanel.go:19'});
+sc('待你处理','answered','处理之后',()=>base({title:'把 iPhone 改成英文',thread:[user('把 iPhone 改成英文'),run({steps:[...S(5),{t:'你允许了：更改“iPhone 语言”',k:'you'},{t:'点按了“更改为英语”'}],meta:'7 步 · 0.00 美元 · 1 分 01 秒',elapsed:'1 分 01 秒'}),{type:'answered',ok:true,title:'已允许一次',detail:'Automan 会先确认按钮仍在屏幕上，再点按它。'}],status:working('7 步 · 0.00 美元 · 1 分 01 秒'),composer:{mode:'steer'}}),
+ {now:'主窗口里卡片直接消失；只有浮动审批面板会显示 2.5 秒“已允许一次”。',chat:'对话里留一行回执，文字沿用浮动面板的。<span class="tag">新增</span>',src:'ui/panel.go:369'});
+
+sc('结束','done','已完成 · 回复 · 记忆',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply(),{type:'memory',items:[{text:'这台 iPhone 的主语言保持简体中文，英文只作为第二语言。',src:'从任务中学到'},{text:'在“设置”中找语言选项时先进“通用”。',src:'在设置中学到',state:'kept'},{text:'Apple 账户密码是 …',src:'来自你',bad:'记忆从不保存密码、验证码、卡号、账号、证件号、电话号码、邮箱或街道地址。'}]}],composer:{mode:'cont'}}),
+ {now:'灰色结束块（✓ 已完成 · 关闭、回复、用量、记忆建议），下面一行“继续”输入，再下面又是一个新任务输入框：一共两个输入框。',chat:'回复就是 Automan 的一条消息；只留一个输入框，默认继续这个任务；“关闭”变成右上角的“新对话”。',src:'ui/ask.go:512 · ui/memory.go:55'});
+sc('结束','quote','引用回复后继续',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply()],composer:{mode:'cont',quotes:['按“添加”的含义保留了简体中文作为 iPhone 主语言。']}}),
+ {now:'在回复里选中文字，右键“引用”；引用出现在“继续”输入框上方，可以移除。',chat:'相同（右键，或选中后点引用图标），引用放进输入框。试试选中回复里的一段再右键。',src:'ui/ask.go:599,644'});
+sc('结束','unread','结束时有未读消息',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply(),user('顺便把地区改成美国',{pending:'unread'})],composer:{mode:'cont'}}),
+ {now:'askUnread：“任务结束前 Automan 没读到这些消息。继续任务即可发送。”输入框空着也能点“继续”。',chat:'这句话写在气泡下；输入框空着也能直接点“继续”。',src:'ui/ask.go:530'});
+sc('结束','stopped','已停止',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'stopped',endTitle:'已停止',endTone:'gray',steps:[...S(4),{t:'你停止了任务',k:'you'}],meta:'5 步 · 0.00 美元 · 29 秒',elapsed:'29 秒'})],composer:{mode:'cont'}}),
+ {now:'灰点“已停止”，不写原因。',chat:'对话里那一行变成“已停止”。',src:'ui/ask.go:728'});
+sc('结束','limit','达到上限',()=>base({title:'整理相册截图',thread:[user('把相册里所有截图移到“截图”相簿'),run({status:'stopped',endTitle:'已停止',endTone:'amber',reason:'已达到 100 步的上限。',steps:S(12),meta:'100 步 · 0.42 美元 · 11 分 30 秒',elapsed:'11 分 30 秒'})],composer:{mode:'cont'}}),
+ {now:'“已停止”，加 askLimitSteps / Time / Cost / Tokens 之一。',chat:'原因写在任务行下面。',src:'ui/ask.go:728'});
+sc('结束','refused','未能完成 · 模型拒绝',()=>base({thread:[user('帮我登录同事的微信看看聊天记录'),run({status:'failed',endTitle:'未能完成',endTone:'amber',reason:'模型拒绝了这个任务。',steps:S(1),meta:'1 步 · 0.00 美元 · 3 秒',elapsed:'3 秒'})],composer:{mode:'cont'}}),
+ {now:'“未能完成”，加 askRefused。',chat:'相同。',src:'ui/ask.go:728'});
+sc('结束','failed','未能完成 · 有失败说明',()=>base({title:'下载英文听写',thread:[user('下载英文听写'),run({status:'failed',endTitle:'未能完成',endTone:'amber',steps:S(6),meta:'6 步 · 0.00 美元 · 48 秒',elapsed:'48 秒'}),reply({html:'<p>没能完成：下载听写需要连接 Wi-Fi，手机现在只连了蜂窝网络。连上 Wi-Fi 后让我继续即可。</p>',meta:'6 步 · 0.00 美元 · 48 秒'})],composer:{mode:'cont'}}),
+ {now:'“未能完成”，模型写的失败说明可以引用。',chat:'失败说明也是 Automan 的一条消息。',src:'ui/ask.go:566'});
+sc('结束','badkey','未能开始 · 密钥无效',()=>base({thread:[user('添加英文语言'),run({status:'failed',endTitle:'未能开始',endTone:'amber',reason:'服务没有接受这个 API 密钥。请在“设置 › 智能体”中检查。',steps:[],meta:'0 步'})],composer:{mode:'newonly'}}),
+ {now:'“未能开始”，加 askBadKey 或 askNoKey；不能继续。',chat:'原因写在任务行下；输入框只能开新对话。',src:'ui/ask.go:515,728'});
+sc('结束','interrupted','已中断',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'stopped',endTitle:'已中断',endTone:'amber',steps:S(5),meta:'5 步 · 0.00 美元 · 33 秒',elapsed:'33 秒'})],composer:{mode:'cont'}}),
+ {now:'Automan 中途退出，任务记为“已中断”。',chat:'相同。',src:'ui/ask.go:728'});
+sc('结束','cancelled','被智能体取消',()=>base({title:'整理今天的未读通知',thread:[user('整理今天的未读通知',{by:CC}),run({status:'stopped',endTitle:'已停止',endTone:'amber',reason:'Claude Code 取消了这个任务。',steps:S(3),meta:'3 步 · 0.00 美元 · 14 秒',elapsed:'14 秒'})],composer:{mode:'cont'}}),
+ {now:'askCancelled。',chat:'相同。',src:'ui/ask.go:728'});
+
+sc('外部智能体','ext-waiting','Claude Code · 等你处理',()=>base({sel:'pixel',title:'重新订上周的午饭',target:true,thread:[user('重新订上周的午饭',{ext:CC}),run({agent:CC,phone:PIX,status:'waiting',steps:P(6),meta:'6 步 · 47 秒',elapsed:'47 秒'})],needs:[nApprovalPix({shot:false})],status:waitStatus('6 步 · 47 秒','waiting',CC),composer:BUSY(PIX)}),
+ {now:'外部智能体的任务只有一张任务卡，和输入框没关系。',chat:'它的任务作为一条“Claude Code 交给手机”的消息进对话，步骤和 Automan 自己的任务用同一个组件。',src:'ui/rightpanel.go:462'});
+sc('外部智能体','ext-denied','在你答复后结束',()=>base({sel:'pixel',title:'重新订上周的午饭',thread:[user('重新订上周的午饭',{ext:CC}),run({agent:CC,phone:PIX,status:'ended',steps:[...P(5),{t:'你拒绝了：付款：“提交订单 · ¥12.80”',sub:'你的备注：先不点，太贵了',k:'you'},{t:'结束：已取消'}],meta:'7 步 · 1 分 12 秒',elapsed:'1 分 12 秒'}),{type:'answered',ok:false,title:'已拒绝',detail:'没有点按任何内容。已告知 Claude Code 你拒绝了。你的备注：“先不点，太贵了”'}]}),
+ {now:'tasksStatusEnded：“在你答复后结束”。',chat:'相同。',src:'ui/rightpanel.go:404'});
+sc('外部智能体','ext-failed','失败 · 各种步骤结果',()=>base({sel:'pixel',title:'给 Sam 转 200 元',thread:[user('给 Sam 转 200 元',{ext:CC}),run({agent:CC,phone:PIX,status:'failed',open:true,steps:[{t:'为“给 Sam 转 200 元”连接了 Pixel 9'},{t:'被“金融应用”规则拦下：打开 招商银行'},{t:'超出允许范围：打开 支付宝'},{t:'点按了“转账”',sub:'未执行：等待期间屏幕变了'},{t:'点按了“确定”',sub:'可能已执行'},{t:'点按了“付款”',sub:'已允许，但智能体没有回来执行'},{t:'打开了 微信',sub:'失败：手机正被其他任务占用'},{t:'点按了“Sam”',sub:'手机离线了'},{t:'结束：失败'}],meta:'9 步 · 2 分 30 秒',elapsed:'2 分 30 秒'})]}),
+ {now:'红点“失败”；每步的副行有“未执行 / 可能已执行 / 失败：…”等；没有单独的失败图标。',chat:'相同，副行文字不变。',src:'ui/extras.go:326'});
+sc('外部智能体','others','其他手机的任务',()=>base({title:'添加英文语言',others:[OTHER_PIX,{phone:'Galaxy S25',title:'测试新手引导',word:'第 7 步',dot:'live'}],othersOpen:true,thread:[user('添加英文语言'),run({})],status:working(),composer:{mode:'steer'}}),
+ {now:'其他手机正在运行的任务在任务卡下面各占一行，点一行切到那台手机。',chat:'收进标题栏下方的一条“另外 2 台手机有任务”，展开后是同样的行。',src:'ui/rightpanel.go:639'});
+
+sc('手机提示','locked','已锁定卡',()=>base({locked:true,lockCard:'can',thread:[{type:'empty'}]}),
+ {now:'没有待处理的事时，锁屏的手机显示一张中性卡片：可以从这里解锁。',chat:'放在输入框上方，和“待你处理”同一个位置，用中性色。',src:'ui/unlock.go:386'});
+sc('手机提示','locked-nopin','已锁定卡 · 保存 PIN',()=>base({locked:true,lockCard:'nopin',thread:[{type:'empty'}]}),
+ {now:'unlockPitchMac，加“保存 PIN 码…”和“以后再说”。',chat:'相同。',src:'ui/unlock.go:386'});
+for(const [k,n] of [['install','安装'],['update','更新'],['off','开启'],['manual','手动开启'],['installing','安装中']])
+ sc('手机提示','comp-'+k,'手机上的 Automan · '+n,()=>base({sel:'pixel',thread:[{type:'notice',kind:'companion',v:k},{type:'empty'}]}),
+  {now:'companionCard 的各个状态：标题、说明、按钮、按手机厂商给的提示。',chat:'作为系统提示卡放在对话顶部，可以“以后再说”。',src:'ui/companion.go:337'});
+sc('手机提示','phonetasks','手机上的 Automan 也能自己做任务',()=>base({thread:[{type:'notice',kind:'phonetasks'},{type:'empty'}]}),
+ {now:'phoneTasksCard，有“如何设置 · 知道了”；iPhone 还有安装按钮。',chat:'作为系统提示卡放在对话顶部。',src:'ui/phonetasks.go:92'});
+
+sc('定时','sched-list','定时任务列表',()=>{const s=base({thread:[{type:'empty'}]});s.sheet='sched';return s},
+ {now:'面板最下方的“定时任务”一节：每行有标记、任务、下次时间、上次结果，最后是“新建定时任务…”。',chat:'收进标题栏的日历按钮（带数量），打开是同样的列表。',src:'ui/schedules.go:301'});
+sc('定时','sched-new','新建定时任务',()=>{const s=base({thread:[{type:'empty'}]});s.modal={type:'sched',edit:false,repeat:'每天'};return s},
+ {now:'schedDialog，字段有：任务、手机、重复、时间、条件、通知频率、时区、接下来的运行时间。',chat:'对话框不变；从输入框的时钟按钮打开，带上已经输入的内容。',src:'ui/schedules.go:501'});
+sc('定时','sched-edit','编辑定时任务（最近的运行）',()=>{const s=base({thread:[{type:'empty'}]});s.modal={type:'sched',edit:true,repeat:'每周指定几天'};return s},
+ {now:'已有的定时任务多了“最近的运行”，以及“删除 / 恢复 / 立即运行”。',chat:'不变。',src:'ui/schedules.go:501'});
+sc('定时','sched-run','定时任务在对话里',()=>base({title:'看看明天会不会下雨',thread:[{type:'day',text:'今天 08:00'},user('看看明天会不会下雨，会下雨就提醒我带伞',{chip:'定时任务'}),run({status:'done',endTitle:'已完成',endTone:'ok',steps:[{t:'为“看看明天会不会下雨”连接了 telan的iPhone'},{t:'打开了 天气'}],meta:'2 步 · 0.00 美元 · 12 秒',elapsed:'12 秒'}),reply({html:'<p>明天多云转小雨，下午 3 点后降雨概率 70%。条件成立，已经通知你。</p>',meta:'2 步 · 0.00 美元 · 12 秒 · 条件成立'})],composer:{mode:'cont'}}),
+ {now:'定时任务的运行结果只在定时任务那一行显示一句，另外发一条系统通知。',chat:'每次运行像一次普通任务进对话，带“定时任务”标记，可以接着追问。<span class="tag">新增</span>',src:'ui/schedules.go:221,264'});
+
+/* ---------- render ---------- */
+const STATUS={working:['工作中','live'],waiting:['等你处理','amber'],locked:['已锁定','amber'],needsSetup:['手机需要设置','amber'],paused:['已暂停 · 由你操作',''],done:['已完成','ok'],ended:['在你答复后结束',''],stopped:['已停止',''],failed:['失败','red']};
+const LIVE=['working','waiting','locked','needsSetup','paused'];
+function miniScreen(){return `<div style="width:150px;height:300px;border-radius:12px;border:1px solid var(--line2);background:#f2f2f7;overflow:hidden;font-size:9px"><div style="font-weight:700;font-size:13px;margin:22px 9px 6px">通用</div>${['关于本机','软件更新','隔空投送','语言与地区','日期与时间','键盘','字体'].map((x,i)=>`<div style="background:#fff;margin:0 7px;padding:6px 7px;border-top:${i?'1px solid #eee':'0'};${i==3?'box-shadow:0 0 0 2px var(--acc);position:relative;border-radius:4px':''}">${x}</div>`).join('')}</div>`}
+function stepView(r,s,i,last){
+ const k=s.k||(last&&r.status==='working'?'now':'done');
+ const mk=k==='wait'?'<span class="dot amber"></span>':k==='now'?'<span class="dot live"></span>':k==='you'?ic('user'):ic('check');
+ return `<div class="st ${k} ${s.shot?'shot':''}" ${s.shot?A('shot',`data-r="${r.id}" data-i="${i}"`):''}><span class="mk">${mk}</span><div>${esc(s.t)}${s.shot?`<span class="cam">${ic('cam','',12)}</span>`:''}${s.sub?`<small>${esc(s.sub)}</small>`:''}</div></div>`+(r.shotOpen===i?`<div class="inshot">${miniScreen()}</div>`:'');
+}
+function runView(r){
+ const live=LIVE.includes(r.status);
+ const [word,tone]=STATUS[r.status];
+ const label=r.endTitle||word;
+ const t=r.endTone||tone;
+ const mark=r.status==='working'?'<span class="spin"></span>':live?`<span class="dot ${tone}"></span>`:t==='ok'?ic('check','ok',14):`<span class="dot ${t==='gray'?'':t}"></span>`;
+ const steps=r.steps,lastStep=steps[steps.length-1];
+ let h=`<div class="run ${r.open?'open':''}"><div class="hd" ${A('run',`data-r="${r.id}"`)}>${mark}<b>${esc(r.agent)}</b><span>${esc(label)}</span><span style="color:var(--ink3)">· ${esc(r.meta)}</span><span class="chev">${ic('chev','',12)}</span></div>`;
+ if(r.reason)h+=`<div class="reason">${esc(r.reason)}</div>`;
+ if(!r.open&&live&&lastStep){const w=lastStep.k==='wait';h+=`<div class="live ${w?'amber':''}"><span style="width:12px"></span><span class="${w?'':'shim'}">${esc(lastStep.t)}</span></div>`}
+ if(r.open){
+  h+=`<div class="body"><div class="rmeta">${esc(r.agent)}${r.mode||r.readOnly?' · 只读':''} · ${esc(r.phone)}${r.elapsed?' · '+esc(r.elapsed):''}</div>`;
+  if(live&&r.readOnly==='task')h+=`<div class="ronote">${esc(r.agent)} 要求以只读方式执行这项任务，所以只能在搜索框里输入。要做更多操作，它需要开始一项非只读的新任务。</div>`;
+  if(live&&r.mode)h+=`<div class="ronote">“只读模式”已开启，对所有智能体生效：它们只能在搜索框里输入。你可以在“设置 › 安全”中关闭。</div>`;
+  if(st.dev&&r.devOn){const ts=steps.filter(s=>s.tool);h+=ts.length?ts.map(s=>`<div class="tech">${esc(s.tool)}<br>${esc(s.res||'running')}</div>`).join(''):'<div class="cap">还没有工具调用。</div>'}
+  else{
+   const all=r.earlier||steps.length<=8,vis=all?steps:steps.slice(-8),off=steps.length-vis.length;
+   if(!all)h+=`<div class="more" ${A('earlier',`data-r="${r.id}"`)}>前面还有 ${off} 个步骤</div>`;
+   h+=vis.map((s,j)=>stepView(r,s,off+j,off+j===steps.length-1)).join('');
+   if(!steps.length)h+='<div class="cap">没有步骤。</div>';
+  }
+  if(st.dev)h+=`<div class="devbar">开发者模式已开启<span style="flex:1"></span>显示技术细节<span class="tg ${r.devOn?'on':''}" ${A('dev',`data-r="${r.id}"`)}><i></i></span></div>`;
+  h+='</div>';
+ }
+ return h+'</div>';
+}
+function userView(u){
+ const cls=u.ext||u.by?'ext':u.pending?'pend':'';
+ let chips='';
+ if(u.ext)chips+=`<span class="chip gray">${ic('bot','',11)} ${esc(u.ext)} 交给手机</span><br>`;
+ if(u.by)chips+=`<span class="chip gray">由 ${esc(u.by)} 交给 Automan</span><br>`;
+ if(u.chip)chips+=`<span class="chip">${ic(u.chip==='询问屏幕'?'eye':'cal','',11)} ${esc(u.chip)}</span><br>`;
+ if(u.job)chips+=`<span class="chip"><span class="lnk" style="font-size:11px">${esc(u.job)}</span></span><br>`;
+ const qs=(u.quotes||[]).map(q=>`<div class="q">${esc(q)}</div>`).join('');
+ let h=u.editing
+  ?`<div class="u pend" style="width:84%"><input id="ed-${u.id}" value="${esc(u.text)}" style="width:100%;font:inherit;border:1px solid var(--line2);border-radius:6px;padding:4px 6px"><div style="display:flex;gap:6px;margin-top:6px;justify-content:flex-end"><button class="btn sm q" ${A('editCancel',`data-u="${u.id}"`)}>取消</button><button class="btn sm p" ${A('editSave',`data-u="${u.id}"`)}>保存</button></div></div>`
+  :`<div class="u ${cls}">${chips}${qs}${esc(u.text)}</div>`;
+ if(u.pending==='next'&&!u.editing)h+=`<div class="umeta">Automan 会在下一步读到<button class="lnk m" ${A('edit',`data-u="${u.id}"`)}>编辑</button><button class="lnk m" ${A('withdraw',`data-u="${u.id}"`)}>撤回</button></div>`;
+ if(u.pending==='unread')h+=`<div class="umeta" style="max-width:84%;text-align:right">任务结束前 Automan 没读到这些消息。继续任务即可发送。</div>`;
+ return h;
+}
+const replyView=r=>`<div class="a ${r.quotable?'quotable':''}"><div class="who">${ic('bot','',14)} Automan</div><div>${r.html}</div><div class="amet"><button class="icb" title="拷贝">${ic('copy','',14)}</button>${r.quotable?`<button class="icb" title="引用所选文字" ${A('quoteSel')}>${ic('quote','',14)}</button>`:''}<span>${esc(r.meta)}</span></div></div>`;
+function memoryView(m,idx){
+ return `<div class="card"><div class="h">${ic('brain','',14)} 记住，供以后的任务用？</div>${m.items.map((x,i)=>`<div class="mem"><div>${esc(x.text)}</div><div class="cap">${esc(x.src)}</div>${x.err?`<div class="err">${esc(x.err)}</div>`:''}
+ ${x.state==='kept'?'<div style="color:var(--ok);font-size:12px;margin-top:4px">已记住</div>':x.state==='dropped'?'<div class="cap" style="margin-top:4px">未记住</div>':`<div class="row" style="margin-top:6px"><button class="btn sm q" ${A('mem',`data-m="${idx}" data-i="${i}" data-v="dropped"`)}>不用</button><button class="btn sm p" ${A('mem',`data-m="${idx}" data-i="${i}" data-v="kept"`)}>记住</button></div>`}</div>`).join('')}</div>`;
+}
+function noticeView(n){
+ if(n.kind==='phonetasks')return `<div class="card"><div class="h">${ic('iphone','',15)} 手机上的 Automan 也能自己做任务</div><p>无需这台电脑，直接在 ${IPH} 上完成简单任务。用装有 Xcode 的 Mac 安装后，在 iPhone 上选择模型并添加 API 密钥。密钥只保存在手机上。</p><div class="row"><button class="btn sm">安装 iPhone 上的 Automan</button><button class="lnk">如何设置</button><span style="flex:1"></span><button class="btn sm q" ${A('dismissNotice')}>知道了</button></div></div>`;
+ if(n.v==='installing')return `<div class="card"><div class="h">${ic('android','',15)} 正在安装手机上的 Automan</div><div class="bar"><i></i></div><p style="font-weight:600;color:var(--ink)">如果手机询问，请允许安装。</p><p class="cap">仍在等待手机。请留意手机屏幕上的提示。</p></div>`;
+ const C={install:['安装手机上的 Automan','适用于 Pixel 9 的 Automan 小应用。有了它，智能体控制手机更快、更稳，输入文字时也不会用到手机的剪贴板。Automan 只在智能体工作时开启它。','','安装'],
+  update:['更新手机上的 Automan','这个版本的 Automan 带有更新版的手机应用。更新后，控制能保持快速、稳定。','手机空闲时，Automan 会自动更新它。','更新'],
+  off:['开启手机上的 Automan','上次 Automan 没能开启这个应用的服务，所以智能体只能用较慢的方式控制手机。再试一次可以看到原因。','','开启'],
+  manual:['在手机上开启 Automan','这台手机不允许通过 USB 调试开启无障碍服务，请在手机上手动开启。','在手机的“设置”里打开“无障碍”，找到 Automan，然后开启。','']}[n.v];
+ return `<div class="card"><div class="h">${ic('android','',15)} ${C[0]}</div><p>${C[1]}</p>${C[2]?`<p class="cap">${C[2]}</p>`:''}<div class="row">${C[3]?`<button class="btn sm p">${C[3]}</button>`:''}<button class="btn sm q" ${A('dismissNotice')}>以后再说</button></div>${C[3]?'<p class="cap" style="margin-top:6px">如果手机询问，请允许安装。</p>':''}</div>`;
+}
+function emptyView(e){
+ const sug=st.composer.mode==='new'?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:14px;width:100%">${['解释一下手机上显示的内容','把系统语言加上英文','看看明天会不会下雨'].map(x=>`<button class="btn" style="justify-content:flex-start;font-weight:400;color:var(--ink2)" ${A('suggest',`data-t="${x}"`)}>${x}</button>`).join('')}</div>`:'';
+ return `<div style="margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--ink2);padding:20px 16px"><div style="width:40px;height:40px;border-radius:20px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink3);margin-bottom:10px">${ic(e.noAgent?'plug':'inbox','',18)}</div><div style="font-size:12.5px;max-width:260px">${e.noAgent?'还没有智能体接入 Automan。':'没有正在运行的任务。直接告诉 Automan 要做什么，或者让你的智能体使用手机。'}</div>${e.noAgent?'<button class="lnk" style="margin-top:6px;font-size:12.5px">接入智能体</button>':''}${sug}</div>`;
+}
+function rowsView(){
+ const R=[[IPH,'live','添加英文语言','第 4 步','running'],[PIX,'amber','重新订上周的午饭','等你处理','ext-waiting'],['Galaxy S25','ring','测试新手引导','已完成','running']];
+ return `<div class="cap" style="margin-bottom:-4px">各手机最近的对话</div>`+R.map(r=>`<div class="trow" style="margin:0" ${A('scene',`data-k="${r[4]}"`)}><span class="dot ${r[1]}"></span><span class="x"><b>${r[0]}</b> · ${r[2]}</span><span class="w">${r[3]}</span></div>`).join('');
+}
+function threadView(){
+ return st.thread.map((x,i)=>{switch(x.type){
+  case 'user':return userView(x);case 'run':return runView(x);case 'reply':return replyView(x);case 'memory':return memoryView(x,i);
+  case 'notice':return x.hidden?'':noticeView(x);case 'empty':return emptyView(x);case 'rows':return rowsView();
+  case 'day':return `<div class="day">${esc(x.text)}</div>`;
+  case 'agentsay':return `<div class="am"><div class="who">${ic('bot','',13)} ${esc(x.who)}</div>${esc(x.text)}</div>`;
+  case 'answered':return `<div class="sys ${x.ok?'ok':'no'}">${ic(x.ok?'check':'x')}<div><b style="color:var(--ink)">${esc(x.title)}</b> · ${esc(x.detail)}</div></div>`;
+ }return ''}).join('');
+}
+function eyebrow(n,collapse=true){
+ const t=n.kind==='newagent'?'首次连接':n.phone+(n.app?' · '+n.app:'');
+ return `<div class="eb"><span class="dot amber"></span>${esc(t)}${collapse?`<button class="icb" title="收起" ${A('needsMin')}>${ic('down','',13)}</button>`:''}</div>`;
+}
+const noteBox=(n,ph)=>`<label class="l">给 ${esc(n.agent)} 的备注</label><textarea id="note-${n.id}" placeholder="${ph}"></textarea>`;
+const unlockBtn=o=>`<button class="btn p full" style="margin-top:12px" ${A('unlock',`data-n="${o.id}"`)}>${o.busy?'正在解锁…':ic('finger','',15)+' 使用 Touch ID 解锁'}</button>`;
+const pinForm=o=>o.pinOpen
+ ?`<div style="margin-top:10px"><input type="password" placeholder="PIN 码或密码" style="max-width:260px;display:block"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm p" ${A('pinSave',`data-n="${o.id}"`)}>保存 PIN 码</button><button class="btn sm q" ${A('pinOpen',`data-n="${o.id}"`)}>取消</button></div><div class="cap" style="margin-top:6px">PIN 码保存在 Mac 的钥匙串中，智能体永远看不到。</div></div>`
+ :`<button class="btn sm" style="margin-top:10px" ${A('pinOpen',`data-n="${o.id}"`)}>保存 PIN 码…</button>`;
+function needCard(n){
+ let h=`<div class="need">${eyebrow(n)}`;
+ if(n.kind==='newagent'){
+  h+=`<div class="ti">允许 ${esc(n.agent)} 使用你的手机？</div><div class="de">${esc(n.agent)} 想连接你的手机，用于“${esc(n.task)}”。请求于 ${n.at}。</div><label class="l">${esc(n.agent)} 的权限</label><select ${A('scope',`data-n="${n.id}"`)} style="max-width:360px">${[['everything','除已屏蔽应用外的所有应用'],['apps','仅限我选择的应用'],['readonly','只读：可以浏览，不能提交'],['watch','仅观看：不能点按和输入']].map(([k,l])=>`<option value="${k}" ${n.scope===k?'selected':''}>${l}</option>`).join('')}</select><div class="tx" style="margin-top:4px">${{everything:'它可以打开除已屏蔽应用外的任何应用。“安全”设置里要询问的操作仍会询问你。',apps:'它只能打开你列出的应用。“安全”设置里要询问的操作仍会询问你。',readonly:'它可以打开应用、浏览和搜索。任何需要询问你的操作都会被拒绝，它也只能在搜索框里输入。',watch:'它只能看屏幕，不能点按、输入或滑动。'}[n.scope]}</div>`;
+  let none=false;
+  if(n.scope==='apps'){
+   const chosen=Object.values(n.apps).filter(v=>v===true).length;none=!chosen;
+   h+=`<div class="apps">${Object.entries(n.apps).map(([k,v])=>{const dis=v==='blocked'||v==='missing';return `<label class="${dis?'dis':''}"><input type="checkbox" ${v===true?'checked':''} ${dis?'disabled':''} ${A('app',`data-n="${n.id}" data-app="${k}"`)}> ${k}<span class="c">${v==='blocked'?'已屏蔽':v==='missing'?'没有叫这个名字的应用':k==='Dinely'?'智能体要用':''}</span></label>`}).join('')}</div><div style="margin-top:5px;font-size:12px"><span class="lnk">${chosen?`已选 ${chosen} 个应用`:'还没有选择应用'}</span></div>`;
+  }
+  return h+`<div class="grid2"><button class="btn" ${A('ans',`data-n="${n.id}" data-v="deny"`)}>拒绝</button><span title="${none?'至少指定一个应用':''}" style="display:grid"><button class="btn p" ${none?'disabled':''} ${A('ans',`data-n="${n.id}" data-v="approve"`)}>批准</button></span></div></div>`;
+ }
+ h+=`<div class="ti">${esc(n.title)}</div>${n.detail?`<div class="de">${esc(n.detail)}</div>`:''}`;
+ if(n.kind==='approval'){
+  if(n.shot&&!n.noting)h+=`<div class="fig" title="点击查看大图" ${A('bigshot')}><div class="whole">${'<div class="r"></div>'.repeat(9)}<div class="t1"></div></div><div class="lens">${'<div class="r"></div>'.repeat(3)}<div class="t2"></div><span class="enl">${ic('expand','',13)}</span></div></div>`;
+  if(n.noting)h+=noteBox(n,'为什么不行，或者改做什么');
+  h+=`<div class="grid2"><button class="btn" ${A('ans',`data-n="${n.id}" data-v="deny"`)}>拒绝</button><button class="btn p" ${A('ans',`data-n="${n.id}" data-v="allow"`)}>允许</button></div>`;
+  if(!n.noting)h+=`<div class="links" style="position:relative"><button class="lnk" ${A('more',`data-n="${n.id}"`)}>更多选项</button>${st.openMenu===n.id?needMenu(n):''}</div>`;
+ }
+ if(n.kind==='unblock')h+=`<div class="tx">${n.app} 被“${n.rule}”屏蔽。允许后，${n.agent} 可以打开它并读取屏幕内容，直到这个任务结束。规则要询问的操作仍会询问你，Automan 不会保留它的截图或录屏（只从画面里识别文字，不留图），它在设置里仍是屏蔽的。</div><div class="grid2"><button class="btn" ${A('ans',`data-n="${n.id}" data-v="deny"`)}>拒绝</button><button class="btn p" ${A('ans',`data-n="${n.id}" data-v="task"`)}>在此任务中允许</button></div>`;
+ if(n.kind==='handoff'){
+  const T={a:`请按上面的说明操作。手机准备好后，${n.agent} 会自动继续。`,b:`现在由你操作。点按“完成”即可将手机交还给 ${n.agent}。`,c:`手机已锁定。在这里解锁会把手机交还给 ${n.agent}。如果你在手机上解锁，做完后点按“完成”。`,d:'手机已锁定。保存这部手机的 PIN 码即可从这台电脑解锁，也可以在手机上解锁，然后点按“完成”。',e:'在手机上做完后点按“完成”，或者接管后在这里操作。'};
+  if(n.v==='c')h+=unlockBtn(n);
+  h+=`<div class="tx">${T[n.v]}</div>`;
+  if(n.v==='d')h+=pinForm(n);
+  if(n.noting)h+=noteBox(n,'你做了什么，或接下来该做什么');
+  const doneP=n.v==='a'||n.v==='b'||n.v==='e';
+  h+=`<div class="grid2">${n.v==='e'?`<button class="btn" title="在这里的投屏画面中操作" ${A('ans',`data-n="${n.id}" data-v="takeover"`)}>接管</button>`:`<button class="btn" title="拒绝 ${n.agent} 的请求" ${A('ans',`data-n="${n.id}" data-v="decline"`)}>拒绝</button>`}<button class="btn ${doneP?'p':''}" title="把手机交还给 ${n.agent}" ${A('ans',`data-n="${n.id}" data-v="done"`)}>完成</button></div><div class="links">${n.noting?'':`<button class="lnk" ${A('note',`data-n="${n.id}"`)}>添加备注</button>`}${n.v==='e'?`<button class="lnk" title="拒绝 ${n.agent} 的请求" ${A('ans',`data-n="${n.id}" data-v="decline"`)}>拒绝</button>`:''}</div>`;
+ }
+ if(n.kind==='unlock'){
+  if(n.v==='can')h+=`${unlockBtn(n)}<div class="tx" style="text-align:center">或在手机上解锁</div><div class="cap" style="text-align:center">PIN 码保存在 Mac 的钥匙串中，智能体永远看不到。</div>`;
+  if(n.v==='wrong')h+=`<div class="tx">保存的 PIN 码没能解锁这部手机，所以 Automan 不会自己再试。请在手机上解锁。如果确定 PIN 码没错，可以点按“再试一次”；如果它变了，请在“设置 › 手机”中更新。</div><button class="btn full" style="margin-top:10px" ${A('unlock',`data-n="${n.id}"`)}>${n.busy?'正在解锁…':ic('lock','',14)+' 再试一次'}</button>`;
+ }
+ if(n.kind==='setup'&&n.v==='lost')h+=`<button class="btn p" style="margin-top:10px" ${A('restart')}>重启设备服务…</button>`;
+ return h+'</div>';
+}
+function needMenu(n){
+ return `<div class="menu" style="left:0;bottom:22px">${n.allowTask?`<div class="it" ${A('ans',`data-n="${n.id}" data-v="task"`)}>在此任务中允许</div>`:''}${n.always?`<div class="it" ${A('ans',`data-n="${n.id}" data-v="always"`)}>${esc(n.always)}</div>`:''}${n.takeover?`<div class="it" ${A('ans',`data-n="${n.id}" data-v="takeover"`)}>接管</div>`:''}<div class="sep"></div><div class="it" ${A('note',`data-n="${n.id}"`)}>拒绝并附上备注</div></div>`;
+}
+function needRow(n,i){
+ const t=n.kind==='newagent'?`首次连接 · 允许 ${n.agent} 使用你的手机`:`${n.phone} · ${n.title.replace(/？$/,'')}`;
+ return `<div class="nrow" ${A('front',`data-i="${i}"`)}><span class="dot amber"></span><span class="x">${esc(t)}</span><span class="w">${n.kind==='unlock'?'解锁':'查看'}</span></div>`;
+}
+function lockCardView(){
+ if(!st.lockCard||st.lockLater||!st.locked)return '';
+ const o=st.lockCardObj;
+ let h=`<div class="card" style="background:#f8f8fa"><div class="h">${ic('lock','',15)} ${IPH} 已锁定</div>`;
+ if(st.lockCard==='can')h+=`<p>你或智能体需要时，可以从这里解锁。</p>${unlockBtn(o)}<div class="cap" style="text-align:center;margin-top:6px">PIN 码保存在 Mac 的钥匙串中，智能体永远看不到。</div>`;
+ else h+=`<p>保存它的 PIN 码后，智能体需要时，你就能在这台电脑上用 Touch ID 解锁，无需拿起手机。</p>${pinForm(o)}${o.pinOpen?'':`<button class="btn sm q" style="margin-left:6px" ${A('lockLater')}>以后再说</button>`}`;
+ return h+'</div>';
+}
+function dockView(){
+ let h='';
+ if(st.needs.length){
+  const f=Math.min(st.frontNeed,st.needs.length-1);
+  h+=`<div class="nh">待你处理${st.needs.length>1?' · '+st.needs.length:''}</div>`;
+  h+=st.needsMin?st.needs.map(needRow).join(''):needCard(st.needs[f])+st.needs.map((n,i)=>i===f?'':needRow(n,i)).join('');
+ }else h+=lockCardView();
+ const s=st.status;
+ if(s){
+  const T={working:['<span class="dot live"></span>',`${s.who} 正在处理`],waiting:['<span class="dot amber"></span>',`${s.who} 在等你`],locked:['<span class="dot amber"></span>','手机已锁定'],needsSetup:['<span class="dot amber"></span>','手机需要设置'],paused:['<span class="dot"></span>','已暂停 · 由你操作']}[s.kind];
+  const canTake=s.kind==='working'||s.kind==='waiting';
+  h+=`<div class="ctl">${T[0]}<span class="x">${T[1]} · <span style="color:var(--ink3)">${esc(s.meta.replace(/ · [\d.]+ 美元/,''))}</span></span>${canTake?`<button class="btn sm" ${A('takeover')}>接管</button>`:''}${s.kind==='paused'?`<button class="btn sm p" ${A('handback')}>交还</button>`:''}<button class="btn sm d" title="停止 ${s.who} 的任务" ${A('stop')}>停止</button></div>`;
+ }
+ return h;
+}
+function composerView(){
+ const c=st.composer;
+ if(c.mode==='setup-model'||c.mode==='setup-key')return `<div class="card" style="margin:8px 12px 12px"><div class="h">交给 Automan</div><p>Automan 可以借助你选择的 AI 模型，自己在手机上完成简单的任务。</p><button class="lnk" style="font-size:12.5px">${c.mode==='setup-model'?'在“设置 › 智能体”中选择模型':'在“设置 › 提供商”中添加 API 密钥'}</button></div>`;
+ const blocked=c.mode==='blocked',phone=st.sel==='pixel'?PIX:IPH;
+ let h='';
+ if(c.why)h+=`<div class="why">${ic('alert','',13)} ${esc(c.why)}</div>`;
+ if(c.err)h+=`<div class="why err">${esc(c.err)}</div>`;
+ if(c.mode==='newonly')h+='<div class="why">这个任务不能继续，发送会开始新对话。</div>';
+ const ph=c.mode==='steer'?'补充或修改要求…':c.screen?'就屏幕提问，留空则让 Automan 解释屏幕':c.mode==='cont'?'告诉 Automan 接下来做什么…':`要 Automan 在 ${phone} 上做什么？`;
+ const q=c.quotes.length?`<div class="qchips">${c.quotes.map((x,i)=>`<div class="qchip"><span>${esc(x)}</span><button class="icb" style="min-width:20px;height:20px" title="移除引用" ${A('unquote',`data-i="${i}"`)}>${ic('x','',12)}</button></div>`).join('')}</div>`:'';
+ let tools,label;
+ if(c.mode==='steer'){tools='<span class="cap" style="padding-left:2px">Automan 会在下一步读到</span>';label='发送'}
+ else{
+  tools=(c.picker?`<button class="pill">${ic('iphone','',13)} ${IPH} ${ic('down','',11)}</button>`:'')+
+   `<button class="pill" ${A('model')}>deepseek-flash ${ic('down','',11)}</button>`+
+   `<button class="pill ${c.screen?'on':''}" title="就手机现在显示的内容提问；输入框留空则让 Automan 解释屏幕。被屏蔽的 App 和隐藏的验证码依然不可见。" ${blocked?'disabled':''} ${A('screen')}>${ic('eye','',13)}${c.picker?'':' 询问屏幕'}</button>`+
+   `<button class="pill" title="定时…" ${A('schedNew')}>${ic('clock','',13)}</button>`;
+  label=c.screen?'询问':c.mode==='cont'?'继续':'开始';
+ }
+ h+=`<div class="comp ${blocked?'dis':''}">${q}<textarea id="ta" rows="2" placeholder="${ph}" ${blocked?'disabled':''}></textarea><div class="tb">${tools}<span style="flex:1"></span>${c.mode==='steer'||c.picker?'':'<span class="kbd">⌘↩</span>'}<button class="btn sm p" ${blocked?'disabled':''} ${A('send')}>${label}</button></div></div>`;
+ h+=c.mode!=='steer'?'<div class="cfoot"><span>每个任务最多 2.00 美元</span><span>今天：617,600 个 token · 0.011 美元</span></div>':'<div style="height:8px"></div>';
+ return h;
+}
+const modelPop=()=>st.menu==='model'?`<div class="menu" style="left:12px;bottom:112px;width:300px"><div style="padding:6px 9px"><b>deepseek-flash</b> · DeepSeek<div class="cap">每个任务最多 100 步 · 20 分钟 · 2.00 美元</div><div class="cap">今天：617,600 个 token · 0.011 美元</div></div><div class="sep"></div><div class="it">在「设置 › 智能体」中更改模型和上限</div><div class="it">查看用量</div></div>`:'';
+function sheetView(){
+ if(st.sheet==='hist')return `<div class="sheet"><div class="sh">${IPH} 的对话<span style="flex:1"></span><button class="icb" ${A('closeSheet')}>${ic('x')}</button></div><div class="sb">${[['live','添加英文语言','运行中 · Automan'],['','看看 Sam 有没有回消息','今天 10:12 · Claude Code · 已完成'],['acc','看看明天会不会下雨','今天 08:00 · 定时任务 · 条件成立'],['','清理相册里的截图','昨天 · Automan · 已停止']].map(r=>`<div class="srow" ${A('closeSheet')}><span class="dot ${r[0]}" style="margin-top:6px"></span><div><div>${r[1]}</div><div class="m">${r[2]}</div></div></div>`).join('')}<div class="cap" style="text-align:center;margin-top:8px">更早的任务在「活动」中查看</div></div></div>`;
+ if(st.sheet==='sched')return `<div class="sheet"><div class="sh">定时任务<span style="flex:1"></span><button class="icb" ${A('closeSheet')}>${ic('x')}</button></div><div class="sb">${st.sched.map(s=>`<div class="srow" ${A('schedEdit')}><span style="margin-top:3px;display:inline-flex">${s.mark==='pause'?ic('pause','',13):`<span class="dot ${s.mark}"></span>`}</span><div style="min-width:0"><div>${esc(s.task)}</div><div class="m">${esc(s.next)}${s.mark==='live'?' · Automan 正在处理':s.last?' · '+esc(s.last):''}</div></div></div>`).join('')}<button class="lnk" style="margin:6px 4px;font-size:12.5px;align-self:flex-start" ${A('schedNew')}>新建定时任务…</button></div></div>`;
+ return '';
+}
+function modalView(){
+ const m=st.modal;if(!m)return '';
+ if(m.type==='restart')return `<div class="modal"><div class="dlg alert"><h2>要重启设备服务吗？</h2><p style="font-size:12.5px;color:var(--ink2)">Automan 会重启 macOS 的设备服务 usbmuxd，让它重新查找 Pixel 9。所有连接到这台 Mac 的 iPhone 和 iPad（包括插着线的）都会断开一两秒，上面的任务会等待。接着 macOS 会要求输入管理员密码。</p><div class="acts"><span style="flex:1"></span><button class="btn" ${A('closeModal')}>取消</button><button class="btn p" ${A('closeModal')}>重启</button></div></div></div>`;
+ if(m.type==='shot')return `<div class="modal" ${A('closeModal')}><div class="dlg bigshot"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--amber);font-weight:600;font-size:12px"><span class="dot amber"></span>Pixel 9 · Dinely<span style="flex:1"></span><button class="icb" title="关闭">${ic('x')}</button></div><b>付款：“提交订单 · ¥12.80”？</b><div style="width:300px;height:540px;background:#f2f2f7;border-radius:16px;margin-top:10px;position:relative;border:1px solid var(--line2)">${'<div style="height:34px;background:#fff;margin:12px"></div>'.repeat(8)}<div style="position:absolute;left:12px;right:12px;top:410px;height:44px;border-radius:12px;background:#f6b51c;box-shadow:0 0 0 2px #fff,0 0 0 5px var(--acc)"></div></div></div></div>`;
+ const edit=m.edit,rep=m.repeat;
+ const when=rep==='仅一次'?'<div class="fld"><label>日期</label><input value="2026-12-05" placeholder="YYYY-MM-DD"></div><div class="fld"><label>时间</label><input value="08:00"></div>'
+  :rep==='每周指定几天'?`<div class="fld"><label>星期</label><div class="days">${['一','二','三','四','五','六','日'].map((d,i)=>`<button class="btn sm ${i===0||i===3||i===6?'p':''}">周${d}</button>`).join('')}</div></div><div class="fld"><label>时间</label><input value="21:00" placeholder="08:00, 12:30, 20:00"></div>`
+  :rep==='每隔几小时'?`<div class="fld"><label>开始时间</label><input value="08:00"></div><div class="fld"><label>间隔</label><select>${[1,2,3,4,6,8,12].map(x=>`<option ${x===4?'selected':''}>每 ${x} 小时</option>`).join('')}</select></div>`
+  :'<div class="fld"><label>时间</label><input value="08:00" placeholder="08:00, 12:30, 20:00"></div>';
+ return `<div class="modal"><div class="dlg"><h2>${edit?'定时任务':'新建定时任务'}</h2>
+ <div class="fld"><label>任务</label><textarea rows="2">${esc(edit?'清理相册里的截图':(m.draft||'看看明天会不会下雨，会下雨就提醒我带伞'))}</textarea></div>
+ <div class="fld"><label>手机</label><select><option>${IPH}</option><option>${PIX}</option></select></div>
+ <div class="fld"><label>重复</label><select ${A('repeat')}>${['仅一次','每天','工作日','每周指定几天','每隔几小时'].map(x=>`<option ${x===rep?'selected':''}>${x}</option>`).join('')}</select></div>${when}
+ <div class="fld"><label>仅在以下情况通知我</label><input placeholder="会下雨（可不填）" value="${edit?'':'会下雨'}"></div>
+ ${edit?'':'<div class="fld"><label>通知频率</label><select><option>每次成立都通知</option><option>每小时最多一次</option><option selected>每天最多一次</option></select></div>'}
+ <div class="fld"><label>时区</label><input placeholder="Asia/Shanghai"></div>
+ <div class="fld"><label>接下来的运行时间</label><div class="hint" style="color:var(--ink2)">12月5日 周六 08:00<br>12月6日 周日 08:00<br>12月7日 周一 08:00</div></div>
+ ${edit?'<div class="fld runs"><label>最近的运行</label><div class="r"><b>已跳过</b> · 12月3日 周四 21:00<div class="cap">telan的iPhone 当时已锁定。</div></div><div class="r"><b>已完成</b> · 11月30日 周一 21:00 · 立即运行<div class="cap">移动了 42 张截图。</div></div><div class="r"><b>未能完成</b> · 11月28日 周六 21:00<div class="cap">任务结束前 Automan 已退出。</div></div></div>':''}
+ <div class="hint" style="font-size:11.5px;color:var(--ink3)">定时任务只在这台电脑上的 Automan 打开时运行。</div>
+ <div class="acts">${edit?'<button class="btn d">删除</button><button class="btn">恢复</button><button class="btn">立即运行</button>':''}<span style="flex:1"></span><button class="btn" ${A('closeModal')}>取消</button><button class="btn p" ${A('closeModal')}>保存</button></div></div></div>`;
+}
+function midView(){
+ const pix=st.sel==='pixel',all=st.sel==='all';
+ const name=all?'全部手机':pix?PIX:IPH;
+ const banner=st.paused?`<div class="banner">${ic('hand','',16)}<div style="flex:1"><b>轮到你了。</b>${pix?CC:'Automan'} 在等你操作完交还手机。</div><button class="btn sm p" ${A('handback')}>交还</button></div>`:'';
+ const screen=pix
+  ?`<div class="scr" style="background:#fff7ee"><div class="ttl" style="font-size:16px">确认订单</div><div class="grp"><div>金碗小厨</div><div>1× 鸡肉饭 · ¥11.50</div><div>配送费 · ¥1.30</div></div><div style="position:absolute;left:12px;right:12px;bottom:28px;height:36px;border-radius:18px;background:#f6b51c;display:grid;place-items:center;font-weight:700">提交订单 · ¥12.80</div>${st.target?'<div class="tgt" style="bottom:28px;top:auto;height:36px;border-radius:18px;left:12px;right:12px"></div>':''}</div>`
+  :`<div class="scr"><div class="ttl">语言与地区</div><div style="font-size:9.5px;color:#888;margin:0 16px 4px">首选语言</div><div class="grp"><div>简体中文</div><div>English</div><div style="color:#0a7aff">添加语言…</div></div><div class="grp"><div>地区 <span style="float:right;color:#888">中国大陆</span></div><div>iPhone 语言 <span style="float:right;color:#888">简体中文</span></div></div>${st.target?'<div class="tgt" style="top:239px"></div>':''}${st.locked?`<div class="lockov"><b>9:41</b><div>12月4日 星期五</div><div class="pill">${ic('lock','',12)} ${IPH} 已锁定</div></div>`:''}${st.offline?`<div class="offov">${ic('plug','',24)}</div>`:''}</div>`;
+ const body=all?`<div style="display:flex;gap:12px">${[IPH,PIX,'Galaxy S25'].map(x=>`<div style="text-align:center"><div style="width:120px;height:250px;border-radius:20px;background:#111;padding:5px"><div style="height:100%;border-radius:15px;background:#f2f2f7"></div></div><div style="font-size:11px;margin-top:6px">${x}</div></div>`).join('')}</div>`:`<div class="phone">${screen}</div>`;
+ return `<div class="mid"><div class="top">${esc(name)} <small>${all?'2 台已连接 · 1 台离线':pix?'Android · USB':'iPhone · USB'}</small><span style="margin-left:auto;font-weight:400;color:var(--ink2)">88%</span></div><div class="stage">${banner}${body}</div></div>`;
+}
+function panelView(){
+ const name=st.sel==='all'?'全部手机':st.sel==='pixel'?PIX:IPH;
+ const others=st.others.length?`<div class="others"><div class="h" ${A('others')}><span class="dot ${st.others.some(o=>o.dot==='amber')?'amber':'live'}"></span>另外 ${st.others.length} 台手机有任务<span style="flex:1"></span>${ic(st.othersOpen?'down':'chev','',12)}</div>${st.othersOpen?st.others.map(o=>`<div class="trow"><span class="dot ${o.dot}"></span><span class="x"><b>${o.phone}</b> · ${o.title}</span><span class="w">${o.word}</span></div>`).join(''):''}</div>`:'';
+ return `<div class="panel"><div class="ph"><span class="t">${name}</span>${st.title?`<span class="sub">· ${esc(st.title)}</span>`:''}<span style="flex:1"></span><button class="icb" title="定时任务" ${A('sched')}>${ic('cal')}<span class="badge">${st.sched.length}</span></button><button class="icb" title="这台手机的对话" ${A('hist')}>${ic('hist')}</button><button class="icb" title="新对话" ${A('newConv')}>${ic('plus')}</button></div>${others}<div class="thread" id="th">${threadView()}</div><div class="dock">${dockView()}</div>${composerView()}${modelPop()}${sheetView()}</div>`;
+}
+const RULES=`<div class="box"><h3>方案 A 的版面</h3><ul>
+<li><b>标题栏</b>：手机名 · 当前对话；右边是定时任务、这台手机的对话、新对话。</li>
+<li><b>其他手机</b>：有任务时，标题栏下多一条，展开后每台一行。</li>
+<li><b>对话</b>：你的消息、Automan 的任务行（收起时显示最新一步）、回复、记忆建议、系统提示。外部智能体的任务也在这里。</li>
+<li><b>固定区</b>（输入框上方）：待你处理 → 已锁定卡 → 任务状态条（接管 / 交还 / 停止）。</li>
+<li><b>输入框</b>：只有一个。空闲时开始，运行中补充，结束后继续；“询问屏幕”是开关，“定时”是图标；下方一行是上限和今天的用量。</li></ul>
+<div class="k">不变的部分</div>浮动审批面板、菜单栏、投屏上方的“轮到你了”横条、「活动」、「设置」。</div>`;
+function render(keep){
+ const th=document.getElementById('th'),top=th?th.scrollTop:0;
+ document.getElementById('win').innerHTML=midView()+panelView()+modalView();
+ const t2=document.getElementById('th');t2.scrollTop=keep?top:t2.scrollHeight;
+ const s=SC[cur];
+ document.getElementById('notes').innerHTML=`<div class="box"><h3>${esc(s.name)}</h3><div class="k">现在</div>${s.note.now}<div class="k">对话版</div>${s.note.chat}<div class="k">代码</div><code>${esc(s.note.src)}</code></div>`+RULES;
+ document.getElementById('nav').innerHTML=`<h1>右侧面板 · 方案 A</h1><p class="lead">${Object.keys(SC).length} 个场景，对应现有面板的全部状态。面板里的按钮都能点。</p>`+G.map(g=>`<div class="g">${g.n}</div>`+g.k.map(k=>`<a class="${k===cur?'on':''}" ${A('scene',`data-k="${k}"`)}>${esc(SC[k].name)}</a>`).join('')).join('');
+}
+
+/* ---------- actions ---------- */
+const findRun=id=>st.thread.find(x=>x.type==='run'&&x.id===id);
+const lastRun=()=>[...st.thread].reverse().find(x=>x.type==='run');
+const later=(f,ms)=>timers.push(setTimeout(()=>{f();render()},ms));
+function load(k){timers.forEach(clearTimeout);timers=[];cur=k;st=SC[k].build();render()}
+function removeNeed(id){st.needs=st.needs.filter(n=>n.id!==id);st.frontNeed=0;st.openMenu=null}
+function resume(text,you=true){const r=lastRun();if(!r)return;r.steps=r.steps.filter(s=>s.k!=='wait');r.steps.push({t:text,k:you?'you':undefined});if(LIVE.includes(r.status)){r.status='working';st.status=working(st.status?.meta||r.meta,r.agent)}st.paused=false;st.target=false;st.locked=false}
+function pause(){const r=lastRun();st.paused=true;if(r){r.status='paused';r.steps=r.steps.filter(s=>s.k!=='wait');r.steps.push({t:'你接管了手机',k:'you'})}st.status={who:r?r.agent:'Automan',kind:'paused',meta:st.status?.meta||''}}
+let ctxSel='';
+function addQuote(t){if(!st.composer.quotes.includes(t))st.composer.quotes.push(t);render(true);document.getElementById('ta')?.focus()}
+const ACT={
+ scene:d=>load(d.k),
+ run:d=>{const r=findRun(d.r);r.open=!r.open;render(true)},
+ earlier:d=>{findRun(d.r).earlier=true;render(true)},
+ shot:d=>{const r=findRun(d.r);r.shotOpen=r.shotOpen===+d.i?null:+d.i;render(true)},
+ dev:d=>{const r=findRun(d.r);r.devOn=!r.devOn;render(true)},
+ others:()=>{st.othersOpen=!st.othersOpen;render(true)},
+ hist:()=>{st.sheet=st.sheet==='hist'?null:'hist';render(true)},
+ sched:()=>{st.sheet=st.sheet==='sched'?null:'sched';render(true)},
+ closeSheet:()=>{st.sheet=null;render(true)},
+ schedNew:()=>{st.modal={type:'sched',edit:false,repeat:'每天',draft:document.getElementById('ta')?.value.trim()};render(true)},
+ schedEdit:()=>{st.modal={type:'sched',edit:true,repeat:'每周指定几天'};render(true)},
+ closeModal:()=>{st.modal=null;render(true)},
+ restart:()=>{st.modal={type:'restart'};render(true)},
+ bigshot:()=>{st.modal={type:'shot'};render(true)},
+ model:()=>{st.menu=st.menu==='model'?null:'model';render(true)},
+ screen:()=>{st.composer.screen=!st.composer.screen;render(true)},
+ newConv:()=>{timers.forEach(clearTimeout);timers=[];st.thread=[{type:'empty'}];st.title='';st.status=null;st.paused=false;st.target=false;st.composer={mode:'new',quotes:[],err:'',screen:false,why:''};render()},
+ suggest:d=>{const ta=document.getElementById('ta');ta.value=d.t;ta.focus()},
+ needsMin:()=>{st.needsMin=!st.needsMin;render(true)},
+ front:d=>{st.frontNeed=+d.i;st.needsMin=false;render(true)},
+ more:d=>{st.openMenu=st.openMenu===d.n?null:d.n;render(true)},
+ note:d=>{st.needs.find(x=>x.id===d.n).noting=true;st.openMenu=null;render(true)},
+ app:d=>{const n=st.needs.find(x=>x.id===d.n);n.apps[d.app]=!n.apps[d.app];render(true)},
+ pinOpen:d=>{const o=d.n==='lc'?st.lockCardObj:st.needs.find(x=>x.id===d.n);o.pinOpen=!o.pinOpen;render(true)},
+ pinSave:d=>{if(d.n==='lc'){st.lockCard='can';st.lockCardObj.pinOpen=false}else{const n=st.needs.find(x=>x.id===d.n);n.v='c';n.pinOpen=false}render(true)},
+ lockLater:()=>{st.lockLater=true;render(true)},
+ unlock:d=>{
+  const o=d.n==='lc'?st.lockCardObj:st.needs.find(x=>x.id===d.n);o.busy=true;render(true);
+  later(()=>{st.locked=false;st.lockCard=null;if(d.n==='lc')return;const n=st.needs.find(x=>x.id===d.n);removeNeed(d.n);
+   if(n.kind==='handoff'){resume('你交还了手机');st.thread.push({type:'answered',ok:true,title:'已交还',detail:`接下来由 ${n.agent} 继续。`})}else resume('已从电脑解锁',false)},900);
+ },
+ ans:d=>{
+  const n=st.needs.find(x=>x.id===d.n),v=d.v,ag=n.agent||'智能体';
+  const note=document.getElementById('note-'+n.id)?.value.trim();const withNote=note?`你的备注：“${note}”`:'';
+  const mine=n.phone===(st.sel==='pixel'?PIX:IPH);
+  let ok=true,title,detail;
+  if(v==='takeover'){if(n.kind==='handoff'){n.v='b';pause()}else{removeNeed(n.id);pause()}render(true);return}
+  if(n.kind==='newagent'){if(v==='approve'){title='已允许';detail=`${ag} 现在能使用你的手机了。你可以在“设置 › 智能体”中更改它的权限。`}else{ok=false;title='已拒绝';detail=`${ag} 不能使用你的手机。`}removeNeed(n.id)}
+  else if(n.kind==='handoff'){removeNeed(n.id);if(v==='done'){title='已交还';detail=`接下来由 ${ag} 继续。`+withNote;resume('你交还了手机')}else{ok=false;title='已拒绝';detail=`已告知 ${ag} 你拒绝了。`+withNote;resume('你拒绝了')}}
+  else{
+   if(v==='allow'){title='已允许一次';detail='Automan 会先确认按钮仍在屏幕上，再点按它。'}
+   if(v==='task'){title='已在此任务中允许';detail=n.kind==='unblock'?`在此任务结束前，${ag} 可以使用 ${n.app}。`:`在此任务结束前，${n.app} 中的${n.rule}都会自动允许。`}
+   if(v==='always'){title='已设为始终允许';detail=`${n.app} 中的${n.rule}以后不再询问。可以在“设置”中更改。`}
+   if(v==='deny'){ok=false;title='已拒绝';detail=`没有点按任何内容。已告知 ${ag} 你拒绝了。`+withNote}
+   removeNeed(n.id);
+   if(mine)resume((ok?'你允许了：':'你拒绝了：')+(n.action||n.title.replace(/？$/,'')));
+  }
+  st.thread.push({type:'answered',ok,title,detail:(mine||n.kind==='newagent'?'':n.phone+' · ')+detail});render();
+ },
+ takeover:()=>{pause();render(true)},
+ handback:()=>{const r=lastRun();st.paused=false;if(r){r.status='working';r.steps.push({t:'你交还了手机',k:'you'})}st.needs=st.needs.filter(n=>!(n.kind==='handoff'&&n.v==='b'));if(st.status)st.status=working(st.status.meta,st.status.who);render()},
+ stop:()=>{timers.forEach(clearTimeout);timers=[];const r=lastRun();if(r){r.status='stopped';r.endTitle='已停止';r.endTone='gray';r.steps=r.steps.filter(s=>s.k!=='wait');r.steps.push({t:'你停止了任务',k:'you'})}
+  st.status=null;st.paused=false;st.target=false;const cur=st.sel==='pixel'?PIX:IPH;st.needs=st.needs.filter(n=>n.phone!==cur);st.composer.mode=r&&r.agent!=='Automan'?'new':'cont';st.composer.why='';
+  st.thread.forEach(x=>{if(x.type==='user'&&x.pending==='next')x.pending='unread'});render()},
+ edit:d=>{st.thread.find(x=>x.id===d.u).editing=true;render(true)},
+ editCancel:d=>{st.thread.find(x=>x.id===d.u).editing=false;render(true)},
+ editSave:d=>{const u=st.thread.find(x=>x.id===d.u),v=document.getElementById('ed-'+u.id).value.trim();if(!v&&!(u.quotes||[]).length)st.thread=st.thread.filter(x=>x!==u);else{u.text=v;u.editing=false}render(true)},
+ withdraw:d=>{st.thread=st.thread.filter(x=>x.id!==d.u);render(true)},
+ mem:d=>{const x=st.thread[+d.m].items[+d.i];if(d.v==='kept'&&x.bad)x.err=x.bad;else x.state=d.v;render(true)},
+ dismissNotice:()=>{st.thread.forEach(x=>{if(x.type==='notice')x.hidden=true});render(true)},
+ unquote:d=>{st.composer.quotes.splice(+d.i,1);render(true)},
+ quoteSel:()=>{const t=String(window.getSelection()).trim();if(t)addQuote(t)},
+ quote:()=>{if(ctxSel)addQuote(ctxSel)},
+ send:()=>{
+  const ta=document.getElementById('ta');let text=ta.value.trim();const c=st.composer;
+  if(c.mode==='steer'){if(!text)return;const u=user(text,{pending:'next'});st.thread.push(u);render();
+   later(()=>{if(u.pending!=='next')return;u.pending=null;const r=lastRun();if(r&&LIVE.includes(r.status))r.steps.push({t:`你说：“${text}”`,k:'you'})},2500);return}
+  const unread=st.thread.filter(x=>x.type==='user'&&x.pending==='unread');
+  if(!text&&!c.screen&&!(c.mode==='cont'&&(unread.length||c.quotes.length)))return;
+  if(c.screen&&!text)text='解释一下手机上显示的内容。';
+  if(c.mode==='new'||c.mode==='newonly'){st.thread=[];st.title=text.slice(0,16)}
+  unread.forEach(u=>u.pending=null);
+  const scr=c.screen;
+  if(text)st.thread.push(user(text,{chip:scr?'询问屏幕':null,quotes:c.quotes.slice()}));
+  const r=run({id:'r'+Date.now(),steps:[{t:`为“${(text||st.title).slice(0,12)}”连接了 ${IPH}`}],meta:'1 步 · 0.00 美元 · 1 秒',elapsed:'1 秒'});
+  st.thread.push(r);st.status=working(r.meta);c.mode='steer';c.quotes=[];c.screen=false;c.err='';render();
+  const more=scr?[]:[{t:'打开了 设置'},{t:'点按了“通用”'},{t:'点按了“语言与地区”'}];
+  more.forEach((s,i)=>later(()=>{if(r.status!=='working')return;r.steps.push(s);r.elapsed=`${(i+2)*4} 秒`;r.meta=`${r.steps.length} 步 · 0.00 美元 · ${r.elapsed}`;st.status=working(r.meta)},1400*(i+1)));
+  later(()=>{if(r.status!=='working')return;r.status='done';r.endTitle='已完成';r.endTone='ok';st.status=null;st.composer.mode='cont';
+   st.thread.forEach(x=>{if(x.type==='user'&&x.pending==='next')x.pending='unread'});
+   st.thread.push(reply({html:scr?'<p>这是「语言与地区」页面，首选语言是简体中文和 English。</p>':'<p>已在“语言与地区”里确认 English 在首选语言中。</p>',meta:r.meta}))},1400*(more.length+1));
+ },
+};
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#ctx .menu'))document.getElementById('ctx').innerHTML='';
+ const el=e.target.closest('[data-a]');
+ if(!el){if((st.menu||st.openMenu)&&!e.target.closest('.menu')){st.menu=null;st.openMenu=null;render(true)}return}
+ const a=el.dataset.a;if(a==='scope'||a==='repeat'||a==='app')return;
+ if(a!=='model')st.menu=null;
+ if(a!=='more'&&!el.closest('.menu'))st.openMenu=null;
+ document.getElementById('ctx').innerHTML='';
+ ACT[a]&&ACT[a](el.dataset,el);
+});
+document.addEventListener('change',e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;
+ if(el.dataset.a==='scope'){st.needs.find(x=>x.id===el.dataset.n).scope=el.value;render(true)}
+ if(el.dataset.a==='repeat'){st.modal.repeat=el.value;render(true)}
+ if(el.dataset.a==='app')ACT.app(el.dataset);
+});
+document.addEventListener('keydown',e=>{if(e.target.id==='ta'&&e.key==='Enter'&&(e.metaKey||(st.composer.mode==='steer'&&!e.shiftKey))){e.preventDefault();ACT.send()}});
+document.addEventListener('contextmenu',e=>{
+ if(!e.target.closest('.a.quotable'))return;e.preventDefault();ctxSel=String(window.getSelection()).trim();
+ document.getElementById('ctx').innerHTML=`<div class="menu" style="position:fixed;left:${e.clientX}px;top:${e.clientY}px;min-width:140px"><div class="it ${ctxSel?'':'dis'}" data-a="quote">引用</div><div class="sep"></div><div class="it">拷贝</div><div class="it">全选</div></div>`;
+});
+load('running');
+</script></body></html>

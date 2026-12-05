@@ -144,8 +144,9 @@ func TestAskUnknownSkill(t *testing.T) {
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
 	}
-	if !hasText(tt, locales.AskErrNoSkill("nope")) || ta.ask.draft != "Add 2 and 2 /skill:nope" || ta.ask.err != "" {
-		t.Errorf("%q, draft %q, error %q", tt.Texts(), ta.ask.draft, ta.ask.err)
+	nd := ta.draftOf(newDraft(ta.devices[0].Info.ID))
+	if !hasText(tt, locales.AskErrNoSkill("nope")) || nd.text != "Add 2 and 2 /skill:nope" || nd.err != "" {
+		t.Errorf("%q, draft %q, error %q", tt.Texts(), nd.text, nd.err)
 	}
 }
 

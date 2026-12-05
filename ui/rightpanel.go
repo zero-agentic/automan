@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -11,78 +9,66 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// rightPanel is the column of Needs you and Tasks.
+// rightPanel is the phone's thread with Automan and the agents, beside
+// the phone: its head, the other phones' tasks, the thread under the
+// sheets the head opens, what waits for the person, and the composer.
 func (a *app) rightPanel(c *mg.Context) {
 	p := pal(c)
-	mg.Scroll(c).Width(rightPanelWidth).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Background(p.wing).
-		Padding(sp5, sp4).Gap(sp6).Label(locales.NeedsAndTasksLabel()).Children(func() {
-		if len(a.needs) > 0 {
-			// The first request brings Needs you in with it, and the last
-			// takes it away; the cards between come and go on their own.
-			mg.Column(c.Key("needs")).Label(locales.NeedsSection()).Transition(cardIn()).Children(func() {
-				sectionLabel(c, locales.NeedsSection())
-				mg.Column(c).Gap(sp3).Children(func() {
-					for _, n := range a.needs {
-						a.needCard(c.Key("need-"+n.ID), n, false)
-					}
-				})
-			})
+	d := a.device(a.sel)
+	if a.sel == allPhones {
+		d = nil
+	}
+	var th thread
+	if d != nil {
+		th = a.threadOf(d.Info.ID)
+	}
+	mg.Column(c).Width(rightPanelWidth).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Background(p.wing).
+		Label(locales.NeedsAndTasksLabel()).Children(func() {
+		a.panelHead(c, d, th)
+		if d == nil {
+			a.phoneRows(c)
+		} else {
+			a.othersStrip(c, d.Info.ID)
+			a.threadPane(c, *d, th)
 		}
-		if d := a.device(a.sel); d != nil && a.isLocked(*d) && len(a.needsOf(d.Info.ID)) == 0 {
-			a.lockCard(c, *d)
+		a.dock(c, d, th)
+		a.composer(c, d, th)
+		if d != nil {
+			a.sheet(c, *d)
 		}
-		if d := a.device(a.sel); d != nil && d.Features.Companion {
-			a.companionCard(c, *d)
-		}
-		if d := a.device(a.sel); d != nil {
-			a.phoneTasksCard(c, *d)
-		}
-		// Tasks slides down as a request arrives over it in Needs you, and
-		// back up as the request goes.
-		mg.Column(c.Key("tasks")).Label(locales.TasksSection()).Transition(slide()).Children(func() {
-			sectionLabel(c, locales.TasksSection())
-			mg.Column(c).Gap(8).Children(func() {
-				a.askBox(c)
-				a.taskList(c)
-			})
-		})
-		a.scheduledSection(c)
 	})
 }
 
-func (a *app) taskList(c *mg.Context) {
-	shown := 0
-	// The selected phone's task first, expanded, then the others' running
-	// tasks, one row each.
-	if a.sel != allPhones {
-		if t := a.taskOf(a.sel); t != nil {
-			a.taskCard(c.Key("task-"+t.ID), *t)
-			shown++
-		}
+// sheet is what the head opens over the rest of the panel: the phone's
+// scheduled tasks or its conversations.
+func (a *app) sheet(c *mg.Context, d gateway.DeviceView) {
+	pp := a.right.phone(d.Info.ID)
+	if pp.sheet == sheetSchedules && !a.schedOn() {
+		pp.sheet = ""
 	}
-	for _, d := range a.devices {
-		if d.Info.ID == a.sel {
-			continue
-		}
-		t := a.taskOf(d.Info.ID)
-		if t == nil || (!running(t.State) && a.sel != allPhones) {
-			continue
-		}
-		a.taskRow(c.Key("row-"+t.ID), *t, d)
-		shown++
+	if pp.sheet == "" {
+		return
 	}
-	if shown == 0 {
-		noAgent := a.opt.AgentSetup != nil && a.setup.loaded && !a.agentsConnected()
-		ic, text := icInbox, locales.TasksNone()
-		if noAgent {
-			ic, text = icPlug, locales.TasksNoAgent()
-		}
-		emptyWell(c, ic, text, func() {
-			if noAgent && linkButton(c, locales.ConnectTitle()).Clicked() {
-				a.page, a.set.sec = pageSettings, secAgents
+	p := pal(c)
+	title := locales.ThreadSchedules()
+	if pp.sheet == sheetHistory {
+		title = locales.ThreadHistory(d.Info.Name)
+	}
+	mg.Column(c.Key("sheet-" + pp.sheet)).Absolute().Top(headerHeight).Left(0).Right(0).Bottom(0).Background(p.wing).Label(title).Children(func() {
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(10, 10, 10, 14).Children(func() {
+			mg.Text(c, title).FontSize(fsSmall).FontWeight(fwSemibold).Grow(1).MinWidth(0).SingleLine()
+			if iconButton(c, icX, locales.ActivityPanelClose(), "", false).Clicked() {
+				pp.sheet = ""
 			}
 		})
-	}
+		mg.Scroll(c).Grow(1).MinHeight(0).Padding(0, sp3, sp3, sp3).Gap(6).Children(func() {
+			if pp.sheet == sheetHistory {
+				a.conversationsSheet(c, d)
+			} else {
+				a.schedulesSheet(c, d)
+			}
+		})
+	})
 }
 
 // emptyWell is what a list says when it has nothing to list: a soft well
@@ -114,7 +100,21 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 		card.Transition(cardIn())
 	}
 	card.Children(func() {
-		needEyebrow(c, n)
+		if floating {
+			needEyebrow(c, n)
+		} else {
+			mg.Row(c).AlignItems(mg.Center).Children(func() {
+				needEyebrow(c, n).Grow(1).MinWidth(0)
+				fold := mg.ButtonBase(c.Key("fold")).Size(20, 20).Radius(rSmall).Center().Label(locales.NeedsFold()).Tooltip(locales.NeedsFold())
+				if fold.Hovered() {
+					fold.Background(p.amberLine.Alpha(0.5))
+				}
+				if fold.Clicked() {
+					a.right.needsMin = true
+				}
+				fold.Children(func() { mg.Icon(c, icChevD).FontSize(iconMicro + 1).TextColor(p.amber) })
+			})
+		}
 		mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.35).Margin(6, 0, 0, 0)
 		detail := needDetail(n)
 		if newAgentNeed(n) {
@@ -172,7 +172,7 @@ func (a *app) cardShot(n gateway.NeedView) bool {
 	return m != nil && m.state == "failed"
 }
 
-func needEyebrow(c *mg.Context, n gateway.NeedView) {
+func needEyebrow(c *mg.Context, n gateway.NeedView) mg.Element {
 	p := pal(c)
 	text := n.DeviceName
 	if n.App != "" {
@@ -181,9 +181,9 @@ func needEyebrow(c *mg.Context, n gateway.NeedView) {
 	if text == "" {
 		text = locales.NeedsFirstConnection() // a New agent request is about no phone
 	}
-	mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
+	return mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
 		dot(c, p.amberDot, false)
-		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.amber).SingleLine()
+		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.amber).SingleLine().MinWidth(0)
 	})
 }
 
@@ -456,203 +456,4 @@ func (a *app) stepWord(t gateway.TaskView, d gateway.DeviceView) string {
 		return locales.TasksRowNeedsSetup()
 	}
 	return locales.TasksRowStep(len(t.Steps))
-}
-
-// taskCard is the prototype's expanded .tcard.
-func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
-	p := pal(c)
-	d := a.device(t.DeviceID)
-	status, col, live := a.taskStatus(c, t)
-	run := running(t.State)
-	card(c, mg.Column(c).Padding(14)).Children(func() {
-		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-			mg.Row(c).Grow(1).MinWidth(0).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				dot(c, col, live)
-				mg.Text(c, status).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine()
-			})
-			// Not while the phone is not open: offline, or waiting for a step.
-			canTake := run && t.State != gateway.TaskPaused && d != nil && !a.isLocked(*d) && d.Status != gateway.DeviceInControl &&
-				d.Status != gateway.DeviceNeedsSetup && d.Status != gateway.DeviceOffline && d.Status != gateway.DeviceConnecting
-			if canTake && button(c, locales.PhoneTakeOver(), btnOpt{small: true}).Clicked() {
-				a.takeOver(t.DeviceID)
-			}
-			if run && button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed}).Clicked() {
-				a.stop(t.DeviceID)
-			}
-		})
-		mg.Text(c, t.Title).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.35).Margin(10, 0, 2, 0)
-		meta := []string{}
-		if t.Agent != "" {
-			meta = append(meta, t.Agent)
-		}
-		if t.ReadOnly || t.AgentReadOnly {
-			meta = append(meta, locales.TasksReadOnly())
-		}
-		meta = append(meta, t.DeviceName, elapsed(taskDuration(t, c.Now())))
-		mg.Text(c, strings.Join(meta, " · ")).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum")
-		if run {
-			for _, note := range readOnlyNotes(t, a.settings.ReadOnly) {
-				mg.Text(c, note).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Margin(4, 0, 0, 0)
-			}
-		}
-		if run {
-			c.After(time.Second) // the elapsed time ticks
-		}
-		tech := a.settings.DeveloperMode && a.details[t.ID]
-		if tech {
-			techList(c, t)
-		} else {
-			a.stepList(c, t, 8)
-		}
-		if a.settings.DeveloperMode {
-			mg.Row(c).Margin(12, 0, 0, 0).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).
-				Gap(10).AlignItems(mg.Center).Children(func() {
-				mg.Column(c).Grow(1).Children(func() {
-					mg.Text(c, locales.TasksDetails()).FontWeight(fwMedium)
-					mg.Text(c, locales.TasksDeveloperModeOn()).FontSize(fsCaption).TextColor(p.ink2)
-				})
-				on := a.details[t.ID]
-				if toggle(c.Key("details-"+t.ID), &on, locales.TasksShowTechnicalDetails()).Changed() {
-					a.details[t.ID] = on
-				}
-			})
-		}
-	})
-}
-
-// stepList lists a task's last steps with their marks. A step with a
-// screenshot opens it under the step on a click.
-func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
-	p := pal(c)
-	from := max(0, len(t.Steps)-last)
-	mg.Column(c).Gap(sp2).Margin(14, 0, 0, 0).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Role(mg.RoleList).Children(func() {
-		if from > 0 {
-			mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(p.ink3).Padding(0, 0, 0, 28)
-		}
-		for i := from; i < len(t.Steps); i++ {
-			s := t.Steps[i]
-			text, sub, kind := stepDisplay(t, i)
-			key := fmt.Sprintf("%s/%d", t.ID, s.Index)
-			shot := a.hasShot(s)
-			open := shot && a.previews[key]
-			mg.Column(c.Key(i)).Gap(8).Role(mg.RoleListItem).Transition(rowIn()).Children(func() {
-				var row mg.Element
-				if shot {
-					row = mg.ButtonBase(c).Radius(rSmall).Gap(10).AlignItems(mg.Start).Justify(mg.Start).
-						Label(locales.TasksStepWithShot(text)).Expanded(open)
-					if row.Hovered() || open {
-						row.Background(p.bg3)
-					}
-					if row.Clicked() {
-						a.previews[key] = !open
-					}
-				} else {
-					row = mg.Row(c).Gap(10).AlignItems(mg.Start)
-				}
-				row.Children(func() {
-					mg.Box(c).Size(18, 19).Shrink(0).Center().Children(func() {
-						switch kind {
-						case stepWait:
-							dot(c, p.amberDot, false)
-						case stepNow:
-							dot(c, p.green, true)
-						case stepYou:
-							mg.Icon(c, icPerson).FontSize(iconBody).TextColor(p.ink2)
-						default:
-							mg.Icon(c, icCheck).FontSize(iconBody).TextColor(p.ink3)
-						}
-					})
-					mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						// The passages of Automan's reply the person's message
-						// quoted, above it.
-						for _, q := range s.Quotes {
-							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)
-						}
-						tx := mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45)
-						switch kind {
-						case stepWait:
-							tx.TextColor(p.amber).FontWeight(fwSemibold)
-						case stepNow:
-							tx.FontWeight(fwSemibold)
-						case stepYou:
-							if i == len(t.Steps)-1 && running(t.State) {
-								tx.FontWeight(fwSemibold)
-							}
-						}
-						if sub != "" {
-							mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2)
-						}
-					})
-					if shot {
-						// Hidden until the row is pointed at or focused: most
-						// steps have one, and a camera on each is noise.
-						cam := mg.Icon(c, icCamera).FontSize(iconSmall).TextColor(p.ink3).Margin(3, 2, 0, 0).Shrink(0)
-						if !row.Hovered() && !row.Focused() && !open {
-							cam.Opacity(0)
-						}
-					}
-				})
-				if open {
-					a.shotView(c, t, s, 300).Margin(0, 0, 4, 28)
-				}
-			})
-		}
-	})
-}
-
-// techList shows the tool calls behind the steps, in Developer mode.
-func techList(c *mg.Context, t gateway.TaskView) {
-	p := pal(c)
-	mg.Column(c).Gap(8).Margin(12, 0, 0, 0).Children(func() {
-		n := 0
-		for i, s := range t.Steps {
-			if s.Tool == "" {
-				continue
-			}
-			n++
-			call := s.Tool
-			if s.Args != "" && s.Args != "{}" {
-				call += " " + s.Args
-			}
-			result := s.Status
-			if result == "" {
-				result = "running"
-			}
-			if s.Elapsed > 0 {
-				result += fmt.Sprintf(" · %.1f"+nbsp+"s", s.Elapsed.Seconds())
-			}
-			if !s.Target.Empty() {
-				result += fmt.Sprintf(" · target %d,%d %dx%d", s.Target.X, s.Target.Y, s.Target.W, s.Target.H)
-			}
-			mg.Column(c.Key(i)).Padding(0, 0, 8, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-				mg.Text(c, call).Font("monospace").FontSize(11.5).Selectable()
-				mg.Text(c, result).Font("monospace").FontSize(11.5).TextColor(p.ink2).Selectable()
-			})
-		}
-		if n == 0 {
-			mg.Text(c, locales.TasksNoToolCalls()).FontSize(fsSmall).TextColor(p.ink2)
-		}
-	})
-}
-
-// taskRow is a collapsed task, the prototype's .trow.
-func (a *app) taskRow(c *mg.Context, t gateway.TaskView, d gateway.DeviceView) {
-	p := pal(c)
-	row := mg.ButtonBase(c).MinHeight(40).Padding(sp2, sp3).Radius(rControl).Border(1, p.line).Background(p.card).Gap(10).AlignItems(mg.Center).Justify(mg.Start).
-		Label(locales.PhoneShow(d.Info.Name))
-	row = raised(c, row)
-	if row.Hovered() {
-		row.Background(p.bg3)
-	}
-	if row.Clicked() {
-		a.selectPhone(d.Info.ID)
-	}
-	row.Children(func() {
-		statusDot(c, d)
-		mg.RichText(c,
-			mg.Span{Text: d.Info.Name, Weight: fwSemibold, Size: fsSmall},
-			mg.Span{Text: " · " + t.Title, Size: fsSmall},
-		).Grow(1).MinWidth(0).SingleLine()
-		mg.Text(c, a.stepWord(t, d)).FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
-	})
 }

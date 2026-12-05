@@ -35,12 +35,6 @@ type Earlier struct {
 	Summary string
 }
 
-// StartScheduled starts a scheduled task on a phone, as Start does.
-func (r *Runner) StartScheduled(cfg Config, device, task string, s Scheduled) error {
-	_, err := r.start(cfg, Request{Device: device, Task: task, Scheduled: &s})
-	return err
-}
-
 // conditionMet is finish's argument that says whether a scheduled task's
 // condition holds.
 const conditionMet = "condition_met"

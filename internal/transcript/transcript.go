@@ -40,8 +40,9 @@ import (
 	"time"
 )
 
-// Version is the format of the files this package writes and reads.
-const Version = 1
+// Version is the format of the files this package writes and reads; it
+// refuses any other.
+const Version = 2
 
 var (
 	// ErrClosed: the transcript was closed.
@@ -50,20 +51,26 @@ var (
 	ErrNoHeader = errors.New("transcript: no header")
 )
 
-// Model is the model a transcript's task used, as llm.Model names it.
+// Model is a model of a transcript, as llm.Model names it: the one its
+// task began with (Header) or changed to (TypeModel), all of it, and the one
+// that wrote a turn of the model's, by its service and name.
 type Model struct {
 	Service  string `json:"service"`
-	Provider string `json:"provider"`
+	Provider string `json:"provider,omitempty"`
 	Name     string `json:"name"`
-	BaseURL  string `json:"base_url"`
+	BaseURL  string `json:"base_url,omitempty"`
 	// Responses and Price are llm.Model's: a provider the person added
 	// that speaks the Responses API, and the price they gave the model.
 	Responses bool       `json:"responses,omitempty"`
 	Price     *llm.Price `json:"price,omitempty"`
 }
 
-// Limits are the limits of the task's first stretch; Time is in
-// milliseconds.
+// LLM is m as llm names it.
+func (m Model) LLM() llm.Model {
+	return llm.Model{Service: m.Service, Provider: m.Provider, Name: m.Name, BaseURL: m.BaseURL, Responses: m.Responses, Price: m.Price}
+}
+
+// Limits are the limits of each stretch; Time is in milliseconds.
 type Limits struct {
 	Steps  int     `json:"steps"`
 	TimeMS int64   `json:"time_ms"`
@@ -89,8 +96,7 @@ type Header struct {
 	Agent   string    `json:"agent"`
 	Created time.Time `json:"created"`
 	Device  string    `json:"device"`
-	// Task is the gateway task of the first stretch. Later stretches that
-	// run as another task have a TypeTask entry.
+	// Task is the gateway task the conversation runs as, in every stretch.
 	Task     string   `json:"task"`
 	Words    string   `json:"words"`
 	Model    Model    `json:"model"`

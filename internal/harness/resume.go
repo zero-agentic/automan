@@ -23,19 +23,17 @@ type Tasks interface {
 
 var _ Tasks = (*gateway.Gateway)(nil)
 
-// A task that Automan was doing when it closed or crashed has a transcript
-// with no end. The next Runner finds it when it starts and holds it as the
-// last task on its phone, ended as Interrupted, which the person may
-// continue or dismiss (restore). The gateway ended the task when it
+// A conversation that ran when Automan closed or crashed has a transcript
+// whose last stretch has no end. The next Runner ends each such stretch as
+// it starts, as Interrupted, before anything reads the index (restore), so
+// that no conversation shows as running that nothing runs; the person may
+// open and continue it as any other. The gateway ended the task when it
 // started, as a task that ran when Automan went away; the Runner tells it
 // which of those were cut off, and the history keeps the word. A transcript
-// outlives the task only until the history lets the task go: a sweep at
-// start, and once a day, deletes those whose tasks are all gone (sweep).
+// outlives its task only until the history lets the task go: a sweep at
+// start, and once a day, deletes those whose tasks are gone (sweep).
 
 const (
-	// restoreMonths is how far back a restart looks for a task that was cut
-	// off: this month's folder of transcripts and the last one's.
-	restoreMonths = 1
 	// sweepEvery is how often the sweep runs.
 	sweepEvery = 24 * time.Hour
 	// sweepAfter is how long a transcript must have been quiet before the
@@ -44,12 +42,12 @@ const (
 	// gone.
 	sweepAfter = time.Minute
 	// noTaskAfter is how long a transcript with no task, which the gateway
-	// cannot say is gone, may lie open (a task cut off that nobody continued
-	// or dismissed) before the sweep deletes it.
+	// cannot say is gone, stays before the sweep deletes it: one that ended
+	// before it reached the phone, or that lies open.
 	noTaskAfter = 24 * time.Hour
 )
 
-// restored says a run was made from a transcript at start: it holds no
+// restored says a run was read back from its transcript (Open): it holds no
 // agent yet, and its conversation is in the file until Continue loads it.
 type restored struct {
 	path string
@@ -62,40 +60,28 @@ type restored struct {
 	skills []string
 }
 
-// restore holds, for each phone, the task that was cut off on it last: the
-// newest transcript of the phone's that has no end and that the person's own
-// window started (an agent's task is not restored, its agent session is
-// gone); nor is a row of a batch job (Header.Job). It tells the gateway these tasks were interrupted.
+// restore reads every transcript into the index, and ends as Interrupted the
+// conversations a phone ran when Automan closed or crashed, whoever started
+// them. It tells the gateway these tasks were interrupted.
 func (r *Runner) restore() {
 	if r.opt.TranscriptDir == "" {
 		return
 	}
-	infos, err := transcript.List(r.opt.TranscriptDir, time.Now().AddDate(0, -restoreMonths, 0))
+	briefs, err := transcript.List(r.opt.TranscriptDir, time.Time{})
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
-	seen := map[string]bool{}
 	var ids []string
-	for _, in := range infos { // newest first
-		h := in.Header
-		if h.Device == "" || seen[h.Device] {
-			continue
+	for _, b := range briefs {
+		if !b.Ended && b.Device != "" {
+			if endInterrupted(b.Path, b.Last) {
+				b.Ended, b.End, b.Summary, b.Met = true, string(Interrupted), "", nil
+			}
+			if b.Task != "" {
+				ids = append(ids, b.Task)
+			}
 		}
-		// Only the phone's newest transcript counts, whether or not it can
-		// be restored.
-		seen[h.Device] = true
-		// The definition may have changed or gone since: a task whose
-		// agent cannot run it is left on disk for the sweep.
-		if def, err := r.opt.Definitions.load(h.Agent); err != nil || def.Kind != KindOperator {
-			continue
-		}
-		if in.Ended || h.By != "" || h.Job != "" {
-			continue
-		}
-		r.runs[h.Device] = r.restoredRun(in)
-		if n := len(in.Tasks); n > 0 {
-			ids = append(ids, in.Tasks[n-1])
-		}
+		r.index.put(b)
 	}
 	if len(ids) > 0 && r.opt.Tasks != nil {
 		if err := r.opt.Tasks.MarkInterrupted(r.ctx, ids); err != nil {
@@ -104,79 +90,70 @@ func (r *Runner) restore() {
 	}
 }
 
-// restoredRun is the run of a transcript that has no end: Interrupted,
-// which Continue carries on.
-func (r *Runner) restoredRun(in transcript.Info) *run {
-	h := in.Header
-	cfg := Config{Service: h.Model.Service, Provider: h.Model.Provider, Model: h.Model.Name, BaseURL: h.Model.BaseURL,
-		Responses: h.Model.Responses, Price: h.Model.Price,
-		MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
-		NoMemory: h.NoMemory, Agent: h.Agent}.Normalize()
-	req := Request{Device: h.Device, Task: h.Words, Apps: h.Apps, ReadOnly: h.ReadOnly, Extra: Extra{Screen: h.Screen}}
+// endInterrupted appends the end of a stretch that was cut off to its
+// transcript, at the time of its last entry, and reports whether it did.
+func endInterrupted(path string, at time.Time) bool {
+	e := transcript.EndEntry(string(Interrupted), "", nil)
+	e.At = at
+	if err := appendEntry(path, e); err != nil {
+		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
+		return false
+	}
+	return true
+}
+
+// openedRun is the run of a conversation read back from its transcript, as
+// the person reads it (transcript.ReadOutline). Continue loads the model's
+// conversation from the file (agentFor).
+func (r *Runner) openedRun(b transcript.Brief) (*run, error) {
+	o, err := transcript.ReadOutline(b.Path)
+	if err != nil {
+		return nil, err
+	}
+	h := o.Header
+	// The model is the one the conversation goes on with; the limits are
+	// those it began with.
+	cfg := Config{MaxSteps: h.Limits.Steps, MaxTime: time.Duration(h.Limits.TimeMS) * time.Millisecond, MaxCost: h.Limits.Cost,
+		NoMemory: h.NoMemory, Agent: h.Agent}.withModel(o.Model.LLM()).Normalize()
+	req := Request{Device: h.Device, Task: h.Words, Agent: gateway.AgentInfo{Name: h.By}, Apps: h.Apps, ReadOnly: h.ReadOnly,
+		Extra: Extra{Screen: h.Screen}}
 	var sch *Scheduled
 	if h.Scheduled.On {
 		sch = &Scheduled{Unattended: h.Scheduled.Unattended, Condition: h.Scheduled.Condition}
 		req.Scheduled = &Scheduled{Unattended: sch.Unattended, Condition: sch.Condition}
 	}
-	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Resumed: h.Created, Ended: in.Last,
-		End: Interrupted, Steps: in.Results, Tokens: in.Tokens.Input + in.Tokens.Output + in.Tokens.CacheRead + in.Tokens.CacheWrite,
-		Priced: cfg.Priced(), Continuable: true, ID: newID(), Scheduled: req.Scheduled}
-	if cost, ok := cfg.LLM().Cost(in.Last, in.Tokens); ok {
-		st.Cost = cost
+	st := Status{Device: h.Device, Task: h.Words, Config: cfg, Started: h.Created, Priced: cfg.Priced(), TaskID: h.Task,
+		ID: h.ID, By: h.By, Screen: h.Screen, Scheduled: req.Scheduled, Job: h.Job, Row: h.Row, Continues: len(o.Stretches) - 1}
+	for _, w := range o.Switches {
+		st.Switches = append(st.Switches, Switch{At: w.At, Service: w.Model.Service, Model: w.Model.Name})
 	}
-	if n := len(in.Tasks); n > 0 {
-		st.TaskID = in.Tasks[n-1]
+	for i, s := range o.Stretches {
+		x := Stretch{Started: s.Started, Ended: s.Ended, By: s.By, Opening: s.Opening, End: End(s.End), Summary: s.Summary, Met: s.Met,
+			Steps: s.Results, Cost: s.Cost, Tokens: s.Tokens.Input + s.Tokens.Output + s.Tokens.CacheRead + s.Tokens.CacheWrite}
+		if x.Ended.IsZero() {
+			x.Ended, x.End = o.Last, Interrupted
+		}
+		st.Steps, st.Cost, st.Tokens = st.Steps+x.Steps, st.Cost+x.Cost, st.Tokens+x.Tokens
+		if i < len(o.Stretches)-1 {
+			st.Worked += max(0, x.Ended.Sub(x.Started))
+		}
+		st.Stretches = append(st.Stretches, x)
 	}
+	last := st.Stretches[len(st.Stretches)-1]
+	st.Resumed, st.Ended, st.End, st.Summary, st.Met = last.Started, last.Ended, last.End, last.Summary, last.Met
+	// The definition may have changed or gone since: a conversation whose
+	// agent cannot run it is read only.
+	def, err := r.opt.Definitions.load(h.Agent)
+	st.Continuable = st.TaskID != "" && st.Device != "" && st.Job == "" && err == nil && def.Kind == KindOperator
+	for _, m := range o.Said {
+		st.Log = append(st.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From, Quoted: len(m.Quotes)})
+	}
+	trimLog(&st)
 	return &run{r: r, req: req, st: st, changed: make(chan struct{}), cancel: func() {},
-		rec: &record{path: in.Path, tasks: in.Tasks}, restored: &restored{path: in.Path, sched: sch, skills: h.Skills},
-		// The messages sent before the agent exists are numbered above the
-		// transcript's own.
-		seq: in.Seq}
-}
-
-// abandon is what happens to a run that is forgotten (Dismiss, or a new
-// task on its phone): a task that was cut off and never continued ends, as
-// interrupted, so that no later start offers it again. The file work goes on
-// a goroutine of its own, which Close waits for, so that the caller (the
-// person's window) does not wait for the disk.
-func (r *Runner) abandon(ru *run) {
-	ru.mu.Lock()
-	rs := ru.restored
-	ru.restored = nil
-	ru.mu.Unlock()
-	if rs == nil {
-		return
-	}
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		endInterrupted(rs.path)
-		return
-	}
-	r.wg.Add(1)
-	r.mu.Unlock()
-	go func() {
-		defer r.wg.Done()
-		endInterrupted(rs.path)
-	}()
-}
-
-// endInterrupted appends the end of a task that was cut off to its
-// transcript, unless the transcript ended already (a Continue that failed
-// wrote its own). It is a variable for the tests to slow down.
-var endInterrupted = func(path string) {
-	tr, err := transcript.Open(path)
-	if err != nil {
-		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
-		return
-	}
-	defer tr.Close()
-	if tr.Ended() {
-		return
-	}
-	if err := tr.Append(transcript.EndEntry(string(Interrupted), "")); err != nil {
-		log.Printf("harness: transcript %s: %v", filepath.Base(path), err)
-	}
+		rec: &record{id: h.ID, path: o.Path}, restored: &restored{path: o.Path, sched: sch, skills: h.Skills},
+		// The messages that wait go with the next Continue, numbered as they
+		// were; new ones are numbered above the transcript's own.
+		early: o.Pending, seq: o.Seq}, nil
 }
 
 // sweeping runs the sweep when the Runner starts and every day, until it
@@ -205,57 +182,77 @@ func (r *Runner) sweep(ctx context.Context) {
 	r.sweepJobs(ctx)
 }
 
-// sweepTranscripts deletes the transcripts, with their pictures, whose tasks the
-// gateway has all let go (Tasks.HasTask). It keeps one of a task Status still
-// holds, one written in the last minute and one whose tasks it cannot ask
-// about. A transcript with no task goes when it has ended or lain open for a
-// day; an orchestrator's goes with its job (removeJob).
+// sweepTranscripts deletes the transcripts, with their pictures, whose task
+// the gateway let go (Tasks.HasTask), and lets go of a conversation it holds
+// that ended. It keeps one that runs, one written in the last minute and one
+// whose task it cannot ask about. A transcript with no task goes a day
+// after its last entry; an orchestrator's goes with its job (removeJob).
 func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
 	}
-	infos, err := transcript.List(r.opt.TranscriptDir, time.Time{})
+	briefs, err := transcript.List(r.opt.TranscriptDir, time.Time{})
 	if err != nil {
 		log.Printf("harness: transcripts: %v", err)
 	}
-	held := r.heldTranscripts()
-	for _, in := range infos {
+	running := r.runningTranscripts()
+	for _, b := range briefs {
 		if ctx.Err() != nil {
 			return
 		}
-		if held[in.Path] || time.Since(in.Last) < sweepAfter {
+		if running[b.Path] || time.Since(b.Last) < sweepAfter {
 			continue
 		}
 		// An orchestrator has no gateway task: its transcript goes with its job.
-		if h := in.Header; h.Agent == orchestratorName && h.Job != "" && r.findJob(h.Job) != nil {
+		if b.Agent == orchestratorName && b.Job != "" && r.findJob(b.Job) != nil {
 			continue
 		}
-		if len(in.Tasks) == 0 && !in.Ended && time.Since(in.Last) < noTaskAfter {
+		if b.Task == "" && time.Since(b.Last) < noTaskAfter {
 			continue
 		}
-		if !r.tasksGone(ctx, in.Tasks) {
+		if b.Task != "" && !r.tasksGone(ctx, []string{b.Task}) {
 			continue
 		}
-		if err := transcript.Remove(in.Path); err != nil {
-			log.Printf("harness: removing %s: %v", filepath.Base(in.Path), err)
+		if r.forget(b.Path) {
+			continue
+		}
+		r.index.remove(b.ID)
+		if err := transcript.Remove(b.Path); err != nil {
+			log.Printf("harness: removing %s: %v", filepath.Base(b.Path), err)
 		}
 	}
 }
 
-// heldTranscripts are the files of the tasks Status holds, running, ended or
-// cut off.
-func (r *Runner) heldTranscripts() map[string]bool {
+// runningTranscripts are the files of the conversations that run.
+func (r *Runner) runningTranscripts() map[string]bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := map[string]bool{}
-	for _, m := range []map[string]*run{r.runs, r.byID} {
-		for _, ru := range m {
-			ru.mu.Lock()
-			if ru.rec != nil {
-				out[ru.rec.path] = true
-			}
-			ru.mu.Unlock()
+	for _, ru := range r.runs {
+		ru.mu.Lock()
+		if ru.rec != nil && ru.st.Running() {
+			out[ru.rec.path] = true
 		}
+		ru.mu.Unlock()
 	}
 	return out
+}
+
+// forget lets go of the conversation held with the transcript at path, unless
+// it runs again, which it reports.
+func (r *Runner) forget(path string) (running bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, ru := range r.runs {
+		ru.mu.Lock()
+		held, run := ru.rec != nil && ru.rec.path == path, ru.st.Running()
+		ru.mu.Unlock()
+		if held && run {
+			return true
+		}
+		if held {
+			delete(r.runs, id)
+		}
+	}
+	return false
 }

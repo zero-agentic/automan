@@ -264,7 +264,7 @@ func TestIPhoneHelperReminderLayout(t *testing.T) {
 	ta, id, _ := helperApp(t)
 	ta.selectPhone(id)
 	const longName = "Alexandra-Marie’s Work iPhone 17 Pro Max"
-	sizes := [][2]int{{1280, 820}, {900, 600}}
+	sizes := [][2]int{{1280, 820}, {1040, 600}}
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
 		// A window of each size, drawn again for each form.
@@ -323,7 +323,7 @@ func TestIPhoneHelperReminderCut(t *testing.T) {
 	ta.sync()
 	d := ta.iphoneView(t)
 	ta.selectPhone(id)
-	const w, h = 900, 600
+	const w, h = 1040, 600
 
 	// A reason longer than any Automan has, as a translation may get.
 	words := strings.TrimSpace(strings.Repeat("Xcode couldn't install the helper while the phone was locked. ", 12))
@@ -460,7 +460,7 @@ func TestIPhoneHelperReminderCancel(t *testing.T) {
 	ta.selectPhone(id)
 	soon := locales.CheckHelperSoonHere(d.Info.Name, exp.Local())
 	for _, n := range []int{2, 9} {
-		for _, size := range [][2]int{{1280, 820}, {900, 600}} {
+		for _, size := range [][2]int{{1280, 820}, {1040, 600}} {
 			what := fmt.Sprintf("%d teams in %v", n, size)
 			showReminder(ta, id, reminderForm{here: true, run: &helperRun{teams: exampleTeams(n)}})
 			tt := mg.NewTester(ta.view, size[0], size[1])
@@ -834,7 +834,7 @@ func TestIPhoneHelperScreenshots(t *testing.T) {
 		ta.selectPhone(id)
 		ta.chk.showing = ""
 		shoot("helper-reminder", lang)
-		shoot("helper-reminder-narrow", lang, 900, 600)
+		shoot("helper-reminder-narrow", lang, 1040, 600)
 		tt := mg.NewTester(ta.view, 1280, 820)
 		ta.openCheckup(ta.iphoneView(t))
 		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(id); return r != nil && r.have && !r.running })

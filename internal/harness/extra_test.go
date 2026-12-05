@@ -67,11 +67,11 @@ func TestStartWith(t *testing.T) {
 		},
 	}
 	x := Extra{Screen: true, Shared: "https://example.com", Images: []Image{{Data: pic, MIME: "image/png"}}}
-	if err := h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "What is this?", x); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "What is this?", Extra: x}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
-	if st.End != Done || st.Task != "What is this?" {
+	if st.End != Done || st.Task != "What is this?" || !st.Screen {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -91,7 +91,7 @@ func TestStartWith(t *testing.T) {
 	}
 
 	// What was shared stays in the conversation when the person continues.
-	if err := h.r.Continue("pixel", "And now?"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "And now?", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Summary != "The same list." {
@@ -105,7 +105,7 @@ func TestStartWith(t *testing.T) {
 		!strings.Contains(again[1].(map[string]any)["text"].(string), "<shared>\nhttps://example.com\n</shared>") {
 		t.Fatalf("first message after Continue: %v", again)
 	}
-	if err := h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "Too much", Extra{Images: make([]Image, MaxImages+1)}); !errors.Is(err, ErrExtra) {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Too much", Extra: Extra{Images: make([]Image, MaxImages+1)}}); !errors.Is(err, ErrExtra) {
 		t.Fatalf("too many pictures: %v", err)
 	}
 }

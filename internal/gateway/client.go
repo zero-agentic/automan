@@ -310,26 +310,68 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 		return g.memoryHistory(q), nil
 	}
 	g.rec.flush()
-	tasks, err := g.store.Tasks(ctx, history.Query{Search: q.Search, Before: q.Before, Limit: q.Limit})
+	tasks, err := g.store.Tasks(ctx, history.Query{Search: q.Search, Before: q.Before, Limit: q.Limit, Device: q.Device})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]TaskView, 0, len(tasks))
 	for _, t := range tasks {
-		steps, err := g.store.Steps(ctx, t.ID)
+		v, err := g.storedView(ctx, t)
 		if err != nil {
 			return nil, err
-		}
-		v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
-			State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
-		for _, st := range steps {
-			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
-				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
-				Quotes: quotesOf(st.Tool, st.Args)})
 		}
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// Task returns one task with its steps: a running one with those it holds
+// (the last maxTaskSteps), one that ended with all of them from the history.
+// false when the gateway has no such task.
+func (g *Gateway) Task(ctx context.Context, id string) (TaskView, bool, error) {
+	g.mu.Lock()
+	for _, d := range g.devices {
+		if d.lease != nil && d.lease.task.id == id {
+			defer g.mu.Unlock()
+			return g.taskViewLocked(d.lease.task), true, nil
+		}
+	}
+	if g.store == nil {
+		defer g.mu.Unlock()
+		if i := slices.IndexFunc(g.ended, func(t *task) bool { return t.id == id }); i >= 0 {
+			return g.taskViewLocked(g.ended[i]), true, nil
+		}
+		return TaskView{}, false, nil
+	}
+	g.mu.Unlock()
+	g.rec.flush()
+	t, ok, err := g.store.Task(ctx, id)
+	if err != nil || !ok {
+		return TaskView{}, false, err
+	}
+	v, err := g.storedView(ctx, t)
+	return v, err == nil, err
+}
+
+// storedView is a task of the history with all of its steps.
+func (g *Gateway) storedView(ctx context.Context, t history.Task) (TaskView, error) {
+	steps, err := g.store.Steps(ctx, t.ID)
+	if err != nil {
+		return TaskView{}, err
+	}
+	v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
+		State: TaskState(t.State), Started: t.Started, Ended: t.Ended, Outcome: t.Outcome}
+	for _, st := range steps {
+		v.Steps = append(v.Steps, stepViewOf(st))
+	}
+	return v, nil
+}
+
+// stepViewOf is a step of the history as a task shows it.
+func stepViewOf(st history.Step) StepView {
+	return StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
+		At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
+		Quotes: quotesOf(st.Tool, st.Args)}
 }
 
 func (g *Gateway) memoryHistory(q HistoryQuery) []TaskView {
@@ -351,6 +393,9 @@ func (g *Gateway) memoryHistory(q HistoryQuery) []TaskView {
 	for i := len(all) - 1; i >= 0 && len(out) < limit; i-- {
 		t := all[i]
 		if !q.Before.IsZero() && !t.started.Before(q.Before) {
+			continue
+		}
+		if q.Device != "" && t.deviceID != q.Device {
 			continue
 		}
 		if search != "" && !strings.Contains(strings.ToLower(t.title+" "+t.agent+" "+t.deviceName), search) {
@@ -946,31 +991,38 @@ func (g *Gateway) DeleteTasks(ctx context.Context, ids []string) error {
 	if g.store != nil {
 		g.Flush() // what is being written about them first
 	}
+	// Checked and taken out in one step: a continue that read a task from
+	// the history before (storedTask) cannot take it back now.
 	g.mu.Lock()
 	keep := g.liveTasksLocked()
-	g.mu.Unlock()
 	for _, id := range ids {
 		if slices.Contains(keep, id) {
+			g.mu.Unlock()
 			return ErrTaskRunning
 		}
 	}
+	if g.deleted == nil {
+		g.deleted = map[string]bool{}
+	}
+	for _, id := range ids {
+		g.deleted[id] = true
+	}
+	g.ended = slices.DeleteFunc(g.ended, func(t *task) bool { return slices.Contains(ids, t.id) })
+	g.mu.Unlock()
 	if g.store != nil {
 		n, err := g.store.DeleteTasks(ctx, ids, keep)
 		if err != nil {
+			g.mu.Lock()
+			for _, id := range ids {
+				delete(g.deleted, id)
+			}
+			g.mu.Unlock()
 			return err
 		}
 		g.log.Info("delete tasks", "tasks", n.Tasks, "steps", n.Steps, "screenshots", n.Media,
 			"recordings", n.Recordings, "sessions", n.Sessions)
 	}
 	g.mu.Lock()
-	kept := g.ended[:0]
-	for _, t := range g.ended {
-		if !slices.Contains(ids, t.id) {
-			kept = append(kept, t)
-		}
-	}
-	clear(g.ended[len(kept):])
-	g.ended = kept
 	// A kept screenshot may be one the deleted tasks alone showed, whose
 	// media is gone now; the next step takes a new one.
 	for _, d := range g.devices {
@@ -1062,6 +1114,11 @@ func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 		}
 	}
 	return out, nil
+}
+
+// AgentApproved reports whether the person approves the agent now.
+func (g *Gateway) AgentApproved(ctx context.Context, name string) bool {
+	return g.agentApproved(ctx, AgentInfo{Name: name})
 }
 
 // SetAgentScope changes what an agent may do and approves it.

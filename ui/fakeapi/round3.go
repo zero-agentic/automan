@@ -400,10 +400,10 @@ func (a *API) Retention() (days int, recording bool) {
 	return a.keepDays, !a.noRecording
 }
 
-// Recording returns a finished task's recording: its length, with a mark
-// per step. The seeded boarding pass task has none, as when recording
+// Recordings returns a finished task's recording, one: its length, with a
+// mark per step. The seeded boarding pass task has none, as when recording
 // paused for a blocked app.
-func (a *API) Recording(ctx context.Context, taskID string) (gateway.RecordingView, error) {
+func (a *API) Recordings(ctx context.Context, taskID string) ([]gateway.RecordingView, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, t := range a.history {
@@ -417,7 +417,7 @@ func (a *API) Recording(ctx context.Context, taskID string) (gateway.RecordingVi
 		if length < 5*time.Second {
 			length = 5 * time.Second
 		}
-		rec := gateway.RecordingView{TaskID: t.ID, Start: t.Started, Length: length}
+		rec := gateway.RecordingView{TaskID: t.ID, Stretch: t.Started, Start: t.Started, Length: length}
 		for i, s := range t.Steps {
 			at := s.At.Sub(t.Started)
 			if s.At.IsZero() || at < 0 {
@@ -426,9 +426,9 @@ func (a *API) Recording(ctx context.Context, taskID string) (gateway.RecordingVi
 			text, _, _ := strings.Cut(s.Text, "\n")
 			rec.Marks = append(rec.Marks, gateway.RecordingMark{At: min(at, length), Step: s.Index, Text: text})
 		}
-		return rec, nil
+		return []gateway.RecordingView{rec}, nil
 	}
-	return gateway.RecordingView{}, fmt.Errorf("recordings: %w", driver.ErrNotFound)
+	return nil, fmt.Errorf("recordings: %w", driver.ErrNotFound)
 }
 
 // RecordingOpens lists where OpenRecording was asked to start, for tests.

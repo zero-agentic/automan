@@ -50,8 +50,8 @@ type provState struct {
 	newModel string // what is typed in it
 	fetching map[string]bool
 
-	gear    string // the model whose prices show
-	priceIn string // and what is typed in them
+	gear     string // the model whose prices show
+	priceIn  string // and what is typed in them
 	priceOut string
 	priceErr string
 
@@ -570,7 +570,7 @@ func (a *app) settingsProviders(c *mg.Context) {
 	mg.Row(c.Key("providers")).Grow(1).MinWidth(0).MinHeight(0).Padding(sp6, sp5).Gap(sp4).AlignItems(mg.Stretch).Children(func() {
 		a.providerList(c)
 		i := st.find(st.sel)
-		mg.Scroll(c.Key("prov-detail-"+st.sel)).Grow(1).MinWidth(0).Children(func() {
+		mg.Scroll(c.Key("prov-detail-" + st.sel)).Grow(1).MinWidth(0).Children(func() {
 			mg.Column(c).Gap(sp3).MaxWidth(880).Padding(0, sp1, sp4, 0).Children(func() {
 				if i >= 0 {
 					a.providerDetail(c, st.list[i])
@@ -1655,25 +1655,14 @@ func (a *app) pilotModelRow(c *mg.Context) {
 		mg.PopoverBase(c, b, &st.pickOpen, func(panel mg.Element) {
 			menuPanel(c, panel).Width(320).Margin(sp1, 0, 0, 0)
 			mg.TextInput(c.Key("ask-model-q"), &st.pq).Placeholder(locales.ProvidersSearchModels()).Label(locales.ProvidersSearchModels()).Search().AutoFocus().Margin(0, 0, sp1, 0)
-			q := strings.ToLower(strings.TrimSpace(st.pq))
 			mg.Scroll(c).MaxHeight(300).Children(func() {
 				n := 0
-				for _, g := range groups {
-					var ms []providers.Model
-					for _, m := range g.Models {
-						if q == "" || strings.Contains(strings.ToLower(m.Label()), q) || strings.Contains(strings.ToLower(m.ID), q) ||
-							strings.Contains(strings.ToLower(provName(g)), q) {
-							ms = append(ms, m)
-						}
-					}
-					if len(ms) == 0 {
-						continue
-					}
+				for _, g := range modelsMatching(groups, st.pq) {
 					mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(sp2, sp2, 3, sp2).Children(func() {
 						provIcon(c, g, 16, 4, 9)
 						mg.Text(c, provName(g)).FontSize(fsCaption).TextColor(p.ink3)
 					})
-					for _, m := range ms {
+					for _, m := range g.Models {
 						n++
 						a.pickItem(c, g, m, g.ID == r.Provider && m.ID == r.Model)
 					}
@@ -1689,6 +1678,37 @@ func (a *app) pilotModelRow(c *mg.Context) {
 			}
 		})
 	})
+}
+
+// modelsMatching are the providers with those of their models whose
+// name, ID or provider's name holds q; all of them for an empty q.
+func modelsMatching(groups []providers.Provider, q string) []providers.Provider {
+	q = strings.ToLower(strings.TrimSpace(q))
+	var out []providers.Provider
+	for _, g := range groups {
+		h := g
+		h.Models = nil
+		for _, m := range g.Models {
+			if q == "" || strings.Contains(strings.ToLower(m.Label()), q) || strings.Contains(strings.ToLower(m.ID), q) ||
+				strings.Contains(strings.ToLower(provName(g)), q) {
+				h.Models = append(h.Models, m)
+			}
+		}
+		if len(h.Models) > 0 {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// pickModel makes a provider's model Ask Automan's.
+func (a *app) pickModel(g providers.Provider, m providers.Model) {
+	ref := providers.Ref{Provider: g.ID, Model: m.ID}.String()
+	if ref != a.settings.PilotModel {
+		a.settings.PilotModel = ref
+		a.changed()
+		a.toasts = append(a.toasts, locales.ProvidersSwitched(m.Label()))
+	}
 }
 
 // pickItem is a model of the picker.
@@ -1707,12 +1727,7 @@ func (a *app) pickItem(c *mg.Context, g providers.Provider, m providers.Model, c
 	}
 	if b.Clicked() {
 		st.pickOpen = false
-		ref := providers.Ref{Provider: g.ID, Model: m.ID}.String()
-		if ref != a.settings.PilotModel {
-			a.settings.PilotModel = ref
-			a.changed()
-			a.toasts = append(a.toasts, locales.ProvidersSwitched(m.Label()))
-		}
+		a.pickModel(g, m)
 	}
 	b.TextColor(fg).Children(func() {
 		mg.Box(c).Width(14).Shrink(0).Children(func() {

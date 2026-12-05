@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/zero-agentic/automan/internal/history"
 )
 
 // ageTask moves a stored task, its steps and its media back in time.
@@ -57,7 +55,7 @@ func TestRetention(t *testing.T) {
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
 	mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
 	g.Flush()
-	rec, err := g.Recording(ctx, old)
+	rec, err := lastRecording(g, ctx, old)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +90,7 @@ func TestRetention(t *testing.T) {
 	if _, err := os.Stat(rec.Path); !os.IsNotExist(err) {
 		t.Fatalf("the recording is still there: %v", err)
 	}
-	if _, err := g.store.Recording(ctx, old); err != history.ErrNoRecording {
+	if recs, err := g.store.Recordings(ctx, old); err != nil || len(recs) != 0 {
 		t.Fatalf("recording row: %v", err)
 	}
 	if n := mediaCount(t, g); n != 0 {
@@ -148,13 +146,13 @@ func TestExportHistory(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Tasks) != 1 || doc.Tasks[0].ID != id || len(doc.Tasks[0].Steps) < 3 || doc.Tasks[0].Recording == nil {
+	if len(doc.Tasks) != 1 || doc.Tasks[0].ID != id || len(doc.Tasks[0].Steps) < 3 || len(doc.Tasks[0].Recordings) != 1 {
 		t.Fatalf("json %+v", doc.Tasks)
 	}
-	if _, err := os.Stat(filepath.Join(dir, doc.Tasks[0].Recording.File)); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, doc.Tasks[0].Recordings[0].File)); err != nil {
 		t.Fatalf("the recording was not copied: %v", err)
 	}
-	if len(doc.Tasks[0].Recording.Marks) == 0 {
+	if len(doc.Tasks[0].Recordings[0].Marks) == 0 {
 		t.Fatal("no marks")
 	}
 	// One task by id, into the same folder: another name.

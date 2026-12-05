@@ -25,19 +25,20 @@ type schedFakePilot struct {
 	scheduled []harness.Scheduled
 }
 
-func (f *schedFakePilot) StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error {
-	if err := f.Start(cfg, device, task); err != nil {
-		return err
+func (f *schedFakePilot) StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error) {
+	id, err := f.Start(cfg, req)
+	if err != nil {
+		return "", err
 	}
 	f.mu.Lock()
-	st := f.status[device]
+	st := f.status[req.Device]
 	st.Scheduled = &s
-	f.status[device] = st
+	f.status[req.Device] = st
 	f.mu.Unlock()
 	f.smu.Lock()
 	f.scheduled = append(f.scheduled, s)
 	f.smu.Unlock()
-	return nil
+	return id, nil
 }
 
 // end ends the device's task as the agent would.
@@ -50,7 +51,7 @@ func (f *schedFakePilot) end(device string, end harness.End, summary string, met
 }
 
 func (f *schedFakePilot) running(device string) bool {
-	s, ok := f.Status(device)
+	s, ok := f.get(device)
 	return ok && s.Running()
 }
 
@@ -73,58 +74,77 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 	return ta, sp, tt, ta.devices[0].Info.ID
 }
 
-// The Schedule… button takes the typed task into the dialog; saved, the
-// schedule shows under Tasks with its next time.
+// The box's clock sets when its task runs, in the dialog without the
+// task's field; the send button, now Schedule, saves the task with the
+// skills it asks for as a schedule, which shows under the phone's
+// Schedules with its next time.
 func TestScheduleDialog(t *testing.T) {
-	ta, _, tt, id := newSchedApp(t)
-	// Tall enough that the Tasks section's rows sit below the Ask box.
-	tt.SetSize(1280, 1100)
-	ta.ask.draft = "Check the weather"
+	ta, sp, tt, id := newSchedApp(t)
+	writeSkill(t, sp.fakePilot, "weather-tips", "Weather tips", "Look at the hourly forecast.\n")
+	dr := ta.draftOf(newDraft(id))
+	dr.text, dr.skills = "Check the weather", []string{"weather-tips"}
 	frameUntil(t, ta, tt, locales.SchedButton())
 	if err := tt.Click(locales.SchedButton()); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, locales.SchedTitleNew())
-	if ta.sched.task != "Check the weather" || ta.sched.device != id {
+	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || ta.sched.draft != dr.key {
 		t.Fatalf("dialog: %+v", ta.sched)
 	}
 	frameUntil(t, ta, tt, locales.SchedDesktopNote())
 
-	// A bad time says why, in the preview, and Save refuses.
+	// A bad time says why, in the preview, and Done refuses.
 	ta.sched.times = "25:00"
 	frameUntil(t, ta, tt, locales.SchedErrTime())
-	if err := tt.Click(locales.SettingsSave()); err != nil {
+	if err := tt.Click(locales.ComposerScheduleDone()); err != nil {
 		t.Fatal(err)
 	}
-	if !ta.sched.open || len(ta.opt.Schedules.List()) != 0 {
-		t.Fatal("saved a bad time")
+	if !ta.sched.open || dr.sched != nil {
+		t.Fatal("took a bad time")
 	}
 
 	ta.sched.times = "08:00, 20:00"
 	ta.sched.cond = "it will rain"
 	ta.sched.err = ""
 	frameUntil(t, ta, tt, locales.SchedCooldown())
-	if err := tt.Click(locales.SettingsSave()); err != nil {
+	if err := tt.Click(locales.ComposerScheduleDone()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if ta.sched.open || dr.sched == nil || len(ta.opt.Schedules.List()) != 0 {
+		t.Fatalf("the box's schedule: open %v, %+v, err %q", ta.sched.open, dr.sched, ta.sched.err)
+	}
+	if b, ok := tt.AccessByRole(mg.RoleButton, locales.ComposerSchedule()); !ok || b.Disabled {
+		t.Fatalf("no Schedule to send: %q", tt.Texts())
+	}
+	if b, ok := tt.AccessByRole(mg.RoleButton, locales.ComposerAttach()); !ok || !b.Disabled {
+		t.Errorf("Attach with a schedule: %+v", b)
+	}
+	if err := tt.Click(locales.ComposerSchedule()); err != nil {
 		t.Fatal(err)
 	}
 	list := ta.opt.Schedules.List()
-	if ta.sched.open || len(list) != 1 {
-		t.Fatalf("not saved: open %v, %d schedules, err %q", ta.sched.open, len(list), ta.sched.err)
+	if len(list) != 1 {
+		t.Fatalf("not saved: %d schedules, err %q", len(list), dr.err)
 	}
 	s := list[0]
-	if s.Task != "Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
+	if s.Task != "/skill:weather-tips Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
 		t.Errorf("saved %+v", s)
 	}
-	if ta.ask.draft != "" {
-		t.Error("the Ask box kept the scheduled task")
+	if dr.text != "" || dr.sched != nil || dr.skills != nil {
+		t.Error("the box kept the scheduled task")
 	}
-	frameUntil(t, ta, tt, locales.SchedSection())
-	if _, ok := tt.Access(locales.SchedOpen("Check the weather")); !ok {
+	frameUntil(t, ta, tt, locales.ThreadSchedules())
+	if err := tt.Click(locales.ThreadSchedules()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Access(locales.SchedOpen(s.Task)); !ok {
 		t.Fatalf("no row: %q", tt.Texts())
 	}
 
 	// Opened again: Pause, then Delete.
-	if err := tt.Click(locales.SchedOpen("Check the weather")); err != nil {
+	if err := tt.Click(locales.SchedOpen(s.Task)); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, locales.SchedTitleEdit())
@@ -170,7 +190,7 @@ func TestScheduleCheck(t *testing.T) {
 	if got := checkOn("gone"); got != schedule.SkipNoPhone {
 		t.Errorf("no phone: %q", got)
 	}
-	_ = sp.Start(harness.Config{}, id, "Open Clock")
+	_, _ = sp.Start(harness.Config{}, harness.Request{Device: id, Task: "Open Clock"})
 	if got := check(); got != schedule.SkipBusy {
 		t.Errorf("Ask Automan busy: %q", got)
 	}
@@ -181,7 +201,7 @@ func TestScheduleCheck(t *testing.T) {
 }
 
 // Run passes the condition and the last results to the agent and copies
-// how the task ended; Report notifies in the language shown.
+// how the task ended and its conversation; Report notifies in the language shown.
 func TestScheduleRun(t *testing.T) {
 	ta, sp, _, id := newSchedApp(t)
 	h := schedHost{ta.app}
@@ -212,7 +232,10 @@ func TestScheduleRun(t *testing.T) {
 			return false
 		}
 	})
-	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met {
+	sp.mu.Lock()
+	conv := sp.status[id].ID
+	sp.mu.Unlock()
+	if r.End != string(harness.Done) || r.Summary != "Rain from 3 pm." || r.Met == nil || !*r.Met || r.Conv != conv {
 		t.Errorf("run = %+v", r)
 	}
 	title, detail := ta.runText(s, r)

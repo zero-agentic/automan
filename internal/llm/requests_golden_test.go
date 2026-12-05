@@ -818,6 +818,77 @@ func scenarioNoTools(e *env) {
 	e.golden("notools")
 }
 
+// switchFrom is, for each kind, the kind a conversation switches to it
+// from: Messages to Chat Completions, Chat Completions with its reasoning to
+// Messages, Chat Completions to Responses, and Anthropic's own API to
+// another service that speaks Messages.
+var switchFrom = map[string]string{"chat": "anthropic", "anthropic": "chat", "responses": "chat", "anthropic-custom": "anthropic"}
+
+func kindNamed(name string) kind {
+	for _, k := range kinds {
+		if k.name == name {
+			return k
+		}
+	}
+	panic("no kind " + name)
+}
+
+// switchCallID is the id of a call as the kind a conversation began on
+// writes it: Kimi's ids on Chat Completions, which Messages refuses.
+func switchCallID(kind string, n int) string {
+	if kind == "chat" {
+		return fmt.Sprintf("functions.phone_tap:%d", n)
+	}
+	return fmt.Sprintf("toolu_0%d", n)
+}
+
+// The person switches the model in the middle of a task. The other model's
+// turns go as their text and calls, without its reasoning and with ids
+// every API takes, which their results follow; the new model's own turns
+// go back as they came. On Anthropic's own API a switch to another Claude
+// model sends Claude's turns as they came.
+func scenarioSwitch(e *env) {
+	src := newEnv(e.t, kindNamed(switchFrom[e.kind.name]))
+	id := func(n int) string { return switchCallID(src.kind.name, n) }
+	m := src.newModel()
+	src.ok(m, "1 the task, on "+src.kind.name, nil, recTask,
+		src.ans(answer{think: "Look first.", text: "Starting.", calls: []acall{{id: id(1), name: "phone_observe"}}}))
+	src.ok(m, "2 a result", []Message{res(id(1), "settled\n[1] Settings", jpg)}, "",
+		src.ans(answer{think: "Tap it.", calls: []acall{{id: id(2), name: "phone_tap", args: `{"ref":1}`}}}))
+	e.out.WriteString(src.out.String())
+	e.n = src.n
+	m.model, m.key, m.hc, m.apis = e.cfg, e.key, e.hc, e.apis
+	e.ok(m, "3 switched to "+e.kind.name+": the result of the other model's call", []Message{res(id(2), "settled\n[1] About")}, "",
+		e.ans(answer{think: "Now me.", text: "Going on.", calls: callsOf(3)}))
+	e.ok(m, "4 a result: this model's turn goes back as it came", []Message{res("call_3", "settled")}, "",
+		e.ans(answer{text: "Version 12."}))
+	if e.kind.name == "anthropic" {
+		m.model = Model{Service: Anthropic, Name: "claude-sonnet-5-5"}.Normalize()
+		e.ok(m, "5 switched to claude-sonnet-5-5: Claude's turns go back as they came", nil, "And the build?",
+			e.ans(answer{text: "Build 7."}))
+	}
+	e.golden("switch")
+}
+
+// A switch to a model that Chat Completions points at the Responses API
+// for: the conversation moves there as it is, and APIs remembers.
+func scenarioSwitchResponses(e *env) {
+	src := newEnv(e.t, kindNamed("anthropic"))
+	m := src.newModel()
+	src.ok(m, "1 the task, on anthropic", nil, recTask,
+		src.ans(answer{think: "Look first.", text: "Starting.", calls: []acall{{id: "toolu_01", name: "phone_observe"}}}))
+	e.out.WriteString(src.out.String())
+	e.n = src.n
+	m.model, m.key, m.hc, m.apis = e.cfg, e.key, e.hc, e.apis
+	e.ok(m, "2 switched: Chat Completions refuses the tools, Responses answers with the whole conversation",
+		[]Message{res("toolu_01", "settled")}, "", errReply(http.StatusBadRequest, issueMessage), responsesReply(answer{calls: callsOf(2)}))
+	e.ok(m, "3 a result, on Responses", []Message{res("call_2", "settled")}, "", responsesReply(answer{text: "Done."}))
+	if !e.apis.Responses(e.cfg) {
+		e.t.Error("APIs did not learn Responses")
+	}
+	e.golden("switchresponses")
+}
+
 var recordedScenarios = []struct {
 	name  string
 	run   func(*env)
@@ -842,6 +913,8 @@ var recordedScenarios = []struct {
 	{"chatfirstafter", scenarioChatFirstAfter, []string{"chat"}},
 	{"escapes", scenarioEscapes, nil},
 	{"notools", scenarioNoTools, nil},
+	{"switch", scenarioSwitch, nil},
+	{"switchresponses", scenarioSwitchResponses, []string{"chat"}},
 }
 
 func TestRecordedRequests(t *testing.T) {

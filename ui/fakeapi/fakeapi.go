@@ -517,6 +517,24 @@ func (a *API) Tasks() []gateway.TaskView {
 	return out
 }
 
+// Task reads one task with all its steps, live or from History, as
+// gateway.Gateway.Task does.
+func (a *API) Task(_ context.Context, id string) (gateway.TaskView, bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, t := range a.tasks {
+		if t.view.ID == id && !t.removed {
+			return cloneTask(t.view), true, nil
+		}
+	}
+	for _, t := range a.history {
+		if t.ID == id {
+			return cloneTask(t), true, nil
+		}
+	}
+	return gateway.TaskView{}, false, nil
+}
+
 // Needs implements gateway.API.
 func (a *API) Needs() []gateway.NeedView {
 	a.mu.Lock()
@@ -538,7 +556,7 @@ func (a *API) History(_ context.Context, q gateway.HistoryQuery) ([]gateway.Task
 		if !q.Before.IsZero() && !t.Started.Before(q.Before) {
 			continue
 		}
-		if search != "" && !matches(t, search) {
+		if search != "" && !matches(t, search) || q.Device != "" && t.DeviceID != q.Device {
 			continue
 		}
 		out = append(out, cloneTask(t))

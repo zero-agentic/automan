@@ -274,7 +274,7 @@ func TestIPhoneHelperTeamsFit(t *testing.T) {
 				labels = append(labels, helperTeamLabel(team))
 			}
 			last := labels[len(labels)-1]
-			for _, size := range [][2]int{{1280, 820}, {960, 620}} {
+			for _, size := range [][2]int{{1280, 820}, {1040, 620}} {
 				w, h := float32(size[0]), float32(size[1])
 				what := fmt.Sprintf("%s %v, %s", lang, size, set.what)
 				stage := mg.Rect{X: sidebarWidth + stagePad, Y: headerHeight + stagePad, W: w - sidebarWidth - rightPanelWidth - 2*stagePad, H: h - headerHeight - 2*stagePad}
@@ -349,7 +349,7 @@ func TestIPhoneHelperTeamsFit(t *testing.T) {
 				}
 				// The checkup's items scroll, and where their fold falls
 				// depends on the fonts: with those of CI's Linux and Windows
-				// runners, the teams start just under it at 960×620. Scroll
+				// runners, the teams start just under it at 1040×620. Scroll
 				// the first team into view, half a button at a time, as a
 				// person would; squashed, it would still be cut.
 				for range 40 {
@@ -571,7 +571,7 @@ func TestIPhoneHelperInstallScreenshots(t *testing.T) {
 		shoot("helper-teams", lang)
 		// More teams than the smallest window has room for, one wider.
 		ta.helper.runs[id] = &helperRun{teams: append(exampleTeams(8), wideTeam)}
-		shoot("helper-teams-many-small", lang, 960, 620)
+		shoot("helper-teams-many-small", lang, 1040, 620)
 		name := ta.iphoneView(t).Info.Name
 		text, detail, log := helperErrorWords(&driver.HelperInstallError{Fix: driver.HelperFixPasscode,
 			Err: errors.New("the iPhone asked for its passcode to run automation, and nobody entered it"), Log: "/Users/sam/Library/Application Support/Automan/WebDriverAgent/helper-install.log"}, name)
@@ -592,10 +592,10 @@ func TestIPhoneHelperInstallScreenshots(t *testing.T) {
 		// The reminder asks which team, in the default and the smallest window.
 		ta.helper.runs = map[string]*helperRun{id: {teams: append(slices.Clone(helperTeams), driver.HelperTeam{ID: "KLMNO12345", Name: "Shenzhen Example Technology Co., Ltd."})}}
 		shoot("helper-again-teams", lang)
-		shoot("helper-again-teams-small", lang, 960, 620)
+		shoot("helper-again-teams-small", lang, 1040, 620)
 		// More teams than it has room for there: they scroll, over Cancel.
 		ta.helper.runs[id] = &helperRun{teams: exampleTeams(9)}
-		shoot("helper-again-teams-many-small", lang, 960, 620)
+		shoot("helper-again-teams-many-small", lang, 1040, 620)
 		ta.helper.runs = nil
 		tt := mg.NewTester(ta.view, 1280, 820)
 		ta.openCheckup(ta.iphoneView(t))
@@ -603,7 +603,7 @@ func TestIPhoneHelperInstallScreenshots(t *testing.T) {
 		shoot("helper-again-checkup", lang)
 		// Its teams, below the fold of the smallest window.
 		ta.helper.runs = map[string]*helperRun{id: {teams: append(exampleTeams(3), wideTeam)}}
-		shootScrolled(t, ta, filepath.Join(dir, "helper-again-checkup-teams-small-"+lang+".png"), lang, dark, 2000, 960, 620)
+		shootScrolled(t, ta, filepath.Join(dir, "helper-again-checkup-teams-small-"+lang+".png"), lang, dark, 2000, 1040, 620)
 		ta.helper.runs = nil
 
 		ta.chk.showing = ""

@@ -14,7 +14,6 @@ import (
 	"github.com/zero-agentic/automan/internal/agent"
 	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/mcp"
-	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/transcript"
 )
 
@@ -24,13 +23,11 @@ var firstReadRetry = time.Second
 
 // stretch is one run of a task's agent: the task's first, or each Continue.
 // It holds what the agent's tools and hooks of the stretch share: the MCP
-// session, which lives as long as the stretch, and the key. The hooks run on
-// the goroutine of the agent's run, one at a time.
+// session, which lives as long as the stretch. The hooks run on the
+// goroutine of the agent's run, one at a time.
 type stretch struct {
-	ru  *run
-	cfg Config
-	cs  *sdk.ClientSession
-	key string
+	ru *run
+	cs *sdk.ClientSession
 	// nudged says the model was asked once to go on or finish after it wrote
 	// to the person, who cannot answer; a message of theirs resets it.
 	nudged bool
@@ -47,14 +44,15 @@ type stretch struct {
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
 	cfg, device, task, taskID, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.st.Scheduled
-	// A task made from its transcript at start has no agent yet, and the
-	// gateway no longer has its task: it goes on as a new one (resume.go).
-	// Its tools and system prompt are those of the task as it started.
+	switches := ru.switches
+	by := ru.st.Stretches[len(ru.st.Stretches)-1].By
+	// A conversation read back from its transcript has no agent yet. Its
+	// tools and system prompt are those of the task as it started.
 	rs := ru.restored
 	fresh, first := ru.agent == nil, ru.agent == nil && rs == nil
 	specSch := sch
 	if rs != nil {
-		taskID, specSch = "", rs.sched
+		specSch = rs.sched
 	}
 	attended := ru.attended
 	ru.attended = ""
@@ -79,23 +77,29 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				cfg = applyLimits(cfg, j.limits)
 			}
 			ru.mu.Lock()
+			if ru.switches != switches {
+				// The person chose the model meanwhile: theirs wins.
+				cfg = cfg.withModel(ru.st.Config.LLM())
+			}
 			ru.st.Config, ru.st.Priced = cfg, cfg.Priced()
 			ru.mu.Unlock()
 		}
 	}
-	key, err := ru.r.opt.Key(ctx, cfg.KeyName())
-	if cfg.KeyOptional() && (errors.Is(err, secret.ErrNotFound) || err == nil) {
-		key, err = strings.TrimSpace(key), nil
-	}
+	key, err := ru.r.keyFor(ctx, cfg)
 	switch {
 	case ctx.Err() != nil:
 		return ru.stoppedEnd()
-	case errors.Is(err, secret.ErrNotFound) || err == nil && strings.TrimSpace(key) == "" && !cfg.KeyOptional():
+	case errors.Is(err, ErrNoKey):
 		return NoKey, ""
 	case err != nil:
 		return Error, err.Error()
 	}
-	key = strings.TrimSpace(key)
+	ru.mu.Lock()
+	if sameModel(ru.st.Config, cfg) {
+		// Else the person chose another model meanwhile, with its key.
+		ru.key = key
+	}
+	ru.mu.Unlock()
 
 	// The MCP session lives as long as the stretch, also after a Stop
 	// cancelled ctx, so that it can still end the task. A session that
@@ -120,12 +124,13 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 	if ru.req.Agent.Name != "" {
 		// An agent's task works as that agent, also when the person
-		// continues it: its scope, its approval as a new agent, a Stop
-		// that keeps it off the phone.
+		// continues it: its scope, a Stop that keeps it off the phone. The
+		// person's stretch needs no approval of the agent, which it never
+		// gives.
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
 			from.Unattended = unattended
-			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID)
+			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, by == "")
 		}
 	}
 	if err := connect(sctx, st); err != nil {
@@ -229,8 +234,10 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// An agent's first connection the person did not allow.
 		return Error, res.message()
 	}
-	if taskID == "" {
-		taskID = ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
+	// The gateway's task: a new one for the first stretch, the same one for
+	// each continue (the gateway refuses a continue it cannot take back).
+	if now := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name); now != taskID {
+		taskID = now
 		ru.update(func(s *Status) { s.TaskID = taskID })
 	}
 	if first {
@@ -252,8 +259,6 @@ func (ru *run) work(ctx context.Context) (End, string) {
 				return ru.end(cs, Error, why)
 			}
 		}
-	} else {
-		ru.reopenRecord(taskID)
 	}
 
 	var msg agent.Message
@@ -301,7 +306,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	if res.kept != nil {
 		keptScreen = res.kept.Kept
 	}
-	s := &stretch{ru: ru, cfg: cfg, cs: cs, key: key, shown: res.text, kept: keptScreen}
+	s := &stretch{ru: ru, cs: cs, shown: res.text, kept: keptScreen}
 	a, err := ru.agentFor(s)
 	if err != nil {
 		return ru.ended(ctx, cs, err)
@@ -330,7 +335,7 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 	}
 	ru.mu.Lock()
 	defer ru.mu.Unlock()
-	cfg := ru.st.Config
+	cfg, key := ru.st.Config, ru.key
 	limits := cfg.Limits()
 	if limits.Time > 0 {
 		limits.Time = max(limits.Time-(time.Since(ru.st.Resumed)-ru.waited), time.Nanosecond)
@@ -340,7 +345,7 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 		System: ru.system,
 		Tools:  s.tools(ru.specs),
 		Limits: limits,
-		Key:    func(context.Context) (string, error) { return s.key, nil },
+		Key:    func(context.Context) (string, error) { return key, nil },
 		Send: func(ctx context.Context, r llm.Request) (*llm.Turn, error) {
 			return llm.Send(ctx, ru.r.opt.HTTPClient, ru.r.opt.APIs, r)
 		},
@@ -367,7 +372,11 @@ func (ru *run) agentFor(s *stretch) (*agent.Agent, error) {
 		pending = append(last.Pending(), pending...)
 	default:
 		c.Session = ru.session
+		c.Snapshot = &agent.Snapshot{}
 	}
+	// Ids go on from those the person's messages took before the agent,
+	// withdrawn ones too.
+	c.Snapshot.Seq = max(c.Snapshot.Seq, ru.seq)
 	a := agent.New(c)
 	for _, m := range pending {
 		a.Steer(m)
@@ -434,7 +443,7 @@ func (s *stretch) on(e agent.Event) {
 		res, _ := e.Result.Details.(phoneResult)
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
-		ru.count(e.Turn.Tokens, s.cfg)
+		ru.count(e.Turn.Tokens, e.Model)
 		if e.Err == nil {
 			note := ru.scrub(noteOf(e.Turn.Message.Text))
 			ru.mu.Lock()
@@ -464,12 +473,13 @@ func (ru *run) hear(m agent.Message) {
 	ru.logMessages([]Message{messageOf(m)})
 }
 
-func (ru *run) count(u llm.Tokens, cfg Config) {
+// count adds what a request to m used.
+func (ru *run) count(u llm.Tokens, m llm.Model) {
 	now := time.Now()
-	ru.r.opt.Usage.Add(now, cfg.LLM(), u)
+	ru.r.opt.Usage.Add(now, m, u)
 	ru.update(func(s *Status) {
 		s.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-		if cost, ok := cfg.LLM().Cost(now, u); ok {
+		if cost, ok := m.Cost(now, u); ok {
 			s.Cost += cost
 		}
 	})

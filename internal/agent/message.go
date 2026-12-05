@@ -92,4 +92,8 @@ type Snapshot struct {
 	NoImages bool
 	// Session, when not empty, replaces Config.Session.
 	Session string
+	// Seq is the highest N of the ids "mN" the conversation gave, also to
+	// messages taken back unread: a New agent numbers on from it, so that no
+	// id comes twice.
+	Seq int
 }

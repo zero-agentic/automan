@@ -53,7 +53,13 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 	if b.keys, ok = tt.Find(locales.PhoneKeyHome()); !ok {
 		t.Fatalf("no Home key: %q", tt.Texts())
 	}
-	b.hand, b.banner = tt.Find(locales.PhoneHandBack())
+	// The banner's Hand back, not the right panel's bar's.
+	panel, _ := tt.Find(locales.NeedsAndTasksLabel())
+	for _, x := range tt.AccessAll() {
+		if x.Name == locales.PhoneHandBack() && x.Bounds.X+x.Bounds.W <= panel.X {
+			b.hand, b.banner = x.Bounds, true
+		}
+	}
 	for _, s := range tt.Texts() {
 		if strings.HasPrefix(s, locales.PhoneBannerInControl()) || strings.HasPrefix(s, locales.PhoneBannerYourTurn()) {
 			b.text, _ = tt.Find(s)
@@ -95,7 +101,7 @@ func nearPoint(p screen.Point, x, y int) bool {
 func TestControlBannerAboveTheScreen(t *testing.T) {
 	for _, lang := range testLanguages() {
 		for _, sc := range []fakeapi.Scenario{fakeapi.Takeover, fakeapi.Handoff} {
-			for _, size := range [][2]int{{1280, 820}, {960, 620}, {1100, 1300}, {1900, 820}} {
+			for _, size := range [][2]int{{1280, 820}, {1040, 620}, {1100, 1300}, {1900, 820}} {
 				t.Run(fmt.Sprintf("%s/%s/%dx%d", lang, sc, size[0], size[1]), func(t *testing.T) {
 					inLanguage(t, lang)
 					ta := newTestAppTimeout(t, sc, 10*time.Minute)
@@ -137,7 +143,7 @@ func TestControlBannerAboveTheScreen(t *testing.T) {
 							checkBanner(t, b, w, h)
 						}
 					}
-					if size == [2]int{960, 620} {
+					if size == [2]int{1040, 620} {
 						tt.SetSize(900, 600)
 						checkBanner(t, findPhone(t, tt, "Pixel 9"), 900, 600)
 					}
@@ -204,7 +210,7 @@ func TestControlBannerHeight(t *testing.T) {
 			}
 			img, _ := fakeCheckout(t, 360, 800, 3, lang != "en")
 			stillMirror(ta, "pixel-9", img)
-			for w := 960; w <= 1500; w += 9 {
+			for w := 1040; w <= 1500; w += 9 {
 				tt := mg.NewTester(ta.view, w, 820)
 				inLanguage(t, lang, tt)
 				tt.Frame()

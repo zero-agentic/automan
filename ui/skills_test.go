@@ -428,7 +428,7 @@ func TestSkillsPaneFits(t *testing.T) {
 			inLanguage(t, lang, tt)
 			writeSkill(t, fp, "demo-app-sign-in", "Demo", "body\n", "com.demo.app")
 			reread(ta, tt)
-			for _, w := range []int{960, 1280} {
+			for _, w := range []int{1040, 1280} {
 				tt.SetSize(w, 820)
 				tt.Frame()
 				tt.Frame()

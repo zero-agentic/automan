@@ -40,15 +40,15 @@ func In(locale string) Messages { return Messages{locale} }
 // SchedButton says "Schedule…"
 // in the language the app shows.
 //
-// Ask Automan: the button beside Start that opens the dialog to run the
-// typed task at set times instead of now.
+// Ask Automan: the tooltip of the box's clock button, which opens the
+// dialog that sets when the typed task runs instead of now.
 func SchedButton() string { return In(i18n.Locale()).SchedButton() }
 
 // SchedButton says "Schedule…"
 // in the language of msgs.
 //
-// Ask Automan: the button beside Start that opens the dialog to run the
-// typed task at set times instead of now.
+// Ask Automan: the tooltip of the box's clock button, which opens the
+// dialog that sets when the typed task runs instead of now.
 func (msgs Messages) SchedButton() string {
 	return Catalog.Format(msgs.locale, "schedButton", nil)
 }
@@ -781,22 +781,6 @@ func SchedRuns() string { return In(i18n.Locale()).SchedRuns() }
 // Scheduled task dialog: the heading of the task's last ten runs.
 func (msgs Messages) SchedRuns() string {
 	return Catalog.Format(msgs.locale, "schedRuns", nil)
-}
-
-// SchedSection says "Scheduled"
-// in the language the app shows.
-//
-// The right panel: the heading of the list of scheduled tasks (Ask Automan
-// tasks set to run at set times), under Tasks.
-func SchedSection() string { return In(i18n.Locale()).SchedSection() }
-
-// SchedSection says "Scheduled"
-// in the language of msgs.
-//
-// The right panel: the heading of the list of scheduled tasks (Ask Automan
-// tasks set to run at set times), under Tasks.
-func (msgs Messages) SchedSection() string {
-	return Catalog.Format(msgs.locale, "schedSection", nil)
 }
 
 // SchedSkipBusy says "{phone} was busy with another task."
@@ -4082,15 +4066,17 @@ func (msgs Messages) AskCancel() string {
 // AskContinue says "Continue"
 // in the language the app shows.
 //
-// Ask Automan once its task ended: the button that continues the same task,
-// with the message typed. The limits count anew.
+// Ask Automan once its task ended: the name and tooltip of the box's send
+// button, which continues the same task with the message typed. The limits
+// count anew.
 func AskContinue() string { return In(i18n.Locale()).AskContinue() }
 
 // AskContinue says "Continue"
 // in the language of msgs.
 //
-// Ask Automan once its task ended: the button that continues the same task,
-// with the message typed. The limits count anew.
+// Ask Automan once its task ended: the name and tooltip of the box's send
+// button, which continues the same task with the message typed. The limits
+// count anew.
 func (msgs Messages) AskContinue() string {
 	return Catalog.Format(msgs.locale, "askContinue", nil)
 }
@@ -4171,20 +4157,6 @@ func AskCancelled(agent string) string { return In(i18n.Locale()).AskCancelled(a
 // cancelled it (phone_task_cancel).
 func (msgs Messages) AskCancelled(agent string) string {
 	return Catalog.Format(msgs.locale, "askCancelled", map[string]any{"agent": agent})
-}
-
-// AskDismiss says "Dismiss"
-// in the language the app shows.
-//
-// Ask Automan: the button that hides how its last task ended.
-func AskDismiss() string { return In(i18n.Locale()).AskDismiss() }
-
-// AskDismiss says "Dismiss"
-// in the language of msgs.
-//
-// Ask Automan: the button that hides how its last task ended.
-func (msgs Messages) AskDismiss() string {
-	return Catalog.Format(msgs.locale, "askDismiss", nil)
 }
 
 // AskDollars says "US${amount}"
@@ -4504,15 +4476,15 @@ func (msgs Messages) AskMemoryTitle() string {
 // AskTaskLimit says "Up to {limit} a task"
 // in the language the app shows.
 //
-// Ask Automan, under the model's name next to Start: the cost limit of a
-// task (askDollars or askTokens).
+// Ask Automan, at the foot of the box's model menu: the limits of a task
+// (askSteps · askMinutes · askDollars or askTokens).
 func AskTaskLimit(limit string) string { return In(i18n.Locale()).AskTaskLimit(limit) }
 
 // AskTaskLimit says "Up to {limit} a task"
 // in the language of msgs.
 //
-// Ask Automan, under the model's name next to Start: the cost limit of a
-// task (askDollars or askTokens).
+// Ask Automan, at the foot of the box's model menu: the limits of a task
+// (askSteps · askMinutes · askDollars or askTokens).
 func (msgs Messages) AskTaskLimit(limit string) string {
 	return Catalog.Format(msgs.locale, "askTaskLimit", map[string]any{"limit": limit})
 }
@@ -4611,22 +4583,6 @@ func (msgs Messages) AskQuote() string {
 	return Catalog.Format(msgs.locale, "askQuote", nil)
 }
 
-// AskQuoteRemove says "Remove quote"
-// in the language the app shows.
-//
-// Ask Automan's ended task: the tooltip of the button that takes a quoted
-// part of Automan's reply out of the next message.
-func AskQuoteRemove() string { return In(i18n.Locale()).AskQuoteRemove() }
-
-// AskQuoteRemove says "Remove quote"
-// in the language of msgs.
-//
-// Ask Automan's ended task: the tooltip of the button that takes a quoted
-// part of Automan's reply out of the next message.
-func (msgs Messages) AskQuoteRemove() string {
-	return Catalog.Format(msgs.locale, "askQuoteRemove", nil)
-}
-
 // AskQuoteRemoveLabel says "Remove quote “{quote}”"
 // in the language the app shows.
 //
@@ -4710,15 +4666,15 @@ func (msgs Messages) AskSave() string {
 // AskSend says "Send"
 // in the language the app shows.
 //
-// Ask Automan while its task runs: the button that sends the message in
-// askSteerField.
+// Ask Automan while its task runs: the name and tooltip of the box's send
+// button, which sends the message in askSteerField.
 func AskSend() string { return In(i18n.Locale()).AskSend() }
 
 // AskSend says "Send"
 // in the language of msgs.
 //
-// Ask Automan while its task runs: the button that sends the message in
-// askSteerField.
+// Ask Automan while its task runs: the name and tooltip of the box's send
+// button, which sends the message in askSteerField.
 func (msgs Messages) AskSend() string {
 	return Catalog.Format(msgs.locale, "askSend", nil)
 }
@@ -4772,13 +4728,15 @@ func (msgs Messages) AskSetupModel() string {
 // AskStart says "Start"
 // in the language the app shows.
 //
-// Ask Automan: the button that starts the task typed in the field.
+// Ask Automan: the name and tooltip of the box's send button, which starts
+// the task typed in the field.
 func AskStart() string { return In(i18n.Locale()).AskStart() }
 
 // AskStart says "Start"
 // in the language of msgs.
 //
-// Ask Automan: the button that starts the task typed in the field.
+// Ask Automan: the name and tooltip of the box's send button, which starts
+// the task typed in the field.
 func (msgs Messages) AskStart() string {
 	return Catalog.Format(msgs.locale, "askStart", nil)
 }
@@ -4818,33 +4776,17 @@ func (msgs Messages) AskSteerPlaceholder() string {
 // AskScreen says "About the screen"
 // in the language the app shows.
 //
-// Ask Automan: the button that starts a question about what the phone shows
-// now; the field may be empty.
+// Ask Automan: the chip on the person's message that asked about what the
+// phone showed.
 func AskScreen() string { return In(i18n.Locale()).AskScreen() }
 
 // AskScreen says "About the screen"
 // in the language of msgs.
 //
-// Ask Automan: the button that starts a question about what the phone shows
-// now; the field may be empty.
+// Ask Automan: the chip on the person's message that asked about what the
+// phone showed.
 func (msgs Messages) AskScreen() string {
 	return Catalog.Format(msgs.locale, "askScreen", nil)
-}
-
-// AskScreenTooltip says "Ask Automan about what the phone shows now, or have it explained when the field is empty. Blocked apps and hidden cod…"
-// in the language the app shows.
-//
-// Ask Automan: the tooltip of the button that asks about the phone's
-// screen.
-func AskScreenTooltip() string { return In(i18n.Locale()).AskScreenTooltip() }
-
-// AskScreenTooltip says "Ask Automan about what the phone shows now, or have it explained when the field is empty. Blocked apps and hidden cod…"
-// in the language of msgs.
-//
-// Ask Automan: the tooltip of the button that asks about the phone's
-// screen.
-func (msgs Messages) AskScreenTooltip() string {
-	return Catalog.Format(msgs.locale, "askScreenTooltip", nil)
 }
 
 // AskScreenDefault says "Explain what the phone shows."
@@ -4879,22 +4821,6 @@ func (msgs Messages) AskSteps(count int) string {
 	return Catalog.Format(msgs.locale, "askSteps", map[string]any{"count": count})
 }
 
-// AskStop says "Stop Automan's task"
-// in the language the app shows.
-//
-// Ask Automan while its task runs: the accessible name of its Stop button
-// (tasksStop).
-func AskStop() string { return In(i18n.Locale()).AskStop() }
-
-// AskStop says "Stop Automan's task"
-// in the language of msgs.
-//
-// Ask Automan while its task runs: the accessible name of its Stop button
-// (tasksStop).
-func (msgs Messages) AskStop() string {
-	return Catalog.Format(msgs.locale, "askStop", nil)
-}
-
 // AskTitle says "Ask Automan"
 // in the language the app shows.
 //
@@ -4916,14 +4842,14 @@ func (msgs Messages) AskTitle() string {
 // AskToday says "Today: {amount}"
 // in the language the app shows.
 //
-// Ask Automan, under the model's name next to Start: what Automan's own
+// Ask Automan, at the foot of the box's model menu: what Automan's own
 // agent used today (askTokens, then askDollars when known).
 func AskToday(amount string) string { return In(i18n.Locale()).AskToday(amount) }
 
 // AskToday says "Today: {amount}"
 // in the language of msgs.
 //
-// Ask Automan, under the model's name next to Start: what Automan's own
+// Ask Automan, at the foot of the box's model menu: what Automan's own
 // agent used today (askTokens, then askDollars when known).
 func (msgs Messages) AskToday(amount string) string {
 	return Catalog.Format(msgs.locale, "askToday", map[string]any{"amount": amount})
@@ -26747,14 +26673,14 @@ func (msgs Messages) SettingsAskURLErr() string {
 // in the language the app shows.
 //
 // Settings › Agents › Ask Automan: the heading of the tokens Automan's
-// own agent used.
+// own agent used; also the link beside today's use in the box's model menu.
 func SettingsAskUsage() string { return In(i18n.Locale()).SettingsAskUsage() }
 
 // SettingsAskUsage says "Usage"
 // in the language of msgs.
 //
 // Settings › Agents › Ask Automan: the heading of the tokens Automan's
-// own agent used.
+// own agent used; also the link beside today's use in the box's model menu.
 func (msgs Messages) SettingsAskUsage() string {
 	return Catalog.Format(msgs.locale, "settingsAskUsage", nil)
 }
@@ -26860,7 +26786,8 @@ func (msgs Messages) SettingsCancel() string {
 //
 // Settings: a button that opens an editor: of what an agent may do
 // (Settings › Agents), of the remote agents' address, or of Ask Automan's
-// API key, model and address.
+// API key, model and address; also the link beside the limits in the box's
+// model menu, to Settings › Agents.
 func SettingsChange() string { return In(i18n.Locale()).SettingsChange() }
 
 // SettingsChange says "Change"
@@ -26868,7 +26795,8 @@ func SettingsChange() string { return In(i18n.Locale()).SettingsChange() }
 //
 // Settings: a button that opens an editor: of what an agent may do
 // (Settings › Agents), of the remote agents' address, or of Ask Automan's
-// API key, model and address.
+// API key, model and address; also the link beside the limits in the box's
+// model menu, to Settings › Agents.
 func (msgs Messages) SettingsChange() string {
 	return Catalog.Format(msgs.locale, "settingsChange", nil)
 }
@@ -30654,15 +30582,15 @@ func (msgs Messages) SettingsSkillsReplace() string {
 // SettingsSkillsSearch says "Search skills"
 // in the language the app shows.
 //
-// Settings › Agents › Skills: the accessible name of the search field
-// above the list.
+// Settings › Agents › Skills and the box's Skills menu: the placeholder
+// and accessible name of the search field above the list.
 func SettingsSkillsSearch() string { return In(i18n.Locale()).SettingsSkillsSearch() }
 
 // SettingsSkillsSearch says "Search skills"
 // in the language of msgs.
 //
-// Settings › Agents › Skills: the accessible name of the search field
-// above the list.
+// Settings › Agents › Skills and the box's Skills menu: the placeholder
+// and accessible name of the search field above the list.
 func (msgs Messages) SettingsSkillsSearch() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSearch", nil)
 }
@@ -31927,22 +31855,6 @@ func (msgs Messages) TailnetUnreachable(name string) string {
 	return Catalog.Format(msgs.locale, "tailnetUnreachable", map[string]any{"name": name})
 }
 
-// TasksDetails says "Details"
-// in the language the app shows.
-//
-// Developer mode: the title of the row at the bottom of a task card, whose
-// switch shows the tool calls behind the steps.
-func TasksDetails() string { return In(i18n.Locale()).TasksDetails() }
-
-// TasksDetails says "Details"
-// in the language of msgs.
-//
-// Developer mode: the title of the row at the bottom of a task card, whose
-// switch shows the tool calls behind the steps.
-func (msgs Messages) TasksDetails() string {
-	return Catalog.Format(msgs.locale, "tasksDetails", nil)
-}
-
 // TasksDeveloperModeOn says "Developer mode is on"
 // in the language the app shows.
 //
@@ -32225,22 +32137,6 @@ func TasksRowWaiting() string { return In(i18n.Locale()).TasksRowWaiting() }
 // the person.
 func (msgs Messages) TasksRowWaiting() string {
 	return Catalog.Format(msgs.locale, "tasksRowWaiting", nil)
-}
-
-// TasksSection says "Tasks"
-// in the language the app shows.
-//
-// The heading (and accessibility label) of the agents' tasks in the Phones
-// page's right-hand column.
-func TasksSection() string { return In(i18n.Locale()).TasksSection() }
-
-// TasksSection says "Tasks"
-// in the language of msgs.
-//
-// The heading (and accessibility label) of the agents' tasks in the Phones
-// page's right-hand column.
-func (msgs Messages) TasksSection() string {
-	return Catalog.Format(msgs.locale, "tasksSection", nil)
 }
 
 // TasksShowTechnicalDetails says "Show technical details"
@@ -41540,13 +41436,15 @@ func (msgs Messages) ProvidersNoModelsYet() string {
 // ProvidersNoMatchModels says "No matching models"
 // in the language the app shows.
 //
-// A model search finds nothing.
+// A model search finds nothing, in Settings › Agents' model picker and
+// the box's model menu.
 func ProvidersNoMatchModels() string { return In(i18n.Locale()).ProvidersNoMatchModels() }
 
 // ProvidersNoMatchModels says "No matching models"
 // in the language of msgs.
 //
-// A model search finds nothing.
+// A model search finds nothing, in Settings › Agents' model picker and
+// the box's model menu.
 func (msgs Messages) ProvidersNoMatchModels() string {
 	return Catalog.Format(msgs.locale, "providersNoMatchModels", nil)
 }
@@ -41796,13 +41694,15 @@ func (msgs Messages) ProvidersManage() string {
 // ProvidersSearchModels says "Search models"
 // in the language the app shows.
 //
-// Placeholder of the model picker's search field.
+// Placeholder of the search field of the model picker in Settings ›
+// Agents and of the box's model menu.
 func ProvidersSearchModels() string { return In(i18n.Locale()).ProvidersSearchModels() }
 
 // ProvidersSearchModels says "Search models"
 // in the language of msgs.
 //
-// Placeholder of the model picker's search field.
+// Placeholder of the search field of the model picker in Settings ›
+// Agents and of the box's model menu.
 func (msgs Messages) ProvidersSearchModels() string {
 	return Catalog.Format(msgs.locale, "providersSearchModels", nil)
 }
@@ -41833,4 +41733,754 @@ func ProvidersKeyOptionalDesc() string { return In(i18n.Locale()).ProvidersKeyOp
 // Beside the API key of a local provider or one the person added.
 func (msgs Messages) ProvidersKeyOptionalDesc() string {
 	return Catalog.Format(msgs.locale, "providersKeyOptionalDesc", nil)
+}
+
+// ThreadNoSteps says "No steps"
+// in the language the app shows.
+//
+// Under a run of the model in the right panel's conversation, opened, when
+// it took no step on the phone.
+func ThreadNoSteps() string { return In(i18n.Locale()).ThreadNoSteps() }
+
+// ThreadNoSteps says "No steps"
+// in the language of msgs.
+//
+// Under a run of the model in the right panel's conversation, opened, when
+// it took no step on the phone.
+func (msgs Messages) ThreadNoSteps() string {
+	return Catalog.Format(msgs.locale, "threadNoSteps", nil)
+}
+
+// ThreadLabel says "Conversation"
+// in the language the app shows.
+//
+// Right panel: the accessible name of a phone's thread, its conversation
+// with Automan or an agent's task.
+func ThreadLabel() string { return In(i18n.Locale()).ThreadLabel() }
+
+// ThreadLabel says "Conversation"
+// in the language of msgs.
+//
+// Right panel: the accessible name of a phone's thread, its conversation
+// with Automan or an agent's task.
+func (msgs Messages) ThreadLabel() string {
+	return Catalog.Format(msgs.locale, "threadLabel", nil)
+}
+
+// ThreadEmpty says "No tasks running. Tell Automan what to do, or ask your agent to use a phone."
+// in the language the app shows.
+//
+// Right panel: a phone's new conversation before it starts, while Automan
+// can take a task.
+func ThreadEmpty() string { return In(i18n.Locale()).ThreadEmpty() }
+
+// ThreadEmpty says "No tasks running. Tell Automan what to do, or ask your agent to use a phone."
+// in the language of msgs.
+//
+// Right panel: a phone's new conversation before it starts, while Automan
+// can take a task.
+func (msgs Messages) ThreadEmpty() string {
+	return Catalog.Format(msgs.locale, "threadEmpty", nil)
+}
+
+// ThreadSuggestScreen says "Explain what the phone shows"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestScreen() string { return In(i18n.Locale()).ThreadSuggestScreen() }
+
+// ThreadSuggestScreen says "Explain what the phone shows"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestScreen() string {
+	return Catalog.Format(msgs.locale, "threadSuggestScreen", nil)
+}
+
+// ThreadSuggestLanguage says "Add English to the phone's languages"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestLanguage() string { return In(i18n.Locale()).ThreadSuggestLanguage() }
+
+// ThreadSuggestLanguage says "Add English to the phone's languages"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestLanguage() string {
+	return Catalog.Format(msgs.locale, "threadSuggestLanguage", nil)
+}
+
+// ThreadSuggestRain says "Check whether it will rain tomorrow"
+// in the language the app shows.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func ThreadSuggestRain() string { return In(i18n.Locale()).ThreadSuggestRain() }
+
+// ThreadSuggestRain says "Check whether it will rain tomorrow"
+// in the language of msgs.
+//
+// Right panel, a new conversation: a task to start from, which fills the
+// box.
+func (msgs Messages) ThreadSuggestRain() string {
+	return Catalog.Format(msgs.locale, "threadSuggestRain", nil)
+}
+
+// ThreadHandedToPhone says "{agent} handed to the phone"
+// in the language the app shows.
+//
+// Right panel: the mark on the task an agent on the computer gave the phone
+// (not Automan's own agent).
+func ThreadHandedToPhone(agent string) string { return In(i18n.Locale()).ThreadHandedToPhone(agent) }
+
+// ThreadHandedToPhone says "{agent} handed to the phone"
+// in the language of msgs.
+//
+// Right panel: the mark on the task an agent on the computer gave the phone
+// (not Automan's own agent).
+func (msgs Messages) ThreadHandedToPhone(agent string) string {
+	return Catalog.Format(msgs.locale, "threadHandedToPhone", map[string]any{"agent": agent})
+}
+
+// ThreadScheduled says "Scheduled"
+// in the language the app shows.
+//
+// Right panel: the mark on the first message of a conversation a schedule
+// started.
+func ThreadScheduled() string { return In(i18n.Locale()).ThreadScheduled() }
+
+// ThreadScheduled says "Scheduled"
+// in the language of msgs.
+//
+// Right panel: the mark on the first message of a conversation a schedule
+// started.
+func (msgs Messages) ThreadScheduled() string {
+	return Catalog.Format(msgs.locale, "threadScheduled", nil)
+}
+
+// ThreadCopy says "Copy"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the button that copies it.
+func ThreadCopy() string { return In(i18n.Locale()).ThreadCopy() }
+
+// ThreadCopy says "Copy"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the button that copies it.
+func (msgs Messages) ThreadCopy() string {
+	return Catalog.Format(msgs.locale, "threadCopy", nil)
+}
+
+// ThreadQuoteSelection says "Quote the selected text"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the button that quotes the selected
+// words in the next message.
+func ThreadQuoteSelection() string { return In(i18n.Locale()).ThreadQuoteSelection() }
+
+// ThreadQuoteSelection says "Quote the selected text"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the button that quotes the selected
+// words in the next message.
+func (msgs Messages) ThreadQuoteSelection() string {
+	return Catalog.Format(msgs.locale, "threadQuoteSelection", nil)
+}
+
+// ThreadSchedules says "Scheduled tasks"
+// in the language the app shows.
+//
+// Right panel: the head's button for the phone's scheduled tasks, and the
+// title of their list.
+func ThreadSchedules() string { return In(i18n.Locale()).ThreadSchedules() }
+
+// ThreadSchedules says "Scheduled tasks"
+// in the language of msgs.
+//
+// Right panel: the head's button for the phone's scheduled tasks, and the
+// title of their list.
+func (msgs Messages) ThreadSchedules() string {
+	return Catalog.Format(msgs.locale, "threadSchedules", nil)
+}
+
+// ThreadNew says "New conversation"
+// in the language the app shows.
+//
+// Right panel: the head's button that opens an empty thread for a new task.
+func ThreadNew() string { return In(i18n.Locale()).ThreadNew() }
+
+// ThreadNew says "New conversation"
+// in the language of msgs.
+//
+// Right panel: the head's button that opens an empty thread for a new task.
+func (msgs Messages) ThreadNew() string {
+	return Catalog.Format(msgs.locale, "threadNew", nil)
+}
+
+// ThreadOthers says "{count, plural, one {# other phone has a task} other {# other phones have tasks}}"
+// in the language the app shows.
+//
+// Right panel, under the head: the other phones that have a task running;
+// it opens on a row for each.
+func ThreadOthers(count int) string { return In(i18n.Locale()).ThreadOthers(count) }
+
+// ThreadOthers says "{count, plural, one {# other phone has a task} other {# other phones have tasks}}"
+// in the language of msgs.
+//
+// Right panel, under the head: the other phones that have a task running;
+// it opens on a row for each.
+func (msgs Messages) ThreadOthers(count int) string {
+	return Catalog.Format(msgs.locale, "threadOthers", map[string]any{"count": count})
+}
+
+// ThreadLatest says "Each phone's latest conversation"
+// in the language the app shows.
+//
+// Right panel on All phones: the heading of the rows, one for each phone.
+func ThreadLatest() string { return In(i18n.Locale()).ThreadLatest() }
+
+// ThreadLatest says "Each phone's latest conversation"
+// in the language of msgs.
+//
+// Right panel on All phones: the heading of the rows, one for each phone.
+func (msgs Messages) ThreadLatest() string {
+	return Catalog.Format(msgs.locale, "threadLatest", nil)
+}
+
+// DockWorking says "{agent} is working"
+// in the language the app shows.
+//
+// Right panel, the bar above the box while a task runs on the phone.
+func DockWorking(agent string) string { return In(i18n.Locale()).DockWorking(agent) }
+
+// DockWorking says "{agent} is working"
+// in the language of msgs.
+//
+// Right panel, the bar above the box while a task runs on the phone.
+func (msgs Messages) DockWorking(agent string) string {
+	return Catalog.Format(msgs.locale, "dockWorking", map[string]any{"agent": agent})
+}
+
+// DockWaiting says "{agent} is waiting for you"
+// in the language the app shows.
+//
+// Right panel, the bar above the box while the task on the phone waits for
+// the person.
+func DockWaiting(agent string) string { return In(i18n.Locale()).DockWaiting(agent) }
+
+// DockWaiting says "{agent} is waiting for you"
+// in the language of msgs.
+//
+// Right panel, the bar above the box while the task on the phone waits for
+// the person.
+func (msgs Messages) DockWaiting(agent string) string {
+	return Catalog.Format(msgs.locale, "dockWaiting", map[string]any{"agent": agent})
+}
+
+// DockStop says "Stop {agent}'s task"
+// in the language the app shows.
+//
+// Right panel, the bar's Stop button: its tooltip.
+func DockStop(agent string) string { return In(i18n.Locale()).DockStop(agent) }
+
+// DockStop says "Stop {agent}'s task"
+// in the language of msgs.
+//
+// Right panel, the bar's Stop button: its tooltip.
+func (msgs Messages) DockStop(agent string) string {
+	return Catalog.Format(msgs.locale, "dockStop", map[string]any{"agent": agent})
+}
+
+// ComposerAsk says "Ask"
+// in the language the app shows.
+//
+// The box under the thread: the name and tooltip of its send button while
+// it asks about the screen.
+func ComposerAsk() string { return In(i18n.Locale()).ComposerAsk() }
+
+// ComposerAsk says "Ask"
+// in the language of msgs.
+//
+// The box under the thread: the name and tooltip of its send button while
+// it asks about the screen.
+func (msgs Messages) ComposerAsk() string {
+	return Catalog.Format(msgs.locale, "composerAsk", nil)
+}
+
+// ComposerScreenPlaceholder says "Ask about the screen, or leave empty to have Automan explain it"
+// in the language the app shows.
+//
+// The box under the thread: its placeholder while it asks about the screen.
+func ComposerScreenPlaceholder() string { return In(i18n.Locale()).ComposerScreenPlaceholder() }
+
+// ComposerScreenPlaceholder says "Ask about the screen, or leave empty to have Automan explain it"
+// in the language of msgs.
+//
+// The box under the thread: its placeholder while it asks about the screen.
+func (msgs Messages) ComposerScreenPlaceholder() string {
+	return Catalog.Format(msgs.locale, "composerScreenPlaceholder", nil)
+}
+
+// ComposerNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language the app shows.
+//
+// The box under a thread that cannot go on: an outside agent's task, or a
+// conversation that cannot be continued.
+func ComposerNewOnly() string { return In(i18n.Locale()).ComposerNewOnly() }
+
+// ComposerNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language of msgs.
+//
+// The box under a thread that cannot go on: an outside agent's task, or a
+// conversation that cannot be continued.
+func (msgs Messages) ComposerNewOnly() string {
+	return Catalog.Format(msgs.locale, "composerNewOnly", nil)
+}
+
+// ComposerAttach says "Attach"
+// in the language the app shows.
+//
+// The box under the thread: the name and tooltip of its button that opens
+// the menu of what can go with the message (pictures, the current screen).
+func ComposerAttach() string { return In(i18n.Locale()).ComposerAttach() }
+
+// ComposerAttach says "Attach"
+// in the language of msgs.
+//
+// The box under the thread: the name and tooltip of its button that opens
+// the menu of what can go with the message (pictures, the current screen).
+func (msgs Messages) ComposerAttach() string {
+	return Catalog.Format(msgs.locale, "composerAttach", nil)
+}
+
+// ComposerSkills says "Skills"
+// in the language the app shows.
+//
+// The box under the thread: the name and tooltip of its button that opens
+// the menu of the person's skills, to add one to the message.
+func ComposerSkills() string { return In(i18n.Locale()).ComposerSkills() }
+
+// ComposerSkills says "Skills"
+// in the language of msgs.
+//
+// The box under the thread: the name and tooltip of its button that opens
+// the menu of the person's skills, to add one to the message.
+func (msgs Messages) ComposerSkills() string {
+	return Catalog.Format(msgs.locale, "composerSkills", nil)
+}
+
+// ComposerPictures says "Pictures"
+// in the language the app shows.
+//
+// The box's Attach menu: the row that picks pictures from the computer;
+// also the title of the file picker.
+func ComposerPictures() string { return In(i18n.Locale()).ComposerPictures() }
+
+// ComposerPictures says "Pictures"
+// in the language of msgs.
+//
+// The box's Attach menu: the row that picks pictures from the computer;
+// also the title of the file picker.
+func (msgs Messages) ComposerPictures() string {
+	return Catalog.Format(msgs.locale, "composerPictures", nil)
+}
+
+// ComposerPicturesUpTo says "Up to {count}"
+// in the language the app shows.
+//
+// The box's Attach menu: under Pictures, how many pictures a task takes.
+func ComposerPicturesUpTo(count int) string { return In(i18n.Locale()).ComposerPicturesUpTo(count) }
+
+// ComposerPicturesUpTo says "Up to {count}"
+// in the language of msgs.
+//
+// The box's Attach menu: under Pictures, how many pictures a task takes.
+func (msgs Messages) ComposerPicturesUpTo(count int) string {
+	return Catalog.Format(msgs.locale, "composerPicturesUpTo", map[string]any{"count": count})
+}
+
+// ComposerPicture says "Picture {number}"
+// in the language the app shows.
+//
+// The box under the thread: the accessible name of a picture added to the
+// message, by its place.
+func ComposerPicture(number int) string { return In(i18n.Locale()).ComposerPicture(number) }
+
+// ComposerPicture says "Picture {number}"
+// in the language of msgs.
+//
+// The box under the thread: the accessible name of a picture added to the
+// message, by its place.
+func (msgs Messages) ComposerPicture(number int) string {
+	return Catalog.Format(msgs.locale, "composerPicture", map[string]any{"number": number})
+}
+
+// ComposerPicturesDefault says "Explain what the pictures show."
+// in the language the app shows.
+//
+// The box under the thread: the task sent when the person sends pictures
+// with an empty field.
+func ComposerPicturesDefault() string { return In(i18n.Locale()).ComposerPicturesDefault() }
+
+// ComposerPicturesDefault says "Explain what the pictures show."
+// in the language of msgs.
+//
+// The box under the thread: the task sent when the person sends pictures
+// with an empty field.
+func (msgs Messages) ComposerPicturesDefault() string {
+	return Catalog.Format(msgs.locale, "composerPicturesDefault", nil)
+}
+
+// ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
+// in the language the app shows.
+//
+// The box under the thread, in red: more pictures were added than a task
+// takes.
+func ComposerPicturesMax(count int) string { return In(i18n.Locale()).ComposerPicturesMax(count) }
+
+// ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
+// in the language of msgs.
+//
+// The box under the thread, in red: more pictures were added than a task
+// takes.
+func (msgs Messages) ComposerPicturesMax(count int) string {
+	return Catalog.Format(msgs.locale, "composerPicturesMax", map[string]any{"count": count})
+}
+
+// ComposerPictureBad says "“{name}” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less"
+// in the language the app shows.
+//
+// The box under the thread, in red: a file added to the message is not a
+// picture a task takes. name is the file's name.
+func ComposerPictureBad(name string) string { return In(i18n.Locale()).ComposerPictureBad(name) }
+
+// ComposerPictureBad says "“{name}” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less"
+// in the language of msgs.
+//
+// The box under the thread, in red: a file added to the message is not a
+// picture a task takes. name is the file's name.
+func (msgs Messages) ComposerPictureBad(name string) string {
+	return Catalog.Format(msgs.locale, "composerPictureBad", map[string]any{"name": name})
+}
+
+// ComposerScreen says "Current screen"
+// in the language the app shows.
+//
+// The box under the thread: the Attach menu's row, and the chip on the
+// message, that makes the task a question about what the phone shows now.
+func ComposerScreen() string { return In(i18n.Locale()).ComposerScreen() }
+
+// ComposerScreen says "Current screen"
+// in the language of msgs.
+//
+// The box under the thread: the Attach menu's row, and the chip on the
+// message, that makes the task a question about what the phone shows now.
+func (msgs Messages) ComposerScreen() string {
+	return Catalog.Format(msgs.locale, "composerScreen", nil)
+}
+
+// ComposerRemove says "Remove {name}"
+// in the language the app shows.
+//
+// The box under the thread: the accessible name of the × on something
+// added to the message (a picture, the current screen, a skill, a
+// schedule).
+func ComposerRemove(name string) string { return In(i18n.Locale()).ComposerRemove(name) }
+
+// ComposerRemove says "Remove {name}"
+// in the language of msgs.
+//
+// The box under the thread: the accessible name of the × on something
+// added to the message (a picture, the current screen, a skill, a
+// schedule).
+func (msgs Messages) ComposerRemove(name string) string {
+	return Catalog.Format(msgs.locale, "composerRemove", map[string]any{"name": name})
+}
+
+// ComposerErrModel says "Couldn't switch to {model}: {detail}"
+// in the language the app shows.
+//
+// The box under a conversation, in red: the model chosen in its model menu
+// could not become the conversation's.
+func ComposerErrModel(model string, detail string) string {
+	return In(i18n.Locale()).ComposerErrModel(model, detail)
+}
+
+// ComposerErrModel says "Couldn't switch to {model}: {detail}"
+// in the language of msgs.
+//
+// The box under a conversation, in red: the model chosen in its model menu
+// could not become the conversation's.
+func (msgs Messages) ComposerErrModel(model string, detail string) string {
+	return Catalog.Format(msgs.locale, "composerErrModel", map[string]any{"model": model, "detail": detail})
+}
+
+// ComposerSchedule says "Schedule"
+// in the language the app shows.
+//
+// The box under the thread: the name of its send button when a schedule is
+// set; the button saves the task as a scheduled one.
+func ComposerSchedule() string { return In(i18n.Locale()).ComposerSchedule() }
+
+// ComposerSchedule says "Schedule"
+// in the language of msgs.
+//
+// The box under the thread: the name of its send button when a schedule is
+// set; the button saves the task as a scheduled one.
+func (msgs Messages) ComposerSchedule() string {
+	return Catalog.Format(msgs.locale, "composerSchedule", nil)
+}
+
+// ComposerScheduleDone says "Done"
+// in the language the app shows.
+//
+// The schedule dialog opened from the box: its main button, which sets when
+// the typed task runs (the box's send button then schedules it).
+func ComposerScheduleDone() string { return In(i18n.Locale()).ComposerScheduleDone() }
+
+// ComposerScheduleDone says "Done"
+// in the language of msgs.
+//
+// The schedule dialog opened from the box: its main button, which sets when
+// the typed task runs (the box's send button then schedules it).
+func (msgs Messages) ComposerScheduleDone() string {
+	return Catalog.Format(msgs.locale, "composerScheduleDone", nil)
+}
+
+// ComposerScheduled says "Scheduled"
+// in the language the app shows.
+//
+// A toast after the box's task was saved as a scheduled task.
+func ComposerScheduled() string { return In(i18n.Locale()).ComposerScheduled() }
+
+// ComposerScheduled says "Scheduled"
+// in the language of msgs.
+//
+// A toast after the box's task was saved as a scheduled task.
+func (msgs Messages) ComposerScheduled() string {
+	return Catalog.Format(msgs.locale, "composerScheduled", nil)
+}
+
+// ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
+// in the language the app shows.
+//
+// The foot of the box's Skills menu: how many skills the person has.
+func ComposerSkillsCount(count int) string { return In(i18n.Locale()).ComposerSkillsCount(count) }
+
+// ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
+// in the language of msgs.
+//
+// The foot of the box's Skills menu: how many skills the person has.
+func (msgs Messages) ComposerSkillsCount(count int) string {
+	return Catalog.Format(msgs.locale, "composerSkillsCount", map[string]any{"count": count})
+}
+
+// ComposerManage says "Manage"
+// in the language the app shows.
+//
+// The foot of the box's Skills menu: the link to Settings › Agents ›
+// Skills.
+func ComposerManage() string { return In(i18n.Locale()).ComposerManage() }
+
+// ComposerManage says "Manage"
+// in the language of msgs.
+//
+// The foot of the box's Skills menu: the link to Settings › Agents ›
+// Skills.
+func (msgs Messages) ComposerManage() string {
+	return Catalog.Format(msgs.locale, "composerManage", nil)
+}
+
+// ComposerNoMatchSkills says "No matching skills"
+// in the language the app shows.
+//
+// The box's Skills menu: its search finds nothing.
+func ComposerNoMatchSkills() string { return In(i18n.Locale()).ComposerNoMatchSkills() }
+
+// ComposerNoMatchSkills says "No matching skills"
+// in the language of msgs.
+//
+// The box's Skills menu: its search finds nothing.
+func (msgs Messages) ComposerNoMatchSkills() string {
+	return Catalog.Format(msgs.locale, "composerNoMatchSkills", nil)
+}
+
+// NeedsFold says "Fold"
+// in the language the app shows.
+//
+// The card of a request under the thread: its button that folds the
+// requests into rows.
+func NeedsFold() string { return In(i18n.Locale()).NeedsFold() }
+
+// NeedsFold says "Fold"
+// in the language of msgs.
+//
+// The card of a request under the thread: its button that folds the
+// requests into rows.
+func (msgs Messages) NeedsFold() string {
+	return Catalog.Format(msgs.locale, "needsFold", nil)
+}
+
+// NeedsView says "View"
+// in the language the app shows.
+//
+// A request folded into a row under the thread: what a click on it does,
+// bring its card to the front.
+func NeedsView() string { return In(i18n.Locale()).NeedsView() }
+
+// NeedsView says "View"
+// in the language of msgs.
+//
+// A request folded into a row under the thread: what a click on it does,
+// bring its card to the front.
+func (msgs Messages) NeedsView() string {
+	return Catalog.Format(msgs.locale, "needsView", nil)
+}
+
+// NeedsUnlock says "Unlock"
+// in the language the app shows.
+//
+// A request to unlock the phone, folded into a row under the thread: what a
+// click on it does.
+func NeedsUnlock() string { return In(i18n.Locale()).NeedsUnlock() }
+
+// NeedsUnlock says "Unlock"
+// in the language of msgs.
+//
+// A request to unlock the phone, folded into a row under the thread: what a
+// click on it does.
+func (msgs Messages) NeedsUnlock() string {
+	return Catalog.Format(msgs.locale, "needsUnlock", nil)
+}
+
+// ThreadHistory says "{phone}'s conversations"
+// in the language the app shows.
+//
+// Right panel: the head's button for the phone's conversations and tasks,
+// and the title of their list.
+func ThreadHistory(phone string) string { return In(i18n.Locale()).ThreadHistory(phone) }
+
+// ThreadHistory says "{phone}'s conversations"
+// in the language of msgs.
+//
+// Right panel: the head's button for the phone's conversations and tasks,
+// and the title of their list.
+func (msgs Messages) ThreadHistory(phone string) string {
+	return Catalog.Format(msgs.locale, "threadHistory", map[string]any{"phone": phone})
+}
+
+// ThreadRunning says "Running"
+// in the language the app shows.
+//
+// The phone's conversations: the task that runs there now.
+func ThreadRunning() string { return In(i18n.Locale()).ThreadRunning() }
+
+// ThreadRunning says "Running"
+// in the language of msgs.
+//
+// The phone's conversations: the task that runs there now.
+func (msgs Messages) ThreadRunning() string {
+	return Catalog.Format(msgs.locale, "threadRunning", nil)
+}
+
+// ThreadEarlier says "Earlier tasks are in Activity"
+// in the language the app shows.
+//
+// The phone's conversations, under the list: opens Activity, which has the
+// older ones.
+func ThreadEarlier() string { return In(i18n.Locale()).ThreadEarlier() }
+
+// ThreadEarlier says "Earlier tasks are in Activity"
+// in the language of msgs.
+//
+// The phone's conversations, under the list: opens Activity, which has the
+// older ones.
+func (msgs Messages) ThreadEarlier() string {
+	return Catalog.Format(msgs.locale, "threadEarlier", nil)
+}
+
+// ActivityOpenConversation says "Open conversation"
+// in the language the app shows.
+//
+// Activity, a task's detail: shows its phone with the task's conversation
+// in the thread beside it.
+func ActivityOpenConversation() string { return In(i18n.Locale()).ActivityOpenConversation() }
+
+// ActivityOpenConversation says "Open conversation"
+// in the language of msgs.
+//
+// Activity, a task's detail: shows its phone with the task's conversation
+// in the thread beside it.
+func (msgs Messages) ActivityOpenConversation() string {
+	return Catalog.Format(msgs.locale, "activityOpenConversation", nil)
+}
+
+// ThreadOpenFailed says "Couldn't open this conversation"
+// in the language the app shows.
+//
+// A phone's thread, when its conversation or task could not be read back.
+func ThreadOpenFailed() string { return In(i18n.Locale()).ThreadOpenFailed() }
+
+// ThreadOpenFailed says "Couldn't open this conversation"
+// in the language of msgs.
+//
+// A phone's thread, when its conversation or task could not be read back.
+func (msgs Messages) ThreadOpenFailed() string {
+	return Catalog.Format(msgs.locale, "threadOpenFailed", nil)
+}
+
+// ThreadTryAgain says "Try again"
+// in the language the app shows.
+//
+// A phone's thread that could not be read back: reads it again.
+func ThreadTryAgain() string { return In(i18n.Locale()).ThreadTryAgain() }
+
+// ThreadTryAgain says "Try again"
+// in the language of msgs.
+//
+// A phone's thread that could not be read back: reads it again.
+func (msgs Messages) ThreadTryAgain() string {
+	return Catalog.Format(msgs.locale, "threadTryAgain", nil)
+}
+
+// ThreadModelSwitched says "Switched to {model}"
+// in the language the app shows.
+//
+// A line in a conversation's thread, where the person chose another model
+// for it: the model it works with from then on.
+func ThreadModelSwitched(model string) string { return In(i18n.Locale()).ThreadModelSwitched(model) }
+
+// ThreadModelSwitched says "Switched to {model}"
+// in the language of msgs.
+//
+// A line in a conversation's thread, where the person chose another model
+// for it: the model it works with from then on.
+func (msgs Messages) ThreadModelSwitched(model string) string {
+	return Catalog.Format(msgs.locale, "threadModelSwitched", map[string]any{"model": model})
+}
+
+// RecordingStretch says "Recording {number} · {when}"
+// in the language the app shows.
+//
+// Activity: a choice under Watch recording for a task that was continued,
+// one for each time it ran, which has its own recording: the run's number
+// and when it began.
+func RecordingStretch(number int, when string) string {
+	return In(i18n.Locale()).RecordingStretch(number, when)
+}
+
+// RecordingStretch says "Recording {number} · {when}"
+// in the language of msgs.
+//
+// Activity: a choice under Watch recording for a task that was continued,
+// one for each time it ran, which has its own recording: the run's number
+// and when it began.
+func (msgs Messages) RecordingStretch(number int, when string) string {
+	return Catalog.Format(msgs.locale, "recordingStretch", map[string]any{"number": number, "when": when})
 }

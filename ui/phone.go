@@ -18,7 +18,6 @@ import (
 // phonesPage shows the selected phone, or all of them, with the Needs you
 // and Tasks panel on the right.
 func (a *app) phonesPage(c *mg.Context) {
-	p := pal(c)
 	if len(a.devices) == 0 {
 		pageHeader(c, func() { pageTitle(c, locales.PhonePageTitle()) })
 		mg.Column(c).Grow(1).Center().Gap(sp3).Children(func() {
@@ -61,15 +60,27 @@ func (a *app) phonesPage(c *mg.Context) {
 			after = "\u00a0· " + locales.PhoneWorksInBackground(agentOrTheAgent(t))
 		}
 	}
-	pageHeader(c, func() {
-		mg.Row(c).AlignItems(mg.Baseline).Gap(10).Children(func() {
-			pageTitle(c, name)
+	// The phone, or all of them, under their header, and the panel beside
+	// them the window's whole height.
+	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
+		mg.Column(c).Grow(1).MinWidth(0).Children(func() { a.phoneStage(c, name, line, after, held) })
+		a.rightPanel(c)
+	})
+}
+
+// phoneStage is the phone shown, or all of them, under their header.
+func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) {
+	p := pal(c)
+	pageHeaderPad(c, sp6, func() {
+		// On a line, cut short beside the panel rather than wrapped.
+		mg.Row(c).AlignItems(mg.Baseline).Gap(10).Shrink(1).MinWidth(0).Children(func() {
+			pageTitle(c, name).SingleLine().MinWidth(0)
 			if held == nil {
-				mg.Text(c, line+after).FontSize(fsSmall).TextColor(p.ink2)
+				mg.Text(c, line+after).FontSize(fsSmall).TextColor(p.ink2).SingleLine().MinWidth(0).Shrink(2)
 				return
 			}
-			mg.Row(c).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
+			mg.Row(c).AlignItems(mg.Center).Shrink(2).MinWidth(0).Children(func() {
+				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().MinWidth(0)
 				a.pictureSource(c, *a.device(a.sel), held)
 				if after != "" {
 					mg.Text(c, after).FontSize(fsSmall).TextColor(p.ink2)
@@ -84,14 +95,13 @@ func (a *app) phonesPage(c *mg.Context) {
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		if a.sel == allPhones {
 			a.allPhonesGrid(c)
-		} else {
-			mg.Column(c).Grow(1).MinWidth(0).Padding(stagePad).Gap(stageGap).AlignItems(mg.Center).Justify(mg.Center).Children(func() {
-				if d := a.device(a.sel); d != nil {
-					a.phoneCenter(c, *d)
-				}
-			})
+			return
 		}
-		a.rightPanel(c)
+		mg.Column(c).Grow(1).MinWidth(0).Padding(stagePad).Gap(stageGap).AlignItems(mg.Center).Justify(mg.Center).Children(func() {
+			if d := a.device(a.sel); d != nil {
+				a.phoneCenter(c, *d)
+			}
+		})
 	})
 }
 

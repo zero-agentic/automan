@@ -220,7 +220,7 @@ func TestDevice(t *testing.T) {
 func (r *deviceRun) checkRecording(t *testing.T, task string) {
 	g := r.g
 	g.Flush()
-	rec, err := g.Recording(context.Background(), task)
+	rec, err := lastRecording(g, context.Background(), task)
 	if err != nil {
 		t.Fatalf("recording: %v", err)
 	}

@@ -258,17 +258,17 @@ func (o *orchRun) on(e agent.Event) {
 		jr.progress = true
 		jr.mu.Unlock()
 	case agent.TurnEnd:
-		o.count(e.Turn.Tokens)
+		o.count(e.Model, e.Turn.Tokens)
 	}
 }
 
 // count adds a request's usage to the job, and ends the orchestrator when the
 // job reached its total.
-func (o *orchRun) count(u llm.Tokens) {
+func (o *orchRun) count(m llm.Model, u llm.Tokens) {
 	jr := o.jr
 	now := time.Now()
-	jr.r.opt.Usage.Add(now, o.cfg.LLM(), u)
-	cost, priced := o.cfg.LLM().Cost(now, u)
+	jr.r.opt.Usage.Add(now, m, u)
+	cost, priced := m.Cost(now, u)
 	jr.mu.Lock()
 	orch := jr.job.Orch
 	orch.Tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
@@ -424,7 +424,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e End, summary string) {
 	o.tr, o.agent = nil, nil
 	jr.mu.Unlock()
 	if tr != nil {
-		if err := tr.Append(transcript.EndEntry(string(e), summary)); err == nil {
+		if err := tr.Append(transcript.EndEntry(string(e), summary, nil)); err == nil {
 			tr.Sync()
 		}
 		tr.Close()

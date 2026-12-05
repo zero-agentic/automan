@@ -53,6 +53,9 @@ type Options struct {
 	// the menu bar or tray. It may be called from any goroutine, also
 	// before the window exists.
 	BindShow func(show func())
+	// BindRedraw receives, at start, a function that redraws the windows,
+	// as when Pilot's conversations change. Any goroutine may call it.
+	BindRedraw func(redraw func())
 	// Settings are the Safety, Privacy and Advanced choices to start with;
 	// nil is the defaults. gateway.API has no settings methods yet, so the
 	// client keeps them and reports each change through OnSettings, with
@@ -136,28 +139,48 @@ type Options struct {
 }
 
 // Pilot runs Automan's own agent, one task a phone at a time, as
-// harness.Runner does. The client calls it on the main thread: each call
-// returns at once.
+// harness.Runner does. A conversation is one task, by its id
+// (harness.Status.ID), with every time it was continued. The client calls it
+// on the main thread: each call returns at once.
 type Pilot interface {
-	Start(cfg harness.Config, device, task string) error
-	// StartWith starts a task with what goes with it: a question about
-	// the screen the phone shows (harness.Extra.Screen).
-	StartWith(cfg harness.Config, device, task string, x harness.Extra) error
+	// Start starts a conversation on a phone: its id, or why it did not
+	// start.
+	Start(cfg harness.Config, req harness.Request) (string, error)
 	Stop(device string)
 	StopAll()
-	Status(device string) (harness.Status, bool)
-	Dismiss(device string)
-	// Steer, Edit and Withdraw are the person's messages to the task while
-	// it runs; Continue goes on with the task that ended (harness.Runner).
-	Steer(device, text string) (harness.Message, error)
-	Edit(device, id, text string) error
-	Withdraw(device, id string) error
-	Continue(device, text string) error
-	// Keep and Drop decide a note the task on device suggested, by its
-	// index in Status.Suggested; Memories are the notes kept (nil when
-	// the runner keeps none).
-	Keep(device string, i int) error
-	Drop(device string, i int) error
+	// Active is the conversation that runs on a phone; Latest is the id of
+	// the phone's newest one. Conversation is one the runner holds; Open
+	// reads one that it does not from its transcript, off the main thread,
+	// and the window redraws once it holds it, or once OpenFailed says why
+	// it could not. Peek is what the runner knows of one without reading
+	// it. ConversationOf is the conversation that ran as a gateway task;
+	// Unreached are a phone's conversations that ended before they reached
+	// it, which have none.
+	Active(device string) (harness.Status, bool)
+	Latest(device string) (string, bool)
+	Conversation(id string) (harness.Status, bool)
+	Open(id string)
+	OpenFailed(id string) error
+	Peek(id string) (harness.Status, bool)
+	ConversationOf(taskID string) (string, bool)
+	Unreached(device string) []harness.Status
+	// Steer, Edit and Withdraw are the person's messages to a conversation
+	// while it runs; Continue goes on with one that ended, with passages of
+	// Automan's reply the person quoted (text may be empty when quotes are
+	// not). Delete deletes one that does not run.
+	Steer(id, text string, quotes []string) (harness.Message, error)
+	Edit(id, msgID, text string) (harness.Message, error)
+	Withdraw(id, msgID string) error
+	Continue(id, text string, quotes []string) error
+	Delete(id string) error
+	// SetModel makes m the model of a conversation the runner holds, from
+	// its next request.
+	SetModel(id string, m llm.Model) error
+	// Keep and Drop decide a note a conversation suggested, by its index in
+	// Status.Suggested; Memories are the notes kept (nil when the runner
+	// keeps none).
+	Keep(id string, i int) error
+	Drop(id string, i int) error
 	Memories() *harness.Memories
 	// Skills and Definitions are the person's skills and agents (nil when
 	// the runner keeps none).
@@ -223,16 +246,6 @@ var _ PilotTables = (*harness.Runner)(nil)
 type PilotUsage interface {
 	Usage(since string) []llm.UsageRow
 }
-
-// PilotQuoting is a Pilot that continues a task with passages of Automan's
-// reply the person quoted, as harness.Runner.ContinueQuoting does; text may
-// be empty when quotes are not. Without it, the reply on an ended task
-// offers no Quote.
-type PilotQuoting interface {
-	ContinueQuoting(device, text string, quotes []string) error
-}
-
-var _ PilotQuoting = (*harness.Runner)(nil)
 
 // Settings are what the Settings screen changes.
 type Settings struct {
@@ -425,7 +438,6 @@ type app struct {
 
 	noting   map[string]bool   // needs whose Deny with a note is open
 	notes    map[string]string // the notes
-	details  map[string]bool   // tasks whose technical details show
 	answered []answer          // recent answers the approval panel shows
 	panelIdx int               // the approval the floating panel shows
 	notified map[string]bool   // needs a notification went out for
@@ -492,30 +504,32 @@ type app struct {
 	postWin *mygo.Window // the main window, once ready made it; post waits for it
 	early   []func()     // posts made before that
 
-	pin       pinState       // PINs for unlocking from this computer
-	uw        uwState        // unlock without asking, per phone (unlockwindow.go)
-	t         telState       // usage statistics, crash reports and feedback
-	comp      companionState // the Android companion app, per phone
-	bg        bgState        // background displays, per phone
-	traffic   trafficState   // Read network traffic, per phone (traffic.go)
-	conn      connState      // iPhones: how Automan connects, per phone
-	helper    helperState    // iPhones: installing the helper from the window (helper.go)
-	tasksTip  tasksTipState  // the card about tasks on the phone itself (phonetasks.go)
-	rec       recState       // task recordings in Activity
-	remote    remoteState    // Settings › Agents › Remote agents
-	proxy     proxyState     // Settings › Advanced › Network proxy
-	webMirror webMirrorState // Settings › Phones › Web mirror
-	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
-	upd       updateState    // new versions of Automan and the companion app
-	tn        tailnetState   // phones away from this computer's network, through Tailscale
-	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
-	ask       askState       // Ask Automan: the box at the top of Tasks, and its settings (ask.go)
-	prov      provState      // Settings › Providers (providers.go)
-	sched     schedState     // Ask Automan's scheduled tasks (schedules.go)
-	mem       memState       // Ask Automan's notes, after a task and in its settings (memory.go)
-	skills    skillsState    // Settings › Agents › Skills (skills.go)
-	defs      defsState      // Settings › Agents › Definitions (definitions.go)
-	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
+	pin       pinState          // PINs for unlocking from this computer
+	uw        uwState           // unlock without asking, per phone (unlockwindow.go)
+	t         telState          // usage statistics, crash reports and feedback
+	comp      companionState    // the Android companion app, per phone
+	bg        bgState           // background displays, per phone
+	traffic   trafficState      // Read network traffic, per phone (traffic.go)
+	conn      connState         // iPhones: how Automan connects, per phone
+	helper    helperState       // iPhones: installing the helper from the window (helper.go)
+	tasksTip  tasksTipState     // the card about tasks on the phone itself (phonetasks.go)
+	rec       recState          // task recordings in Activity
+	remote    remoteState       // Settings › Agents › Remote agents
+	proxy     proxyState        // Settings › Advanced › Network proxy
+	webMirror webMirrorState    // Settings › Phones › Web mirror
+	setup     setupState        // Settings › Agents › Connect an agent, and the sidebar's card
+	upd       updateState       // new versions of Automan and the companion app
+	tn        tailnetState      // phones away from this computer's network, through Tailscale
+	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
+	ask       askState          // Ask Automan: the box under the thread, and its settings (asksettings.go)
+	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
+	right     panelState        // the right panel: each phone's thread (panelstate.go)
+	prov      provState         // Settings › Providers (providers.go)
+	sched     schedState        // Ask Automan's scheduled tasks (schedules.go)
+	mem       memState          // Ask Automan's notes, after a task and in its settings (memory.go)
+	skills    skillsState       // Settings › Agents › Skills (skills.go)
+	defs      defsState         // Settings › Agents › Definitions (definitions.go)
+	rotate    rotateState       // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)
 
@@ -541,6 +555,9 @@ func Run(api gateway.API, opt Options) error {
 	a := newApp(api, opt)
 	if opt.BindShow != nil {
 		opt.BindShow(func() { a.post(a.showMain) })
+	}
+	if opt.BindRedraw != nil {
+		opt.BindRedraw(func() { a.post(func() {}) })
 	}
 	if !mygo.App.IsPackaged() {
 		// A packaged app keeps the name its bundle was built with.
@@ -575,7 +592,7 @@ func newApp(api gateway.API, opt Options) *app {
 		api: api, opt: opt, ctx: ctx, end: end,
 		sel:     "",
 		mirrors: map[string]*mirror{}, shots: map[string]*mg.Bitmap{},
-		noting: map[string]bool{}, notes: map[string]string{}, details: map[string]bool{},
+		noting: map[string]bool{}, notes: map[string]string{},
 		notified: map[string]bool{}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
 		callQueue:  map[string]chan func(){},
 		mediaCache: map[string]*mediaEntry{}, previews: map[string]bool{},
@@ -630,7 +647,7 @@ func (a *app) ready() {
 	a.startSchedules()
 
 	a.main = mygo.NewWindow(mygo.WindowOptions{
-		Title: "Automan", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
+		Title: "Automan", Width: 1280, Height: 820, MinWidth: 1040, MinHeight: 620,
 		StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, Hidden: a.opt.Hidden,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 19},
 		BackgroundColor:      "light-dark(#f7f7f8, #212125)",

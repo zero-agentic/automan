@@ -4,39 +4,35 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/llm"
 )
 
-// Info is what a transcript says about itself without its conversation:
-// what resume and the retention sweep need.
+// Info is what a transcript says about itself without its conversation.
 type Info struct {
 	Path   string
 	Header Header
-	// Tasks are the gateway tasks the transcript ran as: the header's, then
-	// those of its TypeTask entries, each once, in order. A transcript is
-	// not needed once all of them are gone from the history.
-	Tasks []string
-	// Ended is true when the last entry is a TypeEnd: the task ended and
-	// was not continued since. A transcript that is not Ended was cut off
-	// (Automan closed or crashed) or is still running. End and Summary are
-	// the last entry's.
+	// Ended is true when the last entry is a TypeEnd: the stretch ended and
+	// the conversation was not continued since. A transcript that is not
+	// Ended was cut off (Automan closed or crashed) or is still running.
+	// End, Summary and Met are the last entry's.
 	Ended   bool
 	End     string
 	Summary string
+	Met     *bool
 	// Last is the time of the last entry (the header's when there is none).
+	// A TypeModel entry is passed over here and for Ended: changing the
+	// model neither ends nor continues a conversation.
 	Last time.Time
+	// Model is the model the conversation goes on with: the last TypeModel
+	// entry's, else the header's.
+	Model Model
 	// Seq is the highest number N among the ids "mN" of the messages and
 	// sends: a new message of the conversation must be numbered above it.
 	Seq int
@@ -65,49 +61,6 @@ func Stat(path string) (Info, error) {
 	}
 	info.Path = path
 	return info, nil
-}
-
-// List returns the Info of the transcripts in dir (the transcripts
-// folder), newest Last first. The folders of months before the month of
-// since are not read; a zero since reads all. A file that cannot be read is
-// left out and named in the error, which comes with the rest.
-func List(dir string, since time.Time) ([]Info, error) {
-	months, err := os.ReadDir(dir)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	from := ""
-	if !since.IsZero() {
-		from = since.Format("2006-01")
-	}
-	var infos []Info
-	var errs []error
-	for _, m := range months {
-		if !m.IsDir() || len(m.Name()) != len("2006-01") || m.Name() < from {
-			continue
-		}
-		files, err := os.ReadDir(filepath.Join(dir, m.Name()))
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		for _, f := range files {
-			if f.IsDir() || !strings.HasSuffix(f.Name(), ".jsonl") {
-				continue
-			}
-			info, err := Stat(filepath.Join(dir, m.Name(), f.Name()))
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			infos = append(infos, info)
-		}
-	}
-	sort.SliceStable(infos, func(i, j int) bool { return infos[i].Last.After(infos[j].Last) })
-	return infos, errors.Join(errs...)
 }
 
 // scan calls fn with each line of r that is whole: it ends with a newline
@@ -179,25 +132,21 @@ func (s *infoScan) line(b []byte) error {
 		if s.info.Header.Version != Version {
 			return fmt.Errorf("version %d is not supported", s.info.Header.Version)
 		}
-		if t := s.info.Header.Task; t != "" {
-			s.info.Tasks = append(s.info.Tasks, t)
-		}
+		s.info.Model = s.info.Header.Model
 		s.last = b
+		return nil
+	}
+	if typ == TypeModel {
+		var e Entry
+		if err := json.Unmarshal(b, &e); err != nil || e.Model == nil {
+			return fmt.Errorf("line %d: a model entry without its model", s.n)
+		}
+		s.info.Model = *e.Model
 		return nil
 	}
 	s.last = b
 	switch typ {
-	case TypeTask:
-		var e struct {
-			Task string `json:"task"`
-		}
-		if err := json.Unmarshal(b, &e); err != nil {
-			return fmt.Errorf("line %d: %w", s.n, err)
-		}
-		if !slices.Contains(s.info.Tasks, e.Task) {
-			s.info.Tasks = append(s.info.Tasks, e.Task)
-		}
-	case TypeSend:
+	case TypeSend, TypeQueued:
 		s.info.Seq = max(s.info.Seq, seqOf(b))
 	case TypeMessage:
 		s.info.Seq = max(s.info.Seq, seqOf(b))
@@ -210,9 +159,7 @@ func (s *infoScan) line(b []byte) error {
 				return fmt.Errorf("line %d: %w", s.n, err)
 			}
 			s.info.Turns++
-			t := e.Usage.Tokens()
-			s.info.Tokens = llm.Tokens{Input: s.info.Tokens.Input + t.Input, Output: s.info.Tokens.Output + t.Output,
-				CacheRead: s.info.Tokens.CacheRead + t.CacheRead, CacheWrite: s.info.Tokens.CacheWrite + t.CacheWrite}
+			s.info.Tokens = addTokens(s.info.Tokens, e.Usage.Tokens())
 		case bytes.HasPrefix(b, []byte(`{"type":"message","kind":"tool_result"`)):
 			s.info.Results++
 		}
@@ -220,7 +167,7 @@ func (s *infoScan) line(b []byte) error {
 	return nil
 }
 
-// seqOf is N of the id "mN" of a message or send line, 0 when it has no such
+// seqOf is N of the id "mN" of a message, queued or send line, 0 when it has no such
 // id. The id is among the first fields, so only the start of the line is read.
 func seqOf(line []byte) int {
 	head := line[:min(len(line), 96)]
@@ -243,20 +190,40 @@ func (s *infoScan) done() (Info, error) {
 	if s.n == 0 {
 		return Info{}, ErrNoHeader
 	}
+	l, err := lastOf(s.last)
+	if err != nil {
+		return Info{}, err
+	}
+	s.info.Last, s.info.Ended, s.info.End, s.info.Summary, s.info.Met = l.At, l.Ended, l.End, l.Summary, l.Met
+	return s.info, nil
+}
+
+// last is what the last line of a file says: its time (the header's
+// creation when it is the header) and, for a TypeEnd, the end.
+type last struct {
+	At      time.Time
+	Ended   bool
+	End     string
+	Summary string
+	Met     *bool
+}
+
+func lastOf(line []byte) (last, error) {
 	var e struct {
 		At      time.Time `json:"at"`
 		Created time.Time `json:"created"`
 		End     string    `json:"end"`
 		Summary string    `json:"summary"`
+		Met     *bool     `json:"met"`
 	}
-	if err := json.Unmarshal(s.last, &e); err != nil {
-		return Info{}, fmt.Errorf("last line: %w", err)
+	if err := json.Unmarshal(line, &e); err != nil {
+		return last{}, fmt.Errorf("last line: %w", err)
 	}
-	s.info.Last = firstSet(e.At, e.Created)
-	if entryType(s.last) == TypeEnd {
-		s.info.Ended, s.info.End, s.info.Summary = true, e.End, e.Summary
+	l := last{At: firstSet(e.At, e.Created)}
+	if entryType(line) == TypeEnd {
+		l.Ended, l.End, l.Summary, l.Met = true, e.End, e.Summary, e.Met
 	}
-	return s.info, nil
+	return l, nil
 }
 
 func firstSet(a, b time.Time) time.Time {

@@ -404,7 +404,7 @@ func TestGatewayAgentAppsPicker(t *testing.T) {
 		t.Fatalf("the need names %q", n.Apps)
 	}
 	pickerApps(ga)
-	tt := mg.NewTester(ga.view, 1280, 820)
+	tt := mg.NewTester(ga.view, 1280, 1100) // the card whole in the dock under the thread
 	if hasText(tt, "Calendar") {
 		t.Fatalf("apps listed under another choice: %q", tt.Texts())
 	}
@@ -522,7 +522,7 @@ func TestGatewayAgentCardKeepsChoice(t *testing.T) {
 	ga := newGatewayApp(t, false, func(o *demogw.Options) { o.ApprovalTimeout = time.Second })
 	n := firstConnection(t, ga, "Dinely")
 	pickerApps(ga)
-	tt := mg.NewTester(ga.view, 1280, 820)
+	tt := mg.NewTester(ga.view, 1280, 1100) // the card whole in the dock under the thread
 	ga.agents.choice[n.ID] = string(gateway.ScopeApps)
 	tt.Frame()
 	if err := tt.Click("Notes"); err != nil {

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -538,5 +539,48 @@ func TestRecordingHalvesOnce(t *testing.T) {
 	shows("another paused jump", 100)
 	if pl.shownCopy != 1 || l.pic != 3 || l.shown != 3 {
 		t.Errorf("after two paused jumps the player shows copy %d and the picture halved once made for picture %d, shown for %d; want 1, 3, 3", pl.shownCopy, l.pic, l.shown)
+	}
+}
+
+// continuedLunch is the fake gateway with h-lunch continued once: a
+// recording for each stretch.
+type continuedLunch struct{ *fakeapi.API }
+
+func (g continuedLunch) Recordings(ctx context.Context, id string) ([]gateway.RecordingView, error) {
+	recs, err := g.API.Recordings(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	again := recs[0]
+	again.Path, again.Stretch = "again.mp4", again.Stretch.Add(time.Hour)
+	return append(recs, again), nil
+}
+
+// A continued task offers each stretch's recording, in their order.
+func TestRecordingOfEachStretch(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.app.api = continuedLunch{ta.api}
+	ta.page = pageActivity
+	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
+	ta.act.sel = "h-lunch"
+	ta.waitFor(t, "the recordings", func() bool { tt.Frame(); return len(ta.recordingsOf("h-lunch")) == 2 })
+	recs := ta.recordingsOf("h-lunch")
+	if err := tt.Click("Watch recording"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	t.Cleanup(ta.closeRecording)
+	var items []string
+	for i, r := range recs {
+		items = append(items, locales.RecordingStretch(i+1, dayLabel(r.Stretch, time.Now())+" "+r.Stretch.Format("15:04")))
+	}
+	mustHave(t, tt, items...)
+	if err := tt.Click(items[1]); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if ta.rec.pl == nil || ta.rec.pl.rec.Path != "again.mp4" {
+		t.Errorf("plays %+v", ta.rec.pl)
 	}
 }

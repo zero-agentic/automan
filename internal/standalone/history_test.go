@@ -302,12 +302,13 @@ func TestTaskOfIgnoresEarlierTask(t *testing.T) {
 	h.core.mu.Lock()
 	h.core.last = nil
 	h.core.mu.Unlock()
-	if err := h.core.pilot.StartWith(harness.Config{Model: "fake"}, dev.Info.ID, "Never connected", harness.Extra{}); err != nil {
+	id, err := h.core.pilot.Start(harness.Config{Model: "fake"}, harness.Request{Device: dev.Info.ID, Task: "Never connected"})
+	if err != nil {
 		t.Fatalf("second start: %v", err)
 	}
 	var second harness.Status
 	eventually(t, "the second run ends", func() bool {
-		s, has := h.core.pilot.Status(dev.Info.ID)
+		s, has := h.core.pilot.Conversation(id)
 		if has && s.Task == "Never connected" && !s.Running() {
 			second = s
 			return true

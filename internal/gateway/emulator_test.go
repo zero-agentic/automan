@@ -186,7 +186,7 @@ func TestEmulatorRecording(t *testing.T) {
 	mirror.Close()
 
 	t.Logf("the mirror got %d packets, %d key frames", mirrored.Load(), keys.Load())
-	rec, err := g.Recording(ctx, task)
+	rec, err := lastRecording(g, ctx, task)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +391,7 @@ func TestEmulatorBackground(t *testing.T) {
 	if agentPackets.Load() == 0 {
 		t.Error("no video from the background display")
 	}
-	rec, err := g.Recording(ctx, task)
+	rec, err := lastRecording(g, ctx, task)
 	if err != nil {
 		t.Fatalf("no recording of the background task: %v", err)
 	}

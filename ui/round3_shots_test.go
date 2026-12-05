@@ -154,8 +154,8 @@ func TestRound3Screenshots(t *testing.T) {
 	tt = mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
 	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return ta.recordingOf("h-lunch") != nil })
-	rec := *ta.recordingOf("h-lunch")
+	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return len(ta.recordingsOf("h-lunch")) > 0 })
+	rec := ta.recordingsOf("h-lunch")[0]
 	ta.act.replay = true
 	pl := &recPlayer{a: ta.app, task: "h-lunch", rec: rec, state: "paused", pos: rec.Marks[4].At + time.Second}
 	b := app.Bounds()

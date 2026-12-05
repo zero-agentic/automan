@@ -135,6 +135,7 @@ func TestApproveInRightPanel(t *testing.T) {
 		ts := ta.api.Tasks()
 		return len(ts) == 1 && ts[0].State == gateway.TaskDone
 	})
+	openRuns(ta.app, "pixel-9")
 	tt.Frame()
 	if !hasText(tt, "Done") || !hasText(tt, "You allowed: pay $12.80") {
 		t.Errorf("after Allow: %q", tt.Texts())
@@ -307,6 +308,8 @@ func TestDetailsInDeveloperMode(t *testing.T) {
 	ta.settings.DeveloperMode = true
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
 	tt := mg.NewTester(ta.view, 1280, 820)
+	openRuns(ta.app, "pixel-9")
+	tt.Frame()
 	if !hasText(tt, "Developer mode is on") {
 		t.Fatalf("no Details switch: %q", tt.Texts())
 	}

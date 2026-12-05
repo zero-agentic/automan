@@ -242,16 +242,16 @@ func TestTaskNotes(t *testing.T) {
 		t.Fatalf("the note about Calculator does not follow its guide:\n%s", calc)
 	}
 
-	if err := h.r.Keep("pixel", 0); err != nil {
+	if err := h.r.Keep(convID(t, h.r, "pixel"), 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Drop("pixel", 1); err != nil {
+	if err := h.r.Drop(convID(t, h.r, "pixel"), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Keep("pixel", 1); !errors.Is(err, ErrMemoryGone) {
+	if err := h.r.Keep(convID(t, h.r, "pixel"), 1); !errors.Is(err, ErrMemoryGone) {
 		t.Fatalf("Keep of a dropped note = %v", err)
 	}
-	st, _ = h.r.Status("pixel")
+	st, _ = h.conv(t, "pixel")
 	if k := st.Suggested[0].Kept; k == nil || !st.Suggested[1].Dropped {
 		t.Fatalf("suggested: %+v", st.Suggested)
 	}
@@ -309,7 +309,7 @@ func TestContinueWithNotes(t *testing.T) {
 	}
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
-			if _, err := h.r.Steer("pixel", "Keep it short please"); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Keep it short please", nil); err != nil {
 				t.Error(err)
 			}
 			return message("tool_use", 1000,
@@ -343,7 +343,7 @@ func TestContinueWithNotes(t *testing.T) {
 	if st.End != Done || len(st.Suggested) != 2 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Open it again and round to 2 places"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Open it again and round to 2 places", nil); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
@@ -371,7 +371,7 @@ func TestContinueWithNotes(t *testing.T) {
 	if n := strings.Count(raw, g.Body[:40]); n != 1 {
 		t.Errorf("the guide is in the conversation %d times", n)
 	}
-	if err := h.r.Keep("pixel", 0); err != nil {
+	if err := h.r.Keep(convID(t, h.r, "pixel"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if l := mem.List(); len(l) != 2 || l[0].Text != "Uses Calculator for tips" {
@@ -405,7 +405,7 @@ func TestQuotesAreNotSaid(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	quotes := []string{"charging slowly with the travel adapter", "Battery at 12%"}
-	if err := h.r.ContinueQuoting("pixel", "Always use the fast charger", quotes); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Always use the fast charger", quotes); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || len(st.Suggested) != 1 || st.Suggested[0].Text != "Wants the fast charger" {
@@ -445,7 +445,7 @@ func TestAgentTaskNotes(t *testing.T) {
 			if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "They round to 2 places"}); isErr {
 				t.Errorf("steer:\n%s", text)
 			}
-			if _, err := h.r.Steer("pixel", "Keep it short please"); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Keep it short please", nil); err != nil {
 				t.Error(err)
 			}
 			return message("tool_use", 1000,
@@ -489,7 +489,7 @@ func TestAgentTaskNotes(t *testing.T) {
 	}
 
 	// The person sees the suggestions in Automan; the agent never does.
-	st, _ := h.r.Status("pixel")
+	st, _ := h.conv(t, "pixel")
 	if len(st.Suggested) != 2 || st.Suggested[0].Text != "Likes short answers" || st.By == "" {
 		t.Fatalf("status: %+v", st)
 	}
@@ -532,7 +532,7 @@ func TestScheduledNotes(t *testing.T) {
 				"outcome": "done", "summary": "It is 12.", conditionMet: true}))
 		},
 	}
-	if err := h.r.StartScheduled(Config{Service: llm.Anthropic}, "pixel", "Work out the tip in calculator", Scheduled{Unattended: true, Condition: "it is over 10"}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Work out the tip in calculator"}, Scheduled{Unattended: true, Condition: "it is over 10"}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -559,7 +559,7 @@ func TestScheduledNotes(t *testing.T) {
 	if l := mem.List(); len(l) != 2 {
 		t.Fatalf("a suggestion was kept without the person: %+v", l)
 	}
-	if err := h.r.Keep("pixel", 1); err != nil {
+	if err := h.r.Keep(convID(t, h.r, "pixel"), 1); err != nil {
 		t.Fatal(err)
 	}
 	if l := mem.List(); len(l) != 3 {
@@ -597,7 +597,7 @@ func TestExtraNotes(t *testing.T) {
 		},
 	}
 	x := Extra{Screen: true, Shared: "Always tips at Luigi's"}
-	if err := h.r.StartWith(Config{Service: llm.Anthropic}, "pixel", "Split the bill", x); err != nil {
+	if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Split the bill", Extra: x}); err != nil {
 		t.Fatal(err)
 	}
 	st := h.wait(t)
@@ -709,7 +709,7 @@ func TestSkillsFollowTheirApp(t *testing.T) {
 	if st := h.run(t, Config{Service: llm.Anthropic}, "Open Calculator, then Dinely"); st.End != Done {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Open Calculator again"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Open Calculator again", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done || st.Continues != 1 {
@@ -1050,7 +1050,7 @@ func TestContinueAppNotes(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	h.dev.Show("calc")
-	if err := h.r.Continue("pixel", "Now work out the tip"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Now work out the tip", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done {
@@ -1090,7 +1090,7 @@ func TestCarriedAppNotes(t *testing.T) {
 	if st := h.run(t, Config{Service: llm.Anthropic, MaxSteps: 1}, "Open Calculator"); st.End != StepLimit || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("pixel", "Go on"); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != Done {
@@ -1205,7 +1205,7 @@ func TestLearnedNoteAppID(t *testing.T) {
 		if s := st.Suggested[i]; s.Kind != w.Kind || s.Text != w.Text || s.App != w.App || s.AppID != w.AppID {
 			t.Errorf("suggested %d: %+v, want %+v", i, s, w)
 		}
-		if err := h.r.Keep("pixel", i); err != nil {
+		if err := h.r.Keep(convID(t, h.r, "pixel"), i); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1295,7 +1295,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 					return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 				},
 			}
-			if err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Open Calculator"); err != nil {
+			if _, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.end == Stopped {
@@ -1306,7 +1306,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 			if st := h.wait(t); st.End != tc.end || !st.Continuable {
 				t.Fatalf("status: %+v", st)
 			}
-			if err := h.r.Continue("pixel", "Go on"); err != nil {
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
 				t.Fatal(err)
 			}
 			if st := h.wait(t); st.End != Done {

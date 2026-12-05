@@ -249,7 +249,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 	}
 	h2 := with(t)
 	h2.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-	if err := h2.r.Continue("pixel", "Go on"); err != nil {
+	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil); err != nil {
 		t.Fatal(err)
 	}
 	if st := h2.wait(t); st.End != Done {
@@ -281,6 +281,8 @@ func TestAskedSkills(t *testing.T) {
 		{"/skill:nope", nil, "nope"},
 		{"/skill:calc-off", nil, "calc-off"},
 		{"/skill:calc-a /skill:nope", nil, "nope"},
+		{AskSkills([]string{"calc-a", "calculator"}, "Add 2 and 2"), []string{"skill:calc-a", "calculator"}, ""},
+		{AskSkills(nil, "Add 2 and 2"), nil, ""},
 	} {
 		text, keys, err := askedSkills(set, c.words)
 		var no *NoSkillError
@@ -329,12 +331,12 @@ func TestAskedSkillGoesInTheFirstMessage(t *testing.T) {
 
 func TestAnUnknownSkillStartsNothing(t *testing.T) {
 	h := newHarnessWith(t, func(o *Options) { o.Skills = appSkills(t) })
-	err := h.r.Start(Config{Service: llm.Anthropic}, "pixel", "Add 2 and 2 /skill:nope")
+	_, err := h.r.Start(Config{Service: llm.Anthropic}, Request{Device: "pixel", Task: "Add 2 and 2 /skill:nope"})
 	var no *NoSkillError
 	if !errors.As(err, &no) || no.Name != "nope" {
 		t.Fatalf("error %v", err)
 	}
-	if _, ok := h.r.Status("pixel"); ok || len(h.api.requests()) != 0 {
+	if _, ok := h.conv(t, "pixel"); ok || len(h.api.requests()) != 0 {
 		t.Error("a task started")
 	}
 }

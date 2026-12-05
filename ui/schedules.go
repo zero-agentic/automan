@@ -24,13 +24,13 @@ import (
 // to run on a phone at set times, once or again and again, optionally
 // telling them only when a condition holds. They run while Automan runs on
 // this computer; a time missed while it was not running is reported, not
-// run late (docs/notes/schedules.md). The right panel lists a phone's
-// schedules under Tasks, Schedule… in the Ask box makes one, and a dialog
-// edits one, with its next times and last runs.
+// run late (docs/notes/schedules.md). The right panel's Schedules sheet
+// lists a phone's, the composer's clock makes one, and a dialog edits one,
+// with its next times and last runs.
 
 // schedPilot is the Pilot that runs scheduled tasks (harness.Runner).
 type schedPilot interface {
-	StartScheduled(cfg harness.Config, device, task string, s harness.Scheduled) error
+	StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error)
 }
 
 // schedState is the scheduled tasks': the scheduler, the schedules as the
@@ -54,6 +54,10 @@ type schedState struct {
 	paused   bool
 	err      string
 	gen      int
+	// draft is the key of the box's draft whose time the dialog sets, for
+	// the box to schedule its task as it sends it; "" for a schedule the
+	// dialog saves itself.
+	draft string
 }
 
 // schedOn reports whether scheduled tasks show: Automan keeps them, Ask Automan
@@ -131,7 +135,7 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	case d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceWorking:
 		return schedule.SkipBusy
 	}
-	if ps, ok := a.opt.Pilot.Status(s.Device); ok && ps.Running() {
+	if _, ok := a.opt.Pilot.Active(s.Device); ok {
 		return schedule.SkipBusy
 	}
 	return ""
@@ -155,7 +159,8 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	if m := s.LastMet; m != nil {
 		ps.LastMet = &harness.Earlier{At: m.Due, Summary: m.Summary}
 	}
-	if err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, s.Device, s.Task, ps); err != nil {
+	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, harness.Request{Device: s.Device, Task: s.Task}, ps)
+	if err != nil {
 		switch {
 		case errors.Is(err, harness.ErrBusy):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
@@ -166,11 +171,12 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		}
 		return r
 	}
+	r.Conv = id
 	denied := map[string]bool{}
 	t := time.NewTicker(schedPoll)
 	defer t.Stop()
 	for {
-		st, ok := a.opt.Pilot.Status(s.Device)
+		st, ok := a.opt.Pilot.Conversation(id)
 		if !ok {
 			r.End = string(harness.Error)
 			return r
@@ -217,7 +223,8 @@ func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
 }
 
 // notifySchedule tells the person how a scheduled task went: a system
-// notification, or a toast while Automan's window is in front.
+// notification, which opens the run's conversation, or a toast while
+// Automan's window is in front.
 func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	title, detail := a.runText(s, r)
 	head := locales.SchedNotifyTitle(clipTask(s.Task))
@@ -232,7 +239,11 @@ func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	nt := mygo.NewNotification(mygo.NotificationOptions{ID: fmt.Sprintf("schedule-%s-%d", s.ID, r.Due.Unix()),
 		Group: "schedules", Title: head, Subtitle: a.phoneName(s.Device), Body: body})
 	nt.OnClick(func() {
-		a.openSchedule(s.ID)
+		if r.Conv != "" && a.device(s.Device) != nil {
+			a.openRun(s.Device, r.Conv)
+		} else {
+			a.openSchedule(s.ID)
+		}
 		a.showMain()
 		nt.Close()
 	})
@@ -296,41 +307,33 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	return title, detail
 }
 
-// scheduledSection lists the schedules of the phone shown, or of every
-// phone, under Tasks.
-func (a *app) scheduledSection(c *mg.Context) {
-	if !a.schedOn() {
-		return
-	}
+// schedulesOf are a phone's schedules.
+func (a *app) schedulesOf(device string) []schedule.Schedule {
 	var list []schedule.Schedule
 	for _, s := range a.sched.list {
-		if a.sel == allPhones || a.device(a.sel) == nil || s.Device == a.sel {
+		if s.Device == device {
 			list = append(list, s)
 		}
 	}
-	if len(list) == 0 {
-		return
+	return list
+}
+
+// schedulesSheet lists a phone's schedules, over its thread.
+func (a *app) schedulesSheet(c *mg.Context, d gateway.DeviceView) {
+	for _, s := range a.schedulesOf(d.Info.ID) {
+		a.schedRow(c.Key("sched-"+s.ID), s)
 	}
-	mg.Column(c).Label(locales.SchedSection()).Children(func() {
-		sectionLabel(c, locales.SchedSection())
-		mg.Column(c).Gap(8).Children(func() {
-			for _, s := range list {
-				a.schedRow(c.Key("sched-"+s.ID), s)
-			}
-			if linkButton(c.Key("sched-new"), locales.SchedNew()).AlignSelf(mg.Start).Clicked() {
-				a.newSchedule(a.sel, "")
-			}
-		})
-	})
+	if linkButton(c.Key("sched-new"), locales.SchedNew()).AlignSelf(mg.Start).Margin(6, 4, 0, 4).Clicked() {
+		a.newSchedule(d.Info.ID, "")
+	}
 }
 
 // schedRow is a schedule in the list: its task, when it runs next and how
 // it last went. It opens the dialog.
 func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 	p := pal(c)
-	row := mg.ButtonBase(c).Padding(sp2, sp3).Radius(rControl).Border(1, p.line).Background(p.card).Gap(10).
-		AlignItems(mg.Center).Justify(mg.Start).Label(locales.SchedOpen(clipTask(s.Task)))
-	row = raised(c, row)
+	row := mg.ButtonBase(c).Padding(sp2, 10).Radius(10).Border(1, p.line).Background(p.card).Gap(10).
+		AlignItems(mg.Start).Justify(mg.Start).Label(locales.SchedOpen(clipTask(s.Task)))
 	if row.Hovered() {
 		row.Background(p.bg3)
 	}
@@ -339,25 +342,30 @@ func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 	}
 	running := len(s.Runs) > 0 && s.Runs[0].End == schedule.Running
 	row.Children(func() {
-		switch {
-		case running:
-			dot(c, p.green, true)
-		case s.Paused:
-			mg.Icon(c, icPause).FontSize(iconSmall).TextColor(p.ink3)
-		default:
-			dot(c, p.accentInk, false)
-		}
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, clipTask(s.Task)).FontSize(fsSmall).FontWeight(fwMedium).SingleLine()
+		mg.Box(c).Size(13, 18).Center().Shrink(0).Children(func() {
+			switch {
+			case running:
+				dot(c, p.green, true)
+			case s.Paused:
+				mg.Icon(c, icPause).FontSize(iconMicro).TextColor(p.ink3)
+			default:
+				dot(c, p.accentInk, false)
+			}
+		})
+		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			mg.Text(c, clipTask(s.Task)).FontSize(fsSmall).SingleLine()
 			parts := []string{a.nextText(s)}
 			if a.sel == allPhones || a.device(a.sel) == nil {
 				parts = append([]string{a.phoneName(s.Device)}, parts...)
 			}
-			if len(s.Runs) > 0 && !running {
+			switch {
+			case running:
+				parts = append(parts, locales.DockWorking("Automan"))
+			case len(s.Runs) > 0:
 				t, _ := a.runText(s, s.Runs[0])
 				parts = append(parts, t)
 			}
-			mg.Text(c, strings.Join(parts, " · ")).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			mg.Text(c, strings.Join(parts, " · ")).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
 		})
 	})
 }
@@ -390,6 +398,68 @@ func (a *app) newSchedule(device, task string) {
 	*st = schedState{sc: st.sc, list: st.list, gen: st.gen + 1, open: true,
 		task: task, device: device, repeat: schedule.Daily, times: "08:00", every: 4,
 		date: time.Now().AddDate(0, 0, 1).Format(time.DateOnly)}
+}
+
+// scheduleDraft opens the dialog on when the box's task runs: the time it
+// has, or a new one.
+func (a *app) scheduleDraft(device string, dr *draft) {
+	a.newSchedule(device, dr.text)
+	st := &a.sched
+	st.draft = dr.key
+	if s := dr.sched; s != nil {
+		st.repeat, st.date, st.times, st.days, st.every = s.Repeat, s.Date, strings.Join(s.Times, ", "), slices.Clone(s.Days), s.Every
+		st.cond, st.cooldown, st.zone = s.Condition, s.Cooldown, s.Zone
+		if st.every == 0 {
+			st.every = 4
+		}
+		if st.date == "" {
+			st.date = time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
+		}
+	}
+}
+
+// setDraftSchedule gives the box's draft the time the dialog has, or says
+// why it cannot run then.
+func (a *app) setDraftSchedule() {
+	st := &a.sched
+	s := a.schedDraft()
+	s.Task = "-" // the box has the words
+	if err := s.Validate(time.Now(), a.opt.Schedules.Local()); err != nil {
+		st.err = schedErr(err)
+		return
+	}
+	s.Task, s.Device = "", ""
+	a.draftOf(st.draft).sched = &s
+	st.open = false
+}
+
+// saveDraftSchedule saves the box's task as a scheduled one on a phone, at
+// the time its draft has.
+func (a *app) saveDraftSchedule(device string, dr *draft) {
+	s := *dr.sched
+	s.Task, s.Device = harness.AskSkills(dr.skills, strings.TrimSpace(dr.text)), device
+	if _, err := a.opt.Schedules.Save(s, time.Now()); err != nil {
+		dr.err = schedErr(err)
+		return
+	}
+	dr.sent()
+	a.toasts = append(a.toasts, locales.ComposerScheduled())
+}
+
+// draftWhen is when a draft's schedule runs, for its chip: the time it
+// runs next, after how it repeats.
+func (a *app) draftWhen(s schedule.Schedule) string {
+	local := a.opt.Schedules.Local()
+	next, ok := s.Next(time.Now(), local)
+	when := locales.SchedNoNext()
+	if ok {
+		loc, _ := s.Location(local)
+		when = locales.SchedWhen(next.In(loc))
+	}
+	if s.Repeat == schedule.Once {
+		return when
+	}
+	return repeatLabel(s.Repeat) + " · " + when
 }
 
 // openSchedule opens the dialog on a schedule.
@@ -516,11 +586,14 @@ func (a *app) schedDialog(c *mg.Context) {
 	sheet(c.Key("schedule"), &st.open, func() {
 		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
 		mg.Scroll(c).Width(520).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
-			field(c, locales.SchedTask(), func() {
-				mg.TextArea(key("task"), &st.task).Label(locales.SchedTask()).
-					Placeholder(locales.AskPlaceholder(a.phoneName(st.device))).Lines(2, 5).AutoFocus()
-			})
-			a.schedPhoneField(c)
+			// For the box's task, the box has the words and the phone.
+			if st.draft == "" {
+				field(c, locales.SchedTask(), func() {
+					mg.TextArea(key("task"), &st.task).Label(locales.SchedTask()).
+						Placeholder(locales.AskPlaceholder(a.phoneName(st.device))).Lines(2, 5).AutoFocus()
+				})
+				a.schedPhoneField(c)
+			}
 			field(c, locales.SchedRepeat(), func() {
 				labels := make([]string, len(schedRepeats))
 				for i, r := range schedRepeats {
@@ -703,23 +776,62 @@ func (a *app) schedRuns(c *mg.Context) {
 			mg.Text(c, locales.SchedNoRuns()).FontSize(fsSmall).TextColor(p.ink2)
 			return
 		}
-		for _, r := range s.Runs {
+		for i, r := range s.Runs {
 			title, detail := a.runText(s, r)
 			when := locales.SchedWhen(r.Due.In(loc))
 			if r.Manual {
 				when += " · " + locales.SchedRunNow()
 			}
-			mg.Column(c).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Children(func() {
+			body := func(sel bool) {
 				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 					mg.Text(c, title).FontSize(fsSmall).FontWeight(fwMedium).Grow(1).MinWidth(0)
 					mg.Text(c, when).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
 				})
 				if detail != "" {
-					mg.Text(c, detail).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Selectable()
+					t := mg.Text(c, detail).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2)
+					if sel {
+						t.Selectable()
+					}
 				}
-			})
+			}
+			conv := a.runConv(s, r)
+			if conv == "" {
+				mg.Column(c).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Children(func() { body(true) })
+				continue
+			}
+			row := mg.ButtonBase(c.Key(fmt.Sprint("run-", i))).Column().AlignItems(mg.Stretch).Gap(2).Padding(sp2, sp3).
+				Radius(rControl).Background(p.bg2).Label(title + " · " + when)
+			if row.Hovered() {
+				row.Background(p.bg3)
+			}
+			if row.Clicked() {
+				a.openRun(s.Device, conv)
+			}
+			row.Children(func() { body(false) })
 		}
 	})
+}
+
+// runConv is the conversation a run of the schedule ran as: the one on its
+// phone now while it runs.
+func (a *app) runConv(s schedule.Schedule, r schedule.Run) string {
+	if r.End != schedule.Running {
+		return r.Conv
+	}
+	if st, ok := a.activeConv(s.Device); ok && st.Scheduled != nil {
+		return st.ID
+	}
+	return ""
+}
+
+// openRun shows a scheduled run's conversation in its phone's thread.
+func (a *app) openRun(device, conv string) {
+	a.sched.open = false
+	if a.device(device) == nil {
+		return
+	}
+	a.selectPhone(device)
+	a.pickThread(device, threadRef{Conv: conv})
 }
 
 // schedButtons are the dialog's buttons: Delete, Pause and Run now for a
@@ -762,6 +874,12 @@ func (a *app) schedButtons(c *mg.Context) {
 		if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
 			st.open = false
 		}
+		if st.draft != "" {
+			if button(c, locales.ComposerScheduleDone(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+				a.setDraftSchedule()
+			}
+			return
+		}
 		if button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 			if st.device == "" {
 				st.err = schedErr(schedule.ErrNoPhone)
@@ -772,10 +890,6 @@ func (a *app) schedButtons(c *mg.Context) {
 				return
 			}
 			st.open = false
-			if st.id == "" {
-				a.ask.draft = ""
-				a.ask.gen++
-			}
 		}
 	})
 }

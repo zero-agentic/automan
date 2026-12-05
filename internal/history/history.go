@@ -122,14 +122,16 @@ CREATE TABLE IF NOT EXISTS media (
 	created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS recordings (
-	task_id    TEXT PRIMARY KEY,
+	task_id    TEXT NOT NULL,
+	started    INTEGER NOT NULL,
 	path       TEXT NOT NULL,
-	started_at INTEGER NOT NULL,
+	origin_at  INTEGER NOT NULL,
 	length_ms  INTEGER NOT NULL DEFAULT 0,
 	codec      TEXT NOT NULL DEFAULT '',
 	width      INTEGER NOT NULL DEFAULT 0,
 	height     INTEGER NOT NULL DEFAULT 0,
-	size       INTEGER NOT NULL DEFAULT 0
+	size       INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (task_id, started)
 );
 CREATE TABLE IF NOT EXISTS device_settings (
 	device_id  TEXT PRIMARY KEY,
@@ -537,6 +539,7 @@ type Query struct {
 	Search string    // in titles, agents, device names and step text
 	Before time.Time // tasks that started before; zero = now
 	Limit  int       // default 50
+	Device string    // one phone's tasks; empty = every phone's
 }
 
 // Tasks returns tasks, newest first.
@@ -552,6 +555,10 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 	}
 	where := "started_at < ?"
 	args := []any{before}
+	if q.Device != "" {
+		where += " AND device_id = ?"
+		args = append(args, q.Device)
+	}
 	if q.Search != "" {
 		like := "%" + escapeLike(q.Search) + "%"
 		where += ` AND (title LIKE ? ESCAPE '\' OR agent LIKE ? ESCAPE '\' OR device_name LIKE ? ESCAPE '\' OR summary LIKE ? ESCAPE '\'

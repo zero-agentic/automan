@@ -16,6 +16,55 @@ import (
 // are written against the Runner's public API so that a new Runner can
 // run the same tests with its names.
 
+// conv is the conversation the person sees on a phone: the one that runs,
+// else the newest.
+func (h *harness) conv(t *testing.T, device string) (Status, bool) {
+	t.Helper()
+	return convOf(t, h.r, device)
+}
+
+// convOf is the conversation the person sees on a phone of r: the one that
+// runs, else the newest, read back when r does not hold it.
+func convOf(t *testing.T, r *Runner, device string) (Status, bool) {
+	t.Helper()
+	if st, ok := r.Active(device); ok {
+		return st, true
+	}
+	id, ok := r.Latest(device)
+	if !ok {
+		return Status{}, false
+	}
+	if st, ok := r.Conversation(id); ok {
+		return st, true
+	}
+	r.Open(id)
+	var st Status
+	eventually(t, "the conversation opens", func() bool { st, ok = r.Conversation(id); return ok })
+	return st, true
+}
+
+// convID is the id of the conversation convOf finds, "" when there is none.
+func convID(t *testing.T, r *Runner, device string) string {
+	t.Helper()
+	st, _ := convOf(t, r, device)
+	return st.ID
+}
+
+// rowOn is the row of a batch job that r holds for a phone.
+func rowOn(r *Runner, device string) (Status, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, ru := range r.runs {
+		if s := ru.status(); s.Device == device && s.Job != "" {
+			return s, true
+		}
+	}
+	return Status{}, false
+}
+
+// noID is the error of a start.
+func noID(_ string, err error) error { return err }
+
 // A turn of the fake model.
 type turn = func(last string, r *http.Request) any
 

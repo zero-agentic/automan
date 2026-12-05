@@ -87,11 +87,16 @@ type Core struct {
 
 	startMu sync.Mutex // a task starts or ends one at a time (Start, ended)
 
-	mu   sync.Mutex
-	key  string // the API key of the running task, in memory only
-	run  int    // counts the tasks started, so that an earlier one's end leaves a later one alone
+	mu  sync.Mutex
+	key string // the API key of the running task, in memory only
+	run int    // counts the tasks started, so that an earlier one's end leaves a later one alone
+	// last is the gateway task of the conversation shown, kept for its steps
+	// once the gateway lets it go, ten minutes after it ended.
 	last *gateway.TaskView
-	subs map[chan struct{}]struct{}
+	// dismissed is the conversation the person put away (Dismiss): the
+	// core's own view, the phone's latest conversation stays the runner's.
+	dismissed string
+	subs      map[chan struct{}]struct{}
 
 	runMu sync.Mutex
 	runs  []runRecord // how the agent ended each task, oldest first (history.go)
@@ -309,64 +314,69 @@ func (r StartRequest) Config() harness.Config {
 // first, so Start fails with ErrComputer while Automan on a computer uses it;
 // the checks that need no phone come before, so that a mistake in the form
 // claims nothing.
-func (c *Core) Start(r StartRequest) error { return c.start(r, nil) }
+func (c *Core) Start(r StartRequest) error {
+	_, err := c.start(r, nil)
+	return err
+}
 
-// start starts a task the person starts, or a scheduled one.
-func (c *Core) start(r StartRequest, sched *harness.Scheduled) error {
+// start starts a task the person starts, or a scheduled one, and returns its
+// conversation's id.
+func (c *Core) start(r StartRequest, sched *harness.Scheduled) (string, error) {
 	d, ok := c.device()
 	if !ok || d.Info.State != driver.StateOnline {
-		return ErrNoDevice
+		return "", ErrNoDevice
 	}
 	cfg := r.Config()
 	key := strings.TrimSpace(r.Key)
 	if key == "" && !cfg.KeyOptional() {
-		return ErrNoKey
+		return "", ErrNoKey
 	}
 	task := strings.TrimSpace(r.Task)
 	if task == "" {
-		return harness.ErrNoTask
+		return "", harness.ErrNoTask
 	}
 	if cfg.Normalize().Model == "" {
-		return harness.ErrNoModel
+		return "", harness.ErrNoModel
 	}
 	if _, err := r.extra().Check(); err != nil {
-		return err
+		return "", err
 	}
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	// The running task holds the claim: claiming again would rename it,
 	// and the failed start would give it back.
-	if s, ok := c.pilot.Status(d.Info.ID); ok && s.Running() {
-		return harness.ErrBusy
+	if _, ok := c.pilot.Active(d.Info.ID); ok {
+		return "", harness.ErrBusy
 	}
 	if cl := c.opt.Claims; cl != nil {
 		ctx, cancel := context.WithTimeout(c.ctx, claimWait)
 		busy, err := cl.Claim(ctx, task)
 		cancel()
 		if err != nil {
-			return err
+			return "", err
 		}
 		if busy {
-			return ErrComputer
+			return "", ErrComputer
 		}
 	}
 	c.mu.Lock()
-	c.key, c.last = key, nil
+	c.key = key
 	c.run++
 	run := c.run
 	c.mu.Unlock()
+	var id string
 	var err error
 	if sched != nil {
-		err = c.pilot.StartScheduled(cfg, d.Info.ID, task, *sched)
+		id, err = c.pilot.StartScheduled(cfg, harness.Request{Device: d.Info.ID, Task: task}, *sched)
 	} else {
-		err = c.pilot.StartWith(cfg, d.Info.ID, task, r.extra())
+		id, err = c.pilot.Start(cfg, harness.Request{Device: d.Info.ID, Task: task, Extra: r.extra()})
 	}
 	if err != nil {
 		c.endedLocked(run)
-		return err
+		return "", err
 	}
-	go c.endTask(d.Info.ID, run)
-	return nil
+	go c.endTask(id, run)
+	return id, nil
 }
 
 // Steer sends the person's message to the running task; the model reads
@@ -376,26 +386,31 @@ func (c *Core) Steer(text string) (harness.Message, error) {
 	if !ok {
 		return harness.Message{}, ErrNoDevice
 	}
-	return c.pilot.Steer(d.Info.ID, text)
+	s, ok := c.pilot.Active(d.Info.ID)
+	if !ok {
+		return harness.Message{}, harness.ErrNotRunning
+	}
+	return c.pilot.Steer(s.ID, text, nil)
 }
 
 // EditMessage changes a message the model has not read; empty text
 // withdraws it (harness.Runner.Edit).
 func (c *Core) EditMessage(id, text string) error {
-	d, ok := c.device()
+	s, ok := c.conv()
 	if !ok {
-		return ErrNoDevice
+		return harness.ErrNoMessage
 	}
-	return c.pilot.Edit(d.Info.ID, id, text)
+	_, err := c.pilot.Edit(s.ID, id, text)
+	return err
 }
 
 // Withdraw takes back a message the model has not read.
 func (c *Core) Withdraw(id string) error {
-	d, ok := c.device()
+	s, ok := c.conv()
 	if !ok {
-		return ErrNoDevice
+		return harness.ErrNoMessage
 	}
-	return c.pilot.Withdraw(d.Info.ID, id)
+	return c.pilot.Withdraw(s.ID, id)
 }
 
 // Continue goes on with the task that ended, with the person's message
@@ -409,7 +424,7 @@ func (c *Core) Continue(text, key string) error {
 	key = strings.TrimSpace(key)
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
-	s, has := c.pilot.Status(d.Info.ID)
+	s, has := c.conv()
 	switch {
 	case key == "" && !(has && s.Config.KeyOptional()):
 		// The task's own service, whatever the settings say now
@@ -438,27 +453,47 @@ func (c *Core) Continue(text, key string) error {
 	c.run++
 	run := c.run
 	c.mu.Unlock()
-	if err := c.pilot.Continue(d.Info.ID, text); err != nil {
+	if err := c.pilot.Continue(s.ID, text, nil); err != nil {
 		c.endedLocked(run)
 		return err
 	}
-	go c.endTask(d.Info.ID, run)
+	go c.endTask(s.ID, run)
 	return nil
 }
 
-// endTask waits for run's task to end, keeps how it ended for the history,
-// then ends it.
-func (c *Core) endTask(device string, run int) {
+// conv is the conversation the core shows: the one that runs on its phone,
+// else the phone's latest, until the person dismisses it.
+func (c *Core) conv() (harness.Status, bool) {
+	d, ok := c.device()
+	if !ok {
+		return harness.Status{}, false
+	}
+	if s, ok := c.pilot.Active(d.Info.ID); ok {
+		return s, true
+	}
+	id, ok := c.pilot.Latest(d.Info.ID)
+	c.mu.Lock()
+	dismissed := c.dismissed == id
+	c.mu.Unlock()
+	if !ok || dismissed {
+		return harness.Status{}, false
+	}
+	return c.pilot.Conversation(id)
+}
+
+// endTask waits for the conversation id's stretch to end, keeps how it ended
+// for the history, then ends run.
+func (c *Core) endTask(id string, run int) {
 	defer c.ended(run)
 	ch, done := c.subscribe()
 	defer done()
 	for {
-		s, ok := c.pilot.Status(device)
+		s, ok := c.pilot.Conversation(id)
 		if !ok {
 			return
 		}
 		if !s.Running() {
-			c.record(device, s)
+			c.record(s.Device, s)
 			return
 		}
 		select {
@@ -534,13 +569,13 @@ func (c *Core) Check(r StartRequest) llm.CheckResult {
 // model, from since on (llm.Usage.Rows).
 func (c *Core) Usage(since string) []llm.UsageRow { return c.pilot.Usage(since) }
 
-// Dismiss forgets the ended task.
+// Dismiss puts the ended task away: the core shows none until the next.
 func (c *Core) Dismiss() {
-	if d, ok := c.device(); ok {
-		c.pilot.Dismiss(d.Info.ID)
-	}
+	s, ok := c.conv()
 	c.mu.Lock()
-	c.last = nil
+	if ok && !s.Running() {
+		c.dismissed = s.ID
+	}
 	c.mu.Unlock()
 	c.changed()
 }

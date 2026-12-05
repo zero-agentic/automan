@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,17 +29,29 @@ type fakePilot struct {
 	mu      sync.Mutex
 	started []fakeStart
 	stopped []string
-	status  map[string]harness.Status
-	seq     int
-	cont    []string   // the texts Continue was given
-	quotes  [][]string // the quotes it was given with each of them
-	mem     *harness.Memories
-	skills  *harness.Skills
-	defs    *harness.Definitions
+	status  map[string]harness.Status // each phone's latest conversation
+	older   []harness.Status          // the conversations Start put behind them
+	// away are conversations on disk the fake does not hold, which Open
+	// holds (settleOpens), or fails to with failing's error; opens counts
+	// the Opens.
+	away    map[string]harness.Status
+	failing map[string]error
+	failed  map[string]error
+	asked   []string
+	opens   int
+	// unreached are the conversations that ended before they reached
+	// their phone, newest first.
+	unreached []harness.Status
+	seq       int
+	cont      []string   // the texts Continue was given
+	quotes    [][]string // the quotes it was given with each of them
+	mem       *harness.Memories
+	skills    *harness.Skills
+	defs      *harness.Definitions
 	// skillsDir and defsDir are the folders of skills and defs.
 	skillsDir, defsDir string
-	startErr           error // what StartWith and StartJob answer, when set
-	statusCalls        int   // how often Status was asked
+	startErr           error // what Start and StartJob answer, when set
+	statusCalls        int   // how often Active was asked
 
 	datasets    *dataset.Store
 	datasetsDir string
@@ -337,10 +350,39 @@ func (f *fakePilot) WriteSkill(old string, e harness.SkillEdit) error {
 	return r.WriteSkill(old, e)
 }
 
-func (f *fakePilot) Keep(device string, i int) error {
+// idOf is the id of the fake's conversation s: the one Start gave it, else
+// its phone's.
+func idOf(s harness.Status) string {
+	if s.ID != "" {
+		return s.ID
+	}
+	return s.Device
+}
+
+// byID is the phone of the conversation id and the conversation, under f.mu.
+func (f *fakePilot) byID(id string) (string, harness.Status, bool) {
+	for d, s := range f.status {
+		if idOf(s) == id {
+			s.ID = id
+			return d, s, true
+		}
+	}
+	return "", harness.Status{}, false
+}
+
+// get is the conversation the fake holds for a phone.
+func (f *fakePilot) get(device string) (harness.Status, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s, ok := f.status[device]
+	s.ID = idOf(s)
+	return s, ok
+}
+
+func (f *fakePilot) Keep(id string, i int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
 		return harness.ErrMemoryGone
 	}
@@ -351,40 +393,43 @@ func (f *fakePilot) Keep(device string, i int) error {
 	}
 	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Kept = &m
-	f.status[device] = s
+	f.status[d] = s
 	return nil
 }
 
-func (f *fakePilot) Drop(device string, i int) error {
+func (f *fakePilot) Drop(id string, i int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s, ok := f.status[device]
+	d, s, ok := f.byID(id)
 	if !ok || i < 0 || i >= len(s.Suggested) || s.Suggested[i].Decided() {
 		return harness.ErrMemoryGone
 	}
 	s.Suggested = append([]harness.Suggestion(nil), s.Suggested...)
 	s.Suggested[i].Dropped = true
-	f.status[device] = s
+	f.status[d] = s
 	return nil
 }
 
-func (f *fakePilot) Start(cfg harness.Config, device, task string) error {
-	return f.StartWith(cfg, device, task, harness.Extra{})
-}
-
-func (f *fakePilot) StartWith(cfg harness.Config, device, task string, x harness.Extra) error {
+func (f *fakePilot) Start(cfg harness.Config, req harness.Request) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if strings.TrimSpace(task) == "" {
-		return harness.ErrNoTask
+	if strings.TrimSpace(req.Task) == "" {
+		return "", harness.ErrNoTask
 	}
 	if f.startErr != nil {
-		return f.startErr
+		return "", f.startErr
 	}
-	f.started = append(f.started, fakeStart{cfg, device, task, x})
-	f.status[device] = harness.Status{Device: device, Task: task, Config: cfg, Started: time.Now(), Steps: 3,
-		Cost: 0.12, Priced: true}
-	return nil
+	f.started = append(f.started, fakeStart{cfg, req.Device, req.Task, req.Extra})
+	f.seq++
+	id := fmt.Sprintf("c%d", f.seq)
+	if s, ok := f.status[req.Device]; ok {
+		s.ID = idOf(s)
+		f.older = append(f.older, s)
+	}
+	now := time.Now()
+	f.status[req.Device] = harness.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3,
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []harness.Stretch{{Started: now, Opening: req.Task}}}
+	return id, nil
 }
 
 func (f *fakePilot) Stop(device string) {
@@ -393,7 +438,7 @@ func (f *fakePilot) Stop(device string) {
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
 		s.Ended, s.End, s.Continuable = time.Now(), harness.Stopped, true
-		f.status[device] = s
+		f.status[device] = closed(s)
 	}
 }
 
@@ -409,73 +454,241 @@ func (f *fakePilot) StopAll() {
 	}
 }
 
-func (f *fakePilot) Status(device string) (harness.Status, bool) {
+func (f *fakePilot) Active(device string) (harness.Status, bool) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.statusCalls++
-	s, ok := f.status[device]
-	return s, ok
+	f.mu.Unlock()
+	s, ok := f.get(device)
+	if !ok || !s.Running() {
+		return harness.Status{}, false
+	}
+	return s, true
 }
 
-func (f *fakePilot) Dismiss(device string) {
+func (f *fakePilot) Latest(device string) (string, bool) {
+	if s, ok := f.get(device); ok {
+		return s.ID, true
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if s, ok := f.status[device]; ok && !s.Running() {
-		delete(f.status, device)
+	var latest harness.Status
+	for _, s := range f.away {
+		if s.Device == device && s.Started.After(latest.Started) {
+			latest = s
+		}
+	}
+	return latest.ID, latest.ID != ""
+}
+
+func (f *fakePilot) Conversation(id string) (harness.Status, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, s, ok := f.byID(id); ok {
+		return s, true
+	}
+	for _, s := range f.older {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return harness.Status{}, false
+}
+
+// Open asks for the conversation id; settleOpens holds it then, or fails
+// with failing's error, as the runner does off the main thread.
+func (f *fakePilot) Open(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opens++
+	delete(f.failed, id)
+	if _, ok := f.away[id]; ok {
+		f.asked = append(f.asked, id)
 	}
 }
 
-func (f *fakePilot) Steer(device, text string) (harness.Message, error) {
+// settleOpens ends the Opens asked for.
+func (f *fakePilot) settleOpens() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s, ok := f.status[device]
+	for _, id := range f.asked {
+		s, ok := f.away[id]
+		switch {
+		case !ok:
+		case f.failing[id] != nil:
+			if f.failed == nil {
+				f.failed = map[string]error{}
+			}
+			f.failed[id] = f.failing[id]
+		default:
+			delete(f.away, id)
+			f.older = append(f.older, s)
+		}
+	}
+	f.asked = nil
+}
+
+func (f *fakePilot) OpenFailed(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.failed[id]
+}
+
+func (f *fakePilot) Peek(id string) (harness.Status, bool) {
+	if s, ok := f.Conversation(id); ok {
+		return s, true
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.away[id]
+	return s, ok
+}
+
+func (f *fakePilot) Unreached(device string) []harness.Status {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []harness.Status
+	for _, s := range f.unreached {
+		if s.Device == device {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// letGo has the fake hold the conversation id no more, as the runner lets
+// go of an ended one: Open holds it again, or fails with err.
+func (f *fakePilot) letGo(id string, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.away == nil {
+		f.away, f.failing = map[string]harness.Status{}, map[string]error{}
+	}
+	if d, s, ok := f.byID(id); ok {
+		delete(f.status, d)
+		f.away[id] = s
+	}
+	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+		f.away[id] = f.older[i]
+		f.older = slices.Delete(f.older, i, i+1)
+	}
+	f.failing[id] = err
+}
+
+func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, s := range append(slices.Clone(f.older), slices.Collect(maps.Values(f.status))...) {
+		if s.TaskID == taskID {
+			return idOf(s), true
+		}
+	}
+	return "", false
+}
+
+func (f *fakePilot) Steer(id, text string, _ []string) (harness.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
 	if !ok || !s.Running() {
 		return harness.Message{}, harness.ErrNotRunning
 	}
 	f.seq++
 	m := harness.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
 	s.Pending = append(slices.Clone(s.Pending), m)
-	f.status[device] = s
+	f.status[d] = s
 	return m, nil
 }
 
-func (f *fakePilot) Edit(device, id, text string) error {
+func (f *fakePilot) Edit(id, msgID, text string) (harness.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := f.status[device]
+	d, s, _ := f.byID(id)
 	for i, m := range s.Pending {
-		if m.ID == id {
+		if m.ID == msgID {
 			s.Pending = slices.Clone(s.Pending)
 			if text == "" {
 				s.Pending = slices.Delete(s.Pending, i, i+1)
 			} else {
 				s.Pending[i].Text = text
+				m = s.Pending[i]
 			}
-			f.status[device] = s
-			return nil
+			f.status[d] = s
+			return m, nil
 		}
 	}
-	return harness.ErrRead
+	return harness.Message{}, harness.ErrRead
 }
 
-func (f *fakePilot) Withdraw(device, id string) error { return f.Edit(device, id, "") }
-
-func (f *fakePilot) Continue(device, text string) error {
-	return f.ContinueQuoting(device, text, nil)
+func (f *fakePilot) Withdraw(id, msgID string) error {
+	_, err := f.Edit(id, msgID, "")
+	return err
 }
 
-func (f *fakePilot) ContinueQuoting(device, text string, quotes []string) error {
+func (f *fakePilot) Continue(id, text string, quotes []string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s, ok := f.status[device]
-	if !ok || !s.Continuable {
+	if _, ok := f.away[id]; ok {
+		return harness.ErrNotLoaded
+	}
+	d, s, ok := f.byID(id)
+	if !ok {
+		i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id })
+		if i < 0 {
+			return harness.ErrNotFound
+		}
+		// Continued, it is its phone's latest again.
+		s, d = f.older[i], f.older[i].Device
+		f.older = slices.Delete(f.older, i, i+1)
+		if cur, ok := f.status[d]; ok {
+			cur.ID = idOf(cur)
+			f.older = append(f.older, cur)
+		}
+	}
+	if !s.Continuable {
 		return harness.ErrCannotContinue
 	}
 	f.cont = append(f.cont, text)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
-	s.Ended, s.End, s.Continuable, s.Pending = time.Time{}, "", false, nil
+	now := time.Now()
+	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now
+	s.Stretches = append(slices.Clone(s.Stretches), harness.Stretch{Started: now, Opening: text})
 	s.Continues++
-	f.status[device] = s
+	f.status[d] = s
+	return nil
+}
+
+func (f *fakePilot) SetModel(id string, m llm.Model) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.away[id]; ok {
+		return harness.ErrNotLoaded
+	}
+	d, s, ok := f.byID(id)
+	if !ok {
+		return harness.ErrNotFound
+	}
+	c := &s.Config
+	c.Service, c.Provider, c.Model, c.BaseURL, c.Responses, c.Price = m.Service, m.Provider, m.Name, m.BaseURL, m.Responses, m.Price
+	s.Switches = append(slices.Clone(s.Switches), harness.Switch{At: time.Now(), Service: m.Service, Model: m.Name})
+	f.status[d] = s
+	return nil
+}
+
+func (f *fakePilot) Delete(id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if i := slices.IndexFunc(f.older, func(s harness.Status) bool { return s.ID == id }); i >= 0 {
+		f.older = slices.Delete(f.older, i, i+1)
+		return nil
+	}
+	d, s, ok := f.byID(id)
+	switch {
+	case !ok:
+		return harness.ErrNotFound
+	case s.Running():
+		return harness.ErrBusy
+	}
+	delete(f.status, d)
 	return nil
 }
 
@@ -485,7 +698,18 @@ func (f *fakePilot) end(device string, end harness.End, summary string) {
 	defer f.mu.Unlock()
 	s := f.status[device]
 	s.Ended, s.End, s.Continuable, s.Summary = time.Now(), end, true, summary
-	f.status[device] = s
+	f.status[device] = closed(s)
+}
+
+// closed is s with its last stretch ended as s did.
+func closed(s harness.Status) harness.Status {
+	if n := len(s.Stretches); n > 0 {
+		s.Stretches = slices.Clone(s.Stretches)
+		x := &s.Stretches[n-1]
+		x.Steps, x.Cost, x.Tokens = runCounts(s)
+		x.Ended, x.End, x.Summary = s.Ended, s.End, s.Summary
+	}
+	return s
 }
 
 // continued are the texts Continue was given and the quotes with each.
@@ -615,14 +839,15 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 		t.Errorf("the key stayed in the client's state")
 	}
 
-	// Back on the phone, the box offers to start.
+	// Back on the phone, the box offers to start, with the model whose menu
+	// says a task's limits.
 	ta.page = pagePhones
 	frameUntil(t, ta, tt, "Start")
-	for _, want := range []string{"Claude Opus 5.5", "Up to US$2.00 a task"} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q: %q", want, tt.Texts())
-		}
+	if err := tt.Click("Claude Opus 5.5"); err != nil {
+		t.Fatal(err)
 	}
+	frameUntil(t, ta, tt, "Up to 100 steps · 20 minutes · US$2.00 a task")
+	tt.Key(0, mg.KeyEscape)
 
 	// Turning the provider off leaves no model.
 	ta.setProviderOn(llm.Anthropic, false, true)
@@ -651,10 +876,10 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 		st.cfg.Model != llm.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != harness.DefaultMaxTime {
 		t.Errorf("started %+v", st)
 	}
-	if ta.ask.draft != "" {
-		t.Errorf("the field kept %q", ta.ask.draft)
+	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
+		t.Errorf("the field kept %q", nd.text)
 	}
-	for _, want := range []string{"Automan is working on it", "3 steps · US$0.12"} {
+	for _, want := range []string{"Automan is working", "3 steps · US$0.12", "Check the battery level"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -664,61 +889,74 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
 	frameUntil(t, ta, tt, "Stopped")
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if _, ok := fp.Status(id); ok {
-		t.Errorf("Dismiss left the status")
+	frameUntil(t, ta, tt, "Task for Automan")
+	if hasText(tt, "Stopped") || !ta.threadOf(id).ref.empty() {
+		t.Errorf("New conversation left the task: %q", tt.Texts())
 	}
 }
 
-// About the screen starts a question about what the phone shows: the
-// screen explained when the field is empty, else what was typed.
+// Current screen, in Attach, makes the box ask about what the phone shows:
+// the screen explained when the box is empty, else what was typed.
 func TestAskAutomanAboutTheScreen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	frameUntil(t, ta, tt, "About the screen")
-	if err := tt.Click("About the screen"); err != nil {
-		t.Fatal(err)
+	id := ta.devices[0].Info.ID
+	screen := func() {
+		t.Helper()
+		frameUntil(t, ta, tt, "Attach")
+		if err := tt.Click("Attach"); err != nil {
+			t.Fatal(err)
+		}
+		frameUntil(t, ta, tt, "Current screen")
+		if err := tt.Click("Current screen"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if err := tt.Click("Ask"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
 	}
-	tt.Frame()
+	screen()
 	if len(fp.started) != 1 || !fp.started[0].extra.Screen || fp.started[0].task != "Explain what the phone shows." {
 		t.Fatalf("started %+v", fp.started)
 	}
-	fp.Stop(ta.devices[0].Info.ID)
-	fp.Dismiss(ta.devices[0].Info.ID)
-	frameUntil(t, ta, tt, "About the screen")
+	frameUntil(t, ta, tt, "About the screen") // the chip on the question
+	fp.Stop(id)
+	if err := tt.Click("New conversation"); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Task for Automan")
 	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Which order is the cheapest?")
 	tt.Frame()
-	if err := tt.Click("About the screen"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	screen()
 	if len(fp.started) != 2 || !fp.started[1].extra.Screen || fp.started[1].task != "Which order is the cheapest?" {
 		t.Fatalf("started %+v", fp.started)
 	}
-	if ta.ask.draft != "" {
-		t.Errorf("the field kept %q", ta.ask.draft)
+	if nd := ta.draftOf(newDraft(id)); nd.text != "" || nd.screen {
+		t.Errorf("the box kept %q, screen %v", nd.text, nd.screen)
 	}
 }
 
 func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
-	if err := fp.Start(ta.pilotConfig(), id, "Open Clock"); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	ta.stopAll()
 	ta.waitFor(t, "Stop all to reach the pilot", func() bool { return len(fp.stops()) == 1 })
 }
 
 func TestAskAutomanWaitsForAnotherAgent(t *testing.T) {
 	ta, _, tt := newAskApp(t, false, true)
-	ta.ask.draft = "Open Clock"
+	ta.draftOf(newDraft(ta.devices[0].Info.ID)).text = "Open Clock"
 	frameUntil(t, ta, tt, "is using Pixel 9 now")
 	b, ok := tt.Access("Start")
 	if !ok || !b.Disabled {
@@ -815,7 +1053,7 @@ func TestAskAutomanAllPhones(t *testing.T) {
 		}
 	}
 	ta.ask.device = second
-	ta.ask.draft = "Open Clock"
+	ta.draftOf(newDraft(second)).text = "Open Clock"
 	tt.Frame()
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
@@ -837,7 +1075,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 
 	// A message while it works waits, with Edit and Withdraw, until Automan
 	// reads it.
@@ -854,20 +1092,21 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	ta.ask.edit = "Use the blue one"
+	s, _ := fp.get(id)
+	ta.draftOf(s.ID).edit = "Use the blue one"
 	tt.Frame()
 	if err := tt.Click("Save"); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, "Use the blue one")
-	if s, _ := fp.Status(id); len(s.Pending) != 1 || s.Pending[0].Text != "Use the blue one" {
+	if s, _ := fp.get(id); len(s.Pending) != 1 || s.Pending[0].Text != "Use the blue one" {
 		t.Fatalf("pending: %+v", s.Pending)
 	}
 	if err := tt.Click("Withdraw"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if s, _ := fp.Status(id); len(s.Pending) != 0 {
+	if s, _ := fp.get(id); len(s.Pending) != 0 {
 		t.Fatalf("pending after Withdraw: %+v", s.Pending)
 	}
 
@@ -885,7 +1124,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if len(fp.cont) != 1 || fp.cont[0] != "Now the green one" {
 		t.Fatalf("continued with %q", fp.cont)
 	}
@@ -894,8 +1133,8 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 // TestAskAutomanQuote: on a task that ended, the menu of Automan's reply has
 // Quote, which needs a selection, before Copy and Select All. The passages
 // it quotes wait above Continue's field, each with a button that takes it
-// out, and go with Continue, even without words; Continue, Dismiss and
-// another task drop them. Automan's own words about a limit or an error offer
+// out, and go with Continue, even without words; they stay with their
+// conversation. Automan's own words about a limit or an error offer
 // no Quote, and neither does a runner that takes no quotes.
 func TestAskAutomanQuote(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
@@ -904,7 +1143,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	const reply = "Battery at 82%, charging. Low Power Mode is off."
 	ended := func(end harness.End, shown string) {
 		t.Helper()
-		if err := fp.Start(ta.pilotConfig(), id, "Check the battery level"); err != nil {
+		if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the battery level"}); err != nil {
 			t.Fatal(err)
 		}
 		fp.end(id, end, reply)
@@ -1015,12 +1254,12 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if texts, quotes := fp.continued(); !slices.Equal(texts, []string{""}) || len(quotes) != 1 || !slices.Equal(quotes[0], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Continue: %q", ta.ask.quoted.quotes)
+	if s, _ := fp.get(id); len(ta.draftOf(s.ID).quotes) != 0 {
+		t.Fatalf("quotes after Continue: %q", ta.draftOf(s.ID).quotes)
 	}
 
 	// With words, Continue takes both.
@@ -1036,12 +1275,13 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working on it")
+	frameUntil(t, ta, tt, "Automan is working")
 	if texts, quotes := fp.continued(); len(texts) != 2 || texts[1] != "Is that enough for today?" || !slices.Equal(quotes[1], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
 
-	// Dismiss drops them, and so does another task, from wherever it starts.
+	// They stay with their conversation: a new one, and another task, show
+	// none.
 	selectAndQuote := func() {
 		t.Helper()
 		selectAll()
@@ -1053,35 +1293,22 @@ func TestAskAutomanQuote(t *testing.T) {
 	fp.end(id, harness.Done, reply)
 	frameUntil(t, ta, tt, reply)
 	selectAndQuote()
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Dismiss: %q", ta.ask.quoted.quotes)
+	frameUntil(t, ta, tt, "Task for Automan")
+	if len(quoted()) != 0 {
+		t.Fatalf("a new conversation shows the last one's quotes: %q", quoted())
 	}
 	ended(harness.Failed, reply)
 	selectAndQuote()
-	if err := fp.Start(ta.pilotConfig(), id, "Check the storage"); err != nil {
+	if _, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: "Check the storage"}); err != nil {
 		t.Fatal(err)
 	}
 	fp.end(id, harness.Done, reply)
-	frameUntil(t, ta, tt, reply)
-	if len(quoted()) != 0 || len(ta.ask.quoted.quotes) != 0 {
+	frameUntil(t, ta, tt, "Check the storage")
+	if len(quoted()) != 0 {
 		t.Fatalf("another task shows the last one's quotes: %q", quoted())
-	}
-	selectAndQuote()
-	if err := tt.Click("Task for Automan"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("Check the storage")
-	tt.Frame()
-	if err := tt.Click("Start"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if len(ta.ask.quoted.quotes) != 0 {
-		t.Fatalf("quotes after Start: %q", ta.ask.quoted.quotes)
 	}
 
 	// Automan's own words about a limit or an error are no reply to quote.
@@ -1098,14 +1325,6 @@ func TestAskAutomanQuote(t *testing.T) {
 		}
 		tt.CloseMenu()
 	}
-
-	// Nor is a reply when the runner takes no quotes.
-	ta.app.opt.Pilot = struct{ Pilot }{fp}
-	ended(harness.Done, reply)
-	if m := menuOn(reply); slices.Contains(m, "Quote") {
-		t.Errorf("menu %q without PilotQuoting", m)
-	}
-	tt.CloseMenu()
 }
 
 // TestQuotedStep: the step of a message that quoted Automan's reply shows the
@@ -1135,7 +1354,7 @@ func TestQuotedStep(t *testing.T) {
 		name string
 		view func(c *mg.Context)
 	}{
-		{"the task card", func(c *mg.Context) { ta.stepList(c, tv, 10) }},
+		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all) }},
 		{"Activity", func(c *mg.Context) { ta.activityDetail(c, tv) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1201,12 +1420,17 @@ func TestAskAutomanServices(t *testing.T) {
 	useModel(ta, "deepseek", "deepseek-flash")
 	saveTestKey(t, ta, "deepseek")
 
-	// The box names the model and its provider, and what it used today.
+	// The box names the model, and its menu the provider and what it used
+	// today.
 	frameUntil(t, ta, tt, "Start")
-	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
-	if !hasText(tt, "deepseek-flash · DeepSeek") {
-		t.Errorf("no model line: %q", tt.Texts())
+	if err := tt.Click("deepseek-flash"); err != nil {
+		t.Fatal(err)
 	}
+	frameUntil(t, ta, tt, "Today: 41,000 tokens · US$0.012")
+	if !hasText(tt, "DeepSeek") {
+		t.Errorf("no provider: %q", tt.Texts())
+	}
+	tt.Key(0, mg.KeyEscape)
 
 	// Settings › Agents: the model picked, with its provider, and usage.
 	ta.openAskSettings()
@@ -1246,46 +1470,36 @@ func TestPilotConfig(t *testing.T) {
 	}
 }
 
-// TestAskAutomanLimitFits: the model, the limit and today's use beside the
-// box's buttons keep their lines whatever the room. In a narrow Tasks
-// panel the buttons took all of it, and "Up to 10,000,000 tokens a task"
-// was drawn a letter a line, down the side of the box; the buttons now go
-// below the lines when they do not fit beside them.
-func TestAskAutomanLimitFits(t *testing.T) {
+// TestComposerToolbarFits: the box's toolbar keeps its buttons in one row
+// inside the box in every language and at every width, the model's long
+// name cut short rather than pushing Start out: 開始 (Start) once went past
+// the box's right edge in Japanese.
+func TestComposerToolbarFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
 			inLanguage(t, lang, tt)
-			useModel(ta, llm.Anthropic, "a-model-automan-has-no-prices-for")
-			ta.settings.PilotMaxCost = 10
-			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
-			for _, w := range []int{960, 1280, 1920} {
+			model := "a-model-automan-has-no-prices-for-with-a-long-name"
+			useModel(ta, llm.Anthropic, model)
+			for _, w := range []int{1040, 1280, 1920} {
 				tt.SetSize(w, 900)
-				frameUntil(t, ta, tt, locales.SchedButton())
-				r, ok := tt.Find(limit)
-				if !ok {
-					t.Fatalf("width %d: no %q in %q", w, limit, tt.Texts())
-				}
-				b, ok := tt.Find(locales.AskScreen())
-				if !ok {
-					t.Fatalf("width %d: no %q", w, locales.AskScreen())
-				}
-				if r.H > 2*float32(fsCaption) || r.W < 100 {
-					t.Errorf("width %d: the limit is %v, not one line", w, r)
-				}
-				if b.Y < r.Y+r.H && b.X < r.X+r.W {
-					t.Errorf("width %d: %q %v overlaps the limit %v", w, locales.AskScreen(), b, r)
-				}
-				// The buttons stay in the box: 開始 (Start) went past its
-				// right edge, to the window's, in Japanese.
+				frameUntil(t, ta, tt, locales.AskStart())
 				box, ok := tt.AccessByRole(mg.RoleGroup, locales.AskTitle())
 				if !ok {
 					t.Fatalf("width %d: no box", w)
 				}
-				for _, name := range []string{locales.AskScreen(), locales.SchedButton(), locales.AskStart()} {
-					if b, ok := tt.AccessByRole(mg.RoleButton, name); !ok || b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W {
-						t.Errorf("width %d: %q %v is not inside the box %v", w, name, b.Bounds, box.Bounds)
+				var prev mg.Rect
+				for _, name := range []string{locales.ComposerAttach(), locales.ComposerSkills(), locales.SchedButton(), model, locales.AskStart()} {
+					b, ok := tt.AccessByRole(mg.RoleButton, name)
+					switch {
+					case !ok:
+						t.Errorf("width %d: no %q", w, name)
+					case b.Bounds.X+b.Bounds.W > box.Bounds.X+box.Bounds.W || b.Bounds.X < prev.X+prev.W:
+						t.Errorf("width %d: %q %v is not after %v inside the box %v", w, name, b.Bounds, prev, box.Bounds)
+					case prev.W > 0 && b.Bounds.Y != prev.Y && b.Bounds.Y+b.Bounds.H/2 != prev.Y+prev.H/2:
+						t.Errorf("width %d: %q %v is not in the row of %v", w, name, b.Bounds, prev)
 					}
+					prev = b.Bounds
 				}
 			}
 		})
@@ -1293,8 +1507,8 @@ func TestAskAutomanLimitFits(t *testing.T) {
 }
 
 // TestAskAutomanInterrupted: a task that Automan's closing cut short shows
-// as Interrupted, a title with no reason, and goes on with Continue or ends
-// with Dismiss.
+// as Interrupted, a title with no reason, and goes on with Continue, or a
+// new conversation takes its place.
 func TestAskAutomanInterrupted(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
@@ -1302,22 +1516,18 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	now := time.Now()
 	fp.mu.Lock()
 	fp.status[id] = harness.Status{Device: id, Task: "Check the battery level", Config: ta.pilotConfig(),
-		Started: now.Add(-time.Hour), Ended: now.Add(-time.Hour), End: harness.Interrupted, Continuable: true, TaskID: "t1"}
+		Started: now, Ended: now, End: harness.Interrupted, Continuable: true, TaskID: "t1"}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Interrupted")
-	mustHave(t, tt, "Dismiss", "Next message for Automan", "Continue")
+	mustHave(t, tt, "Next message for Automan", "Continue")
 	if title, reason := pilotEnd(harness.Status{End: harness.Interrupted}); title != "Interrupted" || reason != "" {
 		t.Errorf("title %q, reason %q", title, reason)
 	}
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
-	}
-	tt.Frame()
-	if _, ok := fp.Status(id); ok {
-		t.Error("Dismiss left the task")
 	}
 	frameUntil(t, ta, tt, "Start")
 	if hasText(tt, "Interrupted") {
-		t.Errorf("Interrupted after Dismiss: %q", tt.Texts())
+		t.Errorf("Interrupted in a new conversation: %q", tt.Texts())
 	}
 }

@@ -19,8 +19,8 @@ import (
 type Loaded struct {
 	Info
 	// Snapshot is the conversation: the wire with its Cleared and Dropped
-	// marks, the id of each wire message, the log, NoImages, and the
-	// header's session.
+	// marks, the id of each wire message, the log, NoImages, the
+	// header's session, and Seq.
 	//
 	// It holds no picture a tool returned (a transcript has none) and no
 	// turn the crash cut in two: when the last turn of the model made calls
@@ -28,14 +28,10 @@ type Loaded struct {
 	// out, so that the conversation ends at a result or at the person's
 	// message, and the next request is valid.
 	Snapshot agent.Snapshot
-	// Unsent are the messages of the person's kinds (guide, note, nudge,
-	// said, ...) that no send took: they were added after the last
-	// request. They are also in Snapshot.Messages; the harness passes them
-	// to Run, or drops them.
-	Unsent []agent.Message
-	// Lost names the pictures of the person's that were in the transcript's
-	// entries but not in its files.
-	Lost []string
+	// Pending are the messages sent to the conversation that the model has
+	// not read (TypeQueued), oldest first, for the harness to steer into the
+	// next stretch.
+	Pending []agent.Message
 }
 
 // logEntry is a message of the log with what Load needs to finish it.
@@ -74,7 +70,8 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 		log      []logEntry
 		byID     = map[string]int{}
 		wire     []wireEntry
-		pending  []int
+		queue    = newQueue()
+		cut      = newCutTurn()
 		cleared  = map[string]bool{}
 		dropped  = map[string]bool{}
 		noImages bool
@@ -103,11 +100,9 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 			}
 			byID[e.ID] = len(log)
 			log = append(log, logEntry{msg: m, pictures: e.Images})
-			switch e.Kind {
-			case agent.KindAssistant, agent.KindToolResult:
+			cut.message(e)
+			if e.Kind == agent.KindAssistant || e.Kind == agent.KindToolResult {
 				wire = append(wire, wireEntry{id: e.ID, log: len(log) - 1})
-			default:
-				pending = append(pending, len(log)-1)
 			}
 		case TypeSend:
 			w := wireEntry{id: e.ID, log: -1}
@@ -118,7 +113,6 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				}
 				w.parts = append(w.parts, i)
 				log[i].send = e.ID
-				pending = slices.DeleteFunc(pending, func(p int) bool { return p == i })
 			}
 			wire = append(wire, w)
 		case TypeClear:
@@ -130,6 +124,10 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 			for _, id := range e.Dropped {
 				dropped[id] = true
 			}
+		case TypeQueued:
+			queue.queued(e)
+		case TypeUnqueued:
+			queue.done(e.IDs...)
 		}
 		return nil
 	})
@@ -144,22 +142,9 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 	l := &Loaded{Info: info}
 
 	// A turn the crash cut in two goes, with what follows it.
-	if i := lastAssistant(wire, log); i >= 0 {
-		answered := map[string]bool{}
-		for _, w := range wire[i+1:] {
-			if w.log >= 0 && log[w.log].msg.Kind == agent.KindToolResult {
-				answered[log[w.log].msg.CallID] = true
-			}
-		}
-		for _, c := range log[wire[i].log].msg.Calls {
-			if !answered[c.ID] {
-				cut := wire[i].log
-				wire = wire[:i]
-				log = log[:cut]
-				pending = slices.DeleteFunc(pending, func(p int) bool { return p >= cut })
-				break
-			}
-		}
+	if k := cut.kept(); k < len(log) {
+		wire = wire[:slices.IndexFunc(wire, func(w wireEntry) bool { return w.log == k })]
+		log = log[:k]
 	}
 
 	// The pictures, and the marks.
@@ -173,7 +158,6 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 				data, err := readPicture(files, p.File)
 				switch {
 				case errors.Is(err, fs.ErrNotExist):
-					l.Lost = append(l.Lost, p.File)
 					continue
 				case err != nil:
 					return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
@@ -184,7 +168,7 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 		}
 		le.msg.Cleared, le.msg.Dropped = cleared[le.msg.ID], dropped[le.msg.ID]
 	}
-	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session}
+	snap := agent.Snapshot{NoImages: noImages, Session: info.Header.Session, Seq: info.Seq}
 	for _, w := range wire {
 		var m llm.Message
 		if w.log >= 0 {
@@ -205,22 +189,12 @@ func Load(path string, compose func([]agent.Message) llm.Message) (*Loaded, erro
 	}
 	for _, le := range log {
 		snap.Messages = append(snap.Messages, le.msg)
+		// A message the model read is no longer queued; one a cut turn took
+		// with it is, again.
+		queue.done(le.msg.ID)
 	}
-	for _, p := range pending {
-		l.Unsent = append(l.Unsent, log[p].msg)
-	}
-	l.Snapshot = snap
+	l.Snapshot, l.Pending = snap, queue.pending()
 	return l, nil
-}
-
-// lastAssistant is the index in wire of the model's last turn, -1 if none.
-func lastAssistant(wire []wireEntry, log []logEntry) int {
-	for i := len(wire) - 1; i >= 0; i-- {
-		if wire[i].log >= 0 && log[wire[i].log].msg.Kind == agent.KindAssistant {
-			return i
-		}
-	}
-	return -1
 }
 
 // messageOf is the message of a message entry, without its pictures.
@@ -230,6 +204,9 @@ func messageOf(e Entry) (agent.Message, error) {
 	switch e.Kind {
 	case agent.KindAssistant:
 		m.Role, m.Raw, m.API = llm.RoleAssistant, e.Raw, e.API
+		if e.Model != nil {
+			m.Service, m.Model = e.Model.Service, e.Model.Name
+		}
 		for _, c := range e.Calls {
 			m.Calls = append(m.Calls, llm.Call{ID: c.ID, Name: c.Name, Args: c.Args, Bad: c.Bad})
 		}

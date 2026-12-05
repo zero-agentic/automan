@@ -146,13 +146,14 @@ func (g *Gateway) companionInstaller(deviceID string) (driver.CompanionInstaller
 	return ci, nil
 }
 
-// RecordingView is a task's screen recording.
+// RecordingView is the screen recording of one stretch of a task.
 type RecordingView struct {
-	TaskID string
-	Path   string // an MP4 file, in the codec the phone sent (H.264 or HEVC)
-	Start  time.Time
-	Length time.Duration
-	Marks  []RecordingMark
+	TaskID  string
+	Path    string    // an MP4 file, in the codec the phone sent (H.264 or HEVC)
+	Stretch time.Time // when the stretch began; the file may start later
+	Start   time.Time
+	Length  time.Duration
+	Marks   []RecordingMark
 }
 
 // RecordingMark is a step's place in a recording.

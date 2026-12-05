@@ -152,10 +152,17 @@ func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task s
 // another agent handed it (phone_task_run), as ConnectBuiltinTask does.
 // Its gateway session is that agent's: its approval as a new agent, its
 // scope and everything else are the agent's, as if it made the calls
-// itself. task continues an ended task of it, as in ConnectBuiltinTask.
-func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string) error {
-	agent.Trusted = false
+// itself. task continues an ended task of it, as in ConnectBuiltinTask;
+// forPerson says the person continued it, which needs no approval of the
+// agent (gateway.AgentInfo.ForPerson).
+func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string, forPerson bool) error {
+	agent.Trusted, agent.ForPerson = false, forPerson
 	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
+}
+
+// AgentApproved reports whether the person approves the agent now.
+func (s *Server) AgentApproved(ctx context.Context, name string) bool {
+	return s.g.AgentApproved(ctx, name)
 }
 
 // ConnectUnattended is ConnectBuiltinTask for a run of a scheduled task

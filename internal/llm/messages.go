@@ -169,7 +169,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 			betas = append(betas, "server-side-fallback-2026-07-01")
 		}
 	}
-	req.Messages = anMessages(r.Messages)
+	req.Messages = anMessages(r)
 	body, err := marshal(req)
 	if err != nil {
 		return nil, err
@@ -194,7 +194,7 @@ func sendMessages(ctx context.Context, hc *http.Client, r Request) (*Turn, error
 		if err != nil {
 			return nil, err
 		}
-		t.Message = Message{Role: RoleAssistant, Raw: raw, API: apiMessages}
+		t.Message = Message{Role: RoleAssistant, Raw: raw, API: apiMessages, Service: r.Model.Service, Model: r.Model.Name}
 	}
 	switch resp.StopReason {
 	case "refusal":
@@ -254,7 +254,8 @@ func anHeader(key string, official bool, betas []string) http.Header {
 // anMessages are the messages of a request: the results of the calls and
 // the person's texts that follow each other are one turn of the person's,
 // in the order they were added.
-func anMessages(msgs []Message) []anMessage {
+func anMessages(r Request) []anMessage {
+	ids := callIDs(r, apiMessages)
 	var out []anMessage
 	var user []any
 	inUser := false
@@ -264,13 +265,16 @@ func anMessages(msgs []Message) []anMessage {
 			user, inUser = nil, false
 		}
 	}
-	for _, m := range msgs {
+	for _, m := range r.Messages {
 		switch m.Role {
 		case RoleAssistant:
+			if skipped(m, r, apiMessages) {
+				continue
+			}
 			flush()
-			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m)})
+			out = append(out, anMessage{Role: "assistant", Content: anAssistant(m, replays(m, r, apiMessages), ids)})
 		case RoleTool:
-			user = append(user, toolResult(m))
+			user = append(user, toolResult(m, renamed(ids, m.CallID)))
 			inUser = true
 		default:
 			user = append(user, imageBlocks(m.Images)...)
@@ -285,10 +289,11 @@ func anMessages(msgs []Message) []anMessage {
 }
 
 // anAssistant is the content of the model's turn: the blocks it came
-// back as, or, for a message that has none, built from its text and calls.
-func anAssistant(m Message) []any {
+// back as (raw), or built from its text and calls, with the call ids of
+// ids.
+func anAssistant(m Message, raw bool, ids map[string]string) []any {
 	var blocks []json.RawMessage
-	if len(m.Raw) > 0 {
+	if raw {
 		if json.Unmarshal(m.Raw, &blocks) == nil {
 			out := make([]any, len(blocks))
 			for i, b := range blocks {
@@ -311,7 +316,7 @@ func anAssistant(m Message) []any {
 			ID    string         `json:"id"`
 			Name  string         `json:"name"`
 			Input map[string]any `json:"input"`
-		}{"tool_use", c.ID, c.Name, input})
+		}{"tool_use", renamed(ids, c.ID), c.Name, input})
 	}
 	return out
 }
@@ -368,8 +373,8 @@ func withoutNulls(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-func toolResult(m Message) *anToolResult {
-	tr := &anToolResult{Type: "tool_result", ToolUseID: m.CallID, IsError: m.IsError}
+func toolResult(m Message, id string) *anToolResult {
+	tr := &anToolResult{Type: "tool_result", ToolUseID: id, IsError: m.IsError}
 	if m.Cleared {
 		tr.Content = []any{anText{Type: "text", Text: cleared}}
 		return tr

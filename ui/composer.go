@@ -1,0 +1,607 @@
+package ui
+
+import (
+	"errors"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/i18n"
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/secret"
+)
+
+// composerMode is what the box under a thread does.
+type composerMode uint8
+
+const (
+	modeNone       composerMode = iota // no box: Ask Automan is off, or the keychain has not answered
+	modeSetupModel                     // no model is chosen
+	modeSetupKey                       // the model's provider has no key
+	modeNew                            // starts a conversation
+	modeSteer                          // a message the running conversation reads at its next step
+	modeContinue                       // carries the ended conversation on
+	modeNewOnly                        // the thread cannot go on: starts a conversation
+	modeBlocked                        // the phone is busy or away
+)
+
+// composerIn is what decides the box's mode.
+type composerIn struct {
+	Pilot    bool // Ask Automan is on
+	Model    bool // a model is chosen
+	KeyKnown bool // the keychain answered
+	Key      bool // the model's provider has the key it needs
+	// Thread says the thread shows a conversation of Automan's (an outside
+	// agent's task was never one to go on); Running that it runs,
+	// Continuable that it ended and can go on.
+	Thread      bool
+	Running     bool
+	Continuable bool
+	Busy        bool // another task runs on the phone, or it is offline
+}
+
+// chooseMode is the box's mode: a running conversation takes messages
+// whatever the settings; else Automan needs a model and a key, and a phone
+// nobody else uses, to start or continue.
+func chooseMode(in composerIn) composerMode {
+	switch {
+	case !in.Pilot:
+		return modeNone
+	case in.Running:
+		return modeSteer
+	case !in.Model:
+		return modeSetupModel
+	case !in.KeyKnown:
+		return modeNone
+	case !in.Key:
+		return modeSetupKey
+	case in.Busy:
+		return modeBlocked
+	case in.Continuable:
+		return modeContinue
+	case in.Thread:
+		return modeNewOnly
+	}
+	return modeNew
+}
+
+// composerFor is the box's mode on a phone's thread, its draft, and why it
+// cannot start when it cannot.
+func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, dr *draft, why string) {
+	ready, known := a.askReady()
+	in := composerIn{
+		Pilot:    a.opt.Pilot != nil && a.settings.AskAutoman,
+		Model:    !a.pilotConfig().NoModel(),
+		KeyKnown: known,
+		Key:      ready,
+		Thread:   th.conv != nil,
+	}
+	if th.conv != nil {
+		in.Running, in.Continuable = th.conv.Running(), th.conv.Continuable
+	}
+	if t := a.taskOf(d.Info.ID); t != nil && running(t.State) {
+		why = locales.AskBusy(nonEmpty(t.Agent, locales.AskAnotherAgent()), d.Info.Name)
+	} else if s, ok := a.activeConv(d.Info.ID); ok && (th.conv == nil || s.ID != th.conv.ID) {
+		why = locales.AskBusy("Automan", d.Info.Name)
+	} else if d.Status == gateway.DeviceOffline {
+		why = locales.PhoneOffline(d.Info.Name)
+	}
+	in.Busy = why != ""
+	mode = chooseMode(in)
+	switch {
+	case mode == modeSteer || mode == modeContinue:
+		return mode, a.draftOf(th.conv.ID), ""
+	case mode == modeBlocked && in.Continuable:
+		return mode, a.draftOf(th.conv.ID), why
+	}
+	return mode, a.draftOf(newDraft(d.Info.ID)), why
+}
+
+// activeConv is the conversation that runs on a phone.
+func (a *app) activeConv(device string) (harness.Status, bool) {
+	if a.opt.Pilot == nil {
+		return harness.Status{}, false
+	}
+	return a.opt.Pilot.Active(device)
+}
+
+// composer is the box under the thread: a task for Automan, a message to
+// the task it runs, or the next message once it ended.
+func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
+	picker := d == nil
+	if picker {
+		dv, ok := a.askPhone()
+		if !ok {
+			mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
+			return
+		}
+		d = &dv
+	}
+	a.recheckKey(th)
+	mode, dr, why := a.composerFor(*d, th)
+	if th.conv != nil {
+		// A Continue that waited for its conversation to open goes on.
+		if cd := a.drafts[th.conv.ID]; cd != nil && cd.again {
+			cd.again = false
+			if mode == modeContinue {
+				a.send(mode, *d, th, cd)
+			}
+		}
+	}
+	p := pal(c)
+	switch mode {
+	case modeNone:
+		mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
+		return
+	case modeSetupModel, modeSetupKey:
+		card(c, mg.Column(c.Key("composer")).Padding(sp3)).Margin(sp2, sp3, sp3, sp3).Gap(sp1).Label(locales.AskTitle()).Children(func() {
+			mg.Text(c, locales.AskTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
+			mg.Text(c, locales.AskSetup()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+			if mode == modeSetupModel {
+				if linkButton(c, locales.AskSetupModel()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
+					a.openAskSettings()
+				}
+			} else if linkButton(c, locales.AskSetupKey()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
+				a.openProvider(a.pilotConfig().Service)
+			}
+		})
+		return
+	}
+	blocked := mode == modeBlocked
+	// cont: the box is for the next message of the thread's conversation.
+	cont := mode == modeContinue || blocked && th.conv != nil && th.conv.Continuable
+	note := func(ic *mg.SVG, text string, col mg.Color) {
+		mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(sp2, 14, 0, 14).Role(mg.RoleStatus).Children(func() {
+			if ic != nil {
+				mg.Icon(c, ic).FontSize(iconSmall).TextColor(col)
+			}
+			mg.Text(c, text).FontSize(fsCaption).LineHeight(1.4).TextColor(col).Grow(1).MinWidth(0)
+		})
+	}
+	if why != "" {
+		note(icAlert, why, p.ink2)
+	}
+	if dr.err != "" {
+		note(nil, dr.err, p.red)
+	}
+	if mode == modeNewOnly {
+		note(nil, locales.ComposerNewOnly(), p.ink2)
+	}
+	// first: what the box sends starts a conversation, which takes the
+	// screen, pictures, skills and a schedule; a conversation that goes on
+	// takes words and quotes only.
+	first := mode != modeSteer && !cont
+	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
+	switch {
+	case mode == modeSteer:
+		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
+	case cont:
+		label, placeholder, action = locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
+	case dr.sched != nil:
+		action = locales.ComposerSchedule()
+	case dr.screen:
+		placeholder, action = locales.ComposerScreenPlaceholder(), locales.ComposerAsk()
+	}
+	attach := first && !blocked && dr.sched == nil
+	var area mg.Element
+	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
+	if box.FocusWithin() || a.ask.model || a.ask.skills || a.ask.attach {
+		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
+	}
+	if attach {
+		if files := box.DroppedFiles(); files != nil {
+			a.addPictureFiles(dr, files)
+		}
+		if box.FileDragOver() {
+			box.Border(2, p.accent)
+		}
+	}
+	if blocked {
+		box.Background(p.bg2)
+	}
+	box.Children(func() {
+		a.composerChips(c, dr, first)
+		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
+			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
+		if attach {
+			area.OnPaste(func(text string) bool { return text == "" && a.pastePicture(dr) })
+		}
+		if dr.focus {
+			area.Focus()
+			dr.focus = false
+		}
+		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+			a.attachButton(c, box, *d, dr, attach)
+			a.skillsButton(c, box, dr, first && !blocked)
+			if first && a.schedOn() {
+				on := dr.sched != nil
+				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
+				if on {
+					b.TextColor(p.accent)
+				}
+				if b.Clicked() {
+					a.scheduleDraft(d.Info.ID, dr)
+				}
+			}
+			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, sp1).Shrink(0)
+			if picker {
+				a.phonePill(c, *d)
+			}
+			if first {
+				a.modelChip(c, box, nil)
+			} else {
+				a.modelChip(c, box, th.conv)
+			}
+			mg.Spacer(c)
+			can := !blocked && a.canSend(mode, dr, th)
+			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
+				a.send(mode, *d, th, dr)
+			}
+		})
+	})
+}
+
+// sendKeys are the keys that send what the box holds.
+func sendKeys() string {
+	if runtime.GOOS == "darwin" {
+		return "⌘↩"
+	}
+	return "Ctrl+Enter"
+}
+
+// boxFill is the fill of what sits on the box and of its buttons' hover:
+// a gray a step off the card, which dark mode's card is too close to bg3
+// for.
+func boxFill(p *palette) mg.Color {
+	if p.dark {
+		return p.sel
+	}
+	return p.bg3
+}
+
+// toolButton is an icon button of the box's toolbar, filled while its menu
+// shows, named in its tooltip, with a count on it when there is one.
+func toolButton(c *mg.Context, key string, ic *mg.SVG, label string, open, disabled bool, count int) mg.Element {
+	p := pal(c)
+	b := mg.ButtonBase(c.Key(key)).Size(28, 30).Radius(rControl).Center().Label(label).Tooltip(label).Disabled(disabled).Shrink(0)
+	ink := p.ink2
+	if !disabled && (open || b.Hovered()) {
+		b.Background(boxFill(p))
+		ink = p.ink
+	}
+	fillFade(b).TextColor(ink).Children(func() {
+		mg.Icon(c, ic).FontSize(iconBody)
+		if count > 0 {
+			countBadge(c, count, p.card)
+		}
+	})
+	return b
+}
+
+// sendButton sends what the box holds: an arrow, or a clock when it
+// schedules; its name and tooltip say what it does.
+func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
+	p := pal(c)
+	b := mg.ButtonBase(c.Key("send")).Size(32, 32).Radius(rControl).Center().Label(action).Tooltip(action + "  " + sendKeys()).Disabled(!can).DimDisabled(false).Shrink(0)
+	bg, ink := p.accentBtn, p.white
+	switch {
+	case !can:
+		bg, ink = boxFill(p), p.ink3
+	case b.Pressed():
+		bg = bg.Mix(mg.RGB(0, 0, 0), 0.12)
+	case b.Hovered():
+		bg = bg.Mix(mg.RGB(255, 255, 255), 0.08)
+	}
+	ic := icSendUp
+	if sched {
+		ic = icClock
+	}
+	fillFade(b.Background(bg)).TextColor(ink).Children(func() { mg.Icon(c, ic).FontSize(iconBody) })
+	return b
+}
+
+// phonePill chooses the phone on All phones.
+func (a *app) phonePill(c *mg.Context, d gateway.DeviceView) {
+	p := pal(c)
+	b := chipButton(c, "phone", locales.AskPhone(), a.ask.phones).Shrink(0).MaxWidth(120) // the model gives way first
+	if b.Clicked() {
+		a.ask.phones = !a.ask.phones
+	}
+	b.Children(func() {
+		mg.Icon(c, phoneIcon(d)).FontSize(iconSmall).Shrink(0)
+		mg.Text(c, d.Info.Name).FontSize(fsSmall).SingleLine().MinWidth(0)
+		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+	})
+	mg.PopoverBase(c, b, &a.ask.phones, func(panel mg.Element) {
+		menuPanel(c, panel).Width(260).Margin(sp2, 0, 0, 0)
+		for _, o := range a.devices {
+			if menuItem(c.Key("phone-"+o.Info.ID), phoneIcon(o), o.Info.Name, mg.Color{}).Clicked() {
+				a.ask.device, a.ask.phones = o.Info.ID, false
+			}
+		}
+	})
+}
+
+// phoneIcon is a phone's icon by its platform.
+func phoneIcon(d gateway.DeviceView) *mg.SVG {
+	if d.Info.Platform == "ios" {
+		return icIphone
+	}
+	return icAndroid
+}
+
+// canSend says whether the box holds something to send: words, or for a
+// new conversation the screen or pictures alone, or for Continue the
+// unread messages and the quotes alone. A schedule needs words.
+func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
+	words := strings.TrimSpace(dr.text) != ""
+	if dr.sched != nil {
+		return words
+	}
+	if words || len(dr.quotes) > 0 {
+		return true
+	}
+	switch mode {
+	case modeNew, modeNewOnly:
+		return dr.screen || len(dr.pics) > 0
+	case modeContinue:
+		return len(th.conv.Pending) > 0
+	}
+	return false
+}
+
+// send does what the box is for: starts a conversation or schedules it,
+// steers the one that runs, or continues the one that ended.
+func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
+	switch mode {
+	case modeSteer:
+		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.text, dr.quotes)
+		switch {
+		case err == nil:
+			dr.sent()
+		case errors.Is(err, harness.ErrNotRunning):
+			// The task ended meanwhile: the words wait for Continue.
+			dr.err = ""
+		case errors.Is(err, harness.ErrEmpty):
+		default:
+			dr.err = locales.AskErrSend(err.Error())
+		}
+	case modeContinue:
+		err := a.opt.Pilot.Continue(th.conv.ID, dr.text, dr.quotes)
+		switch {
+		case err == nil:
+			dr.sent()
+		case errors.Is(err, harness.ErrNotLoaded):
+			dr.again = true
+			a.openConv(th.conv.ID)
+		default:
+			dr.err = locales.AskErrSend(err.Error())
+		}
+	default:
+		if dr.sched != nil {
+			a.saveDraftSchedule(d.Info.ID, dr)
+			return
+		}
+		a.askStart(d.Info.ID)
+	}
+}
+
+// askStart starts the task typed in the phone's new conversation, with
+// what goes with it: the skills it asks for, and the screen or pictures it
+// asks about, explained when the box is empty.
+func (a *app) askStart(device string) {
+	nd := a.draftOf(newDraft(device))
+	task := strings.TrimSpace(nd.text)
+	switch {
+	case task != "":
+	case nd.screen:
+		task = locales.AskScreenDefault()
+	case len(nd.pics) > 0:
+		task = locales.ComposerPicturesDefault()
+	}
+	if task != "" {
+		task = harness.AskSkills(nd.skills, task)
+	}
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), harness.Request{Device: device, Task: task, Extra: harness.Extra{Screen: nd.screen, Images: nd.images()}})
+	var noSkill *harness.NoSkillError
+	switch {
+	case err == nil:
+		nd.sent()
+		a.pickThread(device, threadRef{Conv: id})
+	case errors.Is(err, harness.ErrNoTask):
+	case errors.Is(err, harness.ErrNoModel):
+		a.openAskSettings()
+	case errors.As(err, &noSkill):
+		a.toasts = append(a.toasts, locales.AskErrNoSkill(noSkill.Name))
+	default:
+		nd.err = locales.AskErrStart(a.errorText(err))
+	}
+}
+
+// editPending changes a message Automan has not read; empty text withdraws
+// it.
+func (a *app) editPending(s harness.Status, id, text string) {
+	cd := a.draftOf(s.ID)
+	var err error
+	if strings.TrimSpace(text) == "" {
+		err = a.opt.Pilot.Withdraw(s.ID, id)
+	} else {
+		_, err = a.opt.Pilot.Edit(s.ID, id, text)
+	}
+	cd.editID, cd.edit = "", ""
+	switch {
+	case err == nil, errors.Is(err, harness.ErrNoMessage):
+		cd.err = ""
+	case errors.Is(err, harness.ErrRead):
+		cd.err = locales.AskRead()
+	default:
+		cd.err = locales.AskErrSend(err.Error())
+	}
+}
+
+// recheckKey has the keychain asked again, once, after the thread's
+// conversation ended for want of a working key: the key may have changed
+// since.
+func (a *app) recheckKey(th thread) {
+	s := th.conv
+	if s == nil || s.End != harness.NoKey && s.End != harness.BadKey || s.Ended.Equal(a.ask.rechecked) {
+		return
+	}
+	a.ask.rechecked = s.Ended
+	a.forgetKey(s.Config.KeyName())
+}
+
+// askKey reports whether an API key is saved under a name
+// (harness.Config.KeyName), and whether that is known yet: the keychain is
+// asked once, off the main thread.
+func (a *app) askKey(name string) (has, known bool) {
+	st := &a.ask
+	if st.keys == nil {
+		st.keys, st.checking = map[string]bool{}, map[string]bool{}
+	}
+	if has, ok := st.keys[name]; ok {
+		return has, true
+	}
+	if !st.checking[name] {
+		st.checking[name] = true
+		store := a.secrets()
+		go func() {
+			has := store.Has(secret.ModelKeyAccount(name))
+			a.post(func() {
+				st.checking[name] = false
+				st.keys[name] = has
+			})
+		}()
+	}
+	return false, false
+}
+
+// forgetKey has the keychain asked again, as after the API refused the
+// key or found none.
+func (a *app) forgetKey(name string) {
+	if a.ask.keys != nil && !a.ask.checking[name] {
+		delete(a.ask.keys, name)
+	}
+}
+
+// askReady reports whether Ask Automan can start a task: a model is
+// picked and on, and its provider has the key it needs. known is false
+// while the keychain has not answered.
+func (a *app) askReady() (ready, known bool) {
+	cfg := a.pilotConfig()
+	if cfg.NoModel() {
+		return false, true
+	}
+	if cfg.KeyOptional() {
+		return true, true
+	}
+	return a.askKey(cfg.KeyName())
+}
+
+// openAskSettings shows Ask Automan's part of Settings › Agents.
+func (a *app) openAskSettings() {
+	a.page, a.set.sec = pageSettings, secAgents
+	a.ask.scroll = true
+}
+
+// askPhone is the phone the box gives a task to on All phones: the one
+// chosen there, else the first.
+func (a *app) askPhone() (gateway.DeviceView, bool) {
+	if d := a.device(a.ask.device); d != nil {
+		return *d, true
+	}
+	if len(a.devices) == 0 {
+		return gateway.DeviceView{}, false
+	}
+	a.ask.device = a.devices[0].Info.ID
+	return a.devices[0], true
+}
+
+// selectedQuote is the text a selection holds, its paragraphs' parts
+// joined by newlines, "" when it is only space.
+func selectedQuote(parts []mg.SelectedText) string {
+	var out []string
+	for _, p := range parts {
+		r := []rune(p.Text)
+		from, to := min(max(p.Start, 0), len(r)), min(max(p.End, 0), len(r))
+		if from < to {
+			out = append(out, string(r[from:to]))
+		}
+	}
+	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// quoteText is a passage of Automan's reply the person quoted, as a quote:
+// dimmed, after a bar down its left side, in at most lines lines (all for
+// 0), and named as a quote for assistive technology.
+func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
+	p := pal(c)
+	t := mg.Text(c, q).FontSize(size).LineHeight(1.4).TextColor(p.ink2).Label(locales.AskQuoted(q)).
+		Padding(0, 0, 0, sp2).BorderWidth(0, 0, 0, 2).BorderColor(p.accent.Alpha(0.4))
+	if lines > 0 {
+		t.MaxLines(lines)
+	}
+	return t
+}
+
+// limitText is a task's cost limit: in dollars, or in tokens for a model
+// whose prices Automan does not know.
+func limitText(cfg harness.Config) string {
+	if !cfg.Priced() {
+		return locales.AskTokens(int(cfg.TokenLimit()))
+	}
+	return dollars(cfg.MaxCost)
+}
+
+func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64)) }
+
+// pilotEnd is how a task of Automan's own agent ended, in the language
+// shown: a title ("Stopped") and, when there is more to say, why.
+func pilotEnd(s harness.Status) (title, reason string) {
+	return pilotEndIn(locales.In(i18n.Locale()), s)
+}
+
+func pilotEndIn(m locales.Messages, s harness.Status) (title, reason string) {
+	switch s.End {
+	case harness.Done:
+		return m.AskEndDone(), s.Summary
+	case harness.Stopped:
+		return m.AskEndStopped(), ""
+	case harness.StepLimit:
+		return m.AskEndStopped(), m.AskLimitSteps(s.Config.MaxSteps)
+	case harness.TimeLimit:
+		return m.AskEndStopped(), m.AskLimitTime(int(s.Config.MaxTime / time.Minute))
+	case harness.CostLimit:
+		if s.Priced {
+			return m.AskEndStopped(), m.AskLimitCost(m.AskDollars(strconv.FormatFloat(s.Config.MaxCost, 'f', 2, 64)))
+		}
+		return m.AskEndStopped(), m.AskLimitTokens(int(s.Config.TokenLimit()))
+	case harness.Refused:
+		return m.AskEndFailed(), m.AskRefused()
+	case harness.NoKey:
+		return m.AskEndNotStarted(), m.AskNoKey()
+	case harness.BadKey:
+		return m.AskEndNotStarted(), m.AskBadKey()
+	case harness.Cancelled:
+		return m.AskEndStopped(), m.AskCancelled(s.By)
+	case harness.Interrupted:
+		return m.AskEndInterrupted(), ""
+	}
+	return m.AskEndFailed(), s.Summary
+}
+
+// DescribePilot is the line Automan's own agent leaves in Activity for a
+// task it ends itself, in the app's language (harness.Options.Describe).
+func DescribePilot(s harness.Status) string {
+	m := locales.In(i18n.Locale())
+	title, reason := pilotEndIn(m, s)
+	if reason == "" {
+		return title
+	}
+	return m.AskEndLine(title, reason)
+}

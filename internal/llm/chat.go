@@ -165,7 +165,7 @@ func sendChat(ctx context.Context, hc *http.Client, r Request) (*Turn, error) {
 	if content != "" {
 		m.Content = content
 	}
-	msg := Message{Role: RoleAssistant, Text: content, API: apiChat}
+	msg := Message{Role: RoleAssistant, Text: content, API: apiChat, Service: r.Model.Service, Model: r.Model.Name}
 	for i := range m.ToolCalls {
 		if m.ToolCalls[i].Type == "" {
 			m.ToolCalls[i].Type = "function"
@@ -243,10 +243,13 @@ func openAIHeader(key, session, base string) http.Header {
 func chatMessages(r Request) (out []any, pictures bool) {
 	out = []any{oaMessage{Role: "system", Content: r.System}}
 	last := lastAssistant(r.Messages)
+	ids := callIDs(r, apiChat)
 	for _, u := range wireUnits(r.Messages) {
 		switch u.role {
 		case RoleAssistant:
-			out = append(out, chatAssistant(r.Messages[u.i]))
+			if m := r.Messages[u.i]; !skipped(m, r, apiChat) {
+				out = append(out, chatAssistant(m, replays(m, r, apiChat), ids))
+			}
 		case RoleTool:
 			m := r.Messages[u.i]
 			content := m.Text
@@ -255,7 +258,7 @@ func chatMessages(r Request) (out []any, pictures bool) {
 			} else if m.IsError && !strings.HasPrefix(content, "error") {
 				content = "error: " + content
 			}
-			out = append(out, oaMessage{Role: "tool", ToolCallID: m.CallID, Content: content})
+			out = append(out, oaMessage{Role: "tool", ToolCallID: renamed(ids, m.CallID), Content: content})
 		default:
 			w, ok := wireUserOf(r.Messages, u, r.NoImages)
 			if !ok {
@@ -282,10 +285,10 @@ func chatMessages(r Request) (out []any, pictures bool) {
 }
 
 // chatAssistant is the model's turn as the request sends it back: its
-// message as it came, or, for one that has none, built from its text and
-// calls.
-func chatAssistant(m Message) any {
-	if len(m.Raw) > 0 {
+// message as it came (raw), or built from its text and calls, with the call
+// ids of ids.
+func chatAssistant(m Message, raw bool, ids map[string]string) any {
+	if raw {
 		return m.Raw
 	}
 	am := oaMessage{Role: "assistant"}
@@ -297,7 +300,7 @@ func chatAssistant(m Message) any {
 		if c.Args == nil {
 			args = []byte("{}")
 		}
-		tc := oaToolCall{ID: c.ID, Type: "function"}
+		tc := oaToolCall{ID: renamed(ids, c.ID), Type: "function"}
 		tc.Function.Name, tc.Function.Arguments = c.Name, string(args)
 		am.ToolCalls = append(am.ToolCalls, tc)
 	}

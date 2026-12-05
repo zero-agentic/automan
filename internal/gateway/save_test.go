@@ -249,7 +249,7 @@ func TestReleaseExportRecordingAllowed(t *testing.T) {
 			t.Errorf("the report lacks %q", want)
 		}
 	}
-	if task.ID != id || task.Recording == nil || task.Recording.File != mp4.Name {
+	if task.ID != id || len(task.Recordings) != 1 || task.Recordings[0].File != mp4.Name {
 		t.Fatalf("json %+v", task)
 	}
 
@@ -279,7 +279,7 @@ func TestReleaseExportRecordingDeclined(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	page, task := readExport(t, res)
-	if strings.Contains(page, "<video") || task.Recording != nil {
+	if strings.Contains(page, "<video") || len(task.Recordings) != 0 {
 		t.Fatal("the report has the recording")
 	}
 	dir := g.FilesDir("pixel")
@@ -299,7 +299,7 @@ func TestReleaseExportRecordingDeclined(t *testing.T) {
 		t.Fatal("the session still holds the phone")
 	}
 	g.Flush()
-	if _, err := g.Recording(ctx, id); err != nil {
+	if _, err := lastRecording(g, ctx, id); err != nil {
 		t.Fatalf("recording: %v", err)
 	}
 }
