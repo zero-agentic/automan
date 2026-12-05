@@ -129,7 +129,7 @@ func TestRecordedSkillsChange(t *testing.T) {
 	if err := h.r.SetSkills(id, []string{"sign-in-demo", "tips"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.r.Continue(id, "Once more.", nil); err != nil {
+	if err := h.r.Continue(id, "Once more.", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != runtime.Done {
@@ -181,7 +181,7 @@ func TestConversationSkillsAfterARestart(t *testing.T) {
 	}
 	h2.api.turns = []turn{calls(tool("s1", skillName, map[string]any{"name": "tips"})), finishes("Done.")}
 	for _, text := range []string{"Go on", "Once more"} {
-		if err := h2.r.Continue(id, text, nil); err != nil {
+		if err := h2.r.Continue(id, text, nil, Extra{}); err != nil {
 			t.Fatal(err)
 		}
 		h2.wait(t)

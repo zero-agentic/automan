@@ -61,8 +61,8 @@ func TestStatusAfterARestart(t *testing.T) {
 			h.api.turns = []turn{
 				then(func() {
 					id := convID(t, h.r, "pixel")
-					m, _ := h.r.Steer(id, "Use the blue one", nil)
-					gone, _ := h.r.Steer(id, "Not this", nil)
+					m, _ := h.r.Steer(id, "Use the blue one", nil, Extra{})
+					gone, _ := h.r.Steer(id, "Not this", nil, Extra{})
 					h.r.Withdraw(id, gone.ID)
 					h.r.Edit(id, m.ID, "Use the red one")
 					if err := h.r.SetModel(id, kimi); err != nil {
@@ -75,12 +75,12 @@ func TestStatusAfterARestart(t *testing.T) {
 			}
 			st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
 			h.api.turns = []turn{
-				then(func() { h.r.Steer(st.ID, "Waiting for you", nil) },
+				then(func() { h.r.Steer(st.ID, "Waiting for you", nil, Extra{}) },
 					func(string, *http.Request) any {
 						return chatCall("c3", finishName, `{"outcome":"failed","summary":"No drinks."}`)
 					}),
 			}
-			if err := h.r.Continue(st.ID, "And order a drink", []string{"Opened Dinely."}); err != nil {
+			if err := h.r.Continue(st.ID, "And order a drink", []string{"Opened Dinely."}, Extra{}); err != nil {
 				t.Fatal(err)
 			}
 			h.wait(t)
@@ -205,11 +205,11 @@ func TestOnDiskBeforeNotify(t *testing.T) {
 			checking.Store(true)
 			defer checking.Store(false)
 			id := convID(t, h.r, "pixel")
-			m, err := h.r.Steer(id, "Use the blue one", nil)
+			m, err := h.r.Steer(id, "Use the blue one", nil, Extra{})
 			if err != nil {
 				t.Error(err)
 			}
-			gone, _ := h.r.Steer(id, "Not this", nil)
+			gone, _ := h.r.Steer(id, "Not this", nil, Extra{})
 			if err := h.r.Withdraw(id, gone.ID); err != nil {
 				t.Error(err)
 			}
@@ -222,7 +222,7 @@ func TestOnDiskBeforeNotify(t *testing.T) {
 	block := make(chan struct{})
 	h.api.turns = []turn{then(func() { <-block }, finishes("Again."))}
 	checking.Store(true)
-	if err := h.r.Continue(st.ID, "Once more", nil); err != nil {
+	if err := h.r.Continue(st.ID, "Once more", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	checking.Store(false)

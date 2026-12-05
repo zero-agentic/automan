@@ -223,11 +223,11 @@ func (s *Server) connectBuiltin(ctx context.Context, srv *sdk.Server, t sdk.Tran
 // on a phone to the task's steps (gateway.Gateway.PersonSaid).
 func (s *Server) PersonSaid(device, text string) error { return s.g.PersonSaid(device, text) }
 
-// PersonSaidQuoting is PersonSaid for a message with the passages of
-// Automan's reply the person quoted with it
-// (gateway.Gateway.PersonSaidQuoting).
-func (s *Server) PersonSaidQuoting(device, text string, quotes []string) error {
-	return s.g.PersonSaidQuoting(device, text, quotes)
+// PersonSaidWith is PersonSaid for a message with more than words: the
+// passages of Automan's reply the person quoted, its pictures and a
+// question about the screen (gateway.Gateway.PersonSaidWith).
+func (s *Server) PersonSaidWith(device string, m gateway.Said) error {
+	return s.g.PersonSaidWith(device, m)
 }
 
 // AgentSaid adds what the agent that handed Automan's own agent its task

@@ -173,7 +173,7 @@ type StepView struct {
 	Point  screen.Point
 	// Quotes are, on the step of a message from the person (PersonStep),
 	// the passages of Automan's reply they quoted with it, in order
-	// (Gateway.PersonSaidQuoting); nil on every other step. The client
+	// (Gateway.PersonSaidWith); nil on every other step. The client
 	// shows them with the step, in a quote's style. Text reads right
 	// without them: "You said: “…”" with the person's own words only, or
 	// "You quoted Automan's reply" when they wrote nothing else. Args keeps

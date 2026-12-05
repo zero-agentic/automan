@@ -421,7 +421,7 @@ func (c *Core) Steer(text string) (runtime.Message, error) {
 	if !ok {
 		return runtime.Message{}, operator.ErrNotRunning
 	}
-	return c.pilot.Steer(s.ID, text, nil)
+	return c.pilot.Steer(s.ID, text, nil, operator.Extra{})
 }
 
 // EditMessage changes a message the model has not read; empty text
@@ -484,7 +484,7 @@ func (c *Core) Continue(text, key string) error {
 	c.run++
 	run := c.run
 	c.mu.Unlock()
-	if err := c.pilot.Continue(s.ID, text, nil); err != nil {
+	if err := c.pilot.Continue(s.ID, text, nil, operator.Extra{}); err != nil {
 		c.endedLocked(run)
 		return err
 	}

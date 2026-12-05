@@ -79,7 +79,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, ErrBusy
 	}
 	id := newID()
-	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
+	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
 		Skills: skillNames(set)}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
@@ -219,7 +219,7 @@ func (r *Runner) Peek(id string) (Status, bool) {
 
 // briefStatus is what Peek returns of a conversation's Brief.
 func briefStatus(b brief) Status {
-	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen,
+	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
 		s.Ended, s.End, s.Summary, s.Met = b.Last, runtime.End(b.End), b.Summary, b.Met
@@ -302,19 +302,25 @@ func (r *Runner) ConversationOf(taskID string) (string, bool) {
 }
 
 // Steer gives the running conversation a message from the person: more to
-// do, or a change to the task, with passages of Automan's reply they quoted.
-// The model reads it with its next request (after the tool call in flight,
-// or the person's decision Automan waits for), as the person's words and
-// never as the screen's; until then Edit and Withdraw change it
-// (Status.Pending). It approves nothing: Automan still asks the person before
-// risky steps.
-func (r *Runner) Steer(id, text string, quotes []string) (runtime.Message, error) {
+// do, or a change to the task, with passages of Automan's reply they quoted,
+// and what goes with it (x: pictures, at most MaxImages, and whether it asks
+// about the screen; nothing shared, ErrExtra). It needs words or quotes. The
+// model reads it with its next request (after the tool call in flight, or
+// the person's decision Automan waits for), as the person's words and never
+// as the screen's, with the screen as it is then when it asks about it;
+// until then Edit and Withdraw change it (Status.Pending). It approves
+// nothing: Automan still asks the person before risky steps.
+func (r *Runner) Steer(id, text string, quotes []string, x Extra) (runtime.Message, error) {
+	m, err := x.message(text, quotes)
+	if err != nil {
+		return runtime.Message{}, err
+	}
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
 	switch {
 	case ru != nil:
-		m, err := ru.s.Steer(runtime.Message{Text: text, Quotes: quotes})
+		m, err := ru.s.Steer(m)
 		return m, own(err)
 	case blank(text, quotes):
 		return runtime.Message{}, ErrEmpty
@@ -322,8 +328,9 @@ func (r *Runner) Steer(id, text string, quotes []string) (runtime.Message, error
 	return runtime.Message{}, ErrNotRunning
 }
 
-// Edit changes a message the model has not read yet: ErrRead once it has.
-// Empty text withdraws it.
+// Edit changes the words of a message the model has not read yet, which
+// keeps its quotes, pictures and question about the screen: ErrRead once it
+// has. Empty text withdraws it.
 func (r *Runner) Edit(id, msgID, text string) (runtime.Message, error) {
 	r.mu.Lock()
 	ru := r.runs[id]
@@ -348,16 +355,23 @@ func (r *Runner) Withdraw(id, msgID string) error {
 }
 
 // Continue carries on a conversation that ended (done, stopped, a limit,
-// failed, interrupted) with a message from the person, and with passages of
-// Automan's reply they quoted (Message.Quotes): the model goes on from its
-// conversation so far, and the gateway's task runs again with its steps, in
-// Activity and the history. text may be empty when they quoted something,
-// or when messages the model did not read wait (Status.Pending); they go
-// with it. The limits count anew from here, with the conversation's own
-// model and limits; Status's steps, cost and time keep counting the whole
-// of it. The API key is asked for again, as at Start. A conversation on disk
-// that the Runner does not hold is ErrNotLoaded: Open it first.
-func (r *Runner) Continue(id, text string, quotes []string) error {
+// failed, interrupted) with a message from the person, with passages of
+// Automan's reply they quoted (Message.Quotes) and what goes with it, as
+// Steer takes them: the model goes on from its conversation so far, and the
+// gateway's task runs again with its steps, in Activity and the history.
+// The message may be empty, with nothing in x, when messages the model did
+// not read wait (Status.Pending); they go with it. A message that asks about
+// the screen has the phone's own screen as the conversation connects to it
+// again, as a new conversation's question has. The limits count anew from
+// here, with the conversation's own model and limits; Status's steps, cost
+// and time keep counting the whole of it. The API key is asked for again,
+// as at Start. A conversation on disk that the Runner does not hold is
+// ErrNotLoaded: Open it first.
+func (r *Runner) Continue(id, text string, quotes []string, x Extra) error {
+	m, err := x.message(text, quotes)
+	if err != nil {
+		return err
+	}
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
@@ -367,15 +381,14 @@ func (r *Runner) Continue(id, text string, quotes []string) error {
 		}
 		return ErrNotFound
 	}
-	return r.continueRun(ru, text, "", quotes)
+	return r.continueRun(ru, m)
 }
 
-// continueRun continues ru with a message from the person, with the
-// passages of Automan's reply they quoted, or from the agent that handed
-// Automan the task (from). It takes the phone for ru under r.mu, so that
-// nothing else starts on it, and nothing lets go of ru or deletes it, until
-// the stretch started or could not.
-func (r *Runner) continueRun(ru *run, text, from string, quotes []string) error {
+// continueRun continues ru with a message from the person, or from the
+// agent that handed Automan the task (m.From). It takes the phone for ru
+// under r.mu, so that nothing else starts on it, and nothing lets go of ru
+// or deletes it, until the stretch started or could not.
+func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	r.mu.Lock()
 	other, busy := r.active[ru.req.Device]
 	switch {
@@ -393,7 +406,7 @@ func (r *Runner) continueRun(ru *run, text, from string, quotes []string) error 
 	ru.used = time.Now()
 	ru.claims++
 	r.mu.Unlock()
-	err := ru.s.Continue(runtime.Message{From: from, Text: text, Quotes: quotes})
+	err := ru.s.Continue(m)
 	r.mu.Lock()
 	ru.claims--
 	if err != nil && r.active[ru.req.Device] == ru.id && !ru.s.Busy() {

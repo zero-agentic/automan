@@ -173,10 +173,10 @@ type Pilot interface {
 	// while it runs; Continue goes on with one that ended, with passages of
 	// Automan's reply the person quoted (text may be empty when quotes are
 	// not). Delete deletes one that does not run.
-	Steer(id, text string, quotes []string) (hrt.Message, error)
+	Steer(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
 	Edit(id, msgID, text string) (hrt.Message, error)
 	Withdraw(id, msgID string) error
-	Continue(id, text string, quotes []string) error
+	Continue(id, text string, quotes []string, x operator.Extra) error
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, and
 	// SetThinking l its thinking level, from its next request; SetSkills

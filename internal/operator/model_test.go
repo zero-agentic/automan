@@ -193,7 +193,7 @@ func TestSetModelOfAnEndedConversation(t *testing.T) {
 	h2.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
 		return chatCall("c2", finishName, `{"outcome":"done","summary":"Done again."}`)
 	}}
-	if err := h2.r.Continue(st.ID, "Once more", nil); err != nil {
+	if err := h2.r.Continue(st.ID, "Once more", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h2.wait(t); st.End != runtime.Done || st.Summary != "Done again." || len(st.Switches) != 2 {

@@ -133,7 +133,7 @@ func TestScheduledContinue(t *testing.T) {
 	if st.End != runtime.Failed || st.Met == nil || *st.Met || !st.Continuable || !st.Scheduled.Unattended {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "I signed in, go on", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "I signed in, go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
@@ -192,7 +192,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 		t.Fatalf("steps of the scheduled run: %q", s)
 	}
 
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != runtime.Done {

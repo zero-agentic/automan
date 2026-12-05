@@ -241,7 +241,7 @@ func TestResumeRebuildsTheSkillList(t *testing.T) {
 	}
 	h2 := with(t)
 	h2.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil); err != nil {
+	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h2.wait(t); st.End != runtime.Done {

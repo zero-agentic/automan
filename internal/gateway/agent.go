@@ -990,16 +990,29 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 // typed while the task ran, or the one that continued it. It is ErrNoTask
 // when Automan's own agent runs no task on the phone. It approves nothing.
 func (g *Gateway) PersonSaid(deviceID, text string) error {
-	return g.said(deviceID, "", text, nil)
+	return g.said(deviceID, "", Said{Text: text})
 }
 
-// PersonSaidQuoting is PersonSaid for a message with the passages of
-// Automan's reply the person quoted with it, to continue its task: the step
-// has them in StepView.Quotes and its Args, apart from the person's own
-// words, which may be empty when they wrote nothing else (the step's Text
-// is then "You quoted Automan's reply"). Empty passages count as none.
-func (g *Gateway) PersonSaidQuoting(deviceID, text string, quotes []string) error {
-	return g.said(deviceID, "", text, quotes)
+// Said is a message of the person's to Automan's own agent (PersonSaidWith).
+type Said struct {
+	Text string
+	// Quotes are the passages of Automan's reply the person quoted with it.
+	Quotes []string
+	// Pictures is how many pictures went with it, and Screen says it asked
+	// about what the phone shows.
+	Pictures int
+	Screen   bool
+}
+
+// PersonSaidWith is PersonSaid for a message with more than words. The
+// passages of Automan's reply the person quoted are in the step's
+// StepView.Quotes and its Args, apart from the person's own words, which may
+// be empty when they wrote nothing else (the step's Text is then "You quoted
+// Automan's reply"); empty passages count as none. The step's Args say how
+// many pictures went with it ("pictures") and that it asked about the
+// screen ("screen").
+func (g *Gateway) PersonSaidWith(deviceID string, m Said) error {
+	return g.said(deviceID, "", m)
 }
 
 // AgentSaid is PersonSaid for a message from the agent that handed Automan's
@@ -1009,13 +1022,13 @@ func (g *Gateway) AgentSaid(deviceID, agent, text string) error {
 	if strings.TrimSpace(agent) == "" {
 		agent = "Agent"
 	}
-	return g.said(deviceID, strings.TrimSpace(agent), text, nil)
+	return g.said(deviceID, strings.TrimSpace(agent), Said{Text: text})
 }
 
-func (g *Gateway) said(deviceID, agent, text string, quotes []string) error {
-	text = strings.TrimSpace(text)
+func (g *Gateway) said(deviceID, agent string, m Said) error {
+	text := strings.TrimSpace(m.Text)
 	var qs []string
-	for _, q := range quotes {
+	for _, q := range m.Quotes {
 		if q = strings.TrimSpace(q); q != "" {
 			qs = append(qs, q)
 		}
@@ -1040,6 +1053,12 @@ func (g *Gateway) said(deviceID, agent, text string, quotes []string) error {
 			said = youQuoted
 		}
 	}
+	if m.Pictures > 0 {
+		args["pictures"] = m.Pictures
+	}
+	if m.Screen {
+		args["screen"] = true
+	}
 	if agent != "" {
 		args["from"], said = agent, fmt.Sprintf("%s said: “%s”", agent, line)
 	}
@@ -1053,11 +1072,11 @@ const PersonStep = "person_message"
 
 // youQuoted is the Text of the step of a message from the person that
 // only quotes Automan's reply, with no words of their own
-// (PersonSaidQuoting).
+// (PersonSaidWith).
 const youQuoted = "You quoted Automan's reply"
 
 // quotesOf are the passages a step of the person's message quoted, read
-// from its Args (PersonSaidQuoting): nil for any other step.
+// from its Args (PersonSaidWith): nil for any other step.
 func quotesOf(tool, args string) []string {
 	if tool != PersonStep || !strings.Contains(args, `"quotes"`) {
 		return nil

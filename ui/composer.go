@@ -369,7 +369,7 @@ func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
 	switch mode {
 	case modeSteer:
-		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.text, dr.quotes)
+		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.text, dr.quotes, operator.Extra{})
 		switch {
 		case err == nil:
 			dr.sent()
@@ -381,7 +381,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 			dr.err = locales.AskErrSend(err.Error())
 		}
 	case modeContinue:
-		err := a.opt.Pilot.Continue(th.conv.ID, dr.text, dr.quotes)
+		err := a.opt.Pilot.Continue(th.conv.ID, dr.text, dr.quotes, operator.Extra{})
 		switch {
 		case err == nil:
 			dr.sent()

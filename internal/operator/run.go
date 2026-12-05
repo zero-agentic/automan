@@ -88,6 +88,7 @@ type conversation = runtime.AgentSession[taskState]
 type taskState struct {
 	Device    string
 	Screen    bool
+	Pictures  int
 	Waiting   string
 	Log       []Step
 	LogFirst  int
@@ -125,7 +126,7 @@ func statusOf(st runtime.Status[taskState]) Status {
 		Compacting: st.Compacting, Compactions: st.Compactions, CompactFailed: st.CompactFailed, CompactFailedAt: st.CompactFailedAt, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
-		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen,
+		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen, Pictures: a.Pictures,
 		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills,
 		// Appends to the run's log never show in a copy.
 		Log: a.Log[:len(a.Log):len(a.Log)], LogFirst: a.LogFirst, Version: st.Version,

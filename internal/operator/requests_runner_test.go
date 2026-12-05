@@ -52,7 +52,7 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 			return say(answer{think: "Open it.", calls: []acall{{id: "call_1", name: "phone_launch", args: args(map[string]any{"app": "Calculator"})}}})
 		},
 		func(string, *http.Request) any {
-			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme.", nil); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme.", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
 			return say(answer{text: "Now look.", calls: []acall{{id: "call_2", name: "phone_observe", args: args(observe)}}})
@@ -85,7 +85,7 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 		t.Fatalf("status: %+v", st)
 	}
 	for i, text := range []string{"Go on <please>.", "One more thing."} {
-		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil); err != nil {
+		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil, Extra{}); err != nil {
 			t.Fatalf("continue %d: %v", i+1, err)
 		}
 		if st := h.wait(t); st.End != runtime.Done {
@@ -171,7 +171,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 			if st := h.wait(t); st.End != runtime.Done {
 				t.Fatalf("status: %+v", st)
 			}
-			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil); err != nil {
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil, Extra{}); err != nil {
 				t.Fatal(err)
 			}
 			if st := h.wait(t); st.End != runtime.Done {

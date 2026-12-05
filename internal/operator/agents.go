@@ -168,7 +168,7 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 		if ru.status().End == runtime.Stopped {
 			return ru.status(), ErrStoppedByPerson
 		}
-		return ru.status(), r.continueRun(ru, text, agent, nil)
+		return ru.status(), r.continueRun(ru, runtime.Message{From: agent, Text: text})
 	}
 	return ru.status(), own(err)
 }
@@ -187,7 +187,7 @@ func (ru *run) logMessages(msgs []runtime.Message) {
 	ru.update(func(st *runtime.Status[taskState]) {
 		for _, m := range msgs {
 			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
-				Quoted: len(m.Quotes)})
+				Quoted: len(m.Quotes), Pictures: len(m.Images), Screen: AsksScreen(m)})
 		}
 		trimLog(&st.App)
 	})
@@ -432,7 +432,7 @@ func taskOf(s Status) mcp.Task {
 	}
 	for _, st := range s.Log {
 		t.Log = append(t.Log, mcp.TaskStep{At: st.At, Tool: st.Tool, Intent: st.Intent, Status: st.Status, Note: st.Note, From: st.From,
-			Quoted: st.Quoted})
+			Quoted: st.Quoted, Pictures: st.Pictures, Screen: st.Screen})
 	}
 	return t
 }

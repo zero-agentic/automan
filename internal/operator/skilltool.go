@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -319,9 +318,9 @@ func (ru *run) skillSet() skills.Set {
 	return ru.skills
 }
 
-// beforeSend tells the model, with the request about to go, which skills
+// skillsNote tells the model, with the request about to go, which skills
 // came and went since it was last told.
-func (s *stretch) beforeSend(context.Context) []agent.Message {
+func (s *stretch) skillsNote() []agent.Message {
 	ru := s.ru
 	set := ru.skillSet()
 	now := skillNames(set)

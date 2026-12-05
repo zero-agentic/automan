@@ -1,27 +1,31 @@
 package operator
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
-// Extra is what the person gave with a task besides its words: that it is
-// about what the phone shows as it starts (Automan's floating entry, "Ask
-// about this screen"), and what they shared into Automan from another app.
-// All of it is optional. The model reads the screen as it reads any:
-// through the gateway, so blocked apps, hidden codes and the rules apply
-// as to every read.
+// Extra is what the person gave with a message besides its words: that it
+// is about what the phone shows (Automan's floating entry, "Ask about this
+// screen", the box's Current screen), and what they shared into Automan
+// from another app. All of it is optional. The model reads the screen as
+// it reads any: through the gateway, so blocked apps, hidden codes and the
+// rules apply as to every read. A new conversation's task takes all of it
+// (Request.Extra); a later message (Steer, Continue) the screen and
+// pictures, not what was shared.
 type Extra struct {
-	// Screen says the task is a question about the screen the phone shows
-	// as the task starts: the first message's screen.
+	// Screen says the message is a question about the screen the phone
+	// shows as the model reads it: for a task, as it starts.
 	Screen bool
 	// Shared is text or a link the person shared with the task.
 	Shared string
-	// Images are pictures the person shared with the task.
+	// Images are pictures the person shared with the message.
 	Images []Image
 }
 
@@ -39,7 +43,8 @@ const (
 	MaxImageBytes  = 5 << 20 // Anthropic's limit for one image
 )
 
-// ErrExtra is what StartWith returns for an Extra past its limits.
+// ErrExtra is what Start, Steer and Continue return for an Extra past its
+// limits, and Steer and Continue for one that shares text.
 var ErrExtra = errors.New("harness: what was shared with the task is too large or not a picture")
 
 // Check returns x cleaned up, or ErrExtra when it is past its limits.
@@ -100,4 +105,34 @@ func (x Extra) images() []ai.ImageContent {
 		out = append(out, ai.ImageContent{Data: im.Data, MimeType: im.MIME})
 	}
 	return out
+}
+
+// said is what a message of the person's keeps besides its words and
+// pictures (agent.Message.Details).
+type said struct {
+	Screen bool `json:"screen,omitempty"`
+}
+
+// message is a later message of the person's, its words, the passages they
+// quoted and x, as the conversation takes it: ErrExtra for an x past its
+// limits or that shares text.
+func (x Extra) message(text string, quotes []string) (runtime.Message, error) {
+	x, err := x.Check()
+	if err != nil || x.Shared != "" {
+		return runtime.Message{}, ErrExtra
+	}
+	m := runtime.Message{Text: text, Quotes: quotes, Images: x.images()}
+	if x.Screen {
+		m.Details, _ = json.Marshal(said{Screen: true})
+	}
+	return m, nil
+}
+
+// AsksScreen reports whether a message of the person's asks about the
+// screen the phone shows as the model reads it (Extra.Screen).
+func AsksScreen(m runtime.Message) bool { return asksScreen(m.Details) }
+
+func asksScreen(details json.RawMessage) bool {
+	var s said
+	return len(details) > 0 && json.Unmarshal(details, &s) == nil && s.Screen
 }

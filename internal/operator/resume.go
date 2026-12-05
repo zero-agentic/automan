@@ -112,7 +112,7 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 			ru.req.Scheduled = &Scheduled{Unattended: sch.Unattended, Condition: sch.Condition}
 		}
 		ru.restored = &restored{sched: sch, skills: m.Skills}
-		st.App = taskState{Device: m.Device, Screen: m.Screen, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
+		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
 			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App)}
 		// The definition may have changed or gone since: a conversation whose
 		// agent cannot run it is read only.
@@ -120,7 +120,7 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 		st.Continuable = st.Continuable && m.Device != "" && m.Job == "" && err == nil && def.Kind == KindOperator
 		for _, m := range o.Said {
 			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text()), From: m.From,
-				Quoted: len(m.Quotes)})
+				Quoted: len(m.Quotes), Pictures: len(m.Images()), Screen: asksScreen(m.Details)})
 		}
 		// As live: the calls of remember, skill and finish are no steps, nor
 		// those the loop answered itself (bad arguments, an unknown tool),

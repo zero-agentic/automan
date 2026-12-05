@@ -592,7 +592,7 @@ func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	return "", false
 }
 
-func (f *fakePilot) Steer(id, text string, _ []string) (runtime.Message, error) {
+func (f *fakePilot) Steer(id, text string, _ []string, _ operator.Extra) (runtime.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
@@ -631,7 +631,7 @@ func (f *fakePilot) Withdraw(id, msgID string) error {
 	return err
 }
 
-func (f *fakePilot) Continue(id, text string, quotes []string) error {
+func (f *fakePilot) Continue(id, text string, quotes []string, _ operator.Extra) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.away[id]; ok {
