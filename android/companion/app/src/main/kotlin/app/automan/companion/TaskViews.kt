@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -51,7 +52,10 @@ class StepList(private val activity: Activity, private val look: Look) {
         val sub: TextView,
         val person: Drawable?,
         val chevron: ImageView?,
-    )
+        val tags: FrameLayout,
+    ) {
+        var tagged = Steering.Tags(0, false) // what tags shows
+    }
 
     /**
      * Shows steps (TaskState.Steps) of a task in taskState (gateway.TaskState),
@@ -89,6 +93,7 @@ class StepList(private val activity: Activity, private val look: Look) {
                 is AgentState.Line.Step -> {
                     val s = steps.optJSONObject(line.index) ?: JSONObject()
                     step(row, Words.step(activity.resources, s, line.index == n - 1, taskState), s.optString("status"))
+                    tags(row, Steering.tags(s))
                 }
                 is AgentState.Line.Summary -> row.text.say(Words.compaction(activity.resources, summaries[line.index], priced))
                 else -> when (kind) {
@@ -113,6 +118,15 @@ class StepList(private val activity: Activity, private val look: Look) {
         row.text.setTextColor(if (step.kind == Words.Kind.WAIT) look.amber else look.ink)
         row.text.typeface = if (step.kind == Words.Kind.WAIT || step.kind == Words.Kind.NOW) semibold else Typeface.DEFAULT
         mark(row, step.kind, status)
+    }
+
+    // What went with the person's message the step is, under its words.
+    private fun tags(row: Row, t: Steering.Tags) {
+        if (t == row.tagged) return
+        row.tagged = t
+        row.tags.removeAllViews()
+        messageTags(activity, look, t)?.let { row.tags.addView(it) }
+        row.tags.shown(!t.none)
     }
 
     // A step's mark: what waits, the step the agent is on, the person's own
@@ -187,9 +201,14 @@ class StepList(private val activity: Activity, private val look: Look) {
                 addView(chevron, LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply { marginStart = look.dp(4) })
             }
         }
+        val tags = FrameLayout(activity).apply {
+            setPadding(0, look.dp(4), 0, look.dp(2))
+            shown(false)
+        }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(line, look.matchWrap())
+            addView(tags, look.matchWrap())
             addView(sub)
         }
         val v = LinearLayout(activity).apply {
@@ -208,7 +227,7 @@ class StepList(private val activity: Activity, private val look: Look) {
             )
             addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        val row = Row(kind, v, mark, text, sub, person, chevron)
+        val row = Row(kind, v, mark, text, sub, person, chevron, tags)
         if (kind == Kind.THINKING) {
             look.clickable(v) {
                 thinkingOpen = !thinkingOpen

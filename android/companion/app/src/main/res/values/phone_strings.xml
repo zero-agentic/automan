@@ -64,6 +64,29 @@
     <string name="phone_steer_failed">Couldn\'t send: %1$s</string>
     <string name="phone_continue_unread">Automan didn\'t read these before the task ended. Continue to send them.</string>
 
+    <!-- What goes with a message besides its words (desktop: composerAttach,
+         composerPictures*, composerScreen, composerRemove, askPictures,
+         askScreen, askScreenDefault). -->
+    <string name="phone_attach">Attach</string>
+    <string name="phone_pictures">Pictures</string>
+    <string name="phone_pictures_up_to">Up to %1$d</string>
+    <plurals name="phone_pictures_max">
+        <item quantity="one">Up to %1$d picture</item>
+        <item quantity="other">Up to %1$d pictures</item>
+    </plurals>
+    <string name="phone_picture">Picture %1$d</string>
+    <string name="phone_screen_current">Current screen</string>
+    <string name="phone_remove">Remove %1$s</string>
+    <plurals name="phone_pictures_count">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
+    <string name="phone_about_screen">About the screen</string>
+    <string name="phone_screen_default">Explain what the phone shows.</string>
+    <string name="phone_pictures_default">Explain what the pictures show.</string>
+    <string name="phone_msg_empty">Write a message to send.</string>
+    <string name="phone_msg_shared">Couldn\'t send: a picture isn\'t a PNG, JPEG, GIF or WebP of 5 MB or less.</string>
+
     <!-- The history: Activity on the task screen, HistoryActivity and
          PastTaskActivity (desktop: activity*, day*). -->
     <string name="phone_history_all">Show all</string>
