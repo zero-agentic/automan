@@ -39,10 +39,11 @@ What changed for people in each release of Automan, newest first. Versions are s
 - When a conversation can't be opened, the thread says so and offers Try again.
 - An agent can no longer add messages to a conversation you continued yourself unless you allow that agent to use your phones.
 - The box under a phone's conversation has a toolbar: add pictures or the current screen, choose which of your skills the conversation may use (before it starts or while it runs; built-in skills are always on), choose the model and see a task's limits and today's use, all from one row.
+- Every message in a conversation can carry pictures and ask about the current screen, not only the first one.
 - Switch the model in the middle of a conversation, also to another provider's, from the model menu under it: Automan uses it from its next step, and the thread shows where you switched. A model that cannot read the conversation is refused at once.
 - Choose how much the model thinks (Off, Low, Medium, High, and Extra high or Max where the model has them) beside the model in the box, each level with what it does; new conversations use the level you chose last, Medium at first.
 - The model menu shows whether each model reads pictures and reasons, how much it can read at once, and its prices.
-- A conversation shows how much of its model's context it fills.
+- A conversation shows how much of its model's context it fills, with the details when you point at it.
 - While a task runs you see Automan's words and thinking as the model writes them, and each step keeps the model's thinking folded under it, also after Automan restarts.
 - Long tasks no longer stop when they fill the model's context: Automan summarizes the earlier steps, keeping what was done on the phone and your own words, and carries on. The thread shows while it summarizes, and keeps a line with the tokens summarized and what the summary cost.
 - An answer that breaks off midway is asked for again.
@@ -54,3 +55,5 @@ What changed for people in each release of Automan, newest first. Versions are s
 - On the phone, the task screen shows the task's model and reasoning level while it runs and after it ends; tap them to switch to another model or level, also another service's. The task keeps the address it was using.
 - On the phone, the task screen shows how full the model's context is, and where Automan summarized earlier steps to make room, in Activity too.
 - On the phone, the task screen shows Automan's answer as it is written, with its thinking folded above it.
+- On an Android phone, every message to a task can carry pictures and ask about the current screen: when you start it, while it runs and when you continue it.
+- On the iPhone, every message to a task can carry pictures, also while it runs and when you continue it.
