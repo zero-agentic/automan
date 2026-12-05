@@ -14,10 +14,10 @@ import Foundation
 /// summaries of the earlier steps).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
-    /// For screenshots without taps: -automanDemoOpen settings, model or
-    /// thinking opens Settings, the model sheet or the answer's thinking at
-    /// launch; -automanDemoPick <service>/<model> picks a model in the
-    /// model sheet.
+    /// For screenshots without taps: -automanDemoOpen settings, model,
+    /// thinking or past opens Settings, the model sheet, the answer's
+    /// thinking or the latest past task at launch; -automanDemoPick
+    /// <service>/<model> picks a model in the model sheet.
     static let open = UserDefaults.standard.string(forKey: "automanDemoOpen")
     static let pick = UserDefaults.standard.string(forKey: "automanDemoPick")
 
@@ -78,12 +78,12 @@ enum Demo {
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
         case "summarized":
-            agent.compactions = [CompactionState(ms: now - 60_000, reason: "threshold", tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
+            agent.compactions = [CompactionState(ms: now - 60_000, step: 2, reason: "threshold", tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
             agent.context = ContextState(tokens: 210_000, window: 1_000_000, estimated: true)
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
         case "summaryfailed":
-            agent.compact_failed = true
+            agent.compact_failed = CompactFailedState(ms: now - 20_000, step: 3)
             agent.context = ContextState(tokens: 920_000, window: 1_000_000, estimated: false)
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
@@ -143,6 +143,8 @@ enum Demo {
                     Step(text: w("Open Calculator", "打开计算器"), status: "settled", ms: 900),
                     Step(text: w("Tap “=”", "点按“=”"), status: "settled", ms: 500),
                 ]
+                t.agent?.compactions = [CompactionState(ms: t.started_ms + 30_000, step: 1, reason: "threshold",
+                                                        tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
                 return CoreReply(ok: true, history: [t])
             }
             let before = req["before_ms"] as? Int64 ?? 0
@@ -184,6 +186,7 @@ enum Demo {
         case "model":
             guard let svc = ModelService.byID(req["service"] as? String ?? ""), let model = req["model"] as? String else { return st }
             a.service = svc.id
+            a.base_url = (req["base_url"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             a.key_name = svc.keyName
             a.model = model
             let lv = svc.levels(model)

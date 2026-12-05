@@ -44,9 +44,11 @@ struct DeviceState: Decodable, Equatable {
 struct AgentState: Decodable, Equatable {
     var task: String
     var model: String
-    /// The task's model service, the name its key is saved under
+    /// The task's model service, the address its requests go to (nil
+    /// for the service's own), the name its key is saved under
     /// (llm.KeyName) and whether it needs one: the key continue sends.
     var service: String?
+    var base_url: String?
     var key_name: String?
     var key_optional: Bool?
     var running: Bool
@@ -82,11 +84,39 @@ struct AgentState: Decodable, Equatable {
     var context: ContextState?
     /// While the model summarizes the earlier steps.
     var compacting: CompactingState?
-    /// The summaries written so far, oldest first.
+    /// The summaries written so far, oldest first, and the last one when
+    /// it failed.
     var compactions: [CompactionState]?
-    var compact_failed: Bool?
+    var compact_failed: CompactFailedState?
     /// The answer being written, while it streams in.
     var live: LiveState?
+
+    /// A line among the task's steps.
+    enum Line: Hashable {
+        case step(Int)
+        case summary(CompactionState)
+        case failed
+    }
+
+    /// The task's n steps with the summaries and the failed one before
+    /// the step each names, oldest first; past the last step, after them.
+    func lines(steps n: Int) -> [Line] {
+        var extra = (compactions ?? []).map { (step: $0.step, ms: $0.ms, line: Line.summary($0)) }
+        if let f = compact_failed { extra.append((step: f.step, ms: f.ms, line: .failed)) }
+        let placed = extra.enumerated()
+            .map { (step: min(max($0.element.step, 0), n), ms: $0.element.ms, i: $0.offset, line: $0.element.line) }
+            .sorted { ($0.step, $0.ms, $0.i) < ($1.step, $1.ms, $1.i) }
+        var out: [Line] = []
+        var j = 0
+        for i in 0...n {
+            while j < placed.count, placed[j].step == i {
+                out.append(placed[j].line)
+                j += 1
+            }
+            if i < n { out.append(.step(i)) }
+        }
+        return out
+    }
 }
 
 /// How much of the model's window the task fills; window 0 is unknown,
@@ -103,13 +133,22 @@ struct CompactingState: Decodable, Equatable {
     var started_ms: Int64
 }
 
+/// A summary written, and the index of the first step that started once
+/// it was (the number of steps when none did).
 struct CompactionState: Decodable, Equatable, Hashable {
     var ms: Int64
+    var step: Int
     var reason: String
     var tokens_before: Int
     /// US dollars when the agent is priced, else 0.
     var cost: Double
     var tokens: Int
+}
+
+/// The last summary, which failed: when, and where among the steps.
+struct CompactFailedState: Decodable, Equatable {
+    var ms: Int64
+    var step: Int
 }
 
 struct LiveState: Decodable, Equatable {

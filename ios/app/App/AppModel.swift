@@ -532,11 +532,14 @@ final class AppModel: ObservableObject {
     }
 
     /// Makes a service's model the task's, while it runs or before it
-    /// continues, with that service's key and address. nil when the core
-    /// took it, else why not.
+    /// continues, with that service's key, at the task's address when it
+    /// is the task's service, else at the one Settings has. nil when the
+    /// core took it, else why not.
     func setTaskModel(_ svc: ModelService, _ model: String) async -> String? {
+        let a = state?.agent
+        let url = a?.service == svc.id ? a?.base_url ?? "" : TaskSettings.savedURL(svc)
         let req: [String: Any] = ["cmd": "model", "service": svc.id, "model": model,
-                                  "base_url": TaskSettings.savedURL(svc), "key": taskKey(svc.keyName)]
+                                  "base_url": url, "key": taskKey(svc.keyName)]
         let r = await call(req)
         #if DEBUG
         if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }

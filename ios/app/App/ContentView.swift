@@ -29,6 +29,9 @@ struct ContentView: View {
     @State private var beforeVoice = ""
     /// The answer's thinking, folded until tapped.
     @State private var thinkingOpen = false
+    #if DEBUG
+    @State private var demoPast = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -47,7 +50,7 @@ struct ContentView: View {
                 }
                 if let t = m.state?.task, !(t.steps ?? []).isEmpty || streams {
                     Section("Steps") {
-                        ForEach(Array((t.steps ?? []).enumerated()), id: \.offset) { _, s in StepRow(step: s) }
+                        StepLines(steps: t.steps ?? [], agent: m.state?.agent)
                         if let a = m.state?.agent { StreamRows(agent: a, thinkingOpen: $thinkingOpen) }
                     }
                 }
@@ -74,6 +77,10 @@ struct ContentView: View {
             .onAppear(perform: takeDraft)
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
             .animation(.default, value: m.state)
+            #if DEBUG
+            .onChange(of: m.recent.isEmpty) { _, empty in demoPast = !empty && Demo.open == "past" }
+            .navigationDestination(isPresented: $demoPast) { if let t = m.recent.first { PastTaskView(task: t) } }
+            #endif
         }
         .tint(.automanAccent)
     }
@@ -89,7 +96,7 @@ struct ContentView: View {
     /// being written.
     private var streams: Bool {
         guard let a = m.state?.agent else { return false }
-        return a.compacting != nil || a.live != nil || a.compact_failed == true || !(a.compactions ?? []).isEmpty
+        return a.compacting != nil || a.live != nil || a.compact_failed != nil || !(a.compactions ?? []).isEmpty
     }
 
     /// The task the person can send messages to: the running one under its

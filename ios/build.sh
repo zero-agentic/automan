@@ -8,6 +8,9 @@
 #   ios/build.sh sim   [xcodebuild args] the full build for the Simulator,
 #                                        unsigned: for the app's screens (a
 #                                        Simulator runs no packet tunnel)
+#   ios/build.sh test  [xcodebuild args] the unit tests (app/Tests) on a
+#                                        Simulator (AUTOMAN_SIMULATOR: its
+#                                        id; else the first iPhone)
 #   ios/build.sh kit   <out.tar.gz> [version]
 #                                        the iPhone app kit a release carries:
 #                                        the Xcode project, the sources and
@@ -45,16 +48,19 @@ what=${1:-full}
 
 mkdir -p "$out/core"
 
-if [ "$what" = sim ]; then
-	sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-	cc="$(xcrun --sdk iphonesimulator -f clang) -isysroot $sdk -target arm64-apple-ios17.0-simulator"
-else
-	sdk=$(xcrun --sdk iphoneos --show-sdk-path)
-	cc="$(xcrun --sdk iphoneos -f clang) -isysroot $sdk -arch arm64 -miphoneos-version-min=17.0"
+# The unit tests need no core.
+if [ "$what" != test ]; then
+	if [ "$what" = sim ]; then
+		sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+		cc="$(xcrun --sdk iphonesimulator -f clang) -isysroot $sdk -target arm64-apple-ios17.0-simulator"
+	else
+		sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+		cc="$(xcrun --sdk iphoneos -f clang) -isysroot $sdk -arch arm64 -miphoneos-version-min=17.0"
+	fi
+	echo "== Go core"
+	(cd "$root" && GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC="$cc" \
+		go build -buildmode=c-archive -trimpath -ldflags=-s -o "$out/core/libautomancore.a" ./ios/core)
 fi
-echo "== Go core"
-(cd "$root" && GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC="$cc" \
-	go build -buildmode=c-archive -trimpath -ldflags=-s -o "$out/core/libautomancore.a" ./ios/core)
 [ "$what" = core ] && exit 0
 
 if [ "$what" = kit ]; then
@@ -65,7 +71,7 @@ if [ "$what" = kit ]; then
 	trap 'rm -rf "$stage"' EXIT
 	kit=$stage/automan-iphone
 	mkdir -p "$kit/build/core"
-	cp -R "$app/App" "$app/Shared" "$app/Activity" "$app/Tunnel" "$app/project.yml" "$kit/"
+	cp -R "$app/App" "$app/Shared" "$app/Activity" "$app/Tunnel" "$app/Tests" "$app/project.yml" "$kit/"
 	cp "$out/core/libautomancore.a" "$out/core/libautomancore.h" "$kit/build/core/"
 	echo '{}' >"$kit/build/Pairing.json" # never a pairing of this Mac's
 	# The release's version, so the phone shows which Automan built it.
@@ -86,6 +92,12 @@ fi
 
 echo "== Xcode project"
 (cd "$app" && xcodegen generate --quiet)
+
+if [ "$what" = test ]; then
+	sim=${AUTOMAN_SIMULATOR:-$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')}
+	exec xcodebuild -project "$app/Automan.xcodeproj" -scheme AutomanTests \
+		-destination "platform=iOS Simulator,id=$sim" -derivedDataPath "$out/dd" "$@" test
+fi
 
 profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 

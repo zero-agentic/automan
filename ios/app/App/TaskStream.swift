@@ -1,31 +1,52 @@
 import SwiftUI
 
-/// What follows a task's steps (ui/threadstream.go): the summaries of its
-/// earlier steps, a summary that failed, and, while it runs, the summary
-/// being written or the answer streaming in, its thinking folded above
-/// its words.
+/// A task's steps with the summaries of its earlier steps where they were
+/// written, and a summary that failed where it failed (ui/threadstream.go).
+struct StepLines: View {
+    let steps: [Step]
+    let agent: AgentState?
+
+    var body: some View {
+        if let a = agent {
+            ForEach(Array(a.lines(steps: steps.count).enumerated()), id: \.offset) { _, line in
+                switch line {
+                case .step(let i): StepRow(step: steps[i])
+                case .summary(let c): summary(c, priced: a.priced == true)
+                case .failed: failed
+                }
+            }
+        } else {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in StepRow(step: s) }
+        }
+    }
+
+    private func summary(_ c: CompactionState, priced: Bool) -> some View {
+        Label {
+            Text(verbatim: L.compaction(c, priced: priced)).monospacedDigit()
+        } icon: {
+            Image(systemName: "square.stack.3d.up")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    private var failed: some View {
+        Label {
+            Text("Couldn't summarize the earlier steps")
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.automanAmber)
+        }
+        .font(.callout)
+    }
+}
+
+/// What follows a running task's steps: the summary being written, or the
+/// answer streaming in, its thinking folded above its words.
 struct StreamRows: View {
     let agent: AgentState
     @Binding var thinkingOpen: Bool
 
     var body: some View {
-        ForEach(agent.compactions ?? [], id: \.self) { c in
-            Label {
-                Text(verbatim: L.compaction(c, priced: agent.priced == true)).monospacedDigit()
-            } icon: {
-                Image(systemName: "square.stack.3d.up")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
-        if agent.compact_failed == true {
-            Label {
-                Text("Couldn't summarize the earlier steps")
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.automanAmber)
-            }
-            .font(.callout)
-        }
         if agent.compacting != nil {
             Label {
                 Text("Summarizing earlier steps…")

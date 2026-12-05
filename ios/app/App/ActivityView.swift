@@ -138,8 +138,7 @@ struct PastTaskView: View {
                 Section { Text("This task is no longer in Activity.").foregroundStyle(.secondary) }
             } else if let steps = full?.steps, !steps.isEmpty {
                 Section("Steps") {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { _, s in StepRow(step: s) }
-                    if let a = full?.agent { StreamRows(agent: a, thinkingOpen: .constant(false)) }
+                    StepLines(steps: steps, agent: full?.agent)
                 }
             } else if full == nil {
                 Section { ProgressView().frame(maxWidth: .infinity) }
