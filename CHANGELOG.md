@@ -38,9 +38,9 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Messages you send Automan while it works can be edited or withdrawn until it reads them, and are kept if Automan closes.
 - When a conversation can't be opened, the thread says so and offers Try again.
 - An agent can no longer add messages to a conversation you continued yourself unless you allow that agent to use your phones.
-- The box under a phone's conversation has a toolbar: add pictures or the current screen, pick skills, choose the model and see a task's limits and today's use, all from one row.
+- The box under a phone's conversation has a toolbar: add pictures or the current screen, choose which of your skills the conversation may use (before it starts or while it runs; built-in skills are always on), choose the model and see a task's limits and today's use, all from one row.
 - Switch the model in the middle of a conversation, also to another provider's, from the model menu under it: Automan uses it from its next step, and the thread shows where you switched. A model that cannot read the conversation is refused at once.
-- Choose how much the model thinks (Off, Low, Medium, High, and Extra high or Max where the model has them) beside the model in the box; new conversations use the level you chose last, Medium at first.
+- Choose how much the model thinks (Off, Low, Medium, High, and Extra high or Max where the model has them) beside the model in the box, each level with what it does; new conversations use the level you chose last, Medium at first.
 - The model menu shows whether each model reads pictures and reasons, how much it can read at once, and its prices.
 - A conversation shows how much of its model's context it fills.
 - While a task runs you see Automan's words and thinking as the model writes them, and each step keeps the model's thinking folded under it, also after Automan restarts.
