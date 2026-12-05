@@ -67,25 +67,24 @@ func levelAbout(l ai.ThinkingLevel) string {
 	return ""
 }
 
-// levelShort is a thinking level on the badge of the reasoning button.
-func levelShort(l ai.ThinkingLevel) string {
+// levelTag is a thinking level on the corner of the reasoning button; off
+// has none.
+func levelTag(l ai.ThinkingLevel) string {
 	switch l {
-	case ai.ThinkingOff:
-		return locales.ComposerReasonOffShort()
 	case ai.ThinkingMinimal:
-		return locales.ComposerReasonMinimalShort()
+		return "MN"
 	case ai.ThinkingLow:
-		return locales.ComposerReasonLowShort()
+		return "L"
 	case ai.ThinkingMedium:
-		return locales.ComposerReasonMediumShort()
+		return "M"
 	case ai.ThinkingHigh:
-		return locales.ComposerReasonHighShort()
+		return "H"
 	case ai.ThinkingXHigh:
-		return locales.ComposerReasonXHighShort()
+		return "XH"
 	case ai.ThinkingMax:
-		return locales.ComposerReasonMaxShort()
+		return "MX"
 	}
-	return string(l)
+	return ""
 }
 
 // reasonMenuW is the width of the reasoning menu.
@@ -108,7 +107,7 @@ func (a *app) reasonButton(c *mg.Context, conv *operator.Status) {
 	if on {
 		tip = locales.ComposerReasoningLevel(levelName(cur))
 	}
-	b := mg.ButtonBase(c.Key("reason")).Height(30).MinWidth(28).Padding(0, 5).Gap(3).Radius(rControl).AlignItems(mg.Center).Justify(mg.Center).Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
+	b := mg.ButtonBase(c.Key("reason")).Size(28, 30).Radius(rControl).Center().Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
 		Expanded(a.ask.reason)
 	ink := p.ink2
 	if on && (a.ask.reason || b.Hovered()) {
@@ -123,9 +122,9 @@ func (a *app) reasonButton(c *mg.Context, conv *operator.Status) {
 	}
 	fillFade(b).TextColor(ink).Children(func() {
 		mg.Icon(c, icBulb).FontSize(iconBody)
-		if on {
-			mg.Box(c).Padding(0, 4).Radius(5).Background(boxFill(p)).Children(func() {
-				mg.Text(c, levelShort(cur)).FontSize(9).LineHeight(1.45).FontWeight(fwMedium).TextColor(p.ink2).SingleLine().Shrink(0)
+		if tag := levelTag(cur); on && tag != "" {
+			mg.Box(c).Absolute().Top(-1).Right(-5).Padding(0, 3).Radius(6).Background(p.accentBtn).Border(1, p.card).Children(func() {
+				mg.Text(c, tag).FontSize(7.5).LineHeight(1.4).FontWeight(fwSemibold).TextColor(p.white).SingleLine()
 			})
 		}
 	})
