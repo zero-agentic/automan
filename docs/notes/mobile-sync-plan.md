@@ -70,4 +70,12 @@ The contract as built is in [standalone-phone.md](standalone-phone.md#the-screen
 4. **Empty lists are absent.** `levels`, in the state and in the services files, is left out for a model that does not reason, and `context_window` when the window is unknown.
 5. **An unknown level** fails without a code: the screens send only `levels`.
 6. **The pace.** A change that comes while `subscribe` waits out the 200 ms of the answer goes with the state sent then, up to 100 ms later than before. A state is sent only after the channels that woke it are drained, so none is sent twice for one wake.
-7. **The key.** The core keeps the key of a `model` command only while the task runs. The harness's conversation still holds the key it was last given after the task ends (`runtime.AgentSession`'s key), as it did after `start` and `continue` before; that is the harness's to change.
+7. **The key.** The core keeps the key of a `model` command only while the task runs. The harness's conversation still held the key it was last given after the task ended; since the review it drops it (below).
+
+## Deviations (§3, the review)
+
+1. **Where the summary lines go.** The steps' `ms` is how long a step took, so Android's placement by time put every summary at the end, and iOS put them there on purpose. Each `compactions` entry now carries `step`, the index of the first step that started once it was written, and `compact_failed` became `{ms, step}` (the harness keeps when a summary failed: `runtime.Status.CompactFailedAt`). The core works the index out from the gateway's step times, for the task screen and for a past task in Activity alike, so both apps place the lines without times of their own.
+2. **`agent.base_url`.** The address the task's requests go to. A switch to a model of the task's own service sends it back; another service's goes to the address Settings has for that service.
+3. **The key after a task.** `runtime.AgentSession` drops the key as each stretch ends, its last agent's too (`agent.Agent.DropKey`), and the agent asks the session for it rather than keeping a copy; a `model` on an ended conversation keeps none. `continue` and `model` send the key again, as before.
+4. **iOS unit tests.** A hostless `AutomanTests` target and `ios/build.sh test`; `Reasoning` moved to `App/Reasoning.swift` so the tests build without the rest of the app.
+5. **`cannot_continue` on Android** from `model` and `thinking` reads as on the iPhone ("This task has ended and can't go on.").
