@@ -129,7 +129,13 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         setPadding(look.dp(16), look.dp(12), look.dp(16), 0)
     }
     private val pendingRows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    private val pendingCard = look.group().apply {
+    private val pendingCard = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply {
+            cornerRadius = look.dp(16).toFloat()
+            setColor(look.card)
+            setStroke(look.dp(1), look.line2)
+        }
         addView(pendingNote, look.matchWrap())
         addView(pendingRows, look.matchWrap())
     }
@@ -176,6 +182,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val reason = toolButton(R.drawable.ic_bulb, res.getString(R.string.phone_reasoning)) { reasonMenu() }.apply {
+        clipChildren = false
         // On the bulb's top right corner, as desktop puts it (top -1, right -5).
         addView(
             levelTag,
@@ -250,6 +257,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val tools = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
             addView(clip, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)).apply { marginStart = -look.dp((TOOL_W - 28) / 2) })
             addView(reason, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)))
             addView(
@@ -478,32 +486,46 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         for (m in list) look.addRow(pendingRows, pendingRow(m, editable))
     }
 
-    // A message waiting: what goes with it, its words, and while the task
-    // runs that Automan reads it at its next step, with Edit and Withdraw.
+    // A message waiting, as the iPhone shows it: a bubble, its words, what
+    // goes with it, and while the task runs that Automan reads it at its
+    // next step, with Edit and Withdraw.
     private fun pendingRow(m: Steering.Message, editable: Boolean): View {
-        val v = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(look.dp(16), look.dp(12), look.dp(16), if (editable) look.dp(4) else look.dp(12))
-        }
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(look.text(m.text, Look.BODY, look.ink), look.matchWrap())
         messageTags(activity, look, m.tags)?.let {
-            v.addView(it, look.matchWrap().apply { bottomMargin = look.dp(6) })
+            col.addView(it, look.matchWrap().apply { topMargin = look.dp(4) })
         }
-        v.addView(look.text(m.text, Look.BODY, look.ink), look.matchWrap())
         if (editable) {
-            v.addView(
-                look.text(res.getString(R.string.phone_steer_pending), Look.SMALL, look.ink3).apply { setPadding(0, look.dp(2), 0, 0) },
-                look.matchWrap(),
-            )
-            v.addView(
-                look.buttons(
-                    look.button(res.getString(R.string.phone_steer_edit), Look.Kind.PLAIN) { host.editMessage(m) },
-                    look.button(res.getString(R.string.phone_steer_withdraw), Look.Kind.PLAIN) { host.withdrawMessage(m) },
-                ).apply { setPadding(0, look.dp(2), 0, 0) },
+            col.addView(
+                LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(look.text(res.getString(R.string.phone_steer_pending), Look.SMALL, look.ink3), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(pendingAction(R.string.phone_steer_edit, look.accent) { host.editMessage(m) })
+                    addView(pendingAction(R.string.phone_steer_withdraw, look.red) { host.withdrawMessage(m) })
+                },
                 look.matchWrap(),
             )
         }
-        return v
+        return LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(look.dp(16), look.dp(12), look.dp(12), if (editable) look.dp(2) else look.dp(12))
+            addView(icon(R.drawable.ic_bubble, look.ink2), LinearLayout.LayoutParams(look.dp(18), look.dp(18)).apply {
+                topMargin = look.dp(2)
+                marginEnd = look.dp(12)
+            })
+            addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
     }
+
+    // Edit or Withdraw under a waiting message: small words in color.
+    private fun pendingAction(text: Int, color: Int, onClick: () -> Unit): TextView =
+        look.text(res.getString(text), Look.SMALL, color).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = look.dp(40)
+            setPadding(look.dp(8), 0, look.dp(8), 0)
+            look.tappable(this, Color.TRANSPARENT, 8, onClick)
+        }
 
     private fun openModels() {
         chip.isActivated = true
@@ -671,7 +693,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         private const val SAVED_TASK = "composer_task"
         private const val FIELD_SP = 14f
         private const val TOUCH = 48 // the height a button takes to touch, in dp
-        private const val TOOL_W = 40 // and a tool button's width, its face 28
+        private const val TOOL_W = 30 // and a tool button's width, its face 28, so faces sit side by side as on desktop
         private const val RING = 3 // the focus ring around the box
         private const val REASON_MENU_W = 300
     }
