@@ -69,6 +69,7 @@ type Tunnel struct {
 
 	inPackets  atomic.Uint64
 	inBytes    atomic.Uint64
+	inUDP      atomic.Uint64 // packets that carry UDP (carriesUDP)
 	outPackets atomic.Uint64
 
 	closeOnce sync.Once
@@ -167,7 +168,30 @@ func newTunnel(udid string, conn io.ReadWriteCloser, p tunnelParams) (*Tunnel, e
 	if mtu <= 0 {
 		mtu = 1280
 	}
+	s, link, nic, err := newStack(host, mtu)
+	if err != nil {
+		return nil, err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		s.Close()
+		return nil, fmt.Errorf("listen for go-ios: %w", err)
+	}
+	t := &Tunnel{
+		udid: udid, stack: s, link: link, nic: nic, host: host, device: dev,
+		rsdPort: int(p.ServerRSDPort), mtu: mtu, conn: conn, listener: ln,
+		done: make(chan struct{}),
+	}
+	go t.inbound()
+	go t.outbound()
+	go t.serve()
+	return t, nil
+}
 
+// newStack builds a tunnel's network stack: IPv6 only, with TCP and UDP,
+// and one NIC on a channel link of mtu that holds host's address in its /64
+// and routes everything else to the device. Tests build theirs with it too.
+func newStack(host netip.Addr, mtu int) (*stack.Stack, *channel.Endpoint, tcpip.NICID, error) {
 	s := stack.New(stack.Options{
 		NetworkProtocols:   []stack.NetworkProtocolFactory{ipv6.NewProtocol},
 		TransportProtocols: []stack.TransportProtocolFactory{tcp.NewProtocol, udp.NewProtocol},
@@ -186,31 +210,19 @@ func newTunnel(udid string, conn io.ReadWriteCloser, p tunnelParams) (*Tunnel, e
 	link := channel.New(1024, uint32(mtu), "")
 	nic := tcpip.NICID(1)
 	if err := s.CreateNIC(nic, link); err != nil {
-		return nil, fmt.Errorf("create NIC: %s", err)
+		s.Close()
+		return nil, nil, 0, fmt.Errorf("create NIC: %s", err)
 	}
 	addr := tcpip.ProtocolAddress{
 		Protocol:          ipv6.ProtocolNumber,
 		AddressWithPrefix: tcpip.AddressWithPrefix{Address: tcpip.AddrFrom16(host.As16()), PrefixLen: 64},
 	}
 	if err := s.AddProtocolAddress(nic, addr, stack.AddressProperties{}); err != nil {
-		return nil, fmt.Errorf("add address: %s", err)
+		s.Close()
+		return nil, nil, 0, fmt.Errorf("add address: %s", err)
 	}
 	s.SetRouteTable([]tcpip.Route{{Destination: header.IPv6EmptySubnet, NIC: nic}})
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		s.Close()
-		return nil, fmt.Errorf("listen for go-ios: %w", err)
-	}
-	t := &Tunnel{
-		udid: udid, stack: s, link: link, nic: nic, host: host, device: dev,
-		rsdPort: int(p.ServerRSDPort), mtu: mtu, conn: conn, listener: ln,
-		done: make(chan struct{}),
-	}
-	go t.inbound()
-	go t.outbound()
-	go t.serve()
-	return t, nil
+	return s, link, nic, nil
 }
 
 // inbound moves packets from the device into the stack. The lockdown stream
@@ -234,12 +246,52 @@ func (t *Tunnel) inbound() {
 			t.fail(fmt.Errorf("tunnel read: %w", err))
 			return
 		}
-		t.inPackets.Add(1)
-		t.inBytes.Add(uint64(len(pkt)))
-		pb := stack.NewPacketBuffer(stack.PacketBufferOptions{Payload: buffer.MakeWithData(pkt)})
-		t.link.InjectInbound(ipv6.ProtocolNumber, pb)
-		pb.DecRef()
+		t.deliver(pkt)
 	}
+}
+
+// deliver counts one packet from the device and hands it to the stack,
+// which has dealt with it when deliver returns.
+func (t *Tunnel) deliver(pkt []byte) {
+	t.inPackets.Add(1)
+	t.inBytes.Add(uint64(len(pkt)))
+	if carriesUDP(pkt) {
+		t.inUDP.Add(1)
+	}
+	pb := stack.NewPacketBuffer(stack.PacketBufferOptions{Payload: buffer.MakeWithData(pkt)})
+	t.link.InjectInbound(ipv6.ProtocolNumber, pb)
+	pb.DecRef()
+}
+
+// carriesUDP reports whether an IPv6 packet carries UDP: its next headers
+// lead to UDP, directly or after hop-by-hop, routing, destination options or
+// fragment headers, with bytes left for it. Every fragment of a datagram
+// carries UDP, not only the first.
+func carriesUDP(pkt []byte) bool {
+	if len(pkt) < header.IPv6MinimumSize {
+		return false
+	}
+	next, off := pkt[6], header.IPv6MinimumSize
+	for off < len(pkt) {
+		switch next {
+		case uint8(header.UDPProtocolNumber):
+			return true
+		case uint8(header.IPv6HopByHopOptionsExtHdrIdentifier), uint8(header.IPv6RoutingExtHdrIdentifier),
+			uint8(header.IPv6DestinationOptionsExtHdrIdentifier):
+			if off+2 > len(pkt) {
+				return false
+			}
+			next, off = pkt[off], off+(int(pkt[off+1])+1)*8
+		case uint8(header.IPv6FragmentExtHdrIdentifier):
+			if off+8 > len(pkt) {
+				return false
+			}
+			next, off = pkt[off], off+8
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 // outbound moves packets from the stack to the device, one Write each.
@@ -375,11 +427,49 @@ func (t *Tunnel) Entry(base goios.DeviceEntry, rsd goios.RsdPortProvider) goios.
 	return e
 }
 
-// TunnelStats are the tunnel's counters.
+// TunnelStats are the tunnel's counters since it opened.
+//
+// What the stack counts, as gVisor (the version in go.mod) counts it: a
+// packet from the device is first checked as IPv6 (IPMalformed) and for its
+// destination (IPWrongAddress); UDP in it then goes to the socket bound to
+// its port (else UDPNoSocket), which checks its length and checksum
+// (UDPMalformed, UDPBadChecksum) before it counts it (UDPReceived) and
+// queues it (else UDPBufferDrops). The counters are the stack's, for all
+// sockets; while a display stream starts, its socket is the only UDP one.
 type TunnelStats struct {
-	InPackets, InBytes, OutPackets uint64
-	UDPReceived, UDPBufferDrops    uint64
-	TCPRetransmits                 uint64
+	InPackets  uint64 // packets read from the device
+	InBytes    uint64 // their bytes, IPv6 headers included
+	InUDP      uint64 // of them, packets that carry UDP (carriesUDP): each fragment counts
+	OutPackets uint64 // packets written to the device
+
+	// UDPReceived counts datagrams that reached a bound socket with a good
+	// length and checksum, whether its buffer then took them or not.
+	UDPReceived uint64
+	// UDPBufferDrops counts datagrams of UDPReceived that the socket dropped:
+	// its receive buffer was full, or it was closing.
+	UDPBufferDrops uint64
+	// UDPNoSocket counts datagrams to a port no socket is bound to; the
+	// stack answers the well-formed ones with an ICMP port unreachable. They
+	// count before any check, so a bad one counts in UDPMalformed or
+	// UDPBadChecksum too.
+	UDPNoSocket uint64
+	// UDPBadChecksum counts datagrams whose checksum is wrong, one left at
+	// zero included: IPv6 makes it mandatory, and the stack checks them all.
+	UDPBadChecksum uint64
+	// UDPMalformed counts datagrams whose length field is below 8 or beyond
+	// what the packet holds. A packet too short for a UDP header counts in
+	// no UDP counter.
+	UDPMalformed uint64
+	// IPWrongAddress counts packets to an address other than the host's in
+	// the tunnel: another unicast address, a multicast group not joined, a
+	// loopback or IPv4-mapped address.
+	IPWrongAddress uint64
+	// IPMalformed counts packets whose IPv6 header or extension headers do
+	// not parse. inbound cuts packets by their length field and refuses all
+	// but IPv6 before the stack sees them, so here it is extension headers.
+	IPMalformed uint64
+
+	TCPRetransmits uint64 // TCP segments sent again
 }
 
 // Stats returns the tunnel's counters.
@@ -388,10 +478,34 @@ func (t *Tunnel) Stats() TunnelStats {
 	return TunnelStats{
 		InPackets:      t.inPackets.Load(),
 		InBytes:        t.inBytes.Load(),
+		InUDP:          t.inUDP.Load(),
 		OutPackets:     t.outPackets.Load(),
 		UDPReceived:    st.UDP.PacketsReceived.Value(),
 		UDPBufferDrops: st.UDP.ReceiveBufferErrors.Value(),
+		UDPNoSocket:    st.UDP.UnknownPortErrors.Value(),
+		UDPBadChecksum: st.UDP.ChecksumErrors.Value(),
+		UDPMalformed:   st.UDP.MalformedPacketsReceived.Value(),
+		IPWrongAddress: st.IP.InvalidDestinationAddressesReceived.Value(),
+		IPMalformed:    st.IP.MalformedPacketsReceived.Value(),
 		TCPRetransmits: st.TCP.Retransmits.Value(),
+	}
+}
+
+// since returns what the counters grew by from then to s.
+func (s TunnelStats) since(then TunnelStats) TunnelStats {
+	return TunnelStats{
+		InPackets:      s.InPackets - then.InPackets,
+		InBytes:        s.InBytes - then.InBytes,
+		InUDP:          s.InUDP - then.InUDP,
+		OutPackets:     s.OutPackets - then.OutPackets,
+		UDPReceived:    s.UDPReceived - then.UDPReceived,
+		UDPBufferDrops: s.UDPBufferDrops - then.UDPBufferDrops,
+		UDPNoSocket:    s.UDPNoSocket - then.UDPNoSocket,
+		UDPBadChecksum: s.UDPBadChecksum - then.UDPBadChecksum,
+		UDPMalformed:   s.UDPMalformed - then.UDPMalformed,
+		IPWrongAddress: s.IPWrongAddress - then.IPWrongAddress,
+		IPMalformed:    s.IPMalformed - then.IPMalformed,
+		TCPRetransmits: s.TCPRetransmits - then.TCPRetransmits,
 	}
 }
 

@@ -221,11 +221,7 @@ func simctlMessage(s string) string {
 		}
 		parts = append(parts, l)
 	}
-	msg := strings.Join(parts, " ")
-	if len(msg) > 400 {
-		msg = msg[:400] + "…"
-	}
-	return msg
+	return clip(strings.Join(parts, " "), 400)
 }
 
 // simEntry is one Simulator device, as simctl lists it.

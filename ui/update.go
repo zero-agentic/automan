@@ -434,7 +434,7 @@ func updateError(err error) string {
 	}
 	msg := err.Error()
 	if len(msg) > 200 {
-		msg = msg[:200] + "…"
+		msg = strings.ToValidUTF8(msg[:200], "") + "…"
 	}
 	return msg
 }

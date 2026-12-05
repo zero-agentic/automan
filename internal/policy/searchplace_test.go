@@ -163,6 +163,108 @@ func TestReadOnlySearchBoxByPlace(t *testing.T) {
 	}
 }
 
+// A session read-only types into WeChat's search box on iPhone, which
+// names nothing and whose placeholder comes as a text of its own over it
+// (GitHub issue #269), whether or not the keyboard's keys are listed, and
+// into no field that only a text near it or a text that is no placeholder
+// names search. Enter in that box still counts as sending a message.
+func TestReadOnlySearchPlaceholder(t *testing.T) {
+	const w, h = 1179, 2556 // an iPhone's pixels; the issue's elements lie where it saw them
+	wechat := screen.App{Name: "微信", ID: "com.tencent.xin"}
+	focused := []string{screen.StateFocused, screen.StateEditable}
+	editable := []string{screen.StateEditable}
+	box := screen.Element{Ref: 54, Role: screen.RoleInput, Bounds: rect(102, 229, 963, 84), States: focused}
+	placeholder := screen.Element{Ref: 55, Role: screen.RoleText, Label: "搜索本地或网络结果", Bounds: rect(150, 247, 658, 48)}
+	// page is WeChat's search page with the box and what it shows below it,
+	// with the placeholder or without it.
+	page := func(withPlaceholder bool) []screen.Element {
+		els := []screen.Element{box}
+		if withPlaceholder {
+			els = append(els, placeholder)
+		}
+		return append(els,
+			screen.Element{Ref: 56, Role: screen.RoleButton, Label: "取消", Bounds: rect(1077, 241, 90, 60)},
+			screen.Element{Role: screen.RoleText, Label: "搜索指定内容", Bounds: rect(420, 420, 339, 54)},
+			screen.Element{Ref: 57, Role: screen.RoleButton, Label: "朋友圈", Bounds: rect(120, 540, 260, 90)},
+			screen.Element{Ref: 58, Role: screen.RoleButton, Label: "文章", Bounds: rect(460, 540, 260, 90)},
+			screen.Element{Ref: 59, Role: screen.RoleButton, Label: "公众号", Bounds: rect(800, 540, 260, 90)},
+		)
+	}
+	// As the issue saw it, the keyboard's return key is listed and Automan
+	// does not know the keyboard; with a keyboard Automan knows, its keys
+	// are left out.
+	listed := &screen.Screen{App: wechat, Width: w, Height: h, Elements: append(page(true),
+		screen.Element{Ref: 97, Role: screen.RoleButton, Label: "搜索", Bounds: rect(915, 2250, 224, 84)})}
+	known := &screen.Screen{App: wechat, Width: w, Height: h, Keyboard: true, KeyboardFrame: rect(0, 1548, w, 1008), Elements: page(true)}
+	// A text that names search below the field is no placeholder.
+	below := &screen.Screen{App: wechat, Width: w, Height: h, Keyboard: true, KeyboardFrame: rect(0, 1548, w, 1008), Elements: page(false)}
+	// A chat's composer above the keyboard, the message drawn in it.
+	composer := screen.Element{Ref: 3, Role: screen.RoleInput, Bounds: rect(120, 1420, 800, 100), States: focused}
+	chat := &screen.Screen{App: wechat, Width: w, Height: h, Keyboard: true, KeyboardFrame: rect(0, 1548, w, 1008), Elements: []screen.Element{
+		{Ref: 1, Role: screen.RoleButton, Label: "返回", Bounds: rect(0, 160, 120, 120)},
+		composer,
+		{Role: screen.RoleText, Label: "Did you find it?", Bounds: rect(150, 1446, 400, 48)},
+		{Ref: 4, Role: screen.RoleButton, Label: "发送", Bounds: rect(940, 1430, 200, 80)},
+	}}
+	// An address form whose first field draws "搜索地址" in it.
+	street := screen.Element{Ref: 2, Role: screen.RoleInput, Bounds: rect(36, 229, 1100, 100), States: focused}
+	form := &screen.Screen{App: wechat, Width: w, Height: h, Keyboard: true, Elements: []screen.Element{
+		street,
+		{Role: screen.RoleText, Label: "搜索地址", Bounds: rect(60, 255, 300, 48)},
+		{Ref: 3, Role: screen.RoleInput, Label: "收货人", Bounds: rect(36, 349, 1100, 100), States: editable},
+		{Ref: 4, Role: screen.RoleInput, Label: "手机号码", Bounds: rect(36, 469, 1100, 100), States: editable},
+	}}
+
+	e := Default()
+	if err := e.SetPreset(PresetPayments); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		target screen.Element
+		s      *screen.Screen
+		want   Decision
+	}{
+		{"WeChat's search box, the return key listed", box, listed, Allow},
+		{"WeChat's search box, the keyboard known", box, known, Allow},
+		{"a text that names search below the field", box, below, Deny},
+		{"a chat's composer with its message drawn in it", composer, chat, Deny},
+		{"an address form whose first field draws its placeholder", street, form, Deny},
+	} {
+		target := tc.target
+		in := Input{Op: OpType, App: tc.s.App, Text: "周报", Target: &target, Screen: tc.s, ReadOnly: true, ReadOnlyAccess: true}
+		if got := IsSearchBox(&target, tc.s); got != (tc.want == Allow) {
+			t.Errorf("%s: IsSearchBox %v", tc.name, got)
+		}
+		if v := e.Evaluate(in); v.Decision != tc.want || (tc.want == Deny && v.Rule != RuleReadOnly) {
+			t.Errorf("%s: %+v, want %v", tc.name, v, tc.want)
+		}
+	}
+
+	// Enter in that box still sends: only a field that names itself a
+	// search box sends nothing, lest a chat's compose field with a text
+	// that names search over it send without asking. With preset 1 it asks
+	// "Messages", and read-only, where it would ask, refuses it.
+	commits := commitsEngine(t)
+	for _, tc := range []struct {
+		name string
+		in   Input
+	}{
+		{"enter", Input{Op: OpKey, Key: "enter", App: wechat, Target: &box, Screen: known}},
+		{"enter, no field shown as focused", Input{Op: OpKey, Key: "enter", App: wechat, Screen: known}},
+		{"submit", Input{Op: OpType, App: wechat, Text: "周报", Submit: true, Target: &box, Screen: known}},
+	} {
+		if v := commits.Evaluate(tc.in); v.Decision != Ask || v.Rule != "Messages" || !v.Has(SendMessage) {
+			t.Errorf("%s in WeChat's search box with preset 1: %+v, want to ask Messages", tc.name, v)
+		}
+		in := tc.in
+		in.ReadOnly = true
+		if v := commits.Evaluate(in); v.Decision != Deny || v.Rule != RuleReadOnly {
+			t.Errorf("%s in WeChat's search box read-only with preset 1: %+v, want deny", tc.name, v)
+		}
+	}
+}
+
 // A read-only refusal says where read-only comes from and where it
 // changes: the agent's access (Settings › Agents), the agent's own
 // request, or Read-only mode (Settings › Safety). Asking the person

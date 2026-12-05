@@ -132,7 +132,7 @@ type Result struct {
 	// Full is set, send Screen whole instead.
 	Diff       []string
 	Full       bool
-	Settle     string `mask:"-"` // "timeout" when settling hit its limit
+	Settle     string `mask:"-"` // "" when the screen settled; "timeout" when settling hit its limit; "live" when it ended because the screen changes all the time (driver.SettleLive)
 	Early      bool   // settle_ms ended the wait while the screen changed: it may not show the action's effect yet
 	ApprovalID string `mask:"-"`
 	Rule       string `mask:"-"`
@@ -1180,6 +1180,13 @@ func withUnknownApps(res *Result, unknown []unknownApp) *Result {
 func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 	g.recoverLost(ctx, l)
 	g.mu.Lock()
+	for !l.ended && g.waitMovingLocked(ctx, l.dev) {
+		// Automan opens it again, or it moves between its cable and Wi-Fi,
+		// as in gateOnce: a phone the device service had lost when the
+		// agent connected may be back by now, brought back by discovery's
+		// restart or listed again by the service, and recoverLost does not
+		// wait for a phone that is back (wifi.go).
+	}
 	if waitingLocked(l.dev) {
 		res := setupResultLocked(l.dev, fmt.Sprintf("Connected to %s for “%s”. The phone is connected but waits for a step before Automan can use it.",
 			l.dev.name(), l.task.title))

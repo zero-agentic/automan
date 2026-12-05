@@ -188,6 +188,22 @@ func (l *link) handshake(ctx context.Context, asHost bool) (goios.RsdHandshakeRe
 // has reports whether the device offers a service.
 func (l *link) has(service string) bool { return l.rsd.GetPort(service) != 0 }
 
+// via names what the tunnel runs over, for diagnostics: "USB", "Wi-Fi", or
+// "the phone's loopback" for Automan on the phone itself (tunnelOnly).
+func (l *link) via() string {
+	if l.tunnelOnly {
+		return "the phone's loopback"
+	}
+	switch c := l.base.Properties.ConnectionType; c {
+	case "Network":
+		return "Wi-Fi"
+	case "":
+		return "an unknown connection"
+	default:
+		return c
+	}
+}
+
 func (l *link) Close() error {
 	l.closeRSD()
 	return l.tunnel.Close()

@@ -299,6 +299,10 @@ type lease struct {
 	// bgWanted is whether the task uses a background display, decided when
 	// it starts: turning the setting on or off applies from the next task.
 	bgWanted bool
+	// bgLost counts the background displays that closed by themselves
+	// during the task (driver.Ender): the first is replaced, after another
+	// the task moves to the phone's own screen.
+	bgLost int
 	// filesGranted is set when the person allowed copying files to the
 	// phone for the rest of the task.
 	filesGranted bool

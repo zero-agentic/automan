@@ -586,6 +586,30 @@ type Settler interface {
 	WaitSettled(ctx context.Context, max time.Duration) (settled bool, err error)
 }
 
+// Settle says how a wait for the screen to settle ended (LiveSettler).
+type Settle int
+
+const (
+	// SettleTimeout: max passed while the screen still changed.
+	SettleTimeout Settle = iota
+	// Settled: the screen stopped changing.
+	Settled
+	// SettleLive: the screen changes all the time, as a video or a live
+	// page does: it kept changing after the action as it did before.
+	SettleLive
+)
+
+// LiveSettler is a Settler that tells a screen that changes all the time,
+// as a video or a live page does, from one an action still changes.
+// WaitSettle waits as WaitSettled does, but may end the wait before max
+// with SettleLive: when the screen changed all through the moments before
+// since, when the action's input began, and has lately changed as it did
+// then. A zero since waits as WaitSettled does.
+type LiveSettler interface {
+	Settler
+	WaitSettle(ctx context.Context, max time.Duration, since time.Time) (Settle, error)
+}
+
 // Waker turns the screen on. Automan never keeps a phone awake: the gateway
 // wakes it before an agent's step, and the phone's own screen timeout and
 // lock apply between steps and tasks. Wake must not unlock, press the
@@ -935,6 +959,15 @@ type BackgroundOptions struct {
 // phone's own Device keeps working on the main screen.
 type Backgrounder interface {
 	OpenBackground(ctx context.Context, opt BackgroundOptions) (Device, error)
+}
+
+// Ender is a Device that can end while its phone stays connected, as a
+// background display does when Android removes it or its session ends.
+// Ended returns why it ended, or nil while it works or before that is
+// known; it does not block. A display that went with its phone's
+// connection is not reported: the phone's driver goes offline instead.
+type Ender interface {
+	Ended() error
 }
 
 // LinkOpener is a Device that opens links: web addresses and app links

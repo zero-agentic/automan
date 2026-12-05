@@ -91,6 +91,12 @@ type Background struct {
 	// it is open (dark.go); false where it has a group of its own.
 	shared bool
 	closed chan struct{} // closed once Close is done
+	// closing is set once Close starts: a session that ends then was
+	// ended by Automan (watch).
+	closing atomic.Bool
+	// gone says why the display ended by itself while the phone stayed
+	// connected (Ended), nil while it works. Guarded by mu.
+	gone error
 }
 
 // alwaysUnlocked reports whether scrcpy's virtual displays ignore the
@@ -248,6 +254,7 @@ func (d *Device) OpenDisplay(ctx context.Context, opt DisplayOptions) (*Backgrou
 		go b.keepAwake(func() bool { return true })
 	}
 	d.addBackground(b)
+	go b.watch()
 	if app.pkg != "" {
 		if err := b.startApp(ctx, app); err != nil {
 			b.Close()
@@ -437,7 +444,7 @@ func (b *Background) observeTree(ctx context.Context) (*screen.Screen, *companio
 		return nil, nil, fmt.Errorf("android: observing a virtual display needs the companion app: %w", driver.ErrUnsupported)
 	}
 	t, err := c.Dump(ctx, companion.DumpOptions{Display: b.display})
-	if err != nil && ctx.Err() == nil && !errors.Is(err, driver.ErrUnsupported) {
+	if err != nil && ctx.Err() == nil && !errors.Is(err, driver.ErrUnsupported) && !errors.Is(err, driver.ErrNotFound) {
 		// The service went away (another client turned it off, Android
 		// restarted it): turn it on again and read once more, since there
 		// is no other way to read this display.
@@ -468,6 +475,13 @@ func (b *Background) observeTree(ctx context.Context) (*screen.Screen, *companio
 				return s, nil, err
 			}
 			return nil, nil, err
+		}
+		if errors.Is(err, driver.ErrNotFound) && ctx.Err() == nil {
+			// The companion finds no display with this id: the display is
+			// gone, and no read brings it back. The companion answered, so
+			// its service stays on; the gateway opens another display.
+			b.lose(err)
+			return nil, nil, fmt.Errorf("android: background display %d is gone: %w", b.display, err)
 		}
 		if ctx.Err() == nil {
 			b.d.companionFailed(err)
@@ -913,11 +927,114 @@ func (b *Background) VideoStats(ctx context.Context, since time.Time) (VideoStat
 	return VideoStats{Width: w, Height: h, Codec: string(b.l.codec), SettleBytes: b.l.settle.bytes(), Packets: b.l.stats.since(since)}, nil
 }
 
+// Ended implements driver.Ender: why the display ended by itself while
+// the phone stayed connected (its scrcpy session ended, or the companion
+// found it gone), nil while it works or before that is known. Its apps
+// closed with it, unless KeepContent was set.
+func (b *Background) Ended() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.gone
+}
+
+// setGone records why the display ended by itself and reports whether it
+// is the first reason; later ones are dropped.
+func (b *Background) setGone(why error) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.gone != nil {
+		return false
+	}
+	b.gone = why
+	return true
+}
+
+// watch waits for the display's session to end. When Automan did not end
+// it and the phone still answers, the display ended by itself: Ended says
+// so, and the log keeps the server's last words. When the phone does not
+// answer, the display went with its connection, which the gateway handles
+// as the phone going offline.
+func (b *Background) watch() {
+	l, d := b.l, b.d
+	<-l.done
+	if b.closing.Load() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	_, err := d.client.Shell(ctx, d.info.ID, "true")
+	cancel()
+	if b.closing.Load() {
+		return
+	}
+	why := l.cause()
+	if why == nil {
+		why = errors.New("its session ended")
+	}
+	// Read after the phone answered, which gives the server's last lines
+	// time to arrive.
+	if err != nil {
+		d.cfg.logf("android: %s: background display %d closed, and the phone does not answer (%v): %v; the server's last words: %s",
+			d.info.ID, b.display, err, why, b.serverWords())
+		return
+	}
+	if b.setGone(why) {
+		d.cfg.logf("android: %s: background display %d closed while the phone stayed connected: %v; the server's last words: %s",
+			d.info.ID, b.display, why, b.serverWords())
+	}
+}
+
+// lose records that the companion found no display with the display's
+// id: Android removed it, whether or not its session still runs. The
+// gateway closes it and opens another (Ended).
+func (b *Background) lose(err error) {
+	if b.closing.Load() || !b.setGone(err) {
+		return
+	}
+	state := "its session still runs"
+	if b.l != nil && b.l.ended() {
+		state = fmt.Sprintf("its session ended (%v)", b.l.cause())
+	}
+	b.d.cfg.logf("android: %s: background display %d is gone (%v), and %s; the server's last words: %s",
+		b.d.info.ID, b.display, err, state, b.serverWords())
+}
+
+// serverWords returns the last lines the display's scrcpy server logged.
+func (b *Background) serverWords() string {
+	if b.l == nil || b.l.s == nil {
+		return "none"
+	}
+	return lastWords(b.l.s.Logs())
+}
+
+// lastWords joins the last few non-empty log lines, each cut short, for a
+// log line saying why a session ended.
+func lastWords(lines []string) string {
+	var out []string
+	for _, s := range lines {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) > 8 {
+		out = out[len(out)-8:]
+	}
+	if len(out) == 0 {
+		return "none"
+	}
+	for i, s := range out {
+		if len(s) > 300 {
+			out[i] = strings.ToValidUTF8(s[:300], "") + "…"
+		}
+	}
+	return strings.Join(out, " | ")
+}
+
 // Close implements driver.Device. Unless KeepContent was set, the apps on
 // the display close with it. Where Automan keeps the phone dark for the
 // display, Close first lets the phone time out by itself (up to
 // darkWindDown), so it is left asleep as it was.
 func (b *Background) Close() error {
+	b.closing.Store(true)
 	b.closeOnce.Do(func() {
 		defer close(b.closed)
 		defer b.d.removeBackground(b)
@@ -940,5 +1057,6 @@ var (
 	_ driver.Clipboard    = (*Background)(nil)
 	_ driver.Settler      = (*Background)(nil)
 	_ driver.Files        = (*Background)(nil)
+	_ driver.Ender        = (*Background)(nil)
 	_ driver.Backgrounder = (*Device)(nil)
 )

@@ -694,6 +694,13 @@ func (l *live) ended() bool {
 	}
 }
 
+// cause is why the session ended, nil while it runs.
+func (l *live) cause() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.err
+}
+
 // failure is the error to return for a session that ended.
 func (l *live) failure() error {
 	l.mu.Lock()

@@ -41,6 +41,81 @@ func TestExtras(t *testing.T) {
 	}
 }
 
+// Lines read on the iPhone 17e Simulator (iOS 27.0, 1170×2532, 2026-12-04)
+// with Chinese first among Languages: English with slips, and icons read
+// as characters, on the elements that say them. Text that differs from
+// what the element says stays.
+func TestExtrasSlips(t *testing.T) {
+	const w, h = 1170, 2532
+	el := func(role, label string, x, y, bw, bh int) screen.Element {
+		return screen.Element{Role: role, Label: label, Bounds: screen.Rect{X: x, Y: y, W: bw, H: bh}, Source: screen.SourceTree}
+	}
+	// line is a line of text at r, or across the middle of the element
+	// when r is empty (mid).
+	line := func(text string, r screen.Rect, e screen.Element) Line {
+		if r.Empty() {
+			b := e.Bounds
+			r = screen.Rect{X: b.X + b.W/4, Y: b.Y + b.H/4, W: b.W / 2, H: b.H / 2}
+		}
+		return Line{Text: text, Confidence: 0.5, X: float64(r.X) / w, Y: float64(r.Y) / h, W: float64(r.W) / w, H: float64(r.H) / h}
+	}
+	var mid screen.Rect
+	for _, c := range []struct {
+		el    screen.Element
+		text  string
+		at    screen.Rect // where OCR read it
+		shown bool
+	}{
+		{el(screen.RoleButton, "Choose File, no file selected", 24, 555, 798, 63), "no file selectea", mid, true},
+		{el(screen.RoleTab, "Shared", 447, 2280, 276, 159), "Sharea", mid, true},
+		{el(screen.RoleButton, "Automan Helper", 849, 489, 282, 273), "Automan Heiper", mid, true},
+		{el(screen.RoleText, "All Shortcuts", 45, 312, 621, 126), "AlI Shortcuts", screen.Rect{X: 47, Y: 335, W: 616, H: 88}, true},
+		{el(screen.RoleOther, "Improved Shared Albums, Share photos and videos in their original resolution", 114, 513, 942, 327), "Improvea Sharea Albums", mid, true},
+		{el(screen.RoleInput, "Search", 48, 459, 1074, 132), "Q Search", screen.Rect{X: 88, Y: 495, W: 247, H: 57}, true},
+		{el(screen.RoleInput, "Address, \u200e127.0.0.1", 486, 2328, 198, 63), "127.0.0.1X", mid, true},
+		{el(screen.RoleButton, "Tabs", 924, 2286, 144, 144), "口", screen.Rect{X: 956, Y: 2325, W: 77, H: 69}, true},
+		{el(screen.RoleButton, "New Shortcut", 483, 2229, 204, 201), "十", screen.Rect{X: 548, Y: 2292, W: 73, H: 73}, true},
+		// A number that changed, a word that grew, a badge, the icon of a
+		// button with no label, a letter on what is no control, a
+		// character too small in its row to be the row's icon.
+		{el(screen.RoleText, "Delivery in 25 min", 24, 900, 900, 60), "Delivery in 26 min", mid, false},
+		{el(screen.RoleButton, "Follow", 24, 1000, 300, 90), "Followed", mid, false},
+		{el(screen.RoleTab, "Chats", 0, 2280, 270, 159), "3", mid, false},
+		{el(screen.RoleButton, "", 483, 2229, 204, 201), "十", screen.Rect{X: 548, Y: 2292, W: 73, H: 73}, false},
+		{el(screen.RoleOther, "Section index", 1125, 303, 45, 1971), "A", screen.Rect{X: 1129, Y: 739, W: 29, H: 33}, false},
+		{el(screen.RoleInput, "Search", 48, 459, 1074, 132), "Seattle", mid, false},
+		{el(screen.RoleButton, "Mom", 6, 417, 1116, 195), "新", screen.Rect{X: 400, Y: 480, W: 60, H: 60}, false},
+	} {
+		got := Extras([]screen.Element{c.el}, []Line{line(c.text, c.at, c.el)}, w, h)
+		if shown := len(got) == 0; shown != c.shown {
+			t.Errorf("%q on %s %q: shown %v, want %v", c.text, c.el.Role, c.el.Label, shown, c.shown)
+		}
+	}
+}
+
+func TestNearly(t *testing.T) {
+	for _, c := range []struct {
+		s, t string
+		want bool
+	}{
+		{"choosefilenofileselected", "nofileselectea", true}, // two slips in 14
+		{"shared", "sharea", true},                           // one in 6
+		{"search", "qsearch", true},                          // one added
+		{"address127001", "127001x", true},                   // one added after the digits
+		{"today", "tday", false},                             // under five: no slip
+		{"today", "tooay", true},
+		{"deliveryin25min", "deliveryin26min", false}, // a digit
+		{"address127001", "address12001", false},      // a digit left out
+		{"follow", "followed", false},                 // two in 8
+		{"improvedsharedalbums", "improveasharealbums", true},
+		{"", "shared", false},
+	} {
+		if got := nearly(c.s, c.t); got != c.want {
+			t.Errorf("nearly(%q, %q) = %v, want %v", c.s, c.t, got, c.want)
+		}
+	}
+}
+
 func TestKeyboardTop(t *testing.T) {
 	var lines []Line
 	for i, l := range "QWERTYU" {

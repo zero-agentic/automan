@@ -21,6 +21,8 @@ import (
 
 // Instructions are sent to clients at initialization.
 const Instructions = `Automan lets you operate the person's real phone, while they watch, approve risky steps and can take over.
+When another of your tools does a step directly (the app's own MCP server, an API, a command line tool), use it instead of
+the phone, unless the person asked for that step on the phone.
 Start a task with phone_connect (a one-line task name the person sees). Each action waits for the screen to settle and returns
 the new screen, or only what changed (+ added, - removed, ~ changed), so you rarely need phone_observe.
 When you need to read several screens of one vertical list, use phone_read_list instead of a swipe/observe loop.

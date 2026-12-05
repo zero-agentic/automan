@@ -291,7 +291,7 @@ func (c *Crashes) scanRun(path, id string) {
 func crashText(s string, red *Redactor) (stack, reason string) {
 	s = strings.TrimSpace(strings.ToValidUTF8(s, "?"))
 	if len(s) > maxStack {
-		s = s[:maxStack] + "\n… (cut)"
+		s = strings.ToValidUTF8(s[:maxStack], "") + "\n… (cut)"
 	}
 	s = red.String(s)
 	for _, line := range strings.Split(s, "\n") {
@@ -301,7 +301,7 @@ func crashText(s string, red *Redactor) (stack, reason string) {
 		}
 	}
 	if len(reason) > 300 {
-		reason = reason[:300] + "…"
+		reason = strings.ToValidUTF8(reason[:300], "") + "…"
 	}
 	return s, reason
 }

@@ -84,8 +84,9 @@ type Device struct {
 	echo        map[string]*echoCount // what input did on each display, by key (multiinput.go)
 	hidProbed   bool                  // the HID services were asked for once (probeHIDServices)
 
-	lastInput atomic.Int64 // unix nanos of the last input or launch Automan sent
-	lastShot  atomic.Int64 // unix nanos of the last screenshot the phone gave
+	lastInput  atomic.Int64 // unix nanos of the last input or launch Automan sent
+	lastLaunch atomic.Int64 // unix nanos of when the phone last answered a launch Automan sent (markLaunched)
+	lastShot   atomic.Int64 // unix nanos of the last screenshot the phone gave
 
 	// stuck follows reads that find the accessibility daemon not answering
 	// (axstuck.go).
@@ -158,6 +159,7 @@ type Device struct {
 	inputNote   string    // for the agent, about the last Type (TakeInputNote); guarded by mu
 	keysOnly    bool      // Type skips the pasteboard (TypeByKeys); guarded by mu
 	framesAfter time.Time // no frames of the video for pictures until then (capture.go); guarded by mu
+	sampledAt   time.Time // when noteRead last logged a quicker read (sampleNow); guarded by mu
 
 	// preferCapture is set when the screen capture service answered and the
 	// instruments one did not.
@@ -379,6 +381,9 @@ func (d *Device) startStream(ctx context.Context) error {
 		return fmt.Errorf("device closed: %w", driver.ErrOffline)
 	}
 	d.m, d.hid = m, h
+	if d.working.Load() {
+		m.gradePictures(true)
+	}
 	d.inputAt = m.started.Add(inputSettle)
 	d.streamedLocked(want, m.display, pw, ph)
 	m.setTurn(d.scr.turn())
@@ -514,7 +519,8 @@ func (s streamDisplay) try(ctx context.Context, ids []int, ds []displayEntry) (*
 		}
 		for _, t := range e.tries {
 			s.log.Warn("iphone: no video from the phone", "device", s.device, "display", t.Display,
-				"displays", describeDisplays(ds), "answer", t.Answer, "config", t.Config, "wire", t.Wire, "err", e.cause)
+				"displays", describeDisplays(ds), "answer", t.Answer, "config", t.Config, "wire", t.Wire,
+				"tunnel", t.Tunnel, "err", e.cause)
 			nv = nv.with(t, e.cause, ds)
 		}
 		if last || s.gone() {
@@ -948,6 +954,11 @@ func (d *Device) waitInput(ctx context.Context) (*hidSession, error) {
 
 // markInput records that Automan is about to change the screen.
 func (d *Device) markInput() { d.lastInput.Store(time.Now().UnixNano()) }
+
+// markLaunched records that the phone answered a launch of an app, or
+// failed to: until the app is up, the screen shows how the app last looked,
+// which its picture cannot tell from the app at rest (pictureLaunch).
+func (d *Device) markLaunched() { d.lastLaunch.Store(time.Now().UnixNano()) }
 
 // lastInputAt is when Automan last sent input or launched an app.
 func (d *Device) lastInputAt() time.Time {

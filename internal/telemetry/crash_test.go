@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // The crash tests run this test binary again as a child that captures its
@@ -312,5 +313,19 @@ func writeReport(t *testing.T, dir string, r CrashReport) {
 	data := fmt.Sprintf(`{"id":%q,"crashed":%q}`, r.ID, r.Crashed.Format(time.RFC3339Nano))
 	if err := os.WriteFile(filepath.Join(dir, r.ID+".json"), []byte(data), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A crash's stack and reason are cut on a character: a panic's message can
+// hold any text.
+func TestACrashTextKeepsWholeCharacters(t *testing.T) {
+	for _, pad := range []string{"", "a", "ab"} {
+		stack, reason := crashText("panic: "+pad+strings.Repeat("中", maxStack/3+1), NewRedactor())
+		if !strings.HasSuffix(stack, "\n… (cut)") || !strings.HasSuffix(reason, "…") {
+			t.Fatalf("the crash text is not cut: a stack of %d bytes, a reason of %d", len(stack), len(reason))
+		}
+		if !utf8.ValidString(stack) || !utf8.ValidString(reason) {
+			t.Errorf("a crash cut after %q ends in half a character", "panic: "+pad)
+		}
 	}
 }

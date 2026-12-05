@@ -171,6 +171,7 @@ type Gateway struct {
 	hubMu      sync.Mutex
 	hubs       map[string]*hub
 	hubsClosed bool
+	slowShots  map[string]time.Time // when frameShot last logged a slow picture of a stream (frameshot.go)
 
 	// Guarded by mu.
 	recordOn         bool                      // record the screen of new tasks
@@ -192,8 +193,10 @@ type Gateway struct {
 	prune        chan struct{} // asks the retention loop to run now
 	// serviceRestarts is when the device service of each platform last
 	// restarted through Automan, by the person's click or by itself
-	// (servicerestart.go).
+	// (servicerestart.go). restarting has a restart Automan runs by itself
+	// while it runs, closed once it returned.
 	serviceRestarts map[driver.Platform]time.Time
+	restarting      map[driver.Platform]chan struct{}
 	// windows are the open unlock windows by phone (unlockwindow.go);
 	// pinRefused the phones that did not accept the PIN one entered, until
 	// the person unlocks them, saves the PIN again or opens a window.

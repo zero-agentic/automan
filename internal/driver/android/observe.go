@@ -367,7 +367,7 @@ func firstLine(out []byte) string {
 		s = s[:i]
 	}
 	if len(s) > 200 {
-		s = s[:200]
+		s = strings.ToValidUTF8(s[:200], "")
 	}
 	return s
 }

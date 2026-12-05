@@ -142,16 +142,25 @@ func (d *Device) ObserveWithStats(ctx context.Context, opt driver.ObserveOptions
 // accessibility service slows down or stops answering leaves nothing in the
 // log: on 2026-11-17 an iPhone 14 Pro's reads went from about 3 s to 6–19 s
 // over a few minutes before the service stopped answering at all, and the
-// log said nothing of it. The trace holds timings and counts, not what the
-// screen shows.
+// log said nothing of it. It logs some quicker reads too (sampleNow): over
+// Wi-Fi a read takes about 2 s, and a person who finds that slow can then
+// send a log that says where the time went. The trace holds timings and
+// counts, not what the screen shows.
 func (d *Device) noteRead(ctx context.Context, total time.Duration, st ObserveStats, err error) {
-	if ctx.Err() != nil || (total < slowRead && st.RAXError == nil && err == nil) {
+	if ctx.Err() != nil {
 		return
 	}
-	args := []any{"device", d.info.ID, "total", total.Round(time.Millisecond), "source", st.Source,
+	if total < slowRead && st.RAXError == nil && err == nil && !d.sampleNow(total) {
+		return
+	}
+	args := []any{"device", d.info.ID, "connection", d.info.Connection, "total", total.Round(time.Millisecond), "source", st.Source,
 		"elements", st.Elements, "complete", st.Complete, "walk", st.Walk.Round(time.Millisecond)}
 	if st.Shot > 0 || st.OCR > 0 {
-		args = append(args, "picture", st.Shot.Round(time.Millisecond), "ocr", st.OCR.Round(time.Millisecond))
+		args = append(args, "picture", st.Shot.Round(time.Millisecond), "from", st.ShotFrom, "ocr", st.OCR.Round(time.Millisecond))
+	}
+	if st.Capture != "" {
+		// When the picture began, and how far into the read.
+		args = append(args, "capture", st.Capture, "capture_wait", st.CaptureWait.Round(time.Millisecond))
 	}
 	// The agent's words about a stuck daemon are not for the log.
 	var stuck *axStuckError
@@ -173,6 +182,29 @@ func (d *Device) noteRead(ctx context.Context, total time.Duration, st ObserveSt
 		args = append(args, "trace", strings.Join(st.Trace, "; "))
 	}
 	d.log.Info("iphone: slow or failed screen read", args...)
+}
+
+// The quicker reads noteRead logs: one of sampleRead or more, at most once
+// every sampleEvery for each phone, so that a few reads in a row show their
+// usual parts and a long task adds a few lines a minute.
+const (
+	sampleRead  = time.Second
+	sampleEvery = 15 * time.Second
+)
+
+// sampleNow reports whether noteRead logs a read that took total, under
+// slowRead and without errors, and then counts it as the phone's sample.
+func (d *Device) sampleNow(total time.Duration) bool {
+	if total < sampleRead {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.sampledAt.IsZero() && time.Since(d.sampledAt) < sampleEvery {
+		return false
+	}
+	d.sampledAt = time.Now()
+	return true
 }
 
 func (d *Device) observeWithStats(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, ObserveStats, error) {

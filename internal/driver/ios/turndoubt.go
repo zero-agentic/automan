@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/driver"
 )
@@ -332,14 +331,7 @@ func replyJSON(out map[string]any, limit int) string {
 	if err != nil {
 		s = fmt.Sprint(out)
 	}
-	if len(s) > limit {
-		n := limit
-		for n > 0 && !utf8.RuneStart(s[n]) {
-			n--
-		}
-		s = s[:n] + "…"
-	}
-	return s
+	return clip(s, limit)
 }
 
 // Display info reads that fail. Every caller of readDisplayNow goes on with

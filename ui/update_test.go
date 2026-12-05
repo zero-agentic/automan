@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -893,5 +894,15 @@ func TestAutomaticUpdateBacksOffAfterAFailure(t *testing.T) {
 	ut.waitFor(t, "the second try", func() bool { return ut.quits > 0 })
 	if ut.upd.failures != 0 {
 		t.Errorf("failures %d after a good install", ut.upd.failures)
+	}
+}
+
+// Windows can word its errors in the computer's language, so an update error
+// cut short for the card ends on a character.
+func TestAnUpdateErrorKeepsWholeCharacters(t *testing.T) {
+	for _, pad := range []string{"", "a", "ab"} {
+		if s := updateError(errors.New(pad + strings.Repeat("中", 100))); !utf8.ValidString(s) {
+			t.Errorf("the error ends in half a character: %q", s)
+		}
 	}
 }

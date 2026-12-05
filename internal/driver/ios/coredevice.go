@@ -275,10 +275,16 @@ func isClosedErr(err error) bool {
 	if err == nil {
 		return false
 	}
+	if closedErrno(err) {
+		return true
+	}
 	m := err.Error()
 	// go-ios's HTTP/2 layer reports a peer that shuts the connection down
-	// as "received GOAWAY".
-	for _, s := range []string{"EOF", "closed", "reset", "GOAWAY", "broken pipe"} {
+	// as "received GOAWAY". A connection that the computer's network stack
+	// gave up on reads "software caused connection abort" on macOS and
+	// Linux, and "An established connection was aborted by the software in
+	// your host machine" on Windows.
+	for _, s := range []string{"EOF", "closed", "reset", "GOAWAY", "broken pipe", "connection abort", "connection was aborted"} {
 		if strings.Contains(m, s) {
 			return true
 		}

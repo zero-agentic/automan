@@ -432,6 +432,7 @@ type fakeWDA struct {
 	// closed or the request ends: a tree the phone takes forever to build.
 	sourceHold chan struct{}
 	sourcesIn  int       // /source requests received, counted before they are held
+	source     string    // /source's tree; "" is an app with a button labelled Pay
 	png        []byte    // /screenshot's picture; nil fails it
 	shots      int       // /screenshot requests
 	shotAt     time.Time // the last one
@@ -504,6 +505,10 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"value":null}`)
 	case "GET /source":
 		f.sourceAt = time.Now()
+		if f.source != "" {
+			fmt.Fprintf(w, `{"value":%s}`, f.source)
+			return
+		}
 		fmt.Fprint(w, `{"value":{"type":"XCUIElementTypeApplication","label":"App","rect":{"x":0,"y":0,"width":100,"height":200},"isVisible":"1",`+
 			`"children":[{"type":"XCUIElementTypeButton","label":"Pay","rect":{"x":10,"y":10,"width":50,"height":20},"isVisible":"1","isAccessible":"1"}]}}`)
 	case "GET /screenshot":
