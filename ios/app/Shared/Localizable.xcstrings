@@ -24,6 +24,29 @@
         }
       }
     },
+    "%@ / %@ tokens" : {
+      "comment" : "The context meter: tokens used of the model's window",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ tokens"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ トークン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ token"
+          }
+        }
+      }
+    },
     "%@ tokens" : {
       "comment" : "A number of tokens a model read and wrote",
       "localizations" : {
@@ -542,6 +565,23 @@
         }
       }
     },
+    "All-out reasoning, slowest and costliest" : {
+      "comment" : "Reasoning menu: what Max does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全力で推論、時間と費用が最もかかる"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全力推理，耗时与费用最高"
+          }
+        }
+      }
+    },
     "Allow" : {
       "localizations" : {
         "ja" : {
@@ -586,6 +626,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在打电话、更改账户和安装应用前也会询问。"
+          }
+        }
+      }
+    },
+    "Answers without extended thinking" : {
+      "comment" : "Reasoning menu: what Off does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張思考を使わない"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禁用扩展思考"
           }
         }
       }
@@ -650,6 +707,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在付款、发送消息和删除前询问"
+          }
+        }
+      }
+    },
+    "Balances speed and depth of reasoning" : {
+      "comment" : "Reasoning menu: what Medium does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速さと推論の深さのバランス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平衡速度与推理深度"
+          }
+        }
+      }
+    },
+    "Based on the last request" : {
+      "comment" : "The context meter: the numbers are the last request's",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直前のリクエストに基づく"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基于上一次请求"
           }
         }
       }
@@ -849,6 +940,22 @@
         }
       }
     },
+    "Context usage" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテキスト使用量"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下文使用量"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "ja" : {
@@ -861,6 +968,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Continue: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続ける：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续：%@"
           }
         }
       }
@@ -1010,6 +1133,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒绝"
+          }
+        }
+      }
+    },
+    "Deep reasoning for complex tasks" : {
+      "comment" : "Reasoning menu: what High does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深く推論、複雑なタスク向け"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深度推理，适合复杂任务"
           }
         }
       }
@@ -1223,6 +1363,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请输入以 https:// 或 http:// 开头的地址。"
+          }
+        }
+      }
+    },
+    "Estimated after summarizing" : {
+      "comment" : "The context meter: an estimate since the earlier steps were summarized",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要約後の推定値"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总结之后的估算值"
           }
         }
       }
@@ -1630,6 +1787,22 @@
         }
       },
       "comment" : "App Intent title (Shortcuts)"
+    },
+    "New task" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいタスク"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新任务"
+          }
+        }
+      }
     },
     "New task in Automan: ${task}" : {
       "localizations" : {
@@ -2206,22 +2379,6 @@
         }
       }
     },
-    "Automan leaves this app and works in the other apps. You can watch it, answer when it asks, and stop it at any time." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan はこのアプリを離れて、ほかのアプリで作業します。様子を見たり、確認されたときに答えたり、いつでも停止したりできます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan 会离开这个 App，到其他 App 里操作。你可以随时旁观、在它询问时回答，也可以随时停止它。"
-          }
-        }
-      }
-    },
     "Automan may not use speech recognition or the microphone. You can allow them in Settings › Privacy & Security." : {
       "localizations" : {
         "ja" : {
@@ -2493,6 +2650,23 @@
         }
       }
     },
+    "Quick answers, minimal reasoning" : {
+      "comment" : "Reasoning menu: what Low does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すばやく応答、推論は最小限"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速响应，最少推理"
+          }
+        }
+      }
+    },
     "Reached the limit of %@." : {
       "comment" : "Why a task stopped: the cost limit, in dollars or tokens",
       "localizations" : {
@@ -2600,6 +2774,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Reasoning: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推論：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推理：%@"
           }
         }
       }
@@ -3074,6 +3264,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止 Automan 正在这台 iPhone 上执行的任务。"
+          }
+        }
+      }
+    },
+    "Strongest reasoning for the most complex tasks" : {
+      "comment" : "Reasoning menu: what Extra high does",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最も強い推論、最も複雑なタスク向け"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最强推理强度，适合最复杂任务"
           }
         }
       }
@@ -3619,23 +3826,6 @@
         }
       }
     },
-    "Today: %@" : {
-      "comment" : "Under the task box: what the model used today",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天：%@"
-          }
-        }
-      }
-    },
     "Try again" : {
       "localizations" : {
         "ja" : {
@@ -3829,23 +4019,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 美元"
-          }
-        }
-      }
-    },
-    "Up to %@ a task" : {
-      "comment" : "Under the task box: the cost limit of a task",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 タスクあたり最大 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个任务最多 %@"
           }
         }
       }
@@ -4223,52 +4396,6 @@
         }
       }
     },
-    "Context %lld%%: %@ of %@ tokens" : {
-      "comment" : "The context ring: how much of the model's window the task fills",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context %1$lld%%: %2$@ of %3$@ tokens"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンテキスト %1$lld%%：%2$@ / %3$@ トークン"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上下文 %1$lld%%：%2$@ / %3$@ token"
-          }
-        }
-      }
-    },
-    "Context about %lld%%: about %@ of %@ tokens" : {
-      "comment" : "The context ring after a summary, when the numbers are an estimate until the next answer",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context about %1$lld%%: about %2$@ of %3$@ tokens"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンテキスト約 %1$lld%%：約 %2$@ / %3$@ トークン"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上下文约 %1$lld%%：约 %2$@ / %3$@ token"
-          }
-        }
-      }
-    },
     "Couldn't change the reasoning: %@" : {
       "comment" : "The task screen's model sheet: the reasoning level could not change; the reason",
       "localizations" : {
@@ -4420,23 +4547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个任务已结束，无法继续。"
-          }
-        }
-      }
-    },
-    "about %lld%%" : {
-      "comment" : "Beside the context ring after a summary: an estimate of how much of the model's window the task fills",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "約 %lld%%"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "约 %lld%%"
           }
         }
       }

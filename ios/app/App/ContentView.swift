@@ -2,22 +2,24 @@ import SwiftUI
 
 /// Automan's task screen, in the structure the Android app has too
 /// (docs/notes/phone-apps-ux.md): one status card (set up, not ready,
-/// computer, running or ended), what Automan asks, the task box, the task's
-/// steps and the latest Activity; Activity and Settings in the toolbar.
+/// computer, running or ended), what Automan asks, the task's steps and the
+/// latest Activity, with the message box pinned to the bottom; Activity and
+/// Settings in the toolbar.
 struct ContentView: View {
     @EnvironmentObject var m: AppModel
     // Read here so that the screen follows what Settings changes; the
     // model and address are kept per service, so closing Settings counts
     // as a change too (settingsRev).
     @AppStorage("service") private var service = ""
-    @AppStorage("maxCost") private var maxCost = 0.0
     @State private var settingsRev = 0
+    /// The message box's words and what goes with them: they stay when the
+    /// box changes mode, so a message the task ended before goes to
+    /// Continue, and Continue's to a new task.
     @State private var text = ""
-    /// The message for Automan while a task runs, or to continue it, and
-    /// what goes with each.
-    @State private var message = ""
-    @State private var messageAttachments = Attachments()
-    @State private var taskAttachments = Attachments()
+    @State private var attachments = Attachments()
+    /// What a shortcut passed along with the task (NewTaskIntent).
+    @State private var shared = ""
+    @State private var boxProblem: String?
     @State private var showSettings = false
     @State private var showActivity = false
     /// Keychain is no observable store: the screen reads it again when
@@ -26,10 +28,8 @@ struct ContentView: View {
     @FocusState private var typing: Bool
     @StateObject private var dictation = Dictation()
     @ObservedObject private var drafts = Drafts.shared
-    /// What a shortcut passed along with the task (NewTaskIntent).
-    @State private var shared = ""
-    /// The box's text when the mic started: what is heard goes after it.
-    @State private var beforeVoice = ""
+    /// A third of the screen: the most the messages waiting take.
+    @State private var third: CGFloat = 240
     /// The answer's thinking, folded until tapped.
     @State private var thinkingOpen = false
     #if DEBUG
@@ -45,9 +45,7 @@ struct ContentView: View {
                     }
                 }
                 statusCard
-                if let a = messagesFor { MessagesSection(agent: a, text: $message, attachments: $messageAttachments) }
                 ForEach(m.state?.needs ?? []) { NeedCard(need: $0) }
-                if ready && setUp && !running { taskBox }
                 if let p = m.problem {
                     Section { Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                 }
@@ -59,6 +57,11 @@ struct ContentView: View {
                 }
                 if !m.recent.isEmpty { activity }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let mode = boxMode { bottom(mode) }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { third = $0 / 3 }
             .navigationTitle(Text(verbatim: "Automan"))
             .modifier(TitleWithMark())
             .toolbar {
@@ -82,6 +85,11 @@ struct ContentView: View {
             .onAppear(perform: demoDraft)
             #endif
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
+            .onChange(of: boxMode) { _, mode in
+                boxProblem = nil
+                if mode == .send { dictation.stop() }
+                takeDraft()
+            }
             .animation(.default, value: m.state)
             #if DEBUG
             .onChange(of: m.recent.isEmpty) { _, empty in demoPast = !empty && Demo.open == "past" }
@@ -94,7 +102,6 @@ struct ContentView: View {
     // MARK: State
 
     private var running: Bool { m.state?.agent?.running == true }
-    private var ready: Bool { m.vpn == .on && m.state?.device.ready == true }
     private var setUp: Bool { hasKey && !TaskSettings.model.isEmpty }
     private var vpnOn: Bool { m.vpn == .on }
 
@@ -105,13 +112,7 @@ struct ContentView: View {
         return a.compacting != nil || a.live != nil || a.compact_failed != nil || !(a.compactions ?? []).isEmpty
     }
 
-    /// The task the person can send messages to: the running one under its
-    /// card, or the one that ended and can go on under the ended card.
-    private var messagesFor: AgentState? {
-        guard m.paired, vpnOn, let st = m.state, st.device.ready, let a = st.agent else { return nil }
-        if a.running { return a }
-        return setUp && st.computer == nil && a.continuable == true ? a : nil
-    }
+    private var boxMode: BoxMode? { BoxMode.of(m.state, paired: m.paired, vpnOn: vpnOn, setUp: setUp) }
 
     private func settingsClosed() {
         readKey()
@@ -211,93 +212,38 @@ struct ContentView: View {
         .listRowBackground(Color.automanAccent.opacity(0.08))
     }
 
-    // MARK: The task box
+    // MARK: The message box
 
-    private var taskBox: some View {
-        Section {
-            TextField("What should Automan do on this iPhone?", text: $text, axis: .vertical)
-                .lineLimit(3...8)
-                .focused($typing)
-                .padding(.vertical, 4)
-            if !taskAttachments.isEmpty || taskAttachments.loading > 0 {
-                AttachmentChips(x: $taskAttachments)
+    /// The box, and above it the messages waiting and, while an ended task
+    /// can go on, the strip that says the box continues it.
+    private func bottom(_ mode: BoxMode) -> some View {
+        VStack(spacing: 8) {
+            if mode != .start, let a = m.state?.agent, !(a.pending ?? []).isEmpty {
+                PendingCard(agent: a, most: third, problem: $boxProblem)
             }
-            if !shared.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "paperclip").foregroundStyle(.secondary)
-                    Text(verbatim: shared).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
-                    Spacer(minLength: 0)
-                    Button { shared = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("Remove"))
-                }
+            if mode == .continue, let a = m.state?.agent { ContinueStrip(task: a.task) }
+            MessageBox(mode: mode, text: $text, x: $attachments, shared: $shared, problem: $boxProblem,
+                       typing: $typing, dictation: dictation, settingsRev: settingsRev)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Color(.systemGroupedBackground).opacity(0), Color(.systemGroupedBackground)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 14)
+                Color(.systemGroupedBackground)
             }
-            if let p = dictation.problem {
-                Text(p).font(.footnote).foregroundStyle(.red)
-            }
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: modelLabel).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                    Text(verbatim: limitLine).font(.footnote).foregroundStyle(.tertiary)
-                    if let today = usageToday {
-                        Text(verbatim: today).font(.footnote.monospacedDigit()).foregroundStyle(.tertiary)
-                    }
-                }
-                Spacer()
-                AttachButton(x: $taskAttachments, problem: $m.problem)
-                if Dictation.available || dictation.listening {
-                    Button {
-                        if dictation.listening {
-                            dictation.stop()
-                        } else {
-                            typing = false
-                            beforeVoice = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                            Task {
-                                await dictation.start { heard in
-                                    text = beforeVoice.isEmpty ? heard : beforeVoice + " " + heard
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: dictation.listening ? "stop.circle.fill" : "mic")
-                            .font(.title3)
-                            .symbolEffect(.pulse, isActive: dictation.listening)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(dictation.listening ? Text("Stop listening") : Text("Speak"))
-                }
-                Button {
-                    dictation.stop()
-                    let t = text
-                    let with = shared
-                    let x = taskAttachments
-                    typing = false
-                    Task {
-                        await m.startTask(t, shared: with, x)
-                        if m.problem == nil {
-                            text = ""
-                            shared = ""
-                            taskAttachments = Attachments()
-                        }
-                    }
-                } label: {
-                    Text("Start").frame(minWidth: 56)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled((text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && taskAttachments.isEmpty)
-                    || taskAttachments.loading > 0 || m.state?.computer != nil)
-            }
-        } footer: {
-            if m.state?.agent == nil {
-                Text("Automan leaves this app and works in the other apps. You can watch it, answer when it asks, and stop it at any time.")
-            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
-    /// Puts a shortcut's task into the box (NewTaskIntent). A task the
-    /// person was typing gives way only to a shortcut's own words.
+    /// Puts a shortcut's task into the box (NewTaskIntent) once the box is
+    /// a new task's. A task the person was typing gives way only to a
+    /// shortcut's own words.
     private func takeDraft() {
-        guard let d = drafts.pending else { return }
+        guard boxMode == .start, let d = drafts.pending else { return }
         drafts.pending = nil
         if !d.task.isEmpty { text = d.task }
         shared = d.shared
@@ -305,37 +251,16 @@ struct ContentView: View {
     }
 
     #if DEBUG
-    /// The scenario's words and attachments in their field.
+    /// The scenario's words and attachments in the box.
     private func demoDraft() {
-        guard let d = Demo.draft else { return }
-        if messagesFor != nil {
-            message = d.text
-            messageAttachments = d.x
-        } else {
+        if let d = Demo.draft {
             text = d.text
-            taskAttachments = d.x
+            attachments = d.x
+            shared = d.shared
         }
+        if Demo.open == "keyboard" { typing = true }
     }
     #endif
-
-    // Read with the stored settings, so that SwiftUI redraws when they change.
-    private var modelLabel: String {
-        _ = (service, settingsRev)
-        return TaskSettings.modelLabel
-    }
-
-    private var limitLine: String {
-        _ = (service, maxCost, settingsRev)
-        return TaskSettings.limitLine
-    }
-
-    /// What the model used today, "Today: 41,000 tokens · US$0.012"; nil
-    /// when nothing.
-    private var usageToday: String? {
-        let t = UsageRow.total(m.usage, since: UsageRow.day(back: 0))
-        guard t.tokens > 0 else { return nil }
-        return String(localized: "Today: \(L.amount(t))", comment: "Under the task box: what the model used today")
-    }
 
     // MARK: Activity
 

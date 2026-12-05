@@ -7,6 +7,8 @@ import UIKit
 /// "Look").
 extension Color {
     static let automanAccent = Color(light: 0x5450D6, dark: 0x9895FF)
+    /// The accent behind white: the message box's Send and level tag.
+    static let automanAccentFill = Color(light: 0x5450D6, dark: 0x5B57E0)
     static let automanGreen = Color(light: 0x1F9D55, dark: 0x4ADE80)
     static let automanAmber = Color(light: 0xB45309, dark: 0xFBBF24)
 

@@ -21,4 +21,18 @@ enum Reasoning {
         if let down = all[..<i].last(where: have.contains) { return down }
         return have.first ?? "off"
     }
+
+    /// A level on the corner of the reasoning button (ui.levelTag); off
+    /// has none.
+    static func tag(_ level: String) -> String {
+        switch level {
+        case "minimal": "MN"
+        case "low": "L"
+        case "medium": "M"
+        case "high": "H"
+        case "xhigh": "XH"
+        case "max": "MX"
+        default: ""
+        }
+    }
 }

@@ -8,20 +8,20 @@ import UIKit
 /// off: in the lite build, LocalDevVPN; -automanDemoTunnelIP 10.7.1.1 shows
 /// it on with another Tunnel IP), model (the last setup step), ready,
 /// running, asks, ended, computer, steer (running, with a message the model
-/// read and one it has not), continue (stopped at a limit with a message
-/// left unread, so it can go on), live (the answer being written, its
-/// thinking folded), summarizing, summarized and summaryfailed (the
-/// summaries of the earlier steps), pictures (running, with pictures on a
-/// message read, on one waiting and in the field), continuepictures
-/// (continue, with a picture in its field) and startpictures (ready, with
-/// pictures in the task box).
+/// read, one it has not and one being typed), continue (stopped at a limit
+/// with a message left unread, so it can go on), live (the answer being
+/// written, its thinking folded), summarizing, summarized and summaryfailed
+/// (the summaries of the earlier steps), pictures (running, with pictures
+/// on a message read, on one waiting and in the box), continuepictures
+/// (continue, with a picture in the box) and startpictures (ready, with
+/// pictures and a shortcut's link in the box).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
     /// For screenshots without taps: -automanDemoOpen settings, model,
-    /// thinking, past or photos opens Settings, the model sheet, the
-    /// answer's thinking, the latest past task or the photo library of the
-    /// first field at launch; -automanDemoPick
-    /// <service>/<model> picks a model in the model sheet.
+    /// meter, keyboard, thinking, past or photos opens Settings, the model
+    /// sheet, the context meter's numbers, the keyboard, the answer's
+    /// thinking, the latest past task or the photo library at launch;
+    /// -automanDemoPick <service>/<model> picks a model in the model sheet.
     static let open = UserDefaults.standard.string(forKey: "automanDemoOpen")
     static let pick = UserDefaults.standard.string(forKey: "automanDemoPick")
     @MainActor static var photosShown = false
@@ -153,15 +153,19 @@ enum Demo {
         return st
     }
 
-    /// The words and attachments a scenario puts in its field.
-    @MainActor static var draft: (text: String, x: Attachments)? {
+    /// The words, attachments and shortcut's text a scenario puts in the
+    /// message box.
+    @MainActor static var draft: (text: String, x: Attachments, shared: String)? {
         switch scenario {
+        case "steer":
+            return (w("Also copy the result", "也把结果复制下来"), Attachments(), "")
         case "pictures":
-            return ("", Attachments(pictures: pictures(2)))
+            return ("", Attachments(pictures: pictures(2)), "")
         case "continuepictures":
-            return (w("Is the result in this one too?", "这张图里也是这个结果吗？"), Attachments(pictures: pictures(1)))
+            return (w("Is the result in this one too?", "这张图里也是这个结果吗？"), Attachments(pictures: pictures(1)), "")
         case "startpictures":
-            return (w("Find this receipt in Photos", "在照片里找到这张收据"), Attachments(pictures: pictures(3)))
+            return (w("Find this receipt in Photos", "在照片里找到这张收据"), Attachments(pictures: pictures(3)),
+                    "https://www.apple.com/shop/receipts/W123456789")
         default:
             return nil
         }

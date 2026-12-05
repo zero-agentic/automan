@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// The paper clip of a message field: pictures from the photo library, up
+/// The paper clip of the message box: pictures from the photo library, up
 /// to Picture.most (ui/composermenus.go, attachButton).
 struct AttachButton: View {
     @Binding var x: Attachments
@@ -10,10 +10,8 @@ struct AttachButton: View {
     @State private var chosen: [PhotosPickerItem] = []
 
     var body: some View {
-        Button { picking = true } label: {
-            Image(systemName: "paperclip").font(.title3)
-        }
-        .buttonStyle(.borderless)
+        Button { picking = true } label: { Image(systemName: "paperclip") }
+        .buttonStyle(ToolStyle())
         .disabled(x.room == 0)
         .accessibilityLabel(Text("Pictures"))
         .photosPicker(isPresented: $picking, selection: $chosen, maxSelectionCount: max(1, x.room), matching: .images)
@@ -53,49 +51,49 @@ struct AttachButton: View {
     }
 }
 
-/// The pictures that go with the message in a field, as removable
+/// The pictures that go with the message in the box, as removable
 /// thumbnails.
 struct AttachmentChips: View {
     @Binding var x: Attachments
 
     var body: some View {
         if !x.isEmpty || x.loading > 0 {
-            HStack(spacing: 10) { thumbs }
-                .padding(.vertical, 6)
+            HStack(spacing: 6) { thumbs }
         }
     }
 
     @ViewBuilder private var thumbs: some View {
         ForEach(Array(x.pictures.enumerated()), id: \.element.id) { i, p in thumb(p, i + 1) }
         ForEach(0..<x.loading, id: \.self) { _ in
-            RoundedRectangle(cornerRadius: 10).fill(.quaternary).frame(width: 56, height: 56)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.boxFill).frame(width: 44, height: 44)
                 .overlay { ProgressView() }
         }
     }
 
+    /// A picture's thumbnail, 44 points with a radius of 8, and its × on the
+    /// corner (ui/composermenus.go, thumbnail).
     private func thumb(_ p: Picture, _ n: Int) -> some View {
         Image(uiImage: p.thumb)
             .resizable()
             .scaledToFill()
-            .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5))
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.boxLine, lineWidth: 1))
             .accessibilityLabel(Text("Picture \(n)"))
             .overlay(alignment: .topTrailing) {
-                remove { x.pictures.removeAll { $0.id == p.id } }
-                    .accessibilityLabel(Text("Remove \(String(localized: "Picture \(n)"))"))
-                    .offset(x: 6, y: -6)
+                Button { x.pictures.removeAll { $0.id == p.id } } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(Color.boxCard)
+                        .frame(width: 16, height: 16)
+                        .background(Circle().fill(Color.boxInk))
+                        .overlay(Circle().strokeBorder(Color.boxCard, lineWidth: 1.5))
+                        .contentShape(Rectangle().inset(by: -8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Remove \(String(localized: "Picture \(n)"))"))
+                .offset(x: 5, y: -5)
             }
-    }
-
-    private func remove(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: "xmark.circle.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, Color.black.opacity(0.55))
-                .font(.system(size: 18))
-        }
-        .buttonStyle(.borderless)
     }
 }
 

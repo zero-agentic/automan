@@ -394,7 +394,7 @@ final class AppModel: ObservableObject {
         guard let t = debugTask, st.device.ready, st.agent?.running != true, st.needs.isEmpty else { return }
         debugTask = nil
         let key = ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"]
-        Task { await startTask(t, key: key) }
+        Task { problem = await startTask(t, key: key) }
     }
     #endif
 
@@ -446,8 +446,9 @@ final class AppModel: ObservableObject {
     // MARK: Tasks
 
     /// Starts a task; `shared` is text or a link to go with it (a
-    /// shortcut's, NewTaskIntent), x its pictures and the screen.
-    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), key: String? = nil) async {
+    /// shortcut's, NewTaskIntent), x its pictures. nil when the core took
+    /// it, else why not.
+    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), key: String? = nil) async -> String? {
         problem = nil
         let text = x.words(text)
         let key = key ?? TaskSettings.key(TaskSettings.service) ?? ""
@@ -463,10 +464,9 @@ final class AppModel: ObservableObject {
         req["max_cost"] = TaskSettings.maxCost
         if !shared.isEmpty { req["shared"] = shared }
         let r = await call(req)
-        if !r.ok {
-            endActivities(nil)
-            problem = r.code == "shared" && !x.pictures.isEmpty ? L.badPictures : L.refused(r.code, r.error)
-        }
+        if r.ok { return nil }
+        endActivities(nil)
+        return r.code == "shared" && !x.pictures.isEmpty ? L.badPictures : L.refused(r.code, r.error)
     }
 
     /// What became of a message to Automan, for the task screen.
