@@ -1,0 +1,29 @@
+start
+text_start 0 1
+text_delta 0 Contacts named Lee: Ada Lee, Ben Lee, Chi
+text 0
+done length
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 900,
+    "Output": 16,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 916
+  },
+  "StopReason": "length",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Contacts named Lee: Ada Lee, Ben Lee, Chi",
+      "textSignature": "{\"v\":1,\"id\":\"msg_0003\"}"
+    }
+  ]
+}

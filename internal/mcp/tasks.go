@@ -39,7 +39,7 @@ type Task struct {
 	Model   string
 	Started time.Time
 	Ended   time.Time // zero while it runs
-	// End is how it ended (harness.End): done, failed, stopped, cancelled,
+	// End is how it ended (runtime.End): done, failed, stopped, cancelled,
 	// steps, time, cost, refused, no_key, bad_key or error.
 	End     string
 	Summary string // the agent's summary, or why it ended

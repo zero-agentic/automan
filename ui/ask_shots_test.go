@@ -16,9 +16,10 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/ui/fakeapi"
@@ -149,8 +150,8 @@ func readyApp(t *testing.T, s fakeapi.Scenario) (*testApp, *fakePilot) {
 	ta := newTestApp(t, s)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, llm.Anthropic)
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	saveTestKey(t, ta, providers.Anthropic)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.frameUntil(t, tt, "the key", func() bool { ready, _ := ta.askReady(); return ready })
 	ta.tasksTip.loaded, ta.tasksTip.seen = true, true
@@ -159,7 +160,7 @@ func readyApp(t *testing.T, s fakeapi.Scenario) (*testApp, *fakePilot) {
 
 // showConv makes s the phone's conversation and shows it, its run's steps
 // those given: the gateway's task of the run, which it lists while it runs.
-func showConv(ta *testApp, fp *fakePilot, s harness.Status, steps []gateway.StepView) {
+func showConv(ta *testApp, fp *fakePilot, s operator.Status, steps []gateway.StepView) {
 	fp.mu.Lock()
 	if s.Config.Model == "" {
 		s.Config = ta.pilotConfig()
@@ -254,7 +255,7 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "nomodel", false, false)
 		ta, _, tt := newAskApp(t, true, false)
 		ta.tasksTip.loaded, ta.tasksTip.seen = true, true
-		useModel(ta, llm.Anthropic, llm.DefaultModel)
+		useModel(ta, providers.Anthropic, providers.DefaultModel)
 		ta.newThread(id)
 		ta.frameUntil(t, tt, "the keychain", func() bool { _, known := ta.askReady(); return known })
 		ps.take(ta, "nokey", false, false)
@@ -262,7 +263,7 @@ func TestThreadScreenshots(t *testing.T) {
 		// A conversation of Automan's: running, then the person's message
 		// it did not read yet, then one an agent handed over.
 		ta, fp, id = panelApp(t)
-		run := harness.Status{ID: "c-run", Device: id, Task: w.task, Started: now.Add(-40 * time.Second), Steps: 6, Cost: 0.04,
+		run := operator.Status{ID: "c-run", Device: id, Task: w.task, Started: now.Add(-40 * time.Second), Steps: 6, Cost: 0.04,
 			Priced: true, TaskID: "t-run", Version: 1}
 		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
 		ps.take(ta, "running", false, false)
@@ -272,7 +273,7 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.right.phone(id).tech[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
 		ps.take(ta, "devmode", false, false)
 		ta.settings.DeveloperMode = false
-		run.Version, run.Pending = 2, []harness.Message{{ID: "m1", Text: w.more, At: now}}
+		run.Version, run.Pending = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
 		ps.take(ta, "steer", false, false)
 		ta.draftOf("c-run").text = w.more
@@ -289,10 +290,10 @@ func TestThreadScreenshots(t *testing.T) {
 		// How Automan's conversations end: its reply and a note to keep,
 		// the reply quoted, a message it did not read, and every other
 		// end.
-		done := harness.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
-			End: harness.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
-			Suggested: []harness.Suggestion{{Kind: harness.Learned, Text: w.memory},
-				{Kind: harness.Learned, Text: w.kept, Kept: &harness.Memory{Kind: harness.Learned, Text: w.kept}}}}
+		done := operator.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
+			End: runtime.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
+			Suggested: []operator.Suggestion{{Kind: operator.Learned, Text: w.memory},
+				{Kind: operator.Learned, Text: w.kept, Kept: &operator.Memory{Kind: operator.Learned, Text: w.kept}}}}
 		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "done", false, false)
 		dr = ta.draftOf(idOf(done))
@@ -308,23 +309,23 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "switched", false, false)
 		unread := done
 		unread.ID, unread.TaskID, unread.Suggested = "c-unread", "t-unread", nil
-		unread.Pending = []harness.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
+		unread.Pending = []runtime.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
 		showConv(ta, fp, unread, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "unread", false, false)
 		for _, e := range []struct {
 			name    string
-			end     harness.End
+			end     runtime.End
 			summary string
-		}{{"stopped", harness.Stopped, ""}, {"limit", harness.StepLimit, ""}, {"refused", harness.Refused, w.failed},
-			{"failed", harness.Failed, w.failed}, {"badkey", harness.BadKey, "invalid x-api-key"},
-			{"interrupted", harness.Interrupted, ""}, {"cancelled", harness.Cancelled, ""}} {
+		}{{"stopped", runtime.Stopped, ""}, {"limit", runtime.StepLimit, ""}, {"refused", runtime.Refused, w.failed},
+			{"failed", runtime.Failed, w.failed}, {"badkey", runtime.BadKey, "invalid x-api-key"},
+			{"interrupted", runtime.Interrupted, ""}, {"cancelled", operator.Cancelled, ""}} {
 			s := done
 			s.ID, s.TaskID, s.End, s.Summary, s.Suggested = "c-"+e.name, "t-"+e.name, e.end, e.summary, nil
 			steps := convSteps(w, done.Started, "", "")[:3]
 			switch e.end {
-			case harness.BadKey:
+			case runtime.BadKey:
 				s.Continuable, s.Steps, s.Cost, s.Priced, steps = false, 0, 0, false, nil
-			case harness.Cancelled:
+			case operator.Cancelled:
 				s.By = "Claude Code"
 			}
 			showConv(ta, fp, s, steps)
@@ -332,17 +333,17 @@ func TestThreadScreenshots(t *testing.T) {
 		}
 
 		// A row of a batch task.
-		fp.jobList = []harness.Job{{ID: "job1", Spec: harness.JobSpec{Title: "Check stores"}, State: harness.JobRunning}}
+		fp.jobList = []operator.Job{{ID: "job1", Spec: operator.JobSpec{Title: "Check stores"}, State: operator.JobRunning}}
 		ta.jobs.read = time.Time{}
-		showConv(ta, fp, harness.Status{ID: "c-job", Device: id, Task: w.task, Job: "job1", Row: 3, Name: "East Dock",
-			Started: now.Add(-time.Minute), Ended: now, End: harness.Failed, Summary: w.failed}, nil)
+		showConv(ta, fp, operator.Status{ID: "c-job", Device: id, Task: w.task, Job: "job1", Row: 3, Name: "East Dock",
+			Started: now.Add(-time.Minute), Ended: now, End: runtime.Failed, Summary: w.failed}, nil)
 		ps.take(ta, "job", false, false)
 
 		// What a conversation asks of the person, in front of the box:
 		// a question, and an app the rules block.
 		ta, fp, id = panelApp(t)
-		ask := harness.Status{ID: "c-ask", Device: id, Task: w.task, Started: now.Add(-66 * time.Second), Steps: 7, Cost: 0.03,
-			Priced: true, TaskID: "t-ask", Version: 1, Waiting: harness.WaitApproval}
+		ask := operator.Status{ID: "c-ask", Device: id, Task: w.task, Started: now.Add(-66 * time.Second), Steps: 7, Cost: 0.03,
+			Priced: true, TaskID: "t-ask", Version: 1, Waiting: operator.WaitApproval}
 		steps := convSteps(w, ask.Started, "", "")
 		steps = append(steps, gateway.StepView{Index: 50, Text: w.waiting, Tool: "ask_person", Status: "approval_pending", At: now})
 		showConv(ta, fp, ask, steps)
@@ -491,7 +492,7 @@ func TestThreadScreenshots(t *testing.T) {
 		}
 		ta.waitFor(t, "the scheduled task", func() bool { return sp.running(id) })
 		met := true
-		sp.end(id, harness.Done, w.schedReply, &met)
+		sp.end(id, runtime.Done, w.schedReply, &met)
 		sp.mu.Lock()
 		st := sp.status[id]
 		st.Continuable = true
@@ -538,7 +539,7 @@ func TestAskScreenshots(t *testing.T) {
 			tall.Frame()
 			tall.Frame()
 			shot(tall, name("settings"))
-			ta.openProvider(llm.Anthropic)
+			ta.openProvider(providers.Anthropic)
 			tall.Frame()
 			tall.Frame()
 			shot(tall, name("providers"))
@@ -551,7 +552,7 @@ func TestAskScreenshots(t *testing.T) {
 func threeProviders(t *testing.T, ta *testApp) {
 	t.Helper()
 	cur := ta.settings.PilotModel
-	for _, id := range []string{llm.Anthropic, "deepseek", "openai"} {
+	for _, id := range []string{providers.Anthropic, "deepseek", "openai"} {
 		saveTestKey(t, ta, id)
 		pr := &ta.prov.list[ta.prov.find(id)]
 		pr.On = true

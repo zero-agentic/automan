@@ -1,0 +1,20 @@
+start
+error error
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 0,
+    "Output": 0,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 0
+  },
+  "StopReason": "error",
+  "ErrorMessage": "the API could not answer: The server had an error while processing your request. Sorry about that!",
+  "Effort": "",
+  "Content": []
+}

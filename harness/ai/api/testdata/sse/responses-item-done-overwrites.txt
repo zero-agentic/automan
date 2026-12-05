@@ -1,0 +1,30 @@
+start
+text_start 0 1
+text_delta 0 The flight lands
+text_delta 0  at 18:4
+text 0
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 1500,
+    "Output": 14,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 1514
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "The flight lands at 18:45 at gate B12.",
+      "textSignature": "{\"v\":1,\"id\":\"msg_0002\"}"
+    }
+  ]
+}

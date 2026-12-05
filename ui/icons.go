@@ -112,6 +112,7 @@ var (
 	icSkill     = mingcute("flash_line")
 	icSendUp    = mingcute("arrow_up_line")
 	icPicture   = mingcute("pic_line")
+	icBulb      = mingcute("bulb_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")
@@ -134,7 +135,7 @@ var (
 //go:embed icons/providers/*.svg
 var providerSVGs embed.FS
 
-// providerLogos are the logos by the providers' IDs, the services of llm.
+// providerLogos are the logos by the providers' IDs, the services of ai.
 // A provider of the person's own has none and shows its letter.
 var providerLogos = func() map[string]*mg.SVG {
 	files := map[string]string{

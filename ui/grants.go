@@ -11,8 +11,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/ocr"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -30,13 +30,13 @@ var ocrSupported = func() bool { return ocr.Supported() == nil }
 // it opens the dataset.
 type jobPlan struct {
 	key  string
-	plan harness.Plan
+	plan operator.Plan
 	err  error
 }
 
 // jobPlan is the authorization the spec asks for, or why it cannot be read
 // yet: the form is not filled in.
-func (a *app) jobPlan(spec harness.JobSpec) (harness.Plan, error) {
+func (a *app) jobPlan(spec operator.JobSpec) (operator.Plan, error) {
 	f := &a.nj
 	key := fmt.Sprintf("%q|%s|%v|%q|%q|%v|%+v", spec.Steps, spec.Dataset, f.table.Updated, spec.Phones, spec.Apps, spec.ClearAfterRow, spec.Install)
 	if f.plan.key != key {
@@ -52,13 +52,13 @@ func cancelled(err error) bool {
 }
 
 // installLabel is the app a batch task installs: its name and version.
-func installLabel(in harness.InstallSpec) string {
+func installLabel(in operator.InstallSpec) string {
 	return strings.TrimSpace(in.App.Name + " " + in.Version)
 }
 
 // grantApps are the apps a grant types secrets in: the app it installs by its
 // name, the others as the person named them.
-func grantApps(g harness.Grant) string {
+func grantApps(g operator.Grant) string {
 	names := make([]string, len(g.Apps))
 	for i, app := range g.Apps {
 		names[i] = app
@@ -100,10 +100,10 @@ func (a *app) pickInstall() {
 	}
 	go func() {
 		paths, derr := open(mygo.OpenDialogOptions{Title: locales.JobsInstallTitle(), Filters: []mygo.FileFilter{{Name: "APK", Extensions: []string{"apk"}}}})
-		var in harness.InstallSpec
+		var in operator.InstallSpec
 		var err error
 		if derr == nil && len(paths) > 0 {
-			in, err = harness.ReadInstall(paths[0])
+			in, err = operator.ReadInstall(paths[0])
 		}
 		a.post(func() {
 			f.picking = false
@@ -159,7 +159,7 @@ func grantState(c *mg.Context, label, value string, ink mg.Color, after func()) 
 
 // grantCard is what the batch task over phones asks to be authorized, as the
 // plan says.
-func (a *app) grantCard(c *mg.Context, plan harness.Plan, phones []string) {
+func (a *app) grantCard(c *mg.Context, plan operator.Plan, phones []string) {
 	p := pal(c)
 	g := plan.Grant
 	mg.Column(c.Key("job-grant")).Gap(sp2).Padding(12).Radius(12).Background(p.panel).Border(1, p.line2).Label(locales.JobsGrantTitle()).Children(func() {
@@ -262,7 +262,7 @@ func (a *app) grantsGroup(c *mg.Context) {
 }
 
 // grantWords says what a grant lets its batch task do, as the card does.
-func grantWords(g harness.Grant) string {
+func grantWords(g operator.Grant) string {
 	var parts []string
 	if g.Install != nil {
 		parts = append(parts, locales.JobsGrantInstall(installLabel(*g.Install)))

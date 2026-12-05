@@ -1,0 +1,39 @@
+{
+  "type": "transcript",
+  "version": 2,
+  "id": "s_c001dc44554a",
+  "agent": "operator",
+  "created": "2026-12-05T00:03:15.627603+08:00",
+  "task": "t_988dbb987547",
+  "by": "",
+  "words": "1. Open Dinely\n2. Search for pizza",
+  "model": {
+    "provider": "anthropic",
+    "api": "anthropic-messages",
+    "id": "claude-opus-5-5"
+  },
+  "limits": {
+    "steps": 100,
+    "time_ms": 1200000,
+    "cost": 2
+  },
+  "session": "automan-97c45e2ad5979af8f99e214fbbd72f8b",
+  "meta": {
+    "device": "p1",
+    "no_memory": true,
+    "apps": [],
+    "read_only": false,
+    "scheduled": {
+      "unattended": false,
+      "condition": ""
+    },
+    "job": "jd3638626cf836021",
+    "row": 1
+  },
+  "Path": "",
+  "Last": "2026-12-05T00:03:15.682787+08:00",
+  "Ended": true,
+  "End": "done",
+  "Summary": "Searched pizza",
+  "Met": null
+}

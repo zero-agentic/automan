@@ -17,10 +17,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/standalone"
@@ -54,8 +56,7 @@ func (m *model) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if use == nil {
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"id": "msg_1", "type": "message", "role": "assistant",
+	apitest.JSON(w, r, map[string]any{"id": "msg_1", "type": "message", "role": "assistant",
 		"model": "fake", "stop_reason": "tool_use", "content": []any{use},
 		"usage": map[string]any{"input_tokens": 100, "output_tokens": 10}})
 }
@@ -221,7 +222,7 @@ func newHarnessLog(t *testing.T, log *slog.Logger, tune ...func(*Options)) *rig 
 		Version: "test",
 		Gateway: gateway.Options{SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
 			MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: harness.Options{HTTPClient: srv.Client()},
+		Pilot: operator.Options{HTTPClient: srv.Client()},
 		Log:   log,
 	}
 	for _, f := range tune {

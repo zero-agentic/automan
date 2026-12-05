@@ -9,10 +9,11 @@ import (
 	"net"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
@@ -33,8 +34,8 @@ import (
 //	{"cmd":"history","before":<ms>,"limit":20}          → {"ok":true,"history":[...],"more":true}
 //	                                                      (History: PastTask, newest first; both fields optional)
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
-//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; llm.CheckResult)
-//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
+//	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; ai.CheckResult)
+//	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
 //	{"cmd":"steer","text":"..."}                        → {"ok":true,"id":"m1"}  (Steer: to the running task)
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
@@ -113,9 +114,9 @@ type reply struct {
 	ID      string     `json:"id,omitempty"`    // steer: the new message's
 	Video   *videoInfo `json:"video,omitempty"` // video: the stream that follows
 	// Check is how a model answered the check command.
-	Check *llm.CheckResult `json:"check,omitempty"`
+	Check *ai.CheckResult `json:"check,omitempty"`
 	// Usage answers the usage command; an empty list is [].
-	Usage *[]llm.UsageRow `json:"usage,omitempty"`
+	Usage *[]runtime.UsageRow `json:"usage,omitempty"`
 	// The schedules' commands (schedules.go).
 	Schedules []schedule.Schedule `json:"schedules,omitempty"`
 	NextMS    int64               `json:"next_ms,omitempty"`
@@ -124,9 +125,9 @@ type reply struct {
 	Memories *[]MemoryState `json:"memories,omitempty"`
 }
 
-// maxLine bounds a command: harness.MaxImages pictures in base64, and room
+// maxLine bounds a command: operator.MaxImages pictures in base64, and room
 // for the rest.
-const maxLine = harness.MaxImages*harness.MaxImageBytes*4/3 + 1<<20
+const maxLine = operator.MaxImages*operator.MaxImageBytes*4/3 + 1<<20
 
 // historyWait bounds a history command, which reads the database.
 const historyWait = 10 * time.Second
@@ -146,7 +147,7 @@ const (
 	CodeRead           = "read"            // the model read it already: it can no longer change
 	CodeNoMessage      = "no_message"      // no such message: withdrawn already
 	CodeCannotContinue = "cannot_continue" // no task that ended can go on
-	CodeShared         = "shared"          // harness.ErrExtra: what was shared is too large or not a picture
+	CodeShared         = "shared"          // operator.ErrExtra: what was shared is too large or not a picture
 )
 
 // Code is the code of a control command's error, or "" for one the
@@ -162,27 +163,27 @@ func codeOf(err error) string {
 		return CodeNoDevice
 	case errors.Is(err, ErrNoKey):
 		return CodeNoKey
-	case errors.Is(err, harness.ErrNoModel):
+	case errors.Is(err, operator.ErrNoModel):
 		return CodeNoModel
-	case errors.Is(err, harness.ErrNoTask):
+	case errors.Is(err, operator.ErrNoTask):
 		return CodeNoTask
-	case errors.Is(err, harness.ErrBusy):
+	case errors.Is(err, operator.ErrBusy):
 		return CodeBusy
 	case errors.Is(err, ErrComputer):
 		return CodeComputer
-	case errors.Is(err, harness.ErrExtra):
+	case errors.Is(err, operator.ErrExtra):
 		return CodeShared
 	case errors.Is(err, ErrGone):
 		return CodeGone
-	case errors.Is(err, harness.ErrEmpty):
+	case errors.Is(err, operator.ErrEmpty):
 		return CodeEmpty
-	case errors.Is(err, harness.ErrNotRunning):
+	case errors.Is(err, operator.ErrNotRunning):
 		return CodeNotRunning
-	case errors.Is(err, harness.ErrRead):
+	case errors.Is(err, operator.ErrRead):
 		return CodeRead
-	case errors.Is(err, harness.ErrNoMessage):
+	case errors.Is(err, operator.ErrNoMessage):
 		return CodeNoMessage
-	case errors.Is(err, harness.ErrCannotContinue):
+	case errors.Is(err, operator.ErrCannotContinue):
 		return CodeCannotContinue
 	case errors.Is(err, ErrNoShell):
 		return CodeNoShell
@@ -304,7 +305,7 @@ func (c *Core) handle(r request) reply {
 	case "usage":
 		rows := c.Usage(r.Since)
 		if rows == nil {
-			rows = []llm.UsageRow{}
+			rows = []runtime.UsageRow{}
 		}
 		return reply{OK: true, Usage: &rows}
 	case "schedules", "schedule_save", "schedule_preview", "schedule_delete", "schedule_pause", "schedule_run",

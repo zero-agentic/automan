@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // State is what Automan's screens show: the phone, the agent's task with its
@@ -47,14 +47,14 @@ type DeviceState struct {
 }
 
 // AgentState is Ask Automan's task: running, or the last one that ended.
-// End is a harness.End; the screens say it in the person's language, and
+// End is a runtime.End; the screens say it in the person's language, and
 // Summary only says more for done, failed and error (it is the model's or
 // the API's own words, and English for the other ends).
 type AgentState struct {
 	Task  string `json:"task"`
 	Model string `json:"model"`
-	// Service is the task's model service (llm.Services), and KeyName
-	// the name its key is saved under (llm.KeyName): the key continue
+	// Service is the task's model service (providers.Services), and KeyName
+	// the name its key is saved under (providers.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
 	Service     string  `json:"service,omitempty"`
 	KeyName     string  `json:"key_name,omitempty"`
@@ -196,9 +196,9 @@ func (c *Core) State() State {
 	return st
 }
 
-func agentState(s harness.Status) *AgentState {
+func agentState(s operator.Status) *AgentState {
 	cfg := s.Config.Normalize()
-	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Service, KeyName: cfg.KeyName(),
+	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
 		Summary: s.Summary, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens,
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,
@@ -212,7 +212,7 @@ func agentState(s harness.Status) *AgentState {
 		a.Scheduled, a.Unattended = true, s.Scheduled.Unattended
 	}
 	if !s.Running() && a.Summary == "" {
-		a.Summary = harness.Describe(s)
+		a.Summary = operator.Describe(s)
 	}
 	return a
 }

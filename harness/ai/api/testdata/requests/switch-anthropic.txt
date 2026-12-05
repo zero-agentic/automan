@@ -1,0 +1,505 @@
+# 1 the task, on chat
+
+=== request 1
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
+  ],
+  "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 2 a result
+
+=== request 2
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {
+      "role": "assistant",
+      "content": "Starting.",
+      "tool_calls": [
+        {
+          "id": "functions.phone_tap:1",
+          "type": "function",
+          "function": {"name": "phone_observe", "arguments": "{}"}
+        }
+      ],
+      "reasoning_content": "Look first."
+    },
+    {"role": "tool", "content": "settled\n[1] Settings", "tool_call_id": "functions.phone_tap:1"},
+    {
+      "role": "user",
+      "content": [
+        {"type": "text", "text": "The screenshot from the call above."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,/9j/4AECAw=="}}
+      ]
+    }
+  ],
+  "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_observe",
+        "description": "Look at the screen.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "phone_tap",
+        "description": "Tap a thing on the screen.",
+        "parameters": {
+          "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+          "required": ["ref"],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "remember",
+        "description": "Keep a note.",
+        "parameters": {"properties": {}, "type": "object"}
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish",
+        "description": "End the task.",
+        "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"}
+      }
+    }
+  ]
+}
+
+# 3 switched to anthropic: the result of the other model's call
+
+=== request 3
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_61e0babd56bbc148fdac6673", "name": "phone_observe", "input": {}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_61e0babd56bbc148fdac6673",
+          "content": [
+            {"type": "text", "text": "settled\n[1] Settings"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "call_5c94720d4452ed4c66c0a710",
+          "name": "phone_tap",
+          "input": {"ref": 1}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_5c94720d4452ed4c66c0a710",
+          "content": [{"type": "text", "text": "settled\n[1] About"}]
+        }
+      ]
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 4 a result: this model's turn goes back as it came
+
+=== request 4
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-opus-5-5",
+  "max_tokens": 16000,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_61e0babd56bbc148fdac6673", "name": "phone_observe", "input": {}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_61e0babd56bbc148fdac6673",
+          "content": [
+            {"type": "text", "text": "settled\n[1] Settings"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "call_5c94720d4452ed4c66c0a710",
+          "name": "phone_tap",
+          "input": {"ref": 1}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_5c94720d4452ed4c66c0a710",
+          "content": [{"type": "text", "text": "settled\n[1] About"}]
+        }
+      ]
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "thinking", "thinking": "Now me.", "signature": "sig-Now me."},
+        {"type": "text", "text": "Going on."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}
+
+# 5 switched to claude-sonnet-5-5: Claude's turns go back as they came
+
+=== request 5
+POST /v1/messages
+Anthropic-Beta: context-management-2025-06-27,server-side-fallback-2026-07-01,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01
+Anthropic-Version: 2026-10-21
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 16000,
+  "stream": true,
+  "system": [
+    {
+      "type": "text",
+      "text": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "tools": [
+    {
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "input_schema": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      }
+    },
+    {
+      "name": "remember",
+      "description": "Keep a note.",
+      "input_schema": {"properties": {}, "type": "object"}
+    },
+    {
+      "name": "finish",
+      "description": "End the task.",
+      "input_schema": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "cache_control": {"type": "ephemeral"}
+    }
+  ],
+  "messages": [
+    {
+      "role": "user",
+      "content": [{"type": "text", "text": "<task>Open Settings & read the version.</task>"}]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Starting."},
+        {"type": "tool_use", "id": "call_61e0babd56bbc148fdac6673", "name": "phone_observe", "input": {}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_61e0babd56bbc148fdac6673",
+          "content": [
+            {"type": "text", "text": "settled\n[1] Settings"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "/9j/4AECAw=="}}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "call_5c94720d4452ed4c66c0a710",
+          "name": "phone_tap",
+          "input": {"ref": 1}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "call_5c94720d4452ed4c66c0a710",
+          "content": [{"type": "text", "text": "settled\n[1] About"}]
+        }
+      ]
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "thinking", "thinking": "Now me.", "signature": "sig-Now me."},
+        {"type": "text", "text": "Going on."},
+        {"type": "tool_use", "id": "call_3", "name": "phone_tap", "input": {"ref": 3}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "call_3", "content": [{"type": "text", "text": "settled"}]}]
+    },
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}},
+    {"role": "assistant", "content": [{"type": "text", "text": "Version 12."}]},
+    {"role": "user", "content": [{"type": "text", "text": "And the build?"}]},
+    {"role": "system", "content": [], "output_config": {"effort": "medium"}}
+  ],
+  "cache_control": {"type": "ephemeral"},
+  "thinking": {
+    "type": "adaptive",
+    "display": "summarized",
+    "block_binding": {"prefix_mismatch_behavior": "drop_block"}
+  },
+  "output_config": {"effort": "low"},
+  "context_management": {
+    "edits": [
+      {
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 40000},
+        "keep": {"type": "tool_uses", "value": 5},
+        "clear_at_least": {"type": "input_tokens", "value": 20000}
+      }
+    ]
+  },
+  "fallbacks": "default"
+}

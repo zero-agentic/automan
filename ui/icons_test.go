@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 // Every bundled MingCute icon, of the free set and of Pro, is one the app
@@ -47,7 +47,7 @@ func TestBundledIconsAreUsed(t *testing.T) {
 // Every provider Automan lists has its logo, and every bundled logo is a
 // provider's (icons/providers/README.md).
 func TestProviderLogos(t *testing.T) {
-	for _, s := range llm.Services() {
+	for _, s := range providers.Services() {
 		if !s.Custom && providerLogos[s.ID] == nil {
 			t.Errorf("%s has no logo", s.ID)
 		}

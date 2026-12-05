@@ -14,8 +14,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -209,7 +209,7 @@ func TestDatasetPaste(t *testing.T) {
 func TestDatasetPasteSmartParse(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	fp.rule = dataset.Rule{Columns: []string{"账号", "密码"}, Pattern: `App Store账号密码：\s*(\S+?)-+密码：\s*(\S+)`, Skip: 1}
-	fp.ruleRes = llm.CheckResult{OK: true}
+	fp.ruleRes = ai.CheckResult{OK: true}
 	var b strings.Builder
 	b.WriteString("App Store 账号列表\n")
 	for i := range dataset.SampleLines + 2 {
@@ -243,7 +243,7 @@ func TestDatasetPasteSmartParse(t *testing.T) {
 // Smart parse says why the model gave no rule.
 func TestDatasetPasteSmartParseFails(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
-	fp.ruleRes = llm.CheckResult{Problem: llm.CheckNoKey}
+	fp.ruleRes = ai.CheckResult{Problem: ai.CheckNoKey}
 	press(t, tt, locales.DatasetsPaste())
 	typeIn(t, tt, locales.DatasetsPasteLabel(), "a----b\n")
 	press(t, tt, locales.DatasetsTidy())
@@ -251,7 +251,7 @@ func TestDatasetPasteSmartParseFails(t *testing.T) {
 	if !hasText(tt, locales.AskNoKey()) || ta.ds.imp.text != "a----b\n" {
 		t.Fatalf("no reason: %q", tt.Texts())
 	}
-	fp.ruleRes = llm.CheckResult{OK: true}
+	fp.ruleRes = ai.CheckResult{OK: true}
 	fp.rule = dataset.Rule{Columns: []string{"A", "B"}, Pattern: `(\w)`}
 	press(t, tt, locales.DatasetsTidy())
 	settle(ta, tt)

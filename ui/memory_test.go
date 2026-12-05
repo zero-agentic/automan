@@ -7,7 +7,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // clickSeen clicks name, first scrolling it into the window.
@@ -36,10 +37,10 @@ func TestAskAutomanSuggestions(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{Device: id, Task: "Open Calculator", End: harness.Done, Ended: time.Now(), Steps: 2,
-		Suggested: []harness.Suggestion{
-			{Kind: harness.Said, Text: "Uses Calculator for tips"},
-			{Kind: harness.Learned, Text: "Clear with AC before a new sum", App: "Calculator"},
+	fp.status[id] = operator.Status{Device: id, Task: "Open Calculator", End: runtime.Done, Ended: time.Now(), Steps: 2,
+		Suggested: []operator.Suggestion{
+			{Kind: operator.Said, Text: "Uses Calculator for tips"},
+			{Kind: operator.Learned, Text: "Clear with AC before a new sum", App: "Calculator"},
 		}}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Remember for later tasks?")
@@ -52,7 +53,7 @@ func TestAskAutomanSuggestions(t *testing.T) {
 	frameUntil(t, ta, tt, "Remembered")
 	clickSeen(t, tt, "Don't")
 	frameUntil(t, ta, tt, "Not remembered")
-	if l := fp.mem.List(); len(l) != 1 || l[0].Text != "Uses Calculator for tips" || l[0].Kind != harness.Said {
+	if l := fp.mem.List(); len(l) != 1 || l[0].Text != "Uses Calculator for tips" || l[0].Kind != operator.Said {
 		t.Fatalf("memory: %+v", l)
 	}
 }
@@ -60,7 +61,7 @@ func TestAskAutomanSuggestions(t *testing.T) {
 // Settings › Agents lists the notes, to add, change and delete.
 func TestMemorySettings(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	fp.mem.Add(harness.Learned, "Orders are under the 「我的」 tab", "Meituan")
+	fp.mem.Add(operator.Learned, "Orders are under the 「我的」 tab", "Meituan")
 	ta.page, ta.set.sec = pageSettings, secAgents
 	frameUntil(t, ta, tt, "Orders are under the 「我的」 tab")
 	if !hasText(tt, "Learned in Meituan") {
@@ -77,7 +78,7 @@ func TestMemorySettings(t *testing.T) {
 	tt.Frame()
 	clickSeen(t, tt, "Save")
 	frameUntil(t, ta, tt, "Prefers window seats")
-	if l := fp.mem.List(); len(l) != 2 || l[0].Text != "Prefers window seats" || l[0].Kind != harness.Said {
+	if l := fp.mem.List(); len(l) != 2 || l[0].Text != "Prefers window seats" || l[0].Kind != operator.Said {
 		t.Fatalf("after Add: %+v", l)
 	}
 

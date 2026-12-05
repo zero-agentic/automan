@@ -1,0 +1,399 @@
+package operator
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/zero-agentic/automan/harness/agent"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/secret"
+)
+
+// tools makes the agent's tools of specs. Every one is Sequential: the calls
+// of a turn run in the model's order, so that a wait sees the tasks a
+// subagent before it started. finish and skill are not steps.
+func (o *orchRun) tools(specs []ai.Tool) []agent.Tool {
+	run := map[string]func(context.Context, ai.ToolCall) (agent.Result, error){
+		phonesName: o.phones, rowsName: o.rows, subagentName: o.subagent, batchName: o.batch,
+		waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, skillName: o.skill, finishName: o.finish,
+	}
+	out := make([]agent.Tool, len(specs))
+	for i, spec := range specs {
+		f := run[spec.Name]
+		t := agent.Tool{Spec: spec, Sequential: true, Run: func(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
+			res, err := f(ctx, c)
+			// Whatever the tool wrote, an answer is at most this long.
+			res.Text = cutBytes(res.Text, maxAnswerBytes)
+			o.jr.save()
+			return res, err
+		}}
+		switch spec.Name {
+		case finishName:
+			t.Free, t.NotRun = true, finishNotRun
+		case skillName:
+			t.Free = true
+		}
+		out[i] = t
+	}
+	return out
+}
+
+// fail is a tool's error result, in the form the operators' tools use.
+func fail(code, message string) agent.Result {
+	return agent.Result{Text: "error: " + code + "\n" + message, IsError: true}
+}
+
+func argString(m map[string]any, key string) string {
+	s, _ := m[key].(string)
+	return strings.TrimSpace(s)
+}
+
+func argStrings(m map[string]any, key string) []string {
+	var out []string
+	list, _ := m[key].([]any)
+	for _, v := range list {
+		if s, _ := v.(string); strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
+		}
+	}
+	return out
+}
+
+func uniqueStrings(list []string) []string {
+	var out []string
+	for _, s := range list {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// argInt is a number argument, def when it is not there.
+func argInt(m map[string]any, key string, def int) int {
+	switch n := m[key].(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	}
+	return def
+}
+
+// skill reads a skill.
+func (o *orchRun) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+	r := skillHooks.Answer(o.skills, c)
+	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+}
+
+// finish ends the job with the orchestrator's own outcome and summary.
+func (o *orchRun) finish(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+	end := runtime.Failed
+	if strings.EqualFold(argString(c.Arguments, "outcome"), "done") {
+		end = runtime.Done
+	}
+	summary := argString(c.Arguments, "summary")
+	o.finished = &finished{end: end, summary: summary}
+	o.note(OrchLine{Kind: OrchFinish, End: end, Text: summary})
+	return agent.Result{Terminate: true}, nil
+}
+
+// phones lists the job's phones and what each does.
+func (o *orchRun) phones(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+	jr := o.jr
+	filter := strings.ToLower(argString(c.Arguments, "filter"))
+	jr.mu.Lock()
+	devices := slices.Clone(jr.job.Spec.Phones)
+	jr.mu.Unlock()
+	views := jr.r.phoneViews(devices)
+	held := jr.r.childPhones(jr.job.ID)
+	systems := map[string]string{}
+	if jr.r.opt.Phones != nil {
+		for _, d := range jr.r.opt.Phones.Devices() {
+			systems[d.Info.ID] = string(d.Info.Platform)
+		}
+	}
+	jr.mu.Lock()
+	var lines []string
+	for _, d := range devices {
+		v := views[d]
+		i := slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.Device == d && (s.State == SubQueued || s.State == SubRunning) })
+		state := "busy"
+		switch {
+		case jr.out[d]:
+			state = "left"
+		case i >= 0:
+			state = "working on task " + jr.job.Subs[i].ID
+		case held[d] != "":
+			state = "in batch " + held[d]
+		case v.away:
+			state = "away: offline, paused or needs setup"
+		case v.ready:
+			state = "idle"
+		}
+		line := fmt.Sprintf("- %s · %q · %s · %s", d, cut(oneLine(v.name), 60), systems[d], state)
+		if filter == "" || strings.Contains(strings.ToLower(line), filter) {
+			lines = append(lines, line)
+		}
+	}
+	jr.mu.Unlock()
+	if len(lines) == 0 {
+		return agent.Result{Text: "No phone matches."}, nil
+	}
+	o.note(OrchLine{Kind: OrchPhones, Count: len(lines)})
+	return agent.Result{Text: "Phones of this job (device id · name · system · state):\n" + strings.Join(lines, "\n")}, nil
+}
+
+// rows lists the person's tables, or reads rows of one: a secret column is
+// its name with a lock, never its values.
+func (o *orchRun) rows(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+	store := o.jr.r.opt.Datasets
+	list, _ := store.List()
+	name := argString(c.Arguments, "dataset")
+	if name == "" {
+		if len(list) == 0 {
+			return agent.Result{Text: "The person has no tables."}, nil
+		}
+		var lines []string
+		for _, in := range list {
+			lines = append(lines, fmt.Sprintf("- %s · %q · %d rows · columns: %s", in.ID, cut(oneLine(in.Name), 80), in.Rows, columnList(in.Columns)))
+		}
+		return agent.Result{Text: "Tables:\n" + strings.Join(lines, "\n")}, nil
+	}
+	found, ok := o.jr.r.tableNamed(name)
+	if !ok {
+		return fail("not_found", fmt.Sprintf("No table %q. Call rows without dataset to list them.", name)), nil
+	}
+	t, err := store.Get(found.ID)
+	if err != nil {
+		return fail("internal", err.Error()), nil
+	}
+	from := max(argInt(c.Arguments, "from", 1), 1)
+	count := min(max(argInt(c.Arguments, "count", 20), 1), maxRowsAtOnce)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%q: %d rows, columns: %s\n", cut(oneLine(t.Name), 80), len(t.Cells), columnList(t.Columns))
+	if from > len(t.Cells) {
+		fmt.Fprintf(&b, "No row %d: the table has %d.", from, len(t.Cells))
+		return agent.Result{Text: b.String()}, nil
+	}
+	to := min(from+count-1, len(t.Cells))
+	fmt.Fprintf(&b, "Rows %d to %d:", from, to)
+	for n := from; n <= to; n++ {
+		var cells []string
+		for k, col := range t.Columns {
+			cell := t.Cells[n-1][k]
+			if col.Kind == dataset.KindSecret {
+				if cell != "" {
+					cell = secret.Mask(col.Name)
+				}
+			} else {
+				cell = cut(oneLineAll(cell), 200)
+			}
+			cells = append(cells, fmt.Sprintf("%s=%q", col.Name, cell))
+		}
+		fmt.Fprintf(&b, "\n%d: %s", n, strings.Join(cells, " | "))
+	}
+	o.note(OrchLine{Kind: OrchRows, Name: t.Name, From: from, To: to})
+	return agent.Result{Text: b.String()}, nil
+}
+
+// tableNamed is the table with that id, or that name, which tables do not share.
+func (r *Runner) tableNamed(name string) (dataset.Info, bool) {
+	list, _ := r.opt.Datasets.List()
+	i := slices.IndexFunc(list, func(in dataset.Info) bool { return in.ID == name || in.Name == name })
+	if i < 0 {
+		return dataset.Info{}, false
+	}
+	return list[i], true
+}
+
+// columnList is a table's columns, a secret one with a lock.
+func columnList(cols []dataset.Column) string {
+	names := make([]string, len(cols))
+	for i, c := range cols {
+		names[i] = c.Name
+		if c.Kind == dataset.KindSecret {
+			names[i] = secret.Mask(c.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// waitItem is a task or a batch a wait follows, as one look at it shows.
+type waitItem struct {
+	id      string
+	ended   bool
+	waiting bool
+	head    string
+	// summary is a task's, cut when the answer is written; body is a batch's
+	// rows, written whole.
+	summary, body string
+}
+
+// waitShare is how many bytes of a wait answer one of n items may take.
+func waitShare(n int) int {
+	return min(maxSummaryBytes, max(maxAnswerBytes/max(n, 1)-512, 256))
+}
+
+// wait follows tasks and batches until one ended or waits for the person, or
+// the time passed. Its time is not the orchestrator's: it does not count
+// against it.
+func (o *orchRun) wait(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
+	start := time.Now()
+	jr := o.jr
+	ids := uniqueStrings(argStrings(c.Arguments, "ids"))
+	timeout := time.Duration(min(max(argInt(c.Arguments, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
+	for _, id := range ids {
+		if !o.known(id) {
+			return fail("not_found", fmt.Sprintf("No task or batch with id %q.", id)), nil
+		}
+	}
+	if len(ids) == 0 {
+		ids = o.running()
+	}
+	if len(ids) == 0 {
+		return agent.Result{Text: "Nothing of yours runs or waits for its turn."}, nil
+	}
+	baseline := map[string]bool{}
+	for _, it := range o.look(ids) {
+		baseline[it.id] = it.waiting
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	tick := time.NewTicker(jobTick)
+	defer tick.Stop()
+	timedOut := false
+	var items []waitItem
+	for {
+		jr.mu.Lock()
+		ch := o.changed
+		jr.mu.Unlock()
+		items = o.look(ids)
+		if slices.ContainsFunc(items, func(it waitItem) bool { return it.ended || it.waiting && !baseline[it.id] }) || timedOut {
+			break
+		}
+		select {
+		case <-ch:
+		case <-tick.C:
+		case <-timer.C:
+			timedOut = true
+		case <-ctx.Done():
+			return agent.Result{Waited: time.Since(start)}, ctx.Err()
+		}
+	}
+	res := agent.Result{Text: o.waitText(items, timedOut), Waited: time.Since(start)}
+	o.note(OrchLine{Kind: OrchWait, Count: len(ids), Seconds: int(time.Since(start).Round(time.Second) / time.Second)})
+	return res, nil
+}
+
+// known reports whether id is a task of the job, or a batch it proposed.
+func (o *orchRun) known(id string) bool {
+	jr := o.jr
+	jr.mu.Lock()
+	task := jr.subIndexLocked(id) >= 0
+	jr.mu.Unlock()
+	return task || jr.childOf(id) != nil
+}
+
+// running are the ids of the tasks that run or wait for their turn, and of
+// the batches that run.
+func (o *orchRun) running() []string {
+	jr := o.jr
+	var ids []string
+	jr.mu.Lock()
+	for _, s := range jr.job.Subs {
+		if s.State == SubQueued || s.State == SubRunning {
+			ids = append(ids, s.ID)
+		}
+	}
+	id := jr.job.ID
+	jr.mu.Unlock()
+	for _, c := range jr.r.children(id) {
+		if c.snapshot().State.Live() {
+			ids = append(ids, c.job.ID)
+		}
+	}
+	return ids
+}
+
+// look is one look at the tasks and batches with those ids.
+func (o *orchRun) look(ids []string) []waitItem {
+	jr := o.jr
+	share := waitShare(len(ids))
+	var out []waitItem
+	for _, id := range ids {
+		jr.mu.Lock()
+		i := jr.subIndexLocked(id)
+		var it waitItem
+		if i >= 0 {
+			it = jr.subItemLocked(i)
+		}
+		jr.mu.Unlock()
+		if i < 0 {
+			c := jr.childOf(id)
+			if c == nil {
+				continue
+			}
+			it = o.lookBatch(c, share)
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// subItemLocked is one look at task i. The caller holds jr.mu.
+func (jr *jobRun) subItemLocked(i int) waitItem {
+	s := jr.job.Subs[i]
+	it := waitItem{id: s.ID}
+	state := string(s.State)
+	if s.End != "" && string(s.End) != state && s.State != SubDone {
+		state += " (" + string(s.End) + ")"
+	}
+	parts := []string{fmt.Sprintf("task %s on %s: %s", s.ID, s.Device, state)}
+	if s.Steps > 0 {
+		parts = append(parts, fmt.Sprintf("%d steps", s.Steps))
+	}
+	if s.Cost > 0 {
+		parts = append(parts, fmt.Sprintf("US$%.4f", s.Cost))
+	}
+	if sess := jr.runs[i]; sess != nil {
+		if w := sess.Status().App.Waiting; w != "" {
+			it.waiting = true
+			parts = append(parts, "waiting for the person: "+w)
+		}
+	}
+	it.ended = s.State != SubQueued && s.State != SubRunning
+	if it.ended {
+		it.summary = s.Summary
+	}
+	it.head = strings.Join(parts, " · ")
+	return it
+}
+
+// waitText is the answer of a wait: a line for each task or batch, and the
+// summary of those that ended, each cut to its share of maxAnswerBytes.
+func (o *orchRun) waitText(items []waitItem, timedOut bool) string {
+	var b strings.Builder
+	if timedOut {
+		b.WriteString("Timed out: nothing ended and nothing waits for the person.\n")
+	}
+	share := waitShare(len(items))
+	for _, it := range items {
+		b.WriteString(it.head + "\n")
+		if it.summary != "" {
+			b.WriteString(summaryBlock(it.id, it.summary, share) + "\n")
+		}
+		if it.body != "" {
+			b.WriteString(it.body + "\n")
+		}
+	}
+	if o.jr.totalReached() {
+		b.WriteString("The job's total is reached: finish now.\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}

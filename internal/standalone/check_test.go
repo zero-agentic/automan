@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
 )
 
 func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
@@ -23,11 +24,11 @@ func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("usage before: %+v", r)
 	}
 	// Nothing to send without a key; the service is the person's own.
-	r := ctl.do(map[string]any{"cmd": "check", "service": llm.CustomAnthropic, "base_url": h.url, "model": "fake"})
-	if !r.OK || r.Check == nil || r.Check.OK || r.Check.Problem != llm.CheckNoKey {
+	r := ctl.do(map[string]any{"cmd": "check", "service": providers.CustomAnthropic, "base_url": h.url, "model": "fake"})
+	if !r.OK || r.Check == nil || r.Check.OK || r.Check.Problem != ai.CheckNoKey {
 		t.Fatalf("check without a key: %+v", r)
 	}
-	r = ctl.do(map[string]any{"cmd": "check", "service": llm.CustomAnthropic, "base_url": h.url, "model": "fake", "key": "sk-check"})
+	r = ctl.do(map[string]any{"cmd": "check", "service": providers.CustomAnthropic, "base_url": h.url, "model": "fake", "key": "sk-check"})
 	if !r.OK || r.Check == nil || !r.Check.OK {
 		t.Fatalf("check: %+v", r)
 	}
@@ -41,7 +42,7 @@ func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {
 	if !r.OK || r.Usage == nil || len(*r.Usage) != 1 {
 		t.Fatalf("usage: %+v", r)
 	}
-	if u := (*r.Usage)[0]; u.Day != today || u.Service != llm.CustomAnthropic || u.Model != "fake" || u.Requests != 1 ||
+	if u := (*r.Usage)[0]; u.Day != today || u.Provider != providers.CustomAnthropic || u.Model != "fake" || u.Requests != 1 ||
 		u.Input != 100 || u.Output != 10 {
 		t.Errorf("row: %+v", u)
 	}
@@ -83,7 +84,7 @@ func TestKeyOptionalTaskContinuesAndCounts(t *testing.T) {
 	if !r.OK || r.Usage == nil || len(*r.Usage) != 1 {
 		t.Fatalf("usage: %+v", r)
 	}
-	if u := (*r.Usage)[0]; u.Service != "ollama" || u.Model != "qwen" || u.Requests != 2 || u.Input != 200 || u.Output != 20 {
+	if u := (*r.Usage)[0]; u.Provider != "ollama" || u.Model != "qwen" || u.Requests != 2 || u.Input != 200 || u.Output != 20 {
 		t.Errorf("row: %+v", u)
 	}
 }

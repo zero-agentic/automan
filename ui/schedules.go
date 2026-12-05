@@ -14,9 +14,11 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -28,9 +30,9 @@ import (
 // lists a phone's, the composer's clock makes one, and a dialog edits one,
 // with its next times and last runs.
 
-// schedPilot is the Pilot that runs scheduled tasks (harness.Runner).
+// schedPilot is the Pilot that runs scheduled tasks (operator.Runner).
 type schedPilot interface {
-	StartScheduled(cfg harness.Config, req harness.Request, s harness.Scheduled) (string, error)
+	StartScheduled(cfg operator.Config, req operator.Request, s operator.Scheduled) (string, error)
 }
 
 // schedState is the scheduled tasks': the scheduler, the schedules as the
@@ -146,28 +148,28 @@ var schedPoll = 500 * time.Millisecond
 
 func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run) schedule.Run {
 	a := h.a
-	var cfg harness.Config
+	var cfg operator.Config
 	if !a.onMain(ctx, func() { cfg = a.pilotConfig() }) {
-		r.End = string(harness.Stopped)
+		r.End = string(runtime.Stopped)
 		return r
 	}
 	loc, _ := s.Location(time.Local)
-	ps := harness.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
+	ps := operator.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
 	if l := s.LastDone(); l != nil {
-		ps.Last = &harness.Earlier{At: l.Due, Summary: l.Summary}
+		ps.Last = &operator.Earlier{At: l.Due, Summary: l.Summary}
 	}
 	if m := s.LastMet; m != nil {
-		ps.LastMet = &harness.Earlier{At: m.Due, Summary: m.Summary}
+		ps.LastMet = &operator.Earlier{At: m.Due, Summary: m.Summary}
 	}
-	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, harness.Request{Device: s.Device, Task: s.Task}, ps)
+	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, operator.Request{Device: s.Device, Task: s.Task}, ps)
 	if err != nil {
 		switch {
-		case errors.Is(err, harness.ErrBusy):
+		case errors.Is(err, operator.ErrBusy):
 			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
-		case errors.Is(err, harness.ErrNoModel):
-			r.End = string(harness.NoKey)
+		case errors.Is(err, operator.ErrNoModel):
+			r.End = string(runtime.NoKey)
 		default:
-			r.End, r.Summary = string(harness.Error), err.Error()
+			r.End, r.Summary = string(runtime.Error), err.Error()
 		}
 		return r
 	}
@@ -178,7 +180,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	for {
 		st, ok := a.opt.Pilot.Conversation(id)
 		if !ok {
-			r.End = string(harness.Error)
+			r.End = string(runtime.Error)
 			return r
 		}
 		if !st.Running() {
@@ -193,7 +195,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		select {
 		case <-ctx.Done():
 			a.opt.Pilot.Stop(s.Device)
-			r.End, r.Reason = string(harness.Error), schedule.Interrupted
+			r.End, r.Reason = string(runtime.Error), schedule.Interrupted
 			return r
 		case <-t.C:
 		}
@@ -296,7 +298,7 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 	case r.Reason == schedule.Interrupted:
 		return locales.AskEndFailed(), locales.SchedInterrupted()
 	}
-	title, detail = pilotEnd(harness.Status{End: harness.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.pilotConfig()})
+	title, detail = pilotEnd(operator.Status{End: runtime.End(r.End), Summary: r.Summary, Priced: r.Priced, Config: a.pilotConfig()})
 	if r.Met != nil && s.Condition != "" {
 		met := locales.SchedNotMet()
 		if *r.Met {
@@ -437,7 +439,7 @@ func (a *app) setDraftSchedule() {
 // the time its draft has.
 func (a *app) saveDraftSchedule(device string, dr *draft) {
 	s := *dr.sched
-	s.Task, s.Device = harness.AskSkills(dr.skills, strings.TrimSpace(dr.text)), device
+	s.Task, s.Device = skills.Ask(dr.skills, strings.TrimSpace(dr.text)), device
 	if _, err := a.opt.Schedules.Save(s, time.Now()); err != nil {
 		dr.err = schedErr(err)
 		return

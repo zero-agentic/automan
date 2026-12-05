@@ -13,8 +13,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -28,37 +29,37 @@ func (f filesAPI) FilesDir(string) string { return f.dir }
 
 // demoJob is a batch task of six rows over the one phone: two done, one
 // failed, one at work and two that wait.
-func demoJob(device string) harness.Job {
+func demoJob(device string) operator.Job {
 	now := time.Now()
 	names := []string{"North Gate", "Old Port", "East Dock", "West Bay", "South Pier", "Hill Road"}
-	j := harness.Job{ID: "job1", Spec: harness.JobSpec{Title: "Check stores", Steps: []string{"Open the store"}, Phones: []string{device}},
-		Columns: []string{"Name"}, State: harness.JobRunning, Created: now.Add(-20 * time.Minute), Started: now.Add(-12 * time.Minute)}
-	sub := func(row int, state harness.SubState, summary string) harness.SubTask {
-		return harness.SubTask{Name: names[row-1], Row: row, Attempt: 1, State: state, Summary: summary}
+	j := operator.Job{ID: "job1", Spec: operator.JobSpec{Title: "Check stores", Steps: []string{"Open the store"}, Phones: []string{device}},
+		Columns: []string{"Name"}, State: operator.JobRunning, Created: now.Add(-20 * time.Minute), Started: now.Add(-12 * time.Minute)}
+	sub := func(row int, state operator.SubState, summary string) operator.SubTask {
+		return operator.SubTask{Name: names[row-1], Row: row, Attempt: 1, State: state, Summary: summary}
 	}
 	for i := range names {
 		j.Rows = append(j.Rows, []string{names[i]})
 	}
-	done1 := sub(1, harness.SubDone, "Opened the page")
+	done1 := sub(1, operator.SubDone, "Opened the page")
 	done1.Device, done1.DeviceName, done1.Cost, done1.Started, done1.Ended = device, "Pixel 9", 0.02, now.Add(-11*time.Minute), now.Add(-10*time.Minute)
 	done1.Files = []string{"jobs/job1/row-1/page.png"}
-	done2 := sub(2, harness.SubDone, "Opened the page")
+	done2 := sub(2, operator.SubDone, "Opened the page")
 	done2.Device, done2.DeviceName, done2.Cost, done2.Started, done2.Ended = device, "Pixel 9", 0.03, now.Add(-10*time.Minute), now.Add(-8*time.Minute)
-	failed := sub(3, harness.SubFailed, "Token rejected")
+	failed := sub(3, operator.SubFailed, "Token rejected")
 	failed.Device, failed.DeviceName, failed.Started, failed.Ended = device, "Pixel 9", now.Add(-8*time.Minute), now.Add(-7*time.Minute)
-	working := sub(4, harness.SubRunning, "")
+	working := sub(4, operator.SubRunning, "")
 	working.Device, working.DeviceName, working.Started = device, "Pixel 9", now.Add(-2*time.Minute)
-	j.Subs = []harness.SubTask{done1, done2, failed, working, sub(5, harness.SubQueued, ""), sub(6, harness.SubQueued, "")}
+	j.Subs = []operator.SubTask{done1, done2, failed, working, sub(5, operator.SubQueued, ""), sub(6, operator.SubQueued, "")}
 	return j
 }
 
 // newJobsApp is the Tasks page over demoJob.
-func newJobsApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester, harness.Job) {
+func newJobsApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester, operator.Job) {
 	t.Helper()
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := mg.NewTester(ta.view, 1280, 900)
 	j := demoJob(ta.devices[0].Info.ID)
-	fp.jobList = []harness.Job{j}
+	fp.jobList = []operator.Job{j}
 	ta.page = pageTasks
 	refreshJobs(ta, tt)
 	return ta, fp, tt, j
@@ -102,9 +103,9 @@ func TestJobListAndPage(t *testing.T) {
 // What the day cost counts a job's orchestrator, as the job's own cost does.
 func TestJobCostTodayCountsTheOrchestrator(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
-	j.Orch = &harness.Orchestrator{Cost: 0.5}
-	j.Config = harness.Config{Service: "anthropic", Provider: "anthropic", Model: "claude-opus-5-5"}
-	fp.jobList = []harness.Job{j}
+	j.Orch = &operator.Orchestrator{Cost: 0.5}
+	j.Config = operator.Config{Provider: "anthropic", API: ai.APIAnthropicMessages, Model: "claude-opus-5-5"}
+	fp.jobList = []operator.Job{j}
 	refreshJobs(ta, tt)
 	if want := dollars(0.02 + 0.03 + 0.5); !hasText(tt, want) {
 		t.Errorf("no %q for the day: %q", want, tt.Texts())
@@ -204,7 +205,7 @@ func TestJobPauseResumeStop(t *testing.T) {
 // main thread: the person's no is not an error, another reason is a toast.
 func TestJobResumeAuthorizes(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
-	fp.setJob("job1", func(j *harness.Job) { j.State, j.NeedsGrant = harness.JobPaused, true })
+	fp.setJob("job1", func(j *operator.Job) { j.State, j.NeedsGrant = operator.JobPaused, true })
 	press(t, tt, "Check stores")
 	refreshJobs(ta, tt)
 	fp.resumeErr = secret.ErrCancelled
@@ -213,7 +214,7 @@ func TestJobResumeAuthorizes(t *testing.T) {
 	if len(ta.toasts) != 0 {
 		t.Errorf("a cancelled authorization is a toast: %q", ta.toasts)
 	}
-	fp.resumeErr = harness.ErrDatasetChanged
+	fp.resumeErr = operator.ErrDatasetChanged
 	press(t, tt, locales.JobsResume())
 	want := locales.ToastCouldNot(locales.JobsCallResume(), locales.JobsErrDatasetChanged())
 	ta.waitFor(t, "the toast", func() bool { return slices.Contains(ta.toasts, want) })
@@ -223,18 +224,18 @@ func TestJobResumeAuthorizes(t *testing.T) {
 // the file holds is what the job exports.
 func TestJobExport(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
-	fp.setJob("job1", func(j *harness.Job) {
-		j.State = harness.JobFailed
-		j.Subs[3].State, j.Subs[3].Summary = harness.SubFailed, "Out of steps"
+	fp.setJob("job1", func(j *operator.Job) {
+		j.State = operator.JobFailed
+		j.Subs[3].State, j.Subs[3].Summary = operator.SubFailed, "Out of steps"
 	})
 	press(t, tt, "Check stores")
 	refreshJobs(ta, tt)
 	if j, _ := fp.Job("job1"); !strings.Contains(string(j.CSV()), "\n4,West Bay,Pixel 9,failed,Out of steps,\n") {
 		t.Fatalf("the export lacks the failed row: %q", j.CSV())
 	}
-	for format, want := range map[string]func(harness.Job) ([]byte, error){
-		"csv":  func(j harness.Job) ([]byte, error) { return j.CSV(), nil },
-		"json": func(j harness.Job) ([]byte, error) { return j.JSON() },
+	for format, want := range map[string]func(operator.Job) ([]byte, error){
+		"csv":  func(j operator.Job) ([]byte, error) { return j.CSV(), nil },
+		"json": func(j operator.Job) ([]byte, error) { return j.JSON() },
 	} {
 		path := filepath.Join(t.TempDir(), "out."+format)
 		ta.saveDialog = func(o mygo.SaveDialogOptions) (string, error) {
@@ -266,7 +267,7 @@ func TestJobExport(t *testing.T) {
 // Delete asks first, then the job is gone and the list is back.
 func TestJobDelete(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
-	fp.setJob("job1", func(j *harness.Job) { j.State = harness.JobDone })
+	fp.setJob("job1", func(j *operator.Job) { j.State = operator.JobDone })
 	press(t, tt, "Check stores")
 	refreshJobs(ta, tt)
 	press(t, tt, locales.SettingsDelete())
@@ -301,7 +302,7 @@ func TestJobOpenPhoneAndCount(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
 	second := j
 	second.ID, second.Spec.Title = "job2", "Check prices"
-	fp.jobList = []harness.Job{j, second}
+	fp.jobList = []operator.Job{j, second}
 	ta.page = pageActivity
 	refreshJobs(ta, tt)
 	if !slices.Contains(tt.Texts(), "2") {

@@ -1,0 +1,69 @@
+package operator
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zero-agentic/automan/harness/agent"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
+)
+
+// Cancelled: the agent that handed Automan the task (Status.By) cancelled
+// it (Runner.Cancel).
+const Cancelled runtime.End = "cancelled"
+
+// end is how the task ends, as the runtime ended the stretch, with the
+// summary Activity shows; the stretch's MCP session ends with it.
+func (s *stretch) end(_ context.Context, end runtime.End, summary string, ran *agent.End) (runtime.End, string) {
+	defer s.close()
+	ru := s.ru
+	ru.waiting("")
+	if end == runtime.Stopped {
+		return ru.stoppedEnd()
+	}
+	if ran == nil {
+		return end, summary
+	}
+	switch ran.Reason {
+	case agent.Terminated:
+		// finish ended it with its outcome; a stopped phone tool, which
+		// ended it as well, left none.
+		if f := s.finished; f != nil {
+			return f.end, f.summary
+		}
+		return ru.stoppedEnd()
+	case agent.Idle:
+		// It wrote to the person twice and did not go on.
+		summary = s.idle
+	}
+	return ru.end(s.cs, end, summary)
+}
+
+// failed ends the task after err, or as stopped when the person stopped it.
+func (ru *run) failed(ctx context.Context, cs *sdk.ClientSession, err error) (runtime.End, string) {
+	if ctx.Err() != nil {
+		return ru.stoppedEnd()
+	}
+	if ae, ok := errors.AsType[*ai.APIError](err); ok && ae.Status == http.StatusUnauthorized {
+		return ru.end(cs, runtime.BadKey, ae.Message)
+	}
+	return ru.end(cs, runtime.Error, err.Error())
+}
+
+// end ends a task Automan stops itself, with its line in Activity.
+func (ru *run) end(cs *sdk.ClientSession, end runtime.End, summary string) (runtime.End, string) {
+	summary = ru.scrub(summary)
+	st := ru.status()
+	st.End, st.Summary = end, summary
+	ru.clearAfter(cs)
+	// A context of its own: the task's may be cancelled by now.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ru.call(ctx, cs, "phone_release", map[string]any{"outcome": "failed", "summary": ru.r.opt.Describe(st)})
+	return end, summary
+}

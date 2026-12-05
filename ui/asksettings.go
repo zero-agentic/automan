@@ -10,8 +10,10 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // askState is Ask Automan's: the box under the thread that gives Automan's
@@ -21,7 +23,7 @@ type askState struct {
 	device string // the phone the box gives a task to on All phones
 
 	// keys says which services have an API key saved, by the name it is
-	// saved under (harness.Config.KeyName), once looked up off the main
+	// saved under (operator.Config.KeyName), once looked up off the main
 	// thread.
 	keys     map[string]bool
 	checking map[string]bool
@@ -35,15 +37,15 @@ type askState struct {
 
 	// usage is what the model used in the last 30 days (PilotUsage), read
 	// off the main thread at usageAt.
-	usage     []llm.UsageRow
+	usage     []hrt.UsageRow
 	usageAt   time.Time
 	usageBusy bool
 
-	// The box's menus: its model, its skills, what can go with the
-	// message, and on All phones its phone; mq and sq are the searches of
-	// the models and the skills.
-	model, skills, attach, phones bool
-	mq, sq                        string
+	// The box's menus: its model, its reasoning, its skills, what can go
+	// with the message, and on All phones its phone; mq and sq are the
+	// searches of the models and the skills.
+	model, reason, skills, attach, phones bool
+	mq, sq                                string
 	// picking says the system's picker of pictures shows.
 	picking bool
 }
@@ -60,15 +62,15 @@ func (a *app) modelName(service, model string) string {
 }
 
 // serviceLabel is a service as Settings names it, in the language shown.
-func serviceLabel(s llm.Service) string {
+func serviceLabel(s providers.Service) string {
 	switch {
-	case s.ID == llm.CustomOpenAI:
+	case s.ID == providers.CustomOpenAI:
 		return locales.SettingsAskServiceOpenAI()
-	case s.ID == llm.CustomAnthropic:
+	case s.ID == providers.CustomAnthropic:
 		return locales.SettingsAskServiceAnthropic()
-	case s.Region == llm.RegionChina:
+	case s.Region == providers.RegionChina:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionChina())
-	case s.Region == llm.RegionGlobal:
+	case s.Region == providers.RegionGlobal:
 		return locales.SettingsAskServiceRegion(s.Name, locales.SettingsAskRegionGlobal())
 	}
 	return s.Name
@@ -132,7 +134,7 @@ func (a *app) askAgentRow(c *mg.Context) {
 // whether the person has one of their own.
 func (a *app) agentNames() (names []string, builtin string, own bool) {
 	for _, d := range a.defs.list {
-		if d.Kind != harness.KindOperator {
+		if d.Kind != operator.KindOperator {
 			continue
 		}
 		names = append(names, d.Name)
@@ -160,33 +162,33 @@ func keyKeep() string {
 const checkWait = 90 * time.Second
 
 // checkText says how a check went, in the language shown.
-func checkText(r llm.CheckResult) string {
+func checkText(r ai.CheckResult) string {
 	switch r.Problem {
 	case "":
 		return locales.SettingsAskCheckOK(strconv.FormatFloat(float64(r.Millis)/1000, 'f', 1, 64))
-	case llm.CheckNoModel:
+	case ai.CheckNoModel:
 		return locales.CheckNoModel()
-	case llm.CheckNoKey:
+	case ai.CheckNoKey:
 		return locales.CheckNoKey()
-	case llm.CheckBadKey:
+	case ai.CheckBadKey:
 		return locales.CheckBadKey()
-	case llm.CheckNoCredit:
+	case ai.CheckNoCredit:
 		return locales.CheckNoCredit()
-	case llm.CheckNotFound:
+	case ai.CheckNotFound:
 		return locales.CheckNotFound()
-	case llm.CheckBusy:
+	case ai.CheckBusy:
 		return locales.CheckBusy()
-	case llm.CheckNoTools:
+	case ai.CheckNoTools:
 		if r.Status != 0 {
 			// The service refused the request: the model never answered.
 			return locales.CheckToolsUnsupported()
 		}
 		return locales.CheckNoTools()
-	case llm.CheckToolsAPI:
+	case ai.CheckToolsAPI:
 		return locales.CheckToolsAPI()
-	case llm.CheckUnreachable:
+	case ai.CheckUnreachable:
 		return locales.CheckUnreachable()
-	case llm.CheckBadAnswer:
+	case ai.CheckBadAnswer:
 		return locales.CheckBadAnswer()
 	}
 	return locales.CheckRejected()
@@ -194,8 +196,8 @@ func checkText(r llm.CheckResult) string {
 
 // checkDetail is what the service said of a failed check, with its HTTP
 // status; empty when it said nothing worth showing.
-func checkDetail(r llm.CheckResult) string {
-	if r.OK || r.Detail == "" || r.Problem == llm.CheckNoTools && r.Status == 0 {
+func checkDetail(r ai.CheckResult) string {
+	if r.OK || r.Detail == "" || r.Problem == ai.CheckNoTools && r.Status == 0 {
 		return ""
 	}
 	if r.Status != 0 {
@@ -209,7 +211,7 @@ const usageRefresh = 10 * time.Second
 
 // usageRows are the rows of the last 30 days (PilotUsage), as last read;
 // it reads them again off the main thread when they are old.
-func (a *app) usageRows() ([]llm.UsageRow, bool) {
+func (a *app) usageRows() ([]hrt.UsageRow, bool) {
 	pu, ok := a.opt.Pilot.(PilotUsage)
 	if !ok {
 		return nil, false
@@ -229,14 +231,14 @@ func (a *app) usageRows() ([]llm.UsageRow, bool) {
 }
 
 // usageSince sums the rows of the days from since on.
-func usageSince(rows []llm.UsageRow, since string) llm.UsageTotal {
-	var in []llm.UsageRow
+func usageSince(rows []hrt.UsageRow, since string) hrt.UsageTotal {
+	var in []hrt.UsageRow
 	for _, r := range rows {
 		if r.Day >= since {
 			in = append(in, r)
 		}
 	}
-	return llm.Total(in)
+	return hrt.Total(in)
 }
 
 // usageToday is what the model used today, for the box; false when
@@ -332,17 +334,17 @@ func (a *app) askUsage(c *mg.Context) {
 }
 
 // usageWho is the provider and model of a row: "DeepSeek · deepseek-flash".
-func (a *app) usageWho(r llm.UsageRow) string {
+func (a *app) usageWho(r hrt.UsageRow) string {
 	who := r.Host
-	if i := a.prov.find(r.Service); i >= 0 {
+	if i := a.prov.find(r.Provider); i >= 0 {
 		who = provName(a.prov.list[i])
-	} else if svc, ok := llm.ServiceByID(r.Service); ok && (who == "" || !svc.Custom) {
+	} else if svc, ok := providers.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
 	if who == "" {
-		who = r.Service
+		who = r.Provider
 	}
-	return who + " · " + a.modelName(r.Service, r.Model)
+	return who + " · " + a.modelName(r.Provider, r.Model)
 }
 
 // The limits Settings offers; one from the settings file that is not
@@ -353,7 +355,7 @@ var (
 	costChoices   = []float64{0.5, 1, 2, 5, 10}
 )
 
-func (a *app) askLimitRows(c *mg.Context, cfg harness.Config) {
+func (a *app) askLimitRows(c *mg.Context, cfg operator.Config) {
 	s := &a.settings
 	limitRow(c, "ask-steps", locales.SettingsAskSteps(), locales.SettingsAskStepsDesc(), false,
 		stepChoices, cfg.MaxSteps, func(v int) string { return locales.AskSteps(v) },

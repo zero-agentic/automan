@@ -8,7 +8,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // A task of a row shows its batch task's title in Activity, and a batch task
@@ -22,7 +23,7 @@ func TestJobInActivityAndUpdate(t *testing.T) {
 	task := ta.act.tasks[0].ID
 	j := demoJob(ta.devices[0].Info.ID)
 	j.Subs[0].TaskID = task
-	fp.jobList = []harness.Job{j}
+	fp.jobList = []operator.Job{j}
 	if hasText(tt, "Check stores") {
 		t.Fatal("the title shows before a job has the task")
 	}
@@ -34,8 +35,8 @@ func TestJobInActivityAndUpdate(t *testing.T) {
 	if !slices.Contains(ta.activity(time.Now()).Busy, busy) {
 		t.Errorf("a running job does not keep the update waiting: %v", ta.activity(time.Now()).Busy)
 	}
-	for _, state := range []harness.JobState{harness.JobPaused, harness.JobDone} {
-		fp.setJob("job1", func(j *harness.Job) { j.State = state })
+	for _, state := range []operator.JobState{operator.JobPaused, operator.JobDone} {
+		fp.setJob("job1", func(j *operator.Job) { j.State = state })
 		refreshJobs(ta, tt)
 		if slices.Contains(ta.activity(time.Now()).Busy, busy) {
 			t.Errorf("a %s job keeps the update waiting", state)
@@ -48,8 +49,8 @@ func TestJobInActivityAndUpdate(t *testing.T) {
 func TestJobRowCardOnThePhone(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
 	device := j.Spec.Phones[0]
-	fp.status[device] = harness.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now(),
-		Ended: time.Now(), End: harness.Failed, Summary: "Token rejected"}
+	fp.status[device] = operator.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now(),
+		Ended: time.Now(), End: runtime.Failed, Summary: "Token rejected"}
 	ta.page, ta.sel = pagePhones, device
 	tt.Frame()
 	if !hasText(tt, "Token rejected") {

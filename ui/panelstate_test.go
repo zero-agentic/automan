@@ -4,7 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 func TestChooseThread(t *testing.T) {
@@ -47,11 +48,11 @@ func TestContinuedConversationShows(t *testing.T) {
 	id := ta.devices[0].Info.ID
 	start := func(task string) string {
 		t.Helper()
-		c, err := fp.Start(ta.pilotConfig(), harness.Request{Device: id, Task: task})
+		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: task})
 		if err != nil {
 			t.Fatal(err)
 		}
-		fp.end(id, harness.Done, "Opened.")
+		fp.end(id, runtime.Done, "Opened.")
 		return c
 	}
 	older, newer := start("Open Clock"), start("Open Maps")
@@ -63,7 +64,7 @@ func TestContinuedConversationShows(t *testing.T) {
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
 		t.Errorf("while it runs: %+v", got)
 	}
-	fp.end(id, harness.Done, "Opened again.")
+	fp.end(id, runtime.Done, "Opened again.")
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {
 		t.Errorf("once it ended: %+v", got)
 	}

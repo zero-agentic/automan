@@ -11,8 +11,10 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -103,9 +105,9 @@ func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, d
 }
 
 // activeConv is the conversation that runs on a phone.
-func (a *app) activeConv(device string) (harness.Status, bool) {
+func (a *app) activeConv(device string) (operator.Status, bool) {
 	if a.opt.Pilot == nil {
-		return harness.Status{}, false
+		return operator.Status{}, false
 	}
 	return a.opt.Pilot.Active(device)
 }
@@ -147,7 +149,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 					a.openAskSettings()
 				}
 			} else if linkButton(c, locales.AskSetupKey()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
-				a.openProvider(a.pilotConfig().Service)
+				a.openProvider(a.pilotConfig().Provider)
 			}
 		})
 		return
@@ -190,7 +192,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	attach := first && !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.skills || a.ask.attach {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -232,12 +234,14 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			if picker {
 				a.phonePill(c, *d)
 			}
+			conv := th.conv
 			if first {
-				a.modelChip(c, box, nil)
-			} else {
-				a.modelChip(c, box, th.conv)
+				conv = nil
 			}
+			a.modelChip(c, box, conv)
+			a.reasonButton(c, box, conv)
 			mg.Spacer(c)
+			contextMeter(c, conv)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, *d, th, dr)
@@ -364,10 +368,10 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 		switch {
 		case err == nil:
 			dr.sent()
-		case errors.Is(err, harness.ErrNotRunning):
+		case errors.Is(err, operator.ErrNotRunning):
 			// The task ended meanwhile: the words wait for Continue.
 			dr.err = ""
-		case errors.Is(err, harness.ErrEmpty):
+		case errors.Is(err, operator.ErrEmpty):
 		default:
 			dr.err = locales.AskErrSend(err.Error())
 		}
@@ -376,7 +380,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 		switch {
 		case err == nil:
 			dr.sent()
-		case errors.Is(err, harness.ErrNotLoaded):
+		case errors.Is(err, operator.ErrNotLoaded):
 			dr.again = true
 			a.openConv(th.conv.ID)
 		default:
@@ -405,16 +409,16 @@ func (a *app) askStart(device string) {
 		task = locales.ComposerPicturesDefault()
 	}
 	if task != "" {
-		task = harness.AskSkills(nd.skills, task)
+		task = skills.Ask(nd.skills, task)
 	}
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), harness.Request{Device: device, Task: task, Extra: harness.Extra{Screen: nd.screen, Images: nd.images()}})
-	var noSkill *harness.NoSkillError
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
+	var noSkill *operator.NoSkillError
 	switch {
 	case err == nil:
 		nd.sent()
 		a.pickThread(device, threadRef{Conv: id})
-	case errors.Is(err, harness.ErrNoTask):
-	case errors.Is(err, harness.ErrNoModel):
+	case errors.Is(err, operator.ErrNoTask):
+	case errors.Is(err, operator.ErrNoModel):
 		a.openAskSettings()
 	case errors.As(err, &noSkill):
 		a.toasts = append(a.toasts, locales.AskErrNoSkill(noSkill.Name))
@@ -425,7 +429,7 @@ func (a *app) askStart(device string) {
 
 // editPending changes a message Automan has not read; empty text withdraws
 // it.
-func (a *app) editPending(s harness.Status, id, text string) {
+func (a *app) editPending(s operator.Status, id, text string) {
 	cd := a.draftOf(s.ID)
 	var err error
 	if strings.TrimSpace(text) == "" {
@@ -435,9 +439,9 @@ func (a *app) editPending(s harness.Status, id, text string) {
 	}
 	cd.editID, cd.edit = "", ""
 	switch {
-	case err == nil, errors.Is(err, harness.ErrNoMessage):
+	case err == nil, errors.Is(err, operator.ErrNoMessage):
 		cd.err = ""
-	case errors.Is(err, harness.ErrRead):
+	case errors.Is(err, operator.ErrRead):
 		cd.err = locales.AskRead()
 	default:
 		cd.err = locales.AskErrSend(err.Error())
@@ -449,7 +453,7 @@ func (a *app) editPending(s harness.Status, id, text string) {
 // since.
 func (a *app) recheckKey(th thread) {
 	s := th.conv
-	if s == nil || s.End != harness.NoKey && s.End != harness.BadKey || s.Ended.Equal(a.ask.rechecked) {
+	if s == nil || s.End != hrt.NoKey && s.End != hrt.BadKey || s.Ended.Equal(a.ask.rechecked) {
 		return
 	}
 	a.ask.rechecked = s.Ended
@@ -457,7 +461,7 @@ func (a *app) recheckKey(th thread) {
 }
 
 // askKey reports whether an API key is saved under a name
-// (harness.Config.KeyName), and whether that is known yet: the keychain is
+// (operator.Config.KeyName), and whether that is known yet: the keychain is
 // asked once, off the main thread.
 func (a *app) askKey(name string) (has, known bool) {
 	st := &a.ask
@@ -551,7 +555,7 @@ func quoteText(c *mg.Context, q string, size float32, lines int) mg.Element {
 
 // limitText is a task's cost limit: in dollars, or in tokens for a model
 // whose prices Automan does not know.
-func limitText(cfg harness.Config) string {
+func limitText(cfg operator.Config) string {
 	if !cfg.Priced() {
 		return locales.AskTokens(int(cfg.TokenLimit()))
 	}
@@ -562,42 +566,42 @@ func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v
 
 // pilotEnd is how a task of Automan's own agent ended, in the language
 // shown: a title ("Stopped") and, when there is more to say, why.
-func pilotEnd(s harness.Status) (title, reason string) {
+func pilotEnd(s operator.Status) (title, reason string) {
 	return pilotEndIn(locales.In(i18n.Locale()), s)
 }
 
-func pilotEndIn(m locales.Messages, s harness.Status) (title, reason string) {
+func pilotEndIn(m locales.Messages, s operator.Status) (title, reason string) {
 	switch s.End {
-	case harness.Done:
+	case hrt.Done:
 		return m.AskEndDone(), s.Summary
-	case harness.Stopped:
+	case hrt.Stopped:
 		return m.AskEndStopped(), ""
-	case harness.StepLimit:
+	case hrt.StepLimit:
 		return m.AskEndStopped(), m.AskLimitSteps(s.Config.MaxSteps)
-	case harness.TimeLimit:
+	case hrt.TimeLimit:
 		return m.AskEndStopped(), m.AskLimitTime(int(s.Config.MaxTime / time.Minute))
-	case harness.CostLimit:
+	case hrt.CostLimit:
 		if s.Priced {
 			return m.AskEndStopped(), m.AskLimitCost(m.AskDollars(strconv.FormatFloat(s.Config.MaxCost, 'f', 2, 64)))
 		}
 		return m.AskEndStopped(), m.AskLimitTokens(int(s.Config.TokenLimit()))
-	case harness.Refused:
+	case hrt.Refused:
 		return m.AskEndFailed(), m.AskRefused()
-	case harness.NoKey:
+	case hrt.NoKey:
 		return m.AskEndNotStarted(), m.AskNoKey()
-	case harness.BadKey:
+	case hrt.BadKey:
 		return m.AskEndNotStarted(), m.AskBadKey()
-	case harness.Cancelled:
+	case operator.Cancelled:
 		return m.AskEndStopped(), m.AskCancelled(s.By)
-	case harness.Interrupted:
+	case hrt.Interrupted:
 		return m.AskEndInterrupted(), ""
 	}
 	return m.AskEndFailed(), s.Summary
 }
 
 // DescribePilot is the line Automan's own agent leaves in Activity for a
-// task it ends itself, in the app's language (harness.Options.Describe).
-func DescribePilot(s harness.Status) string {
+// task it ends itself, in the app's language (operator.Options.Describe).
+func DescribePilot(s operator.Status) string {
 	m := locales.In(i18n.Locale())
 	title, reason := pilotEndIn(m, s)
 	if reason == "" {

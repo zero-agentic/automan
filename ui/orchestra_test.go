@@ -9,31 +9,32 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // demoGoalJob is a job with a goal that three tasks of its orchestrator
 // serve: one done, one failed and one at work, with its log.
-func demoGoalJob(device string) harness.Job {
+func demoGoalJob(device string) operator.Job {
 	now := time.Now()
-	j := harness.Job{ID: "goal1", Spec: harness.JobSpec{Title: "Compare lunch prices", Phones: []string{device}},
-		Config: harness.Config{Service: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
-		Goal:   "Compare the lunch prices of the Dinely and Chatter apps", State: harness.JobRunning,
+	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: "Compare lunch prices", Phones: []string{device}},
+		Config: operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
+		Goal:   "Compare the lunch prices of the Dinely and Chatter apps", State: operator.JobRunning,
 		Created: now.Add(-9 * time.Minute), Started: now.Add(-8 * time.Minute)}
-	task := func(row int, name string, state harness.SubState) harness.SubTask {
-		return harness.SubTask{ID: name, Name: name, Row: row, Attempt: 1, Device: device, DeviceName: "Pixel 9", State: state,
+	task := func(row int, name string, state operator.SubState) operator.SubTask {
+		return operator.SubTask{ID: name, Name: name, Row: row, Attempt: 1, Device: device, DeviceName: "Pixel 9", State: state,
 			Started: now.Add(-time.Duration(8-row) * time.Minute)}
 	}
-	done := task(1, "Read the Dinely menu", harness.SubDone)
+	done := task(1, "Read the Dinely menu", operator.SubDone)
 	done.Summary, done.Ended, done.Cost = "Lunch costs 12.80", now.Add(-6*time.Minute), 0.05
-	failed := task(2, "Read the Chatter menu", harness.SubFailed)
+	failed := task(2, "Read the Chatter menu", operator.SubFailed)
 	failed.Summary, failed.Ended = "Chatter wants a sign-in", now.Add(-4*time.Minute)
-	j.Subs = []harness.SubTask{done, failed, task(3, "Read the Tally menu", harness.SubRunning)}
+	j.Subs = []operator.SubTask{done, failed, task(3, "Read the Tally menu", operator.SubRunning)}
 	at := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
-	j.Orch = &harness.Orchestrator{Steps: 12, Cost: 0.04, Log: []harness.OrchLine{
-		{At: at(8), Kind: harness.OrchPhones, Count: 1},
-		{At: at(7), Kind: harness.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"Read the Dinely menu", "Read the Chatter menu"}},
-		{At: at(5), Kind: harness.OrchWait, Count: 2, Seconds: 63},
+	j.Orch = &operator.Orchestrator{Steps: 12, Cost: 0.04, Log: []operator.OrchLine{
+		{At: at(8), Kind: operator.OrchPhones, Count: 1},
+		{At: at(7), Kind: operator.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"Read the Dinely menu", "Read the Chatter menu"}},
+		{At: at(5), Kind: operator.OrchWait, Count: 2, Seconds: 63},
 	}}
 	return j
 }
@@ -43,7 +44,7 @@ func newGoalApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := mg.NewTester(ta.view, 1280, 900)
-	fp.jobList = []harness.Job{demoGoalJob(ta.devices[0].Info.ID)}
+	fp.jobList = []operator.Job{demoGoalJob(ta.devices[0].Info.ID)}
 	ta.page = pageTasks
 	ta.openJob("goal1")
 	refreshJobs(ta, tt)
@@ -78,20 +79,20 @@ func TestGoalPage(t *testing.T) {
 // shows the words of its fields and never the kind's own name.
 func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
 	lines := []struct {
-		line harness.OrchLine
+		line operator.OrchLine
 		has  []string
 	}{
-		{harness.OrchLine{Kind: harness.OrchPhones, Count: 3}, []string{"3"}},
-		{harness.OrchLine{Kind: harness.OrchRows, Name: "Accounts", From: 4, To: 9}, []string{"Accounts", "4", "9"}},
-		{harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 130}, []string{"2"}},
-		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "single", IDs: []string{"t1"}}, []string{"t1"}},
-		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"t1", "t2"}}, []string{"t1, t2"}},
-		{harness.OrchLine{Kind: harness.OrchSubagent, Mode: "chain", Count: 2, IDs: []string{"t1", "t2"}}, []string{"2", "t1, t2"}},
-		{harness.OrchLine{Kind: harness.OrchBatch, IDs: []string{"j1"}, Name: "Sign in"}, []string{"Sign in"}},
-		{harness.OrchLine{Kind: harness.OrchCancel, IDs: []string{"t1"}}, []string{"t1"}},
-		{harness.OrchLine{Kind: harness.OrchSteer, IDs: []string{"t1"}, Text: "skip it"}, []string{"t1", "skip it"}},
-		{harness.OrchLine{Kind: harness.OrchFinish, End: harness.Done, Text: "all good"}, []string{"all good"}},
-		{harness.OrchLine{Kind: harness.OrchFinish, End: harness.Failed, Text: "no code"}, []string{"no code"}},
+		{operator.OrchLine{Kind: operator.OrchPhones, Count: 3}, []string{"3"}},
+		{operator.OrchLine{Kind: operator.OrchRows, Name: "Accounts", From: 4, To: 9}, []string{"Accounts", "4", "9"}},
+		{operator.OrchLine{Kind: operator.OrchWait, Count: 2, Seconds: 130}, []string{"2"}},
+		{operator.OrchLine{Kind: operator.OrchSubagent, Mode: "single", IDs: []string{"t1"}}, []string{"t1"}},
+		{operator.OrchLine{Kind: operator.OrchSubagent, Mode: "parallel", Count: 2, IDs: []string{"t1", "t2"}}, []string{"t1, t2"}},
+		{operator.OrchLine{Kind: operator.OrchSubagent, Mode: "chain", Count: 2, IDs: []string{"t1", "t2"}}, []string{"2", "t1, t2"}},
+		{operator.OrchLine{Kind: operator.OrchBatch, IDs: []string{"j1"}, Name: "Sign in"}, []string{"Sign in"}},
+		{operator.OrchLine{Kind: operator.OrchCancel, IDs: []string{"t1"}}, []string{"t1"}},
+		{operator.OrchLine{Kind: operator.OrchSteer, IDs: []string{"t1"}, Text: "skip it"}, []string{"t1", "skip it"}},
+		{operator.OrchLine{Kind: operator.OrchFinish, End: runtime.Done, Text: "all good"}, []string{"all good"}},
+		{operator.OrchLine{Kind: operator.OrchFinish, End: runtime.Failed, Text: "no code"}, []string{"no code"}},
 	}
 	inLanguage(t, "en")
 	english := make([]string, len(lines))
@@ -118,7 +119,7 @@ func TestOrchLinesAreSaidInTheAppsLanguage(t *testing.T) {
 func TestOrchestratorLogWaitDuration(t *testing.T) {
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
-		got := orchLineText(harness.OrchLine{Kind: harness.OrchWait, Count: 2, Seconds: 130})
+		got := orchLineText(operator.OrchLine{Kind: operator.OrchWait, Count: 2, Seconds: 130})
 		if want := elapsed(130 * time.Second); !strings.Contains(got, want) || strings.Contains(got, "130") || strings.Contains(got, "2m10s") {
 			t.Errorf("%s: %q lacks %q", lang, got, want)
 		}
@@ -146,7 +147,7 @@ func TestGoalSteer(t *testing.T) {
 		t.Errorf("the log lacks the person's words: %q", tt.Texts())
 	}
 
-	fp.setJob("goal1", func(j *harness.Job) { j.State = harness.JobDone })
+	fp.setJob("goal1", func(j *operator.Job) { j.State = operator.JobDone })
 	refreshJobs(ta, tt)
 	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.JobsTell()); ok {
 		t.Error("a job that ended has the field")
@@ -158,7 +159,7 @@ func TestGoalSteerRefused(t *testing.T) {
 	ta, fp, tt := newGoalApp(t)
 	typeIn(t, tt, locales.JobsTell(), "Leave Chatter out")
 	// The job ended after the page last read it.
-	fp.setJob("goal1", func(j *harness.Job) { j.State = harness.JobDone })
+	fp.setJob("goal1", func(j *operator.Job) { j.State = operator.JobDone })
 	press(t, tt, locales.AskSend())
 	if !hasText(tt, locales.JobsErrState()) || ta.jobs.steer != "Leave Chatter out" {
 		t.Errorf("no reason, or the words are gone: %q, %q", tt.Texts(), ta.jobs.steer)
@@ -169,7 +170,7 @@ func TestGoalSteerRefused(t *testing.T) {
 // its conversation.
 func TestGoalResume(t *testing.T) {
 	ta, fp, tt := newGoalApp(t)
-	fp.setJob("goal1", func(j *harness.Job) { j.State = harness.JobInterrupted })
+	fp.setJob("goal1", func(j *operator.Job) { j.State = operator.JobInterrupted })
 	refreshJobs(ta, tt)
 	if _, ok := tt.Access(locales.TasksStop()); ok {
 		t.Error("an interrupted job offers Stop")
@@ -183,15 +184,15 @@ func TestGoalResume(t *testing.T) {
 
 // proposeBatch adds a batch the orchestrator proposed, over a dataset, that
 // installs a file: it needs the person's authorization.
-func proposeBatch(t *testing.T, fp *fakePilot) harness.Job {
+func proposeBatch(t *testing.T, fp *fakePilot) operator.Job {
 	t.Helper()
 	info := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\nOld Port,Qingdao\n")
-	in, err := harness.ReadInstall(testAPK)
+	in, err := operator.ReadInstall(testAPK)
 	if err != nil {
 		t.Fatal(err)
 	}
-	j := harness.Job{ID: "batch1", Parent: "goal1", State: harness.JobProposed, Created: time.Now(),
-		Spec:   harness.JobSpec{Title: "Check stores", Steps: []string{"Open {{Name}}"}, Dataset: info.ID, Phones: []string{fp.jobList[0].Spec.Phones[0]}, Install: &in},
+	j := operator.Job{ID: "batch1", Parent: "goal1", State: operator.JobProposed, Created: time.Now(),
+		Spec:   operator.JobSpec{Title: "Check stores", Steps: []string{"Open {{Name}}"}, Dataset: info.ID, Phones: []string{fp.jobList[0].Spec.Phones[0]}, Install: &in},
 		Config: fp.jobList[0].Config, Columns: []string{"Name", "City"}, Rows: [][]string{{"North Gate", "Shanghai"}, {"Old Port", "Qingdao"}}}
 	j.NeedsGrant = true
 	fp.jobList = slices.Insert(fp.jobList, 0, j)
@@ -203,10 +204,10 @@ func proposeBatch(t *testing.T, fp *fakePilot) harness.Job {
 func TestProposedBatch(t *testing.T) {
 	for _, c := range []struct {
 		name, button, call string
-		state              harness.JobState
+		state              operator.JobState
 	}{
-		{"start", locales.JobsAuthorize(), "confirm batch1", harness.JobRunning},
-		{"discard", locales.JobsDiscard(), "stop batch1", harness.JobStopped},
+		{"start", locales.JobsAuthorize(), "confirm batch1", operator.JobRunning},
+		{"discard", locales.JobsDiscard(), "stop batch1", operator.JobStopped},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ta, fp, tt := newGoalApp(t)
@@ -239,11 +240,11 @@ func TestProposedBatchRefused(t *testing.T) {
 	ta, fp, tt := newGoalApp(t)
 	proposeBatch(t, fp)
 	refreshJobs(ta, tt)
-	fp.confirmErr = harness.ErrDatasetChanged
+	fp.confirmErr = operator.ErrDatasetChanged
 	press(t, tt, locales.JobsAuthorize())
 	want := locales.ToastCouldNot(locales.JobsCallStart(), locales.JobsErrDatasetChanged())
 	ta.waitFor(t, "the toast", func() bool { return slices.Contains(ta.toasts, want) })
-	if b, _ := fp.Job("batch1"); b.State != harness.JobProposed {
+	if b, _ := fp.Job("batch1"); b.State != operator.JobProposed {
 		t.Errorf("the batch is %q", b.State)
 	}
 }

@@ -8,13 +8,13 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Why a dataset, a batch task or a template was refused, in the app's words.
 // errorTable is the one place that maps the typed errors of internal/dataset
-// and internal/harness that reach these pages to their labels, and, for the
+// and internal/operator that reach these pages to their labels, and, for the
 // form of a batch task, to the part of it they are about (errors_test.go
 // fails for an exported error that is in neither the table nor its list of
 // those shown elsewhere).
@@ -69,7 +69,8 @@ func after(err, target error) string {
 var errorTable = []errEntry{
 	sentinel(secret.ErrCancelled, placeStart, silent),
 	sentinel(context.Canceled, placeStart, silent),
-	sentinel(harness.ErrNoModel, placeStart, silent),
+	sentinel(operator.ErrNoModel, placeStart, silent),
+	sentinel(operator.ErrTooLong, placeStart, label(locales.ComposerErrTooLong)),
 
 	// datasets
 	sentinel(dataset.ErrNotFound, placeData, label(locales.DatasetsErrNotFound)),
@@ -102,47 +103,47 @@ var errorTable = []errEntry{
 	sentinel(errTooBig, placeData, label(func() string { return locales.DatasetsErrTooBig(maxImport >> 20) })),
 
 	// the form of a batch task
-	sentinel(harness.ErrNoSteps, placeSteps, label(locales.JobsErrNoSteps)),
-	sentinel(harness.ErrTooManySteps, placeSteps, label(func() string { return locales.JobsErrTooManySteps(harness.MaxSpecSteps) })),
-	sentinel(harness.ErrStepText, placeSteps, label(func() string { return locales.JobsErrStepText(harness.MaxStepText) })),
-	typed(placeSteps, func(_ *app, e *harness.UnknownVariableError) string { return locales.JobsErrUnknownVariable(e.Name) }),
-	sentinel(harness.ErrTitle, placeTitle, label(func() string { return locales.JobsErrTitle(harness.MaxTitle) })),
-	sentinel(harness.ErrNoPhones, placePhones, label(locales.JobsErrNoPhones)),
-	sentinel(harness.ErrPhone, placePhones, label(locales.JobsErrPhoneGone)),
-	sentinel(harness.ErrPhoneGone, placePhones, label(locales.JobsErrPhoneGone)),
-	sentinel(harness.ErrPhoneInJob, placePhones, func(a *app, err error) string {
-		return locales.JobsErrPhoneInJob(a.phoneName(after(err, harness.ErrPhoneInJob)))
+	sentinel(operator.ErrNoSteps, placeSteps, label(locales.JobsErrNoSteps)),
+	sentinel(operator.ErrTooManySteps, placeSteps, label(func() string { return locales.JobsErrTooManySteps(operator.MaxSpecSteps) })),
+	sentinel(operator.ErrStepText, placeSteps, label(func() string { return locales.JobsErrStepText(operator.MaxStepText) })),
+	typed(placeSteps, func(_ *app, e *operator.UnknownVariableError) string { return locales.JobsErrUnknownVariable(e.Name) }),
+	sentinel(operator.ErrTitle, placeTitle, label(func() string { return locales.JobsErrTitle(operator.MaxTitle) })),
+	sentinel(operator.ErrNoPhones, placePhones, label(locales.JobsErrNoPhones)),
+	sentinel(operator.ErrPhone, placePhones, label(locales.JobsErrPhoneGone)),
+	sentinel(operator.ErrPhoneGone, placePhones, label(locales.JobsErrPhoneGone)),
+	sentinel(operator.ErrPhoneInJob, placePhones, func(a *app, err error) string {
+		return locales.JobsErrPhoneInJob(a.phoneName(after(err, operator.ErrPhoneInJob)))
 	}),
-	sentinel(harness.ErrBusy, placePhones, label(locales.JobsErrBusy)),
-	typed(placePhones, func(a *app, e *harness.NotAndroidError) string {
+	sentinel(operator.ErrBusy, placePhones, label(locales.JobsErrBusy)),
+	typed(placePhones, func(a *app, e *operator.NotAndroidError) string {
 		return locales.JobsErrNotAndroid(cmp.Or(e.Name, a.phoneName(e.Device)))
 	}),
-	sentinel(harness.ErrLimits, placeRun, label(locales.JobsErrLimit)),
-	sentinel(harness.ErrRetry, placeRun, label(func() string { return locales.JobsErrRetry(harness.MaxRetry) })),
-	sentinel(harness.ErrConcurrency, placeRun, label(locales.JobsErrConcurrency)),
-	sentinel(harness.ErrNoDataset, placeData, label(locales.DatasetsErrNotFound)),
-	sentinel(harness.ErrEmptyDataset, placeData, label(locales.JobsErrEmptyDataset)),
-	sentinel(harness.ErrNameColumn, placeData, label(locales.JobsErrNameColumn)),
-	sentinel(harness.ErrDatasetChanged, placeData, label(locales.JobsErrDatasetChanged)),
-	sentinel(harness.ErrNoAgent, placeAgent, label(locales.JobsErrNoAgent)),
-	sentinel(harness.ErrDefinitionNotFound, placeAgent, label(locales.JobsErrAgentGone)),
-	sentinel(harness.ErrNoGrantApps, placeAgent, label(locales.JobsErrNoGrantApps)),
-	sentinel(harness.ErrApp, placeAgent, label(locales.JobsErrApp)),
+	sentinel(operator.ErrLimits, placeRun, label(locales.JobsErrLimit)),
+	sentinel(operator.ErrRetry, placeRun, label(func() string { return locales.JobsErrRetry(operator.MaxRetry) })),
+	sentinel(operator.ErrConcurrency, placeRun, label(locales.JobsErrConcurrency)),
+	sentinel(operator.ErrNoDataset, placeData, label(locales.DatasetsErrNotFound)),
+	sentinel(operator.ErrEmptyDataset, placeData, label(locales.JobsErrEmptyDataset)),
+	sentinel(operator.ErrNameColumn, placeData, label(locales.JobsErrNameColumn)),
+	sentinel(operator.ErrDatasetChanged, placeData, label(locales.JobsErrDatasetChanged)),
+	sentinel(operator.ErrNoAgent, placeAgent, label(locales.JobsErrNoAgent)),
+	sentinel(operator.ErrDefinitionNotFound, placeAgent, label(locales.JobsErrAgentGone)),
+	sentinel(operator.ErrNoGrantApps, placeAgent, label(locales.JobsErrNoGrantApps)),
+	sentinel(operator.ErrApp, placeAgent, label(locales.JobsErrApp)),
 	sentinel(errNoApps, placeAgent, label(locales.NeedsApproveNoApps)),
-	sentinel(harness.ErrNotAPK, placePhones, label(locales.JobsErrNotAPK)),
-	sentinel(harness.ErrNoTask, placeSteps, label(locales.JobsErrNoGoal)),
+	sentinel(operator.ErrNotAPK, placePhones, label(locales.JobsErrNotAPK)),
+	sentinel(operator.ErrNoTask, placeSteps, label(locales.JobsErrNoGoal)),
 
 	// templates
-	sentinel(harness.ErrTemplateName, placeStart, label(func() string { return locales.JobsErrTemplateName(harness.MaxTemplateName) })),
-	sentinel(harness.ErrTemplateTaken, placeStart, label(locales.JobsErrTemplateTaken)),
-	sentinel(harness.ErrTemplatesFull, placeStart, label(func() string { return locales.JobsErrTemplatesFull(harness.MaxTemplates) })),
-	sentinel(harness.ErrNoTemplate, placeStart, label(locales.JobsErrNoTemplate)),
+	sentinel(operator.ErrTemplateName, placeStart, label(func() string { return locales.JobsErrTemplateName(operator.MaxTemplateName) })),
+	sentinel(operator.ErrTemplateTaken, placeStart, label(locales.JobsErrTemplateTaken)),
+	sentinel(operator.ErrTemplatesFull, placeStart, label(func() string { return locales.JobsErrTemplatesFull(operator.MaxTemplates) })),
+	sentinel(operator.ErrNoTemplate, placeStart, label(locales.JobsErrNoTemplate)),
 
 	// what the person does to a batch task
-	sentinel(harness.ErrNoJob, placeStart, label(locales.JobsErrGone)),
-	sentinel(harness.ErrJobState, placeStart, label(locales.JobsErrState)),
-	sentinel(harness.ErrRowState, placeStart, label(locales.JobsErrRows)),
-	sentinel(harness.ErrNoTranscript, placeStart, label(locales.JobsErrNoTranscript)),
+	sentinel(operator.ErrNoJob, placeStart, label(locales.JobsErrGone)),
+	sentinel(operator.ErrJobState, placeStart, label(locales.JobsErrState)),
+	sentinel(operator.ErrRowState, placeStart, label(locales.JobsErrRows)),
+	sentinel(operator.ErrNoTranscript, placeStart, label(locales.JobsErrNoTranscript)),
 }
 
 // entryOf is the entry of the first error in the table that err matches.

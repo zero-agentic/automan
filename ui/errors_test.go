@@ -14,49 +14,53 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// shownElsewhere are the exported errors of internal/dataset and
-// internal/harness that errorTable has no label for, each with why: the page
-// that says it in its own way, or why the person cannot meet it.
+// shownElsewhere are the exported errors of internal/dataset,
+// internal/operator and harness/skills that errorTable has no label for, each
+// with why: the page that says it in its own way, or why the person cannot
+// meet it.
 var shownElsewhere = map[string]string{
 	"dataset.ErrKind": "the grid offers the two kinds of column there are",
 
-	"harness.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
-	"harness.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
-	"harness.ErrClosed":             "the runner is closed when Automan quits",
-	"harness.ErrNotFound":           "a conversation deleted already (panelstate.go)",
-	"harness.ErrEmpty":              "Send is off while a message is empty (composer.go, orchestra.go)",
-	"harness.ErrNotRunning":         "Ask Automan's box (composer.go)",
-	"harness.ErrNotLoaded":          "Continue goes on once the runner holds the conversation (composer.go)",
-	"harness.ErrNoKey":              "the box's model menu offers only providers with a key (composermenus.go)",
-	"harness.ErrRead":               "Ask Automan's box (composer.go)",
-	"harness.ErrNoMessage":          "Ask Automan's box (composer.go)",
-	"harness.ErrCannotContinue":     "Continue is offered only when it can (composer.go)",
-	"harness.ErrExtra":              "the box shares only the screen, within limits (composer.go)",
-	"harness.ErrNoSkill":            "a /skill: that names none (composer.go)",
-	"harness.NoSkillError":          "a /skill: that names none (composer.go)",
-	"harness.ErrDefinitionExists":   "Settings › Agents (definitions.go)",
-	"harness.DefinitionsNotUpdated": "Settings › Skills (skills.go)",
-	"harness.ErrMemoryEmpty":        "Settings › Memory (memory.go)",
-	"harness.ErrMemoryLong":         "Settings › Memory (memory.go)",
-	"harness.ErrMemoryFull":         "Settings › Memory (memory.go)",
-	"harness.ErrSensitive":          "Settings › Memory (memory.go)",
-	"harness.ErrMemoryGone":         "Settings › Memory (memory.go)",
-	"harness.ErrInvalidSkill":       "Settings › Skills (skills.go)",
-	"harness.ErrSkillFull":          "Settings › Skills (skills.go)",
-	"harness.ErrSkillExists":        "Settings › Skills (skills.go)",
-	"harness.ErrSkillChanged":       "Settings › Skills (skills.go)",
-	"harness.ErrNoSkillsDir":        "Settings › Skills (skills.go)",
-	"harness.ErrSkillNotFound":      "Settings › Skills (skills.go)",
-	"harness.ErrSkillFileNotFound":  "Settings › Skills (skills.go)",
-	"harness.ErrSkillPath":          "Settings › Skills (skills.go)",
-	"harness.ErrSkillNotText":       "Settings › Skills (skills.go)",
-	"harness.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
-	"harness.ErrAssign":             "the form offers Queue and Round robin",
-	"harness.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
+	"operator.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
+	"operator.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
+	"operator.ErrClosed":             "the runner is closed when Automan quits",
+	"operator.ErrNotFound":           "a conversation deleted already (panelstate.go)",
+	"operator.ErrEmpty":              "Send is off while a message is empty (composer.go, orchestra.go)",
+	"operator.ErrNotRunning":         "Ask Automan's box (composer.go)",
+	"operator.ErrNotLoaded":          "Continue goes on once the runner holds the conversation (composer.go)",
+	"operator.ErrNoKey":              "the box's model menu offers only providers with a key (composermenus.go)",
+	"operator.ErrRead":               "Ask Automan's box (composer.go)",
+	"operator.ErrNoMessage":          "Ask Automan's box (composer.go)",
+	"operator.ErrCannotContinue":     "Continue is offered only when it can (composer.go)",
+	"operator.ErrExtra":              "the box shares only the screen, within limits (composer.go)",
+	"operator.ErrNoSkill":            "a /skill: that names none (composer.go)",
+	"operator.NoSkillError":          "a /skill: that names none (composer.go)",
+	"operator.ErrDefinitionExists":   "Settings › Agents (definitions.go)",
+	"operator.DefinitionsNotUpdated": "Settings › Skills (skills.go)",
+	"operator.ErrMemoryEmpty":        "Settings › Memory (memory.go)",
+	"operator.ErrMemoryLong":         "Settings › Memory (memory.go)",
+	"operator.ErrMemoryFull":         "Settings › Memory (memory.go)",
+	"operator.ErrSensitive":          "Settings › Memory (memory.go)",
+	"operator.ErrMemoryGone":         "Settings › Memory (memory.go)",
+	"operator.ErrSkillFull":          "Settings › Skills (skills.go)",
+	"operator.ErrNoSkillsDir":        "Settings › Skills (skills.go)",
+	"operator.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
+	"operator.ErrAssign":             "the form offers Queue and Round robin",
+	"operator.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
+
+	"skills.ErrInvalid":      "Settings › Skills (skills.go)",
+	"skills.ErrFull":         "read as operator.ErrSkillFull",
+	"skills.ErrExists":       "Settings › Skills (skills.go)",
+	"skills.ErrChanged":      "Settings › Skills (skills.go)",
+	"skills.ErrNoDir":        "read as operator.ErrNoSkillsDir",
+	"skills.ErrNotFound":     "Settings › Skills (skills.go)",
+	"skills.ErrFileNotFound": "Settings › Skills (skills.go)",
+	"skills.ErrPath":         "Settings › Skills (skills.go)",
+	"skills.ErrNotText":      "Settings › Skills (skills.go)",
 }
 
 // exportedErrors are the exported error variables and error types of the Go
@@ -117,7 +121,7 @@ func tabled(t *testing.T) map[string]bool {
 	names := map[string]bool{}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && (id.Name == "dataset" || id.Name == "harness") {
+			if id, ok := sel.X.(*ast.Ident); ok && (id.Name == "dataset" || id.Name == "operator") {
 				names[id.Name+"."+sel.Sel.Name] = true
 			}
 		}
@@ -126,12 +130,14 @@ func tabled(t *testing.T) map[string]bool {
 	return names
 }
 
-// Every exported error of internal/dataset and internal/harness is in
-// errorTable with a label, or is listed with the reason it has none.
+// Every exported error of internal/dataset, internal/operator and
+// harness/skills is in errorTable with a label, or is listed with the reason
+// it has none.
 func TestEveryErrorHasALabel(t *testing.T) {
 	var all []string
 	all = append(all, exportedErrors(t, "dataset", "../internal/dataset")...)
-	all = append(all, exportedErrors(t, "harness", "../internal/harness")...)
+	all = append(all, exportedErrors(t, "operator", "../internal/operator")...)
+	all = append(all, exportedErrors(t, "skills", "../harness/skills")...)
 	in := tabled(t)
 	for _, name := range all {
 		_, elsewhere := shownElsewhere[name]
@@ -165,10 +171,10 @@ func TestErrorText(t *testing.T) {
 		{dataset.ErrIndex, locales.DatasetsErrIndex()},
 		{dataset.ErrRagged, locales.DatasetsErrRagged()},
 		{dataset.ErrCellKind, locales.DatasetsErrCellKind()},
-		{fmt.Errorf("%w: %s", harness.ErrPhoneInJob, phone.ID), locales.JobsErrPhoneInJob(phone.Name)},
-		{&harness.NotAndroidError{Device: phone.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
-		{&harness.UnknownVariableError{Name: "Nope"}, locales.JobsErrUnknownVariable("Nope")},
-		{harness.ErrNoTemplate, locales.JobsErrNoTemplate()},
+		{fmt.Errorf("%w: %s", operator.ErrPhoneInJob, phone.ID), locales.JobsErrPhoneInJob(phone.Name)},
+		{&operator.NotAndroidError{Device: phone.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
+		{&operator.UnknownVariableError{Name: "Nope"}, locales.JobsErrUnknownVariable("Nope")},
+		{operator.ErrNoTemplate, locales.JobsErrNoTemplate()},
 		{fmt.Errorf("saving: %w", secret.ErrCancelled), ""},
 		{context.Canceled, ""},
 	} {

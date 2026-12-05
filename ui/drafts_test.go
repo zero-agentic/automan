@@ -5,8 +5,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/llm"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -16,8 +16,8 @@ func TestDraftsPerPhone(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, llm.Anthropic)
-	useModel(ta, llm.Anthropic, llm.DefaultModel)
+	saveTestKey(t, ta, providers.Anthropic)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
 	if err := ta.api.StopAll(); err != nil {
 		t.Fatal(err)

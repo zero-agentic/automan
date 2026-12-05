@@ -45,7 +45,7 @@
 {"type":"unqueued","at":"…","ids":["m7"]}                                         // 撤回
 ```
 
-模型读到这条消息时，照常写一条同 id 的 `message`（kind `said`）。`transcript.Load` 把"有 queued、没撤回、也没读到"的消息还原成 `Loaded.Pending`。`Info` 加上 `Pending` 数量和 `End`，「历史」列表直接用。
+模型读到这条消息时，照常写一条同 id 的 `message`（kind `said`）。`session.Load` 把"有 queued、没撤回、也没读到"的消息还原成 `Loaded.Pending`。`Info` 加上 `Pending` 数量和 `End`，「历史」列表直接用。
 
 `Version` 改成 2，读到 v1 文件就跳过。Automan 还没发布过，不做迁移。
 
@@ -55,10 +55,10 @@
 
 ## 3. 接口
 
-### harness（`internal/harness`）
+### operator（`internal/operator`）
 
 ```go
-// 列表行，来自 transcript.Info，"历史" 用
+// 列表行，来自 session.Info，"历史" 用
 type Conversation struct {
     ID, Device, Title, By, Job string
     Started, Last              time.Time
@@ -91,7 +91,7 @@ func (r *Runner) Stop(device string)                              // 不变
 ### UI（`ui/`）
 
 - `ui/run.go` 的 `Pilot` 接口跟着 harness 改成按对话 id。
-- 新增 `ui/thread.go`：一个纯函数 `threadOf(st harness.Status, tasks []gateway.TaskView, needs []gateway.NeedView) []item`，参考 golder `appsession` 的 Item 模型。种类有 user / steps（一段运行一组）/ reply / notice / memory / answered / pending。id 稳定（任务 id 加步骤序号），所以展开、收起的状态在刷新后还在。用表格测试，不需要 UI。
+- 新增 `ui/thread.go`：一个纯函数 `threadOf(st operator.Status, tasks []gateway.TaskView, needs []gateway.NeedView) []item`，参考 golder `appsession` 的 Item 模型。种类有 user / steps（一段运行一组）/ reply / notice / memory / answered / pending。id 稳定（任务 id 加步骤序号），所以展开、收起的状态在刷新后还在。用表格测试，不需要 UI。
 - 每种步骤一个渲染函数（参考 pi 的 `renderCall`/`renderResult`），放在 `ui/threadsteps.go`，文字仍由 `internal/gwtext` 给。
 - 现在的全局 `askState` 改成按对话 id 存的草稿（正在写的、引用、继续用的文字）。
 - 刷新方式不变：gateway `Subscribe` 加 harness `Notify` 触发重画。thread 的 item 按 `(对话 id, Status.Version, 任务版本)` 缓存；旧对话的 `TasksByID` 在后台读一次，不在每帧读。MyGo 是 immediate mode，不需要 golder 那种带序号的事件流。

@@ -1,0 +1,22 @@
+start
+text_start 0 1
+text 0
+done refused
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 900,
+    "Output": 9,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 909
+  },
+  "StopReason": "refused",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": []
+}

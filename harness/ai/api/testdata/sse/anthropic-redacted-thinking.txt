@@ -1,0 +1,36 @@
+start
+thinking_start 0 1
+thinking 0
+text_start 1 2
+text_delta 1 Done.
+text 1
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 980,
+    "Output": 40,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 1020
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "thinking",
+      "thinking": "[Reasoning redacted]",
+      "thinkingSignature": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB8URj2pLmJ4LtTq7QcFYP0x",
+      "redacted": true
+    },
+    {
+      "type": "text",
+      "text": "Done."
+    }
+  ]
+}

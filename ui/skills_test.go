@@ -14,7 +14,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // newAgentsApp is Ask Automan's app on Settings › Agents, on a tab.
@@ -30,7 +31,7 @@ func newAgentsApp(t *testing.T, tab int) (*testApp, *fakePilot, *mg.Tester) {
 // writeSkill keeps a skill of the person's.
 func writeSkill(t *testing.T, fp *fakePilot, name, desc, body string, android ...string) {
 	t.Helper()
-	if err := fp.skills.Write("", harness.SkillEdit{Name: name, Description: desc, Body: body, Android: android}); err != nil {
+	if err := fp.skills.Write("", skills.Edit{Name: name, Description: desc, Body: body, Metadata: operator.AppMetadata(android, nil)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -167,7 +168,7 @@ func TestSkillForm(t *testing.T) {
 	list, _ := fp.skills.List()
 	if ta.skills.form.open || len(list) != 1 || list[0].Name != "order-lunch" || list[0].Description != "Order lunch" ||
 		list[0].Body != "# Lunch" ||
-		!slices.Equal(list[0].Android, []string{"com.dinely.app"}) || !slices.Equal(list[0].IOS, []string{"com.dinely.app"}) {
+		list[0].Metadata["android"] != "com.dinely.app" || list[0].Metadata["ios"] != "com.dinely.app" {
 		t.Fatalf("open %v, skills %+v", ta.skills.form.open, list)
 	}
 }
@@ -176,8 +177,8 @@ func TestSkillForm(t *testing.T) {
 // new id on both platforms.
 func TestSkillEdit(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabSkills)
-	if err := fp.skills.Write("", harness.SkillEdit{Name: "demo", Description: "Demo", Body: "body\n",
-		Android: []string{"com.a"}, IOS: []string{"com.i"}}); err != nil {
+	if err := fp.skills.Write("", skills.Edit{Name: "demo", Description: "Demo", Body: "body\n",
+		Metadata: operator.AppMetadata([]string{"com.a"}, []string{"com.i"})}); err != nil {
 		t.Fatal(err)
 	}
 	writeDef(t, fp, "careful", "Careful")
@@ -196,7 +197,7 @@ func TestSkillEdit(t *testing.T) {
 	press(t, tt, locales.SettingsSave())
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Name != "demo-two" ||
-		!slices.Equal(list[0].Android, []string{"com.a", "com.n"}) || !slices.Equal(list[0].IOS, []string{"com.i", "com.n"}) {
+		list[0].Metadata["android"] != "com.a com.n" || list[0].Metadata["ios"] != "com.i com.n" {
 		t.Fatalf("after Edit: %+v", list)
 	}
 	if d, _ := fp.defs.Get("careful"); !slices.Equal(d.Skills, []string{"demo-two"}) {
@@ -246,7 +247,7 @@ func TestSkillProblems(t *testing.T) {
 	writeSkill(t, fp, "alpha", "A", "a\n")
 	writeSkill(t, fp, "beta", "B", "b\n")
 	writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
-	writeFile(t, filepath.Join(fp.skillsDir, harness.OffFile), "{")
+	writeFile(t, filepath.Join(fp.skillsDir, skills.OffFile), "{")
 	reread(ta, tt)
 	if !hasText(tt, "Not loaded: name \"Bad Name\"") || !hasText(tt, "Not loaded: not a JSON list of names") {
 		t.Fatalf("no reasons in %q", tt.Texts())
@@ -254,7 +255,7 @@ func TestSkillProblems(t *testing.T) {
 	if got := fp.skills.Snapshot().List(); len(got) != 0 {
 		t.Fatalf("a skill is on while the file cannot be read: %v", got)
 	}
-	press(t, tt, harness.OffFile)
+	press(t, tt, skills.OffFile)
 	if _, ok := tt.Access(locales.SettingsDelete()); ok {
 		t.Error("the unreadable file offers Delete")
 	}

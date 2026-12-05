@@ -1,0 +1,39 @@
+# 1 the task
+
+=== request 1
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"}
+  ],
+  "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
+  "tool_choice": "auto",
+  "tools": null
+}
+
+# 2 another message
+
+=== request 2
+POST /v1/chat/completions
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "messages": [
+    {"role": "system", "content": "You operate a phone.\nBe brief & careful: <task> is the person's."},
+    {"role": "user", "content": "<task>Open Settings & read the version.</task>"},
+    {"role": "assistant", "content": "Hello."},
+    {"role": "user", "content": "And?"}
+  ],
+  "model": "kimi-k2",
+  "stream": true,
+  "stream_options": {"include_usage": true},
+  "tool_choice": "auto",
+  "tools": null
+}

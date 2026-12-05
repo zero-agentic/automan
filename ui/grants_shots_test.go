@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // shotSteps are the steps of the sample batch task that types secrets, in each
@@ -32,7 +32,7 @@ func TestGrantScreenshots(t *testing.T) {
 			tt := shotTester(t, ta, lang, dark, 1280, 1500)
 			device := ta.devices[0].Info.ID
 			info := saveDataset(t, fp, "Demo App accounts", shotAccounts[langShort(lang)])
-			in, err := harness.ReadInstall(testAPK)
+			in, err := operator.ReadInstall(testAPK)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,8 +57,8 @@ func TestGrantScreenshots(t *testing.T) {
 			shot(tt, name("card-off"))
 
 			job := shotJob(device, langShort(lang), false)
-			fp.jobList = []harness.Job{job}
-			fp.grants = []harness.Grant{{Job: job.ID, Devices: job.Spec.Phones, Apps: []string{in.App.ID}, Columns: []string{"Password", "API Token"}, Install: &in, Clear: true,
+			fp.jobList = []operator.Job{job}
+			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Phones, Apps: []string{in.App.ID}, Columns: []string{"Password", "API Token"}, Install: &in, Clear: true,
 				Expires: time.Now().Add(7 * time.Hour)}}
 			ta.page, ta.set.sec = pageSettings, secSafety
 			refreshJobs(ta, tt)

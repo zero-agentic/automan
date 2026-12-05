@@ -13,9 +13,10 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
-	"github.com/zero-agentic/automan/internal/providers"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // listingPilot is a checkingPilot whose providers offer models.
@@ -24,7 +25,7 @@ type listingPilot struct {
 	models []string
 }
 
-func (f *listingPilot) ListModels(_ context.Context, cfg harness.Config) ([]string, error) {
+func (f *listingPilot) ListModels(_ context.Context, cfg operator.Config) ([]string, error) {
 	return f.models, nil
 }
 
@@ -55,16 +56,16 @@ func TestProvidersAddAndPick(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the check", func() bool { ta.sync(); tt.Frame(); return len(lp.checks()) > 0 })
-	i := slices.IndexFunc(ta.prov.list, func(p providers.Provider) bool { return p.Name == "Gateway" })
+	i := slices.IndexFunc(ta.prov.list, func(p models.Provider) bool { return p.Name == "Gateway" })
 	if i < 0 {
 		t.Fatalf("no provider: %+v", ta.prov.list)
 	}
 	gw := ta.prov.list[i]
-	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != providers.APIChat ||
+	if !gw.Custom() || !gw.On || gw.BaseURL != "https://gw.example/v1" || gw.APIOf() != ai.APIOpenAICompletions ||
 		len(gw.Models) != 2 || !gw.Models[0].On || !gw.Models[1].On || ta.prov.sel != gw.ID {
 		t.Fatalf("added %+v", gw)
 	}
-	if c := lp.checks()[0]; c.Service != gw.ID || c.Model != "gw-large" || c.BaseURL != "https://gw.example/v1" {
+	if c := lp.checks()[0]; c.Provider != gw.ID || c.Model != "gw-large" || c.BaseURL != "https://gw.example/v1" {
 		t.Fatalf("checked %+v", c)
 	}
 	ta.waitFor(t, "the file", func() bool {
@@ -87,7 +88,7 @@ func TestProvidersAddAndPick(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if cfg := ta.pilotConfig(); ta.settings.PilotModel != gw.ID+"/gw-small" || cfg.Service != gw.ID || cfg.Model != "gw-small" {
+	if cfg := ta.pilotConfig(); ta.settings.PilotModel != gw.ID+"/gw-small" || cfg.Provider != gw.ID || cfg.Model != "gw-small" {
 		t.Fatalf("picked %q: %+v", ta.settings.PilotModel, cfg)
 	}
 }
@@ -142,15 +143,15 @@ func TestModelPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	ta.prov.priceIn, ta.prov.priceOut = "x", "15"
+	ta.prov.prices = [4]string{"x", "15"}
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	if ta.prov.priceErr == "" || ta.pilotConfig().Priced() {
 		t.Fatal("a price that is not a number was kept")
 	}
-	ta.prov.priceIn = "3"
+	ta.prov.prices[0] = "3"
 	ta.setModelPrice("openrouter", "anthropic/claude-sonnet-5.5")
 	cfg := ta.pilotConfig()
-	if c, ok := cfg.LLM().Cost(timeNow(), llm.Tokens{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
+	if c, ok := ai.CalculateCost(cfg.LLM(), timeNow(), ai.Usage{Input: 1_000_000, Output: 1_000_000}); !ok || c != 18 {
 		t.Fatalf("cost %v %v", c, ok)
 	}
 	frameUntil(t, ta, tt, locales.ProvidersPriceLine("US$3", "US$15"))
@@ -159,6 +160,103 @@ func TestModelPrice(t *testing.T) {
 	}
 	if ta.pilotConfig().Priced() {
 		t.Fatal("Restore Defaults kept the price")
+	}
+}
+
+// What the person says a model typed in can do describes it everywhere,
+// from the levels they keep; what they leave unsaid stays Automan's, and
+// Restore Defaults gives it Automan's knowledge.
+func TestModelCapabilities(t *testing.T) {
+	ta, _, tt := newProvidersApp(t)
+	saveTestKey(t, ta, "openrouter")
+	ta.selectProvider("openrouter")
+	ta.addModel("openrouter", "acme/plain")
+	useModel(ta, "openrouter", "acme/plain")
+	frameUntil(t, ta, tt, "acme/plain")
+	describe := func() ai.Model { return ta.prov.list.Describe(ta.pilotConfig().LLM()) }
+	if m := describe(); m.Reasoning || m.ContextWindow != 0 {
+		t.Fatalf("an unknown model is described as %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelSettings()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !ta.prov.caps.images {
+		t.Error("pictures go to a model of unknown inputs, yet the box is clear")
+	}
+	if err := tt.Click(locales.ProvidersCapReasoning()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if m := describe(); !m.Reasoning || !ai.ReadsImages(m, nil) || len(m.Input) != 0 {
+		t.Fatalf("saying it reasons said something of its pictures: %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelPictures()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if m := describe(); ai.ReadsImages(m, nil) {
+		t.Fatalf("still reads pictures: %+v", m)
+	}
+	if err := tt.Click(locales.ProvidersModelPictures()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	ta.prov.caps.levels[ai.ThinkingOff] = false
+	ta.prov.caps.window = "64000"
+	ta.setModelCaps("openrouter", "acme/plain")
+	m := describe()
+	if !m.Reasoning || !ai.ReadsImages(m, nil) || !readsPictures(m) || m.ContextWindow != 64000 || m.MaxTokens != 0 {
+		t.Fatalf("described as %+v", m)
+	}
+	if got, want := reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}; !slices.Equal(got, want) {
+		t.Errorf("levels %v, want %v", got, want)
+	}
+	for _, l := range reasonLevels {
+		ta.prov.caps.levels[l] = l == ai.ThinkingOff
+	}
+	ta.setModelCaps("openrouter", "acme/plain")
+	if m := describe(); !slices.Equal(reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingOff}) || reasonLevel(m, ai.ThinkingMedium) != ai.ThinkingOff {
+		t.Errorf("only off: levels %v, medium goes at %s", ai.SupportedThinkingLevels(m), reasonLevel(m, ai.ThinkingMedium))
+	}
+	ta.prov.caps.out = "many"
+	ta.setModelCaps("openrouter", "acme/plain")
+	if ta.prov.caps.err == "" {
+		t.Error("a count that is not a number was kept")
+	}
+	ta.prov.caps.out = ""
+	tt.Frame()
+	if err := tt.Click(locales.ProvidersPriceReset()); err != nil {
+		t.Fatal(err)
+	}
+	if m := describe(); m.Reasoning || len(m.Input) != 0 || m.ContextWindow != 0 {
+		t.Fatalf("Restore Defaults kept %+v", m)
+	}
+}
+
+// A price the person gives a model Automan knows keeps Automan's cache
+// rates for the fields left empty, so the cache is not free; one typed
+// replaces them.
+func TestModelCachePrice(t *testing.T) {
+	ta, _, _ := newProvidersApp(t)
+	useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
+	cost := func(u ai.Usage) float64 {
+		t.Helper()
+		c, ok := ai.CalculateCost(ta.pilotConfig().LLM(), timeNow(), u)
+		if !ok {
+			t.Fatal("unpriced")
+		}
+		return c
+	}
+	ta.prov.prices = [4]string{"1", "5"}
+	ta.setModelPrice(providers.Anthropic, "claude-sonnet-5-5")
+	if in, read, write := cost(ai.Usage{Input: 1_000_000}), cost(ai.Usage{CacheRead: 1_000_000}), cost(ai.Usage{CacheWrite: 1_000_000}); in != 1 || read != 0.10 || write != 2.50 {
+		t.Errorf("input %v, cache read %v, cache write %v", in, read, write)
+	}
+	ta.prov.prices[2] = "0.05"
+	ta.setModelPrice(providers.Anthropic, "claude-sonnet-5-5")
+	if read := cost(ai.Usage{CacheRead: 1_000_000}); read != 0.05 {
+		t.Errorf("cache read %v", read)
 	}
 }
 

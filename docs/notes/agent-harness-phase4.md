@@ -1,5 +1,7 @@
 # Phase 4 plan: datasets, secrets, jobs, orchestrator, task center
 
+> Paths moved on 2026-12-04: `internal/llm` is `harness/ai`, `internal/agent` `harness/agent`, `internal/transcript` `harness/session`, `internal/providers` `harness/models`, `internal/golden` and `internal/frontmatter` are under `harness/`, and `internal/harness` is `internal/operator` ([harness.md](harness.md)).
+
 Status (2026-12-02): built and reviewed, not pushed (`4cb2c068` .. `ec2be4a6`, 63 commits, then the docs commit). The plan below is kept as written, for the record; what the code did differently is in [handoff.md](handoff.md#phase-4) under Deviations and in the phase 4 row of [agent-harness.md](agent-harness.md#phases), and the points of section 0.2 are fixed in agent-harness.md. Phase 4 of [agent-harness.md](agent-harness.md#phases); progress and the way of working are in [handoff.md](handoff.md#how-the-phases-were-built).
 
 ## Decisions (owner, 2026-12-02)

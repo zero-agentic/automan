@@ -1,0 +1,27 @@
+start
+text_start 0 1
+text_delta 0 Scrolling to the
+error error
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 800,
+    "Output": 1,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 801
+  },
+  "StopReason": "error",
+  "ErrorMessage": "Overloaded",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Scrolling to the"
+    }
+  ]
+}

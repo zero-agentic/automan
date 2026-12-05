@@ -8,8 +8,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -60,7 +60,7 @@ func TestNewTaskTotalFollowsPhones(t *testing.T) {
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) >= 2 })
-	saveTestKey(t, ta, llm.Anthropic)
+	saveTestKey(t, ta, providers.Anthropic)
 	tt := mg.NewTester(ta.view, 1280, 1400)
 	ta.page = pageTasks
 	tt.Frame()
@@ -76,7 +76,7 @@ func TestNewTaskTotalFollowsPhones(t *testing.T) {
 		t.Errorf("one phone: total %q, want %s", ta.goal.total, want)
 	}
 	press(t, tt, locales.AskStart())
-	if want := harness.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].spec.Total != want {
+	if want := operator.DefaultMaxCost; len(fp.goals) != 1 || fp.goals[0].spec.Total != want {
 		t.Errorf("goals %+v, want a total of %v for one phone", fp.goals, want)
 	}
 }
@@ -90,9 +90,9 @@ func TestNewTaskSameGoalTooLong(t *testing.T) {
 	if !hasText(tt, locales.JobsErrNoGoal()) {
 		t.Fatalf("an empty goal: %q", tt.Texts())
 	}
-	typeIn(t, tt, locales.JobsGoal(), strings.Repeat("a", harness.MaxStepText+1))
+	typeIn(t, tt, locales.JobsGoal(), strings.Repeat("a", operator.MaxStepText+1))
 	press(t, tt, locales.AskStart())
-	if !hasText(tt, locales.JobsErrGoalText(harness.MaxStepText)) || hasText(tt, locales.JobsErrNoGoal()) {
+	if !hasText(tt, locales.JobsErrGoalText(operator.MaxStepText)) || hasText(tt, locales.JobsErrNoGoal()) {
 		t.Errorf("a goal over the limit: %q", tt.Texts())
 	}
 }
@@ -141,7 +141,7 @@ func TestNewTaskSaysWhy(t *testing.T) {
 	}
 
 	typeIn(t, tt, locales.JobsTotal(), "2")
-	fp.startErr = harness.ErrNoModel
+	fp.startErr = operator.ErrNoModel
 	press(t, tt, locales.AskStart())
 	if ta.goal.open || ta.page != pageSettings {
 		t.Errorf("no model: dialog open %v, page %v", ta.goal.open, ta.page)

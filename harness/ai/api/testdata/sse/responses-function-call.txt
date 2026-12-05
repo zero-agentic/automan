@@ -1,0 +1,51 @@
+start
+thinking_start 0 1
+thinking_delta 0 **Finding Wi-Fi**
+
+
+thinking_delta 0 Settings is open.
+thinking_delta 0 
+
+
+thinking_delta 0 **Tapping it**
+
+
+thinking_delta 0 The row is second.
+thinking 0
+toolcall_start 1 2
+toolcall_delta 1 {"ref"
+toolcall_delta 1 :14}
+toolcall 1 phone_tap
+done toolUse
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 962,
+    "Output": 120,
+    "CacheRead": 2048,
+    "CacheWrite": 0,
+    "TotalTokens": 3130
+  },
+  "StopReason": "toolUse",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "thinking",
+      "thinking": "**Finding Wi-Fi**\n\nSettings is open.\n\n**Tapping it**\n\nThe row is second.",
+      "thinkingSignature": "{\"id\":\"rs_0c1Call0001\",\"type\":\"reasoning\",\"encrypted_content\":\"gAAAAABpCall-enc\",\"summary\":[{\"type\":\"summary_text\",\"text\":\"**Finding Wi-Fi**\\n\\nSettings is open.\"},{\"type\":\"summary_text\",\"text\":\"**Tapping it**\\n\\nThe row is second.\"}]}"
+    },
+    {
+      "type": "toolCall",
+      "id": "call_Wifi0002",
+      "name": "phone_tap",
+      "arguments": {
+        "ref": 14
+      }
+    }
+  ]
+}

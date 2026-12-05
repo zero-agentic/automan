@@ -1,0 +1,28 @@
+start
+text_start 0 1
+text_delta 0 Scrolling
+text_delta 0  down
+error error
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 0,
+    "Output": 0,
+    "CacheRead": 0,
+    "CacheWrite": 0,
+    "TotalTokens": 0
+  },
+  "StopReason": "error",
+  "ErrorMessage": "Provider disconnected",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "text",
+      "text": "Scrolling down"
+    }
+  ]
+}

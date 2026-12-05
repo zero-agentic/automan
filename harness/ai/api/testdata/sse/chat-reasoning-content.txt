@@ -1,0 +1,37 @@
+start
+thinking_start 0 1
+thinking_delta 0 The screen shows the lock screen,
+thinking_delta 0  so the phone must be unlocked first.
+text_start 1 2
+text_delta 1 The phone is locked.
+thinking 0
+text 1
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 38,
+    "Output": 44,
+    "CacheRead": 1792,
+    "CacheWrite": 0,
+    "TotalTokens": 1874
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "thinking",
+      "thinking": "The screen shows the lock screen, so the phone must be unlocked first.",
+      "thinkingSignature": "reasoning_content"
+    },
+    {
+      "type": "text",
+      "text": "The phone is locked."
+    }
+  ]
+}

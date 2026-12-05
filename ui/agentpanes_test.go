@@ -10,7 +10,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // press clicks a button or a row by its name and lets the frame settle.
@@ -41,7 +41,7 @@ func TestDeleteAsks(t *testing.T) {
 	skillCount := func(fp *fakePilot) int { l, p := fp.skills.List(); return len(l) + len(p) }
 	defCount := func(fp *fakePilot) int { // the person's, the built-ins not counted
 		l, p := fp.defs.List()
-		return len(p) + len(slices.DeleteFunc(l, func(d harness.Definition) bool { return d.Builtin }))
+		return len(p) + len(slices.DeleteFunc(l, func(d operator.Definition) bool { return d.Builtin }))
 	}
 	for _, c := range []struct {
 		name       string

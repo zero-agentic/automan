@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/demo"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // A task suggests a note, the person keeps it through the control socket
@@ -80,7 +80,7 @@ func TestMemoryThroughTheControlSocket(t *testing.T) {
 	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": "My card is 4111 1111 1111 1111"}); r.OK || r.Code != CodeMemorySensitive {
 		t.Fatalf("memory_add of a card number: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": strings.Repeat("x", harness.MaxMemoryChars+1)}); r.OK || r.Code != CodeMemoryLong {
+	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": strings.Repeat("x", operator.MaxMemoryChars+1)}); r.OK || r.Code != CodeMemoryLong {
 		t.Fatalf("memory_add of a long note: %+v", r)
 	}
 	if r := ctl.do(map[string]any{"cmd": "memory_edit", "id": id, "text": "Prefers aisle seats"}); !r.OK || (*r.Memories)[0].Text != "Prefers aisle seats" || (*r.Memories)[0].UpdatedMS == 0 {

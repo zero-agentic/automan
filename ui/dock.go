@@ -9,7 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // dock is what waits for the person under the thread: the requests of
@@ -109,7 +109,7 @@ type barState struct {
 func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	p := pal(c)
 	t := a.taskOf(d.Info.ID)
-	var conv *harness.Status
+	var conv *operator.Status
 	if a.opt.Pilot != nil {
 		if s, ok := a.opt.Pilot.Active(d.Info.ID); ok {
 			conv = &s

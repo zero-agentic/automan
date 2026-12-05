@@ -42221,6 +42221,22 @@ func (msgs Messages) ComposerErrModel(model string, detail string) string {
 	return Catalog.Format(msgs.locale, "composerErrModel", map[string]any{"model": model, "detail": detail})
 }
 
+// ComposerErrTooLong says "the task is too long for it to read, even to summarize"
+// in the language the app shows.
+//
+// The detail of composerErrModel: the chosen model's context window is too
+// small for the conversation so far, even for a request that summarizes it.
+func ComposerErrTooLong() string { return In(i18n.Locale()).ComposerErrTooLong() }
+
+// ComposerErrTooLong says "the task is too long for it to read, even to summarize"
+// in the language of msgs.
+//
+// The detail of composerErrModel: the chosen model's context window is too
+// small for the conversation so far, even for a request that summarizes it.
+func (msgs Messages) ComposerErrTooLong() string {
+	return Catalog.Format(msgs.locale, "composerErrTooLong", nil)
+}
+
 // ComposerSchedule says "Schedule"
 // in the language the app shows.
 //
@@ -42483,4 +42499,652 @@ func RecordingStretch(number int, when string) string {
 // and when it began.
 func (msgs Messages) RecordingStretch(number int, when string) string {
 	return Catalog.Format(msgs.locale, "recordingStretch", map[string]any{"number": number, "when": when})
+}
+
+// ProvidersModelPictures says "Reads pictures"
+// in the language the app shows.
+//
+// The accessible name of the picture icon under a model's name (the box's
+// model menu, Settings › Providers): the model reads pictures.
+func ProvidersModelPictures() string { return In(i18n.Locale()).ProvidersModelPictures() }
+
+// ProvidersModelPictures says "Reads pictures"
+// in the language of msgs.
+//
+// The accessible name of the picture icon under a model's name (the box's
+// model menu, Settings › Providers): the model reads pictures.
+func (msgs Messages) ProvidersModelPictures() string {
+	return Catalog.Format(msgs.locale, "providersModelPictures", nil)
+}
+
+// ProvidersModelReasoning says "Reasoning"
+// in the language the app shows.
+//
+// The accessible name of the bulb icon under a model's name (the box's
+// model menu, Settings › Providers): the model reasons before it answers.
+func ProvidersModelReasoning() string { return In(i18n.Locale()).ProvidersModelReasoning() }
+
+// ProvidersModelReasoning says "Reasoning"
+// in the language of msgs.
+//
+// The accessible name of the bulb icon under a model's name (the box's
+// model menu, Settings › Providers): the model reasons before it answers.
+func (msgs Messages) ProvidersModelReasoning() string {
+	return Catalog.Format(msgs.locale, "providersModelReasoning", nil)
+}
+
+// ProvidersModelWindow says "{size} context window"
+// in the language the app shows.
+//
+// The accessible name of the size under a model's name (the box's model
+// menu, Settings › Providers): how many tokens it reads at most.
+func ProvidersModelWindow(size string) string { return In(i18n.Locale()).ProvidersModelWindow(size) }
+
+// ProvidersModelWindow says "{size} context window"
+// in the language of msgs.
+//
+// The accessible name of the size under a model's name (the box's model
+// menu, Settings › Providers): how many tokens it reads at most.
+func (msgs Messages) ProvidersModelWindow(size string) string {
+	return Catalog.Format(msgs.locale, "providersModelWindow", map[string]any{"size": size})
+}
+
+// ProvidersCacheRead says "Cache read {price}"
+// in the language the app shows.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// read from the cache cost.
+func ProvidersCacheRead(price string) string { return In(i18n.Locale()).ProvidersCacheRead(price) }
+
+// ProvidersCacheRead says "Cache read {price}"
+// in the language of msgs.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// read from the cache cost.
+func (msgs Messages) ProvidersCacheRead(price string) string {
+	return Catalog.Format(msgs.locale, "providersCacheRead", map[string]any{"price": price})
+}
+
+// ProvidersCacheWrite says "Cache write {price}"
+// in the language the app shows.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// written to the cache cost.
+func ProvidersCacheWrite(price string) string { return In(i18n.Locale()).ProvidersCacheWrite(price) }
+
+// ProvidersCacheWrite says "Cache write {price}"
+// in the language of msgs.
+//
+// The tooltip of a model in the box's model menu: what a million tokens
+// written to the cache cost.
+func (msgs Messages) ProvidersCacheWrite(price string) string {
+	return Catalog.Format(msgs.locale, "providersCacheWrite", map[string]any{"price": price})
+}
+
+// ProvidersPriceCacheRead says "Cache read price"
+// in the language the app shows.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens read from the cache cost.
+func ProvidersPriceCacheRead() string { return In(i18n.Locale()).ProvidersPriceCacheRead() }
+
+// ProvidersPriceCacheRead says "Cache read price"
+// in the language of msgs.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens read from the cache cost.
+func (msgs Messages) ProvidersPriceCacheRead() string {
+	return Catalog.Format(msgs.locale, "providersPriceCacheRead", nil)
+}
+
+// ProvidersPriceCacheWrite says "Cache write price"
+// in the language the app shows.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens written to the cache cost.
+func ProvidersPriceCacheWrite() string { return In(i18n.Locale()).ProvidersPriceCacheWrite() }
+
+// ProvidersPriceCacheWrite says "Cache write price"
+// in the language of msgs.
+//
+// Settings › Providers, a model's settings: the field of what a million
+// tokens written to the cache cost.
+func (msgs Messages) ProvidersPriceCacheWrite() string {
+	return Catalog.Format(msgs.locale, "providersPriceCacheWrite", nil)
+}
+
+// ComposerReasoning says "Reasoning"
+// in the language the app shows.
+//
+// The box under the thread: the name and tooltip of the button beside the
+// model that shows and sets how much the model thinks before it answers.
+func ComposerReasoning() string { return In(i18n.Locale()).ComposerReasoning() }
+
+// ComposerReasoning says "Reasoning"
+// in the language of msgs.
+//
+// The box under the thread: the name and tooltip of the button beside the
+// model that shows and sets how much the model thinks before it answers.
+func (msgs Messages) ComposerReasoning() string {
+	return Catalog.Format(msgs.locale, "composerReasoning", nil)
+}
+
+// ComposerReasonOff says "Off"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model does not think before it answers.
+func ComposerReasonOff() string { return In(i18n.Locale()).ComposerReasonOff() }
+
+// ComposerReasonOff says "Off"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model does not think before it answers.
+func (msgs Messages) ComposerReasonOff() string {
+	return Catalog.Format(msgs.locale, "composerReasonOff", nil)
+}
+
+// ComposerReasonMinimal says "Minimal"
+// in the language the app shows.
+//
+// The box's reasoning button: the model thinks very little before it
+// answers.
+func ComposerReasonMinimal() string { return In(i18n.Locale()).ComposerReasonMinimal() }
+
+// ComposerReasonMinimal says "Minimal"
+// in the language of msgs.
+//
+// The box's reasoning button: the model thinks very little before it
+// answers.
+func (msgs Messages) ComposerReasonMinimal() string {
+	return Catalog.Format(msgs.locale, "composerReasonMinimal", nil)
+}
+
+// ComposerReasonLow says "Low"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a little before it answers.
+func ComposerReasonLow() string { return In(i18n.Locale()).ComposerReasonLow() }
+
+// ComposerReasonLow says "Low"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a little before it answers.
+func (msgs Messages) ComposerReasonLow() string {
+	return Catalog.Format(msgs.locale, "composerReasonLow", nil)
+}
+
+// ComposerReasonMedium says "Medium"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a moderate amount before it
+// answers (the default).
+func ComposerReasonMedium() string { return In(i18n.Locale()).ComposerReasonMedium() }
+
+// ComposerReasonMedium says "Medium"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a moderate amount before it
+// answers (the default).
+func (msgs Messages) ComposerReasonMedium() string {
+	return Catalog.Format(msgs.locale, "composerReasonMedium", nil)
+}
+
+// ComposerReasonHigh says "High"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks a lot before it answers.
+func ComposerReasonHigh() string { return In(i18n.Locale()).ComposerReasonHigh() }
+
+// ComposerReasonHigh says "High"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks a lot before it answers.
+func (msgs Messages) ComposerReasonHigh() string {
+	return Catalog.Format(msgs.locale, "composerReasonHigh", nil)
+}
+
+// ComposerReasonXHigh says "Extra high"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks more than High before it
+// answers, where it can.
+func ComposerReasonXHigh() string { return In(i18n.Locale()).ComposerReasonXHigh() }
+
+// ComposerReasonXHigh says "Extra high"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks more than High before it
+// answers, where it can.
+func (msgs Messages) ComposerReasonXHigh() string {
+	return Catalog.Format(msgs.locale, "composerReasonXHigh", nil)
+}
+
+// ComposerReasonMax says "Max"
+// in the language the app shows.
+//
+// The box's reasoning menu: the model thinks as much as it can before it
+// answers.
+func ComposerReasonMax() string { return In(i18n.Locale()).ComposerReasonMax() }
+
+// ComposerReasonMax says "Max"
+// in the language of msgs.
+//
+// The box's reasoning menu: the model thinks as much as it can before it
+// answers.
+func (msgs Messages) ComposerReasonMax() string {
+	return Catalog.Format(msgs.locale, "composerReasonMax", nil)
+}
+
+// ComposerErrReason says "Couldn't change the reasoning: {detail}"
+// in the language the app shows.
+//
+// The box under a conversation, in red: the level chosen in its reasoning
+// menu could not become the conversation's.
+func ComposerErrReason(detail string) string { return In(i18n.Locale()).ComposerErrReason(detail) }
+
+// ComposerErrReason says "Couldn't change the reasoning: {detail}"
+// in the language of msgs.
+//
+// The box under a conversation, in red: the level chosen in its reasoning
+// menu could not become the conversation's.
+func (msgs Messages) ComposerErrReason(detail string) string {
+	return Catalog.Format(msgs.locale, "composerErrReason", map[string]any{"detail": detail})
+}
+
+// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// in the language the app shows.
+//
+// The tooltip and accessible name of the ring in the box under a
+// conversation: how much of its model's context window the last answer's
+// request held, as a share and in tokens.
+func ComposerContext(percent int, used int, window int) string {
+	return In(i18n.Locale()).ComposerContext(percent, used, window)
+}
+
+// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// in the language of msgs.
+//
+// The tooltip and accessible name of the ring in the box under a
+// conversation: how much of its model's context window the last answer's
+// request held, as a share and in tokens.
+func (msgs Messages) ComposerContext(percent int, used int, window int) string {
+	return Catalog.Format(msgs.locale, "composerContext", map[string]any{"percent": percent, "used": used, "window": window})
+}
+
+// ComposerContextTokens says "Context: {used} tokens"
+// in the language the app shows.
+//
+// The tooltip and accessible name of the meter in the box under a
+// conversation whose model's context window is not known: how many tokens
+// the last answer's request held.
+func ComposerContextTokens(used int) string { return In(i18n.Locale()).ComposerContextTokens(used) }
+
+// ComposerContextTokens says "Context: {used} tokens"
+// in the language of msgs.
+//
+// The tooltip and accessible name of the meter in the box under a
+// conversation whose model's context window is not known: how many tokens
+// the last answer's request held.
+func (msgs Messages) ComposerContextTokens(used int) string {
+	return Catalog.Format(msgs.locale, "composerContextTokens", map[string]any{"used": used})
+}
+
+// ComposerReasoningLevel says "Reasoning: {level}"
+// in the language the app shows.
+//
+// The tooltip of the box's reasoning button: how much the model thinks
+// before it answers.
+func ComposerReasoningLevel(level string) string {
+	return In(i18n.Locale()).ComposerReasoningLevel(level)
+}
+
+// ComposerReasoningLevel says "Reasoning: {level}"
+// in the language of msgs.
+//
+// The tooltip of the box's reasoning button: how much the model thinks
+// before it answers.
+func (msgs Messages) ComposerReasoningLevel(level string) string {
+	return Catalog.Format(msgs.locale, "composerReasoningLevel", map[string]any{"level": level})
+}
+
+// ComposerReasonOffShort says "Off"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonOff.
+func ComposerReasonOffShort() string { return In(i18n.Locale()).ComposerReasonOffShort() }
+
+// ComposerReasonOffShort says "Off"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonOff.
+func (msgs Messages) ComposerReasonOffShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonOffShort", nil)
+}
+
+// ComposerReasonMinimalShort says "Min"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMinimal.
+func ComposerReasonMinimalShort() string { return In(i18n.Locale()).ComposerReasonMinimalShort() }
+
+// ComposerReasonMinimalShort says "Min"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMinimal.
+func (msgs Messages) ComposerReasonMinimalShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonMinimalShort", nil)
+}
+
+// ComposerReasonLowShort says "Low"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonLow.
+func ComposerReasonLowShort() string { return In(i18n.Locale()).ComposerReasonLowShort() }
+
+// ComposerReasonLowShort says "Low"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonLow.
+func (msgs Messages) ComposerReasonLowShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonLowShort", nil)
+}
+
+// ComposerReasonMediumShort says "Med"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMedium.
+func ComposerReasonMediumShort() string { return In(i18n.Locale()).ComposerReasonMediumShort() }
+
+// ComposerReasonMediumShort says "Med"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMedium.
+func (msgs Messages) ComposerReasonMediumShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonMediumShort", nil)
+}
+
+// ComposerReasonHighShort says "High"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonHigh.
+func ComposerReasonHighShort() string { return In(i18n.Locale()).ComposerReasonHighShort() }
+
+// ComposerReasonHighShort says "High"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonHigh.
+func (msgs Messages) ComposerReasonHighShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonHighShort", nil)
+}
+
+// ComposerReasonXHighShort says "XHigh"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonXHigh.
+func ComposerReasonXHighShort() string { return In(i18n.Locale()).ComposerReasonXHighShort() }
+
+// ComposerReasonXHighShort says "XHigh"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonXHigh.
+func (msgs Messages) ComposerReasonXHighShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonXHighShort", nil)
+}
+
+// ComposerReasonMaxShort says "Max"
+// in the language the app shows.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMax.
+func ComposerReasonMaxShort() string { return In(i18n.Locale()).ComposerReasonMaxShort() }
+
+// ComposerReasonMaxShort says "Max"
+// in the language of msgs.
+//
+// The badge on the box's reasoning button, a few letters at most:
+// composerReasonMax.
+func (msgs Messages) ComposerReasonMaxShort() string {
+	return Catalog.Format(msgs.locale, "composerReasonMaxShort", nil)
+}
+
+// ProvidersCapReasoning says "Thinks before answering"
+// in the language the app shows.
+//
+// A checkbox in the settings of a model the person typed in, in Settings
+// › Providers: the model reasons before it answers.
+func ProvidersCapReasoning() string { return In(i18n.Locale()).ProvidersCapReasoning() }
+
+// ProvidersCapReasoning says "Thinks before answering"
+// in the language of msgs.
+//
+// A checkbox in the settings of a model the person typed in, in Settings
+// › Providers: the model reasons before it answers.
+func (msgs Messages) ProvidersCapReasoning() string {
+	return Catalog.Format(msgs.locale, "providersCapReasoning", nil)
+}
+
+// ProvidersCapLevels says "Thinking levels"
+// in the language the app shows.
+//
+// The label above the checkboxes of the thinking levels a model the person
+// typed in offers, in Settings › Providers.
+func ProvidersCapLevels() string { return In(i18n.Locale()).ProvidersCapLevels() }
+
+// ProvidersCapLevels says "Thinking levels"
+// in the language of msgs.
+//
+// The label above the checkboxes of the thinking levels a model the person
+// typed in offers, in Settings › Providers.
+func (msgs Messages) ProvidersCapLevels() string {
+	return Catalog.Format(msgs.locale, "providersCapLevels", nil)
+}
+
+// ProvidersCapWindow says "Context window"
+// in the language the app shows.
+//
+// The label of the field of how many tokens a model the person typed in
+// reads at most, in Settings › Providers.
+func ProvidersCapWindow() string { return In(i18n.Locale()).ProvidersCapWindow() }
+
+// ProvidersCapWindow says "Context window"
+// in the language of msgs.
+//
+// The label of the field of how many tokens a model the person typed in
+// reads at most, in Settings › Providers.
+func (msgs Messages) ProvidersCapWindow() string {
+	return Catalog.Format(msgs.locale, "providersCapWindow", nil)
+}
+
+// ProvidersCapMaxTokens says "Longest answer"
+// in the language the app shows.
+//
+// The label of the field of how many tokens a model the person typed in
+// writes at most in one answer, in Settings › Providers.
+func ProvidersCapMaxTokens() string { return In(i18n.Locale()).ProvidersCapMaxTokens() }
+
+// ProvidersCapMaxTokens says "Longest answer"
+// in the language of msgs.
+//
+// The label of the field of how many tokens a model the person typed in
+// writes at most in one answer, in Settings › Providers.
+func (msgs Messages) ProvidersCapMaxTokens() string {
+	return Catalog.Format(msgs.locale, "providersCapMaxTokens", nil)
+}
+
+// ProvidersCapTokens says "tokens"
+// in the language the app shows.
+//
+// The unit at the end of the token fields of a model's settings, in
+// Settings › Providers.
+func ProvidersCapTokens() string { return In(i18n.Locale()).ProvidersCapTokens() }
+
+// ProvidersCapTokens says "tokens"
+// in the language of msgs.
+//
+// The unit at the end of the token fields of a model's settings, in
+// Settings › Providers.
+func (msgs Messages) ProvidersCapTokens() string {
+	return Catalog.Format(msgs.locale, "providersCapTokens", nil)
+}
+
+// ProvidersCapUnknown says "Unknown"
+// in the language the app shows.
+//
+// The placeholder of a token field of a model's settings when Automan does
+// not know the number.
+func ProvidersCapUnknown() string { return In(i18n.Locale()).ProvidersCapUnknown() }
+
+// ProvidersCapUnknown says "Unknown"
+// in the language of msgs.
+//
+// The placeholder of a token field of a model's settings when Automan does
+// not know the number.
+func (msgs Messages) ProvidersCapUnknown() string {
+	return Catalog.Format(msgs.locale, "providersCapUnknown", nil)
+}
+
+// ThreadThinking says "Thinking"
+// in the language the app shows.
+//
+// In a running task's thread, the folded line of what the model thinks
+// before its next step; it opens on the thinking.
+func ThreadThinking() string { return In(i18n.Locale()).ThreadThinking() }
+
+// ThreadThinking says "Thinking"
+// in the language of msgs.
+//
+// In a running task's thread, the folded line of what the model thinks
+// before its next step; it opens on the thinking.
+func (msgs Messages) ThreadThinking() string {
+	return Catalog.Format(msgs.locale, "threadThinking", nil)
+}
+
+// ThreadThinkingNow says "Thinking…"
+// in the language the app shows.
+//
+// The line under a running task's folded line while the model thinks and
+// has written nothing yet.
+func ThreadThinkingNow() string { return In(i18n.Locale()).ThreadThinkingNow() }
+
+// ThreadThinkingNow says "Thinking…"
+// in the language of msgs.
+//
+// The line under a running task's folded line while the model thinks and
+// has written nothing yet.
+func (msgs Messages) ThreadThinkingNow() string {
+	return Catalog.Format(msgs.locale, "threadThinkingNow", nil)
+}
+
+// ThreadCompacting says "Summarizing earlier steps…"
+// in the language the app shows.
+//
+// In a running task's thread, while Automan has the model summarize the
+// task's earlier steps so that the conversation fits the model.
+func ThreadCompacting() string { return In(i18n.Locale()).ThreadCompacting() }
+
+// ThreadCompacting says "Summarizing earlier steps…"
+// in the language of msgs.
+//
+// In a running task's thread, while Automan has the model summarize the
+// task's earlier steps so that the conversation fits the model.
+func (msgs Messages) ThreadCompacting() string {
+	return Catalog.Format(msgs.locale, "threadCompacting", nil)
+}
+
+// ThreadCompacted says "Earlier steps summarized"
+// in the language the app shows.
+//
+// A line in a task's thread where the model summarized the task's earlier
+// steps so that the conversation fits the model.
+func ThreadCompacted() string { return In(i18n.Locale()).ThreadCompacted() }
+
+// ThreadCompacted says "Earlier steps summarized"
+// in the language of msgs.
+//
+// A line in a task's thread where the model summarized the task's earlier
+// steps so that the conversation fits the model.
+func (msgs Messages) ThreadCompacted() string {
+	return Catalog.Format(msgs.locale, "threadCompacted", nil)
+}
+
+// ThreadCompactedFrom says "from {tokens} tokens"
+// in the language the app shows.
+//
+// After threadCompacted: how long the conversation was before the summary,
+// as a short count such as 182K.
+func ThreadCompactedFrom(tokens string) string { return In(i18n.Locale()).ThreadCompactedFrom(tokens) }
+
+// ThreadCompactedFrom says "from {tokens} tokens"
+// in the language of msgs.
+//
+// After threadCompacted: how long the conversation was before the summary,
+// as a short count such as 182K.
+func (msgs Messages) ThreadCompactedFrom(tokens string) string {
+	return Catalog.Format(msgs.locale, "threadCompactedFrom", map[string]any{"tokens": tokens})
+}
+
+// ThreadCompactFailed says "Couldn't summarize the earlier steps"
+// in the language the app shows.
+//
+// Under a task's run in its thread, when the model failed to summarize the
+// task's earlier steps and the task went on without the summary.
+func ThreadCompactFailed() string { return In(i18n.Locale()).ThreadCompactFailed() }
+
+// ThreadCompactFailed says "Couldn't summarize the earlier steps"
+// in the language of msgs.
+//
+// Under a task's run in its thread, when the model failed to summarize the
+// task's earlier steps and the task went on without the summary.
+func (msgs Messages) ThreadCompactFailed() string {
+	return Catalog.Format(msgs.locale, "threadCompactFailed", nil)
+}
+
+// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
+// in the language the app shows.
+//
+// The tooltip of the ring in the box under a conversation right after the
+// model summarized its earlier steps, when the numbers are Automan's
+// estimate until the next answer.
+func ComposerContextAbout(percent int, used int, window int) string {
+	return In(i18n.Locale()).ComposerContextAbout(percent, used, window)
+}
+
+// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
+// in the language of msgs.
+//
+// The tooltip of the ring in the box under a conversation right after the
+// model summarized its earlier steps, when the numbers are Automan's
+// estimate until the next answer.
+func (msgs Messages) ComposerContextAbout(percent int, used int, window int) string {
+	return Catalog.Format(msgs.locale, "composerContextAbout", map[string]any{"percent": percent, "used": used, "window": window})
+}
+
+// ComposerContextTokensAbout says "Context: about {used} tokens"
+// in the language the app shows.
+//
+// The tooltip of the count in the box under a conversation when the model's
+// window is not known and the count is Automan's estimate.
+func ComposerContextTokensAbout(used int) string {
+	return In(i18n.Locale()).ComposerContextTokensAbout(used)
+}
+
+// ComposerContextTokensAbout says "Context: about {used} tokens"
+// in the language of msgs.
+//
+// The tooltip of the count in the box under a conversation when the model's
+// window is not known and the count is Automan's estimate.
+func (msgs Messages) ComposerContextTokensAbout(used int) string {
+	return Catalog.Format(msgs.locale, "composerContextTokensAbout", map[string]any{"used": used})
 }

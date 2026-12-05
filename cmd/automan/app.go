@@ -21,15 +21,17 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/zero-agentic/automan"
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/providers"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -144,26 +146,33 @@ func runApp(args []string) error {
 	// Ask Automan: Automan's own agent, a client of the same MCP server as
 	// any agent. Its API keys stay in the keychain until a task starts;
 	// the notes the person keeps for it are this computer's own.
-	memories, err := harness.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
+	memories, err := operator.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
 	if err != nil {
 		c.Log.Error("memory", "err", err)
-		memories, _ = harness.OpenMemories("")
+		memories, _ = operator.OpenMemories("")
 	}
-	templates, err := harness.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
+	templates, err := operator.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
 	if err != nil {
 		c.Log.Error("templates", "err", err)
-		templates, _ = harness.OpenTemplates("")
+		templates, _ = operator.OpenTemplates("")
 	}
-	// The model providers of Settings › Providers.
-	provs, err := providers.Open(filepath.Join(dirs.Config, "providers.json"))
+	// The model providers of Settings › Providers, and the ones tasks go
+	// through: those Automan knows and those the person added.
+	catalog := providers.NewModels()
+	provs, err := models.Open(filepath.Join(dirs.Config, "providers.json"), catalog)
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
 	// The window redraws when a conversation changes, once it is there.
 	var redraw atomic.Pointer[func()]
-	ask := harness.New(harness.Options{
+	ask := operator.New(operator.Options{
 		Server: rg.MCP,
 		Notify: func() {
+			if f := redraw.Load(); f != nil {
+				(*f)()
+			}
+		},
+		Streamed: func() {
 			if f := redraw.Load(); f != nil {
 				(*f)()
 			}
@@ -173,9 +182,11 @@ func runApp(args []string) error {
 			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
 		},
 		// An agent definition's model of a provider (provider/model).
-		Model: func(ref string) (llm.Model, bool) {
-			return provs.List().Resolve(providers.ParseRef(ref))
+		Model: func(ref string) (ai.Model, bool) {
+			return provs.List().Resolve(models.ParseRef(ref))
 		},
+		// What the person said of the models they typed in.
+		Resolve:  provs.Describe,
 		Describe: ui.DescribePilot,
 		// Each task keeps a transcript of its conversation here, on this
 		// computer only.
@@ -184,11 +195,11 @@ func runApp(args []string) error {
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    llm.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
+		Usage:    runtime.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
-		Definitions: harness.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
-		Skills:      harness.OpenSkills(filepath.Join(dirs.Data, "skills")),
+		Definitions: operator.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
+		Skills:      operator.OpenSkills(filepath.Join(dirs.Data, "skills")),
 		// Batch tasks: the person's tables and templates, each job's file, and the
 		// phones they run on.
 		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets"), secret.System()),
@@ -197,7 +208,8 @@ func runApp(args []string) error {
 		Phones:    rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
-		APIs: llm.OpenAPIs(filepath.Join(dirs.Data, "model-apis.json")),
+		Learned: ai.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
+		Models:  catalog,
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked
@@ -211,7 +223,7 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.MCP.SetTasks(ask.ForAgents(func() (harness.Config, bool) {
+	rg.MCP.SetTasks(ask.ForAgents(func() (operator.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(provs.List()), s.AskAutoman
 	}))

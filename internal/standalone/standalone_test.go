@@ -18,11 +18,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+
+	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -55,18 +57,17 @@ func (m *model) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if use == nil {
 		return // cancelled
 	}
-	w.Header().Set("Content-Type", "application/json")
 	if strings.HasSuffix(r.URL.Path, "/chat/completions") {
 		// The same turn as Chat Completions answers it.
 		args, _ := json.Marshal(use["input"])
-		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{
+		apitest.JSON(w, r, map[string]any{"choices": []any{map[string]any{
 			"message": map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"id": use["id"], "type": "function",
 				"function": map[string]any{"name": use["name"], "arguments": string(args)}}}},
 			"finish_reason": "tool_calls"}},
 			"usage": map[string]any{"prompt_tokens": 100, "completion_tokens": 10}})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"id": "msg_1", "type": "message", "role": "assistant",
+	apitest.JSON(w, r, map[string]any{"id": "msg_1", "type": "message", "role": "assistant",
 		"model": "fake", "stop_reason": "tool_use", "content": []any{use},
 		"usage": map[string]any{"input_tokens": 100, "output_tokens": 10}})
 }
@@ -147,7 +148,7 @@ func newHarness(t *testing.T, tune ...func(*Options)) *rig {
 		Preset:    policy.PresetCommits,
 		Gateway: gateway.Options{NoScreenshots: true, SettleMax: 200 * time.Millisecond,
 			PollInterval: 5 * time.Millisecond, MaxBlock: 50 * time.Millisecond, DiscoverEvery: 20 * time.Millisecond},
-		Pilot: harness.Options{HTTPClient: srv.Client()},
+		Pilot: operator.Options{HTTPClient: srv.Client()},
 		Log:   quiet,
 	}
 	for _, f := range tune {
@@ -300,7 +301,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		!strings.Contains(r.Error, "API key") || r.Code != CodeNoKey {
 		t.Fatalf("start without a key: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "service": llm.CustomOpenAI,
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Order lunch", "key": "sk-test", "service": providers.CustomOpenAI,
 		"base_url": h.url}); r.OK || r.Code != CodeNoModel {
 		t.Fatalf("start without a model: %+v", r)
 	}
@@ -324,8 +325,8 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 	// The defaults, and a model whose prices Automan does not know.
-	if a := st.Agent; a.MaxSteps != harness.DefaultMaxSteps || a.MaxMinutes != int(harness.DefaultMaxTime/time.Minute) ||
-		a.MaxCost != harness.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
+	if a := st.Agent; a.MaxSteps != operator.DefaultMaxSteps || a.MaxMinutes != int(operator.DefaultMaxTime/time.Minute) ||
+		a.MaxCost != operator.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
 		t.Fatalf("limits: %+v", a)
 	}
 	if st.Task == nil || st.Task.Title != "Order lunch" {

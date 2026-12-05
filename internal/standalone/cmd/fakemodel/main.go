@@ -34,6 +34,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/zero-agentic/automan/harness/ai/api/apitest"
 )
 
 var (
@@ -83,8 +85,7 @@ func main() {
 			blocks = append(blocks, map[string]any{"type": "text", "text": say})
 		}
 		blocks = append(blocks, map[string]any{"type": "tool_use", "id": fmt.Sprintf("t%d", st.turn), "name": name, "input": input})
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		apitest.JSON(w, r, map[string]any{
 			"id": "msg_fake", "type": "message", "role": "assistant", "model": "fake",
 			"content": blocks, "stop_reason": "tool_use", "stop_sequence": nil,
 			"usage": map[string]any{"input_tokens": 3000, "output_tokens": 60},

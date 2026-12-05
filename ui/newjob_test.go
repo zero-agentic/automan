@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 
 	mg "github.com/egoist/mygo/ui"
 )
@@ -62,10 +62,10 @@ func TestNewJobStarts(t *testing.T) {
 	}
 	s := fp.jobs[0].spec
 	if !slices.Equal(s.Steps, []string{"Open Dinely", "Search for {{City}}"}) || s.Dataset != id ||
-		!slices.Equal(s.Phones, []string{ta.devices[0].Info.ID}) || s.Assign != harness.AssignQueue {
+		!slices.Equal(s.Phones, []string{ta.devices[0].Info.ID}) || s.Assign != operator.AssignQueue {
 		t.Errorf("spec: %+v", s)
 	}
-	if want := 2 * harness.DefaultMaxCost; s.Total != want {
+	if want := 2 * operator.DefaultMaxCost; s.Total != want {
 		t.Errorf("total = %v, want %v for 2 rows", s.Total, want)
 	}
 	if ta.nj.open {
@@ -93,7 +93,7 @@ func TestNewJobOptions(t *testing.T) {
 		t.Fatalf("started %d batch tasks: %q", len(fp.jobs), tt.Texts())
 	}
 	s := fp.jobs[0].spec
-	if s.Assign != harness.AssignRoundRobin || s.Concurrency != 1 || s.Retry != 2 || s.PerRow.Steps != 50 ||
+	if s.Assign != operator.AssignRoundRobin || s.Concurrency != 1 || s.Retry != 2 || s.PerRow.Steps != 50 ||
 		s.Total != 7.5 || s.Title != "Stores run" || !s.ReadOnly {
 		t.Errorf("spec: %+v", s)
 	}
@@ -132,11 +132,11 @@ func TestNewJobSaysTypedErrors(t *testing.T) {
 		err  error
 		want string
 	}{
-		{harness.ErrBusy, locales.JobsErrBusy()},
-		{harness.ErrApp, locales.JobsErrApp()},
-		{harness.ErrRetry, locales.JobsErrRetry(harness.MaxRetry)},
-		{harness.ErrConcurrency, locales.JobsErrConcurrency()},
-		{&harness.NotAndroidError{Device: ta.devices[0].Info.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
+		{operator.ErrBusy, locales.JobsErrBusy()},
+		{operator.ErrApp, locales.JobsErrApp()},
+		{operator.ErrRetry, locales.JobsErrRetry(operator.MaxRetry)},
+		{operator.ErrConcurrency, locales.JobsErrConcurrency()},
+		{&operator.NotAndroidError{Device: ta.devices[0].Info.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
 	} {
 		fp.startErr = c.err
 		press(t, tt, locales.AskStart())
@@ -166,7 +166,7 @@ func TestNewJobTemplate(t *testing.T) {
 	tt.Key(0, mg.KeyEscape)
 	tt.Frame()
 	list := fp.templates.List()
-	if len(list) != 1 || list[0].Name != "Stores open" || list[0].Spec.Dataset != id || list[0].Spec.Assign != harness.AssignRoundRobin {
+	if len(list) != 1 || list[0].Name != "Stores open" || list[0].Spec.Dataset != id || list[0].Spec.Assign != operator.AssignRoundRobin {
 		t.Fatalf("templates: %+v", list)
 	}
 	if list[0].Spec.Total != 0 {
@@ -251,7 +251,7 @@ func TestNewJobPastesData(t *testing.T) {
 func TestNewJobTemplateDelete(t *testing.T) {
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := mg.NewTester(ta.view, 1280, 820)
-	if _, err := fp.templates.Save(harness.Template{Name: "Stores open", Spec: harness.JobSpec{Steps: []string{"Open Dinely"}}}); err != nil {
+	if _, err := fp.templates.Save(operator.Template{Name: "Stores open", Spec: operator.JobSpec{Steps: []string{"Open Dinely"}}}); err != nil {
 		t.Fatal(err)
 	}
 	ta.page = pageTasks
@@ -276,11 +276,11 @@ func TestNewJobTemplateDelete(t *testing.T) {
 func TestNewJobTemplateDeleteGone(t *testing.T) {
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := mg.NewTester(ta.view, 1280, 820)
-	tp, err := fp.templates.Save(harness.Template{Name: "Stores open", Spec: harness.JobSpec{Steps: []string{"Open Dinely"}}})
+	tp, err := fp.templates.Save(operator.Template{Name: "Stores open", Spec: operator.JobSpec{Steps: []string{"Open Dinely"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fp.templates.Save(harness.Template{Name: "Stores close", Spec: harness.JobSpec{Steps: []string{"Close Dinely"}}}); err != nil {
+	if _, err := fp.templates.Save(operator.Template{Name: "Stores close", Spec: operator.JobSpec{Steps: []string{"Close Dinely"}}}); err != nil {
 		t.Fatal(err)
 	}
 	ta.page = pageTasks

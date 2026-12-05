@@ -8,8 +8,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // threadPane is a phone's thread: the phone's notices, then the items of
@@ -97,16 +98,18 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 		a.receiptItem(c, d, *it.Receipt)
 	case itemModel:
 		a.modelSwitched(c, *it.Switch)
+	case itemCompaction:
+		compactionItem(c, *th.conv, *it.Compaction)
 	}
 }
 
 // modelSwitched is the line where the person chose another model for the
 // conversation: its provider's logo and its name.
-func (a *app) modelSwitched(c *mg.Context, sw harness.Switch) {
+func (a *app) modelSwitched(c *mg.Context, sw runtime.Switch) {
 	p := pal(c)
-	text := locales.ThreadModelSwitched(a.modelName(sw.Service, sw.Model))
+	text := locales.ThreadModelSwitched(a.modelName(sw.Provider, sw.Model))
 	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
-		if i := a.prov.find(sw.Service); i >= 0 {
+		if i := a.prov.find(sw.Provider); i >= 0 {
 			provIcon(c, a.prov.list[i], iconSmall, 4, 8)
 		}
 		mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink3).SingleLine().MinWidth(0)
@@ -350,15 +353,15 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 		return runState{word: word, col: col, check: th.task.State == gateway.TaskDone && !denied(*th.task)}
 	}
 	s := it.Stretch
-	title, reason := pilotEnd(harness.Status{End: s.End, Summary: s.Summary, By: s.By, Config: th.conv.Config, Priced: th.conv.Priced})
+	title, reason := pilotEnd(operator.Status{End: s.End, Summary: s.Summary, By: s.By, Config: th.conv.Config, Priced: th.conv.Priced})
 	if replyOf(*s) {
 		reason = ""
 	}
 	r := runState{word: title, reason: reason, col: p.amberDot}
 	switch s.End {
-	case harness.Done:
+	case runtime.Done:
 		r.check, r.col = true, p.green
-	case harness.Stopped:
+	case runtime.Stopped:
 		r.col = p.ink3
 	}
 	return r
@@ -366,7 +369,7 @@ func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 
 // runCounts is what a conversation's last run did and used so far: the
 // conversation's counts less its earlier runs'.
-func runCounts(conv harness.Status) (steps int, cost float64, tokens int64) {
+func runCounts(conv operator.Status) (steps int, cost float64, tokens int64) {
 	steps, cost, tokens = conv.Steps, conv.Cost, conv.Tokens
 	for _, x := range conv.Stretches[:max(0, len(conv.Stretches)-1)] {
 		steps, cost, tokens = steps-x.Steps, cost-x.Cost, tokens-x.Tokens
@@ -445,12 +448,19 @@ func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
 			mg.Text(c, rs.reason).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2).Margin(0, 0, 0, 21).Selectable()
 		}
 		run := runTask(th, it)
-		if !open && rs.live && len(run.Steps) > 0 {
-			text, _, kind := stepDisplay(run, len(run.Steps)-1)
-			tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
-			if kind == stepWait {
-				tx.TextColor(p.amber).FontWeight(fwSemibold)
+		if !open && rs.live {
+			if line, ok := a.liveLine(th.conv); ok {
+				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+			} else if len(run.Steps) > 0 {
+				text, _, kind := stepDisplay(run, len(run.Steps)-1)
+				tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+				if kind == stepWait {
+					tx.TextColor(p.amber).FontWeight(fwSemibold)
+				}
 			}
+		}
+		if th.conv != nil && th.conv.CompactFailed != "" && it.N == max(0, len(th.conv.Stretches)-1) {
+			compactFailed(c)
 		}
 		if open {
 			a.runBody(c, d, th, it, run, agent, key)
@@ -495,8 +505,16 @@ func (a *app) runBody(c *mg.Context, d gateway.DeviceView, th thread, it item, r
 			techSteps(c, run)
 		} else {
 			all := pp.all[key]
-			a.runSteps(c, run, key, &all)
+			_, live := a.liveLine(th.conv)
+			var thoughts map[int]string
+			if th.task != nil {
+				thoughts = stepThoughts(th.conv, th.task.Steps)
+			}
+			a.runSteps(c, run, key, &all, it.Live && live, thoughts)
 			pp.all[key] = all
+			if it.Live {
+				a.liveSteps(c, th.conv, key, pp.open)
+			}
 		}
 		if !dev {
 			return

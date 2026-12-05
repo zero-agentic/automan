@@ -1,0 +1,14 @@
+: OPENROUTER PROCESSING
+
+data: {"id":"chatcmpl-Done01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","system_fingerprint":"fp_5f1a2b3c4d","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Done01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","system_fingerprint":"fp_5f1a2b3c4d","choices":[{"index":0,"delta":{"content":"Your next meeting"},"logprobs":null,"finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+data: {"id":"chatcmpl-Done01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","system_fingerprint":"fp_5f1a2b3c4d","choices":[{"index":0,"delta":{"content":" is at 3 pm."},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-Done01","object":"chat.completion.chunk","created":1764835200,"model":"gpt-5.6-terra","system_fingerprint":"fp_5f1a2b3c4d","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
+
+data: [DONE]
+

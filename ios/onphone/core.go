@@ -22,8 +22,8 @@
 //	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Automan reads it; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
 //	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
-//	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (llm.CheckResult; a minute at most)
-//	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (llm.UsageRow, newest first)
+//	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (ai.CheckResult; a minute at most)
+//	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
 //	{"cmd":"memories"}, {"cmd":"memory_add","text":"..."}, {"cmd":"memory_edit","id":"...","text":"..."},
 //	{"cmd":"memory_delete","id":"..."}, {"cmd":"memory_delete_all"} → {"ok":true,"memories":[...]}  (standalone.MemoryState, newest first)
 //	{"cmd":"keep","index":0} / {"cmd":"drop","index":0} → {"ok":true}  (a note the task suggested: AgentState.Suggested)
@@ -54,11 +54,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
-	"github.com/zero-agentic/automan/internal/llm"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/standalone"
 )
@@ -85,7 +86,7 @@ type Options struct {
 	Version string
 	// Gateway and Pilot tune the gateway and the agent, for tests.
 	Gateway gateway.Options
-	Pilot   harness.Options
+	Pilot   operator.Options
 	Log     *slog.Logger
 }
 
@@ -237,8 +238,8 @@ type reply struct {
 	More    bool                  `json:"more,omitempty"`
 	Info    *Info                 `json:"info,omitempty"`
 	ID      string                `json:"id,omitempty"` // steer: the new message's
-	Check   *llm.CheckResult      `json:"check,omitempty"`
-	Usage   *[]llm.UsageRow       `json:"usage,omitempty"`
+	Check   *ai.CheckResult       `json:"check,omitempty"`
+	Usage   *[]runtime.UsageRow   `json:"usage,omitempty"`
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]standalone.MemoryState `json:"memories,omitempty"`
 }
@@ -321,7 +322,7 @@ func (c *Core) handle(r request) reply {
 	case "usage":
 		rows := c.sc.Usage(r.Since)
 		if rows == nil {
-			rows = []llm.UsageRow{}
+			rows = []runtime.UsageRow{}
 		}
 		return reply{OK: true, Usage: &rows}
 	case "memories", "memory_add", "memory_edit", "memory_delete", "memory_delete_all":
@@ -372,9 +373,9 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 	case d == nil || !st.Device.Ready:
 		return fail("no_device", errNoDevice)
 	case strings.TrimSpace(r.Task) == "":
-		return fail("no_task", harness.ErrNoTask)
+		return fail("no_task", operator.ErrNoTask)
 	case cfg.Model == "":
-		return fail("no_model", harness.ErrNoModel)
+		return fail("no_model", operator.ErrNoModel)
 	case strings.TrimSpace(r.Key) == "" && !cfg.KeyOptional():
 		return fail("no_key", standalone.ErrNoKey)
 	case st.Agent != nil && st.Agent.Running:
@@ -390,14 +391,14 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 		switch {
 		case errors.Is(err, standalone.ErrNoDevice):
 			code, err = "no_device", errNoDevice
-		case errors.Is(err, harness.ErrBusy):
+		case errors.Is(err, operator.ErrBusy):
 			code = "busy"
 		case errors.Is(err, standalone.ErrComputer):
 			code = standalone.CodeComputer
 		}
 		return fail(code, err)
 	}
-	c.log.Info("task started", "service", cfg.Service, "provider", cfg.Provider, "model", cfg.Model)
+	c.log.Info("task started", "service", cfg.Provider, "provider", cfg.API, "model", cfg.Model)
 	// The next publish that finds the task ended logs how, also when it
 	// ended before any publish saw it run.
 	c.mu.Lock()
@@ -420,9 +421,9 @@ func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 	case st.Agent != nil && st.Agent.Running:
 		return fail("busy", errBusy)
 	case st.Agent == nil || !st.Agent.Continuable:
-		return fail(standalone.CodeCannotContinue, harness.ErrCannotContinue)
+		return fail(standalone.CodeCannotContinue, operator.ErrCannotContinue)
 	case strings.TrimSpace(text) == "" && len(st.Agent.Pending) == 0:
-		return fail(standalone.CodeEmpty, harness.ErrEmpty)
+		return fail(standalone.CodeEmpty, operator.ErrEmpty)
 	case st.Computer != nil:
 		return fail(standalone.CodeComputer, standalone.ErrComputer)
 	}
@@ -648,7 +649,7 @@ func (c *Core) publish() bool {
 // may tell what was on the screen.
 func (c *Core) logEnd(a standalone.AgentState) {
 	args := []any{"end", a.End, "steps", a.Steps, "seconds", a.Seconds}
-	if a.End == string(harness.Error) {
+	if a.End == string(runtime.Error) {
 		args = append(args, "error", a.Summary)
 	}
 	c.log.Info("task ended", args...)

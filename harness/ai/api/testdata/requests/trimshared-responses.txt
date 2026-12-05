@@ -1,0 +1,995 @@
+# 1 the task with two pictures
+
+=== request 1
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 2 a result
+
+=== request 2
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 3 a result
+
+=== request 3
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 4 a result
+
+=== request 4
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 5 a result
+
+=== request 5
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_4",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_4",
+      "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 6 a result
+
+=== request 6
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="},
+        {
+          "type": "input_text",
+          "text": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "screen 1\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 2ba50129d9af>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_4",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_4",
+      "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_5",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_5",
+      "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 7 a result
+
+=== request 7
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[Removed to save space. Call phone_observe to see the screen again.]"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "[Removed to save space. Call phone_observe to see the screen again.]"
+    },
+    {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "screen 2\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 8ae76d9594d0>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_4",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_4",
+      "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_5",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_5",
+      "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_6",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_6",
+      "output": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 8 a result
+
+=== request 8
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e\n[Removed to save space. Call phone_observe to see the screen again.]"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "[Removed to save space. Call phone_observe to see the screen again.]"
+    },
+    {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "[Removed to save space. Call phone_observe to see the screen again.]"
+    },
+    {"role": "user", "content": "[Removed to save space. Call phone_observe to see the screen again.]"},
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":3}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "screen 3\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 ce166a9ca892>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_4",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":4}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_4",
+      "output": "screen 4\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c36a20dced67>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_5",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":5}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_5",
+      "output": "screen 5\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 4edf8d4351bf>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_6",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":6}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_6",
+      "output": "screen 6\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 c97baaf24c92>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_7",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":7}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_7",
+      "output": "screen 7\nrow of a long list of items\nrow of a long list o…<40612 bytes, sha256 902db4b565c3>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,/9j/4AECAw=="}
+      ]
+    }
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}

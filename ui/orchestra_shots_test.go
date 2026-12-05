@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // shotGoalWords are the sample task with a goal in each language: the goal,
@@ -36,31 +37,31 @@ var shotGoalWords = map[string]struct {
 // shotGoalJob is the sample task with a goal at work: two tasks ended, one
 // works and one waits for a phone, and the orchestrator has told the person
 // what it did so far.
-func shotGoalJob(device, lang string) harness.Job {
+func shotGoalJob(device, lang string) operator.Job {
 	w := shotGoalWords[lang]
 	now := time.Now()
 	at := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	phones := []string{device, "p2", "p3", "p4"}
 	names := []string{"Pixel 9", "iPhone 17", "Galaxy S25", "Xiaomi 15"}
-	j := harness.Job{ID: "goal1", Spec: harness.JobSpec{Title: w.goal, Phones: phones, Total: 6},
-		Config: harness.Config{Service: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
-		Goal:   w.goal, State: harness.JobRunning, Created: at(9), Started: at(8)}
+	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: w.goal, Phones: phones, Total: 6},
+		Config: operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
+		Goal:   w.goal, State: operator.JobRunning, Created: at(9), Started: at(8)}
 	for i, name := range w.tasks {
-		s := harness.SubTask{ID: fmt.Sprintf("s%d", i), Name: name, Row: i + 1, Attempt: 1, Device: phones[i], DeviceName: names[i],
-			State: harness.SubRunning, Started: at(7), TaskID: fmt.Sprintf("task-%d", i), Steps: 9, Cost: 0.11}
+		s := operator.SubTask{ID: fmt.Sprintf("s%d", i), Name: name, Row: i + 1, Attempt: 1, Device: phones[i], DeviceName: names[i],
+			State: operator.SubRunning, Started: at(7), TaskID: fmt.Sprintf("task-%d", i), Steps: 9, Cost: 0.11}
 		switch i {
 		case 0:
-			s.State, s.Summary, s.Ended = harness.SubDone, w.reports[0], at(4)
+			s.State, s.Summary, s.Ended = operator.SubDone, w.reports[0], at(4)
 		case 1:
-			s.State, s.Summary, s.Ended = harness.SubFailed, w.reports[1], at(3)
+			s.State, s.Summary, s.Ended = operator.SubFailed, w.reports[1], at(3)
 		}
 		j.Subs = append(j.Subs, s)
 	}
-	j.Orch = &harness.Orchestrator{Steps: 12, Cost: 0.04, Log: []harness.OrchLine{
-		{At: at(8), Kind: harness.OrchPhones, Count: 4},
-		{At: at(8), Kind: harness.OrchSubagent, Mode: "parallel", Count: 4, IDs: []string{"s0", "s1", "s2", "s3"}},
-		{At: at(6), Kind: harness.OrchWait, Count: 4, Seconds: 130},
-		{At: at(2), Kind: harness.OrchMessage, Text: w.tell},
+	j.Orch = &operator.Orchestrator{Steps: 12, Cost: 0.04, Log: []operator.OrchLine{
+		{At: at(8), Kind: operator.OrchPhones, Count: 4},
+		{At: at(8), Kind: operator.OrchSubagent, Mode: "parallel", Count: 4, IDs: []string{"s0", "s1", "s2", "s3"}},
+		{At: at(6), Kind: operator.OrchWait, Count: 4, Seconds: 130},
+		{At: at(2), Kind: operator.OrchMessage, Text: w.tell},
 	}}
 	return j
 }
@@ -80,7 +81,7 @@ func TestGoalScreenshots(t *testing.T) {
 			tt := shotTester(t, ta, lang, dark, 1280, 820)
 			device := ta.devices[0].Info.ID
 			job := shotGoalJob(device, langShort(lang))
-			fp.jobList = []harness.Job{job}
+			fp.jobList = []operator.Job{job}
 			ta.page = pageTasks
 			refreshJobs(ta, tt)
 			tt.Frame()
@@ -94,7 +95,7 @@ func TestGoalScreenshots(t *testing.T) {
 			ta.goal.open = false
 
 			ta.openJob("goal1")
-			fp.status["p3"] = harness.Status{Device: "p3", Job: "goal1", Row: 3, Waiting: harness.WaitHandoff}
+			fp.status["p3"] = operator.Status{Device: "p3", Job: "goal1", Row: 3, Waiting: operator.WaitHandoff}
 			refreshJobs(ta, tt)
 			// The tasks at work follow tasks of the gateway, which say their step.
 			for k, step := range []string{"Typed “Sign in”", "Tapped “Continue”"} {
@@ -107,7 +108,7 @@ func TestGoalScreenshots(t *testing.T) {
 
 			w := shotGoalWords[langShort(lang)]
 			batch := proposeBatch(t, fp)
-			fp.setJob(batch.ID, func(b *harness.Job) {
+			fp.setJob(batch.ID, func(b *operator.Job) {
 				b.Spec.Title, b.Spec.Phones = w.batch, slices.Clone(job.Spec.Phones)
 			})
 			delete(fp.status, "p3")
@@ -115,18 +116,18 @@ func TestGoalScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("proposed"))
 
-			fp.setJob("goal1", func(j *harness.Job) {
-				j.State, j.Ended = harness.JobDone, time.Now()
-				j.Subs[2].State, j.Subs[2].Summary, j.Subs[2].Ended = harness.SubDone, w.reports[0], time.Now()
-				j.Subs[3].State, j.Subs[3].Summary, j.Subs[3].Ended = harness.SubStopped, "", time.Now()
-				j.Orch.End, j.Orch.Summary = harness.Done, w.reports[0]
+			fp.setJob("goal1", func(j *operator.Job) {
+				j.State, j.Ended = operator.JobDone, time.Now()
+				j.Subs[2].State, j.Subs[2].Summary, j.Subs[2].Ended = operator.SubDone, w.reports[0], time.Now()
+				j.Subs[3].State, j.Subs[3].Summary, j.Subs[3].Ended = operator.SubStopped, "", time.Now()
+				j.Orch.End, j.Orch.Summary = runtime.Done, w.reports[0]
 			})
-			fp.setJob(batch.ID, func(b *harness.Job) { b.State = harness.JobStopped })
+			fp.setJob(batch.ID, func(b *operator.Job) { b.State = operator.JobStopped })
 			refreshJobs(ta, tt)
 			tt.Frame()
 			shot(tt, name("done"))
 
-			fp.setJob("goal1", func(j *harness.Job) { j.State, j.Orch.End, j.Orch.Summary = harness.JobInterrupted, "", "" })
+			fp.setJob("goal1", func(j *operator.Job) { j.State, j.Orch.End, j.Orch.Summary = operator.JobInterrupted, "", "" })
 			refreshJobs(ta, tt)
 			tt.Frame()
 			shot(tt, name("interrupted"))

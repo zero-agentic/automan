@@ -8,8 +8,9 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
@@ -22,8 +23,8 @@ func TestDeleteTask(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	fp := newFakePilot(t)
 	ta.app.opt.Pilot = fp
-	fp.status["pixel-9"] = harness.Status{ID: "c-lunch", Device: "pixel-9", Task: "Reorder last week's lunch", TaskID: "h-lunch",
-		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: harness.Done}
+	fp.status["pixel-9"] = operator.Status{ID: "c-lunch", Device: "pixel-9", Task: "Reorder last week's lunch", TaskID: "h-lunch",
+		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: runtime.Done}
 	ta.page = pageActivity
 	tt := mg.NewTester(ta.view, 1280, 820)
 	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
@@ -102,7 +103,7 @@ func TestDeleteTask(t *testing.T) {
 	tryDelete("a running task")
 	ta.tasks = tasks
 	// Continued: its conversation runs before the gateway runs it again.
-	fp.status["pixel-9"] = harness.Status{ID: "c-next", Device: "pixel-9", TaskID: next, Started: time.Now()}
+	fp.status["pixel-9"] = operator.Status{ID: "c-next", Device: "pixel-9", TaskID: next, Started: time.Now()}
 	tryDelete("a task whose conversation runs")
 	delete(fp.status, "pixel-9")
 	ta.app.api = struct{ gateway.API }{ta.api}
@@ -149,8 +150,8 @@ func TestActivityOpensConversation(t *testing.T) {
 	older, latest := task("t-old", "Check the battery", 3*time.Hour), task("t-new", "Open the clock", time.Hour)
 	older.Agent = "Claude Code"
 	fp.mu.Lock()
-	fp.status[id] = harness.Status{ID: "c-new", Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
-		Ended: latest.Ended, End: harness.Interrupted, Continuable: true, TaskID: latest.ID}
+	fp.status[id] = operator.Status{ID: "c-new", Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
+		Ended: latest.Ended, End: runtime.Interrupted, Continuable: true, TaskID: latest.ID}
 	fp.mu.Unlock()
 	ta.page = pageActivity
 	frameUntil(t, ta, tt, "Activity")

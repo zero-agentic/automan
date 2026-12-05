@@ -1,0 +1,37 @@
+start
+thinking_start 0 1
+thinking_delta 0 The person wants the Wi-Fi off. 
+thinking_delta 0 Settings is open, the toggle is at the top.
+thinking 0
+text_start 1 2
+text_delta 1 Turning Wi-Fi off.
+text 1
+done stop
+
+{
+  "API": "",
+  "Provider": "",
+  "Model": "m",
+  "ResponseModel": "",
+  "Usage": {
+    "Input": 3120,
+    "Output": 96,
+    "CacheRead": 0,
+    "CacheWrite": 1024,
+    "TotalTokens": 4240
+  },
+  "StopReason": "stop",
+  "ErrorMessage": "",
+  "Effort": "",
+  "Content": [
+    {
+      "type": "thinking",
+      "thinking": "The person wants the Wi-Fi off. Settings is open, the toggle is at the top.",
+      "thinkingSignature": "EqQBCkgIBhABGAIiQL2xZ7mVqgk1sYb9Rr2T6Xq0yN3pJm8wHf5cKd4eLz1oWa7uTn2sGv9iBx0rQy3kPj6hMc8lDf4gEe5wSt7aUh0SDGNmYjM0ZWQ4YjcwYxoM"
+    },
+    {
+      "type": "text",
+      "text": "Turning Wi-Fi off."
+    }
+  ]
+}

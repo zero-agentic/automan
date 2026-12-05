@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/internal/demo"
-	"github.com/zero-agentic/automan/internal/golden"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 

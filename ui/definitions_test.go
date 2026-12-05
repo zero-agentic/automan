@@ -11,7 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // rereadDefs has the pane read the agents folder again.
@@ -23,7 +23,7 @@ func rereadDefs(ta *testApp, tt *mg.Tester) {
 // writeDef keeps a definition of the person's.
 func writeDef(t *testing.T, fp *fakePilot, name, desc string) {
 	t.Helper()
-	err := fp.defs.Write("", harness.Definition{Name: name, Description: desc, Kind: harness.KindOperator,
+	err := fp.defs.Write("", operator.Definition{Name: name, Description: desc, Kind: operator.KindOperator,
 		Tools: []string{"phone_*", "finish"}, Body: "Do the task.\n"})
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 // sees it.
 func TestDefinitionEditRenames(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
-	d := harness.Definition{Name: "careful", Description: "Careful", Kind: harness.KindOperator, Tools: []string{"phone_*", "finish"},
+	d := operator.Definition{Name: "careful", Description: "Careful", Kind: operator.KindOperator, Tools: []string{"phone_*", "finish"},
 		Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5, Body: "Do the task."}
 	if err := fp.defs.Write("", d); err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func tick(t *testing.T, tt *mg.Tester, label string) {
 
 // editSaved opens the definition's form, runs fn on it, saves, and returns
 // the definition as kept.
-func editSaved(t *testing.T, ta *testApp, fp *fakePilot, tt *mg.Tester, name string, fn func()) harness.Definition {
+func editSaved(t *testing.T, ta *testApp, fp *fakePilot, tt *mg.Tester, name string, fn func()) operator.Definition {
 	t.Helper()
 	rereadDefs(ta, tt)
 	press(t, tt, name)
@@ -213,7 +213,7 @@ func TestDefinitionSaveUnchanged(t *testing.T) {
 	for name, skills := range map[string][]string{
 		"all": nil, "every": {"alpha", "beta"}, "gone": {"ghost", "alpha"}, "none": {},
 	} {
-		d := harness.Definition{Name: "d-" + name, Description: "Careful", Kind: harness.KindOperator,
+		d := operator.Definition{Name: "d-" + name, Description: "Careful", Kind: operator.KindOperator,
 			Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5,
 			Skills: skills, Body: "Do the task.\n\n{{rules}}"}
 		if err := fp.defs.Write("", d); err != nil {

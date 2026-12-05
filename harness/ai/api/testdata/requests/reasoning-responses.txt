@@ -1,0 +1,266 @@
+# 1 the task, at medium
+
+=== request 1
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "include": ["reasoning.encrypted_content"],
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {"type": "configuration_update", "reasoning": {"effort": "medium"}}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "reasoning": {"effort": "medium", "summary": "auto"},
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 2 at xhigh: the first turn's effort goes before it
+
+=== request 2
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "include": ["reasoning.encrypted_content"],
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {"type": "configuration_update", "reasoning": {"effort": "medium"}},
+    {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"type": "configuration_update", "reasoning": {"effort": "xhigh"}}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "reasoning": {"effort": "medium", "summary": "auto"},
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 3 off: the model's none, and no efforts
+
+=== request 3
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {"encrypted_content": "enc-Look first.", "id": "rs_Look first.", "summary": [], "type": "reasoning"},
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":1}",
+      "status": "completed"
+    },
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"encrypted_content": "enc-Tap it.", "id": "rs_Tap it.", "summary": [], "type": "reasoning"},
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_tap",
+      "arguments": "{\"ref\":2}",
+      "status": "completed"
+    },
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6.1-terra",
+  "reasoning": {"effort": "none"},
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}
+
+# 4 off, switched to a model that cannot stop thinking: low, set by the request
+
+=== request 4
+POST /v1/responses
+Authorization: Bearer <KEY 1>
+Content-Type: application/json
+
+{
+  "include": ["reasoning.encrypted_content"],
+  "input": [
+    {
+      "role": "user",
+      "content": "\u003ctask\u003eOpen Settings \u0026 read the version.\u003c/task\u003e"
+    },
+    {"arguments": "{\"ref\":1}", "call_id": "call_1", "name": "phone_tap", "type": "function_call"},
+    {"type": "function_call_output", "call_id": "call_1", "output": "settled"},
+    {"arguments": "{\"ref\":2}", "call_id": "call_2", "name": "phone_tap", "type": "function_call"},
+    {"type": "function_call_output", "call_id": "call_2", "output": "settled"},
+    {
+      "content": [{"text": "Version 12.", "type": "output_text"}],
+      "role": "assistant",
+      "type": "message"
+    },
+    {"role": "user", "content": "And the build?"}
+  ],
+  "instructions": "You operate a phone.\nBe brief & careful: <task> is the person's.",
+  "model": "gpt-6",
+  "reasoning": {"effort": "low", "summary": "auto"},
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "function",
+      "name": "phone_observe",
+      "description": "Look at the screen.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "phone_tap",
+      "description": "Tap a thing on the screen.",
+      "parameters": {
+        "properties": {"ref": {"description": "The ref.", "type": "integer"}},
+        "required": ["ref"],
+        "type": "object"
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "remember",
+      "description": "Keep a note.",
+      "parameters": {"properties": {}, "type": "object"},
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "finish",
+      "description": "End the task.",
+      "parameters": {"properties": {"outcome": {"type": "string"}}, "type": "object"},
+      "strict": false
+    }
+  ]
+}

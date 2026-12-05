@@ -11,7 +11,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -134,7 +135,7 @@ func TestAskAgentStartsTask(t *testing.T) {
 // the words stay in the field.
 func TestAskUnknownSkill(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	fp.startErr = &harness.NoSkillError{Name: "nope"}
+	fp.startErr = &operator.NoSkillError{Name: "nope"}
 	frameUntil(t, ta, tt, "Start")
 	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
@@ -172,6 +173,6 @@ func TestScheduleRunsChosenAgent(t *testing.T) {
 	if len(started) != 1 || started[0].cfg.Agent != "careful" {
 		t.Fatalf("started %+v", started)
 	}
-	sp.end(id, harness.Done, "Sunny.", nil)
+	sp.end(id, runtime.Done, "Sunny.", nil)
 	ta.waitFor(t, "the run to end", func() bool { return len(out) == 1 })
 }

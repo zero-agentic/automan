@@ -10,7 +10,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/harness"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // New task: a goal in words, the phones it may use and the apps it may open.
@@ -35,7 +35,7 @@ type goalForm struct {
 	phones   []string // device ids
 	split    int
 	one      bool // one phone at a time, of a goal run on every phone
-	limits   harness.Limits
+	limits   operator.Limits
 	total    string
 	totalSet bool // the person typed the total; else it follows the phones
 	appsOnly bool
@@ -56,7 +56,7 @@ func (a *app) goalSuggestedTotal() string {
 	if len(f.phones) == 0 {
 		return ""
 	}
-	spec := harness.JobSpec{PerRow: f.limits}
+	spec := operator.JobSpec{PerRow: f.limits}
 	return strconv.FormatFloat(spec.SuggestedTotal(a.pilotConfig(), len(f.phones)), 'f', 2, 64)
 }
 
@@ -84,25 +84,25 @@ func (a *app) startGoal() {
 	var id string
 	var err error
 	if f.split == splitSame {
-		spec := harness.JobSpec{Steps: []string{f.text}, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total}
+		spec := operator.JobSpec{Steps: []string{f.text}, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total}
 		if f.one {
 			spec.Concurrency = 1
 		}
 		id, err = a.opt.Pilot.StartJob(cfg, spec)
 	} else {
-		id, err = a.opt.Pilot.StartGoal(cfg, harness.GoalSpec{Goal: f.text, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total})
+		id, err = a.opt.Pilot.StartGoal(cfg, operator.GoalSpec{Goal: f.text, Phones: slices.Clone(f.phones), Apps: apps, PerRow: f.limits, Total: total})
 	}
 	switch {
 	case err == nil:
 		f.open = false
 		a.openJob(id)
 		a.jobs.read = time.Time{}
-	case errors.Is(err, harness.ErrNoModel):
+	case errors.Is(err, operator.ErrNoModel):
 		f.open = false
 		a.openAskSettings()
-	case errors.Is(err, harness.ErrStepText) && strings.TrimSpace(f.text) != "":
-		f.err = locales.JobsErrGoalText(harness.MaxStepText)
-	case errors.Is(err, harness.ErrStepText), errors.Is(err, harness.ErrNoSteps):
+	case errors.Is(err, operator.ErrStepText) && strings.TrimSpace(f.text) != "":
+		f.err = locales.JobsErrGoalText(operator.MaxStepText)
+	case errors.Is(err, operator.ErrStepText), errors.Is(err, operator.ErrNoSteps):
 		f.err = locales.JobsErrNoGoal()
 	default:
 		_, f.err = a.jobReason(err)
