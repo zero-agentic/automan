@@ -26,18 +26,19 @@ Android had two launcher entries in debug builds (the debug page and Automan tas
 │ [Automan asks]                  │  iPhone: in the app (and a notification);
 │                               │  Android: the card over other apps
 ├───────────────────────────────┤
-│ ┌───────────────────────────┐ │
-│ │ What should Automan do on   │ │  the task box, while Automan is ready
-│ │ this phone?               │ │
-│ └───────────────────────────┘ │
-│ Claude Opus 5.5        [Start]│  the model, the limit
-│ Up to US$1.00 a task          │
-├───────────────────────────────┤
 │ STEPS                         │  the task shown above
 │ ✓ Open Calculator             │
 ├───────────────────────────────┤
 │ ACTIVITY                      │  five latest tasks that ended,
 │ Work out 12 × 34   Done       │  Show all
+│                               │  (all of the above scrolls)
+├───────────────────────────────┤
+│ [messages waiting]            │  pinned to the bottom, over the
+│ ┌───────────────────────────┐ │  keyboard: the message box
+│ │ ▢▢ pictures, screen        │ │
+│ │ What should Automan do…   │ │
+│ │ 📎 💡ᴹ │ Claude Opus 5.5 ▾ ◔18% 🎤/↑│
+│ └───────────────────────────┘ │
 └───────────────────────────────┘
 ```
 
@@ -128,3 +129,18 @@ Reaching Automan's own agent without opening Automan first, after Mika's pill:
 - **Android**: an optional floating button (double tap: ask about this screen; long press: the same by voice; tap: open Automan), Share to Automan for text, links and pictures, two Quick Settings tiles (New task, Floating button), and a mic in the task box. See android-app.md, "Quick entries".
 - **iPhone**: a mic in the task box (Apple's speech recognition, on the phone where it can) and New Task in Automan for Shortcuts and Siri, which can carry the share sheet's text or link. No Share extension and no "this screen"; iphone-app.md, "Quick entries", says why.
 - **Desktop Automan**: About the screen in Ask Automan starts a task about what the phone shows now (with an empty box: "Explain what the phone shows."). No voice button: MyGo has no speech API, and the OS has its own dictation (the Fn key, or Edit › Start Dictation), which types into text fields that take the system's text input; whether Ask Automan's box takes it was not checked.
+
+## The message box (2026-12-05)
+
+The owner chose option A of [mockups/mobile-composer.html](mockups/mobile-composer.html): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`ui/composer.go`).
+
+- **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, Automan asks, Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
+- **One box, three modes**: a new task ("What should Automan do on this phone?", Start), a message while the task runs ("Add or change instructions…", Send), and Continue ("Tell Automan what to do next…", Continue). The old task box under an ended task is gone: there is never more than one box.
+- **Continue or a new task**: while an ended task can go on, a strip above the box says it continues the task ("Continue: <task>") with New task at its end, which dismisses the ended task as the ended card's Dismiss does; the box is then a new task's.
+- **Inside the box**, top to bottom: what goes with the message (pictures as thumbnails, Android's current screen as a chip, the iPhone's shared text from Shortcuts as a chip), each with its remove button; the field, 1 to 6 lines; the toolbar.
+- **The toolbar**, left to right as on the desktop: Attach (a paper clip; the iPhone opens the photo library, Android its sheet with Pictures and Current screen); Reasoning (a bulb with the level's tag on its top right corner, L / M / H / XH / MX, none for Off; a menu of the model's levels with what each does); a thin divider; the model chip (the model's name and a chevron; it opens the model sheet); the context meter (a ring and the share; tapping it shows the tokens used of the window and what the number is based on); then, at the end, the mic while the box is empty and dictation is there, else Send. Send is a rounded square in the accent color with an arrow up, gray when it cannot send; its accessible name says Start, Send or Continue.
+- **Before a task starts** the model chip and Reasoning choose for the next task, as Settings › Model does, and write the same settings; while a task runs or before it continues they change that task, as the model sheet did.
+- **The model sheet** lists the models and, at its end, the numbers the box used to show beside it: the context used of the window, the limit a task has, and today's use. The box shows none of these lines.
+- **Messages waiting** for Automan's next step sit in a card right above the box, each with "Automan reads this at its next step", Edit and Withdraw; with more than fit, the card scrolls (at most about a third of the screen). Messages left unread when a task ended sit there too, under "Automan didn't read these before the task ended. Continue to send them."
+- **Errors** of the box (a refused message, dictation's problems) show right under the field, inside the box.
+- **Stop** stays on the running card, as on the desktop the box has none.
